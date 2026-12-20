@@ -301,3 +301,60 @@ def test_an_address_netbox_did_not_keep_is_never_success(networks, world,  # noq
     assert not world["fake"].store["dcim/devices"][0].get("primary_ip4")
     assert "and 192.0.2.40/24 is not its address yet" in html, html[:4000]
     assert "planned without 192.0.2.40/24" in html
+
+
+class TestAsAPlanStep:
+    """C3706: a plan's step `netbox-device`, the assistant's path to a device NetBox lacks: its
+    preview and write are the NetBox page's own (`netbox_ops.device_facts`, `write_device`)."""
+
+    STEP = {k: v for k, v in ASKED.items() if k not in ("operation", "list")}
+
+    def test_its_preview_writes_nothing_and_its_apply_plans_it_and_reads_back(  # noqa: F811
+            self, networks, world):
+        from modules import plan_engine as E
+        kind, fake = E.STEP_KINDS["netbox-device"], world["fake"]
+        assert "netbox-device" in E.CHANGE_ADMITTED and kind.names_plan
+        p = dict(self.STEP, address="", interface="")
+        assert kind.preview("Branch", p)["refused"].startswith("NetBox writes are off")
+        world["switch"]["on"] = True
+        pv = kind.preview("Branch", p)
+        assert pv["ok"] and pv["drawn"]["title"] == "edge9 in NetBox: a Planned record", pv
+        assert pv["drawn"]["change"].startswith(
+            "a NetBox device edge9, Planned, at HQ, role Access, Arista DCS-7050T, platform EOS")
+        assert _wrote_nothing(fake)
+        got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="r")
+        assert got["ok"] and got["receipt"]["read_back"] == "planned", got
+        (dev,) = fake.store["dcim/devices"]
+        assert dev["name"] == "edge9"
+
+    def test_its_address_is_planned_with_it(self, networks, world):  # noqa: F811
+        from modules import plan_engine as E
+        kind, fake = E.STEP_KINDS["netbox-device"], world["fake"]
+        world["switch"]["on"] = True
+        p = dict(self.STEP, address="192.0.2.40/24", interface="Management1")
+        pv = kind.preview("Branch", p)
+        assert "192.0.2.40/24 on Management1" in pv["drawn"]["change"], pv
+        got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="r")
+        assert got["ok"], got
+        (dev,), (ip,) = fake.store["dcim/devices"], fake.store["ipam/ip-addresses"]
+        assert dev["primary_ip4"] == ip["id"] and ip["address"] == "192.0.2.40/24"
+
+    def test_its_optional_fields_may_be_left_out(self):
+        from modules import plan_engine as E
+        held = E._held(dict(self.STEP), E.STEP_KINDS["netbox-device"].params, "netbox-device",
+                       E.STEP_KINDS["netbox-device"].optional)
+        assert (held["address"], held["interface"]) == ("", "")
+
+    def test_a_name_netbox_takes_after_approval_is_not_written(self, networks,  # noqa: F811
+                                                               world):
+        from modules import plan_engine as E
+        kind, fake = E.STEP_KINDS["netbox-device"], world["fake"]
+        world["switch"]["on"] = True
+        p = dict(self.STEP, address="", interface="")
+        pv = kind.preview("Branch", p)
+        fake.seed("dcim/devices", {"name": "edge9", "status": {"value": "active"}})
+        posts = list(fake.posts)
+        got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="r")
+        assert not got["ok"] and got["outcome"] == "moved", got
+        assert "NetBox holds a device named edge9 already" in got["words"]
+        assert fake.posts == posts

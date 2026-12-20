@@ -243,3 +243,8 @@ card on the device's page; the device page's Intent check says the same.
 Run [Start intent from saved config](seed) from what it runs, then deploy. When its intent is full and the device
 already runs all of it, there is nothing to deploy: write what it should run first (Intent ›
 Edit, bulk intent for many). From then on, change it by deploys.
+
+Each Verify is kept in the onboarding record. Once the device is in the inventory, its row on
+History has **Open the card**, which draws that Verify's result on the device's own page as its
+pending page drew it, the steps it ran included, at any age and after Mercury restarts; it
+offers nothing to do next.

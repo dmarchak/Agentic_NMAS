@@ -124,3 +124,41 @@ def test_a_network_with_no_controller_reads_no_inventory(monkeypatch):
     monkeypatch.setitem(app.view_functions, "device_v2.deploy_confirm", lambda **k: ("ran", 418))
     resp = app.test_client().post("/v2/device/of-s9/deploy/confirm", data={"list": "Default"})
     assert resp.status_code == 418 and read == []
+
+
+class TestDeviceRefusal:
+    """`device_refusal`: the check for a path whose request names no device (the Intent tab's
+    plan step, the read-only account's carry), which `check_request` cannot see."""
+
+    @pytest.fixture
+    def rows(self, monkeypatch):
+        from types import SimpleNamespace
+
+        from modules import device
+        from modules.nsot import listref
+        read = []
+        monkeypatch.setattr(listref, "resolve", lambda name: SimpleNamespace(
+            csv_path=f"{name}.csv"))
+        monkeypatch.setattr(device, "load_saved_devices", lambda path=None: read.append(path)
+                            or [MANAGED, DIRECT_DEV])
+        monkeypatch.setattr(A, "_connections", lambda network: [{"name": "lab-ctl"}])
+        return read
+
+    def test_a_managed_device_is_refused_naming_its_controller(self, rows):
+        assert A.device_refusal("Default", "of-s9").startswith(
+            "Refused: of-s9 is managed by its controller, lab-ctl; Mercury does not configure "
+            "it directly")
+        assert A.device_refusal("Default", "R9") == "" and rows == ["Default.csv"] * 2
+
+    def test_a_network_with_no_controller_reads_no_inventory(self, rows, monkeypatch):
+        monkeypatch.setattr(A, "_connections", lambda network: [])
+        assert A.device_refusal("Default", "of-s9") == "" and rows == []
+
+    def test_an_unreadable_inventory_refuses_naming_the_network(self, rows, monkeypatch):
+        from modules import device
+
+        def unreadable(path=None):
+            raise OSError("gone")
+        monkeypatch.setattr(device, "load_saved_devices", unreadable)
+        assert A.device_refusal("Default", "r9") == (
+            "Default's inventory could not be read (OSError), so who configures r9 is not known")

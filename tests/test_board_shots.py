@@ -2505,6 +2505,47 @@ def _d_walk(name, served, url, states, boards=(),
                     _full(b, os.path.join(OUT, f"{name}-{label}-page-{width}.png"))
 
 
+def test_device_onboard_kept(tmp_path, monkeypatch):
+    """C3177: an onboarding Verify's kept card on the device's page, opened as its History
+    row's Open the card opens it, beside the device page's result-card board (DevCaptureResult,
+    1440: the op card's frame); on test_device_v2's lab, r3's Verify recorded by the real
+    recorder, one that onboarded and one that stopped at rotate."""
+    from modules.nsot import onboard
+    from tests import browser
+    from tests import test_device_v2 as DV
+    from tests.test_onboard_run_results import _steps
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    gen = DV.lab.__wrapped__(tmp_path, monkeypatch)
+    world = next(gen)
+    try:
+        import app as A
+        ids = {}
+        for label, ok in (("onboarded", True), ("stopped", False)):
+            rec = onboard.record_run(world["repo"], "verify", "Lab", "r3", "alex@example.com", {
+                "ok": ok, "steps": _steps(len(onboard.PHASE_TWO_STEPS) if ok else 2),
+                "mgmt_ip": "192.0.2.13", "promoted": ok,
+                "reason": "" if ok else "the credential rotation was refused",
+                "golden": {"commit": "abc1234def5678" if ok else ""},
+                "verify": {"state": "answered", "credential_source": "one-time"}})
+            ids[label] = onboard.run_id(rec["row"])
+        card = "document.querySelector('#device-op')"
+        hist = "/v2/device/r3/history?list=Lab"
+        with browser.Served(A.app) as served:
+            # Each card opened by pressing its History row's own link, as a person does.
+            _d_walk("device-onboard-kept", served, hist, [
+                ("onboarded", f"document.querySelector('a[href*=\"{ids['onboarded']}\"]')"
+                              ".click()",
+                 f"!!{card} && /Onboarding of r3/.test({card}.textContent)")],
+                boards=(("DevCaptureResult.dc.html", 1440),))
+            _d_walk("device-onboard-kept", served, hist, [
+                ("stopped", f"document.querySelector('a[href*=\"{ids['stopped']}\"]').click()",
+                 f"!!{card} && /Stopped at rotate/.test({card}.textContent)")])
+    finally:
+        next(gen, None)
+
+
 def test_tab_intent(monkeypatch, tmp_path):
     """C650 group D, tab:intent: H, the one intent editor (boards DevIntentEdit,
     DevIntentFields, DevIntentStates, DevIntentDiffs; 7.4 Fleet page) beside r2's Intent tab on
@@ -2712,6 +2753,16 @@ def test_monitoring_alerts_explain(tmp_path, monkeypatch):
                                {"claim": "The device stopped sending its heartbeat.",
                                 "evidence_refs": [r3_hist], "confirm_with": "show logging"}],
                 "checked": [], "needs_human": True, "why_not": ""}
+    # C2122: an answer naming r3 that cites only the observer's pieces (r3's pack holds them,
+    # none of them r3's), so Mercury cites r3's alert for it under "cited by Mercury".
+    observer = [p["ref"] for s in r3_pack["sections"] if s["name"] == "observer"
+                for p in s.get("pieces") or []][:2]
+    assert observer, "r3's pack holds no observer piece to cite"
+    by_mercury = {"outcome": "answer", "rationale": "The collector was busy when r3's heartbeat "
+                                                    "went missing.",
+                  "hypotheses": [{"claim": "The collector missed r3's heartbeat while loaded.",
+                                  "evidence_refs": observer, "confirm_with": "show logging"}],
+                  "checked": [], "needs_human": True, "why_not": ""}
     planted = {"answer": answer}
     allowed = {"ai_hosted": {"by": "operator@example.com", "at": "2026-10-25T05:00:00Z",
                              "reason": "the shot's planted answer"}, "ai_cap_usd_per_day": 1.5}
@@ -2752,6 +2803,14 @@ def test_monitoring_alerts_explain(tmp_path, monkeypatch):
                 b.js(f"{r3}.querySelector('[data-op=\"alert-evidence\"]').click(); "
                      f"{r3}.scrollIntoView(); return 1")
 
+            def mercury(b):
+                # r3's card explained again: the answer names r3 and cites only the
+                # observer's pieces, so Mercury's citation of r3's alert is drawn under
+                # "cited by Mercury" (C2122).
+                planted["answer"] = by_mercury
+                b.js(f"{r3}.querySelector('[data-op=\"alert-evidence\"]').click(); "
+                     f"{r3}.scrollIntoView(); return 1")
+
             def reopened(b):
                 # The page drawn again and the card opened: the answer kept with the pack is
                 # drawn with nothing sent, and the button is Explain again.
@@ -2770,7 +2829,10 @@ def test_monitoring_alerts_explain(tmp_path, monkeypatch):
                 ("kept", reopened,
                  f"/kept with the pack/.test({card}.textContent) && "
                  f"/Explain again/.test({card}.textContent)"),
-                ("who", who, f"/who, added by Mercury/.test({r3}.textContent)")],
+                ("who", who, f"/who, added by Mercury/.test({r3}.textContent)"),
+                ("mercury", mercury,
+                 f"!!{r3}.querySelector('.explain-mercury-cites .mercury-cite"
+                 f"[data-device=\"r3\"]')")],
                 widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
     finally:
         next(gen, None)

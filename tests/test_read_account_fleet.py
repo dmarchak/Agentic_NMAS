@@ -39,6 +39,7 @@ import subprocess
 
 import pytest
 
+from modules import credential_changes
 from modules import credentials as C
 from modules.nsot import read_account as RA
 
@@ -868,10 +869,10 @@ class TestTheRolloutOnTheStepper:
 # ── C3427, its first part: Replace its password… refused while a device holds it ──────────────
 
 class TestReplaceWhileADeviceHoldsIt:
-    """A device holding the account keeps the password it was given; no operation carries a new
-    one yet, so Replace its password… is refused while the coverage says one holds it, naming
-    it, and while the coverage cannot be read; allowed when none does. The store is unchanged by
-    a refusal, and no response carries a password."""
+    """A device holding the account keeps the password it was given, so Replace its password…
+    keeps the new one WAITING while the coverage says one holds it (C3427), naming it, the
+    current one still used, until Carry it to the devices… carries it; refused while the
+    coverage cannot be read; set at once when none does. No response carries a password."""
 
     def _post(self, lab, password="ReadOnly-New-Not-Real-9911"):
         return lab["client"].post("/v2/credentials/profiles/read-account",
@@ -883,15 +884,24 @@ class TestReplaceWhileADeviceHoldsIt:
         monkeypatch.setattr(RA, "held", lambda: {"value": {"devices": [row]},
                                                  "at": "2026-11-13T20:00:00Z", "why": ""})
 
-    def test_refused_naming_the_device_and_the_store_unchanged(self, lab, monkeypatch):
+    def test_held_waiting_naming_the_device_and_the_current_one_still_used(self, lab,
+                                                                            monkeypatch):
         self._holding(lab, monkeypatch, True)
         before = C.resolve_read()["password"]
         r = self._post(lab)
-        html = r.get_data(as_text=True)
-        assert r.status_code == 400 and "r2 (Lab)" in html and "2026-11-13T20:00:00Z" in html
-        assert "a replaced password reaches none of them" in html.replace("&#39;", "'")
+        html = r.get_data(as_text=True).replace("&#39;", "'")
+        assert r.status_code == 200 and "data-cr-pending-saved" in html and "r2 (Lab)" in html
+        assert "new password held, not yet in use" in html
         assert C.resolve_read()["password"] == before == RO_PW
+        assert C.read_accounts()["default"]["pending"]["by"]
+        assert C.read_pending_login("default")["password"] == "ReadOnly-New-Not-Real-9911"
         assert "ReadOnly-New-Not-Real-9911" not in html and RO_PW not in html
+        row = html.split('data-read-account="default"', 1)[1].split("</tr>", 1)[0]
+        assert "new password waiting" in row and "Carry it to the devices…" in row
+        assert "Replace its password…" not in row, "one new password at a time"
+        (rec,) = [e for e in credential_changes.entries()["rows"]
+                  if e["action"] == "read_account_pending"]
+        assert rec["profile"] == "default" and rec["fields"] == ["read-only account password"]
 
     def test_refused_while_the_coverage_cannot_be_read(self, lab, monkeypatch):
         monkeypatch.setattr(RA, "held", lambda: {"value": None, "at": "", "why": "absent"})

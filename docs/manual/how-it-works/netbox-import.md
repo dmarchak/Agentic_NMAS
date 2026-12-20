@@ -268,6 +268,15 @@ NetBox read again. Anything that changed what would be written is refused.
 A write that stops part-way says what it made. With no record yet, previewing it again finishes
 it; with the record there and its address not, **Plan its address…** does.
 
+**From a plan.** When something is not in NetBox, the assistant may propose a change whose step
+is **netbox-device** (the name, site, role, manufacturer and model, and optionally the platform
+and the address with its interface). The plan's preview runs the two preview steps above and
+draws what the write makes; the person approves the plan once by its hash, and the step reads
+again (refused, naming both hashes, if anything moved, such as a device of that name made
+since), writes through the same code, and reads back. The master switch must already be on: a
+plan never turns it on. The modification record's authority names the plan's run, and for a
+plan the assistant proposed, who asked for it.
+
 Cabling its console port is still done on its page in NetBox.
 
 ## Plan a device's address {#plan-address}
@@ -304,6 +313,12 @@ refused, and nothing is written.
 
 Then press **Review again** on the onboarding. An address for a device already working is not
 planned here: it is the device's own, and the import reads it.
+
+**From a plan.** The assistant may propose a change whose step is **netbox-address** (the
+device, the address with its prefix length, and the interface), for a Planned record without
+one. The plan's preview runs the preview steps above; the person approves the plan once by its
+hash, and the step reads again (refused if the record or the address moved), writes through the
+same code, and reads back. The master switch must already be on: a plan never turns it on.
 
 ## The import: confirm and apply {#apply}
 

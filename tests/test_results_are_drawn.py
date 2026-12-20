@@ -340,6 +340,11 @@ PAGE_RECORD = {
     "credential_profiles_v2.read_account_probe_confirm": (
         "templates/v2/_read_account_op.html", ("op.state == 'probe_done'", "r.result", "r.rows"),
         "v2.history_page"),
+    # C3427: Carry it to the devices…'s run in place, each device's outcome and where it
+    # stopped; each device's rotation read again on its History.
+    "credential_profiles_v2.read_account_carry_confirm": (
+        "templates/v2/_read_account_op.html", ("op.state == 'carried'", "x.took", "r.error"),
+        "device_v2.history"),
     "credential_profiles_v2.read_account_rollout_go_on": (
         "templates/v2/_read_account_op.html", ("op.state == 'roll_run'", "x.outcome", "r.stopped"),
         "device_v2.history"),

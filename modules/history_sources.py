@@ -1167,18 +1167,42 @@ def onboarding(ctx):
         return _out(errors=[f"the onboarding runs could not be read: {got.get('error', '')}"])
     rows = [r for r in got["rows"] if _mine(ctx, r.get("device", ""))
             and _recent(ctx, r.get("at", ""))][:ctx["limit"]]
-    return _out([_event(r.get("at", ""), "onboarding",
-                        f"{'Adopted' if r.get('kind') == 'adopt' else 'Onboarding ' + str(r.get('kind', 'run'))}"
-                        f": {'done' if r.get('ok') else 'stopped'}", [r.get("device", "")],
-                        who=r.get("actor", ""), detail=r.get("reason") or r.get("error") or "",
-                        sha=r.get("golden_commit", ""), outcome="ok" if r.get("ok") else "failed",
-                        marks=[] if r.get("ok") else ["stopped"],
-                        record=[("Kind", r.get("kind")), ("Promoted", r.get("promoted")),
-                                ("Saved config commit", (r.get("golden_commit") or "")[:12]),
-                                ("Steps", "; ".join(f"{s.get('name', s) if isinstance(s, dict) else s}"
-                                                    for s in r.get("steps") or [])),
-                                ("Remaining", "; ".join(str(x) for x in r.get("remaining") or []))])
-                 for r in rows])
+    events = [_onboarding_event(r) for r in rows]
+    for r, e in zip(rows, events):
+        if r.get("kind") == "verify" and r.get("device") in (
+                ctx["inventory"] if "inventory" in ctx else ctx.get("members") or ()):
+            # C3177: a Verify's card, from its record, on its device's page, once the device
+            # has one (in the inventory); a pending device's page draws its last run itself.
+            e["card"] = {"device": r["device"], "list": ctx["ref"].name, "run": onboard.run_id(r)}
+    return _out(events)
+
+
+def _onboarding_event(r: dict) -> dict:
+    """One onboarding or adopt run's row."""
+    return _event(r.get("at", ""), "onboarding",
+                  f"{'Adopted' if r.get('kind') == 'adopt' else 'Onboarding ' + str(r.get('kind', 'run'))}"
+                  f": {'done' if r.get('ok') else 'stopped'}", [r.get("device", "")],
+                  who=r.get("actor", ""), detail=r.get("reason") or r.get("error") or "",
+                  sha=r.get("golden_commit", ""), outcome="ok" if r.get("ok") else "failed",
+                  marks=[] if r.get("ok") else ["stopped"],
+                  record=[("Kind", r.get("kind")), ("Promoted", r.get("promoted")),
+                          ("Saved config commit", (r.get("golden_commit") or "")[:12]),
+                          ("Steps", "; ".join(_onboarding_step(s) for s in r.get("steps") or [])),
+                          ("Remaining", "; ".join(_onboarding_step(x)
+                                                  for x in r.get("remaining") or []))])
+
+
+def _onboarding_step(s) -> str:
+    """One recorded step in words: its name (the record keeps it as ``step``, C4599), and
+    whether it ran, never the record's own dict."""
+    if not isinstance(s, dict):
+        return str(s)
+    name = str(s.get("step") or s.get("name") or "a step").replace("_", " ")
+    if "ok" not in s:
+        return name
+    if not s["ok"] and s.get("detail") == "did not run":
+        return f"{name} did not run"
+    return f"{name} {'ok' if s['ok'] else 'FAILED'}"
 
 
 #: Acknowledged kinds another source draws on its own event (a restart's acknowledgement is a
@@ -1746,6 +1770,15 @@ def produced(links) -> str:
     return page + (f"#{anchor}" if _ANCHOR.match(anchor) else "")
 
 
+#: The read-only account's record actions, as a History row says them.
+READ_ACCOUNT_WORDS = {
+    "read_account_added": "added", "read_account_replaced": "password replaced",
+    "read_account_pending": "new password held, to be carried to the devices holding it",
+    "read_account_promoted": "new password carried to every device holding it, and made current",
+    "read_account_dropped": "new password dropped before it was carried; the current one kept",
+}
+
+
 def credential_profiles(ctx):
     """Each change to a credential profile from Credentials › Profiles: who, which profile, and
     the fields set, never a value. Installation-wide, so the fleet's, never one device's."""
@@ -1759,11 +1792,11 @@ def credential_profiles(ctx):
         if r.get("action") == "rotation_policy":
             return (f"Credential profile {r.get('profile', '?')}'s rotation policy set: "
                     f"{r.get('policy') or 'not recorded'}")
-        if r.get("action") in ("read_account_added", "read_account_replaced"):
-            # H28: the read-only account, its name and password set, never a value.
+        if r.get("action") in READ_ACCOUNT_WORDS:
+            # H28: the read-only account, its name and password set, never a value; C3427:
+            # a new password held, carried to every device and made current, or dropped.
             return (f"Credential profile {r.get('profile', '?')}'s read-only account "
-                    + ("added" if r.get("action") == "read_account_added"
-                       else "password replaced"))
+                    + READ_ACCOUNT_WORDS[r["action"]])
         return (f"Credential profile {r.get('profile', '?')} "
                 f"{'deleted' if r.get('action') == 'deleted' else 'saved'}"
                 + (f": {', '.join(r.get('fields') or [])} set" if r.get("fields") else ""))

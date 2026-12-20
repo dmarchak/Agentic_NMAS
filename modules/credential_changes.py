@@ -23,7 +23,9 @@ LOG = "credential_changes.jsonl"
 _lock = threading.Lock()
 
 #: The fields a change may name, in the order a row lists them; the read-only account's (H28)
-#: are its name and its password, action ``read_account_added`` or ``read_account_replaced``.
+#: are its name and its password, action ``read_account_added`` or ``read_account_replaced``;
+#: a new password held for the devices holding it (C3427), ``read_account_pending``, then
+#: ``read_account_promoted`` or ``read_account_dropped``.
 FIELDS = ("username", "password", "secret", "read-only account name",
           "read-only account password")
 

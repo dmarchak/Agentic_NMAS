@@ -96,6 +96,85 @@ class TestAPlanFromTheAssistant:
         assert "proposed" not in rec
         assert "Approved by " in card and "the AI" not in card and "The AI" not in card
 
+    @pytest.mark.parametrize("answer", ["call-1", ""])
+    def test_its_reservation_s_own_commit_says_it_too(self, client, kea, answer,  # noqa: F811
+                                                      monkeypatch):
+        """The reservation's record is its commit in the Kea owner's repository: it names the
+        run, and for the AI's plan who asked (`Proposed-By:`); `Actor:` stays the approver."""
+        from modules import dhcp_reservations as D
+        from modules import history_sources as HS
+        from modules.nsot import listref
+        from modules.nsot import repo as R
+        # The kit's record stand-in set aside: the reservation's real commit is the record.
+        real = D.recorded
+        monkeypatch.setattr(D, "recorded", lambda _record, *a, **kw: real(D.record_commit, *a,
+                                                                           **kw))
+        who, rec, _card = self._run(client, RES, answer)
+        ref = listref.resolve("Default")
+        ctx = {"ref": ref, "device": "", "limit": 20, "since": None, "until": None,
+               "members": set()}
+        (row,) = [e for e in HS.fleet_commits(ctx)["events"] if ("Source", "dhcp") in e["record"]]
+        message = R.git(ref.repo_dir, "show", "-s", "--format=%B", row["sha"])[1].splitlines()
+        assert f"Plan-Run: {rec['id']}" in message and f"Actor: {who}" in message
+        assert ("Plan", f"a step of run {rec['id']}") in row["record"]
+        if answer:
+            assert f"Proposed-By: ai, requested by {who}" in message
+            assert row["who"] == f"the AI, requested and approved by {who}"
+        else:
+            assert not any(ln.startswith("Proposed-By") for ln in message)
+            assert "the AI" not in row["who"]
+
+
+class TestACatalogStepsRunSaysIt:
+    """An incident's catalog step (a telemetry re-subscribe) keeps its own run record: it names
+    the plan run it was a step of, and for the AI's plan who asked, which History draws."""
+
+    @pytest.mark.parametrize("proposed, said", [
+        (PE.proposed_by_ai(A, "c1"), f"the AI, requested by {A} · approved by {B}"),
+        (None, B)])
+    def test_its_record_and_its_history_row(self, lab, proposed, said):  # noqa: F811
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+        from modules.heal import resubscribe as R
+        from tests import test_heal_resubscribe as T
+        src = T.Src()
+        plan = PE.plan_step(dict({"id": "run-3", "title": "Re-subscribe r2"},
+                                 **({"proposed": proposed} if proposed else {})), 1)
+        rec = R.apply(T.NET, "r2", ["101", "102"], actor=B, actor_verified="access",
+                      person=True, confirmed=T.hashes(src), program=T.selection(src),
+                      previewed="101,102", reason=T.REASON, sources=src,
+                      plan_step=plan)
+        kept = T.stored(rec)
+        assert kept["plan"] == plan and kept["actor"] == B
+        assert kept.get("proposed") == proposed
+        ctx = {"ref": SimpleNamespace(name=T.NET, repo_dir="", data_dir=""), "device": "r2",
+               "limit": 20, "since": None, "until": None, "members": {"r2"}}
+        (row,) = [e for e in HS.privileged(ctx)["events"] if ("Run", rec["id"]) in e["record"]]
+        assert row["who"] == said
+
+    def test_every_catalog_step_hands_its_plan_to_its_run(self, monkeypatch):
+        """The plan engine hands a step its plan only when its kind says it names one
+        (`names_plan`); each catalog operation's apply passes it to the run it records."""
+        from modules.heal import resubscribe as R
+        from modules.heal.catalog import CATALOG
+        handed = []
+        monkeypatch.setattr(R, "plan", lambda *a, **kw: {
+            "ok": True, "hash": "h1", "units": [], "close": {"remote": "s1"}})
+        monkeypatch.setattr(R, "apply", lambda *a, **kw: handed.append(kw.get("plan_step"))
+                            or {"state": "done", "outcome": "resubscribed", "id": "r1"})
+        plan = PE.plan_step({"id": "run-5", "proposed": PE.proposed_by_ai(A, "c1")}, 1)
+        assert CATALOG
+        for key in CATALOG:
+            kind = PE.STEP_KINDS[key]
+            assert kind.names_plan, key
+            got = kind.apply("Default", {"device": "r2", "subscriptions": ["101"],
+                                         "subscription": "101", "session": "s1"}, "h1",
+                             actor=B, reason="r", actor_verified="access", person=True,
+                             plan=plan)
+            assert got["ok"], (key, got)
+        assert handed == [plan] * len(CATALOG)
+
 
 class TestAnIncidentsPlan:
     @pytest.mark.parametrize("source, by, proposed", [

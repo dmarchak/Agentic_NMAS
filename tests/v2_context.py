@@ -1859,6 +1859,28 @@ def _rekey(client, _lab, mp):
     assert r.status_code == 200, r.status_code
 
 
+def _onboard_kept(client, _lab, _mp):
+    """An onboarding Verify's kept card (C3177): r3's Verify recorded by the real recorder,
+    opened as its History row's Open the card opens it; one that onboarded, and one that
+    stopped at rotate (what did not run, listed)."""
+    from modules.nsot import onboard
+    from modules.nsot.listref import resolve
+
+    names = onboard.PHASE_TWO_STEPS
+    for ok, steps in ((True, [{"step": s, "ok": True, "detail": ""} for s in names]),
+                      (False, [{"step": s, "ok": i < 2, "detail": "" if i < 2 else "refused"
+                                if i == 2 else "did not run"} for i, s in enumerate(names)])):
+        rec = onboard.record_run(resolve("Lab").repo_dir, "verify", "Lab", "r3",
+                                 "alex@example.com", {
+                                     "ok": ok, "steps": steps, "mgmt_ip": "192.0.2.13",
+                                     "promoted": ok, "reason": "" if ok else "refused",
+                                     "golden": {"commit": "abc1234def5678" if ok else ""},
+                                     "verify": {"state": "answered",
+                                                "credential_source": "one-time"}})
+        r = client.get(f"/v2/device/r3?list=Lab&result={onboard.run_id(rec['row'])}")
+        assert r.status_code == 200 and "Onboarding of r3" in r.get_data(as_text=True)
+
+
 def _restore_intent(client, _lab, _mp):
     """Restore intent's card (board restore-or-keep E and G, C4469's slice 3) for r3: a preview
     with a line each way, a class and a failing check, and a run's result with its steps. The
@@ -2723,8 +2745,79 @@ def _read_only_account(client, lab, _mp):
             assert r.status_code == 200, (url, r.status_code)
         html = client.get("/v2/credentials/profiles/read-account").get_data(as_text=True)
         assert "mercury-ro" in html and "ReadOnly-ctx-1" not in html
+        _read_account_carry(client, mp)
     finally:
         mp.undo()
+
+
+def _read_account_carry(client, mp):
+    """C3427: a new password waiting on the card, Carry it to the devices…'s preview (one
+    device already holding it), its run done and stopped, the job states while running and
+    unknown, and Drop refused then done. Each device's plan and rotation are faked at their
+    seams (the walk has no device); the store and the routes are real."""
+    from modules import credentials
+    from modules.nsot import capture_job
+    from modules.nsot import credential_rotation as cr
+    from modules.nsot import read_account as RA
+    from modules.nsot import read_account_replace as RR
+    from modules.nsot import rotate_op
+
+    base = "/v2/credentials/profiles/read-account"
+    rows = [{"network": "Lab", "device": d, "profile": "default", "holds": True}
+            for d in ("r2", "r5", "r6")]
+    mp.setattr(RA, "held", lambda: {"value": {"devices": rows}, "at": "2026-12-20T20:00:00Z",
+                                    "why": ""})
+    mp.setattr(cr, "plan", lambda network, device, account="": {
+        "ok": True, "fingerprint": f"fp-{device}",
+        "new_program": [f"username {account} privilege 1 algorithm-type scrypt secret <redacted>"]})
+    mp.setattr(RR, "_ref_of", lambda network, device, username: "read-account:profile:default")
+    fail = {"on": ""}
+    mp.setattr(rotate_op, "run", lambda network, device, **kw: {
+        "state": cr.REVERTED if device == fail["on"] else cr.ROTATED_PERSISTED,
+        "reason": "the fresh login was refused" if device == fail["on"] else ""})
+    r = client.post(base, data={"name": "default", "username": "mercury-ro",
+                                "password": "ReadOnly-ctx-2"})
+    assert r.status_code == 200 and "data-cr-pending-saved" in r.get_data(as_text=True)
+    credentials.note_read_pending_taken("default", "Lab", "r2")
+    html = client.get(base).get_data(as_text=True)
+    assert "new password waiting" in html and "ReadOnly-ctx-2" not in html
+    r = client.post(f"{base}/drop", data={"name": "default"})
+    assert r.status_code == 400 and "data-cr-drop-refused" in r.get_data(as_text=True)
+
+    def ended(path, data):
+        got = client.post(base + path, data=data).get_data(as_text=True)
+        job = got.split('data-ra-job="', 1)[1].split('"', 1)[0]
+        assert capture_job.wait(job, 10)
+        return job, client.get(f"{base}/carry/{'preview/' if path.endswith('preview') else ''}"
+                               f"{job}")
+
+    job, r = ended("/carry/preview", {"name": "default"})
+    html = r.get_data(as_text=True)
+    assert "data-ra-carry-already" in html and "Carry it to 2 devices" in html, html[:300]
+    assert client.get(f"{base}/job/{job}").status_code == 200
+    fp = html.split('name="hash" value="', 1)[1].split('"', 1)[0]
+    _job, r = ended("/carry", {"name": "default", "hash": "0" * 16})
+    assert r.status_code == 409 and "data-ra-carry-refused" in r.get_data(as_text=True)
+    fail["on"] = "r6"
+    _job, r = ended("/carry", {"name": "default", "hash": fp})
+    assert "data-ra-carry-stopped" in r.get_data(as_text=True)
+    fail["on"] = ""
+    _job, r = ended("/carry/preview", {"name": "default"})
+    fp = r.get_data(as_text=True).split('name="hash" value="', 1)[1].split('"', 1)[0]
+    job, r = ended("/carry", {"name": "default", "hash": fp})
+    assert "now in use" in r.get_data(as_text=True)
+    assert client.get(f"{base}/job/{job}").status_code == 200
+    real_get = capture_job.get
+    mp.setattr(capture_job, "get", lambda j: {"state": "running", "payload": {
+        "profile": "default"}} if j == "running-carry" else real_get(j))
+    for path in ("/carry/preview/running-carry", "/carry/running-carry",
+                 "/carry/no-such-job", "/carry/preview/no-such-job"):
+        assert client.get(base + path).status_code == 200, path
+    mp.setattr(capture_job, "get", real_get)
+    credentials.set_read_account_pending("default", "ReadOnly-ctx-3", actor="op@example.com",
+                                         verified="access")
+    r = client.post(f"{base}/drop", data={"name": "default"})
+    assert r.status_code == 200 and "data-cr-dropped" in r.get_data(as_text=True)
 
 
 def _read_account_fleet(client, _lab, _mp):
@@ -7178,7 +7271,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_heal_analysis,
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
-                   _persist_read, _unlinked, _rekey, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
+                   _persist_read, _unlinked, _rekey, _onboard_kept, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _history_remote_held, _coverage_held,
                    _silenced_alert,

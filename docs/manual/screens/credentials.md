@@ -201,15 +201,50 @@ it. A profile with no read-only account, or an entry naming a different account,
 leaves the line without a value, and the deploy is refused by name before anything is sent. A
 device that already holds an account of that name with another line is refused: the deploy
 adds the account, never changes it. After its deploy verifies, Mercury keeps the device's own
-form of the password for that device, so later deploys send nothing for it. Replacing the
-password here changes no device: the devices keep the one they were given, and no operation
-carries a new one to them yet. So **Replace its password…** is refused while a device whose
-read-only account comes from this profile holds it (as **On the devices** last read its saved config),
-naming each device and when it was read, and while that coverage cannot be read; nothing is
-saved. It is allowed while no device holds the account (its first part; the rollout to
-every device holding the account comes later).
+form of the password for that device, so later deploys send nothing for it (a deploy never
+changes an account line). So a replaced password reaches a device only by
+[Carry it to the devices](#carry-read-password). While no device holds the account,
+**Replace its password…** sets the new password at once. While a device whose read-only account
+comes from this profile holds it (as **On the devices** last read its saved config),
+**Replace its password…** keeps the new password **waiting**: the current one is still the
+one every read and render uses, and the row says "new password waiting", when and by whom,
+naming each device the coverage says holds the account. While that coverage cannot be read,
+**Replace its password…** is refused and nothing is saved.
 Deleting a profile deletes its read-only account with it; retiring a device removes its intent,
 and the account with it.
+
+### Carry it to the devices {#carry-read-password}
+
+A row with a new password waiting offers **Carry it to the devices…** and **Drop the new
+password**.
+
+**Carry it to the devices…** opens its preview in the card's place under the coverage, as a
+background job (it reads each device; In progress keeps it if you leave). For each device
+holding the account, in order: its program, masked (the account's line with the new
+password's hash), planned from the line the device holds now, as the device's own
+**Rotate** plans it. Devices that took the new password in an earlier run are listed under
+**Already hold it**, and nothing is sent to them. The preview is refused, naming the device,
+when a device's line cannot be read or its intent names no reference for the account. One
+fingerprint covers every device's plan, the devices holding the account and the new
+password; **Carry it to N devices** confirms it as you (a verified person).
+
+The run is a job. It makes the preview again and sends nothing if the fingerprint moved,
+naming both. Then it takes each device in order, the first alone: the device is held, the
+account's line is sent over the deploy login's session, and a fresh login as the account with
+the new password checks it. If that login fails, the line is put back. The device's own form
+of the password is recorded under the account's reference (no inventory or login change),
+and the configuration is saved. Each device's rotation is on its **History**. The first device
+that does not take it stops the run. The devices done keep the new password, and the AI's
+reads of them sign in with it. The rest keep the current one, and the new password stays
+waiting, so **Carry it to the rest…** previews only the devices left. Once every device holds
+it, the new password becomes the current one, recorded on **History**.
+
+**Drop the new password** forgets the waiting password. The current one stays, on every device
+and in Mercury, and the drop is recorded on **History**. Drop is refused, with nothing
+dropped, once any device holds the new password, naming those devices, since they would keep
+a password Mercury no longer holds. Carry it to the rest instead.
+
+![Carrying a read-only account's new password: the preview of each device's rotation, one confirm, each device sent, signed in, recorded and saved, made current once every device holds it](diagrams/read-account-carry.svg)
 
 **Where privilege 1 misses a read**, the account moves to a custom privilege level and intent
 names the reads that level may run. Measured on an IOS-XE router: privilege 1 answers the AI

@@ -33,6 +33,13 @@ log = logging.getLogger(__name__)
 
 SOURCE = "read-account-replace"
 VIA = "read-only account replace"
+PREVIEW_KIND = "read-only account new password preview"
+RUN_KIND = "read-only account new password"
+#: The run's job announces these when it ends (`invalidation.ANNOUNCERS`): the card's place
+#: (`fleet_change`), each device's rotation record (`rotation`) and the profile's account
+#: (`credentials`).
+ANNOUNCER = "read-account-replace"
+ANNOUNCE_KEYS = ("fleet_change", "rotation", "credentials")
 
 
 def taken() -> tuple:
@@ -78,15 +85,19 @@ def holders(profile: str) -> dict:
 
 def plan(profile: str) -> dict:
     """The preview: ``{"ok", "profile", "username", "devices": [{"network", "device",
-    "program", "fingerprint", "ref"}], "fingerprint", "error"}``. Refused, naming why, without a
-    new password held, with no device holding the account, or with a device whose line cannot
-    be read or whose intent names no reference for it. Reads each device; writes nothing."""
+    "program", "fingerprint", "ref"}], "already": [{"network", "device"}], "fingerprint",
+    "error"}``. Refused, naming why, without a new password held, with no device holding the
+    account, or with a device whose line cannot be read or whose intent names no reference for
+    it. A device that already took the new password (a run stopped after it) is passed over,
+    listed in *already*; with every device there, nothing is sent and the run makes it current.
+    Reads each device; writes nothing."""
     from modules import credentials
     from modules.nsot import credential_rotation as cr
+    from modules.sdn import authority
 
     profile = (profile or "").strip()
-    out = {"ok": False, "profile": profile, "username": "", "devices": [], "fingerprint": "",
-           "error": ""}
+    out = {"ok": False, "profile": profile, "username": "", "devices": [], "already": [],
+           "fingerprint": "", "error": ""}
     info = credentials.read_accounts().get(profile) or {}
     out["username"] = username = info.get("username", "")
     if not info.get("pending"):
@@ -100,8 +111,15 @@ def plan(profile: str) -> dict:
         out["error"] = (f"no device holds {profile}'s read-only account {username}, so there "
                         "is nothing to carry it to")
         return out
-    refused = []
+    refused, taken_ = [], [list(t) for t in info["pending"].get("taken") or []]
     for d in held["devices"]:
+        if [d["network"], d["device"]] in taken_:
+            out["already"].append({"network": d["network"], "device": d["device"]})
+            continue
+        managed = authority.device_refusal(d["network"], d["device"])
+        if managed:
+            refused.append(f"{d['device']} ({d['network']}): {managed}")
+            continue
         p = cr.plan(d["network"], d["device"], account=username)
         ref = _ref_of(d["network"], d["device"], username)
         if not p.get("ok"):
@@ -119,7 +137,8 @@ def plan(profile: str) -> dict:
         return out
     out["fingerprint"] = hashlib.sha256(json.dumps(
         [profile, username, info["pending"]["at"],
-         [(d["network"], d["device"], d["fingerprint"]) for d in out["devices"]]],
+         [(d["network"], d["device"], d["fingerprint"]) for d in out["devices"]],
+         [(d["network"], d["device"]) for d in out["already"]]],
         sort_keys=True).encode()).hexdigest()[:16]
     out["ok"] = True
     return out
@@ -127,9 +146,11 @@ def plan(profile: str) -> dict:
 
 def run(profile: str, confirmed: str, *, actor: str, verified: str) -> dict:
     """Carry the pending password to each device of the plan, in its order, the first alone
-    before the rest; make it current once every one holds it. ``{"ok", "error", "profile",
-    "results": [{"network", "device", "state", "reason"}], "promoted", "left"}``."""
-    from modules import credentials
+    before the rest, recording each that takes it (`credentials.note_read_pending_taken`); make
+    it current once every one holds it. ``{"ok", "error", "profile", "results": [{"network",
+    "device", "state", "reason", "took", "saved"}], "already", "promoted", "left"}``."""
+    from modules import credential_changes, credentials
+    from modules.nsot import credential_rotation as cr
     from modules.nsot import rotate_op
 
     if not actor or verified in ("", "none"):
@@ -137,7 +158,7 @@ def run(profile: str, confirmed: str, *, actor: str, verified: str) -> dict:
                 "profile": profile, "results": [], "promoted": False, "left": []}
     p = plan(profile)
     out = {"ok": False, "error": "", "profile": profile, "results": [], "promoted": False,
-           "left": [d["device"] for d in p["devices"]]}
+           "already": p.get("already") or [], "left": [d["device"] for d in p["devices"]]}
     if not p["ok"]:
         out["error"] = "Refused before anything was sent: " + p["error"]
         return out
@@ -156,9 +177,22 @@ def run(profile: str, confirmed: str, *, actor: str, verified: str) -> dict:
         got = rotate_op.run(d["network"], d["device"], actor=actor, fingerprint=d["fingerprint"],
                             via=VIA, source=SOURCE, account=account)
         out["results"].append({"network": d["network"], "device": d["device"],
-                               "state": got.get("state", ""), "reason": got.get("reason", "")})
+                               "state": got.get("state", ""), "reason": got.get("reason", ""),
+                               "took": got.get("state") in taken(),
+                               "saved": got.get("state") == cr.ROTATED_PERSISTED})
         out["left"].remove(d["device"])
-        if got.get("state") not in taken():
+        if got.get("state") in taken():
+            try:
+                credentials.note_read_pending_taken(profile, d["network"], d["device"])
+                continue
+            except Exception as exc:                  # noqa: BLE001 (said, and the run stops)
+                log.exception("read-account replace: %s/%s took it, not recorded", d["network"],
+                              d["device"])
+                out["error"] = (f"{d['device']} took the new password, and the store did not "
+                                f"record it ({type(exc).__name__}): stopped there; its reads "
+                                "sign in with the old one until the new one is made current")
+                return out
+        else:
             out["error"] = (f"{d['device']} did not take it ({got.get('reason') or got.get('state')}): "
                             f"stopped there; {len(out['left'])} device(s) not reached keep the "
                             "old password, and the new one stays waiting")
@@ -166,7 +200,46 @@ def run(profile: str, confirmed: str, *, actor: str, verified: str) -> dict:
                         d["device"])
             return out
     credentials.promote_read_pending(profile, actor=actor, verified=verified)
-    out.update(ok=True, promoted=True)
+    rec = credential_changes.record(action="read_account_promoted", profile=profile,
+                                    fields=["read-only account password"], actor=actor,
+                                    verified=verified)
+    out.update(ok=True, promoted=True, recorded=rec["ok"], record_error=rec["error"])
     log.info("read-account replace: %s's new password carried to %d device(s) by %s and made "
              "current", profile, len(out["results"]), actor)
     return out
+
+
+def _masked(p: dict) -> dict:
+    from modules.outbound import mask_payload
+    return mask_payload(p)
+
+
+def preview_start(profile: str, actor: str) -> str:
+    """`plan` of *profile* as a job (it reads every device holding the account), its payload
+    masked: ``{"profile", "plan"}``. Writes nothing; announces `fleet_change` when it ends and
+    reopens on Credentials' Profiles from In progress."""
+    from modules.nsot import capture_job, fleet_change
+    from modules.nsot.read_account import page_of
+
+    def work(_job):
+        return {"profile": profile, "plan": _masked(plan(profile))}
+    return capture_job.start("", f"Preview carrying {profile}'s new read-only password", actor,
+                             work, kind=PREVIEW_KIND, announce_keys=fleet_change.ANNOUNCE_KEYS,
+                             announcer=fleet_change.ANNOUNCER, page=page_of(""))
+
+
+def run_start(profile: str, confirmed: str, actor: str, verified: str) -> str:
+    """`run` as a job, its payload masked: ``{"profile", "confirmed", "result"}``; when it is
+    refused before sending (the plan moved), the plan made again in the job as ``plan``."""
+    from modules.nsot import capture_job
+    from modules.nsot.read_account import page_of
+
+    def work(_job):
+        got = run(profile, confirmed, actor=actor, verified=verified)
+        out = {"profile": profile, "confirmed": confirmed, "result": _masked(got)}
+        if not got["results"] and not got["ok"]:
+            out["plan"] = _masked(plan(profile))
+        return out
+    return capture_job.start("", f"Carry {profile}'s new read-only password", actor, work,
+                             kind=RUN_KIND, announce_keys=ANNOUNCE_KEYS, announcer=ANNOUNCER,
+                             page=page_of(""))

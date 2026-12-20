@@ -248,3 +248,59 @@ def test_a_write_that_stops_half_way_is_partial_and_finished_by_the_next(  # noq
     _r, html = _confirm(networks, job)
     assert "read back." in html and len(fake.store["ipam/ip-addresses"]) == 1, html[:2000]
     assert "created ipam/ip-addresses" not in html, "only what this run wrote is said"
+
+
+class TestAsAPlanStep:
+    """C3706: a plan's step `netbox-address`, the assistant's path to an address NetBox lacks:
+    its preview and write are the tab's own (`netbox_ops.address_facts`, `write_address`)."""
+
+    def test_its_preview_writes_nothing_and_its_apply_plans_it_and_reads_back(  # noqa: F811
+            self, networks, plan):
+        from modules import plan_engine as E
+        kind, fake = E.STEP_KINDS["netbox-address"], plan["fake"]
+        assert "netbox-address" in E.CHANGE_ADMITTED and kind.names_plan
+        p = {"device": "edge1", "address": "192.0.2.14/30", "interface": "Vlan1"}
+        assert kind.preview("Branch", p)["refused"].startswith("NetBox writes are off")
+        plan["switch"]["on"] = True
+        pv = kind.preview("Branch", p)
+        assert pv["ok"] and pv["drawn"]["title"] == "edge1 in NetBox: 192.0.2.14/30 on Vlan1", pv
+        assert "primary IPv4 address, 192.0.2.14/30 on Vlan1" in pv["drawn"]["change"]
+        assert _wrote_nothing(fake)
+        got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="r",
+                         plan=E.plan_step({"id": "run-2"}, 1))
+        assert got["ok"] and got["receipt"]["read_back"] == "192.0.2.14/30", got
+        (ip,) = fake.store["ipam/ip-addresses"]
+        assert plan["dev"]["primary_ip4"] == ip["id"] and ip["address"] == "192.0.2.14/30"
+
+    def test_an_ipv6_address_is_its_ipv6_primary(self, networks, plan):  # noqa: F811
+        from modules import plan_engine as E
+        kind = E.STEP_KINDS["netbox-address"]
+        plan["switch"]["on"] = True
+        p = {"device": "edge1", "address": "2001:db8::e/64", "interface": "Vlan1"}
+        got = kind.apply("Branch", p, kind.preview("Branch", p)["hash"],
+                         actor="person:a@example.com", reason="r")
+        assert got["ok"], got
+        assert plan["dev"]["primary_ip6"] == plan["fake"].store["ipam/ip-addresses"][0]["id"]
+
+    @pytest.mark.parametrize("address", ["192.0.2.14", "2001:db8::e", "not an address", 5,
+                                         "192.0.2.300/24", "2001:db8::e/129", "edge1/Vlan1"])
+    def test_an_address_without_its_prefix_length_is_refused_by_its_schema(self, address):
+        from modules import plan_engine as E
+        (param,) = [q for q in E.STEP_KINDS["netbox-address"].params if q.name == "address"]
+        assert param.refusal(address)
+
+    def test_an_address_taken_after_approval_is_not_written(self, networks, plan):  # noqa: F811
+        from modules import plan_engine as E
+        kind, fake = E.STEP_KINDS["netbox-address"], plan["fake"]
+        plan["switch"]["on"] = True
+        p = {"device": "edge1", "address": "192.0.2.14/30", "interface": "Vlan1"}
+        pv = kind.preview("Branch", p)
+        other = fake.seed("dcim/devices", {"name": "x9", "status": {"value": "active"}})
+        port = fake.seed("dcim/interfaces", {"name": "Vlan1", "device": other["id"]})
+        fake.seed("ipam/ip-addresses", {"address": "192.0.2.14/30",
+                                        "assigned_object_type": "dcim.interface",
+                                        "assigned_object_id": port["id"]})
+        before = (list(fake.posts), list(fake.patches))
+        got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="r")
+        assert not got["ok"] and got["outcome"] == "moved" and "nothing was written" in got["words"]
+        assert (fake.posts, fake.patches) == before

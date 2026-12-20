@@ -147,7 +147,8 @@ _manual("approve", "sends configuration, or puts an earlier one back, on devices
 _manual("approve", "gives a device an account, or rolls one out",
         "adopt_v2.confirm", "credential_profiles_v2.read_account_rollout_confirm",
         "credential_profiles_v2.read_account_rollout_go_on",
-        "credential_profiles_v2.read_account_probe_confirm")
+        "credential_profiles_v2.read_account_probe_confirm",
+        "credential_profiles_v2.read_account_carry_confirm")
 _manual("approve", "types on a device's console, or brings one into the network through it",
         "console_ztp_v2.survey_confirm", "console_ztp_v2.kickstart_confirm",
         "oob_onboard_v2.confirm", "onboard_v2.create")
@@ -200,7 +201,8 @@ _manual("judgment", "takes a device down, or declares that it may go down",
 _manual("judgment", "trusts a key a device answers with, or a credential's use",
         "device_v2.rekey_confirm", "console_servers_v2.rekey_confirm",
         "console_servers_v2.key_generate", "console_servers_v2.port_remove",
-        "credential_profiles_v2.delete", "credential_profiles_v2.policy_save")
+        "credential_profiles_v2.delete", "credential_profiles_v2.policy_save",
+        "credential_profiles_v2.read_account_drop")
 _manual("judgment", "says a blocked or stopped change may go again",
         "device_v2.retry_confirm", "heal_proposal_v2.lift")
 _manual("judgment", "how far Mercury may act with no one present",

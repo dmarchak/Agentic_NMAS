@@ -13,6 +13,7 @@ rotation's own order is tests/test_credential_rotation.py's `TestAnotherAccountT
 - **No password** is in any answer.
 """
 import json
+import re
 
 import pytest
 
@@ -105,6 +106,29 @@ class TestThePreview:
         p = RR.plan("default")
         assert p["ok"] is False and p["error"] == said and p["fingerprint"] == ""
 
+    def test_a_controller_managed_holder_is_refused_before_anything_is_sent(
+            self, world, monkeypatch):
+        """The carry's request names no device, so its plan asks `sdn.authority` of each
+        holder: edge2 recorded as an OpenFlow switch of lab-ctl refuses the whole plan, naming
+        it, and the run sends nothing."""
+        from types import SimpleNamespace
+
+        from modules import device
+        from modules.nsot import listref
+        from modules.sdn import authority
+        _pend()
+        monkeypatch.setattr(listref, "resolve", lambda name: SimpleNamespace(csv_path="x"))
+        monkeypatch.setattr(device, "load_saved_devices", lambda path=None: [
+            {"hostname": "edge1", "ip": "192.0.2.11"},
+            {"hostname": "edge2", "ip": "2001:db8::12", "platform": "openflow via lab-ctl"}])
+        monkeypatch.setattr(authority, "_connections", lambda network: [{"name": "lab-ctl"}])
+        p = RR.plan("default")
+        assert p["ok"] is False and p["error"].startswith(
+            "edge2 (Default): Refused: edge2 is managed by its controller, lab-ctl"), p["error"]
+        got = RR.run("default", "anything", actor="op@x", verified="access")
+        assert got["error"].startswith("Refused before anything was sent: edge2 (Default)")
+        assert world["runs"] == []
+
 
 class TestEachDeviceIsARotation:
     def test_the_account_reaches_the_rotation_and_the_save_signs_in_as_the_login(
@@ -179,6 +203,205 @@ class TestTheApply:
         got = RR.run("default", confirmed or fp, actor="op@x", verified=verified)
         assert got["ok"] is False and got["error"].startswith(said)
         assert world["runs"] == [] and C.read_accounts()["default"]["pending"] is not None
+
+
+class TestAStoppedRunResumes:
+    """C3427: each device that takes it is recorded at once, so a run that stopped carries it
+    only to the rest, Drop is refused while a device holds it, and once every device holds it
+    the new password is made current and recorded on History."""
+
+    def test_the_done_device_is_passed_over_and_the_rest_carried(self, world):
+        from modules import credential_changes
+
+        _pend()
+        world["states"]["edge2"] = cr.REVERTED
+        first = RR.run("default", RR.plan("default")["fingerprint"], actor="op@x",
+                       verified="access")
+        assert [(r["device"], r["took"]) for r in first["results"]] == [("edge1", True),
+                                                                        ("edge2", False)]
+        assert C.read_accounts()["default"]["pending"]["taken"] == [["Default", "edge1"]]
+        with pytest.raises(C.ReadAccountRefused, match=r"edge1 \(Default\)"):
+            C.drop_read_pending("default", actor="op@x", verified="access")
+        world["runs"].clear()
+        world["states"].pop("edge2")
+        p = RR.plan("default")
+        assert [d["device"] for d in p["devices"]] == ["edge2"]
+        assert p["already"] == [{"network": "Default", "device": "edge1"}]
+        got = RR.run("default", p["fingerprint"], actor="op@x", verified="access")
+        assert [r["device"] for r in world["runs"]] == ["edge2"] and got["promoted"] is True
+        assert got["already"] == p["already"] and got["recorded"] is True
+        assert C.read_accounts()["default"]["pending"] is None
+        (rec,) = [e for e in credential_changes.entries()["rows"]
+                  if e["action"] == "read_account_promoted"]
+        assert (rec["profile"], rec["actor"]) == ("default", "op@x")
+
+    def test_every_device_done_makes_it_current_sending_nothing(self, world):
+        _pend()
+        for d in ("edge1", "edge2"):
+            C.note_read_pending_taken("default", "Default", d)
+        p = RR.plan("default")
+        assert p["ok"] is True and p["devices"] == [] and len(p["already"]) == 2
+        got = RR.run("default", p["fingerprint"], actor="op@x", verified="access")
+        assert got["promoted"] is True and world["runs"] == []
+
+    def test_a_take_the_store_cannot_record_stops_the_run(self, world, monkeypatch):
+        _pend()
+
+        def broken(*a, **k):
+            raise OSError("disk full")
+        monkeypatch.setattr(C, "note_read_pending_taken", broken)
+        got = RR.run("default", RR.plan("default")["fingerprint"], actor="op@x",
+                     verified="access")
+        assert got["ok"] is False and got["promoted"] is False
+        assert got["error"].startswith("edge1 took the new password, and the store did not "
+                                       "record it (OSError)")
+        assert [r["device"] for r in world["runs"]] == ["edge1"] and got["left"] == ["edge2"]
+
+
+@pytest.fixture
+def client(world):
+    import app as A
+    return A.app.test_client()
+
+
+def _through(client, path, data):
+    """POST *path*, which answers with its job's card at once; wait for the job and return
+    what its job's route draws."""
+    from modules.nsot import capture_job
+
+    r = client.post(path, data=data)
+    html = r.get_data(as_text=True)
+    assert 'data-ra-job="' in html, html[:400]
+    job = html.split('data-ra-job="', 1)[1].split('"', 1)[0]
+    assert capture_job.wait(job, 20), f"{path}'s job {job} did not end in 20 s"
+    return job, client.get(f"/v2/credentials/profiles/read-account/carry/"
+                           f"{'preview/' if path.endswith('/preview') else ''}{job}")
+
+
+BASE = "/v2/credentials/profiles/read-account"
+
+
+class TestTheScreen:
+    """The card's waiting password with Carry it to the devices… and Drop the new password; the
+    preview and the run as jobs in the card's place, each reopened from In progress by its
+    kind; no password in any answer."""
+
+    def test_the_row_offers_carry_and_drop(self, world, client):
+        _pend()
+        html = client.get(BASE).get_data(as_text=True)
+        row = html.split('data-read-account="default"', 1)[1].split("</tr>", 1)[0]
+        assert "new password waiting" in row and 'data-cr-pending="default"' in row
+        assert "every device still holds the current one" in row
+        assert "Carry it to the devices…" in row and "Drop the new password" in row
+        assert RO_NEW not in html and RO_PW not in html
+        # The row's Carry, pressed where it posts (its form's name and the address it names),
+        # starts the preview's job, which plans the two devices holding the account.
+        from modules.nsot import capture_job
+        post = re.search(r'hx-post="([^"]*carry/preview[^"]*)"', row).group(1)
+        name = re.search(r'name="name" value="([^"]*)"', row).group(1)
+        r = client.post(post, data={"name": name})
+        job = r.get_data(as_text=True).split('data-ra-job="', 1)[1].split('"', 1)[0]
+        assert capture_job.wait(job, 20) and capture_job.get(job)["state"] == "done"
+        assert [d["device"] for d in capture_job.get(job)["payload"]["plan"]["devices"]] == [
+            "edge1", "edge2"]
+
+    def test_nothing_waiting_is_refused_at_once_and_starts_no_job(self, world, client):
+        from modules.nsot import capture_job
+        before = set(capture_job._jobs)
+        for url, data in ((f"{BASE}/carry/preview", {"name": "default"}),
+                          (f"{BASE}/carry", {"name": "default", "hash": "x"}),
+                          (f"{BASE}/carry/preview", {})):
+            r = client.post(url, data=data)
+            html = r.get_data(as_text=True)
+            assert r.status_code == 400 and "data-ra-carry-not-offered" in html, url
+            assert ("has no new password waiting" in html) == bool(data), url
+            assert "Nothing was sent" in html and "data-ra-job=" not in html, url
+        assert set(capture_job._jobs) == before
+
+    def test_preview_then_carry_then_current(self, world, client):
+        _pend()
+        job, r = _through(client, f"{BASE}/carry/preview", {"name": "default"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and "Carry default's new password to 2 devices" in html
+        assert "edge1" in html and "edge2" in html and "&lt;redacted&gt;" in html
+        fp = html.split('name="hash" value="', 1)[1].split('"', 1)[0]
+        assert fp == RR.plan("default")["fingerprint"]
+        again = client.get(f"{BASE}/job/{job}").get_data(as_text=True)
+        assert "Carry default's new password to 2 devices" in again
+        r = client.post(f"{BASE}/carry", data={"name": "default", "hash": fp})
+        assert r.status_code == 202
+        from modules.nsot import capture_job
+        run_job = r.get_data(as_text=True).split('data-ra-job="', 1)[1].split('"', 1)[0]
+        assert capture_job.wait(run_job, 20)
+        out = client.get(f"{BASE}/carry/{run_job}").get_data(as_text=True)
+        assert "carried to every device, now in use" in out and "data-ra-carried" in out
+        assert out.count("holds the new password") == 2
+        assert C.read_account_login("default")["password"] == RO_NEW
+        assert RO_NEW not in out and RO_NEW not in again
+        assert "carried to every device" in client.get(f"{BASE}/job/{run_job}").get_data(
+            as_text=True)
+
+    def test_a_moved_fingerprint_is_refused_over_the_preview_again(self, world, client):
+        _pend()
+        _job, r = _through(client, f"{BASE}/carry", {"name": "default",
+                                                      "hash": "0000000000000000"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 409 and "data-ra-carry-refused" in html
+        assert "The plan changed since the preview you confirmed" in html
+        assert world["runs"] == [] and C.read_accounts()["default"]["pending"] is not None
+
+    def test_a_stopped_run_offers_the_rest(self, world, client):
+        _pend()
+        world["states"]["edge1"] = cr.REVERTED
+        _job, r = _through(client, f"{BASE}/carry",
+                           {"name": "default", "hash": RR.plan("default")["fingerprint"]})
+        html = r.get_data(as_text=True)
+        assert "stopped" in html and "data-ra-carry-stopped" in html
+        assert "Carry it to the rest…" in html and "Not reached: edge2" in html
+
+    def test_drop_forgets_it_and_is_refused_once_a_device_holds_it(self, world, client):
+        _pend()
+        C.note_read_pending_taken("default", "Default", "edge1")
+        r = client.post(f"{BASE}/drop", data={"name": "default"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 400 and "data-cr-drop-refused" in html and "edge1" in html
+        assert C.read_accounts()["default"]["pending"] is not None
+        C.promote_read_pending("default", actor="op@x", verified="access")
+        C.set_read_account_pending("default", "ReadOnly-Pass-7777", actor="op@x",
+                                   verified="access")
+        r = client.post(f"{BASE}/drop", data={"name": "default"})
+        assert r.status_code == 200 and "data-cr-dropped" in r.get_data(as_text=True)
+        assert C.read_accounts()["default"]["pending"] is None
+        assert C.read_account_login("default")["password"] == RO_NEW
+
+
+class TestReplaceHoldsItWaiting:
+    """`credential_profiles_page.save_read` on an account a device holds keeps the new password
+    waiting, the current one in use; another account's name is refused, nothing written."""
+
+    def test_waiting_and_another_name_refused(self, world):
+        from modules import credential_profiles_page as P
+
+        got = P.save_read("default", "someone-else", RO_NEW, actor="op@x", verified="access")
+        assert got == {"ok": False, "error": "default's read-only account is mercury-ro: an "
+                                             "account is added, never changed"}
+        assert C.read_accounts()["default"]["pending"] is None
+        got = P.save_read("default", "mercury-ro", RO_NEW, actor="op@x", verified="access")
+        assert got["ok"] is True and got["pending"] is True and got["replaced"] is False
+        assert got["holding"] == ["edge1 (Default)", "edge2 (Default)"]
+        assert C.read_account_login("default")["password"] == RO_PW
+        assert C.read_pending_login("default")["password"] == RO_NEW
+        assert RO_NEW not in json.dumps(got)
+
+    def test_drop_needs_a_verified_person(self, world):
+        from modules import credential_profiles_page as P
+
+        _pend()
+        assert P.drop_read("default", actor="op@x", verified="none") == {
+            "ok": False, "error": "a new password is dropped by a verified person"}
+        assert C.read_accounts()["default"]["pending"] is not None
+        got = P.drop_read("default", actor="op@x", verified="access")
+        assert got["ok"] is True and C.read_accounts()["default"]["pending"] is None
 
 
 class TestTheDeployLoginIsTheInventorys:

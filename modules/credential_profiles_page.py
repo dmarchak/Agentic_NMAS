@@ -333,6 +333,14 @@ def read_view() -> dict:
             read = {"username": a["username"], "set_by": a.get("set_by", ""),
                     "set_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at))
                     if isinstance(at, (int, float)) else ""}
+            pend = a.get("pending")
+            if pend:
+                # C3427: a new password waiting to be carried to the devices holding it.
+                read["pending"] = {
+                    "by": pend.get("by", ""),
+                    "iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(pend["at"]))
+                    if isinstance(pend.get("at"), (int, float)) else "",
+                    "taken": [f"{d} ({n})" for n, d in pend.get("taken") or []]}
         rows.append({"name": p["name"], "deploy_username": p["username"], "read": read,
                      "resolves": cov["by_profile"].get(p["name"], 0)})
     # The card draws the counts and the names; which profile each device took is per row.
@@ -341,63 +349,104 @@ def read_view() -> dict:
 
 
 def replace_refusal(profile: str) -> str:
-    """Why *profile*'s read-only account password may not be replaced now, or ``""`` (C3427,
-    the first part): a device that holds the account keeps the password it was given (its
-    captured form is what later renders send), and no operation carries a new one to it yet, so
-    a replacement would leave the AI's reads of every such device failing to sign in. Refused
-    while the coverage (board R's reader) says a device whose read-only account comes from
-    *profile* holds it, naming them; refused too while the coverage cannot be read, since
-    whether a device holds it cannot then be told (an unreadable read neither passes nor
+    """Why *profile*'s read-only account password may not be replaced now, or ``""``: while the
+    coverage (board R's reader) cannot be read, whether a device holds the account cannot be
+    told, so neither a current password (which would strand a device holding the old one) nor a
+    pending one (which would miss it) can be chosen (an unreadable read neither passes nor
     fails). Nothing is written by asking."""
     from modules.nsot import read_account as RA
 
     got = RA.held()
     if got["value"] is None:
         return (f"whether a device holds {profile}'s read-only account cannot be told (the "
-                f"coverage has not been read: {got['why']}), and a replaced password reaches no "
-                "device that holds it; nothing was saved. Try again once Credentials' Read-only "
-                "account on the devices is drawn")
-    holding = sorted(f"{r['device']} ({r['network']})" for r in got["value"].get("devices") or []
-                     if r.get("profile") == profile and r.get("holds"))
-    if not holding:
-        return ""
-    shown = ", ".join(holding[:8]) + (f" and {len(holding) - 8} more" if len(holding) > 8
-                                      else "")
-    return (f"{len(holding)} device{'s' if len(holding) != 1 else ''} hold{'' if len(holding) != 1 else 's'} "
-            f"{profile}'s read-only account ({shown}, as their saved configs were read "
-            f"{got['at'] or 'at a time not recorded'}), and a replaced password reaches none of "
-            "them: each keeps the password it was given, so the AI's reads of it would fail to "
-            "sign in. Replacing it waits for the rollout that carries a new password to every "
-            "device holding it; nothing was saved")
+                f"coverage has not been read: {got['why']}), and a replaced password must reach "
+                "every device that holds it; nothing was saved. Try again once Credentials' "
+                "Read-only account on the devices is drawn")
+    return ""
+
+
+def holding(profile: str) -> dict:
+    """``{"names", "at"}``: the devices (``"<device> (<network>)"``) the coverage says hold
+    *profile*'s read-only account, and when it read them; ``names`` empty when none does or
+    the coverage cannot be read (`replace_refusal` says that)."""
+    from modules.nsot import read_account as RA
+
+    got = RA.held()
+    rows = (got["value"] or {}).get("devices") or []
+    return {"names": sorted(f"{r['device']} ({r['network']})" for r in rows
+                            if r.get("profile") == profile and r.get("holds")),
+            "at": got.get("at") or ""}
 
 
 def save_read(profile: str, username: str, password: str, *, actor: str,
               verified: str) -> dict:
     """Set *profile*'s read-only account (its name once, its password each time) as the
     verified person, then record it: ``{"ok", "error", "profile", "username", "replaced",
-    "recorded", "record_error"}``. The password is never returned."""
+    "pending", "holding", "recorded", "record_error"}``. Replacing the password of an account
+    some device holds (C3427) holds the new one PENDING (`credentials.set_read_account_pending`)
+    for Carry it to the devices…, the current one still used: *pending* true and *holding* the
+    devices named. The password is never returned."""
     from modules import credential_changes, credentials
 
-    if (credentials.read_accounts().get((profile or "").strip()) or {}).get("password_set"):
-        why = replace_refusal((profile or "").strip())
+    profile = (profile or "").strip()
+    held = credentials.read_accounts().get(profile) or {}
+    names = []
+    if held.get("password_set"):
+        why = replace_refusal(profile)
         if why:
             return {"ok": False, "error": why}
+        names = holding(profile)["names"]
     try:
-        got = credentials.set_read_account(profile, username, password, actor=actor,
-                                           verified=verified)
+        if names:
+            if (username or "").strip() != held["username"]:
+                raise credentials.ReadAccountRefused(
+                    f"{profile}'s read-only account is {held['username']}: an account is added, "
+                    "never changed")
+            got = dict(credentials.set_read_account_pending(profile, password, actor=actor,
+                                                            verified=verified),
+                       replaced=False)
+        else:
+            got = credentials.set_read_account(profile, username, password, actor=actor,
+                                               verified=verified)
     except credentials.ReadAccountRefused as exc:
         return {"ok": False, "error": str(exc)}
     except Exception as exc:                          # noqa: BLE001 (the store's refusal)
         log.exception("credential_profiles_page: %s's read-only account was not saved", profile)
         return {"ok": False, "error": f"the store refused it, nothing was saved: {exc}"}
     rec = credential_changes.record(
-        action="read_account_replaced" if got["replaced"] else "read_account_added",
+        action=("read_account_pending" if names else
+                "read_account_replaced" if got["replaced"] else "read_account_added"),
         profile=got["profile"],
-        fields=(["read-only account password"] if got["replaced"] else
+        fields=(["read-only account password"] if names or got["replaced"] else
                 ["read-only account name", "read-only account password"]),
         actor=actor, verified=verified)
     return {"ok": True, "error": "", "profile": got["profile"], "username": got["username"],
-            "replaced": got["replaced"], "recorded": rec["ok"], "record_error": rec["error"]}
+            "replaced": got["replaced"], "pending": bool(names), "holding": names,
+            "recorded": rec["ok"], "record_error": rec["error"]}
+
+
+def drop_read(profile: str, *, actor: str, verified: str) -> dict:
+    """Drop *profile*'s new read-only password waiting to be carried (C3427), the current one
+    kept, and record it: ``{"ok", "error", "profile", "username", "recorded",
+    "record_error"}``. Refused, nothing dropped, while any device already holds it."""
+    from modules import credential_changes, credentials
+
+    profile = (profile or "").strip()
+    if not actor or verified in ("", "none"):
+        return {"ok": False, "error": "a new password is dropped by a verified person"}
+    try:
+        got = credentials.drop_read_pending(profile, actor=actor, verified=verified)
+    except credentials.ReadAccountRefused as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:                          # noqa: BLE001 (the store's refusal)
+        log.exception("credential_profiles_page: %s's new read-only password was not dropped",
+                      profile)
+        return {"ok": False, "error": f"the store refused it, nothing was dropped: {exc}"}
+    rec = credential_changes.record(action="read_account_dropped", profile=profile,
+                                    fields=["read-only account password"], actor=actor,
+                                    verified=verified)
+    return {"ok": True, "error": "", "profile": profile, "username": got["username"],
+            "recorded": rec["ok"], "record_error": rec["error"]}
 
 
 def delete(name: str, *, actor: str, verified: str) -> dict:

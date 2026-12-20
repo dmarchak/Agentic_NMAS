@@ -6701,3 +6701,33 @@ in a throwaway worktree of a snapshot of the working tree, run 20:4x to 21:0x UT
 
 **The result: 12 mutants with the canary, all killed.** Mutants 5 and 6 survived the first run;
 the test named beside them was added, and both were run again with the canary.
+
+## 2026-12-20: a read-only password waiting, the devices that took it, and Drop (C3427), by hand
+
+Replace its password on an account a device holds keeps the new one waiting
+(`credential_profiles_page.save_read`); each device that takes it is recorded by name
+(`credentials.note_read_pending_taken`), its reads then sign in with it
+(`credentials.resolve_read` with the device's network and name, `reads.read_account_for` from
+the engine), a run passes it over (`read_account_replace.plan`), and dropping the new password
+is refused while any device holds it and needs a verified person (`credentials._end_pending`,
+`credential_profiles_page.drop_read`). tests/test_read_only_account.py,
+tests/test_read_account_replace.py and `TestReplaceWhileADeviceHoldsIt` in
+tests/test_read_account_fleet.py, each mutant alone in a throwaway worktree of a snapshot of the
+working tree, run 21:1x UTC.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the taken key renamed in `read_accounts` | killed | `test_held_sealed_masked_and_the_current_one_still_used` |
+| 1 `resolve_read` ignores a device that took it | killed | `test_its_reads_use_the_new_one_and_no_other_device_s` |
+| 2 `resolve_read` keyed on the network alone | killed | the same |
+| 3 drop allowed while a device holds it | killed | `test_drop_refused_naming_it_and_promote_clears_it` |
+| 4 a take noted and not saved | killed | `test_its_reads_use_the_new_one_and_no_other_device_s` |
+| 5 the reads engine names no network | killed | `test_a_device_that_took_the_new_password_signs_in_with_it` |
+| 6 the run notes no take | killed | `test_the_done_device_is_passed_over_and_the_rest_carried` |
+| 7 the plan carries it again to a device that took it | killed | the same |
+| 8 Replace sets it current while a device holds it | killed | `test_waiting_and_another_name_refused` |
+| 9 Replace takes another account's name | killed | the same |
+| 10 `read_accounts` returns the pending password | killed | `test_held_sealed_masked_and_the_current_one_still_used` |
+| 11 Drop by an unverified person | killed | `test_drop_needs_a_verified_person` |
+
+**The result: 12 mutants with the canary, all killed.**

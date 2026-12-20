@@ -474,11 +474,12 @@ def _reservation_preview(network: str, p: dict) -> dict:
 
 
 def _reservation_apply(network: str, p: dict, confirmed: str, *, actor: str,
-                       reason: str) -> dict:
+                       reason: str, plan: dict = None) -> dict:
     """The reservation's own apply (`dhcp_reservations.apply`): its own hash re-checked, the
-    file tested, written and reloaded, read back (its verify), committed (its record). *p*
-    carries the subnet the approved preview resolved (`_run`); one that does not is resolved
-    again, and refused unless it is found."""
+    file tested, written and reloaded, read back (its verify), committed (its record, which
+    names the plan run and, for a plan the AI proposed, who asked: `plan_trailers`, C3698).
+    *p* carries the subnet the approved preview resolved (`_run`); one that does not is
+    resolved again, and refused unless it is found."""
     from modules import dhcp_reservations as D
 
     why = _owner_refusal(network)
@@ -489,7 +490,8 @@ def _reservation_apply(network: str, p: dict, confirmed: str, *, actor: str,
         if home["state"] != "found":
             return {"ok": False, "outcome": "refused", "words": home["words"], "receipt": {}}
         p = dict(p, subnet=str(home["subnet"]["id"]))
-    got = D.apply(network, _reservation_values(p), confirmed, actor=actor, reason=reason)
+    got = D.apply(network, _reservation_values(p), confirmed, actor=actor, reason=reason,
+                  trailers=plan_trailers(plan))
     receipt = {"outcome": got.get("outcome"), "commit": got.get("commit"),
                "rolled_back": got.get("rolled_back"), "at": got.get("at")}
     if not got.get("ok"):
@@ -609,25 +611,74 @@ def _list_name(network: str) -> str:
     return listref.resolve(network).name
 
 
-def _netbox_status_preview(network: str, p: dict) -> dict:
-    """Set status's own preview (`netbox_ops.status_facts`, the NetBox tab's): the device's
-    NetBox record and its status now. Refused while NetBox writes are off: a plan never turns
-    the master switch on (the tab's confirm may, with its permit box). Writes nothing."""
+def _netbox_preview_facts(network: str, facts_of, tab: str):
+    """A NetBox step's preview facts, read by the NetBox tab's own *facts_of(list_name)*
+    (`netbox_ops`'s status, address and device facts): ``(facts, None)``, or ``(None,
+    refusal)`` while NetBox is not configured, the facts are refused, or NetBox writes are off:
+    a plan never turns the master switch on (the tab's *tab*, whose confirm may). Writes
+    nothing."""
     from modules import netbox_ops
     from modules.netbox_guard import writes_allowed
 
     if not netbox_ops.configured():
-        return {"ok": False, "refused": "NetBox is not configured (Settings › Installation › "
-                                        "Connections)"}
+        return None, {"ok": False, "refused": "NetBox is not configured (Settings › "
+                                              "Installation › Connections)"}
     try:
-        facts = netbox_ops.status_facts(_list_name(network), p["device"], p["status"])
+        facts = facts_of(_list_name(network))
     except netbox_ops.Refused as exc:
-        return {"ok": False, "refused": exc.payload.get("error") or str(exc)}
+        return None, {"ok": False, "refused": exc.payload.get("error") or str(exc)}
     if not writes_allowed():
-        return {"ok": False, "refused": (
+        return None, {"ok": False, "refused": (
             "NetBox writes are off for every network (Writes allowed, on Settings › "
             "Installation › Connections, NetBox connection): a plan never turns them on; turn "
-            "them on there, or use Set status… on the device's NetBox tab, whose confirm may")}
+            f"them on there, or use {tab}, whose confirm may")}
+    return facts, None
+
+
+def _netbox_write_step(network: str, p: dict, confirmed: str, *, actor: str, reason: str,
+                       plan, facts_of, write, doing: str, change: str, unset: str):
+    """A NetBox step's write: its facts read again by *facts_of(list_name)* holding the
+    network's NetBox writer, refused, naming both hashes, if they moved since the plan was
+    approved, then *write* (`netbox_ops`'s, the one home the NetBox tab's confirm shares) as
+    *actor*, its authority the plan's (`plan_authority`) and *change*. ``(facts, got, None)``,
+    or ``(None, None, refusal)`` with nothing written; *unset* begins the refusal of a busy
+    writer."""
+    from modules import netbox_guard as nbg
+    from modules import netbox_ops
+
+    list_name = _list_name(network)
+    try:
+        with nbg.list_writer(list_name, doing, actor):
+            try:
+                facts = facts_of(list_name)
+            except netbox_ops.Refused as exc:
+                return None, None, {"ok": False, "outcome": "moved", "receipt": {}, "words": (
+                    f"{p['device']}'s NetBox record is not the one approved "
+                    f"({exc.payload.get('error') or exc}): nothing was written")}
+            if _digest(facts["plan"]) != confirmed:
+                return None, None, {"ok": False, "outcome": "moved", "receipt": {}, "words": (
+                    f"{p['device']}'s NetBox record moved since the plan was approved "
+                    f"(approved {confirmed}, now {_digest(facts['plan'])}): nothing was "
+                    "written")}
+            authority = (f"{plan_authority(plan, actor)}: {change}"
+                         + (f" ({reason})" if reason else ""))
+            got = write(list_name, facts, actor, authority)
+    except nbg.NetBoxBusy as exc:
+        return None, None, {"ok": False, "outcome": "refused", "receipt": {},
+                            "words": f"{unset}: {exc}; nothing was written"}
+    return facts, got, None
+
+
+def _netbox_status_preview(network: str, p: dict) -> dict:
+    """Set status's own preview (`netbox_ops.status_facts`, the NetBox tab's): the device's
+    NetBox record and its status now. Refused while NetBox writes are off (`_netbox_preview_
+    facts`). Writes nothing."""
+    from modules import netbox_ops
+
+    facts, refused = _netbox_preview_facts(network, lambda ln: netbox_ops.status_facts(
+        ln, p["device"], p["status"]), "Set status… on the device's NetBox tab")
+    if refused:
+        return refused
     rec, was = facts["record"], netbox_ops.STATUSES.get(facts["record"]["status"],
                                                         facts["record"]["status"] or "none")
     to = netbox_ops.STATUSES[p["status"]]
@@ -641,33 +692,20 @@ def _netbox_status_preview(network: str, p: dict) -> dict:
 
 
 def _netbox_status_apply(network: str, p: dict, confirmed: str, *, actor: str,
-                         reason: str) -> dict:
+                         reason: str, plan: dict = None) -> dict:
     """Set status's own write (`netbox_ops.write_status`, the one home the tab's confirm shares),
     on the record previewed (refused if its status moved), holding the network's NetBox writer;
-    verified by reading the record back; recorded in Mercury's modification record."""
-    from modules import netbox_guard as nbg
+    verified by reading the record back; recorded in Mercury's modification record, whose
+    authority names the plan run and, for a plan the AI proposed, who asked (C3698)."""
     from modules import netbox_ops
 
-    list_name = _list_name(network)
-    try:
-        with nbg.list_writer(list_name, f"setting {p['device']}'s NetBox status", actor):
-            try:
-                facts = netbox_ops.status_facts(list_name, p["device"], p["status"])
-            except netbox_ops.Refused as exc:
-                return {"ok": False, "outcome": "moved", "receipt": {}, "words": (
-                    f"{p['device']}'s NetBox record is not the one approved "
-                    f"({exc.payload.get('error') or exc}): nothing was written")}
-            if _digest(facts["plan"]) != confirmed:
-                return {"ok": False, "outcome": "moved", "receipt": {}, "words": (
-                    f"{p['device']}'s NetBox record moved since the plan was approved "
-                    f"(approved {confirmed}, now {_digest(facts['plan'])}): nothing was "
-                    "written")}
-            authority = (f"a plan approved by {actor} by its hash: set {p['device']}'s NetBox "
-                         f"status to {p['status']}" + (f" ({reason})" if reason else ""))
-            got = netbox_ops.write_status(list_name, facts, actor, authority)
-    except nbg.NetBoxBusy as exc:
-        return {"ok": False, "outcome": "refused", "receipt": {},
-                "words": f"not set: {exc}; nothing was written"}
+    facts, got, refused = _netbox_write_step(
+        network, p, confirmed, actor=actor, reason=reason, plan=plan,
+        facts_of=lambda ln: netbox_ops.status_facts(ln, p["device"], p["status"]),
+        write=netbox_ops.write_status, doing=f"setting {p['device']}'s NetBox status",
+        change=f"set {p['device']}'s NetBox status to {p['status']}", unset="not set")
+    if refused:
+        return refused
     receipt = {"netbox_device": facts["record"]["id"], "from": got.get("from"),
                "to": got.get("to"), "read_back": got.get("now")}
     if not got.get("ok"):
@@ -676,6 +714,167 @@ def _netbox_status_apply(network: str, p: dict, confirmed: str, *, actor: str,
     return {"ok": True, "outcome": "done", "receipt": receipt, "words": (
         f"{p['device']}'s NetBox status set to {netbox_ops.STATUSES[p['status']]}, read back "
         "from NetBox; its before in the modification record")}
+
+
+# ── A NetBox record created: a planned device's address, a planned device (C3706) ────────────
+
+def _cidr(value) -> str:
+    """An IPv4 or IPv6 address with its prefix length (192.0.2.10/24, 2001:db8::10/64)."""
+    import ipaddress
+
+    if not isinstance(value, str):
+        return kind_of(value)
+    if "/" not in value:
+        return "an address without its prefix length"
+    try:
+        ipaddress.ip_interface(value)
+    except ValueError:
+        return said(value)
+    return ""
+
+
+def _optional(check):
+    """*check*, with ``""`` (left out) allowed."""
+    def refusal(value) -> str:
+        return "" if value == "" else check(value)
+    return refusal
+
+
+#: A name NetBox holds (a site, a role, a model): one line of printable text, as the NetBox
+#: tab's Plan a device takes it (`netbox_ops.DEVICE_FIELDS`, at most 64 characters).
+_NETBOX_NAME = re.compile(r"[ -~]{1,64}\Z")
+NETBOX_ADDRESS = Param("address", "an IPv4 or IPv6 address with its prefix length "
+                                  "(192.0.2.10/24)", _cidr)
+NETBOX_SITE = Param("site", "the site's name as NetBox holds it, or the network's own name "
+                            "(the import makes that site)", _text(_NETBOX_NAME, "a site name"))
+NETBOX_ROLE = Param("role", "the role's name as NetBox holds it, or Router, Switch or "
+                            "Firewall (the import makes those)", _text(_NETBOX_NAME, "a role"))
+NETBOX_MAKER = Param("manufacturer", "the manufacturer's name (made in NetBox where it holds "
+                                     "none by that name)", _text(_NETBOX_NAME, "a manufacturer"))
+NETBOX_MODEL = Param("model", "the model's name (made in NetBox where it holds none by that "
+                              "name)", _text(_NETBOX_NAME, "a model"))
+NETBOX_PLATFORM = Param("platform", "optional: the platform's name as NetBox holds it",
+                        _optional(_text(_NETBOX_NAME, "a platform")))
+NETBOX_DEVICE_ADDRESS = Param("address", "optional: its management address with its prefix "
+                                         "length (192.0.2.10/24); needs its interface",
+                              _optional(_cidr))
+NETBOX_DEVICE_INTERFACE = Param("interface", "optional, with the address: the interface it is "
+                                             "on, in the platform's shape (GigabitEthernet1)",
+                                _optional(_text(_IFNAME, "an interface name")))
+
+
+def _netbox_made_words(plan: dict) -> str:
+    """What a NetBox write's dry run makes and changes, in words."""
+    made, changed = len(plan.get("creates") or []), len(plan.get("updates") or [])
+    return (f"{made} object{'s' if made != 1 else ''} created, {changed} "
+            f"updated in NetBox, each recorded as Mercury's")
+
+
+def _netbox_address_facts(p: dict):
+    from modules import netbox_ops
+
+    return lambda ln: netbox_ops.address_facts(ln, p["device"], p["address"], p["interface"])
+
+
+def _netbox_address_preview(network: str, p: dict) -> dict:
+    """Plan an address's own preview (`netbox_ops.address_facts`, the NetBox tab's): the
+    planned device's record, the interface, and what the write makes, its own dry run. Writes
+    nothing."""
+    facts, refused = _netbox_preview_facts(network, _netbox_address_facts(p),
+                                           "Plan an address… on the device's NetBox tab")
+    if refused:
+        return refused
+    rec = facts["record"]
+    return {"ok": True, "hash": _digest(facts["plan"]),
+            "drawn": {"title": f"{p['device']} in NetBox: {facts['status']} on "
+                               f"{facts['interface']}",
+                      "change": (f"NetBox device {rec['id']}'s primary IPv{facts['family']} "
+                                 f"address, {facts['status']} on {facts['interface']}: "
+                                 f"{_netbox_made_words(facts['plan'])}"),
+                      "checks": [f"NetBox device {rec['id']} read: named {p['device']}, "
+                                 f"Planned, no primary IPv{facts['family']} address",
+                                 "NetBox writes are on"],
+                      "not_done": ["only NetBox changes: no device is reached and nothing in "
+                                   "git changes"]}}
+
+
+def _netbox_address_apply(network: str, p: dict, confirmed: str, *, actor: str,
+                          reason: str, plan: dict = None) -> dict:
+    """Plan an address's own write (`netbox_ops.write_address`), on the record previewed
+    (refused if it moved), each object it makes tagged and recorded as Mercury's, then the
+    record's primary read back."""
+    from modules import netbox_ops
+
+    facts, got, refused = _netbox_write_step(
+        network, p, confirmed, actor=actor, reason=reason, plan=plan,
+        facts_of=_netbox_address_facts(p), write=netbox_ops.write_address,
+        doing=f"planning {p['device']}'s address in NetBox",
+        change=f"plan {p['address']} on {p['device']} {p['interface']}", unset="not planned")
+    if refused:
+        return refused
+    receipt = {"netbox_device": facts["record"]["id"], "to": facts["status"],
+               "read_back": got.get("now"), "wrote": got.get("wrote") or []}
+    if not got.get("ok"):
+        return {"ok": False, "outcome": "failed", "receipt": receipt,
+                "words": got.get("error") or "the address was not planned"}
+    return {"ok": True, "outcome": "done", "receipt": receipt, "words": (
+        f"{p['device']}'s NetBox record holds {facts['status']} on {facts['interface']} as its "
+        "primary address, read back from NetBox")}
+
+
+def _netbox_device_facts(p: dict):
+    from modules import netbox_ops
+
+    fields = {k: p.get(k, "") for k in netbox_ops.DEVICE_FIELDS}
+    return lambda ln: netbox_ops.device_facts(ln, p["device"], fields)
+
+
+def _netbox_device_preview(network: str, p: dict) -> dict:
+    """Plan a device's own preview (`netbox_ops.device_facts`, the NetBox page's): a Planned
+    record named for the device, what it is made from, and what the write makes, its own dry
+    run. No driver is needed and no device is reached. Writes nothing."""
+    facts, refused = _netbox_preview_facts(network, _netbox_device_facts(p),
+                                           "Plan a device… on the NetBox page")
+    if refused:
+        return refused
+    f, address = facts["fields"], facts["address"]
+    return {"ok": True, "hash": _digest(facts["plan"]),
+            "drawn": {"title": f"{p['device']} in NetBox: a Planned record",
+                      "change": (f"a NetBox device {p['device']}, Planned, at {f['site']}, "
+                                 f"role {f['role']}, {f['manufacturer']} {f['model']}"
+                                 + (f", platform {f['platform']}" if f["platform"] else "")
+                                 + (f", {address['status']} on {address['interface']}"
+                                    if address else "")
+                                 + f": {_netbox_made_words(facts['plan'])}"),
+                      "checks": [f"NetBox holds no device named {p['device']}",
+                                 f"the site, role and platform are NetBox's, or the import's "
+                                 "own", "NetBox writes are on"],
+                      "not_done": ["only NetBox changes: no device is reached, none is "
+                                   "onboarded, and nothing in git changes"]}}
+
+
+def _netbox_device_apply(network: str, p: dict, confirmed: str, *, actor: str,
+                         reason: str, plan: dict = None) -> dict:
+    """Plan a device's own write (`netbox_ops.write_device`), refused if what it would make
+    moved, each object it makes tagged and recorded as Mercury's, then the record read back by
+    its name."""
+    from modules import netbox_ops
+
+    facts, got, refused = _netbox_write_step(
+        network, p, confirmed, actor=actor, reason=reason, plan=plan,
+        facts_of=_netbox_device_facts(p), write=netbox_ops.write_device,
+        doing=f"planning {p['device']} in NetBox", change=f"plan the device {p['device']}",
+        unset="not planned")
+    if refused:
+        return refused
+    receipt = {"netbox_device": facts["record"]["id"], "read_back": got.get("now"),
+               "wrote": got.get("wrote") or [], "in_inventory": got.get("in_inventory")}
+    if not got.get("ok"):
+        return {"ok": False, "outcome": "failed", "receipt": receipt,
+                "words": got.get("error") or "the device was not planned"}
+    return {"ok": True, "outcome": "done", "receipt": receipt, "words": (
+        f"{p['device']} planned in NetBox (device {facts['record']['id']}, Planned), read back "
+        "from NetBox")}
 
 
 #: Add device by ZTP, its words a plan says (C3078's tier 3, the operator, 2026-11-14).
@@ -924,7 +1123,7 @@ def _catalog_apply(key: str):
     (its ``session``, in the plan's hash): read again when the step runs, and refused, naming
     both sessions, when it moved."""
     def apply(network: str, p: dict, confirmed: str, *, actor: str, reason: str,
-              actor_verified: str = "", person: bool = False) -> dict:
+              actor_verified: str = "", person: bool = False, plan: dict = None) -> dict:
         from modules.fixit import plan as FP
         from modules.heal import resubscribe as R
 
@@ -961,7 +1160,7 @@ def _catalog_apply(key: str):
                       person=person, confirmed={u["sub"]: u["hash"] for u in now["units"]},
                       program=program, previewed=",".join(subs), reason=reason, readd=readd,
                       collector=collector, previewed_close=close, close_only=close_only,
-                      fixit=FP.run_link_of(network, p))
+                      fixit=FP.run_link_of(network, p), plan_step=plan)
         ok = rec.get("state") == "done"
         words = R.OUTCOME_WORDS.get(rec.get("outcome") or "", "") or str(rec.get("why") or "")
         return {"ok": ok, "outcome": rec.get("outcome") or "", "words": words or (
@@ -975,7 +1174,7 @@ def _catalog_kinds() -> tuple:
 
     return tuple(StepKind(k, op.words, _catalog_params(k), _catalog_preview(k),
                           _catalog_apply(k), op.confirm_endpoint, announces=("privileged",),
-                          as_person=True,
+                          as_person=True, names_plan=True,
                           optional=("session",) if any(p.name == "session"
                                                        for p in _catalog_params(k)) else ())
                  for k, op in CATALOG.items())
@@ -1225,21 +1424,6 @@ def _reads_as_secret(value) -> bool:
     return False
 
 
-def _authority_refusal(network: str, device: str) -> str:
-    """The Intent tab's own authority check (`sdn.authority`): a device only its SDN controller
-    configures is never changed here, naming its controller; an unreadable inventory refuses."""
-    from modules.device import load_saved_devices
-    from modules.nsot import listref
-    from modules.sdn import authority
-    try:
-        rows = load_saved_devices(listref.resolve(network).csv_path)
-    except Exception as exc:                          # noqa: BLE001 (refused, said)
-        return (f"{network}'s inventory could not be read ({type(exc).__name__}), so who "
-                f"configures {device} is not known")
-    managed = authority.refusal(network, [device], rows)
-    return managed["error"] if managed else ""
-
-
 def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> dict:
     """The intent change's own preview: the patch held to the schema and to what is committed,
     the patched document through the editor's preview (its whole check, and the render against
@@ -1251,6 +1435,7 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
 
     from modules.nsot import bulk_intent as B
     from modules.nsot import hostvars, intent_edit
+    from modules.sdn import authority
 
     device = p["device"]
     changes, why = changes_of(p["changes"])
@@ -1266,7 +1451,7 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
             "the intent patch names a path the intent schema does not model: "
             + ", ".join(".".join(path) for path in bad))}
     for refusal in (_incident_scope(network, p, "an intent change"),
-                    _authority_refusal(network, device)):
+                    authority.device_refusal(network, device)):
         if refusal:
             return {"ok": False, "refused": refusal}
     opened = intent_edit.open_doc(network, device)
@@ -1650,7 +1835,8 @@ _KINDS_LOCK = threading.RLock()
 STEP_KINDS = _StepKinds({k.key: k for k in (
     StepKind("dhcp-reservation", "Add a DHCP reservation (Kea, the network's own)",
              (MAC, ADDRESS, HOSTNAME, SUBNET), _reservation_preview, _reservation_apply,
-             "dhcp_v2.reservation_confirm", announces=("dhcp",), optional=("subnet",)),
+             "dhcp_v2.reservation_confirm", announces=("dhcp",), optional=("subnet",),
+             names_plan=True),
     StepKind("intent-description", "Set an interface's description in a device's intent",
              (DEVICE, INTERFACE, DESCRIPTION), _description_preview, _description_apply,
              "intent_v2.commit", announces=("intent", "remote"), candidate=True,
@@ -1681,7 +1867,21 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
     StepKind("netbox-status", "Set a device's NetBox status (its NetBox record's status alone; "
                               "NetBox writes must be on)",
              (DEVICE, NETBOX_STATUS), _netbox_status_preview, _netbox_status_apply,
-             "netbox_v2.confirm", announces=("netbox",)),
+             "netbox_v2.confirm", announces=("netbox",), names_plan=True),
+    # C3706: a NetBox record created, as the NetBox tab's Plan an address… and the NetBox page's
+    # Plan a device… create it, each through its own preview and write.
+    StepKind("netbox-address", "Plan a device's management address in NetBox (its Planned "
+                               "record's interface, address and primary; NetBox writes must "
+                               "be on)",
+             (DEVICE, NETBOX_ADDRESS, INTERFACE), _netbox_address_preview,
+             _netbox_address_apply, "netbox_v2.confirm", announces=("netbox",),
+             names_plan=True),
+    StepKind("netbox-device", "Plan a device in NetBox (a Planned record, with its address "
+                              "when one is given; NetBox writes must be on)",
+             (DEVICE, NETBOX_SITE, NETBOX_ROLE, NETBOX_MAKER, NETBOX_MODEL, NETBOX_PLATFORM,
+              NETBOX_DEVICE_ADDRESS, NETBOX_DEVICE_INTERFACE), _netbox_device_preview,
+             _netbox_device_apply, "netbox_v2.confirm", announces=("netbox",),
+             optional=("platform", "address", "interface"), names_plan=True),
 ) + _catalog_kinds()})
 
 
@@ -1792,10 +1992,11 @@ INCIDENT_FIX = "incident-fix"
 #: operation is an incident's fix, never a change's.
 CHANGE = "change"
 CHANGE_ADMITTED = ("intent-edit", "intent-deploy", "intent-description", "dhcp-reservation",
-                   "ztp-create", "netbox-status")
+                   "ztp-create", "netbox-status", "netbox-address", "netbox-device")
 CHANGE_STEPS = Param("steps", f"1 to {MOST_STEPS} steps, in order, each exactly {{operation, "
                               "params}: one of intent-edit, intent-deploy, intent-description, "
-                              "dhcp-reservation, ztp-create or netbox-status, its params held to its step "
+                              "dhcp-reservation, ztp-create, netbox-status, netbox-address or "
+                              "netbox-device, its params held to its step "
                               "kind's schema", _change_steps_refusal)
 
 
@@ -2118,6 +2319,18 @@ def plan_trailers(plan) -> list:
         if asked.get("call"):
             out.append(f"AI-Call: {asked['call']}")
     return [" ".join(line.split()) for line in out]         # one line each, whatever a name holds
+
+
+def plan_authority(plan, actor: str) -> str:
+    """A step's authority in words, for a record that keeps words rather than fields (NetBox's
+    modification record): the plan run, approved by *actor* by its hash, and for a plan the AI
+    proposed who asked for it (`by_words`); "a plan approved by <actor> by its hash" for none."""
+    if not plan:
+        return f"a plan approved by {actor} by its hash"
+    asked = plan.get("proposed") or {}
+    who = (by_words({"actor": actor, "proposed": asked}) if asked.get("source") == "ai"
+           else f"approved by {actor}")
+    return f"plan run {plan.get('run') or '?'} ({who}), approved by its hash"
 
 
 def proposed_of(trailer: str) -> dict:

@@ -425,6 +425,7 @@ NOT_AN_OPERATION = {
         "link, records the choice"),
     ("_seed.html", "Open the Intent tab"): "opens the device's Intent tab to read what was committed, a read",
     ("_retire.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",
+    ("_onboard_run.html", "btn"): "Close: puts back the tab the kept card replaced, recording nothing",
     ("_retire.html", "Back to Devices"): "opens the Devices list, a read",
     ("retired.html", "Its history (the same timeline, filtered to )"): "opens the History page filtered to the device, a read",
     ("_settings_mode.html", "Cancel"): "puts back the network's mode banner, saving nothing",

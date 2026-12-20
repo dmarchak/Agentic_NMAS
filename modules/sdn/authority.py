@@ -152,6 +152,12 @@ NOT_DIRECT = {
                                                          "each passed by the rollout's confirm",
     "credential_profiles_v2.read_account_probe_confirm": "signs in as the read-only account "
                                                          "and reads; configures nothing",
+    # C3427: the request names no device (they are the devices holding the account), so its
+    # plan refuses a controller-managed one itself (`device_refusal`) before anything is sent.
+    "credential_profiles_v2.read_account_carry_confirm": "names no device: it rotates the "
+                                                         "devices holding the account, and its "
+                                                         "plan refuses a controller-managed one "
+                                                         "before anything is sent",
     "dhcp_v2.exclusion_confirm": "changes Kea, not a device",
     "dhcp_v2.lease_confirm": "changes Kea, not a device",
     "dhcp_v2.reservation_confirm": "changes Kea, not a device",
@@ -298,6 +304,26 @@ def refusal(network: str, names: list, devices: list) -> dict:
             return {"ok": False, "outcome": "controller_managed", "error": auth["words"],
                     "device": dev.get("hostname"), "controller": auth["controller"]}
     return None
+
+
+def device_refusal(network: str, device: str) -> str:
+    """Why *device* of *network* is not configured directly, or "": a device only its SDN
+    controller configures is refused, naming its controller, and an unreadable inventory
+    refuses too. For a path whose devices are not named by its request (the Intent tab's, the
+    read-only account's carry), which `check_request` cannot see. A network with no controller
+    connection has nothing that could manage a device but Mercury, so, as `check_request`, its
+    inventory is not read."""
+    from modules.device import load_saved_devices
+    from modules.nsot import listref
+    if not _connections(network):
+        return ""
+    try:
+        rows = load_saved_devices(listref.resolve(network).csv_path)
+    except Exception as exc:                          # noqa: BLE001 (refused, said)
+        return (f"{network}'s inventory could not be read ({type(exc).__name__}), so who "
+                f"configures {device} is not known")
+    managed = refusal(network, [device], rows)
+    return managed["error"] if managed else ""
 
 
 def check_request(request) -> dict:

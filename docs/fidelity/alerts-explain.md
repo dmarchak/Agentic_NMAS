@@ -258,7 +258,13 @@ moved into two macros in the template; what they draw is unchanged.
   none. It is compared by the template and tests/test_explain_named_devices.py's
   `test_mercury_s_citation_is_kept_recorded_and_drawn_as_mercury_s` (the card through the real
   route: the line, its chip, its link, and the hypothesis's own citations without Mercury's), and
-  reached by tests/v2_context.py's `_alert_evidence`.
+  reached by tests/v2_context.py's `_alert_evidence`. **In the shot since 2026-12-20 (C2122):**
+  the walk's `mercury` step explains r3's card again with an answer naming r3 and citing only
+  the observer's pieces (`observer:jobs`, `observer:exporter`, none of them r3's), and waits
+  for the line's `.mercury-cite[data-device="r3"]`; shot at 1440, 1280 and 390
+  (`alerts-explain-mercury-page-*`), the line drawn as "cited by Mercury r3, named in
+  hypothesis 1: the pack's alert" under the hypothesis's own two citations, as described above.
+  Templates unchanged; the verdict below stands.
 - **Verdict:** a **deviation**, the one new region: the board (version 143) draws only the
   model's citations. Its line is in docs/STANDING_APPROVAL_LOG.md ("P1 Alerts: a citation
   Mercury added, drawn as Mercury's"). No other region's verdict changed.

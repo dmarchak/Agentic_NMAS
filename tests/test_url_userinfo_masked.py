@@ -248,6 +248,11 @@ ENTRY_POINTS = {
     "modules/nsot/console_ztp.py:_masked_program": lambda: repr(__import__(
         "modules.nsot.console_ztp", fromlist=["x"])._masked_program(
             {"wake": [["idle", PLANTED]], "steps": {"one": [["priv_exec", PLANTED]]}})),
+    # C3427: a read-only password's carry plan, as its preview job keeps and draws it (each
+    # device's program and the plan's refusal).
+    "modules/nsot/read_account_replace.py:_masked": lambda: repr(__import__(
+        "modules.nsot.read_account_replace", fromlist=["x"])._masked(
+            {"devices": [{"program": [PLANTED]}], "error": PLANTED})),
 }
 
 #: Functions whose names say mask, redact or scrub but never take free text, each with why.

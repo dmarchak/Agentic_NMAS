@@ -130,6 +130,12 @@ GATES = {
     "credential_profiles_v2.read_account_rollout_go_on": _g(C, "Continue the rollout after "
         "the pause its plan chose (board R's 00): every wave left, by itself, from the paused "
         "run's own record, each device's program checked again before it is sent"),
+    "credential_profiles_v2.read_account_carry_confirm": _g(C, "carries a read-only "
+        "account's new password to every device holding it (C3427): the plan made again and "
+        "refused unless its fingerprint is the one confirmed, then each device's credential "
+        "rotation in order (held, the line sent, a fresh login as the account, reverted on a "
+        "failed one, recorded and saved), stopping at the first that does not take it; once "
+        "every device holds it, it is made current"),
     "credential_profiles_v2.rotate_due_confirm": _g(C,"rotates every due device's login credential (C724, Rotate due devices now), one at a time through the device page's rotation, bound to the previewed list's hash"),
     "v2.profile_apply_confirm": _g(C, "deploys the monitoring profile's confirmed programs to the chosen devices, one after another (P.9 d2)"),
     "v2.pair_apply_confirm": _g(C, "deploys both ends of a link as one change (C1908, C1909; board F7-Q): each device's confirmed program through the batch apply, the second end sent only when the first deployed, the link verified once both applied, and both rolled back if either end or the link fails"),
@@ -497,6 +503,15 @@ GATES = {
                                                           "its lines: reads each ticked device's "
                                                           "committed intent; writes nothing and "
                                                           "sends nothing"),
+    "credential_profiles_v2.read_account_carry_preview": _g(N, "starts Carry it to the "
+                                                            "devices…'s preview as a job (each "
+                                                            "device's rotation planned from its "
+                                                            "own line); sends nothing and "
+                                                            "writes nothing"),
+    "credential_profiles_v2.read_account_drop": _g(K, "drops a read-only account's new "
+                                                   "password before it is carried (C3427), the "
+                                                   "current one kept; refused while a device "
+                                                   "holds it; recorded"),
     "credential_profiles_v2.read_account_rollout_plan": _g(N, "starts the rollout's preview as "
                                                            "a job (the deploy's own plan of each "
                                                            "device); sends nothing and writes "

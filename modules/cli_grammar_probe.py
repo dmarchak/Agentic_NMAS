@@ -624,7 +624,7 @@ def _params(p: dict, dev: dict, values: dict) -> tuple:
 
     if p["who"]["account"] != "read_only":
         return stored_connection_params(dev), values, True
-    account = reads.read_account_for(dev)
+    account = reads.read_account_for(dev, p["network"])
     if not account.get("ok") or account["username"] != p["who"]["username"]:
         raise RuntimeError("the read-only account changed since the plan")
     password = account.pop("password")

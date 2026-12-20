@@ -586,7 +586,7 @@ def _ztp_fragment(list_name: str) -> str:
 # ---------------------------------------------------------------------------- the apply
 
 def apply(list_name: str, values, confirmed_hash: str, *, actor: str, reason: str, kea=None,
-          run_test=None, main_text=None, record=None) -> dict:
+          run_test=None, main_text=None, record=None, trailers=()) -> dict:
     """``{ok, error, outcome, read_back, rolled_back, commit, plan}``. Holds the subnet file's
     lock from its read to its read-back; plans again and refuses unless the hash matches."""
     from modules.nsot import ztp
@@ -686,7 +686,10 @@ def apply(list_name: str, values, confirmed_hash: str, *, actor: str, reason: st
                             "nothing else changed")
         out["outcome"] = {"add": "added", "edit": "changed", "remove": "removed"}[p["op"]]
         out["at"] = "record"
-        rec = recorded(record or record_commit, list_name, p, actor=actor, reason=reason)
+        # A plan's step (C3698): its commit names the run and who asked (`plan_trailers`).
+        rec = recorded(record or record_commit, list_name,
+                       dict(p, trailers=list(trailers)) if trailers else p, actor=actor,
+                       reason=reason)
         out["commit"] = rec.get("commit", "")
         if not rec.get("ok"):
             out["error"] = (f"written to Kea and read back; the record failed: {rec.get('error')}")
@@ -737,7 +740,8 @@ def record_repo(list_name: str) -> str:
     return os.path.join(get_list_data_dir(record_home(list_name)[0]), "config_repo")
 
 
-def commit_in_owner(list_name: str, rel: str, text_for, message: str, *, actor: str) -> dict:
+def commit_in_owner(list_name: str, rel: str, text_for, message: str, *, actor: str,
+                    trailers=()) -> dict:
     """THE commit of a record of a change to *list_name*'s Kea, from the DHCP page or from
     ZTP's writer (C1181, C1243): *rel* written with ``text_for(owner)`` in the Kea owner's
     repository (:func:`record_home`) and committed there as *actor* with `Source: dhcp`, a
@@ -759,8 +763,8 @@ def commit_in_owner(list_name: str, rel: str, text_for, message: str, *, actor: 
         path = os.path.join(repo, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         write_atomic(path, text_for(owner))
-        got = R._commit_paths(owner, [rel], message, [f"Actor: {actor}", *extra],  # noqa: SLF001
-                              "dhcp")
+        got = R._commit_paths(owner, [rel], message,                       # noqa: SLF001
+                              [f"Actor: {actor}", *extra, *trailers], "dhcp")
     return dict(got, owner=owner)
 
 
@@ -776,7 +780,7 @@ def record_commit(list_name: str, p: dict, *, actor: str, reason: str) -> dict:
         lambda owner: ("# Kea reservations Mercury holds in its subnet files (C529); written on "
                        "each change.\n" + yaml.safe_dump({"reservations": held_by_mercury(owner)},
                                                           sort_keys=False)),
-        f"{subject}\n\n{reason.strip()}", actor=actor)
+        f"{subject}\n\n{reason.strip()}", actor=actor, trailers=p.get("trailers") or ())
 
 
 def held_by_mercury(list_name: str) -> list:

@@ -8,6 +8,23 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c3427-walk-carry
+
+- **Asked (2026-12-20 ~21:2x UTC):** C3427 is built (once its commit is deployed): replacing a
+  read-only account's password while a device holds it keeps the new one waiting, and
+  **Carry it to the devices…** carries it to each device as a rotation. Its walk on a real
+  device needs two things only you do: typing the new password (a secret) and confirming the
+  carry as a verified person. Nothing waits on it but closing C3427.
+- **Steps (Credentials › Profiles, Read-only account card), outside 02:30 to 03:30 Denver:**
+  1. On the profile whose read-only account r2 and s1 hold (On the devices says which),
+     **Replace its password…**, type a new one, save: the row says "new password waiting".
+  2. **Carry it to the devices…**: read the preview (each device's masked line, never s3's
+     if it holds it; if s3 is listed, stop and tell me), then **Carry it to N devices**.
+  3. Read the result: each device "holds the new password", the row's badge gone.
+  4. Under On the devices, **Probe the read-only account…** on r2 and confirm: it signs in
+     with the new password (PASS).
+- **Then:** I read each device's History and the coverage, and close C3427.
+
 ### claude-md-0330-resume
 
 - **Asked (2026-12-20 ~20:3x UTC):** your message of 2026-12-20 (a daily message at 03:30 Denver
@@ -266,6 +283,15 @@ and the next session unblocks the item and moves the entry to Answered.
   **Later the same day (21:1x UTC):** #2715 and #2716 failed on Docker Hub's token service (401,
   then 429) refusing the hosted runner; the base images now pull from mirror.gcr.io (the same
   digests, no login), a fix outside ci.yml. Caching (a) still answers a slow or failing mirror.
+
+### c1917-netbox-who-may-reach
+
+- **Asked (2026-12-20 22:2x UTC, 15:2x Denver):** C1917. NetBox's port 8000 is still open to
+  the whole LAN: its host step was never applied (DOCKER-USER empty, no after.rules block, read
+  today). The step admits one IPv4 address, the laptop's, which is a DHCP lease (28 h left), so
+  a renumbered lease locks you out of NetBox's own pages. **Options:** (a) reserve the laptop's
+  address in DHCP, then the agent applies the step; (b) admit the laptop's subnet instead;
+  (c) apply now on the lease. **Recommendation:** (a). BLOCKED; Mercury reaches NetBox either way.
 
 ## Answered
 

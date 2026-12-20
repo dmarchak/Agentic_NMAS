@@ -20,6 +20,7 @@ from tests.test_persist_screen import lab as creds_lab  # noqa: F401 (the fixtur
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 from tests import test_reload_v2 as RL
 from tests.test_reload_v2 import run_lab  # noqa: F401
+from tests.test_device_v2 import lab as page_lab  # noqa: F401 (the fixture: r3 in Lab)
 
 
 def _restarted(monkeypatch):
@@ -359,3 +360,110 @@ class TestARotation:
             raise OSError("the record cannot be read")
         monkeypatch.setattr(cr, "rotation_records", unread)
         assert _card(rotated, href) == "", "the page as usual"
+
+
+class TestAnOnboarding:
+    """C3177's last: an onboarding Verify's row opens the result its pending page drew, from
+    the onboarding record, on the device's own page once the device has one; on test_device_v2's
+    page_lab (r3 in Lab's inventory), the run recorded by the real recorder."""
+
+    @staticmethod
+    def _verified(world, ip, ok=True, upto=None):
+        from modules.nsot import onboard
+        from tests.test_onboard_run_results import _steps
+        steps = _steps(len(onboard.PHASE_TWO_STEPS) if ok else upto)
+        rec = onboard.record_run(world["repo"], "verify", "Lab", "r3", "alex@example.com", {
+            "ok": ok, "steps": steps, "mgmt_ip": ip, "promoted": ok,
+            "reason": "" if ok else "the credential rotation was refused",
+            "golden": {"commit": "abc1234def5678" if ok else ""},
+            "verify": {"state": "answered", "credential_source": "one-time"}})
+        assert rec["ok"], rec
+        return rec["row"]
+
+    def _row(self, world):
+        from tests.test_device_v2 import _get as get
+        return rows(get(world, "/v2/device/r3/history")[1], "onboarding")
+
+    @pytest.mark.parametrize("ip", ["192.0.2.13", "2001:db8::13"])
+    def test_its_verify_s_row_opens_the_result_its_pending_page_drew(self, page_lab, ip):  # noqa: F811
+        from modules.nsot import onboard
+        row = self._verified(page_lab, ip)
+        kept = onboard.read_runs(page_lab["repo"])
+        (drawn,) = self._row(page_lab)
+        href = card_href(drawn)
+        assert href and f"result={onboard.run_id(row)}" in href
+        card = _card(page_lab, href)
+        assert "Onboarding of r3" in card and 'class="op-card op-ok"' in card
+        assert f"r3 is onboarded: reached at {ip}" in card
+        assert "promote: done" in card, "the steps it ran, in order"
+        assert "abc1234def56" in card and "This card is its onboarding record." in card
+        assert "Abandon" not in card and "Verify" not in re.sub(r"<[^>]+>", "", card).split(
+            "What happened")[0], "nothing offered: it was for then"
+        assert onboard.read_runs(page_lab["repo"]) == kept, "opening a card writes nothing"
+
+    def test_one_that_stopped_is_never_green_and_names_where(self, page_lab):  # noqa: F811
+        from modules.nsot import onboard
+        row = self._verified(page_lab, "192.0.2.13", ok=False, upto=2)
+        kept = onboard.read_runs(page_lab["repo"])
+        card = _card(page_lab, card_href(self._row(page_lab)[0]))
+        assert onboard.read_runs(page_lab["repo"]) == kept, "opening the card writes nothing"
+        assert 'class="op-card op-warn"' in card and "Stopped at rotate" in card
+        stopped = next(s["step"] for s in row["steps"] if not s["ok"])
+        drawn = re.search(r"Stopped at (\w+)", card).group(1)
+        assert drawn == stopped and row["reason"] in card, (
+            "the card names where the recorded run stopped, and why, as the record holds it")
+        assert "persist: did not run" in card
+
+    def test_an_abandon_s_and_an_adopt_s_rows_and_another_device_s_run_open_none(
+            self, page_lab):  # noqa: F811
+        from modules.nsot import onboard
+        others = [onboard.record_run(page_lab["repo"], kind, "Lab", "r3", "alex@example.com",
+                                     {"ok": True, "steps": [], "released": "r3"})["row"]
+                  for kind in ("abandon", "adopt")]
+        assert all(card_href(r) is None for r in self._row(page_lab))
+        assert all(onboard.find_run(page_lab["repo"], "r3", onboard.run_id(r)) is None
+                   for r in others), "only a Verify has a card to open"
+        row = self._verified(page_lab, "192.0.2.13")
+        assert onboard.find_run(page_lab["repo"], "r3", onboard.run_id(row)) == row
+        assert onboard.find_run(page_lab["repo"], "s9", onboard.run_id(row)) is None
+        assert onboard.find_run(page_lab["repo"], "r3", "onboard-" + "0" * 16) is None
+
+    def test_an_unreadable_record_draws_the_page_as_usual(self, page_lab, monkeypatch):  # noqa: F811
+        from modules.nsot import onboard
+        href = card_href(self._row(page_lab)[0]) if self._row(page_lab) else None
+        assert href is None
+        self._verified(page_lab, "192.0.2.13")
+        href = card_href(self._row(page_lab)[0])
+        monkeypatch.setattr(onboard, "read_runs", lambda repo: {
+            "state": "unreadable", "rows": [], "error": "planted"})
+        assert _card(page_lab, href) == ""
+        with pytest.raises(OSError, match="planted"):
+            onboard.find_run(page_lab["repo"], "r3", href.split("result=")[1].split("&")[0])
+
+    def test_its_row_s_record_names_each_step_in_words(self, page_lab):  # noqa: F811
+        """C4599: the row's Steps and Remaining drew each step's recorded dict."""
+        from modules.nsot import onboard
+        row = self._verified(page_lab, "192.0.2.13", ok=False, upto=2)
+        kept = onboard.read_runs(page_lab["repo"])
+        text = re.sub(r"<[^>]+>", " ", self._row(page_lab)[0])
+        assert onboard.read_runs(page_lab["repo"]) == kept, "drawing the row writes nothing"
+        assert "{'step'" not in text and "{&#39;step" not in self._row(page_lab)[0]
+        assert "verify ok; capture ok; rotate FAILED; remove rw did not run" in text
+        drawn = re.search(r"verify ok;[^.]*?did not run", text).group(0).split("; ")
+        assert [d.rsplit(" ", 3 if d.endswith("did not run") else 1)[0].replace(" ", "_")
+                for d in drawn] == [s["step"] for s in row["steps"]][:len(drawn)], (
+            "every recorded step is named, in words, in the record's order")
+
+    def test_a_device_not_in_the_inventory_has_no_card_to_open(self, page_lab):  # noqa: F811
+        """A device still pending (or abandoned) has no page of its own to draw the card on:
+        its Verify's row opens none, read through the reader both History pages call."""
+        from modules import history_sources as HS
+        from modules.nsot import onboard
+        from modules.nsot.listref import resolve
+        self._verified(page_lab, "192.0.2.13")
+        onboard.record_run(page_lab["repo"], "verify", "Lab", "edge9", "alex@example.com",
+                           {"ok": False, "steps": [], "reason": "did not answer"})
+        got = HS.timeline(resolve("Lab"), kinds=["onboarding"])
+        cards = {tuple(e["devices"]): e.get("card") for e in got["events"]
+                 if e["kind"] == "onboarding"}
+        assert cards[("r3",)] and cards[("edge9",)] is None, cards

@@ -1236,9 +1236,10 @@ def _epoch_of(at: str):
 
 
 def kept_card(ref, host: str, run_id: str):
-    """``(card, as_job)`` of *host*'s ended deploy, restore, reload or rotation *run_id*, drawn
-    from its RECORD by its own job's card (C3177: History's Open the card, at any age and after any
-    restart), or None when neither record holds it. ``kept`` on the card: what it offered to do
+    """``(card, as_job)`` of *host*'s ended deploy, restore, reload, rotation or onboarding
+    Verify *run_id*, drawn from its RECORD by its own job's card (C3177: History's Open the card,
+    at any age and after any restart; a Verify's by the result its pending page drew), or None
+    when no record holds it. ``kept`` on the card: what it offered to do
     next was for then, so it is not offered again (Needs attention offers what still stands)."""
     from modules.nsot import receipts, reload_op
 
@@ -1259,6 +1260,32 @@ def kept_card(ref, host: str, run_id: str):
         c = _rotation_card(ref, host, run)
         row = run["persist"] or run["rotate"]
         who = run["rotate"].get("actor")
+    elif run_id.startswith("onboard-"):
+        from modules.nsot import onboard
+        from modules.preview_confirm import onboard_run_result
+
+        row = onboard.find_run(ref.repo_dir, host, run_id)
+        if row is None:
+            return None
+        # Its Verify's result as the pending page drew it, from the same row (C3177).
+        r = onboard_run_result(row)
+        t = (r.get("targets") or [{}])[0]
+        sent, checks = t.get("sent") or {}, t.get("checks") or {}
+        c = {"op": "onboard_run", "host": host, "list": ref.name, "state": "result",
+             "level": {"success": "ok", "partial": "warn"}.get(r.get("level"), "danger"),
+             "chip": next((x.get("words") for x in r["happened"]["targets"]), "").capitalize()
+             or ("Onboarded" if row.get("ok") else "Not onboarded"),
+             "summary": r["happened"]["summary"], "did_not": [{"text": d.get("text", ""), "lines": d.get("lines") or []}
+                         for d in r["did_not"]["items"]],
+             "sent_title": (r.get("titles") or {}).get("sent") or "What it did",
+             "steps": sent.get("lines") or [], "none": sent.get("none") or "",
+             "statements": checks.get("statements") or [],
+             # Who and when, drawn in the viewer's zone and by display name (C3290, E2a).
+             "at": row.get("at", ""), "by": row.get("actor", ""),
+             "record": (f"Saved config commit {row['golden_commit'][:12]} records its first "
+                        "capture. " if row.get("golden_commit") else "")
+             + "This card is its onboarding record."}
+        who = row.get("actor")
     else:
         row = receipts.find(ref.name, host, run_id)
         if not receipts.has_card(row):

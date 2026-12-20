@@ -142,7 +142,9 @@ Open a line for the full record underneath. It shows:
   A deploy's, a restore's and a re-apply's row has it as well, its result card drawn from the
   receipt, and so has a reload's and a **Verify again**'s, drawn from the reload's record. A
   credential rotation's has it too: the rotation and its persistence are two rows of one run, and
-  both open the one card, which says how the run ended. Such
+  both open the one card, which says how the run ended. An onboarding **Verify**'s row has it
+  once its device is in the inventory: the result its pending page drew, from the onboarding
+  record, on the device's own page (an Abandon's device has left, and has none). Such
   a card offers nothing to do next: what still stands is on Needs attention. A deploy whose
   receipt names no saved config for the lines it sent is drawn amber, never green. A run that
   sent something also has **After it** in its record: the problems that opened on the device or

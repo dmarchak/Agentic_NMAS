@@ -1381,6 +1381,39 @@ class TestReadAccountProbeCards(_Cards):
         return html
 
 
+class TestReadAccountCarryCards(_Cards):
+    """test_read_account_replace's world (two devices holding the read-only account, a new
+    password waiting; each device's rotation and its intent stand-ins, nothing sent)."""
+    from tests import test_read_account_replace as _rr
+    world, client = hosted(_rr.world), hosted(_rr.client)
+
+    CASES = {
+        "carry": ("_read_account_op.html", "{% if p.devices %}Carry it to {{ p.devices | "
+                  "length }} device{{ '' if p.devices | length == 1 else 's' }}{% else %}Make "
+                  "it current{% endif %}", r"Carry it to 2 devices",
+                  "data: a device's line cannot be read"),
+    }
+
+    def _preview(self, request):
+        client = request.getfixturevalue("client")
+        self._rr._pend()
+        _job, r = self._rr._through(client, f"{self._rr.BASE}/carry/preview",
+                                    {"name": "default"})
+        return _text(r)
+
+    def drawn_carry(self, request):
+        return self._preview(request)
+
+    def blocked_carry(self, request, monkeypatch):
+        world = request.getfixturevalue("world")
+        world["plans"]["edge2"] = {"ok": False, "error": "no 'username mercury-ro' line in the "
+                                                        "capture"}
+        html = self._preview(request)
+        assert "edge2 (Default): no 'username mercury-ro' line" in html_mod.unescape(html), (
+            "floor: the refused plan is drawn")
+        return html
+
+
 # ── NetBox's Import, Remove and Stop tracking, on test_netbox_v2's networks ─
 
 class TestNetBoxCards(_Cards):
@@ -3269,9 +3302,10 @@ class TestThePopulation:
         Plan <device>, C2527, the same day); 115 until a committed policy's Put back… and
         Withdraw…, C1913, 2026-12-20; 117 until SDN › Apps' Add <N hosts> to NetBox and Update
         its cable, C2973, the same day; 119 until a fix's How it runs' Share with every
-        network, C3849, the same day)."""
+        network, C3849, the same day; 120 until the read-only account's Carry it to <N>
+        devices, C3427, the same day)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 120, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 121, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

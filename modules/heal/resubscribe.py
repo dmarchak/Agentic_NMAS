@@ -1034,7 +1034,8 @@ class _Run:
 def apply(network: str, device: str, subs, *, actor: str, actor_verified: str, person: bool,
           confirmed: dict, program: str = "", previewed: str = "", reason: str = "",
           readd: bool = False, collector: bool = False, previewed_close: str = "",
-          close_only: bool = False, run_id: str = "", sources=None, fixit=None) -> dict:
+          close_only: bool = False, run_id: str = "", sources=None, fixit=None,
+          plan_step: dict = None) -> dict:
     """Run the confirmed re-subscribe (or, with *readd*, the one-step Re-add the receiver; with
     *collector*, the re-subscribe with the collector step, C3078; with *close_only*, the
     collector step alone, `CLOSE_KEY`, nothing sent to the device) on *device*, holding it, as
@@ -1072,6 +1073,12 @@ def apply(network: str, device: str, subs, *, actor: str, actor_verified: str, p
     link = fixit_field(fixit)
     if link:
         rec[FIXIT_FIELD] = link
+    if plan_step:
+        # A plan's step (C3698, `plan_engine.plan_step`): the run it was a step of, and for a
+        # plan the AI proposed who asked for it, which History draws beside the approver.
+        rec["plan"] = dict(plan_step)
+        if (plan_step.get("proposed") or {}).get("source") == "ai":
+            rec["proposed"] = dict(plan_step["proposed"])
     run = _Run(network, rec, src, src.values())
     # The run's own steps, live: inside its job this list is what its card and the In
     # progress list read while it runs (`op_progress.attach`), and what its record keeps.

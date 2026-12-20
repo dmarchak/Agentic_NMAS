@@ -201,6 +201,33 @@ class TestThePlanStep:
         assert got["ok"] and got["receipt"]["read_back"] == "offline", got
         assert rec["fake"].patches == [("dcim/devices", rec["r9"]["id"], {"status": "offline"})]
 
+    @pytest.mark.parametrize("proposed, said", [
+        ({"source": "ai", "for": "person:b@example.com", "call": "c1"},
+         "plan run run-7 (the AI, requested by person:b@example.com · approved by "
+         "person:a@example.com), approved by its hash"),
+        (None, "plan run run-7 (approved by person:a@example.com), approved by its hash")])
+    def test_its_record_names_the_plan_and_who_asked_for_it(self, networks, rec, proposed,
+                                                             said):
+        """C3698: the modification record keeps words, not fields, so its authority says the
+        plan run and, for a plan the AI proposed, who asked; the actor stays the approver."""
+        from modules import netbox_guard
+        from modules import plan_engine as E
+        kind = E.STEP_KINDS["netbox-status"]
+        assert kind.names_plan
+        rec["switch"]["on"] = True
+        p = {"device": "r9", "status": "offline"}
+        pv = kind.preview("Branch", p)
+        plan = E.plan_step(dict({"id": "run-7", "title": "Drain r9"},
+                                **({"proposed": proposed} if proposed else {})), 1)
+        got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="drain",
+                         plan=plan)
+        assert got["ok"], got
+        data, why = netbox_guard.read_modified()
+        assert why is None
+        (entry,) = [e for slug in data.values() for rows in slug.values() for e in rows]
+        assert entry["actor"] == "person:a@example.com"
+        assert entry["authority"] == f"{said}: set r9's NetBox status to offline (drain)"
+
     def test_a_plan_never_turns_writes_on(self, networks, rec):
         from modules import plan_engine as E
         got = E.STEP_KINDS["netbox-status"].preview("Branch", {"device": "r9",
@@ -219,12 +246,23 @@ class TestThePlanStep:
         assert "moved since the plan was approved" in got["words"]
         assert _wrote_nothing(rec["fake"])
 
-    def test_the_tab_and_the_plan_share_one_write(self):
+    def test_the_tab_and_the_plan_share_one_write(self, networks, rec, monkeypatch):
+        """The plan's step writes through `netbox_ops.write_status`, the tab's own write: run,
+        not read from its source (the step's apply now hands it to the NetBox steps' one
+        writer, `plan_engine._netbox_write_step`)."""
         import inspect
 
         from modules import netbox_ops, plan_engine
-        assert "netbox_ops.write_status(" in inspect.getsource(plan_engine._netbox_status_apply)
         assert "write_status(" in inspect.getsource(netbox_ops.set_status)
+        real, called = netbox_ops.write_status, []
+        monkeypatch.setattr(netbox_ops, "write_status", lambda *a: called.append(a[2])
+                            or real(*a))
+        kind = plan_engine.STEP_KINDS["netbox-status"]
+        rec["switch"]["on"] = True
+        p = {"device": "r9", "status": "offline"}
+        got = kind.apply("Branch", p, kind.preview("Branch", p)["hash"],
+                         actor="person:a@example.com", reason="drain")
+        assert got["ok"] and called == ["person:a@example.com"], got
 
 
 class TestStatusesWithAMeaning:

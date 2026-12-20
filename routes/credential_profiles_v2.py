@@ -202,7 +202,9 @@ def read_account_save():
         return _read_region(400, state="form", name=name, refused=got["error"],
                             username=held.get("username") or request.form.get("username", ""),
                             replace=bool(held))
-    return _read_region(**dict(got, state="saved", actor=actor))
+    # The answer's own ok and error are said by the state drawn, never carried beside it.
+    return _read_region(**{k: v for k, v in got.items() if k not in ("ok", "error")},
+                        state="saved", actor=actor)
 
 
 # ------------------------------------------- the read-only account on the devices (board R)
@@ -545,6 +547,11 @@ def read_account_job(job):
         return read_account_rollout_run(job)
     if kind == "read-only account probe":
         return read_account_probe_job(job)
+    from modules.nsot import read_account_replace as RR
+    if kind == RR.PREVIEW_KIND:
+        return read_account_carry_previewed(job)
+    if kind == RR.RUN_KIND:
+        return read_account_carried(job)
     return _op(op={"state": "roll_unknown", "job": job, "roll": {"network": ""}})
 
 
@@ -707,6 +714,119 @@ def read_account_probe_job(job):
                        "the probe did not finish"})
     return _op(op={"state": "probe_done", "network": network, "device": device,
                    "r": run["rec"], "record": run["record"]})
+
+
+# ------------------------------- a read-only account's new password, carried (C3427)
+# Replace its password… on an account some device holds keeps the new one waiting
+# (`credentials.set_read_account_pending`); Carry it to the devices… previews each device's
+# rotation and carries it, one confirm, as a job (modules/nsot/read_account_replace.py).
+
+@bp.route("/read-account/carry/preview", methods=["POST"])
+def read_account_carry_preview():
+    """Carry it to the devices…: the preview of every device holding the account, each one's
+    rotation planned from its own line, as a job (it reads each device); its card drawn at once
+    and redrawn with the preview when it ends. Sends nothing; writes nothing."""
+    from modules import identity
+    from modules.nsot import read_account_replace as RR
+
+    profile = (request.form.get("name") or "").strip()
+    refused = _nothing_waiting(profile)
+    if refused:
+        return refused
+    job = RR.preview_start(profile, identity.request_actor())
+    return _op(op={"state": "carry_previewing", "job": job, "profile": profile})
+
+
+def _nothing_waiting(profile: str):
+    """The preview's refusal, drawn at once with no job started, when *profile* has no new
+    read-only password waiting (none named, or none held); else None."""
+    from modules import credentials
+
+    if (credentials.read_accounts().get(profile) or {}).get("pending"):
+        return None
+    return _op(400, op={"state": "carry_preview", "p": {
+        "profile": profile or "no profile", "username": "", "devices": [], "already": [],
+        "fingerprint": "", "error": (f"{profile}'s read-only account has no new password "
+                                     "waiting" if profile else "no profile was named")}})
+
+
+@bp.route("/read-account/carry/preview/<job>", methods=["GET"])
+def read_account_carry_previewed(job):
+    """The preview for its job: still reading, the preview with its fingerprint to confirm, its
+    refusal, or why there is none. Re-read when the job announces `fleet_change`."""
+    from modules.nsot import capture_job
+
+    got = capture_job.get(job)
+    if got is None:
+        return _op(op={"state": "carry_unknown", "job": job})
+    out = got.get("payload") or {}
+    if got["state"] == "running":
+        return _op(op={"state": "carry_previewing", "job": job, "profile": out.get("profile")})
+    _opened(job)
+    if got["state"] == "failed" or "plan" not in out:
+        return _op(op={"state": "carry_unknown", "job": job,
+                       "error": got.get("error") or "the preview did not finish"})
+    p = out["plan"]
+    return _op(200 if p["ok"] else 400, op={"state": "carry_preview", "p": p})
+
+
+@bp.route("/read-account/carry", methods=["POST"])
+def read_account_carry_confirm():
+    """Confirm the preview's fingerprint as a verified person: one job makes the plan again,
+    refuses unless its fingerprint is the one confirmed, then rotates each device in order,
+    stopping at the first that does not take it, and makes the new password current once every
+    device holds it. Answers at once with the run's card."""
+    from modules import identity
+    from modules.nsot import read_account_replace as RR
+
+    actor = identity.request_actor()
+    profile = (request.form.get("name") or "").strip()
+    refused = _nothing_waiting(profile)
+    if refused:
+        return refused
+    job = RR.run_start(profile, (request.form.get("hash") or "").strip(), actor,
+                       identity.actor_verification(actor))
+    return _op(202, op={"state": "carrying", "job": job, "profile": profile})
+
+
+@bp.route("/read-account/carry/<job>", methods=["GET"])
+def read_account_carried(job):
+    """The run's card for its job: running, each device's outcome and whether the new password
+    is now current, refused over the preview made again, or why there is none (each device's
+    rotation is on its History either way)."""
+    from modules.nsot import capture_job
+
+    got = capture_job.get(job)
+    if got is None:
+        return _op(op={"state": "carry_unknown", "job": job})
+    out = got.get("payload") or {}
+    if got["state"] == "running":
+        return _op(op={"state": "carrying", "job": job, "profile": out.get("profile")})
+    _opened(job)
+    if got["state"] == "failed" or "result" not in out:
+        return _op(op={"state": "carry_unknown", "job": job,
+                       "error": got.get("error") or "the run did not finish"})
+    if "plan" in out:
+        return _op(409, op={"state": "carry_preview", "p": out["plan"],
+                            "refused": out["result"]["error"]})
+    return _op(op={"state": "carried", "r": out["result"]})
+
+
+@bp.route("/read-account/drop", methods=["POST"])
+def read_account_drop():
+    """Drop the new password: the one waiting is forgotten and the current one kept, as the
+    verified person, recorded; refused, nothing dropped, while any device already holds it."""
+    from modules import credential_profiles_page as P
+    from modules import identity
+
+    actor = identity.request_actor()
+    got = P.drop_read((request.form.get("name") or "").strip(), actor=actor,
+                      verified=identity.actor_verification(actor))
+    if not got["ok"]:
+        return _read_region(400, state="drop_refused", name=request.form.get("name", ""),
+                            error=got["error"])
+    return _read_region(**{k: v for k, v in got.items() if k not in ("ok", "error")},
+                        state="dropped", actor=actor)
 
 
 # ---------------------------------------------------------------- scheduled rotation (C724)

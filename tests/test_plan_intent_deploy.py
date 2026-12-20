@@ -108,6 +108,28 @@ def approve(params, h=None, **over):
 # ── The intent change: any field intent models, held to its schema ──────────────────────────
 
 class TestTheIntentChange:
+    def test_a_controller_managed_device_s_intent_is_refused_naming_its_controller(
+            self, scoped, monkeypatch):
+        """The plan's intent change goes through `sdn.authority.device_refusal`, the one check
+        for a path whose request names no device: r2 recorded as an OpenFlow switch of lab-ctl
+        is refused, naming it, and the same network's r2 recorded as it is passes."""
+        from modules import device
+        from modules.sdn import authority
+        real = device.load_saved_devices
+
+        def openflow(path=None):
+            return [dict(r, platform="openflow via lab-ctl") if r.get("hostname") == "r2"
+                    else r for r in real(path)]
+        monkeypatch.setattr(device, "load_saved_devices", openflow)
+        monkeypatch.setattr(authority, "_connections", lambda network: [{"name": "lab-ctl"}])
+        got = E._intent_edit_preview("Lab", {"device": "r2", "changes": [RENAME]})
+        assert got["ok"] is False and got["refused"].startswith(
+            "Refused: r2 is managed by its controller, lab-ctl; Mercury does not configure it "
+            "directly"), got
+        monkeypatch.setattr(device, "load_saved_devices", real)
+        again = E._intent_edit_preview("Lab", {"device": "r2", "changes": [RENAME]})
+        assert again["ok"], again
+
     def test_its_preview_is_the_masked_intent_diff_and_writes_nothing(self, scoped):
         before = _head(scoped)
         got = E.preview("Lab", E.INCIDENT_FIX, fix(edit(RENAME)))

@@ -1092,6 +1092,27 @@ def read_pending_login(profile: str) -> dict:
             "error": f"{profile!r}'s read-only account has no new password waiting"}
 
 
+def note_read_pending_taken(profile: str, network: str, device: str) -> dict:
+    """Record that *device* of *network* took *profile*'s pending read-only password (its
+    rotation ended with the device holding it): the AI's reads of that device then sign in with
+    the new one (`resolve_read`), a run carrying it again passes it over, and dropping the new
+    password is refused while any device holds it. Names only; raises `ReadAccountRefused` when
+    none is pending."""
+    profile = (profile or "").strip()
+    with _lock:
+        data = _load()
+        p = ((data.get(READ_ACCOUNTS) or {}).get(profile) or {}).get("pending")
+        if not p:
+            raise ReadAccountRefused(f"{profile!r}'s read-only account has no new password "
+                                     "waiting")
+        taken = [list(t) for t in p.get("taken") or []]
+        if [network, device] not in taken:
+            taken.append([network, device])
+            p["taken"] = taken
+            _save(data)
+    return {"ok": True, "taken": len(taken)}
+
+
 def _end_pending(profile: str, *, promote: bool, actor: str, verified: str, now: float) -> dict:
     with _lock:
         data = _load()
@@ -1100,6 +1121,13 @@ def _end_pending(profile: str, *, promote: bool, actor: str, verified: str, now:
         if not p:
             raise ReadAccountRefused(f"{profile!r}'s read-only account has no new password "
                                      "waiting")
+        if not promote and p.get("taken"):
+            names = [f"{d} ({n})" for n, d in p["taken"]]
+            raise ReadAccountRefused(
+                f"{len(names)} device{'s' if len(names) != 1 else ''} already hold{'' if len(names) != 1 else 's'} "
+                f"the new password ({', '.join(names[:8])}{' and more' if len(names) > 8 else ''}): "
+                "dropping it would leave them with a password Mercury no longer holds; carry it "
+                "to the rest instead. Nothing was dropped")
         if promote:
             e.update(password=p["password"], set_at=now, set_by=actor,
                      set_verified=verified or "")
@@ -1127,8 +1155,9 @@ def drop_read_pending(profile: str, *, actor: str, verified: str = "") -> dict:
 
 def read_accounts() -> dict:
     """``{profile: {"username", "password_set", "set_at", "set_by", "set_verified",
-    "pending"}}``, never a value: *pending* is None, or ``{"at", "by"}`` of a new password
-    waiting for its rollout (C3427)."""
+    "pending"}}``, never a value: *pending* is None, or ``{"at", "by", "taken"}`` of a new
+    password waiting for its rollout (C3427), *taken* the ``[network, device]`` pairs that
+    already hold it."""
     out = {}
     for profile, e in sorted((_load().get(READ_ACCOUNTS) or {}).items()):
         p = e.get("pending") or {}
@@ -1136,7 +1165,8 @@ def read_accounts() -> dict:
                         "password_set": bool(e.get("password")),
                         "set_at": e.get("set_at"), "set_by": e.get("set_by", ""),
                         "set_verified": e.get("set_verified", ""),
-                        "pending": ({"at": p.get("at"), "by": p.get("by", "")}
+                        "pending": ({"at": p.get("at"), "by": p.get("by", ""),
+                                     "taken": [list(t) for t in p.get("taken") or []]}
                                     if p.get("password") else None)}
     return out
 
@@ -1163,19 +1193,25 @@ def read_chain(role: str = "", site: str = "", platform: str = "") -> list:
     return out + [DEFAULT_PROFILE]
 
 
-def resolve_read(role: str = "", site: str = "", platform: str = "") -> dict:
+def resolve_read(role: str = "", site: str = "", platform: str = "", *, network: str = "",
+                 device: str = "") -> dict:
     """The read-only account for a device of *platform*, *role* (Mercury's kind) and *site*:
     ``{"ok", "username", "password", "source", "error"}`` with the password in plaintext, for
     the one session that signs in with it. Not ok, naming every profile it looked under, when
-    none carries one; never the deploy account."""
+    none carries one; never the deploy account. *network* and *device*, when the caller knows
+    them: a device that already took its profile's pending password (C3427,
+    `note_read_pending_taken`) gets that one, since it no longer holds the current one."""
     data = _load()
     store = data.get(READ_ACCOUNTS) or {}
     chain = read_chain(role, site, platform)
     for name in chain:
         e = store.get(name) or {}
         if e.get("username") and e.get("password") and name in data["profiles"]:
+            p = e.get("pending") or {}
+            took = bool(device) and [network, device] in [list(t) for t in p.get("taken") or []]
             return {"ok": True, "username": e["username"],
-                    "password": decrypt_value(e["password"]),
+                    "password": decrypt_value(p["password"] if took and p.get("password")
+                                              else e["password"]),
                     "source": f"read-account:profile:{name}", "error": ""}
     return {"ok": False, "username": "", "password": "", "source": "",
             "error": (f"no read-only account: none of the profiles it is looked for under "

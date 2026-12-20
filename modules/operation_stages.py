@@ -265,6 +265,14 @@ STAGES = {
     # Credentials › Profiles' Rotate due devices now (C724): the due list previewed and bound by
     # its hash; each device then runs the device page's rotation (its own plan's fingerprint,
     # verify, revert and record), and the run is recorded.
+    # C3427: a read-only account's new password carried to every device holding it, each by
+    # the device page's rotation (its own plan's fingerprint, verify, revert and record),
+    # bound to the preview's fingerprint over all of them.
+    "credential_profiles_v2.read_account_carry_confirm": Stages(
+        "credential_profiles_v2.read_account_carry_preview", "hash",
+        "modules.nsot.credential_rotation.verify_new_credential",
+        "modules.nsot.credential_rotation.revert_commands",
+        "modules.nsot.credential_rotation.record_outcome"),
     "credential_profiles_v2.rotate_due_confirm": Stages(
         "credential_profiles_v2.rotate_due_preview", "hash",
         "modules.nsot.credential_rotation.verify_new_credential",
@@ -645,6 +653,7 @@ HISTORY = {
     "v2.save_confirm": ("rotation", "golden"),
     "device_v2.rotate_confirm": ("rotation", "golden", "intent"),
     "credential_profiles_v2.rotate_due_confirm": ("rotation", "golden", "intent"),
+    "credential_profiles_v2.read_account_carry_confirm": ("rotation", "golden"),
     "onboard_v2.verify": ("onboarding", "golden"),
     "adopt_v2.confirm": ("onboarding", "golden"),
     "device_v2.reload_confirm": ("reloads", "restart_windows", "restarts"),
@@ -786,6 +795,7 @@ HISTORY = {
                                    "nothing is kept",
     "credential_profiles_v2.policy_save": ("credential_profiles",),
     "credential_profiles_v2.read_account_save": ("credential_profiles",),
+    "credential_profiles_v2.read_account_drop": ("credential_profiles",),
     "v2.credentials_intact": ("breakglass",),
     "v2.credentials_check": ("breakglass",),
     "v2.credentials_drill": ("breakglass",),

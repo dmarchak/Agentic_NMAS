@@ -2262,6 +2262,25 @@ def record_run(repo: str, kind: str, list_name: str, hostname: str, actor: str,
         return {"ok": False, "row": row, "error": str(exc)}
 
 
+def run_id(row: dict) -> str:
+    """The name of one recorded run, which records none: its row's digest
+    (`reload_op.record_id`), the same for every reader (C3177: History's Open the card)."""
+    from modules.nsot.reload_op import record_id
+
+    return record_id(row, "onboard")
+
+
+def find_run(repo: str, host: str, ident: str):
+    """*host*'s recorded Verify named *ident* (`run_id`), or None. OSError when the record
+    cannot be read. Only a Verify has a card of its own to open (C3177): an Abandon's device
+    has left, and an adopt's result is not drawn by Verify's."""
+    got = read_runs(repo)
+    if got["state"] == "unreadable":
+        raise OSError(got.get("error") or "the onboarding runs could not be read")
+    return next((r for r in got["rows"] if r.get("device") == host
+                 and r.get("kind") == "verify" and run_id(r) == ident), None)
+
+
 def run_heading(row: dict) -> dict:
     """When, what and by whom, from a RECORDED run: ``{"at", "kind", "by"}``.
     The person recorded at the time, read back, never one from a request."""

@@ -156,7 +156,7 @@ class TestThePendingPassword:
         assert got == {"ok": True, "profile": "default", "username": "mercury-ro"}
         assert RO_PW2 not in _raw(store) and RO_PW2 not in caplog.text
         info = C.read_accounts()["default"]
-        assert info["pending"] == {"at": 1_800_000_000.0, "by": "op@x"}
+        assert info["pending"] == {"at": 1_800_000_000.0, "by": "op@x", "taken": []}
         assert RO_PW2 not in json.dumps(info)
         assert C.read_account_login("default")["password"] == RO_PW
         assert C.resolve_read()["password"] == RO_PW
@@ -221,6 +221,45 @@ class TestThePendingPassword:
         assert str(exc.value) == ("default's read-only account already has a new password "
                                   "waiting, held by op@x: finish its rollout or drop it first")
         assert _raw(store) == before
+
+
+class TestADeviceThatTookIt:
+    """C3427: a device that took the pending password is recorded by name; its reads sign in
+    with the new one (it no longer holds the current one), every other device's with the
+    current one; dropping is refused while any device holds it, nothing dropped."""
+
+    def _taken(self):
+        _profiles("default")
+        _set()
+        _pend()
+        assert C.note_read_pending_taken("default", "Lab", "edge1") == {"ok": True, "taken": 1}
+        assert C.note_read_pending_taken("default", "Lab", "edge1")["taken"] == 1, "once"
+
+    def test_its_reads_use_the_new_one_and_no_other_device_s(self, store):
+        self._taken()
+        assert C.read_accounts()["default"]["pending"]["taken"] == [["Lab", "edge1"]]
+        assert C.resolve_read(network="Lab", device="edge1")["password"] == RO_PW2
+        for net, dev in (("Lab", "edge2"), ("Other", "edge1"), ("", "")):
+            assert C.resolve_read(network=net, device=dev)["password"] == RO_PW
+        assert C.resolve_read()["password"] == RO_PW
+        assert RO_PW2 not in json.dumps(C.read_accounts())
+
+    def test_drop_refused_naming_it_and_promote_clears_it(self, store):
+        self._taken()
+        before = _raw(store)
+        with pytest.raises(C.ReadAccountRefused) as exc:
+            C.drop_read_pending("default", actor="op@x", verified="access")
+        assert str(exc.value).startswith("1 device already holds the new password (edge1 (Lab))")
+        assert _raw(store) == before
+        C.promote_read_pending("default", actor="op@x", verified="access")
+        assert C.resolve_read(network="Lab", device="edge1")["password"] == RO_PW2
+        assert C.resolve_read(network="Lab", device="edge2")["password"] == RO_PW2
+
+    def test_none_pending_is_refused(self, store):
+        _profiles("default")
+        _set()
+        with pytest.raises(C.ReadAccountRefused, match="no new password waiting"):
+            C.note_read_pending_taken("default", "Lab", "edge1")
 
 
 class TestResolution:
@@ -300,6 +339,19 @@ def _read_only_choice(monkeypatch):
     default the AI's reads sign in as Mercury's account, tests/test_ai_engineer_reads.py), in
     the test's own body."""
     monkeypatch.setattr("modules.nsot.reads.ai_reads_as", lambda: "read_only")
+
+
+def test_a_device_that_took_the_new_password_signs_in_with_it(lab, monkeypatch):
+    """C3427: while a new password is carried, a device that already took it is read with it,
+    every other device still with the current one; the engine names its network to ask."""
+    _read_only_choice(monkeypatch)
+    _routers_read_account()
+    C.set_read_account_pending("role:router", RO_PW2, actor="op@x", verified="access")
+    C.note_read_pending_taken("role:router", "Lab", "r6")
+    s = Session()
+    rec = _read(["r1", "r6"], "ai_analysis", s)
+    assert {x["host"]: x["password"] for x in s.signed} == {"r1": RO_PW, "r6": RO_PW2}
+    assert RO_PW2 not in json.dumps(rec) and RO_PW not in json.dumps(rec)
 
 
 def test_an_ai_read_signs_in_as_the_read_only_account_ipv4_and_ipv6(lab, monkeypatch):

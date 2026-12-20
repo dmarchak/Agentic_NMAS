@@ -1,0 +1,23 @@
+{%- from "v2/_macros.html" import icon, badge, how, stamp -%}
+{#- An onboarding Verify's result, kept (C3177: History's Open the card on its row): the card
+    in place of the tab, drawn from the onboarding record by the result its pending page drew
+    then (`preview_confirm.onboard_run_result`, `device_actions.kept_card`), so the device's own
+    page opens it once the device has left the pending page. Nothing is offered: what it asked
+    to do next was for then. Close puts back the tab it replaced. -#}
+{%- set back_url = url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) -%}
+{%- macro close_button(words) -%}
+<button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
+{%- endmacro -%}
+<section class="op-card op-{{ c.level }}" id="device-op" data-op-result aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Onboarding of {{ c.host }} {{ badge(c.chip, c.level) }}</h2>
+    <div class="op-hd-actions">{{ how('onboard', 'phase-two-verify') }}{{ close_button('Close') }}</div></div>
+  <div class="op-part"><h3>What happened</h3><div>
+    <p><strong>{{ c.summary }}</strong></p>
+    {%- if c.did_not %}<ul class="small">{% for d in c.did_not %}<li>{{ d.text }}{% if d.lines %}<ul class="mono">{% for l in d.lines %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>{% endif %}</div></div>
+  <div class="op-part"><h3>{{ c.sent_title }}</h3><div>
+    {%- if c.steps %}<ul class="small mono">{% for l in c.steps %}<li>{{ l }}</li>{% endfor %}</ul>{% else %}<p>{{ c.none }}</p>{% endif %}
+    {%- for s in c.statements %}<p class="small">{{ s }}</p>{% endfor %}</div></div>
+  <div class="op-part"><h3>Recorded</h3><div><p>Recorded {{ stamp(c.at) }} by {{ (c.by or 'nobody recorded') | people }} in the onboarding run record. {{ c.record }}</p></div></div>
+  <div class="op-ft"><p class="op-note">Kept in History (the onboarding record); this card goes when you close it or leave the page.</p>
+    <a href="{{ url_for('device_v2.device', name=c.host, tab='history') }}">Open in History</a></div>
+</section>

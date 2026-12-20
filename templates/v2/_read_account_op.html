@@ -6,7 +6,8 @@
     confirm, a stop at the first failure). The run, while it runs, on THE stepper
     (`deploy_job.waves_card`, C4232), each device's steps kept one level down once it ended.
     routes/credential_profiles_v2.py over
-    modules/nsot/read_account.py. *op* is the card's state; *may* the approval's statement,
+    modules/nsot/read_account.py; C3427's Carry it to the devices… (carry_*, carried) over
+    modules/nsot/read_account_replace.py. *op* is the card's state; *may* the approval's statement,
     *may_send* the deploy's. -#}
 {%- macro program(lines) -%}
 <pre class="code ra-prog">{% for l in lines %}{{ l.line }}{% if l.effect %}
@@ -352,6 +353,75 @@
     {%- else %}<p>This server has no record of that job: it finished more than 30 minutes ago, or the server restarted. Its record, if it ran, is on History (Read-only account probes).</p>{% endif %}
     <p><a class="btn btn-small" data-op="read-account-probe" href="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=op.network, device=op.device) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_probe_preview', network=op.network, device=op.device) }}" hx-target="#ra-op" hx-swap="outerHTML">Probe it again…</a>{{ how('read-account-probe', compact=True, op='the probe') }}</p>
   </div></div>
+</section>
+{%- elif op.state == 'carry_previewing' %}
+<section class="op-card" aria-labelledby="ra-cpg-h" hx-get="{{ url_for('credential_profiles_v2.read_account_carry_previewed', job=op.job) }}" hx-trigger="nmas:fleet_change from:body" hx-target="#ra-op" hx-swap="outerHTML" data-ra-job="{{ op.job }}">
+  <div class="op-hd"><h2 id="ra-cpg-h">Previewing {{ op.profile or 'the' }}{{ "'s" if op.profile }} new read-only password on its devices</h2></div>
+  <div class="op-part"><h3>The preview</h3><div><p class="op-wait">Reading each device that holds the account and planning its rotation from its own line. Nothing is sent. The card redraws when it ends, and In progress keeps it if you leave.</p></div></div>
+</section>
+{%- elif op.state == 'carry_preview' %}
+{%- set p = op.p %}
+<section class="op-card{{ ' op-danger' if p.error or op.refused }}" aria-labelledby="ra-cp-h" data-ra-carry-preview>
+  <div class="op-hd"><h2 id="ra-cp-h">Carry {{ p.profile }}'s new password to {{ p.devices | length }} device{{ '' if p.devices | length == 1 else 's' }}</h2><div class="op-hd-actions">{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}</div></div>
+  <div class="op-part"><h3>What</h3><div>
+    <p data-ra-carry-summary>{{ badge(p.devices | length ~ ' to rotate', 'info' if p.devices else 'muted') }} {{ badge(p.already | length ~ ' already hold it', 'ok' if p.already else 'muted') }}</p>
+    {%- if op.refused %}<div class="notice notice-danger" role="alert" data-ra-carry-refused>{{ icon('warn', 16) }}<p><strong>Not sent:</strong> {{ op.refused }}</p></div>{% endif %}
+    {%- if p.error %}<div class="notice notice-danger" role="alert" data-ra-carry-not-offered>{{ icon('warn', 16) }}<p><strong>Not offered:</strong> {{ p.error }}. Nothing was sent.</p></div>
+    {%- else %}
+    <p class="small">Each device in this order: held, the account's line sent over its deploy login's session, a fresh login as <span class="mono">{{ p.username }}</span> with the new password, the line put back if that login fails, then recorded and saved. The first device that does not take it stops the run: the devices done keep the new password, the rest the current one, and it stays waiting. Once every device holds it, it becomes the password Mercury uses.</p>
+    {%- endif %}
+  </div></div>
+  {%- if p.devices %}
+  <div class="op-part"><h3>Order</h3><div>
+    {%- for d in p.devices %}
+    <details class="fc-group" data-keep="ra-carry-{{ d.network }}-{{ d.device }}"><summary class="small" title="rotation fingerprint {{ d.fingerprint }} · its hash recorded under {{ d.ref }}">{% if loop.first %}<strong>First, alone</strong> · {% endif %}<span class="mono">{{ d.device }}</span> ({{ d.network }}) · its program, masked · {{ d.program | length }} line{{ '' if d.program | length == 1 else 's' }}</summary><pre class="code ra-prog">{{ d.program | join('\n') }}</pre></details>
+    {%- endfor %}
+  </div></div>
+  {%- endif %}
+  {%- if p.already %}
+  <div class="op-part"><h3>Already hold it</h3><div><p class="small" data-ra-carry-already>{% for d in p.already %}{{ d.device }} ({{ d.network }}){{ ', ' if not loop.last }}{% endfor %}: carried by an earlier run; nothing is sent to {{ 'it' if p.already | length == 1 else 'them' }}.</p></div></div>
+  {%- endif %}
+  <form method="post" action="{{ url_for('credential_profiles_v2.read_account_carry_confirm') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_carry_confirm') }}" hx-target="#ra-op" hx-swap="outerHTML">
+  <input type="hidden" name="name" value="{{ p.profile }}"><input type="hidden" name="hash" value="{{ p.fingerprint }}">
+  <div class="op-part"><h3>Confirm</h3><div>
+    {%- if p.error %}
+    <p><button type="submit" class="btn btn-small" data-op="credentials" formaction="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-target="#ra-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview it again</span><span class="op-busy">Starting the preview…</span></button>{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}
+    {%- elif may_send.may %}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{% if p.devices %}Carry it to {{ p.devices | length }} device{{ '' if p.devices | length == 1 else 's' }}{% else %}Make it current{% endif %}</span><span class="op-busy">Carrying…</span></button>{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}
+    {%- else %}<p class="muted small">{{ may_send.statement }} Nothing can be sent from here.</p><p>{% endif %}
+      <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
+    {%- if not p.error %}<p class="small muted">Confirms fingerprint <span class="mono">{{ p.fingerprint }}</span>: if a device's line, the devices holding the account or the new password moved, nothing is sent and it says so.</p>{% endif %}
+  </div></div>
+  </form>
+</section>
+{%- elif op.state == 'carrying' %}
+<section class="op-card" aria-labelledby="ra-cr-h" hx-get="{{ url_for('credential_profiles_v2.read_account_carried', job=op.job) }}" hx-trigger="nmas:fleet_change from:body" hx-target="#ra-op" hx-swap="outerHTML" data-ra-job="{{ op.job }}">
+  <div class="op-hd"><h2 id="ra-cr-h">Carrying {{ op.profile or 'the' }}{{ "'s" if op.profile }} new read-only password</h2></div>
+  <div class="op-part"><h3>The run</h3><div><p class="op-wait">Making the preview again, then each device in its order: held, sent, signed in as the account with the new password, recorded and saved. Each device's rotation is on its History as it ends. The card redraws when the run ends, and In progress keeps it if you leave.</p></div></div>
+</section>
+{%- elif op.state == 'carried' %}
+{%- set r = op.r %}
+<section class="op-card op-{{ 'ok' if r.promoted else 'danger' }}" aria-labelledby="ra-cd-h" data-ra-carried>
+  <div class="op-hd"><h2 id="ra-cd-h">{{ r.profile }}'s new read-only password · {% if r.promoted %}carried to every device, now in use{% else %}stopped{% endif %}</h2><div class="op-hd-actions">{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}</div></div>
+  {%- if r.error %}<div class="op-part"><h3>Stopped</h3><div><div class="notice notice-danger" role="alert" data-ra-carry-stopped>{{ icon('warn', 16) }}<p><strong>Stopped:</strong> {{ r.error }}.{% if r.left %} Not reached: {{ r.left[:12] | join(', ') }}{% if r.left | length > 12 %} and {{ r.left | length - 12 }} more{% endif %}.{% endif %}</p></div></div></div>{% endif %}
+  <div class="op-part"><h3>Devices</h3><div>
+    {%- for x in r.results %}
+    <p class="small" data-ra-carry-device="{{ x.device }}"><span class="mono">{{ x.device }}</span> ({{ x.network }}) {% if x.took %}{{ badge('holds the new password', 'ok') }}{% if not x.saved %} <span class="small">{{ x.reason or 'its save is not proven yet: its History says what to do' }}</span>{% endif %}{% else %}{{ badge(x.state | replace('_', ' '), 'danger') }} <span class="small">{{ x.reason }}</span>{% endif %}</p>
+    {%- endfor %}
+    {%- if r.already %}<p class="small muted">Already held it: {% for d in r.already %}{{ d.device }} ({{ d.network }}){{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
+    <p class="small muted">Each device's rotation is on its History.{% if r.promoted %} {% if r.recorded %}The new password's use is recorded on History.{% else %}Its use is NOT recorded: {{ r.record_error }}.{% endif %}{% endif %}</p>
+  </div></div>
+  {%- if not r.promoted %}
+  <form method="post" action="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-target="#ra-op" hx-swap="outerHTML"><input type="hidden" name="name" value="{{ r.profile }}">
+  <div class="op-part"><h3>Next</h3><div><p class="op-act"><button type="submit" class="btn btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Carry it to the rest…</span><span class="op-busy">Starting the preview…</span></button>{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}</p>
+    <p class="small muted">The new password stays waiting. The AI's reads of a device that holds it already sign in with it; the rest with the current one.</p></div></div>
+  </form>
+  {%- endif %}
+</section>
+{%- elif op.state == 'carry_unknown' %}
+<section class="op-card op-muted" aria-labelledby="ra-cu-h">
+  <div class="op-hd"><h2 id="ra-cu-h">{% if op.error %}It did not finish{% else %}No record of that job{% endif %}</h2></div>
+  <div class="op-part"><h3>The job</h3><div><p>{% if op.error %}{{ op.error }}.{% else %}This server has no record of it: it finished more than 30 minutes ago, or the server restarted.{% endif %} Each device's rotation is on its History; the Read-only account card above says whether a new password is still waiting.</p></div></div>
 </section>
 {%- elif op.state == 'roll_unknown' %}
 <section class="op-card op-muted" aria-labelledby="ra-unk-h">

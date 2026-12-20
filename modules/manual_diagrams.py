@@ -2671,6 +2671,37 @@ def read_account_rollout():
     ])
 
 
+def read_account_carry():
+    return svg(500, (
+        "Carrying a read-only account's new password (C3427). Replace its password on an "
+        "account a device holds keeps the new one waiting; the current one is still used. The "
+        "preview sends nothing: each device holding the account has its rotation planned from "
+        "the line it holds now, masked, and a device that took it in an earlier run is passed "
+        "over, all under one fingerprint, which you confirm. The run takes each device in "
+        "order, the first alone: held, the line sent over the deploy login's session, a fresh "
+        "login as the account with the new password, the line put back if that fails, the "
+        "device's own form recorded under the account's reference, and saved. The first device "
+        "that does not take it stops the run, the new password still waiting; once every "
+        "device holds it, it becomes the current one, recorded."), [
+        lanes(20, 494),
+        band(20, 150, "The preview · nothing sent"),
+        store(14, 42, 188, 42, "New password waiting", "the current one still used"),
+        num(14, 42, 1),
+        t(14, 104, "each device's rotation, masked", "sm"),
+        person(14, 118, 188, 32, "You confirm its fingerprint"), num(14, 118, 2),
+        device(240, 50, 140, 48, "The devices", "each line read", off=True),
+        band(176, 250, "The run · one device at a time"),
+        device(262, 200, 118, 176, "Each device", "held", top=True),
+        *rows([
+            (220, "send", 3, "Send the line", "the deploy login's session"),
+            (262, "read", 4, "Fresh login", "as the account, new password"),
+            (304, "undo", 5, "If it fails", "the old line, put back; stop"),
+            (346, "send", 6, "Record and save", "its own form, its reference"),
+        ]),
+        store(14, 440, 188, 42, "Made current", "once every device holds it"), num(14, 440, 7),
+    ])
+
+
 def read_account_probe():
     return svg(430, (
         "Probing the read-only account (board R's R8). The preview sends nothing: the probe's "
@@ -2735,6 +2766,7 @@ def heal_batch():
 DIAGRAMS = {
     "read-account-rollout": read_account_rollout,
     "read-account-probe": read_account_probe,
+    "read-account-carry": read_account_carry,
     "deploy": deploy,
     "onboard": onboard,
     "revert-retry": revert_retry,

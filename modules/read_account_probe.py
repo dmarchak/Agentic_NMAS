@@ -389,7 +389,7 @@ def plan(network: str, host: str, given: dict = None) -> dict:
     dev = _inventory(network).get(host)
     if dev is None:
         return {"refused": f"REFUSED: {host} is not a device of {network}"}
-    account = reads.read_account_for(dev)
+    account = reads.read_account_for(dev, network)
     if not account.get("ok"):
         return {"refused": (f"REFUSED: no read-only account for {host}: {account.get('error')}; "
                             "nothing to probe")}
@@ -619,7 +619,7 @@ def run(p: dict, dev: dict, actor: str, values: dict, cap: int, *, held: bool = 
     from modules.nsot import device_ops, reads
 
     host, network = p["device"], p["network"]
-    account = reads.read_account_for(dev)
+    account = reads.read_account_for(dev, network)
     rec = {"probe": "read-account", "network": network, "device": host,
            "platform": p["platform"], "actor": actor, "hash": p["hash"],
            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

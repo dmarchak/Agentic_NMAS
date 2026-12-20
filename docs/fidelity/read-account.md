@@ -15,7 +15,8 @@ Compared again 2026-12-13 (C3529): `_read_account_op.html` gains three states of
 Compared again 2026-12-19 (C3600): a stopped run's sentence says what became of the failed device by what its record holds ("<device> rolled back", "not restored by its rollback", "with no rollback recorded: its result says where it stopped"), where it always said a rollback; same place, same style, one sentence's words. Every verdict stands. Templates sha256 before: `8a681cb2d2ea77f3b857c7a686a861ba861db8e94421a0049554041a0eac27ce`.
 Compared again 2026-12-20 (the card Accounts on the devices (C3861) follows the read-only account's on the Profiles tab; it is compared in read-account.md)
 Compared again 2026-12-20 ((C3575): the card opens on the rollout for the one device a seed's result names. Nothing it draws moved.)
-Templates sha256: `086ae23000e8edd0fbeb1fe83d2c17f4f1bd2ee03c68098a0edc52d26d65cc07`
+Compared again 2026-12-20 (C3427): the op card gains Carry it to the devices…'s states (previewing, the preview with each device's masked line and one fingerprint, carrying, the result per device with Carry it to the rest…, and no record), in the card's place as Add's and the rollout's are. No board draws them; logged in docs/STANDING_APPROVAL_LOG.md as a deviation from the interim modal rule. Board R's regions do not move.
+Templates sha256: `3584dcebddcb34a566d67a4bd9d6f147c6fad1aa9418b309910cda4420ae4f50`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

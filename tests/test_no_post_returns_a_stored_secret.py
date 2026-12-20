@@ -176,6 +176,11 @@ def _bodies(v):
         "credential_profiles_v2.read_account_rollout_plan": (400, ("form", {"network": LIST}),
                                                              "no device chosen: refused, no "
                                                              "job started"),
+        # C3427: Carry it to the devices…'s preview with no profile named: refused before any
+        # job starts.
+        "credential_profiles_v2.read_account_carry_preview": (400, ("form", {}),
+                                                              "no profile named: refused, no "
+                                                              "job started"),
         "adopt_v2.preview": (400,("form", {"hostname": "r9"}),
                              "no network named: refused before the device is read"),
         "onboard_v2.preview": (400, ("form", {"hostname": "r9"}),

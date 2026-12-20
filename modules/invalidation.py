@@ -253,6 +253,8 @@ ANNOUNCERS = {
     # intent committed; the coverage reader is woken by `intent` and announces `read_account`
     # once it has read again.
     "read-account-commit": ("fleet_change", "intent"),
+    # modules/nsot/read_account_replace.py: a new read-only password carried (C3427).
+    "read-account-replace": ("fleet_change", "rotation", "credentials"),
     # modules/nsot/read_account_op.py (board R's R8): a probe's end, its record written and the
     # device released.
     "read-account-probe": ("read_account_probe", "device_holds"),
@@ -354,6 +356,15 @@ DECLARED = {
         "starts a preview as a job and answers at once: it reads each ticked device's committed "
         "intent and writes nothing; the job ANNOUNCES fleet_change when it ends (ANNOUNCERS "
         "fleet-change)"),
+    # C3427: Carry it to the devices…, its preview and its run as jobs; Drop the new password.
+    "credential_profiles_v2.read_account_carry_preview": Nothing(
+        "starts a preview as a job and answers at once: it reads each device holding the "
+        "account and writes nothing; the job ANNOUNCES fleet_change when it ends (ANNOUNCERS "
+        "fleet-change)"),
+    "credential_profiles_v2.read_account_carry_confirm": Nothing(
+        "starts the run as a job and answers at once; the job ANNOUNCES fleet_change, rotation "
+        "and credentials when it ends (ANNOUNCERS read-account-replace)"),
+    "credential_profiles_v2.read_account_drop": ("credentials",),
     "credential_profiles_v2.read_account_rollout_plan": Nothing(
         "starts the rollout's preview as a job and answers at once; the job ANNOUNCES "
         "fleet_change when it ends (ANNOUNCERS fleet-change); it writes nothing"),
