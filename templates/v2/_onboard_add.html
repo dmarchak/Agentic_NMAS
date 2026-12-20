@@ -49,6 +49,12 @@
   <div class="ob-console" id="ob-console" aria-busy="true" hx-get="{{ url_for('console_ztp_v2.offer_view', list_name=f.list_name, netbox_id=pv.netbox_id or '', hostname=f.hostname, platform=(pv.plan or {}).platform or '', role=(pv.plan or {}).role or '') }}" hx-trigger="load" hx-swap="outerHTML">
     <h3 class="set-label">Console</h3><p class="muted small">Reading NetBox's console path…</p></div>
   {%- else %}
+  {% include "v2/_onboard_planned.html" %}
+  {%- if picked %}
+  <p class="small" id="ob-picked">{{ icon('tick', 14) }} Filled from NetBox's Planned record <strong>{{ picked.row.name }}</strong>{% if picked.row.site %} at {{ picked.row.site }}{% endif %}, read {{ stamp(picked.at) }}. Still to give:{% for t in picked.to_give %} {{ t.what }} ({{ t.why }}){{ ',' if not loop.last else '.' }}{% endfor %}</p>
+  {%- elif gone %}
+  <div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>The device you chose is no longer among NetBox's Planned devices not yet in Mercury. Choose another, or give its fields below.</p></div>
+  {%- endif %}
   <form class="set-form ob-form" method="post" action="{{ url_for('onboard_v2.preview') }}"
         hx-post="{{ url_for('onboard_v2.preview') }}" hx-target="#onboard-add" hx-swap="outerHTML">
     <input type="hidden" name="list_name" value="{{ f.list_name }}">

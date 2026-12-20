@@ -178,6 +178,11 @@ address), the **Route option (3)**, the **Platform management port**
 DNS domain. A platform not yet onboardable would be listed and disabled, with its reason; no
 platform is held back today.
 
+Above the fields, **Planned in NetBox** lists the devices NetBox holds as Planned that are not
+in {{product}} yet, those in this network's part of NetBox first and the others folded under
+them. **Use edge1** fills the form with what NetBox holds of it and says what is still to be
+given. See [A device NetBox already holds](onboard#netbox-planned).
+
 **Route option (3)** sits under Gateway and is drawn only while Address from is ZTP. It offers
 **None (D4)**, the default, which sends the device no route option, and **The relay's own
 address**, for a device behind a DHCP relay whose AutoInstall needs a route to fetch its

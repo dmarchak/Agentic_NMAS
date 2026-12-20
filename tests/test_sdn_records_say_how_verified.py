@@ -26,8 +26,12 @@ WHO = "op@example.invalid"
 #: How each verification is said beside the name (History's `VERIFIED_WORDS`).
 SAID = {"access": WHO, "host-shell": f"{WHO} (host login, not verified)",
         "none": f"{WHO} (not verified)"}
-TODAY = time.strftime("%Y-%m-%d", time.gmtime())
-YESTERDAY = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400))
+
+
+def _day(back: int = 0) -> str:
+    """The UTC day *back* days ago, as of the call: fixed at import, a run that crossed 00:00
+    UTC asked for the days before its own rows (2026-12-20)."""
+    return time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400 * back))
 
 
 def _detection(key, source):
@@ -62,7 +66,7 @@ def test_a_dismissal_keeps_how_its_person_was_verified_and_the_failure_log_says_
                                       "why": "a backup", "operation": ""})
     kept = {r["id"]: r for r in LP.responses_record(NET)["rows"] if r["kind"] == "dismissed"}
     assert {i: kept[i]["actor_verified"] for i in ids} == ids
-    rows = {r["outcome"]: r["who"] for r in X.failures(NET, YESTERDAY, TODAY)["rows"]
+    rows = {r["outcome"]: r["who"] for r in X.failures(NET, _day(1), _day())["rows"]
             if r["kind"] == "dismissed"}
     assert {o.rsplit("(", 1)[-1].rstrip(")"): w for o, w in rows.items()} == dict(
         {i: SAID[h] for i, h in ids.items()},

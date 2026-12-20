@@ -411,7 +411,8 @@ class TestConfigureFromNetBox:
             "list": LIST, "device": "arista-sw1"}).get_data(as_text=True))
         assert html.count("   bind interface ") == 1 and "   bind interface Et18-19\n" in html
         assert sw.sets == [] and not sw.saved, "a preview sends the switch nothing"
-        assert ("the controller's switch list holds its datapath id within 12 s; the switch's "
+        assert ("the controller's switch list holds its datapath id within 12 s; its own show "
+                "openflow says intent's OpenFlow version is negotiated; the switch's "
                 "own show openflow lists the program's bound interfaces</dd>") in html
 
     def test_a_switch_on_a_draft_template_is_previewed_as_not_sent(self, tab):
@@ -527,7 +528,7 @@ class TestConfigureFromNetBox:
         assert 'bound</span>: none → Ethernet18, Ethernet19' in sent
         assert 'enabled</span>: no → yes' in sent
         # Verify, with how long it took, its checks' words under the record's details.
-        assert re.search(r"3 of 3 checks passed in \d+\.\d s", sent)
+        assert re.search(r"4 of 4 checks passed in \d+\.\d s", sent)
         assert "<summary>Details for the record</summary>" in sent
         # What it was built from: the export and its commit as links, each value's origin.
         commit = X.last_commit(LIST)["commit"]
@@ -584,7 +585,7 @@ class TestConfigureFromNetBox:
         assert f"/v2/history?commit={commit}" in body
         assert "ports Ethernet18, Ethernet19 from interfaces tagged openflow" in body
         assert 'controllers</span>: none → tcp:192.0.2.1:6653' in body
-        assert re.search(r"Verify: 3 of 3 checks passed in \d+\.\d s", body)
+        assert re.search(r"Verify: 4 of 4 checks passed in \d+\.\d s", body)
         # The commit's link opens that commit's own row on History.
         linked = unescape(tab["client"].get(
             f"/v2/history?commit={commit}&since=&list={LIST}").get_data(as_text=True))

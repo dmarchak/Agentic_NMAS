@@ -365,6 +365,11 @@ ROW_KINDS = {
                                         "watch a busy source's ports from its High packet rate "
                                         "row, or run an app whose flows name ports, on SDN › "
                                         "Responses and SDN › Apps"),
+    ("sdn_controllers", "clock_skew"): ("a controller host's clock and Mercury's differ, so the "
+                                        "times its applications write are wrong, and its HTTPS "
+                                        "lookups can fail",
+                                        "set the time on the host that is wrong, through its NTP "
+                                        "service"),
     ("sdn_controllers", "not_answering"): ("a network's SDN controller does not answer the SDN "
                                            "reader, so its switches' flows and threats are not "
                                            "read on that network",
@@ -672,6 +677,8 @@ CLEARS = {
     ("sdn_controllers", "scan_blind"): (("resolves",), "the loop stops, by itself or on Stop, "
                                         "or the SDN reader's next read (every 30 s) finds each "
                                         "switch's flows naming a transport port"),
+    ("sdn_controllers", "clock_skew"): (("resolves",), "the SDN reader's next read (every 30 s) "
+                                        "finds the two clocks within 5 s"),
     ("sdn_controllers", "not_answering"): (("resolves",), "the SDN reader's next read (every "
                                            "30 s) finds each controller named answering, or "
                                            "the connection is removed from the network's "
@@ -5674,6 +5681,34 @@ def _scan_blind(network: str, controllers: list, now: float, read_at, *, running
                 "href": "/v2/sdn/responses?" + urlencode({"list": network})})]
 
 
+def _clock_skew(network: str, controllers: list, read_at) -> list:
+    """The row of a network with a controller whose host's clock is not Mercury's (C2982): one,
+    naming each, or none. A controller not answering is its own row's: its clock is old."""
+    from modules.sdn import host_clock as H
+
+    off = [c for c in controllers
+           if c.get("state") != "not_answering" and H.skewed(c.get("clock"))]
+    if not off:
+        return []
+    each = "; ".join(f"{c.get('name')}'s host is {H.words(c['clock'])}" for c in off)
+    names = ", ".join(str(c.get("name")) for c in off)
+    return [row(
+        source="sdn_controllers", kind="clock_skew", key=f"{network}:clock", level="warning",
+        since=min((t for t in (_ts(c["clock"].get("since")) for c in off) if t is not None),
+                  default=None), read_at=read_at,
+        what=(f"The clock of SDN controller {names} on {network} is "
+              f"{H.words(off[0]['clock'])}" if len(off) == 1 else
+              f"The clocks of {len(off)} SDN controllers on {network} are not Mercury's "
+              f"({names})"),
+        cause=f"By the time its own answers carry, {each}. {H.OWN_NTP_WORDS[off[0]['clock'].get('own_ntp') or '']}",
+        operands={"network": network, "controllers": [c.get("name") for c in off],
+                  "offsets_s": [c["clock"]["offset_s"] for c in off]},
+        action={"label": ("Set the clock of the host that is wrong through its NTP service; a "
+                          "controller host managed in Mercury shows its NTP state on Show "
+                          "commands, timedatectl status --no-pager"),
+                "href": "/v2/sdn?" + urlencode({"list": network})})]
+
+
 def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
     """Each network whose SDN controller does not answer the SDN reader (C1869's row, carried
     into C1999): one DANGER row per network, naming each controller not answering (its name,
@@ -5693,7 +5728,8 @@ def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
     Controllers, never a row here. The reader's stored value only, never a controller.
     *found* is ``{network: reader_job.read_cached_for's answer}`` (tests), *running* whether a
     network's loop runs (`loop.status`). A loop running where switches cannot show a port scan
-    is a row too (`_scan_blind`, C1995)."""
+    is a row too (`_scan_blind`, C1995), and so is a controller host whose clock is not
+    Mercury's (`_clock_skew`, C2982)."""
     from modules import reader_job
     from modules.nsot import listref
     from modules.readers import sdn_controllers as R
@@ -5739,6 +5775,7 @@ def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
         counted += len(controllers)
         rows += _scan_blind(network, controllers, started, value_at,
                             running=running(network))
+        rows += _clock_skew(network, controllers, value_at)
         down = [c for c in controllers if c.get("state") == "not_answering"]
         if not down:
             continue

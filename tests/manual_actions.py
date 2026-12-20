@@ -347,6 +347,10 @@ NOT_AN_OPERATION = {
     ("_onboard_add.html", "Close"): "returns to Devices, a read; nothing was created",
     ("_onboard_add.html", "Open 's page"): "opens the new device's pending page, a read",
     ("_onboard_add.html", "Add another"): "puts an empty Add device form back, creating nothing",
+    ("_onboard_planned.html", "Use"): "fills Add device's form with what NetBox holds of a "
+                                      "Planned device, a read; nothing is created",
+    ("_onboard_planned.html", "Search"): "narrows NetBox's Planned devices to words, a read of "
+                                         "the reader's stored list",
     ("_onboard_add.html", "Change the fields"): "puts the fields back with their values, "
                                                  "creating nothing",
     ("_onboard_pending.html", "btn btn-small"): "Cancel or Close: puts the pending device's "

@@ -33,6 +33,10 @@ WRITE_STEPS = (("test", "Kea's own check"), ("write", "Mercury's file written"),
                ("reload", "Kea reloaded"), ("read_back", "Read back"), ("record", "Recorded"))
 
 
+#: A subnet's removal that releases the leases held in it (C1600): the write's steps, then it.
+REMOVAL_STEPS = WRITE_STEPS + (("leases", "Leases released"),)
+
+
 def write_run(got: dict, steps_of=WRITE_STEPS):
     """A DHCP write's result on THE stepper: the steps before the one it reached done, that one
     done (the change landed) or failed with its error and what the rollback did, the rest not
@@ -67,6 +71,8 @@ def write_said(got: dict) -> str:
     at, back = got.get("at"), got.get("rolled_back")
     if at == "record":
         return "Written to Kea and read back, and not recorded."
+    if at == "leases":
+        return "The subnet is removed and recorded; not every lease in it is released."
     if at == "read_back" and not back:
         return "Written and Kea reloaded; what Kea runs now could not be read back."
     if at == "read_back" and got.get("unrestored"):

@@ -370,6 +370,8 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            "modules.readers.activity_days",
                            # C3166: NetBox's cables, for the model Diagnose…'s pages draw.
                            "modules.readers.netbox_cables",
+                           # C2562: NetBox's Planned devices, for Add device to offer.
+                           "modules.readers.netbox_planned",
                            # C3166: Monitoring › Heartbeat windows' re-measure.
                            "modules.readers.heartbeat_plan",
                            # C3166: a device page's Overview tab.
@@ -733,6 +735,9 @@ CHANGE_ONLY = {
                       "showing NetBox's objects; Diagnose…'s card draws the model the cables "
                       "join when it is opened, never the read's time: cables standing still "
                       "redraw nothing (its 900 s keepalive proves it alive; C3166)"),
+    "netbox-planned": ("it reads every 300 s and Add device's list of Planned devices redraws on "
+                       "its announcement, drawing when it was read: a list standing still "
+                       "redraws nothing (its 900 s keepalive proves it alive; C2562)"),
     "heartbeat-plan": ("it reads every 900 s and Heartbeat windows redraws its rows on its "
                        "announcement, drawing when the plan was measured; a plan standing "
                        "still redraws nothing (its 1800 s keepalive proves it alive; C3166)"),

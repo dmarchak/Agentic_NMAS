@@ -2009,6 +2009,40 @@ def _pending(client, lab, _mp):
         assert r.status_code == 200, (url, r.status_code)
 
 
+def _onboard_planned(client, _lab, _mp):
+    """Add device's list of NetBox's Planned devices (C2562), as the netbox-planned reader
+    stores it: two in the network's part of NetBox, one elsewhere that lacks everything the
+    form needs, one a network holds already; then one chosen, one gone since, a search, a read
+    that failed, and the states with nothing to list. Its patch is undone."""
+    import pytest
+
+    from modules.readers import netbox_planned
+
+    def row(n, name, site, **kw):
+        return dict({"id": n, "name": name, "site": site, "site_slug": site.lower(),
+                     "role": "Access", "role_slug": "access", "kind": "switch",
+                     "platform": "cisco-ios-xe", "platform_name": "Cisco IOS-XE", "tags": [],
+                     "address": f"192.0.2.{n}", "mask": "255.255.255.0", "family": 4,
+                     "addresses": 1, "interface": "GigabitEthernet2",
+                     "mac": f"02:00:00:00:00:{n:02x}", "held_by": ""}, **kw)
+    held = {"state": "ok", "at": "2026-12-19T23:00:00Z", "why": "", "devices": [
+        row(31, "edge1", "Lab"), row(32, "edge2", "Lab"),
+        row(33, "edge3", "HQ", role="", kind="", platform="", platform_name="", address="",
+            mask="", family=None, addresses=0, interface="", mac=""),
+        row(34, "edge4", "Lab", held_by="Lab")]
+        + [row(n, f"more{n}", "Lab") for n in range(40, 70)]}
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(netbox_planned, "held", lambda: held)
+        for url in ("/v2/onboard/new?list=Lab", "/v2/onboard/new?list=Lab&netbox=31",
+                    "/v2/onboard/new?list=Lab&netbox=99", "/v2/onboard/planned?list=Lab&q=edge"):
+            assert client.get(url).status_code == 200, url
+        for state in ({"why": "timed out"}, {"devices": []}, {"state": "never", "devices": []},
+                      {"state": "unreadable", "devices": [], "why": "bad JSON"},
+                      {"state": "not_configured", "devices": []}):
+            mp.setattr(netbox_planned, "held", lambda state=state: dict(held, **state))
+            assert client.get("/v2/onboard/planned?list=Lab").status_code == 200, state
+
+
 def _netbox_source(client, lab, _mp):
     """The Inventory source card of a network sourced from NetBox (C1160): the lab's network
     read through the inventory's REAL fetch, adapt and refresh from the shared fake
@@ -6883,7 +6917,8 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _update_owed, _update_return, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
                    _console_ztp, _console_servers, _day_cap_confirm, _settings_find, _settings_ai,
                    _settings_ai_catch_up, _ai_feedback,
-                   _ai_spend, _assistant, _plans, _oob_onboard, _sdn, _sdn_apps,
+                   _ai_spend, _assistant, _plans, _oob_onboard, _onboard_planned, _sdn,
+                   _sdn_apps,
                    _nsot_export_and_code_repo, _dhcp_steering, _heal_and_notify,
                    _heal_proposal, _resubscribe, _heal_run, _incident_page, _fixit_section,
                    _fixit_captured, _fixit_walk_records, _saved_plans,

@@ -118,6 +118,10 @@ WOKEN_BY = {
     # NetBox (`netbox`, a cable among what it may add), a network's source moves with the
     # inventory, NetBox's address and token by settings.
     "netbox-cables": ("netbox", "inventory", "settings"),
+    # C2562: the devices NetBox holds as Planned and no network has yet: Plan a device and an
+    # import write NetBox, Create and Abandon begin and end an onboarding (`pending`), Verify
+    # and a retirement move the inventory, NetBox's address and token by settings.
+    "netbox-planned": ("netbox", "pending", "inventory", "settings"),
     # C3166: the heartbeat windows' re-measure, from each network's committed intent (its
     # syslog block decides who is told to heartbeat), the inventory (a retirement drops a
     # device's rule), and Loki, Prometheus and the heartbeat interval by settings.

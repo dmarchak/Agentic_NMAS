@@ -287,7 +287,8 @@ Grafana, or the pack record cannot be read, the tab says so instead of listing n
 {{product}}'s own SDN detections (a scan, a flood or an unauthorised flow on a controller's
 switch) are listed here too, under their own source, **SDN detection**, with when it last judged;
 if its state cannot be read, the tab says so and lists none of them. Their cards name the
-**switch** (its DPID and controller connection) instead of a device, and their packs draw the
+**switch** (by its NetBox name, its datapath id on hover or where nothing names it, and its
+controller connection) instead of a device, and their packs draw the
 flows, ports and meters the detection rests on in words (see
 [An SDN detection's pack](alert-evidence#sdn)).
 

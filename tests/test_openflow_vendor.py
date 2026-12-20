@@ -422,7 +422,9 @@ class TestTheVendorPlan:
         assert p["ok"], p["error"]
         assert p["unchanged"] and p["different"] == [] and p["undo"] == []
         assert p["export_sha256"] == sha and p["version"] in sw.version
-        assert sw.reads == ["show version", "show running-config"] and sw.sets == []
+        # On EOS the running agent's own bound set is read too (C3048).
+        assert sw.reads == ["show version", "show running-config"] + (
+            ["show openflow"] if "arista" in host else []) and sw.sets == []
         assert "running" not in str(p["before"]) and "password" not in str(p)
 
     def test_a_blank_arista_plans_its_whole_layer_and_an_undo_that_removes_it(self, net):
@@ -495,7 +497,8 @@ class TestTheVendorPlan:
         sw = SwitchConn.at["2001:db8::6"] = Switch("arista-sw2.txt")
         p = OC.plan(LIST, "arista-sw2", session=_session)
         assert p["ok"], p["error"]
-        assert p["unchanged"] and sw.reads == ["show version", "show running-config"]
+        assert p["unchanged"] and sw.reads == ["show version", "show running-config",
+                                               "show openflow"]
 
     def test_a_family_with_no_vendor_driver_is_refused_by_name(self, net):
         _commit_export()
@@ -538,9 +541,13 @@ class TestTheVendorApply:
         out, ctl = _apply(host, p, lambda: [DPIDS[host]] if sw.sets else [])
         assert out["outcome"] == "verified" and out["ok"], out["error"]
         assert sw.sets == [p["program"]] and not sw.saved
-        # An Arista's Verify reads its agent's bound interfaces back as well (C2779).
+        # The version each negotiated is read back, and an Arista's bound interfaces (C2779).
         assert [c["state"] for c in out["verify"]["checks"]] == \
-            ["pass"] * (3 if host == "arista-sw1" else 2)
+            ["pass"] * (4 if host == "arista-sw1" else 3)
+        assert out["verify"]["checks"][2] == {
+            "name": "the negotiated OpenFlow version", "state": "pass",
+            "words": ("`show openflow` says OpenFlow 1.3 is negotiated" if host == "arista-sw1"
+                      else "`show openflow instance` says OpenFlow 1.3 is negotiated")}
         assert int(out["verify"]["dpid"], 16) == DPIDS[host] and ctl.reads == 1
         assert out["saved"] is False and "not saved to the startup" in out["save_words"]
         (row,) = lab
@@ -926,12 +933,14 @@ class TestTheBoundSetIsReadBack:
                                                     replaces)
         p = OC.plan(LIST, host, session=_session)
         assert p["ok"], p["error"]
-        assert p["verify_also"] == ["the switch's own show openflow lists the program's "
+        assert p["verify_also"] == ["its own show openflow says intent's OpenFlow version is "
+                                    "negotiated",
+                                    "the switch's own show openflow lists the program's "
                                     "bound interfaces"]
         out, _ctl = _apply(host, p, lambda: [DPIDS[host]])
         assert out["outcome"] == "verified" and out["ok"], out["error"]
         assert sw.sets == [p["program"]] and sw.bound == set(both) == sw.agent
-        assert [c["state"] for c in out["verify"]["checks"]] == ["pass", "pass", "pass"]
+        assert [c["state"] for c in out["verify"]["checks"]] == ["pass"] * 4
         assert out["verify"]["checks"][-1] == {
             "name": "the OpenFlow agent's bound interfaces", "state": "pass",
             "words": f"`show openflow` lists the program's bound interfaces ({', '.join(both)})"}
@@ -949,8 +958,9 @@ class TestTheBoundSetIsReadBack:
         assert out["verify"]["checks"][-1] == {
             "name": "the OpenFlow agent's bound interfaces", "state": "not_reached",
             "words": "not read: the controller does not list the switch"}
-        # Read once, for the datapath id NetBox does not give; never for the bound set.
-        assert sw.reads.count("show openflow") == 1
+        # Once for each plan (C3048) and once for the datapath id NetBox does not give; never
+        # for Verify's checks of the agent, which were not reached.
+        assert sw.reads.count("show openflow") == 2 + 1
 
     def test_an_agent_that_kept_its_old_binding_fails_verify_naming_both_sets(self, lab):
         """C2599's fault as C2779 names it: the configuration reads as the program sets it,
@@ -959,12 +969,13 @@ class TestTheBoundSetIsReadBack:
             "arista-sw1.txt", _running_with("arista-sw1.txt", "Et18"), False, takes=False)
         p = OC.plan(LIST, "arista-sw1", session=_session)
         out, _ctl = _apply("arista-sw1", p, lambda: [DPIDS["arista-sw1"]])
-        assert [c["state"] for c in out["verify"]["checks"]] == ["pass", "pass", "fail"]
+        assert [c["state"] for c in out["verify"]["checks"]] == ["pass", "pass", "pass", "fail"]
         assert out["error"] == (
             "Verify failed: bound interfaces: intended Ethernet18, Ethernet19; `show "
             "openflow` lists Ethernet18 (after 6 reads 2 s apart)")
-        # Once for the datapath id NetBox does not give, then the bounded read-back.
-        assert sw.reads.count("show openflow") == 1 + OC.VERIFY_READS
+        # Once for each plan and for the datapath id NetBox does not give, then the bounded
+        # read-back.
+        assert sw.reads.count("show openflow") == 2 + 1 + OC.VERIFY_READS
         assert out["outcome"] == "rolled_back" and out["rollback"]["ok"]
         assert sw.sets == [p["program"], p["undo"]] and sw.bound == {"Ethernet18"}
 
@@ -974,7 +985,8 @@ class TestTheBoundSetIsReadBack:
         p = OC.plan(LIST, "arista-sw1", session=_session)
         out, _ctl = _apply("arista-sw1", p, lambda: [DPIDS["arista-sw1"]])
         assert out["outcome"] == "unverified" and not out["ok"]
-        assert [c["state"] for c in out["verify"]["checks"]] == ["pass", "pass", "unread"]
+        assert [c["state"] for c in out["verify"]["checks"]] == ["pass", "pass", "pass",
+                                                                 "unread"]
         assert out["error"] == (
             "Verify could not read: bound interfaces: intended Ethernet18, Ethernet19; `show "
             "openflow` could not be read for them: it prints no `Bind mode:` section (after 6 "
@@ -983,15 +995,89 @@ class TestTheBoundSetIsReadBack:
         assert lab[0]["outcome"] == "unverified"
 
     def test_a_switch_as_intended_whose_agent_binds_otherwise_is_not_verified(self, lab):
-        """Nothing to send (the configuration is intent's), and the agent's own answer still
-        differs: never verified, nothing to put back."""
+        """Its configuration is intent's and its agent still binds an old set after the
+        restart the plan sends (C3048): never verified, and nothing to put back."""
         sw = SwitchConn.at["192.0.2.2"] = AgentSwitch(
-            "arista-sw1.txt", _running_config(_capture("arista-sw1.txt")), False)
+            "arista-sw1.txt", _running_config(_capture("arista-sw1.txt")), False, takes=False)
         sw.agent = {"Ethernet18"}
         p = OC.plan(LIST, "arista-sw1", session=_session)
-        assert p["ok"] and p["unchanged"], p["error"]
         out, _ctl = _apply("arista-sw1", p, lambda: [DPIDS["arista-sw1"]])
-        assert out["outcome"] == "unverified" and sw.sets == []
+        assert out["outcome"] == "unverified" and sw.sets == [p["program"]]
+        assert out["rollback"] == {"ran": False}
         assert out["error"] == (
             "Verify failed: bound interfaces: intended Ethernet18, Ethernet19; `show "
-            "openflow` lists Ethernet18 (after 6 reads 2 s apart)")
+            "openflow` lists Ethernet18 (after 6 reads 2 s apart); only the agent was "
+            "restarted, its configuration unchanged, so there is nothing to put back")
+
+    @pytest.mark.parametrize("old", [{"Ethernet18"}, set(), {"Ethernet17", "Ethernet18",
+                                                             "Ethernet19"}],
+                             ids=("a port fewer", "none", "a port more"))
+    def test_an_agent_that_kept_an_old_binding_is_restarted(self, lab, old):
+        """C3048: the configuration is intent's and the running agent binds otherwise. The plan
+        says so, sends the program with the agent's shutdown and no shutdown, and Verify reads
+        the set it then binds."""
+        sw = SwitchConn.at["192.0.2.2"] = AgentSwitch(
+            "arista-sw1.txt", _running_config(_capture("arista-sw1.txt")), False)
+        sw.agent = set(old)
+        was = ", ".join(sorted(old)) or "none"
+        p = OC.plan(LIST, "arista-sw1", session=_session)
+        assert p["ok"] and not p["unchanged"], p["error"]
+        assert p["program"][-2:] == ["   shutdown", "   no shutdown"] and p["undo"] == []
+        assert p["changes"] == [{"value": "bound by the running agent", "before": was,
+                                 "after": "Ethernet18, Ethernet19"}]
+        assert p["different"] == [f"the OpenFlow agent binds {was}, and its configuration "
+                                  "Ethernet18, Ethernet19: the agent is restarted"]
+        out, _ctl = _apply("arista-sw1", p, lambda: [DPIDS["arista-sw1"]])
+        assert out["outcome"] == "verified" and sw.sets == [p["program"]], out["error"]
+        assert sw.agent == {"Ethernet18", "Ethernet19"}
+        # Nothing is sent once the agent binds it, or while its answer cannot be read.
+        assert OC.plan(LIST, "arista-sw1", session=_session)["unchanged"]
+        sw.agent = set(old)
+        sw.answer = lambda cmd, real=sw.answer: (
+            "% Internal error" if cmd == "show openflow" else real(cmd))
+        assert OC.plan(LIST, "arista-sw1", session=_session)["unchanged"]
+
+    @pytest.mark.parametrize("agent,restarts", [(None, False), ([], True), (["Ethernet18"], False),
+                                                (["Ethernet18", "Ethernet19"], True)])
+    def test_an_agent_nobody_could_read_is_not_restarted_for_another_change(self, agent,
+                                                                            restarts):
+        """None (not read) is not "binds nothing": a program sent for another value restarts
+        the agent only where its own answer differs."""
+        same = {"enabled": True, "bound": ["Ethernet18"], "bind_mode": "interface"}
+        assert S.bind_changed(dict(same, controllers=["192.0.2.9"]), same, agent) is restarts
+
+
+class TestTheNegotiatedVersionIsReadBack:
+    """C2779's other half: the version the switch negotiated with its controller, in its own
+    answer, against intent's 1.3, the capture's version moved."""
+
+    @pytest.mark.parametrize("host,capture,ip,ask,line", [
+        ("arista-sw1", "arista-sw1.txt", "192.0.2.2", "show openflow",
+         "negotiated version: Version 1.3"),
+        ("procurve-sw", "procurve-sw.txt", "192.0.2.5", "show openflow instance",
+         "Negotiated OF Version         : 1.3")], ids=("eos", "aruba_os_switch"))
+    def test_another_version_fails_and_none_is_unread(self, lab, host, capture, ip, ask, line):
+        sw = SwitchConn.at[ip] = Switch(capture)
+        p = OC.plan(LIST, host, session=_session)
+        assert p["unchanged"] and line in sw.openflow
+        shown = sw.openflow
+        sw.openflow = shown.replace(line, line.replace("1.3", "1.0"))
+        out, _ctl = _apply(host, p, lambda: [DPIDS[host]])
+        assert out["outcome"] == "unverified" and out["error"] == (
+            f"Verify failed: OpenFlow version: intended 1.3; `{ask}` says 1.0 is negotiated "
+            "(after 6 reads 2 s apart)")
+        sw.openflow = shown.replace(line, "")
+        out, _ctl = _apply(host, p, lambda: [DPIDS[host]])
+        assert out["outcome"] == "unverified" and out["error"].startswith(
+            f"Verify could not read: OpenFlow version: intended 1.3; `{ask}` names no "
+            "negotiated version")
+
+    def test_two_controllers_must_both_negotiate_it(self):
+        shown = _answer(_capture("arista-sw1.txt"), "#show openflow")
+        line = "      negotiated version: Version 1.3\n"
+        values = {"openflow.version": "1.3"}
+        for second, state in (("1.3", "pass"), ("1.0", "fail")):
+            two = shown.replace(line, line + line.replace("1.3", second))
+            (check, _bound) = CLI.Eos.agent_checks({"bound": []}, values, two)
+            assert check["state"] == state, check
+        assert check["words"].endswith("says 1.0 and 1.3 is negotiated")

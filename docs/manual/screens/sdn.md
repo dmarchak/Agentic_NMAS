@@ -72,9 +72,17 @@ seconds: a read every 30 seconds sees each flow at least once.
   - **Northbound**, the URL Mercury reads, and whether TLS is used and verified;
   - **Southbound**, where its switches connect: informational, never dialled;
   - **Version**, or "not reported" with why (Ryu's `ofctl_rest` reports none);
+  - **Host clock**: the time its answers carry against Mercury's, "agrees with Mercury's" or by
+    how much it is ahead or behind, with both times; "not known" when its answers carry none.
+    From 5 seconds Needs attention has a warning row, since a controller with a wrong clock
+    stamps its logs and files wrongly and its HTTPS lookups can fail. The row says whether NTP
+    sets Mercury's own host, so you know which of the two to correct, and it clears at the
+    first read that finds them agreeing. A controller host managed in Mercury shows its own
+    NTP state on Show commands: `timedatectl status --no-pager`;
   - **Cluster role**: not reported; no driver built yet reads one;
-  - **Switches**: how many are connected, each by its datapath id, a link to its flows on
-    Flows; they are discovered through the controller and not adopted as devices;
+  - **Switches**: how many are connected, each a link to its flows on Flows, by its NetBox
+    name, else the description it gives of itself (never "None"), its datapath id on hover and
+    shown only where nothing names it; they are discovered through the controller and not adopted as devices;
   - **Can**: what the driver declares (read flows, port statistics and meters; write flows and
     meters; delete flows), and what it does not offer (Ryu's reads no topology);
   - **Controller's own flows**: the cookies the connection declares as its application's;
@@ -188,7 +196,7 @@ Each switch's flow table, Mercury's expected flows beside what is installed.
   to be in force) leaves the line **Not in force** with Re-apply…. A page drawn before the newer
   response was applied still shows Re-apply… until it redraws; pressed, it is refused, naming
   that response, and nothing is sent.
-- **Meters**: each switch's meters (its id, its rate and what happens above it, the packets
+- **Meters**: each switch's meters (the switch by name, the meter's id, its rate and what happens above it, the packets
   counted in that band) and whose each is, by the flows that use it; and on how many switches
   meters are supported, from each switch's meter features. A meter Mercury added (a policy's or
   a response's) is removed by Mercury within about 30 seconds of its flows' expiry, whether or
@@ -572,7 +580,8 @@ mode and whether the loop is running.
   five-minute demonstration is the 5-minute choice.
 - **Link failures** ([how it works](#link-failure)): a card for each link the topology held
   that is down, with no AI call. **Verify the reroute** traces every pair of hosts that could be
-  delivered over the controller's flow tables, naming the pairs it excluded and why; **Dismiss
+  delivered over the controller's flow tables, naming the pairs it excluded and why. The card
+  names each switch by its NetBox name, its datapath id on hover; **Dismiss
   with this reason** closes the card. Neither sends
   anything.
 - **What each switch can do** ([the capability matrix](#capabilities)): each switch's

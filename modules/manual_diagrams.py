@@ -1184,6 +1184,7 @@ def dhcp_subnet():
         num(14, 330, 7),
         t(14, 400, "A client left outside the pool keeps", "sm"),
         t(14, 413, "its address until its lease ends.", "sm"),
+        t(14, 433, "A removal then releases the subnet's leases.", "sm"),
     ])
 
 

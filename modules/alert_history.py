@@ -652,7 +652,7 @@ def episodes(rows, firing_now=frozenset()) -> list:
         # An SDN detection is of a controller's switch, never a device (C1867, C2139): named by
         # its labels, as the Alerts tab names it (`evidence_pack.card`'s switch).
         lab = e["labels"]
-        e["switch"] = ({"dpid": lab.get("dpid") or "", "connection": lab.get("connection") or ""}
+        e["switch"] = ({k: lab.get(k) or "" for k in ("dpid", "connection", "network")}
                        if e["store"] == "sdn" else None)
         start, end = epoch(e["started_at"]), epoch(e["resolved_at"])
         e["duration_s"] = (end - start) if start is not None and end is not None else None
@@ -772,6 +772,7 @@ def tab(args=None, now: float = None) -> dict:
                 if k not in ("labels", "duration_s", "ongoing")}
         view["states"] = [{"at": s["at"], "state": s["state"]} for s in e["states"]]
         groups.setdefault(e["family"], []).append(view)
+    EP._name_switches([e for es in groups.values() for e in es[:GROUP_SHOWN]])
     trans = transitions(rows)
     oldest = min((r.get("at") for r in trans if r.get("at")), default="")
     first_reader = min((r.get("at") for r in trans if r.get("source", "").startswith("reader")

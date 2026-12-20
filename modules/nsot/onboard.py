@@ -2894,7 +2894,7 @@ def _abandon_onboarding(repo: str, hostname: str, list_name: str, *,
         _step("identity", False,
               "not released: the SSH host key Mercury kept for its address could "
               "not be forgotten, and a released name cannot be abandoned again to "
-              "forget it", "repair what the host_key step names, then run abandon "
+              "forget it", "repair what the host key step above names, then run abandon "
                            "again")
         result["ok"] = False
         result["error"] = ("abandon did not finish; %d step(s) remain"
@@ -2906,7 +2906,7 @@ def _abandon_onboarding(repo: str, hostname: str, list_name: str, *,
         # would leave NetBox's record of it in a state no step accounted for.
         _step("identity", False,
               "not released: the NetBox step did not keep the Planned record as Create found "
-              "it", "finish what the netbox step names, then run abandon again")
+              "it", "finish what the NetBox step above names, then run abandon again")
         result["ok"] = False
         result["error"] = ("abandon did not finish; %d step(s) remain"
                            % len(result["remaining"]))

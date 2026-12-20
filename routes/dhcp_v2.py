@@ -131,7 +131,9 @@ def _sop_region(sop: dict, code: int = 200):
     """The Subnets tab with board C's card in place (region for htmx, the page otherwise)."""
     from modules.preview_confirm import confirm_part
 
-    sop = dict(sop, run=dhcp_page.write_run(sop.get("result")),    # THE stepper
+    steps = dhcp_page.REMOVAL_STEPS if (sop.get("plan") or {}).get("held") \
+        else dhcp_page.WRITE_STEPS
+    sop = dict(sop, run=dhcp_page.write_run(sop.get("result"), steps),    # THE stepper
                said=dhcp_page.write_said(sop.get("result")))
     ctx = _ctx()
     ctx["g"]["s"] = dict(ctx["g"]["s"], tab="sub")

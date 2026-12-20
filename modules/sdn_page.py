@@ -167,10 +167,22 @@ def _driver_words(kind: str, label: str) -> str:
     return label + (" (ofctl_rest)" if kind == "ryu" else "")
 
 
+def _clock(clock) -> dict:
+    """The controller host's clock as the card draws it (C2982), or None when its answers carry
+    no time."""
+    from modules.sdn import host_clock as H
+
+    return {"words": H.words(clock), "skewed": H.skewed(clock), "said": clock["said"],
+            "ours": clock["ours"]} if clock else None
+
+
 def controllers_view(network: str) -> dict:
     """SDN › Controllers (board SdnControllers): the summary, then a card per connection with
     its operating state, from the stored read. Each card carries only what it draws."""
+    from modules.sdn import known as fabric_names
+
     listed, got, conns = _merged(network)
+    nb_names = fabric_names.names_for(network)
     cards = []
     for c in conns:
         switches = c.get("switches") or []
@@ -184,9 +196,12 @@ def controllers_view(network: str) -> dict:
             "version_note": c.get("version_note", ""), "error": c.get("error", ""),
             "failing_since": c.get("failing_since"), "failures": c.get("failures") or 0,
             "last_good_at": c.get("last_good_at"),
+            "clock": _clock(c.get("clock")),
             "switch_count": len(switches),
             "switches_failed": sum(1 for s in switches if s.get("state") != "ok"),
-            "dpids": [s.get("dpid_hex") for s in switches],
+            # C3010: by NetBox's name, else the switch's own description, else its DPID.
+            "fabric": [{"dpid_hex": s.get("dpid_hex"), "name": fabric_names.drawn_name(
+                s.get("dpid_hex"), nb_names, s.get("name"))} for s in switches],
             "cookies": [_cookie_hex(k) for k in c.get("own_cookies") or []],
             "meters_read": any(s.get("meters_read") for s in switches)})
     return {"network": network, "tab": "controllers", "listed": listed["state"],
@@ -406,7 +421,7 @@ def flows_view(network: str, values=None, now: float = None) -> dict:
             cov = sw.get("coverage") or {}
             if cov and not cov.get("scan_by_ports"):
                 fields = sorted({k for f in sw.get("flows") or [] for k in (f.get("match") or {})})
-                out["granularity"].append({"dpid_hex": sw.get("dpid_hex"),
+                out["granularity"].append({"dpid_hex": sw.get("dpid_hex"), "name": name,
                                            "granularity": cov.get("granularity"),
                                            "fields": fields, "words": cov.get("words", "")})
             feats = sw.get("meter_features")
@@ -421,7 +436,7 @@ def flows_view(network: str, values=None, now: float = None) -> dict:
                 # Mercury's meter no flow uses (its flows expired, C4150): Remove… on it, the
                 # flow editor's preview and confirm with the one meter's delete.
                 out["meters"].append({
-                    "dpid_hex": sw.get("dpid_hex"), "meter_id": m.get("meter_id"),
+                    "dpid_hex": sw.get("dpid_hex"), "name": name, "meter_id": m.get("meter_id"),
                     "rate": _meter_words(m), "packets": band.get("packet_band_count"),
                     "owner_words": {**OWNER_WORDS, "unused": "no flow uses it",
                                     "mercury_unused": "Mercury's, no flow uses it"}.get(

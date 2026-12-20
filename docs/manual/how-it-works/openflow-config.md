@@ -43,11 +43,13 @@ AOS-CX templates are rendered and never sent.
    runs.
 8. `verify`: the running configuration is read back and its OpenFlow layer must be the
    program's; then the controller's switch list must hold the switch's datapath id within six
-   reads two seconds apart. On an Arista, Mercury then reads `show openflow` and compares the
-   interfaces its OpenFlow agent binds with the program's, within six reads two seconds apart:
-   a set that differs fails Verify, naming both sets (intended, and what `show openflow`
-   lists). If that answer cannot be read, the check neither passes nor fails: the outcome is
-   unverified, what was sent stays, and nothing is rolled back.
+   reads two seconds apart. Mercury then reads the switch's own OpenFlow answer (`show
+   openflow` on an Arista, `show openflow instance` on a ProCurve), within six reads two
+   seconds apart: the OpenFlow version it negotiated with the controller must be the one intent
+   names, and on an Arista the interfaces its OpenFlow agent binds must be the program's. A
+   value that differs fails Verify, naming both (intended, and what the switch says). If that
+   answer cannot be read, the check neither passes nor fails: the outcome is unverified, what
+   was sent stays, and nothing is rolled back.
 9. `rollback`: on a line the switch refused or a failed check, the undo is sent and the switch
    read again; the result says whether it reads as it did before.
 10. `record`: the run is kept in the network's SDN operation record, with what it was built
@@ -135,6 +137,12 @@ one port.
   the one line would either leave it bound or remove it, depending on how the switch reads
   the line, and this operation never removes. The refusal names both sets.
 - **Verify reads the set back** from the switch's own `show openflow`, as step 8 says.
+- **An agent that kept an old set is restarted.** The preview reads `show openflow` too. Where
+  the configuration is already intent's and the running agent binds other interfaces, the
+  preview says so ("bound by the running agent: Ethernet18 → Ethernet18, Ethernet19") and the
+  program stops and starts the agent, which drops the controller session for a few seconds. No
+  configuration changes, so there is nothing to put back if the agent still binds the old set:
+  the result is then unverified and says so.
 
 A changed template is a draft again, so after an update that changes it, confirm it against a
 capture again before the next Configure.

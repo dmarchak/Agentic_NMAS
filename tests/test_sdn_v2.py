@@ -326,8 +326,16 @@ class TestFlows:
         assert "leaf-1 · lab-controller" in text and "s1 · lab-controller" not in text
         _r, found = get(lab, "/v2/sdn/flows?q=s1")
         assert "leaf-1 · lab-controller" in words(found)
+        # The last bare ids (2026-12-19): the meter's switch, the granularity note's and
+        # Controllers' list say the same name, the datapath id on hover.
+        dpid = value()["controllers"][0]["switches"][0]["dpid_hex"]
+        meters = re.search(r'<section class="card sdn-meters".*?</section>', html, re.S).group(0)
+        assert f'<span title="{dpid}">leaf-1</span>' in meters
+        _r, controllers = get(lab, "/v2/sdn")
+        assert re.search(rf'title="{dpid}: its flows">leaf-1</a>', controllers)
         monkeypatch.setattr(known, "read", lambda network: dict(known.NOT_ASKED))
         assert "s1 · lab-controller" in words(get(lab, "/v2/sdn/flows")[1])
+        assert re.search(rf'title="{dpid}: its flows">s1</a>', get(lab, "/v2/sdn")[1])
 
     def test_the_controller_s_own_hidden_by_default_and_shown_when_asked(self, lab):
         store_read()
@@ -417,7 +425,7 @@ class TestFlows:
         lab["sessions"]["session"] = Captured(flows=flows)
         store_read()
         _r, html = get(lab, "/v2/sdn/flows")
-        assert "Flows on <span class=\"mono\">0000000000000001</span> match L2 only " \
+        assert "Flows on <span title=\"0000000000000001\">s1</span> match L2 only " \
                "(eth_dst, eth_src, in_port)" in html
         assert "cannot show a per-port scan" in html
 

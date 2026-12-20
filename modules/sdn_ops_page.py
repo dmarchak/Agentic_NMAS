@@ -279,6 +279,20 @@ def switch_namer(network: str):
     return switch
 
 
+def switch_names():
+    """``name(network, switch)`` for rows of several networks (Monitoring › Alerts' cards and
+    its History): `switch_namer`'s answer for a ``{"dpid": <hex>, "connection"}``, one namer
+    per network for its life, so NetBox's names are read once a network."""
+    namers = {}
+
+    def name(network: str, switch: dict) -> str:
+        if network not in namers:
+            namers[network] = switch_namer(network)
+        return namers[network]({"connection": switch.get("connection"),
+                                "dpid_hex": switch.get("dpid")})
+    return name
+
+
 def _seen_also(r: dict, switch) -> list:
     """Each switch an incident was seen also on, as its list draws it: the DPID in hex (its
     hover) and the name *switch* gives it (the detection's key and numeric DPID stay in the
@@ -720,6 +734,7 @@ def link_cards(network: str) -> dict:
     from modules.sdn import link_failure
 
     got = link_failure.open_rows(network)
-    rows = [link_failure.card(r) for r in reversed(got["rows"])]
-    return {"state": got["state"], "error": got["error"], "total": len(rows),
-            "rows": rows[:LINK_CARDS_DRAWN]}
+    newest = list(reversed(got["rows"]))
+    switch = switch_namer(network)
+    return {"state": got["state"], "error": got["error"], "total": len(newest),
+            "rows": [link_failure.card(r, switch) for r in newest[:LINK_CARDS_DRAWN]]}

@@ -52,15 +52,17 @@ class Table:
 
 
 def from_features(answer: dict) -> list:
-    """Tables from a driver's `table_features` answer (`{"ok", "tables": [...]}`)."""
+    """Tables from a driver's `table_features` answer (`{"ok", "tables": [...]}`). A property a
+    table leaves empty restricts nothing (a switch that does not describe itself refuses
+    nothing here); its next tables alone are as said, none being the last table."""
     if not answer.get("ok"):
         raise ValueError(f"the table features were not read: {answer.get('error')}")
     out = []
     for t in answer["tables"]:
-        out.append(Table(table_id=t["table_id"], match=list(t["match"]),
-                         instructions=list(t["instructions"]),
-                         apply_actions=list(t["apply_actions"]),
-                         apply_setfield=list(t["apply_setfield"]),
+        out.append(Table(table_id=t["table_id"], match=list(t["match"]) or ANY,
+                         instructions=list(t["instructions"]) or ANY,
+                         apply_actions=list(t["apply_actions"]) or ANY,
+                         apply_setfield=list(t["apply_setfield"]) or ANY,
                          next_tables=list(t["next_tables"]), max_entries=t["max_entries"],
                          source="the switch's table features"))
     return sorted(out, key=lambda t: t.table_id)
@@ -138,3 +140,20 @@ def place(flow: dict, tables: list) -> dict:
                 "passed": passed}
     return {"ok": False, "error": "no table accepts this flow: " + " | ".join(passed),
             "passed": passed}
+
+
+def held_by(flow: dict, tables: list) -> str:
+    """"" when the table *flow* names (``table_id``) accepts it, else why not, with the first
+    table that does (C2601: a flow written as for a switch of one table is refused by one whose
+    table 0 is its pipeline's own)."""
+    named = int(flow.get("table_id") or 0)
+    table = next((t for t in tables if t.table_id == named), None)
+    if table is None:
+        why = [f"the switch lists no table {named}"]
+    else:
+        why = refusals(table, flow)
+    if not why:
+        return ""
+    got = place(flow, tables)
+    return "; ".join(why) + (f". Table {got['table_id']} takes it" if got["ok"] else
+                             ". No table of the switch takes it")

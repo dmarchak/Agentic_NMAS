@@ -2336,6 +2336,11 @@ def after_alerts_read(clock=time.time, loki=None) -> bool:
 
 # ----------------------------------------------------------------------------- the tab
 
+def _labels_switch(labels: dict) -> dict:
+    """The controller's switch an SDN detection's labels name."""
+    return {k: labels.get(k) or "" for k in ("dpid", "connection", "network")}
+
+
 def _card(inst: dict, store: str, pack) -> dict:
     labels = inst.get("labels") or {}
     who = inst.get("device") or inst.get("address") or ""
@@ -2350,8 +2355,7 @@ def _card(inst: dict, store: str, pack) -> dict:
     if store == "sdn":
         # An SDN detection is of a controller's switch, never a device (C1867): the card names
         # the switch by its labels, and its source as SDN detection.
-        card["switch"] = {"dpid": labels.get("dpid") or "",
-                          "connection": labels.get("connection") or ""}
+        card["switch"] = _labels_switch(labels)
     if pack:
         card["pack"] = pack_summary(pack)
     return card
@@ -2373,8 +2377,7 @@ def pack_summary(pack: dict) -> dict:
         # An SDN detection's pack is of a switch (C1867), named by its alert's labels.
         labels = next((p.get("labels") or {} for s in sections if s.get("name") == "alert"
                        for p in s.get("pieces") or []), {})
-        out["switch"] = {"dpid": labels.get("dpid") or "",
-                         "connection": labels.get("connection") or ""}
+        out["switch"] = _labels_switch(labels)
     return out
 
 
@@ -2458,6 +2461,17 @@ def section_count(section: dict) -> str:
     return counted
 
 
+def _name_switches(rows: list) -> None:
+    """Each drawn row of an SDN detection given its switch's name (C3010: NetBox's, else the
+    switch's own description; "" when neither names it, its datapath id then drawn)."""
+    from modules import sdn_ops_page
+
+    name = sdn_ops_page.switch_names()
+    for r in rows:
+        if r.get("switch"):
+            r["switch"]["name"] = name(r["switch"].get("network") or "", r["switch"])
+
+
 def tab(q: str = "", kind: str = "") -> dict:
     """Monitoring › Alerts: every firing alert, grouped by rule, each with its pack's summary
     (or that it is waiting for one), and the packs of alerts no longer firing, newest first.
@@ -2514,6 +2528,8 @@ def tab(q: str = "", kind: str = "") -> dict:
     earlier_all = [pack_summary(p) for p in reversed(store["rows"])
                    if p.get("alert_key") not in keys and p.get("id") not in gone]
     earlier_all = [e for e in earlier_all if matches(e["rule"], e["device"])]
+    _name_switches([c for cs in groups.values() for c in cs[:GROUP_SHOWN]]
+                   + earlier_all[:EARLIER_SHOWN])
     return {"q": q, "kind": kind, "kinds": kinds,
             "sources": sources, "store": {"state": store["state"], "error": store["error"]},
             "counts": {"firing": len(cards), "packed": sum(1 for c in cards if c["pack"]),

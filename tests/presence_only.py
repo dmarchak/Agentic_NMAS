@@ -806,7 +806,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_sdn_evidence_v2.py::TestThePiecesInWords::test_a_scan_s_flows_are_drawn_with_their_match_as_written",
     "tests/test_sdn_evidence_v2.py::TestThePiecesInWords::test_no_sdn_piece_is_a_bare_reference",
     "tests/test_sdn_evidence_v2.py::TestThePiecesInWords::test_the_coverage_piece_says_the_switch_s_granularity",
-    "tests/test_sdn_evidence_v2.py::TestTheSource::test_an_earlier_pack_names_its_switch",
     "tests/test_sdn_evidence_v2.py::TestTheSource::test_an_unreadable_sdn_detection_is_said_as_such",
     "tests/test_sdn_evidence_v2.py::TestTheSource::test_the_tab_names_the_source_sdn_detection_and_the_card_its_switch",
     "tests/test_sdn_evidence_v2.py::TestTheSwitchAndItsMeters::test_a_reader_with_nothing_to_say_names_why",

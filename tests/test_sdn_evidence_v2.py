@@ -317,10 +317,18 @@ class TestTheSource:
         assert "What it has found is not known, so no SDN detection is listed." in html
         assert "Grafana's alerts (sdn)" not in html
 
-    def test_an_earlier_pack_names_its_switch(self):
+    def test_an_earlier_pack_names_its_switch(self, monkeypatch):
         TD.observe(TD.T0)
         gone = [f for f in TD.captured_flows() if f["cookie"] != 0x4D45524300000002]
         TD.observe(TD.T0 + 10, flows=gone)
         html = V.words(client().get("/v2/monitoring/alerts/list").get_data(as_text=True))
         earlier = html[html.index("Earlier"):]
         assert "switch 0000000000000001 on ctl-1 in Default · SDN unauthorised flow" in earlier
+        # C3010: by NetBox's name where NetBox holds its datapath id, firing and earlier alike.
+        from modules.sdn import known
+        monkeypatch.setattr(known, "names_for", lambda network: {1: "edge-1"}
+                            if network == "Default" else {})
+        tab = EP.tab()
+        assert [e["switch"]["name"] for e in tab["earlier"]] == ["edge-1"]
+        TD.observe(TD.T0 + 20)
+        assert {c["switch"]["name"] for g in EP.tab()["groups"] for c in g["cards"]} == {"edge-1"}

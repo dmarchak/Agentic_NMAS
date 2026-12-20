@@ -289,3 +289,7 @@ class TestAbandonForgetsTheKey:
         assert not step["ok"] and "could not be read" in step["detail"], step
         (ident,) = [s for s in run["steps"] if s["step"] == "identity"]
         assert not ident["ok"] and "not released" in ident["detail"], ident
+        # The steps are named in words, as the card draws them (C4234).
+        assert "what the host key step above names" in html_mod.unescape(out)
+        assert "host key: Mercury's record" in html_mod.unescape(out)
+        assert "host_key:" not in out and "the host_key" not in out

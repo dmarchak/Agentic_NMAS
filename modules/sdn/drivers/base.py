@@ -50,6 +50,8 @@ from urllib.parse import urlsplit
 
 import requests
 
+from modules.sdn import host_clock
+
 log = logging.getLogger(__name__)
 
 #: What a driver may declare (17.2; `read_port_desc` and `read_table_features`, the SDN platform
@@ -739,8 +741,13 @@ class ControllerDriver:
 
     def __init__(self, connection: Connection, *, session=None,
                  clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep,
+                 wall: Callable[[], float] = time.time):
         self.connection = connection
+        self._wall = wall
+        #: What the last answer said of its host's clock (`host_clock.heard`, C2982); None
+        #: before any answer, or when an answer carries no time.
+        self.host_clock = None
         self._session_given = session
         self._session_built = None
         self._clock = clock
@@ -1068,10 +1075,15 @@ class ControllerDriver:
                                               + (f" ({last})" if last else ""),
                         "timeout": True, "attempts": attempt - 1}
             try:
+                asked = self._wall()
                 response = self._session().request(
                     method, url, data=data, headers=headers, auth=auth,
                     timeout=(remaining, remaining), verify=self.connection.verify_tls,
                     allow_redirects=False, stream=True)
+                # `stream=True`: this is the moment its headers arrived, the body unread.
+                self.host_clock = host_clock.heard(
+                    (getattr(response, "headers", None) or {}).get("Date"), asked,
+                    self._wall())
                 try:
                     text = self._read(response, deadline)
                 finally:

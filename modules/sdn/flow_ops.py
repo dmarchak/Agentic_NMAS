@@ -507,6 +507,32 @@ def _read_switch(drv, dpid: int, meters: bool) -> dict:
     return out
 
 
+def _tables(drv, dpid: int) -> list:
+    """What each of the switch's tables accepts, by its own answer (`placement.from_features`),
+    or [] where the driver reads none or the switch did not say: nothing is refused on it then,
+    and Verify reads the flow back as ever."""
+    from modules.sdn import placement
+
+    if "read_table_features" not in getattr(drv, "capabilities", ()):
+        return []
+    got = drv.table_features(dpid)
+    if not got.get("ok"):
+        log.info("sdn flow_ops: switch %s's table features were not read (%s), so which table "
+                 "takes a flow is not checked", dpid, got.get("error"))
+        return []
+    return placement.from_features(got)
+
+
+def _held_by_table(spec: dict, tables: list, dpid: int) -> None:
+    """Refuse a flow the switch's own table cannot hold (C2601), naming the table and what it
+    refused; the switch would refuse it after the controller had answered OK."""
+    from modules.sdn import placement
+
+    why = placement.held_by(spec, tables) if tables else ""
+    if why:
+        raise Refused(f"switch {dpid} cannot hold this flow where it is asked for: {why}")
+
+
 # ───────────────────────────────────────────────────────────────────────────── the plan
 
 def _spec(dpid: int, flow: dict):
@@ -602,6 +628,8 @@ def plan(network: str, ask: dict, *, driver=None, writer: str = None) -> dict:
         read = _read_switch(drv, dpid, needs_meters)
         if not read["ok"]:
             raise Refused(read["error"])
+        tables = _tables(drv, dpid) if any(c["do"] in ("add_flow", "edit_flow")
+                                           for c in changes) else []
         out["read_at"] = _iso(time.time())
         flows, meters, features = read["flows"], read["meters"], read["features"]
         intent = flow_intent.intent(network, conn_name)
@@ -642,13 +670,14 @@ def plan(network: str, ask: dict, *, driver=None, writer: str = None) -> dict:
                                                 out))
             elif do == "add_flow":
                 steps.append(_plan_add_flow(drv, dpid, change, table, recorded, meter_ids,
-                                            response, limits["values"], out, external))
+                                            response, limits["values"], out, external,
+                                            tables))
             elif do == "remove_flow":
                 steps.append(_plan_remove_flow(drv, dpid, change, table, recorded, own, ask,
                                                before, out, external))
             elif do == "edit_flow":
                 steps += _plan_edit_flow(drv, dpid, change, table, recorded, meter_ids,
-                                         before, out, external)
+                                         before, out, external, tables)
         # B, the protected set (C2379): the one guard every flow writer reaches, here in the
         # write path they share; the controller connection's control channel first (C2022),
         # then NetBox's protected classes and objects. The set's hash is bound with the plan.
@@ -711,7 +740,7 @@ def _external_refusal(external, flow: dict, dpid, verb: str):
 
 
 def _plan_add_flow(drv, dpid, change, table, recorded, meter_ids, response, limits, out,
-                   external=()):
+                   external=(), tables=()):
     from modules.sdn import flow_intent
 
     flow = _spec(dpid, change.get("flow"))
@@ -750,6 +779,7 @@ def _plan_add_flow(drv, dpid, change, table, recorded, meter_ids, response, limi
             raise Refused(f"a response's flow carries a hard timeout from 1 to {top} s (the "
                           f"network's sdn_response_max_seconds), not {flow.hard_timeout}")
     spec = flow.as_dict()
+    _held_by_table(spec, tables, dpid)
     request = _rendered(drv.render_add_flow(dpid, spec), "the add")
     undo = _rendered(drv.render_delete_flow_strict(dpid, spec), "its undo")
     table.append(dict(spec))
@@ -810,7 +840,8 @@ def _plan_remove_flow(drv, dpid, change, table, recorded, own, ask, before, out,
             "expect": {"absent": spec}, "owner": owner}
 
 
-def _plan_edit_flow(drv, dpid, change, table, recorded, meter_ids, before, out, external=()):
+def _plan_edit_flow(drv, dpid, change, table, recorded, meter_ids, before, out, external=(),
+                    tables=()):
     from modules.sdn import flow_intent
     from modules.sdn.match_rules import normalise
 
@@ -845,6 +876,7 @@ def _plan_edit_flow(drv, dpid, change, table, recorded, meter_ids, before, out, 
         old = {k: found.get(k) for k in ("table_id", "priority", "cookie", "match", "actions",
                                         "idle_timeout", "hard_timeout")}
         old["match"] = normalise(found.get("match") or {})
+        _held_by_table(spec, tables, dpid)
         request = _rendered(drv.render_modify_flow_strict(dpid, spec), "the modify")
         undo = _rendered(drv.render_modify_flow_strict(dpid, old), "its undo")
         before.append(_snapshot(found))
@@ -870,7 +902,7 @@ def _plan_edit_flow(drv, dpid, change, table, recorded, meter_ids, before, out, 
     remove = _plan_remove_flow(drv, dpid, {"target": _identity(found)}, table, recorded,
                                set(), {}, before, out)
     add = _plan_add_flow(drv, dpid, {"flow": new.as_dict()}, table, recorded, meter_ids,
-                         False, {}, out)
+                         False, {}, out, (), tables)
     return [remove, add]
 
 

@@ -1,0 +1,49 @@
+{%- from "v2/_macros.html" import icon, badge, stamp, not_read_yet, read_unreadable -%}
+{#- Add device: NetBox's Planned devices not yet in Mercury (C2562), above the form. Choosing one
+    fills the form with what NetBox holds. From the netbox-planned reader's list
+    (modules/planned_page.py), never a NetBox call; redrawn alone, so typed fields stay. -#}
+{%- macro rows(g, list_name) %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Name</th><th scope="col">Site</th><th scope="col">Role</th><th scope="col">Platform</th><th scope="col">Management address</th><th scope="col">Still to give</th><th scope="col"><span class="sr-only">Choose</span></th></tr></thead>
+    <tbody>
+    {%- for d in g.rows %}
+      <tr data-key="planned-{{ d.id }}">
+        <td>{{ d.name }}</td><td>{{ d.site or '–' }}</td><td>{{ d.role or '–' }}</td><td>{{ d.platform_name or '–' }}</td>
+        <td>{% if d.address %}<span class="mono">{{ d.address }}</span>{% if d.interface %} on {{ d.interface }}{% endif %}{% else %}–{% endif %}</td>
+        <td>{% for t in d.to_give %}<span title="{{ t.why }}">{{ t.what }}</span>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+        <td><a class="btn btn-small" href="{{ url_for('onboard_v2.new', list=list_name, netbox=d.id) }}" hx-get="{{ url_for('onboard_v2.new', list=list_name, netbox=d.id) }}" hx-target="#onboard-add" hx-swap="outerHTML">Use {{ d.name }}</a></td>
+      </tr>
+    {%- endfor %}
+    </tbody></table></div>
+  {%- if g.more %}<p class="small muted">{{ g.more }} more: search for the one you want.</p>{% endif %}
+{%- endmacro -%}
+<div id="ob-planned" hx-get="{{ url_for('onboard_v2.planned', list=p.list, q=p.q) }}" hx-trigger="nmas:netbox from:body" hx-swap="outerHTML">
+{%- if p.state == 'ok' %}
+  <h3 class="set-label">Planned in NetBox</h3>
+  {%- if p.why %}<div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>NetBox's newest read failed ({{ p.why }}): this is its last good one, {{ stamp(p.at) }}.</p></div>{% endif %}
+  {%- if not p.total %}
+  <p class="small muted">NetBox holds no Planned device that isn't in Mercury already, read {{ stamp(p.at) }}. <a href="{{ url_for('netbox_v2.page') }}">Plan a device in NetBox</a>, or give its fields below.</p>
+  {%- else %}
+  <p class="small">{{ p.total }} device{{ 's' if p.total != 1 }} Planned and not in Mercury yet, read {{ stamp(p.at) }}. Choose one and the form is filled with what NetBox holds.</p>
+  {%- if p.q or p.total > 5 %}
+  <form class="dv-search" action="{{ url_for('onboard_v2.new') }}" method="get" hx-get="{{ url_for('onboard_v2.planned') }}" hx-target="#ob-planned" hx-swap="outerHTML" role="search">
+    <input type="hidden" name="list" value="{{ p.list }}">
+    <label class="sr-only" for="ob-planned-q">Search by name, site, role, platform, address or MAC</label>
+    <input id="ob-planned-q" class="search" type="search" name="q" value="{{ p.q }}" placeholder="Name, site, address or MAC">
+    <button class="btn btn-small" type="submit">Search</button>
+  </form>
+  {%- endif %}
+  {%- if p.held %}<p class="small muted">{{ p.held }} more {{ 'are' if p.held != 1 else 'is' }} Planned in NetBox and in Mercury already.</p>{% endif %}
+  {%- if p.q %}<p class="small" role="status">Showing {{ p.here.total + p.elsewhere.total }} of {{ p.total }}, matching “{{ p.q }}”.</p>{% endif %}
+  {%- if p.here.rows %}{{ rows(p.here, p.list) }}{% elif not p.q %}<p class="small muted">None is in {{ p.list }}'s part of NetBox.</p>{% endif %}
+  {%- if p.elsewhere.rows %}
+  <details data-keep="ob-planned-elsewhere"><summary>{{ p.elsewhere.total }} outside {{ p.list }}'s part of NetBox</summary>
+  {{ rows(p.elsewhere, p.list) }}</details>
+  {%- endif %}
+  {%- endif %}
+{%- elif p.state == 'never' %}
+  {{ not_read_yet("NetBox's Planned devices", '5 minutes', p.why, plural=True, form='sentence') }}
+{%- elif p.state == 'unreadable' %}
+  {{ read_unreadable("NetBox's Planned devices", p.why, 'Give the fields below; the review reads NetBox itself.') }}
+{%- endif %}
+</div>

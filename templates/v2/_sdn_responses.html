@@ -232,10 +232,10 @@
   {%- endif %}
   {%- for c in lk.rows %}
   <div class="sdn-link" id="sdn-l-{{ c.id }}" role="region" aria-labelledby="sdn-l-{{ c.id }}-h">
-    <div class="sdn-ctl-hd"><h3 id="sdn-l-{{ c.id }}-h" class="sdn-h3">{{ c.title }}</h3> {{ badge(c.state, c.tone) }}</div>
+    <div class="sdn-ctl-hd"><h3 id="sdn-l-{{ c.id }}-h" class="sdn-h3" title="{{ c.title_ids }}">{{ c.title }}</h3> {{ badge(c.state, c.tone) }}</div>
     <dl class="kv small">
       <dt>Seen</dt><dd>{{ stamp(c.at) }}: {{ c.words }} <span class="faint">(confidence {{ c.confidence }})</span></dd>
-      <dt>Hosts behind it</dt><dd>{% if c.affected %}{% for h in c.affected %}<span class="mono">{{ h.address or h.mac }}</span> <span class="faint">on {{ h.dpid_hex }} port {{ h.port_no }}</span>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="faint">none the controller lists on either switch</span>{% endif %}</dd>
+      <dt>Hosts behind it</dt><dd>{% if c.affected %}{% for h in c.affected %}<span class="mono">{{ h.address or h.mac }}</span> <span class="faint">on <span title="{{ h.dpid_hex }}">{{ h.switch or h.dpid_hex }}</span> port {{ h.port_no }}</span>{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="faint">none the controller lists on either switch</span>{% endif %}</dd>
       <dt>Reroute</dt><dd>{% if c.verify %}{{ c.verify.words }} <span class="faint">({{ c.verify.actor | people }}, {{ stamp(c.verify.at) }}; {{ c.verifies }} check{{ 's' if c.verifies != 1 }})</span>{% if c.verify.read_error %}
         <p class="small notice notice-warn" role="alert">{{ c.verify.read_error }}.</p>{% endif %}{% if c.verify.judged_on %}
         <p class="faint small">{{ c.verify.judged_on }}</p>{% endif %}{% if c.verify.pairs %}

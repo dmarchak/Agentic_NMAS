@@ -465,23 +465,29 @@ def changes(want, have) -> list:
              "after": _said(a)} for p, b, a in sorted(rows)]
 
 
-def bind_changed(want: dict, have: dict) -> bool:
+def bind_changed(want: dict, have: dict, agent=None) -> bool:
     """Whether the program binds a port, or a bind mode, the switch's RUNNING agent does not
     (C2599): False for a switch whose agent is not enabled (a first enable starts it with the
-    new binding) and for a model with no binding."""
+    new binding) and for a model with no binding. *agent* is the set the agent itself answers
+    it binds (None when it was not read): one that kept an old binding under a configuration
+    already intent's is restarted too (C3048)."""
     if not have.get("enabled") or "bound" not in want:
         return False
+    if agent is not None and set(agent) != set(want.get("bound") or []):
+        return True
     return bool(set(want.get("bound") or []) - set(have.get("bound") or [])) \
         or (want.get("bind_mode") != have.get("bind_mode"))
 
 
-def render_against(name: str, values: dict, have: dict, selected=None, first=None) -> dict:
+def render_against(name: str, values: dict, have: dict, selected=None, first=None,
+                   agent=None) -> dict:
     """Template *name* rendered for a switch whose parsed state is *have*: the ``state.``
     values derived from it (``state.bind_changed``, `bind_changed`), then the program's model
     compared with it. ``{"ok", "error", "rendered", "want", "different", "unread"}``. Sends and
     reads nothing: *have* is a model the caller parsed (`parse`). *first* is the caller's own
     render of the same values (`openflow_templates.render`, which asks B), passed so the
-    planner asks B itself and nothing renders twice."""
+    planner asks B itself and nothing renders twice. *agent* is the running agent's own bound
+    set, when the caller read it (`bind_changed`)."""
     from modules.sdn import openflow_templates as T
     if first is None:
         first = T.render(name, values, selected=selected)
@@ -489,7 +495,7 @@ def render_against(name: str, values: dict, have: dict, selected=None, first=Non
            "different": [], "unread": []}
     if not first["ok"]:
         return out
-    state = {"state.bind_changed": bind_changed(model_of(name, first), have)}
+    state = {"state.bind_changed": bind_changed(model_of(name, first), have, agent)}
     rendered = T.render(name, dict(values or {}, **state), selected=selected)
     if not rendered["ok"]:
         out.update(error=rendered["error"], rendered=rendered)

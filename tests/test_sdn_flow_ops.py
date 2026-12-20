@@ -566,3 +566,90 @@ def test_the_review_of_bcea1999_s_cases(family):
     shadowed = _f(50, {"eth_type": pair["eth_type"]}, [])
     got = O.onward([partial, covering, shadowed, miss], 0, 300, pair)
     assert got["reason"] not in ("may_drop", "drops"), "the flow at 50 takes none of it"
+
+
+# ─────────────────────────────────────────────────── C2601: the table the switch has for it
+
+def _pipeline():
+    """The recorded Open vSwitch's three tables with the ProCurve's measured shape (C2601):
+    table 0 holds only its goto, table 1 takes IP matches and no MAC field, table 253 any."""
+    from tests.fixtures.sdn import ryu_recorded as R
+
+    tables = R.RecordedRyu(R.HARNESS).get("/stats/tablefeatures/3")["3"][:3]
+    for prop in tables[0]["properties"]:
+        if prop["type"] == "INSTRUCTIONS":
+            prop["instruction_ids"] = [i for i in prop["instruction_ids"] if i["type"] == 1]
+        if prop["type"] == "MATCH":
+            prop["oxm_ids"] = []
+    for prop in tables[1]["properties"]:
+        if prop["type"] == "MATCH":
+            prop["oxm_ids"] = [o for o in prop["oxm_ids"] if not o["type"].startswith("eth_")
+                               or o["type"] == "eth_type"]
+    return tables
+
+
+def _forward(table_id, match, port=2):
+    return {"do": "add_flow", "flow": {"table_id": table_id, "priority": 300,
+                                       "cookie": F.new_cookie(), "match": match,
+                                       "actions": [{"type": "OUTPUT", "port": port}]}}
+
+
+IP4 = {"eth_type": 0x0800, "ipv4_src": "198.51.100.7"}
+IP6 = {"eth_type": 0x86DD, "ipv6_src": "2001:db8::7"}
+MAC = dict(IP4, eth_src="02:00:00:00:00:07")
+
+
+@pytest.mark.parametrize("match,takes", [(IP4, 1), (IP6, 1), (MAC, 253)],
+                         ids=("ipv4", "ipv6", "mac"))
+def test_a_flow_its_table_cannot_hold_is_refused_naming_the_table_that_can(ctl, match, takes):
+    ctl.tables = _pipeline()
+    p = O.plan(NET, ask(_forward(0, match)), driver=ctl.driver)
+    assert not p["ok"] and p["steps"] == [] and ctl.writes == []
+    assert p["error"] == ("switch 1 cannot hold this flow where it is asked for: table 0 takes "
+                          f"no APPLY_ACTIONS instruction. Table {takes} takes it")
+    p = O.plan(NET, ask(_forward(takes, match)), driver=ctl.driver)
+    assert p["ok"], p["error"]
+
+
+def test_the_other_refusals_name_what_they_compared(ctl):
+    ctl.tables = _pipeline()[:2]
+    p = O.plan(NET, ask(_forward(1, MAC)), driver=ctl.driver)
+    assert p["error"].endswith("table 1 matches no eth_src. No table of the switch takes it")
+    p = O.plan(NET, ask(_forward(7, IP4)), driver=ctl.driver)
+    assert p["error"].endswith("the switch lists no table 7. Table 1 takes it")
+
+
+def test_an_edit_in_place_is_held_to_its_table_too(ctl):
+    change = _forward(1, IP4)
+    _p, out = run(ctl, ask(change))
+    assert out["ok"], out["error"]
+    ctl.tables = _pipeline()
+    for prop in ctl.tables[1]["properties"]:
+        if prop["type"] == "APPLY_SETFIELD":
+            prop["oxm_ids"] = [o for o in prop["oxm_ids"] if o["type"] != "eth_dst"]
+    flow = dict(change["flow"], cookie=F.new_cookie(), actions=[
+        {"type": "SET_FIELD", "field": "eth_dst", "value": "02:00:00:00:00:09"},
+        {"type": "OUTPUT", "port": 2}])
+    target = {k: change["flow"][k] for k in ("table_id", "priority", "match", "cookie")}
+    p = O.plan(NET, ask({"do": "edit_flow", "target": target, "flow": flow}), driver=ctl.driver)
+    assert not p["ok"] and "table 1 sets no eth_dst field. Table 253 takes it" in p["error"]
+
+
+def test_a_switch_that_says_nothing_of_its_tables_refuses_nothing(ctl):
+    """No such call (404), an answer naming no table, and a table that leaves its properties
+    out: each is planned as before, and Verify reads the flow back."""
+    bare = [{"table_id": 0, "name": "", "properties": []}]
+    for tables in (None, [], bare):
+        ctl.tables = tables
+        p = O.plan(NET, ask(_forward(0, MAC)), driver=ctl.driver)
+        assert p["ok"], (tables, p["error"])
+
+
+def test_a_removal_asks_nothing_of_the_tables(ctl):
+    _p, out = run(ctl, ask(drop()))
+    assert out["ok"]
+    ctl.sent.clear()
+    (flow,) = [f for f in ctl.table[1] if F.is_mercury(f["cookie"]) and f["priority"] == 300]
+    target = {k: flow.get(k) for k in ("table_id", "priority", "match", "cookie")}
+    assert O.plan(NET, ask({"do": "remove_flow", "target": target}), driver=ctl.driver)["ok"]
+    assert not [r for r in ctl.sent if "tablefeatures" in r["url"]]

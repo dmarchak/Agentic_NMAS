@@ -18,6 +18,7 @@
   <div class="op-part"><h3>What happened</h3><div>
     {{ run_stepper(sop.run) }}
     <p>Written to Mercury's subnet file (<span class="mono">{{ p.path }}</span>), tested by Kea's own check first, Kea reloaded through its API, and read back: {{ r.read_back }}.</p>
+    {%- if r.released %}<p>{{ r.released[:20] | join('; ') | times }}{% if r.released | length > 20 %}; and {{ r.released | length - 20 }} more, each in its record{% endif %}.</p>{% endif %}
     {%- for n in p.leases %}<p class="muted">{{ n | times }}</p>{% endfor %}</div></div>
   <div class="op-part"><h3>Recorded</h3><div>
     <p>Commit <span class="mono">{{ (r.commit or '')[:7] }}</span> "{{ p.subject }}", Actor: {{ sop.actor | people }}, Source: dhcp, your reason in its body, in <span class="mono">dhcp/subnets.yml</span>. In History.</p></div></div>
@@ -86,7 +87,7 @@
     {%- if s.pool_note is not none %}<input type="hidden" name="pool_note" value="{{ s.pool_note }}">{% endif %}
     <input type="hidden" name="list" value="{{ g.list }}"><input type="hidden" name="hash" value="{{ p.hash }}">
     {%- if p.ack %}
-    <label class="op-ack"><input type="checkbox" name="ack" value="1" required> I understand that the clients above lose DHCP service on {{ p.prefix }} from their next renewal, and its reservations are removed.</label>
+    <label class="op-ack"><input type="checkbox" name="ack" value="1" required> I understand that the clients above lose DHCP service on {{ p.prefix }} from their next renewal, that their leases are released, and that its reservations are removed.</label>
     {%- endif %}
     <label class="op-reason">Why (recorded with the change, in its commit)<input type="text" name="reason" value="{{ sop.reason or '' }}" autocomplete="off" required maxlength="200"></label>
     <p class="op-note">Applied with <span class="mono">config-reload</span>, read back with <span class="mono">config-get</span> (refused unless exactly this {{ 'removal' if s.op == 'remove' else 'addition' if s.op == 'add' else 'subnet changed' }}), recorded as a commit in <span class="mono">dhcp/subnets.yml</span> with your reason{% if p.ack %} and the acknowledgement{% endif %}. {{ may.statement }} Bound to this preview: if Kea or Mercury's subnet file moves before you confirm, nothing is written.</p>

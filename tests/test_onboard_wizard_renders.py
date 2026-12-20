@@ -57,13 +57,15 @@ def _card(plan, config=""):
     from flask import render_template
 
     import app as nmas
+    from modules import planned_page
     from modules.preview_confirm import onboard_preview
 
     f = {"list_name": "probe", "hostname": (plan or {}).get("hostname", "")}
     pv = None if plan is None else {"preview": onboard_preview(plan, config, MAY),
                                     "shown": "{}", "fingerprint": "f" * 64}
     with nmas.app.test_request_context("/v2/onboard/preview", method="POST"):
-        return render_template("v2/_onboard_add.html", f=f, pv=pv, platforms=[])
+        return render_template("v2/_onboard_add.html", f=f, pv=pv, platforms=[],
+                               p=planned_page.view("probe"))
 
 
 def _html(plan, config="", raw=False):

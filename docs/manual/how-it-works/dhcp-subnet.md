@@ -53,9 +53,11 @@ this installation's Kea). Without the tick the Add is as above.
 
 ## Removing a subnet {#remove}
 
-The card says what the removal does to the clients served now: each client holding a lease keeps
-its address until its lease ends, and from its next renewal Kea answers it nothing on this
-subnet; its reservations go with it. When any client or reservation is affected, the confirm
+The card says what the removal does to the clients served now. Every lease held in the subnet is
+named (the first 20, the rest counted) and released from Kea once the subnet is gone, so none is
+left behind holding an address of a subnet nobody serves. Each client still goes on using its
+address until its own lease timer ends: releasing a lease in Kea tells the client nothing, and
+from its next renewal Kea answers it nothing on this subnet. Its reservations go with it. When any client or reservation is affected, the confirm
 needs the acknowledgement ticked, and is refused without it. **What survives:** the subnet's
 definition and its reservations stay in the repository's history (`dhcp/subnets.yml`,
 `dhcp/reservations.yml`), so adding it back is one Add; Mercury's reservations file for it stays
@@ -142,6 +144,10 @@ interleaving:
 6. `record`: `dhcp/subnets.yml` in the repository of the network that owns this Kea
    ([Whose Kea](dhcp#whose-kea); every subnet as Mercury's files hold them) is committed as
    you, with your reason in its body. It shows on History.
+7. `leases`, a removal alone: each lease the preview named is released from Kea, read back, and
+   recorded in `dhcp/released-leases.yml` as you, as **Release lease…** does
+   ([Release a DHCP lease](dhcp-lease-release)). An address Kea has given to another client since is left,
+   and said. A lease that can't be released is said in red: the subnet stays removed.
 
 ## When it goes wrong
 
@@ -154,8 +160,9 @@ interleaving:
 
 ## What a subnet change does not do
 
-- It does not end a lease or move a client now: a client outside the new pool keeps its address
-  until its lease ends.
+- An edit does not end a lease or move a client now: a client outside the new pool keeps its
+  address until its lease ends. A removal releases the subnet's leases in Kea, and still moves no
+  client.
 - It does not change a device: a gateway or an RA flag that intent does not have is changed in
   that device's intent and deployed.
 - It does not exclude addresses from a pool: that is DHCP › Exclusions.

@@ -2729,18 +2729,23 @@ def onboard_abandon_result(row: dict, record_status: dict = None) -> dict:
                 else "the name is not free")
         summary = (f"{host} was NOT fully abandoned: {len(remaining)} step(s) remain, and "
                    f"{name}. " + (row.get("error") or ""))
+
+
+    def step_words(st: dict) -> str:
+        # A step's name in words, as its preview draws it ("host key", never "host_key": C4234).
+        return str(st.get("step")).replace("_", " ")
     did_not = []
     if remaining:
         did_not.append({"target": host, "kind": "remaining",
                         "text": "Still there, with how to finish each:",
-                        "lines": [f"{r.get('step')}: {r.get('detail')}"
+                        "lines": [f"{step_words(r)}: {r.get('detail')}"
                                   + (f" -- to finish: {r['how_to_finish']}"
                                      if r.get("how_to_finish") else "") for r in remaining]})
     target = {
         "name": host, "reason": row.get("error") or "",
         "outcome": "deployed" if row.get("ok") else ("partial" if level == "partial" else "failed"),
         "words": "abandoned" if row.get("ok") else "not fully abandoned",
-        "sent": {"lines": [f"{st.get('step')}: {'done' if st.get('ok') else 'NOT done'}"
+        "sent": {"lines": [f"{step_words(st)}: {'done' if st.get('ok') else 'NOT done'}"
                            + (f" ({st['detail']})" if st.get("detail") else "") for st in steps],
                  "program_hash": "",
                  "caption": "What abandon removed, in the reverse of the order onboarding "

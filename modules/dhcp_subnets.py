@@ -206,7 +206,11 @@ STEPS = (
     ("read-back", "Read back", "Kea's configuration read again: exactly this subnet changed, "
                                "every other subnet and every reservation as before"),
     ("record", "Record", "dhcp/subnets.yml committed as you, with your reason"),
+    ("leases", "Leases", "a removal alone: each lease the preview named released from Kea "
+                         "(`dhcp_leases`), read back and recorded in dhcp/released-leases.yml"),
 )
+#: How many of a removed subnet's leases its preview names; the rest are counted.
+NAMED_LEASES = 20
 RECORD = "dhcp/subnets.yml"
 _INCLUDE = re.compile(r'<\?include\s+"([^"]+)"\s*\?>')
 _SENTINEL = "@@kea-include:{}@@"
@@ -372,7 +376,7 @@ def plan(list_name: str, values, kea=None, file_text=None, intent=None,
     s = ask(values)
     p = {"ok": False, "refused": "", "ask": s, "op": s["op"], "family": s["family"],
          "id": None, "prefix": "", "title": "", "change": [], "checks": [], "leases": [],
-         "survives": [], "ack": False, "before": None, "after": None, "path": "",
+         "survives": [], "ack": False, "before": None, "after": None, "path": "", "held": [],
          "version": "", "hash": "", "subject": "", "created_by": dict(created_by or {})}
     steps = {"edit": _plan_edit, "add": _plan_add, "remove": _plan_remove}
     try:
@@ -382,9 +386,12 @@ def plan(list_name: str, values, kea=None, file_text=None, intent=None,
     except (Refused, D.Refused) as exc:
         p["refused"] = str(exc)
         return p
+    # A removal's leases are what it releases, so they are bound too (C1600); every other
+    # change hashes as it did.
+    binds = ("op", "family", "id", "before", "after", "version", "ack") + (
+        ("held",) if p["held"] else ())
     p["hash"] = hashlib.sha256(json.dumps(
-        {k: p[k] for k in ("op", "family", "id", "before", "after", "version", "ack")},
-        sort_keys=True).encode("utf-8")).hexdigest()
+        {k: p[k] for k in binds}, sort_keys=True).encode("utf-8")).hexdigest()
     p["ok"] = True
     return p
 
@@ -646,18 +653,25 @@ def _plan_remove(list_name, s, p, kea, file_text, intent, D) -> None:
     p["subject"] = f"dhcp: {family} subnet {sid} ({prefix}) removed"
     p["change"] = [(" ", f"subnet {sid} ({prefix})")] + [
         ("-", f"{k}: {json.dumps(v)}") for k, v in before.items() if k != "reservations"]
-    held = [l for l in D.kea_leases(kea, family)
-            if l.get("subnet-id") == sid and l.get("state", 0) == 0]
+    from modules import dhcp_leases as L
+
+    held = sorted((r for r in L.read(kea, family) if r["subnet_id"] == sid),
+                  key=lambda r: (r["address"], r["identity"]))
+    p["held"] = [L.bound(r) | {"hostname": r["hostname"]} for r in held]
     kept = next((x for x in config.get(FILES[family][0]) or [] if x.get("id") == sid), {})
     res = kept.get("reservations") or []
-    ends = max(((l.get("cltt", 0) or 0) + (l.get("valid-lft", 0) or 0) for l in held),
-               default=0)
     if held:
-        names = sorted({_host(l) or l.get("hw-address") or l.get("duid") or "?"
-                        for l in held})
-        p["leases"].append(f"{len(held)} active lease(s) ({', '.join(names)}): each client keeps "
-                           f"its address until its lease ends (the last {_iso(ends)}), and from "
-                           "its next renewal Kea answers it nothing on this subnet")
+        # A subnet's leases outlive it in Kea, and a client went on holding its address with
+        # nothing saying so (C1600): the removal names them and releases them.
+        more = len(held) - NAMED_LEASES
+        p["leases"].append(
+            f"{len(held)} lease{'s' if len(held) != 1 else ''} released from Kea: "
+            + "; ".join(L.words(r, times=False) for r in held[:NAMED_LEASES])
+            + (f"; and {more} more" if more > 0 else ""))
+        p["leases"].append(
+            "Each client goes on using its address until its own lease timer ends "
+            f"(the last {max(r['ends'] for r in held) or 'not known'}): from its next renewal "
+            "Kea answers it nothing on this subnet")
     else:
         p["leases"].append("no lease is held in this subnet now")
     if res:
@@ -840,11 +854,13 @@ def _change_lines(before: dict, after: dict, sid, prefix) -> list:
 
 def apply_edit(list_name: str, values, confirmed_hash: str, *, actor: str, reason: str,
                kea=None, run_test=None, main_text=None, record=None, intent=None,
-               planner=None, created_by=None) -> dict:
+               planner=None, created_by=None, release=None) -> dict:
     """``{ok, error, outcome, read_back, rolled_back, commit, plan}``: board C's change applied,
     holding Mercury's subnet file from its read to its read-back. *planner* is board D's
     (an exclusion shapes a subnet's pools: the same write, its own record); board C's `plan`
-    otherwise. The one write path for Kea's subnets."""
+    otherwise. The one write path for Kea's subnets. A removal then releases the leases its
+    preview named (*release*, `dhcp_leases.release_for_device`): after the reload, when Kea can
+    grant none there again, and whether or not the record was kept; ``released`` says each."""
     from modules import dhcp_reservations as D
     from modules.nsot import ztp
 
@@ -942,10 +958,24 @@ def apply_edit(list_name: str, values, confirmed_hash: str, *, actor: str, reaso
         out["at"] = "record"
         rec = D.recorded(record or record_commit, list_name, p, actor=actor, reason=reason)
         out["commit"] = rec.get("commit", "")
-        if not rec.get("ok"):
-            out["error"] = f"written to Kea and read back; the record failed: {rec.get('error')}"
-            return out
-        out["ok"] = True
+        errors = [] if rec.get("ok") else [
+            f"written to Kea and read back; the record failed: {rec.get('error')}"]
+        if p.get("held"):                        # a removal's alone; board D's plan has none
+            from modules import dhcp_leases as L
+
+            gone = (release or L.release_for_device)(
+                list_name, p["held"], actor=actor, reason=reason,
+                source="DHCP › Subnets",
+                device=f"subnet {p['prefix']}", kea=kea)
+            out["released"] = [o["detail"] for o in gone["outcomes"]]
+            if not gone["ok"]:
+                out["at"] = "record" if errors else "leases"
+                errors.append(f"the subnet is removed, and its leases were not all released: "
+                              f"{gone['error']}")
+            elif errors:
+                errors.append("its leases were released")
+        out["error"] = "; ".join(errors)
+        out["ok"] = not errors
         return out
 
 

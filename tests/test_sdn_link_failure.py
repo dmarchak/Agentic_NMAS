@@ -783,6 +783,16 @@ def test_responses_draws_the_card_and_its_verify_and_dismiss_act(client, monkeyp
     assert ('>Link down: 0000000000000001 port 3 to 0000000000000002 port 3</h3>' in page)
     assert "link 0000000000000001 port 3 to 0000000000000002 port 3 is down" in page
     assert "198.51.100.11" in page and "2001:db8:9::2" in page and "awaiting a person" in page
+    # C3010: each switch said by NetBox's name where it holds its datapath id, the id on hover;
+    # one NetBox does not hold is said by its id.
+    assert f'on <span title="{OVS3}">{OVS3}</span> port 1' in page
+    from modules.sdn import known
+    monkeypatch.setattr(known, "names_for", lambda network: {1: "edge-1", 3: "edge-3"})
+    page = unescape(client.get(f"/v2/sdn/responses?list={NET}").get_data(as_text=True))
+    assert ('title="0000000000000001 port 3 to 0000000000000002 port 3">Link down: edge-1 port 3 '
+            'to 0000000000000002 port 3</h3>') in page
+    assert f'on <span title="{OVS3}">edge-3</span> port 1' in page
+    assert f'on <span title="{OVS4}">{OVS4}</span> port 1' in page
     monkeypatch.setattr(LF, "verify", lambda network, det, **kw: {
         "outcome": "rerouted", "final": True, "words": "rerouted: all 2 host pairs delivered",
         "pairs": [{"source": "198.51.100.11", "destination": "198.51.100.12",

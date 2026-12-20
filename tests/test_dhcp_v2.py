@@ -762,3 +762,37 @@ def test_an_add_with_no_pool_says_so_never_the_form_again(web):
     form = web["client"].get("/v2/dhcp/subnet", query_string={"list": "Lab", "op": "add"},
                              headers={"HX-Request": "true"}).get_data(as_text=True)
     assert html != form, "the answer is not the empty form drawn again"
+
+
+def test_a_removal_s_failed_release_is_its_own_step_on_the_result(web):
+    """C1600: Remove… pressed; the subnet goes and one lease stays in Kea. The stepper draws
+    the release as the step that failed, after the five that were done, and the card's first
+    words say the subnet is removed."""
+    from modules import dhcp_subnets as S
+    from modules import preview_confirm
+    asked = []
+    held = [{"address": "192.0.2.9", "identity": "02:00:00:00:00:09"}]
+    web["monkeypatch"].setattr(S, "apply_edit", lambda name, form, h, **kw: asked.append(
+        (form.get("op"), h)) or {
+        "ok": False, "at": "leases", "outcome": "removed", "commit": "abc", "rolled_back": "",
+        "error": "the subnet is removed, and its leases were not all released: planted",
+        "released": [], "plan": {"ok": True, "held": held, "op": "remove"}})
+
+    def press():
+        return web["client"].post("/v2/dhcp/subnet", data={
+            "list": "Lab", "op": "remove", "family": "IPv4", "id": "10", "ack": "1",
+            "hash": "h1", "reason": "retired"},
+            headers={"HX-Request": "true"}).get_data(as_text=True)
+    html = press()
+    assert asked == [("remove", "h1")]
+    assert "Leases released" in html and "not all released: planted" in html
+    assert "The subnet is removed and recorded; not every lease in it is released." in html
+    # Every lease released: 20 are named on the result, the rest counted.
+    web["monkeypatch"].setattr(S, "apply_edit", lambda *a, **kw: {
+        "ok": True, "at": "leases", "outcome": "removed", "commit": "abc", "error": "",
+        "released": [f"released 192.0.2.{n}" for n in range(1, 24)],
+        "plan": {"ok": True, "held": held, "op": "remove", "subject": "dhcp"}})
+    html = press()
+    assert "released 192.0.2.1; released 192.0.2.2;" in html
+    assert "released 192.0.2.20; and 3 more, each in its record." in html
+    assert "192.0.2.21" not in html

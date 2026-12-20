@@ -203,10 +203,12 @@ def link_words(ends: list) -> str:
     return " to ".join(end_words(e) for e in ends)
 
 
-def link_title(ends: list) -> str:
+def link_title(ends: list, named=None) -> str:
     """The link in a card's heading: each end's switch and port number (C3543: with both port
-    names it ran to 75 characters; the detection's words, under it, name the ports)."""
-    return " to ".join(f"{e['dpid_hex']} port {e['port_no']}" for e in ends)
+    names it ran to 75 characters; the detection's words, under it, name the ports). A switch
+    *named* (``named(end)``) gives a name is said by it (C3010), any other by its datapath id."""
+    return " to ".join(f"{(named(e) if named else '') or e['dpid_hex']} port {e['port_no']}"
+                       for e in ends)
 
 
 def _port_state(ctl: dict, end: dict) -> tuple:
@@ -1085,10 +1087,17 @@ def step(network: str, fired: list, resolved: list, *, now: float, line, decide=
     return out
 
 
-def card(row: dict) -> dict:
-    """One open card as SDN › Responses draws it (board F's link-failure card)."""
+def card(row: dict, switch=None) -> dict:
+    """One open card as SDN › Responses draws it (board F's link-failure card). *switch* is
+    the page's one namer (`sdn_ops_page.switch_namer`): the heading and each host behind the
+    link say their switch by the name it gives, the datapath id kept for the hover (C3010)."""
     d = row.get("detection") or {}
     link = d.get("link") or {}
+    ends = link.get("ends") or []
+
+    def named(x):
+        return switch({"connection": d.get("connection"), "dpid_hex": x.get("dpid_hex")}) \
+            if switch else ""
     v = row.get("verify") or {}
     tone = {"rerouted": "ok", "not_rerouted": "danger", "cannot_tell": "warn",
             "pending": "muted", "no_pairs": "warn"}.get(v.get("outcome"), "danger")
@@ -1107,7 +1116,9 @@ def card(row: dict) -> dict:
                  "pairs": [{k: p.get(k) for k in ("source", "destination", "state", "words")}
                            for p in v.get("pairs") or []]}
     return {"id": row.get("id"), "at": row.get("at"), "mode": row.get("mode"),
-            "why": row.get("why"), "title": f"Link down: {link_title(link.get('ends') or [])}",
+            "why": row.get("why"), "title": f"Link down: {link_title(ends, named)}",
+            "title_ids": link_title(ends),
             "words": d.get("words"), "confidence": d.get("confidence"),
-            "affected": d.get("affected") or [], "verify": shown,
+            "affected": [dict(h, switch=named(h)) for h in d.get("affected") or []],
+            "verify": shown,
             "verifies": row.get("verifies", 0), "state": state, "tone": tone}

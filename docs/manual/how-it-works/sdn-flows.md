@@ -31,6 +31,13 @@ refused, naming both: `tcp_dst` needs `ip_proto` 6, `udp_dst` 17, an `ipv4_*` fi
 0x0800, an `ipv6_*` field 0x86dd, ARP's fields 0x0806, ICMPv4's `ip_proto` 1 and ICMPv6's 58, and
 the rest of the specification's table. An address of the wrong family is refused too.
 
+**Then the switch's own tables.** Open vSwitch takes any flow in table 0; a hardware switch may
+keep table 0 for its own pipeline and hold only some fields in hardware. Mercury reads what each
+of the switch's tables accepts and refuses a flow its table cannot hold, naming what was refused
+and the table that takes it: "table 0 takes no APPLY_ACTIONS instruction. Table 100 takes it".
+Set **Table** to that one and preview again. A switch that does not describe its tables is not
+checked this way; the flow is read back after it is sent, as every flow is.
+
 **No flow may touch what the network depends on, whoever writes it** (the protected set; a
 person's flow here, a response, a re-apply alike). The plan refuses, naming the change, what it
 compared and where NetBox says it:

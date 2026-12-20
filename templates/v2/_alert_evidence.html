@@ -66,7 +66,7 @@
     {%- for k in g.cards %}
     {%- set p = k.pack %}
     <details class="pack-card" data-keep="pack-{{ k.key }}"{% if open_key == k.key %} open{% endif %}{% if p %} hx-get="{{ url_for('v2.monitoring_alert_pack', pack_id=p.id) }}" hx-trigger="{{ 'load' if open_key == k.key else 'toggle once' }}" hx-target="find .pack-body" hx-swap="innerHTML" data-what="the evidence pack"{% endif %}>
-      <summary>{% if k.switch %}<strong>switch <span class="mono">{{ k.switch.dpid }}</span></strong> <span class="muted">on <span class="mono">{{ k.switch.connection }}</span></span>{% else %}<strong>{{ k.device or 'no one device' }}</strong>{% endif %}{% if k.network %} <span class="muted">in {{ k.network }}</span>{% endif %}
+      <summary>{% if k.switch %}<strong>switch <span{% if not k.switch.name %} class="mono"{% endif %} title="{{ k.switch.dpid }}">{{ k.switch.name or k.switch.dpid }}</span></strong> <span class="muted">on <span class="mono">{{ k.switch.connection }}</span></span>{% else %}<strong>{{ k.device or 'no one device' }}</strong>{% endif %}{% if k.network %} <span class="muted">in {{ k.network }}</span>{% endif %}
         · {{ k.rule }}{% if k.switch %} {{ badge('SDN detection', 'info', title="Mercury's own detection over its SDN controllers' flows and port counters, never a Grafana alert") }}{% endif %}
         · since {{ stamp(k.since) }}{% if k.onset %}, onset {{ stamp(k.onset) }}{% endif %}
         {%- if k.silenced %} {{ badge('silenced in Grafana', 'muted') }}{% endif %}
@@ -76,7 +76,7 @@
         {%- else %} {{ badge('pack waiting', 'warn', title='built the next time the alerts are read') }}{% endif %}
         <span class="muted small alert-labels" title="{{ k.state }}; read from {{ 'SDN detection' if k.switch else k.store }}">{{ k.summary_labels }}</span>
       </summary>
-      <div class="pack-body">{% if p %}<p class="muted small">Reading the pack for {{ p.rule }} on {{ ('switch ' ~ k.switch.dpid) if k.switch else (p.device or 'no one device') }}{% if p.network %} in {{ p.network }}{% endif %}, built {{ stamp(p.built_at) }}…</p>{% else %}<p class="muted small">No pack yet: it is built the next time the alerts are read.</p>{% endif %}</div>
+      <div class="pack-body">{% if p %}<p class="muted small">Reading the pack for {{ p.rule }} on {{ ('switch ' ~ (k.switch.name or k.switch.dpid)) if k.switch else (p.device or 'no one device') }}{% if p.network %} in {{ p.network }}{% endif %}, built {{ stamp(p.built_at) }}…</p>{% else %}<p class="muted small">No pack yet: it is built the next time the alerts are read.</p>{% endif %}</div>
     </details>
     {%- endfor %}
   </section>
@@ -86,7 +86,7 @@
     <summary>Earlier · {{ c.earlier }} pack{{ '' if c.earlier == 1 else 's' }} of alerts no longer firing{% if c.earlier > e.earlier|length %}, the newest {{ e.earlier|length }} drawn{% endif %}</summary>
     {%- for p in e.earlier %}
     <details class="pack-card" data-keep="pack-{{ p.id }}" hx-get="{{ url_for('v2.monitoring_alert_pack', pack_id=p.id) }}" hx-trigger="toggle once" hx-target="find .pack-body" hx-swap="innerHTML" data-what="the evidence pack">
-      <summary>{% if p.switch %}<strong>switch <span class="mono">{{ p.switch.dpid }}</span></strong> <span class="muted">on <span class="mono">{{ p.switch.connection }}</span></span>{% else %}<strong>{{ p.device or 'no one device' }}</strong>{% endif %}{% if p.network %} <span class="muted">in {{ p.network }}</span>{% endif %} · {{ p.rule }}{% if p.onset %} · onset {{ stamp(p.onset) }}{% endif %} · built {{ stamp(p.built_at) }}
+      <summary>{% if p.switch %}<strong>switch <span{% if not p.switch.name %} class="mono"{% endif %} title="{{ p.switch.dpid }}">{{ p.switch.name or p.switch.dpid }}</span></strong> <span class="muted">on <span class="mono">{{ p.switch.connection }}</span></span>{% else %}<strong>{{ p.device or 'no one device' }}</strong>{% endif %}{% if p.network %} <span class="muted">in {{ p.network }}</span>{% endif %} · {{ p.rule }}{% if p.onset %} · onset {{ stamp(p.onset) }}{% endif %} · built {{ stamp(p.built_at) }}
         {{ badge(p.pieces ~ ' pieces', 'info', title='pack ' ~ p.id ~ ', schema ' ~ p.schema ~ ', built ' ~ p.built ~ ', as of ' ~ p.built_at ~ ', sha256 ' ~ p.hash) }}
         {%- if p.not_read %} {{ badge(p.not_read|length ~ ' not read', 'warn', title='could not be read: ' ~ p.not_read|join(', ')) }}{% endif %}
         {%- if not p.intact %} {{ badge('changed since built', 'danger', title='its stored hash is not its digest now') }}{% endif %}</summary>

@@ -8,7 +8,9 @@ page view (CLAUDE.md, "Enterprise scale"). Per network, every `sdn_controllers` 
 - **the closed loop's read** (`closed_loop.collect_threat_data`, one home for what a switch's
   table and ports are): the switch list, each switch's whole flow table, its port counters
   twice `SAMPLE_INTERVAL` apart, and the flow granularity found (``coverage``);
-- **per connection,** the driver's `test()` (the controller's version where it reports one);
+- **per connection,** the driver's `test()` (the controller's version where it reports one),
+  and that answer's own time: the controller host's clock against Mercury's (``clock``,
+  `modules/sdn/host_clock.py`, C2982), with no request of its own;
 - **per switch,** what it says it is (`switch_desc`: its own name, ``dp_desc``), and where the
   driver declares `read_meters`, its meters and its meter features, and where it declares
   `read_port_desc`, each port's link and admin state (`port_desc`, for SDN › Switches, C2686),
@@ -214,7 +216,7 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
     from the store when None); *clock* the wall clock the value is stamped with."""
     from modules import fanout
     from modules import list_settings as L
-    from modules.sdn import closed_loop, connections, flow_intent
+    from modules.sdn import closed_loop, connections, flow_intent, host_clock
     from modules.sdn.drivers import DRIVERS
 
     network = list_name or L.DEFAULT_LIST
@@ -276,7 +278,9 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                                                or "no answer", now_iso))
             continue
         test = drv.test()
-        entry.update(version=test.get("version"), version_note=test.get("version_note", ""))
+        entry.update(version=test.get("version"), version_note=test.get("version_note", ""),
+                     clock=host_clock.kept(getattr(drv, "host_clock", None),
+                                           prior.get("clock"), now_iso))
         entry["topology"] = _topology(drv, decl, prior.get("topology") or {}, now_iso)
         reads_meters = "read_meters" in decl["capabilities"]
         reads_ports = "read_port_desc" in decl["capabilities"]

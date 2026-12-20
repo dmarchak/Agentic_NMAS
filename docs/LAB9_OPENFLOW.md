@@ -248,14 +248,19 @@ template with a vendor driver (`arista_eos`, `aruba_os_switch`) runs these stage
 7. **Verify:** the running configuration read back, its OpenFlow layer the program's; then the
    switch's datapath id (NetBox's `openflow_datapath_id` when given, else its own `show
    openflow` or `show openflow instance <name>`) in the controller's switch list, read as
-   section 4 reads it. **On EOS, the bound set is then read back** (C2779): `show openflow`
+   section 4 reads it. **The version the switch negotiated is then read back** (C2779): EOS's
+   `negotiated version: Version 1.3` (one line for each connected controller, all of which must
+   agree) and ArubaOS-Switch's `Negotiated OF Version : 1.3`, compared with intent's
+   `openflow.version`. **On EOS, the bound set is read back** from the same answer: `show openflow`
    (on EOS's capture list), the interfaces under its `Bind mode:` line, compared with the
    program's as sets of full names (`Et18-19` is Ethernet18 and Ethernet19), read up to six
    times two seconds apart, as the controller's list is. A set that differs fails Verify,
    naming both ("bound interfaces: intended Ethernet18, Ethernet19; `show openflow` lists
    Ethernet18"), and is rolled back. An answer that cannot be read for its list neither
    passes nor fails: the outcome is `unverified`, what was sent stays, and nothing is rolled
-   back. The version the switch negotiated is not read back yet (C2779's other half).
+   back. **At the plan** (C3048) the same EOS read decides the agent's restart too: an agent
+   binding other interfaces than a configuration already intent's is restarted, with nothing
+   to put back.
 8. **Rollback** on a refused line or a failed check: the undo sent, the configuration read
    again, and whether its OpenFlow layer reads as before said.
 9. **Record:** the run in the SDN operation record, as section 4's.

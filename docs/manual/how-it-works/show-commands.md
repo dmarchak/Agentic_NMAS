@@ -22,7 +22,8 @@ else is refused before any device is asked, naming its tier and where to go inst
    what its own discovery capture list holds, each command whole, never Tier 1's reads; a
    command on another family's list (Comware's `display`, say) passes the check only for a
    device of that family, and a run naming one for devices of another family is refused,
-   naming the family and the devices' drivers. A Linux host also answers a unit's status and
+   naming the family and the devices' drivers. A Linux host also answers its clock and
+   whether NTP sets it (`timedatectl status --no-pager`), and a unit's status and
    its journal, each word of its shape: `systemctl status --no-pager [-l] [-n <lines>]
    <unit>` and `journalctl -u <unit> --no-pager [-n <lines>] [--since <when>] [-b]`, where
    `<when>` is one token (a date, a time, `2026-11-17T10:00`, `today`, `yesterday` or `-1h`).

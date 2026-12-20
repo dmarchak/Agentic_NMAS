@@ -61,8 +61,11 @@ def _source_kind(list_name: str) -> str:
 
 
 def _add(code: int = 200, **ctx):
+    from modules import planned_page
     from routes.onboard import platform_choices
 
+    if not any(ctx.get(k) for k in ("done", "oob", "pv")):           # the form itself
+        ctx["p"] = planned_page.view((ctx.get("f") or {}).get("list_name") or "")
     return _strict(render_template("v2/_onboard_add.html", platforms=platform_choices(),
                                    **ctx), code)
 
@@ -78,8 +81,28 @@ def new():
     mac = (request.args.get("mac") or "").strip().lower()
     if not re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", mac):
         mac = ""
-    return _add(f={"list_name": name, "address_source": "ztp" if mac else "static",
-                   "mgmt_mac": mac, "hostname": (request.args.get("hostname") or "").strip()})
+    # C2562: the Planned record chosen from NetBox's, or the one holding the MAC Discovered
+    # gave, fills the form with what NetBox holds; the review reads NetBox again.
+    from modules import planned_page
+
+    asked = (request.args.get("netbox") or "").strip()
+    picked = planned_page.chosen(int(asked) if asked.isdigit() else None, mac) \
+        if asked or mac else {}
+    f = {"list_name": name, "address_source": "ztp" if mac else "static", "mgmt_mac": mac,
+         "hostname": (request.args.get("hostname") or "").strip()}
+    return _add(f=dict(f, **picked.get("fields") or {}), picked=picked,
+                gone=bool(asked and not picked))
+
+
+@bp.route("/planned", methods=["GET"])
+def planned():
+    """The Planned devices NetBox holds, above Add device's form: asked again with a search, or
+    when NetBox's facts move. From the reader's list; never a NetBox call."""
+    from modules import planned_page
+    from routes.list_param import named_list
+
+    return _strict(render_template("v2/_onboard_planned.html", p=planned_page.view(
+        named_list(request) or "", request.args.get("q") or "")))
 
 
 # ---------------------------------------------------------------------------

@@ -165,6 +165,7 @@ class SubnetKea:
         self.leases = {"dhcp4": load("dhcp4-lease4-get-all.json"),
                        "dhcp6": load("dhcp6-lease6-get-all.json")}
         self.files, self.reloads, self.sent = files, reloads, []
+        self.deletes = True
         self.loaded = {svc: self._read(svc) for svc in self.base}
 
     def is_configured(self):
@@ -180,9 +181,15 @@ class SubnetKea:
                     s["reservations"] = json.load(fh)
         return subs
 
-    def command(self, cmd, service=None):
+    def command(self, cmd, service=None, arguments=None):
         svc = service if isinstance(service, str) else (service or ["dhcp4"])[0]
         self.sent.append((cmd, svc))
+        if cmd in ("lease4-del", "lease6-del"):
+            held = self.leases[svc][0]["arguments"]["leases"]
+            hit = [x for x in held if x["ip-address"] == arguments["ip-address"]]
+            if self.deletes:
+                held[:] = [x for x in held if x not in hit]
+            return {"ok": True, "result": [{"result": 0 if hit else 3}]}
         if cmd == "config-get":
             doc = json.loads(json.dumps(self.base[svc]))
             root = doc[0]["arguments"]["Dhcp4" if svc == "dhcp4" else "Dhcp6"]
@@ -651,12 +658,15 @@ class TestAddAndRemove:
         assert any(state == "warn" and "no interface in intent is on this prefix" in text
                    for state, text in p["checks"])
 
-    def test_a_removal_with_leases_needs_their_acknowledgement(self, moved):
+    def test_a_removal_with_leases_needs_their_acknowledgement(self, moved, monkeypatch):
+        monkeypatch.setattr("modules.dhcp_leases.record",
+                            lambda *a, **k: {"ok": True, "commit": "def"})
         rm = {"op": "remove", "family": "IPv4", "id": "10"}
         p = S.plan("Lab", rm, kea=moved["kea"])
         assert p["ok"] and p["ack"] is True
-        assert "2 active lease(s)" in p["leases"][0] and "keeps its address until its lease " \
-            "ends" in p["leases"][0]
+        assert p["leases"][0].startswith("2 leases released from Kea: 10.10.10.100 (IPv4, MAC ")
+        assert "Each client goes on using its address until its own lease timer ends" in \
+            p["leases"][1]
         assert "stay in the repository's history" in p["survives"][0]
         kwargs = dict(actor="p", reason="VLAN 10 retired", kea=moved["kea"], run_test=_ok_test,
                       record=lambda l, plan, **k: {"ok": True, "commit": "abc"})
@@ -665,6 +675,84 @@ class TestAddAndRemove:
         got = S.apply_edit("Lab", dict(rm, ack="1"), p["hash"], **kwargs)
         assert got["ok"], got["error"]
         assert [s["id"] for s in moved["kea"].loaded["dhcp4"]] == [20, 255]
+        assert len(got["released"]) == 2
+
+    def _remove(self, moved, monkeypatch, family="IPv4", record_ok=True):
+        """Subnet 10 (or IPv6's 30) removed, its leases' record kept here."""
+        from modules import dhcp_leases as L
+
+        kept = []
+        monkeypatch.setattr(L, "record", lambda name, outcomes, **kw: kept.append(
+            ([o["lease"]["address"] for o in outcomes if o["outcome"] == "released"], kw))
+            or {"ok": True, "commit": "def"})
+        rm = {"op": "remove", "family": family, "id": "10" if family == "IPv4" else "30",
+              "ack": "1"}
+        p = S.plan("Lab", rm, kea=moved["kea"])
+        got = S.apply_edit("Lab", rm, p["hash"], actor="p", reason="retired", kea=moved["kea"],
+                           run_test=_ok_test, record=lambda l, plan, **k: {
+                               "ok": record_ok, "commit": "abc", "error": "planted"})
+        return p, got, kept
+
+    @pytest.mark.parametrize("family", ["IPv4", "IPv6"])
+    def test_a_removal_releases_every_lease_it_named_and_no_other(
+            self, moved, monkeypatch, family):
+        """C1600: a removed subnet's leases stayed in Kea, a host on its address. Each is gone
+        after the subnet is, read back and recorded; every other subnet's stays."""
+        kea, svc = moved["kea"], "dhcp4" if family == "IPv4" else "dhcp6"
+        sid = 10 if family == "IPv4" else 30
+        before = [dict(x) for x in kea.leases[svc][0]["arguments"]["leases"]]
+        p, got, kept = self._remove(moved, monkeypatch, family)
+        assert got["ok"], got["error"]
+        left = kea.leases[svc][0]["arguments"]["leases"]
+        gone = [x["ip-address"] for x in before if x["subnet-id"] == sid]
+        assert gone and left == [x for x in before if x["subnet-id"] != sid]
+        (addresses, how), = kept
+        assert sorted(addresses) == sorted(gone) == sorted(h["address"] for h in p["held"])
+        assert (how["actor"], how["reason"], how["source"]) == ("p", "retired",
+                                                                "DHCP › Subnets")
+        order = [c for c, _s in kea.sent]
+        assert order.index("config-reload") < min(
+            i for i, c in enumerate(order) if c.endswith("-del")), "a lease before its subnet"
+
+    def test_a_lease_kea_keeps_is_said_and_the_subnet_stays_removed(self, moved, monkeypatch):
+        from modules import dhcp_page
+        moved["kea"].deletes = False
+        _p, got, _kept = self._remove(moved, monkeypatch)
+        assert not got["ok"] and (got["at"], got["outcome"], got["commit"]) == (
+            "leases", "removed", "abc")
+        assert "its leases were not all released" in got["error"]
+        assert "Kea still holds the lease" in got["error"]
+        assert [s["id"] for s in moved["kea"].loaded["dhcp4"]] == [20, 255]
+        assert dhcp_page.write_said(got).startswith("The subnet is removed and recorded")
+        (card,) = dhcp_page.write_run(got, dhcp_page.REMOVAL_STEPS)["rows"]
+        assert [s["state"] for s in card["steps"]] == ["done"] * 5 + ["failed"]
+
+    def test_a_record_that_fails_leaves_no_lease_behind(self, moved, monkeypatch):
+        _p, got, kept = self._remove(moved, monkeypatch, record_ok=False)
+        assert not got["ok"] and got["at"] == "record" and "planted" in got["error"]
+        assert "its leases were released" in got["error"] and len(kept[0][0]) == 2
+
+    def test_a_client_that_joined_since_the_preview_is_not_released_unseen(self, moved):
+        rm = {"op": "remove", "family": "IPv4", "id": "10", "ack": "1"}
+        p = S.plan("Lab", rm, kea=moved["kea"])
+        held = moved["kea"].leases["dhcp4"][0]["arguments"]["leases"]
+        held.append(dict(held[0], **{"ip-address": "10.10.10.150", "subnet-id": 10,
+                                     "hw-address": "02:00:00:00:00:07"}))
+        got = S.apply_edit("Lab", rm, p["hash"], actor="p", reason="r", kea=moved["kea"],
+                           run_test=_ok_test)
+        assert "what the preview showed has changed" in got["error"]
+        assert [s["id"] for s in moved["kea"].loaded["dhcp4"]] == [10, 20, 255]
+        held[-1:] = [dict(held[0], cltt=held[0]["cltt"] + 60)]          # a renewal moves nothing
+        held.pop(0)
+        assert S.plan("Lab", rm, kea=moved["kea"])["hash"] == p["hash"]
+
+    def test_a_large_subnet_names_twenty_and_counts_the_rest(self, moved):
+        held = moved["kea"].leases["dhcp4"][0]["arguments"]["leases"]
+        held += [dict(held[0], **{"ip-address": f"10.10.10.{n}", "subnet-id": 10})
+                 for n in range(150, 200)]
+        p = S.plan("Lab", {"op": "remove", "family": "IPv4", "id": "10"}, kea=moved["kea"])
+        assert len(p["held"]) == 52 and p["leases"][0].endswith("; and 32 more")
+        assert p["leases"][0].count("(IPv4, MAC ") == 20
 
     def test_zt_p_s_subnet_is_never_removed_here(self, moved):
         p = S.plan("Lab", {"op": "remove", "family": "IPv4", "id": "255"}, kea=moved["kea"])
@@ -684,7 +772,8 @@ class TestAddAndRemove:
         p = S.plan("Lab", {"op": "remove", "family": "IPv6", "id": "30"}, kea=moved["kea"])
         assert p["ok"], p["refused"]
         assert "(.)" not in p["leases"][0]
-        assert "1 active lease(s) (aa:c1:ab:12:c6:03)" in p["leases"][0]
+        assert p["leases"][0] == ("1 lease released from Kea: 2001:db8:30::103 (IPv6, DUID "
+                                  "00:03:00:01:aa:c1:ab:12:c6:03)")
 
 
 ADD6 = {"op": "add", "family": "IPv6", "prefix": "2001:db8:40::/64",

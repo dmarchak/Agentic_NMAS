@@ -193,10 +193,15 @@ def plan(network: str, device: str, *, values=None, session=None) -> dict:
 
 
 def _read_switch(conn, driver, instance: str) -> dict:
-    """The switch's own version and running configuration (two reads on its capture list)."""
+    """The switch's own version and running configuration, and on EOS the interfaces its
+    running agent binds (``agent``: None when its answer cannot be read for them, or for a
+    family that has no such list), each a read on its capture list."""
     version = conn.send_command("show version", read_timeout=60) or ""
     running = conn.send_command("show running-config", read_timeout=120) or ""
-    return {"version": driver.version(version), "running": running}
+    agent = None
+    if hasattr(driver, "bound"):
+        agent, _why = driver.bound(conn.send_command("show openflow", read_timeout=60) or "")
+    return {"version": driver.version(version), "running": running, "agent": agent}
 
 
 def _cli_plan(network, device, dev, name, *, values=None, session=None) -> dict:
@@ -251,7 +256,7 @@ def _cli_plan(network, device, dev, name, *, values=None, session=None) -> dict:
     # B (modules/protected.py) asked here, by the template's render: every port the switch's
     # OpenFlow instance would take is refused when it is a protected object.
     first = T.render(name, v, selected=selected)
-    r = S.render_against(name, v, before, selected, first=first)
+    r = S.render_against(name, v, before, selected, first=first, agent=read["agent"])
     if not r["ok"]:
         out["error"] = r["error"]
         return out
@@ -263,6 +268,15 @@ def _cli_plan(network, device, dev, name, *, values=None, session=None) -> dict:
     out["different"] = r["different"] + [f"{u}: wanted, the switch has none" for u in r["unread"]]
     # The same comparison, value by value, for the result and the record.
     out["changes"] = S.changes(r["want"], before)
+    if before.get("enabled") and read["agent"] is not None \
+            and set(read["agent"]) != set(before.get("bound") or []):
+        # C3048: the configuration names one set and the running agent binds another, so the
+        # program's shutdown and no shutdown are a change though no line of it is.
+        held, named = openflow_cli.said(read["agent"]), openflow_cli.said(before.get("bound"))
+        out["different"].append(f"the OpenFlow agent binds {held}, and its configuration "
+                                f"{named}: the agent is restarted")
+        out["changes"].append({"value": "bound by the running agent", "before": held,
+                               "after": openflow_cli.said(r["want"].get("bound"))})
     out["before"] = before
     program = list(rendered["program"])
     # The configuration after the program, under each way the platform may read a line not
@@ -497,6 +511,13 @@ def _cli_apply(network, device, dev, name, confirmed_hash, *, actor, actor_verif
                     # switch is configured and a check of it failed.
                     out["outcome"] = "unverified"
                     return
+                if not p["undo"]:
+                    # Only the agent was restarted (C3048): its configuration is as it was and
+                    # as intent holds it, so there is nothing to put back.
+                    out["outcome"] = "unverified"
+                    out["error"] += ("; only the agent was restarted, its configuration "
+                                     "unchanged, so there is nothing to put back")
+                    return
                 out["at"] = "rollback"
                 undone = conn.send_config_set(p["undo"], read_timeout=60) or ""
                 out["rollback"] = roll_back_read(conn, name, p, undone)
@@ -552,45 +573,52 @@ def roll_back_read(conn, name: str, p: dict, undone: str) -> dict:
                       + "; ".join(x for x in d + u + [openflow_cli.failed(undone)] if x)[:300])}
 
 
-def agent_reads_back(conn, drv, want: dict, *, sleep=time.sleep) -> dict:
-    """The check that an EOS switch's own OpenFlow agent holds the program's bound interfaces
-    (C2779; `drv.agent_check` over `show openflow`'s answer, `drv.AGENT_READ`, on EOS's capture
-    list): read up to `VERIFY_READS` times `VERIFY_PAUSE` apart on the one held session until
-    the set it lists is the program's (an agent the program restarted, C2599, is back within
-    seconds, as its controller session is). ``{"name", "state", "words"}``: ``pass``; ``fail``
-    naming both sets (intended, read) after the last read; ``unread`` when the last read could
-    not be made or parsed, which neither passes nor fails."""
+def _agent_answer(conn, name: str, instance: str) -> str:
+    """The switch's OpenFlow agent's own answer (`drv.AGENT_READ`), on its capture list. Each
+    command is a literal, so the session-write scan reads it as the allowlisted read it is."""
+    return (conn.send_command("show openflow", read_timeout=60) if name == "arista_eos"
+            else conn.send_command(f"show openflow instance {instance}", read_timeout=60)) or ""
+
+
+def agent_reads_back(conn, name: str, drv, want: dict, values: dict, instance: str, *,
+                     sleep=time.sleep) -> list:
+    """The checks over the switch's own OpenFlow agent's answer (C2779; `drv.agent_checks`):
+    the version it negotiated is intent's, and on EOS it binds the program's interfaces. Read up
+    to `VERIFY_READS` times `VERIFY_PAUSE` apart on the one held session until every check
+    passes (an agent the program restarted, C2599, is back within seconds, as its controller
+    session is). ``[{"name", "state", "words"}]``: ``pass``; ``fail`` naming both values
+    (intended, read) after the last read; ``unread`` when the last read could not be made or
+    parsed, which neither passes nor fails."""
     from modules.utils import error_text
-    check = {}
+    checks = []
     for i in range(VERIFY_READS):
         try:
-            # The literal, so the session-write scan reads it as the allowlisted read it is.
-            shown = conn.send_command("show openflow", read_timeout=60) or ""
+            shown = _agent_answer(conn, name, instance)
         except Exception as exc:                      # noqa: BLE001 (that read's failure)
-            check = {"name": drv.AGENT_CHECK, "state": "unread",
-                     "words": f"`{drv.AGENT_READ}` could not be read: {error_text(exc)}"[:300]}
+            checks = [{"name": check, "state": "unread", "words":
+                       f"`{drv.AGENT_READ}` could not be read: {error_text(exc)}"[:300]}
+                      for check in drv.AGENT_CHECKS]
         else:
-            check = drv.agent_check(want, shown)
-        if check["state"] == "pass":
-            return check
+            checks = drv.agent_checks(want, values, shown)
+        if all(c["state"] == "pass" for c in checks):
+            return checks
         if i < VERIFY_READS - 1:
             sleep(VERIFY_PAUSE)
-    check["words"] += f" (after {VERIFY_READS} reads {VERIFY_PAUSE:g} s apart)"
-    return check
+    for c in checks:
+        if c["state"] != "pass":
+            c["words"] += f" (after {VERIFY_READS} reads {VERIFY_PAUSE:g} s apart)"
+    return checks
 
 
 def _verify(conn, name, drv, want, values, instance, ctl, *, sleep) -> dict:
     """The checks after the send: the running configuration's OpenFlow layer, the controller's
-    switch list, and for a family with one (`drv.AGENT_READ`: EOS) its agent's own bound
-    interfaces (`agent_reads_back`). ``{"ok", "checks", "dpid"}``: ``ok`` only when every
-    check passed."""
+    switch list, and its OpenFlow agent's own answer (`agent_reads_back`). ``{"ok", "checks",
+    "dpid"}``: ``ok`` only when every check passed."""
     from modules.sdn import openflow_state as S
-    agent = getattr(drv, "AGENT_READ", "")
 
     def unreached(why: str) -> None:
-        if agent:
-            checks.append({"name": drv.AGENT_CHECK, "state": "not_reached",
-                           "words": f"not read: {why}"})
+        checks.extend({"name": check, "state": "not_reached", "words": f"not read: {why}"}
+                      for check in drv.AGENT_CHECKS)
     text = conn.send_command("show running-config", read_timeout=120) or ""
     try:
         d, u = S.differences(want, S.parse(name, text))
@@ -602,9 +630,7 @@ def _verify(conn, name, drv, want, values, instance, ctl, *, sleep) -> dict:
                          else "; ".join(d + [f"{x} unread" for x in u])[:300])}]
     dpid = values.get("openflow.datapath_id") or ""
     if not dpid:
-        shown = (conn.send_command("show openflow", read_timeout=60) if name == "arista_eos"
-                 else conn.send_command(f"show openflow instance {instance}", read_timeout=60))
-        dpid = drv.dpid(shown or "")
+        dpid = drv.dpid(_agent_answer(conn, name, instance))
     out = {"ok": False, "checks": checks, "dpid": dpid}
     if checks[0]["state"] != "pass":
         checks.append({"name": "the controller's switch list", "state": "not_reached",
@@ -622,7 +648,6 @@ def _verify(conn, name, drv, want, values, instance, ctl, *, sleep) -> dict:
     if checks[-1]["state"] != "pass":
         unreached("the controller does not list the switch")
         return out
-    if agent:
-        checks.append(agent_reads_back(conn, drv, want, sleep=sleep))
+    checks += agent_reads_back(conn, name, drv, want, values, instance, sleep=sleep)
     out["ok"] = all(c["state"] == "pass" for c in checks)
     return out

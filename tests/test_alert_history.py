@@ -660,15 +660,31 @@ class TestAnSdnEpisodeNamesItsSwitch:
                   "connection": "ryu-a", "network": "SDN lab", "source": "192.0.2.9"}
         rows = self._rows("sdn", labels)
         (e,) = H.episodes(rows)
-        assert e["switch"] == {"dpid": "0000000000000001", "connection": "ryu-a"}
+        assert e["switch"] == {"dpid": "0000000000000001", "connection": "ryu-a",
+                               "network": "SDN lab"}
         H.record(rows)                                    # the history as the store holds it
         monkeypatch.setattr(EP, "read", lambda: {"state": "ok", "rows": [], "error": ""})
         t = H.tab({"range": "all", "show": "all"}, now=H.epoch("2026-12-02T00:00:00Z"))
         from modules import alert_backfill
         with A.app.test_request_context("/v2/monitoring/alerts/history/list"):
             html = render_template("v2/_alert_history.html", h=t, bf=alert_backfill.summary(""))
-        assert "switch <span class=\"mono\">0000000000000001</span>" in html, html[-2000:]
+        assert ('switch <span class="mono" title="0000000000000001">0000000000000001</span>'
+                in html), html[-2000:]
         assert "no one device" not in html
+        # C3010: named by NetBox where NetBox holds its datapath id, the id on hover.
+        from modules.sdn import known
+        monkeypatch.setattr(known, "names_for", lambda network: {1: "edge-1"}
+                            if network == "SDN lab" else {})
+        # Another network's switch with the same datapath id is not called by this one's name.
+        H.record([dict(r, identity="sdn-2", key=f"o{r['key']}", networks=["Other"],
+                       labels=dict(labels, network="Other")) for r in rows])
+        t = H.tab({"range": "all", "show": "all"}, now=H.epoch("2026-12-02T00:00:00Z"))
+        assert sorted((x["switch"]["network"], x["switch"]["name"])
+                      for g in t["groups"] for x in g["episodes"]) == [
+            ("Other", ""), ("SDN lab", "edge-1")]
+        with A.app.test_request_context("/v2/monitoring/alerts/history/list"):
+            html = render_template("v2/_alert_history.html", h=t, bf=alert_backfill.summary(""))
+        assert 'switch <span title="0000000000000001">edge-1</span>' in html
 
     def test_a_grafana_episode_names_its_device_as_before(self):
         (e,) = H.episodes(self._rows("lab", {"alertname": "Interface down"}, device="r1"))

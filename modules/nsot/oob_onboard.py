@@ -289,20 +289,31 @@ def eligibility(list_name: str, hostname: str, *, session=None, base: str = "") 
     return dict(out, state="ok", why="")
 
 
+def _no_address() -> dict:
+    return {"address": "", "mask": "", "prefix_len": None, "family": None, "on": "",
+            "on_id": None, "count": 0, "from": "", "why": "", "none": False}
+
+
 def _planned_address(session, base, dev: dict) -> dict:
-    """NetBox IPAM's address for the Planned record: its primary IPv4 address when set, else
-    the one address assigned to it. ``{"address", "mask", "prefix_len", "family", "on",
-    "from", "why", "none"}``; *why* when none can be chosen (several and no primary, or none
-    at all: ``none``, which the review offers to plan)."""
+    """NetBox IPAM's address for the Planned record (`address_among`), read now."""
     from modules.netbox_client import _nb_get
 
-    out = {"address": "", "mask": "", "prefix_len": None, "family": None, "on": "",
-           "from": "", "why": "", "none": False}
     try:
         rows = _nb_get(session, base, "ipam/ip-addresses", device_id=dev.get("id"))
     except Exception as exc:                          # noqa: BLE001 - said, never raised
-        out["why"] = f"NetBox's addresses for {dev.get('name')} could not be read: {exc}"
-        return out
+        return dict(_no_address(), why=f"NetBox's addresses for {dev.get('name')} could not be "
+                                       f"read: {exc}")
+    return address_among(dev, rows)
+
+
+def address_among(dev: dict, rows: list) -> dict:
+    """Which of *rows* (NetBox's addresses assigned to *dev*) is its management address: its
+    primary IPv4 address when set, else the one address assigned to it. The one rule, for the
+    out-of-band review and the Planned devices Add device offers (`readers/netbox_planned`).
+    ``{"address", "mask", "prefix_len", "family", "on", "on_id", "count", "from", "why",
+    "none"}``; *why* when none can be chosen (several and no primary, or none at all: ``none``,
+    which the review offers to plan)."""
+    out = dict(_no_address(), count=len(rows))
     primary = (dev.get("primary_ip4") or {}).get("id") if isinstance(dev.get("primary_ip4"),
                                                                       dict) else None
     chosen = [r for r in rows if primary and r.get("id") == primary]
@@ -324,7 +335,7 @@ def _planned_address(session, base, dev: dict) -> dict:
         return out
     on = row.get("assigned_object") or {}
     out.update(address=str(iface.ip), prefix_len=iface.network.prefixlen,
-               family=iface.version, on=str(on.get("name") or ""),
+               family=iface.version, on=str(on.get("name") or ""), on_id=on.get("id"),
                mask=str(iface.netmask) if iface.version == 4 else "",
                **{"from": f"NetBox IPAM, {how} ({row.get('address')}, id {row.get('id')})"})
     if iface.version == 6:

@@ -106,9 +106,12 @@ class FakeRyu(Session):
     it answers instead; *count* is called before each read of meters to move their counters."""
 
     def __init__(self, base, flows=None, meters=None, features=None, ignore=(), fail=None,
-                 count=None, dpids=(1,), topology=None):
+                 count=None, dpids=(1,), topology=None, tables=None):
         super().__init__()
         self.base = base
+        #: `/stats/tablefeatures`' own list for every switch (as recorded); None answers 404, a
+        #: controller whose application has no such call.
+        self.tables = tables
         #: Ryu's topology REST's answers by path (`/v1.0/topology/<what>`: a list, as captured);
         #: None answers each topology read as Ryu does without the application, HTML 404.
         self.topology = topology
@@ -154,6 +157,9 @@ class FakeRyu(Session):
                     return Response(404, "", "text/html")
                 return Response(200, json.dumps(self.topology[path]))
             dpid = int(parts[-1])
+            if path.startswith("/stats/tablefeatures/"):
+                return (Response(404, "<h1>404</h1>", "text/html") if self.tables is None
+                        else Response(200, json.dumps({str(dpid): self.tables})))
             if dpid not in self.dpids:
                 return Response(404, "", "text/html")
             if parts[1] == "flow":

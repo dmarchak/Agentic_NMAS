@@ -97,7 +97,9 @@ _OVS = ("ovs-vsctl --version", "sudo -n ovs-vsctl show", "sudo -n ovs-vsctl list
 #: is keyed by the driver a session opens with). Its literal reads; the unit and folder reads
 #: are shapes (`_LINUX_SHAPES`), each with one token of its own shape, since the controller's
 #: unit and its app folder are the host's, not Mercury's.
-_LINUX_HOST = ("cat /etc/os-release", "systemctl list-units --type=service --no-pager")
+#: ``timedatectl status`` is its clock, its hardware clock and whether NTP sets them (C2982).
+_LINUX_HOST = ("cat /etc/os-release", "systemctl list-units --type=service --no-pager",
+               "timedatectl status --no-pager")
 #: The host's shaped reads: the controller unit's status, its User and command line, its unit
 #: file with every drop-in (`systemctl cat`), one app folder under /opt, and the interpreter
 #: of a virtual environment under /opt (the controller app runtime's Python, which `mercury

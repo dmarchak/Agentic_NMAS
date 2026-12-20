@@ -55,7 +55,8 @@ shows a subset, and **Show all** clears it.
 
 ## Pick {#pick}
 
-**Pick…** opens Add device in place, with the MAC the device asked with and the ZTP way chosen:
+**Pick…** opens Add device in place, filled with what NetBox holds when one of its Planned devices has
+that MAC, with the MAC the device asked with and the ZTP way chosen:
 the tool reserves the device by that MAC and serves its first configuration. Name it, check its
 platform, role and management address, then review the plan and create it, as in
 [Onboard a device](onboard). Nothing is reserved until you create it.

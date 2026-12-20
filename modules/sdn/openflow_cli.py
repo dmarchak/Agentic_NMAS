@@ -20,8 +20,11 @@ driver states:
   its bound set or REPLACES the set with them is not measured, and one line naming the whole set
   is right either way. The undo is right either way too: `no bind interface <the program's
   set>` and then `bind interface <the set before>`;
-- **its agent's own answer** (`Eos.bound`, `Eos.agent_check`; C2779): the interfaces `show
-  openflow` lists under ``Bind mode:``, compared as a set of full names with the program's.
+- **its agent's own answer** (`agent_checks`; C2779): the OpenFlow version it negotiated
+  with its controllers (`negotiated`: EOS's ``negotiated version: Version 1.3``,
+  ArubaOS-Switch's ``Negotiated OF Version : 1.3``), compared with intent's, and on EOS the
+  interfaces `show openflow` lists under ``Bind mode:`` (`Eos.bound`), compared as a set of full
+  names with the program's.
 
 **What the session may carry** (`SHAPES`, asked by `discovery.held_config_refusal`, which
 `connection._guard_writes` asks before a `send_config_set` on these drivers): each line, stripped,
@@ -129,8 +132,28 @@ def _natural(name: str) -> list:
     return [int(x) if x.isdigit() else x for x in re.split(r"([0-9]+)", str(name))]
 
 
-def _said(names) -> str:
+def said(names) -> str:
     return ", ".join(sorted(set(names), key=_natural)) or "none"
+
+
+VERSION_CHECK = "the negotiated OpenFlow version"
+
+
+def _version_check(drv, values: dict, shown: str) -> dict:
+    """Verify's check of the OpenFlow version the switch negotiated (C2779): *shown* (the
+    answer of `drv.AGENT_READ`) against intent's ``openflow.version``. ``{"name", "state",
+    "words"}``: ``pass``; ``fail`` naming both; ``unread`` when the answer names none."""
+    want = str(values.get("openflow.version") or "")
+    got = sorted(set(drv.NEGOTIATED.findall(str(shown or ""))))
+    if not got:
+        state, words = "unread", (f"OpenFlow version: intended {want}; `{drv.AGENT_READ}` "
+                                  "names no negotiated version")
+    elif got == [want]:
+        state, words = "pass", f"`{drv.AGENT_READ}` says OpenFlow {want} is negotiated"
+    else:
+        state, words = "fail", (f"OpenFlow version: intended {want}; `{drv.AGENT_READ}` says "
+                                f"{' and '.join(got)} is negotiated")
+    return {"name": VERSION_CHECK, "state": state, "words": words}
 
 
 # --------------------------------------------------------------------------- Arista EOS
@@ -150,13 +173,17 @@ class Eos:
         m = re.search(r"(?m)^\s*DPID:\s*(0x[0-9a-fA-F]+|[0-9a-fA-F]+)\s*$", str(text or ""))
         return _hex16(m.group(1)) if m else ""
 
-    #: The read Verify asks for the agent's own bound interfaces (C2779): on EOS's capture
-    #: list, whole (`discovery`).
+    #: The read Verify asks the agent itself (C2779): on EOS's capture list, whole
+    #: (`discovery`). One ``negotiated version`` line for each controller it is connected to.
     AGENT_READ = "show openflow"
+    NEGOTIATED = re.compile(r"(?m)^\s*negotiated version:\s*Version ([0-9.]+)\s*$")
     AGENT_CHECK = "the OpenFlow agent's bound interfaces"
+    #: The checks its answer decides (`agent_checks`), in order.
+    AGENT_CHECKS = (VERSION_CHECK, AGENT_CHECK)
     #: What Verify checks on this family beyond every vendor switch's two checks, as the
     #: preview says it.
-    VERIFY_ALSO = ("the switch's own show openflow lists the program's bound interfaces",)
+    VERIFY_ALSO = ("its own show openflow says intent's OpenFlow version is negotiated",
+                   "the switch's own show openflow lists the program's bound interfaces")
     #: The one-line forms `bind_set` writes, as a refusal says them.
     BIND_SET_FORMS = ("one interface, or one unbroken range of Ethernet<n> interfaces "
                       "(`bind interface Et18-19`, as an EOS switch's own configuration "
@@ -251,15 +278,20 @@ class Eos:
         intended = list(want.get("bound") or [])
         got, why = Eos.bound(shown)
         if got is None:
-            state, words = "unread", (f"bound interfaces: intended {_said(intended)}; "
+            state, words = "unread", (f"bound interfaces: intended {said(intended)}; "
                                       f"`{Eos.AGENT_READ}` could not be read for them: {why}")
         elif set(got) == set(intended):
             state, words = "pass", (f"`{Eos.AGENT_READ}` lists the program's bound "
-                                    f"interfaces ({_said(intended)})")
+                                    f"interfaces ({said(intended)})")
         else:
-            state, words = "fail", (f"bound interfaces: intended {_said(intended)}; "
-                                    f"`{Eos.AGENT_READ}` lists {_said(got)}")
+            state, words = "fail", (f"bound interfaces: intended {said(intended)}; "
+                                    f"`{Eos.AGENT_READ}` lists {said(got)}")
         return {"name": Eos.AGENT_CHECK, "state": state, "words": words}
+
+    @staticmethod
+    def agent_checks(want: dict, values: dict, shown: str) -> list:
+        """`AGENT_CHECKS` over the one answer *shown*."""
+        return [_version_check(Eos, values, shown), Eos.agent_check(want, shown)]
 
     @staticmethod
     def undo(before: dict, want: dict, values: dict) -> tuple:
@@ -292,11 +324,11 @@ class Eos:
             if now and set(now) != set(was):
                 gone, why = Eos.bind_set(now)
                 if why:
-                    return None, (f"the program's bound interfaces ({_said(now)}) have no "
+                    return None, (f"the program's bound interfaces ({said(now)}) have no "
                                   f"one-line form for the undo to name: {why}")
                 back, why = Eos.bind_set(was)
                 if why:
-                    return None, (f"the switch binds {_said(was)} now, and the undo would put "
+                    return None, (f"the switch binds {said(was)} now, and the undo would put "
                                   "that set back in one `bind interface` line, which Mercury "
                                   f"writes only as {Eos.BIND_SET_FORMS}: {why}, so Mercury "
                                   "could not put it back on a rollback")
@@ -320,6 +352,17 @@ class Eos:
 class ArubaOsSwitch:
     template = "aruba_os_switch"
     family = "HP ProCurve / ArubaOS-Switch"
+    #: The instance's own answer (C2779), as its K.16.02 capture prints it.
+    AGENT_READ = "show openflow instance"
+    NEGOTIATED = re.compile(r"(?m)^\s*Negotiated OF Version\s*:\s*([0-9.]+)\s*$")
+    AGENT_CHECKS = (VERSION_CHECK,)
+    VERIFY_ALSO = ("its own show openflow instance says intent's OpenFlow version is "
+                   "negotiated",)
+
+    @staticmethod
+    def agent_checks(want: dict, values: dict, shown: str) -> list:
+        """`AGENT_CHECKS` over the one answer *shown*."""
+        return [_version_check(ArubaOsSwitch, values, shown)]
 
     @staticmethod
     def version(text: str) -> str:
