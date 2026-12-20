@@ -251,7 +251,10 @@ FOLDERS = {
 
 
 def _answer(value):
-    """A fixture's value as compared: the recorded Ryu by its answers, anything else whole."""
+    """A fixture's value as compared: the recorded Ryu by its answers, NetBox by its objects,
+    anything else whole."""
+    if isinstance(value, (T.FakeNetBox, J.FakeNetBox)):
+        return ("FakeNetBox", value._objects, value._recorded)
     if isinstance(value, T.RecordedRyu):
         return ("RecordedRyu", {p: value.get(p) for p in value.paths})
     return value
@@ -311,6 +314,31 @@ def test_netbox_answers_as_the_job_sdks(job, objects):
     for method, args, kwargs in calls:
         assert outcome(getattr(ours[1], method), *args, **kwargs) == \
             outcome(getattr(theirs[1], method), *args, **kwargs), (method, args, kwargs)
+
+
+@pytest.mark.parametrize("sdk", [T, J], ids=["app", "job"])
+def test_netbox_with_no_objects_is_the_recorded_network_and_never_an_empty_answer(sdk):
+    """C2629: NetBox's records of the network the recorded Ryu runs. Each kind read is there,
+    and one it holds none of is refused by name, never answered as none."""
+    nb = sdk.netbox()
+    for kind in ("dcim.device", "dcim.interface", "dcim.cable", "ipam.ipaddress", "ipam.prefix",
+                 "ipam.service", "ipam.vlan"):
+        assert nb.get(kind), kind
+    (ovs1,) = nb.get("dcim.device", name="ovs1")
+    assert nb.one("dcim.device", ovs1["id"]) == ovs1
+    # The datapath ids NetBox's switches hold are the ones the recorded Ryu answers for.
+    held = {int(d["custom_fields"]["openflow_datapath_id"], 16) for d in nb.get("dcim.device")
+            if (d.get("custom_fields") or {}).get("openflow_datapath_id")}
+    assert held and held <= set(T.ryu().dpids()), (held, T.ryu().dpids())
+    with pytest.raises(LookupError, match="holds no such object, only dcim.cable, dcim.device"):
+        nb.get("tenancy.tenant")
+    with pytest.raises(LookupError, match="the recorded NetBox holds no such object"):
+        nb.one("tenancy.tenant", 1)
+
+
+def test_the_recorded_netbox_is_read_within_a_jobs_scope_first():
+    with pytest.raises(ScopeError, match="reads 'ipam.prefix', outside the scope"):
+        J.netbox(_Scoped).get("ipam.prefix")
 
 
 def test_a_scoped_netbox_refuses_outside_the_jobs_scope_in_the_job_sdks_words():

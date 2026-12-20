@@ -54,12 +54,23 @@ MAX_HOURS = 24
 #: when the acknowledgement is made (`expiry_at`) and kept with it as *until*, so the record
 #: says when it ends.
 NEXT_SCHEDULED_RUN = "next_scheduled_run"
-EXPIRIES = {NEXT_SCHEDULED_RUN: "the next scheduled run"}
+A_WEEK = "a_week"
+EXPIRIES = {NEXT_SCHEDULED_RUN: "the next scheduled run", A_WEEK: "a week later"}
+WEEK_SECONDS = 7 * 86400
+
+#: What a person is told when it ends, after the words above.
+COMES_BACK = {
+    NEXT_SCHEDULED_RUN: "If that run has not succeeded by then, the row comes back by itself.",
+    A_WEEK: "If the job still finds it by then, the row comes back by itself; something new it "
+            "finds shows at once."}
 
 #: Which row kinds take which expiry: a scheduled quality job's failed newest run, until the
 #: workflow's next scheduled run by its cron, so a red that persists comes back by itself (the
-#: operator's "an acknowledge with reason and expiry"). No other kind expires so.
-EXPIRES = {("scheduled_jobs", "failed"): NEXT_SCHEDULED_RUN}
+#: operator's "an acknowledge with reason and expiry"); and what a job that ran well found, for
+#: a week (C1791, the operator, 2026-10-28: "acknowledge by reason and expiry"): the job runs
+#: hourly, so its next run is no expiry. No other kind expires so.
+EXPIRES = {("scheduled_jobs", "failed"): NEXT_SCHEDULED_RUN,
+           ("job_health", "finding"): A_WEEK}
 
 
 def _epoch(text):
@@ -80,6 +91,8 @@ def expiry_at(expiry: str, row: dict, now: float = None) -> tuple:
     read from the workflow's own cron in this checkout (`scheduled_jobs.scheduled_workflows`),
     the row naming the workflow's file."""
     now = time.time() if now is None else now
+    if expiry == A_WEEK:
+        return now + WEEK_SECONDS, ""
     if expiry != NEXT_SCHEDULED_RUN:
         return None, f"{expiry!r} is not a declared expiry"
     from modules.readers import scheduled_jobs as SJ

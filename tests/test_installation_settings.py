@@ -993,6 +993,66 @@ class TestTheCards:
         assert r.status_code == 409 and words in k, k
         assert get_setting("no_change_windows") == [], "nothing written"
 
+    def test_a_credential_mercury_does_not_hold_is_declared_and_warned_of(self, networks):
+        """C1496: a name and a day on their own card; the hourly reader judges each as it does
+        the credentials Mercury holds, and Needs attention's row says where to renew it and
+        where its new date goes."""
+        import time
+        from modules import attention
+        from modules.readers import credential_health as CH
+        from modules.settings_schema import get_setting
+
+        def day(n):
+            return time.strftime("%Y-%m-%d", time.gmtime(time.time() + n * 86400))
+        line = (f"{day(5)} build  token @ the code host; then its page; {day(20)} mail relay "
+                f"certificate; {day(200)} backup key")
+        _r, html = _card_save(networks, "others", {"other_credentials": line})
+        assert "Saved" in _kcard(html, "others")
+        held = get_setting("other_credentials")
+        assert held == line.replace("build  token", "build token")
+        _r, again = _card_save(networks, "others", {"other_credentials": held})
+        assert "Nothing changed" in _kcard(again, "others")
+        got = {c["id"]: c for c in CH.others(time.time())}
+        assert {k: c["state"] for k, c in got.items()} == {
+            "other:build token": "danger", "other:mail relay certificate": "warning",
+            "other:backup key": "ok"}
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        rows = attention.credential_health_source({"state": "ok", "doc": {"last_good": {
+            "value_at": at, "value": {"credentials": list(got.values()), "errors": []}}}})["rows"]
+        assert [(r["level"], r["what"].split(" (")[0]) for r in rows] == [
+            ("danger", "build token"), ("warning", "mail relay certificate")]
+        assert rows[0]["action"]["label"] == (
+            "Renew it at the code host; then its page; put the new value in what uses it, and "
+            "its new date in Settings › Installation › Connections, Other credentials")
+        assert CH.others in CH.SOURCES, "the reader asks for them"
+        _card_save(networks, "others", {"other_credentials": ""})
+        assert CH.others(time.time()) == []
+
+    @pytest.mark.parametrize("line, words", [
+        ("soon build token", "'soon build token' is not YYYY-MM-DD then a name"),
+        ("2030-02-30 build token", "2030-02-30 is not a day in the calendar"),
+        ("2030-01-31 a; 2030-02-28 A", "'A' is named twice"),
+        ("2030-01-31 " + "x" * 81, "its name is 81 characters (at most 80)")])
+    def test_a_declared_credential_that_is_not_one_is_refused(self, networks, line, words):
+        from modules.settings_schema import get_setting
+        r, html = _card_save(networks, "others", {"other_credentials": line})
+        k = _kcard(html, "others")
+        assert r.status_code == 409 and words in k, k
+        assert get_setting("other_credentials") == "", "nothing written"
+
+    def test_what_reads_as_a_credential_s_value_is_refused_and_never_drawn_back(self, networks):
+        """The card holds names and days: a value pasted there is not stored, recorded, logged
+        or drawn again."""
+        from modules import installation_settings as I
+        from modules.settings_schema import get_setting
+        planted = "abcd1234efgh5678ijkl9012"
+        r, html = _card_save(networks, "others", {
+            "other_credentials": f"2030-01-31 build token {planted}"})
+        assert r.status_code == 409 and planted not in html
+        assert "reads as the credential" in _kcard(html, "others")
+        assert get_setting("other_credentials") == ""
+        assert planted not in str(I.changes(kinds=("card_save",)))
+
     def test_the_server_s_bind_and_port_wait_for_a_restart_and_say_so(self, networks):
         from modules.settings_schema import get_setting
         _r, html = _card_save(networks, "server",

@@ -1046,9 +1046,10 @@ class TestThePreview:
     def test_all_gates_pass_and_the_hash_is_stable(self):
         a, b = _plan(), _plan()
         assert a["selectable"] and a["hash"] == b["hash"]
-        # Ten: C2337 added the SDN loop's and the safe-deploy script's gates to the seven, and
+        # Eleven: C2337 added the SDN loop's and the safe-deploy script's gates to the seven, C1681
+        # the no-change windows', and
         # the laptop kit's gate (installation_kind) leads them, passing on a host.
-        assert all(g["state"] == "pass" for g in a["gates"]) and len(a["gates"]) == 10
+        assert all(g["state"] == "pass" for g in a["gates"]) and len(a["gates"]) == 11
 
     @pytest.mark.parametrize("value,words", [
         (_value(ci={"tip": "b" * 40, "state": "pending", "sentence": "PENDING"}), "CI passed the target"),

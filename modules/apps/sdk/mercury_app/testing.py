@@ -19,8 +19,9 @@ test_app_sdk_testing.py holds the two to the same answers on the same inputs).
     `tests/fixtures/lab9_captures/2026-11-06/ryu-rest.txt`, or the container harness's
     recording (`RecordedRyu(HARNESS)`); a path not recorded raises `UnrecordedPath`, naming it;
   - `netbox(job=None, objects=None)`: a `FakeNetBox` over *objects* (`{object_type: [object,
-    ...]}`). Without *objects* it raises, naming the masked export it will default to
-    (`tests/fixtures/lab9_netbox/`, P1b, not in the repository yet): an empty NetBox would
+    ...]}`), or without them over the recorded NetBox (`recorded_netbox`), NetBox's records of
+    the same network as the recorded Ryu: `tests/fixtures/nsot_export/lab9_records.json`. An
+    object type it holds no record of raises, naming those it holds: an empty answer would
     pass a test that reads nothing;
   - `ctx`: a job's plan-mode context, which an app has none of: an app's folder holds no Job
     class, so it is refused in `modules.jobs.testing`'s own words. This is the one fixture
@@ -58,8 +59,12 @@ CAPTURE = (os.path.join(_RECORDINGS, "ryu-rest.txt") if _RECORDINGS else
 HARNESS = (os.path.join(_RECORDINGS, "ovs-userspace-ryu-4.34-py3.5.json") if _RECORDINGS else
            os.path.join(_ROOT, "tests", "fixtures", "sdn", "harness",
                         "ovs-userspace-ryu-4.34-py3.5.json"))
-#: The masked NetBox export `netbox()` will read (P1b), relative to the repository.
-NETBOX_EXPORT = os.path.join("tests", "fixtures", "lab9_netbox")
+#: The recorded NetBox `netbox()` reads, and each of its record lists by NetBox's object type.
+NETBOX = (os.path.join(_RECORDINGS, "lab9_records.json") if _RECORDINGS else
+          os.path.join(_ROOT, "tests", "fixtures", "nsot_export", "lab9_records.json"))
+NETBOX_TYPES = {"dcim.device": "devices", "dcim.interface": "interfaces",
+                "dcim.cable": "cables", "ipam.ipaddress": "ip_addresses",
+                "ipam.prefix": "prefixes", "ipam.service": "services", "ipam.vlan": "vlans"}
 #: The recorded paths (Ryu's `ofctl_rest` and `rest_topology`).
 SECTIONS = {"switches": "/stats/switches", "links": "/v1.0/topology/links",
             "desc": "/stats/desc/{}", "portdesc": "/stats/portdesc/{}"}
@@ -229,17 +234,34 @@ class RecordedRyu:
 
 # ── NetBox ───────────────────────────────────────────────────────────────────────────────────
 
+def recorded_netbox():
+    """The recorded NetBox's objects, `{object_type: [object, ...]}`."""
+    with open(NETBOX, encoding="utf-8") as fh:
+        records = json.load(fh)
+    return {kind: records[key] for kind, key in NETBOX_TYPES.items()}
+
+
+def not_recorded(call, objects):
+    """A read of an object type the recorded NetBox holds no record of, refused in words."""
+    return ("%s: the recorded NetBox holds no such object, only %s; give the objects, "
+            "netbox(job, objects={...})" % (call, ", ".join(sorted(objects))))
+
+
 class FakeNetBox:
     """NetBox's objects by type, read within a job's scope when *meta* is given (an app's is
-    never scoped: its tests give none)."""
+    never scoped: its tests give none). *recorded*: the objects are the recorded NetBox's, so
+    a type it holds none of is not an empty answer."""
 
-    def __init__(self, objects, meta=None):
+    def __init__(self, objects, meta=None, recorded=False):
         self._objects = copy.deepcopy(objects or {})
         self._meta = meta
+        self._recorded = recorded
 
     def _check(self, call, object_type):
         if self._meta is not None:
             self._meta.scope.check(call, object_type)
+        if self._recorded and object_type not in self._objects:
+            raise LookupError(not_recorded(call, self._objects))
 
     def get(self, object_type, **filters):
         self._check("netbox.get(%r)" % (object_type,), object_type)
@@ -310,11 +332,11 @@ def ctx(job, **fixtures):
 
 def netbox(job=None, objects=None):
     """A `FakeNetBox` over *objects* (`{object_type: [object, ...]}`), within *job*'s scope
-    when *job* is given (see the module's docstring for the export it will default to)."""
+    when *job* is given; over the recorded NetBox when no *objects* are."""
+    meta = _meta(job, "netbox") if job is not None else None
     if objects is None:
-        raise LookupError("the masked NetBox export (%s/, P1b) is not in this repository yet: "
-                          "give the objects, netbox(job, objects={...})" % NETBOX_EXPORT)
-    return FakeNetBox(objects, _meta(job, "netbox") if job is not None else None)
+        return FakeNetBox(recorded_netbox(), meta, recorded=True)
+    return FakeNetBox(objects, meta)
 
 
 #: A test parameter's name -> the helper giving it, each called with the folder's job class.

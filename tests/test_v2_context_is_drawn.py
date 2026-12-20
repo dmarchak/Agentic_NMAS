@@ -763,7 +763,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_seed.html c.extra": _OP + " (Seed intent's preview naming the device's own lines)",
     "v2/_seed.html c.missing": _OP + " (Seed intent's preview naming the device's own lines)",
     "v2/_seed.html c.not_compared": _OP + " (Seed intent's preview naming the device's own lines)",
-    "v2/_seed.html c.unmodeled": _OP + " (Seed intent's preview naming the device's own lines)",
     "v2/_settings_card.html (5 literal items)": _SETTINGS_CARD,
     "v2/_settings_card.html c.inputs": _SETTINGS_CARD,
     "v2/_settings_card.html tested.steps": _SETTINGS_CARD,
@@ -886,7 +885,7 @@ EMPTY_IN_FIXTURE = {
 #: -2 2026-12-17: C3166, a metrics question's LogQL lines and interface choices are parts its
 #: page asks for once it has drawn, each drawn full by a provider (Loki's and Grafana's real
 #: captures standing in), measured.
-EMPTY_IN_FIXTURE_CEILING = 311
+EMPTY_IN_FIXTURE_CEILING = 310
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

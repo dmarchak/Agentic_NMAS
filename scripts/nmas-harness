@@ -359,7 +359,7 @@ def app_test_selfcheck(python: str) -> list:
             fh.write(text.replace(WORKED_ASSERT, WORKED_ASSERT.replace('"block"', '"allow"')))
         broken = test_app(copy, python, boot=False)
         # C2726: a test asking for the SDK's `ryu` fixture reads its recording in the
-        # container, where the repository is not (the run mounts the two recordings).
+        # container, where the repository is not (the run mounts the recordings).
         recorded = os.path.join(scratch, "recorded")
         shutil.copytree(WORKED_APP, recorded, ignore=shutil.ignore_patterns("__pycache__"))
         os.chmod(recorded, 0o755)

@@ -175,6 +175,134 @@ class TestTheConfirm:
         assert _git(lab["repo"], "rev-parse", "HEAD") == head
 
 
+RO, RO_PW = "mercury-ro", "Read-Not-Real-7742"
+
+
+@pytest.fixture
+def ro_lab(tmp_path, monkeypatch):
+    """The lab with a read-only account on the default profile, which r2 does not hold."""
+    from modules import credentials as C
+    from modules.nsot import approval
+
+    monkeypatch.setattr(approval, "is_approved", lambda repo, t: True)
+    got = _serve(build_seed_lab(monkeypatch, tmp_path), monkeypatch)
+    monkeypatch.setattr(C, "_FILE", str(tmp_path / "credential_profiles.json"))
+    C.save_profile("default", username="netops", password="Deploy-Not-Real-5531")
+    C.set_read_account("default", RO, RO_PW, actor="op@example.com", verified="access")
+    return got
+
+
+class TestTheReadOnlyAccount:
+    """C3575: a new device's first full intent holds its read-only account, so nobody adds it
+    afterwards; its next deploy adds the account and the rollout signs in as it."""
+
+    def _golden(self, lab, extra):
+        from modules.nsot.repo import GoldenItem, save_golden
+        text = lab["captured"].replace("\nend", f"\n{extra}\nend", 1)
+        assert save_golden("Lab", [GoldenItem("r2", text, "203.0.113.12",
+                                              platform="cisco_iosxe")],
+                           source="capture", actor="t", baseline=False).get("commit")
+
+    def test_the_card_says_what_is_added_and_the_commit_holds_it(self, ro_lab):
+        from modules.nsot import hostvars, privilege_exec as PE
+        from modules.nsot import read_account as RA
+
+        _r, card = _get(ro_lab, "/v2/device/r2/seed")
+        part = _part(card, "Read-only account")
+        assert f'r2 does not have <span class="mono">{RO}</span>' in part
+        assert f"at level {RA.level()}" in part and "gets it at its next deploy" in part
+        out = ro_lab["client"].post("/v2/device/r2/seed/confirm",
+                                    data=_vals(card)).get_data(as_text=True)
+        doc = hostvars.read_committed(ro_lab["repo"], "r2")
+        assert RA.intent_account(doc) == {"profile": "default", "level": RA.level()}
+        want = {PE.render_line(l["entry"]) for l in
+                PE.read_account_lines("cisco_iosxe", RA.level(), ping_traceroute=RA._ping_choice())}
+        assert want and want <= {PE.render_line(e) for e in doc["privilege_exec"]}
+        text, _ = hostvars.committed_at_head(ro_lab["repo"], "r2")
+        assert RO not in text and RO_PW not in card + out + text
+        assert "its next deploy adds it, at level" in out
+        assert "read-only account&#39;s lines and nothing else" in out
+
+    def test_its_next_deploy_sends_the_account_and_nothing_else(self, ro_lab):
+        from routes.deploy import plan_devices
+        _r, card = _get(ro_lab, "/v2/device/r2/seed")
+        ro_lab["client"].post("/v2/device/r2/seed/confirm", data=_vals(card))
+        (entry,) = plan_devices("Lab", ["r2"])
+        lines = entry["to_add"]
+        assert [l for l in lines if l.startswith(f"username {RO} ")], lines
+        assert all(l.startswith((f"username {RO} ", "privilege exec ")) for l in lines), lines
+
+    def test_the_result_opens_the_rollout_on_this_device_alone(self, ro_lab, monkeypatch):
+        from modules.nsot import read_account as RA
+        monkeypatch.setattr(RA, "held", lambda: {"value": None, "at": "", "why": "not read"})
+        _r, card = _get(ro_lab, "/v2/device/r2/seed")
+        out = ro_lab["client"].post("/v2/device/r2/seed/confirm",
+                                    data=_vals(card)).get_data(as_text=True)
+        href = html_mod.unescape(re.search(
+            r'data-next-acts="read_account_rollout" href="([^"]+)"', out).group(1))
+        _r, page = _get(ro_lab, href.split("#")[0])
+        form = html_mod.unescape(re.search(
+            r'<div id="ra-op" hx-get="([^"]+)" hx-trigger="load"', page).group(1))
+        _r, drawn = _get(ro_lab, form)
+        assert re.findall(r'name="device" value="([^"]+)" checked', drawn) == ["r2"]
+
+    def _account_in_intent(self, lab) -> bool:
+        """Whether r2's full intent, committed, names the read-only account."""
+        from modules.nsot import hostvars
+        doc = hostvars.read_committed(lab["repo"], "r2")
+        assert doc["interfaces"], "the seed committed r2's full intent"
+        return any("read-account:" in str(u.get("secret_ref")) for u in doc["users"])
+
+    def test_one_the_device_holds_stays_as_it_is(self, ro_lab):
+        self._golden(ro_lab, f"username {RO} secret 9 $9$NotRealSalt$abcdefghijklmnop")
+        _r, card = _get(ro_lab, "/v2/device/r2/seed")
+        assert "Already on r2" in _part(card, "Read-only account")
+        assert "at level 1." in _part(card, "Read-only account")
+        out = ro_lab["client"].post("/v2/device/r2/seed/confirm",
+                                    data=_vals(card)).get_data(as_text=True)
+        assert "read_account_rollout" not in out and "its next deploy adds it" not in out
+        assert "should propose nothing until" in out
+        assert not self._account_in_intent(ro_lab)
+
+    def test_a_network_with_no_such_account_says_so_and_seeds_as_before(self, lab, tmp_path,
+                                                                        monkeypatch):
+        from modules import credentials as C
+        monkeypatch.setattr(C, "_FILE", str(tmp_path / "credential_profiles.json"))
+        _r, card = _get(lab, "/v2/device/r2/seed")
+        part = _part(card, "Read-only account")
+        assert "Not added: no read-only account resolves for r2" in part
+        out = lab["client"].post("/v2/device/r2/seed/confirm",
+                                 data=_vals(card)).get_data(as_text=True)
+        assert "r2's intent seeded" in out and "read_account_rollout" not in out
+        assert not self._account_in_intent(lab)
+
+    def test_a_line_held_at_another_level_is_named_and_nothing_is_added(self, ro_lab):
+        from modules.nsot import privilege_exec as PE, read_account as RA
+        entry = next(l["entry"] for l in PE.read_account_lines(
+            "cisco_iosxe", RA.level(), ping_traceroute=RA._ping_choice())
+            if l["entry"]["level"] != 1)
+        self._golden(ro_lab, PE.render_line(dict(entry, level=7)))
+        _r, card = _get(ro_lab, "/v2/device/r2/seed")
+        part = _part(card, "Read-only account")
+        assert "Not added:" in part and "level 7" in part
+        assert ro_lab["client"].post("/v2/device/r2/seed/confirm",
+                                     data=_vals(card)).status_code == 200
+        assert not self._account_in_intent(ro_lab)
+
+    def test_an_account_set_since_the_preview_refuses_the_confirm(self, lab, tmp_path,
+                                                                  monkeypatch):
+        from modules import credentials as C
+        monkeypatch.setattr(C, "_FILE", str(tmp_path / "credential_profiles.json"))
+        C.save_profile("default", username="netops", password="Deploy-Not-Real-5531")
+        _r, card = _get(lab, "/v2/device/r2/seed")
+        C.set_read_account("default", RO, RO_PW, actor="op@example.com", verified="access")
+        head = _git(lab["repo"], "rev-parse", "HEAD")
+        out = lab["client"].post("/v2/device/r2/seed/confirm",
+                                 data=_vals(card)).get_data(as_text=True)
+        assert "read-only account it gets moved since the preview" in out
+        assert _git(lab["repo"], "rev-parse", "HEAD") == head
+
+
 def test_a_free_device_draws_the_card_again(lab):
     _r, out = _get(lab, "/v2/device/r2/when-free?op=seed&back=history")
     assert "Seed r2's intent from its saved config" in out and 'id="device-op"' in out

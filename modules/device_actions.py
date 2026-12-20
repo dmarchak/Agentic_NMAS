@@ -1092,6 +1092,9 @@ def seed_card(ref, host: str, preview: dict, viewer: dict, entry: dict) -> dict:
                                for h in entry.get("device_owned") or []),
             "not_compared": list(entry.get("not_compared") or []),
             "golden": entry.get("golden", ""),
+            # C3575: the read-only account a new device gets with its first intent
+            # (`read_account.for_first_intent`); None where nothing was parsed for one.
+            "read_account": entry.get("read_account"),
             "what_not": what_not, "operands": list(t["target"].get("operands") or []),
             "gates": t["gates"], "failing": t["failing"], "may": t["may"],
             "held": held(t["gates"]),
@@ -1120,6 +1123,8 @@ def seed_result_card(ref, host: str, result: dict) -> dict:
             # The one device, never the batch's "N of N device(s) seeded" (C408).
             "summary": f"{host}: {happened.get('words', target.get('words', outcome))}.",
             "reproduced": bool(checks.get("ok")),
+            # The account this seed committed with its intent, not on the device yet (C3575).
+            "adds_account": checks.get("adds_account"),
             "checks": list(checks.get("statements") or ([checks["why"]]
                                                         if checks.get("why") else [])),
             "issues": list(checks.get("issues") or []),

@@ -97,8 +97,10 @@ A test asks for a fixture by naming a parameter:
   controller driver reading recorded answers; `ryu.dpids()` lists the recorded switches, and
   `ryu.get(path)` gives a recorded answer raw.
 - **`ctx`**: a plan-mode `FakeContext` for the folder's job, its controller the recorded one.
-- **`netbox`**: a `FakeNetBox` read within the job's scope. Until the masked NetBox export
-  lands, call `netbox(job, objects={...})` with the objects the test needs.
+- **`netbox`**: a `FakeNetBox` read within the job's scope: NetBox's records of the network the
+  recorded controller runs (devices, interfaces, cables, addresses, prefixes, services, VLANs).
+  Any other object type raises, naming those; a test that needs its own objects calls
+  `netbox(job, objects={...})`.
 
 Or build the run yourself, from `modules.jobs.testing`:
 - **`plan_run(JobClass, {inputs}, controller=ryu.driver())`** validates the inputs, runs the job
@@ -213,7 +215,8 @@ source, and the checks that need the code run (`tests`, `mutation`, `survivors`,
 say "not run" until the harness runs them, so an app's verdict does not pass before then.
 There, they run on the controller's Python: `mercury_app.testing` and the app's fixed
 `conftest.py` are written for 3.5, and give a test parameter named `ryu` the recorded Ryu and
-one named `netbox` a NetBox over the objects the test gives (`netbox(objects={...})`); an app
+one named `netbox` NetBox's records of the same network, or the objects the test gives
+(`netbox(objects={...})`); an app
 has no `ctx`, which is a job's.
 
 ## The controller's Python

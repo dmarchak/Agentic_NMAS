@@ -560,7 +560,7 @@ def counts(p: dict) -> list:
 #: What the card draws of a compared host, of a host the preview offers, and of a moved host's
 #: cable. The stored plan keeps the rest (NetBox's ids): the write reads it there.
 ROW_DRAWN = ("mac", "name", "addresses", "link_local", "at", "netbox_at", "since", "last_seen",
-             "why")
+             "why", "vendor")
 OFFER_DRAWN = ("mac", "site", "addresses", "cabled", "at")
 MOVE_DRAWN = ("name", "was", "at", "cable")
 
@@ -570,7 +570,7 @@ def _drawn(row, fields) -> dict:
 
 
 def card(network: str, job_id: str = "", q: str = "") -> dict:
-    """SDN › Apps' Hosts found card: at rest the stored comparison (`readers.hosts_found`), its
+    """The Hosts found card, on SDN › Apps or the NetBox page (``home``): at rest the stored comparison (`readers.hosts_found`), its
     groups narrowed by *q* (a name, a MAC, an address or a port); or the job *job_id* (a
     preview, a write, its result). Reads Mercury's stores only, never NetBox."""
     from modules import netbox_jobs as J
@@ -581,6 +581,7 @@ def card(network: str, job_id: str = "", q: str = "") -> dict:
     job = J.read(job_id) if job_id else {}
     if job.get("operation") == OPERATION and job.get("list") == network:
         out = {"state_card": job["state"], "network": network, "job": job_id,
+               "home": R.home(network),
                "mac": job.get("mac") or "", "error": job.get("error") or ""}
         if job["state"] == "previewed":
             p = job["plan"]
@@ -606,11 +607,12 @@ def card(network: str, job_id: str = "", q: str = "") -> dict:
 
     def wanted(r):
         return not want or any(want in str(r.get(k, "")).lower()
-                               for k in ("name", "mac", "at", "addresses", "why"))
+                               for k in ("name", "mac", "at", "addresses", "why", "vendor"))
     groups = {g: [_drawn(r, ROW_DRAWN)
                   for r in got["groups"].get(g) or [] if wanted(r)]
               for g in H.GROUPS}
     return {"state_card": "rest", "network": network, "q": q.strip(), "state": got["state"],
+            "home": R.home(network),
             "why": got["why"], "read_at": got["read_at"], "counts": got["counts"],
             "endpoints_at": got["endpoints_at"],
             "groups": groups}

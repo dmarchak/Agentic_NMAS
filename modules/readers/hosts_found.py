@@ -1,8 +1,8 @@
-"""The hosts each SDN network shows against the hosts NetBox holds, read ahead of the page (C2973;
-board "Hosts found", its card). A reader job, so SDN › Apps draws the comparison at once and
+"""The hosts each network shows against the hosts NetBox holds, read ahead of the page (C2973;
+board "Hosts found", its card). A reader job, so the card draws the comparison at once and
 never waits on NetBox or a controller.
 
-**What it reads**, for each network with a controller whose devices are NetBox's: NetBox's
+**What it reads**, for each network whose devices are NetBox's: NetBox's
 records as an NSOT export reads them (`export.collect`, read only, 100 devices a request), and the
 endpoint reader's own stored answer (`endpoints.stored`): no device and no controller is asked
 here. `hosts_found.compare` judges them, and this keeps its groups.
@@ -25,28 +25,31 @@ INTERVAL_SECONDS = 300
 KEPT = 200
 #: What a kept row holds: the card's columns.
 FIELDS = ("mac", "name", "addresses", "link_local", "at", "netbox_at", "since", "last_seen", "why",
-          "kind", "held")
+          "kind", "held", "vendor")
 
 
-def covers(network: str) -> bool:
-    """Whether *network* is compared: a controller is connected, and its devices come from
-    NetBox. One whose settings cannot be read is not, and is logged."""
+def home(network: str) -> str:
+    """The page *network*'s card is on, the board's two: ``"sdn"`` (SDN › Apps) where a
+    controller is connected, ``"netbox"`` (Source of truth › NetBox) where none is, and ``""``
+    where nothing is compared, its devices not being NetBox's. One whose settings cannot be
+    read has none, and is logged."""
     from modules.inventory import source_config
     from modules.sdn import connections
 
     try:
-        return (source_config.load(network).get("source") == source_config.SOURCE_NETBOX
-                and connections.connections(network)["state"] != "none")
+        if source_config.load(network).get("source") != source_config.SOURCE_NETBOX:
+            return ""
+        return "netbox" if connections.connections(network)["state"] == "none" else "sdn"
     except Exception as exc:                          # noqa: BLE001 (one network's, said)
         log.warning("hosts-found: %s's source could not be read: %s", network, exc)
-        return False
+        return ""
 
 
 def population() -> list:
-    """The networks compared (`covers`)."""
+    """The networks compared: each whose devices are NetBox's."""
     from modules.readers.adjacencies import lists
 
-    return [name for name, _ref, _hosts in lists() if covers(name)]
+    return [name for name, _ref, _hosts in lists() if home(name)]
 
 
 def _of(network: str, read_fn) -> dict:
@@ -103,7 +106,7 @@ def stored(network: str, cached=None) -> dict:
 
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
-    what=("the end hosts each SDN network shows, compared with the end hosts NetBox holds: new, "
+    what=("the end hosts each network shows, compared with the end hosts NetBox holds: new, "
           "moved, in conflict, not placed, not seen lately, known and left out"),
     endpoints=("NetBox: the reads of an NSOT export (GET /api/dcim/devices/, /api/dcim/interfaces/, "
                "/api/dcim/cables/, /api/ipam/ip-addresses/, /api/ipam/prefixes/, "

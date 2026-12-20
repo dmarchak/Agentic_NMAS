@@ -9,6 +9,7 @@
   <div class="card-head"><h2 id="ra-h">Read-only account on the devices</h2>{{ how('credentials', 'on-the-devices') }}</div>
   {% include "v2/_read_account_coverage.html" %}
   {#- Board R's 0(a): a job this card started, reopened from In progress (`ra_job`), drawn in
-      place as its own route draws it. -#}
-  <div id="ra-op"{% if ra_job %} hx-get="{{ url_for('credential_profiles_v2.read_account_job', job=ra_job) }}" hx-trigger="load" hx-swap="outerHTML" data-ra-reopen{% endif %}></div>
+      place as its own route draws it. A seed's next step (`ra_roll`, C3575) opens the rollout
+      on the one device it names. -#}
+  <div id="ra-op"{% if ra_job %} hx-get="{{ url_for('credential_profiles_v2.read_account_job', job=ra_job) }}" hx-trigger="load" hx-swap="outerHTML" data-ra-reopen{% elif ra_roll %} hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=ra_roll.network, device=ra_roll.device) }}" hx-trigger="load" hx-swap="outerHTML" data-ra-roll{% endif %}></div>
 </section>

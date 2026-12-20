@@ -39,8 +39,9 @@ def _region(code: int = 200, **extra):
 @bp.route("", methods=["GET"])
 def page():
     """The Profiles tab; opened on a Rotate due devices run (``rot_job``, ``rot_run``: In
-    progress's link, C3601), that run's card in the tab's place. A read: nothing is written
-    and no value is read out."""
+    progress's link, C3601), that run's card in the tab's place; on one device to roll the
+    read-only account out to (``ra_roll``, a seed's next step, C3575), that form open. A read:
+    nothing is written and no value is read out."""
     from routes.v2 import _credentials_list, _page
 
     from modules import credential_profiles_page as P
@@ -50,8 +51,10 @@ def page():
     rot_job = capture_job.job_id(request.args.get("rot_job"))
     op = ({"op": _rotate_op(rot_job, (request.args.get("rot_run") or "").strip())}
           if rot_job else {})
+    network, roll = _credentials_list(request), (request.args.get("ra_roll") or "").strip()[:80]
     return _page("v2/credentials.html", active_nav="credentials", tab="profiles",
-                 list_name=_credentials_list(request), known=True, ro=P.read_view(),
+                 list_name=network, known=True,
+                 ra_roll={"network": network, "device": roll} if roll else None, ro=P.read_view(),
                  **_ctx(**op), **dict(fleet_ctx(), **accounts_ctx(
                      (request.args.get("q") or "").strip()[:80])), ra_job=capture_job.job_id(request.args.get("ra_job")))
 
@@ -413,7 +416,8 @@ def read_account_rollout_form():
     network is the one named (``network``, else the page's ``list``); with none named, the
     active network when it has devices waiting, else the first network (by name) the held
     coverage has devices waiting in: a measured default, so the coverage bar's Roll it out…
-    opens on the devices it counts, never on an empty network."""
+    opens on the devices it counts, never on an empty network. ``device`` names the devices
+    instead (a seed's next step: the coverage has not read its commit yet)."""
     from modules.nsot import listref
     from modules.nsot import read_account as RA
 
@@ -423,7 +427,8 @@ def read_account_rollout_form():
         waiting = sorted({r["network"] for r in (RA.held()["value"] or {}).get("devices") or []
                           if r.get("state") == "pending"})
         network = active if active in waiting or not waiting else waiting[0]
-    return _op(op={"state": "roll_form", "roll": _rollout_form(network)})
+    named = [d for d in request.args.getlist("device") if d.strip()]
+    return _op(op={"state": "roll_form", "roll": _rollout_form(network, named or None)})
 
 
 def _size(form) -> int:

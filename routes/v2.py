@@ -673,7 +673,10 @@ def _attention() -> dict:
     # The GUI review's item 10 (C3457): rows of one shape drawn as one row, its members under
     # it, after the holds and the checks are marked on each; the count stays the findings'.
     from modules import attention
-    a["rows"] = attention.group_alike(a.get("rows") or [])
+    from modules.nsot import listref
+    # C2335: this network's own rows; each other network's are one line.
+    attention.for_network(a, listref.active_name())   # the name alone: a read makes no folder
+    a["rows"] = attention.group_alike(a["rows"])
     # The fork's step 5 (C4452): Mercury's own items, counted for Home's one line as findings
     # and grouped alike for Settings › System health, as the list's are.
     a["mercury_count"] = len(a.get("mercury") or [])
@@ -689,7 +692,7 @@ def _system_view(a: dict) -> dict:
     expected effects and the line about Mercury itself are Home's alone."""
     return dict(a, rows=a.get("mercury") or [], mercury=[], mercury_count=0,
                 badge=dict(a.get("badge") or {}, n=a.get("mercury_count") or 0),
-                acknowledged=[], in_force=[], expected=[])
+                acknowledged=[], in_force=[], expected=[], elsewhere=[])
 
 
 def _receipts_read() -> dict:

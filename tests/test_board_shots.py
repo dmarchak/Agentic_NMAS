@@ -810,6 +810,33 @@ def test_sdn_hosts(hosts_ui):  # noqa: F811 (the fixture)
     assert len(V.made(hosts_ui["nb"], "dcim/devices")) == 1, "a shot writes nothing to NetBox"
 
 
+def test_netbox_hosts(hosts_ui, monkeypatch):  # noqa: F811 (the fixture)
+    """C2973, Phase 2: the same card on Source of truth › NetBox, for a network with no
+    controller, at 1280 and 390: at rest with New opened, one host named for its maker."""
+    from tests import browser
+    from tests import test_hosts_found_v2 as V
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+    monkeypatch.setattr(V.C, "connections", lambda n: {"state": "none", "connections": []})
+    hosts_ui["endpoints"].append(V.seen("f4:8e:38:00:00:03", port="GigabitEthernet1/0/4",
+                                        addresses=["192.0.2.60", "2001:db8::60"]))
+    V.compare(hosts_ui)
+    drawn = hosts_ui["client"].get("/v2/netbox?list=Default").get_data(as_text=True)
+    assert "Add 2 hosts to NetBox…" in drawn and "Dell Inc." in drawn, drawn[-900:]
+
+    def opened(b):
+        b.js("document.querySelector('#hosts-found details.hosts-group').open = true; return 1")
+        # The group's MACs are the page's first text in the mono face: blank until it loads.
+        b.js("document.fonts.load('400 14px \"IBM Plex Mono\"'); return 1")
+        b.wait_for("return Array.from(document.fonts).some(f => f.family.includes('Mono')"
+                   " && f.weight === '400' && f.status === 'loaded')", 20)
+    with browser.Served(A.app) as served:
+        _shoot("netbox-hosts", "", lambda w: "/v2/netbox?list=Default", served, act=opened)
+    assert not hosts_ui["nb"].posts, "a shot writes nothing to NetBox"
+
+
 def test_sdn_analyse(tmp_path, monkeypatch):
     """C2914: SDN › Flows' Analyse this network beside board lab9-sdn I (docs/boards/
     lab9-sdn.html, copied into NMAS_BOARDS_DIR; artboards A to I on one page) at 1440, 1280 and
@@ -3504,6 +3531,44 @@ def test_landing_nar(tmp_path, monkeypatch):
                  states=(("", "", "true"), ("opened",) + opened))
 
 
+from tests.test_attention_names_networks import store, two  # noqa: E402,F401 (its two networks)
+
+
+def test_attention_other_networks(two, monkeypatch):  # noqa: F811
+    """C2335: Needs attention on Default with items on Branch too (two real networks,
+    tests/test_attention_names_networks.py's): Branch's items are one line above Default's
+    list; and Default with none of its own. Its Open, pressed, asks for Branch's own list. No
+    board draws it: the operator's words do."""
+    from modules import attention, attention_store
+    from tests import browser
+    from tests.test_attention_names_networks import _about, _coverage_rows, _source
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    jobs = _coverage_rows()
+    away = _source(_about("Branch", "one"), _about("Branch", "two", "danger"))
+    import app as A_
+    with browser.Served(A_.app) as served:
+        monkeypatch.setattr(attention, "SOURCES", (
+            away, lambda: attention.job_health_source(health=lambda: {"jobs": jobs})))
+        _f1_walk(served, "attention-elsewhere", "/v2/?list=Default", ((1280, 1.0),))
+        _f1_walk(served, "attention-elsewhere-dark", "/v2/?list=Default", ((1280, 1.0),),
+                 dark=True)
+        _f1_walk(served, "attention-elsewhere-phone", "/v2/?list=Default", ((390, 2.0),))
+        monkeypatch.setattr(attention, "SOURCES", (away,))
+        _f1_walk(served, "attention-elsewhere-alone", "/v2/?list=Default", ((1280, 1.0),))
+        asked, real = [], attention_store._live
+        monkeypatch.setattr(attention_store, "_live",
+                            lambda network: (asked.append(network), real(network))[1])
+        with browser.Browser() as b:
+            b.go(served.url("/v2/?list=Default"))
+            assert set(asked) == {"Default"}
+            b.click('[data-elsewhere="Branch"] a')
+            b.wait_for("return location.search === '?list=Branch'"
+                       " && !!document.querySelector('[data-attention-row^=\"alike:sdn_loop\"]')", 15)
+            assert "Branch" in asked
+
+
 def test_system_health(tmp_path, monkeypatch):
     """The UX fork's step 5a (C4452): board system-health (docs/boards/system-health.html,
     copied into NMAS_BOARDS_DIR; artboards A to C) beside Home and Settings › System health in
@@ -3640,6 +3705,10 @@ def _landing_world(tmp_path, monkeypatch):
     for bound in ("modules.device", "modules.inventory", "modules.inventory.source_config"):
         monkeypatch.setattr(f"{bound}.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    # The devices are Lab's, the network the page shows: the lists themselves say so, or every
+    # row naming a device is another network's and leaves the page (C2335).
+    monkeypatch.setattr("modules.device.get_device_lists", lambda: [
+        {"name": "Lab", "filename": "lab", "device_count": 1, "is_current": True}])
     _propose_management(lab_)
     _commit_stale(lab_)
     PP.needs_attention(monkeypatch, tmp_path)

@@ -195,8 +195,15 @@ failed on the incident is not offered again: the row names the incident's next a
   device's row has two, which mean opposite things (below), and so has a rollback's
   (**Revert intent…** or **Retry with a reason…**). A source that did not answer, or whose value is older than
   it promised, is itself a row.
+- **The list is the network's you are looking at.** An item about another network is not in it:
+  each other network with items has one line above the list, such as "2 items on Branch · 1
+  critical · **Open**", the worst first, and **Open** shows that network's own page. The line
+  counts what the checks that watch every network found; that network's page also lists what is
+  checked for it alone. An item about both networks is on both pages, and one that names no
+  network is on every page. The count in the sidebar is for every network.
 - **Every device is named with its network** ("edge1 in Branch"), because some sources watch
-  every network: job health, Grafana's alerts and reachability. A name two networks both hold
+  every network: job health, Grafana's alerts and reachability. An item about a network and no
+  device says "on Branch". A name two networks both hold
   is said as either ("edge2 (Branch or Default)"). Its **Open <device>** button, and an action
   that is an address, open the device in its own network when that is known; for a name two
   networks hold, it opens in the network you are looking at.
@@ -724,7 +731,7 @@ Every row says, under its cause, how it leaves the page: "Clears when …". Ther
   with what you found; a later one that fails is a new row), a span of configuration changes
   self-healing could not scan (that span only); within a measured band, a chronic alert and an adjacency a
   device keeps logging down; and, until the workflow's next scheduled run, a scheduled
-  quality job's failed run; and a self-healing recurrence or fight, until its count since
+  quality job's failed run; and, for a week, what a check that ran well found ([below](#acknowledging-a-check)); and a self-healing recurrence or fight, until its count since
   reaches the setting again. See below. A host step a release owes is closed on the Update
   page instead: its row's one action, **Open the Update page**, is where you say it is done
   or decline it with a reason ([Declining a host step](update#declining-a-host-step)).
@@ -839,6 +846,21 @@ workflow's next scheduled run, read from its cron in UTC ("0 14 * * 0": the next
   time all the same, and leaves when a scheduled run succeeds.
 - **A later failed run is a new row**: the acknowledgement covers the run it was made for, by
   that run's id.
+
+### What a check found, for a week {#acknowledging-a-check}
+
+A scheduled check can run well and still find something: the heartbeat check, for example,
+finding a device whose heartbeats come at uneven intervals. That is a Warning of its own, "ran
+and found:" with the verdict and the device, and never the check failing, which is a row of its own with no
+**Acknowledge…**. When you know the cause and nothing more needs doing now, acknowledge the
+finding with a reason:
+
+- **For a week** the row is not listed, and the acknowledged list says "Acknowledged by <you>
+  until a week later (<when>): <reason>".
+- **It covers what the check named**, the device and the verdict, and not the figures, which
+  move at every run. Another device or another verdict shows the row at once.
+- **After the week** the row comes back by itself if the check still finds it, naming the
+  acknowledgement that ended. When a later run finds nothing, the row leaves for good.
 - Only a failed run is acknowledged this way. An overdue job (no success within its period)
   and a job whose runs cannot be read clear only when the condition resolves.
 

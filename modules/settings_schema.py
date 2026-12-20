@@ -384,6 +384,10 @@ DEFAULTS: dict = {
     #: change starts (`modules/change_windows.py`). None by default: nothing is held. What an
     #: installation sets is its own; nothing in the product names one.
     "no_change_windows": [],
+    #: C1496: the credentials this installation relies on and Mercury does not hold, each a name
+    #: and the day it expires, never a value, as one line (`modules/other_credentials.py`).
+    #: None by default: nothing is warned of, as every release before it.
+    "other_credentials": "",
     #: C2512: whether Mercury asks GitHub whether a newer release was pushed and what its
     #: checks said (`reader_job.outside_off`). On, as every release before it.
     "ask_github": True,
@@ -1169,6 +1173,7 @@ SCHEMA: dict = {
                 },
             },
         },
+        "other_credentials": _STR,
         "require_identity_for_reveal": _BOOL,
         "require_identity_for_approve": _BOOL,
         "require_identity_for_confirm": _BOOL,
@@ -1583,6 +1588,8 @@ DESCRIPTIONS: dict = {
                   "checks passed.",
     "no_change_windows": "Daily times when no scheduled change may start, such as a backup "
                          "window.",
+    "other_credentials": "Credentials Mercury does not hold, each a name and the day it "
+                         "expires, so Needs attention warns before that day. Never a value.",
     "heal_stopped": "Stop switch: when on, no network heals, whatever its own mode, and SDN AUTO "
                     "answers nothing.",
     "require_identity_for_reveal": "Require a verified sign-in to reveal a secret or a "

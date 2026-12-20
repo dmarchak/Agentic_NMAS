@@ -236,7 +236,7 @@ the controller, so every switch drops and reconnects. How a deploy works, step b
   the end hosts the network shows, compared every five minutes with the end hosts NetBox holds.
   It leads with how many are not in NetBox; its groups (New, Moved, Conflicts with NetBox, Can't
   place, Not seen lately, Already in NetBox, Left out) open one by one, and the search box finds
-  a host by its name, MAC, address or switch. **Add <N hosts> to NetBox…** previews each host
+  a host by its name, maker, MAC, address or switch. **Add <N hosts> to NetBox…** previews each host
   with its name, which you can change or untick, and what it becomes; **Add <N hosts> to NetBox**
   writes exactly that as you, bound to the preview. **Update its cable…** beside a moved host
   moves its cable in NetBox to the port it is seen on. Nothing is sent to a switch, a controller

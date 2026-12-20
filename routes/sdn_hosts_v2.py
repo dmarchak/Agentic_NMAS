@@ -28,7 +28,10 @@ def _drawn(network: str, job: str = "", q: str = "", status: int = 200, said: st
 
 
 def _refused(network: str, words: str, status: int):
-    h = {"state_card": "refused", "network": network, "error": words, "mac": "", "job": ""}
+    from modules.readers import hosts_found
+
+    h = {"state_card": "refused", "network": network, "error": words, "mac": "", "job": "",
+         "home": hosts_found.home(network)}
     return _strict(render_template("v2/_sdn_hosts.html", h=h)), status
 
 

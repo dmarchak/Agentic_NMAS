@@ -125,6 +125,8 @@ class TestEveryKindSaysHowItClears:
                                      # One span self-healing's detection skipped, by its
                                      # bounds (C4309: it clears only by time).
                                      ("job_health", "unscanned"),
+                                     # What a job that ran well found, for a week (C1791).
+                                     ("job_health", "finding"),
                                      # One console survey's or kick-start's run (O6a).
                                      ("console_ztp", "not_blank"), ("console_ztp", "failed"),
                                      # The newest AI call that withheld a line (C2272).

@@ -25,7 +25,8 @@ one NetBox holds that no read has seen: said, and time alone changes nothing in 
 (decision 5).
 
 **What a new host becomes** is `proposal`'s: its name (the name its DHCP lease gives, when that
-is a free host name, else ``host-<MAC>``, decision 6), each address with the length of the NetBox
+is a free host name; else its card's maker and its MAC, ``dell-<MAC>``, by IEEE's registry,
+`modules/nsot/oui.py`; else ``host-<MAC>``, decision 6), each address with the length of the NetBox
 prefix that holds it, and its cable. A link-local address is shown and never proposed. Two or
 three hosts on one port (a phone with a PC behind it) are each proposed with no cable, since a
 port in NetBox takes one.
@@ -46,8 +47,11 @@ GROUPS = ("new", "moved", "conflicts", "unplaced", "stale", "known", "left_out")
 
 
 def mac_name(mac: str) -> str:
-    """The name of a host nothing names: ``host-aabbcc000003`` (decision 6)."""
-    return "host-" + str(mac or "").replace(":", "")
+    """The name of a host nothing names: its maker's and its MAC, ``dell-f48e38000003``, or
+    ``host-`` and the MAC where IEEE lists no maker or the MAC was made up (decision 6)."""
+    from modules.nsot import oui
+
+    return f"{oui.short(oui.vendor(mac)) or 'host'}-" + str(mac or "").replace(":", "")
 
 
 def _family(address: str):
@@ -162,6 +166,7 @@ def compare(body: dict, endpoints: list, now: float = None, stale_hours: int = 2
     """The groups (the module's words) of *endpoints* (`endpoints.stored`'s) against *body* (an
     export's): ``{group: [row]}`` for each of `GROUPS`, each list sorted by name or place."""
     from modules import endpoints as E
+    from modules.nsot import oui
 
     nb = _NetBox(body)
     out = {g: [] for g in GROUPS}
@@ -254,7 +259,8 @@ def compare(body: dict, endpoints: list, now: float = None, stale_hours: int = 2
                 name = (leased if NAME.match(leased) and leased.lower() not in taken
                         else mac_name(row["mac"]))
                 taken.add(name.lower())
-                out["new"].append(dict(row, name=name, cabled=not sharing and not far))
+                out["new"].append(dict(row, name=name, vendor=oui.vendor(row["mac"]),
+                                       cabled=not sharing and not far))
     for mac, held in nb.hosts.items():
         if mac not in seen:
             out["stale"].append({"mac": mac, "name": held["name"], "held": True,

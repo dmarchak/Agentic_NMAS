@@ -267,8 +267,8 @@ def apps_view(network: str, args=None) -> dict:
                       if capture_job.job_id(args.get("export_job"))
                       else dict(export_op.last(network), state_card="rest")),
            # Board "Hosts found" (C2973): the stored comparison, or a preview's or write's card.
-           # None on a network the reader does not cover (no controller, or its own device list).
-           "hosts": hosts_op.card(network) if hosts_found.covers(network) else None,
+           # None on a network of its own device list, which nothing compares.
+           "hosts": hosts_op.card(network) if hosts_found.home(network) == "sdn" else None,
            # Board authoring-from-words F: Add an app as a Draft… at rest (the setting only).
            "draft": draft_write.control(network),
            # Board lab9-sdn B (C2904): DHCP steering at rest, from the export and the store.

@@ -17,7 +17,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 | Region | Board | Built | Verdict |
 |---|---|---|---|
-| Where it is | SDN › Apps, above the NSOT export | the same, on a network with a controller whose devices are NetBox's | **deviation** (log: C2973 built, 3) |
+| Where it is | SDN › Apps, above the NSOT export; the NetBox page for a network with no controller | the same, on a network whose devices are NetBox's; on the NetBox page it is the chosen network's card, below the job card | **deviation** (log: C2973, Phase 2, 1) |
 | The lead | how many hosts are not in NetBox, then those there and those left out | the same, with how old the comparison and the reads are | **same** |
 | The groups | New, Already in NetBox, Moved, Not seen lately, Left out, Can't place, Conflicts, each closed with its count | the same seven, those that need a person first | **same** |
 | New's columns | name, MAC, addresses, seen on, first and last seen | the same; a link-local address shown, "not written" | **same** |
@@ -28,6 +28,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Left out | links, ports with more than 3 MACs, a device's own MAC | the same, and a gateway address routers share | **deviation** (log: C2973 built, 4) |
 | The preview's lead | what will be true afterwards; nothing sent | the same | **same** |
 | Each host's row | ticked, its name to change, what it becomes | the same; the proposed name is the DHCP lease's when it gives one | **deviation** (log: C2973 built, 1) |
+| A host nothing names | host-<MAC> until the vendor table lands | its maker and its MAC, the maker's full name beside the MAC; host-<MAC> with no maker | **deviation** (log: C2973, Phase 2, 2) |
 | The totals and the undo | each kind's count; removed from the NetBox page | the same, with the device type, role and tag | **same** |
 | The hash | beside the button | on the button's hover, as every v2 confirm draws it | **same** |
 | NetBox writes off | refused, the preview still drawn | the preview says so and offers the box that turns them on, as every NetBox confirm does | **same** |
@@ -39,4 +40,6 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 Templates compared: templates/v2/_sdn_hosts.html
 Compared again 2026-12-20 (The card carries only what it draws, and its buttons' words are written where they are drawn; nothing on the screen moved.)
-Templates sha256: `9861836dcea603ca157a3bc766ca496289f2894292aa0e36abd34dbbec572db8`
+Compared again 2026-12-20 (Compared again 2026-12-20 (C2973, Phase 2): the card is drawn on the NetBox page too, where it says nothing of controllers or the NSOT export; a host's maker is drawn beside its MAC. The shots showed the heading indented from the card's text, on both pages; it now lines up.)
+Compared again 2026-12-20 ((C2973): each group's rows and count are handed to it by name; nothing on the screen moved.)
+Templates sha256: `1aa28890d9dd918a765e7615cc712537cc497184e0cca1bac977a54b584d1bd2`

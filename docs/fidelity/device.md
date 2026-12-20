@@ -246,7 +246,8 @@ Compared again 2026-12-20 (Compared again 2026-12-20 (C3177: a credential rotati
 Compared again 2026-12-20 ((C2739: the way back from a held save): the Actions menu offers Revert intent… with no rollback behind it (Retry still says why it is not), a held save's result draws "What next" with Persist… and Revert intent…, and a revert that followed no rollback draws it with Restore intent…, each in the shape board device-actions 11 gives a rolled-back result's two ways out; logged 2026-12-20. Compared by the templates' diff and the rendered cards; every other verdict stands.)
 Compared again 2026-12-20 ((C2739, the same day): Revert intent… is greyed with the reason while the device is held or only observed, as every changing item is. Nothing else moved.)
 Compared again 2026-12-20 ((C2739, the same day): the Revert card's list of commits says each one's time in the viewer's zone, its UTC on the hover, where it drew git's ISO text. Nothing else moved.)
-Templates sha256: `8da6b70547baeec5da570bb47af14bfe0d6bff53ea71f56256aa65bb1dd9fcb0`
+Compared again 2026-12-20 ((C3575): Start intent's card has a Read-only account part (what the first intent gains, already there, or why not), between Reproduced and Device-owned, and its result offers Deploy it and check the account… before Plan a deploy…, when one was added (log: C3575, 1: Start intent from saved config adds the read-only account, with no box to untick.) (log: C3575, 2: the seed's result offers the rollout on that one device before Plan a deploy….). Compared by the templates' diff and the rendered cards; every other verdict stands.)
+Templates sha256: `133d8c6d3f63d1225543a840cfc8e71c89cc96b18503083d86387bc44810cee1`
 
 **Hashed again 2026-11-12 for the reopened card's banner** (the operator's F1 smoke test of r3,
 "no "Reopened" label"; his words of 2026-11-11, "Your run, started 13:01"; C3162, C3122, and

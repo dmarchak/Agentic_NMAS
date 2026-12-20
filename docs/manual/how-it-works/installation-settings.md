@@ -3,7 +3,7 @@
 The installation's own settings apply to every network, standalone ones included: the central
 NetBox, Proxmox, the author line of Mercury's commits and this host's address. They are on
 **Settings › Installation**: the **NetBox connection**, **Proxmox**, **Commit author**,
-**Server**, **No-change windows** and **Outside services** cards on the Connections tab
+**Server**, **No-change windows**, **Other credentials** and **Outside services** cards on the Connections tab
 (beside the records database, which has its own page).
 Its other tabs are Access and identity, Platforms and roles, and Diagnostics. Nothing here
 contacts a device.
@@ -59,6 +59,20 @@ that is not a window, a time past 23:59, a window whose start is its end (it wou
 nothing) or a reason over 200 characters refuses the whole Save, naming it, and nothing is
 written. The scheduled credential rotation reads them: no run starts inside a window, and a
 run that reaches one stops there.
+
+### Other credentials {#others}
+
+The **Other credentials** card names the credentials this installation relies on that Mercury
+does not hold, such as a token a script on your own computer uses. Each is a name and the day it
+expires, with where it is renewed after an `@`, on one line separated by `;`: `2030-01-31 build
+token @ the code host's token page`. Empty is none, the default. Mercury reads the list every
+hour, and at once when you save it: each one is an item on Needs attention from 30 days before
+its day, and critical from 7 days. Renew it where it was made, then give its new day here, and
+the item clears.
+
+**Never give the value itself.** The card refuses a line that holds 20 or more letters and
+digits in a row, saves nothing of it and does not show it again. A day that is not in the
+calendar, a name given twice and a name over 80 characters refuse the whole Save, naming it.
 
 ### Outside services {#outside}
 

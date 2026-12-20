@@ -68,6 +68,7 @@ class TestWhichRowsAreMercurys:
     @pytest.mark.parametrize("row", [
         {"source": "job_health", "kind": "job", "id": "job_health:reader:adjacencies"},
         {"source": "job_health", "kind": "job", "id": "job_health:nmas-backup.service"},
+        {"source": "job_health", "kind": "finding", "id": "job_health:nmas-heartbeat-check"},
         {"source": "job_health", "kind": "job", "id": "job_health:updater"},
         {"source": "job_health", "kind": "job", "id": "job_health:running-version"},
         {"source": "integrations", "kind": "down", "id": "integrations:grafana"},

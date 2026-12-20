@@ -74,6 +74,17 @@ def _networks() -> list:
     return out
 
 
+def _hosts() -> dict:
+    """The Hosts found card of the network the person is on, or None: its own devices, or a
+    controller, whose card SDN › Apps draws (C2973, board "Hosts found", Phase 2)."""
+    from modules.nsot import hosts_op, listref
+    from modules.readers import hosts_found
+    from routes.list_param import named_list
+
+    network = named_list(request) or listref.active().name
+    return hosts_op.card(network) if hosts_found.home(network) == "netbox" else None
+
+
 def _view() -> dict:
     from modules import installation_settings as I
     from modules import netbox_ops
@@ -84,7 +95,7 @@ def _view() -> dict:
     # Settings › Installation › Connections says it (`installation_settings.sentence`).
     said = I.sentence([{"spec": {"title": "NetBox"}, "health": health}])
     return {"configured": netbox_ops.configured(), "health": health, "said": said,
-            "writes": writes_allowed(), "networks": _networks()}
+            "writes": writes_allowed(), "networks": _networks(), "hosts": _hosts()}
 
 
 def _card(job: dict, code: int = 200, **ctx):

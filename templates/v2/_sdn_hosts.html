@@ -1,12 +1,14 @@
 {%- from "v2/_macros.html" import icon, badge, stamp, how -%}
 {%- from "v2/_permit_writes.html" import permit_writes -%}
-{#- SDN › Apps, the Hosts found card (C2973; board "Hosts found", docs/STANDING_APPROVAL_LOG.md
+{#- The Hosts found card, on SDN › Apps or, for a network with no controller, the NetBox page
+    (`h.home`; C2973; board "Hosts found", docs/STANDING_APPROVAL_LOG.md
     "Board host-discovery"): at rest, the end hosts the network shows against NetBox's, in
     groups that open; the preview of adding them, each ticked and named; a moved host's cable;
     the refusals; each host's result. modules/nsot/hosts_op.py `card` builds `h`.
     `data-holds-live` while a search, a preview or an answer is open (C2001). -#}
 {%- set net = h.network -%}
-{%- set back = url_for('sdn_v2.apps', list=net) -%}
+{%- set sdn = h.home != 'netbox' -%}
+{%- set back = url_for('sdn_v2.apps' if sdn else 'netbox_v2.page', list=net) -%}
 {%- set back_get = url_for('sdn_hosts_v2.card', list=net) -%}
 {%- macro many(n, one, more='') %}{{ n }} {{ one if n == 1 else (more or one ~ 's') }}{% endmacro -%}
 {%- macro close(words) %}<a class="btn" href="{{ back }}" hx-get="{{ back_get }}" hx-target="#hosts-found" hx-swap="outerHTML">{{ words }}</a>{% endmacro -%}
@@ -17,15 +19,14 @@
 </form>
 {%- endmacro -%}
 {%- macro addresses(r) %}{{ (r.addresses or []) | join(', ') or 'none seen' }}{% if r.link_local %} <span class="faint">(link-local {{ r.link_local | join(', ') }}, not written)</span>{% endif %}{% endmacro -%}
-{%- macro group(g, words) -%}
-{%- set rows = h.groups[g] -%}
+{%- macro group(g, words, rows, count) -%}
 {%- if rows %}
 <details class="hosts-group" data-keep="hosts-{{ g }}" data-key="{{ g }}"{% if h.q %} open{% endif %}>
-  <summary>{{ words }} ({{ rows | length if h.q else h.counts[g] }})</summary>
+  <summary>{{ words }} ({{ rows | length if h.q else count }})</summary>
   {%- if g == 'new' %}
   <div class="table-wrap"><table class="table sdn-an-tbl">
     <thead><tr><th scope="col">Name (proposed)</th><th scope="col">MAC</th><th scope="col">Addresses</th><th scope="col">Seen on</th><th scope="col">First seen</th><th scope="col">Last seen</th></tr></thead>
-    <tbody>{% for r in rows %}<tr data-key="{{ r.mac }}"><td data-l="Name">{{ r.name }}</td><td class="mono" data-l="MAC">{{ r.mac }}</td><td data-l="Addresses">{{ addresses(r) }}</td><td data-l="Seen on">{{ r.at }}</td><td data-l="First seen">{{ stamp(r.since) }}</td><td data-l="Last seen">{{ stamp(r.last_seen) }}</td></tr>{% endfor %}</tbody>
+    <tbody>{% for r in rows %}<tr data-key="{{ r.mac }}"><td data-l="Name">{{ r.name }}</td><td data-l="MAC"><span class="mono">{{ r.mac }}</span>{% if r.vendor %} <span class="faint small">{{ r.vendor }}</span>{% endif %}</td><td data-l="Addresses">{{ addresses(r) }}</td><td data-l="Seen on">{{ r.at }}</td><td data-l="First seen">{{ stamp(r.since) }}</td><td data-l="Last seen">{{ stamp(r.last_seen) }}</td></tr>{% endfor %}</tbody>
   </table></div>
   {%- else %}
   <ul class="small">
@@ -41,7 +42,7 @@
   </ul>
   {%- endif %}
   {%- if g == 'stale' %}<p class="faint small">Nothing is deleted: time alone never changes NetBox.</p>{% endif %}
-  {%- if not h.q and h.counts[g] > rows | length %}<p class="faint small">The first {{ rows | length }} of {{ h.counts[g] }} are listed.</p>{% endif %}
+  {%- if not h.q and count > rows | length %}<p class="faint small">The first {{ rows | length }} of {{ count }} are listed.</p>{% endif %}
 </details>
 {%- endif %}
 {%- endmacro -%}
@@ -55,23 +56,23 @@
     {%- if h.state == 'read' %}{{ badge(c.new ~ ' not in NetBox' if c.new else (many(look, 'to look at', 'to look at') if look else 'all in NetBox'), 'warn' if c.new or look else 'ok') }}
     {%- elif h.state == 'unread' %}{{ badge('not compared yet', 'muted') }}{% else %}{{ badge("can't be read", 'danger') }}{% endif %}</div>
   {%- if h.state == 'read' %}
-  <p>{% if c.new %}<strong>{{ many(c.new, 'host') }} on {{ net }} {{ 'is' if c.new == 1 else 'are' }} not in NetBox.</strong>{% elif look %}<strong>No new host on {{ net }}, and {{ many(look, 'host needs', 'hosts need') }} a look.</strong>{% else %}<strong>Every host on {{ net }} is in NetBox.</strong>{% endif %}{% if c.known %} {{ c.known }} {{ 'is' if c.known == 1 else 'are' }} already there.{% endif %}{% if c.left_out %} {{ c.left_out }} {{ 'was' if c.left_out == 1 else 'were' }} left out.{% endif %} Compared {{ stamp(h.read_at) }}; the switches and controllers were read {{ stamp(h.endpoints_at) }}.</p>
+  <p>{% if c.new %}<strong>{{ many(c.new, 'host') }} on {{ net }} {{ 'is' if c.new == 1 else 'are' }} not in NetBox.</strong>{% elif look %}<strong>No new host on {{ net }}, and {{ many(look, 'host needs', 'hosts need') }} a look.</strong>{% else %}<strong>Every host on {{ net }} is in NetBox.</strong>{% endif %}{% if c.known %} {{ c.known }} {{ 'is' if c.known == 1 else 'are' }} already there.{% endif %}{% if c.left_out %} {{ c.left_out }} {{ 'was' if c.left_out == 1 else 'were' }} left out.{% endif %} Compared {{ stamp(h.read_at) }}; the switches{{ ' and controllers' if sdn }} were read {{ stamp(h.endpoints_at) }}.</p>
   {%- if h.why %}
   <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>The newest comparison failed: {{ h.why }}. The one before is drawn, and it is tried again within five minutes.</p></div>
   {%- endif %}
   {%- if c.new %}{% set add %}Add {{ many(c.new, 'host') }} to NetBox…{% endset %}{{ preview_form(add) }}{% endif %}
   <form class="apps-act" role="search" hx-get="{{ url_for('sdn_hosts_v2.card') }}" hx-target="#hosts-found" hx-swap="outerHTML" hx-trigger="submit, search from:#hosts-q">
     <input type="hidden" name="list" value="{{ net }}"><label class="sr-only" for="hosts-q">Find a host</label>
-    <input id="hosts-q" class="hosts-in" type="search" name="q" value="{{ h.q }}" maxlength="80" placeholder="Find by name, MAC, address or switch" enterkeyhint="search">
+    <input id="hosts-q" class="hosts-in" type="search" name="q" value="{{ h.q }}" maxlength="80" placeholder="Find by name, maker, MAC, address or switch" enterkeyhint="search">
   </form>
   {%- if h.q and not (h.groups.values() | map('length') | sum) %}<p class="small" role="status">No host matches “{{ h.q }}”.</p>{% endif %}
-  {{ group('new', 'New') }}
-  {{ group('moved', 'Moved') }}
-  {{ group('conflicts', 'Conflicts with NetBox') }}
-  {{ group('unplaced', "Can't place") }}
-  {{ group('stale', 'Not seen lately') }}
-  {{ group('known', 'Already in NetBox') }}
-  {{ group('left_out', 'Left out, each with its reason') }}
+  {{ group('new', 'New', h.groups.new, c.new) }}
+  {{ group('moved', 'Moved', h.groups.moved, c.moved) }}
+  {{ group('conflicts', 'Conflicts with NetBox', h.groups.conflicts, c.conflicts) }}
+  {{ group('unplaced', "Can't place", h.groups.unplaced, c.unplaced) }}
+  {{ group('stale', 'Not seen lately', h.groups.stale, c.stale) }}
+  {{ group('known', 'Already in NetBox', h.groups.known, c.known) }}
+  {{ group('left_out', 'Left out, each with its reason', h.groups.left_out, c.left_out) }}
   {%- elif h.state == 'unread' %}
   <p class="small">{{ h.why | capital }}: the first comparison runs within five minutes.</p>
   {%- else %}
@@ -89,10 +90,10 @@
 <section class="card sdn-op sdn-export" id="hosts-found" data-holds-live="review" aria-labelledby="h-hosts-found">
   {%- if h.move %}
   <div class="sdn-ctl-hd"><h2 id="h-hosts-found">Update {{ h.move.name }}'s cable in NetBox</h2></div>
-  <p>{{ h.move.name }}'s cable moves from {{ h.move.was }} to <strong>{{ h.move.at }}</strong>, where it is seen.{% if h.move.cable %} NetBox's record of the old cable is kept as the change's before.{% else %} NetBox has no cable for it, so one is made.{% endif %} Nothing is sent to a switch or a controller.</p>
+  <p>{{ h.move.name }}'s cable moves from {{ h.move.was }} to <strong>{{ h.move.at }}</strong>, where it is seen.{% if h.move.cable %} NetBox's record of the old cable is kept as the change's before.{% else %} NetBox has no cable for it, so one is made.{% endif %} Nothing is sent to a switch{{ ' or a controller' if sdn }}.</p>
   {%- else %}
   <div class="sdn-ctl-hd"><h2 id="h-hosts-found">Add {{ many(h.chosen, 'host') }} to NetBox</h2></div>
-  <p>Afterwards NetBox holds {{ many(h.chosen, 'new end host') }}, and the next NSOT export lists {{ 'it' if h.chosen == 1 else 'them' }}. Mercury never signs in to a host or deploys to one. Nothing is sent to a switch or a controller.</p>
+  <p>Afterwards NetBox holds {{ many(h.chosen, 'new end host') }}{% if sdn %}, and the next NSOT export lists {{ 'it' if h.chosen == 1 else 'them' }}{% endif %}. Mercury never signs in to a host or deploys to one. Nothing is sent to a switch{{ ' or a controller' if sdn }}.</p>
   {%- if h.hosts %}
   <form hx-post="{{ url_for('sdn_hosts_v2.choose') }}" hx-target="#hosts-found" hx-swap="outerHTML" hx-trigger="change">
     <input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="job" value="{{ h.job }}">
@@ -151,6 +152,6 @@
   {%- if not h.move or not h.done %}
   <ul class="small">{% for r in h.rows %}<li data-key="{{ r.mac }}">{% if r.ok %}{{ icon("check", 13) }} {{ r.name }} added{% else %}{{ icon('warn', 13) }} <strong>{{ r.name }} failed:</strong> {{ r.error }}. {% if h.move %}NetBox's cable is as it was.{% elif r.left %}{{ r.left | capital }}.{% else %}What was made for it was removed again.{% endif %}{% endif %}</li>{% endfor %}</ul>
   {%- endif %}
-  <div class="apps-acts">{{ close('Close') }}{% if h.done %}<a class="btn" href="{{ back }}#nsot-export">Export from NetBox next</a>{% endif %}{{ how('hosts-found', 'write') }}</div>
+  <div class="apps-acts">{{ close('Close') }}{% if h.done and sdn %}<a class="btn" href="{{ back }}#nsot-export">Export from NetBox next</a>{% endif %}{{ how('hosts-found', 'write') }}</div>
 </section>
 {%- endif %}

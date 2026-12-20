@@ -255,10 +255,14 @@ def test_the_mixed_folder_tells_each_outcome_apart(tmp_path):
         unknown.message
 
 
-def test_netbox_without_objects_names_the_export_it_waits_for(tmp_path):
-    got = run(tmp_path, {"test_a.py": "def test_x(netbox):\n    assert netbox\n"})
-    assert got.tests[0].outcome == "error"
-    assert "tests/fixtures/lab9_netbox/" in got.tests[0].message
+def test_netbox_without_objects_is_the_recorded_network(tmp_path):
+    """C2629: read within the folder's job's scope, and nothing it lacks answered as none."""
+    got = run(tmp_path, {"test_a.py": (
+        "def test_x(netbox):\n    assert netbox.get('dcim.device', name='ovs1')\n"
+        "def test_y(netbox):\n    netbox.get('tenancy.tenant')\n")})
+    there, outside = got.tests
+    assert there.outcome == "passed", there.message
+    assert outside.outcome != "passed" and "outside the scope" in outside.message
 
 
 def test_ctx_needs_exactly_one_job_class(tmp_path):

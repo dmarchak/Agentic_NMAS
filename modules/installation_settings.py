@@ -31,6 +31,7 @@ import re
 import time
 
 from modules import change_windows as _change_windows
+from modules import other_credentials as _other_credentials
 from modules.ai.router_reads import PING_CHOICE, PING_CHOICE_KEY
 from modules.fixit import policy as _fixit_policy
 
@@ -327,6 +328,8 @@ KINDS = {
     "optional": "text on one line, or empty",
     # The no-change windows' one line (C2611; `change_windows.parse`).
     "windows": _change_windows.TEXT_WORDS,
+    # The credentials Mercury does not hold (C1496; `other_credentials.parse`).
+    "expiries": _other_credentials.WORDS,
 }
 
 
@@ -414,6 +417,16 @@ CARDS = {
         "secret": None, "with_id": None, "integration": None,
         "note": "No scheduled change starts inside a window, and a run that reaches one stops "
                 "there (the scheduled credential rotation today). Times are UTC, every day.",
+    },
+    # C1496: the credentials this installation relies on and Mercury does not hold, by name and
+    # day, one line (`other_credentials.parse`), read by the credential-health reader.
+    "others": {
+        "group": "other_credentials", "title": "Other credentials", "tab": "connections",
+        "fields": (_f("other_credentials", "Names and expiry days", "expiries"),),
+        "secret": None, "with_id": None, "integration": None,
+        "note": "Credentials this installation relies on that Mercury does not hold, such as a "
+                "token a script uses. Needs attention warns 30 days before each one's day, and "
+                "it is critical from 7. Give the name and the day, never the value.",
     },
     # C2512: whether Mercury asks GitHub at all (`reader_job.outside_off`), for a network where
     # an attempt to reach it is itself an incident.
@@ -712,6 +725,8 @@ def card(name: str, ai_state: bool = True, typed: dict = None) -> dict:
             raw = typed.get(f["key"])
             if f["kind"] == "switch":
                 f["value"] = raw not in (None, "", "off", "0", "false")
+            elif f["kind"] == "expiries" and _other_credentials.SECRET_LIKE.search(raw or ""):
+                continue                 # what reads as a value is not drawn back (C1496)
             elif raw is not None:
                 f["value"] = raw
     for f in fields:
@@ -1007,6 +1022,13 @@ def _value(f: dict, raw):
         except ValueError as exc:
             raise Refused(f"{label}: {exc}; each window is HH:MM-HH:MM then its reason, "
                           "separated by ;") from None
+    if kind == "expiries":
+        if "\n" in text or "\r" in text:
+            raise no()
+        try:
+            return _other_credentials.text(_other_credentials.parse(text))
+        except ValueError as exc:
+            raise Refused(f"{label}: {exc}. Nothing was saved") from None
     if kind == "zone":
         from modules.ai import calls
         if not re.fullmatch(r"[A-Za-z0-9_+/-]{1,64}", text) or not calls.valid_boundary(text):

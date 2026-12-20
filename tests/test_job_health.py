@@ -118,9 +118,14 @@ def test_the_startup_script_prints_its_failure_last(monkeypatch, capsys):
             {"list": "L", "device": "s1", "state": "unknown", "detail": "timeout"}]
     monkeypatch.setattr(startup_check, "run_check",
                         lambda: {"devices": devs, "counts": {"not_persisted": 1, "unknown": 1}})
-    assert mod.main() == 1
+    # What it found is the device's own Critical row (`startup_rows`), never the run failing
+    # (C1791): the two were one cause drawn twice.
+    assert mod.main() == 0
     last = capsys.readouterr().out.strip().splitlines()[-1]
-    assert last == "FAILED: 1 device(s) would boot a credential NMAS does not hold: r9"
+    assert last == ("FOUND: 1 device(s) would boot a credential NMAS does not hold, each a row "
+                    "of its own: r9")
+    (row,) = J.startup_rows(read=lambda: {"devices": devs[:1], "at": 900.0}, now=1000.0)
+    assert (row["state"], row["device"]) == ("not_safe_to_reboot", "r9")
     monkeypatch.setattr(startup_check, "run_check",
                         lambda: {"devices": devs[1:], "counts": {"unknown": 1}})
     assert mod.main() == 2

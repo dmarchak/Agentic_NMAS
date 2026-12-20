@@ -314,11 +314,12 @@ class TestTheJob:
         mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
         loader.exec_module(mod)
         # An unreadable device is not a failed run (the operator, 2026-10-01):
-        # 2 only when the run read NO device.
-        for counts, code in (({"persisted": 9}, 0), ({"persisted": 8, "not_persisted": 1}, 1),
+        # 2 only when the run read NO device; one that does not carry the credential is its
+        # own Critical row, not a failed run (C1791).
+        for counts, code in (({"persisted": 9}, 0), ({"persisted": 8, "not_persisted": 1}, 0),
                              ({"persisted": 8, "unknown": 1}, 0),
                              ({"persisted": 2, "unknown": 7}, 0),
-                             ({"not_persisted": 1, "unknown": 8}, 1),
+                             ({"not_persisted": 1, "unknown": 8}, 0),
                              ({"unknown": 9}, 2), ({}, 2)):
             monkeypatch.setattr(startup_check, "run_check",
                                 lambda c=counts: {"devices": [], "counts": c})

@@ -66,6 +66,16 @@ runs on, and its card fills in with each network's result when it ends. Each imp
 and Stop tracking is also a **NetBox** row on the network's [History](history) timeline. See
 [Import into NetBox, or remove](netbox-import).
 
+## Hosts found {#hosts-found}
+
+For the network you are on, when its devices come from NetBox and it has no SDN controller: the
+end hosts its switches, routers and DHCP leases show, compared every five minutes with the end
+hosts NetBox holds. The card leads with how many are not in NetBox. **Add <N hosts> to NetBox…**
+previews each with a name you can change; **Add <N hosts> to NetBox** writes exactly that as you.
+**Update its cable…** beside a moved host moves its cable to the port it is seen on. A network with
+a controller has the same card on [SDN › Apps](sdn#apps). Step by step:
+[Add the hosts found to NetBox](hosts-found).
+
 ## Stop tracking {#stop-tracking}
 
 **Stop tracking instead…**, on a Remove card, is for objects that should stay in NetBox but no

@@ -416,6 +416,13 @@ def test_app_new_writes_a_valid_manifest_and_failing_tests(tmp_path, capsys):
 
 # ── the stub's names ─────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.parametrize("given,param", [("ryu_recorded", "ryu"), ("netbox_export", "netbox")])
+def test_a_stub_takes_the_fixture_its_example_names(given, param):
+    """C2629: an example on NetBox's records is given them, as one on the controller is."""
+    text = S.stub_tests("job", [("one", "a", "b", "c", given)], "doubler")
+    assert f"({param}):" in text and "not in the repository" not in text
+
+
 def test_a_stub_tests_name_is_an_identifier_and_unique():
     taken = set()
     assert S.stub_test_name("A priority: out of range!", taken) == \

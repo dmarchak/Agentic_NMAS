@@ -298,17 +298,18 @@ def run_problems(argv: list) -> list:
     if values("--tmpfs") != ["/tmp:size=16m"]:
         out.append(f"tmpfs {values('--tmpfs')}, not /tmp alone")
     mounts = values("--mount")
-    # The app's folder and the SDK, and the SDK's two recordings, each one file from the
+    # The app's folder and the SDK, and the SDK's three recordings, each one file from the
     # repository's fixtures (C2726: `ryu()` reads one in the container, where the repository
-    # is not); every mount read-only.
+    # is not; C2629: `netbox()` reads the third); every mount read-only.
     recordings = ["dst=/opt/mercury-recordings/ryu-rest.txt",
-                  "dst=/opt/mercury-recordings/ovs-userspace-ryu-4.34-py3.5.json"]
+                  "dst=/opt/mercury-recordings/ovs-userspace-ryu-4.34-py3.5.json",
+                  "dst=/opt/mercury-recordings/lab9_records.json"]
     if [m.split(",")[2] for m in mounts] != ["dst=/app", "dst=/opt/mercury-sdk", *recordings] \
             or any(not m.startswith("type=bind,") or not m.endswith(",readonly")
                    for m in mounts) \
             or any(f"{os.sep}tests{os.sep}fixtures{os.sep}" not in m.split(",")[1]
                    for m in mounts[2:]):
-        out.append(f"mounts {mounts}, not the app's folder, the SDK and its two recordings, "
+        out.append(f"mounts {mounts}, not the app's folder, the SDK and its three recordings, "
                    "each read-only")
     if "--rm" not in opts or values("--pull") != ["never"]:
         out.append("not a fresh container removed after (--rm, --pull never)")

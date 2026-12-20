@@ -687,6 +687,9 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spa
 .overview-doc > .card > .card-head h2 { font-size: 19px; font-weight: 700; }
 .card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .card-head h2 { margin: 0; font-size: 15px; font-weight: 600; flex-grow: 1; }
+/* A head's button and its "How does … work?" take two lines on a phone: side by side they were
+   wider than the NetBox page (C2973's shots). */
+@media (max-width: 700px) { .card-head .op-act { flex-wrap: wrap; row-gap: 4px; } }
 /* C503's rule, C522: a card's "How does this work?" in words, beside its heading, first in its
    own wrapper so the help-link check reads it as the heading's (nothing drawn before it). */
 .card-head-how { display: inline-flex; align-items: center; white-space: nowrap; }
@@ -1074,6 +1077,10 @@ a.att-filt.on b { color: var(--accent-ink); }
 .att-mercury-line { margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line);
   font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .att-mercury-line .ico { flex: none; }
+/* C2335: each other network with items, one line above the list. */
+.att-elsewhere { list-style: none; margin: 4px 0 10px; padding: 0; font-size: 14px; }
+.att-elsewhere li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 0; }
+.att-elsewhere .ico { flex: none; }
 .att-mercury-danger a, .att-mercury-danger .danger-text { color: var(--danger); font-weight: 600; }
 .att-mercury-warning .ico { color: var(--warn); }
 /* The UX fork's step 5b (C4452; board home-tiles): Home's four health tiles, four across, two
@@ -1842,6 +1849,7 @@ section.card[aria-labelledby="cr-h"] > .card-head h2 { font-size: 19px; font-wei
 section.card.sdn-export:not(.sdn-op), section.card.apps-draft-rest {
   background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0;
   padding: 14px 0 10px; }
+section.card.sdn-export:not(.sdn-op) .sdn-ctl-hd { padding: 0; border-bottom: 0; }
 section.card.sdn-export:not(.sdn-op) .sdn-ctl-hd h2 { font-size: 19px; font-weight: 700; }
 /* Deploy and Apply with nothing chosen (Stage 5 step 6): the empty state is the page's sentence,
    no box, in the sentence's weight. */

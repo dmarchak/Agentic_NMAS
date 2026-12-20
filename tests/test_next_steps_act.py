@@ -59,6 +59,11 @@ OPENERS = {
     # config's What next).
     "keep_card": ("document.querySelector('#device-op h2') && /Keep r2 as it runs/"
                   ".test(document.querySelector('#device-op h2').textContent)"),
+    # A seed's Deploy it and check the account… (C3575): the read-only account's rollout, open
+    # on the one device, ticked.
+    "read_account_rollout": ("location.pathname === '/v2/credentials/profiles' && "
+                             "document.querySelector('#ra-op [data-ra-roll-form] "
+                             "input[name=device][value=r2]:checked')"),
     # Templates' Approve… card (the template editor's result offers it for each approval its
     # commit revoked, cutover blocker 5).
     "template_approve": ("document.querySelector('#tpl-card h2') && /^Approve /"
@@ -231,6 +236,8 @@ class TestEachOpenerActsInARealBrowser:
         ("restore_intent", "/v2/device/r2?tab=overview&op=restore_intent&list=Lab"),
         # A drift row's Keep it (C2871), as its link loads it.
         ("keep_card", "/v2/device/r2?tab=overview&op=keep_device&list=Lab"),
+        # A seed's Deploy it and check the account… (C3575), as its link loads it.
+        ("read_account_rollout", "/v2/credentials/profiles?list=Lab&ra_roll=r2#ra-op"),
         # An AI spend row's Open the spend panel (C2056), as its link loads in a new tab; the
         # click in place is tests/test_ai_spend_v2.py's.
         ("ai_spend_panel", "/v2/#nmas-ai-panel"),

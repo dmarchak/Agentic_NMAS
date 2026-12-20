@@ -519,6 +519,49 @@ def _lines_for(dialect: str, account: str, profile: str, target: int, ping: bool
     return out
 
 
+def onto(doc: dict, row: dict, target: int, ping: bool) -> tuple:
+    """``(document, words)``: intent *doc* holding *row*'s (`judge`) read-only account at
+    *target* and its level's lines, and what that changed, in words (``[]`` when it held them
+    all). What Add writes for a device, and Seed for one's first full intent. ValueError when
+    the document's own entries cannot take the lines (`privilege_exec.with_entries`)."""
+    from modules.nsot import hostvars, privilege_exec
+
+    doc, change = hostvars.with_read_account(doc, row["profile"], target)
+    doc, added = privilege_exec.with_entries(
+        doc, [l["entry"] for l in privilege_exec.read_account_lines(
+            row["dialect"], target, ping_traceroute=ping)])
+    words = ([f"users gains {row['account']} (read-account:profile:{row['profile']}) at "
+              f"level {target}" if change == "added" else f"users: {row['account']} "
+              f"{change}"] if change else [])
+    return doc, words + [f"privilege_exec gains `{privilege_exec.render_line(e)}`" for e in added]
+
+
+def for_first_intent(network: str, device: dict, doc: dict, golden: str) -> tuple:
+    """``(document, said)``: *device*'s first full intent *doc*, parsed from its saved config
+    *golden*, with the read-only account its profiles name when the device lacks it, so a new
+    device gets the account with its intent and nobody adds it later (the operator,
+    2026-11-14: the account is "part of a device's life cycle, not a separate chore").
+    *said*: ``{"state": "added" | "holds" | "not_added", "account", "level", "words", "why"}``.
+    One the device holds already stays as the parse says it, at whatever level; one that
+    cannot be added leaves *doc* as parsed and says why. Names and levels, never a password."""
+    from modules import credentials
+
+    target, ping = level(), _ping_choice()
+    row = judge(device, network, doc, golden_accounts(golden), credentials.read_accounts(),
+                ping=ping, golden_lines=golden_privilege(golden))
+    said = {"state": "not_added", "account": row["account"], "level": target, "words": [],
+            "why": row["why"]}
+    if row["holds"]:
+        return doc, dict(said, state="holds", level=row["holds"]["level"])
+    if row["state"] not in ADDABLE:
+        return doc, said
+    try:
+        new, words = onto(doc, row, target, ping)
+    except ValueError as exc:
+        return doc, dict(said, why=str(exc))
+    return new, dict(said, state="added", words=words, why="")
+
+
 def add_preview(picks: list, *, target: int = None) -> dict:
     """What Add would commit for each of *picks* (``[(network, device)]``). Writes nothing.
     ``{"ok", "error", "taking": [{"network", "device", "platform", "change", "base", "text",
@@ -528,7 +571,7 @@ def add_preview(picks: list, *, target: int = None) -> dict:
     read it) holds the account at another level, its intent's own entry cannot take the level's
     lines (`privilege_exec.with_entries`), or the editor's checks refuse the result
     (`intent_edit.validate`)."""
-    from modules.nsot import hostvars, intent_edit, listref, privilege_exec
+    from modules.nsot import hostvars, intent_edit, listref
 
     target = level() if target is None else target
     ping = _ping_choice()
@@ -568,14 +611,11 @@ def add_preview(picks: list, *, target: int = None) -> dict:
             continue
         doc = hostvars.from_yaml(opened["yaml"])
         try:
-            doc, change = hostvars.with_read_account(doc, row["profile"], target)
-            doc, added = privilege_exec.with_entries(
-                doc, [l["entry"] for l in privilege_exec.read_account_lines(
-                    row["dialect"], target, ping_traceroute=ping)])
+            doc, words = onto(doc, row, target, ping)
         except ValueError as exc:
             refuse(str(exc))
             continue
-        if not change and not added:
+        if not words:
             out["holding"].append({"network": network, "device": device})
             continue
         text = hostvars.to_yaml(doc)
@@ -583,10 +623,6 @@ def add_preview(picks: list, *, target: int = None) -> dict:
         if not checked.get("ok"):
             refuse(f"the intent editor refuses the result: {checked.get('error')}")
             continue
-        words = ([f"users gains {row['account']} (read-account:profile:{row['profile']}) at "
-                  f"level {target}" if change == "added" else f"users: {row['account']} "
-                  f"{change}"] if change else [])
-        words += [f"privilege_exec gains `{privilege_exec.render_line(e)}`" for e in added]
         out["taking"].append({"network": network, "device": device, "platform": row["platform"],
                               "change": words, "base": opened["base"], "text": text,
                               "lines": _lines_for(row["dialect"], row["account"],

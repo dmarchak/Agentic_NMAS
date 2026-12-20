@@ -1168,6 +1168,29 @@ def _attention_expected(client, _lab, _mp):
         mp.undo()
 
 
+def _attention_elsewhere(client, _lab, _mp):
+    """Needs attention with an item about another network (C2335): its one line, which opens
+    that network's page, and this network's own list without it."""
+    import pytest
+
+    from modules import attention
+
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr("modules.nsot.listref._registry", lambda: {"Lab": "lab", "Branch": "branch"})
+        rows = [attention.row(source="sdn_loop", kind="auto_tripped", key=n, level="danger",
+                              what=f"Mercury turned SDN AUTO off on {n}", cause="a limit",
+                              operands={"network": n}, action={"label": "Read what AUTO did"})
+                for n in ("Lab", "Branch")]
+        mp.setattr(attention, "SOURCES", [lambda: attention.source_result(
+            "sdn_loop", "The SDN loop", read_at=0, took_ms=0, rows=rows, checked="read")])
+        html = client.get("/v2/attention").get_data(as_text=True)
+        assert 'data-elsewhere="Branch"' in html and "on Lab · " in html, "no line drawn"
+        assert 'data-attention-row="sdn_loop:Branch"' not in html
+    finally:
+        mp.undo()
+
+
 def _attention_explain(client, _lab, _mp):
     """An alert-backed Needs attention item's Explain (board NA-R part 2), as its item loads it
     when opened: a pack id no pack is built for says so and links Monitoring › Alerts."""
@@ -1584,6 +1607,24 @@ def _revert_intent(client, _lab, _mp):
         r = client.post("/v2/device/r3/revert/confirm", data=posted)
         assert r.status_code == 200 and words in r.get_data(as_text=True), (
             r.status_code, r.get_data(as_text=True)[:600])
+
+
+def _seed_read_account(client, _lab, _mp):
+    """Start intent's card where the first intent gains the read-only account its device's
+    profile names (C3575): r3 as one with bootstrap intent only, an account named on the
+    default profile. A preview: nothing is written, and both patches are this provider's."""
+    import pytest
+
+    from modules import credentials
+    from modules.nsot import seed
+
+    with pytest.MonkeyPatch.context() as once:
+        once.setattr(seed, "intent_state", lambda repo, host: (seed.BOOTSTRAP, ""))
+        once.setattr(credentials, "read_accounts", lambda: {"default": {
+            "username": "mercury-ro", "password_set": True, "set_at": None, "set_by": "",
+            "set_verified": ""}})
+        card = client.get("/v2/device/r3/seed?list=Lab").get_data(as_text=True)
+    assert 'data-read-account="added"' in card and "users gains mercury-ro" in card, card[:600]
 
 
 def _attention_scheduled_ack(client, _lab, _mp):
@@ -4342,7 +4383,7 @@ def _hosts_found(client, _lab, _mp):
         mp.setattr("modules.config.DATA_DIR", data)      # Mercury's own stores stay the walk's
         mp.setattr("modules.inventory.source_config.load",
                    lambda name: {"source": "netbox", "filters": {}})
-        mp.setattr(R, "covers", lambda name: name == net)
+        mp.setattr(R, "home", lambda name: "sdn" if name == net else "")
         assert "not compared yet" in card()
         nb = w["nb"]
         for n in (6, 7, 8, 9):
@@ -4375,6 +4416,11 @@ def _hosts_found(client, _lab, _mp):
         assert all(held.values()), held
         page = card()
         assert "(link-local fe80::21, not written)" in page and "Update its cable…" in page, page
+        # A network with no controller: the same card, every group of it, on its NetBox page.
+        with pytest.MonkeyPatch.context() as once:
+            once.setattr(R, "home", lambda name: "netbox" if name == net else "")
+            page = client.get(f"/v2/netbox?list={net}").get_data(as_text=True)
+            assert 'id="netbox-hosts"' in page and "Not seen lately (1)" in page
         card(q="192.0.2.33")
         with pytest.MonkeyPatch.context() as once:
             once.setattr(O, "read", lambda *a, **k: {"ok": False, "error": "NetBox answered 502"})
@@ -7119,7 +7165,8 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _home_first_run, _activity_days, _run_picked_and_search,
                    _intent_layers_from, _intent_layers_page, _deploy_layer_lines, _fleet_plan,
                    _fleet_selection, _fleet_run,
-                   _attention_expected, _attention_explain, _attention_heal_analysis,
+                   _attention_expected, _attention_elsewhere, _attention_explain,
+                   _attention_heal_analysis,
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
                    _persist_read, _unlinked, _rekey, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
@@ -7153,4 +7200,4 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    # syslog heartbeat, so a draft on it is refused before the patch.
                    _intent_words,
                    # After _intent_words, on the r3 it leaves (its syslog heartbeat committed).
-                   _intent_normalise, _revert_intent, _metric_names]
+                   _intent_normalise, _revert_intent, _seed_read_account, _metric_names]

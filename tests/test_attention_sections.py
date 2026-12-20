@@ -154,6 +154,11 @@ def test_opening_an_alert_s_item_loads_its_explain_in_a_real_browser(b2, monkeyp
     import app as nmas
     b2["planned"] = []
     monkeypatch.setattr(A, "SOURCES", (B._grafana,))
+    # The page opened is the installation's current network, so the devices are its (C2335: a
+    # network's page lists its own rows).
+    from modules.config import get_current_list_name
+    here = get_current_list_name()
+    monkeypatch.setattr(A, "_device_networks", lambda: {d["hostname"]: [here] for d in B.INVENTORY})
     row = "document.querySelector('details.att')"
     with browser.Served(nmas.app) as srv, browser.Browser() as b:
         try:

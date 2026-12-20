@@ -330,13 +330,10 @@ def stub_tests(kind: str, examples, subject: str) -> str:
         lines.append("from modules.jobs.testing import plan_run  # noqa: F401 - the same")
     taken = set()
     for name, given, when, then, fixture in examples:
-        param = "ryu" if fixture == "ryu_recorded" else ""
+        param = "ryu" if fixture == "ryu_recorded" else "netbox"
         lines += ["", "", f"@covers({_literal(name)})",
                   f"def {stub_test_name(name, taken)}({param}):"]
         lines += _comment("Given", given) + _comment("When", when) + _comment("Then", then)
-        if fixture == "netbox_export":
-            lines.append("    # The NetBox export (P1b) is not in the repository yet: give the "
-                         "objects, netbox(job, objects={...}).")
         lines.append(f"    assert False, {_literal('not written yet: the example ' + repr(name))}")
     lines.append("")
     return "\n".join(lines)

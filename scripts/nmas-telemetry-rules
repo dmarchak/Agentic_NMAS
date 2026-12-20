@@ -24,7 +24,8 @@ scrape never fires.
 
     nmas-telemetry-rules            # write the file; the Prometheus datasource's
                                     # UID read from Grafana (one, or Grafana's default)
-    nmas-telemetry-rules --check    # 0 current, 1 not, 2 unproven
+    nmas-telemetry-rules --check    # 0 it ran (what it found is a FINDING line each),
+                                    # 1 no rules file at all, 2 unproven
 
 The file is generated on the host and never committed (it carries the
 datasource UID); installing it is the same host step as the heartbeat rules',
@@ -228,6 +229,18 @@ def check(have: set, want: dict) -> tuple:
     return code, lines
 
 
+def reported(lines: list) -> list:
+    """The lines a check that RAN prints (C1791, the operator, 2026-10-28: a job's health is
+    whether it ran, what it found is a finding): a stream with no rule, or a rule for a stream
+    nobody declares, is a ``FINDING`` line job health draws as a warning, and the run ends ok.
+    A lost stream is lost sight, never a device with no liveness alert: the heartbeat check
+    fails for that."""
+    bad = [l for l in lines if not l.startswith("current")]
+    return [f"FOUND: {len(bad)} of {len(lines)} stream(s) need a person" if bad else
+            f"telemetry rules current for {len(lines)} stream(s)"] + [
+                f"FINDING {l}" if l in bad else l for l in lines]
+
+
 def grafana_datasource(client=None) -> tuple:
     """``(uid, said)``: the Prometheus datasource the rules query, read from
     Grafana's own front-end settings (the operator, 2026-10-01: the host step
@@ -282,12 +295,8 @@ def main(argv=None) -> int:
         except FileNotFoundError:
             print(f"STALE: {args.out} does not exist")
             return EXIT_STALE
-        code, lines = check(have, want)
-        bad = [l for l in lines if not l.startswith("current")]
-        print(f"FAILED: {len(bad)} of {len(lines)} stream(s) need attention" if bad else
-              f"telemetry rules current for {len(lines)} stream(s)")
-        print("\n".join(lines))
-        return code
+        print("\n".join(reported(check(have, want)[1])))
+        return EXIT_OK
     try:
         uid = args.datasource_uid
         if not uid:

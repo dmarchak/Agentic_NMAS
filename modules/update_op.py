@@ -664,6 +664,10 @@ def kit_refusal() -> str:
 
 #: The gate an update cannot pass while an operation holds a device (CONCURRENCY_AUDIT R5).
 OPERATIONS_GATE = "no operation is running on a device"
+#: C1681: the installation's no-change windows (`change_windows`; none by default) hold an update
+#: as they hold every other change Mercury starts. The preview's gate alone: Return to the
+#: release before (`update_return`) puts a bad release right, so no window holds it.
+WINDOW_GATE = "no no-change window holds changes now"
 #: C2337 (the operator, 2026-11-03: "one deploy path"): the safe-deploy script refuses while an
 #: SDN loop runs and checks the pages after the restart, rolling back on a failure; the in-app
 #: update is offered only once its updater runs the same. Each gate's name in the updater's own
@@ -844,6 +848,12 @@ def plan(cached=None, install=None, running=None, pending_now=None, now_outcome=
     wait = deferred() if waiting is None else waiting
     _host_gates(gate, install=install, pend=pend, last=last, holder=holder, wait=wait,
                 operations=operations, loops=loops, gates_run=gates_run)
+    from modules import change_windows
+    held = change_windows.holding()
+    gate(WINDOW_GATE, not held,
+         "none" if not held else
+         f"{change_windows.words(held)} holds every change now: update after it ends, or change "
+         "the window in Settings › Installation, No-change windows")
     from modules import host_steps as HS
     # Each BEFORE step checked where the tool can check it (the operator,
     # 2026-09-30): a step the check finds done needs no box; one it finds not

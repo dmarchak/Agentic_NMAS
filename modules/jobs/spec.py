@@ -16,8 +16,8 @@ The fields:
   a file, the change plan, or a value);
 - `examples`: two or more acceptance examples, each a `name` (unique), `given`, `when`, `then`
   in plain words, and the `fixture` its data comes from: `ryu_recorded` (the recorded Ryu,
-  `tests/fixtures/sdn/ryu_recorded.py`) or `netbox_export` (the masked NetBox export, with
-  P1b).
+  `tests/fixtures/sdn/ryu_recorded.py`) or `netbox_export` (NetBox's
+  masked records of the same network, `tests/fixtures/nsot_export/lab9_records.json`).
 
 **An open question refuses the card by name.** The assistant drafting a card never guesses: a
 field it cannot fill holds `ask:`, written `permission: {ask: "read or write?"}` or

@@ -12,7 +12,7 @@ harness's services share one internal network), not privileged, every capability
 added, no-new-privileges, a read-only root with a small tmpfs for /tmp, the harness's
 unprivileged uid 10001, a process limit, and the app's folder and the app SDK
 (modules/apps/sdk, on PYTHONPATH as the controller's drop-in puts it) mounted read-only, and the
-SDK's two recordings, each one file read-only, for its `ryu` fixture (C2726). pytest
+SDK's recordings, each one file read-only, for its `ryu` and `netbox` fixtures (C2726). pytest
 runs with no cache (`-p no:cacheprovider`), no bytecode (`-B` and PYTHONDONTWRITEBYTECODE), no
 ini file of the app's (`-c /dev/null`: the app's listed tests are collected by pytest's own
 rules, never the app's), and exactly the manifest's listed test files.
@@ -170,9 +170,9 @@ def _container(folder: str, python: str, name: str) -> list:
     test image held to the module docstring's conditions, *folder* and the SDK read-only, named
     *name* (its identity, for `docker kill` at the bound)."""
     from modules.apps.sdk.mercury_app import testing as sdk_testing
-    # The SDK's two recordings (`ryu()`'s capture and the harness's), each read-only by its
+    # The SDK's recordings (`ryu()`'s capture, the harness's and `netbox()`'s), each read-only by its
     # own name in one folder the SDK is told of: it is mounted without the repository (C2726).
-    recordings = [arg for path in (sdk_testing.CAPTURE, sdk_testing.HARNESS)
+    recordings = [arg for path in (sdk_testing.CAPTURE, sdk_testing.HARNESS, sdk_testing.NETBOX)
                   for arg in ("--mount", f"type=bind,src={path},"
                               f"dst={RECORDINGS_MOUNT}/{os.path.basename(path)},readonly")]
     return ["docker", "run", "--rm", "--pull", "never", "--name", name,

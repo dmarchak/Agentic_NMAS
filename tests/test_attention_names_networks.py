@@ -11,6 +11,7 @@ holding a device, through the real page (`/v2/attention`):
   (reachability); a name two networks hold is said as either, never guessed;
 - each "Open <device>" button and each row's action address keeps its device's network
   (``list=``), so following it never lands in the active network;
+- a network's page lists its own rows, and each other network's are one line (C2335);
 - Grafana's heartbeat floor naming a device known not to be monitored for its heartbeat is
   folded into that device's not-monitored row, and keeps standing for a device it alone names.
 """
@@ -70,11 +71,12 @@ def _reachability(*hosts):
         "devices": devs, "counts": {"not_answering": len(hosts)}}}}}
 
 
-def _page(client, monkeypatch, *sources):
+def _page(client, monkeypatch, *sources, network="Default"):
+    """*network*'s own page (C2335: it lists that network's rows), with every row held."""
     from modules import attention
 
     monkeypatch.setattr(attention, "SOURCES", tuple(sources))
-    r = client.get("/v2/attention")
+    r = client.get(f"/v2/attention?list={network}")
     assert r.status_code == 200, r.get_data(as_text=True)[:400]
     text = _html.unescape(r.get_data(as_text=True))
     return text, attention.needs_attention(sources=list(sources))
@@ -113,7 +115,9 @@ class TestEveryDeviceRowNamesItsNetwork:
         text, page = _page(two["client"], monkeypatch,
                            lambda: attention.job_health_source(health=lambda: {"jobs": rows}))
         a = _article(text, f"job_health:monitoring:{HOST_A}")
-        b = _article(text, f"job_health:monitoring:{HOST_B}")
+        there, _ = _page(two["client"], monkeypatch, network="Branch",
+                         *[lambda: attention.job_health_source(health=lambda: {"jobs": rows})])
+        b = _article(there, f"job_health:monitoring:{HOST_B}")
         assert _meta(a).startswith(f"{HOST_A} in Default "), _meta(a)
         assert _meta(b).startswith(f"{HOST_B} in Branch "), _meta(b)
         # The device's own button opens it in its own network.
@@ -164,7 +168,8 @@ class TestEveryDeviceRowNamesItsNetwork:
                       profile=lambda ref, dev: {"profile": False, "applies": set(),
                                                 "excluded": {}, "error": ""})
         text, _p = _page(two["client"], monkeypatch,
-                         lambda: attention.job_health_source(health=lambda: {"jobs": rows}))
+                         lambda: attention.job_health_source(health=lambda: {"jobs": rows}),
+                         network="Branch")
         art = _article(text, f"job_health:monitoring:{HOST_A}")
         assert _meta(art).startswith(f"{HOST_A} in Branch "), _meta(art)
         assert f'/v2/device/{HOST_A}?list=Branch">Open {HOST_A}' in art, art
@@ -180,6 +185,91 @@ class TestEveryDeviceRowNamesItsNetwork:
         row = next(r for r in page["rows"] if r["source"] == "approvals")
         assert row["action"]["href"] == f"/v2/device/{HOST_A}?tab=history&list=Default"
         assert _meta(_article(text, "approvals:a1")).startswith(f"{HOST_A} in Default ")
+
+
+def _about(network, key, level="warning"):
+    """A source's row about *network* that names no device: the SDN loop's own shape, its
+    network in its operands (`attention.sdn_loop_source`)."""
+    from modules import attention
+
+    return attention.row(
+        source="sdn_loop", kind="auto_tripped", key=key, level=level,
+        what=f"Mercury turned SDN AUTO off ({key})", cause="a limit was reached",
+        operands={"network": network} if network else {},
+        action={"label": "Read what AUTO did", "href": "/v2/sdn/responses"})
+
+
+def _source(*rows):
+    from modules import attention
+
+    return lambda: attention.source_result("sdn_loop", "The SDN loop", read_at=0, took_ms=0,
+                                           rows=list(rows), checked=f"{len(rows)} row(s)")
+
+
+def _elsewhere(text):
+    """Each other network's line, its words as read, by the network it names."""
+    return {m.group(1): re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", m.group(2))).strip()
+            for m in re.finditer(r'<li [^>]*data-elsewhere="([^"]*)">(.*?)</li>', text, re.S)}
+
+
+class TestANetworksPageListsItsOwnRows:
+    """C2335 (the operator, 2026-11-03): Default listed a controller problem it has none of."""
+
+    def test_another_networks_rows_are_one_line_that_opens_them(self, two, monkeypatch):
+        rows = [_about("Branch", "one"), _about("Branch", "two", "danger"), _about("Default", "own")]
+        text, _ = _page(two["client"], monkeypatch, _source(*rows))
+        assert re.findall(r'data-attention-row="([^"]+)"', text) == ["sdn_loop:own"]
+        assert _elsewhere(text) == {"Branch": "2 items on Branch · 1 critical · Open Branch"}
+        assert "<strong>1 item</strong>" in text
+        # The line's link is Branch's own page, which lists both, and Default's as a line.
+        link = re.search(r'data-elsewhere="Branch">.*?href="([^"]+)"', text, re.S).group(1)
+        page = two["client"].get(link)
+        there = _html.unescape(page.get_data(as_text=True))
+        assert page.status_code == 200
+        listed = re.findall(r'data-attention-row="([^"]+)"', there)
+        assert sorted(x for x in listed if not x.startswith("alike:")) == [    # in their group
+            "sdn_loop:one", "sdn_loop:two"]
+        assert _elsewhere(there) == {"Default": "1 item on Default · Open Default"}
+
+    def test_a_row_that_names_no_network_stays_on_every_networks_page(self, two, monkeypatch):
+        """A row is never left out for being unplaced."""
+        for network in ("Default", "Branch"):
+            text, _ = _page(two["client"], monkeypatch, _source(_about("", "unplaced")),
+                            network=network)
+            assert 'data-attention-row="sdn_loop:unplaced"' in text
+            assert _elsewhere(text) == {}
+
+    def test_a_row_about_both_networks_is_on_both_pages(self, two, monkeypatch):
+        from modules import attention
+
+        for network in ("Default", "Branch"):
+            text, _ = _page(two["client"], monkeypatch, lambda: attention.reachability_source(
+                _reachability(HOST_A, HOST_B)), network=network)
+            assert 'data-attention-row="reachability:not-answering"' in text
+            assert _elsewhere(text) == {}
+
+    def test_with_items_elsewhere_alone_nothing_is_said_of_this_network_only(
+            self, two, monkeypatch):
+        """"Nothing needs attention" would be untrue of the installation."""
+        text, _ = _page(two["client"], monkeypatch, _source(_about("Branch", "one", "danger")))
+        assert "Nothing on Default needs attention" in text
+        assert "Nothing needs attention" not in text
+        assert "none reports anything a person must do on Default." in text
+        assert "anything a person must do." not in text
+        assert "1 critical" in _elsewhere(text)["Branch"]
+
+    def test_a_row_naming_no_device_says_its_network(self, two, monkeypatch):
+        text, _ = _page(two["client"], monkeypatch, _source(_about("Branch", "one")),
+                        network="Branch")
+        assert _meta(_article(text, "sdn_loop:one")).strip().startswith("on Branch ·")
+
+    def test_the_sidebars_count_is_still_every_networks(self, two, monkeypatch):
+        from modules import attention_store
+
+        _page(two["client"], monkeypatch,
+              _source(_about("Branch", "one", "danger"), _about("Default", "own")))
+        badge = attention_store.badge("Default")
+        assert (badge["n"], badge["level"]) == (2, "danger")
 
 
 class TestOneCauseIsOneRow:

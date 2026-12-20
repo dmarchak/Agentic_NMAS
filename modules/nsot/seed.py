@@ -126,7 +126,12 @@ def entry_for(list_name: str, device: dict) -> dict:
                              template_root=src["root"], template_name=src["name"])
     if result.get("error"):
         return {**base, "error": f"the {platform} parser could not read its golden: {result['error']}"}
-    host_vars = result["host_vars"]
+    host_vars, read_account = result["host_vars"], None
+    if state in (NEVER, BOOTSTRAP):
+        # A new device's first intent holds its read-only account too (C3575): its next deploy
+        # adds it. Keep, which parses a device with full intent, records only what it runs.
+        from modules.nsot.read_account import for_first_intent
+        host_vars, read_account = for_first_intent(list_name, device, host_vars, record["text"])
     document = to_yaml(host_vars)
     diff = [l for l in difflib.unified_diff(current.splitlines(), document.splitlines(),
                                              lineterm="", n=2)
@@ -155,6 +160,7 @@ def entry_for(list_name: str, device: dict) -> dict:
             "unmodeled": unmodeled,
             "missing": [m["line"] for m in details.get("missing", [])],
             "extra": [e["line"] for e in details.get("extra", [])],
+            "read_account": read_account,
             "secret_refs": sorted((host_vars.get("secrets") or {}).keys()),
             # The golden's commit, whole: what Keep's confirm binds the golden by, never a hash
             # over its text, which holds its secrets (kept off the drawn entry, as Seed's card
@@ -209,8 +215,8 @@ def apply(list_name: str, inventory: list, confirmations: dict, actor: str) -> d
                 continue
             if e["hash"] != confirmations[host]:
                 outcomes.append({"device": host, "outcome": "moved",
-                                 "reason": (f"its saved config or the parse of it moved since the "
-                                            f"preview ({confirmations[host]} -> {e['hash']})")})
+                                 "reason": (f"its saved config, the parse of it or the read-only "
+                                            f"account it gets moved since the preview ({confirmations[host]} -> {e['hash']})")})
                 continue
             secrets = hostvars.store_secrets(e["_host_vars"], host, dry_run=False,
                                              list_name=list_name)

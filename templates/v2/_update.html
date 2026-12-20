@@ -83,7 +83,7 @@
        data-refusal="{{ refusal | times_text }}"{% if refusal %} data-update-hold="result"{% elif p.following %} data-update-hold="yes"{% endif %}>
     <p>{{ confirm.statement }}</p>
     {%- if p.wait_ended %}
-    <div class="notice notice-warn" id="update-wait-ended">{{ icon('warn') }}<p>The wait for CI ended {{ stamp(p.wait_ended.ended_at) }}: {{ p.wait_ended.words }}.</p></div>
+    <div class="notice notice-warn" id="update-wait-ended">{{ icon('warn') }}<p>The wait for CI ended {{ stamp(p.wait_ended.ended_at) }}: {{ p.wait_ended.words | times }}.</p></div>
     {%- endif %}
     {%- set failing = p.gates | rejectattr('state', 'equalto', 'pass') | list %}
     {%- if p.waitable %}<p id="update-when-ci">{{ p.ci_words }}.</p>
@@ -229,7 +229,7 @@
 <section class="card" id="update-history">
   <div class="card-head"><h2>Earlier updates</h2></div>
   <ul class="plain-list">
-    {%- if p.wait_ended_earlier %}{% set w = p.wait_ended_earlier %}<li id="update-wait-ended-earlier">{{ badge('wait ended', 'muted') }} <span class="mono">{{ (w.target or '')[:10] }}</span> <span class="muted">· {{ w.words }} · {{ stamp(w.ended_at) }}</span></li>{% endif %}
+    {%- if p.wait_ended_earlier %}{% set w = p.wait_ended_earlier %}<li id="update-wait-ended-earlier">{{ badge('wait ended', 'muted') }} <span class="mono">{{ (w.target or '')[:10] }}</span> <span class="muted">· {{ w.words | times }} · {{ stamp(w.ended_at) }}</span></li>{% endif %}
     {%- for o in hist.rows[1:] %}<li>{{ badge(words.get(o.outcome, o.outcome)|truncate(30, True), OUT_KIND.get(o.outcome, 'muted')) }} <span class="mono">{{ (o['from'] or '')[:10] }}</span> → <span class="mono">{{ (o.to or '')[:10] }}</span> <span class="muted">· {{ (o.requested_by or '') | people }} · {{ stamp(o.ended_at or o.at) }}</span></li>{% endfor %}
   </ul>
 </section>

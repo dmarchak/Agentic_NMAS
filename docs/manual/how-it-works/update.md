@@ -87,6 +87,11 @@ Each of these is a gate, and any failing refuses the update:
   naming each one.
 - no SDN loop is running. The restart would stop it, and it does not resume by itself; a
   person stops it first.
+- no no-change window holds changes now. The windows are the installation's own daily times
+  (Settings › Installation, Connections, **No-change windows**; none unless you set one). The
+  check names the window and when it ends: update after it. An update waiting for CI whose
+  checks pass inside a window is not started, and the page says so. **Return to** the release
+  before is never held by a window, because it puts a bad release right.
 - the updater runs the terminal deploy's gates: the refusal while an SDN loop runs, and the
   page smoke after the restart, rolling back on a failure (steps 6 and 11 below). It passes
   only while the installed updater is the repository's and declares them. An older updater

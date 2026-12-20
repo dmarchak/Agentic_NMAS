@@ -37,6 +37,17 @@
 {% endfor %}{% for l in c.extra %}rendered, not on the device: {{ l }}
 {% endfor %}</pre>
     {%- endif %}</div></div>
+  {%- if c.read_account %}{% set ra = c.read_account %}
+  <div class="op-part" data-read-account="{{ ra.state }}"><h3>Read-only account</h3><div>
+    {%- if ra.state == 'added' %}
+    <p>{{ c.host }} does not have <span class="mono">{{ ra.account }}</span>, the account Mercury reads devices with, so its intent gains it at level {{ ra.level }}. {{ c.host }} gets it at its next deploy.</p>
+    <details data-keep="read-account"><summary>What its intent gains ({{ ra.words | length }})</summary><ul class="op-list">{% for w in ra.words %}<li>{{ w }}</li>{% endfor %}</ul></details>
+    {%- elif ra.state == 'holds' %}
+    <p>Already on {{ c.host }}: <span class="mono">{{ ra.account }}</span>, at level {{ ra.level }}.</p>
+    {%- else %}
+    <p>Not added: {{ ra.why }}.</p>
+    {%- endif %}</div></div>
+  {%- endif %}
   {%- if c.device_owned or c.not_compared %}
   <div class="op-part"><h3>Device-owned</h3><div>
     {%- if c.device_owned %}
@@ -84,8 +95,12 @@
     <p><strong>A deploy to {{ c.host }} stays blocked</strong> until each of these is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Intent tab, in its editor</a>:</p>
     <pre class="op-diff">{{ c.issues | join('\n') }}</pre>
     {%- endif %}
+    {%- if c.adds_account %}<p>{{ c.host }} does not have the read-only account <span class="mono">{{ c.adds_account.account }}</span> yet: its next deploy adds it, at level {{ c.adds_account.level }}.</p>{% endif %}
     {%- for s in c.checks %}{% if s %}<p class="muted small">{{ s[0] | upper }}{{ s[1:] }}.</p>{% endif %}{% endfor %}</div></div>
   <div class="op-part"><h3>What next</h3><div class="op-next">
+    {%- if c.adds_account and c.reproduced %}
+    <div><a class="btn" data-op="read-account-rollout" data-next-acts="read_account_rollout" href="{{ url_for('credential_profiles_v2.page', list=c.list, ra_roll=c.host) }}#ra-op">Deploy it and check the account…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }} <span class="small muted">the deploy, then a sign-in as the account before it is saved</span></div>
+    {%- endif %}
     <div><a class="btn" data-next-acts="intent_tab" href="{{ url_for('device_v2.device', name=c.host, tab='intent') }}">Open the Intent tab</a></div>
     <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button>{{ how('deploy', compact=True, op='deploy') }}</div>
   </div></div>

@@ -153,6 +153,36 @@ class TestRefusalsAndTheCheck:
         assert T.main(["--check", "--out", str(out)]) == T.EXIT_OK
         assert "telemetry rules current for 8 stream(s)" in capsys.readouterr().out
 
+    def test_a_check_that_found_something_ran_and_job_health_says_what(self, monkeypatch,
+                                                                        tmp_path, capsys):
+        """C1791: a stream with no rule ended the run 1, so the check read as failing. It ends
+        ok, and its own printed lines, through the journal, are job health's finding."""
+        from modules import attention, job_health
+        from tests.test_job_health import LOADED, NOW, _line, _runner
+        out, (want, quiet, errors) = tmp_path / "nmas-telemetry.yaml", _expected()
+        monkeypatch.setattr(T, "expected", lambda: (want, quiet, errors))
+        assert T.main(["--datasource-uid", "prom-uid", "--out", str(out)]) == T.EXIT_OK
+        host = sorted(want)[0]
+        more = dict(want, **{host: list(want[host]) + ["999"]})
+        monkeypatch.setattr(T, "expected", lambda: (more, quiet, errors))
+        capsys.readouterr()
+        assert T.main(["--check", "--out", str(out)]) == T.EXIT_OK
+        said = capsys.readouterr().out.splitlines()
+        assert said[0] == "FOUND: 1 of 9 stream(s) need a person"
+        unit = "nmas-telemetry-check"
+        job = next(j for j in job_health.JOBS if j["unit"] == unit)
+        journal = "\n".join([_line(NOW - 61, f"{unit}[7]: {l}") for l in said]
+                            + [_line(NOW - 60, f"systemd[1]: {unit}.service: Deactivated "
+                                               "successfully.")])
+        s = job_health.job_status(job, NOW, _runner(LOADED, journal))
+        assert s["state"] == "found" and s["action"]["label"].startswith("Regenerate the tele")
+        assert attention.finding_event(s) == f"MISSING {host} subscription 999"
+
+    def test_no_rules_file_at_all_is_a_failed_run(self, monkeypatch, tmp_path):
+        want = _expected()
+        monkeypatch.setattr(T, "expected", lambda: want)
+        assert T.main(["--check", "--out", str(tmp_path / "none.yaml")]) == T.EXIT_STALE
+
     def test_main_with_an_unreadable_golden_writes_nothing(self, monkeypatch, tmp_path, capsys):
         out = tmp_path / "nmas-telemetry.yaml"
         monkeypatch.setattr(T, "expected", lambda: ({"r1": ["101"]}, [], ["r3: boom"]))

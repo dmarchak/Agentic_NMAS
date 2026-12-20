@@ -34,6 +34,14 @@
   }
  },
  "vendored": {
+  "modules/nsot/ieee_oui.tsv": {
+   "component": "IEEE MAC address registry (MA-L, MA-M and MA-S: the assignment and the organisation, no postal address)",
+   "version": "20240722build1",
+   "licence": "LicenseRef-Public-Domain",
+   "source": "https://packages.ubuntu.com/resolute/ieee-data (Ubuntu's ieee-data 20240722build1, files oui.csv, mam.csv and oui36.csv, taken 2026-12-20; its source is IEEE's registry, https://standards-oui.ieee.org/, which refuses an automated download)",
+   "notice": "the operator's decision, 2026-11-10 (C2973): \"OUI table: approved. Use IEEE's public registry (MA-L, plus MA-M/MA-S if simple), vendored with its source URL and download date, refreshed by Mercury's update.\" The package's copyright file records the three files as IEEE's, public domain. Made by `python -m modules.nsot.oui <folder>`; refreshed with a release",
+   "audit": "no licence file to keep beside it: the package's copyright file (debian/copyright, read 2026-12-20) says of the IEEE files: Public Domain, 'IEEE does not assert any copyright in the OUI Public Listing or attempt to restrict distribution of the listing in any way'"
+  },
   "static/js/vendor/alpinejs-csp/*": {
    "component": "@alpinejs/csp",
    "version": "3.17.4",

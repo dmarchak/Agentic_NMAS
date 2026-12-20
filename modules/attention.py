@@ -63,6 +63,10 @@ ROW_KINDS = {
                           "find why it cannot be read: the cause names what failed"),
     ("job_health", "job"): ("a job or check is failing, stale, not installed or could not ask",
                             "its own remedy, or read its output on the host, or install it"),
+    # C1791: a job that ran well and found something is not a job in trouble.
+    ("job_health", "finding"): ("a job ran and found something for a person to look at",
+                                "its own remedy for what it found, or acknowledge it with a "
+                                "reason for a week"),
     # C4309: a span self-healing's detection skipped (older than its horizon when it read
     # again). Nothing a person does scans it now, so it clears by time or by a person's word.
     ("job_health", "unscanned"): ("self-healing did not scan a span of configuration changes",
@@ -521,6 +525,10 @@ CLEARS = {
                             "re-reads every 5 minutes, and as soon as a host job finishes; a "
                             "root-installed helper's row is asked again at the next read of "
                             "this page)"),
+    ("job_health", "finding"): (("resolves", "acknowledge"), "a later run of the job finds "
+                                "nothing, or a person acknowledges what it found with a "
+                                "reason, for a week; past that, or when it finds something "
+                                "else, the row shows again"),
     ("job_health", "unscanned"): (("acknowledge", "time"), "a day after detection read again "
                                   "(by time), or a person acknowledges this span with a "
                                   "reason; a later span it skips raises it again"),
@@ -889,6 +897,9 @@ ACKNOWLEDGED_HERE = frozenset({("restarts", "unplanned"), ("authorisations", "re
                                # One span self-healing's detection skipped, by its bounds
                                # (C4309): no action scans it, so only time or a person's word.
                                ("job_health", "unscanned"),
+                               # What a job that ran well found (C1791), by what it names,
+                               # and only for a week (`acknowledgements.EXPIRES`).
+                               ("job_health", "finding"),
                                # One console run (O6a): that run only, by its id.
                                ("console_ztp", "not_blank"), ("console_ztp", "failed"),
                                # One interrupted heal (board H, H6), by its decision's id.
@@ -1288,6 +1299,27 @@ _STATE_ACTIONS = {
 }
 
 
+def finding_event(job: dict) -> str:
+    """What a job found, as the event its acknowledgement names (C1791): each finding's words
+    before its colon ("INSEPARABLE edge1"), in order. The figures after it move at every run
+    and are left out; another device, or another verdict, is another event."""
+    said = job.get("findings") or [job.get("detail") or job.get("headline") or "found"]
+    return "; ".join(sorted({" ".join(str(f).split(":", 1)[0].split()) for f in said}))
+
+
+#: How many findings a job's row names before it counts the rest: every one is in its detail.
+FINDINGS_NAMED = 3
+
+
+def finding_words(job: dict) -> str:
+    """The row's own words for what a job found (C1684): the verdict and the device, the first
+    few, the rest counted."""
+    said = finding_event(job).split("; ")
+    more = len(said) - FINDINGS_NAMED
+    return (f"{job.get('unit', '?')} ran and found: {', '.join(said[:FINDINGS_NAMED])}"
+            + (f" and {more} more" if more > 0 else ""))
+
+
 JOB_HEALTH_READER = "job-health"
 #: Job-health states that are expected and need nothing yet: the startup check
 #: missing a device for one run (it is booting, or slow; a warning once it
@@ -1438,6 +1470,19 @@ def job_health_source(health=None, now=None, cached=None, readers_now=None) -> d
                 event=str(job.get("event") or job.get("headline") or job.get("since")),
                 clears_at=job.get("until"),
                 read_at=job.get("_read_at") or value_at or started))
+            continue
+        if state == "found":
+            # C1791: what a job that ran well found is its own kind, never the job failing:
+            # acknowledged with a reason for a week, by what it names.
+            rows.append(row(
+                source="job_health", kind="finding", key=job.get("unit", "?"),
+                what=job.get("headline") or finding_words(job),
+                devices=list(job.get("devices") or ([device] if device else [])),
+                since=job.get("since"), event=finding_event(job),
+                cause=job.get("detail") or f"state {state}, with no detail recorded",
+                operands=ops, action=_job_action(job), level=level,
+                read_at=job.get("_read_at") or value_at or started))
+            rows[-1]["ack_placeholder"] = "Why this can wait a week (recorded with your name)"
             continue
         rows.append(row(
             source="job_health", kind="job", key=job.get("unit", "?"),
@@ -10409,19 +10454,64 @@ def _stated_network(r: dict, names: set) -> str:
     return ""
 
 
+def _concerns(r: dict, names: set) -> str:
+    """The one network a row with no device is about, when it says one (`_stated_network`, the
+    ``network`` its operands name, or its action's address), else "" (the installation's)."""
+    from urllib.parse import parse_qs, urlsplit
+
+    stated = _stated_network(r, names)
+    if stated:
+        return stated
+    href = str((r.get("action") or {}).get("href") or "")
+    asked = (parse_qs(urlsplit(href).query).get("list") or [""])[0] if "list=" in href else ""
+    for got in ((r.get("operands") or {}).get("network"), asked):
+        if isinstance(got, str) and got in names:
+            return got
+    return ""
+
+
+def for_network(page: dict, network: str) -> dict:
+    """*page* as *network*'s own list (C2335, the operator, 2026-11-03): its ``rows`` are those
+    about *network*, those about no one network, and those whose network nothing says (a row is
+    never left out for being unplaced); every other row is counted in ``elsewhere``, one line
+    per other network: ``{"network", "n", "critical", "level"}``, the worst first. A row that
+    concerns two networks is each one's. ``badge.n`` is this list's own count; the sidebar's
+    count, read on its own, stays every network's. ``network`` names it. *page* is changed in place and returned."""
+    here, away = [], {}
+    for top in page.get("rows") or []:
+        nets = set()
+        for r in [top] + list(top.get("folded") or []) + list(top.get("attached") or []):
+            placed = r.get("networks") or {}
+            nets |= {n for ns in placed.values() for n in ns}
+            if r.get("network"):
+                nets.add(r["network"])
+        if not nets or network in nets:
+            here.append(top)
+            continue
+        for n in nets:
+            away.setdefault(n, []).append(top["level"])
+    page["rows"] = here
+    page["network"] = network
+    page["badge"] = dict(page.get("badge") or {}, n=len(here))
+    page["elsewhere"] = sorted(
+        ({"network": n, "n": len(levels), "critical": levels.count("danger"),
+          "level": min(levels, key=LEVELS.index)} for n, levels in away.items()),
+        key=lambda e: (LEVELS.index(e["level"]), e["network"]))
+    return page
+
+
 def _with_networks(rows: list) -> list:
     """Every row naming a device names each device's network (C493, the operator, 2026-10-05:
     a throwaway ZTP device's rows read as Default's): ``networks`` maps each device to its network, from the
     row's own source where it says, else from every network's inventory (a name two networks
     hold maps to both; a name none holds to none, drawn as such). A row about ONE network keeps
-    it in its action's address, so following it lands in that network, never the active one."""
+    it in its action's address, so following it lands in that network, never the active one. A row
+    naming no device keeps the one network it is about in ``network`` (`_concerns`, C2335)."""
     from urllib.parse import quote
 
     from modules.nsot import listref
 
-    if not any(r["devices"] for r in rows):
-        for r in rows:
-            r["networks"] = {}
+    if not rows:
         return rows
     try:
         names = set(listref._registry())
@@ -10429,6 +10519,7 @@ def _with_networks(rows: list) -> list:
         names = set()
     where = None
     for r in rows:
+        r["network"] = "" if r["devices"] else _concerns(r, names)
         stated = _stated_network(r, names)
         if stated or not r["devices"]:
             r["networks"] = {d: [stated] for d in r["devices"]}
@@ -10751,8 +10842,8 @@ def acknowledge(row_id: str, event: str, why: str, *, by: str, verified: str,
                                       "stays"}
     out = {"ok": True, "acknowledged": entry, "hides_now": True, "words": ""}
     if entry.get("expires"):
-        out["words"] = (f"Recorded: {ACK.in_force_words(entry)}. If that run has not "
-                        "succeeded by then, the row comes back by itself.")
+        out["words"] = (f"Recorded: {ACK.in_force_words(entry)}. "
+                        f"{ACK.COMES_BACK[entry['expires']]}")
     elif entry.get("until"):
         # A quiet period hides the row whatever its band, and says when it ends (C2316).
         out["words"] = (f"Recorded: a quiet period until {entry['until']}; anything after it "
@@ -10968,7 +11059,7 @@ def about_mercury(r: dict) -> bool:
         return True
     if (base, kind) in MERCURY_KINDS or ("*", kind) in MERCURY_KINDS:
         return True
-    if base == "job_health" and kind == "job":
+    if base == "job_health" and kind in ("job", "finding"):
         unit = str(r.get("id") or "").split(":", 1)[1] if ":" in str(r.get("id") or "") else ""
         return unit in MERCURY_UNIT_NAMES or unit.startswith(MERCURY_UNITS)
     return False

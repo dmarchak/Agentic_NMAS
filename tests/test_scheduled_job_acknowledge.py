@@ -14,7 +14,8 @@ tests/fixtures/github/) and this checkout's own workflows (`0 14 * * 0`):
   (<when>): <reason>"; the count re-reads at that moment;
 - past it the row comes back by itself, naming the acknowledgement that ended; a later failed
   run is a new row;
-- the expiry is declared for that one kind: an overdue row is not acknowledged here, and an
+- the expiry is declared for that kind, and a week for what a job that ran well found (C1791,
+  tests/test_job_finding_acknowledge.py); an overdue row is not acknowledged here, and an
   acknowledgement of any other kind never expires so.
 """
 
@@ -203,15 +204,18 @@ class TestAcknowledgingAFailedRun:
 
 
 class TestOnlyThisKindExpires:
-    def test_the_expiry_is_declared_for_the_failed_kind_alone(self):
+    def test_the_kinds_that_expire_are_these_two(self):
         from modules import acknowledgements as ACK
         from modules import attention as A
-        assert ACK.EXPIRES == {("scheduled_jobs", "failed"): ACK.NEXT_SCHEDULED_RUN}
+        assert ACK.EXPIRES == {("scheduled_jobs", "failed"): ACK.NEXT_SCHEDULED_RUN,
+                               ("job_health", "finding"): ACK.A_WEEK}
         assert set(ACK.EXPIRES) <= A.ACKNOWLEDGED_HERE
         assert ("scheduled_jobs", "overdue") not in A.ACKNOWLEDGED_HERE
         assert ("scheduled_jobs", "unread") not in A.ACKNOWLEDGED_HERE
-        for kind in ACK.EXPIRES:
-            assert "until the workflow's next scheduled run" in A.CLEARS[kind][1]
+        assert set(ACK.EXPIRES.values()) == set(ACK.EXPIRIES) == set(ACK.COMES_BACK)
+        assert "until the workflow's next scheduled run" in \
+            A.CLEARS[("scheduled_jobs", "failed")][1]
+        assert "for a week" in A.CLEARS[("job_health", "finding")][1]
 
     def test_another_kind_s_acknowledgement_never_expires_so(self, store, monkeypatch):
         """A restart's acknowledgement recorded with an expiry past (none is ever recorded so,

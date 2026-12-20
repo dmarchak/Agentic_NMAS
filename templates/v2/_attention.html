@@ -175,7 +175,7 @@
     {%- if counts.danger %} · {{ counts.danger }} critical{% endif %}{% if counts.warning %} · {{ counts.warning }} warning{% endif %}{% if counts.unknown %} · {{ counts.unknown }} unknown{% endif %}
     {%- if counts.danger and crit_since %} · <span data-oldest-critical>the oldest critical {{ stamp(crit_since, note='when the oldest critical item began') }}</span>{% endif %}
     {%- if counts.grouped %} · <span class="att-grouped" title="Items that say the same thing about a different subject are one row, opening to each of them">in {{ rows|length }} row{{ '' if rows|length == 1 else 's' }} ({{ counts.grouped }} {{ 'is a group' if counts.grouped == 1 else 'are groups' }} of alike items)</span>{% endif %}
-    {%- else %}<strong>{{ 'Nothing about Mercury itself needs a person' if view == 'system' else 'Nothing needs attention' }}</strong>{% endif %}
+    {%- else %}<strong>{{ 'Nothing about Mercury itself needs a person' if view == 'system' else ('Nothing on ' ~ a.network ~ ' needs attention' if a.elsewhere else 'Nothing needs attention') }}</strong>{% endif %}
     {%- if a.acknowledged %} · {{ a.acknowledged|length }} acknowledged{% endif %}
     · {{ sources|length }} source{{ '' if sources|length == 1 else 's' }} checked
     {%- if store.restored %} · <span class="muted" data-restored>as last checked before Mercury restarted; refreshing now</span>{% endif %}
@@ -186,6 +186,16 @@
         card, never rows (PHASE8_PLAN 20.2). -#}
     {%- for x in a.expected or [] %} · {% if x.device %}<a href="{{ url_for('device_v2.device', name=x.device) }}">{{ x.words }}</a>{% else %}{{ x.words }}{% endif %}{% endfor -%}
   </p>
+  {#- C2335 (the operator, 2026-11-03): the list is the network's on screen; each other network
+      with items is one line, the worst first, in its worst item's colour, so a critical one
+      there is never out of sight. Counted from this page's own checks, which the hover says. -#}
+  {%- if a.elsewhere %}
+  <ul class="att-elsewhere" aria-label="Other networks" title="Counted from the checks that watch every network. A network's own page also lists what is checked for it alone.">
+    {%- for e in a.elsewhere %}
+    <li class="att-mercury-{{ e.level }}" data-elsewhere="{{ e.network }}">{{ icon('warn' if e.level != 'unknown' else 'info', 16) }} {{ e.n }} item{{ '' if e.n == 1 else 's' }} on {{ e.network }}{% if e.critical %} <span class="danger-text">· {{ e.critical }} critical</span>{% endif %} · <a href="{{ url_for('v2.landing', list=e.network) }}">Open<span class="sr-only"> {{ e.network }}</span></a></li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
   {#- B's filter chips (Stage 5 step 3; the operator's GUI pick of 2026-11-25: C with B's
       queue): All, then each level with items and Acknowledged, each a link (`?show=`), so a
       filtered view is an address, a live redraw keeps it and the page reads with no script.
@@ -456,7 +466,7 @@
         {%- if r.devices %}
         {%- if seen.each_one and one|length == 1 %}{{ r.devices|join(', ') }} in {{ one[0] }}
         {%- else %}{% for d in r.devices %}{{ d }} ({{ nets[d]|join(' or ') if nets.get(d) else "in no network's inventory" }}){{ ', ' if not loop.last }}{% endfor %}
-        {%- endif %} · {% endif -%}
+        {%- endif %} · {% elif r.network %}on {{ r.network }} · {% endif -%}
         {% if r.since %}since {{ stamp(r.since) }}{% else %}its source does not track when it began{% endif %}
         {#- C539 (3): the age of the reading the row stands on, kept current by the page. -#}
         {%- if r.read_at %} · read {{ stamp(r.read_at, note='the reading this row stands on') }}{% endif %} · {{ r.source }}
@@ -615,7 +625,7 @@
     {%- endfor %}
   </div>
   {%- elif not rows %}
-  <p class="att-clear">{{ icon('check', 16) }} {{ 'Every one of its checks answered, and none reports anything a person must do.' if view == 'system' else 'Every source answered and none reports anything a person must do.' }}</p>
+  <p class="att-clear">{{ icon('check', 16) }} {{ 'Every one of its checks answered, and none reports anything a person must do.' if view == 'system' else ('Every source answered, and none reports anything a person must do on ' ~ a.network ~ '.' if a.elsewhere else 'Every source answered and none reports anything a person must do.') }}</p>
   {%- endif %}
   {%- if show == 'ack' and not a.acknowledged %}
   <p class="muted att-filt-none" data-show-none>Nothing is acknowledged now. <a href="{{ url_for(page_ep) }}">Show all</a></p>

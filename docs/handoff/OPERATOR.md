@@ -28,6 +28,15 @@ and the next session unblocks the item and moves the entry to Answered.
   checks it and binds it to its own preview. No other operation is covered." **Needed:**
   "use it", or other words.
 
+### c1496-name-the-tokens
+
+- **Asked (2026-12-20 ~08:1x UTC, 01:1x Denver):** once this release is deployed, Settings ›
+  Installation, Connections has an **Other credentials** card for credentials Mercury does not
+  hold. Naming the laptop's two tokens there puts each on Needs attention before it runs out.
+  **Needed:** paste this line and press Save (names and days only, no value):
+  `2026-12-30 CI log token @ the code host's token page; 2027-01-19 CI dispatch token @ the code
+  host's token page`. **Recommendation:** do it; the first is a warning at once, 10 days ahead.
+
 ### c2973-netbox-permissions
 
 - **Asked (2026-12-20 ~02:3x UTC, 19:3x Denver on the 19th):** SDN › Apps' new Hosts found card

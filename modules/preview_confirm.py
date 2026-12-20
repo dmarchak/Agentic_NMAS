@@ -3539,12 +3539,16 @@ def profile_propose_preview(p: dict, diff: list, *, request) -> dict:
 
 def seed_result(outcomes: list, save: dict) -> dict:
     """*outcomes*: `seed.apply()`'s; *save*: `save_host_vars()`'s, or ``{}``."""
-    targets, did_not = [], []
+    targets, did_not, adds = [], [], False
     for o in outcomes:
         name, outcome = o["device"], o["outcome"]
         e = o.get("entry") or {}
         words = SEED_WORDS.get(outcome, outcome)
         done = outcome == "seeded"
+        # The read-only account this seed put in its intent, which the device lacks (C3575).
+        account = e.get("read_account") or {}
+        account = account if account.get("state") == "added" else None
+        adds = adds or bool(done and account)
         targets.append({
             "name": name, "outcome": outcome, "words": words, "reason": o.get("reason", ""),
             "sent": {"lines": list(e.get("diff") or []) if done else [],
@@ -3554,7 +3558,8 @@ def seed_result(outcomes: list, save: dict) -> dict:
                         "statements": ["template: " + _fidelity_words(e),
                                        "secrets stored: " + (", ".join(o.get("secrets") or [])
                                                              or "none")],
-                        "issues": list(e.get("unmodeled") or []) + list(e.get("missing") or [])}
+                        "issues": list(e.get("unmodeled") or []) + list(e.get("missing") or []),
+                        "adds_account": account}
                        if done else
                        {"ran": False, "why": o.get("reason") or "nothing was committed"}),
         })
@@ -3585,7 +3590,9 @@ def seed_result(outcomes: list, save: dict) -> dict:
         record={"commit": commit, "tags": [], "baseline": "", "statement": statement},
         not_watched="A seed records intent once. Nothing was sent, so nothing on the device "
                     "changed; its next deploy plans from this intent, and should propose "
-                    "nothing until the intent is edited.",
+                    + ("the read-only account's lines and nothing else"
+                       if adds else "nothing")
+                    + " until the intent is edited.",
         titles=SEED_RESULT_TITLES)
 
 

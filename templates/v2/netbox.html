@@ -63,4 +63,11 @@
   </div>
 </section>
 <div id="netbox-job"></div>
+{#- C2973, board "Hosts found", Phase 2: the hosts a network with no controller shows. Its card
+    redraws as the comparison lands, and holds while a person reviews a preview (C2001). -#}
+{%- if v.hosts %}
+<div id="netbox-hosts" hx-get="{{ url_for('sdn_hosts_v2.card', list=v.hosts.network) }}" hx-trigger="nmas:sdn from:body, nmas:netbox from:body">
+{% with h=v.hosts %}{% include "v2/_sdn_hosts.html" %}{% endwith %}
+</div>
+{%- endif %}
 {% endblock %}

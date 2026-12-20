@@ -10,6 +10,8 @@ lives, where it is renewed and where the new value goes, its expiry or its age, 
 - **No expiry, an age** (device credentials from the rotation record; SNMP communities from the
   credential store's `last_rotated`): `warning` past 180 days naming Rotate, `ok` within, and
   `listed` when no record says when it was set.
+- **A declared one Mercury does not hold** (`others`, C1496): a name and a day, judged as an
+  exposed expiry is.
 - **A refusal seen** is the integrations reader's (`refused`, every 60 s): the first 401 or 403
   is a danger row at once, naming a declared expiry.
 
@@ -328,8 +330,27 @@ def grafana_other_networks(now: float) -> list:
     return out
 
 
+def others(now: float) -> list:
+    """The credentials Mercury does not hold, each by the name and the day a person declared
+    (`modules/other_credentials.py`, C1496): judged as every exposed expiry is."""
+    from modules import other_credentials
+    from modules.installation_settings import CARDS
+
+    out = []
+    for c in other_credentials.declared():
+        expires = _parse_time(c["expires"])
+        out.append(_entry(
+            "other:" + c["name"].lower(), c["name"] + " (declared expiry)", kind="expiry",
+            state=judge_expiry(expires, now), expires_at=expires, now=now,
+            why="Mercury does not hold it: its name and date are declared",
+            renew_at=c["where"] or "where it was made",
+            put_at=("what uses it, and its new date in "
+                    + f"Settings › Installation › Connections, {CARDS['others']['title']}")))
+    return out
+
+
 SOURCES = (netbox, proxmox, tls, grafana, grafana_other_networks, device_ages, community_ages,
-           read_account_ages)
+           read_account_ages, others)
 
 
 def read(now: float = None) -> dict:

@@ -21,14 +21,14 @@ the one resolver Mercury's runner (`modules/jobs/runner.py`) and the folder's fi
 `conftest.py` (under pytest) both call; a test may call the same helpers itself.
 - `ctx(job)`: a `FakeContext` for the job's `meta`, its controller the recorded Ryu's driver;
 - `ryu(job=None)`: the recorded Ryu (`tests/fixtures/sdn/ryu_recorded.RecordedRyu`);
-- `netbox(job=None, objects=None)`: a `FakeNetBox` over *objects*, read within the job's scope.
-  The masked NetBox export it will default to (`tests/fixtures/lab9_netbox/`, P1b) is not in
-  the repository yet, so without *objects* it raises, naming that path: an empty NetBox would
-  pass a test that reads nothing.
+- `netbox(job=None, objects=None)`: a `FakeNetBox` over *objects*, read within the job's scope;
+  without them, over the recorded NetBox (the app SDK's `recorded_netbox`, the one reader of
+  `tests/fixtures/nsot_export/lab9_records.json`): the same network as the recorded Ryu. An
+  object type it holds no record of raises, naming those it holds: an empty answer would pass
+  a test that reads nothing.
 """
 
 import copy
-import os
 
 from modules.jobs.base import ContractError, DeviceRef, Job, JobInputs, JobMeta, quoted
 from modules.jobs.sdk import ControllerHandle, Context
@@ -36,9 +36,6 @@ from modules.jobs.sdk import ControllerHandle, Context
 __all__ = ["ControllerReads", "FakeContext", "FakeDevices", "FakeNetBox", "FakeNsot",
            "FIXTURES", "RecordedOutput", "ctx", "fixture", "fixture_for", "job_class_in",
            "netbox", "plan_run", "ryu"]
-
-#: The masked NetBox export `netbox()` will read (P1b), relative to the repository.
-NETBOX_EXPORT = os.path.join("tests", "fixtures", "lab9_netbox")
 
 #: The reads the controller handle offers: the signature's own public methods.
 CONTROLLER_READS = tuple(sorted(name for name in vars(ControllerHandle)
@@ -59,15 +56,20 @@ class ControllerReads:
 
 
 class FakeNetBox:
-    """NetBox's objects by type, read within the job's scope."""
+    """NetBox's objects by type, read within the job's scope. *recorded*: the objects are the
+    recorded NetBox's, so a type it holds none of is not an empty answer."""
 
-    def __init__(self, objects: dict, meta: JobMeta = None):
+    def __init__(self, objects: dict, meta: JobMeta = None, recorded: bool = False):
         self._objects = copy.deepcopy(objects or {})
         self._meta = meta
+        self._recorded = recorded
 
     def _check(self, call: str, object_type: str):
         if self._meta is not None:
             self._meta.scope.check(call, object_type)
+        if self._recorded and object_type not in self._objects:
+            from modules.apps.sdk.mercury_app.testing import not_recorded
+            raise LookupError(not_recorded(call, self._objects))
 
     def get(self, object_type: str, **filters) -> list:
         self._check(f"netbox.get({object_type!r})", object_type)
@@ -217,11 +219,12 @@ def ctx(job, **fixtures) -> FakeContext:
 
 def netbox(job=None, objects=None) -> FakeNetBox:
     """A `FakeNetBox` over *objects* (`{object_type: [object, ...]}`), within *job*'s scope
-    when *job* is given (see the module's docstring for the export it will default to)."""
+    when *job* is given; over the recorded NetBox when no *objects* are."""
+    meta = _meta(job, "netbox") if job is not None else None
     if objects is None:
-        raise LookupError(f"the masked NetBox export ({NETBOX_EXPORT}/, P1b) is not in this "
-                          "repository yet: give the objects, netbox(job, objects={...})")
-    return FakeNetBox(objects, _meta(job, "netbox") if job is not None else None)
+        from modules.apps.sdk.mercury_app.testing import recorded_netbox
+        return FakeNetBox(recorded_netbox(), meta, recorded=True)
+    return FakeNetBox(objects, meta)
 
 
 #: A test parameter's name -> the helper giving it, each called with the folder's job class.

@@ -124,6 +124,67 @@ class TestTheWait:
         assert not (store / "requests").exists() or os.listdir(store / "requests") == []
 
 
+def _window(monkeypatch, covering: bool):
+    """One no-change window set, through the setting the installation holds (`change_windows`'s
+    reader of it): from an hour ago to an hour ahead, or beginning in an hour."""
+    from modules import change_windows
+
+    at = lambda s: time.strftime("%H:%M", time.gmtime(time.time() + s))  # noqa: E731
+    w = {"start": at(-3600 if covering else 3600), "end": at(3600 if covering else 7200),
+         "reason": "a nightly backup"}
+    monkeypatch.setattr(change_windows, "windows", lambda: [w])
+    return w
+
+
+class TestANoChangeWindow:
+    """C1681: the installation's no-change windows hold an update, and the reason names the
+    window and when it ends."""
+
+    def test_an_update_is_refused_inside_one_and_taken_outside(self, store, monkeypatch):
+        from modules import update_op
+        kw = _kw(ci=VERIFIED)
+        _window(monkeypatch, covering=True)
+        p = update_op.plan(**kw)
+        assert not p["selectable"]
+        (g,) = [g for g in p["gates"] if g["state"] != "pass"]
+        assert g["name"] == update_op.WINDOW_GATE
+        assert g["detail"].startswith("the daily no-change window 20")
+        assert "(a nightly backup) holds every change now: update after it ends" in g["detail"]
+        got = update_op.request(p["hash"], ["c" * 40], "p@example.invalid", **kw)
+        assert not got["ok"] and "a nightly backup" in got["reason"]
+        assert not (store / "requests").exists() or os.listdir(store / "requests") == []
+        _window(monkeypatch, covering=False)
+        assert update_op.request(p["hash"], ["c" * 40], "p@example.invalid", **kw)["ok"]
+        assert len(os.listdir(store / "requests")) == 1
+
+    def test_no_wait_is_started_inside_one(self, store, monkeypatch):
+        from modules import update_op
+        _window(monkeypatch, covering=True)
+        got, p = _defer()
+        assert not p["waitable"] and not got["ok"] and "a nightly backup" in got["reason"]
+        assert update_op.deferred() == {}
+
+    def test_a_wait_whose_ci_passes_inside_one_ends_saying_so(self, store, monkeypatch):
+        import app as A
+        from modules import update_op
+        _defer()
+        _window(monkeypatch, covering=True)
+        ended = update_op.release_deferred(**_kw(ci=VERIFIED))
+        assert ended["outcome"] == "refused" and "a nightly backup" in ended["words"]
+        assert not (store / "requests").exists() or os.listdir(store / "requests") == []
+        # The page says it, its times drawn by the clock, never as stored.
+        real = update_op.plan
+        monkeypatch.setattr(update_op, "plan", lambda **kw: real(**_kw(ci=VERIFIED)))
+        html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        said = html[html.index('id="update-wait-ended"'):][:1500].split("</div>")[0]
+        assert "a nightly backup" in said and "the daily no-change window <" in said, said
+        # Pressed once the window is over, the same release is asked for.
+        _window(monkeypatch, covering=False)
+        want = update_op.plan()["hash"]
+        r = A.app.test_client().post("/update/apply", data={"hash": want, "host_step": ["c" * 40]})
+        assert r.status_code == 202 and len(os.listdir(store / "requests")) == 1
+
+
 class TestTheRelease:
     def test_still_pending_keeps_waiting(self, store):
         from modules import update_op

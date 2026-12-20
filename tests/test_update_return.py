@@ -196,6 +196,15 @@ def _kw(released, **over):
 
 
 class TestTheAppsHalf:
+    def test_a_no_change_window_never_holds_a_return(self, released, monkeypatch):
+        """C1681: a window holds an update; a return puts a bad release right."""
+        from modules import change_windows, update_return
+        monkeypatch.setattr(change_windows, "holding", lambda *a, **k: {
+            "start": "00:00", "end": "23:59", "reason": "a freeze"})
+        p = update_return.plan(**_kw(released))
+        assert p["selectable"], p["why_not"]
+        assert update_return.request(p["hash"], [], "p@example.invalid", **_kw(released))["ok"]
+
     def test_the_preview_names_what_is_left_and_its_request_is_the_updater_s(self, released):
         from modules import update_return
 

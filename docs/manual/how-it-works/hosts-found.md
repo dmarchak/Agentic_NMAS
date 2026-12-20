@@ -2,9 +2,13 @@
 
 Mercury already reads where every end host is: each switch's MAC table, ARP and IPv6
 neighbours, the DHCP leases, and the hosts each SDN controller has learned. The **Hosts found**
-card on [SDN › Apps](sdn#apps) compares those hosts with the end hosts NetBox holds, and adds the
+card compares those hosts with the end hosts NetBox holds, and adds the
 missing ones for you, so nobody types them in. Mercury never signs in to a host or manages one:
 NetBox only records that it is there, and on which port.
+
+The card is on [SDN › Apps](sdn#apps) for a network with an SDN controller, and on
+the [NetBox](netbox) page for one without. It is drawn only where the network's devices
+come from NetBox.
 
 ![Adding the hosts found to NetBox: Mercury reads NetBox's records and where each host is seen; it plans each new host by its MAC, and you tick and name them; you confirm, bound to the hash of exactly that; both sides are read again, and a host that moved since stops the write and is named; each host is then written to NetBox in turn, and a host that fails part-way is removed again; the run is recorded on History. Nothing is sent to a switch, a controller or a host.](diagrams/hosts-found.svg)
 
@@ -26,7 +30,7 @@ NetBox only records that it is there, and on which port.
 
 The card compares again every five minutes, and at once after a NetBox write made through
 Mercury. It leads with how many hosts are not in NetBox; each group opens on its own, and the
-search box finds a host by its name, MAC, address or switch.
+search box finds a host by its name, its maker, its MAC, its address or its switch.
 
 | Group | What it means |
 |---|---|
@@ -55,8 +59,11 @@ it becomes:
   none of them gets one, because a port in NetBox takes one cable.
 
 The proposed name is the one the host's DHCP lease gives. When there is none, or it is taken, the
-name is `host-` and the MAC. Type another, or untick the host, before you confirm. One confirm adds
-at most 100 hosts.
+name is the maker of its network card and its MAC, such as `dell-f48e38000003`. The maker comes
+from IEEE's public registry, which Mercury carries with it, so no MAC is sent anywhere to be
+looked up. A MAC the registry does not list, and one a phone or laptop made up for itself, gives
+`host-` and the MAC. Type another name, or untick the host, before you confirm. One confirm adds at
+most 100 hosts.
 
 A host whose address NetBox has on another device is not offered, and the preview says which.
 
@@ -72,8 +79,8 @@ of Mercury's token view and add on **MAC address**. Moving a host's cable needs 
 
 ## The result {#write}
 
-Each host reads as added or failed, with NetBox's own words for a failure. **Export from NetBox
-next** takes you to the [NSOT export](nsot-export) card: commit the export, and SDN's apps and
+Each host reads as added or failed, with NetBox's own words for a failure. On SDN › Apps, **Export
+from NetBox next** takes you to the [NSOT export](nsot-export) card: commit the export, and SDN's apps and
 policies know the new hosts.
 
 ## A host that moved {#moved}

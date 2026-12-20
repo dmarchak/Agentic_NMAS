@@ -89,6 +89,17 @@ class TestTheCardAtRest:
         assert "it is on edge1 Gi9/9, and NetBox holds no such interface" in html
         assert R.stored(NET)["counts"]["new"] == 1
 
+    def test_a_hosts_maker_names_it_is_drawn_and_finds_it(self, ui):
+        dell = "f4:8e:38:00:00:03"
+        ui["endpoints"].append(seen(dell, port="GigabitEthernet1/0/4", addresses=[]))
+        compare(ui)
+        html = at_rest(ui, "dell inc")
+        assert "dell-f48e38000003" in html and "Dell Inc.</span>" in html
+        assert "host-020000000009" not in html, "a made-up MAC has no maker to be found by"
+        O.start_confirm(job := O.start_preview(NET, "alice"), O.card(NET, job)["hash"], False,
+                        "alice")
+        assert "dell-f48e38000003" in [d["name"] for d in made(ui["nb"], "dcim/devices")]
+
     def test_a_search_narrows_every_group(self, ui):
         ui["endpoints"].append(seen(MAC2, port="GigabitEthernet1/0/4", addresses=[]))
         compare(ui)
@@ -124,7 +135,58 @@ class TestTheCardAtRest:
             monkeypatch.setattr("modules.inventory.source_config.load",
                                 lambda n: {"source": "local", "filters": {}})
         assert 'id="hosts-found"' not in text(ui["client"].get(f"/v2/sdn/apps?list={NET}"))
-        assert R.population() == []
+        # With no controller the hosts are still compared: the card is the NetBox page's.
+        assert (NET in R.population()) is (why == "no controller")
+
+
+@pytest.fixture
+def no_controller(ui, monkeypatch):
+    """The same network with no controller connected: a traditional one, its devices NetBox's."""
+    monkeypatch.setattr(C, "connections", lambda n: {"state": "none", "connections": []})
+    return ui
+
+
+def netbox_page(ui):
+    return text(ui["client"].get(f"/v2/netbox?list={NET}"))
+
+
+class TestOnTheNetBoxPage:
+    """C2973, the board's Phase 2: a network with no controller draws the card on Source of
+    truth › NetBox, the one operation behind it, with nothing said of what it has none of."""
+
+    def test_its_hosts_are_compared_and_drawn_there(self, no_controller):
+        assert "not compared yet" in netbox_page(no_controller)
+        compare(no_controller)
+        html = netbox_page(no_controller)
+        assert "<strong>1 host on Default is not in NetBox.</strong>" in html
+        assert "host-020000000009" in html and "Add 1 host to NetBox…" in html
+        assert "; the switches were read <time" in html
+        assert R.home(NET) == "netbox" and R.stored(NET)["counts"]["new"] == 1
+
+    @pytest.mark.parametrize("why", ["a controller", "its own list"])
+    def test_a_network_whose_card_is_elsewhere_or_nowhere_draws_none(self, ui, monkeypatch, why):
+        if why == "its own list":
+            monkeypatch.setattr("modules.inventory.source_config.load",
+                                lambda n: {"source": "local", "filters": {}})
+        html = netbox_page(ui)
+        assert 'id="netbox-networks"' in html and 'id="hosts-found"' not in html
+        assert R.home(NET) == ("" if why == "its own list" else "sdn")
+
+    def test_the_hosts_are_written_and_every_way_back_is_this_page(self, no_controller):
+        html = preview(no_controller)
+        assert "NSOT export" not in html and "a controller" not in html
+        assert 'href="/v2/netbox?list=Default"' in html and "/v2/sdn/apps" not in html
+        r, done = confirm(no_controller, html)
+        assert r.status_code == 202 and "Added 1 host to NetBox" in done
+        assert "Export from NetBox next" not in done and "/v2/sdn/apps" not in done
+        assert [d["name"] for d in made(no_controller["nb"], "dcim/devices")] == [
+            "host-020000000009"]
+
+    def test_a_refusal_goes_back_there_too(self, no_controller):
+        html = text(no_controller["client"].post("/v2/sdn/hosts/preview",
+                                                 data={"list": NET, "mac": "zz"}))
+        assert "is not a MAC address" in html and 'href="/v2/netbox?list=Default"' in html
+        assert not no_controller["nb"].posts
 
 
 class TestTheOperation:
@@ -207,6 +269,43 @@ class TestTheOperation:
         r = ui["client"].post("/v2/sdn/hosts/preview", data={"list": NET, "mac": "zz"})
         assert r.status_code == 400 and "'zz' is not a MAC address" in text(r)
         assert not ui["nb"].posts
+
+
+def test_in_a_browser_the_netbox_pages_card_holds_a_preview_and_adds_the_host(no_controller):
+    """The page redraws the card as a comparison lands; one that lands while a person reads the
+    preview must not take it away (C2001), and after Cancel the card is the new comparison."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as A
+
+    ui = no_controller
+    compare(ui)
+    lands = "document.body.dispatchEvent(new CustomEvent('nmas:sdn', {bubbles: true}))"
+    heading = "return document.querySelector('#netbox-hosts h2').textContent === "
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b.go(srv.url(f"/v2/netbox?list={NET}"))
+            b.wait_for("return !!document.querySelector('#netbox-hosts form.apps-act button')", 20)
+            b.click("#netbox-hosts form.apps-act button")
+            b.wait_for("return !!document.querySelector('#netbox-hosts input[name=hash]')", 30)
+            ui["endpoints"].append(seen(MAC2, port="GigabitEthernet1/0/4", addresses=[]))
+            compare(ui)
+            b.js(lands)
+            b.wait_for("return document.querySelector('#netbox-hosts').textContent"
+                       ".includes('Paused while you review this')", 20)
+            assert b.js(heading + "'Add 1 host to NetBox'"), "the redraw took the preview away"
+            b.click("#netbox-hosts button[type=submit].btn-primary")
+            b.wait_for(heading + "'Added 1 host to NetBox'", 30)
+            b.js("Array.from(document.querySelectorAll('#hosts-found .apps-acts a'))"
+                 ".find(a => a.textContent === 'Close').click()")
+            b.wait_for(heading + "'Hosts found' && document.querySelector('#netbox-hosts')"
+                                 ".textContent.includes('2 hosts on Default are not')", 20)
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert len(made(ui["nb"], "dcim/devices")) == 1
 
 
 def test_in_a_browser_a_rename_redraws_the_preview_and_the_confirm_adds_it(ui):
