@@ -359,6 +359,12 @@ ROW_KINDS = {
                                     "flood, or dismiss it with a reason"),
     # C1869's, carried into C1999: a controller that does not answer leaves the network's
     # detections and responses blind, and nothing else said so outside SDN › Controllers.
+    ("sdn_controllers", "scan_blind"): ("the SDN loop is running and some switches' flows name "
+                                        "no transport port, so a port scan across them is not "
+                                        "seen as one",
+                                        "watch a busy source's ports from its High packet rate "
+                                        "row, or run an app whose flows name ports, on SDN › "
+                                        "Responses and SDN › Apps"),
     ("sdn_controllers", "not_answering"): ("a network's SDN controller does not answer the SDN "
                                            "reader, so its switches' flows and threats are not "
                                            "read on that network",
@@ -663,6 +669,9 @@ CLEARS = {
                                     "source (the row joins that incident's), the rate falls "
                                     "below the threshold (it ends), or a person dismisses it on "
                                     "SDN › Responses"),
+    ("sdn_controllers", "scan_blind"): (("resolves",), "the loop stops, by itself or on Stop, "
+                                        "or the SDN reader's next read (every 30 s) finds each "
+                                        "switch's flows naming a transport port"),
     ("sdn_controllers", "not_answering"): (("resolves",), "the SDN reader's next read (every "
                                            "30 s) finds each controller named answering, or "
                                            "the connection is removed from the network's "
@@ -5629,7 +5638,43 @@ def sdn_switches_source(found=None, now: float = None) -> dict:
                                      else "")))
 
 
-def sdn_controllers_source(found=None, now: float = None) -> dict:
+#: How long a switch's flows name no transport port, while the loop runs, before it is a row
+#: (C1995): one with no traffic for a moment, or just started, is not.
+SCAN_BLIND_SECONDS = 600
+
+
+def _scan_blind(network: str, controllers: list, now: float, read_at, *, running: bool) -> list:
+    """The row of a network whose loop is *running* while some switches cannot show it a port
+    scan (C1995): one, naming how many and the longest-standing, or none. With the loop stopped
+    nothing is being detected, so it is no row; SDN › Responses draws it either way."""
+    if not running:
+        return []
+    blind = sorted(((t, s.get("name") or s.get("dpid_hex") or "a switch not named")
+                    for c in controllers if c.get("state") != "not_answering"
+                    for s in c.get("switches") or []
+                    for t in [_ts(s.get("blind_since"))]
+                    if t is not None and now - t >= SCAN_BLIND_SECONDS))
+    if not blind:
+        return []
+    total = sum(len(c.get("switches") or []) for c in controllers)
+    names = ", ".join(n for _t, n in blind[:5]) + (
+        f" and {len(blind) - 5} more" if len(blind) > 5 else "")
+    return [row(
+        source="sdn_controllers", kind="scan_blind", key=f"{network}:scan", level="warning",
+        since=blind[0][0], read_at=read_at,
+        what=(f"The SDN loop on {network} cannot see a port scan on {len(blind)} of {total} "
+              f"switch{'es' if total != 1 else ''}"),
+        cause=(f"The flows on {names} have named no transport port for "
+               f"{SCAN_BLIND_SECONDS // 60} minutes or more, so a scan there is only a High "
+               "packet rate, at lower confidence"),
+        operands={"network": network, "switches": [n for _t, n in blind], "of": total},
+        action={"label": ("Open SDN › Responses, What each switch shows: press Watch its "
+                          "ports… on a High packet rate row to tell a scan apart, or run an "
+                          "app whose flows name ports"),
+                "href": "/v2/sdn/responses?" + urlencode({"list": network})})]
+
+
+def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
     """Each network whose SDN controller does not answer the SDN reader (C1869's row, carried
     into C1999): one DANGER row per network, naming each controller not answering (its name,
     driver and URL), the failure, since when and how many reads in a row, and the last good
@@ -5646,13 +5691,17 @@ def sdn_controllers_source(found=None, now: float = None) -> dict:
     Only a network with an SDN controller set is in scope: a network with none has no store
     (``not_configured``) and no row. A driver not built is a configuration, said on SDN ›
     Controllers, never a row here. The reader's stored value only, never a controller.
-    *found* is ``{network: reader_job.read_cached_for's answer}`` (tests)."""
+    *found* is ``{network: reader_job.read_cached_for's answer}`` (tests), *running* whether a
+    network's loop runs (`loop.status`). A loop running where switches cannot show a port scan
+    is a row too (`_scan_blind`, C1995)."""
     from modules import reader_job
     from modules.nsot import listref
     from modules.readers import sdn_controllers as R
+    from modules.sdn import loop
 
     started = time.time() if now is None else now
     label = "SDN controllers"
+    running = running or (lambda n: bool(loop.status(n).get("running")))
     try:
         got = found if found is not None else {
             n: reader_job.read_cached_for(R.READER_NAME, n) for n in listref.names()}
@@ -5688,6 +5737,8 @@ def sdn_controllers_source(found=None, now: float = None) -> dict:
             oldest = value_at if oldest is None else min(oldest, value_at)
         controllers = (good.get("value") or {}).get("controllers") or []
         counted += len(controllers)
+        rows += _scan_blind(network, controllers, started, value_at,
+                            running=running(network))
         down = [c for c in controllers if c.get("state") == "not_answering"]
         if not down:
             continue

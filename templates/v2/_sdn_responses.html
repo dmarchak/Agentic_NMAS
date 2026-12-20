@@ -427,6 +427,35 @@
   {%- with lg = g.log %}{% include "v2/_sdn_log.html" %}{% endwith %}
 </section>
 
+{%- set cv = g.collection %}
+<section class="card sdn-collection" aria-labelledby="sdn-collection-h">
+  <div class="sdn-ctl-hd"><h2 id="sdn-collection-h">What each switch shows</h2>{% if cv.state == 'ok' %}<span class="faint small">read {{ stamp(cv.read_at) }}</span> <a class="btn btn-small" href="{{ url_for('sdn_v2.collection_download', list=g.network) }}" download title="Every switch's flows, what they can show and its port rates, as last read">Download JSON</a>{% endif %}</div>
+  {%- if cv.state == 'unreadable' %}
+  <div class="notice notice-danger" role="alert"><p>The last read of the switches cannot be read: {{ cv.error }}.</p></div>
+  {%- elif cv.state == 'none' %}
+  <p class="small">The controllers on {{ g.network }} have not been read yet.</p>
+  {%- elif not cv.total %}
+  <p class="small">The controllers list no switch.</p>
+  {%- else %}
+  <p class="small">{% if cv.blind %}<strong>{{ cv.blind }} of {{ cv.total }} switch{{ 'es' if cv.total != 1 }} cannot show a scan's ports:</strong> {{ 'their' if cv.blind != 1 else 'its' }} flows name no transport port, so a scan there shows only as a High packet rate. Press Watch its ports… on that row to tell a scan apart.{% else %}Every switch whose flows were read shows a scan's ports.{% endif %}{% if cv.unread %} {{ cv.unread }} could not be read.{% endif %}</p>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th scope="col">Switch</th><th scope="col">Flows</th><th scope="col">Its flows name</th><th scope="col">Scan rule</th><th scope="col">Busiest ports</th></tr></thead>
+    <tbody>
+      {%- for s in cv.rows %}
+      <tr data-key="col-{{ s.connection }}-{{ s.dpid_hex }}"><td><span title="{{ s.dpid_hex }} on {{ s.connection }}"{% if not s.switch %} class="mono"{% endif %}>{{ s.switch or s.dpid_hex }}</span>{% if s.stale %}<br><span class="faint small">as last read {% if s.stale == 'never' %}never{% else %}{{ stamp(s.stale) }}{% endif %}</span>{% endif %}</td>
+        {%- if s.error %}<td colspan="3">{{ badge('not read', 'warn') }} {{ s.error }}</td>
+        {%- else %}<td>{{ s.flows }}{% if s.drops %} <span class="faint small">({{ s.drops }} drop)</span>{% endif %}</td><td><span title="{{ s.words }}">{{ {'L4': 'transport ports', 'L3': 'IP addresses', 'L2': 'MAC addresses', 'none': 'nothing but the match-all'}.get(s.shows, s.shows) }}</span></td><td>{% if s.blind %}{{ badge('packet rate only', 'warn') }}{% if s.blind_since %} <span class="faint small">since {{ stamp(s.blind_since) }}</span>{% endif %}{% else %}{{ badge('by port', 'ok') }}{% endif %}</td>
+        {%- endif %}<td>{% if s.ports %}<details data-keep="col-ports-{{ s.connection }}-{{ s.dpid_hex }}"><summary class="small">{% set top = s.ports[0] %}port {{ top.port_no }}: {% if top.note %}{{ top.note }}{% else %}{{ '%g' | format(top.rx_pps) }} packets a second in, {{ '%g' | format(top.tx_pps) }} out{% endif %}</summary>
+          <table class="table sdn-collection-ports"><thead><tr><th scope="col">Port</th><th scope="col">Packets a second in</th><th scope="col">out</th><th scope="col">Mbit/s in</th><th scope="col">out</th></tr></thead><tbody>
+            {%- for p in s.ports %}<tr data-key="p-{{ p.port_no }}"><td class="mono">{{ p.port_no }}{% if p.name %} <span class="faint">{{ p.name }}</span>{% endif %}</td>{% if p.note %}<td colspan="4" class="small">{{ p.note }}</td>{% else %}<td>{{ '%g' | format(p.rx_pps) }}</td><td>{{ '%g' | format(p.tx_pps) }}</td><td>{{ '%g' | format(p.rx_mbps) }}</td><td>{{ '%g' | format(p.tx_mbps) }}</td>{% endif %}</tr>{% endfor %}
+          </tbody></table>{% if s.ports_more %}<p class="small faint">{{ s.ports_more }} more port{{ 's' if s.ports_more != 1 }}, all quieter: Download JSON has every one.</p>{% endif %}{% if s.over_s %}<p class="small faint">Over {{ '%g' | format(s.over_s) }} s.</p>{% endif %}</details>{% else %}<span class="faint small">no port counters</span>{% endif %}</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table></div>
+  {%- if cv.more %}<p class="small faint">{{ cv.rows | length }} of {{ cv.total }} drawn, those that cannot show a scan's ports first. Download JSON has every switch.</p>{% endif %}
+  {%- endif %}
+</section>
+
 <section class="card sdn-rules" aria-labelledby="sdn-rules-h">
   <div class="sdn-ctl-hd"><h2 id="sdn-rules-h">Detection rules</h2><span class="faint small">thresholds for this network · in code, never AI</span></div>
   {%- set p = g.policy %}
@@ -437,7 +466,7 @@
   <div class="table-wrap"><table class="table">
     <thead><tr><th scope="col">Rule</th><th scope="col">Fires when</th><th scope="col">Threshold</th><th scope="col">Needs</th><th scope="col">Responses allowed</th></tr></thead>
     <tbody>
-      <tr><td>Scan</td><td>distinct destination ports per source over the window, or as many hosts tried on one TCP port</td><td>{{ v.sdn_scan_ports }} ports or hosts in {{ v.sdn_scan_window_seconds }} s</td><td>L4 flows</td><td>{{ allowed(p.by_rule.scan, p.ok) }}</td></tr>
+      <tr><td>Scan</td><td>distinct destination ports per source over the window, or as many hosts tried on one TCP port, or as many ports tried on one host by several sources</td><td>{{ v.sdn_scan_ports }} ports or hosts in {{ v.sdn_scan_window_seconds }} s</td><td>L4 flows</td><td>{{ allowed(p.by_rule.scan, p.ok) }}</td></tr>
       <tr><td>High packet rate</td><td>a port's packet rate on a switch whose flows name no transport ports</td><td>{{ v.sdn_scan_fallback_pps }} packets a second</td><td>port stats; lower confidence; proposes nothing, joins a flood</td><td><span class="faint">none: watched, never answered</span></td></tr>
       <tr><td>Flood</td><td>a port's packet rate against its baseline, of small packets; one large-packet stream is watched and left to a person, several sources to one host one attack</td><td>{{ v.sdn_flood_factor }} × baseline for {{ v.sdn_flood_window_seconds }} s, packets averaging {{ v.sdn_flood_max_mean_bytes }} B or less</td><td>two port-stat samples a stated interval apart</td><td>{{ allowed(p.by_rule.flood, p.ok) }}</td></tr>
       <tr><td>Unauthorised flow</td><td>a cookie neither Mercury's nor the controller's own</td><td>any</td><td>flow tables</td><td>{{ allowed(p.by_rule.unauthorised_flow, p.ok) }}</td></tr>

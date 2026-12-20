@@ -214,7 +214,8 @@ def explain_twice(pack: dict, actor: str, out=print, ask=None, versions=None) ->
                else [("explain", 1), explain.PROMPT])
     for prompt in prompts:
         # An evaluation run, counted under its run (PHASE8_PLAN 18.3 rule 9).
-        got = ask(pack, actor=actor, trigger=triggers.evaluation(actor), prompt=prompt)
+        got = ask(pack, actor=actor, trigger=triggers.evaluation(actor, pack.get("id")),
+                  prompt=prompt)
         row = _row(got.get("call_id") or "") if got.get("call_id") else {}
         tokens = row.get("tokens") or {}
         out(f"== explain.v{prompt[1]}: "

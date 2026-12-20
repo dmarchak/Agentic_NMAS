@@ -578,6 +578,18 @@ mode and whether the loop is running.
 - **What each switch can do** ([the capability matrix](#capabilities)): each switch's
   OpenFlow version, tables, meters, fast-failover groups and rewrite, read from its own
   answers, and what a response does where it cannot. **Read again** reads them now.
+- **What each switch shows**: what Mercury's last read of each switch lets the detection rules
+  see. A port scan is seen as one only where a switch's flows name transport ports; on a switch
+  whose flows name only addresses the same scan shows as a High packet rate, at lower
+  confidence, and the row says **packet rate only** and since when. Each row has the switch's
+  flows, its drop flows, what its flows name (the words on hover), and its busiest ports, opened
+  for packets and megabits a second over the two reads; a rate that could not be measured says
+  why, never 0. Switches that hide a scan come first, 20 are drawn and the rest counted, and
+  **Download JSON** saves every switch's flows and rates as last read. It reads nothing itself:
+  Mercury reads each network's controllers every 30 seconds whether or not the loop runs, and
+  the card follows. To tell a scan apart where it is hidden, press **Watch its ports…** on the
+  High packet rate row. While the loop runs and a switch has hidden scans for 10 minutes, Needs
+  attention has one row for the network.
 - **A detection decided in code**: where the evidence settles it, a benign detection is
   answered **no threat** with no AI call, its card marked **Code** where an AI answer is
   marked **AI**. Two shapes are decided this way:
@@ -587,7 +599,9 @@ mode and whether the loop is running.
     probe.
 
   Nothing is proposed for AUTO; the rule's default is drawn for you to dismiss.
-- **The loop's log** shows one run whole, from its start, in a box that scrolls: every pass's
+- **The loop's log** shows one run whole, from its start, in a box that scrolls (a read whose
+  controller was slow to answer says how long it took and which answer it waited for; a switch
+  that answered none is asked once more in the same read, and the line says so): every pass's
   steps, newest first. **Run** chooses an earlier run, each named by its job id (the network and
   the time it started) and its start time, with its line count. **Download log** saves
   the run shown as plain text, every line oldest first under a header naming the network and the
@@ -601,8 +615,10 @@ mode and whether the loop is running.
   its clients, each to a port of the client's own, are not counted. One source trying one TCP
   port on as many hosts, each with fewer than 5 packets, is a scan too, **a sweep of hosts**, at
   lower confidence: a monitoring server looks the same, so AUTO leaves it to a person, and you
-  can [expect it](#declared-hosts). The rule does not see one host probed by several sources
-  that each stay under the threshold. The responses are set under the table ([Response policy](#response-policy)).
+  can [expect it](#declared-hosts). **Several sources trying that many TCP ports on one host
+  between them**, each under the threshold alone, are one scan at lower confidence. It names
+  them all, so you choose which one a response acts on; a response to one leaves the others
+  showing. The responses are set under the table ([Response policy](#response-policy)).
 
 Verify checks installation and counters; testing traffic between the hosts is yours.
 

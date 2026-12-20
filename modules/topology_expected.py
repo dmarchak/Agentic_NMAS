@@ -49,7 +49,8 @@ def words_for(key: str) -> str:
     """A key as a person reads it: "edge1", "edge1 as a single point of failure", "the only link
     core1 ↔ edge1"."""
     if key.startswith(SPOF):
-        return f"{key[len(SPOF):]} as a single point of failure"
+        from modules.topology_page import label
+        return f"{label(key[len(SPOF):])} as a single point of failure"
     if key.startswith(BRIDGE):
         return f"the only link {' ↔ '.join(key[len(BRIDGE):].split('~'))}"
     return key

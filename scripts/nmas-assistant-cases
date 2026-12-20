@@ -445,7 +445,8 @@ def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str 
         net = case_network(c, default)
         try:
             with app.test_request_context("/"):
-                r = press(c, actor=actor, trigger=trigger, network=net, card_html=draw)
+                r = press(c, actor=actor, trigger=triggers.for_case(trigger, c.get("n")),
+                          network=net, card_html=draw)
         except Exception as exc:                      # noqa: BLE001 (kept, and the run goes on)
             r = {"n": c.get("n"), "class": c.get("class") or "", "q": c["q"],
                  "path": c.get("path") or "", "network": net, "took_s": 0.0,

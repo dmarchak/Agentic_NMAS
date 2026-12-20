@@ -100,6 +100,84 @@ def save(name="ctl-1", url=BASE, network="Default"):
     C.save_connection(network, {"name": name, "kind": "ryu", "url": url}, actor="op")
 
 
+def none_first(path, times, after=0):
+    """The captured controller, *times* answers on *path* none (`{"1": []}`) once *after* were
+    whole: Ryu's answer when a loaded switch's reply misses its 1 s wait."""
+    sess = Sampled(BASE)
+    real, asked = sess.request, [0]
+
+    def request(method, url, **kwargs):
+        if url.endswith(path):
+            asked[0] += 1
+            if after < asked[0] <= after + times:
+                if path == PORT_PATH and not after:
+                    sess.port_reads = 1            # a port sample spent, the next is later
+                return Response(200, json.dumps({"1": []}))
+        return real(method, url, **kwargs)
+    sess.request = request
+    return sess
+
+
+@pytest.mark.usefixtures("networks")
+class TestAReadUnderLoad:
+    """A flood or a full table makes a switch's answers late: asked once more when they came to
+    none (C2312), and the read says where its time went (C2254)."""
+
+    @pytest.mark.parametrize("path,what,after", [
+        ("/stats/flow/1", "flow table", 0), (PORT_PATH, "port counters", 0),
+        (PORT_PATH, "port counters", 1)], ids=["flows", "first sample", "second sample"])
+    def test_one_late_answer_is_asked_again_and_the_switch_read_whole(self, path, what, after):
+        save()
+        got, slept = run(sessions={"ctl-1": none_first(path, times=1, after=after)})
+        (sw,) = got["controllers"][0]["switches"]
+        assert (got["state"], sw["state"], sw["active_flows"], len(sw["ports"])) == (
+            "ok", "ok", 9, 4)
+        assert got["asked_again"] == [{"what": what, "dpid_hex": sw["dpid_hex"]}]
+        assert got["calls"] == 5 and slept == [5.0], "one more call, no more waiting"
+        assert CL.took_words(got) == (f"; asked again, having answered none: the {what} of "
+                                      f"switch {sw['dpid_hex']}")
+
+    def test_it_is_asked_once_more_and_no_more(self):
+        save()
+        got, _ = run(sessions={"ctl-1": none_first("/stats/flow/1", times=9)})
+        assert got["calls"] == 5 and got["state"] == "partial"
+
+    def test_a_failure_is_not_asked_again(self):
+        save()
+        got, _ = run(sessions={"ctl-1": Sampled(BASE, flows=Response(500, "boom"))})
+        assert got["calls"] == 4 and got["asked_again"] == []
+
+    def slow(self, seconds):
+        """The captured controller, its flow table *seconds* in coming, on the timer."""
+        save()
+        now, sess = [100.0], Sampled(BASE)
+        real = sess.request
+
+        def request(method, url, **kwargs):
+            now[0] += seconds if url.endswith("/stats/flow/1") else 0.25
+            return real(method, url, **kwargs)
+        sess.request = request
+        return CL.collect_threat_data(
+            "Default", 5.0, sleep=lambda s: now.__setitem__(0, now[0] + s), clock=Clock(),
+            now=lambda: 1_790_000_000.0, timer=lambda: now[0],
+            driver=lambda n, name: C.driver_for(n, name, session=sess))
+
+    def test_a_slow_answer_is_named_with_the_whole_read_s_time(self):
+        got = self.slow(21.0)
+        assert got["took"] == {"s": 26.75, "slowest": {
+            "s": 21.0, "what": "flow table", "dpid_hex": "0000000000000001"}}
+        assert CL.took_words(got) == (
+            "; took 26.8 s, the controller's slowest answer 21.0 s (the flow table of switch "
+            "0000000000000001)")
+
+    def test_a_quick_controller_adds_no_words(self):
+        got = self.slow(0.9)
+        assert got["took"]["slowest"]["s"] == 0.9 and CL.took_words(got) == ""
+
+    def test_a_collection_kept_before_this_adds_none(self):
+        assert CL.took_words({"state": "ok"}) == ""
+
+
 @pytest.mark.usefixtures("networks")
 class TestTheAnswer:
     def test_the_capture_read_whole(self):
@@ -264,18 +342,11 @@ class TestFailures:
         assert got["state"] == "partial" and got["controllers"][0]["state"] == "partial"
 
     def test_a_port_read_that_answered_none_is_not_read(self):
-        """C2277: the first port read answered `{"1": []}` (RC-ICMP pass 10: every port then
-        in the second read only), so the switch's rates are not read, never a port idle."""
+        """C2277: the first port read answered `{"1": []}`, and again when asked once more
+        (RC-ICMP pass 10: every port then in the second read only), so the switch's rates are
+        not read, never a port idle."""
         save()
-        sess = Sampled(BASE)
-        real = sess.request
-
-        def first_empty(method, url, **kwargs):
-            if url.endswith(PORT_PATH) and sess.port_reads == 0:
-                sess.port_reads += 1
-                return Response(200, json.dumps({"1": []}))
-            return real(method, url, **kwargs)
-        sess.request = first_empty
+        sess = none_first(PORT_PATH, times=2)
         got, _ = run(sessions={"ctl-1": sess})
         sw = got["controllers"][0]["switches"][0]
         assert sw["state"] == "partial" and "ports: a port read answered no port" in sw["error"]

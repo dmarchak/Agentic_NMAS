@@ -14,7 +14,10 @@ intent holds ``vlans: []`` all the same, so the intent patch alone could not tel
    the device) recorded it (`reads`), the newest readable one, with its time and its run. A
    recorded answer from before the name's cut (`retire.name_cuts`: its retirement, abandon or
    Create) is an earlier device's, never this one's.
-3. **Else unknown**, which refuses the VLAN, naming the check to run.
+3. **Else unknown**, which refuses the VLAN, naming the check to run. Mercury runs the check
+   itself on such a device (C3590): the endpoint reader asks it in the session it reads the
+   device's MAC table in (:func:`unknown_device`, :func:`ask`), so a switch no table names is
+   measured with no one pressing anything, and the run is in History as any read is.
 
 Never by a name or a role: a device named like a switch, or in a role called a switch, is
 answered by its declaration or its measurement alone (refusing by resemblance is safe,
@@ -33,9 +36,10 @@ tests/fixtures/operational/*__show_foobar.txt). An answer of any other shape is 
 which leaves the device unknown and the VLAN refused. A wrong "no" refuses; only a VLAN table
 with VLAN 1 on a port says "yes".
 
-Read once per request, from stored data only: the inventory (served from memory for a NetBox
-list), the table, the device's committed capture and the platform-facts store (its model,
-where NetBox names none), and the network's recorded Show commands runs. Never a device read.
+An answer is read once per request, from stored data only: the inventory (served from memory
+for a NetBox list), the table, the device's committed capture and the platform-facts store (its
+model, where NetBox names none), and the network's recorded Show commands runs. Never a device
+read: :func:`ask` is the reader's alone.
 
 **One check for every intent write path** (C2043, C2044): :func:`judge` refuses a change that
 ADDS a VLAN (an entry of ``vlans`` present after and not before) to a device whose answer is
@@ -222,6 +226,41 @@ def of(list_name: str, hostname: str, *, measure: bool = True) -> dict:
             f"measured: {state} ({hostname}'s answer to `{CHECK}` at {seen['at']}, Show "
             f"commands run {seen['run']}: {seen['why']})"))
     return dict(out, words=unknown_words(hostname, dialect, model))
+
+
+#: How long a device Mercury asked, or found answered, is left before it is looked at again. One
+#: with a readable answer is never asked twice; this is for one that gave none, or whose answer
+#: says nothing (VLAN 1 on no port), and for a device replaced under its name.
+ASK_AGAIN_SECONDS = 86400
+#: Whom the check Mercury runs itself is recorded as.
+ASKED_BY = "Mercury's VLAN database check"
+
+
+def unknown_device(list_name: str, hostname: str, dialect: str) -> bool:
+    """Whether the check would answer something nothing else does (C3590): *dialect* is one the
+    platform table keys (the check is IOS's own command), and *hostname* is neither declared nor
+    measured. Stored data only."""
+    if dialect not in (_table().get("vlan_database") or {}):
+        return False
+    return of(list_name, hostname)["source"] == UNKNOWN
+
+
+def ask(list_name: str, hostname: str, conn) -> dict:
+    """The check, asked on *conn*, the session its caller holds open to *hostname*, through the
+    one read path (`reads.run`: the allowlist, the masking, the kept run), so :func:`measured`
+    finds it and History shows it. `read_answer`'s answer with the ``run``; ``has`` None with
+    why when the device did not answer."""
+    from modules.nsot import reads
+
+    run = reads.run(list_name, [hostname], [CHECK], ASKED_BY, by=reads.OPERATION, inline=True,
+                    purpose="whether it has a VLAN database",
+                    session=lambda _dev, fn: fn(conn))
+    got = (run.get("results") or {}).get(hostname) or {}
+    answer = next(iter(got.get("answers") or []), {})
+    if answer.get("state") != reads.ANSWERED:
+        return {"has": None, "run": run.get("id", ""),
+                "why": answer.get("why") or got.get("why") or "it did not answer"}
+    return dict(read_answer(answer.get("answer")), run=run.get("id", ""))
 
 
 def unknown_words(hostname: str, dialect: str = "", model: str = "") -> str:

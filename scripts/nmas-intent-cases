@@ -113,7 +113,7 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str,
         for case in data["cases"]:
             t0 = time.monotonic()
             got = intent_words.change(list_name, case["sentence"], actor=actor,
-                                      trigger=triggers.evaluation(actor),
+                                      trigger=triggers.evaluation(actor, case["n"]),
                                       devices=[case["device"]], picks=case.get("picks"))
             took = time.monotonic() - t0
             spent += float(got.get("cost_usd") or 0)

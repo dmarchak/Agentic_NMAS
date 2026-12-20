@@ -233,6 +233,10 @@ class TestTheRunner:
         assert S.record(co, "evaluation:t1", str(out), 2, 4.0, True) == 0
         got = json.loads(out.read_text())
         assert len(ai.sent) == 4 and got["actor"] == "evaluation:t1"
+        from modules.ai import calls
+        asked = [r["trigger"] for r in calls.read()["rows"] if r["actor"] == "evaluation:t1"]
+        assert sorted((t["run"], t["case"]) for t in asked) == [("t1", "1")] * 2 + [
+            ("t1", "100")] * 2
         assert {s["n"]: s["reliable"] for s in got["summary"]} == {1: True, 100: True}
         assert got["blind_share"] == 1.0 and got["met"] is True
 

@@ -13,6 +13,9 @@ page view (CLAUDE.md, "Enterprise scale"). Per network, every `sdn_controllers` 
   driver declares `read_meters`, its meters and its meter features, and where it declares
   `read_port_desc`, each port's link and admin state (`port_desc`, for SDN › Switches, C2686),
   each read on its own;
+- **what its flows can show** (C1995): its ports' rates over the two samples (``rates``), its
+  drop flows counted, and since when its flows have named no transport port (``blind_since``),
+  so the scan rule sees packet rates alone there (`_blind_since`);
 - **whose each flow is** (`flow_intent.classify` over the network's flow intent): Mercury's,
   Mercury's and not as recorded, the controller's own, or unauthorised; each of Mercury's flows
   not installed, missing or expired, and each of Mercury's recorded meters the switch does not
@@ -53,8 +56,9 @@ READER_NAME = "sdn-controllers"
 #: `l4_switch_13.py`, one flow per probed port "for at least one read interval"), so a read
 #: every 30 s sees each flow at least once.
 INTERVAL_SECONDS = 30
-#: The two port samples' spacing: the closed loop's least (`closed_loop.MIN_INTERVAL`), since
-#: these screens draw no rate; the loop's own detection reads at its own interval (S10).
+#: The two port samples' spacing: the closed loop's least (`closed_loop.MIN_INTERVAL`), enough
+#: for the rates SDN › Responses draws as a glance, said over how long (C1995); the loop's own
+#: detection reads at its own interval (S10).
 SAMPLE_INTERVAL = 1.0
 STATES = ("connected", "partial", "not_answering", "not_built")
 #: What a port description keeps for SDN › Switches (C2686): its number and name, and the two
@@ -119,6 +123,21 @@ def _switch_extras(drv, dpid: int, reads_meters: bool, reads_ports: bool = False
         else:
             out["features_error"] = feat.get("error") or "no answer"
     return out
+
+
+#: What a port's rate keeps of the closed loop's (`closed_loop._rates`) for SDN › Responses.
+RATE_FIELDS = ("port_no", "rx_pps", "tx_pps", "rx_bytes_per_s", "tx_bytes_per_s", "note")
+
+
+def _blind_since(sw: dict, before: dict, now_iso: str) -> str:
+    """Since when switch *sw*'s flows, as read, have named no transport port, so a scan on it
+    shows as a packet rate alone (C1995); "" when they name one. *before* is the switch as last
+    read: a read that could not say (no coverage) keeps what was known."""
+    was = (before or {}).get("blind_since") or ""
+    cov = sw.get("coverage")
+    if not cov:
+        return was
+    return "" if cov.get("scan_by_ports") else was or now_iso
 
 
 #: The most switches a connection remembers as gone, the newest kept.
@@ -276,6 +295,7 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
         for r in classed.get("records") or []:
             records.setdefault(r.get("dpid"), []).append(r)
         rows = []
+        was = {s.get("dpid"): s for s in prior.get("switches") or []}
         for s, x in zip(switches, extras):
             if isinstance(x, fanout.Failed):
                 x = {"name": "", "desc_error": f"the read raised {x}", "meters": None,
@@ -298,6 +318,11 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                              if x["meters"] is not None else None, meter_rows, now=clock()),
                          "active_flows": s.get("active_flows"),
                          "coverage": s.get("coverage"), "meters": meters,
+                         "drop_flows": len(s.get("drop_flows") or []),
+                         "rates": [{k: p[k] for k in RATE_FIELDS if k in p}
+                                   for p in s.get("ports") or []],
+                         "rates_s": (s.get("sample") or {}).get("elapsed_s"),
+                         "blind_since": _blind_since(s, was.get(s["dpid"]), now_iso),
                          "meters_read": x["meters"] is not None,
                          "meters_error": x["meters_error"],
                          "meter_features": x["meter_features"],

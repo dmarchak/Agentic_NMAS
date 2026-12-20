@@ -183,8 +183,10 @@ the draft at `preview`, with nothing previewed, saying where the answer came fro
    Where NetBox names none, {{product}} reads the model itself, as the device's page shows it:
    the chassis its saved configuration names, else the image its own SNMP description names.
    A device type the table does not name is not declared.
-2. **Else measured**: the device's own answer to `show vlan id 1`, run on it through
-   [Show commands](show-commands), or **Ask the device** on its page, and kept with its time.
+2. **Else measured**: the device's own answer to `show vlan id 1`, kept with its time.
+   {{product}} asks it itself, on an IOS or IOS-XE device nothing is declared for, when it next
+   reads that device's MAC table, at most once a day. You can also run it through
+   [Show commands](show-commands), or **Ask the device** on its page.
    A device that lists VLAN 1 on a port has a VLAN database (a router lists VLAN 1 on no
    port, which counts as no answer); one that refuses the command
    (`% Invalid input detected`) has none; any other answer counts as no answer. The newest

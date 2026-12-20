@@ -159,6 +159,7 @@ def test_the_runner_s_measures_are_exact_on_a_scripted_provider(world):  # noqa:
     assert b["seconds_median"] == 1.0
     rows = [r for r in calls.read()["rows"] if r.get("actor") == actor]
     assert len(rows) == 10 and {r["trigger"]["kind"] for r in rows} == {"evaluation"}
+    assert {r["trigger"]["case"] for r in rows} == {c["key"] for c in picked}
     assert AN._latest(NET) == {}, "the network's analyst store is untouched"
     verdict = EV.summary(results)["pass_rule"]
     assert verdict["improves"] is None and "no blind case was run" in verdict["words"]

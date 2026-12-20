@@ -132,6 +132,9 @@ def collection(flows: dict) -> dict:
     session = SittingRyu(flows=flows)
     got, _session = collect(session, links=True)
     AN._read_hosts(NET, got, lambda net, name: C.driver_for(net, name, session=session))
+    # How long this read took and what it asked twice (C2254, C2312) are this run's, not the
+    # fabric's: a sealed case holds only what the fabric answered.
+    got = {k: v for k, v in got.items() if k not in ("took", "asked_again")}
     return json.loads(json.dumps(got, sort_keys=True, default=str))
 
 

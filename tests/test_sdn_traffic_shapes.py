@@ -13,9 +13,11 @@ source port beside it, as an application matching the whole session does.
 - Every scan of one host over the threshold still fires, its target answering or not.
 - A sweep of many hosts on one port is a scan (S5 and S8, C4588), at lower confidence, since a
   monitoring server looks the same; a host that opens sessions with many servers is none.
+- One host probed by several sources, each under the threshold, is a scan of lower confidence
+  that names them all and no one of them (S7, C4589): a person chooses, and a response to one
+  holds off that one.
 - The attack shapes the rules miss are held as missed, so a rule that starts to see one says so
-  here: a target probed by several sources (S7, C4589). A slow scan (S6) and a flood under the factor (F7) are under
-  thresholds a person sets.
+  here: a slow scan (S6) and a flood under the factor (F7), each under a threshold a person sets.
 """
 import pytest
 
@@ -162,6 +164,108 @@ class TestASweepOfHosts:
                          action="drop_source")["auto"]
 
 
+def shared(sources, target, each=15, first=100, **kw):
+    """*target* probed by every one of *sources* on *each* ports of its own."""
+    return [flow(s, target, first + each * n + k, **kw)
+            for n, s in enumerate(sources) for k in range(each)]
+
+
+class TestAScanSharedAmongSources:
+    """S7 (C4589): three hosts trying fifteen ports each on one host."""
+
+    @pytest.mark.parametrize("h", [V4, V6], ids=["ipv4", "ipv6"])
+    def test_it_is_one_scan_naming_every_source_and_no_one(self, h):
+        (d,) = scans(shared([h[0], h[1], h[3]], h[2]))
+        assert d["source"] is None and d["sources"] == sorted([h[0], h[1], h[3]])
+        assert (d["targets"], d["basis"], d["confidence"]) == ([h[2]], "target", "lower")
+        assert (d["measurement"]["value"], d["measurement"]["sources"]) == (45, 3)
+        assert len(d["evidence"]) == 45 and d["measurement"]["in_this_collection"] == 45
+        assert f"tried 45 distinct TCP ports on {h[2]} between them" in d["words"]
+        assert all(s in d["words"] for s in d["sources"]) and "FTP" in d["confidence_why"]
+
+    def test_a_port_tried_by_two_is_counted_once(self):
+        same = shared([V4[0]], V4[2]) + shared([V4[1]], V4[2])
+        assert scans(same) == []
+        (d,) = scans(same + shared([V4[3]], V4[2], each=5, first=200))
+        assert d["measurement"]["value"] == 20
+
+    def test_the_threshold_is_the_scans_own(self):
+        two = [V4[0], V4[1]]
+        assert scans(shared(two, V4[2], each=10)[:-1]) == []
+        assert len(scans(shared(two, V4[2], each=10))) == 1
+
+    def test_a_source_that_is_a_scan_alone_is_not_one_of_the_others(self):
+        flows = shared([V4[0]], V4[2], each=25) + shared([V4[1]], V4[2], each=15, first=200)
+        (d,) = scans(flows)
+        assert (d["source"], d["basis"]) == (V4[0], "ports")
+        got = scans(flows + shared([V4[3]], V4[2], each=15, first=300))
+        assert [(x["basis"], x.get("sources")) for x in got] == [
+            ("ports", None), ("target", [V4[1], V4[3]])]
+
+    def test_a_sweeping_source_is_not_one_of_the_others(self):
+        sweep = [flow(V4[0], h, 23) for h in V4[2:32]]
+        got = scans(sweep + shared([V4[1]], V4[2], each=19))
+        assert [d["basis"] for d in got] == ["hosts"]
+
+    def test_sessions_are_not_probes(self):
+        """Many clients of one busy host: each port carries a session's packets."""
+        assert scans(shared([V4[0], V4[1], V4[3]], V4[2], packets=9)) == []
+
+    def test_two_targets_are_counted_apart(self):
+        assert scans(shared([V4[0]], V4[2]) + shared([V4[1]], V4[4], first=200)) == []
+
+    def test_it_is_counted_over_the_window_under_one_key(self):
+        got = scans(shared([V4[0]], V4[2]), shared([V4[1]], V4[2], first=200),
+                    *[[flow(V4[40], V4[41], 22)]] * 8)
+        assert [d["measurement"]["value"] for d in got] == [30] * 6
+        assert len({d["key"] for d in got}) == 1 and got[0]["subject"] == {
+            "kind": "target", "value": V4[2]}
+
+    @pytest.mark.parametrize("n, more", [(5, ""), (7, " and 2 more")])
+    def test_the_words_name_five_sources_and_count_the_rest(self, n, more):
+        (d,) = scans(shared(V4[10:10 + n], V4[2], each=5))
+        assert len(d["sources"]) == n
+        assert f"{n} sources ({', '.join(d['sources'][:5])}{more}) tried" in d["words"]
+
+    def test_a_person_chooses_the_source_and_auto_never_does(self):
+        from modules.sdn import closed_loop as CL
+        from modules.sdn import modes as MD
+        from tests.test_sdn_auto_limits import turned_on
+        (d,) = scans(shared([V4[0], V4[1], V4[3]], V4[2]))
+        choice = CL.source_choice(d)
+        assert choice["state"] == "several"
+        assert [h["address"] for h in choice["hosts"]] == d["sources"]
+        assert choice["words"].startswith("not named: the flows it rests on name 3 sources (")
+        turned_on()
+        got = MD.decide("Default", "low", T0 + 60, detection=d, action="drop_source")
+        assert not got["auto"] and "the flows name 3 sources" in got["words"]
+
+    def test_through_the_loop_it_awaits_a_person_with_the_sources_to_choose(self, monkeypatch):
+        from modules import sdn_ops_page as PG
+        from modules.sdn import loop as LP
+        from tests.test_sdn_auto_limits import a_pass, turned_on
+        (d,) = scans(shared([V4[0], V4[1], V4[3]], V4[2]))
+        turned_on()
+        out, sent = a_pass(monkeypatch, T0 + 60, d)
+        assert sent == [] and out["applied"] == []
+        awaiting = LP.awaiting("Default")
+        (row,) = PG.incident_rows(awaiting, "Default")
+        assert row["pick"]["state"] == "several" and row["source"] is None
+        assert [h["address"] for h in row["pick"]["hosts"]] == d["sources"]
+
+    def test_a_response_to_one_source_does_not_hold_off_the_rest(self):
+        from modules.sdn import loop as LP
+        (d,) = scans(shared([V4[0], V4[1], V4[3]], V4[2]))
+        hold = {"rule": "scan", "connection": d["connection"], "dpid": d["dpid"], "key": "x",
+                "detection_key": d["key"], "sources": [V4[0]], "state": "active", "until": 9.0}
+        assert LP.covering(d, [hold]) == (None, [])
+        every = dict(hold, sources=[V4[0], V4[1], V4[3]])
+        assert LP.covering(d, [every])[0] is every
+        # Any other rule's detection is still held off by its own response.
+        own = dict(d, basis="ports")
+        assert LP.covering(own, [hold])[0] is hold
+
+
 class TestOrdinaryTrafficIsQuiet:
     @pytest.mark.parametrize("flows", [
         pytest.param([flow(V4[0], h, p) for h in V4[1:4]
@@ -183,11 +287,6 @@ class TestOrdinaryTrafficIsQuiet:
 
 class TestWhatTheRulesMiss:
     """Held as missed, so the day a rule sees one this says so."""
-
-    def test_a_target_probed_by_three_sources_fifteen_ports_each(self):
-        flows = [flow(s, V4[2], 100 + 15 * n + k)
-                 for n, s in enumerate((V4[0], V4[1], V4[3])) for k in range(15)]
-        assert scans(flows) == [], "C4589"
 
     def test_one_port_every_ten_seconds_is_under_the_threshold(self):
         assert scans(*[[flow(V4[0], V4[2], 100 + k)] for k in range(30)]) == []

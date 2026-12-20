@@ -1535,6 +1535,9 @@ def ai_calls(ctx):
         if run:
             e["evaluation"] = run
             e["record"].append(("Evaluation run", run))
+            case = triggers.evaluation_case_of(r)
+            if case:
+                e["record"].append(("Evaluation case", case))
         # What the answer produced (15.14's links both ways): the last use row's page and
         # anchor, drawn as "Open what it produced".
         e["produced"] = produced((used.get(r.get("id")) or [{}])[-1].get("links"))

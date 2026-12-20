@@ -435,7 +435,9 @@ once it has gone unanswered past its network's escalation threshold, 15 minutes 
 and saying no on-call integration exists to notify; a response's flows missing before their
 hard timeout; a link down whose reroute is not verified, red once a verify found it not
 rerouted, opening its card on SDN › Responses ([Link failures](sdn#link-failure)); a
-network whose SDN controller is not answering; see [SDN](sdn#controllers); and, one row per
+network whose SDN controller is not answering; see [SDN](sdn#controllers); a running loop that
+cannot see a port scan on some switches, whose flows have named no transport port for 10
+minutes ([What each switch shows](sdn#responses)); and, one row per
 network, the switches NetBox marks for OpenFlow that a controller no longer lists, or that
 Mercury configured and no controller has listed, once each has been away longer than a switch
 takes to come back and outside a planned restart). Each network's own Prometheus has its own row comparing what it scrapes with its

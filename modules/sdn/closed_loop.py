@@ -89,7 +89,8 @@ clock and never sleeps. The interval is from `MIN_INTERVAL` to `MAX_INTERVAL` se
 
 **Fleet scale.** A job calls this, never a request handler (CLAUDE.md, "Enterprise scale").
 For a connection with N switches it makes 1 + 3N controller calls: the switch list, then per
-switch one flow read and two port reads. The reads across switches (and connections) run at
+switch one flow read and two port reads, each asked once more where it answered none (C2312).
+The reads across switches (and connections) run at
 once (`fanout.read_each`), and the wait is one, for the whole network, between the two rounds.
 
 **Link status** (*links* True; the analyst's collection, Lab 9 B1, `modules/sdn/analyst.py`;
@@ -246,14 +247,20 @@ def _driver(network: str, name: str) -> dict:
 
 def collect_threat_data(network: str, interval: float = DEFAULT_INTERVAL, *,
                         sleep=time.sleep, clock=time.monotonic, now=time.time,
-                        driver=None, links: bool = False) -> dict:
+                        driver=None, links: bool = False, timer=time.monotonic) -> dict:
     """Every controller connection of *network*: its switches' flows, port rates over two
     samples *interval* seconds apart, active flows, drop flows and coverage; each failure said
     where it happened. *sleep*, *clock* and *now* (the wall clock the answer is stamped with)
     are injectable; *driver* is ``driver(network, name) -> driver_for's answer`` (a test's
     fakes). *links* adds link status (each switch's port descriptions and each connection's
-    discovered links). See the module's docstring for the shape and the call count."""
+    discovered links). See the module's docstring for the shape and the call count.
+
+    ``took`` is where its time went on *timer* (C2254): the whole read's seconds and its slowest
+    answer, named. A switch that answered none is asked once more in the same read
+    (``asked_again``, C2312): under load its reply misses Ryu's 1 s wait, and the next pass is
+    seconds away."""
     from modules import fanout
+    from modules.sdn.drivers.base import dpid_hex
 
     calls = {"n": 0}
     out = {"network": network, "collected_at": _iso(now()), "interval_s": interval,
@@ -281,6 +288,20 @@ def collect_threat_data(network: str, interval: float = DEFAULT_INTERVAL, *,
             calls["n"] += 1
         return fn(*args)
 
+    started, answers, again = timer(), [], []
+
+    def asked(what, holds, fn, dpid):
+        """One switch's *what*, its rows under *holds*, asked once more when it answered none."""
+        began = timer()
+        got = counted(fn, dpid)
+        if got.get("ok") and not got.get(holds):
+            with counter:
+                again.append({"what": what, "dpid_hex": dpid_hex(dpid)})
+            got = counted(fn, dpid)
+        with counter:
+            answers.append((timer() - began, what, dpid_hex(dpid)))
+        return got
+
     # 1. Each connection's driver and switch list, at once.
     def open_one(conn):
         got = make(network, conn["name"])
@@ -307,8 +328,8 @@ def collect_threat_data(network: str, interval: float = DEFAULT_INTERVAL, *,
     # 2. The first round: each switch's flows and its first port read, at once.
     def first(pair):
         _entry, drv, dpid = pair
-        flows = counted(drv.flows, dpid)
-        ports = counted(drv.port_stats, dpid)
+        flows = asked("flow table", "flows", drv.flows, dpid)
+        ports = asked("port counters", "ports", drv.port_stats, dpid)
         at = clock()
         if links:
             return flows, ports, at, counted(drv.port_desc, dpid)
@@ -324,7 +345,7 @@ def collect_threat_data(network: str, interval: float = DEFAULT_INTERVAL, *,
 
     def second(pair):
         _entry, drv, dpid = pair
-        ports = counted(drv.port_stats, dpid)
+        ports = asked("port counters", "ports", drv.port_stats, dpid)
         return ports, clock()
 
     round_two = _each(fanout, second, pairs, "sdn-sample-2",
@@ -348,9 +369,34 @@ def collect_threat_data(network: str, interval: float = DEFAULT_INTERVAL, *,
     out.update(controllers=controllers, summary=_summary(controllers), calls=calls["n"],
                state="ok" if states == {"ok"} else
                "unreadable" if states == {"unreadable"} else "partial")
+    slow = max(answers, default=None)
+    out.update(asked_again=again, took={
+        "s": round(timer() - started, 2),
+        "slowest": slow and {"s": round(slow[0], 2), "what": slow[1], "dpid_hex": slow[2]}})
     if out["state"] != "ok":
         out["error"] = "; ".join(f"{c['connection']}: {c['error']}" for c in controllers
                                  if c["state"] != "ok")
+    return out
+
+
+#: An answer slower than this is named on the loop's read line: Ryu's own wait for a switch's
+#: reply (`EMPTY_ANSWER`), so a quick controller adds no words to every pass.
+SLOW_ANSWER_S = 1.0
+
+
+def took_words(collected: dict) -> str:
+    """Where a slow read's time went, for the loop's log (C2254): its seconds and its slowest
+    answer; "" when every answer came within `SLOW_ANSWER_S`. And each read asked again because
+    it answered none (C2312)."""
+    took, out = collected.get("took") or {}, ""
+    slow = took.get("slowest") or {}
+    if slow.get("s", 0) > SLOW_ANSWER_S:
+        out = (f"; took {took['s']:.1f} s, the controller's slowest answer {slow['s']:.1f} s (the "
+               f"{slow['what']} of switch {slow['dpid_hex']})")
+    again = collected.get("asked_again") or []
+    if again:
+        out += "; asked again, having answered none: " + ", ".join(
+            f"the {a['what']} of switch {a['dpid_hex']}" for a in again)
     return out
 
 
@@ -1821,8 +1867,9 @@ def source_choice(detection: dict) -> dict:
     if len(flows) > 1:
         return {"how": "flows", "state": "several", "port": d.get("port"),
                 "hosts": [{"address": s, "mac": ""} for s in flows],
-                "words": (f"not named: the flows entering port {d.get('port')} name "
-                          f"{len(flows)} sources ({', '.join(flows)})")}
+                "words": ("not named: the flows "
+                          + (f"entering port {d.get('port')}" if d.get("port") is not None
+                             else "it rests on") + f" name {len(flows)} sources ({', '.join(flows)})")}
     if found:
         return {"how": found.get("how") or "topology", "state": found.get("state") or "",
                 "port": found.get("port"), "hosts": list(found.get("hosts") or []),
@@ -2128,8 +2175,10 @@ def confirm_source_refusal(ask: dict, detection: dict) -> str:
         match = (change.get("flow") or {}).get("match") or {}
         src = match.get("ipv4_src") or match.get("ipv6_src")
         if src and _canon(src) not in {_canon(a) for a in allowed}:
-            return (f"the confirm's source {src} is not one of the hosts on port "
-                    f"{choice['port']} ({', '.join(allowed)}): nothing was sent; preview again")
+            where = (f"the hosts on port {choice['port']}" if choice["port"] is not None
+                     else "the sources its detection names")
+            return (f"the confirm's source {src} is not one of {where} "
+                    f"({', '.join(allowed)}): nothing was sent; preview again")
     return ""
 
 
@@ -2482,6 +2531,14 @@ def build_response(network: str, detection: dict, action_id: str = None, params:
             # for the same rule the preview did (`answered_rule`); kept only where the rule
             # answered is not the detection's own, so every other ask is as it was.
             out["ask"]["detection"]["basis"] = detection.get("basis")
+        if detection.get("basis") == "target" and out["params"].get("source"):
+            # C4589: a scan shared among sources, answered for the one a person chose: kept as
+            # the response's source, so it holds off that source and never the rest
+            # (`loop.covering`), and as chosen, so AUTO never confirms it
+            # (`auto_source_refusal`).
+            out["ask"]["detection"].update(basis="target", source=out["params"]["source"])
+            out["params"].setdefault("source_from", "chosen among the sources that tried its "
+                                                    "ports")
         if out["params"].get("source_from"):
             # C2002: how the source acted on was found or chosen, kept with the response.
             out["ask"]["detection"]["source_from"] = out["params"]["source_from"]

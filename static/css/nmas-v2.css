@@ -3859,7 +3859,7 @@ summary.lq-chip::-webkit-details-marker { display: none; }
    and Mode"): incidents, link failures, the mode, the loop, the rules and what each switch can
    do, a rule above each and no box; a response's preview keeps its own card. */
 #sdn > .card.sdn-incs, #sdn > .card.sdn-links, #sdn > .card.sdn-mode, #sdn > .card.sdn-declared,
-#sdn > .card.sdn-loop,
+#sdn > .card.sdn-loop, #sdn > .card.sdn-collection,
 #sdn > .card.sdn-rules, #sdn > .card.sdn-caps { background: none; border: 0;
   border-top: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
 /* SDN › Switches likewise (Stage 5 step 6): the switches, grouped, and the OpenFlow templates,

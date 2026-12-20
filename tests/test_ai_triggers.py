@@ -9,7 +9,9 @@ safety"; `modules/ai/triggers.py`), on test_ai_gateway's world (hosted AI allowe
   person trigger outside a request is refused (a script or a job never spends under a
   person's name); inside one the trigger's person must be the request's verified actor; the
   row records the trigger and how the person was established.
-- **An evaluation** names its run, its actor `evaluation:<run>` (rule 9: counted under it).
+- **An evaluation** names its run, its actor `evaluation:<run>` (rule 9: counted under it), and
+  the case it asks (C1784), kept on the call's row; every evaluation script's call in a loop
+  over cases names its own.
 - **A background call** names a known feature, its own task, a job, a network by folder name,
   and the finding deterministic code made, of a kind its feature declares (rule 5); its actor
   is `job:<job>`.
@@ -131,6 +133,39 @@ def test_an_evaluation_without_a_run_is_refused(world, actor):
     got = _ask(world, actor=actor, trigger=triggers.evaluation(actor))
     assert got.get("error") == "trigger" and world.sent == []
     assert "an evaluation trigger names its run" in got.get("detail", "")
+
+
+@pytest.mark.parametrize("case,kept", [(7, "7"), ("dhcp-disjoint-ipv6", "dhcp-disjoint-ipv6"),
+                                       (0, "0")], ids=["number", "key", "zero"])
+def test_an_evaluation_s_call_names_its_case_on_the_record(world, case, kept):
+    """C1784: a call is traced to the case it asked from its own row, never from an output
+    file only some runs keep."""
+    got = _ask(world, actor="evaluation:r1", trigger=triggers.evaluation("evaluation:r1", case))
+    assert got["ok"] is True
+    assert _row()["trigger"] == {"kind": "evaluation", "run": "r1", "case": kept}
+    assert triggers.evaluation_case_of(_row()) == kept
+
+
+@pytest.mark.parametrize("case", ["has space", "a/path", "x" * 81, ["1"], 7],
+                         ids=["a sentence", "a path", "too long", "a list", "a number"])
+def test_a_case_that_is_not_an_id_is_refused_before_anything_is_sent(world, case):
+    trig = dict(triggers.evaluation("evaluation:r1"), case=case)
+    got = _ask(world, actor="evaluation:r1", trigger=trig)
+    assert got.get("error") == "trigger" and world.sent == []
+    assert "names its case by an id" in got.get("detail", "") and repr(case) in got["detail"]
+
+
+def test_one_run_s_trigger_serves_each_case_and_is_left_as_it_was():
+    run = triggers.evaluation("evaluation:r1")
+    assert [triggers.for_case(run, c)["case"] for c in (1, 2)] == ["1", "2"]
+    assert run == {"kind": "evaluation", "run": "r1"}
+    assert triggers.for_case(run, None) == triggers.for_case(run, "") == run
+
+
+def test_only_an_evaluation_s_row_has_a_case():
+    assert triggers.evaluation_case_of({"trigger": {"kind": "person", "case": "3"}}) == ""
+    assert triggers.evaluation_case_of({"actor": "evaluation:r6"}) == ""      # before triggers
+    assert triggers.evaluation_case_of({"trigger": "not a dict"}) == ""
 
 
 # ── a background job, on a finding ────────────────────────────────────────────────────────────
@@ -318,3 +353,62 @@ def test_a_recorded_call_s_evaluation_run_is_read_one_way(row, run):
     """The one test of whether a recorded call is an evaluation run's (C1784, C2295): its
     trigger's run, else its actor's `evaluation:<run>`; "" for a person's or a job's."""
     assert triggers.evaluation_run_of(row) == run
+
+
+#: The evaluation triggers made without a case, by file and function: each why none is named.
+NO_CASE = {
+    ("modules/sdn/b4_eval.py", "main"): "the run's; `run` names each case from it",
+    ("scripts/nmas-assistant-cases", "score_cases"): "a batch: custom_id names the case",
+    ("scripts/nmas-assistant-cases", "press_cases"): "the run's; the loop names each case",
+    ("scripts/nmas-fixit-cases", "record"): "the run's; the loop names each case",
+    ("scripts/nmas-sdn-cases", "record_batch"): "a batch: custom_id names the case",
+    ("scripts/nmas-sdn-classify-normal", "classify_normal"): "one collection, no cases",
+    ("scripts/nmas-sdn-classify-normal", "score_cases"): "a batch: custom_id names the case",
+}
+
+
+def without_a_case(sources: dict) -> dict:
+    """{(file, function): how many} of `triggers.evaluation(...)` calls naming no case."""
+    out = {}
+    for path, text in sources.items():
+        for fn in ast.parse(text).body:
+            if not isinstance(fn, ast.FunctionDef):
+                continue
+            for n in ast.walk(fn):
+                if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                        and n.func.attr == "evaluation" and isinstance(n.func.value, ast.Name)
+                        and n.func.value.id == "triggers"
+                        and len(n.args) + len(n.keywords) < 2):
+                    out[(path, fn.name)] = out.get((path, fn.name), 0) + 1
+    return out
+
+
+def _evaluation_sources() -> dict:
+    out = {"modules/sdn/b4_eval.py": None}
+    for name in os.listdir(os.path.join(ROOT, "scripts")):
+        out["scripts/" + name] = None
+    for path in list(out):
+        full = os.path.join(ROOT, path)
+        text = ""
+        if os.path.isfile(full):
+            with open(full, encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        if "triggers.evaluation(" in text:
+            out[path] = text
+        else:
+            out.pop(path)
+    return out
+
+
+def test_every_evaluation_script_names_the_case_it_asks():
+    sources = _evaluation_sources()
+    assert len(sources) >= 9, sorted(sources)
+    assert set(without_a_case(sources)) == set(NO_CASE)
+
+
+def test_the_case_scan_finds_a_planted_call_without_one():
+    planted = {"p.py": ("def a(cases):\n    for c in cases:\n"
+                        "        ask(trigger=triggers.evaluation(actor))\n"
+                        "def b(cases):\n    for c in cases:\n"
+                        "        ask(trigger=triggers.evaluation(actor, c['n']))\n")}
+    assert without_a_case(planted) == {("p.py", "a"): 1}

@@ -360,6 +360,51 @@ def test_a_chosen_host_is_the_one_dropped_and_its_choice_is_hashed(extra, chosen
     assert other["ok"] and other["plan"]["hash"] != got["plan"]["hash"]
 
 
+def shared_scan():
+    """A scan of one host shared among sources (C4589; `detect._shared`'s shape): its flows
+    name each, and it names no port and no one source."""
+    d = several_on(extra=H5)
+    d = {k: v for k, v in d.items() if k != "source_from"}
+    return dict(d, rule="scan", basis="target", port=None, key="scan-shared",
+                sources=["192.0.2.5", "192.0.2.6", "2001:db8:8::5"], targets=["192.0.2.1"])
+
+
+@pytest.mark.usefixtures("lab")
+@pytest.mark.parametrize("chosen,kept", [("192.0.2.5", "192.0.2.5"),
+                                         ("2001:DB8:8:0::5", "2001:db8:8::5")],
+                         ids=["ipv4", "ipv6"])
+def test_a_shared_scan_s_response_is_for_the_source_chosen_and_never_auto_s(chosen, kept):
+    """C4589: the response keeps the chosen source as its own, so it holds off that one and
+    the others still show; AUTO never confirms it."""
+    from modules.sdn import loop as LP
+
+    d = shared_scan()
+    got = CL.respond_to_threat("Default", d, "drop_source", {"source": chosen})
+    assert got["ok"], got["error"]
+    asked = got["ask"]["detection"]
+    assert (asked["source"], asked["basis"]) == (kept, "target")
+    assert asked["source_from"] == "chosen among the sources that tried its ports"
+    assert "chosen among the sources" in CL.auto_source_refusal(got["ask"], d, "drop_source")
+    hold = {"rule": "scan", "connection": d["connection"], "dpid": d["dpid"], "key": "x",
+            "detection_key": d["key"], "sources": [kept], "state": "active", "until": 9.0}
+    lost = dict(asked, connection=d["connection"], dpid=d["dpid"])
+    assert LP.covering(lost, [hold])[0] is hold
+    assert LP.covering(lost, [dict(hold, sources=["192.0.2.6"])]) == (None, [])
+
+
+@pytest.mark.usefixtures("lab")
+def test_a_shared_scan_needs_a_choice_among_the_sources_it_names():
+    d = shared_scan()
+    got = CL.respond_to_threat("Default", d, "drop_source", {})
+    assert not got["ok"] and "choose one of 192.0.2.5, 192.0.2.6, 2001:db8:8::5" in got["error"]
+    other = CL.respond_to_threat("Default", d, "drop_source", {"source": "192.0.2.9"})
+    assert not other["ok"] and "192.0.2.9 is not one the evidence saw" in other["error"]
+    ask = {"changes": [{"flow": {"match": {"ipv4_src": "192.0.2.9"}}}]}
+    assert CL.confirm_source_refusal(ask, d) == (
+        "the confirm's source 192.0.2.9 is not one of the sources its detection names "
+        "(192.0.2.5, 192.0.2.6, 2001:db8:8::5): nothing was sent; preview again")
+
+
 @pytest.mark.usefixtures("lab")
 @pytest.mark.parametrize("extra,chosen,listed", [
     (H5, "192.0.2.9", "192.0.2.2, 192.0.2.5"),

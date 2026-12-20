@@ -11,6 +11,10 @@ learned join them from the SDN reader's stored topology (`controller_hosts`, PHA
 S14), located on their switch's port. Each network's value keeps every
 endpoint's last location and when it was seen, carried from the previous read (`locate`'s
 *previous*), since a switch forgets an idle host's MAC within minutes.
+
+**A device whose VLAN database nothing answers** (C3590) is asked once in the same session
+(`vlan_capability.ask`), so a switch of a type Mercury's platform table does not name is measured
+with no one running the check; `vlan_check_at` on its entry says when it was last looked at.
 """
 
 import logging
@@ -55,9 +59,33 @@ def _iso(ts: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts))
 
 
-def read_device(row: dict, dialect: str, connect=None) -> dict:
+def vlan_check(network: str, row: dict, dialect: str, before: dict, now: float):
+    """What to ask *row*'s device about its VLAN database in this read's session (C3590):
+    ``(ask, looked_at)``, *ask* a ``fn(conn)`` when nothing answers it (None otherwise) and
+    *looked_at* when it was last looked at, from *before*, its entry in the last read. Looked at
+    again only after `vlan_capability.ASK_AGAIN_SECONDS`, so a fleet's stored runs are not read
+    at every pass. Never raises: a check that cannot be judged asks nothing, logged."""
+    from modules import endpoints as E
+    from modules.nsot import vlan_capability as V
+
+    host, last = row.get("hostname", ""), (before or {}).get("vlan_check_at") or ""
+    if last and now - E._epoch(last) < V.ASK_AGAIN_SECONDS:
+        return None, last
+    try:
+        if V.unknown_device(network, host, dialect):
+            return (lambda conn: V.ask(network, host, conn)), ""
+    except Exception as exc:                            # noqa: BLE001 (no check this pass)
+        log.warning("endpoints: whether %s's VLAN database is known could not be read (%s)",
+                    host, type(exc).__name__)
+        return None, last
+    return None, _iso(now)
+
+
+def read_device(row: dict, dialect: str, connect=None, vlans=None) -> dict:
     """``{read: rows, "error": "", "not_supported": [read]}`` for one device: one read-only
-    session, its dialect's pack commands, each parsed by the pack's pattern. Never raises."""
+    session, its dialect's pack commands, each parsed by the pack's pattern. *vlans*, when
+    given, is asked last in the same session (`vlan_check`), its answer under ``vlan_check``;
+    one that raises is logged and loses nothing read before it. Never raises."""
     from modules import endpoints as E
     from modules import readonly_commands as rc
     from modules.connection import connection_params
@@ -100,6 +128,12 @@ def read_device(row: dict, dialect: str, connect=None) -> dict:
             conn.enable()
             for read, command in plan:
                 out[read] = E.parse(dialect, read, conn.send_command(command))
+            if vlans is not None:
+                try:
+                    out["vlan_check"] = vlans(conn)
+                except Exception as exc:              # noqa: BLE001 (asked at the next read)
+                    log.warning("endpoints: %s's VLAN database check was not answered (%s)",
+                                row.get("hostname", ""), type(exc).__name__)
         finally:
             conn.disconnect()
     except Exception as exc:                          # noqa: BLE001
@@ -189,7 +223,16 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
             for n, got in last.items()
             if got.get("state") == "read" and not due(got.get("read_at", ""), minutes[n], start)}
     items = [it for it in everyone if it[0] not in kept]
-    got = read_each(lambda it: (read_fn or read_device)(it[1], it[2]), items, name=NAME)
+    checks = {} if read_fn else {
+        (it[0], it[1].get("hostname")): vlan_check(
+            it[0], it[1], it[2], (last[it[0]].get("devices") or {}).get(it[1].get("hostname")),
+            start) for it in items}
+
+    def one(it):
+        if read_fn:
+            return read_fn(it[1], it[2])
+        return read_device(it[1], it[2], vlans=checks[(it[0], it[1].get("hostname"))][0])
+    got = read_each(one, items, name=NAME)
     now = clock()
     per = {}
     for (network, row, _dialect), res in zip(items, got):
@@ -217,7 +260,11 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
                             controller_said=mine["said"], devices={
             h: {"error": r.get("error", ""), "not_supported": r.get("not_supported", []),
                 "read": {k: len(r.get(k) or []) for k in E.READS if k in r},
-                "read_at": _iso(now)} for h, r in sorted(reads.items())})
+                "read_at": _iso(now),
+                # When its VLAN database was last looked at or asked about (C3590).
+                "vlan_check_at": (_iso(now) if "vlan_check" in r
+                                  else checks.get((network, h), (None, ""))[1])}
+            for h, r in sorted(reads.items())})
     for network, value in kept.items():
         out[listref.network_id(network)] = value
     return {"lists": out, "devices": len(items),

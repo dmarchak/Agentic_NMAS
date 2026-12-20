@@ -535,3 +535,143 @@ class TestEveryPathReadsIt:
         got = intent_patch.preview("Lab", "s1", {"hostname": "s1", "operations": [
             {"op": "set_description", "interface": "Gi0/1", "description": "uplink"}]})
         assert got["ok"], got
+
+
+# ── the check Mercury runs itself (C3590) ────────────────────────────────────
+
+class TestMercuryAsksItself:
+    """The endpoint reader asks the check in the session it reads the device's MAC table in,
+    once a day at most, on a device nothing else answers for; the kept run is what `measured`
+    reads, so no person runs it."""
+
+    NOW = 1_800_000_000
+
+    @pytest.fixture
+    def world(self, net, monkeypatch):
+        from modules.nsot import reads
+        monkeypatch.setattr("modules.device.open_stored", lambda row: ("pw", ""))
+        monkeypatch.setattr("modules.nsot.credential_rotation.enable_secret", lambda row: "")
+        monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [
+            dict(d, ip="192.0.2.21", device_type="cisco_ios") for d in net])
+        monkeypatch.setattr(reads, "_announce", lambda: None)
+        monkeypatch.setattr("modules.nsot.listref.network_id", lambda name: str(name).lower())
+        sent = []
+
+        def asked(conn, command, **kw):
+            sent.append((conn, command))
+            if isinstance(conn.vlan, Exception):
+                raise conn.vlan
+            return conn.vlan
+        monkeypatch.setattr("modules.commands.run_device_command", asked)
+        return sent
+
+    class Conn:
+        def __init__(self, vlan):
+            self.vlan, self.closed, self.sent = vlan, False, []
+
+        def enable(self):
+            pass
+
+        def send_command(self, command):
+            self.sent.append(command)
+            return ""
+
+        def disconnect(self):
+            self.closed = True
+
+    def _read(self, conn, at=NOW, before=None, host="core-switch-1", dialect="cisco_ios"):
+        """One pass of the reader over *host*, its session *conn*, its last value *before*."""
+        from unittest import mock
+
+        from modules.readers import endpoints as R
+        row = {"hostname": host, "device_type": "cisco_ios", "ip": "192.0.2.21"}
+        last = {"state": "read", "why": "", "read_at": "", "endpoints": [],
+                "devices": {host: before} if before else {}}
+        real = R.read_device
+        with mock.patch.object(R, "read_device", lambda row, d, **kw: real(
+                row, d, connect=lambda **p: conn, **kw)):
+            got = R.read(population_fn=lambda: [("Lab", row, dialect)], clock=lambda: at,
+                         stored_fn=lambda n: last, leases_fn=lambda n: {"leases": [], "said": []},
+                         ports_fn=lambda n, hosts: {}, networks_fn=lambda: [],
+                         interval_fn=lambda n: 15)
+        (value,) = got["lists"].values()
+        return value["devices"][host]
+
+    def test_a_switch_no_table_names_is_measured_in_the_reader_s_session(self, net, world):
+        from modules.nsot import reads, vlan_capability
+        net.append(PLAIN_SWITCH)
+        assert vlan_capability.of("Lab", "core-switch-1")["source"] == "unknown"
+        conn = self.Conn(SWITCH_ANSWERS[0])
+        entry = self._read(conn)
+        assert world == [(conn, "show vlan id 1")] and conn.sent[0].startswith("show mac")
+        assert entry["error"] == "" and entry["vlan_check_at"] == "2027-01-15T08:00:00Z"
+        got = vlan_capability.of("Lab", "core-switch-1")
+        assert (got["has"], got["source"]) == (True, "measured")
+        (run,) = reads.runs("Lab")["runs"]
+        assert run["actor"] == "Mercury's VLAN database check" and run["by"] == "operation"
+        assert reads.actor_words(run) == (
+            "an operation's own reads, for Mercury's VLAN database check")
+
+    def test_one_that_refuses_the_command_has_none(self, net, world):
+        from modules.nsot import vlan_capability
+        net.append(PLAIN_SWITCH)
+        self._read(self.Conn(REFUSALS[1]))
+        assert vlan_capability.of("Lab", "core-switch-1")["has"] is False
+
+    def test_a_device_declared_or_measured_is_not_asked(self, net, world):
+        net.append(ROUTER_NAMED_LIKE_A_SWITCH)
+        entry = self._read(self.Conn("never asked"), host="access-switch-1",
+                           dialect="cisco_iosxe")
+        assert world == [] and entry["vlan_check_at"] == "2027-01-15T08:00:00Z"
+        net.append(PLAIN_SWITCH)
+        measure("Lab", "core-switch-1", SWITCH_ANSWERS[0])
+        world.clear()
+        self._read(self.Conn("never asked"))
+        assert world == []
+
+    def test_a_dialect_the_table_does_not_key_is_never_asked(self, net, world):
+        """The check is IOS's own command: no other platform is sent it."""
+        from modules.nsot import vlan_capability
+        net.append(PLAIN_SWITCH)
+        assert vlan_capability.unknown_device("Lab", "core-switch-1", "arista_eos") is False
+        assert vlan_capability.unknown_device("Lab", "core-switch-1", "cisco_ios") is True
+
+    def test_an_answer_that_says_nothing_is_asked_again_after_a_day(self, net, world):
+        net.append(PLAIN_SWITCH)
+        entry = self._read(self.Conn(ROUTER_ANSWER))
+        assert len(world) == 1
+        kept = self._read(self.Conn(ROUTER_ANSWER), at=self.NOW + 86399, before=entry)
+        assert len(world) == 1 and kept["vlan_check_at"] == entry["vlan_check_at"]
+        again = self._read(self.Conn(ROUTER_ANSWER), at=self.NOW + 86400, before=kept)
+        assert len(world) == 2 and again["vlan_check_at"] == "2027-01-16T08:00:00Z"
+
+    def test_a_check_that_fails_loses_nothing_read_and_waits_its_day(self, net, world):
+        net.append(PLAIN_SWITCH)
+        conn = self.Conn(OSError("the session ended"))
+        entry = self._read(conn)
+        assert entry["error"] == "" and conn.closed
+        assert entry["vlan_check_at"] == "2027-01-15T08:00:00Z"
+        assert entry["read"]["mac_table"] == 0, "the MAC table's own read stands"
+
+    def test_a_check_that_raises_is_logged_and_the_read_stands(self, net, world, monkeypatch,
+                                                                caplog):
+        from modules.nsot import vlan_capability
+
+        def broken(*a):
+            raise RuntimeError("planted")
+        net.append(PLAIN_SWITCH)
+        monkeypatch.setattr(vlan_capability, "ask", broken)
+        entry = self._read(self.Conn(""))
+        assert entry["error"] == "" and entry["vlan_check_at"] == ""
+        assert "VLAN database check was not answered (RuntimeError)" in caplog.text
+
+    def test_what_cannot_be_judged_asks_nothing(self, net, world, monkeypatch, caplog):
+        from modules.nsot import vlan_capability
+
+        def broken(*a):
+            raise ValueError("planted")
+        net.append(PLAIN_SWITCH)
+        monkeypatch.setattr(vlan_capability, "unknown_device", broken)
+        entry = self._read(self.Conn(""), before={"vlan_check_at": "2027-01-01T00:00:00Z"})
+        assert world == [] and entry["vlan_check_at"] == "2027-01-01T00:00:00Z"
+        assert "could not be read (ValueError)" in caplog.text

@@ -926,7 +926,8 @@ def covering(d: dict, judged: list, *, across: bool = False) -> tuple:
     """The response holding detection *d* off among `holds`' *judged*, and the others that
     would have held it but are not in force: ``(active hold or None, [the others])``. A hold
     covers *d* when it is for the same rule on the same connection and switch, and its
-    detection was *d*'s own (the same key) or every source *d* names is one it holds off.
+    detection was *d*'s own (the same key; never a scan shared among sources, C4589) or every
+    source *d* names is one it holds off.
     With *across* (the loop's own judgement, C1999), a hold applied at its incident's known
     ingress switch (``ingress``) covers *d* on any switch of the same connection when every
     source *d* names is one it holds off: the source enters by that switch's port, so it is
@@ -940,10 +941,14 @@ def covering(d: dict, judged: list, *, across: bool = False) -> tuple:
         return None, []
     named = {canon_source(s) for s in closed_loop._sources(d)}
     by_source = bool(named) and "" not in named
+    # A scan shared among sources is keyed by its target (C4589), so a response to one of them
+    # is its detection's own and holds off that source alone: the rest still probe.
+    shared = d.get("basis") == "target"
     match = [h for h in judged
              if h["rule"] == d.get("rule") and h["connection"] == d.get("connection")
              and ((h["dpid"] == dpid
-                   and ((h["detection_key"] and h["detection_key"] == d.get("key"))
+                   and ((h["detection_key"] and h["detection_key"] == d.get("key")
+                         and not shared)
                         or (by_source and named <= set(h["sources"]))))
                   or (across and h.get("ingress") and by_source
                       and named <= set(h["sources"])))]
@@ -1801,7 +1806,8 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
         read_s = clock() - reading
         s = collected.get("summary") or {}
         line("read", f"read {s.get('switches', 0)} switch(es): {s.get('flows', 0)} flows, port "
-                     f"rates over {interval:g} s ({collected.get('state')})")
+                     f"rates over {interval:g} s ({collected.get('state')})"
+                     + closed_loop.took_words(collected), took_s=round(read_s, 2))
         # The incidents awaiting a person, read once before the rules judge: a scan's replies
         # are decided over this pass's candidates and the floods already waiting (C4195).
         rows_waiting = awaiting(network)["rows"]

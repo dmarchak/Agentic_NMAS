@@ -15,6 +15,8 @@ alert in Mercury's alert stream with an evidence pack, so Explain works on it un
   **A sweep** (C4588) is the same rule on hosts: as many hosts as the threshold's ports tried on
   one TCP port by one source within the window, each with fewer packets than a session
   (`_sweep`). UDP is not judged so: a resolver asks many servers with one packet each.
+  **A shared scan** (C4589) is as many distinct TCP ports tried on one host by several sources
+  between them, none a scan alone (`_shared`): it names them all and no one of them.
   Sightings are kept between collections and dropped
   past the window, so a scan spread over several collections is counted whole, and a scan
   that stopped resolves when its sightings age out. **Confidence high.** Where the flows are
@@ -591,6 +593,63 @@ def _sweep(entry: dict, collected: dict, held: tuple, need: int, window: int):
         evidence=sorted({v["id"] for v in found if v["id"]}), basis="hosts", sightings=found)
 
 
+#: The sources a detection's words name one by one; the rest are counted there, and each is on
+#: the detection (``sources``).
+SOURCES_SAID = 5
+
+
+def _shared(seen: dict, by_ports: dict, alone: set, collected: dict, need: int,
+            window: int) -> list:
+    """The scans of one host shared among several sources, each under the threshold by itself
+    (C4589): at least *need* distinct TCP ports probed on it (`_probed`) over every source on
+    the switch but those already a scan by themselves (*alone*, keys of *seen*). It names its
+    sources and no one of them, so a person chooses whose traffic a response acts on."""
+    from modules.sdn.benign import SESSION_PACKETS
+
+    tried = {}
+    for key, entry in seen.items():
+        at = (entry["connection"], entry["dpid_hex"])
+        if key in alone or at not in by_ports:
+            continue
+        for port, hosts in (entry.get("hosts") or {}).items():
+            for dst, v in hosts.items():
+                tried.setdefault(at + (dst,), []).append(
+                    dict(v, port=port, dst=dst, src=entry["source"]))
+    out = []
+    for (conn, dh, dst), found in sorted(tried.items()):
+        ports = sorted({v["port"] for v in found}, key=_port_order)
+        sources = sorted({v["src"] for v in found})
+        # Always two sources or more: one that reached this many ports is a scan *alone*.
+        if len(ports) < need:
+            continue
+        ctl, sw = by_ports[(conn, dh)]
+        now_ids = {f.get("id") for f in sw.get("flows") or []}
+        named = ", ".join(sources[:SOURCES_SAID]) + (
+            f" and {len(sources) - SOURCES_SAID} more" if len(sources) > SOURCES_SAID else "")
+        out.append(_detection(
+            "scan", collected, ctl, sw, subject=("target", dst), scope=flows_scope(conn, dh),
+            source=None, sources=sources, targets=[dst],
+            words=(f"{len(sources)} sources ({named}) tried {len(ports)} distinct TCP ports on "
+                   f"{dst} between them on switch {dh} ({conn}) in the last {window} s, each "
+                   f"with under {SESSION_PACKETS} packets, at or above the threshold of {need} "
+                   "(sdn_scan_ports), and none of them alone: a scan shared among sources"),
+            measurement={"what": "distinct TCP ports probed on one host by every source",
+                         "value": len(ports), "unit": "ports", "window_s": window,
+                         "ports": ports, "sources": len(sources),
+                         "in_this_collection": len({v["port"] for v in found
+                                                    if v["id"] in now_ids})},
+            threshold={"what": "the scan's ports in its window", "value": need,
+                       "unit": "ports", "window_s": window, "setting": "sdn_scan_ports",
+                       "window_setting": "sdn_scan_window_seconds"},
+            confidence="lower",
+            confidence_why=("each port tried is a flow of its own, carrying too few packets for "
+                            "a session; a server that gives each client a port of its own (an "
+                            "FTP server's data connections) looks the same"),
+            evidence=sorted({v["id"] for v in found if v["id"]}), basis="target",
+            sightings=found))
+    return out
+
+
 def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) -> dict:
     """The scan rule over one collection: ``{"detections", "judged", "seen", "notes"}``.
     *values* the thresholds (`thresholds`' ``values``); *seen* the sightings kept from earlier
@@ -689,6 +748,7 @@ def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) ->
                 evidence=[p["id"]] + [f["id"] for f in entering],
                 basis="rate", **named))
     # Prune every sighting past the window, then count each source on the switches judged.
+    alone = set()
     for key in list(seen):
         entry = seen[key]
         entry["ports"] = {k: v for k, v in entry["ports"].items()
@@ -706,7 +766,9 @@ def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) ->
             swept = _sweep(entry, collected, held, need, window)
             if swept:
                 detections.append(swept)
+                alone.add(key)
             continue
+        alone.add(key)
         ctl, sw = held
         ports = entry["ports"]
         now_ids = {f.get("id") for f in sw.get("flows") or []}
@@ -732,6 +794,8 @@ def scan(collected: dict, values: dict, seen: dict = None, topo: dict = None) ->
             basis="ports",
             sightings=[dict(v, port=k) for k, v in sorted(ports.items(),
                                                           key=lambda kv: _port_order(kv[0]))]))
+    # What no source is by itself, they may be between them on one host (C4589).
+    detections += _shared(seen, by_ports, alone, collected, need, window)
     return {"detections": detections, "judged": judged, "seen": seen, "notes": notes}
 
 

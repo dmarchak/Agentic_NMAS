@@ -6411,3 +6411,28 @@ run left M4, M5 and M6 alive, and their tests were written then. Final run 2026-
 | M9 Persist named for a pending device | killed (1 failed) | `test_the_row_after_it_names_verify_and_never_persist` |
 
 **The result: 10 mutants with the canary, all killed.**
+
+## 2026-12-19: an evaluation's call names its case (C1784), by hand
+
+**The change.** `modules/ai/triggers.py` is the check every AI call passes before anything is sent.
+An evaluation's trigger may now carry `case`, the case it asks. It is checked to be an id, of the
+shape a run's is, and kept on the call's row. Nothing more reaches the provider: the trigger is the
+record's, and no line of `gateway.py` changed.
+
+**The run.** Each mutant was applied by exact replacement, one match asserted, in a throwaway
+worktree (scripts/nmas-control), and the file put back after it. The script is in the session's
+scratch: `ctl14.py`. Each was run against tests/test_ai_triggers.py. The first run left M2 alive;
+its test was written then, and the whole set run again. Run 2026-12-19 23:30 UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: a run of any shape taken | killed | `test_an_evaluation_without_a_run_is_refused` |
+| M1 a case of any shape taken | killed | `test_a_case_that_is_not_an_id_is_refused_before_anything_is_sent` |
+| M2 a case that is a number taken | killed | the same, its number case |
+| M3 the case dropped from the record | killed | `test_an_evaluation_s_call_names_its_case_on_the_record` |
+| M4 the caller never names it | killed | the same |
+| M5 case 0 taken as no case | killed | the same, its zero case |
+| M6 the run's one trigger changed in place | killed | `test_one_run_s_trigger_serves_each_case_and_is_left_as_it_was` |
+| M7 a person's row read as having a case | killed | `test_only_an_evaluation_s_row_has_a_case` |
+
+**The result: 8 mutants with the canary, all killed.**

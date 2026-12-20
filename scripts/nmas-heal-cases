@@ -122,7 +122,7 @@ def record(checkout: str, network: str, actor: str, out: str, runs: int, stop_us
         for case in data["cases"]:
             prep = HA.request_of(case["pack"])
             t0 = time.monotonic()
-            got = HA.ask_prepared(prep, trigger=triggers.evaluation(actor))
+            got = HA.ask_prepared(prep, trigger=triggers.evaluation(actor, case["n"]))
             took = time.monotonic() - t0
             spent += float(got.get("cost_usd") or 0)
             if got.get("state") in STOPS:

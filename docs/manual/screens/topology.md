@@ -226,6 +226,14 @@ that would lose the rest, or that Mercury itself would lose every device when th
 only way in. Those devices are marked "cut off" on the map. Nothing is sent to a device;
 **Put it back** clears it.
 
+On a network with an SDN controller, Take out also offers, under **Control**, each controller and
+Mercury's own host. Neither forwards traffic, so no path is lost. Taking out a controller names the
+switches that lose their only controller, marked "no controller" on the map, and those another
+controller still lists. Taking out Mercury's host says that nothing is read, changed or healed
+until it is back, and names the controllers that run on it and go with it. A switch with no
+controller follows its own fail mode, which is not read here: **secure** keeps the flows it holds and asks
+about nothing new, **standalone** forwards as an ordinary switch.
+
 ## Outside peers {#outside}
 
 A device the fleet peers with and does not manage (an ISP's router, a decommissioned device
@@ -273,8 +281,9 @@ read.
 - **The controller and its hosts** are drawn beside the fabric: the controller with a dotted
   control link to each switch it manages, and each host it learned with a dashed link to its
   switch port (up to 64 hosts; above that the legend says how many, and each is in the
-  endpoint layer). They are never part of an island, a weak point or a what-if: they forward
-  nothing.
+  endpoint layer). They forward nothing, so they are never part of an island or of what losing a
+  device cuts off; a controller that is the only one of some switches is a weak point of its own
+  ([Single points of failure](#spof)).
 - **Every controller connection is a node**, its state and switch count under its name
   (`connected, 2 switches`; `couldn't read: <why>; 2 switches as last read`). A controller with
   no switch, as after a Mininet teardown, still draws itself (`connected, 0 switches`), never a
@@ -342,7 +351,8 @@ was not an island at the last read) is told apart: "became an island", with when
 
 A device whose loss splits the network (an articulation point), or a link whose loss does (a
 bridge), each with what it would cut off, among the weak points. Parallel links are never a
-bridge.
+bridge. A **controller** that is the only one some switches have is one too: it names them, and
+says when it runs on Mercury's own host, so that losing that host loses both.
 
 A single point of failure or an only link the design intends (a course topology with one link
 to an area border, say) can be **accepted**: **Accept…** asks why, as Mark as expected… does

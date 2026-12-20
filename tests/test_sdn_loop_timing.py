@@ -204,6 +204,25 @@ def test_each_stage_s_seconds_are_that_stage_s_own(world, counted, monkeypatch):
     assert x["words"].endswith(": 11.5 s from detection to response (read before it 5.0 s)")
 
 
+@pytest.mark.usefixtures("lab8_net")
+def test_a_slow_read_s_line_names_the_answer_it_waited_for(world):
+    """C2254: passes at about 2,000 flows overran their interval in the read, and the log did not
+    say what it waited for."""
+    got = dict(collect(lab8("scan_s1.json"), at=AT), took={"s": 26.8, "slowest": {
+        "s": 21.0, "what": "flow table", "dpid_hex": "0000000000000001"}})
+    clock = Clock(start=1000.0)
+
+    def slow():
+        clock.now += 26.8
+        return got
+    out = LP.run_pass(NET, collect=slow, job=JOB, send=Provider(), driver=NO_DRIVER,
+                      now=lambda: AT, clock=clock)
+    (line,) = [x for x in out["lines"] if x["step"] == "read"]
+    assert line["words"].endswith("(ok); took 26.8 s, the controller's slowest answer 21.0 s "
+                                  "(the flow table of switch 0000000000000001)"), line
+    assert line["took_s"] == 26.8
+
+
 # ── AUTO's apply is its response's ────────────────────────────────────────────────────────────
 
 def test_auto_s_apply_is_its_respond_stage(networks, monkeypatch):  # noqa: F811

@@ -465,6 +465,7 @@ def run(cases: list, arms: dict, *, runs: int, network: str, actor: str, trigger
     is never written. A refusal by Mercury or the gateway before anything is sent
     (``withheld``, ``classified``, ``ai_off``, a cap) stops the run there, with nothing more
     spent, said as ``stopped``."""
+    from modules.ai import triggers
     from modules.sdn import evaluations
 
     out = {"network": network, "actor": actor, "runs": runs, "cases": [], "stopped": ""}
@@ -483,7 +484,8 @@ def run(cases: list, arms: dict, *, runs: int, network: str, actor: str, trigger
         for n in range(1, runs + 1):
             for technique in TECHNIQUES:
                 start = clock()
-                result = arms[technique](network, snap, actor=actor, trigger=trigger, send=send)
+                result = arms[technique](network, snap, actor=actor, send=send,
+                                         trigger=triggers.for_case(trigger, case.get("key")))
                 took = clock() - start
                 calls = ([c for c in result.get("calls") or [] if c] if technique == "tools"
                          else [result.get("call_id")] if result.get("call_id") else [])

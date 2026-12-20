@@ -11,9 +11,11 @@ an actor's spelling:
   request (a script or a job never spends under a person's name), and one whose ``by`` is not
   the request's verified actor; the row records how the person was established
   (`identity.actor_verification`: ``access`` in a verified request).
-- **evaluation** ``{"kind": "evaluation", "run": <run id>}``: an evaluation script's run, its
-  actor ``evaluation:<run id>`` (`cases.evaluation_actor`), counted against the caps under its
-  run (rule 9).
+- **evaluation** ``{"kind": "evaluation", "run": <run id>, "case": <case id>}``: an evaluation
+  script's run, its actor ``evaluation:<run id>`` (`cases.evaluation_actor`), counted against
+  the caps under its run (rule 9). ``case`` is the case this call asked (C1784), so a call is
+  traced to its case from the record alone; a run that asks no cases, and a batch (whose
+  ``custom_id`` names each request's case), leaves it out.
 - **background** ``{"kind": "background", "feature", "job", "network", "finding": {"kind",
   "id"}}``: a job's call for a background feature (`background.FEATURES`), its actor
   ``job:<job id>``. It names the FINDING deterministic code made that caused it (rule 5: a
@@ -67,14 +69,21 @@ def counted_feature(trigger: dict):
     return "", ""
 
 
-def evaluation(actor: str) -> dict:
+def evaluation(actor: str, case="") -> dict:
     """An evaluation run, from its actor ``evaluation:<run id>`` (`cases.evaluation_actor`'s
-    answer); any other actor gives a trigger `check` refuses."""
+    answer); any other actor gives a trigger `check` refuses. *case* is the case's id when the
+    call asks one (`for_case`)."""
     from modules.ai import cases
 
     actor = actor or ""
     run = actor[len(cases.EVALUATION):] if actor.startswith(cases.EVALUATION) else ""
-    return {"kind": EVALUATION, "run": run}
+    return for_case({"kind": EVALUATION, "run": run}, case)
+
+
+def for_case(trigger: dict, case) -> dict:
+    """An evaluation's *trigger* naming *case* (a case's number or key), as a new trigger: one
+    run's trigger serves every case it asks. None or "" names no case."""
+    return dict(trigger) if case is None or case == "" else dict(trigger, case=str(case))
 
 
 def background(feature: str, job: str, network: str, finding_kind: str,
@@ -116,6 +125,13 @@ def evaluation_run_of(row: dict) -> str:
     return (str(trig.get("run") or "")
             or (actor[len(cases.EVALUATION):] if actor.startswith(cases.EVALUATION) else "")
             or "?")
+
+
+def evaluation_case_of(row: dict) -> str:
+    """The case a recorded evaluation call asked: its trigger's, or "" (no case, or a call
+    recorded before the case was kept)."""
+    trig = row.get("trigger") if isinstance(row.get("trigger"), dict) else {}
+    return str(trig.get("case") or "") if trig.get("kind") == EVALUATION else ""
 
 
 def _refused(why: str) -> dict:
@@ -167,7 +183,14 @@ def _evaluation(trigger: dict) -> dict:
     if not isinstance(run, str) or not cases._RUN.match(cases.EVALUATION + run):
         return _refused(f"an evaluation trigger names its run (letters, digits and . _ : -, at "
                         f"most 80); {run!r} is not one")
-    return {"ok": True, "why": "", "trigger": {"kind": EVALUATION, "run": run}}
+    taken = {"kind": EVALUATION, "run": run}
+    if "case" in trigger:
+        case = trigger["case"]
+        if not isinstance(case, str) or not _ID.match(case):
+            return _refused(f"an evaluation trigger names its case by an id (letters, digits "
+                            f"and . _ : -, at most 80); {case!r} is not one")
+        taken["case"] = case
+    return {"ok": True, "why": "", "trigger": taken}
 
 
 def _background(trigger: dict, task: str) -> dict:

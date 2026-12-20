@@ -166,11 +166,12 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
         now = frozen(case) or time.time()
         if logs:
             got = nl_query.logs(list_name, case["question"], actor=actor,
-                                trigger=triggers.evaluation(actor), prompt=asked, now=now)
+                                trigger=triggers.evaluation(actor, case["n"]),
+                                prompt=asked, now=now)
         else:
             got = nl_query.metrics(list_name, case["question"], actor=actor,
-                                   trigger=triggers.evaluation(actor), thinking=thinking,
-                                   prompt=asked, now=now)
+                                   trigger=triggers.evaluation(actor, case["n"]),
+                                   thinking=thinking, prompt=asked, now=now)
         spent += float(got.get("cost_usd") or 0)
         if got.get("error") in STOPS:
             print(f"nmas-nl-cases: case {case['n']} refused by Mercury ({got['error']}: "

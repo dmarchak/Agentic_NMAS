@@ -137,6 +137,32 @@ def log_download():
                              "Cache-Control": "no-store"})
 
 
+@bp.route("/collection/download", methods=["GET"])
+def collection_download():
+    """Download JSON (C1995): every switch's flows, what they can show and its port rates, as
+    the last read kept them. A read of Mercury's store, never a controller call; a network with
+    no read kept is a 404 saying so."""
+    import json
+
+    from flask import Response
+
+    from modules import sdn_ops_page
+
+    network = _list_name()
+    got = sdn_ops_page.collection_json(network)
+    if got["state"] != "ok":
+        return Response("Nothing to download: " + (
+            f"{network}'s last read could not be read ({got['error']})" if got["error"]
+            else f"{network}'s SDN controllers have not been read yet") + ".\n", status=404,
+            mimetype="text/plain")
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "_"
+                   for ch in f"sdn-{network}-{got['read_at']}")
+    return Response(json.dumps(got, indent=1, sort_keys=True) + "\n",
+                    mimetype="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="{safe}.json"',
+                             "Cache-Control": "no-store"})
+
+
 # ───────────────────────────────────────────────────────────────────────────── operations
 # PHASE8_PLAN 17.1 S8 and S16 (C1912): every flow Mercury adds, edits or removes, and every
 # response, is ONE operation (modules/sdn/flow_ops.py): a preview of the exact requests, a

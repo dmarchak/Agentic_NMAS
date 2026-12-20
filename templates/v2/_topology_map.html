@@ -115,7 +115,7 @@
     <form method="get" action="{{ page }}" hx-get="{{ region }}" hx-target="#topo" hx-swap="outerHTML" class="topo-popform">
       {{- hidden_state(t, ('out', 'sel')) }}
       <label for="topo-out">Take out</label>
-      <select id="topo-out" name="out"><option value="">a device…</option>{% for d in t.fleet %}<option{% if d == t.s.out %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+      <select id="topo-out" name="out"><option value="">a device…</option>{% for d in t.fleet %}<option{% if d == t.s.out %} selected{% endif %}>{{ d }}</option>{% endfor %}{% if t.fleet_control %}<optgroup label="Control">{% for c in t.fleet_control %}<option value="{{ c.value }}"{% if c.value == t.s.out %} selected{% endif %}>{{ c.label }}</option>{% endfor %}</optgroup>{% endif %}</select>
       <span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"><span class="op-idle">Show what it cuts off</span><span class="op-busy">Working it out…</span></button>{{ how('topology', 'what-if', compact=True, op='a what-if') }}</span>
     </form>
   </details>
@@ -276,7 +276,7 @@
     <text class="topo-name" x="{{ n.x }}" y="{{ n.y + 32 }}">{{ n.label }}</text>
     {%- if n.sdn and n.sdn.line %}<text class="topo-sdnline" x="{{ n.x }}" y="{{ n.y + 45 }}">{{ n.sdn.line }}</text>{% endif %}
     {%- for tag in n.tags %}<g class="topo-tag topo-tag-{{ tag.cls }}"><title>{{ tag.words }}</title><rect x="{{ n.x - 52 - loop.index0 * 50 }}" y="{{ n.y - 30 }}" width="{{ tag.text | length * 7 + 12 }}" height="15" rx="7"></rect><text x="{{ n.x - 52 - loop.index0 * 50 + 6 }}" y="{{ n.y - 19 }}">{{ tag.text }}</text></g>{% endfor %}
-    {%- if n.lost %}<text class="topo-losttag" x="{{ n.x }}" y="{{ n.y + 46 }}">cut off</text>{% endif %}
+    {%- if n.lost %}<text class="topo-losttag" x="{{ n.x }}" y="{{ n.y + 46 }}">{{ 'no controller' if t.what_if.control else 'cut off' }}</text>{% endif %}
     {%- if n.plan %}<text class="topo-planline" x="{{ n.x }}" y="{{ n.y + (59 if n.lost or (n.sdn and n.sdn.line) else 46) }}">{{ n.plan.tag }}</text>{% endif %}
     {%- if n.managed %}</a>{% endif %}
   </g>
@@ -334,8 +334,12 @@
 <aside class="topo-aside">
 {%- if t.what_if %}
 <section class="card topo-panel" aria-labelledby="topo-wi-h">
-  <h2 id="topo-wi-h">Taking out {{ t.s.out }}</h2>
+  <h2 id="topo-wi-h">Taking out {{ t.label(t.s.out) }}</h2>
   {%- if not t.what_if.ok %}<p class="small">{{ t.what_if.why }}.</p>
+  {%- elif t.what_if.control %}{% set wc = t.what_if.control %}
+  {%- if wc.manager %}<p class="small"><strong>Nothing is read, changed or healed</strong> until {{ t.label(t.manager) }} is back; the devices keep forwarding.{% if wc.with_it %} Its host also runs {{ wc.with_it | join(', ') }}, which goes with it.{% else %} No controller runs on its host.{% endif %}</p>{% endif %}
+  {%- if wc.lose %}<p class="small"><strong>{{ wc.lose | join(', ') }}</strong> lose{{ 's' if wc.lose | length == 1 }} {{ 'its' if wc.lose | length == 1 else 'their' }} only controller, marked "no controller" on the map; {{ t.fail_mode }}.</p>{% elif not wc.manager %}<p class="small">No switch loses its only controller.</p>{% endif %}
+  {%- if wc.keep %}<p class="small">Another controller still lists {{ wc.keep | join(', ') }}.</p>{% endif %}
   {%- elif t.what_if.manager_lost %}<p class="small"><strong>{{ t.label(t.manager) }} loses every device</strong>: {{ t.s.out }} is its only way in. Marked "cut off" on the map.</p>
   {%- elif t.what_if.lost and t.what_if.with_manager %}<p class="small"><strong>{{ t.label(t.manager) }} loses {{ t.what_if.lost | join(', ') }}</strong>: it reaches them only through {{ t.s.out }}. Marked "cut off" on the map.</p>
   {%- elif t.what_if.lost %}<p class="small"><strong>{{ t.what_if.lost | join(', ') }}</strong> lose{{ 's' if t.what_if.lost | length == 1 }} the rest: marked "cut off" on the map.</p>
@@ -381,9 +385,9 @@
     <summary>{{ t.group_words.weak }} ({{ c.weak }}{% if c.accepted %}, {{ c.accepted }} accepted{% endif %})</summary>
     {%- for w in at.groups.weak %}
     <div class="topo-ent topo-weak" data-key="weak-{{ w.kind }}-{{ w.device or w.title }}">
-      {%- if w.kind == 'accepted' %}<span class="mono">{{ w.device if w.was == 'spof' else w.title }} {{ badge('accepted', 'neutral') }}</span><span class="topo-what">Accepted: {{ w.expected.reason }} ({{ w.expected.by | people }}, {{ stamp(w.expected.at) }}). {{ w.words }}</span>
+      {%- if w.kind == 'accepted' %}<span class="mono">{{ w.title }} {{ badge('accepted', 'neutral') }}</span><span class="topo-what">Accepted: {{ w.expected.reason }} ({{ w.expected.by | people }}, {{ stamp(w.expected.at) }}). {{ w.words }}</span>
       <form class="topo-inline" method="post" action="{{ url_for('topology_v2.expected_withdraw') }}" hx-post="{{ url_for('topology_v2.expected_withdraw') }}" hx-target="#topo" hx-swap="outerHTML"><input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.key }}"><span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Withdraw</span><span class="op-busy">Withdrawing…</span></button>{{ how('topology', 'islands', compact=True, op='an accepted weak point') }}</span></form>
-      {%- elif w.kind in ('spof', 'bridge') %}<span class="mono">{% if w.kind == 'spof' %}{{ w.device }} {{ badge('SPOF', 'warn') }}{% else %}{{ w.title }} {{ badge('only link', 'warn') }}{% endif %}</span><span class="topo-what">{{ w.words }}{% if w.changed %} Accepted on {{ stamp(w.changed.at) }} when it cut off {{ w.changed.holds | join(', ') }}; it now cuts off {{ w.holds | join(', ') }}, so it warns again.{% endif %}</span>
+      {%- elif w.kind in ('spof', 'bridge') %}<span class="mono">{% if w.kind == 'spof' %}{{ w.title }} {{ badge('SPOF', 'warn') }}{% else %}{{ w.title }} {{ badge('only link', 'warn') }}{% endif %}</span><span class="topo-what">{{ w.words }}{% if w.changed %} Accepted on {{ stamp(w.changed.at) }} when it cut off {{ w.changed.holds | join(', ') }}; it now cuts off {{ w.holds | join(', ') }}, so it warns again.{% endif %}</span>
         {#- C1487: a weak point the design intends is accepted with why, as an island is declared
             apart: the same form and record, keyed by the weak point. -#}
         <span><a class="btn btn-small" data-op="topology" href="{{ url_for('topology_v2.expected_form', list=t.list, device=w.key) }}" hx-get="{{ url_for('topology_v2.expected_form', list=t.list, device=w.key) }}" hx-target="#topo" hx-swap="outerHTML">Accept…</a>{{ how('topology', 'islands', compact=True, op='an accepted weak point') }}</span>

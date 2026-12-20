@@ -675,17 +675,102 @@ NOT_SCRAPED_WHY = ("no LLDP target of Prometheus scrapes it and no neighbour or 
                    "names it, so whether it is connected was not measured: it is not an island")
 
 
+#: What a switch does with no controller, said wherever one would lose its own (C2027): the
+#: mode is the switch's setting, and no controller's read reports it.
+FAIL_MODE_WORDS = ("each then follows its own fail mode, which is not read here: secure keeps the "
+                   "flows it holds and asks about nothing new, standalone forwards as an ordinary "
+                   "switch")
+
+
+def _on_this_host(northbound: str) -> bool:
+    """Whether a controller's northbound address is this host's own (loopback, either family),
+    so losing Mercury's host loses the controller with it."""
+    import ipaddress
+
+    addr = str(northbound or "").rsplit(":", 1)[0] if not str(northbound).endswith("]") \
+        else str(northbound)
+    addr = addr.strip("[]")
+    if addr.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(addr).is_loopback
+    except ValueError:
+        return False
+
+
+def control(nodes: dict, phys: list, gone=()) -> list:
+    """Each controller of the network and the switches it alone controls (C2027):
+    ``[{"key", "name", "here", "switches", "only"}]``, *here* when it runs on Mercury's own
+    host, *only* the switches no other controller left after *gone* (keys) lists. It forwards
+    nothing, so it is never in the fabric's own analysis (`topology_graph.analyse`)."""
+    from modules.sdn import topology as SDN
+
+    by = {k: set() for k in nodes if k.startswith(SDN.CONTROLLER_PREFIX)}
+    for l in phys:
+        if l.get("kind") == "control" and l["a"] in by:
+            by[l["a"]].add(l["b"])
+    out = []
+    for key in sorted(by):
+        others = set().union(*[v for k, v in by.items() if k != key and k not in gone])
+        out.append({"key": key, "name": label(key),
+                    "here": _on_this_host((nodes[key].get("controller") or {}).get("northbound")),
+                    "switches": sorted(by[key]), "only": sorted(by[key] - others)})
+    return out
+
+
+def _control_points(nodes: dict, phys: list) -> list:
+    """The weak points of control: each controller that is the only one of some switches. An
+    entry as `_weak`'s, so it is tagged, filtered and accepted by design as any other."""
+    from modules import topology_expected as TE
+    from modules.readers.topology_graph import MANAGER
+
+    out, m = [], label(MANAGER)
+    for c in control(nodes, phys):
+        if not c["only"]:
+            continue
+        holds = sorted(label(k, nodes) for k in c["only"])
+        n = len(holds)
+        out.append({"kind": "spof", "device": c["key"], "title": c["name"],
+                    "key": TE.key_for("spof", c["key"]), "holds": holds,
+                    "words": (f"Single point of failure: the only controller of "
+                              f"{', '.join(holds)}. If it fails, {m} can neither read nor change "
+                              f"{'their' if n != 1 else 'its'} flows; {FAIL_MODE_WORDS}."
+                              + (f" It runs on {m}'s own host, so losing that host loses both."
+                                 if c["here"] else ""))})
+    return out
+
+
+def _without_control(nodes: dict, phys: list, out: str) -> dict:
+    """`what_if` for a controller, or for Mercury's own host and the controllers on it: the
+    fabric keeps every path, and some switches lose their controller."""
+    from modules.readers.topology_graph import MANAGER
+
+    every = control(nodes, phys)
+    gone = [c for c in every if c["here"]] if out == MANAGER else \
+        [c for c in every if c["key"] == out]
+    keys = {c["key"] for c in gone}
+    left = set().union(*[c["switches"] for c in every if c["key"] not in keys])
+    had = set().union(*[c["switches"] for c in gone])
+    return {"ok": True, "device": out, "lost": sorted(had - left), "control": {
+        "manager": out == MANAGER, "with_it": [c["name"] for c in gone] if out == MANAGER else [],
+        "lose": sorted(label(k, nodes) for k in had - left),
+        "keep": sorted(label(k, nodes) for k in had & left)}}
+
+
 def what_if(phys: list, nodes: dict, out: str) -> dict:
     """Take *out* away from the physical graph (its up links): who loses the rest. With
     Mercury's host drawn, "the rest" is what Mercury reaches: every part joined to a device it
     attaches to (the host forwards nothing between them); without it, the largest part. A
-    device already apart is not counted as lost."""
+    device already apart is not counted as lost. A controller, or Mercury's own host, is not
+    in the fabric: what it takes with it is control (`_without_control`)."""
     import networkx as nx
 
     from modules.readers.topology_graph import MANAGER
 
     if out not in nodes:
-        return {"ok": False, "why": f"{out} is not on this map"}
+        return {"ok": False, "why": f"{label(out)} is not on this map"}
+    if out == MANAGER or nodes[out].get("controller"):
+        return _without_control(nodes, phys, out)
     attached = {l["b"] for l in phys if l.get("manager") and l.get("state") in ("up", "unknown")}
 
     def reached(skip):
@@ -738,7 +823,7 @@ def view(list_name: str, values) -> dict:
            "proto_words": PROTO_WORDS, "toggle_words": TOGGLE_WORDS, "not_read": NOT_READ,
            "zooms": ZOOMS, "grid": GRID, "since_text": _since_text,
            "line_words": LINE_WORDS, "group_words": GROUP_WORDS, "classes": CLASSES,
-           "manager": MANAGER, "label": label, "symbols": symbols(), "icon_of": {}}
+           "manager": MANAGER, "label": label, "fail_mode": FAIL_MODE_WORDS, "symbols": symbols(), "icon_of": {}}
     if gone is not None:
         out.update(state="no_network", gone=gone)
         return out
@@ -780,7 +865,8 @@ def view(list_name: str, values) -> dict:
                 l["chips"] = list(l["chips"]) + [{"text": l["source"], "cls": "src"}]
     from modules import topology_expected
     declared = topology_expected.read(list_name)
-    weak = _weak(an, phys, declared.get("islands") or {})
+    accepted = declared.get("islands") or {}
+    weak = _weak(an, phys, accepted) + [_accept(e, accepted) for e in _control_points(nodes, phys)]
     from modules import topology_positions
     arranged = topology_positions.read(list_name)
     out.update(state="ok", errors=value.get("errors") or [], present=present, on=on,
@@ -803,6 +889,10 @@ def view(list_name: str, values) -> dict:
     out["critical"] = an.get("critical") or []
     out["list_groups"] = _list_groups(nodes, phys)
     out["fleet"] = fleet
+    # C2027: what else can be taken out: each controller, and Mercury's own host with those on it.
+    ctls = control(nodes, phys)
+    out["fleet_control"] = [{"value": c["key"], "label": c["name"]} for c in ctls] + (
+        [{"value": MANAGER, "label": f"{label(MANAGER)}'s own host"}] if ctls else [])
     from modules import path_trace
     out["path_from"] = path_trace.sources(nodes)
     out["path_to"] = path_trace.destinations(nodes, layers.get("bgp") or [])

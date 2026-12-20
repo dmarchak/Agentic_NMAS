@@ -134,7 +134,8 @@ def replay(network: str, keys: list, actor: str, runs: int, out: str, dry_run: b
             d = detection_of(network, key, pack)
             t0 = time.monotonic()
             got = closed_loop.classify_pack(network, d, pack, actor=actor,
-                                            trigger=triggers.evaluation(actor), prompt=prompt)
+                                            trigger=triggers.evaluation(actor, pack.get("id")),
+                                            prompt=prompt)
             took = time.monotonic() - t0
             spent += float(got.get("cost_usd") or 0)
             c = got.get("classification") or {}

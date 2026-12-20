@@ -347,7 +347,7 @@ def record(checkout: str, actor: str, out: str, runs: int, stop_usd: float, yes:
         for case in every:
             prep = T.request_of_case(case["pack"], case.get("note") or "")
             t0 = time.monotonic()
-            got = ask_case(prep, trigger=trigger, send=send)
+            got = ask_case(prep, trigger=triggers.for_case(trigger, case["n"]), send=send)
             took = time.monotonic() - t0
             spent += float(got.get("cost_usd") or 0)
             kind = (got.get("error") or "").split(":", 1)[0]

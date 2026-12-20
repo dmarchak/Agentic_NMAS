@@ -304,7 +304,7 @@ class TestEvaluationCallsAreTheirOwnFilter:
         calls.record(dict(base, id="person-1", actor="alex@example.invalid",
                           trigger={"kind": "person", "by": "alex@example.invalid"}))
         calls.record(dict(base, id="eval-1", actor="evaluation:run-7",
-                          trigger={"kind": "evaluation", "run": "run-7"}))
+                          trigger={"kind": "evaluation", "run": "run-7", "case": "12"}))
         calls.record(dict(base, id="eval-0", actor="evaluation:run-6"))   # before triggers
 
     @pytest.fixture(autouse=True)
@@ -335,6 +335,8 @@ class TestEvaluationCallsAreTheirOwnFilter:
         assert sorted(ids) == ["eval-0", "eval-1"], ids
         runs = {e["call"]: dict(e["record"]).get("Evaluation run") for e in got["events"]}
         assert runs == {"eval-1": "run-7", "eval-0": "run-6"}
+        cases = {e["call"]: dict(e["record"]).get("Evaluation case") for e in got["events"]}
+        assert cases == {"eval-1": "12", "eval-0": None}, "a call from before has no case"
         assert [p for p in got["people"] if "evaluation" in p] == ["evaluation:run-6",
                                                                    "evaluation:run-7"]
         ids, _ = self._ids(kinds=["ai_calls"])

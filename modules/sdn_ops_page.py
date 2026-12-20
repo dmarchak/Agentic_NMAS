@@ -562,6 +562,8 @@ def responses_view(network: str, run: str = "", q: str = "", sev: str = "",
             "verify_limit": flow_ops.VERIFY_LIMIT, "controllers": True,
             "policy": policy_view(network), "declared": declared_view(network),
             "auto_rules": auto_rules_view(network),
+            # C1995: what the last read of each switch lets the rules see.
+            "collection": collection_view(network),
             # A person's Classify answered in place: its refusal drawn on its card (the route
             # sets it; a read has none).
             "classify": None,
@@ -573,6 +575,82 @@ def responses_view(network: str, run: str = "", q: str = "", sev: str = "",
                         "max": int(loop.MAX_RUN_FOR_S // 60)},
             "gone_reads": link_failure.GONE_READS,
             "links_deadline": link_failure.VERIFY_WINDOW_S}
+
+
+#: The switches drawn in What each switch shows before the rest are counted (CLAUDE.md's
+#: large-fleets rule), and the ports drawn of one switch, its busiest.
+COLLECTION_DRAWN, PORTS_DRAWN = 20, 8
+
+
+def _collected(network: str) -> dict:
+    """*network*'s last SDN read as the reader stored it, never a controller call: ``{"state":
+    ok | none | unreadable, "error", "read_at", "switches"}``, each switch with its
+    ``connection`` and whether that controller answered the last read (``stale`` its last good
+    read's time when it did not)."""
+    from modules import reader_job
+    from modules.readers import sdn_controllers as R
+
+    got = reader_job.read_cached_for(R.READER_NAME, network)
+    if got.get("state") == "unreadable":
+        return {"state": "unreadable", "error": got.get("why") or "no reason given",
+                "read_at": "", "switches": []}
+    value = (((got.get("doc") or {}).get("last_good") or {}).get("value")) or {}
+    rows = [dict(s, connection=c.get("name") or "",
+                 stale=(c.get("last_good_at") or "never")
+                 if c.get("state") == "not_answering" else "")
+            for c in value.get("controllers") or [] for s in c.get("switches") or []]
+    return {"state": "ok" if value else "none", "error": "",
+            "read_at": value.get("read_at") or "", "switches": rows}
+
+
+def _mbps(bytes_per_s):
+    return None if bytes_per_s is None else round(bytes_per_s * 8 / 1e6, 2)
+
+
+def collection_view(network: str) -> dict:
+    """SDN › Responses' What each switch shows (C1995): what the last read of each switch's
+    flows and port counters lets each rule see. ``{"state", "error", "read_at", "total",
+    "blind", "unread", "rows", "more"}``, the switches blind to a scan's ports first, then those
+    not read, at most `COLLECTION_DRAWN` drawn and the rest counted."""
+    got = _collected(network)
+    switch = switch_namer(network)
+    rows = []
+    for s in got["switches"]:
+        cov = s.get("coverage") or {}
+        names = {str(p.get("port_no")): p.get("name") or "" for p in s.get("port_desc") or []}
+        rates = sorted(s.get("rates") or [], key=lambda p: -max(p.get("rx_pps") or 0,
+                                                                p.get("tx_pps") or 0))
+        rows.append({
+            "dpid_hex": s.get("dpid_hex"), "connection": s["connection"],
+            "switch": switch(s) or s.get("name") or "", "stale": s["stale"],
+            "error": s.get("error") or ("" if cov else "its flows were not read"),
+            "flows": s.get("active_flows"), "drops": s.get("drop_flows"),
+            "shows": cov.get("granularity") or "", "words": cov.get("words") or "",
+            "blind": bool(cov) and not cov.get("scan_by_ports"),
+            "blind_since": s.get("blind_since") or "",
+            "ports": [{"port_no": p.get("port_no"), "name": names.get(str(p.get("port_no")), ""),
+                       "note": p.get("note") or ("" if p.get("rx_pps") is not None else
+                                                 "no time passed between the two reads"),
+                       "rx_pps": p.get("rx_pps"), "tx_pps": p.get("tx_pps"),
+                       "rx_mbps": _mbps(p.get("rx_bytes_per_s")),
+                       "tx_mbps": _mbps(p.get("tx_bytes_per_s"))}
+                      for p in rates[:PORTS_DRAWN]],
+            "ports_more": max(0, len(rates) - PORTS_DRAWN), "over_s": s.get("rates_s")})
+    rows.sort(key=lambda r: (not r["blind"], not r["error"], r["switch"] or r["dpid_hex"]))
+    return {"state": got["state"], "error": got["error"], "read_at": got["read_at"],
+            "total": len(rows), "blind": sum(r["blind"] for r in rows),
+            "unread": sum(1 for r in rows if r["error"]),
+            "rows": rows[:COLLECTION_DRAWN], "more": max(0, len(rows) - COLLECTION_DRAWN)}
+
+
+def collection_json(network: str) -> dict:
+    """What each switch shows, whole (Download JSON): every switch's flows, coverage and port
+    rates as the last read kept them; the controllers' own addresses are not in it."""
+    got = _collected(network)
+    keep = ("connection", "dpid", "dpid_hex", "name", "state", "error", "stale", "coverage",
+            "blind_since", "active_flows", "drop_flows", "flows", "rates", "rates_s")
+    return dict(got, network=network, switches=[{k: s.get(k) for k in keep}
+                                                for s in got["switches"]])
 
 
 def auto_rules_view(network: str) -> dict:
