@@ -131,6 +131,7 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # Credentials › Profiles' Read-only account on the devices (board R, provisional,
               # operator review pending; the operator, 2026-11-13): coverage, Add, the rollout.
               "_read_account_fleet.html": "read-account.md",
+              "_device_accounts.html": "read-account.md",
               # The toolbar assistant as a continuous chat (board assistant-chat, signed off
               # under the Phase 7 mode 2026-11-28; the operator's order of that day).
               "_assistant_panel.html": "assistant-chat.md",

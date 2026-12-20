@@ -241,6 +241,9 @@ class StepKind:
     #: Its apply is a device operation that refuses anyone but a verified person itself (a
     #: catalog operation's, `resubscribe.apply`): it is handed how the approver was verified.
     as_person: bool = False
+    #: Its own record (an intent commit, a deploy's receipt) names the plan it was a step of
+    #: (C3698): its apply takes ``plan``, `plan_step`'s.
+    names_plan: bool = False
     #: Its preview takes ``candidate`` (C3646): ``{device: intent text}``, the intent an earlier
     #: step of the same plan would commit, so a deploy step's program is computed from it
     #: (`hostvars.proposed`) and an intent step refuses a second change to one device.
@@ -558,7 +561,7 @@ def _description_preview(network: str, p: dict, *, candidate: dict = None) -> di
 
 
 def _description_apply(network: str, p: dict, confirmed: str, *, actor: str,
-                       reason: str) -> dict:
+                       reason: str, plan: dict = None) -> dict:
     """Intent's own commit (`intent_patch.commit`), on the version previewed (refused if intent
     moved); verified by reading intent back: the same patch then changes nothing."""
     from modules.nsot import intent_patch
@@ -570,7 +573,7 @@ def _description_apply(network: str, p: dict, confirmed: str, *, actor: str,
             f"{now.get('hash') or now.get('refused')}): nothing was committed")}
     patch = _description_patch(p)
     got = intent_patch.commit(network, p["device"], patch, reason, now["base"], actor,
-                              source="plan")
+                              source=PLAN_SOURCE, extra_trailers=plan_trailers(plan))
     receipt = {"commit": got.get("commit") or got.get("sha") or "", "stage": got.get("stage")}
     if not got.get("ok"):
         return {"ok": False, "outcome": "failed", "receipt": receipt,
@@ -1354,7 +1357,7 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
 
 
 def _intent_edit_apply(network: str, p: dict, confirmed: str, *, actor: str,
-                       reason: str) -> dict:
+                       reason: str, plan: dict = None) -> dict:
     """The editor's own commit (`intent_edit.commit`, as *actor*, the reason its subject), on
     the version previewed and only when the preview is the one approved; verified by reading
     committed intent back: it must be the patched text, byte for byte."""
@@ -1368,7 +1371,7 @@ def _intent_edit_apply(network: str, p: dict, confirmed: str, *, actor: str,
             f"{now.get('hash') or now.get('refused')}): nothing was committed")}
     text = now["candidate"][device]
     got = intent_edit.commit(network, device, text, reason, now["base"], actor,
-                             source=PLAN_SOURCE)
+                             source=PLAN_SOURCE, extra_trailers=plan_trailers(plan))
     receipt = {"commit": got.get("commit") or "", "stage": got.get("stage") or ""}
     if not got.get("ok") or not got.get("commit"):
         return {"ok": False, "outcome": "failed", "receipt": receipt, "words": _masked(
@@ -1504,7 +1507,7 @@ def _deploy_preview(network: str, p: dict, *, candidate: dict = None) -> dict:
 
 
 def _deploy_apply(network: str, p: dict, confirmed: str, *, actor: str, reason: str,
-                  actor_verified: str = "", person: bool = False) -> dict:
+                  actor_verified: str = "", person: bool = False, plan: dict = None) -> dict:
     """THE apply (`routes.deploy.apply_batch`) as the approving person: the deploy's plan
     computed again from what is committed now, refused, naming what moved, unless it is the one
     approved; each line needing a reason given the approver's; then held, sent, verified,
@@ -1537,7 +1540,7 @@ def _deploy_apply(network: str, p: dict, confirmed: str, *, actor: str, reason: 
                          authorise={device: authorise} if authorise else None,
                          remove={device: ids} if ids else None, actor=actor,
                          actor_kind="person", stop_at_first=True,
-                         hold_detail="a plan's deploy step")
+                         hold_detail="a plan's deploy step", plan=plan)
     got = next((r for r in report.get("results") or [] if r.get("device") == device), {})
     ok = got.get("outcome") == DEPLOYED and (got.get("verify") or {}).get("ok") is not False
     receipt = {"outcome": got.get("outcome") or "", "rolled_back": bool(got.get("rolled_back")),
@@ -1650,7 +1653,8 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
              "dhcp_v2.reservation_confirm", announces=("dhcp",), optional=("subnet",)),
     StepKind("intent-description", "Set an interface's description in a device's intent",
              (DEVICE, INTERFACE, DESCRIPTION), _description_preview, _description_apply,
-             "intent_v2.commit", announces=("intent", "remote"), candidate=True),
+             "intent_v2.commit", announces=("intent", "remote"), candidate=True,
+             names_plan=True),
     StepKind("ztp-create", "Create a device by ZTP (Add device's Create)", ZTP_PARAMS,
              _ztp_preview, _ztp_apply, "onboard_v2.create", done_level="partial",
              done_words="created and pending: Verify is its own approval",
@@ -1661,7 +1665,7 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
                             "schema and to what is committed)",
              (DEVICE, CHANGES, STEP_INCIDENT, STEP_PROPOSAL), _intent_edit_preview,
              _intent_edit_apply, "intent_v2.commit", announces=("intent", "remote"),
-             optional=("incident", "proposal"), candidate=True,
+             optional=("incident", "proposal"), candidate=True, names_plan=True,
              attempt_params=(("changes", "doc"),), attempt_of=_edit_attempt),
     # C3646: a deploy bound by its hash, its program from the candidate intent.
     StepKind("intent-deploy", "Deploy a device's intent (the deploy's own plan, bound by its "
@@ -1671,7 +1675,7 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
              announces=("deploy_job", "device_state", "baselines", "drift", "rolled_back",
                         "goldens", "remote"),
              optional=("remove", "incident", "proposal"), as_person=True, candidate=True,
-             job_announcer="deploy-job", attempt_params=(("remove", "set"), ("program", "one")),
+             job_announcer="deploy-job", names_plan=True, attempt_params=(("remove", "set"), ("program", "one")),
              attempt_of=_deploy_attempt),
     # C4422 (the operator, 2026-12-01): a device's NetBox status, the NetBox tab's own write.
     StepKind("netbox-status", "Set a device's NetBox status (its NetBox record's status alone; "
@@ -2095,6 +2099,33 @@ def proposed_by_ai(asked_by: str = "", call: str = "") -> dict:
     return {"source": "ai", "for": str(asked_by or "")[:200], "call": str(call or "")[:120]}
 
 
+def plan_step(rec: dict, n) -> dict:
+    """What the record of step *n* of the plan run *rec* keeps of it (C3698): the run, its
+    title, the step, and whose proposal it was (`proposed_by_ai`) when an AI answer's."""
+    return {"run": str(rec.get("id") or ""), "title": str(rec.get("title") or "")[:200], "step": n,
+            **({"proposed": dict(rec["proposed"])} if rec.get("proposed") else {})}
+
+
+def plan_trailers(plan) -> list:
+    """*plan* (`plan_step`'s) as the trailers of the step's own commit; `proposed_of` reads the
+    second back. The commit's ``Actor:`` stays the person who approved the plan."""
+    if not plan:
+        return []
+    out, asked = [f"Plan-Run: {plan['run']}"], plan.get("proposed") or {}
+    if asked.get("source") == "ai":
+        out.append("Proposed-By: ai" + (f", requested by {asked['for']}" if asked.get("for")
+                                        else ""))
+        if asked.get("call"):
+            out.append(f"AI-Call: {asked['call']}")
+    return [" ".join(line.split()) for line in out]         # one line each, whatever a name holds
+
+
+def proposed_of(trailer: str) -> dict:
+    """A commit's ``Proposed-By:`` value as `proposed_by_ai` says it, ``{}`` for none."""
+    m = re.fullmatch(r"ai(?:, requested by (.+))?", str(trailer or "").strip())
+    return proposed_by_ai(m[1] or "") if m else {}
+
+
 def devices_of(rec: dict) -> list:
     """The devices a plan's run acts on, by its kept steps, in their order: a plan's record names
     none of its own, so every reader of its devices asks here (C4594)."""
@@ -2279,7 +2310,8 @@ def _run(network, plan, params, confirmed, rec, step, finish, *, actor, actor_ve
         got = kind.apply(network, dict(s["params"], **(s.get("resolved") or {})), s["hash"],
                          actor=actor, reason=rec["reason"],
                          **({"actor_verified": actor_verified, "person": person}
-                            if kind.as_person else {}))
+                            if kind.as_person else {}),
+                         **({"plan": plan_step(rec, s["n"])} if kind.names_plan else {}))
         kept.update(state="done" if got.get("ok") else "failed",
                     outcome=got.get("outcome") or "", words_said=got.get("words") or "",
                     receipt=got.get("receipt") or {})

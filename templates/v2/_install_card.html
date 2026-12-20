@@ -41,7 +41,7 @@
   {%- endif %}
   {%- if ai_allowed %}
   <div class="notice notice-{{ 'muted' if ai_allowed.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<div>
-    <strong>Hosted AI allowed</strong> by {{ ai_allowed.actor_label | people }} {{ stamp(ai_allowed.at_iso) }}, with the reason below{% if not ai_allowed.recorded %}, and its record could not be written: {{ ai_allowed.record_error }}{% endif %}. Calls go to the model, masked, within the caps; each is recorded under History › AI calls.</div></div>
+    <strong>Hosted AI allowed</strong> by {{ ai_allowed.actor_label | people }} {{ stamp(ai_allowed.at_iso) }}, the cost terms accepted, with the reason below{% if not ai_allowed.recorded %}, and its record could not be written: {{ ai_allowed.record_error }}{% endif %}. Calls go to the model, masked, within the caps; each is recorded under History › AI calls.</div></div>
   {%- endif %}
   {%- if ai_off %}
   <div class="notice notice-{{ 'muted' if ai_off.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<div>
@@ -90,6 +90,28 @@
     {%- if nb.state == 'ok' %} Chosen by {{ nb.actor_label | people }} {{ stamp(nb.at_iso) }}{% if nb.reason %}, with the reason “{{ nb.reason }}”{% else %}, before a reason was asked{% endif %}.
     {%- elif nb.state == 'unreadable' %} Who chose it is not known: the installation's settings record could not be read ({{ nb.error }}).
     {%- else %} Who chose it is not recorded: no Save of this card set it.{% endif %} Untick No cap and give an amount to set one again.</div></div>
+  {%- endif %}
+  {%- if k.hosted and not k.hosted.allowed %}
+  {#- Before AI can be turned on (board AI5, PHASE8_PLAN 18.3 rule 7, C1953): the four things a
+      person sets, at the top of the card while hosted AI is off. Allow is its own form: the
+      terms and the reason are its controls, never the Save's; the key and the cap are the
+      card's own rows, below, so each keeps one home. The server holds every step again. -#}
+  <form class="set-form" id="form-ai-allow" method="post" action="{{ url_for('settings_v2.install_ai_allow') }}"
+        hx-post="{{ url_for('settings_v2.install_ai_allow') }}" hx-target="#card-ai" hx-swap="outerHTML">
+    <h3>Four steps turn hosted AI on</h3>
+    <span class="set-label">1. API key</span>
+    <div>{{ badge('set' if k.secret_set else 'not set', 'ok' if k.secret_set else 'warn') }} <span class="set-origin">{{ 'stored, never shown' if k.secret_set else 'type it with Replace… on the API key row below' }}</span></div>
+    <span class="set-label">2. Cost terms</span>
+    <div><label class="set-switch"><input id="ai-terms" name="terms" type="checkbox" value="on" required> I accept the cost terms</label>
+      <span class="set-origin">The provider bills this installation's account for every call, at the prices below. Mercury counts what each call should cost and bills nothing.</span></div>
+    <span class="set-label">3. Spending limits</span>
+    <div><span>Mercury's cap per day: <strong>{{ k.cap_words }}</strong></span>
+      <label class="set-switch"><input id="ai-provider-limit" name="provider_limit" type="checkbox" value="on"> A spending limit is set with the provider too</label>
+      <span class="set-origin">Recommended: the provider's own limit still holds if Mercury's count is ever wrong. Mercury cannot read it, so you say so. Change the cap per day below.</span></div>
+    <label for="ai-reason">4. Allow hosted AI</label>
+    <div class="set-inline"><input id="ai-reason" name="reason" type="text" required minlength="{{ k.reason_bounds[0] }}" maxlength="{{ k.reason_bounds[1] }}" placeholder="why this installation may send data to a hosted model" autocomplete="off">
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{% if k.secret_set %}{{ gate('configure') }}{% else %} disabled title="No API key is stored: step 1"{% endif %}><span class="op-idle">Allow</span><span class="op-busy">Allowing…</span></button>{{ how('installation-settings', 'ai-allow', compact=True, op='allowing hosted AI') }}</span></div>
+  </form>
   {%- endif %}
   <form class="set-form" id="form-{{ k.name }}" method="post" action="{{ url_for('settings_v2.install_save', name=k.name) }}"
         hx-post="{{ url_for('settings_v2.install_save', name=k.name) }}" hx-target="#card-{{ k.name }}" hx-swap="outerHTML">
@@ -144,7 +166,7 @@
       <span class="op-act"><button type="button" class="btn btn-small" data-op="installation-settings" hx-post="{{ url_for('settings_v2.install_ai_off') }}" hx-target="#card-ai" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button>{{ how('installation-settings', 'ai-off', compact=True, op='turning hosted AI off') }}</span></span>
       <span class="set-origin">allowed by {{ k.hosted.by | people }} {{ stamp(k.hosted.at) }}: “{{ k.hosted.reason }}”</span>
       {%- else %}{{ badge('off', 'neutral') }}
-      <span class="set-origin">every call is refused until a person allows hosted AI, below, with a reason of {{ k.reason_bounds[0] }} to {{ k.reason_bounds[1] }} characters, recorded</span>
+      <span class="set-origin">every call is refused until a person allows hosted AI, in the four steps above; who, when and why are recorded</span>
       {%- endif %}{{ setting_desc('ai_hosted') }}</div>
     <span class="set-label">Spent today</span>
     <div>{%- if k.spent.state == 'unreadable' %}{{ badge('unreadable', 'danger') }} <span class="set-origin">the record of AI calls could not be read ({{ k.spent.error }}), so every call is refused</span>
@@ -178,14 +200,5 @@
     </tbody></table>
     <span class="set-origin">US dollars per million tokens, from Anthropic's pricing page (<span class="mono">{{ pt.source }}</span>), read {{ pt.as_of }}{% if pt.stale %}: <strong>{{ pt.age_days }} days ago, older than {{ pt.stale_days }}; read the page again and update the table</strong>{% endif %}. Each task's model is pinned; changing one re-runs its recorded cases.</span>
   </div>
-  {%- endif %}
-  {%- if k.hosted and not k.hosted.allowed %}
-  {#- Allow is its own form: the reason is its control, never the Save's. -#}
-  <form class="set-form" id="form-ai-allow" method="post" action="{{ url_for('settings_v2.install_ai_allow') }}"
-        hx-post="{{ url_for('settings_v2.install_ai_allow') }}" hx-target="#card-ai" hx-swap="outerHTML">
-    <label for="ai-reason">Allow hosted AI</label>
-    <div class="set-inline"><input id="ai-reason" name="reason" type="text" maxlength="{{ k.reason_bounds[1] }}" placeholder="why this installation may send data to a hosted model" autocomplete="off">
-      <span class="op-act"><button type="submit" class="btn btn-small" data-op="installation-settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Allow</span><span class="op-busy">Allowing…</span></button>{{ how('installation-settings', 'ai-allow', compact=True, op='allowing hosted AI') }}</span></div>
-  </form>
   {%- endif %}
 </section>

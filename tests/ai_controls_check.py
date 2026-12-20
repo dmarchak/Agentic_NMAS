@@ -64,6 +64,9 @@ MARKUP = {
 #: Each state that cannot answer, and words its reason must hold.
 NOT_READY = {
     "ai_off": "hosted AI is off",
+    # C1953: an admin turned this feature off for the installation (`pressed.refusal`).
+    "feature_off": "is turned off for this installation (Settings › Installation › AI, "
+                   "Features a person presses)",
     "no_key": "no Anthropic API key is set",
     # C2084: the provider's workspace usage limit, its moment in the viewer's time (the one
     # clock, drawn by the server in the viewer's zone, docs/UI_RULES.md "One time zone per
@@ -95,15 +98,28 @@ def rechecks(name: str) -> bool:
 
     return controls.CONTROLS[name]["task"] in provider_limit.RECHECKS
 
+
+def unswitched(name: str) -> bool:
+    """Whether *name*'s task has no switch among the features a person presses
+    (`pressed.ELSEWHERE`): turning those off leaves it as it was."""
+    from modules.ai import controls, pressed
+
+    return controls.CONTROLS[name]["task"] not in pressed.SWITCH_OF
+
+
 SETTINGS_LINK = 'href="/v2/settings/installation?tab=ai#card-ai"'
+#: A feature turned off links the card that holds its switch.
+LINKS = {"feature_off": 'href="/v2/settings/installation?tab=ai#card-pressed"'}
 
 
 def set_state(m, state: str) -> None:
-    """Put the controls' three questions in *state* ("ready" or a NOT_READY kind)."""
-    from modules.ai import controls, gateway
+    """Put the controls' questions in *state* ("ready" or a NOT_READY kind)."""
+    from modules.ai import controls, gateway, pressed
 
     per_day = gateway.caps("connection_check")["per_day"]
     m.setattr(controls, "_hosted", lambda: {"allowed": state != "ai_off"})
+    m.setattr(pressed, "_stored", lambda: {k: state != "feature_off"
+                                           for k, _words in pressed.SWITCH_OF.values()})
     m.setattr(controls, "_key_set", lambda: state != "no_key")
     m.setattr(controls, "_limit", lambda: dict(HOLD) if state == "workspace_limit" else None)
 
@@ -187,7 +203,7 @@ def assert_not_ready(html: str, name: str, kind: str, admin: bool) -> None:
     want = NOT_READY[kind]
     held = want.search(said) if isinstance(want, re.Pattern) else want in said
     assert said.count(lead) == 1 and held, (kind, said)
-    assert (SETTINGS_LINK in said) is admin, (admin, said)
+    assert (LINKS.get(kind, SETTINGS_LINK) in said) is admin, (admin, said)
 
 
 #: A control a person could press or fill: the tags whose disabled state is compared.
@@ -216,8 +232,10 @@ def check_screen(monkeypatch, get_html, name: str, parity) -> None:
         with monkeypatch.context() as m:
             set_state(m, kind)
             html = get_html()
-            if kind == "workspace_limit" and rechecks(name):
-                # The AI card's Test asks the provider while its limit is held (C2084).
+            if (kind == "workspace_limit" and rechecks(name)
+                    or kind == "feature_off" and unswitched(name)):
+                # The AI card's Test asks the provider while its limit is held (C2084); a
+                # feature with its own control is not one of the switched ones (C1953).
                 assert_ready(html, name)
                 assert disabled_elsewhere(html, name) == elsewhere, kind
                 continue

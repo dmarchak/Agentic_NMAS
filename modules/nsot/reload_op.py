@@ -512,12 +512,13 @@ def read_records(repo_dir: str) -> dict:
     return {"state": "ok", "rows": list(reversed(rows)), "error": ""}
 
 
-def record_id(row: dict) -> str:
-    """A name for one reload's row, which records none: the digest of the row itself, the same
-    for every reader of the same record (C3177: History's Open the card names the run by it)."""
+def record_id(row: dict, kind: str = "reload") -> str:
+    """A name for one row that records none (a reload's, or a rotation's as *kind*): the digest
+    of the row itself, the same for every reader of the same record (C3177: History's Open the
+    card names the run by it)."""
     import hashlib
 
-    return "reload-" + hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()[:16]
+    return f"{kind}-" + hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def find(repo_dir: str, host: str, run_id: str):

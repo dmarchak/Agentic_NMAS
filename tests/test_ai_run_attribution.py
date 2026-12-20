@@ -1,7 +1,8 @@
 """C3698 (the operator, 2026-11-14: the AI's actions on History are "attributed "AI, requested by
 <person>" and "approved by <person>""; docs/MERCURY_CHARTER.md, "AI-assisted actions"): the run
 of a plan an AI answer proposed says so, with who asked and who approved, on its record, its
-card and its History row. A plan a person built says only its approver.
+card and its History row, and so do its steps' own records: an intent commit and a deploy's
+receipt. A plan a person built says only its approver.
 
 The plan engine's and the incident page's own test kits, through the real Approve presses; the
 conversation is the real store. No device, no network, no AI call.
@@ -16,7 +17,9 @@ import pytest
 from modules import plan_engine as PE
 from tests import test_fixit_section_v2 as FX
 from tests import test_plan_binds_drawn as PB
+from tests.test_committed_before_p1 import host  # noqa: F401 (the fixture `plan_lab` uses)
 from tests.test_dhcp_reservations import kea_dir  # noqa: F401 (a fixture)
+from tests.test_fixit_admitted_steps import DEPLOY, EDIT, lab as plan_lab  # noqa: F401
 from tests.test_fixit_section_v2 import web  # noqa: F401 (the fixture)
 from tests.test_heal_resubscribe import lab  # noqa: F401 (the fixture `web` builds on)
 from tests.test_plan_binds_drawn import kept_jobs  # noqa: F401 (the fixture)
@@ -174,3 +177,142 @@ class TestEveryPlansRunIsOnHistory:
         one = dict(ctx, device="", members={"edge9"})
         assert [e["what"] for e in HS.privileged(one)["events"]] == \
             ["Plan: Change net-name"], "none of its devices is this network's"
+
+
+class TestItsStepsRecordsSayItToo:
+    """An intent change and a deploy each leave their own record: read alone, each names the
+    plan it was a step of and whose proposal that was. The accountable person stays the approver."""
+
+    @staticmethod
+    def _ran(monkeypatch, proposed, verified=True):
+        """The plan's run by *B*, as its job runs it, and what the deploy's apply was handed."""
+        from modules import identity
+        handed = []
+        monkeypatch.setattr("routes.deploy.apply_batch", lambda network, conf, hashes, **kw: (
+            handed.append(kw) or {"results": [{"device": d, "outcome": "deployed",
+                                               "verify": {"ok": True}} for d in conf]}))
+        params = {"steps": [{"operation": o, "params": p} for o, p in (EDIT, DEPLOY)]}
+        p = PE.preview("Lab", PE.CHANGE, params)
+        assert p["ok"], p["refused"]
+        person = identity.Identity(actor=B, email=B, kind="person", verified=True, outcome="ok",
+                                   peer_trusted=True)
+        with identity.carried(person if verified else None):
+            rec = PE.run("Lab", PE.CHANGE, params, p["hash"], actor=B, actor_verified="access",
+                         person=True, reason="the port carries the new core link",
+                         proposed=proposed)
+        assert rec["outcome"] == "done", rec
+        return rec, handed[0]["plan"]
+
+    @staticmethod
+    def _commit(plan_lab, rec):  # noqa: F811
+        """The intent commit's message, and its row on History."""
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+        from modules.nsot import repo as R
+        sha = rec["plan_steps"][0]["receipt"]["commit"]
+        ctx = {"ref": SimpleNamespace(name="Lab", repo_dir=plan_lab["repo"], data_dir=""),
+               "device": "r2", "limit": 20, "since": None, "until": None, "members": {"r2"}}
+        (row,) = [e for e in HS.intent(ctx)["events"] if e["sha"] == sha]
+        return R.git(plan_lab["repo"], "show", "-s", "--format=%B", sha)[1], row
+
+    @pytest.mark.parametrize("asked, trailer, said", [
+        (A, f"Proposed-By: ai, requested by {A}", f"the AI, requested by {A} · approved by {B}"),
+        (B, f"Proposed-By: ai, requested by {B}", f"the AI, requested and approved by {B}"),
+        ("", "Proposed-By: ai", f"the AI, looking by itself · approved by {B}")])
+    def test_the_ai_s_plan(self, plan_lab, monkeypatch, asked, trailer, said):  # noqa: F811
+        call = "ai-0123456789abcdef"
+        rec, handed = self._ran(monkeypatch, PE.proposed_by_ai(asked, call))
+        assert handed == {"run": rec["id"], "title": rec["title"], "step": 2,
+                          "proposed": {"source": "ai", "for": asked, "call": call}}
+        message, row = self._commit(plan_lab, rec)
+        lines = message.splitlines()
+        assert trailer in lines and f"Plan-Run: {rec['id']}" in lines
+        assert f"AI-Call: {call}" in lines and f"Actor: {B}" in lines
+        assert row["who"] == said and row["from_call"] == call
+        assert ("Plan", f"a step of run {rec['id']}") in row["record"]
+
+    def test_a_person_s_own_plan_names_its_run_and_no_ai(self, plan_lab,  # noqa: F811
+                                                         monkeypatch):
+        rec, handed = self._ran(monkeypatch, None)
+        assert handed == {"run": rec["id"], "title": rec["title"], "step": 2}
+        message, row = self._commit(plan_lab, rec)
+        assert f"Plan-Run: {rec['id']}" in message.splitlines()
+        assert "Proposed-By" not in message and "AI-Call" not in message
+        assert row["who"] == B and "from_call" not in row
+
+    def test_an_approver_not_verified_is_said_beside_both(self, plan_lab,  # noqa: F811
+                                                         monkeypatch):
+        rec, _handed = self._ran(monkeypatch, PE.proposed_by_ai(B, "c1"), verified=False)
+        _message, row = self._commit(plan_lab, rec)
+        assert row["who"] == f"the AI, requested and approved by {B} (not verified)"
+
+    def test_a_name_holding_a_line_break_adds_no_trailer_of_its_own(self):
+        plan = PE.plan_step({"id": "run-1", "proposed": PE.proposed_by_ai(
+            "x\nActor: mallory", "c1\nActor-Verified: access")}, 1)
+        lines = "\n".join(PE.plan_trailers(plan)).splitlines()
+        assert [ln.split(":")[0] for ln in lines] == ["Plan-Run", "Proposed-By", "AI-Call"]
+
+    @pytest.mark.parametrize("value", ["", "a person", "ai requested by x", "human, ai"])
+    def test_a_trailer_that_is_not_mercury_s_names_no_ai(self, value):
+        assert PE.proposed_of(value) == {}
+
+    @pytest.mark.parametrize("proposed, said", [
+        (PE.proposed_by_ai(A, "c1"), f"the AI, requested by {A} · approved by {B}"),
+        (None, B)])
+    def test_a_deploy_s_receipt(self, networks, proposed, said):  # noqa: F811
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+        from modules.nsot import receipts
+        plan = PE.plan_step(dict({"id": "run-1", "title": "Change r2"},
+                                 **({"proposed": proposed} if proposed else {})), 2)
+        rows = receipts.rows_for({"results": [{"device": "r2", "outcome": "deployed",
+                                               "commands": ["interface Loopback9"],
+                                               "plan": plan}]},
+                                 list_name="Default", action="deploy", actor=B,
+                                 actor_kind="person")
+        receipts.write("Default", rows)
+        (e,) = HS.receipts({"ref": SimpleNamespace(name="Default", repo_dir="", data_dir=""),
+                            "device": "r2", "limit": 5, "since": None, "until": None,
+                            "members": {"r2"}})["events"]
+        assert e["who"] == said
+        assert ("Plan", "step 2 of Change r2, run run-1") in e["record"]
+        assert (("AI call", "c1") in e["record"]) is bool(proposed)
+        assert receipts.read("Default", device="r2")["rows"][0]["actor"] == B
+
+
+class TestWhoseReadsTheAiMade:
+    """Each read that ran is a Show commands run, as a person's is, and its request is a row
+    beside the AI's calls: each says who asked. Measured on the host 2026-12-20: 373 runs of 373."""
+
+    @pytest.mark.parametrize("trigger, said", [
+        ({"kind": "person", "by": A}, f"the AI, requested by {A}"),
+        ({"kind": "person"}, "the AI, requested by a person, whose name was not kept"),
+        ({"kind": "evaluation", "run": "r-1", "by": "x"}, "the AI, in an evaluation run"),
+        ({"kind": "background", "feature": "sdn_classify", "job": "j-1"},
+         "the AI, looking by itself: The SDN loop classifies each detection with AI (job j-1)")])
+    def test_a_request_s_row_names_who_asked(self, networks, trigger, said):  # noqa: F811
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+        from modules.ai import read_log
+        from modules.nsot import listref
+        read_log.sending(read_log.new_id(), network=listref.network_id("Default"), subject={},
+                         task="assistant", trigger=trigger, first_call="ai-1",
+                         entries=[{"id": "read:1", "op": "version", "verdict": "refused"}])
+        (e,) = HS.ai_reads({"ref": SimpleNamespace(name="Default"), "device": "", "limit": 5,
+                            "since": None, "until": None, "members": set()})["events"]
+        assert e["who"] == said
+
+    @pytest.mark.parametrize("actor, said", [
+        (A, f"the AI analysis, turned on by {A}"),
+        ("", "the AI analysis, turned on by nobody named"),
+        (f"the toolbar assistant, asked by {A}", f"the toolbar assistant, asked by {A}"),
+        (f"the AI analysis of incident hi-1, turned on by {A}",
+         f"the AI analysis of incident hi-1, turned on by {A}")])
+    def test_a_run_s_row_says_it_once(self, actor, said):
+        """"the AI analysis, turned on by the toolbar assistant, asked by <person>" was drawn."""
+        from modules.nsot import reads
+        assert reads.actor_words({"by": "ai_analysis", "actor": actor}) \
+            == f"{said}, as the read-only account"

@@ -52,7 +52,8 @@ def page():
           if rot_job else {})
     return _page("v2/credentials.html", active_nav="credentials", tab="profiles",
                  list_name=_credentials_list(request), known=True, ro=P.read_view(),
-                 **_ctx(**op), **fleet_ctx(), ra_job=capture_job.job_id(request.args.get("ra_job")))
+                 **_ctx(**op), **dict(fleet_ctx(), **accounts_ctx(
+                     (request.args.get("q") or "").strip()[:80])), ra_job=capture_job.job_id(request.args.get("ra_job")))
 
 
 @bp.route("/region", methods=["GET"])
@@ -214,6 +215,25 @@ def fleet_ctx(**chosen) -> dict:
     got = RA.held()
     return {"fleet": RA.view(got["value"], **chosen) if got["value"] is not None else None,
             "held_at": got["at"], "held_why": got["why"]}
+
+
+def accounts_ctx(q: str = "") -> dict:
+    """The Accounts on the devices card's context (C3861): the same held read, by account."""
+    from modules.nsot import device_accounts as DA
+    from modules.nsot import read_account as RA
+
+    got = RA.held()
+    return {"accounts": DA.view(got["value"], q) if got["value"] is not None else None,
+            "held_at": got["at"], "held_why": got["why"]}
+
+
+@bp.route("/accounts", methods=["GET"])
+def device_accounts():
+    """Accounts on the devices: every login account the saved configs hold, each against
+    intent; searched, and re-read when the coverage reader announces `read_account`. A read:
+    nothing is written, no device is asked."""
+    return _strict(render_template("v2/_device_accounts.html", **accounts_ctx(
+        (request.args.get("q") or "").strip()[:80])))
 
 
 def _fleet_region(code: int = 200, **chosen):

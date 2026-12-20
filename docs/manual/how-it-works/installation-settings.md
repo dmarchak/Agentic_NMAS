@@ -256,12 +256,14 @@ task it runs, the model that task is pinned to, and about what one call of it co
 typical cost per call, measured, from the table above: no cap).
 
 Before drawing such a control, {{product}} asks what the gateway would ask before sending
-anything, in the same order: is hosted AI allowed, is a key stored (only whether one is; its
+anything, in the same order: is hosted AI allowed, is this feature turned on, is a key stored (only whether one is; its
 value is never read to draw a page), and would today's spend plus this task's typical cost per
 call (measured, from the table above) still be within the cap per day. If any answer is no, the control is still drawn, never
 hidden, but disabled, its box not fillable, and the reason is written under it:
 
-- **hosted AI is off**: allow it on this card, with a reason;
+- **hosted AI is off**: allow it on this card, in four steps;
+- **this feature is turned off**: an admin turned it off on the **Features a person presses**
+  card, on the same tab;
 - **no Anthropic API key is set**: a person types it with **Replace…** on this card;
 - **today's AI spend plus this task's per-call cap is over the day cap** (the words still say
   per-call cap; the amount is the task's typical cost per call): both amounts and the cap are
@@ -278,15 +280,32 @@ refuses the call before anything is sent, and the control says why in place.
 
 ## Allow hosted AI {#ai-allow}
 
-Sending network data to a hosted model is a person's decision, so **Allow** needs a reason of
-your own, one line of 10 to 300 characters.
+Sending network data to a hosted model, and paying for it, is a person's decision. While
+hosted AI is off, the card opens with the four steps that turn it on:
 
-1. `check`: the reason is 10 to 300 characters. Read: nothing. Sent: nothing. A refusal
-   changes nothing and hosted AI stays off.
+1. **API key**: stored with **Replace…** on the card's own row. Until one is stored, **Allow**
+   is disabled and says so.
+2. **Cost terms**: tick **I accept the cost terms**. The provider bills this installation's
+   account for every call, at the prices in the card's table; {{product}} bills nothing.
+3. **Spending limits**: the cap per day {{product}} holds, changed on the card's own row, and
+   **A spending limit is set with the provider too**. That second limit is recommended, not
+   required: it still holds if {{product}}'s count is ever wrong. {{product}} cannot read it, so
+   the tick only records what you said.
+4. **Allow**, with a reason of your own, one line of 10 to 300 characters.
+
+An installation whose AI was allowed before these steps existed stays allowed. It meets them
+the next time AI is turned off and on.
+
+What **Allow** does:
+
+1. `check`: a key is stored, the cost terms are accepted and the reason is 10 to 300
+   characters. Read: whether a key is stored, never its value. Sent: nothing. A refusal names
+   every step not done, changes nothing, and hosted AI stays off.
 2. `write`: who, when and the reason are written as the installation's allowance. Read:
    nothing. Sent: nothing.
-3. `record`: the allowance, with the reason, is appended to the installation's settings
-   record.
+3. `record`: the allowance, with the reason, the terms accepted and the date of their prices,
+   and whether you said the provider's own limit is set, is appended to the installation's
+   settings record and drawn on **History**.
 
 ## Turn hosted AI off {#ai-off}
 

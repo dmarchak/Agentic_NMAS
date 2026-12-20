@@ -502,6 +502,8 @@ mode and whether the loop is running.
   of its own is not verified, or is rolled back; or 3 AI classifications are refused by the check
   within an hour. The detection that did it awaits you, nothing sent. The card and
   [Needs attention](needs-attention) say when and why, and only a person turns AUTO on again.
+  The network's team is told of that, and of each detection AUTO answers
+  ([What SDN AUTO did](notifications#sdn-auto)).
   [History](history) has a row for each change: on, off, its expiry, and turned off by Mercury.
   AUTO never acts on a host [declared never targeted](#declared-hosts), and of the unauthorised
   flows it removes only one that **diverts** traffic

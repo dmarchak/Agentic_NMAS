@@ -197,6 +197,11 @@ STAGES = {
         "fixes_v2.fix", "n/a: the mode the press names, the fix read again under the store's "
         "lock", NO_DEVICE, "n/a: another press sets it back; Automatic again only by Set "
         "Automatic…, its risk stated again", "modules.nsot.saved_plans.lower"),
+    # C3849: shared with every network, or its own again, one press each way.
+    "fixes_v2.share": Stages(
+        "fixes_v2.fix", "n/a: which of the two the press names, the fix read again under the "
+        "store's lock", NO_DEVICE, "n/a: the other press undoes it; a run elsewhere is its own "
+        "press there", "modules.nsot.saved_plans.share"),
     "resubscribe_v2.close_confirm": Stages(
         "resubscribe_v2.preview", "program",
         "modules.heal.resubscribe.verify_each", "modules.heal.resubscribe.put_back",
@@ -708,6 +713,7 @@ HISTORY = {
     "fixes_v2.edit_save": ("saved_fixes",),
     "fixes_v2.automatic": ("saved_fixes",),
     "fixes_v2.mode": ("saved_fixes",),
+    "fixes_v2.share": ("saved_fixes",),
     "saved_plans_v2.not_now": ("n/a: a person's choice not to save a verified fix, kept as a "
                                "line of the incident's troubleshooting record; no device"),
     "saved_plans_v2.approve_shape": ("n/a: a shape of Mercury's rule for raw lines, never one "

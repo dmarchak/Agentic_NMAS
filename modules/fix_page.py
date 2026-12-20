@@ -407,7 +407,8 @@ def _saved_rows(network: str, runs, capped, deleted: bool = False) -> list:
                               f"Auto; {_approved_by(f)}",
                  "matched": "Offered on a matching incident; self-healing records what it "
                             "would do there and changes nothing by itself",
-                 "manual": "Never by itself: a person presses Run… on its page"}[how]
+                 "manual": "Never by itself: a person presses Run… on its page"
+                           + (f"; shared by {f['borrowed']}" if f.get("borrowed") else "")}[how]
         if deleted:
             hover = (f"Deleted by {_people((f.get('retired') or {}).get('by'))}: "
                      f"{(f.get('retired') or {}).get('reason') or 'no reason recorded'}")
@@ -778,6 +779,11 @@ def offered(network: str, offers: list, *, device: str = "", since: str = "") ->
     return {"rows": rows, "failed": failed}
 
 
+#: What How it runs (`_fix_how.html`) draws of `page`'s answer: all a press there is answered with.
+HOW_DRAWS = ("by_run", "changed", "change_right", "deleted", "held_manual", "hover", "how", "key",
+             "kind", "last", "limits", "name", "network", "why_not", "words")
+
+
 def page(network: str, key: str) -> dict:
     """A fix's page (the module docstring): ``{"kind", "key", "network", "name", "fixes",
     "how", "badge", "words", "said", "hover", "heal_now", "from", "contents", "origin",
@@ -833,6 +839,9 @@ def page(network: str, key: str) -> dict:
     if how == "manual" and not by_run:
         said = ("runs as a step of a plan a person approves by its hash; Run… here cannot "
                 "fill all it takes")
+    elif f.get("borrowed"):
+        said = (f"shared by {f['borrowed']}: here it runs only when a person presses Run… or "
+                f"approves a plan holding it; it is changed on {f['borrowed']}'s own page")
     elif how == "manual" and f.get("manual_by_rule"):
         # C4311: a stored fix the 2026-11-28 rule made Manual says so, and (C4366) that a
         # person may make it Automatic again.
@@ -918,7 +927,8 @@ def page(network: str, key: str) -> dict:
     for row in out["record"]["rows"]:
         row["version"] = S.version_at(f, row["at"]) if row.get("at") else 0
     out["held_manual"] = dict(f.get("held_manual") or {})
-    out["editable"] = f.get("saved_as") in (S.FIX, "script") and not out["deleted"]
+    out["editable"] = (f.get("saved_as") in (S.FIX, "script") and not out["deleted"]
+                       and not f.get("borrowed"))
     return out
 
 
@@ -1001,7 +1011,7 @@ def mode_form(network: str, key: str, who: dict) -> dict:
     from modules.nsot import saved_plans as S
 
     f = S.fixes(network).get(key) or {}
-    if not f or f.get("retired"):
+    if not f or f.get("retired") or f.get("borrowed"):
         return {"offer": [], "right": ""}
     now = f.get("how") or S.how_of(f)
     offer = [{"to": to, "words": words} for to, words in S.LOWER_TO.items()
@@ -1009,6 +1019,36 @@ def mode_form(network: str, key: str, who: dict) -> dict:
     return {"offer": offer,
             "right": (identity.ai_acting_refusal("change a fix's mode")
                       or identity.right_refusal("self_healing", **who))}
+
+
+def share_form(network: str, key: str, who: dict) -> dict:
+    """How it runs' sharing of a saved fix (C3849), on its own network's page alone:
+    ``{"shared", "right"}``, *shared* whether every network may run it now, *right* the
+    viewer's refusal for the admin right (the AI none); ``{}`` where nothing is offered: a
+    deleted fix, one another network shares, one stored before fixes were one object. A read."""
+    from modules import identity
+    from modules.nsot import saved_plans as S
+
+    f = S.fixes(network).get(key) or {}
+    if not f or f.get("borrowed") or f.get("saved_as") != S.FIX:
+        return {}
+    return {"shared": bool(f.get("shared")),
+            "right": (identity.ai_acting_refusal("share a fix")
+                      or identity.right_refusal("admin", **who))}
+
+
+def forms(network: str, key: str, who: dict) -> dict:
+    """Every control a saved fix's page draws for the viewer *who*: ``{"form", "auto", "modes",
+    "share"}`` (`delete_form`, `automatic_form`, `mode_form`, `share_form`); each None for a
+    built-in's page, and *form* for a fix another network shares, deleted only at home."""
+    from modules.nsot import saved_plans as S
+
+    f = S.fixes(network, deleted=True).get(key)
+    if not f:
+        return dict.fromkeys(("form", "auto", "modes", "share"))
+    return {"form": None if f.get("borrowed") else delete_form(network, key, who),
+            "auto": automatic_form(network, key, who), "modes": mode_form(network, key, who),
+            "share": share_form(network, key, who)}
 
 
 def delete_form(network: str, key: str, who: dict) -> dict:

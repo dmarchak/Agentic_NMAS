@@ -481,6 +481,21 @@ CARDS = {
         "note": "Each question asked of the Assistant is one recorded AI call, within the caps "
                 "above.",
     },
+    # The AI features a person presses, one switch each (PHASE8_PLAN 18.3 rule 3, board AI3's
+    # decision 4; `modules/ai/pressed.py`, which the gateway asks; C1953).
+    "pressed": {
+        "group": "ai_pressed", "title": "Features a person presses", "tab": "ai",
+        "fields": (_f("ai_press_ask_in_words", "Ask in words", "switch"),
+                   _f("ai_press_explain", "Explain an alert", "switch"),
+                   _f("ai_press_intent_words", "Change intent in words", "switch"),
+                   _f("ai_press_change_record", "Draft a change record", "switch"),
+                   _f("ai_press_sdn_classify", "Classify an SDN detection", "switch"),
+                   _f("ai_press_sdn_analyse", "Analyse an SDN network", "switch"),
+                   _f("ai_press_sdn_policy", "Draft an SDN policy from words", "switch")),
+        "secret": None, "with_id": None, "integration": None,
+        "note": "Off stops new calls at once, for everyone; a call already running finishes. "
+                "Test on the first card is always allowed.",
+    },
     # "Let the read-only account ping and traceroute" (the operator, 2026-11-13; C3512: it was
     # set only in the settings file): one switch, saved, checked and recorded (old and new, who
     # and when) as every card's fields are; it changes no device by itself, each deploy of the
@@ -715,6 +730,7 @@ def card(name: str, ai_state: bool = True, typed: dict = None) -> dict:
         # The No cap choice, beside the day cap's field: ticked while no cap is set, with the
         # card's words saying what that means.
         unset = gateway.day_cap() is None
+        out["cap_words"] = money(gateway.day_cap())
         out["no_cap"] = {"key": NO_CAP_KEY, "set": unset, "words": NO_CAP_WORDS,
                          "typed": NO_CAP_TYPED, "by": no_cap_record() if unset else None}
     return out
@@ -1124,23 +1140,45 @@ def replace_secret(name: str, form: dict, actor: str, verified: str, client=None
     return dict(entry, ok=True, tested=test_card(name, client, actor=actor))        # test
 
 
-def ai_allow(reason: str, actor: str, verified: str) -> dict:
-    """Allow hosted AI (AI_HOSTED_ON_STEPS): a person's decision about data leaving the host, so
-    a reason of their own is required (one line, 10 to 300 characters), written with who and
-    when as `ai_hosted` and recorded. The gateway refuses every call until it is set."""
+def ai_allow(reason: str, actor: str, verified: str, *, terms: bool = False,
+             provider_limit: bool = False) -> dict:
+    """Allow hosted AI (AI_HOSTED_ON_STEPS): a person's decision about data leaving the host and
+    about money, so every step of the card's list is held (board AI5, PHASE8_PLAN 18.3 rule 7,
+    C1953): an API key is stored, the cost terms are accepted (*terms*), and a reason of their
+    own is given (one line, 10 to 300 characters); a refusal names each one missing. Written
+    with who and when as `ai_hosted` and recorded. The gateway refuses every call until it is
+    set. What was accepted, and whether the person says the provider's own spending limit is
+    set (*provider_limit*: Mercury cannot read it), is in the record alone: a new key in the
+    stored allowance is one the release before this would refuse to read after a rollback."""
+    from modules.ai import profiles
+    from modules.secrets_store import is_set
     from modules.settings_schema import write_settings
 
     text = " ".join((reason or "").split())                                        # check
+    missing = []
+    if not is_set(CARDS["ai"]["secret"][0]):
+        missing.append("no API key is stored (Replace… on this card)")
+    if not terms:
+        missing.append("the cost terms are not accepted")
     if not AI_REASON_MIN <= len(text) <= AI_REASON_MAX:
-        raise Refused(f"a reason of {AI_REASON_MIN} to {AI_REASON_MAX} characters is "
-                      f"required (this one has {len(text)}); hosted AI stays off")
+        missing.append(f"a reason of {AI_REASON_MIN} to {AI_REASON_MAX} characters is "
+                       f"required (this one has {len(text)})")
+    if missing:
+        raise Refused("; ".join(missing) + ": hosted AI stays off")
     now = _now()
     out = write_settings({"ai_hosted": {"by": actor, "at": _iso(now), "reason": text}},
                          actor=actor)                                                # write
     if not out["ok"]:
         raise Refused(out["error"])
     entry = _record({"kind": "ai_hosted_allow", "card": "ai", "actor": actor,       # record
-                     "actor_verified": verified, "fields": ["ai_hosted"], "reason": text})
+                     "actor_verified": verified, "fields": ["ai_hosted"], "reason": text,
+                     "changes": [
+                         {"key": "ai_cost_terms", "label": "Cost terms", "kind": "text",
+                          "old": "not accepted",
+                          "new": f"accepted, at the prices read {profiles.PRICES_AS_OF}"},
+                         {"key": "ai_provider_limit", "label": "The provider's own limit",
+                          "kind": "text", "old": "not said",
+                          "new": "said to be set" if provider_limit else "not said"}]})
     return dict(entry, ok=True, nothing=False)
 
 

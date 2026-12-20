@@ -195,6 +195,17 @@ DEFAULTS: dict = {
     # Assistant button or its panel, and the assistant's routes refuse, naming this setting.
     # Settings › Installation › AI, the Assistant card.
     "ai_assistant_on":          False,
+    # The AI features a person presses, each on or off for the installation (PHASE8_PLAN 18.3
+    # rule 3; `modules/ai/pressed.py`; C1953). On by default, as before they existed: each waits
+    # for a person's press already. Off is an admin's decision about spend and about what may
+    # leave the host, which no measurement makes. Settings › Installation › AI.
+    "ai_press_ask_in_words":     True,
+    "ai_press_explain":          True,
+    "ai_press_intent_words":     True,
+    "ai_press_change_record":    True,
+    "ai_press_sdn_classify":     True,
+    "ai_press_sdn_analyse":      True,
+    "ai_press_sdn_policy":       True,
     "wf_read_first":            True,
     "wf_auto_backup":           True,
     "wf_run_jenkins":           True,
@@ -1037,6 +1048,13 @@ SCHEMA: dict = {
         "ai_read_account_ping_traceroute": _BOOL,
         "ai_device_reads_as": {"enum": ["mercury", "read_only"]},
         "ai_assistant_on": _BOOL,
+        "ai_press_ask_in_words": _BOOL,
+        "ai_press_explain": _BOOL,
+        "ai_press_intent_words": _BOOL,
+        "ai_press_change_record": _BOOL,
+        "ai_press_sdn_classify": _BOOL,
+        "ai_press_sdn_analyse": _BOOL,
+        "ai_press_sdn_policy": _BOOL,
         "ask_github": _BOOL,
         "wf_read_first": _BOOL,
         "wf_auto_backup": _BOOL,
@@ -1433,6 +1451,17 @@ DESCRIPTIONS: dict = {
     "ai_device_reads_as": "Which device account the AI's show commands sign in as: Mercury's "
                           "or the read-only one.",
     "ai_assistant_on": "Show the Assistant button and its panel in every page's top bar.",
+    "ai_press_ask_in_words": "Let people ask for metrics and logs in their own words, on "
+                             "History › Query.",
+    "ai_press_explain": "Let people ask AI to explain an alert, an SDN detection's included.",
+    "ai_press_intent_words": "Let people describe a change to a device's intent and have "
+                             "it drafted.",
+    "ai_press_change_record": "Let people have a change record drafted from a deploy's "
+                              "preview.",
+    "ai_press_sdn_classify": "Let people ask AI what an SDN detection is. The SDN loop's "
+                             "own switch is separate.",
+    "ai_press_sdn_analyse": "Let people ask AI what is abnormal in an SDN network's flows.",
+    "ai_press_sdn_policy": "Let people describe an SDN policy and have its flows drafted.",
     # ── The old assistant's workflow (removed) ────────────────────────────────────────────
     "wf_read_first": "No longer used: told the removed assistant to read before changing.",
     "wf_auto_backup": "No longer used: told the removed assistant to back up first.",

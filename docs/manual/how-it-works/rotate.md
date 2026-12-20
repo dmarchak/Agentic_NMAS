@@ -59,7 +59,7 @@ The result names one state, with its one next step:
 - **reverted, proof inconclusive**: the old line was sent back and the proof could not run locally; check the device directly;
 - **failed before any change**: nothing was sent; read the refusal, fix it, and preview again.
 
-Every rotation and every persist writes a row (each step's name, outcome and reason, never a credential) where job health reads it, and the device's rotation row stays on Needs attention until a persist reads SAFE.
+Every rotation and every persist writes a row (each step's name, outcome and reason, never a credential) where job health reads it, and the device's rotation row stays on Needs attention until a persist reads SAFE. On History both rows have **Open the card**, which opens this rotation's one result card, drawn from its record at any age.
 
 ## What rotation does not do
 

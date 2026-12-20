@@ -125,6 +125,8 @@ NOT_DIRECT = {
     "fixes_v2.delete": "marks a saved fix deleted, its record kept; configures no device",
     "fixes_v2.restore": "clears a saved fix's deletion; configures no device",
     "fixes_v2.mode": "sets a saved fix to Dry run or Manual only; configures no device",
+    "fixes_v2.share": "lets every network's people run a saved fix, or its own again; "
+                      "configures no device",
     "fixes_v2.automatic": "changes a saved fix's mode and binds its plan's digest; configures "
                           "no device itself (saved_plans_v2.promote's own path: it starts "
                           "self-healing's retry on the open incidents its line named, C4261)",

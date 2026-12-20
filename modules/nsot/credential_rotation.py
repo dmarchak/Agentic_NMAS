@@ -1973,6 +1973,92 @@ def rotation_records_as_known() -> list:
     return out
 
 
+def rotation_runs(rows: list) -> list:
+    """The rotation run each of *rows* (`rotation_records_as_known`'s, oldest first) belongs to,
+    beside it, or None: ``{"id", "rotate", "persist"}``. One run writes two rows, the rotation's
+    and its persistence's, so both open its one card (C3177). A persistence is the run's when it
+    is the next row of the same device by the same path; a device's own save, a recovery and a
+    corrected row are no rotation's."""
+    from modules.nsot.reload_op import record_id
+
+    out, last = [], {}
+    for r in rows:
+        key = (r.get("list") or "", r.get("device"))
+        before, run = last.pop(key, None), None
+        if r.get("exception") or r.get("state") in SAVE_STATES:
+            pass
+        elif r.get("phase") == "rotate":
+            run = {"id": record_id(r, "rotation"), "rotate": r, "persist": None}
+            if r.get("state") == ROTATED_PENDING_PERSIST:
+                last[key] = run
+        elif r.get("phase") == "persist" and before and before["rotate"].get("via") == r.get("via"):
+            run = before
+            run["persist"] = r
+        out.append(run)
+    return out
+
+
+def find_run(list_name: str, hostname: str, run_id: str):
+    """*hostname*'s rotation run named *run_id* (`rotation_runs`) in *list_name*, or None; a row
+    naming no network is matched by its device's name, as History matches it. OSError when the
+    record cannot be read."""
+    from modules.list_settings import same_network
+
+    return next((run for run in rotation_runs(rotation_records_as_known())
+                 if run and run["id"] == run_id and run["rotate"].get("device") == hostname
+                 and (not run["rotate"].get("list")
+                      or same_network(run["rotate"]["list"], list_name))), None)
+
+
+def run_result(run: dict) -> dict:
+    """*run*'s rows as the result `rotate()` and `persist()` gave, as far as the record keeps it:
+    each stage with its reason, the state it ended in and the commit its stage names."""
+    import re
+
+    def stages(row):
+        return [{"name": s.get("name", ""), "ok": bool(s.get("ok")),
+                 "detail": s.get("reason", "")} for s in (row or {}).get("stages") or []]
+
+    last, steps = run["persist"] or run["rotate"], stages(run["rotate"])
+    commit = next((s["detail"] for s in steps if s["name"] == "commit" and s["ok"]), "")
+    failed = next((s["detail"] for s in reversed(steps) if not s["ok"] and s["detail"]), "")
+    return {"device": last.get("device", ""), "state": last.get("state", ""), "steps": steps,
+            "persistence": stages(run["persist"]), "reason": failed,
+            "commit": {"commit": commit if re.fullmatch(r"[0-9a-f]{7,40}", commit) else ""}}
+
+
+#: How a rotation ended, read later from its record: what was so THEN, with none of the next
+#: steps `summarise` gives a person whose run has just ended.
+AS_RECORDED = {
+    ROTATED_PERSISTED: ("{device} took the new credential: a fresh login proved it, it was "
+                        "committed as its intent, and the startup config was read back "
+                        "carrying it."),
+    ROTATED_PENDING_PERSIST: ("{device} took the new credential: a fresh login proved it and it "
+                              "was committed as its intent. This run did not save it to the "
+                              "startup config, which still held the old one when it ended."),
+    ROTATED_UNVERIFIED: ("{device} took the new credential: a fresh login proved it and it was "
+                         "committed as its intent. Its startup config was not shown to carry it "
+                         "when this run ended."),
+    ROTATED_NOT_RECORDED: ("{device} took the new credential, and Mercury could not record it: "
+                           "{reason}."),
+    REVERTED: ("The new credential did not verify, so the original was put back and proven. "
+               "{device} was left as it was."),
+    REVERT_FAILED: ("The new credential did not verify, and putting the original back did not "
+                    "succeed: {reason}."),
+    REVERTED_UNPROVEN: ("The new credential did not verify. The original was sent again, and the "
+                        "login that would prove it could not run."),
+    NOT_STARTED: "Nothing was sent: {reason}.",
+}
+
+
+def recorded_words(result: dict) -> str:
+    """How *result* (`run_result`) ended, in one sentence of the past."""
+    words = AS_RECORDED.get(result["state"], "Its record names the state {state}.")
+    return words.format(device=result["device"] or "The device",
+                        state=result["state"].replace("_", " ") or "not recorded",
+                        reason=(result["reason"] or "its record gives no reason").rstrip("."))
+
+
 def save_on_device(mgmt_ip: str, username: str, password: str, platform: str,
                    secret: str = "") -> dict:
     """The chain's FIRST stage: save on the DEVICE and read its startup config

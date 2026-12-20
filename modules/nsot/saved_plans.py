@@ -326,16 +326,29 @@ def _is_matched(e: dict) -> bool:
     return e.get("kind") == "script" or (e.get("kind") == FIX and bool(e.get("match")))
 
 
+def _borrowed(f: dict) -> dict:
+    """The shared fix *f* as another network than its own holds it (C3849): a person's, or a step
+    of a plan a person approves, never by itself there whatever its mode is at home (`scripts`
+    fires a network's own alone), with none of its home's track or holds. ``borrowed`` names
+    its home, the one place it is changed."""
+    out = dict(f, borrowed=f["network"], how="manual", mode=MANUAL, track=[])
+    for k in ("held_manual", "manual_by_rule", "promoted_by", "promoted_at", "risk_accepted"):
+        out.pop(k, None)
+    return out
+
+
 def fixes(network: str = None, *, deleted: bool = False) -> dict:
     """Every saved fix, by key, each read as a fix (`as_fix`); with *network*, those it may use:
-    its own and the shared ones. A deleted fix (`retire`) is left out unless *deleted* (its
-    page and the Fixes list's Deleted filter read it: its record, origin and runs stay)."""
+    its own and the ones shared with it (`_borrowed`). A deleted fix (`retire`) is left out
+    unless *deleted* (its page and the Fixes list's Deleted filter read it: its record, origin
+    and runs stay)."""
     every = {k: as_fix(e) for k, e in (read().get("plans") or {}).items()
              if isinstance(e, dict) and e.get("kind") in KINDS
              and (deleted or not e.get("retired"))}
     if network is None:
         return every
-    return {k: f for k, f in every.items() if f["network"] == network or f["shared"]}
+    return {k: f if f["network"] == network else _borrowed(f) for k, f in every.items()
+            if f["network"] == network or f["shared"]}
 
 
 def actions(network: str = None) -> dict:
@@ -1314,11 +1327,55 @@ def lower(key: str, *, to: str, actor: str, actor_verified: str, person: bool,
     return _update(change)
 
 
+def share(key: str, *, to: bool, actor: str, actor_verified: str, person: bool,
+          network: str = "") -> dict:
+    """Share the fix *key* of *network* with every network (*to*), or keep it to its own again
+    (the operator, 2026-11-16: "a saved fix belongs to the network it was saved on, with
+    sharing to all networks as an option, off by default"; C3849). Shared, every network's
+    catalog lists it: a person there runs it, and a plan a person approves may hold it; it runs
+    by itself only at home (`_borrowed`). The admin right, as saving a reusable action takes,
+    and a person's; one press, undone by the other, kept on its ``changes`` (History). Refused
+    (`Refused`), nothing changed: a key of another network, a deleted fix, one stored before
+    fixes were one object, and what it is already. Sends nothing to a device."""
+    from modules import identity
+
+    why = identity.right_refusal("admin", actor=actor, actor_verified=actor_verified,
+                                 person=person)
+    if why:
+        raise Refused(why)
+    if _not_a_person(actor):
+        raise Refused(f"Refused: {actor or 'nobody'} is no person, and a fix is shared only by "
+                      "a person's press; nothing was changed")
+
+    def change(doc):
+        e = doc["plans"].get(key)
+        if not e or e.get("retired"):
+            raise Refused(f"{key} is no saved fix"
+                          + (" (it is deleted: Restore… on its page brings it back)"
+                             if (e or {}).get("retired") else ""))
+        if as_fix(e)["network"] != network:
+            raise Refused(f"{key} is a fix of {as_fix(e)['network']}, not of {network}: it is "
+                          "shared, or kept, on its own network's page")
+        name = e.get("name") or key
+        if e.get("kind") != FIX:
+            raise Refused(f"{name} was saved before a fix could be shared: save it again from a "
+                          "verified run to share it; nothing was changed")
+        if bool(e.get("shared")) == bool(to):
+            raise Refused(f"{name} is " + ("shared with every network" if to else
+                                           f"{network}'s only") + " already; nothing was changed")
+        e["shared"] = bool(to)
+        _change(e, "shared" if to else "kept_own", actor,
+                "every network may run it" if to else f"only {network} may run it")
+        return as_fix(e)
+    return _update(change)
+
+
 #: Each change kept on a fix (`_change`), in words: THE one table its page's How it runs
 #: (`fix_page.page`) and History (`history_sources.saved_fixes`) draw it by.
 CHANGE_WORDS = {"written": "written on the Fixes page", "edited": "edited",
                 "new_version": "saved as a new version", "automatic": "set Automatic",
-                "made_manual": "made Manual only", "dry_run": "set to Dry run"}
+                "made_manual": "made Manual only", "dry_run": "set to Dry run",
+                "shared": "shared with every network", "kept_own": "kept to its own network"}
 
 
 def _change(e: dict, action: str, by: str, words: str) -> None:

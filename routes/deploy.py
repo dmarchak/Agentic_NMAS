@@ -834,7 +834,8 @@ def apply_batch(list_name: str, confirmations: dict, command_hashes: dict, *,
                 actor: str, actor_kind: str, on_device=None,
                 declare: dict = None, pair: dict = None, stop_at_first: bool = False,
                 capture: dict = None, after_verify=None, heal: dict = None,
-                hold_detail: str = "", tail=None, laps: list = None) -> dict:
+                hold_detail: str = "", tail=None, laps: list = None,
+                plan: dict = None) -> dict:
     """Deploy the confirmed devices, in the ORDER of *confirmations* (the
     rollout order: sequential, the circuit breaker stopping after repeated
     failed devices). THE apply, for the device page's Deploy… and the v2 batch
@@ -856,6 +857,9 @@ def apply_batch(list_name: str, confirmations: dict, command_hashes: dict, *,
     ends of one link, deployed as ONE change (`modules.nsot.paired_deploy`): both or neither
     start, the second is sent only when the first deployed, the link is verified once both
     applied, and either end failing, or the link, rolls both back.
+
+    *plan* (C3698, `plan_engine.plan_step`'s): the approved plan this deploy is a step of, kept
+    on each device's receipt, so it says whose proposal it was beside who approved it.
 
     *stop_at_first* (board FC's one stop rule, PHASE8_PLAN 22.2 (4)): the first failed device
     stops the batch, the rest unattempted, as Coverage's combined deploy does.
@@ -1101,6 +1105,8 @@ def apply_batch(list_name: str, confirmations: dict, command_hashes: dict, *,
                                  **({"laps": laps} if laps is not None else {}))
             if heal and name in heal:
                 result["heal"] = dict(heal[name])
+            if plan:
+                result["plan"] = dict(plan)
             # A pair's receipt rows are written once the pair has settled (each end may yet be
             # rolled back for the other): a pending row records its outcome as final. A heal's
             # once its check after verify has run, for the same reason.

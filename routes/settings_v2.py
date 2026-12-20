@@ -453,13 +453,16 @@ def install_replace(name):
 
 @bp.route("/installation/ai/allow", methods=["POST"])
 def install_ai_allow():
-    """Allow hosted AI: a verified person's decision, with their reason, recorded (PHASE8_PLAN
-    15.8). The gateway refuses every call until it is set."""
+    """Allow hosted AI: a verified person's decision, the cost terms accepted and their reason
+    given, recorded (PHASE8_PLAN 15.8, 18.3 rule 7). The gateway refuses every call until it is
+    set."""
     from modules import identity
     from modules import installation_settings as I
 
     try:
-        out = I.ai_allow(request.form.get("reason", ""), identity.request_actor(), _verified())
+        out = I.ai_allow(request.form.get("reason", ""), identity.request_actor(), _verified(),
+                         terms=request.form.get("terms") == "on",
+                         provider_limit=request.form.get("provider_limit") == "on")
     except I.Refused as exc:
         return _install("ai", 409, refused=str(exc))
     return _install("ai", ai_allowed=out)

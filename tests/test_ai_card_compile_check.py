@@ -34,7 +34,8 @@ def _press_test(n, monkeypatch, reply):
     from tests.test_ai_card import KEY, _card, _post
 
     set_secret("anthropic_api_key", KEY)
-    _post(n, "/v2/settings/installation/ai/allow", {"reason": "the compile check, capped"})
+    _post(n, "/v2/settings/installation/ai/allow", {"reason": "the compile check, capped",
+                                                     "terms": "on"})
     sent = []
 
     def send(body, key, **_kw):

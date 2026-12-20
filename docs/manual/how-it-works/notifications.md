@@ -128,10 +128,11 @@ Which event it is sent as decides which teams are told, by their choices under *
   that reset its session, not verified, refused by the device, or nothing sent; an approved
   dampening rolled back, NOT RESTORED, not verified, or nothing sent (none of them halts the
   network since 2026-11-17);
-- **halted or held**: a device held until a person resolves it, and a hold of many devices at
-  once;
+- **halted or held**: a device held until a person resolves it, a hold of many devices at
+  once, and SDN AUTO turning itself off (below);
 - **every automatic heal**: an automatic bounce that ended bounced and stable, or an automatic
-  clear that ended cleared, sent as "an action taken, verified";
+  clear that ended cleared, sent as "an action taken, verified"; and each detection SDN AUTO
+  answered (below);
 - **a fix waiting for a person**: a proposal not yet approved or declined, and an SDN incident
   left unanswered (below);
 - **cleared**: an incident its team was told something to act on, closed.
@@ -146,6 +147,15 @@ links the incident. It is told once: an attack from several sources is one messa
 delivery failed is the delivery log's row and Needs attention's, never sent again at each read.
 A network that names no team for that choice tells nobody, and the incident's row on
 [Needs attention](needs-attention) says so; a team named while it still waits is told then.
+
+## What SDN AUTO did {#sdn-auto}
+
+While a network is in SDN AUTO, Mercury may answer a detection with nobody pressing, so its team is
+told each time, under **every automatic heal**: what was seen, from where, the action, and how it
+ended (read back on the switch, taken back off it, or not). If the answer was wrong, remove its flow on
+SDN › Flows, which the message links. When AUTO reaches one of its own limits and turns itself off,
+the team is told why, under **halted or held**: a person confirms each response until one turns AUTO
+on again. Each is told once, and only for what happened in the last day.
 
 ## Where it goes {#destinations}
 

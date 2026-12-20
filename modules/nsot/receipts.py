@@ -507,6 +507,8 @@ def rows_for(report: dict, *, list_name: str, action: str, actor: str,
             # net-zero check. Only on a command plan's rows (action ``command_plan``).
             **({"command_plan": _masked(result["command_plan"])}
                if result.get("command_plan") else {}),
+            # The approved plan this deploy was a step of (C3698, `plan_engine.plan_step`).
+            **({"plan": _masked(result["plan"])} if result.get("plan") else {}),
         })
     return rows
 

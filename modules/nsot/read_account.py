@@ -248,9 +248,11 @@ def _golden_blobs(repo: str) -> dict:
 
 
 def read_network(network: str, accounts: dict, known: dict = None,
-                 known_lines: dict = None) -> dict:
+                 known_lines: dict = None, known_names: dict = None) -> dict:
     """*network*'s coverage: ``{"rows", "goldens": {blob: {username: level}}, "privilege":
-    {blob: [line]}, "error"}``; *known_lines* the previous cycle's ``privilege`` (C3604: a
+    {blob: [line]}, "usernames": {blob: `device_accounts.usernames`}, "accounts": {device:
+    {"saved", "intent"}}, "error"}``; *known_names* the previous cycle's ``usernames`` (C3861)
+    and *known_lines* the previous cycle's ``privilege`` (C3604: a
     value kept before it holds none, so each golden's text is read once more). Its
     devices as the AI's reads load them (`credential_profiles_page._read_rows`), its committed
     intent in two git calls (`neighbours.committed_intents`), and each committed golden read
@@ -258,7 +260,7 @@ def read_network(network: str, accounts: dict, known: dict = None,
     cycle's) has judged: a golden's text never changes for its blob."""
     from modules import credential_profiles_page as CP
     from modules.neighbours import committed_intents
-    from modules.nsot import listref, manifest
+    from modules.nsot import device_accounts, listref, manifest
     from modules.nsot import read_account_op as RAO
     from modules.nsot.repo import committed_golden_for
 
@@ -271,35 +273,41 @@ def read_network(network: str, accounts: dict, known: dict = None,
     ping = _ping_choice()
     known, kept = dict(known or {}), {}
     known_lines, kept_lines = dict(known_lines or {}), {}
-    out = []
+    known_names, kept_names = dict(known_names or {}), {}
+    out, held = [], {}
     for row in rows:
         host = row.get("hostname") or ""
         if not host:
             continue
         ident, entry = manifest.find_by_name(repo, host)
-        golden = lines = None
+        golden = lines = names = None
         if entry and entry.get("golden"):
             rel = os.path.relpath(manifest.golden_path_for(repo, entry), repo).replace(os.sep, "/")
             blob = blobs.get(rel)
-            if blob and blob in known and blob in known_lines:
-                golden, lines = known[blob], known_lines[blob]
+            if blob and blob in known and blob in known_lines and blob in known_names:
+                golden, lines, names = known[blob], known_lines[blob], known_names[blob]
             elif blob:
                 text = committed_golden_for(repo, entry).get("text")
                 golden = golden_accounts(text) if text is not None else None
                 lines = golden_privilege(text) if text is not None else None
+                names = device_accounts.usernames(text) if text is not None else None
                 if golden is not None:
-                    known[blob], known_lines[blob] = golden, lines
+                    known[blob], known_lines[blob], known_names[blob] = golden, lines, names
             if blob and golden is not None:
-                kept[blob], kept_lines[blob] = golden, lines
+                kept[blob], kept_lines[blob], kept_names[blob] = golden, lines, names
+        held[host] = {"saved": names,
+                      "intent": device_accounts.intent_users(intents.get(host), accounts)}
         probe = RAO.newest(network, host, identity=ident or "")
         out.append(judge(row, network, intents.get(host), golden, accounts, probe,
                          ping=ping, golden_lines=lines))
-    return {"rows": out, "goldens": kept, "privilege": kept_lines, "error": ""}
+    return {"rows": out, "goldens": kept, "privilege": kept_lines, "usernames": kept_names,
+            "accounts": held, "error": ""}
 
 
 def read_coverage(previous: dict = None) -> dict:
     """The reader's value: ``{"devices": [row], "networks": {network id: {"name", "error"}},
-    "level", "goldens": {network id: {blob: summary}}}`` for every registered network, each map
+    "level", "goldens": {network id: {blob: summary}}, "accounts": {network id: {device:
+    {"saved", "intent"}}}}`` (`device_accounts`, C3861) for every registered network, each map
     keyed by the network's one id (`listref.network_id`, C1903) and read through
     `listref.keyed`; the display name a screen draws is kept in the value (a row's
     ``network``, a network's ``name``). A network that cannot be read is named with its error,
@@ -310,11 +318,14 @@ def read_coverage(previous: dict = None) -> dict:
     accounts = credentials.read_accounts()
     prev = (previous or {}).get("goldens") or {}
     prev_lines = (previous or {}).get("privilege") or {}
+    prev_names = (previous or {}).get("usernames") or {}
     devices, networks, goldens, privilege = [], {}, {}, {}
+    usernames, held = {}, {}
     for name in sorted(listref._registry()):
         try:
             got = read_network(name, accounts, listref.keyed(prev, name, {}),
-                               listref.keyed(prev_lines, name, {}))
+                               listref.keyed(prev_lines, name, {}),
+                               listref.keyed(prev_names, name, {}))
         except Exception as exc:                      # noqa: BLE001 (said per network)
             log.warning("read account coverage: %s was not read: %s", name, exc)
             networks[listref.network_id(name)] = {"name": name,
@@ -324,8 +335,10 @@ def read_coverage(previous: dict = None) -> dict:
         devices += got["rows"]
         goldens[listref.network_id(name)] = got["goldens"]
         privilege[listref.network_id(name)] = got.get("privilege") or {}
+        usernames[listref.network_id(name)] = got.get("usernames") or {}
+        held[listref.network_id(name)] = got.get("accounts") or {}
     return {"devices": devices, "networks": networks, "level": level(), "goldens": goldens,
-            "privilege": privilege}
+            "privilege": privilege, "usernames": usernames, "accounts": held}
 
 
 def reads_as_unready(value: dict) -> list:

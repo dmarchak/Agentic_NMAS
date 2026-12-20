@@ -74,8 +74,8 @@ for a saved fix, **Saved from:** the incident it was saved from. Then four folde
 - **Origin**: where it came from and when.
 - **Record**: each run, newest first, with its version, who ran it and what it did, and Open
   the run; every run is also on [History](history).
-- **How it runs**: the ways a fix runs, this one's marked, what changed it and when, and what
-  its checks cannot prove on a port that is down.
+- **How it runs**: the ways a fix runs, this one's marked, what changed it and when, which
+  networks may run it, and what its checks cannot prove on a port that is down.
 
 A built-in fix's page is read-only, but a built-in command plan has the same **Run…** as a
 saved fix.
@@ -115,6 +115,13 @@ Inside **How it runs**, for a saved fix:
   and may be set Automatic again the same way. The Fixes list's hover on an Automatic fix says
   who approved it and how (saving it, or accepting its risk). Restore… brings a deleted fix back
   in the mode a person last set; nothing in Mercury makes a fix Automatic by itself.
+
+- **Share with every network**, off until you press it: a person on any other network may then
+  run the fix there with Run…, and a plan they approve may hold it. It still runs by itself only
+  on the network it was saved on, and its mode, Edit… and Delete… stay on that network's page.
+  **Stop sharing** takes it back. It needs admin rights, and each press is kept on the fix and
+  in History. A fix saved before fixes were one object offers neither: save it again from a
+  verified run.
 
 Below the fold, a visible secondary button:
 

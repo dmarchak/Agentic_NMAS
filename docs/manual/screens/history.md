@@ -140,14 +140,16 @@ Open a line for the full record underneath. It shows:
   so does a diagnosis you ran (**Diagnose…**), its card opening on the device it read first,
   drawn from the self-healing step log's record (a refused one read nothing, and has none).
   A deploy's, a restore's and a re-apply's row has it as well, its result card drawn from the
-  receipt, and so has a reload's and a **Verify again**'s, drawn from the reload's record. Such
+  receipt, and so has a reload's and a **Verify again**'s, drawn from the reload's record. A
+  credential rotation's has it too: the rotation and its persistence are two rows of one run, and
+  both open the one card, which says how the run ended. Such
   a card offers nothing to do next: what still stands is on Needs attention. A deploy whose
   receipt names no saved config for the lines it sent is drawn amber, never green. A run that
   sent something also has **After it** in its record: the problems that opened on the device or
   a neighbour from its start until ten minutes after its end, and what was watching; with none
   it says "Quiet", and where self-healing is off, "Not watched". A row whose
-  batch is still committing has none yet, and a credential rotation's and an onboarding's hold
-  their record alone. A step that read the device through the read engine (a verify's reads, a Tier 2
+  batch is still committing has none yet, and an onboarding's holds its
+  record alone. A step that read the device through the read engine (a verify's reads, a Tier 2
   command's before-read) also offers **Open the <step> step's last read**, which opens that
   read's stored, masked answer on its run page, one press from the record;
 - for an approved **plan**'s run (an incident's plan, or one the assistant's answer proposed),
@@ -155,7 +157,8 @@ Open a line for the full record underneath. It shows:
   beside each step's own record. **Open the card** opens an incident's plan on its incident and
   any other on its own page. A plan the AI proposed is by "the AI, requested by" the person who
   asked "· approved by" the person who pressed Approve, who is the one accountable; its AI call
-  is in the record;
+  is in the record. Its intent change's and its deploy's own rows say the same, and name the
+  plan's run they were a step of;
 - for a **self-healing** row, a line its decision ended (would have put it back, a proposal,
   can't fix) leads with its incident's own title, in plain words ("edge-b: static route added
   outside Mercury"), the configuration line in its detail; and **Open the incident** opens its

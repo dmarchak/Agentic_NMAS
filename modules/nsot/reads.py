@@ -386,8 +386,12 @@ def actor_words(record: dict) -> str:
         # account's then.
         whom = AI_READS_AS_WORDS.get(record.get("signs_in_as") or "read_only",
                                      AI_READS_AS_WORDS["read_only"])
-        return (f"the AI analysis, turned on by {record.get('actor') or 'nobody named'}, "
-                f"as {whom}")
+        # What asks on a person's behalf says the whole of it ("the toolbar assistant, asked by
+        # <person>"), and a person's own actor holds no space: wrapped once, never twice.
+        actor = str(record.get("actor") or "nobody named")
+        said = actor if " " in actor and actor != "nobody named" \
+            else f"the AI analysis, turned on by {actor}"
+        return f"{said}, as {whom}"
     return record.get("actor") or "unknown"
 
 

@@ -137,8 +137,9 @@ def sending(loop: str, *, network: str, subject: dict, task: str, trigger: dict,
     trig = trigger or {}
     return _append({"row": "reads", "loop": loop, "network": network or "",
                     "subject": dict(subject or {}), "task": task or "",
-                    "trigger": {k: trig.get(k) for k in ("kind", "feature", "job", "network")
-                                if trig.get(k)},
+                    # ``by``: the verified person who pressed (C3698), for History's row alone.
+                    "trigger": {k: trig.get(k) for k in ("kind", "by", "feature", "job",
+                                                         "network") if trig.get(k)},
                     "first_call": first_call or "", "reads": list(entries),
                     "to_send": [e["id"] for e in entries if e.get("verdict") == "run"]}, now)
 

@@ -6471,3 +6471,73 @@ scratch: `ctl28.py`, `ctl28b.py`. Run 2026-12-20 01:13 UTC.
 | 15 the reader never tells | killed | `test_the_reader_tells_after_its_read_and_is_never_held_up` |
 
 **The result: 16 mutants with the canary, all killed.**
+
+## 2026-12-20: what SDN AUTO did by itself is told to its network's team (C1999, in part), by hand
+
+**The change.** Two new notices leave the host, through `notify.delivery.deliver_event`, the one
+sender, whose event check, egress mask and secret check are unchanged. `modules/sdn/auto_notice.py`
+words them: `sdn_auto` (a detection AUTO answered) carries the network's name, the rule's title,
+the source's address, the response's label and how it ended; `sdn_auto_off` (AUTO turned itself
+off) carries its own recorded reason. Neither carries a flow, a datapath, a controller's address
+or a configuration line. Each goes only to the team the network's Who is told names, only under
+the choice that covers it, once, and only for the last day. `sdn/escalation.py`'s sender is one
+function (`told`) for these two and the unanswered incident's.
+
+**The run.** Each mutant was applied by exact replacement, one match asserted, in a throwaway
+worktree (scripts/nmas-control), and the file put back after it. The scripts are in the session's
+scratch: `ctl34.py`, `ctl36.py`. Run 2026-12-20 03:23 UTC. Mutant 11 survived the first run: the
+attack's test read that its count was said and not that one source was left out. The test now
+refuses one, and the mutant dies.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: nobody is told | killed | 5 tests of tests/test_sdn_auto_notice.py |
+| 1 told under another choice | killed | `test_its_own_choice_decides`, and 3 more |
+| 2 AUTO off told under another choice | killed | `test_it_is_told_once_with_why` |
+| 3 a person's response told | killed | `test_a_persons_response_is_not` |
+| 4 an old answer told | killed | `test_yesterdays_is_not_told_to_a_team_named_today` |
+| 5 AUTO turned on told as off | killed | `test_a_person_turning_it_on_is_not`, and 1 more |
+| 6 an unreadable record read as none | killed | `test_a_record_that_cannot_be_read_stops_no_other_notice` |
+| 7 one kind stops the other | killed | the same |
+| 8 the source left out | killed | `test_it_is_told_once_with_what_was_done_and_how_it_ended` |
+| 9 how it ended left out | killed | `test_each_end_is_said`, and 1 more |
+| 10 one record for both kinds | killed | `test_it_is_told_once_with_what_was_done_and_how_it_ended`, and 1 more |
+| 11 an attack's one source named | killed, after the test was tightened | `test_an_attack_s_incidents_are_one_message` |
+
+**The result: 12 mutants with the canary, all killed, one after its test was tightened.**
+
+## 2026-12-20: a switch for each AI feature a person presses, and the steps that allow hosted AI (C1953), by hand
+
+**What changed on the tier.** The gateway asks one more question before a call that is not a
+background one: is this feature's own switch on (`gateway._switched_off`, `pressed.refusal`)?
+It is asked after hosted AI's allowance and before the key is read, in `ask` and in the count of
+a prompt, which is a request to the provider too. A background call is asked its network's own
+switch, as before. Nothing about what is sent, masked or capped changed. Allowing hosted AI
+(`installation_settings.ai_allow`) now also needs a stored key and the cost terms accepted, so
+it refuses where it did not and allows nowhere new.
+
+**The run.** Each mutant was applied by exact replacement, one match asserted, in a throwaway
+worktree (scripts/nmas-control), and the file put back after it. The script is in the session's
+scratch: `ctl40.py`. Run 2026-12-20 04:01 UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: no press is refused by its switch | killed | 12 tests of tests/test_ai_pressed.py |
+| 1 a call does not ask the switch | killed | 11 of the same |
+| 2 the count does not ask it | killed | `test_a_feature_turned_off_has_no_prompt_counted` |
+| 3 a background call asked the person's switch | killed | `test_a_background_call_is_its_own_switch_s_alone` |
+| 4 anything but False is on | killed | `test_only_a_stored_true_is_on`, every case |
+| 5 unreadable read as on | killed | `test_settings_that_cannot_be_read_leave_it_off_and_say_so` |
+| 6 two features share a switch | killed | `test_every_pinned_task_is_switched_or_says_what_holds_it`, and 2 more |
+| 7 a task left without a switch | killed | the same |
+| 8 the control does not ask | killed | `test_the_control_says_it_in_the_gateway_s_order_and_links_the_card`, and 1 more |
+| 9 the control links another card | killed | the same two |
+| 10 no key needed to allow AI | killed | `test_a_step_not_done_keeps_hosted_ai_off_and_is_named`, and 1 more |
+| 11 the terms not needed | killed | the same, 3 cases, and 1 more |
+| 12 any value accepts the terms | killed | the same, its "yes" case |
+| 13 the provider's limit read as the terms | killed | the same, its limit case |
+| 14 the terms stored in the allowance | killed | `test_the_record_says_what_was_accepted_and_the_stored_allowance_does_not`, and 2 more |
+| 15 the limit said whatever was ticked | killed | the same |
+| 16 only the first missing step named | killed | `test_every_step_missing_is_named_at_once` |
+
+**The result: 17 mutants with the canary, all killed.**

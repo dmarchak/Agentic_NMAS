@@ -2982,6 +2982,10 @@ class TestFixPageCards(_Cards):
         # so Manual only is the one offered.
         "mode": ("_fix_how.html", "Set {{ m.words }}", r"Set Manual only",
                  "data: the viewer lacks self-healing rights"),
+        # C3849: the fix is its own network's, so sharing it is the one offered.
+        "share": ("_fix_how.html",
+                  "{% if share.shared %}Stop sharing{% else %}Share with every network{% endif %}",
+                  r"Share with every network", "data: the viewer lacks admin rights"),
         "run": ("_fix_run.html", "Run on {{ where }}", r"Run on s1 Gi1/0",
                 "data: the AI's identity is acting"),
         "save": ("_fix_form.html", "{{ c.save }}", r"Save",
@@ -3039,6 +3043,18 @@ class TestFixPageCards(_Cards):
         c["rights"]["self_healing"] = ["other@example.invalid"]
         html = self._page(c)
         assert 'data-refused="mode"' in html, "floor: the refusal is drawn beside it"
+        return html
+
+    def drawn_share(self, request):
+        html = self.drawn_automatic(request)
+        assert 'data-share="own"' in html, "floor: the fix is Lab's own, not shared"
+        return html
+
+    def blocked_share(self, request, monkeypatch):
+        c = self._fix(request, monkeypatch)
+        c["rights"]["admin"] = ["other@example.invalid"]
+        html = self._page(c)
+        assert 'data-refused="share"' in html, "floor: the refusal is drawn beside it"
         return html
 
     def blocked_delete(self, request, monkeypatch):
@@ -3252,9 +3268,10 @@ class TestThePopulation:
         NetBox's job card's Plan this address, C1634, the same day; 114 until its
         Plan <device>, C2527, the same day); 115 until a committed policy's Put back… and
         Withdraw…, C1913, 2026-12-20; 117 until SDN › Apps' Add <N hosts> to NetBox and Update
-        its cable, C2973, the same day)."""
+        its cable, C2973, the same day; 119 until a fix's How it runs' Share with every
+        network, C3849, the same day)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 119, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 120, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

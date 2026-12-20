@@ -85,7 +85,9 @@ def test_an_attack_s_incidents_are_one_message(team):
     sent = Sent()
     assert len(set(ids)) == 3 and len(LP.awaiting(NET)["rows"]) == 3
     assert E.tell(NET, T0 + 15 * MIN, deliver=sent) == ["attack-1"]
-    assert "on 2001:db8::9, from 3 source(s)" in sent.events[0][0]["happened"]
+    said = sent.events[0][0]["happened"]
+    assert "on 2001:db8::9, from 3 source(s)" in said
+    assert "192.0.2." not in said, "an attack's one source named beside its count"
 
 
 def test_with_no_team_nothing_is_recorded_so_one_named_later_is_told(networks):  # noqa: F811

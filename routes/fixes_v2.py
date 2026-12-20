@@ -184,10 +184,8 @@ def edit_save(key):
     def page_again(code=200, edit_card=None, **said):
         p = fix_page.page(ref.name, key)
         return _strict(render_template(
-            "v2/fix.html", p=p, form=fix_page.delete_form(ref.name, key, who), said={},
-            edit=fix_editor.drawn(edit_card), contents_said=said,
-            auto=fix_page.automatic_form(ref.name, key, who),
-            who=_who(), active_nav="fixes"), code)
+            "v2/fix.html", p=p, said={}, edit=fix_editor.drawn(edit_card), contents_said=said,
+            who=_who(), active_nav="fixes", **fix_page.forms(ref.name, key, who)), code)
     if c["right"]:
         return page_again(403, c, level="danger", words=f"Not saved: {c['right']}")
     if not c["built"]["saveable"]:
@@ -264,6 +262,33 @@ def mode(key):
            if to == "dry_run" else "never runs by itself; a person runs it")))
 
 
+@bp.route("/<key>/share", methods=["POST"])
+def share(key):
+    """Share with every network, or keep to its own again, in How it runs (C3849; the operator,
+    2026-11-16: sharing "as an option, off by default"): one press (`saved_plans.share`),
+    ``to`` ``every`` or ``own``, recorded on the fix with who and when. The admin right; the AI
+    none. Sends nothing to a device."""
+    from modules.nsot import saved_plans as S
+    from routes.saved_plans_v2 import _who as who
+
+    ref = _page_ref()
+    key = str(key)[:64]
+    to = (request.form.get("to") or "").strip()
+    try:
+        if to not in ("every", "own"):
+            raise S.Refused(f"{to or 'nothing'!r} is neither every network nor its own only")
+        e = S.share(key, network=ref.name, to=to == "every", **who())
+    except S.Refused as exc:
+        return _how(ref.name, key, 403 if "may not" in str(exc) or "does not hold" in str(exc)
+                    or "verified person" in str(exc) else 409, level="danger",
+                    words=f"Not changed: {exc}")
+    log.info("fixes: %s shared=%s on %s", key, to, ref.name)
+    name = e.get("name") or key
+    return _how(ref.name, key, level="ok", words=(
+        f"Shared: every network may run {name}; by itself it runs on {ref.name} alone"
+        if to == "every" else f"Kept to {ref.name}: no other network may run {name}"))
+
+
 @bp.route("/<key>", methods=["GET"])
 def fix(key):
     """One fix's page, for the page's network; a key it does not hold is a 404 saying so."""
@@ -274,14 +299,11 @@ def fix(key):
     ref = _page_ref()
     key = str(key)[:64]
     p = fix_page.page(ref.name, key)
-    form = fix_page.delete_form(ref.name, key, person()) if p["kind"] == "saved" else None
-    auto = fix_page.automatic_form(ref.name, key, person()) if p["kind"] == "saved" else None
-    modes = fix_page.mode_form(ref.name, key, person()) if p["kind"] == "saved" else None
     # A Fixes row's Delete… (or Restore…) opens this page with its confirm open (C3859).
-    return _strict(render_template("v2/fix.html", p=p, form=form, auto=auto, modes=modes,
-                                   said={},
+    return _strict(render_template("v2/fix.html", p=p, said={},
                                    open_delete=request.args.get("delete") == "1",
-                                   who=_who(), active_nav="fixes"),
+                                   who=_who(), active_nav="fixes",
+                                   **fix_page.forms(ref.name, key, person())),
                    404 if p["kind"] == "unknown" else 200)
 
 
@@ -326,10 +348,9 @@ def _how(network: str, key: str, code: int = 200, **said):
     from modules import fix_page
     from routes.saved_plans_v2 import _who as who
 
-    p = fix_page.page(network, key)
-    return _strict(render_template("v2/_fix_how.html", p=p, form=fix_page.delete_form(
-        network, key, who()), auto=fix_page.automatic_form(network, key, who()),
-        modes=fix_page.mode_form(network, key, who()), said=said, open_fold=True), code)
+    p = {k: v for k, v in fix_page.page(network, key).items() if k in fix_page.HOW_DRAWS}
+    return _strict(render_template("v2/_fix_how.html", p=p, said=said, open_fold=True,
+                                   **fix_page.forms(network, key, who())), code)
 
 
 def _delete_or_restore(key: str, restore: bool):

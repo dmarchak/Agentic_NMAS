@@ -477,13 +477,31 @@ class TestTheApplyRecomputesFromWhatItWasGiven:
         seen["row"] = row
         return seen
 
-    def _apply(self, devices):
+    def _apply(self, devices, **kw):
         from modules.nsot.deploy import command_fingerprint
         from routes.deploy import apply_batch
         confirmed = command_fingerprint(self.PROGRAM, [], [], [])
         return apply_batch(self.LIST, {d: _hash(self.CAPTURE) for d in devices},
                            {d: confirmed for d in devices}, scope="profile",
-                           actor="a person", actor_kind="person")
+                           actor="a person", actor_kind="person", **kw)
+
+    def test_a_plan_s_step_names_its_plan_on_every_receipt(self, seen, monkeypatch):
+        """C3698: before the row is written, so a receipt pending its commit names it too."""
+        import routes.deploy as rd
+        from modules.nsot import receipts
+        written = []
+        monkeypatch.setattr(rd, "_pending_receipts", lambda *a, **k: (
+            lambda r: written.append(dict(r)) or r, []))
+        plan = {"run": "run-1", "title": "Set it", "step": 2,
+                "proposed": {"source": "ai", "for": "a person", "call": "ai-1"}}
+        self._apply(["R1", "R2"], plan=plan)
+        assert [r["plan"] for r in written] == [plan, plan]
+        rows = receipts.rows_for({"results": written}, list_name=self.LIST, action="deploy",
+                                 actor="a person", actor_kind="person")
+        assert [r["plan"] for r in rows] == [plan, plan]
+        written.clear()
+        self._apply(["R1"])
+        assert "plan" not in written[0]
 
     def test_each_device_is_recomputed_from_its_list_capture_and_row(self, seen):
         report = self._apply(["R1"])

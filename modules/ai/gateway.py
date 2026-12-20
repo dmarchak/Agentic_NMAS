@@ -10,7 +10,8 @@ and every call, sent or refused, is one `ai_calls` row. In order, before anythin
 1. **Hosted AI is allowed** on this installation: the admin's setting `ai_hosted`, with who,
    when and the recorded reason (PHASE8_PLAN 13.1, 15.8). Off by default. **A background
    call's feature is on for its network** (rule 2, `background.admit`): off by default, else
-   refused (`feature_off`).
+   refused (`feature_off`). **Any other call's feature has not been switched off** (rule 3,
+   `pressed.refusal`): on by default, else refused by the same name.
 2. **A key is set** (`anthropic_api_key`, in the secrets store, typed by a person). **The
    provider's workspace usage limit is not held** (C2084, `provider_limit`): once the provider
    refused a call because the workspace reached its usage limit, every later call is refused
@@ -83,8 +84,8 @@ import re
 
 from pydantic import ValidationError
 
-from modules.ai import (anthropic_adapter, background, calls, profiles, prompts, provider_limit,
-                        schemas, triggers)
+from modules.ai import (anthropic_adapter, background, calls, pressed, profiles, prompts,
+                        provider_limit, schemas, triggers)
 from modules.money import exact_usd as _usd
 
 log = logging.getLogger(__name__)
@@ -290,6 +291,15 @@ def hosted_allowed() -> dict:
     # `by` and `reason` are there (the guard above); only `at` may be absent.
     return {"allowed": True, "why": "", "by": got["by"], "at": got.get("at", ""),
             "reason": got["reason"]}
+
+
+def _switched_off(feature: str, trigger: dict) -> str:
+    """Why *feature*'s own switch refuses this call, or ``""`` (PHASE8_PLAN 18.3 rules 2 and 3):
+    a background call's, per network, off until an admin turns it on (`background.admit`); any
+    other call's, for the installation, on until one turns it off (`pressed.refusal`)."""
+    if trigger["kind"] == triggers.BACKGROUND:
+        return background.admit(trigger)
+    return pressed.refusal(feature)
 
 
 #: Said in a cap's refusal while no day cap is set: what the person chose, and what stands.
@@ -589,8 +599,8 @@ def counter(feature: str, prompt: tuple, *, actor: str, trigger: dict = None,
     why = "" if named["ok"] else named["why"]
     if not why and not hosted_allowed()["allowed"]:
         why = hosted_allowed()["why"]
-    if not why and named["trigger"]["kind"] == triggers.BACKGROUND:
-        why = background.admit(named["trigger"])
+    if not why:
+        why = _switched_off(feature, named["trigger"])
     key = "" if why else _api_key()
     if not why and not key:
         why = "no Anthropic API key is set"
@@ -603,7 +613,7 @@ def counter(feature: str, prompt: tuple, *, actor: str, trigger: dict = None,
         why = f"{feature!r} is not a task profiles.TASKS pins"
     if not why:
         # The prompt, as `ask` refuses it (`prompt`): a builder whose prompt cannot be sent
-        # is not counted either. A switch per builder (C1953 part 2) is judged here, by it.
+        # is not counted either.
         try:
             prompts.load(*prompt)
         except prompts.PromptError as exc:
@@ -922,10 +932,9 @@ def _prepared(feature: str, prompt: tuple, schema_model, parts: dict, *, actor: 
     hosted = hosted_allowed()
     if not hosted["allowed"]:
         return refused("ai_off", hosted["why"])
-    if named["trigger"]["kind"] == triggers.BACKGROUND:
-        off = background.admit(named["trigger"])
-        if off:
-            return refused("feature_off", off)
+    off = _switched_off(feature, named["trigger"])
+    if off:
+        return refused("feature_off", off)
     key = _api_key()
     if not key:
         return refused("no_key", "no Anthropic API key is set (Settings: a person types it)")

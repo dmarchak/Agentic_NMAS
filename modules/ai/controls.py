@@ -15,6 +15,7 @@ the evidence pack, the intent editor, the card's Save, Replace… and Allow).
 
 **This module only reads.** `readiness` asks the same questions as the gateway, in the
 gateway's order, before anything would be sent: is hosted AI allowed (`gateway.hosted_allowed`),
+is the feature itself on (`pressed.refusal`),
 is a key set (presence only: `secrets_store.is_set`, which never decrypts; the key's value is
 never read, returned or logged here), and do today's spend plus the task's typical cost fit
 the day cap (`calls.spent_usd`, `gateway.caps`). The gateway still decides every call itself
@@ -30,7 +31,7 @@ without the mark.
 import logging
 
 from modules.money import exact_usd as _usd
-from modules.ai import calls, gateway, profiles, provider_limit
+from modules.ai import calls, gateway, pressed, profiles, provider_limit
 
 log = logging.getLogger(__name__)
 
@@ -257,7 +258,8 @@ def mark_title(task: str) -> str:
 def readiness(task: str, today: str = None, spent=None) -> dict:
     """``{"ready", "kind", "reason", "task", "task_words", "model", "model_words",
     "per_call", "per_day", "title"}``: whether a call of *task* could be made now, and if
-    not, why in words. *kind* is "" when ready, else "ai_off", "no_key", "workspace_limit"
+    not, why in words. *kind* is "" when ready, else "ai_off", "feature_off" (an admin turned
+    this feature off, `pressed.refusal`), "no_key", "workspace_limit"
     (the provider's workspace usage limit held, C2084: *unavailable* is
     `provider_limit.said`'s, which the reason's macro draws, the moment in the viewer's time
     and in UTC; never for the AI card's Test, `provider_limit.RECHECKS`), "unreadable" or
@@ -273,6 +275,9 @@ def readiness(task: str, today: str = None, spent=None) -> dict:
     if not _hosted().get("allowed"):
         return dict(out, kind="ai_off", reason="hosted AI is off: a person who may configure "
                     "allows it, with a recorded reason, on the AI (hosted) card")
+    off = pressed.refusal(task)
+    if off:
+        return dict(out, kind="feature_off", reason=off)
     if not _key_set():
         return dict(out, kind="no_key", reason="no Anthropic API key is set: a person types "
                     "it on the AI (hosted) card")
@@ -340,7 +345,8 @@ def control(name: str) -> dict:
     out = dict(entry, name=name, **readiness(entry["task"], spent=once))
     out["may_configure"] = _may_configure() if in_request else False
     out["settings_url"] = (url_for("settings_v2.installation", tab="ai")
-                           + "#" + CARD_ANCHOR) if in_request else ""
+                           + "#" + (pressed.CARD_ANCHOR if out["kind"] == "feature_off"
+                                    else CARD_ANCHOR)) if in_request else ""
     if in_request:
         cache[name] = out
     return out

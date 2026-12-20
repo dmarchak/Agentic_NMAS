@@ -71,6 +71,7 @@
     <p>{{ c.summary }}</p>
     {%- if c.verified %}<p>{{ c.verified }}</p>{% endif %}
     {%- for d in c.did_not %}<p><strong>{{ d[0] | upper }}{{ d[1:] }}.</strong></p>{% endfor %}</div></div>
+  {%- if not c.kept %}
   <div class="op-part"><h3>What next</h3><div class="op-next">
     <div><span>{{ c.next }}</span></div>
     {%- if c.persist %}
@@ -79,8 +80,11 @@
     {%- if c.export %}
     <div><a class="btn" data-op="breakglass-export" data-next-acts="breakglass_export" href="{{ url_for('v2.credentials', list=c.list, open='export') }}">Export {{ c.list }}'s emergency access backup…</a>{{ how('breakglass-export', compact=True, op='the break-glass export') }}<span class="muted">opens Credentials › The emergency access backup, the export ready</span></div>
     {%- endif %}</div></div>
+  {%- endif %}
   <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p></div></div>
+  {%- if not c.kept %}
   <div class="op-part"><h3>Still true</h3><div><p>{{ c.not_watched }}</p></div></div>
+  {%- endif %}
   <div class="op-ft"><p class="op-note">This card goes when you close it or leave the page; the rotation record stays where job health reads it.</p></div>
 </section>
 {%- else %}

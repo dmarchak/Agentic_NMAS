@@ -195,6 +195,11 @@ SCOPES: dict = {
     # The toolbar's Assistant on or off (the operator, 2026-11-16): one switch for the
     # installation, its own card on Settings › Installation › AI.
     **_group(HOST, "ai_assistant", "ai_assistant_on"),
+    # The AI features a person presses, one switch each for the installation (C1953).
+    **_group(HOST, "ai_pressed", "ai_press_ask_in_words", "ai_press_explain",
+             "ai_press_intent_words", "ai_press_change_record",
+             "ai_press_sdn_classify", "ai_press_sdn_analyse",
+             "ai_press_sdn_policy"),
     # Retiring by expand, then contract (the operator, 2026-10-25: a call's cap is its task's,
     # derived from its pinned model): read by nothing from this release, declared for one
     # more so the previous release still reads it, then removed.

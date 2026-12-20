@@ -6,9 +6,10 @@ test reaches a network.
   today's spend.
 - Replace… stores the key as a secret, records the field's name and never its value, never
   draws it back; its Test is refused while hosted AI is off, and nothing is sent.
-- Allow needs a reason of 10 to 300 characters (a short one writes nothing); it writes who,
-  when and the reason and records them; Turn off empties it and records it; off again writes
-  nothing.
+- Allow needs a stored key, the cost terms accepted and a reason of 10 to 300 characters
+  (board AI5, C1953: each one missing is named and nothing is written); it writes who, when
+  and the reason and records them with what was accepted; Turn off empties it and records it;
+  off again writes nothing.
 - Test, allowed and keyed, is one call through the gateway as the person who pressed it, its
   word echoed, recorded, and announces `ai_calls`.
 - The day cap saves as a number; a word is refused, and there is no maximum (a large increase
@@ -154,15 +155,99 @@ def test_the_card_s_test_is_an_ai_control_and_save_replace_allow_stay_usable(net
 
 @pytest.mark.parametrize("reason", ["", "too short", "x" * 301])
 def test_allow_needs_a_reason_of_its_bounds(networks, no_send, reason):
-    r, html = _post(networks, "/v2/settings/installation/ai/allow", {"reason": reason})
+    _key()
+    r, html = _post(networks, "/v2/settings/installation/ai/allow",
+                    {"reason": reason, "terms": "on"})
     assert r.status_code == 409 and "a reason of 10 to 300 characters is required" in html
+    assert "the cost terms are not accepted" not in html and "no API key is stored" not in html
     from modules.settings_schema import get_setting
     assert get_setting("ai_hosted", {}) == {} and _record(networks) == []
 
 
+def _key():
+    from modules.secrets_store import set_secret
+    set_secret("anthropic_api_key", KEY)
+
+
+WHY = "the lab's proof of concept, capped"
+
+
+@pytest.mark.parametrize("key,sent,missing", [
+    (False, {"reason": WHY, "terms": "on"}, "no API key is stored (Replace… on this card)"),
+    (True, {"reason": WHY}, "the cost terms are not accepted"),
+    (True, {"reason": WHY, "terms": "yes"}, "the cost terms are not accepted"),
+    (True, {"reason": WHY, "provider_limit": "on"}, "the cost terms are not accepted"),
+])
+def test_a_step_not_done_keeps_hosted_ai_off_and_is_named(networks, no_send, key, sent, missing):
+    """PHASE8_PLAN 18.3 rule 7 (C1953): AI stays off until a key is stored and the cost terms
+    are accepted, whatever a browser sends; the refusal names that step alone."""
+    from modules.ai import gateway
+    if key:
+        _key()
+    r, html = _post(networks, "/v2/settings/installation/ai/allow", sent)
+    assert r.status_code == 409
+    assert f"{missing}: hosted AI stays off" in unescape(html)
+    assert not gateway.hosted_allowed()["allowed"] and _record(networks) == []
+
+
+def test_every_step_missing_is_named_at_once(networks, no_send):
+    _r, html = _post(networks, "/v2/settings/installation/ai/allow", {})
+    words = unescape(html)
+    at = [words.index(w) for w in ("no API key is stored", "the cost terms are not accepted",
+                                   "a reason of 10 to 300 characters is required")]
+    assert at == sorted(at) and _record(networks) == []
+
+
+def test_the_steps_lead_the_card_while_ai_is_off_and_leave_once_it_is_on(networks, no_send):
+    """The steps are drawn from what is stored: Allow is disabled naming the key until one is
+    stored, and an installation already allowed (before the terms were asked) sees none of
+    it and is not stopped."""
+    from modules import installation_settings as I
+    from modules.ai import gateway
+    from modules.settings_schema import write_settings
+
+    def allow(html):
+        return re.search(r'<form class="set-form" id="form-ai-allow".*?</form>',
+                         _card(html), re.S)
+    first = allow(_page(networks))
+    assert first and "Four steps turn hosted AI on" in first.group(0)
+    assert 'disabled title="No API key is stored: step 1"' in first.group(0)
+    _key()
+    assert "No API key is stored" not in allow(_page(networks)).group(0)
+    assert I.card("ai")["cap_words"] in first.group(0)
+    write_settings({"ai_hosted": {"by": "t", "at": "2026-10-27T00:00:00Z",
+                                  "reason": "allowed before the terms were asked"}}, actor="t")
+    assert gateway.hosted_allowed()["allowed"] and allow(_page(networks)) is None
+
+
+@pytest.mark.parametrize("limit,said", [({"provider_limit": "on"}, "said to be set"),
+                                        ({}, "not said")])
+def test_the_record_says_what_was_accepted_and_the_stored_allowance_does_not(networks, no_send,
+                                                                             limit, said):
+    """The acceptance is in the record alone: a key the release before does not know, in the
+    stored allowance, would refuse the whole settings file after a rollback."""
+    from modules import history_sources, installation_settings as I
+    from modules.ai import profiles
+    from modules.settings_schema import get_setting
+    _key()
+    _post(networks, "/v2/settings/installation/ai/allow",
+          dict({"reason": WHY, "terms": "on"}, **limit))
+    assert set(get_setting("ai_hosted", {})) == {"by", "at", "reason"}
+    (row,) = [x for x in _record(networks) if x["kind"] == "ai_hosted_allow"]
+    words = [I.change_words(c) for c in row["changes"]]
+    assert words == [f"Cost terms not accepted → accepted, at the prices read "
+                     f"{profiles.PRICES_AS_OF}",
+                     f"The provider's own limit not said → {said}"]
+    got = history_sources.installation_settings({"device": "", "since": 0, "until": None})
+    (event,) = [e for e in got["events"] if "hosted AI allowed" in e["what"]]
+    assert "; ".join(words) in json.dumps(event, ensure_ascii=False)
+
+
 def test_allow_writes_who_when_and_why_and_turn_off_empties_it(networks, no_send):
     why = "the lab's proof of concept, workspace capped at its monthly limit"
-    r, html = _post(networks, "/v2/settings/installation/ai/allow", {"reason": why})
+    _key()
+    r, html = _post(networks, "/v2/settings/installation/ai/allow",
+                    {"reason": why, "terms": "on"})
     card = _card(html)
     assert r.status_code == 200 and "Hosted AI allowed" in card and why in unescape(card)
     from modules.settings_schema import get_setting
@@ -185,7 +270,7 @@ def test_a_test_allowed_and_keyed_is_one_recorded_call_as_the_person(networks, m
 
     set_secret("anthropic_api_key", KEY)
     _post(networks, "/v2/settings/installation/ai/allow",
-          {"reason": "the lab's proof of concept, capped"})
+          {"reason": WHY, "terms": "on"})
     sent = []
 
     def echo(body, key, **_kw):          # the adapter's keywords (progress, 7b0bb884)

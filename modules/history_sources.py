@@ -187,7 +187,9 @@ _HEAD = _FIELD.join(["%H", "%cI", "%(trailers:key=Source,valueonly)",
                      # C1819: whether each device's capture matched its intent, and how the
                      # device's log says a departing one was changed (one value per device).
                      "%(trailers:key=Intent-Match,valueonly)",
-                     "%(trailers:key=Out-Of-Band,valueonly,separator=%x1c)"])
+                     "%(trailers:key=Out-Of-Band,valueonly,separator=%x1c)",
+                     # C3698: a plan's step names the plan's run, and whose proposal it was.
+                     "%(trailers:key=Plan-Run,valueonly)", "%(trailers:key=Proposed-By,valueonly)"])
 _PATH = re.compile(r"^(golden|host_vars)/([^/]+)\.(cfg|yml)$")
 
 
@@ -294,7 +296,9 @@ def _log(ctx, paths, *extra, follow=False, count=None):
                      "devices_trailer": split(parts[4]) | split(parts[5]),
                      "measured": split(parts[6]), "baseline": parts[7].strip(),
                      "subject": parts[8], "files": files,
-                     "who": _commit_who(parts[2].strip(), parts[3].strip(), parts[9].strip()),
+                     "who": _commit_who(parts[2].strip(), parts[3].strip(), parts[9].strip(),
+                                        parts[15].strip() if len(parts) > 15 else ""),
+                     "plan_run": parts[14].strip() if len(parts) > 14 else "",
                      "verified": parts[9].strip(),
                      "tags": [d.strip()[len("tag: "):] for d in parts[10].split(",")
                               if d.strip().startswith("tag: ")],
@@ -480,17 +484,26 @@ def _who(actor: str, verified: str) -> str:
     return w["who"] + (f" ({w['how']})" if w["how"] else "")
 
 
-def _commit_who(source: str, actor: str, verified: str) -> str:
+def _commit_who(source: str, actor: str, verified: str, proposed: str = "") -> str:
     """A commit's who: a heal's commit (`Source: heal_to_intent`, routes.deploy.HEAL_SOURCE,
     made as the policy, `Actor-Verified: policy`) in the one attribution every row of a heal
-    reads (C3174, `run_card.recorded_by`), never "<setter> (by the policy they confirmed)";
-    every other commit as `_who` says it."""
+    reads (C3174, `run_card.recorded_by`), never "<setter> (by the policy they confirmed)"; a
+    step of a plan the AI proposed (*proposed*, its ``Proposed-By:``) by whom it was asked for
+    and approved (C3698); every other commit as `_who` says it."""
     from routes.deploy import HEAL_SOURCE
 
     if source == HEAL_SOURCE and verified == "policy":
         from modules.heal import run_card
 
         return run_card.recorded_by(actor)
+    if proposed:
+        from modules import plan_engine
+
+        asked = plan_engine.proposed_of(proposed)
+        if asked:
+            how = actor_words(actor, verified)["how"]
+            return (plan_engine.by_words({"actor": actor, "proposed": asked})
+                    + (f" ({how})" if how else ""))
     return _who(actor, verified)
 
 
@@ -516,6 +529,8 @@ def _from_commit(r, kind, what, devices, **kw):
     # as the call's row links to what it produced: one id, read from the commit's own trailer.
     if r.get("ai_call") and re.fullmatch(r"ai-[0-9a-f]{16}", r["ai_call"]):
         e["from_call"] = r["ai_call"]
+    if r.get("plan_run"):
+        e["record"].append(("Plan", f"a step of run {r['plan_run']}"))        # C3698
     return e
 
 
@@ -819,12 +834,19 @@ def _verify_words(row: dict) -> dict:
     return {"short": "verify not run", "full": f"Verify not run: {why}", "failed": False}
 
 
+def _plan_words(plan) -> str:
+    """The approved plan a receipt was a step of, in words, "" for none (C3698)."""
+    return (f"step {plan.get('step')} of {plan.get('title') or 'a plan'}, run {plan.get('run')}"
+            if plan else "")
+
+
 def receipts(ctx):
     """The deploy and restore receipts. Each text a row carries (its reason, a removed line, an
     authorised line and its reason, its source ref) is masked again on the way out: the rows
     are masked at write, and this is the second layer, as GET /deploy/receipts's was until it
     left with today's device page at 7.8 (P7-22, 2026-10-17). A row written before masking,
     or by hand, never draws a secret."""
+    from modules import plan_engine as PE
     from modules.heal import run_card
     from modules.nsot import follow_up
     from modules.nsot import receipts as R
@@ -852,7 +874,8 @@ def receipts(ctx):
                    # (the operator, 2026-11-12), in the one attribution every row of a heal
                    # reads (C3174, `run_card.recorded_by`), and counts the lines it re-applied.
                    who=(run_card.recorded_by(r.get("actor") or "")
-                        if R.is_heal(r) else r.get("actor", "")),
+                        if R.is_heal(r) else PE.by_words(r["plan"] | {"actor": r.get("actor")})
+                        if (r.get("plan") or {}).get("proposed") else r.get("actor", "")),
                    # C1540: a run that stopped before its send says so, never its program's
                    # size as lines sent (a pre-apply refusal read "3 line(s) sent").
                    detail=(("nothing sent" if not R.row_sent(r) else
@@ -876,6 +899,8 @@ def receipts(ctx):
                            ("Rollback", rb.get("state") if rb.get("performed") else ""),
                            # C60: what opened near it afterwards, and what was watching.
                            ("After it", m(follow_up.words(r))),
+                           ("Plan", _plan_words(r.get("plan"))),
+                           ("AI call", ((r.get("plan") or {}).get("proposed") or {}).get("call")),
                            ("Commit", (r.get("golden_commit") or "")[:12]),
                            ("Intent deployed", _intent_words(r)),
                            ("Source ref", m(r.get("source_ref"))),
@@ -1077,12 +1102,14 @@ def rotation(ctx):
         return _ours(ctx, r.get("device", ""))
 
     try:
-        rows = [r for r in cr.rotation_records_as_known()
+        known_rows = cr.rotation_records_as_known()
+        runs = cr.rotation_runs(known_rows)
+        rows = [(r, run) for r, run in zip(known_rows, runs)
                 if mine(r) and _recent(ctx, r.get("at", ""))]
     except OSError as exc:
         return _out(errors=[f"the rotation record could not be read: {exc}"])
     events = []
-    for r in reversed(rows[-ctx["limit"]:]):
+    for r, run in reversed(rows[-ctx["limit"]:]):
         state, phase = r.get("state", ""), r.get("phase", "")
         failed = r.get("failed_stage", "")
         save = state in cr.SAVE_STATES
@@ -1111,6 +1138,11 @@ def rotation(ctx):
                       for s in r.get("stages") or []])
         if known:
             e["exception"] = known.get("why", "")
+        if run:
+            # C3177: the rotation's card, from its record, on its device's page; its
+            # persistence's row opens the same one.
+            e["card"] = {"device": r.get("device", ""), "list": ctx["ref"].name,
+                         "run": run["id"]}
         events.append(e)
     return _out(events, cut=[f"the rotation record's newest {ctx['limit']}"]
                 if len(rows) > ctx["limit"] else [])
@@ -1595,6 +1627,22 @@ def ai_missing(ctx):
     return _out(events)
 
 
+def _loop_who(loop: dict) -> str:
+    """Whose reads a loop's were (C3698): the AI's, for the person who pressed, for a feature
+    looking by itself, or in an evaluation; "(job ?)" was drawn for the first and the last. A
+    loop kept before its person was says a person pressed, and no name."""
+    from modules.ai import spend_view
+
+    trig = loop.get("trigger") or {}
+    if trig.get("kind") == "person":
+        return f"the AI, requested by {trig.get('by') or 'a person, whose name was not kept'}"
+    if trig.get("kind") == "evaluation":
+        return "the AI, in an evaluation run"
+    return (f"the AI, looking by itself: "
+            f"{spend_view.feature_words(trig.get('feature') or loop.get('task') or '')}"
+            f" (job {trig.get('job') or 'not recorded'})")
+
+
 def ai_reads(ctx):
     """Each read an AI call asked Mercury for (docs/HEAL_TO_INTENT.md 19.5, "Between the two
     passes, each read request is a row, linked to both"; board H artboard M; the send log,
@@ -1645,8 +1693,7 @@ def ai_reads(ctx):
             who = (e.get("signed_in_as") or {})
             ev = _event(
                 loop.get("at"), "ai_read", what, [dev] if dev else [],
-                who=(f"the AI, for {loop.get('trigger', {}).get('feature') or loop.get('task')}"
-                     f" (job {loop.get('trigger', {}).get('job') or '?'})"),
+                who=_loop_who(loop),
                 detail=m(e.get("reason")) if verdict != "run" else f"Why: {m(e.get('why'))}",
                 outcome=verdict,
                 record=[("Read", e.get("id")), ("Loop", loop.get("loop")),

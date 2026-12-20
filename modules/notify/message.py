@@ -100,6 +100,10 @@ EVENTS = {"cant_fix": "could not fix", "proposal": "a fix waits for a person",
           # C2128; modules/sdn/escalation.py), once per incident or attack, to the team told
           # about a fix waiting for a person.
           "sdn_unanswered": "an SDN incident is unanswered",
+          # What SDN AUTO did with nobody pressing (C1999; modules/sdn/auto_notice.py): an
+          # answer, and its turning itself off, each once.
+          "sdn_auto": "SDN AUTO answered by itself",
+          "sdn_auto_off": "SDN AUTO turned itself off",
           "test": "a test send", "verification": "a verification code"}
 #: An event's fields and each one's bound; nothing else is carried.
 #: C2817, C2823: *happened* is what happened, the cause the decision stated (facts first, a

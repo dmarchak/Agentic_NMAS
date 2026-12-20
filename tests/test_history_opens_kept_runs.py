@@ -1,9 +1,10 @@
 """C3177 (the operator, 2026-11-12: "Every operation row in History (device and fleet) has "Open
-the card" ... Same pattern for every operation."): a deploy's, a restore's, a reload's and a
-Verify again's History row opens that run's own result card on its device's page, drawn from its
-record (the receipt, the reload's row) once no job holds it.
+the card" ... Same pattern for every operation."): a deploy's, a restore's, a reload's, a
+Verify again's and a credential rotation's History row opens that run's own result card on its
+device's page, drawn from its record (the receipt, the reload's row, the rotation's rows) once no
+job holds it.
 
-Through the real routes over the deploy, restore and reload tests' own labs; Mercury restarting
+Through the real routes over the deploy, restore, reload and persist tests' own labs; Mercury restarting
 is its jobs forgotten. No device, no network.
 """
 import json
@@ -15,6 +16,7 @@ import pytest
 from tests.test_device_deploy_v2 import _get, _reasons, _spy, _vals, deploy  # noqa: F401
 from tests.test_device_restore_v2 import _reason, _spy as _restore_spy, history  # noqa: F401
 from tests.test_history_cards import card_href, rows
+from tests.test_persist_screen import lab as creds_lab  # noqa: F401 (the fixture)
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 from tests import test_reload_v2 as RL
 from tests.test_reload_v2 import run_lab  # noqa: F401
@@ -197,3 +199,163 @@ class TestAReload:
         with pytest.raises(OSError):
             reload_op.find(reload_op._repo("Lab"), "r2", "reload-" + "0" * 16)
         assert _card(reloaded, href) == ""
+
+
+@pytest.fixture
+def rotated(creds_lab, monkeypatch):  # noqa: F811
+    """`run(...)`: a rotation of r2 through the real run, its two records written by the real
+    `rotate()` and `persist()` over a device part that answers as told."""
+    from modules.nsot import credential_rotation as cr
+    from modules.nsot import rotate_op
+    said = {}
+
+    def rotate(list_name, hostname, **kw):
+        verify = {"name": cr.VERIFY, "ok": said["state"] == cr.ROTATED_PENDING_PERSIST,
+                  "detail": said["verify"]}
+        steps = [{"name": "push", "ok": True, "detail": ""}, verify]
+        if verify["ok"]:
+            steps.append({"name": "commit", "ok": True, "detail": COMMIT})
+        return {"device": hostname, "state": said["state"], "actor": kw.get("actor", ""),
+                "steps": steps, "reason": said["verify"], "new_hash": "9 $9$s$h",
+                "mgmt_ip": said["ip"], "username": "admin", "commit": {"commit": COMMIT}}
+
+    def persist(result, **kw):
+        ok = said["saved"] == "yes"
+        result["persistence"] = [{"name": "device_startup_config", "ok": ok,
+                                  "error": "" if ok else said["saved"]}]
+        result["state"] = cr.ROTATED_PERSISTED if ok else cr.ROTATED_UNVERIFIED
+        return result
+
+    monkeypatch.setattr(cr, "_rotate", rotate)
+    monkeypatch.setattr(cr, "_persist", persist)
+    monkeypatch.setattr(cr, "platform_of", lambda l, h: "cisco_iosxe")
+    monkeypatch.setattr(rotate_op, "_inventory_password", lambda l, h: said["password"])
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+
+    def run(state=cr.ROTATED_PENDING_PERSIST, saved="yes", password="held", ip="192.0.2.12",
+            verify="fresh login with the new credential", **kw):
+        said.update(state=state, saved=saved, password=password, ip=ip, verify=verify)
+        return rotate_op.run("Lab", "r2", actor=kw.pop("actor", "b@example.invalid"),
+                             fingerprint="fp", **kw)
+    return dict(creds_lab, run=run)
+
+
+COMMIT = "abc1234def5600000000000000000000000000ff"
+
+
+class TestARotation:
+    @pytest.mark.parametrize("ip", ["192.0.2.12", "2001:db8::12"])
+    def test_both_its_rows_open_its_one_card_said_of_then(self, rotated, ip):
+        from modules.nsot import credential_rotation as cr
+        rotated["run"](ip=ip)
+        kept = cr.rotation_records()
+        saved, took = _rows(rotated, "rotation")
+        assert card_href(saved) == card_href(took), "one run, one card"
+        card = _card(rotated, card_href(took))
+        assert "Rotate r2" in card and 'class="op-card op-ok"' in card and "b's run" in card
+        assert "the startup config was read back carrying it" in _said(card)
+        assert "fresh login with the new credential" in _said(card)
+        assert "Commit abc1234def56 records the new credential." in card
+        assert "This card is its rotation record." in card
+        # What it told the person who pressed it to do next was for then.
+        assert "data-next-acts" not in card and "What next" not in card
+        assert "Still true" not in card and "SAFE now" not in card
+        assert "export it again" not in card.lower()
+        assert cr.rotation_records() == kept, "opening a card writes nothing"
+
+    @staticmethod
+    def _kept():
+        """The newest rotation's card and whose run it was, as its page is given them."""
+        from modules import device_actions
+        from modules.nsot import credential_rotation as cr
+        from modules.nsot import listref
+
+        run = [r for r in cr.rotation_runs(cr.rotation_records_as_known()) if r][-1]
+        c, job = device_actions.kept_card(listref.resolve("Lab"), "r2", run["id"])
+        assert c["kept"] and not (c["next"] or c["persist"] or c["export"] or c["not_watched"])
+        return c, job
+
+    def test_one_that_was_not_saved_is_never_green(self, rotated):
+        rotated["run"](saved="the startup config does not carry it")
+        c, _job = self._kept()
+        assert c["level"] == "danger"
+        assert "Its startup config was not shown to carry it" in c["summary"]
+        assert c["did_not"] == ["persistence stopped at device_startup_config: "
+                                "the startup config does not carry it"]
+        assert "NOT SAFE TO REBOOT" not in c["summary"], "a later save may have settled it"
+
+    def test_one_whose_save_never_ran_says_so(self, rotated):
+        rotated["run"](password="")
+        c, _job = self._kept()
+        assert c["level"] == "warn" and c["did_not"] == []
+        assert "This run did not save it to the startup config" in c["summary"]
+        assert "Persist it now" not in c["summary"]
+
+    def test_one_taken_back_names_why_and_no_commit(self, rotated):
+        from modules.nsot import credential_rotation as cr
+        rotated["run"](state=cr.REVERTED, verify="the login was refused")
+        c, _job = self._kept()
+        assert "the original was put back and proven" in c["summary"]
+        assert c["verified"] == "the login was refused"
+        assert c["record"].startswith("Its record names no commit.")
+
+    def test_one_that_never_started_says_why_once(self, rotated):
+        from modules.nsot import credential_rotation as cr
+        cr.record_outcome("rotate", {"device": "r2", "state": cr.NOT_STARTED, "steps": [
+            {"name": "device free", "ok": False, "detail": "r2 is held by a deploy"}]},
+            list_name="Lab")
+        c, _job = self._kept()
+        assert c["summary"] == "Nothing was sent: r2 is held by a deploy." and c["verified"] == ""
+
+    def test_a_scheduled_one_says_so(self, rotated):
+        rotated["run"](via="scheduled rotation, policy set by Alex", actor="policy")
+        c, job = self._kept()
+        assert "It was a scheduled rotation, policy set by Alex." in c["record"]
+        assert job["actor"] == "policy" and job["finished_at"]
+
+    def test_a_device_s_own_save_is_no_rotation_s_and_ends_one(self, rotated):
+        """A save after an unsaved rotation is its own row; a later persistence row is not read
+        as that rotation's."""
+        from modules.nsot import credential_rotation as cr
+        rotated["run"](password="")
+        cr.record_outcome("persist", {"device": "r2", "state": cr.SAVE_PERSISTED,
+                                      "via": "device page"}, list_name="Lab")
+        cr.record_outcome("persist", {"device": "r2", "state": cr.ROTATED_UNVERIFIED,
+                                      "via": "device page"}, list_name="Lab")
+        first, save, later = cr.rotation_runs(cr.rotation_records_as_known())
+        assert first and save is None and later is None
+        c, _job = self._kept()
+        assert "This run did not save it" in c["summary"]
+
+    def test_a_row_joins_only_its_own_run(self):
+        """A persistence by another path, one after a rotation that was taken back, and a row
+        the record corrects are no part of the run before them."""
+        from modules.nsot import credential_rotation as cr
+
+        def row(phase, state, via="device page", **kw):
+            return dict({"device": "r2", "list": "Lab", "phase": phase, "state": state,
+                         "via": via}, **kw)
+        took = row("rotate", cr.ROTATED_PENDING_PERSIST)
+        saved = row("persist", cr.ROTATED_PERSISTED)
+        (a, b) = cr.rotation_runs([took, saved])
+        assert a is b and a["persist"] is saved
+        assert cr.rotation_runs([took, dict(saved, via="a host script")])[1] is None
+        assert cr.rotation_runs([row("rotate", cr.REVERTED), saved])[1] is None
+        assert cr.rotation_runs([took, dict(saved, exception={"finding": "C0"})])[1] is None
+        assert cr.rotation_runs([dict(took, exception={"finding": "C0"}), saved]) == [None, None]
+        assert cr.rotation_runs([row("recover", cr.ROTATED_PERSISTED)]) == [None]
+
+    def test_another_device_s_another_network_s_and_an_unreadable_one_open_none(self, rotated,
+                                                                                monkeypatch):
+        from modules.nsot import credential_rotation as cr
+        rotated["run"]()
+        href = card_href(_rows(rotated, "rotation")[0])
+        name = re.search(r"result=(rotation-[0-9a-f]{16})", href).group(1)
+        assert cr.find_run("Lab", "r2", name)["id"] == name
+        assert cr.find_run("Lab", "s9", name) is None and cr.find_run("Branch", "r2", name) is None
+        assert cr.find_run("Lab", "r2", "rotation-" + "0" * 16) is None
+
+        def unread():
+            raise OSError("the record cannot be read")
+        monkeypatch.setattr(cr, "rotation_records", unread)
+        assert _card(rotated, href) == "", "the page as usual"

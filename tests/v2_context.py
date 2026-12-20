@@ -2675,7 +2675,17 @@ def _read_account_fleet(client, _lab, _mp):
     value = {"devices": devices,
              "networks": {"lab": {"name": "Lab", "error": ""},
                           "other": {"name": "Other", "error": "RuntimeError: no repo"}},
-             "level": 3, "goldens": {}}
+             "level": 3, "goldens": {},
+             # Accounts on the devices (C3861): an account each way one can differ from intent,
+             # one on some devices with no password, a device with no saved config.
+             "accounts": {"lab": {
+                 "r3": {"saved": {"admin": {"level": 15, "password": True},
+                                  "spare": {"level": 7, "password": False}},
+                        "intent": {"admin": 15, "spare": 7}},
+                 "r4": {"saved": {"admin": {"level": 1, "password": True},
+                                  "left": {"level": 15, "password": True}},
+                        "intent": {"admin": 15, "owed": 1}},
+                 "r5": {"saved": None, "intent": {"admin": 15}}}}}
     preview = {"ok": True, "error": "", "level": 3, "ping": False,
                "judged_at": "2026-11-13T20:00:00Z", "hash": "a" * 64,
                "taking": [{"network": "Lab", "device": "r6"}],
@@ -2738,7 +2748,9 @@ def _read_account_fleet(client, _lab, _mp):
             for d in conf]})
         base = "/v2/credentials/profiles/read-account"
         for url in (f"{base}/fleet?open=holds", f"{base}/fleet?q=r9", f"{base}/add?tick=not-yet",
-                    f"{base}/rollout?network=Lab"):
+                    f"{base}/rollout?network=Lab", "/v2/credentials/profiles/accounts",
+                    "/v2/credentials/profiles/accounts?q=r3",
+                    "/v2/credentials/profiles/accounts?q=nobody"):
             r = client.get(url, headers={"Accept": "text/html"})
             assert r.status_code == 200, (url, r.status_code)
         for path, form in (("/add/preview", {"device": ["Lab/r6"], "reason": "why"}),
@@ -5495,6 +5507,10 @@ def _fixes(client, _lab, _mp):
         assert f'data-fix="{key}"' in listed, listed[:400]
         page = client.get(f"/v2/fixes/{key}?list=Lab").get_data(as_text=True)
         assert "Versions, each kept" in page and "Open the run" in page, page[:400]
+        # How it runs' sharing (C3849), pressed both ways; its page on another network.
+        for to, words in (("every", "Stop sharing"), ("own", "Share with every network")):
+            r = client.post(f"/v2/fixes/{key}/share?list=Lab", headers=hx, data={"to": to})
+            assert r.status_code == 200 and words in r.get_data(as_text=True), to
         for q in ("", "&port=1"):
             r = client.get(f"/v2/fixes/{key}/run?list=Lab{q}", headers=hx)
             assert r.status_code == 200 and "Run this fix" in r.get_data(as_text=True), q

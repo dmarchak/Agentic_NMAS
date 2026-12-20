@@ -1227,8 +1227,8 @@ def _epoch_of(at: str):
 
 
 def kept_card(ref, host: str, run_id: str):
-    """``(card, as_job)`` of *host*'s ended deploy, restore or reload *run_id*, drawn from its
-    RECORD by its own job's card (C3177: History's Open the card, at any age and after any
+    """``(card, as_job)`` of *host*'s ended deploy, restore, reload or rotation *run_id*, drawn
+    from its RECORD by its own job's card (C3177: History's Open the card, at any age and after any
     restart), or None when neither record holds it. ``kept`` on the card: what it offered to do
     next was for then, so it is not offered again (Needs attention offers what still stands)."""
     from modules.nsot import receipts, reload_op
@@ -1241,6 +1241,15 @@ def kept_card(ref, host: str, run_id: str):
             "state": "done", "payload": row,
             "kind": "reload_verify" if row.get("kind") == "verify_again" else "reload"})
         who = row.get("by")
+    elif run_id.startswith("rotation-"):
+        from modules.nsot import credential_rotation
+
+        run = credential_rotation.find_run(ref.name, host, run_id)
+        if run is None:
+            return None
+        c = _rotation_card(ref, host, run)
+        row = run["persist"] or run["rotate"]
+        who = run["rotate"].get("actor")
     else:
         row = receipts.find(ref.name, host, run_id)
         if not receipts.has_card(row):
@@ -1249,6 +1258,29 @@ def kept_card(ref, host: str, run_id: str):
         who = row.get("actor")
     return dict(c, kept=True), {"actor": who, "state": "done", "started_at": None,
                                 "finished_at": _epoch_of(row.get("at", ""))}
+
+
+def _rotation_card(ref, host: str, run: dict) -> dict:
+    """The rotation's result card from its record's rows (`credential_rotation.rotation_runs`):
+    the live card's own builders, its sentence said of then, and none of what it told a person
+    to do next or what stayed in front of them."""
+    from modules.nsot import credential_rotation as cr
+    from modules.preview_confirm import rotate_result
+
+    result = cr.run_result(run)
+    c = rotate_job_card(ref, host, "", {"state": "done", "payload": {
+        "result": rotate_result(result, {"device": host, "list_name": ref.name})}})
+    commit, via = result["commit"]["commit"], str(run["rotate"].get("via") or "")
+    words = cr.recorded_words(result)
+    if c["verified"].rstrip(".") in words:
+        c["verified"] = ""                 # no verify ran: its reason is in the sentence already
+    c.update(summary=words, next="", persist=False, export=False,
+             not_watched="",
+             record=(f"Commit {commit[:12]} records the new credential. " if commit else
+                     "Its record names no commit. ")
+             + (f"It was a {via}. " if via.startswith("scheduled rotation") else "")
+             + "This card is its rotation record.")
+    return c
 
 
 def _receipt_card(ref, host: str, row: dict) -> dict:

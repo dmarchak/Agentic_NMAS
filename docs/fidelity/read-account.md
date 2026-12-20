@@ -8,12 +8,13 @@ tests/test_read_account_fleet.py draws (the held coverage on r2's lab, Add's pre
 rollout's preview and run), not from board shots: the board is not on the mockups canvas, so
 tests/test_board_shots.py has no file for it yet. A shot comparison at 1440, 1280 and 390 is the
 operator's review's.
-Templates compared: templates/v2/_read_account_fleet.html, templates/v2/_read_account_coverage.html, templates/v2/_read_account_op.html
+Templates compared: templates/v2/_read_account_fleet.html, templates/v2/_read_account_coverage.html, templates/v2/_read_account_op.html, templates/v2/_device_accounts.html
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f410d027bedeaa34e478a810ca10381e3fa9cce7e63d00ba2304666a79d299f3`.
 Compared again 2026-12-11 (C3586): `_read_account_op.html`'s ended rollout says each device saved away from its committed intent: its row's badge "not at its intent" and the saved config's difference in words beside it, the heading's count ("done, N not at its intent"), and the card drawn as a warning, never green, over it. The board drew no such state; an addition in words and colour, no region or control moves (log: "C3586: a rollout that saves a device away from its intent says so and is not green"). Compared by the template's diff and tests/test_read_account_fleet.py, not by new shots. Templates sha256 before: `14c027babb8abec77995dd8d50e88ef34070ce59318ebae1c653cd72f0564b79`.
 Compared again 2026-12-13 (C3529): `_read_account_op.html` gains three states of the card's one place, drawn while Add's or Update's preview or commit runs as a job and when its job is gone: "Previewing the read-only account" and "Adding the read-only account to intent" (the card's heading and one waiting line, re-read when the job ends), and "No record of that job" or "It did not finish" with **Tick the devices again…** and its How does this work? link. The board drew the preview and the result in place with no wait between; these fill that place in the same card shape as the rollout's own "Planning" state (frame R5's), no region or control of the preview or the result moves (log: "C3529: Add's preview and commit run as jobs, their wait drawn in the card's place"). Compared by the template's diff and tests/test_read_account_fleet.py, not by new shots. Templates sha256 before: `fa295e49c23ad304615f977cf4bd268c91a2451703577a95f1b1ace20392c61f`.
 Compared again 2026-12-19 (C3600): a stopped run's sentence says what became of the failed device by what its record holds ("<device> rolled back", "not restored by its rollback", "with no rollback recorded: its result says where it stopped"), where it always said a rollback; same place, same style, one sentence's words. Every verdict stands. Templates sha256 before: `8a681cb2d2ea77f3b857c7a686a861ba861db8e94421a0049554041a0eac27ce`.
-Templates sha256: `56a2ca8a857d629ec3b9699c1a9ba3f96ed82e2a9a0cc21819693347f25866e8`
+Compared again 2026-12-20 (the card Accounts on the devices (C3861) follows the read-only account's on the Profiles tab; it is compared in read-account.md)
+Templates sha256: `5bf36f1aea5b85adccec16aee1e540ecadeadef2fe85ce838f1028287ac61d76`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).
@@ -56,3 +57,11 @@ Every other region is unchanged. Templates sha256 before:
 | R5: the rollout while it runs | each wave's devices and state in place | the one stepper: a row per device in wave order with its steps and times, a waiting device's wave, the wave running last | **deviation** (log: C4232: a change run and the rollout draw the one stepper) |
 
 Compared again 2026-12-07 (C2842): `_read_account_op.html` draws each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `591691333dab1f1d8e503611d1a934f6eddf01dd91e8380c4fcb74136f2c39d1`.
+
+**Compared 2026-12-20 (C3861):** `_device_accounts.html`, a card of its own below board R's, has no
+board. It was shot alone at 1280 and 500 (a planted fleet of 13, three accounts open); the shots
+moved the devices into their names' order (edge9 before edge10) and took the amber off "on 5 of 12".
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Accounts on the devices (C3861) | none | by account: the count and how many to look at, search, then each account closed with how many devices hold it, its level and what differs from intent | **deviation** (log: C3861: Accounts on the devices.) |

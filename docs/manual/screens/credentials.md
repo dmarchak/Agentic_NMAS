@@ -304,6 +304,28 @@ place, kept by the device's identity, and listed on History under **Read-only ac
 ([Probe the read-only account](read-account-probe)). The Last probe column reads the newest
 record of the device itself: a former device of the same name lends it none.
 
+## Accounts on the devices {#device-accounts}
+
+The card **Accounts on the devices**, below that one, lists every login account your devices hold,
+once for each network: how many devices have it, at which level, and whether each device and its
+intent agree. It is read in the background, from each device's newest saved config (its
+`username` lines: the name, the level and whether there is a password, never the password) and
+its committed intent. No device is asked, so a change made on a device shows once its config is
+saved in Mercury again.
+
+An account on some devices and not others is said, never judged: it may belong there. These are
+marked to look at, and come first:
+
+- **On the device and not in its intent**: someone added it by hand, or an old one was left behind.
+  Keep it in intent, or remove it, on the device's Intent tab; its name opens it.
+- **In its intent and not on the device**: deploy the device.
+- **Another level than its intent has**: a deploy never changes an account it finds, so correct
+  one of the two.
+- **No password**: nobody signs in with it by password, and it may still hold its level.
+
+Open an account to see which devices have it and which do not. The search box finds an account by
+its name, or every account a device has. A device with no saved config is left out, and counted.
+
 ## Add the read-only account {#add-read-account}
 
 **Add the read-only account…** opens the devices to tick, grouped by network, each with its

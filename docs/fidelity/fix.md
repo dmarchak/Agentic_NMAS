@@ -62,7 +62,9 @@ in"). No other region moves. Compared by the template's diff and tests/test_fix_
 and tests/test_confirm_buttons_drawn.py, not by new shots. Templates sha256 before:
 `6e5a1e896368b7e8a533abac9e16cbec1db7ae095b8a7001ba6c58d4c4b28ee8`.
 Compared again 2026-12-18 (C3543, "a title is a summary of at most 70 characters"): a built-in command plan's name, the h1, is its words' first clause cut at the first colon or bracket (`command_plan.name_of`), where it was cut at the colon only, so one plan's h1 ran to 136 characters past its one-line ellipsis; the sentence it summarises is on the h1's hover. The BLUF card keeps its three one-line rows (R5); no region moves; no region's verdict moved. Compared by the template's diff (tests/test_fixes_page.py `test_a_built_in_plan_s_name_is_a_summary_and_its_page_leads_with_it`).
-Templates sha256: `7712269f78db03a0be9c6a3e422b810e27d42fc7ceae411bbebca762dafb1ead`
+Compared again 2026-12-20 (C3849 (2026-12-20): `_fix_how.html` gains the sharing line and its one press, under the modes.)
+Compared again 2026-12-20 (C3849 (2026-12-20): `_fix_how.html` gains the sharing line and its one press, under the modes.)
+Templates sha256: `8196816823614ab34985143ca73c009e4e84f0caa5b16f277e815dd5a9e29eb0`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with
@@ -104,3 +106,11 @@ row's Delete… (`?delete=1`).
 | Delete… (C3859) | board fix-bpdu-guard's How it runs fold held Delete… | a visible secondary button under the fold, the same confirm | **deviation** (log: C3859 Delete… visible on the fix page and on each Fixes row) |
 
 Compared again 2026-12-07 (C2842): `_fix_run.html`, `_fix_form.html` draw each row a person ticks, opens, types or chooses in with `data-key` by its record, so a live redraw keeps that state on its own row when a row arrives above it; an attribute only, nothing drawn moves (the template's diff is the keys alone). Every verdict stands. Templates sha256 before: `ba290b77ed4f0d110e9b2f39bc7dce2d946e2d62872b0ef76dc7bf773563eb88`.
+
+**Compared again 2026-12-20 (C3849, the operator, 2026-11-16: "sharing to all networks as an
+option, off by default"):** by the template diff, not by new shots. In `_fix_how.html`, under the
+modes, one line says which networks may run the fix, with one button beside it.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Who may run it (C3849) | the network the fix was saved on, in Origin; no control | one line under the modes and Share with every network, or Stop sharing; on another network neither, nor any mode, Edit… or Delete… | **deviation** (log: C3849: a fix's How it runs shares it with every network.) |

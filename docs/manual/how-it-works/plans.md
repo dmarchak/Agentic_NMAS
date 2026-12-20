@@ -306,7 +306,9 @@ that broke while it ran is said as failed, whether it landed unknown, never as n
    own verify and its own record. **The first step that does not pass stops the plan**: the card
    says which and why, and the steps after it say they did not run. Nothing is retried: another
    try is another approval.
-3. `record`: the plan's outcome, beside each step's own record, on History.
+3. `record`: the plan's outcome, beside each step's own record, on History. An intent change's
+   commit and a deploy's receipt each name the plan's run and, for a plan the AI proposed, who
+   asked for it; the accountable person stays the one who approved.
 
 ## What it ends with
 

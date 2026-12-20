@@ -70,10 +70,10 @@ def key_of(r: dict) -> str:
     return str((((r.get("incident") or {}).get("attack") or {}).get("key")) or r.get("id") or "")
 
 
-def _path(network: str) -> str:
+def _path(network: str, name: str = FILE) -> str:
     from modules.config import list_data_path
 
-    return os.path.join(list_data_path(network), FILE)
+    return os.path.join(list_data_path(network), name)
 
 
 def told_words(network: str, r: dict, told: dict = None) -> str:
@@ -102,18 +102,23 @@ def told_words(network: str, r: dict, told: dict = None) -> str:
     return "its team is told after the next read of the controller"
 
 
+def seen_words(d: dict) -> str:
+    """The detection *d* in a notice: its rule's title, and its source when it has one."""
+    return (str(d.get("title") or d.get("rule") or "SDN detection")
+            + (f" from {d['source']}" if d.get("source") else ""))
+
+
 def event(network: str, r: dict, waited) -> dict:
     """The notice of *r*, unanswered for *waited* minutes (`notify.message.FIELDS` only):
     addresses and counts, as its row says them, never a flow or a controller's address."""
     from modules.sdn import closed_loop
 
     d, attack = r.get("detection") or {}, (r.get("incident") or {}).get("attack") or {}
-    title = str(d.get("title") or d.get("rule") or "SDN detection")
     if attack.get("target"):
-        seen = (f"{title} on {attack['target']}, from {len(attack.get('sources') or []) or 1} "
+        seen = (f"{seen_words(dict(d, source=''))} on {attack['target']}, from {len(attack.get('sources') or []) or 1} "
                 "source(s)")
     else:
-        seen = f"{title}{' from ' + str(d['source']) if d.get('source') else ''}"
+        seen = seen_words(d)
     label = (closed_loop.CATALOGUE.get(r.get("action") or "") or {}).get("label") or ""
     mins = "an unknown time" if waited is None else \
         f"{waited} minute{'' if waited == 1 else 's'}"
@@ -136,41 +141,63 @@ def _quoted(network: str) -> str:
     return quote(network, safe="")
 
 
-def tell(network: str, now: float = None, *, deliver=None) -> list:
-    """Tell *network*'s team of each escalated incident not told yet. The keys told. With no
-    team named nothing is recorded, so one named later is told. Never raises."""
+def told(network: str, name: str, told_as: str, live: dict, make, now: float, *,
+         deliver=None) -> list:
+    """Tell the team *network*'s Who is told names for *told_as* of each of *live* (``{key:
+    thing}``) the record *name* does not hold, as *make(thing)*'s event: the one sender of every
+    SDN notice. The keys told. With no team named nothing is recorded, so one named later is
+    told."""
     from modules import heal_notify
     from modules.notify import once, teams
-    from modules.sdn import loop
+
+    to = heal_notify.teams_for(network, told_as) if live else []
+    if live and not to:
+        return []
+    if deliver is None:
+        from modules.notify import delivery
+        deliver = delivery.deliver_event
+    team = ((teams.read().get("teams") or {}).get(to[0]) or {}).get("name", "") if to else ""
+
+    def send(_key, thing):
+        res = deliver(make(thing), to)
+        return {"sent": res.get("sent", 0), "team": team, "error": res.get("error", "")}
+
+    return once.tell(_path(network, name), live, send, now)
+
+
+def tell(network: str, now: float = None, *, deliver=None) -> list:
+    """Tell *network*'s team of each escalated incident not told yet, and of what AUTO did by
+    itself (`auto_notice`). The keys told. Never raises: one kind that cannot be told stops
+    neither the other nor the reader."""
+    from modules.sdn import auto_notice
 
     now = time.time() if now is None else float(now)
-    try:
-        got = loop.awaiting(network)
-        if got.get("state") == "unreadable":
-            return []                                 # its own row says it (C2961)
-        after, _why = threshold(network) if got.get("rows") else (None, "")
-        live = {}
-        for r in got.get("rows") or []:
-            one = judged(r, after, now)
-            if one["up"]:
-                live.setdefault(key_of(r), (r, one["waited"]))
-        to = heal_notify.teams_for(network, TOLD_AS) if live else []
-        if live and not to:
-            return []
-        if deliver is None:
-            from modules.notify import delivery
-            deliver = delivery.deliver_event
-        name = ((teams.read().get("teams") or {}).get(to[0]) or {}).get("name", "") if to else ""
+    out = []
+    for what, ask in (("its unanswered incidents", _unanswered),
+                      ("what AUTO did", auto_notice.tell)):
+        try:
+            out += ask(network, now, deliver=deliver)
+        except Exception as exc:                      # noqa: BLE001 (never fails the reader)
+            log.error("sdn: %s's team could not be told of %s: %s: %s", network, what,
+                      type(exc).__name__, exc)
+    return out
 
-        def send(_key, thing):
-            res = deliver(event(network, *thing), to)
-            return {"sent": res.get("sent", 0), "team": name, "error": res.get("error", "")}
 
-        return once.tell(_path(network), live, send, now)
-    except Exception as exc:                          # noqa: BLE001 (never fails the reader)
-        log.error("sdn: %s's unanswered incidents could not be told: %s: %s", network,
-                  type(exc).__name__, exc)
-        return []
+def _unanswered(network: str, now: float, *, deliver=None) -> list:
+    """Each escalated incident, an attack's together, told."""
+    from modules.sdn import loop
+
+    got = loop.awaiting(network)
+    if got.get("state") == "unreadable":
+        return []                                     # its own row says it (C2961)
+    after, _why = threshold(network) if got.get("rows") else (None, "")
+    live = {}
+    for r in got.get("rows") or []:
+        one = judged(r, after, now)
+        if one["up"]:
+            live.setdefault(key_of(r), (r, one["waited"]))
+    return told(network, FILE, TOLD_AS, live, lambda thing: event(network, *thing), now,
+                deliver=deliver)
 
 
 _telling = threading.Lock()

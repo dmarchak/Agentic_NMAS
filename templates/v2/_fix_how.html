@@ -27,6 +27,14 @@
     <div class="att-action" data-modes>{% for m in modes.offer %}<span class="op-act"><button type="button" class="btn btn-small" data-op="plans" data-mode-to="{{ m.to }}" hx-post="{{ url_for('fixes_v2.mode', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ m.to }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if modes.right %} disabled{% endif %} title="{{ modes.right if modes.right else ('Records what it would do on a matching incident and changes nothing; recorded with your name' if m.to == 'dry_run' else 'Never runs by itself, only when a person runs it; recorded with your name') }}"{{ gate('approve') }}><span class="op-idle">Set {{ m.words }}</span><span class="op-busy">Setting…</span></button>{{ how('plans', compact=True, op="changing a fix's mode") }}</span>{% endfor %}</div>
     {%- if modes.right %}<p class="small bluf-refused" data-refused="mode">{{ modes.right }}</p>{% endif %}
     {%- endif %}
+    {%- if share is defined and share %}
+    {#- C3849 (the operator, 2026-11-16: "sharing to all networks as an option, off by
+        default"): one press each way, on the fix's own network alone; what it changes is said
+        beside it, and it is kept on the fix with who and when (`saved_plans.share`). -#}
+    <p class="small" data-share="{{ 'every' if share.shared else 'own' }}">{% if share.shared %}<strong>Shared with every network:</strong> a person there may run it, and a plan they approve may hold it. It runs by itself on {{ p.network }} alone.{% else %}<strong>{{ p.network }} only.</strong> Shared, a person on any network may run it; it would still run by itself on {{ p.network }} alone.{% endif %}</p>
+    <div class="att-action"><span class="op-act"><button type="button" class="btn btn-small" data-op="plans" hx-post="{{ url_for('fixes_v2.share', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ 'own' if share.shared else 'every' }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if share.right %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">{% if share.shared %}Stop sharing{% else %}Share with every network{% endif %}</span><span class="op-busy">Saving…</span></button>{{ how('plans', compact=True, op='sharing a fix') }}</span></div>
+    {%- if share.right %}<p class="small bluf-refused" data-refused="share">{{ share.right }}</p>{% endif %}
+    {%- endif %}
   {%- else %}
     <dl class="tl-record">
       <dt>{{ p.words }}</dt><dd>{{ p.hover }}</dd>
@@ -75,7 +83,7 @@
       inside the How it runs fold"); the Fixes list's rows open it here (?delete=1). -#}
   {%- if form %}
     {%- set restoring = form.action == 'restore' %}
-    <details class="small fx-delete" id="fix-delete" data-keep="fx-delete-{{ p.key }}"{% if (said and said.level == 'danger') or open_delete %} open{% endif %}><summary class="btn btn-small" data-op="plans">{{ 'Restore…' if restoring else 'Delete…' }}</summary>
+    <details class="small fx-delete" id="fix-delete" data-keep="fx-delete-{{ p.key }}"{% if (said and said.words and said.words.startswith(('Not deleted', 'Not restored'))) or open_delete %} open{% endif %}><summary class="btn btn-small" data-op="plans">{{ 'Restore…' if restoring else 'Delete…' }}</summary>
       <form class="simple-form" hx-post="{{ url_for('fixes_v2.restore', key=p.key, list=p.network) if restoring else url_for('fixes_v2.delete', key=p.key, list=p.network) }}" hx-target="#fix-how" hx-swap="outerHTML">
         {%- if restoring %}
         <p>Restoring brings {{ p.name }} back as it was: offered, matched and run again by its own mode, and in the AI's catalog. Its deletion stays in its record and in History.</p>

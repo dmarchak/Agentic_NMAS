@@ -9,11 +9,12 @@ Installation, then the **AI** tab. It shows one network at a time; choose anothe
 
 The first card, **AI (hosted)**, holds every installation-wide AI decision: the provider key
 (**Replace…**, and **Test**, one small recorded call), the installation's day cap and when its
-day begins (**Save**), whether hosted AI is allowed (**Allow** with a reason, or **Turn off**,
-by whom, when and why), today's spend against the day cap, and each task's model, prices and
+day begins (**Save**), whether hosted AI is allowed (**Allow**, or **Turn off**, by whom, when
+and why), today's spend against the day cap, and each task's model, prices and
 typical cost per call (measured; no cap: {{product}} sets no AI size limit of its own, and the
 spending limits govern every call). While hosted AI is off, no AI call runs, background or pressed, whatever the
-switches below say. Every background feature's caps are within the day cap. The card moved
+switches below say. While it is off the card opens with the four steps that turn it on: the
+key, the cost terms, the spending limits and your reason. Every background feature's caps are within the day cap. The card moved
 here from the Connections tab, which keeps one line linking to it. What its actions do, step
 by step: [AI (hosted)](installation-settings#ai) and [The day cap](installation-settings#ai-cap).
 
@@ -50,6 +51,23 @@ The second card, **AI troubleshooting**, holds every network's defaults:
 
 **Save** writes what you changed, recorded with who, when, and each value's old and new, and
 drawn on History. How the section uses them: [AI troubleshooting](fixit-troubleshoot#the-cap).
+
+## Features a person presses {#pressed}
+
+The **Features a person presses** card has one switch for each AI feature that runs only when
+somebody asks: **Ask in words**, **Explain an alert**, **Change intent in words**, **Draft a
+change record**, **Classify an SDN detection**, **Analyse an SDN network** and **Draft an SDN
+policy from words**. All are on until you turn one off.
+
+**Save** takes effect at once, for every person and every network. A call already running
+finishes. While a feature is off, its button stays where it is, disabled, with the reason and
+a link to this card beside it, and a request from a page opened earlier is refused and
+recorded. Each save is recorded with who, when, and what went from on to off.
+
+Three things are not here. The Assistant and AI troubleshooting each have their own control on
+this page. The SDN loop's automatic classification is a background feature, so turning off
+**Classify an SDN detection** stops people's requests and not the loop's. And **Test** on the
+first card always works, since it is how you check the key.
 
 ## Read-only account {#read-account}
 
@@ -159,7 +177,4 @@ What each action does, step by step: [Was this right? and the review](ai-feedbac
 
 ## Not here yet {#not-here-yet}
 
-The board for this tab draws more than is built. Still to come: one switch for each feature a
-person presses
-(Explain, Ask in words, Change intent in words); who sees amounts, per network; and the first
-install's steps.
+The board for this tab draws one thing more than is built: who sees amounts, per network.

@@ -1,0 +1,42 @@
+{%- from "v2/_macros.html" import icon, badge, stamp, how -%}
+{#- C3861 (docs/STANDING_APPROVAL_LOG.md, "C3861: Accounts on the devices"): every login account
+    the devices hold, by account, each against intent, from the read-account-coverage reader's
+    held value and its age, never computed here. The summary first, then search, then the
+    accounts, those needing a look first, each collapsed. Names and levels only, never a
+    password. modules/nsot/device_accounts.py (`view`). -#}
+{%- macro many(n, one) %}{{ n }} {{ one if n == 1 else one ~ 's' }}{% endmacro -%}
+<section class="card ra-card" id="dev-accounts" aria-labelledby="h-dev-accounts" hx-get="{{ url_for('credential_profiles_v2.device_accounts', q=accounts.q if accounts else '') }}" hx-trigger="nmas:read_account from:body" hx-swap="outerHTML"{% if accounts and accounts.q %} data-holds-live="review"{% endif %}>
+  <div class="card-head"><h2 id="h-dev-accounts">Accounts on the devices</h2>{{ how('credentials', 'device-accounts') }}</div>
+  {%- if accounts is none or not accounts.held %}
+  <div class="notice notice-muted" role="status">{{ icon('info', 16) }}<p><strong>Not read yet:</strong> {{ held_why if accounts is none else 'the next read, within five minutes, fills it' }}. This redraws when it has been.</p></div>
+  {%- else %}
+  <p class="ra-sum"><strong>{{ many(accounts.total, 'account') }}</strong>{% if accounts.q %} <span class="small">(a subset: those matching “{{ accounts.q }}”)</span>{% endif %}
+    {%- if accounts.look %} {{ badge(accounts.look ~ ' to look at', 'warn') }}{% elif accounts.total %} {{ badge('each as intent has it', 'ok') }}{% endif %}
+    <span class="small muted">· from each device's saved config and committed intent, checked {{ stamp(held_at) }}</span></p>
+  <form class="of-filter" method="get" role="search" action="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.device_accounts') }}" hx-target="#dev-accounts" hx-swap="outerHTML" hx-trigger="submit, search">
+    <label class="sr-only" for="da-q">Find an account or a device</label><input id="da-q" type="search" name="q" value="{{ accounts.q }}" maxlength="80" placeholder="Find an account or a device" autocomplete="off">
+  </form>
+  {%- for n in accounts.networks %}
+  {%- if n.error %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>{{ n.network }} could not be read:</strong> {{ n.error }}. Its accounts are not listed.</p></div>
+  {%- elif n.read or n.unread %}
+  <h3 class="set-label">{{ n.network }}</h3>
+  <p class="small muted">{{ many(n.read, 'device') }} compared{% if n.unread %}; {{ n.unread }} with no saved config {{ 'is' if n.unread == 1 else 'are' }} left out{% endif %}.</p>
+  {%- for a in n.accounts %}
+  <details class="rot-group" data-keep="da-{{ n.network }}-{{ a.account }}" data-key="{{ n.network }}/{{ a.account }}" data-account="{{ a.account }}"><summary><span class="mono">{{ a.account }}</span> {{ badge('on every device' if a.on == a.of else ('on no device' if not a.on else 'on ' ~ a.on ~ ' of ' ~ a.of), 'ok' if a.kind == 'ok' else 'muted') }}{% if a.levels %} <span class="small muted">level {{ a.levels | join(' and ') }}</span>{% endif %}{% if a.differ_count %} {{ badge(a.differ_count ~ (' differs' if a.differ_count == 1 else ' differ') ~ ' from intent', 'warn') }}{% endif %}{% if a.no_password_count %} {{ badge('no password on ' ~ a.no_password_count, 'warn') }}{% endif %}</summary>
+    {%- if a.differs %}
+    <ul class="small">{% for d in a.differs %}<li data-key="{{ d.device }}"><a class="mono" href="{{ url_for('device_v2.device', name=d.device, list=n.network, tab='intent') }}">{{ d.device }}</a>: {{ d.words }}.</li>{% endfor %}</ul>
+    {%- if a.differ_count > a.differs | length %}<p class="small muted">The first {{ a.differs | length }} of {{ a.differ_count }} are listed: search for a device to find another.</p>{% endif %}
+    {%- endif %}
+    {%- if a.no_password %}<p class="small">With no password on its line, on {{ a.no_password | join(', ') }}{% if a.no_password_count > a.no_password | length %} and {{ a.no_password_count - a.no_password | length }} more{% endif %}: nobody signs in with it by password, and it may still hold its level.</p>{% endif %}
+    {%- if a.on_some %}<p class="small">On {{ a.on_some | join(', ') }}{% if a.on_more %} and {{ a.on_more }} more{% endif %}.</p>{% endif %}
+    {%- if a.missing %}<p class="small">Not on {{ a.missing | join(', ') }}{% if a.missing_more %} and {{ a.missing_more }} more{% endif %}.</p>{% endif %}
+    {%- if not a.missing and not a.differs and not a.no_password %}<p class="small">On each of the {{ many(a.of, 'device') }} compared, as intent has it.</p>{% endif %}
+  </details>
+  {%- else %}<p class="small" role="status">{% if accounts.q %}No account on {{ n.network }} matches “{{ accounts.q }}”.{% else %}No login account is in any saved config.{% endif %}</p>
+  {%- endfor %}
+  {%- if n.left %}<p class="small muted">{{ n.accounts | length }} accounts shown, {{ n.left }} left out: search to narrow.</p>{% endif %}
+  {%- endif %}
+  {%- endfor %}
+  {%- endif %}
+</section>
