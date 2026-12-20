@@ -1186,6 +1186,7 @@ def _receipt(network: str, ctx, rec: dict, p: dict, outcome: str) -> dict:
 
     ip = ctx.device_ips[0]
     result = {"device": rec["device"], "outcome": "deployed" if outcome == "done" else "failed",
+              "started_at": receipts.started(rec["started_at"]),
               "stage": (ctx.stages_failed or [""])[-1], "reason": rec.get("why") or "",
               "commands": list(p["program"]), "program_hash": rec["hash"],
               "authorised": p["authorised"], "verify": (ctx.verify_result or {}).get(ip) or {},

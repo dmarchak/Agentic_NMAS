@@ -826,6 +826,7 @@ def receipts(ctx):
     left with today's device page at 7.8 (P7-22, 2026-10-17). A row written before masking,
     or by hand, never draws a secret."""
     from modules.heal import run_card
+    from modules.nsot import follow_up
     from modules.nsot import receipts as R
     from modules.redact import redact_text
 
@@ -873,6 +874,8 @@ def receipts(ctx):
                            ("Authorised", "; ".join(f"{m(a.get('line'))}: {m(a.get('reason'))}"
                                                     for a in r.get("authorised") or [])),
                            ("Rollback", rb.get("state") if rb.get("performed") else ""),
+                           # C60: what opened near it afterwards, and what was watching.
+                           ("After it", m(follow_up.words(r))),
                            ("Commit", (r.get("golden_commit") or "")[:12]),
                            ("Intent deployed", _intent_words(r)),
                            ("Source ref", m(r.get("source_ref"))),
@@ -2190,6 +2193,42 @@ def _netbox_import(name, j):
                            else j.get("actor")), ("Job", j.get("id"))])
 
 
+def _netbox_hosts(name, j):
+    """One Add hosts to NetBox…, or one moved host's cable, as its row (C2973), from its job's
+    record (modules/nsot/hosts_op.py): who confirmed it, each host written by name, and each one
+    that was not, with why."""
+    result, move = j.get("result") or {}, (j.get("plan") or {}).get("move") or {}
+    rows = result.get("rows") or []
+    done, failed = ([r for r in rows if bool(r.get("ok")) is ok] for ok in (True, False))
+    if j.get("state") == "importing":
+        what, outcome = ("Hosts to NetBox started: it has recorded no end (running, or cut off "
+                         "by a restart of the app)"), "running"
+    elif not rows:
+        what = f"Hosts to NetBox: nothing was written: {result.get('error') or 'no reason kept'}"
+        outcome = "refused" if result.get("refused") else "failed"
+    elif move:
+        what = (f"NetBox: {move.get('name')}'s cable "
+                + (f"moved from {move.get('was')} to {move.get('at')}" if done else
+                   f"was not moved to {move.get('at')}: {failed[0].get('error')}"))
+        outcome = "done" if done else "failed"
+    else:
+        what = (f"{len(done)}{f' of {len(rows)}' if failed else ''} "
+                f"{'host' if len(rows) == 1 else 'hosts'} added to NetBox"
+                + (": " + ", ".join(r["name"] for r in done) if done else ""))
+        outcome = "done" if not failed else "partly done" if done else "failed"
+    return _event(j.get("started_at") if j.get("state") == "importing" else j.get("at"),
+                  "netbox", what, [], who=j.get("actor") or "", outcome=outcome,
+                  record=[("Network", name), ("Outcome", outcome),
+                          ("Started", j.get("started_at")),
+                          ("Ended", j.get("at") if j.get("state") != "importing" else ""),
+                          ("Confirmed by", j.get("actor")),
+                          ("Previewed by", j.get("previewed_by")),
+                          *([] if move else [("Not added", f"{r['name']}: {r.get('error')}"
+                                              + (f"; {r['left']}" if r.get("left") else ""))
+                                             for r in failed]),
+                          ("Job", j.get("id"))])
+
+
 def _netbox_removal(r):
     """One Remove or Stop tracking's row (C954) from the removal record, in the words its
     result is drawn in on the NetBox page (`netbox_removal_result`, the same computation)."""
@@ -2213,8 +2252,8 @@ def _netbox_removal(r):
 
 
 def netbox(ctx):
-    """Each import of this network into NetBox, and each Remove from NetBox and Stop tracking
-    (C954), from the records those operations write (B8: the operator's import was in neither
+    """Each import of this network into NetBox, each Add hosts to NetBox… (C2973), and each
+    Remove from NetBox and Stop tracking (C954), from the records those operations write (B8: the operator's import was in neither
     History nor any record History read): who confirmed it, when, its counts in the NetBox
     page's own words, and its outcome. The network's own records, so no device's History lists
     them; an import of every network is each network's it names."""
@@ -2226,7 +2265,8 @@ def netbox(ctx):
     got = netbox_jobs.history(name)
     if got["error"]:
         errors.append(f"the NetBox import record could not be read: {got['error']}")
-    events += [_netbox_import(name, j) for j in got["rows"]]
+    events += [(_netbox_hosts if j["operation"] == "hosts" else _netbox_import)(name, j)
+               for j in got["rows"]]
     removals = netbox_guard.read_removals(name)
     if removals["state"] == "unreadable":
         errors.append(f"the NetBox removal record could not be read: {removals['error']}")

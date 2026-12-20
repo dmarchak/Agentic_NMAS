@@ -1,7 +1,7 @@
 """Deploy receipts: what was SENT, what it was checked against, per device.
 
-Register C60, the receipt half (Stage 7.1; the follow-up window is a job
-behind it). Before this, "what did we push before this broke" had no answer:
+Register C60, the receipt half (Stage 7.1; its follow-up window is
+`modules/nsot/follow_up.py`, which closes each row once). Before this, "what did we push before this broke" had no answer:
 the pipeline's audit file omits the program by design, the golden commit
 holds the post-deploy CAPTURE, and the confirmed hash lived only in the
 request. The preview-confirm component makes the promise *what you confirm
@@ -27,9 +27,10 @@ shape and the hash of the real program, never a secret. The hash is of the
 program as SENT, computed from the lines the pipeline pushed, and compared
 with the hash the operator confirmed.
 
-**What it does not record yet**, stated in every row rather than left out:
-the follow-up window (did anything complain for N minutes after) and the
-second reading (8.8). A row saying `not_run` is truthful; an absent key
+**What is not known when it is written**, stated in every row rather than
+left out: the follow-up (did anything complain for a while after, and what
+was watching), which a later line fills in (`follow_line`), and the second
+reading (8.8), not built. A row saying `not_run` is truthful; an absent key
 reads as "nothing to say".
 
 **Where the lines live** (Phase 4, section 7): the file above, or, once a person moved the
@@ -50,10 +51,10 @@ log = logging.getLogger(__name__)
 
 FILENAME = "deploy_receipts.jsonl"
 
-FOLLOW_UP_NOT_BUILT = {
+#: A row's follow-up as it is written: filled in once by `follow_line`.
+FOLLOW_UP_NOT_RUN = {
     "state": "not_run",
-    "why": "the follow-up window (did anything complain after the deploy) is a "
-           "job behind 7.1 (register C60), not built yet",
+    "why": "what complained after it is recorded once its follow-up window is over",
 }
 SECOND_READING_NOT_BUILT = {"state": "not_built", "why": "a second reading after the deploy settles is not built yet"}
 
@@ -397,6 +398,11 @@ def intent_commits(list_name: str, hosts: list) -> dict:
     return out
 
 
+def started(epoch: float = None) -> str:
+    """A run's start as its result carries it to its receipt (``started_at``): now, or *epoch*."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
 def rows_for(report: dict, *, list_name: str, action: str, actor: str,
              actor_kind: str, confirmations: dict = None,
              command_hashes: dict = None, source_ref: str = "", scope: str = "") -> list:
@@ -423,6 +429,10 @@ def rows_for(report: dict, *, list_name: str, action: str, actor: str,
         rows.append({
             "id": uuid.uuid4().hex[:16],
             "at": at,
+            # When this device's run began: its follow-up asks what opened from then on, so a
+            # problem that opens while verify is still reading is counted (C60). "" when the
+            # run did not say.
+            "started_at": str(result.get("started_at") or ""),
             "action": action,
             "batch_id": batch_id,
             "list": list_name,
@@ -484,7 +494,7 @@ def rows_for(report: dict, *, list_name: str, action: str, actor: str,
             "commit_state": (COMMITTED if golden.get("commit") and host in golden_devices
                              else NO_GOLDEN),
             "second_reading": dict(SECOND_READING_NOT_BUILT),
-            "follow_up": dict(FOLLOW_UP_NOT_BUILT),
+            "follow_up": dict(FOLLOW_UP_NOT_RUN),
             # The paired deploy (C1908, C1909): the link this device is one end of, the link's
             # verify, and why this end was rolled back when its far end or the link failed.
             # Only on a pair's rows; a row without it is a single device's.
@@ -551,6 +561,16 @@ def completion(row: dict, pending_id: str) -> dict:
             "batch_id": row.get("batch_id", "")}
 
 
+def follow_line(row: dict, found: dict) -> dict:
+    """The line that fills in a row's follow-up (C60; *found*, `follow_up.close`'s). It is a
+    completion that repeats what the row already says of its commit, its own time included, so
+    a release from before follow-ups reads it as the completion it already had."""
+    return {"completes": row["id"], "at": row.get("completed_at") or row.get("at", ""),
+            "commit_state": row.get("commit_state", NO_GOLDEN),
+            "golden_commit": row.get("golden_commit", ""),
+            "batch_id": row.get("batch_id", ""), "follow_up": found}
+
+
 def _merged(lines: list) -> list:
     """Rows in file order, each completion applied to the row it names. A row written
     before commit states existed is final: its state is derived from its commit."""
@@ -561,6 +581,9 @@ def _merged(lines: list) -> list:
             if target is None:
                 log.error("receipts: a completion names %s, which no row has",
                           line["completes"])
+                continue
+            if "follow_up" in line:
+                target["follow_up"] = line["follow_up"]
                 continue
             target.update(commit_state=line.get("commit_state", NO_GOLDEN),
                           golden_commit=line.get("golden_commit", ""),
@@ -638,6 +661,19 @@ def write(list_name: str, rows: list) -> dict:
         return {"ok": False, "written": 0,
                 "error": f"the deploy happened and its receipt could not be written: {exc}"}
     return {"ok": True, "written": len(rows), "error": ""}
+
+
+def recent(list_name: str, since) -> dict:
+    """The receipts written at or after *since* (an aware datetime), oldest first, read without
+    the rest: ``{"state", "rows", "error"}``. A completion whose row is older is left out."""
+    from modules import records_migrate
+
+    got = records_migrate.store_rows_since(
+        "receipts", path_for(list_name), since, 600.0,
+        network=records_migrate.network_of(list_name, "receipts"))
+    held = {r.get("id") for r in got["rows"] if "completes" not in r}
+    return dict(got, rows=_merged([r for r in got["rows"]
+                                   if "completes" not in r or r["completes"] in held]))
 
 
 def read(list_name: str, device: str = "", limit: int = 50) -> dict:

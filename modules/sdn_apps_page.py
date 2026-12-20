@@ -247,7 +247,8 @@ def _dhcp_card(network: str):
 def apps_view(network: str, args=None) -> dict:
     """The Apps tab's region: ``g`` for `v2/_sdn_apps.html`."""
     from modules.apps import deploy_op, draft_write
-    from modules.nsot import capture_job, export_op
+    from modules.nsot import capture_job, export_op, hosts_op
+    from modules.readers import hosts_found
 
     args = args or {}
     src = deploy_op.sources()
@@ -265,6 +266,9 @@ def apps_view(network: str, args=None) -> dict:
            "export": (export_op.card(capture_job.job_id(args.get("export_job")), network)
                       if capture_job.job_id(args.get("export_job"))
                       else dict(export_op.last(network), state_card="rest")),
+           # Board "Hosts found" (C2973): the stored comparison, or a preview's or write's card.
+           # None on a network the reader does not cover (no controller, or its own device list).
+           "hosts": hosts_op.card(network) if hosts_found.covers(network) else None,
            # Board authoring-from-words F: Add an app as a Draft… at rest (the setting only).
            "draft": draft_write.control(network),
            # Board lab9-sdn B (C2904): DHCP steering at rest, from the export and the store.

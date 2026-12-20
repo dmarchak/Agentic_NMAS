@@ -383,6 +383,15 @@ After the last device, in this order:
    Needs attention's "did not finish" row names it. The result on screen is drawn from these
    rows, and the device page's History tab reads them back. Then the device locks are
    released.
+4. **Watch it and its neighbours for ten minutes.** Read: nothing on a device; the network's
+   incidents, and committed intent for which device is cabled to which. Recorded, once, on each
+   receipt that sent something: every problem that opened on the device or one cabled to it
+   since the run began, or that a new symptom there joined, and what was watching (the devices'
+   logs, Grafana's alerts, neighbour sessions). With none it says "Quiet", naming what was
+   watching, and never that all is well. A watcher that had not read to the end of the ten
+   minutes is waited for a little longer, then named. Where self-healing is off no problem is
+   recorded, so it says "Not watched". The run's row on History draws it as **After it**.
+   Nothing is undone by it: a problem it names is on Needs attention or its incident's page.
 
 ## Many devices at once
 

@@ -221,7 +221,7 @@
     <div><a class="btn" data-op="revert-retry" data-next-acts="retry" href="{{ url_for('device_v2.device', name=c.host, op='retry') }}" hx-get="{{ url_for('device_v2.retry', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Retry with a reason…</a>{{ how('revert-retry', compact=True, op='retry') }}<span class="muted">to lift the rollback's block once you know why verify failed</span></div>
   </div></div>
   {%- endif %}
-  <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p></div></div>
+  <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p>{% if c.not_watched %}<p class="muted">{{ c.not_watched }}</p>{% endif %}</div></div>
   <div class="op-ft"><p class="op-note">Kept in History (the receipt and the commit); this card goes when you close it or leave the page.</p>
     <a href="{{ url_for('device_v2.device', name=c.host, tab='history') }}">Open in History</a></div>
 </section>

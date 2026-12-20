@@ -154,7 +154,10 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # Monitoring › Profile's Recommended configurations, board recommended-configs
               # (docs/boards/recommended-configs.html, self-signed 2026-12-06; C4471); the
               # profile's sections table stays unchecked under monitoring_profile.html.
-              "_profile_table.html": "recommended-configs.md"}
+              "_profile_table.html": "recommended-configs.md",
+              # SDN › Apps' Hosts found (C2973; the text board host-discovery, self-signed
+              # 2026-11-10).
+              "_sdn_hosts.html": "sdn-hosts.md"}
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.

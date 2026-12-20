@@ -1104,7 +1104,8 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
     """A deploy's or restore's result, built FROM THE RECEIPT ROWS the apply
     has just written, so the screen and the record are one computation.
     Every field is already masked in the rows (`receipts.rows_for`)."""
-    from modules.nsot.receipts import FOLLOW_UP_NOT_BUILT, PENDING_WORDS, is_pending
+    from modules.nsot import follow_up
+    from modules.nsot.receipts import PENDING_WORDS, is_pending
 
     verb = {"deploy": "deployed"}.get(action, "re-applied")
     receipt_ok = bool((receipt_status or {}).get("ok"))
@@ -1265,7 +1266,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
         summary=summary,
         targets=targets, did_not=did_not,
         nothing_left_out="Nothing: every device was done, and the rollback had nothing to leave.",
-        record=record, not_watched=FOLLOW_UP_NOT_BUILT["why"])
+        record=record, not_watched=follow_up.result_words(rows))
 
 
 def onboard_preview(plan: dict, bootstrap_config: str, confirm: dict) -> dict:

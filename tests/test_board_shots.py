@@ -765,6 +765,51 @@ def test_sdn_switches(switches_tab):
     assert switches_tab["opened"] == [] and switches_tab["ctl"].reads == 0
 
 
+from tests.test_hosts_found_v2 import ui as hosts_ui  # noqa: E402,F401 (its world)
+from tests.test_hosts_op import world  # noqa: E402,F401 (the NetBox `ui` builds on)
+
+
+def test_sdn_hosts(hosts_ui):  # noqa: F811 (the fixture)
+    """C2973: SDN › Apps' Hosts found card at 1280 and 390 (its board is text: no file to shoot
+    beside it), on tests/test_hosts_op.py's NetBox: at rest with New and Moved opened, and the
+    preview of adding two hosts with one unticked."""
+    from tests import browser
+    from tests import test_hosts_found_v2 as V
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+    V.confirm(hosts_ui, V.preview(hosts_ui))
+    hosts_ui["nb"].seed("dcim/interfaces", {"id": 106, "name": "GigabitEthernet1/0/6",
+                                            "device": {"id": 1, "name": "edge1"}})
+    hosts_ui["endpoints"] = [
+        V.seen(port="GigabitEthernet1/0/5"),
+        V.seen(V.MAC2, port="GigabitEthernet1/0/4", addresses=["192.0.2.60", "fe80::60"]),
+        V.seen("02:00:00:00:00:0b", port="GigabitEthernet1/0/6",
+               addresses=["192.0.2.61", "2001:db8::61"]),
+        V.seen("02:00:00:00:00:0c", port="Gi9/9", addresses=[]),
+        V.seen("00:00:5e:00:01:01", port="GigabitEthernet1/0/3", addresses=[])]
+    V.compare(hosts_ui)
+    drawn = hosts_ui["client"].get("/v2/sdn/apps?list=Default").get_data(as_text=True)
+    assert "Add 2 hosts to NetBox…" in drawn and "Update its cable…" in drawn, drawn[:600]
+
+    def opened(b):
+        b.js("document.querySelectorAll('#hosts-found details.hosts-group').forEach(d => "
+             "{ d.open = ['new', 'moved', 'left_out'].includes(d.dataset.key); }); return 1")
+
+    def previewed(b):
+        b.click("#hosts-found form.apps-act button")
+        b.wait_for("return !!document.querySelector('#hosts-found input[name=hash]')", 20)
+        b.js("document.querySelectorAll('#hosts-found input[type=checkbox]')[1].click()")
+        b.wait_for("return document.querySelector('#hosts-found h2').textContent === "
+                   "'Add 1 host to NetBox'", 20)
+    with browser.Served(A.app) as served:
+        _shoot("sdn-hosts", "", lambda w: "/v2/sdn/apps?list=Default", served, act=opened)
+        _shoot("sdn-hosts-preview", "", lambda w: "/v2/sdn/apps?list=Default", served,
+               act=previewed)
+    assert len(V.made(hosts_ui["nb"], "dcim/devices")) == 1, "a shot writes nothing to NetBox"
+
+
 def test_sdn_analyse(tmp_path, monkeypatch):
     """C2914: SDN › Flows' Analyse this network beside board lab9-sdn I (docs/boards/
     lab9-sdn.html, copied into NMAS_BOARDS_DIR; artboards A to I on one page) at 1440, 1280 and

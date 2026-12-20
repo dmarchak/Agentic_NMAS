@@ -413,6 +413,9 @@ PAGE_RECORD = {
     "sdn_v2.apps_draft_confirm": ("templates/v2/_sdn_app_draft.html",
                                   ("d.state == 'added'", "d.commit", "d.registered"),
                                   "sdn_v2.apps"),
+    # C2973: each host written, or why not, in place of the preview, and on History.
+    "sdn_hosts_v2.confirm": ("templates/v2/_sdn_hosts.html",
+                             ("h.done", "r.error", "r.left"), "v2.history_page"),
     "sdn_v2.export_confirm": ("templates/v2/_sdn_export.html",
                               ("x.state_card == 'committed'", "x.commit", "x.changes"),
                               "v2.history_page"),

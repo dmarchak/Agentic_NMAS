@@ -125,6 +125,7 @@ PAGES = (
     ("controller-app-deploy", "Deploy apps to an SDN controller", H,
      "how-it-works/controller-app-deploy.md"),
     ("nsot-export", "Commit a network's NSOT export", H, "how-it-works/nsot-export.md"),
+    ("hosts-found", "Add the hosts found to NetBox", H, "how-it-works/hosts-found.md"),
     ("app-publish", "Publish an app version: run its tests, and review it", H,
      "how-it-works/app-publish.md"),
     ("code-repository", "A network's code repository: set it, and fetch it", H,
@@ -318,6 +319,8 @@ OPERATIONS = {
     "controller-app-deploy": ("modules.apps.deploy_op", "STEPS"),
     # C2777 (board nsot-export): a network's NSOT export committed as one operation.
     "nsot-export": ("modules.nsot.export_op", "STEPS"),
+    # C2973 (board "Hosts found"): the end hosts the network shows, added to NetBox.
+    "hosts-found": ("modules.nsot.hosts_op", "STEPS"),
     # The SDN design revision 7, 11c.2 and 11c.3 (board code-repository): a fetch.
     "code-repository": ("modules.coderepo", "STEPS"),
     # C2854 (board app-publish): a version's publication.

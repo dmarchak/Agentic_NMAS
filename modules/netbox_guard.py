@@ -1196,7 +1196,7 @@ TAGGABLE_ENDPOINTS = (
     "dcim/regions/", "dcim/sites/", "dcim/devices/", "dcim/interfaces/",
     "ipam/vrfs/", "ipam/prefixes/", "ipam/vlans/", "ipam/ip-addresses/",
     "vpn/tunnels/", "dcim/console-ports/", "dcim/console-server-ports/", "dcim/cables/",
-    "extras/journal-entries/",
+    "extras/journal-entries/", "dcim/mac-addresses/",
 )
 
 

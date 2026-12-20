@@ -2125,6 +2125,32 @@ def nsot_export():
     ])
 
 
+def hosts_found():
+    return svg(430, (
+        "Adding the hosts found to NetBox: Mercury reads NetBox's records and where each host "
+        "is seen; it plans each new host by its MAC, and you tick and name them; you confirm, "
+        "bound to the hash of exactly that; both sides are read again, and a host that moved "
+        "since stops the write and is named; each host is then written to NetBox in turn, and a "
+        "host that fails part-way is removed again; the run is recorded on History. Nothing is "
+        "sent to a switch, a controller or a host."), [
+        lanes(20, 424, left="IN THE TOOL", right="NETBOX"),
+        store(14, 44, 186, 40, "Where each host is seen", "the endpoint layer"),
+        num(14, 44, 1),
+        store(232, 44, 156, 40, "NetBox", "read only"), arrow("read", 230, 64, 204, 64),
+        doc("box", 14, 100, 186, 36, "Each new host, planned", "you tick and name them"),
+        num(14, 100, 2),
+        person(14, 152, 186, 30, "You confirm, bound to its hash"), num(14, 152, 3),
+        band(198, 132, "The confirm"),
+        doc("box", 14, 222, 186, 34, "Both sides read again", "a moved host stops it"),
+        arrow("send", 202, 290, 230, 290),
+        doc("box", 14, 272, 186, 36, "Each host in turn", "a failed one removed again"),
+        num(14, 272, 4),
+        store(232, 270, 156, 40, "NetBox", "device, MAC, cable"),
+        store(14, 342, 186, 40, "The run, on History", "who, when, each host"), num(14, 342, 5),
+        nosend(310, 372, ("no switch", "no host")),
+    ])
+
+
 def openflow_config():
     return svg(520, (
         "Configuring a switch's OpenFlow from NetBox: the values are read from the network's "
@@ -2784,6 +2810,7 @@ DIAGRAMS = {
     "sdn-policy": sdn_policy,
     "controller-app-deploy": controller_app_deploy,
     "nsot-export": nsot_export,
+    "hosts-found": hosts_found,
     "openflow-config": openflow_config,
     "app-publish": app_publish,
     "code-repository": code_repository,

@@ -174,6 +174,11 @@ NOT_AN_OPERATION = {
                                    "committed export; nothing is committed",
     ("_sdn_export.html", "Cancel"): "leaves the preview by drawing the card at rest again; "
                                     "nothing is committed",
+    # C2973, SDN › Apps' Hosts found card: links that draw the card again or navigate.
+    ("_sdn_hosts.html", "btn"): ("Close or Cancel (one macro): draws the card at rest again, a "
+                                 "read of the stored comparison; nothing is written"),
+    ("_sdn_hosts.html", "Export from NetBox next"): (
+        "opens SDN › Apps at the NSOT export card, whose own button reads NetBox; a read"),
     # C2904 (board lab9-sdn B), SDN › Apps' DHCP steering: links that draw the card again.
     ("_sdn_dhcp.html", "btn"): ("Close or Cancel (one macro): draws the card at rest again, a "
                                 "read of the export and the flow intent; nothing is sent"),

@@ -142,7 +142,10 @@ Open a line for the full record underneath. It shows:
   A deploy's, a restore's and a re-apply's row has it as well, its result card drawn from the
   receipt, and so has a reload's and a **Verify again**'s, drawn from the reload's record. Such
   a card offers nothing to do next: what still stands is on Needs attention. A deploy whose
-  receipt names no saved config for the lines it sent is drawn amber, never green. A row whose
+  receipt names no saved config for the lines it sent is drawn amber, never green. A run that
+  sent something also has **After it** in its record: the problems that opened on the device or
+  a neighbour from its start until ten minutes after its end, and what was watching; with none
+  it says "Quiet", and where self-healing is off, "Not watched". A row whose
   batch is still committing has none yet, and a credential rotation's and an onboarding's hold
   their record alone. A step that read the device through the read engine (a verify's reads, a Tier 2
   command's before-read) also offers **Open the <step> step's last read**, which opens that

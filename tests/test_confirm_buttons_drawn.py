@@ -2607,6 +2607,65 @@ class TestNsotExportCards(_Cards):
         return html
 
 
+class TestHostsFoundCards(_Cards):
+    """SDN › Apps' Hosts found card (C2973) on tests/test_hosts_op.py's world (a fake NetBox, one
+    host seen, or one that moved), each confirm drawn from the real preview. Blocked: the host's
+    address is another device's in NetBox, so none is offered; the moved host is back where
+    NetBox has it, so there is no cable to move."""
+    from tests import test_hosts_op as _ho, test_sdn_connections as _sc
+    networks, world = hosted(_sc.networks), hosted(_ho.world)
+
+    CASES = {
+        "add": ("_sdn_hosts.html", "{% if h.move %}Update its cable{% else %}Add "
+                "{{ many(h.chosen, 'host') }} to NetBox{% endif %}", r"Add 1 host to NetBox",
+                "data: the host's address is another device's in NetBox, so none is offered"),
+        "move": ("_sdn_hosts.html", "{% if h.move %}Update its cable{% else %}Add "
+                 "{{ many(h.chosen, 'host') }} to NetBox{% endif %}", r"Update its cable",
+                 "data: the host is seen on the port NetBox has, so no cable moves"),
+    }
+
+    @staticmethod
+    def _preview(mac=""):
+        import app as A
+        # The world runs the job's thread in the press, so its answer is the landed card.
+        return _text(A.app.test_client().post("/v2/sdn/hosts/preview",
+                                              data={"list": "Default", "mac": mac}))
+
+    def _known(self, request):
+        """The one host seen, added to NetBox."""
+        w = request.getfixturevalue("world")
+        self._ho.confirm(self._ho.preview()[0])
+        return w
+
+    def drawn_add(self, request):
+        request.getfixturevalue("world")
+        html = self._preview()
+        assert "host-020000000009" in html, "floor: the preview is drawn"
+        return html
+
+    def blocked_add(self, request, monkeypatch):
+        nb = request.getfixturevalue("world")["nb"]
+        nb.seed("ipam/ip-addresses", {
+            "id": 70, "address": "192.0.2.50/24", "assigned_object_type": "dcim.interface",
+            "assigned_object_id": 104, "assigned_object": {
+                "id": 104, "name": "GigabitEthernet1/0/4", "device": {"name": "edge1"}}})
+        html = self._preview()
+        assert "No host is left to add" in html, "floor: the preview that offers none"
+        return html
+
+    def drawn_move(self, request):
+        self._known(request)["endpoints"] = [self._ho.seen(port="GigabitEthernet1/0/5")]
+        html = self._preview(self._ho.MAC)
+        assert "cable moves from" in html, "floor: the moved host's preview"
+        return html
+
+    def blocked_move(self, request, monkeypatch):
+        self._known(request)
+        html = self._preview(self._ho.MAC)
+        assert "not on another port" in html, "floor: the refusal is drawn"
+        return html
+
+
 # ── Needs attention: a lost telemetry stream's Re-subscribe card (C2838) ──────────────────────
 
 class TestResubscribeCards(_Cards):
@@ -3192,9 +3251,10 @@ class TestThePopulation:
         112 until the Update page's Return to <release>, C2523, the same day; 113 until
         NetBox's job card's Plan this address, C1634, the same day; 114 until its
         Plan <device>, C2527, the same day); 115 until a committed policy's Put back… and
-        Withdraw…, C1913, 2026-12-20)."""
+        Withdraw…, C1913, 2026-12-20; 117 until SDN › Apps' Add <N hosts> to NetBox and Update
+        its cable, C2973, the same day)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 117, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 119, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

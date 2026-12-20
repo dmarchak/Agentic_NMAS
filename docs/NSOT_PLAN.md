@@ -5234,7 +5234,7 @@ whether it is doing it.
 | What SHOULD this device be? | committed intent (`host_vars`) | none |
 | What was it last approved as? | the golden, and its commits | none |
 | When did its config change, and to what? | Oxidized's history (poll granularity) and golden commits; the immediate drift read gives NOW | none for WHAT; the time is bracketed, not exact |
-| Who changed it? | the deploy record for the tool's own changes (C60, not built); the terminal audit for sessions | everything else: nothing witnesses a console, RESTCONF or NETCONF write (8.7's checklist: `archive log config` to syslog) |
+| Who changed it? | the deploy record for the tool's own changes (C60); the terminal audit for sessions | everything else: nothing witnesses a console, RESTCONF or NETCONF write (8.7's checklist: `archive log config` to syslog) |
 | Identity, platform, addresses | the manifest, NetBox | none |
 | Sites, interfaces, IPs, VLANs | NetBox (imported from goldens) | none |
 | Which adjacencies SHOULD exist | intent and goldens (neighbour and network statements) | none |

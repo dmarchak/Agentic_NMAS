@@ -1747,6 +1747,8 @@ def _deploy_one(entry, list_name: str, device_rows: dict,
         else:
             ctx.laps = [("start", _time.time())]
 
+    from modules.nsot import receipts
+    began = receipts.started()
     try:
         result = PipelineRunner(ctx).run()
     except Exception as exc:                    # noqa: BLE001
@@ -1777,6 +1779,7 @@ def _deploy_one(entry, list_name: str, device_rows: dict,
     outcome = DEPLOYED if result.final_status == "success" else FAILED
     return {
         "device": hostname,
+        "started_at": began,
         "outcome": outcome,
         "commands": commands,
         "failure_state": failure_state,

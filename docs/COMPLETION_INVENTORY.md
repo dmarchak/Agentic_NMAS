@@ -132,7 +132,7 @@ feature 1 needs it. **What could not be placed:** section 7.
 | K41 | **P.21 Grafana's declared expiry field** | the rest of P.21 built | `readers/credential_health.py` | Core 1.0 | small | S | — | yes |
 | K42 | **Common asks** (C806: fleet config search, CVE and end-of-life, STIG and CIS, capacity, availability, asset report) | proposals | ASSURE_FEATURES.md section 7 | post-1.0 | | L | — | yes |
 | K43 | **Sites within a network** (C1003; SITES_DESIGN.md) | designed only | — | post-1.0 | | L | — | yes |
-| K44 | **Deploy follow-up window** (B C60) | not started | `receipts.FOLLOW_UP_NOT_BUILT` | Core 1.0 (B), or re-rank | a second reading after a deploy, deterministic | M | — | yes |
+| K44 | **Deploy follow-up window** (B C60) | built 2026-12-20 | `modules/nsot/follow_up.py` | Core 1.0 (B), or re-rank | a second reading after a deploy, deterministic | M | — | yes |
 | K45 | **The device as witness of its own changes** (B E6: archive, log config, notify syslog) | not started | `parsers/base.py:268` keeps it unmodelled | Core 1.0 (B), or re-rank | | L | — | yes |
 | K46 | **Sign-in and roles** (9.I; Stage 10 sections 2 and 3; local accounts, OIDC, AD) | not started | `modules/identity.py` trusts the access proxy's assertion only; `may()` has no roles | Stage 10 | the operator's path | L | — | yes |
 | K47 | **Multi-vendor and the platform layer** (9.P; Stage 10 section 12) | not started | `platform.DIALECTS` holds two Cisco dialects | Core 1.0 for the contract and the Cisco dialects on it (design after Lab 8, the move after Lab 9); Stage 10 for EOS (section 6, the operator, 2026-10-19) | | L | — | yes |
@@ -174,7 +174,7 @@ feature 1 needs it. **What could not be placed:** section 7.
 | Row | What | Status (measured) | Evidence | Home | Size |
 |---|---|---|---|---|---|
 | C7 | settings erasure; no "frozen at an old default" classifier | partial | `installation_settings._origin` | Core 1.0 | M |
-| C60 | deploy follow-up window | not started | `receipts.FOLLOW_UP_NOT_BUILT` | Core 1.0 (K44), or re-rank | M |
+| C60 | deploy follow-up window | built 2026-12-20 | `modules/nsot/follow_up.py` | Core 1.0 (K44), or re-rank | M |
 | C230 | Grafana token holds Editor | checker built; the host's token unread | `scripts/nmas-integration-accounts` | Core 1.0 (the operator's one-time step) | S |
 | C472 | live regions lose a person's state (deferral accepted) | partial | History diff, remote answer, Coverage scroll open | Core 1.0 | M |
 | C531 | cannot undo a success | partial | `intent_ops.block_state` | Core 1.0 (K24), or re-rank | L |

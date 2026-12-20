@@ -118,6 +118,10 @@ WOKEN_BY = {
     # NetBox (`netbox`, a cable among what it may add), a network's source moves with the
     # inventory, NetBox's address and token by settings.
     "netbox-cables": ("netbox", "inventory", "settings"),
+    # C2973: the hosts each SDN network shows against NetBox's: a hosts write, an import or a
+    # removal writes NetBox (`netbox`); a network's source moves with the inventory; NetBox's
+    # address and token by settings.
+    "hosts-found": ("netbox", "inventory", "settings"),
     # C2562: the devices NetBox holds as Planned and no network has yet: Plan a device and an
     # import write NetBox, Create and Abandon begin and end an onboarding (`pending`), Verify
     # and a retirement move the inventory, NetBox's address and token by settings.
@@ -182,6 +186,8 @@ NOT_WOKEN = {
     "heal-detect": "the devices' configuration-change and link lines in the log store: devices "
                    "write them, never an operation here; read every 5 s for self-healing's "
                    "detection (C3330)",
+    "deploy-follow-up": "whether a run's follow-up window is over: time ends it, never an "
+                        "operation here; read every minute (C60)",
     "loki-labels": "the log store's labels and bounds: the log shipper and Loki's configuration "
                    "change them, never an operation here",
     "fleet-charts": "the metrics store's CPU, interface errors and traffic over the Overview's "

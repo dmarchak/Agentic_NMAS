@@ -137,7 +137,7 @@ def new_id() -> str:
 
 #: The import jobs History draws (B8): confirmed, so started, running or ended. A preview, a
 #: refusal and a removal or Stop tracking are not imports (the removal record holds those two).
-IMPORT_OPERATIONS = ("import", "import_all")
+IMPORT_OPERATIONS = ("import", "import_all", "hosts")
 #: The jobs that set one thing on one device's record (C4422, C2617); the job's ``status`` is
 #: what it sets: a NetBox status, or the management mark.
 SET_OPERATIONS = ("status", "management", "address", "device")
@@ -145,8 +145,9 @@ IMPORT_STATES = ("importing", "imported", "failed")
 
 
 def history(list_name: str) -> dict:
-    """Every confirmed import that wrote, or tried to write, *list_name* into NetBox, read from
-    the jobs' own records (B8): ``{"rows": [...newest first], "error"}``. An import of every
+    """Every confirmed import that wrote, or tried to write, *list_name* into NetBox, and every
+    Add hosts to NetBox… (``hosts``, modules/nsot/hosts_op.py), read from the jobs' own records
+    (B8): ``{"rows": [...newest first], "error"}``. An import of every
     network is *list_name*'s when its results name it. One read of the store per call, whatever
     the number of devices; a record that cannot be read is counted in *error*, never skipped
     as if absent. No store yet is no import yet, which is not an error."""

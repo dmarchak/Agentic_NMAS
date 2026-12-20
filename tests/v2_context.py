@@ -4246,6 +4246,115 @@ def _sdn_apps(client, _lab, _mp):
         shutil.rmtree(root, ignore_errors=True)
 
 
+def _hosts_found(client, _lab, _mp):
+    """SDN › Apps' Hosts found card (C2973) on Lab, over tests/test_hosts_op.py's NetBox and
+    endpoints: not compared yet; every group drawn (new, moved, in conflict, not placed, not seen
+    lately, known, left out), searched, and a comparison that failed; a preview with a host named
+    twice, one kept out by its address and one sharing its port; its confirm part-done; a moved
+    host's cable; a refusal. Its patches are undone before the next provider."""
+    import re
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import config, netbox_jobs, reader_job
+    from modules.nsot import hosts_op as O
+    from modules.readers import hosts_found as R
+    from tests import test_hosts_op as H
+
+    mp, net = pytest.MonkeyPatch(), "Lab"
+    root, data = tempfile.mkdtemp(prefix="v2ctx-hosts-"), config.DATA_DIR
+    mac = "02:00:00:00:00:{:02x}".format
+
+    def card(**q):
+        r = client.get("/v2/sdn/hosts", query_string=dict(q, list=net))
+        assert r.status_code == 200, r.status_code
+        return re.sub(r"\s+", " ", r.get_data(as_text=True))
+
+    def press(route, want, **form):
+        r = client.post(f"/v2/sdn/hosts/{route}", data=dict(form, list=net))
+        assert r.status_code == want, (route, r.status_code, r.get_data(as_text=True)[:400])
+        return re.sub(r"\s+", " ", r.get_data(as_text=True))
+
+    def job_in(html):
+        return re.search(r'name="job" value="([0-9a-f]{32})"', html).group(1)
+    try:
+        w = H.plant(mp, root)
+        mp.setattr("modules.config.DATA_DIR", data)      # Mercury's own stores stay the walk's
+        mp.setattr("modules.inventory.source_config.load",
+                   lambda name: {"source": "netbox", "filters": {}})
+        mp.setattr(R, "covers", lambda name: name == net)
+        assert "not compared yet" in card()
+        nb = w["nb"]
+        for n in (6, 7, 8, 9):
+            nb.seed("dcim/interfaces", {"id": 100 + n, "name": f"GigabitEthernet1/0/{n}",
+                                        "device": {"id": 1, "name": "edge1"}})
+        # Three hosts added, through the real operation: one stays, one moves, one is not seen.
+        w["endpoints"] = [H.seen(mac(n), port=f"GigabitEthernet1/0/{n}", addresses=[f"192.0.2.{n}"])
+                          for n in (3, 4, 5)]
+        O.start_confirm(job := O.start_preview(net, "alice"), O.card(net, job)["hash"], False,
+                        "alice")
+        w["endpoints"] = [
+            H.seen(mac(3), port="GigabitEthernet1/0/3", addresses=["192.0.2.3"]),
+            H.seen(mac(4), port="GigabitEthernet1/0/6", addresses=["192.0.2.4"]),
+            H.seen(mac(0x13), port="GigabitEthernet1/0/5", addresses=["192.0.2.13"]),
+            H.seen(mac(0x14), port="Gi9/9", addresses=[]),
+            H.seen("00:00:5e:00:01:01", port="GigabitEthernet1/0/9", addresses=[]),
+            # New: one with a link-local and an address no prefix holds, two sharing a port, and
+            # one whose address edge1 has.
+            H.seen(mac(0x21), port="GigabitEthernet1/0/7",
+                   addresses=["192.0.2.33", "198.51.100.9", "fe80::21"]),
+            H.seen(mac(0x22), port="GigabitEthernet1/0/8", addresses=[]),
+            H.seen(mac(0x23), port="GigabitEthernet1/0/8", addresses=[]),
+            H.seen(mac(0x24), port="GigabitEthernet1/0/9", addresses=["192.0.2.99"])]
+        nb.seed("ipam/ip-addresses", {
+            "id": 70, "address": "192.0.2.99/24", "assigned_object_type": "dcim.interface",
+            "assigned_object_id": 104, "assigned_object": {
+                "id": 104, "name": "GigabitEthernet1/0/4", "device": {"name": "edge1"}}})
+        assert reader_job.run_once(R.READER, announce=None)["last_attempt"]["ok"]
+        held = R.stored(net)["counts"]
+        assert all(held.values()), held
+        page = card()
+        assert "(link-local fe80::21, not written)" in page and "Update its cable…" in page, page
+        card(q="192.0.2.33")
+        with pytest.MonkeyPatch.context() as once:
+            once.setattr(O, "read", lambda *a, **k: {"ok": False, "error": "NetBox answered 502"})
+            reader_job.run_once(R.READER, announce=None)
+        assert "The newest comparison failed" in card()
+        job = job_in(press("preview", 202))
+        page = card(job=job)
+        assert "Not offered (1)" in page and "no cable:" in page, page
+        macs = [mac(0x21), mac(0x22), mac(0x23)]
+        assert "or this list, already has web1" in press(
+            "choose", 200, job=job, mac=macs, name=["web1", "web1", "web3"], on=macs)
+        press("choose", 200, job=job, mac=macs, name=["web1", "web2", "web3"], on=macs)
+        nb.fail_post = lambda e, p: e == "dcim/interfaces" and nb.objects("dcim/devices")[-1][
+            "name"] == "web2"
+        shown = O.card(net, job)["hash"]
+        assert "the page confirmed" in press("confirm", 409, job=job, hash="f" * 64)
+        press("confirm", 202, job=job, hash=shown)
+        assert "Added 2 of 3 hosts to NetBox" in card(job=job)
+        nb.fail_post = None
+        job = job_in(press("preview", 202, mac=mac(4)))
+        assert "cable moves from" in card(job=job)
+        press("confirm", 202, job=job, hash=O.card(net, job)["hash"])
+        assert "cable moved to" in card(job=job)
+        assert "Nothing was written to NetBox" in press("preview", 202, mac=mac(3))
+        # The busy cards: plant() runs a job's thread in the press, so a person never waits here.
+        for state in ("previewing", "importing"):
+            for of in ("", mac(4)):
+                job = netbox_jobs.new_id()
+                netbox_jobs._write(job, {"operation": O.OPERATION, "list": net, "mac": of,
+                                         "state": state})
+                assert 'aria-busy="true"' in card(job=job)
+        assert client.get(f"/v2/sdn/apps?list={net}").status_code == 200
+        assert client.get(f"/v2/history?kind=netbox&list={net}").status_code == 200
+    finally:
+        mp.undo()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def _nsot_export_and_code_repo(client, _lab, _mp):
     """SDN › Apps' NSOT export card (C2777, board nsot-export) and Settings › Network's Code
     repository card (board code-repository) on Lab: the export none committed, its preview
@@ -6968,7 +7077,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _settings_ai_catch_up, _ai_feedback,
                    _ai_spend, _assistant, _plans, _oob_onboard, _onboard_planned, _sdn,
                    _sdn_apps,
-                   _nsot_export_and_code_repo, _dhcp_steering, _heal_and_notify,
+                   _nsot_export_and_code_repo, _hosts_found, _dhcp_steering, _heal_and_notify,
                    _heal_proposal, _resubscribe, _heal_run, _incident_page, _fixit_section,
                    _fixit_captured, _fixit_walk_records, _saved_plans,
                    _fixes, _incidents_list,

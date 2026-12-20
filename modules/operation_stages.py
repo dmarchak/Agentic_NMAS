@@ -534,6 +534,12 @@ STAGES = {
     # (today's NetBox tab's three apply routes, the same core, left at 7.8, 2026-10-17).
     # Its Stop tracking (C954) is bound by the same token (`netbox_ops.forget` calls
     # `authorize`, the master switch aside), and recorded by `netbox_guard.record_removal`.
+    # C2973 (board "Hosts found"): the hosts found, added to NetBox, or a moved host's cable.
+    "sdn_hosts_v2.confirm": Stages(
+        "sdn_hosts_v2.preview", "hash in modules.nsot.hosts_op.start_confirm",
+        "n/a: each write's answer is NetBox's own object, and each host is judged by its every "
+        "write (modules.nsot.hosts_op.write)",
+        "modules.nsot.hosts_op._undo", "modules.netbox_jobs._write"),
     "netbox_v2.confirm": Stages(
         "netbox_v2.preview", "token in modules.netbox_ops.authorize",
         "MISSING: NetBox is not read back after an import; write failures are counted (C8)",
@@ -670,6 +676,8 @@ HISTORY = {
     # B8: the network's own record of each removal (the removal record), and of each import,
     # Remove and Stop tracking confirmed on v2's NetBox page (its job record), on History.
     "netbox_v2.confirm": ("netbox",),
+    # C2973: each confirmed write of the hosts found, from its own job record.
+    "sdn_hosts_v2.confirm": ("netbox",),
     "v2.ip_sla_policy_set": PROFILE,
     "templates_v2.approve": TEMPLATE,
     "templates_v2.revoke": TEMPLATE,

@@ -91,6 +91,14 @@ def _bodies(v):
         "sdn_v2.export_preview": (202, ("form", {"list": LIST}),
                                   "the card at rest, Reading NetBox… busy on itself, its job "
                                   "started: nothing written"),
+        # C2973: SDN › Apps' Add hosts to NetBox…; like the NetBox page's, its preview job is
+        # driven here only to its refusal (tests/test_hosts_op.py holds what it writes).
+        "sdn_hosts_v2.preview": (400, ("form", {"list": LIST, "mac": "zz"}),
+                                 "a MAC address that is none: refused naming it, no job "
+                                 "started and nothing read"),
+        "sdn_hosts_v2.choose": (409, ("form", {"list": LIST}),
+                                "no preview named: refused asking to preview again, nothing "
+                                "read"),
         # Lab 9 Objective 2 (C2902): SDN › Switches' previews and Verify now.
         "sdn_switches_v2.configure_preview": (409, ("form", {"list": LIST}),
                                               "no switch is chosen and none in the network's "

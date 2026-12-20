@@ -739,6 +739,11 @@ DECLARED = {
     # C2860: each runs as a job (export_op.start_preview, start_confirm), its start and end
     # announced on `in_progress`, which the card follows.
     "sdn_v2.export_preview": ("in_progress",),
+    # C2973: the hosts found. The preview and the write are jobs, each announced on `netbox`
+    # when it ends (ANNOUNCERS netbox-job), which the card follows.
+    "sdn_hosts_v2.preview": Nothing("starts a read on a thread; the job announces netbox when it lands (ANNOUNCERS netbox-job)"),
+    "sdn_hosts_v2.choose": Nothing("draws a preview again for a person's ticks and names; writes nothing"),
+    "sdn_hosts_v2.confirm": ("netbox", "settings"),
     "sdn_v2.export_confirm": ("nsot_export", "remote", "in_progress"),
     # Lab 9 Objective 2 (C2902): SDN › Switches. The previews read and write nothing; a
     # template's confirmation is a commit (published); a configuration changes the switches and

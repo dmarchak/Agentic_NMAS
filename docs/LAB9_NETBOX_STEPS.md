@@ -125,6 +125,10 @@ polls or protects it. The trace (A4), DHCP (A3), the DNS app (A2) and the intent
 read each host's MAC, addresses and switch port from it. Steps 8.1 and 8.2 are made once; steps
 8.3 to 8.7 are made for each host.
 
+**Mercury does this for a host it can see** (C2973): SDN › Apps, **Hosts found**, **Add <N> hosts
+to NetBox…** makes everything below, the tag, the role and the type included, for each host you
+leave ticked. The steps by hand are for a host no switch or controller has seen yet.
+
 1. **Customization › Tags › Add.** Name `mercury-end-host`, slug `mercury-end-host` (check that
    it reads exactly that), any colour. **Create**.
    - **PASS:** **Customization › Tags** lists `mercury-end-host`.

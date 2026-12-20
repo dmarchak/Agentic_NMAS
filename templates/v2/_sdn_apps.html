@@ -11,6 +11,9 @@
   <button class="btn{{ ' btn-primary' if primary }}" type="submit" hx-disabled-elt="this" data-op="controller-app-deploy"{% if disabled %} disabled aria-disabled="true" title="{{ disabled }}" data-refused="Not available: {{ disabled }}"{% else %} title="Reads {{ c.name }} now and shows the plan; nothing is sent until you confirm"{{ gate('reveal') }}{% endif %}><span class="op-idle">{{ words }}</span><span class="op-busy">Reading {{ c.name }}…</span></button>{{ how('controller-app-deploy', 'plan') }}
 </form>
 {%- endmacro %}
+{#- Board "Hosts found" (C2973): the end hosts the network shows against NetBox's, above the
+    export that reads them next. -#}
+{%- if g.hosts %}{% with h=g.hosts %}{% include "v2/_sdn_hosts.html" %}{% endwith %}{% endif %}
 {#- Board nsot-export (artboards A and B): the committed NSOT export, above the controllers it
     names; Export from NetBox… opens its preview in the card's place. -#}
 {%- with x=g.export %}{% include "v2/_sdn_export.html" %}{% endwith %}

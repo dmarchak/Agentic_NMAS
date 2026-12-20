@@ -28,6 +28,15 @@ and the next session unblocks the item and moves the entry to Answered.
   checks it and binds it to its own preview. No other operation is covered." **Needed:**
   "use it", or other words.
 
+### c2973-netbox-permissions
+
+- **Asked (2026-12-20 ~02:3x UTC, 19:3x Denver on the 19th):** SDN › Apps' new Hosts found card
+  adds the end hosts the network shows to NetBox, and NetBox answers 403 to Mercury's token on
+  MAC addresses (measured on the host, read-only), so its preview stops and says so. **Needed, in
+  NetBox** (Admin › Permissions): add **MAC address** to `nmas-view` and to `nmas-add`, and
+  **cable** to `nmas-change` (docs/SERVICE_ACCOUNTS.md 1.3). Until then the card compares and
+  lists the hosts, and writes nothing. **Recommendation:** grant the three.
+
 ### ci-log-token
 
 - **Asked (2026-12-16 06:35 UTC, 23:35 Denver on the 15th):** the CI-log token that

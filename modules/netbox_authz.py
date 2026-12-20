@@ -72,16 +72,26 @@ def _normalize(value):
     return value
 
 
+#: What a plan may hold. "forgets": Stop tracking's plan (C954), the created-record entries it
+#: would drop.
+KINDS = ("creates", "updates", "deletes", "forgets")
+
+
 def compute_plan_hash(plan: dict) -> str:
     """Return a stable SHA-256 over the operations a plan describes: its creates, updates
     and deletes, or Stop tracking's forgets.
 
     Order-insensitive: entries are sorted, because the plan is built from a
     thread pool and the same NetBox state must always produce the same hash.
+
+    A plan that names none of those is refused (C2973): every such plan would hash the same,
+    so a confirm bound to it would be bound to nothing.
     """
     entries = []
-    # "forgets": Stop tracking's plan (C954), the created-record entries it would drop.
-    for kind in ("creates", "updates", "deletes", "forgets"):
+    if plan and not any(kind in plan for kind in KINDS):
+        raise ValueError(f"a plan to hash names none of {', '.join(KINDS)}: "
+                         f"{', '.join(sorted(map(str, plan)))[:200]}")
+    for kind in KINDS:
         for entry in (plan or {}).get(kind, []):
             entries.append(json.dumps({
                 "kind":     kind,

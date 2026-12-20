@@ -232,7 +232,16 @@ The apps the network's controller runs (Ryu apps such as `of_versions`, `switch_
 the controller, so every switch drops and reconnects. How a deploy works, step by step:
 [Deploy apps to an SDN controller](controller-app-deploy).
 
-- **The NSOT export card** comes first: the committed export the tab reads its controller hosts
+- **Hosts found** comes first, on a network whose devices are NetBox's and that has a controller:
+  the end hosts the network shows, compared every five minutes with the end hosts NetBox holds.
+  It leads with how many are not in NetBox; its groups (New, Moved, Conflicts with NetBox, Can't
+  place, Not seen lately, Already in NetBox, Left out) open one by one, and the search box finds
+  a host by its name, MAC, address or switch. **Add <N hosts> to NetBox…** previews each host
+  with its name, which you can change or untick, and what it becomes; **Add <N hosts> to NetBox**
+  writes exactly that as you, bound to the preview. **Update its cable…** beside a moved host
+  moves its cable in NetBox to the port it is seen on. Nothing is sent to a switch, a controller
+  or a host. Step by step: [Add the hosts found to NetBox](hosts-found).
+- **The NSOT export card** comes next: the committed export the tab reads its controller hosts
   and every deploy's expected switches and links from (its hash, its commit, who and when,
   NetBox's version and what it holds), or that none is committed, so no controller host is
   listed until one is (said once, by this card; an export that can't be read is said in red

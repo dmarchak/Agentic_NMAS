@@ -1562,6 +1562,7 @@ def _record(list_name: str, host: str, device: dict, actor: str, out: dict,
     restored = out["result"] == "restored"
     verify_why = redact_text(str(out["verify"].get("why") or ""))
     result = {"device": host, "outcome": "deployed" if restored else "failed",
+              "started_at": out.get("started_at") or "",
               "stage": "" if restored else out["stage"],
               "reason": out["words"], "commands": out["program"],
               "program_hash": out["fingerprint"],
@@ -1637,6 +1638,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
             if _h(text)[:12] != j["bound"]["file"]:
                 return _refused(host, (f"the file rendered now ({_h(text)[:12]}) is not the "
                                        f"one judged ({j['bound']['file']})"))
+            from modules.nsot import receipts
             fs, timed, running = file_system(reads["file_systems"]), j["timed"], reads["running"]
             intent_file = INTENT_FILE.format(key=confirmed)
             before_file = BEFORE_FILE.format(key=confirmed)
@@ -1645,6 +1647,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                                   label="Restore intent", opener=opener, clock=clock,
                                   sleep=sleep, timer_minutes=TIMER_MINUTES)
             out = {"ok": False, "host": host, "list": list_name, "fingerprint": confirmed,
+                   "started_at": receipts.started(),
                    "result": "not restored", "words": "", "stage": "", "sent": False,
                    "timed": timed, "program": [replace_line(fs, intent_file, timed)],
                    "fetch": {}, "replace": {}, "verify": {"state": "", "running": ""},

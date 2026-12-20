@@ -66,8 +66,8 @@ The object types come from the code: every path the NMAS passes to `_nb_post`, `
 reads.
 
 1. **`nmas-view`**. Actions: **view**. Object types:
-   - DCIM: cable, device, device role, device type, interface, manufacturer, platform,
-     region, site;
+   - DCIM: cable, device, device role, device type, interface, MAC address, manufacturer,
+     platform, region, site (MAC address: C2973, the hosts found; a NetBox from 4.2 on);
    - IPAM: IP address, prefix, role, VLAN, VRF;
    - Extras: config template, custom field, tag (journal entries' view is `nmas-journal-append`'s,
      permission 5);
@@ -77,14 +77,14 @@ reads.
    - Users | token: **moved to `nmas-own-token`** (permission 6) on 2026-11-04. It was here
      unconstrained, which listed every user's token row, the operator's included (C2444).
 2. **`nmas-add`**. Actions: **add**. Object types:
-   - DCIM: cable, device, device role, device type, interface, manufacturer, platform,
-     region, site;
+   - DCIM: cable, device, device role, device type, interface, MAC address, manufacturer,
+     platform, region, site;
    - IPAM: IP address, prefix, role, VLAN, VRF;
    - Extras: config template, custom field, tag (journal entries' add is
      `nmas-journal-append`'s, permission 5);
    - VPN: tunnel, tunnel termination.
-3. **`nmas-change`**. Actions: **change**. Object types, the six the NMAS updates:
-   - DCIM: device, interface, site;
+3. **`nmas-change`**. Actions: **change**. Object types, the seven the NMAS updates:
+   - DCIM: cable (C2973: a moved host's cable), device, interface, site;
    - IPAM: IP address, prefix;
    - Extras: config template.
 4. **`nmas-delete`**. Actions: **delete**. Object types, Remove's order

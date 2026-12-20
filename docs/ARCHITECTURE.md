@@ -477,8 +477,9 @@ and others have left since too.
   deploy receipt, one masked row per device per batch, written by the deploy
   and restore apply paths after the golden commit: the program sent and its
   hash against the confirmed one, the actor, the checks that RAN (or why
-  none did), rollback, and the commit. The follow-up window is not built,
-  and each row says so
+  none did), rollback, and the commit. **modules/nsot/follow_up.py** (the `deploy-follow-up`
+  reader) closes each row once, ten minutes on, with what opened on the device or a neighbour
+  and what was watching
 - **[modules/attention_store.py](modules/attention_store.py)** — C3166 slice 1 (the operator's
   rule, 2026-11-12: no page load or badge poll waits on a computation): Needs attention held in
   the background, per network. One worker computes each source on its own cadence (20 s while

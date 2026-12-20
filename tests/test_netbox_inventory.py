@@ -119,6 +119,15 @@ class TestSkipSemantics:
         assert entry["name"] == "R7" and entry["netbox_id"] == 42 and entry["field"]
 
 
+def test_an_end_host_is_never_a_device_whatever_netbox_gives_it(creds):
+    """C2973: a host found and recorded is tagged; a primary address and a platform given it in
+    NetBox afterwards do not bring it into the devices, nor is it a skip to fix."""
+    from modules.nsot.export import HOST_TAG
+    host = dict(_raw("web1", nb_id=2), tags=[{"slug": HOST_TAG, "name": HOST_TAG}])
+    devices, skipped, _w = netbox_source.adapt_devices([_raw(), host])
+    assert ([d["hostname"] for d in devices], skipped) == (["R1"], [])
+
+
 class TestTheManagementAddress:
     """C2564 (docs/NETBOX_PLANNING.md 6.2, decision 1): the inventory reads a device's
     management address through the one reader, its OOB IP, else its primary IPv4, else its

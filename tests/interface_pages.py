@@ -263,6 +263,21 @@ def _sdn_connection(network: str, mp) -> None:
 
     mp.setattr(sdn_apps_page, "_dhcp_card",
                lambda net: dhcp_steer.view(dhcp_steer.card(net)))
+    # Its Hosts found card (C2973) draws on such a network alone too, its controls only once a
+    # comparison is stored: one new host, the store's own reading (`stored`) handed it.
+    from modules.nsot import hosts_found as H
+    from modules.readers import hosts_found as R
+
+    covers, kept = R.covers, R.stored
+    mp.setattr(R, "covers", lambda net: net == network or covers(net))
+    host = {"mac": "02:00:00:00:00:09", "name": "web1", "addresses": ["192.0.2.50"],
+            "link_local": [], "at": "edge1 Gi1/0/3", "since": "2026-12-20T00:00:00Z",
+            "last_seen": "2026-12-20T00:00:00Z", "netbox_at": "", "why": ""}
+    mp.setattr(R, "stored", lambda net, cached=None: {
+        "state": "read", "why": "", "read_at": "2026-12-20T00:00:00Z",
+        "endpoints_at": "2026-12-20T00:00:00Z", "counts": dict.fromkeys(H.GROUPS, 0) | {"new": 1},
+        "groups": dict.fromkeys(H.GROUPS, ()) | {"new": [host]}}
+        if net == network else kept(net, cached))
 
 
 def _assistant_on(mp) -> None:

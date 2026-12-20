@@ -128,12 +128,17 @@ def adapt_devices(raw_devices: list, credential_list: str = "", kinds: dict = No
     from modules.credentials import resolve as resolve_credentials
     from modules.inventory.management import address_of as management_address
     from modules.inventory.management import mark as management_mark
+    from modules.nsot.export import HOST_TAG
 
     devices, skipped, warnings = [], [], []
 
     for raw in raw_devices or []:
         name = raw.get("name") or raw.get("display") or f"device-{raw.get('id')}"
         nb_id = raw.get("id")
+        # An end host (C2973) is a record of what is plugged in, never a device: left out by
+        # its tag, so an address or a platform given it in NetBox later cannot make it one.
+        if HOST_TAG in {t.get("slug") for t in raw.get("tags") or [] if isinstance(t, dict)}:
+            continue
 
         # ── management IP ────────────────────────────────────────────────────
         # The one reader (C2564; docs/NETBOX_PLANNING.md 6.2): its OOB IP, else its primary

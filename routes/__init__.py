@@ -223,6 +223,7 @@ def register_blueprints(app) -> list:
     from routes.sdn_switches_v2 import bp as sdn_switches_v2_bp
     from routes.sdn_dhcp_v2 import bp as sdn_dhcp_v2_bp
     from routes.sdn_policies_v2 import bp as sdn_policies_v2_bp
+    from routes.sdn_hosts_v2 import bp as sdn_hosts_v2_bp
     from routes.ai_feedback_v2 import bp as ai_feedback_v2_bp
     from routes.intent_layers_v2 import bp as intent_layers_v2_bp
     from routes.assistant_v2 import bp as assistant_v2_bp
@@ -264,7 +265,7 @@ def register_blueprints(app) -> list:
                dhcp_v2_bp, console_ztp_v2_bp, console_servers_v2_bp, oob_onboard_v2_bp,
                sdn_v2_bp, sdn_switches_v2_bp, ai_feedback_v2_bp, intent_layers_v2_bp, assistant_v2_bp,
                heal_v2_bp, notify_v2_bp, heal_proposal_v2_bp, ai_classes_v2_bp,
-               sdn_analyse_v2_bp, sdn_dhcp_v2_bp, sdn_policies_v2_bp, resubscribe_v2_bp,
+               sdn_analyse_v2_bp, sdn_dhcp_v2_bp, sdn_hosts_v2_bp, sdn_policies_v2_bp, resubscribe_v2_bp,
                incident_v2_bp, fixit_v2_bp, incidents_v2_bp, plans_v2_bp, control_v2_bp,
                saved_plans_v2_bp, fixes_v2_bp, self_healing_v2_bp):
         try:
