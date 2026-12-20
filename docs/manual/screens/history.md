@@ -147,6 +147,12 @@ Open a line for the full record underneath. It shows:
   their record alone. A step that read the device through the read engine (a verify's reads, a Tier 2
   command's before-read) also offers **Open the <step> step's last read**, which opens that
   read's stored, masked answer on its run page, one press from the record;
+- for an approved **plan**'s run (an incident's plan, or one the assistant's answer proposed),
+  one row naming every device its steps act on, on each of those devices' own History tabs too,
+  beside each step's own record. **Open the card** opens an incident's plan on its incident and
+  any other on its own page. A plan the AI proposed is by "the AI, requested by" the person who
+  asked "· approved by" the person who pressed Approve, who is the one accountable; its AI call
+  is in the record;
 - for a **self-healing** row, a line its decision ended (would have put it back, a proposal,
   can't fix) leads with its incident's own title, in plain words ("edge-b: static route added
   outside Mercury"), the configuration line in its detail; and **Open the incident** opens its

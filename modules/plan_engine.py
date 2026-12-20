@@ -2088,10 +2088,41 @@ def _announce() -> None:
         log.info("plan engine: a run recorded, not announced: %s", exc)
 
 
+def proposed_by_ai(asked_by: str = "", call: str = "") -> dict:
+    """What a run's record keeps of a plan an AI answer proposed (C3698): ``{"source": "ai",
+    "for": the person who asked, "" when the AI looked by itself, "call": the AI call}``. Only
+    the route that holds the proposal's own record says it; a plan a person built says none."""
+    return {"source": "ai", "for": str(asked_by or "")[:200], "call": str(call or "")[:120]}
+
+
+def devices_of(rec: dict) -> list:
+    """The devices a plan's run acts on, by its kept steps, in their order: a plan's record names
+    none of its own, so every reader of its devices asks here (C4594)."""
+    return [d for d in dict.fromkeys(str((s.get("params") or {}).get("device") or "")
+                                     for s in rec.get("plan_steps") or []) if d]
+
+
+def by_words(rec: dict) -> str:
+    """Who a plan's run is by, as its record names them (C3698; the operator, 2026-11-14: "AI,
+    requested by <person>" and "approved by <person>"): the AI's plan with who asked for it and
+    who approved it, else the approver alone. A screen draws it through ``people``."""
+    actor = rec.get("actor") or "nobody recorded"
+    asked = rec.get("proposed") or {}
+    if asked.get("source") != "ai":
+        return f"approved by {actor}"
+    if not asked.get("for"):
+        return f"the AI, looking by itself · approved by {actor}"
+    if asked["for"] == rec.get("actor"):
+        return f"the AI, requested and approved by {actor}"
+    return f"the AI, requested by {asked['for']} · approved by {actor}"
+
+
 def run(network: str, plan, params, confirmed: str, *, actor: str, actor_verified: str,
-        person: bool, reason: str, run_id: str = "", clock=time.time) -> dict:
+        person: bool, reason: str, run_id: str = "", clock=time.time,
+        proposed: dict = None) -> dict:
     """The approved plan, in order, as *actor*: the run's record, written. Never raises; a
-    refusal is a record too, with nothing run."""
+    refusal is a record too, with nothing run. *proposed* (`proposed_by_ai`): the AI answer
+    the plan came from, kept on the record beside the person who approved it."""
     from modules import op_progress
     from modules.nsot import reads
 
@@ -2105,6 +2136,8 @@ def run(network: str, plan, params, confirmed: str, *, actor: str, actor_verifie
            "finished_at": None, "state": "running", "outcome": "running", "hash": "",
            "command": f"plan {str(plan)[:64]}", "config_change": False, "plan_steps": [],
            "steps": []}
+    if proposed:
+        rec["proposed"] = dict(proposed)
     # An incident's plan names its incident, so every link to the run opens the incident's
     # card (`run_page`), its record read back by History and the In progress chip.
     if plan == INCIDENT_FIX and isinstance(params, dict) and params.get("incident"):
@@ -2265,10 +2298,11 @@ def _run(network, plan, params, confirmed, rec, step, finish, *, actor, actor_ve
 
 
 def start(network: str, plan, params, confirmed: str, *, actor: str, actor_verified: str,
-          person: bool, reason: str, run_id: str = "") -> dict:
+          person: bool, reason: str, run_id: str = "", proposed: dict = None) -> dict:
     """Refuse now (``{"refused"}``, nothing run) or start `run` as a job (``{"job",
     "run"}``), the request's verified identity carried into it (`capture_job.start`). *run_id*
-    is the run's id when the caller recorded it first (an incident's approve line)."""
+    is the run's id when the caller recorded it first (an incident's approve line); *proposed*
+    as `run` keeps it."""
     from modules.nsot import capture_job, reads
 
     refresh_saved_kinds()
@@ -2295,7 +2329,7 @@ def start(network: str, plan, params, confirmed: str, *, actor: str, actor_verif
         with _lock:
             _JOB_RUNS[_job_id] = (network, run_id)
         rec = run(network, plan, params, confirmed, actor=actor, actor_verified=actor_verified,
-                  person=person, reason=reason, run_id=run_id)
+                  person=person, reason=reason, run_id=run_id, proposed=proposed)
         return payload_of(rec)
     job = capture_job.start(network, p["title"], actor, work, kind=JOB_KIND,
                             announce_keys=keys, announcer=ANNOUNCER, page=page)

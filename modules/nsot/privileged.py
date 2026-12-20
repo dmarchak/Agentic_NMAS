@@ -373,8 +373,14 @@ def get(list_name: str, run_id: str, data_dir: str = ""):
         return None
 
 
-def runs(list_name: str, device: str = "", limit: int = 50, data_dir: str = "") -> dict:
-    """``{"runs": [newest first], "unreadable": [names]}``; *data_dir* reads without creating."""
+def runs(list_name: str, device: str = "", limit: int = 50, data_dir: str = "",
+         plans: bool = False) -> dict:
+    """``{"runs": [newest first], "unreadable": [names]}``; *data_dir* reads without creating.
+    With *plans*, *device*'s runs are also the approved plans a step of which acts on it: their
+    records name no device of their own (`plan_engine.devices_of`, C4594)."""
+    if device and plans:
+        from modules.plan_engine import devices_of
+
     out, bad = [], []
     folder = os.path.join(data_dir, "privileged") if data_dir else _dir(list_name)
     try:
@@ -390,7 +396,7 @@ def runs(list_name: str, device: str = "", limit: int = 50, data_dir: str = "") 
         except (OSError, ValueError):
             bad.append(name)
             continue
-        if device and r.get("device") != device:
+        if device and r.get("device") != device and not (plans and device in devices_of(r)):
             continue
         out.append(r)
         if len(out) >= limit:

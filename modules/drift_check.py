@@ -637,6 +637,13 @@ def not_in_config_drift(dev: dict) -> dict:
     return {}
 
 
+def _now() -> str:
+    """The instant a run is stamped with, in UTC by name: every screen reads a stamp that names
+    no zone as UTC, so the host's own clock time was drawn hours off on a host in another zone
+    (C3290)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
 def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
                      only: str = "") -> dict:
     """Check every device in the inventory for config drift (*only*: that one device).
@@ -662,7 +669,7 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
     from modules.commands import run_device_command
     from modules.connection import close_persistent_connection, get_persistent_connection
 
-    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
+    timestamp = _now()
 
     def _result(**kw):
         base = {"ok": True, "inventory": 0, "checked": 0, "drifted": 0,
@@ -1049,13 +1056,9 @@ class DriftChecker:
             "disabled_by": state.get("disabled_by"),
             "last_run":    last_result,
             "last_ts":     last_ts,
-            "last_at":     time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(last_ts))
-                           if last_ts else None,
             # Computed in memory, not read from the state file -- see `_state_file`.
             "next_from":   "memory",
             "next_ts":     nxt if not disabled else None,
-            "next_at":     time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(nxt))
-                           if (nxt and not disabled) else None,
             "interval_s":  interval,
             "interval_h":  round(interval / 3600, 1),
         }
@@ -1086,7 +1089,7 @@ class DriftChecker:
                     "ok": False, "checked": 0, "drifted": 0, "clean": 0, "list": list_name,
                     "errors": [{"hostname": "scheduler", "reason": str(exc)}],
                     "summary": f"Drift check failed: {exc}",
-                    "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "timestamp": _now(),
                     "triggered_by": triggered_by,
                 }
         finally:

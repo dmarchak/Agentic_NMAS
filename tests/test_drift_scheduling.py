@@ -264,3 +264,27 @@ class TestTheFileRecordsAndMemoryDecides:
         checker = d.DriftChecker()
         checker.trigger()
         assert checker.next_ts("alpha") <= time.time() + 1
+
+
+def test_a_run_is_stamped_with_its_instant_whatever_zone_the_host_is_in(lists, monkeypatch):
+    """C3290: the stamp was the host's clock time with no zone named, and the device page reads
+    such a stamp as UTC: a run just made was drawn seven hours old on a host in Denver."""
+    import time
+
+    from modules import drift_check
+    from routes.v2 import instant
+
+    monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [])
+    monkeypatch.setenv("TZ", "America/Denver")
+    time.tzset()
+    try:
+        before = time.time()
+        run = drift_check._run_drift_check("a test", "alpha")
+        assert before - 1 <= instant(run["timestamp"]) <= time.time()
+        monkeypatch.setattr(drift_check, "run_drift_check",
+                            lambda **kw: (_ for _ in ()).throw(ValueError("unread")))
+        failed = drift_check.DriftChecker().run_one("alpha", "a test")
+        assert not failed["ok"] and before - 1 <= instant(failed["timestamp"]) <= time.time()
+    finally:
+        monkeypatch.undo()
+        time.tzset()

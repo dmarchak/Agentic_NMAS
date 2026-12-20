@@ -42,6 +42,10 @@ list.
 - **Its mode**, on the banner: it inherits from Default, or it is standalone and takes nothing from Default, with who made it so and when. The banner's button opens the switch's preview (see [Inherit or stand alone](settings-switch)).
 - **Self-healing**, a third tab, is the network's own heal policy and who is told about it (see [Self-healing](#self-healing)).
 - **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Saved config tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: incident escalation (minutes), how long an SDN incident may go unanswered before it is escalated (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
+- **Who last changed each setting, and when**, at the foot of each card: the newest change in one
+  line, and each setting's own when you open it. A value taken from Default names the person
+  who changed it on Default. "No change recorded" means no Save or switch in Mercury's record
+  named that setting.
 - **Whether each integration works** (Integrations tab): each card is one line. It shows where
   its values come from, then one answer: **Connected**, **Failing** (the reason under the
   line), **Not set up** (nothing to run on), **Set** (a group that only configures, Grafana
@@ -107,6 +111,10 @@ On **Connections**, one sentence under the title says how each connection stands
 cards below draw it from their last stored check: a connection that does not answer or refuses
 its credential first, then those that answer, are not set up, or have not been read yet. Test
 on a card asks it again now.
+
+Each card of fields (NetBox, Proxmox, Commit author, Server, the AI cards, the email relay and
+the others drawn with them) ends with **who last changed its settings, and when**, its secret
+among them, as a network's cards do.
 
 - **Records database** (Connections): the database Mercury's records move to, store by store (receipts first). With no host it is **off**: every store stays on its files, as today. Its card says whether it is **answering** (the last Test passed, with the server's version, when and by whom), **not answering** (the check that failed, named), or **not tested yet**, and when a Save or Replace came after the last Test. **Save** writes the host, port, database and role; it never opens the database, so it works with the database down or the password wrong, and the change is recorded in the installation's settings record. **Test** asks the database six things and names the first that fails: it signs in, the server is PostgreSQL 18, the role owns its database, the role is not a superuser, Mercury reaches it on a loopback address, and a temporary row written and read back is rolled back. The password shows only as set; **Replace…** opens the rotation order: change it on the server first, with the host step `scripts/host-steps/postgres-rotate.sh`, then enter the same password here, and its Test runs at once (see [The records database](records-database)).
 - **Record stores** (Connections): the 24 stores that can move to the records database, its

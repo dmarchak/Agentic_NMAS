@@ -78,5 +78,6 @@
     <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}" hx-get="{{ url_for('settings_v2.install_card', name='relay') }}" hx-target="#card-relay" hx-swap="outerHTML">Cancel</a>
   </form>
   {%- endif %}
+  {% with ch = rl.card.changed, id = 'relay' %}{% include "v2/_settings_changed.html" %}{% endwith %}
   <p class="muted small ntf-note">{{ k.note }}</p>
 </section>

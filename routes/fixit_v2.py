@@ -280,6 +280,7 @@ def _approve(incident_id):
     device or collector read); the approval is recorded and the answer is "Starting…" at once,
     and the live reads and the start follow it (`_start_approved`), a refusal there drawn on
     the card."""
+    from modules import plan_engine as PE
     from modules.fixit import incident as F
     from modules.fixit import plan as FP
 
@@ -318,14 +319,16 @@ def _approve(incident_id):
     # incident's records: no device or collector read), and everything that reads live goes
     # after the answer (`_start_approved`): each collector session read again, the engine's
     # preview and its hash, the start; a refusal there is drawn on the card as before.
-    _start_approved(network, inc, params, bound, plan, run_id, who, reason)
+    proposed = (PE.proposed_by_ai(line.get("by") or "", next(iter(line.get("calls") or []), ""))
+                if line.get("source") == "ai" else None)
+    _start_approved(network, inc, params, bound, plan, run_id, who, reason, proposed)
     return _section(network, found, done=(
         f"Starting… Approved plan {plan['hash'][:12]} runs step by step and stops at the "
         "first step that does not pass; each step's own record is under Attempts."))
 
 
 def _start_approved(network: str, inc, params: dict, bound: str, plan: dict, run_id: str,
-                    who: dict, reason: str) -> None:
+                    who: dict, reason: str, proposed: dict = None) -> None:
     """The approved plan started after Approve's answer (C3867), as its own job
     (`capture_job.start`: an In progress row opening the incident's card, its failed state
     readable there, its end announced by the plan engine's announcer, `privileged`, `drift`,
@@ -384,7 +387,7 @@ def _start_approved(network: str, inc, params: dict, bound: str, plan: dict, run
             if not got:
                 got = PE.start(network, PE.INCIDENT_FIX, params, bound, actor=who["actor"],
                                actor_verified=who["actor_verified"], person=who["person"],
-                               reason=reason, run_id=run_id)
+                               reason=reason, run_id=run_id, proposed=proposed)
         except Exception as exc:                      # noqa: BLE001 (kept on the card)
             log.exception("fixit approve: run %s did not start", run_id)
             got = {"refused": f"{type(exc).__name__}: {exc}. Nothing ran"}

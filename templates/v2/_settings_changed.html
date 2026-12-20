@@ -1,0 +1,17 @@
+{%- from "v2/_macros.html" import stamp -%}
+{#- Who last changed a card's settings, and when (C3768; modules/settings_changed.py): the newest
+    change in one line, each setting's own under it. *ch*: the card's `changed`; *id*: the
+    card's name, for the fold kept open over a redraw. -#}
+{%- if ch.problem %}
+<p class="muted small set-changed">Who last changed these is not known: the record of changes could not be read ({{ ch.problem }}).</p>
+{%- elif not ch.last %}
+<p class="muted small set-changed">No change to these settings is recorded.</p>
+{%- else %}
+<details class="set-names set-changed" data-keep="set-changed-{{ id }}"><summary>Last changed by {{ ch.last.by | people }} {{ stamp(ch.last.at) }}: {{ ch.last.label }}</summary>
+  <dl class="facts">
+    {%- for r in ch.rows %}
+    <div><dt>{{ r.label }}</dt><dd>{% if r.at %}{{ r.by | people }}, {{ stamp(r.at) }}{% else %}<span class="muted">no change recorded</span>{% endif %}</dd></div>
+    {%- endfor %}
+  </dl>
+</details>
+{%- endif %}

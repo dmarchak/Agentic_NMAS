@@ -165,6 +165,7 @@
       {%- if s.note %}<span class="muted small">{{ s.note }}</span>{% endif %}
     </div>
   </form>
+  {% with ch = k.changed, id = k.name %}{% include "v2/_settings_changed.html" %}{% endwith %}
   {%- if k.prices %}
   {#- Read-only (the operator, 2026-10-25): each task's pinned model and the prices its cap
       uses, from Anthropic's pricing page, with the page and its date. -#}

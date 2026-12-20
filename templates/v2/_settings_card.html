@@ -127,6 +127,7 @@
   {%- elif c.state == 'not_configured' %}
   <div class="set-foot"><span class="op-act"><a class="btn btn-small{{ ' btn-primary' if c.state == 'not_configured' }}" data-op="settings-switch" href="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to='own') }}" hx-get="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to='own') }}" hx-target="#card-{{ g }}" hx-swap="outerHTML">Configure {{ c.label }}…</a>{{ how('settings-switch', compact=True, op='configuring a group') }}</span></div>
   {%- endif %}
+  {%- if c.state != 'not_applicable' %}{% with ch = c.changed, id = g %}{% include "v2/_settings_changed.html" %}{% endwith %}{% endif %}
   {%- if not is_default %}
   <div class="set-other" role="group" aria-label="Where {{ c.label }}'s values could come from instead">
     {%- for to, words in [('inherit', 'Inherit from Default…'), ('own', 'Set its own…'), ('not_applicable', 'Not applicable…')] if to != c.choice and not (over and to == 'own') %}

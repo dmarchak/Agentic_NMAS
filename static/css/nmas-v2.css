@@ -2529,6 +2529,10 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .set-who { margin: 0; font-size: 13px; }
 .set-names summary { cursor: pointer; font-size: 13px; color: var(--accent); }
 .set-names p { margin: 4px 0 0; font-size: 13px; }
+/* Who last changed a card's settings (C3768): one quiet line, each setting's own under it. */
+.set-changed { margin: 10px 0 0; }
+.set-changed summary { color: var(--ink-2); }
+.set-changed .facts { margin-top: 6px; font-size: 13px; }
 .set-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .set-result { margin: 0; }
 .set-form { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 680px; }

@@ -93,7 +93,8 @@ Compared again 2026-12-19 (C1793): `_timeline.html` names one more event kind, *
 Compared again 2026-12-19 (C4579): branches no route ever reached are removed, by the template's diff; nothing drawn moves but one hover, where the estimate of automatic troubleshooting on an incident names its source again. Every verdict stands. Templates sha256 before: `b349570020c15b7174aa26cf0ccbc6fd4ca04d31fcbef472aebaaf276abd5007`.
 Compared again 2026-12-20 (C1953, the AI spend history (board AI4): History with only AI calls chosen gains a closed fold above its list, What it cost, by feature, by who asked and by day, read when opened (`_history_ai_spend.html`, new), shot at 1280 and 500 px and read; the spend panel's foot link takes the board's own words, its amount and bar macros moved to `_ai_parts.html` unchanged. Every other kind, tab and view draws as before)
 Compared again 2026-12-20 ((C1953, the same day): the networks' first button says "This network", its name on hover, so the manual can name it; no region's verdict moved)
-Templates sha256: `9ff9e6d5e4eabd250101ad380764510f4ecd7b44729001b662b3497e8d32c885`
+Compared again 2026-12-20 ((C3698, the same day): the hover of Open the card on a row whose card is a page of its own says "This run on its own card, step by step, drawn from its record", since an approved plan's run now opens its plan's page beside an incident's; an attribute's words, and no region's verdict moved)
+Templates sha256: `c6ca209a54cb7a5e4a76e134fb3233661d76a09cceea7c1f3265677eb663840d`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_timeline.html` and `_history_remote.html`, each place

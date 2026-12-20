@@ -3520,6 +3520,18 @@ def _day_cap_confirm(client, _lab, _mp):
     assert gateway.day_cap() == before, "a confirmation writes nothing"
 
 
+def _settings_last_changed(client, _lab, _mp):
+    """Who last changed a card's settings (C3768, `settings_changed`): a Save's record, written
+    by the writer every Save uses, then the card it was of, whose line and each setting's own
+    draw from it."""
+    from modules import installation_settings as I
+
+    I._record({"kind": "card_save", "card": "ai", "actor": "dana", "actor_verified": "test",
+               "fields": ["ai_cap_usd_per_day"], "changes": []})
+    r = client.get("/v2/settings/installation/card/ai")
+    assert r.status_code == 200 and "Last changed by dana" in r.get_data(as_text=True)
+
+
 def _settings_find(client, _lab, _mp):
     """Find a setting (Stage 5 step 2, `settings_index.find`): a search matching settings on two
     tabs of a network's Settings, and one matching a setting no screen sets, so the count by
@@ -6951,7 +6963,8 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _lab9_sitting_findings,
                    _display_names, _approval_rights,
                    _update_owed, _update_return, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
-                   _console_ztp, _console_servers, _day_cap_confirm, _settings_find, _settings_ai,
+                   _console_ztp, _console_servers, _day_cap_confirm, _settings_find,
+                   _settings_last_changed, _settings_ai,
                    _settings_ai_catch_up, _ai_feedback,
                    _ai_spend, _assistant, _plans, _oob_onboard, _onboard_planned, _sdn,
                    _sdn_apps,

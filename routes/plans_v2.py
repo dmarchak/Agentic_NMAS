@@ -112,11 +112,35 @@ def _asked(call_id: str, plan: str, params: dict) -> dict:
             and (above.get("params") or {}) == (params or {})}
 
 
+def _proposed(call_id: str, plan: str, params: dict) -> dict:
+    """The AI answer this plan came from, for its run's record (C3698,
+    `plan_engine.proposed_by_ai`): the asking person's own answer *call_id*, only when the plan
+    it proposed is this one with the same parameters; None for any other plan."""
+    from modules import identity
+    from modules import plan_engine as E
+    from modules.ai import assistant_threads
+
+    actor = identity.request_actor()
+    try:
+        row = assistant_threads.answered(actor, call_id)
+    except Exception as exc:                          # noqa: BLE001 (an attribution only)
+        log.warning("plans: the answer %s could not be read: %s", call_id[:64],
+                    type(exc).__name__)
+        return None
+    theirs = ((row or {}).get("got") or {}).get("plan") or {}
+    if theirs.get("plan") != plan or (theirs.get("params") or {}) != (params or {}):
+        return None
+    return E.proposed_by_ai(actor, call_id)
+
+
 def _kept(rec: dict) -> dict:
     """The run's record as the card draws it: its steps are drawn by the stepper
     (`_run_view`), so the record goes without them (a route hands its template only what it
-    draws)."""
-    return {k: v for k, v in rec.items() if k != "plan_steps"}
+    draws), and who it is by in words (`plan_engine.by_words`)."""
+    from modules import plan_engine as E
+
+    return dict({k: v for k, v in rec.items() if k not in ("plan_steps", "proposed", "actor")},
+                by=E.by_words(rec))
 
 
 def _run_view(network: str, rec: dict, job: str) -> dict:
@@ -127,13 +151,13 @@ def _run_view(network: str, rec: dict, job: str) -> dict:
     running read live from *job*), *devices* those its steps act on, *actions* each step's
     words and what it sent (its own run's program, masked) or its parameters."""
     from modules import op_progress
+    from modules import plan_engine as E
     from modules.fixit import progress
     from modules.nsot import privileged
     from modules.redact import redact_text
 
     plan_steps = rec.get("plan_steps") or []
-    devices = [d for d in dict.fromkeys(str((s.get("params") or {}).get("device") or "")
-                                        for s in plan_steps) if d]
+    devices = E.devices_of(rec)
     actions = []
     for s in plan_steps:
         params = s.get("params") if isinstance(s.get("params"), dict) else {}
@@ -291,7 +315,8 @@ def approve():
     got = E.start(network, form.get("plan") or "", params, (form.get("hash") or "").strip(),
                   actor=actor, actor_verified=identity.actor_verification(actor),
                   person=bool(ident is not None and ident.kind == "person"),
-                  reason=form.get("reason") or "")
+                  reason=form.get("reason") or "",
+                  proposed=_proposed(again["answer"], form.get("plan") or "", params))
     if got.get("refused"):
         return _draw(network, again, 403 if got.get("not_a_person") else 409,
                      error=got["refused"], reason=form.get("reason") or "")

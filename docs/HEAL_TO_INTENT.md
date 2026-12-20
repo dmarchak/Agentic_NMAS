@@ -2397,7 +2397,7 @@ output.
 | 7. The AI reports success or failure | The attempt's outcome from its run record (`modules/fixit/incident.py`), with no AI call; a failure stops, and only Retry with more information, Cancel or Hand over follow | The AI's report, citing its after-run reads (C3695) |
 | 8. Save it as a self-heal rule, Dry run first, Auto after N correct matches, its track record | The person's save choice is recorded (`fixit.incident.record_save`, "changes no policy and saves no fix"); dry-run records and their Right and Wrong marks, counted per fix kind (`modules/heal/decisions.py`); section 7's enablement path per kind | The saved-fix library: a signature and an operation as a new kind, its track record, its promotion (C3696) |
 | FEEDBACK | What Mercury refused for lacking it, and the gaps an answer names (`modules/ai/missing.py`, History › AI missing capabilities); a person's "Was this right?" (`modules/ai/feedback.py`) | The model's own structured feedback in every answer, merged into one review list (C3697) |
-| HISTORY | Every AI read on History, with whom it signed in as; the plan's run recorded with the approving person as its actor | The AI's actions as the same record kinds a person's make, with "AI, requested by" and "approved by" (C3698) |
+| HISTORY | Every AI read on History, with whom it signed in as; the plan's run recorded with the approving person as its actor and, since 2026-12-20, "the AI, requested by <person> · approved by <person>" | The AI's reads, and each step's own record, as the same record kinds a person's make (C3698) |
 
 **What r7's press (the Lab 10 checklist's section 3c) exercises today:** steps 1 to 3 as built;
 step 4 by the operator's press, not on its own; step 5 on the incident's page, with no separate

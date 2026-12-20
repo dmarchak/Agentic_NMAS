@@ -21,7 +21,8 @@ tests/test_notify_v2.py's browser case, not by new shots. Templates sha256 befor
 `502c6c326404db0370a92164d4d58014fb773d4b83bd52179389e59f5e86ba11`.
 Compared again 2026-12-14 (C3290): the relay's chip ("last sent 18:31 UTC"), a destination's chip ("code sent 18:31", its zone unsaid) and its last delivery ("delivered 18:31") draw their instant through `times`, in the viewer's zone with its UTC on the hover, the board's words otherwise as they were; the chips' words and places are unchanged, no deviation. Compared by the templates' diff and tests/test_notify_v2.py. Templates sha256 before: `fd4e6eff7f7d3323b4985ff7083e152276834e7bdaae44a52658167c7096db16`.
 Compared again 2026-12-18 (C3390): `_notify_relay.html` marks the Email relay card `data-live-part` while it is at rest (nothing opened, no result in it), so Cancel's card is the tab's own drawing and the tab's next redraw brings a relay saved elsewhere; an attribute only, nothing drawn moves, every verdict stands, no deviation. Compared by the template's diff and tests/test_notify_relay_live.py in a real browser. Templates sha256 before: `f20f61cf356069a8b8bbf025e1adfdf782961e35d7421eaa304057d98e50c684`.
-Templates sha256: `5025741e1bb829c909af791d4374fbece7e43e5c15c69df76f8d588643559766`
+Compared again 2026-12-20 ((C3768, the same day): each card ends with one quiet line, who last changed its settings and when, each setting's own under it when opened, deviation (log: C3768: a settings card says who last changed it); every other verdict stands)
+Templates sha256: `60f9d7612049e2d368dcd4a41dd4bcea3160447049b803b64beec78df396af49`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_notify_relay.html`, who set the relay's password is now

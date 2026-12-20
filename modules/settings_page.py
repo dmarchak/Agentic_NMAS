@@ -273,17 +273,20 @@ def integration_for(group: str):
     return named if named is not None and not named.url_key else None
 
 
-def _editing(list_name: str, group: str, c: dict) -> dict:
+def _editing(list_name: str, group: str, c: dict, reads: dict = None) -> dict:
     """Boards A and D (approved 2026-10-05): a card set here, Default's included, takes its
     fields in place, with Save and Test. ``editable``, ``inputs`` (`form_fields`) and
-    ``testable`` added to the card *c*."""
+    ``testable`` added to the card *c*, and who last changed each of its settings (C3768;
+    *reads*: the page's records, each read once)."""
     from modules import list_settings as L
+    from modules import settings_changed
 
     editable = L.is_default(list_name) or c.get("state") == "own"
     c["editable"] = editable
     c["inputs"] = form_fields(list_name, group) if editable else []
     c["loaded"] = drawn(c["inputs"])
     c["testable"] = editable and integration_for(group) is not None
+    c["changed"] = settings_changed.network(list_name, group, c["fields"], reads)
     return c
 
 
@@ -315,9 +318,11 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
     tab = tab if tab in dict(TABS) else "integrations"
     out = {"network": list_name, "tab": tab, "tabs": TABS,
            "is_default": L.is_default(list_name), "cards": [], "error": ""}
+    reads = {}
     try:
         if out["is_default"]:
-            out["cards"] = [_editing(list_name, g, default_card(g)) for g in tab_groups(tab)]
+            out["cards"] = [_editing(list_name, g, default_card(g), reads)
+                            for g in tab_groups(tab)]
             return _with_health(out)
         store = L.load(list_name)
     except L.ListSettingsUnreadable as exc:
@@ -326,7 +331,7 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
     default_keys = frozenset(load_user_settings())
     out.update(mode=store["mode"], mode_words=L.MODE_WORDS[store["mode"]],
                since=mode_since(list_name),
-               cards=[_editing(list_name, g, card(list_name, g, store, default_keys))
+               cards=[_editing(list_name, g, card(list_name, g, store, default_keys), reads)
                       for g in tab_groups(tab)])
     out["summary"] = _network_summary(list_name, store, tab_groups("integrations"),
                                       default_keys)["parts"]

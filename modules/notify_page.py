@@ -103,7 +103,7 @@ def relay_card(typed: dict = None) -> dict:
 
     c = I.card(RELAY_CARD, typed=typed)
     return {"name": c["name"], "fields": c["fields"], "loaded": c["loaded"],
-            "title": c["spec"]["title"], "note": c["spec"]["note"]}
+            "changed": c["changed"], "title": c["spec"]["title"], "note": c["spec"]["note"]}
 
 
 def relay_view(emails: list = None, typed: dict = None) -> dict:

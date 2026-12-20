@@ -2420,14 +2420,19 @@ def privileged(ctx):
     """Each Tier 2 run (Run a privileged command…, modules/nsot/privileged.py): who, why, the
     command, and its verdict. Its kept before-state stays in the record."""
     from modules.nsot import privileged as P
+    from modules import plan_engine as PE
     got = P.runs(ctx["ref"].name, device=ctx["device"], limit=ctx["limit"],
-                 data_dir=getattr(ctx["ref"], "data_dir", ""))
+                 data_dir=getattr(ctx["ref"], "data_dir", ""), plans=True)
     errors = ([f"{len(got['unreadable'])} Tier 2 record(s) could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
     for r in got["runs"]:
-        host = r.get("device", "")
-        if not _mine(ctx, host) or not _recent(ctx, r.get("started_at")):
+        # An approved plan's record names no device: its steps' are its own (C4594: every plan's
+        # run was left out here), and one whose steps act on none is the network's.
+        hosts = PE.devices_of(r) if r.get("key") == PE.KEY else [r.get("device", "")]
+        host = hosts[0] if hosts else ""
+        if not (any(_mine(ctx, h) for h in hosts) if hosts else not ctx["device"]) \
+                or not _recent(ctx, r.get("started_at")):
             continue
         state = r.get("state", "")
         outcome = {"done": "done, verified", "unverified": "done, not verified",
@@ -2435,7 +2440,6 @@ def privileged(ctx):
         # C2838: a telemetry re-subscribe or re-add keeps its record here too, said as itself;
         # an approved plan's run by its title, never its key (the operator, 2026-11-16: "No
         # IDs as titles").
-        from modules import plan_engine as PE
         title = (f"Telemetry: {r.get('command', '')}" if str(r.get("key") or "").startswith(
             "telemetry-") else f"Plan: {r.get('title') or PE.words_of(r.get('plan'))}"
             if r.get("key") == PE.KEY else f"Privileged: {r.get('command', '')}")
@@ -2443,6 +2447,8 @@ def privileged(ctx):
         # is drawn with it; one that does not (a Tier 2 run's) names its actor as before.
         how = r.get("actor_verified")
         who = _who(r.get("actor", ""), how) if how else r.get("actor", "")
+        if (r.get("proposed") or {}).get("source") == "ai":
+            who = PE.by_words(r)            # the AI's plan, who asked and who approved (C3698)
         script = (r.get("authority") or {}).get("script")
         if script:
             # A saved script's run is Mercury's self-healing, never the promoter's own press
@@ -2451,12 +2457,13 @@ def privileged(ctx):
             who = saved_plans.actor_words(saved_plans.scripts(ctx["ref"].name).get(script)
                                           or {"name": script})
         events.append(_event(r.get("started_at"), "privileged",
-                             title, [host],
+                             title, hosts,
                              who=who,
                              detail=r.get("reason", ""), outcome=outcome,
                              record=[("Run", r.get("id")), ("Reason", r.get("reason")),
                                      ("Verify", (r.get("verify") or {}).get("words")),
-                                     ("Why", r.get("why")), ("Verified by", how)]
+                                     ("Why", r.get("why")), ("Verified by", how),
+                                     ("AI call", (r.get("proposed") or {}).get("call"))]
                              + _run_reads(r.get("steps"))))
         events[-1]["read_answers"] = _read_answers(r.get("steps"), ctx["ref"].name)
         # C3172: a re-subscribe or re-add opens its card, drawn from this record on its
@@ -2474,6 +2481,11 @@ def privileged(ctx):
         if home and r.get("id"):
             events[-1]["card"] = {"device": host, "list": ctx["ref"].name, "run": r["id"],
                                   "page": home}
+        elif r.get("key") == PE.KEY and r.get("id"):
+            # Any other plan's run, its own page, drawn from this record.
+            events[-1]["card"] = {"device": host, "list": ctx["ref"].name, "run": r["id"],
+                                  "page": PE.run_page(ctx["ref"].name, r.get("plan"), None,
+                                                      r["id"]).replace("{job}", "")}
         elif ((r.get("key") in RS.RUN_KEYS or (r.get("key") in P.COMMANDS and state != "running"))
               and r.get("id") and host):
             events[-1]["card"] = {"device": host, "list": ctx["ref"].name, "run": r["id"]}
