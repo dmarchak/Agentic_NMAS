@@ -459,7 +459,7 @@ def labels_for(table: dict, **fields) -> dict:
 
 def from_record(declared, steps, *, ended: bool, now: float = None, good=(), bad=(),
                 conditional=(), prefix: str = "", cut_short: bool = False,
-                labels: dict = None, needs=(), held=()) -> dict:
+                labels: dict = None, needs=(), held=(), tail=()) -> dict:
     """A run's own recorded *steps* (``{"step", "result", "words", "at"}``, in the order they
     were written) against the steps it *declared* (``(key, words)``, in order): ``{"steps",
     "lead", "trail", "at", "of"}``.
@@ -486,6 +486,8 @@ def from_record(declared, steps, *, ended: bool, now: float = None, good=(), bad
     - *held*: the results of a guard or hold stopping a decision, working as designed: such
       a step is ``held`` (neutral, never failed), the run stops there (the steps after it not
       reached), and it leads when nothing failed, runs or needs a person.
+    - *tail*: steps declared after the outcome that a run may make before it: they say
+      nothing about the steps declared before them, which are still ahead.
     - ``at`` of ``of``: the newest recorded step's place among the declared ones."""
     now = time.time() if now is None else now
     steps = [s for s in steps or [] if isinstance(s, dict)]
@@ -514,9 +516,10 @@ def from_record(declared, steps, *, ended: bool, now: float = None, good=(), bad
     # declared after it is still ahead of it, never skipped, even where the run recorded a
     # step declared later first (a heal waiting on its symptom runs its tail, save, commit
     # and golden, before its symptom and its record: Record read "not needed in this run"
-    # while the symptom was read; C3988, measured 2026-11-18).
-    on = (keys.index(steps[newest].get("step"))
-          if not ended and steps and steps[newest].get("step") in keys else None)
+    # while the symptom was read; C3988, measured 2026-11-18), nor while that tail itself
+    # runs, or an inner stage the run did not declare does (C3977).
+    on = next((keys.index(s["step"]) for s in reversed(steps)
+               if s.get("step") in keys and s["step"] not in tail), None) if not ended else None
     worst = {k: min((g[0] for g in by_key[k]), key=_WORST.index, default="")
              for k in keys}
     stop = next((i for i, k in enumerate(keys)

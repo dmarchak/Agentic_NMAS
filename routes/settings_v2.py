@@ -73,7 +73,7 @@ def installation():
                 "lg": D.app_log(None)}
     if tab == "connections":
         from modules import records_migrate as RM
-        diag = {"st": RM.view()}
+        diag = {"st": RM.view(), "st_changed": RM.changed(), "r_changed": I.records_changed()}
     if tab == "console":
         from routes.console_servers_v2 import view as console_servers
         diag = {"cs": console_servers()}
@@ -98,7 +98,8 @@ def installation():
 def _records(status: int = 200, **ctx):
     from modules import installation_settings as I
 
-    return _fragment("v2/_records_db_card.html", status, r=I.records_card(), **ctx)
+    return _fragment("v2/_records_db_card.html", status, r=I.records_card(),
+                     r_changed=I.records_changed(), **ctx)
 
 
 @bp.route("/installation/records", methods=["GET"])
@@ -301,7 +302,8 @@ DIRECTIONS = ("move", "back")
 def _stores(status: int = 200, **ctx):
     from modules import records_migrate as RM
 
-    return _fragment("v2/_records_stores.html", status, st=RM.view(), **ctx)
+    return _fragment("v2/_records_stores.html", status, st=RM.view(),
+                     st_changed=RM.changed(), **ctx)
 
 
 @bp.route("/installation/records/stores", methods=["GET"])

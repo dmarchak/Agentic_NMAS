@@ -126,9 +126,10 @@ default; [Self-healing](heal)).
 ## Withdrawn {#withdrawn}
 
 A proposal is bound to its program's hash and to the device as it was read when it was made.
-While it waits, self-healing reads the device again once a grace period has passed since its
-last read (2 minutes on a network marked lab, 15 otherwise), and at once when a configuration
-change on it is seen. Each of these reads changes nothing on the device:
+While it waits, self-healing reads the device again, and at once when a configuration change on
+it is seen. The first reads are a grace period apart (2 minutes on a network marked lab, 15
+otherwise); the longer the proposal waits, the further apart they are, up to an hour. Each of
+these reads changes nothing on the device:
 
 - the device is back at its saved config, which matches its intent: the proposal is **withdrawn**,
   its incident closed, and the row leaves Needs attention;

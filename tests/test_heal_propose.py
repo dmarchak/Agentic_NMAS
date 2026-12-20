@@ -814,6 +814,27 @@ class TestWithdrawn:
         _pass(T0 + 150, check)
         assert check.calls == ["edge-b"], "read again only a grace period after its last read"
 
+    def test_a_day_s_wait_is_read_ever_less_often_never_over_an_hour_apart(self, lab):
+        """C2499: one read every grace period was 720 a day on a lab network."""
+        from modules.heal import detect
+
+        proposed()
+        check, at = _Check(R8), [T0]
+        for t in (T0 + n for n in range(30, 86_400, 30)):
+            if _pass(t, check)["reads"]:
+                at.append(t)
+        gaps = [b - a for a, b in zip(at, at[1:])]
+        assert len(check.calls) == len(gaps) and 20 <= len(gaps) <= 40, gaps
+        assert gaps[0] <= 150 and gaps == sorted(gaps), "a grace period at first, then longer"
+        assert max(gaps) <= detect.RECHECK_MOST_S + 30 and gaps[-1] >= detect.RECHECK_MOST_S
+        assert len(DS.proposals("Default")) == 1, "it still waits"
+
+    def test_a_grace_period_longer_than_an_hour_is_still_the_least(self):
+        from modules.heal.detect import recheck_after
+
+        assert recheck_after(0, 7200) == recheck_after(86_400, 7200) == 7200
+        assert recheck_after(0, 120) == 120 and recheck_after(1000, 120) == 500
+
     def test_not_read_before_it_is_due_unless_a_change_arrives(self, lab):
         d = proposed()
         check = _Check(GOLDEN)

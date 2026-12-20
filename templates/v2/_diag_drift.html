@@ -53,5 +53,6 @@
     </tbody>
   </table>
   </div>
+  {% with ch = dr.changed, id = 'drift' %}{% include "v2/_settings_changed.html" %}{% endwith %}
   <p class="muted small">Results are Needs attention rows. Check now runs in the background; this card redraws when it finishes.</p>
 </section>

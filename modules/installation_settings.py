@@ -148,6 +148,21 @@ def _steps_drawn(result: dict) -> list:
     return out
 
 
+#: The Records database card's settings, as its form names them.
+RECORDS_FIELDS = (("records_db_host", "Host"), ("records_db_port", "Port"),
+                  ("records_db_name", "Database"), ("records_db_user", "Role"),
+                  (SECRET, "Password"))
+#: The kinds its Save and its Replace… are recorded as.
+RECORDS_KINDS = ("records_db_save", "records_db_replace")
+
+
+def records_changed() -> dict:
+    """Who last changed each setting of the Records database card, and when (C3768)."""
+    from modules import settings_changed
+
+    return settings_changed.recorded(RECORDS_FIELDS, RECORDS_KINDS)
+
+
 def records_card() -> dict:
     """The Records database card (board F2). ``state``: ``off`` (no host: every store on its
     files), ``untested`` (configured, never tested), ``answering`` (the last Test passed),
@@ -156,7 +171,7 @@ def records_card() -> dict:
 
     c = RD.config()
     answer = last_test()
-    saved = changes(kinds=("records_db_save", "records_db_replace"))
+    saved = changes(kinds=RECORDS_KINDS)
     last_change = (saved["rows"] or [{}])[0].get("at", 0) if saved["state"] == "ok" else 0
     if not c["host"]:
         state = "off"

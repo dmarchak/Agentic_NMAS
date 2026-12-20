@@ -45,9 +45,11 @@ def redaction() -> dict:
 
 
 def drift() -> dict:
-    """``{"interval_s", "choices", "rows": [...]}``: every network's drift state. A row:
+    """``{"interval_s", "choices", "rows": [...], "changed"}``: every network's drift state, and
+    who last changed the schedule or turned a network's checks on or off. A row:
     ``name, state (disabled|idle|running|unreadable), disabled_by, disabled_at, last_iso,
     last_words, next_iso``; an unreadable network says so in its row, never dropped."""
+    from modules import settings_changed
     from modules.drift_check import _get_interval, get_checker
 
     checker = get_checker()
@@ -74,7 +76,13 @@ def drift() -> dict:
     choices = list(DRIFT_CHOICES)
     if interval not in dict(choices):
         choices.append((interval, f"{interval} seconds (set elsewhere)"))
-    return {"interval_s": interval, "choices": choices, "rows": rows}
+    switches = [(f"network {r['name']}", f"{r['name']}: checks on or off") for r in rows]
+    return {"interval_s": interval, "choices": choices, "rows": rows,
+            "changed": settings_changed.recorded(
+                [("drift_check_interval", "Schedule"), *switches],
+                ("drift_interval", "drift_off", "drift_on"),
+                wants=lambda r: ([f"network {r['network']}"] if r.get("network")
+                                 else r.get("fields") or []))}
 
 
 def save_drift_interval(raw, actor: str, verified: str) -> dict:

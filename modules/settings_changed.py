@@ -26,10 +26,14 @@ def _who(row: dict) -> str:
 
 
 def _card(keys: list, found: dict, problem: str = "") -> dict:
-    """*keys* (``[(key, label)]``) with what was *found* for each (``{key: {"by", "at"}}``):
-    the newest first as the card's line, and each setting's own under it."""
+    """*keys* (``[(key, label)]``) with what was *found* for each (``{key: {"by", "at"}}``,
+    the newest first): the newest as the card's line, and each setting's own under it. Of two
+    in one second, the one recorded later, which is the one found first."""
+    labels = dict(keys)
     rows = [dict(label=label, **found.get(key, {"by": "", "at": ""})) for key, label in keys]
-    last = max((r for r in rows if r["at"]), key=lambda r: r["at"], default=None)
+    newest = max((k for k in found if k in labels and found[k]["at"]),
+                 key=lambda k: found[k]["at"], default=None)
+    last = dict(label=labels[newest], **found[newest]) if newest is not None else None
     return {"last": last, "rows": rows, "problem": problem}
 
 
@@ -43,6 +47,18 @@ def _newest(rows: list, wants) -> dict:
     return found
 
 
+def recorded(keys: list, kinds: tuple, wants=lambda row: row.get("fields") or [],
+             only=lambda row: True) -> dict:
+    """Who last changed each of *keys* (``[(key, label)]``) by the installation's record of the
+    changes of *kinds* that are *only* this card's; *wants(row)*: the keys a change names."""
+    from modules import installation_settings as I
+
+    got = I.changes(kinds=kinds)
+    if got["state"] == "unreadable":
+        return _card(keys, {}, got.get("error", ""))
+    return _card(keys, _newest([r for r in got["rows"] if only(r)], wants))
+
+
 def installation(name: str) -> dict:
     """Who last changed each setting of the Installation card *name*, its secret among them."""
     from modules import installation_settings as I
@@ -51,11 +67,7 @@ def installation(name: str) -> dict:
     keys = [(f["key"], f["label"]) for f in spec["fields"]]
     keys += [pair for pair in (spec["with_id"], spec["secret"]) if pair]
     keys += NAMED.get(name, ())
-    got = I.changes(kinds=("card_save", "card_replace"))
-    if got["state"] == "unreadable":
-        return _card(keys, {}, got.get("error", ""))
-    return _card(keys, _newest([r for r in got["rows"] if r.get("card") == name],
-                               lambda r: r.get("fields") or []))
+    return recorded(keys, ("card_save", "card_replace"), only=lambda r: r.get("card") == name)
 
 
 def network(list_name: str, group: str, fields: list, reads: dict = None) -> dict:

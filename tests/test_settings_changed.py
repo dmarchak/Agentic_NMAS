@@ -21,7 +21,7 @@ networks = SV.networks
 
 def _line(html, card_id):
     """The card's line and its rows, as words."""
-    card = re.search(rf'<section class="card set-card[^"]*" id="card-{card_id}".*?</section>',
+    card = re.search(rf'<section class="card set-card[^"]*" id="(?:card-)?{card_id}".*?</section>',
                      html, re.S)
     assert card, f"no card {card_id}"
     m = re.search(r'<(p|details) class="[^"]*set-changed.*?</\1>', card.group(0), re.S)
@@ -155,6 +155,56 @@ class TestTheCardsDrawIt:
         assert ": Password" in _line(html, "relay")
         # Drawing the page recorded nothing.
         assert [r["fields"] for r in I.changes()["rows"]] == [["relay password"]]
+
+    def test_the_records_database_and_its_stores_say_theirs(self, networks):
+        """Two cards with a template of their own: each names only its own changes, a Save's in
+        its own answer, and a store's move either way."""
+        from modules import installation_settings as I
+        from modules import records_db
+        from tests.test_installation_settings import _loaded
+
+        def line(tab, card):
+            html = SV._get(networks, f"/v2/settings/installation?tab={tab}")[1]
+            return _line(html, card)
+
+        for card in ("records-db", "records-stores"):
+            assert line("connections", card) == "No change to these settings is recorded.", card
+        r = networks["client"].post("/v2/settings/installation/records/save", data={
+            "records_db_host": "", "records_db_port": "5544", "records_db_name": "mercury",
+            "records_db_user": "mercury", "loaded": _loaded(networks)})
+        saved = _line(r.get_data(as_text=True), "records-db")
+        assert re.match(r"Last changed by test-person\b.*: Port ", saved), saved
+        assert "Host no change recorded" in saved
+        store = records_db.STORES[0]
+        words = records_db.STORE_WORDS[store]
+        for row in ({"kind": "records_db_replace", "actor": "bob",
+                     "fields": ["records_db_password"]},
+                    {"kind": "records_store_move", "actor": "carol",
+                     "fields": [f"records_store_{store}"]},
+                    {"kind": "records_store_back", "actor": "dana",
+                     "fields": [f"records_store_{store}"]}):
+            I._record(row)
+        db = line("connections", "records-db")
+        assert re.match(r"Last changed by bob\b.*: Password ", db), db
+        assert "Port test-person" in db and "carol" not in db, db
+        moved = line("connections", "records-stores")
+        assert re.match(rf"Last changed by dana\b.*: {re.escape(words)} ", moved), moved
+        assert "carol" not in moved, "an earlier move of the same store is not its last"
+
+    def test_the_drift_checks_card_names_each_press_in_its_own_answer(self, networks):
+        """The schedule's Save, then one network's Turn off: each press's own answer says it."""
+        from modules import installation_settings as I
+
+        at = "/v2/settings/installation/diagnostics/drift"
+        r = networks["client"].post(f"{at}/interval", data={"interval_s": "7200"})
+        saved = _line(r.get_data(as_text=True), "diag-drift")
+        assert re.match(r"Last changed by test-person\b.*: Schedule ", saved), saved
+        assert "Lab-3: checks on or off no change recorded" in saved
+        r = networks["client"].post(f"{at}/Lab-3/off")
+        off = _line(r.get_data(as_text=True), "diag-drift")
+        assert re.match(r"Last changed by test-person\b.*: Lab-3: checks on or off ", off), off
+        assert "Branch: checks on or off no change recorded" in off, "another network's"
+        assert [x["kind"] for x in I.changes()["rows"]] == ["drift_off", "drift_interval"]
 
     def test_a_torn_record_is_said_on_the_card(self, networks):
         (networks["dir"] / "settings_record.jsonl").write_text("{torn\n", encoding="utf-8")

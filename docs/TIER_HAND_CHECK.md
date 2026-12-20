@@ -6541,3 +6541,29 @@ scratch: `ctl40.py`. Run 2026-12-20 04:01 UTC.
 | 16 only the first missing step named | killed | `test_every_step_missing_is_named_at_once` |
 
 **The result: 17 mutants with the canary, all killed.**
+
+## 2026-12-20: the AI calls record's rows, kept on disk between starts (C1980), by hand
+
+The spending caps sum the rows a process keeps of this record, so a start that takes them from
+a copy must take exactly the record's. `records_migrate.kept_seed` and `kept_save`,
+`ai.calls.warm`; tests/test_ai_calls_kept_between_starts.py, each mutant alone in a throwaway
+worktree (`scripts/nmas-control`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the copy's rows are not kept | killed | `test_it_parses_only_what_was_appended_since_and_reads_the_same`, and 1 more |
+| 1 the record's identity not compared | killed | `test_it_is_refused_and_written_again`, the record replaced |
+| 2 the bytes before the copied end not compared | killed | the same, the record rewritten |
+| 3 the keys left out not compared | killed | `test_one_that_left_out_other_keys_is_refused` |
+| 4 the copy's row count not compared | killed | `test_it_is_refused_and_written_again`, a row gone |
+| 5 the copied end taken as the record's start | killed | `test_it_parses_only_what_was_appended_since_and_reads_the_same`, and 1 more |
+| 6 every row added again at each start | killed | `test_each_start_adds_its_new_rows_alone` |
+| 7 a current copy written again | killed | the same |
+| 8 a damaged copy added to, never replaced | killed | `test_it_is_refused_and_written_again`, a torn row and a row gone |
+| 9 the copy never used | killed | 10 tests |
+| 10 the requests copied too | killed | `test_the_copy_holds_no_request_and_is_the_owners_alone`, and 9 more |
+| 11 the copy readable by anyone | killed | the same |
+| 12 a copy that cannot be written stops the start | killed | `test_one_that_cannot_be_written_leaves_the_start_as_it_was` |
+| 13 a row that will not parse stops the start | killed | `test_it_is_refused_and_written_again`, a torn row, and 1 more |
+
+**The result: 14 mutants with the canary, all killed.**

@@ -118,6 +118,37 @@ class TestTheStepsTaken:
                                  "verify": "not_reached", "rollback": "skipped",
                                  "record": "done"}
 
+    def test_a_tail_run_before_the_outcome_leaves_the_outcome_ahead(self):
+        """C3977: a heal that waits on its symptom saves, commits and checks its saved config
+        first. While that tail runs, its symptom and its record are still ahead, never "not
+        needed in this run"; a step the run passed over before it stays so."""
+        from modules.heal import act, run_card
+        ran = [step(k, "ok") for k, _w in act.STEPS[:act.STEPS.index(
+            next(s for s in act.STEPS if s[0] == "apply")) + 1] if k != "authorise"]
+        for n, key in enumerate(act.TAIL_STEPS):
+            for result in ("running", "ok"):
+                tail = [step(k, "ok") for k in act.TAIL_STEPS[:n]] + [step(key, result)]
+                got = states(run_card.act_phase(ran + tail, ended=False))
+                assert {got[k] for k in ("intent", "symptom", "record")} == {"waiting"}, (
+                    key, result, got)
+                assert got["authorise"] == "skipped", "passed over before the tail"
+
+    def test_a_tail_after_the_outcome_still_says_what_was_not_needed(self):
+        from modules.heal import act, run_card
+        ran = [step(k, "ok") for k, _w in act.STEPS
+               if k not in act.TAIL_STEPS and k != "symptom"]
+        got = states(run_card.act_phase(ran + [step("saved", "running")], ended=False))
+        assert got["symptom"] == "skipped" and got["record"] == "done"
+        assert got["commit"] == got["golden"] == "waiting"
+
+    def test_an_undeclared_inner_stage_moves_no_step_behind_the_run(self):
+        """A deploy's own stage recorded inside a run isn't its place: what's ahead of the
+        run's newest declared step is still ahead."""
+        from modules import run_stepper as RS
+        steps = [step("plan", "ok"), step("record", "ok"), step("send", "ok"),
+                 step("netbox", "running")]
+        assert states(RS.from_record(DECLARED, steps, ended=False))["wait"] == "waiting"
+
     def test_a_run_that_ended_inside_a_step_failed_there(self):
         from modules import run_stepper as RS
         got = RS.from_record(DECLARED, [step("plan", "ok"), step("send", "running", "sending")],

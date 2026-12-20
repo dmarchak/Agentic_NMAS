@@ -332,11 +332,15 @@ class TestTheFirstRealRun:
         assert "global.logging-buffered" not in P.EXEMPLARS
 
     def test_the_run_repairs_with_the_plain_difference(self):
-        """The seam: `extras` is right only if the run calls it."""
-        src = open(SCRIPT, encoding="utf-8").read()
-        body = src[src.index("def main"):]
-        assert "extra = extras(before, now)" in body
-        assert "candidates(" not in body
+        """The seam: `extras` is right only if the put-back calls it. The scratch left
+        `no logging buffered`, which no shape covers, and it's still taken away."""
+        dev = _Device("hostname edge1\nlogging buffered 8192\n")
+        before = dev.read()
+        dev.lines = ["hostname edge1", "no logging buffered"]
+        restore, damaged = P.put_back("x", before, [], dev.read, dev.send)
+        assert restore["extras_sent"] == ["logging buffered"], restore
+        assert restore["readded"] == ["logging buffered 8192"], restore
+        assert damaged is None and dev.read() == before
 
 
 class TestWhatTheDeviceDisplays:
@@ -416,11 +420,143 @@ class TestWhatTheDeviceDisplays:
 
     def test_every_example_records_what_its_restore_sent(self):
         """C194: a clean end says whether the repair was needed."""
+        dev = _Device("hostname edge1\nntp server 192.0.2.1\n")
+        before = dev.read()
+        dev.send(["ntp server 192.0.2.11"])
+        clean, damaged = P.put_back("x", before, ["no ntp server 192.0.2.11"],
+                                    dev.read, dev.send)
+        assert clean == {"teardown": ["no ntp server 192.0.2.11"], "teardown_error": "",
+                         "extras_sent": [], "readded": []} and damaged is None
+        dev.send(["ntp server 192.0.2.11", "no ntp server 192.0.2.1"])
+        needed, damaged = P.put_back("x", before, [], dev.read, dev.send)
+        assert needed["extras_sent"] == ["no ntp server 192.0.2.11"], needed
+        assert needed["readded"] == ["ntp server 192.0.2.1"] and damaged is None
         src = open(SCRIPT, encoding="utf-8").read()
-        body = src[src.index("def main"):]
-        for field in ('"teardown_error"', 'restore["extras_sent"]', 'restore["readded"]',
-                      'rows[-1]["restore"] = restore'):
-            assert field in body, field
+        assert 'rows[-1]["restore"], damaged = put_back(' in src[src.index("def main"):]
+
+
+class _Device:
+    """A device as `put_back` and `observe` reach one: its lines, what each send was, and two
+    families that keep one instance per address, a re-sent one replacing it (`ntp server`)
+    or standing beside it (`ip route`)."""
+
+    def __init__(self, config, deaf=()):
+        self.lines = [ln for ln in config.splitlines() if ln.strip()]
+        self.sent, self.deaf = [], set(deaf)
+
+    def read(self):
+        return "\n".join(self.lines) + "\n"
+
+    def _drop(self, line):
+        """*line* gone; an `ntp server` by its address, whatever its options."""
+        def instance(ln):
+            return ln.split()[:3] if ln.startswith("ntp server") else ln
+        self.lines = [ln for ln in self.lines if instance(ln) != instance(line)]
+
+    def send(self, lines):
+        self.sent.append(list(lines))
+        for line in lines:
+            if line in self.deaf:
+                return "% Invalid input detected at '^' marker."
+            if line == "logging buffered":
+                self.lines = [ln for ln in self.lines if ln != "no logging buffered"]
+            elif line.startswith("no "):
+                self._drop(line[3:])
+            else:
+                if line.startswith("ntp server"):
+                    self._drop(line)
+                if line not in self.lines:
+                    self.lines.append(line)
+        return ""
+
+
+class TestObserve:
+    """C2215 and C1230: what the device does with a line it holds, sent again with another
+    option, and what a new section prints by itself. Asked in the probe's own hold and record,
+    and put back as an example is."""
+
+    NTP, ROUTE = "reoption.ntp-server", "reoption.ip-route"
+
+    def test_each_step_says_what_appeared_and_what_left(self):
+        dev = _Device("hostname edge1\n")
+        before = dev.read()
+        got, damaged = P.observe([self.NTP], before, dev.read, dev.send)
+        held, pushed = "ntp server 192.0.2.11", "ntp server 192.0.2.11 prefer"
+        assert [(r["sent"], r["appeared"], r["gone"]) for r in got[self.NTP]["steps"]] == [
+            ([held], [held], []),
+            ([pushed], [pushed], [held]),
+            ([held], [held], [pushed]),
+            ([pushed], [pushed], [held]),
+            (["no " + pushed], [], [pushed])]
+        assert damaged is None and dev.read() == before
+
+    def test_a_line_that_stands_beside_the_first_is_seen_and_put_back(self):
+        dev = _Device("hostname edge1\n")
+        before = dev.read()
+        got, damaged = P.observe([self.ROUTE], before, dev.read, dev.send)
+        steps = got[self.ROUTE]["steps"]
+        assert steps[1]["gone"] == [] and len(steps[1]["appeared"]) == 1
+        assert got[self.ROUTE]["restore"]["extras_sent"] == [
+            "no ip route 192.0.2.128 255.255.255.192 Null0"]
+        assert damaged is None and dev.read() == before
+
+    def test_a_devices_own_line_is_never_touched(self):
+        for config, name in (("ntp server 192.0.2.11 key 1\n", self.NTP),
+                             ("router bgp 65001\n bgp log-neighbor-changes\n",
+                              "print.router-bgp"),
+                             ("router ospf 1\n redistribute static subnets\n", self.ROUTE)):
+            dev = _Device(config)
+            got, damaged = P.observe([name], dev.read(), dev.read, dev.send)
+            assert got[name]["skipped"].startswith("not observed: this device already holds")
+            assert dev.sent == [] and damaged is None, name
+
+    def test_a_feature_the_device_lacks_is_said(self):
+        assert "no `ipv6 unicast-routing`" in P.observe_skip("reoption.ipv6-route",
+                                                             "hostname edge1\n")
+        assert P.observe_skip("reoption.ipv6-route", "ipv6 unicast-routing\n") == ""
+
+    def test_a_refused_line_is_kept_with_the_devices_answer(self):
+        dev = _Device("hostname edge1\n", deaf={"router bgp 64999"})
+        got, damaged = P.observe(["print.router-bgp"], dev.read(), dev.read, dev.send)
+        (row,) = got["print.router-bgp"]["steps"]
+        assert "Invalid input" in row["error"] and row["appeared"] == [] and damaged is None
+
+    def test_it_stops_at_a_device_that_did_not_come_back(self):
+        stuck = "no ntp server 192.0.2.11 prefer"
+        dev = _Device("hostname edge1\n", deaf={stuck})
+        got, damaged = P.observe([self.NTP, self.ROUTE], dev.read(), dev.read, dev.send)
+        assert damaged["shape"] == self.NTP
+        assert damaged["only_now"] and self.ROUTE not in got
+
+    def test_the_scratch_is_documentation_addresses_and_no_account_or_access_line(self):
+        assert len(P.OBSERVATIONS) >= 5
+        for name, ob in P.OBSERVATIONS.items():
+            text = " ".join(ln for step in ob["steps"] for ln in step)
+            assert "username" not in text and "line vty" not in text, name
+            assert "192.0.2." in text or "2001:DB8:" in text or name.startswith("print."), name
+
+    def test_the_dry_run_connects_to_nothing_and_prints_each_step(self):
+        out = subprocess.run([sys.executable, SCRIPT, "--observe", self.NTP],
+                             capture_output=True, text=True, timeout=60, cwd=ROOT)
+        assert out.returncode == 0, out.stdout + out.stderr
+        assert "DRY RUN" in out.stdout.upper()
+        assert out.stdout.count("send:     ntp server 192.0.2.11 prefer") == 2, out.stdout
+        assert "global.ip-route" not in out.stdout, "an observation alone probes no shape"
+
+    def test_what_appears_is_kept_in_the_order_the_device_prints_it(self):
+        """C2572: how a pool prints is its lines' order, too."""
+        printed = ("ip dhcp pool NMASPROBE", " network 192.0.2.0 255.255.255.0",
+                   " dns-server 192.0.2.53", " default-router 192.0.2.1")
+        before = "hostname edge1\n"
+        row = P.step_row(["ip dhcp pool NMASPROBE"], before, before + "\n".join(printed) + "\n")
+        assert [p.split(" > ")[-1].strip() for p in row["appeared"]] == [
+            p.strip() for p in printed]
+        assert row["appeared"][1].startswith("ip dhcp pool NMASPROBE > "), "with its section"
+
+    def test_an_unknown_observation_is_refused(self):
+        out = subprocess.run([sys.executable, SCRIPT, "--observe", "reoption.nothing"],
+                             capture_output=True, text=True, timeout=60, cwd=ROOT)
+        assert out.returncode == 1 and "reoption.nothing" in out.stdout
 
 
 class TestItsOwnLinesAreMercurys:

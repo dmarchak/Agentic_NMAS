@@ -54,7 +54,18 @@ about the run, not about IOS.
 
 Run it on one device of each PLATFORM (cisco_iosxe, cisco_ios): the record is
 per platform. The JSON it prints (or writes with --out) is what
-`modules/nsot/removal_measured.json` records. Exit 0 measured (whatever the
+`modules/nsot/removal_measured.json` records.
+
+**--observe NAME** asks another question of the device in the same hold, record and
+put-back: what the running config gains and loses after each of a few scratch lines, sent
+one step at a time (`OBSERVATIONS`: a line sent again with another option, C2215; what a new
+`router bgp` prints by itself, C1230; how a DHCP pool is printed, C2572). It prints each step and is never written into the
+platform record: it says what a device did, not what Mode B may remove.
+
+    nmas-removal-probe --observe reoption.ntp-server            # dry run
+    nmas-removal-probe --observe reoption.ntp-server --list <list> --device edge1 --apply ...
+
+Exit 0 measured (whatever the
 results), 1 refused before touching the device, 2 the device was NOT
 returned to its starting state (named first, with what differs).
 """
@@ -341,6 +352,81 @@ EXEMPLARS = {
         "teardown": ["{bgp}", " no neighbor 192.0.2.99"]}],
 }
 
+#: What `--observe` sends, step by step, each on the same scratch addresses as the shapes.
+#: `refuse`: what the device must not hold already (its own line is never touched).
+_REDISTRIBUTES = r"^\s*redistribute static\b"
+
+
+def _reoptioned(held: str, pushed: str, refuse: str) -> dict:
+    """A held line, the same instance pushed with another option, then each way back: the held
+    line sent again; and, pushed once more, the pushed line's own `no`."""
+    return {"steps": [[held], [pushed], [held], [pushed], ["no " + pushed]], "refuse": refuse,
+            "teardown": []}
+
+
+OBSERVATIONS = {
+    "reoption.ntp-server": _reoptioned(
+        "ntp server 192.0.2.11", "ntp server 192.0.2.11 prefer", r"^ntp server 192\.0\.2\.11\b"),
+    "reoption.logging-host": _reoptioned(
+        "logging host 192.0.2.10", "logging host 192.0.2.10 transport udp port 5140",
+        r"^logging host 192\.0\.2\.10\b"),
+    "reoption.ip-route": _reoptioned(
+        "ip route 192.0.2.128 255.255.255.192 Null0",
+        "ip route 192.0.2.128 255.255.255.192 Null0 250",
+        r"^ip route 192\.0\.2\.128 |" + _REDISTRIBUTES),
+    "reoption.ipv6-route": dict(_reoptioned(
+        "ipv6 route 2001:DB8:FFFF::/48 Null0", "ipv6 route 2001:DB8:FFFF::/48 Null0 250",
+        r"^ipv6 route 2001:DB8:FFFF::/48 |" + _REDISTRIBUTES), needs="ipv6 unicast-routing"),
+    # A scratch process with no neighbour, on a device that runs no BGP (IOS allows one).
+    "print.router-bgp": {"steps": [["router bgp 64999"]], "refuse": r"^router bgp ",
+                         "teardown": ["no router bgp 64999"]},
+    # A pool for a network no interface is in, so it serves nobody; its lease is the default.
+    "print.dhcp-pool": {"steps": [["ip dhcp pool NMASPROBE", " lease 1", " domain-name example.invalid",
+                                   " dns-server 192.0.2.53", " default-router 192.0.2.1",
+                                   " network 192.0.2.0 255.255.255.0"]],
+                        "refuse": r"^ip dhcp pool NMASPROBE$",
+                        "teardown": ["no ip dhcp pool NMASPROBE"]},
+}
+
+
+def observe_skip(name: str, config: str) -> str:
+    """Why observation *name* is not made on a device holding *config*, or ""."""
+    import re
+
+    ob = OBSERVATIONS[name]
+    held = re.search(ob["refuse"], config or "", re.M)
+    if held:
+        return f"not observed: this device already holds `{held.group(0).strip()}`"
+    if ob.get("needs") and not _has(config, ob["needs"]):
+        return f"not observed: this device has no `{ob['needs']}`"
+    return ""
+
+
+def step_row(lines: list, before: str, now: str, error: str = "") -> dict:
+    """One step as observed: what was sent, what appeared in the running config and what left
+    it, each with its section and in the order the device prints it, and the device's answer
+    when it refused."""
+    from modules.nsot.removal import _chains
+
+    def new(config, other):
+        held = _lines(other)
+        return [" > ".join(chain + (line,)) for line, chain in _chains(config)
+                if chain + (line,) not in held]
+
+    return {"sent": list(lines), "error": error.strip()[:300],
+            "appeared": new(now, before), "gone": new(before, now)}
+
+
+def print_observed(observed: dict) -> None:
+    for name, got in observed.items():
+        print(f"{name}:" + (f" {got['skipped']}" if got.get("skipped") else ""))
+        for row in got.get("steps") or []:
+            print("  sent:     " + " / ".join(row["sent"])
+                  + (f"   REFUSED: {row['error']}" if row["error"] else ""))
+            print("    appeared: " + ("; ".join(row["appeared"]) or "(nothing)"))
+            print("    gone:     " + ("; ".join(row["gone"]) or "(nothing)"))
+
+
 #: When exemplars disagree, the shape reads as the worst of them.
 #: `exact` only if EVERY example was exact: an unmeasured example cannot let
 #: an exact one speak for the shape.
@@ -608,6 +694,60 @@ def classify(with_scratch: str, after: str, unit: dict, error: str = "") -> dict
     return {"result": "exact", "detail": ""}
 
 
+def put_back(name: str, before: str, teardown: list, read, send) -> tuple:
+    """Back to *before*: the scratch away, anything lost put back, and WHAT EACH STEP SENT
+    recorded, so a clean end says whether the repair was needed (C194). ``(restore,
+    damaged)``, *damaged* None once the device reads equivalent to *before*."""
+    from modules.nsot import roundtrip
+    from modules.nsot.deploy import merge_commands
+    from modules.nsot.removal import negation_program
+
+    unsafe = unsafe_teardown(teardown, before)
+    if unsafe:
+        # Never sent: the device had this stanza before the exemplar.
+        return {"teardown_refused": unsafe}, {"shape": name, "only_before": [], "only_now": [],
+                                              "refused_teardown": unsafe}
+    restore = {"teardown": list(teardown),
+               "teardown_error": send(teardown) if teardown else ""}
+    extra = extras(before, read())
+    restore["extras_sent"] = negation_program(extra) if extra else []
+    if extra:
+        restore["extras_error"] = send(restore["extras_sent"])
+    missing = merge_commands(before, read())
+    restore["readded"] = list(missing)
+    if missing:
+        restore["readd_error"] = send(missing)
+    final = roundtrip.configs_equivalent(before, read())
+    if final["equal"]:
+        return restore, None
+    return restore, {"shape": name, "only_before": final["only_left"],
+                     "only_now": final["only_right"]}
+
+
+def observe(names: list, start: str, read, send, note=lambda words: None) -> tuple:
+    """Each observation of *names* on the device *read* and *send* reach: ``(observed,
+    damaged)``, stopping at one the device did not come back from."""
+    observed = {}
+    for name in names:
+        note(f"probe {name}")
+        why = observe_skip(name, start)
+        if why:
+            observed[name] = {"skipped": why}
+            continue
+        before = last = read()
+        rows = []
+        for lines in OBSERVATIONS[name]["steps"]:
+            err = send(lines)
+            now = read()
+            rows.append(step_row(lines, last, now, err))
+            last = now
+        restore, damaged = put_back(name, before, OBSERVATIONS[name]["teardown"], read, send)
+        observed[name] = {"steps": rows, "restore": restore}
+        if damaged:
+            return observed, damaged
+    return observed, None
+
+
 def _tier2():
     """`nmas-tier2-probe`, loaded from its file: the never-probe check's one home (C2461)."""
     import importlib.util
@@ -626,6 +766,9 @@ def main() -> int:
     ap.add_argument("--list", dest="list_name", default="")
     ap.add_argument("--device", default="")
     ap.add_argument("--shape", action="append", default=[])
+    ap.add_argument("--observe", action="append", default=[], metavar="NAME",
+                    help="what the config gains and loses after each scratch line, one of: "
+                         + ", ".join(OBSERVATIONS))
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--actor", default="")
     ap.add_argument("--out", default="")
@@ -637,8 +780,8 @@ def main() -> int:
     args = ap.parse_args()
 
     from modules.nsot.removal import SHAPES
-    keys = args.shape or [s.key for s in SHAPES]
-    unknown = sorted(set(keys) - set(EXEMPLARS))
+    keys = args.shape or ([] if args.observe else [s.key for s in SHAPES])
+    unknown = sorted((set(keys) - set(EXEMPLARS)) | (set(args.observe) - set(OBSERVATIONS)))
     if unknown:
         print(f"REFUSED: no such shape: {', '.join(unknown)}")
         return 1
@@ -656,6 +799,12 @@ def main() -> int:
                       + ("   (as typed; at --apply it is built from the line as the device "
                          "DISPLAYS it)" if ex["unit"].get("match_in_readback") else ""))
                 print("  teardown: " + (" / ".join(ex["teardown"]) or "(none: the removal is it)"))
+        for name in args.observe:
+            print(f"{name}  (observed, step by step)")
+            for lines in OBSERVATIONS[name]["steps"]:
+                print("  send:     " + " / ".join(lines))
+            print("  teardown: " + (" / ".join(OBSERVATIONS[name]["teardown"])
+                                    or "(whatever is left, by its own `no`)"))
         print("\n--apply --list <list> --device <device> --actor <you> measures them.")
         return 0
 
@@ -670,8 +819,7 @@ def main() -> int:
         return 1
     from modules.commands import run_device_command
     from modules.connection import open_ssh, stored_connection_params
-    from modules.nsot import device_ops, privileged, roundtrip
-    from modules.nsot.deploy import merge_commands
+    from modules.nsot import device_ops, privileged
     from modules.nsot.platform import platform_for_device
     from modules.nsot.removal import negation_program
     from modules.nsot.restore import _devices_of
@@ -684,15 +832,16 @@ def main() -> int:
         return 1
     dialect = platform_for_device(device)
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    results, damaged = {}, None
+    results, damaged, observed = {}, None, {}
 
     # C4520: Mercury's own run, recorded before anything is sent and ended inside the hold,
     # so no configuration line of the run reads as a change from outside Mercury.
     with device_ops.hold(args.list_name, args.device, "probe", args.actor,
                          detail="removal shapes"), \
             privileged.probe_run(args.list_name, args.device, RUN_KEY,
-                                 "removal probe: " + ", ".join(keys), args.actor, RUN_REASON,
-                                 lambda: judged(damaged), shapes=list(keys)):
+                                 "removal probe: " + ", ".join(keys + args.observe),
+                                 args.actor, RUN_REASON, lambda: judged(damaged),
+                                 shapes=keys + args.observe):
         conn = None
         try:
             conn = open_ssh(stored_connection_params(device), owner="probe:removal")
@@ -742,36 +891,15 @@ def main() -> int:
                         rows.append({**row, "program": program, "sent_as": key,
                                      "shown_as": shown_as or "(no shape)",
                                      "setup_added": setup_added(before, with_scratch)})
-                    # Back to BEFORE: the scratch away, anything lost put back,
-                    # and WHAT EACH STEP SENT recorded, so a clean end says
-                    # whether the repair was needed (C194).
-                    unsafe = unsafe_teardown(ex["teardown"], before)
-                    if unsafe:
-                        # Never sent: the device had this stanza before the exemplar.
-                        damaged = {"shape": key, "only_before": [], "only_now": [],
-                                   "refused_teardown": unsafe}
-                        rows[-1]["restore"] = {"teardown_refused": unsafe}
-                        break
-                    restore = {"teardown": list(ex["teardown"]),
-                               "teardown_error": send(ex["teardown"]) if ex["teardown"] else ""}
-                    now = read()
-                    extra = extras(before, now)
-                    restore["extras_sent"] = negation_program(extra) if extra else []
-                    if extra:
-                        restore["extras_error"] = send(restore["extras_sent"])
-                    missing = merge_commands(before, read())
-                    restore["readded"] = list(missing)
-                    if missing:
-                        restore["readd_error"] = send(missing)
-                    rows[-1]["restore"] = restore
-                    final = roundtrip.configs_equivalent(before, read())
-                    if not final["equal"]:
-                        damaged = {"shape": key, "only_before": final["only_left"],
-                                   "only_now": final["only_right"]}
+                    rows[-1]["restore"], damaged = put_back(key, before, ex["teardown"],
+                                                            read, send)
+                    if damaged:
                         break
                 file_results(results, key, rows, device=args.device, at=at, dialect=dialect)
                 if damaged:
                     break
+            if not damaged:
+                observed, damaged = observe(args.observe, start, read, send, device_ops.note)
         finally:
             if conn is not None:
                 conn.disconnect()
@@ -793,6 +921,9 @@ def main() -> int:
             print(f"  added now:   {line}")
     for key, row in results.items():
         print(f"{key}: {row['result']}" + (f"  ({row['detail']})" if row["detail"] else ""))
+    print_observed(observed)
+    if observed:
+        record["observed"] = observed
     text = json.dumps(record, indent=2, sort_keys=True)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:

@@ -554,6 +554,126 @@ def _tail_rows_kept(path: str, floor, skip_unparsable: bool, drop: tuple = (),
             return _window(kept, floor, copies)
 
 
+# ── C1980: the kept rows, on disk between starts ───────────────────────────────────────────
+# A process's first read of a kept file parses all of it: on the host the AI calls record is
+# 568 MB, 10.8 s in a quiet process and 66 s of the app's start (2026-12-20), and 500 MB of it
+# is the request no kept row holds. The rows as they are kept (68 MB there, read back in 1.1 s)
+# are written beside the record, so a start reads those and then, as any later read does, only
+# the record's lines appended since.
+#
+# The side file is a copy that is never the answer on its own: one JSON row a line, each batch
+# ended by a line `SIDE_MARK` and what it was copied from: the record's device and inode, the
+# byte it was read to, the bytes before that (`_edge`), the keys left out, and how many rows the
+# file holds. Anything that does not match (the record replaced, cut or rewritten, a batch cut
+# short, a row that will not parse) and nothing is taken from it: the record is read whole, as
+# before, and the side file written again. One process writes at a time (`PathLock`).
+
+#: How a side file's closing line starts. No row can: a JSON row never starts with ``#``.
+SIDE_MARK = b"# kept "
+#: The most a closing line takes: the edge in hex, four numbers and the keys left out.
+_SIDE_TAIL = 4096
+
+
+def _side_mark(data: bytes):
+    """The closing line of *data* (a side file, or its end), read; None when its last whole
+    line is no closing line."""
+    if not data.endswith(b"\n"):
+        return None
+    last = data[data.rfind(b"\n", 0, -1) + 1:-1]
+    if not last.startswith(SIDE_MARK):
+        return None
+    try:
+        mark = json.loads(last[len(SIDE_MARK):])
+        return {"dev": int(mark["dev"]), "ino": int(mark["ino"]), "end": int(mark["end"]),
+                "edge": bytes.fromhex(mark["edge"]), "drop": tuple(mark["drop"]),
+                "rows": int(mark["rows"])}
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def _side_holds(mark, path: str, drop: tuple) -> bool:
+    """Whether *mark* says its file was copied from *path* as it is: the same file, its bytes
+    up to the mark's end still there and unchanged at that end, the same keys left out."""
+    if mark is None or mark["drop"] != drop:
+        return False
+    with open(path, "rb") as fh:
+        st = os.fstat(fh.fileno())
+        return ((st.st_dev, st.st_ino) == (mark["dev"], mark["ino"])
+                and 0 < mark["end"] <= st.st_size and _edge(fh, mark["end"]) == mark["edge"])
+
+
+def kept_seed(path: str, side: str, drop: tuple = ()) -> int:
+    """The rows of *path* a former process kept in *side* (`kept_save`), taken as this
+    process's own, so its first read parses only what was appended since. How many; 0 when
+    this process holds every row already, or the side file is absent or not the record's."""
+    drop = tuple(drop)
+    with _kept_lock:
+        k = _kept.get(path)
+        if k and k["floor"] <= _EVERY:
+            return 0
+        try:
+            with open(side, "rb") as fh:
+                data = fh.read()
+            mark = _side_mark(data)
+            if not _side_holds(mark, path, drop):
+                return 0
+            rows = [json.loads(raw) for raw in data.split(b"\n")
+                    if raw and not raw.startswith(SIDE_MARK)]
+        except FileNotFoundError:
+            return 0
+        except (OSError, ValueError) as exc:
+            log.warning("%s could not be used (%s): the record is read whole",
+                        os.path.basename(side), exc)
+            return 0
+        if len(rows) != mark["rows"]:
+            log.warning("%s holds %d rows where its closing line says %d: the record is read "
+                        "whole", os.path.basename(side), len(rows), mark["rows"])
+            return 0
+        _kept[path] = {"ident": (mark["dev"], mark["ino"], True, drop), "floor": _EVERY,
+                       "end": mark["end"], "edge": mark["edge"],
+                       "rows": [(_at(r) if isinstance(r, dict) else None, r) for r in rows]}
+        return len(rows)
+
+
+def kept_save(path: str, side: str, since, drop: tuple = (), whole: bool = False) -> int:
+    """Write this process's kept rows of *path* (every row since *since*, unparsable lines
+    passed over) to *side* for the next start: the rows past what it holds, or all of them
+    where it is not this record's, or with *whole* (nothing could be taken from it, so a row of
+    it may be the fault). How many were written."""
+    from modules.config import open_secure
+    from modules.filestore import PathLock
+
+    drop = tuple(drop)
+    with _kept_lock:
+        k = _kept.get(path)
+        if not k or k["floor"] > since or k["ident"][2:] != (True, drop):
+            return 0
+        (dev, ino), end, edge, rows = k["ident"][:2], k["end"], k["edge"], list(k["rows"])
+    with PathLock(side):
+        try:
+            with open(side, "rb") as fh:
+                size = os.fstat(fh.fileno()).st_size
+                fh.seek(max(0, size - _SIDE_TAIL))
+                mark = _side_mark(fh.read())
+        except FileNotFoundError:
+            mark = None
+        add = not whole and _side_holds(mark, path, drop)
+        if add and mark["end"] >= end:
+            return 0
+        new = rows[mark["rows"]:] if add else rows
+        closing = SIDE_MARK + json.dumps(
+            {"dev": dev, "ino": ino, "end": end, "edge": edge.hex(), "drop": list(drop),
+             "rows": len(rows)}).encode("ascii") + b"\n"
+        target = side if add else side + ".new"
+        with open_secure(target, "ab" if add else "wb") as fh:
+            for _when, row in new:
+                fh.write(json.dumps(row).encode("ascii") + b"\n")
+            fh.write(closing)
+        if not add:
+            os.replace(target, side)
+    return len(new)
+
+
 def store_rows_since(store: str, path: str, since, slack_s: float,
                      skip_unparsable: bool = False, network: str = "",
                      drop: tuple = (), copies: bool = True) -> dict:
@@ -1139,6 +1259,15 @@ def move_back(fingerprint: str, actor: str, verified: str, connector=None,
                                  "the files read differently from the table for: "
                                  + ", ".join(moved))})
     return {"ok": not moved, "steps": steps, "recorded": back["recorded"]}
+
+
+def changed() -> dict:
+    """Who last moved each store, and when, for the Record stores card (C3768)."""
+    from modules import records_db, settings_changed
+
+    return settings_changed.recorded(
+        [(store_of(s).setting, records_db.STORE_WORDS[s]) for s in records_db.STORES],
+        ("records_store_move", "records_store_back"))
 
 
 def view(cached=None) -> list:

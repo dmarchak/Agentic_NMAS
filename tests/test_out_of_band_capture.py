@@ -131,6 +131,35 @@ class TestTheCaptureKeepsHowItChanged:
                          r"connection refused$", msg, re.M), msg
 
 
+class TestASaveOfManyDevicesAsksLokiAFewAtATime:
+    """C4545: sixteen asks at once left every one of 12 devices' logs unread, so a fleet's Save
+    recorded "its log could not be read" in place of who changed each device."""
+
+    def test_no_more_than_two_asks_are_out_at_once_and_each_device_has_its_words(
+            self, tmp_path, monkeypatch):
+        import threading
+
+        from modules.nsot import out_of_band as OB
+
+        lock, out, most = threading.Lock(), [0], [0]
+        both = threading.Barrier(2, timeout=5)
+
+        def evidence(dev, since=None, *, now=None):
+            with lock:
+                out[0] += 1
+                most[0] = max(most[0], out[0])
+            both.wait()                       # passes only with a second ask out beside it
+            with lock:
+                out[0] -= 1
+            return f"asked of {dev['hostname']}"
+
+        monkeypatch.setattr(OB, "evidence", evidence)
+        devices = [{"hostname": f"edge{n}"} for n in range(1, 13)]
+        got = OB.trailers(str(tmp_path), devices, now=1_766_000_000.0)
+        assert got == [f"Out-Of-Band: edge{n}: asked of edge{n}" for n in range(1, 13)]
+        assert most[0] == OB.ASKS_AT_ONCE == 2
+
+
 class TestNoCheckReadsClean:
     def test_the_since_last_capture_row_flags_the_change_it_took_in(self, walked):
         checks = _checks()

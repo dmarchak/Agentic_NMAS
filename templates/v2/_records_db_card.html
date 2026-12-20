@@ -61,6 +61,7 @@
       <span class="muted small">Save works with the database down or the password wrong: the change is recorded in the installation's settings record, a file, as you, never in the database it configures.{% if not c.host or not c.password_set %} Test needs a host and a password.{% endif %}</span>
     </div>
   </form>
+  {% with ch = r_changed, id = 'records-db' %}{% include "v2/_settings_changed.html" %}{% endwith %}
   {%- if r.steps %}
   <div class="set-checks">
     <p class="set-label">Test: what host step 6a made, {{ stamp(r.test.at_iso) }}</p>

@@ -495,20 +495,36 @@ def kept_all(copies: bool = True) -> dict:
     return got
 
 
+def _kept_path() -> str:
+    """The kept rows as the last start wrote them, beside the record (C1980)."""
+    return os.path.join(os.path.dirname(_path()), "ai_calls.kept")
+
+
 def warm() -> None:
     """Read the record once into the kept rows (`kept_all`), so a page's first read after a
-    start is not the cold parse (10 s on the host, 2026-10-29). Started by the app's own
+    start is not the cold parse (10 s on the host, 2026-10-29): from the copy the last start
+    wrote where it is the record's still (`records_migrate.kept_seed`, C1980), then the lines
+    appended since, and the copy brought up to date. Started by the app's own
     start-up on a background task, never on import; a failure is logged and the first read
     pays it instead. The offsets index catches up here too (C3839), so the first "Show the
     prompt and the answer" after a deploy is one seek, not the one scan."""
     t = time.monotonic()
-    got = kept_all()
-    log.info("ai_calls: kept %d rows in %.1f s (%s)", len(got.get("rows") or []),
-             time.monotonic() - t, got.get("state"))
+    from modules import records_db, records_migrate
+
+    path = _path()
+    on_file = records_db.backend(STORE) != records_db.POSTGRES and os.path.exists(path)
+    seeded = records_migrate.kept_seed(path, _kept_path(), WINDOW_WITHOUT) if on_file else 0
+    got = kept_all(copies=False)
+    log.info("ai_calls: kept %d rows in %.1f s (%s), %d of them from the last start's copy",
+             len(got.get("rows") or []), time.monotonic() - t, got.get("state"), seeded)
+    if not on_file:
+        return
     try:
-        from modules import records_db
-        if records_db.backend(STORE) != records_db.POSTGRES and os.path.exists(_path()):
-            _catch_up(_path())
+        records_migrate.kept_save(path, _kept_path(), EVER, WINDOW_WITHOUT, whole=not seeded)
+    except Exception as exc:                  # noqa: BLE001 (the next start reads it whole)
+        log.warning("ai_calls: the kept rows could not be written for the next start (%s)", exc)
+    try:
+        _catch_up(path)
     except Exception as exc:                  # noqa: BLE001 (the first find catches up instead)
         log.warning("ai_calls: the offsets index could not catch up at start (%s)", exc)
 

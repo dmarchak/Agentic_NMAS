@@ -316,7 +316,8 @@ class TestDiagnostics:
         words = "3 devices drifted: r1 (2 sections), r2 (1 section), s1 (4 sections); see Needs"
         for ok in (True, False):
             monkeypatch.setattr(D, "drift", lambda ok=ok: {
-                "interval_s": 14400, "choices": [(14400, "4 hours")], "rows": [{
+                "interval_s": 14400, "choices": [(14400, "4 hours")],
+                "changed": {"last": None, "rows": [], "problem": ""}, "rows": [{
                     "name": "Default", "state": "idle", "why": "", "disabled_by": "",
                     "disabled_at": "", "last_iso": "2026-10-11T01:00:00Z", "last_words": words,
                     "last_ok": ok, "next_iso": "2026-10-11T05:00:00Z"}]})

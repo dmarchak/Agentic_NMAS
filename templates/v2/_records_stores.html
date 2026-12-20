@@ -92,5 +92,6 @@
     </tbody>
   </table>
   </div>
+  {% with ch = st_changed, id = 'records-stores' %}{% include "v2/_settings_changed.html" %}{% endwith %}
   {%- endif %}
 </section>

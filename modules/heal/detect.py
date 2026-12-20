@@ -20,7 +20,8 @@ processes, refused by name). In it:
    back from standing (C2813) that settled on THE departure its decision judged stands on that
    decision again (`incidents.restand`), never a second decision of it;
 5. each Tier 2 proposal still waiting for a person (`decisions.proposals`) has its device read
-   again once its last read is a grace period old, or a cause trigger arrived after it (C2470;
+   again once its last read is old enough (`recheck_after`: a grace period at first, longer
+   the longer it has waited, C2499), or a cause trigger arrived after it (C2470;
    board H artboard E): read back at intent, the proposal is withdrawn and its incident closed;
    read with another departure than the one it was bound to, it is withdrawn and its incident
    watching again, so the decision makes it again (`propose.withdraw`). Each withdrawal is
@@ -424,17 +425,30 @@ def _one(network, inc, out, budget, grace_s, now, by, check, clock) -> int:
     return budget
 
 
+#: The longest a waiting proposal's device goes unread (C2499). The timed read only catches a
+#: change the device logged nothing about: a logged one is read at once, and approving reads
+#: the device again and compares. An hour, four times as often as the drift check reads a
+#: device no proposal waits on (`drift_check._DEFAULT_INTERVAL`).
+RECHECK_MOST_S = 3600
+
+
+def recheck_after(waited_s: float, grace_s: float) -> float:
+    """How long after its last read a waiting proposal's device is read again: half the time
+    the proposal had waited by then, never under a grace period, nor over `RECHECK_MOST_S`
+    where the grace period is shorter. A day's wait on a lab network is about 30 reads, where
+    one every grace period was 720 (C2499)."""
+    return max(grace_s, min(RECHECK_MOST_S, waited_s / 2))
+
+
 def _recheck_due(decision: dict, inc: dict, grace_s: float, now: float) -> bool:
     """Whether a waiting proposal's device is read again now: when its last read (the
-    decision's own, or this step's newest since) is a grace period old, the interval that
-    judges a departure persisted, or a cause trigger (a configuration change, by anyone, or
-    the drift record) arrived after it."""
+    decision's own, or this step's newest since) is `recheck_after` old, or a cause trigger (a
+    configuration change, by anyone, or the drift record) arrived after it."""
     from modules.heal.incidents import CAUSE_KINDS
 
-    last = float(decision.get("epoch") or 0)
-    last = max([last] + [float(r.get("epoch") or 0) for r in inc.get("reads") or []
-                         if float(r.get("epoch") or 0) > last])
-    if now - last >= grace_s:
+    made = float(decision.get("epoch") or 0)
+    last = max([made] + [float(r.get("epoch") or 0) for r in inc.get("reads") or []])
+    if now - last >= recheck_after(last - made, grace_s):
         return True
     return any(t.get("kind") in CAUSE_KINDS and float(t.get("epoch") or 0) > last
                for t in inc.get("triggers") or [])

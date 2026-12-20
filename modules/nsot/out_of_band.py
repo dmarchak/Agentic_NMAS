@@ -121,9 +121,17 @@ def evidence(dev: dict, since: float = None, *, now: float = None) -> str:
             f"{' '.join((newest.get('text') or '').split())}")
 
 
+#: How many devices' logs `trailers` asks Loki for at once. Loki splits each ask into hour-long
+#: pieces that share its workers, so asks beyond a few only queue behind each other. Measured
+#: 2026-12-20 on the NMAS host over its 12 devices, against the integrations' 5 s bound: 16 at
+#: once, every one of the 12 unread after three tries each, in 16 s; 8, the slowest answered at
+#: its second try, 9.6 s; 4, the slowest in 4.9 s, 10.3 s; 2, the slowest in 3.6 s, 12.9 s.
+ASKS_AT_ONCE = 2
+
+
 def trailers(repo: str, departing: list, *, now: float = None) -> list:
     """``Out-Of-Band: <device>: <words>`` for each device in *departing* (inventory rows), its
-    log read since its previous golden's commit, every device's ask at once
+    log read since its previous golden's commit, `ASKS_AT_ONCE` devices at a time
     (`fanout.read_each`). Masked: `change_lines` masks each line."""
     from modules import fanout
     from modules.nsot import repo as R
@@ -139,7 +147,7 @@ def trailers(repo: str, departing: list, *, now: float = None) -> list:
         since = float(out.strip()) if rc == 0 and out.strip().isdigit() else None
         return f"{TRAILER}: {host}: {evidence(dev, since, now=now)}"
 
-    got = fanout.read_each(one, departing, name="out-of-band")
+    got = fanout.read_each(one, departing, name="out-of-band", max_workers=ASKS_AT_ONCE)
     out = []
     for dev, line in zip(departing, got):
         if isinstance(line, fanout.Failed):

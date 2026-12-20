@@ -417,6 +417,7 @@ def act_phase(steps: list, *, ended: bool, approved: bool = False, now: float = 
     symptom unreadable, a save held) is amber. Each column says the operation's short label
     for *host*."""
     from modules import run_stepper
+    from modules.heal.act import TAIL_STEPS
 
     table, labels = _declared(steps, approved)
     return run_stepper.from_record(
@@ -424,7 +425,7 @@ def act_phase(steps: list, *, ended: bool, approved: bool = False, now: float = 
         prefix=prefix,
         good=HEALED + ("gone", "none"),
         bad=("present", "rolled_back", "interrupted", "rejected", "cant_fix"),
-        conditional=("repair", "rollback", "reset"),
+        conditional=("repair", "rollback", "reset"), tail=TAIL_STEPS,
         labels=run_stepper.labels_for(labels, device=host or "the device"))
 
 
