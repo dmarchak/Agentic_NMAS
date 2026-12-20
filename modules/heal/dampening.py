@@ -59,10 +59,9 @@ from `identity.carried`), its stops the proposal's (`propose._stops`):
    and the announcement. A deploy refused or rolled back puts the intent back as the person (one
    forward commit), so intent never holds what the device was not given.
 
-**The verify read's parser is shaped, not captured** (`VERIFY_CAPTURED`, False; H22's register
-row for it): it is written against Cisco's documented ``show interfaces dampening`` table
-(tests/fixtures/heal_dampening/), and no device's answer is in the suite. It reads ``tracked``
-only where it recognises the table under the interface's own name; text it does not recognise
+**The verify read's parser** reads ``show interfaces dampening`` as IOS-XE and IOS both print it
+for a port with dampening on (captured on each, 2026-12-20, C2761). It reads ``tracked`` only
+where it recognises the table under the interface's own name; text it does not recognise
 is unreadable, never a pass.
 
 **It clears** (`attention._heal_dampening_rows`, its ``CLEARS`` entry): approved and verified,
@@ -87,9 +86,6 @@ SOURCE = "heal-dampening"
 SHAPE = "interface.dampening"
 LINE = " dampening"
 VERIFY_READ = "show interfaces dampening"
-#: Whether the verify read's parser has a real capture (H22's register row for it): it is
-#: shaped from Cisco's documented output, so a verified result says it rests on that parser.
-VERIFY_CAPTURED = False
 #: A port stable this long since its last need resolves the proposal by time (19.4).
 STABLE_HOURS = 24
 #: What a proposal follows (the module's docstring).
@@ -175,7 +171,7 @@ def one_hash(network: str, device: str, interface: str, base: str, text: str,
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
 
 
-# ── The verify read's parser (shaped, not captured: VERIFY_CAPTURED) ────────────────────────
+# ── The verify read's parser ────────────────────────────────────────────────────────────────
 
 _INVALID = re.compile(r"^% Invalid input detected", re.MULTILINE)
 _HEADER = re.compile(r"^\s*Flaps\s+Penalty\s+Supp\s+ReuseTm\s+HalfL\s+ReuseV\s+SuppV\s+MaxSTm\s+"
@@ -549,9 +545,7 @@ def units_words(decision: dict) -> list:
     return [u.get("words") for u in decision.get("units") or [] if u.get("words")] + [
         (f"intent: {decision.get('device')}'s host_vars gains `dampening: true` on {iface}, "
          f"committed as you (Source {SOURCE})"),
-        (f"verified by `{VERIFY_READ}` listing {iface}"
-         + ("" if VERIFY_CAPTURED else " (its parser shaped from Cisco's documented output, "
-            "not yet a capture)")),
+        f"verified by `{VERIFY_READ}` listing {iface}",
         (f"undone by removing `dampening` ({SHAPE}): "
          + (f"not measured on {dialect}" if why else
             f"measured on {dialect}, the rollback {' / '.join(x.strip() for x in undo)}"))]
@@ -702,8 +696,7 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
     def after_verify(host, result, ctx):
         text = src.verify_read(dev, ctx)
         got = parse(text, interface)
-        shaped = "" if VERIFY_CAPTURED else " (a shaped parser, not yet a capture)"
-        held["verify"] = f"{VERIFY_READ}: {got['state']}: {got['why']}{shaped}"
+        held["verify"] = f"{VERIFY_READ}: {got['state']}: {got['why']}"
         record = {"dampening": {"read": VERIFY_READ, "state": got["state"],
                                 "tracked": got["tracked"], "words": got["why"]}}
         if got["state"] == "parsed" and got["tracked"] is False:

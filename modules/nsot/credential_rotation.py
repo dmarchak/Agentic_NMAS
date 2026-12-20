@@ -1232,7 +1232,7 @@ def plan(list_name: str, hostname: str) -> dict:
         "new_form": masked_command(pre["username"], pre["privilege"]),
         "capture_hash": capture_hash, "fingerprint": fingerprint,
         "length": LENGTH, "charset_size": len(CHARSET),
-        "consumers": consumer_report(hostname, pre["mgmt_ip"]),
+        "consumers": consumer_report(hostname, pre["mgmt_ip"], list_name),
         "preflight": pre,
     }
 
@@ -1245,7 +1245,7 @@ def _mask_line(line: str) -> str:
 import os                                    # noqa: E402  (used below)
 
 
-def consumer_report(hostname: str, mgmt_ip: str) -> list:
+def consumer_report(hostname: str, mgmt_ip: str, list_name: str = "") -> list:
     """Who else logs in as this account. See the plan's GAP 1.
 
     A consumer DECLARED retired (`yang_push_script` in
@@ -1256,7 +1256,9 @@ def consumer_report(hostname: str, mgmt_ip: str) -> list:
     from modules.settings_schema import not_applicable
 
     rows = [
-        {"name": "Mercury", "where": "devices.csv (this device's row)",
+        {"name": "Mercury", "where": ("this device's own login on Credentials"
+                                      if _inventory_is_netbox(list_name) else
+                                      "devices.csv (this device's row)"),
          "action": "updated automatically"},
     ]
     if "yang_push_script" not in not_applicable():
@@ -1681,6 +1683,25 @@ def _csv_path_for(list_name: str) -> str:
     return os.path.join(get_list_data_dir(list_name), "devices.csv")
 
 
+def _inventory_is_netbox(list_name: str) -> bool:
+    """Whether *list_name*'s devices come from NetBox, so a login has no row to be kept in."""
+    from modules.inventory.source_config import is_netbox_sourced
+
+    return bool(list_name) and is_netbox_sourced(list_name)
+
+
+def _distinct_enable_secret(device: dict) -> str:
+    """The device's enable secret when it is set apart from its login password, else "": an
+    unreadable one is said to be none, and the connection falls back to the password."""
+    from modules.device import decrypt_field
+
+    secret = enable_secret(device or {}) or ""
+    try:
+        return "" if secret == decrypt_field((device or {}).get("password", "")) else secret
+    except Exception:                          # noqa: BLE001 (no password to compare with)
+        return secret
+
+
 def _commit(list_name, repo, hostname, device, username, privilege, password,
             new_hash, post_config, actor, *, record: str = "csv",
             source: str = "rotation") -> dict:
@@ -1709,6 +1730,12 @@ def _commit(list_name, repo, hostname, device, username, privilege, password,
     inventory — and therefore happens later, reading the credential back out
     of the override rather than being handed it down a call chain. No step
     passes a credential to another step, so none can pass an empty one.
+
+    **A network whose inventory is NetBox's has no row either** (C1876): Mercury never
+    writes that list, so the CSV write was refused after the device had already taken the
+    password, and the staged file was left its only copy. Its devices' logins are resolved
+    at the same override, so it is recorded there, for a rotation, a scheduled one and
+    Recover alike.
     """
     import os
 
@@ -1734,14 +1761,19 @@ def _commit(list_name, repo, hostname, device, username, privilege, password,
         # and this commit would write the new credential into a different
         # network's inventory — the same defect the pipeline had at three
         # points after its push.
-        if record == "override":
+        netbox = _inventory_is_netbox(list_name)
+        if record == "override" or netbox:
             from modules import credentials as _creds
 
             mgmt_ip = (device or {}).get("ip", "")
             # One stored copy of a credential (B14): no enable secret is
-            # configured, and the connection falls back to the password.
-            _creds.set_device_override(mgmt_ip, username, password, "")
-            out["devices_csv"] = "not written — pending device"
+            # configured, and the connection falls back to the password. A
+            # NetBox device's own enable secret, set apart from its login, is
+            # carried: the override replaces the profile it came from.
+            _creds.set_device_override(mgmt_ip, username, password,
+                                       _distinct_enable_secret(device) if netbox else "")
+            out["devices_csv"] = ("not written — the inventory is NetBox's" if netbox
+                                  else "not written — pending device")
             out["device_override"] = mgmt_ip
         else:
             csv_path = _csv_path_for(list_name)

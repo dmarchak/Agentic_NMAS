@@ -52,6 +52,10 @@ _IP_MTU = re.compile(r"^\s*MTU is (?P<mtu>\d+) bytes", re.MULTILINE)
 _ACL_OUT = re.compile(r"^\s*Outgoing access list is (?P<acl>.+?)\s*$", re.MULTILINE)
 _ACL_IN = re.compile(r"^\s*Inbound\s+access list is (?P<acl>.+?)\s*$", re.MULTILINE)
 _NOT_SET = "not set"
+#: `show ipv6 interface <if>` names a bound access list without the "is", and prints no line at
+#: all where none is bound (captured on both platforms, C2544).
+_ACL6_OUT = re.compile(r"^\s*Outgoing access list (?P<acl>\S+)\s*$", re.MULTILINE)
+_ACL6_IN = re.compile(r"^\s*Inbound\s+access list (?P<acl>\S+)\s*$", re.MULTILINE)
 _OSPF_NBR = re.compile(r"^\s*Neighbor (?P<rid>\S+), interface address (?P<address>[^,\s]+)",
                        re.MULTILINE)
 _OSPF_VIA = re.compile(r"via interface (?P<interface>\S+)")
@@ -260,7 +264,7 @@ _GLOBAL6 = re.compile(r"^\s+(?P<address>[0-9A-Fa-f:]+), subnet is (?P<subnet>\S+
 
 def ipv6_interface(text: str, interface: str = "") -> dict:
     """`show ipv6 interface <if>`: its state, link-local address, each global address with its
-    prefix, and the IPv6 MTU. Its access-list bindings are not read (no capture binds one)."""
+    prefix, the IPv6 MTU, and the access lists bound in and out (``""`` for none)."""
     block = _block_for(text, interface)
     head = _HEAD.search(block or "")
     if not head:
@@ -274,8 +278,10 @@ def ipv6_interface(text: str, interface: str = "") -> dict:
                                                          f"{net.prefixlen}")))
         except ValueError:
             continue
+    acl = {key: (g.group("acl") if (g := rx.search(block)) else "")
+           for key, rx in (("acl_in", _ACL6_IN), ("acl_out", _ACL6_OUT))}
     return _out(PARSED, dict(_state(head), link_local=_canon(ll.group("ll")) if ll else "",
-                             addresses=addresses, ip_mtu=_int(m, "mtu")))
+                             addresses=addresses, ip_mtu=_int(m, "mtu"), **acl))
 
 
 #: `show ip ospf interface <if>` and `show ipv6 ospf interface <if>` (captured on an IOS-XE
@@ -684,7 +690,8 @@ PARSERS = {"interfaces": interfaces, "ip_interface": ip_interface, "cdp": cdp, "
            "ospf_interface": ospf_interface, "ospfv3_interface": ospf_interface,
            "bgp_summary": peers_from_summary, "arp": arp, "ipv6_interface": ipv6_interface,
            "reach_ping": ping, "link_ping": ping, "df_ping": ping, "bgp_ping": ping,
-           "bgp_neighbor": bgp_neighbor, "route": route, "traceroute": traceroute, "acl_counters": access_list,
+           "bgp_neighbor": bgp_neighbor, "route": route, "traceroute": traceroute,
+           "acl_counters": access_list, "acl_counters6": access_list,
            "nd": nd, "mac": mac_table, "stp": stp, "telemetry_brief": telemetry_brief,
            "telemetry_receiver": telemetry_receiver,
            "telemetry_connection": telemetry_connection}

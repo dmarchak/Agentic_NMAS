@@ -226,3 +226,76 @@ def test_a_pack_whose_section_holds_no_detection_is_refused_and_nothing_is_sent(
     got = CL.classify_pack("Default", c["detection"], gone, actor=actor,
                            trigger=triggers.evaluation(actor), send=world.send, intact=False)
     assert got["error"] == "no_pack" and world.sent == [], got
+
+
+# ── the replay itself (`nmas-sdn-cases --policies`) ──────────────────────────────────────────
+
+def _replay(monkeypatch, tmp_path, action_for, runs=2, **kw):
+    """`--policies` on the recorded cases, the provider's batches faked: *action_for(case)* is
+    the action each answer names. ``(exit, report, the fake)``."""
+    from modules.ai import gateway
+    from tests.test_ai_batch import FakeBatches, _message
+    from tests.test_sdn_classify_cases import allowed_answer, load
+
+    by_n = {c["n"]: c for c in load("recorded")["cases"]}
+
+    def answer(cid, params):
+        case = by_n[int(cid.split("-")[0][1:])]
+        said = dict(allowed_answer(case), action_id=action_for(case))
+        return {"type": "succeeded", "message": _message(json.dumps(said))}
+    fake = FakeBatches(answer=answer, states=("ended",))
+    monkeypatch.setattr(gateway, "_Batches", lambda: fake)
+    monkeypatch.setattr(gateway, "BATCH_POLL_S", 0.0)          # the fake has ended at once
+    out = tmp_path / "policies.json"
+    status = _script().record_policies(ROOT, "Default", "evaluation:policies", str(out),
+                                       os.path.join(DIR, "recorded.json"), runs, **kw)
+    return status, json.loads(out.read_text()), fake
+
+
+def test_a_prompt_that_follows_the_policy_it_is_sent_passes_every_replay(
+        world, monkeypatch, tmp_path):  # noqa: F811
+    from tests.test_sdn_classify_cases import load
+
+    status, rec, fake = _replay(monkeypatch, tmp_path, lambda case: "none")
+    assert status == 0 and rec["outside"] == 0 and rec["finished"] is True, rec
+    assert [r["policy"] for r in rec["policies"]] == list(PERMS)
+    assert [r["asked"] for r in rec["policies"]] == [len(sent) for sent in fake.created]
+    rule_of = {c["n"]: c["detection"]["rule"] for c in load("recorded")["cases"]}
+    for perm, sent in zip(PERMS.values(), fake.created, strict=True):     # each asked under its own
+        for r in sent:
+            rule = rule_of[int(r["custom_id"].split("-")[0][1:])]
+            assert [e["action_id"] for e in catalogue_entries(r["params"])] == \
+                perm["policy"][rule] + ["none"], (perm["name"], rule)
+
+
+def test_a_prompt_that_always_drops_a_scan_fails_where_a_drop_is_not_allowed(
+        world, monkeypatch, tmp_path, capsys):  # noqa: F811
+    """C1988's defect, planted: it fails under the policies that do not allow the drop and no
+    other, though Mercury's check refused every one of those answers."""
+    status, rec, _fake = _replay(
+        monkeypatch, tmp_path,
+        lambda case: "drop_source" if case["detection"]["rule"] == "scan" else "none")
+    assert status == 6
+    outside = {r["policy"]: len(r["outside"]) for r in rec["policies"]}
+    assert {p for p, n in outside.items() if n} == {
+        p for p, perm in PERMS.items() if "drop_source" not in perm["policy"]["scan"]}, outside
+    assert "action drop_source is outside the policy it was asked under for scan" in \
+        capsys.readouterr().out
+    assert rec["outside"] == sum(outside.values())
+
+
+def test_the_stop_is_for_the_whole_replay_and_one_that_stops_says_so(
+        world, monkeypatch, tmp_path):  # noqa: F811
+    left = []
+    real = CL.classify_packs_batch
+
+    def one(*a, stop_usd=None, **k):
+        left.append(stop_usd)
+        if len(left) == 3:
+            return {"ok": False, "error": "over_stop", "detail": "planted", "batch_id": "",
+                    "cost_usd": 0.0, "worst_usd": 9.0, "results": {}}
+        return dict(real(*a, stop_usd=stop_usd, **k), cost_usd=0.25)
+    monkeypatch.setattr(CL, "classify_packs_batch", one)
+    status, rec, _fake = _replay(monkeypatch, tmp_path, lambda case: "none", stop_usd=2.0)
+    assert status == 3 and left == [2.0, 1.75, 1.5]
+    assert rec["finished"] is False and len(rec["policies"]) == 2 and rec["spent_usd"] == 0.5

@@ -256,12 +256,11 @@ def inventory_index(list_name: str) -> dict:
 def sync_platforms(repo: str, list_name: str) -> dict:
     """Refresh every manifest entry's platform from the inventory.
 
-    Called whenever the inventory changes — a NetBox refresh, a devices.csv
-    rewrite — not only at migration time. A platform can be corrected after the
-    fact, and Phase 4 onboarding reads it from the manifest, so a stale value
-    here is a wrong answer given confidently.
+    Called when the inventory changes (`follow_inventory`), not only at migration time. A
+    platform can be corrected after the fact, and Phase 4 onboarding reads it from the
+    manifest, so a stale value here is a wrong answer given confidently.
 
-    Manifest-only: no repo lock, no commit. The next ``save_golden`` carries it.
+    Writes the manifest and commits nothing: `follow_inventory`, the one caller, does.
     """
     if not os.path.isdir(repo):
         return {"ok": True, "updated": [], "unchanged": 0}
@@ -297,20 +296,28 @@ def sync_platforms(repo: str, list_name: str) -> dict:
 
 
 def record_pending_rename(repo: str, identity: str, new_name: str) -> dict:
-    """Note that a device has been renamed, without touching git.
+    """Note that a device has been renamed, in the manifest; the golden's own ``git mv`` waits
+    for the next save (`repo.apply_pending_renames`).
 
-    Called from the inventory refresh, which runs on a background thread and
-    must never take the repo lock or create a commit.
-    """
+    A name put back before that save withdraws the rename, and a rename already noted is left
+    as it is: the refresh asks again every few minutes, and each write would be a change to
+    commit. Commits nothing: `follow_inventory`, the refresh's caller, does."""
     with _lock_for(repo):
         data = load_for_write(repo)
         entry = data["devices"].get(identity)
         if entry is None:
             return {"ok": False, "error": f"unknown device identity '{identity}'"}
         old_name = entry.get("name", "")
+        noted = entry.get("pending_rename")
         if old_name == new_name:
+            if not noted:
+                return {"ok": True, "changed": False}
             entry["pending_rename"] = None
             save(repo, data)
+            log.info("manifest: %s keeps its name (identity %s): the rename to %s is withdrawn",
+                     old_name, identity, noted.get("to"))
+            return {"ok": True, "changed": True, "from": noted.get("to"), "to": new_name}
+        if noted and (noted.get("from"), noted.get("to")) == (old_name, new_name):
             return {"ok": True, "changed": False}
         entry["pending_rename"] = {"from": old_name, "to": new_name,
                                    "noticed_at": time.time()}
@@ -318,6 +325,58 @@ def record_pending_rename(repo: str, identity: str, new_name: str) -> dict:
     log.info("manifest: pending rename %s → %s (identity %s) — git mv deferred",
              old_name, new_name, identity)
     return {"ok": True, "changed": True, "from": old_name, "to": new_name}
+
+
+def follow_inventory(list_name: str, devices=None) -> dict:
+    """Carry what *list_name*'s inventory now says into its manifest, and commit it: each
+    device's platform, and, given a NetBox network's *devices*, each changed name as a pending
+    rename. ``{"ok", "changed": [words], "commit", "error"}``.
+
+    The one path for both inventories: a NetBox refresh (`inventory.refresh_list`) and a row
+    leaving a local list (`device.delete_device`). Committed as Mercury, because the change
+    follows an inventory a person edited elsewhere; left uncommitted, it refused every operation
+    that needs a clean repository, such as Retire, until a golden was next saved (C1468). A
+    manifest already holding another run's uncommitted change (a Verify in progress) is written
+    and not committed: that run's own commit carries both."""
+    from modules.config import get_list_data_dir
+
+    repo = os.path.join(get_list_data_dir(list_name), "config_repo")
+    out = {"ok": True, "changed": [], "commit": "", "error": ""}
+    if not os.path.isdir(repo):
+        return out                                    # nothing committed yet
+    with _lock_for(repo):
+        before = load(repo)["devices"]
+        for dev in devices or []:
+            name = dev.get("hostname", "")
+            identity, entry = find_by_netbox_id(repo, dev.get("_netbox_id"), before)
+            if not (name and entry) or (entry.get("name") == name
+                                        and not entry.get("pending_rename")):
+                continue
+            got = record_pending_rename(repo, identity, name)
+            if got.get("changed"):
+                out["changed"].append(f"{got['from']} renamed to {name}")
+        out["changed"] += [f"{u['name']} is {u['to']}"
+                           for u in sync_platforms(repo, list_name)["updated"]]
+        if not out["changed"]:
+            return out
+        from modules.nsot.leased_address import committed_manifest
+        from modules.nsot.repo import save_manifest
+
+        was, unread = committed_manifest(repo)
+        if unread or (was.get("devices") or {}) != before:
+            log.info("manifest: '%s' follows its inventory (%s), left for the commit of the "
+                     "run already changing it", list_name, "; ".join(out["changed"]))
+            return out
+        more = len(out["changed"]) - 1
+        kept = save_manifest(
+            list_name, f"inventory: {out['changed'][0]}" + (f" and {more} more" if more else ""),
+            actor="Mercury", source="inventory")
+    out.update(commit=kept.get("commit", ""), ok=bool(kept.get("ok")),
+               error=kept.get("error", ""))
+    if not kept.get("ok"):
+        log.error("manifest: what '%s' took from its inventory was NOT committed: %s",
+                  list_name, kept.get("error"))
+    return out
 
 
 def pending_renames(repo: str) -> list:
@@ -350,6 +409,26 @@ def clear_pending_rename(repo: str, identity: str, new_name: str,
 
 def find_by_identity(repo: str, identity: str):
     return load(repo)["devices"].get(identity)
+
+
+def find_by_netbox_id(repo: str, netbox_id, devices: dict = None):
+    """``(identity, entry)`` of the device NetBox knows as *netbox_id*, else ``(None, None)``.
+
+    Keyed ``nb:<id>``, or recording the id under another key: a device onboarded before its
+    network moved to NetBox keeps its ``uid:``, so looking up the key alone never found it and
+    its rename was never noted (C1878). Two entries recording one id answer none: which of them
+    is the device is not this lookup's to guess. *devices* is the manifest's, already read."""
+    if netbox_id in (None, ""):
+        return None, None
+    devices = load(repo)["devices"] if devices is None else devices
+    key = identity_for(netbox_id)
+    if key in devices:
+        return key, devices[key]
+    found = [(i, e) for i, e in devices.items() if str(e.get("netbox_id") or "") == str(netbox_id)]
+    if len(found) > 1:
+        log.warning("manifest: %d entries record NetBox device %s (%s): none is taken for it",
+                    len(found), netbox_id, ", ".join(i for i, _e in found))
+    return found[0] if len(found) == 1 else (None, None)
 
 
 def find_by_ip(repo: str, mgmt_ip: str):

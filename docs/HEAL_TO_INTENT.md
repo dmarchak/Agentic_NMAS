@@ -1337,25 +1337,26 @@ that passed ("ruled out").
   that needed it is marked **evidence incomplete**, never guessed.
 - **At most 3 automatic diagnoses at once per network** (N24). The rest say "not diagnosed: 3
   diagnoses already running on Default", with Diagnose… offered on their rows.
-- **At most 70 device commands per diagnosis** (`diagnose.MAX_COMMANDS`, N24), about 2.5 times
+- **At most 70 device commands per diagnosis** (`diagnose.MAX_COMMANDS`, N24), more than twice
   the longest runbook's own count. The counts, from 19.3's table:
-  - **"adjacency down"** on a dual-stack OSPF and BGP link is 14 commands per end:
+  - **"adjacency down"** on a dual-stack OSPF and BGP link is 15 commands per end:
     - `show interfaces` twice;
     - `show ip interface`, `show ip ospf interface`, `show ip ospf neighbor detail`;
+    - `show ipv6 interface` (since 2026-12-20, C2544: an IPv6 access list beside IPv4);
     - `show ipv6 ospf interface`, `show ospfv3 neighbor detail`;
     - CDP, LLDP;
     - the link ping and the df-bit ping;
     - `show ip bgp summary`, `show ip bgp neighbors`, the update-source ping.
 
-    So it is **28 commands for both ends: the longest of the two runbooks' fixed counts,**
-    and 2.5 × 28 = 70.
+    So it is **30 commands for both ends: the longest of the two runbooks' fixed counts.** The
+    cap was set at 2.5 × 28 = 70, when it was 14 an end, and stays there.
   - **"A can't reach B"** is 3 commands (ping, traceroute and the return route), plus about 7 a
     routed hop (`show ip cef`, `show ip route`, `show interfaces` twice, ARP or ND, `show ip
     interface`, an ACL's counters). It usually stops at the first divergence, and at 70 it
     covers 9 hops. A longer path stops at the cap and says so: "stopped at the 70-command cap
     after hop 9; hops after it not read". It never stops silently.
 - **Bounded:**
-  - at most 14 reads per device per run (the adjacency runbook's own count);
+  - at most 15 reads per device per run (the adjacency runbook's own count);
   - both ends read concurrently (`fanout.read_each`);
   - each ping or traceroute inside `readonly_commands.BOUND_SECONDS`;
   - the whole run's bound is about 2.5 times its measured time, measured in H18 (an estimate
@@ -1643,9 +1644,9 @@ command-policy Tier 3, and `clear ip bgp *` is Never.
   session, a read not listing the port rolled back by the pipeline's rollback and the intent
   put back); its `CLEARS` entry (`heal`/`dampening`); its Approve refused by name on a platform
   whose record holds no `exact` row for `interface.dampening` (measured above).
-  `dampening_proposal` left `actions.NOT_BUILT`. The verify read's parser is shaped from
-  Cisco's documented output for a port with dampening; the answer with none is captured (both
-  platforms print nothing, C2761). The first part also built intent's `archive.path` (13f),
+  `dampening_proposal` left `actions.NOT_BUILT`. The verify read's parser reads
+  the table both platforms print for a port with dampening, and their empty answer for none
+  (captured 2026-12-20, C2761). The first part also built intent's `archive.path` (13f),
   parsed only
   from `archive` with exactly `path <url>`; an intent committed before it keeps its archive as
   an unmodelled block, which renders as before, and a document holding both is refused

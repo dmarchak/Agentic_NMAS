@@ -66,3 +66,15 @@ lost. The two platforms answered alike:
   they were sent; a lease of one day, the default, is not printed.
 - **A new `router bgp`** (C1230, s1 only: IOS-XE's print is in the fleet's captures): the header
   alone; no `bgp log-neighbor-changes`, which IOS-XE writes by itself.
+
+## observe_2026-12-20T0614Z (`scripts/nmas-removal-probe --observe`)
+
+Run by the agent on the NMAS host against r2 (C8000V, IOS-XE 17) and s1 (vIOS L2, IOS 15.2),
+each put back exactly as it was; the `observed` part of the probe's result, on a scratch
+loopback. The two platforms printed alike:
+
+- **An IPv6 access list bound to an interface** (C2544): `show ipv6 interface` prints
+  `Inbound access list <name>` and `Outgoing access list <name>`, without the "is" of `show ip
+  interface`, and no such line where none is bound.
+- **A port with `dampening` on** (C2761): `show interfaces dampening` prints the interface's
+  name, the heading and one row of figures, the defaults 5 s, 1000, 2000 and 20 s.

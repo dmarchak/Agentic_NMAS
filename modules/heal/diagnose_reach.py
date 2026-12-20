@@ -52,10 +52,9 @@ egress interface's neighbours are read and the next hop looked up in them (`_nex
 
 **Not yet built (C2414):** a switch BETWEEN two routed hops (a separate managed switch on the
 segment): its MAC table and spanning tree are read only where the hop's own egress is an SVI;
-IPv6 access-list bindings (no capture binds one); an access list's match counters (no capture
-printed one).
+an access list's match counters (no capture printed one).
 
-**Its bounds:** `diagnose.MAX_COMMANDS` (70) per diagnosis and `diagnose.MAX_PER_DEVICE` (14)
+**Its bounds:** `diagnose.MAX_COMMANDS` (70) per diagnosis and `diagnose.MAX_PER_DEVICE` (15)
 per device, counted before each read; `PER_HOP` reads a hop and `FIXED` besides, so the cap
 covers `HOPS_AT_CAP` hops (19.3: 9). A run reaching the cap stops and says after which hop.
 """
@@ -87,10 +86,11 @@ HOPS_AT_CAP = (D.MAX_COMMANDS - FIXED) // PER_HOP
 _DIVERGES = ("dropped", "loop")
 #: Each family's reads, by role (`diagnose.TEMPLATES` holds the commands).
 KINDS = {4: {"ping": "reach_ping", "ping_src": "reach_ping_src", "cef": "cef", "route": "route",
-             "traceroute": "traceroute", "ip": "ip_interface", "nh": "arp"},
+             "traceroute": "traceroute", "ip": "ip_interface", "nh": "arp",
+             "acl": "acl_counters"},
          6: {"ping": "reach_ping6", "ping_src": "reach_ping6_src", "cef": "cef6",
              "route": "route6", "traceroute": "traceroute6", "ip": "ipv6_interface",
-             "nh": "nd"}}
+             "nh": "nd", "acl": "acl_counters6"}}
 #: The spanning-tree state a port forwards in (captured on an IOS switch: `FWD`).
 FORWARDING = "FWD"
 
@@ -280,8 +280,8 @@ def plan(network: str, target: dict, lines: dict) -> dict:
             "owner_interface": owner_if, "src": src, "src_address": src_address, "ends": [],
             "reads": {a: [ping]},
             "per_hop": [D.read_words(k[x], a, dest) for x in ("cef", "route")]
-            + [D.READ_WORDS["interfaces"], D.READ_WORDS[k["ip"]], D.READ_WORDS[k["nh"]]]
-            + ([D.READ_WORDS["acl_counters"]] if family == 4 else []),
+            + [D.READ_WORDS["interfaces"], D.READ_WORDS[k["ip"]], D.READ_WORDS[k["nh"]],
+               D.READ_WORDS[k["acl"]]],
             "count": 1, "cap": D.MAX_COMMANDS, "hops_at_cap": HOPS_AT_CAP, "worst_s": worst,
             "outside": outside, "_intent": lines}
 
@@ -575,11 +575,11 @@ def _check_hop(reader: _Reader, n: int, hop: dict, dest: str, held: dict, sleep,
     sleep(D.DELTA_SECONDS)
     second = {h.device: [{"kind": "interfaces", "command": D.render("interfaces", dd, **eg)}]}
     for where, host in (("egress", h.device), ("ingress", to if ingress else "")):
-        bound = h.fact(where, "ip_interface") or {}
+        bound = h.fact(where, k["ip"]) or {}
         for name in sorted({bound.get("acl_in") or "", bound.get("acl_out") or ""} - {""}):
             try:
-                second.setdefault(host, []).append({"kind": "acl_counters", "command": D.render(
-                    "acl_counters", dialects[host], acl=name)})
+                second.setdefault(host, []).append({"kind": k["acl"], "command": D.render(
+                    k["acl"], dialects[host], acl=name)})
             except D.Refused as exc:
                 out["steps"].append({"step": "read again", "device": host, "result": "failed",
                                      "words": f"{label}: {exc}"})
@@ -684,10 +684,6 @@ def run_plan(p: dict, out: dict, actor: str, *, session=None, logs=None, sleep=N
                              "words": (f"{len(ctx.logs[host]['lines'])} configuration line(s) "
                                        "logged in the last hour" if read else
                                        f"the log was not read: {ctx.logs[host]['why']}")})
-    if p["family"] == 6:
-        out["not_checked"].append({"check": "the IPv6 access lists bound on the path",
-                                   "why": "no capture of `show ipv6 interface` binds one, so "
-                                          "its bindings are not read"})
     D._judge(ctx, out, PATH_RULES)
 
 
@@ -930,23 +926,22 @@ def _hop_row(h: Hop, claim: str, stopped: str = "") -> dict:
                                                   else "") if port else
                      f"MAC not found in VLAN {h.vlan}" if h.fact("egress", "mac", 2) else
                      "its switch port not read")
-    if h.family == 4:
-        for where in ("egress", "ingress"):
-            if where == "ingress" and not h.ingress:
-                continue
-            b = h.fact(where, "ip_interface")
-            name = h.name(where)
-            if b is None:
-                parts.append(f"{name}'s access lists not read")
-                continue
-            acls = [f"{d} {b[k]}" for d, k in (("in", "acl_in"), ("out", "acl_out")) if b.get(k)]
-            parts.append(f"{name}: " + (", ".join(f"access list {a}" for a in acls) if acls
-                                        else "no access list bound"))
-    elif h.ingress:
-        b = h.fact("ingress", "ipv6_interface")
+    if h.family == 6 and h.ingress:
+        b = h.fact("ingress", h.ipk)
         parts.append(f"{h.name('ingress')} " + (f"{b['state'].replace('_', ' ')}, line "
                                                 f"protocol {b['protocol']}" if b else
                                                 "not read"))
+    for where in ("egress", "ingress"):
+        if where == "ingress" and not h.ingress:
+            continue
+        b = h.fact(where, h.ipk)
+        name = h.name(where)
+        if b is None:
+            parts.append(f"{name}'s access lists not read")
+            continue
+        acls = [f"{d} {b[k]}" for d, k in (("in", "acl_in"), ("out", "acl_out")) if b.get(k)]
+        parts.append(f"{name}: " + (", ".join(f"access list {a}" for a in acls) if acls
+                                    else "no access list bound"))
     if stopped:
         return {"n": h.n, "device": h.device, "read": "; ".join(parts),
                 "against": f"not finished: {stopped}", "verdict": "unread"}
@@ -1362,33 +1357,24 @@ def _r_switch_port(rule, ctx):
 
 def _r_hop_acl(rule, ctx):
     hits, seen = [], 0
-    four = [h for h in ctx.hops if h.family == 4]
-    for h in four:
+    for h in ctx.hops:
         for where in ("egress", "ingress"):
             if where == "ingress" and not h.ingress:
                 continue
-            f = h.fact(where, "ip_interface")
+            f = h.fact(where, h.ipk)
             if f is None:
                 continue
             seen += 1
-            from modules.heal.diagnose import _acls
-            intent = _acls(_intent_of(ctx, h.host(where), h.iface(where)))
-            for way, key in (("in", "acl_in"), ("out", "acl_out")):
-                if (f.get(key) or "") == (intent.get(way) or ""):
-                    continue
+            intent = D._acls(_intent_of(ctx, h.host(where), h.iface(where)), h.family)
+            for claim, line, want in D.unlike_intent(f, intent, h.family):
                 hits.append(D.finding(
-                    rule, f"{h.name(where)}, on the path {_toward(h)}, has access "
-                          f"list {f.get(key) or 'none'} bound {way}; intent binds "
-                          f"{intent.get(way) or 'none'}",
-                    [D.ev(h.ref_of(where, "ip_interface"),
-                          f"{'Inbound' if way == 'in' else 'Outgoing'} access list is "
-                          f"{f.get(key) or 'not set'}",
-                          f"ip access-group {intent.get(way) or '(none)'} {way}")],
+                    rule, f"{h.name(where)}, on the path {_toward(h)}, has {claim}",
+                    [D.ev(h.ref_of(where, h.ipk), line, want)],
                     rule_out="the bindings reading as intent holds them",
                     todo=("A person's decision: an access list added outside intent is "
                           "proposed, never fixed by itself (Tier 2): remove it (back "
                           "to intent) or keep it by adding it to intent")))
-    expected = sum(1 + (1 if h.ingress else 0) for h in four)
+    expected = sum(1 + (1 if h.ingress else 0) for h in ctx.hops)
     return hits, ("no hop binds an access list intent does not hold"
                   if seen and seen == expected and not hits else "")
 

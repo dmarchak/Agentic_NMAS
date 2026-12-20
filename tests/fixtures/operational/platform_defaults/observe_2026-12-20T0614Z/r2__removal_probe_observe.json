@@ -1,0 +1,92 @@
+{
+ "observed": {
+  "show.dampening": {
+   "restore": {
+    "extras_sent": [],
+    "readded": [],
+    "teardown": [
+     "no interface Loopback199"
+    ],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "interface Loopback199",
+      "interface Loopback199 >  dampening",
+      "interface Loopback199 >  no ip address"
+     ],
+     "error": "",
+     "gone": [],
+     "read": {
+      "command": "show interfaces dampening",
+      "output": "Loopback199 \n  Flaps Penalty    Supp ReuseTm   HalfL  ReuseV   SuppV  MaxSTm    MaxP Restart\n      0       0   FALSE       0       5    1000    2000      20   16000       0"
+     },
+     "sent": [
+      "interface Loopback199",
+      " dampening"
+     ]
+    }
+   ]
+  },
+  "show.ipv6-access-list": {
+   "restore": {
+    "extras_sent": [],
+    "readded": [],
+    "teardown": [
+     "no interface Loopback199",
+     "no ipv6 access-list NMASPROBE6"
+    ],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "ipv6 access-list NMASPROBE6",
+      "ipv6 access-list NMASPROBE6 >  sequence 10 permit ipv6 any any"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "ipv6 access-list NMASPROBE6",
+      " permit ipv6 any any"
+     ]
+    },
+    {
+     "appeared": [
+      "interface Loopback199",
+      "interface Loopback199 >  no ip address",
+      "interface Loopback199 >  ipv6 enable"
+     ],
+     "error": "",
+     "gone": [],
+     "read": {
+      "command": "show ipv6 interface Loopback199",
+      "output": "Loopback199 is up, line protocol is down\n  IPv6 is tentative, link-local address is FE80::21E:E5FF:FE5D:3F00 [TEN]\n  No Virtual link-local address(es):\n  No global unicast address is configured\n  Joined group address(es):\n    FF02::1\n    FF02::2\n  MTU is 1514 bytes\n  ICMP error messages limited to one every 100 milliseconds\n  ICMP redirects are enabled\n  ICMP unreachables are sent\n  ND DAD is not supported\n  ND reachable time is 30000 milliseconds (using 30000)\n  ND advertised reachable time is 0 (unspecified)\n  ND advertised retransmit interval is 0 (unspecified)\n  ND router advertisements live for 1800 seconds\n  ND advertised default router preference is Medium\n  ND RAs are suppressed (periodic)\n  Hosts use stateless autoconfig for addresses."
+     },
+     "sent": [
+      "interface Loopback199",
+      " ipv6 enable"
+     ]
+    },
+    {
+     "appeared": [
+      "interface Loopback199 >  ipv6 traffic-filter NMASPROBE6 in",
+      "interface Loopback199 >  ipv6 traffic-filter NMASPROBE6 out"
+     ],
+     "error": "",
+     "gone": [],
+     "read": {
+      "command": "show ipv6 interface Loopback199",
+      "output": "Loopback199 is up, line protocol is up\n  IPv6 is enabled, link-local address is FE80::21E:E5FF:FE5D:3F00 \n  No Virtual link-local address(es):\n  No global unicast address is configured\n  Joined group address(es):\n    FF02::1\n    FF02::2\n    FF02::1:FF5D:3F00\n  MTU is 1514 bytes\n  ICMP error messages limited to one every 100 milliseconds\n  ICMP redirects are enabled\n  ICMP unreachables are sent\n  Input features: Access List\n  Output features: Access List\n  Inbound access list NMASPROBE6\n  Outgoing access list NMASPROBE6\n  ND DAD is not supported\n  ND reachable time is 30000 milliseconds (using 30000)\n  ND advertised reachable time is 0 (unspecified)\n  ND advertised retransmit interval is 0 (unspecified)\n  ND router advertisements live for 1800 seconds\n  ND advertised default router preference is Medium\n  ND RAs are suppressed (periodic)\n  Hosts use stateless autoconfig for addresses."
+     },
+     "sent": [
+      "interface Loopback199",
+      " ipv6 traffic-filter NMASPROBE6 in",
+      " ipv6 traffic-filter NMASPROBE6 out"
+     ]
+    }
+   ]
+  }
+ }
+}

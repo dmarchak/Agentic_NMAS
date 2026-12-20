@@ -649,6 +649,7 @@ def test_the_batch_recorder_reports_as_the_recorder_does(world, monkeypatch, tmp
             cid.endswith("-r1") else a
     fake = _fake_batches(answer)
     monkeypatch.setattr(gateway, "_Batches", lambda: fake)
+    monkeypatch.setattr(gateway, "BATCH_POLL_S", 0.0)          # the fake has ended at once
     out = tmp_path / "batch.json"
     status = mod.record_batch(ROOT, "Default", "evaluation:batch-run", str(out),
                               os.path.join(DIR, "recorded.json"), 2)
@@ -687,6 +688,7 @@ def test_a_batched_recording_keeps_its_misses_with_the_batch_s_id(world, monkeyp
             cid.endswith("-r1") else a
     fake = _fake_batches(answer)
     monkeypatch.setattr(gateway, "_Batches", lambda: fake)
+    monkeypatch.setattr(gateway, "BATCH_POLL_S", 0.0)          # the fake has ended at once
     out = tmp_path / "batch.json"
     assert mod.record_batch(ROOT, "Default", "evaluation:batch-keep", str(out),
                             os.path.join(DIR, "recorded.json"), 2) == 0

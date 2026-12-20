@@ -24,10 +24,10 @@ runbook can produce, on each platform, and holds each to the reads engine's rule
 read rule with `SAFE_MODIFIERS` (19.5's pipe rule, as a test, not a second path).
 
 **Its bounds** (N24):
-- at most `MAX_PER_DEVICE` (14) reads per device, the adjacency runbook's own count on a
+- at most `MAX_PER_DEVICE` (15) reads per device, the adjacency runbook's own count on a
   dual-stack OSPF and BGP link;
-- at most `MAX_COMMANDS` (70) device commands per diagnosis, about 2.5 times the longest
-  runbook's fixed count (28, both ends); a run reaching it stops and says where;
+- at most `MAX_COMMANDS` (70) device commands per diagnosis, more than twice the longest
+  runbook's fixed count (30, both ends); a run reaching it stops and says where;
 - **one diagnosis at a time per device** (`DiagnosisLock`): across processes, an exclusive
   `flock` the kernel releases with its holder, refused by name and never queued ("not
   diagnosed: edge1 is in diagnosis dg-..."), beside the reads engine's per-read hold;
@@ -75,10 +75,10 @@ RUNBOOKS = {"adjacency_down": "adjacency down with both ends at intent",
 BUILT = ("adjacency_down", "cant_reach", "stream_lost")
 #: The reads engine's caller kind for a diagnosis (`reads.EXTRAS`: none).
 KIND = "diagnosis"
-#: Device commands per diagnosis (N24): about 2.5 x the longest runbook's 28.
+#: Device commands per diagnosis (N24): set at 2.5 x the longest runbook's 28, now 30 (C2544).
 MAX_COMMANDS = 70
 #: Reads per device per diagnosis: the adjacency runbook's own count, dual-stack OSPF and BGP.
-MAX_PER_DEVICE = 14
+MAX_PER_DEVICE = 15
 #: Between the two reads of an interface's error counters. To be measured (H18); 10 s is
 #: 19.3's figure.
 DELTA_SECONDS = 10.0
@@ -275,6 +275,7 @@ TEMPLATES = {
     "route": {"*": "show ip route {dest}"},
     "arp": {"*": "show ip arp {nh}"},
     "acl_counters": {"*": "show ip access-lists {acl}"},
+    "acl_counters6": {"*": "show ipv6 access-list {acl}"},
     # The IPv6 form (H15's rest, H18's captures): B's forwarding, route and ping, and the next
     # hop's neighbour entry: by its address on IOS-XE (the AI's shape), and on IOS, which
     # refuses the address form (measured on an IOS switch, C2681), the egress interface's
@@ -333,6 +334,7 @@ READ_WORDS = {
     "cef": "the forwarding path toward B", "traceroute": "the path past the managed devices",
     "route": "the route toward B and its source", "arp": "the next hop resolved (ARP)",
     "acl_counters": "an access list's match counters",
+    "acl_counters6": "an IPv6 access list's match counters",
     "cef6": "the IPv6 forwarding path toward B", "route6": "the IPv6 route toward B and its "
     "source", "reach_ping6": "does A reach B (IPv6)", "reach_ping6_src": "does A reach B "
     "(IPv6), from its loopback", "traceroute6": "the IPv6 path past the managed devices",
@@ -469,13 +471,33 @@ def _passive(hv: dict, family: str, name: str) -> bool:
     return any(passive(p.get("raw"), name) for p in routing.get("ospfv3") or [])
 
 
-def _acls(iface: dict) -> dict:
-    """The access lists intent binds on the interface: ``{"in": name, "out": name}``."""
+#: How an interface binds an access list, by family, and how its own read prints one bound.
+BINDS = {4: ("ip", "access-group"), 6: ("ipv6", "traffic-filter")}
+
+
+def _acls(iface: dict, family: int = 4) -> dict:
+    """The access lists of *family* intent binds on the interface: ``{"in": name, "out":
+    name}``."""
     out = {}
     for line in iface.get("unmodeled") or []:
         w = line.strip().split()
-        if w[:2] == ["ip", "access-group"] and len(w) == 4 and w[3] in ("in", "out"):
+        if tuple(w[:2]) == BINDS[family] and len(w) == 4 and w[3] in ("in", "out"):
             out[w[3]] = w[2]
+    return out
+
+
+def unlike_intent(facts: dict, intent: dict, family: int) -> list:
+    """Where the access lists *facts* (an interface's read) binds are not *intent*'s (`_acls`):
+    ``[(claim, the device's line, intent's line)]``, one per way."""
+    out, said = [], ("IPv6 access list" if family == 6 else "access list")
+    for way, key, word in (("in", "acl_in", "Inbound"), ("out", "acl_out", "Outgoing")):
+        have, want = facts.get(key) or "", intent.get(way) or ""
+        if have == want:
+            continue
+        line = (f"{word} access list is {have or 'not set'}" if family == 4 else
+                f"{word} access list {have}" if have else f"no {word} access list line")
+        out.append((f"{said} {have or 'none'} bound {way}; intent binds {want or 'none'}", line,
+                    f"{' '.join(BINDS[family])} {want or '(none)'} {way}"))
     return out
 
 
@@ -607,7 +629,8 @@ def _plan_link(network: str, target: dict, model: dict, lines: dict, a: str, b: 
                        "mtu": str(iface.get("mtu") or ""),
                        "ospf": _ospf_lines(iface, "ipv4"), "ospfv3": _ospf_lines(iface, "ipv6"),
                        "passive4": _passive(hv, "ipv4", name),
-                       "passive6": _passive(hv, "ipv6", name), "acls": _acls(iface)},
+                       "passive6": _passive(hv, "ipv6", name), "acls": _acls(iface),
+                       "acls6": _acls(iface, 6)},
             "bgp": peers[0] if peers else None})
         if _logical(name):
             notes.append(f"CDP and LLDP run on physical ports, and {host} {port} is not one, so "
@@ -694,7 +717,7 @@ def commands_for(end: dict) -> list:
         add("interfaces", 1, **{"if": port})
         if end["v4"]:
             add("ip_interface", 1, **{"if": port})
-        elif end["v6"]:
+        if end["v6"]:                     # beside IPv4 too: its own access lists (C2544)
             add("ipv6_interface", 1, **{"if": port})
         if end["cabled"]:
             add("cdp", 1, **{"if": port})
@@ -1666,27 +1689,28 @@ def _r_bgp_not_established(rule, ctx):
 
 
 def _r_acl(rule, ctx):
-    hits, seen = [], 0
+    """Each family an end holds is read by its own command, and all must be read before the
+    check rules an access list out: an IPv6 one beside IPv4 is as able to stop a protocol."""
+    hits, seen, asked = [], 0, 0
     for e in ctx.ends:
-        f = ctx.facts(e, "ip_interface")
-        if f is None:
-            continue
-        seen += 1
-        intent = (e.get("intent") or {}).get("acls") or {}
-        for way, key in (("in", "acl_in"), ("out", "acl_out")):
-            if (f.get(key) or "") != (intent.get(way) or ""):
-                hits.append(finding(rule, f"{ctx.name(e)} has access list "
-                                    f"{f.get(key) or 'none'} bound {way}; intent binds "
-                                    f"{intent.get(way) or 'none'}",
-                                    [ev(ctx.ref_of(e, "ip_interface"),
-                                        f"{'Inbound' if way == 'in' else 'Outgoing'} access list "
-                                        f"is {f.get(key) or 'not set'}",
-                                        f"ip access-group {intent.get(way) or '(none)'} {way}")],
+        families = [f for f, key in ((4, "v4"), (6, "v6")) if e[key]] or [4]
+        for family in families:
+            kind, held = (("ip_interface", "acls") if family == 4 else
+                          ("ipv6_interface", "acls6"))
+            asked += 1
+            f = ctx.facts(e, kind)
+            if f is None:
+                continue
+            seen += 1
+            for claim, line, want in unlike_intent(f, (e.get("intent") or {}).get(held) or {},
+                                                   family):
+                hits.append(finding(rule, f"{ctx.name(e)} has {claim}",
+                                    [ev(ctx.ref_of(e, kind), line, want)],
                                     rule_out="the bindings reading as intent holds them",
                                     todo="A person's change: an access list is never healed "
                                          "(Never)"))
     return hits, ("no access list is bound that intent does not hold"
-                  if seen == len(ctx.ends) and seen and not hits else "")
+                  if seen == asked and seen and not hits else "")
 
 
 def _r_config_changed(rule, ctx):

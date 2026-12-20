@@ -8,6 +8,9 @@ new filters through the inventory's own fetch and adapt, read-only, so the previ
 devices the network would hold and how many would be skipped, by name; switching to its own list
 says how many its file holds. The confirm is bound to the preview's fingerprint, written through
 `source_config.save`, the cached inventory invalidated and, for NetBox, refreshed, and recorded.
+Moving a network between its own list and NetBox moves its devices' logins with it
+(`login_carry`, C1879): the preview says which, how each device NetBox returns would sign in,
+and which of the list's devices NetBox does not return at their address.
 **Refresh now** reads NetBox for a NetBox network now, as the schedule does anyway. Nothing here
 writes to NetBox or contacts a device.
 """
@@ -21,7 +24,7 @@ import time
 
 log = logging.getLogger(__name__)
 
-STEPS = ("check", "write", "refresh", "record")
+STEPS = ("check", "logins", "write", "refresh", "record")
 FILTERS = ("site", "role", "tag", "status")
 #: NetBox's slugs: letters, digits, "-" and "_". A filter is one, or empty (no filter).
 _SLUG = re.compile(r"[A-Za-z0-9_-]{0,100}")
@@ -163,6 +166,43 @@ def proposal(name: str, form: dict) -> dict:
             "refresh_interval": int(raw)}
 
 
+#: How a device signs in, by the resolver's own source (`credentials.resolve`).
+def _login_words(source: str) -> str:
+    if source == "device-override":
+        return "a login of their own"
+    kind, _sep, rest = source.partition(":")
+    if kind == "local-list":
+        return f"{rest}'s list"
+    return f"the {rest} profile" if kind == "profile" else "no login"
+
+
+def _logins(name: str, p: dict, now: dict, devices: list) -> tuple:
+    """The move's logins as the page draws them and their digest (`login_carry.plan`): going to
+    NetBox, how each of NetBox's *devices* would sign in and which of the list's NetBox does not
+    return. ``(None, "")`` when the source stays what it is."""
+    from modules import login_carry
+
+    if p["source"] == now["source"]:
+        return None, ""
+    got = login_carry.plan(name, p["source"])
+    moved = {d["address"] for d in got["devices"] if d["does"] != login_carry.LEFT}
+    by: dict = {}
+    for d in devices:
+        words = ("the login this list holds for them" if d.get("ip") in moved
+                 else _login_words(d.get("_cred_source") or ""))
+        by.setdefault(words, []).append(d.get("hostname") or d.get("ip") or "?")
+    at = {d.get("ip") for d in devices}
+    return {"to": p["source"],
+            "left": [{"device": d["device"], "why": d["why"]} for d in got["devices"]
+                     if d["does"] == login_carry.LEFT],
+            "newer": [d["device"] for d in got["devices"] if d["does"] == login_carry.REPLACE],
+            "signs_in": [{"how": w, "count": len(n), "names": sorted(n)}
+                         for w, n in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0]))],
+            "not_returned": sorted(d["device"] for d in got["devices"]
+                                   if p["source"] == "netbox" and d["address"] not in at)
+            }, got["digest"]
+
+
 def preview(name: str, form: dict) -> dict:
     """What the change does, read now; writes nothing."""
     from modules.inventory.netbox_source import adapt_devices, fetch_netbox_devices
@@ -170,6 +210,7 @@ def preview(name: str, form: dict) -> dict:
     now = view(name)
     p = proposal(name, form)
     out = {"network": name, "now": now, "to": p, "would": None}
+    devices = []
     if p["source"] == "netbox":
         got = fetch_netbox_devices(p["filters"])
         if got.get("ok"):
@@ -185,30 +226,49 @@ def preview(name: str, form: dict) -> dict:
         else:
             out["would"] = {"count": 0, "names": [], "skipped": [], "skipped_count": 0,
                             "error": got.get("error") or "NetBox did not answer"}
-    out["fingerprint"] = _fp([name, now["source"], now["filters"], now["credential_list"],
-                              now["refresh_interval"], p])
+    out["logins"], digest = _logins(name, p, now, devices)
+    out["fingerprint"] = _bound(name, now, p, digest)
     return out
+
+
+def _bound(name: str, now: dict, p: dict, logins: str) -> str:
+    """What the confirm is bound to: the source as it is, as it would be, and the logins moved."""
+    return _fp([name, now["source"], now["filters"], now["credential_list"],
+                now["refresh_interval"], p, logins])
 
 
 def apply(name: str, form: dict, fingerprint: str, actor: str, verified: str) -> dict:
     """Write the change as previewed (STEPS), refresh a NetBox network, and record it."""
     from modules import installation_settings as IS
+    from modules import login_carry
     from modules.inventory import invalidate, refresh_async
-    from modules.inventory.source_config import save
+    from modules.inventory.source_config import load, save
 
     now = view(name)                                                          # check
     p = proposal(name, form)
-    fresh = _fp([name, now["source"], now["filters"], now["credential_list"],
-                 now["refresh_interval"], p])
+    moving = p["source"] != now["source"]
+    fresh = _bound(name, now, p, login_carry.plan(name, p["source"])["digest"] if moving else "")
     if fresh != fingerprint:
-        raise Refused(f"the source changed since the preview (preview {fingerprint}, now "
-                      f"{fresh}): preview again")
-    save(name, p)                                                             # write
+        raise Refused(f"the source or a device's login changed since the preview (preview "
+                      f"{fingerprint}, now {fresh}): preview again")
+    before, moved = load(name), []
+    try:
+        if moving and p["source"] == "netbox":        # logins: before the first refresh
+            moved = login_carry.apply(name, "netbox")
+        save(name, p)                                                         # write
+        if moving and p["source"] == "local":         # logins: its list is writable now
+            moved = login_carry.apply(name, "local")
+    except Exception as exc:                          # noqa: BLE001 (put back, and said)
+        log.exception("network source: %s's logins could not be moved", name)
+        save(name, before)
+        invalidate(name)
+        raise Refused(f"its devices' logins could not be moved, so the source was put back: "
+                      f"{exc}") from exc
     invalidate(name)
     if p["source"] == "netbox":                                               # refresh
         refresh_async(name)
     entry = IS._record({"kind": "inventory_source", "actor": actor, "actor_verified": verified,
-                        "fields": [name, p["source"]]})                       # record
+                        "fields": [name, p["source"]], "logins_moved": moved})  # record
     return dict(entry, ok=True, network=name, to=p)
 
 

@@ -12,7 +12,7 @@ neighbour tables and LLDP name r4 on Gi4, and r4's side is r3's capture with r4'
 - **The pipe rule as a test** (19.5): every command every template can produce, on each
   dialect, passes the reads engine as kind ``diagnosis`` (no extras) and the model's read rule
   (`read_loop._cli_rule`), with no output modifier; a spliced field is one token of its shape.
-- **The bounds** (N24): 14 reads a device on a dual-stack OSPF and BGP link, 28 both ends, 70 a
+- **The bounds** (N24): 15 reads a device on a dual-stack OSPF and BGP link, 30 both ends, 70 a
   diagnosis, a run reaching the cap saying where; one diagnosis per device across processes,
   refused by name and never queued; a device another operation holds is read beside it
   (C3832).
@@ -24,6 +24,7 @@ neighbour tables and LLDP name r4 on Gi4, and r4's side is r3's capture with r4'
 import copy
 import functools
 import ipaddress
+import json
 import os
 import pathlib
 import subprocess
@@ -115,6 +116,31 @@ PING_R3 = "ping 10.255.2.15 source GigabitEthernet4 repeat 5 timeout 2"
 PING_R4 = "ping 10.255.2.14 source GigabitEthernet4 repeat 5 timeout 2"
 
 
+#: `show ipv6 interface`, r4's real capture of another port (tests/fixtures/diagnose/), its
+#: port and its one global address the only edits.
+_V6_IF = (_DG / "r4__show_ipv6_interface_GigabitEthernet3.txt").read_text(encoding="utf-8")
+
+
+#: The removal probe's own observation of both platforms (`--observe`, C2544 and C2761).
+_OBS = os.path.join(OP, "platform_defaults", "observe_2026-12-20T0614Z")
+_OBS_DEVICE = {"cisco_iosxe": "r2", "cisco_ios": "s1"}
+
+
+def observed(platform: str, name: str = "show.ipv6-access-list", step: int = -1) -> str:
+    """What *platform*'s device printed at *step* of observation *name*: by default, `show ipv6
+    interface` with an access list bound both ways."""
+    with open(os.path.join(_OBS, f"{_OBS_DEVICE[platform]}__removal_probe_observe.json"),
+              encoding="utf-8") as fh:
+        return json.load(fh)["observed"][name]["steps"][step]["read"]["output"]
+
+
+def v6_if(address: str) -> str:
+    a = ipaddress.ip_interface(address)
+    return _V6_IF.replace("GigabitEthernet3", "GigabitEthernet4").replace(
+        "2001:DB8:3::14, subnet is 2001:DB8:3::/64",
+        f"{str(a.ip).upper()}, subnet is {str(a.network).upper()}")
+
+
 def healthy() -> dict:
     out = {}
     for host, ip, ospf, v3, lldp, ospf_if in (
@@ -126,6 +152,8 @@ def healthy() -> dict:
                     (host, PING_R3 if host == "r3" else PING_R4):
                         R3_PING if host == "r3" else R4_PING,
                     (host, "show ip interface GigabitEthernet4"): ip,
+                    (host, "show ipv6 interface GigabitEthernet4"): v6_if(
+                        f"2001:db8:2:e::{1 if host == 'r3' else 2}/64"),
                     (host, "show cdp neighbors GigabitEthernet4 detail"): CDP,
                     (host, "show lldp neighbors GigabitEthernet4 detail"): lldp,
                     (host, "show ip ospf neighbor GigabitEthernet4 detail"): ospf,
@@ -211,6 +239,15 @@ class TestTheParsers:
         bound = R3_IP.replace("Inbound  access list is not set", "Inbound  access list is EDGE")
         assert parse("ip_interface", bound, "Gi4")["facts"]["acl_in"] == "EDGE"
         assert parse("ip_interface", whole, "Gi9")["state"] == "unreadable"
+
+    @pytest.mark.parametrize("platform", ["cisco_iosxe", "cisco_ios"])
+    def test_show_ipv6_interface_names_the_access_lists_bound(self, platform):
+        """C2544, each platform's own print: none before they were bound, both after."""
+        from modules.heal.diagnose_parse import parse
+        before = parse("ipv6_interface", observed(platform, step=1), "Lo199")["facts"]
+        after = parse("ipv6_interface", observed(platform), "Lo199")["facts"]
+        assert (before["acl_in"], before["acl_out"]) == ("", "")
+        assert (after["acl_in"], after["acl_out"]) == ("NMASPROBE6", "NMASPROBE6")
 
     def test_cdp_and_lldp_by_the_syncs_own_readers(self):
         from modules.heal.diagnose_parse import parse
@@ -311,8 +348,9 @@ class TestThePipeRule:
             assert "|" not in command and not command.startswith("clear"), command
             seen += 1
         # The floor: every template, both dialects (C2828 added the stream runbook's two, C3640
-        # the device's connections, C2742 the OSPFv3 neighbours' detail).
-        assert seen == 2 * 39
+        # the device's connections, C2742 the OSPFv3 neighbours' detail, C2544 an IPv6 access
+        # list's entries).
+        assert seen == 2 * 40
 
     def test_a_diagnosis_has_no_extras_and_never_clears_counters(self):
         from modules.nsot import reads
@@ -347,10 +385,10 @@ class TestThePipeRule:
         model, intents = fleet()
         with pytest.raises(D.Refused) as e:
             D.plan("Default", "adjacency_down", GI4, model=model, intents=intents)
-        assert str(e.value) == ("10 reads on r3, past the 9 a device may be asked in one "
+        assert str(e.value) == ("11 reads on r3, past the 9 a device may be asked in one "
                                 "diagnosis")
 
-    def test_the_longest_end_is_fourteen_reads_and_the_cap_two_and_a_half_times_both(self):
+    def test_the_longest_end_is_the_per_device_count_and_the_cap_over_twice_both(self):
         from modules.heal import diagnose as D
         end = {"host": "rx", "dialect": "cisco_iosxe", "interface": "GigabitEthernet4",
                "short": "Gi4", "v4": "192.0.2.1/31", "v6": "2001:db8::1/64",
@@ -358,8 +396,8 @@ class TestThePipeRule:
                "ospfv3": True, "intent": {"mtu": "1500"},
                "bgp": {"address": "192.0.2.0", "family": "ipv4", "update_source": "Loopback0"}}
         cmds = D.commands_for(end)
-        assert len(cmds) == D.MAX_PER_DEVICE == 14
-        assert D.MAX_COMMANDS == 70 == round(2.5 * 2 * len(cmds))
+        assert len(cmds) == D.MAX_PER_DEVICE == 15
+        assert D.MAX_COMMANDS == 70 > 2 * 2 * len(cmds)
         assert not any(c["command"].startswith("clear") for c in cmds)
 
 
@@ -375,9 +413,11 @@ class TestThePlan:
         assert (a["v4"], a["v6"], a["far4"], a["ospf"], a["ospfv3"]) == (
             "10.255.2.14/31", "2001:db8:2:e::1/64", "10.255.2.15", True, True)
         r3 = [c["command"] for c in p["reads"]["r3"]]
-        assert r3[:2] == ["show interfaces GigabitEthernet4", "show ip interface GigabitEthernet4"]
+        assert r3[:3] == ["show interfaces GigabitEthernet4",
+                          "show ip interface GigabitEthernet4",
+                          "show ipv6 interface GigabitEthernet4"]
         assert "show ospfv3 neighbor" in r3 and r3.count("show interfaces GigabitEthernet4") == 2
-        assert p["count"] == 20 and p["cap"] == 70
+        assert p["count"] == 22 and p["cap"] == 70
 
     def test_two_devices_sharing_several_links_are_asked_which(self):
         from modules.heal import diagnose as D
@@ -456,7 +496,7 @@ class TestARun:
                       "no access list is bound that intent does not hold",
                       "no configuration change was logged on either end in the last hour"):
             assert words in ruled, ruled
-        assert got["commands"] == 20 and {h for h, _ in f.sent} == {"r3", "r4"}
+        assert got["commands"] == 22 and {h for h, _ in f.sent} == {"r3", "r4"}
 
     def test_every_read_is_a_diagnosis_run_on_history_and_cited_by_reference(self, world):
         from modules.nsot import reads
@@ -541,7 +581,7 @@ class TestARun:
         got, f = diagnose()
         assert got["stopped"] == ("stopped at the 19-command cap before round 2; its reads "
                                   "were not made")
-        assert got["commands"] == 16 and len(f.sent) == 16
+        assert got["commands"] == 18 and len(f.sent) == 18
 
     def test_a_refusal_is_a_diagnosis_with_nothing_read(self, world):
         got, f = diagnose(target={"device": "r3", "neighbour": "r4"})
@@ -609,21 +649,11 @@ def _v6_only(intents):
                 i["ipv4"] = ""
 
 
-#: `show ipv6 interface`, r4's real capture of another port (tests/fixtures/diagnose/), its
-#: port and its one global address the only edits.
-_V6_IF = (pathlib.Path(ROOT) / "tests" / "fixtures" / "diagnose"
-          / "r4__show_ipv6_interface_GigabitEthernet3.txt").read_text(encoding="utf-8")
-
-
 def _v6_answers(six: dict) -> dict:
     """`healthy()`'s answers with each end's `show ipv6 interface` holding *six*'s address."""
     out = healthy()
     for host, addr in six.items():
-        a = ipaddress.ip_interface(addr)
-        out[(host, "show ipv6 interface GigabitEthernet4")] = _V6_IF.replace(
-            "GigabitEthernet3", "GigabitEthernet4").replace(
-            "2001:DB8:3::14, subnet is 2001:DB8:3::/64",
-            f"{str(a.ip).upper()}, subnet is {str(a.network).upper()}")
+        out[(host, "show ipv6 interface GigabitEthernet4")] = v6_if(addr)
     return out
 
 
@@ -782,8 +812,8 @@ class TestEachRule:
 
     def test_an_ipv6_only_link_compares_its_addresses_and_prefix(self, world):
         """C2544: with no IPv4 on either end, the subnet check reads `show ipv6 interface`:
-        intent's address among its globals, the ends on one prefix; with no IPv6 access-list
-        capture, the access-list check is said not checked, never passed."""
+        intent's address among its globals, the ends on one prefix, and no IPv6 access list
+        bound."""
         from modules.heal import diagnose as D
         model, intents = fleet(_v6_only)
         p = D.plan("Default", "adjacency_down", GI4, model=model, intents=intents)
@@ -795,7 +825,7 @@ class TestEachRule:
         net = ipaddress.ip_interface(six["r3"]).network
         assert {"check": f"both ends' IPv6 addresses are as intent holds, on {net}",
                 "rule": "subnet"} in got["ruled_out"], got["ruled_out"]
-        assert "acl" in [n.get("rule") for n in got["not_checked"]], got["not_checked"]
+        assert "acl" in [r["rule"] for r in got["ruled_out"]], got["ruled_out"]
         other = dict(six, r4="2001:db8:99::2/64")
         got, _ = diagnose(_v6_answers(other), edit=_v6_only)
         claims = [h["claim"] for h in got["hypotheses"] if h["rule"] == "subnet"]
@@ -995,6 +1025,35 @@ class TestEachRule:
         first = got["hypotheses"][0]
         assert first["rule"] == "acl" and first["layer"] == "policy"
         assert first["claim"] == "r4 Gi4 has access list EDGE bound in; intent binds none"
+
+    @pytest.mark.parametrize("platform", ["cisco_iosxe", "cisco_ios"])
+    def test_an_ipv6_access_list_beside_ipv4_is_one_too(self, world, platform):
+        """C2544: on a link holding both families, the list `ipv6 traffic-filter` binds is found
+        in the lines each platform printed for one, and named as IPv6's."""
+        bound = [l for l in observed(platform).splitlines() if " access list " in l]
+        assert len(bound) == 2, bound
+        text = v6_if("2001:db8:2:e::2/64").rstrip() + "\n" + "\n".join(bound) + "\n"
+        got, _ = diagnose(with_answer("r4", "show ipv6 interface GigabitEthernet4", text))
+        assert [h["claim"] for h in got["hypotheses"] if h["rule"] == "acl"] == [
+            "r4 Gi4 has IPv6 access list NMASPROBE6 bound in; intent binds none",
+            "r4 Gi4 has IPv6 access list NMASPROBE6 bound out; intent binds none"]
+
+        def intended(intents):
+            for i in intents["r4"]["interfaces"]:
+                if i["name"] == "GigabitEthernet4":
+                    i.setdefault("unmodeled", []).extend(
+                        ["ipv6 traffic-filter NMASPROBE6 in", "ipv6 traffic-filter NMASPROBE6 out"])
+        got, _ = diagnose(with_answer("r4", "show ipv6 interface GigabitEthernet4", text),
+                          edit=intended)
+        assert "acl" in [r["rule"] for r in got["ruled_out"]], got["hypotheses"]
+        got, _ = diagnose(edit=intended)                    # intent's, and not on the device
+        assert "r4 Gi4 has IPv6 access list none bound in; intent binds NMASPROBE6" in [
+            h["claim"] for h in got["hypotheses"]]
+
+    def test_a_family_not_read_rules_no_access_list_out(self, world):
+        got, _ = diagnose(with_answer("r4", "show ipv6 interface GigabitEthernet4",
+                                      "% Invalid input detected at '^' marker."))
+        assert "acl" in [n.get("rule") for n in got["not_checked"]], got["ruled_out"]
 
     def test_a_configuration_change_in_the_window(self, world):
         def logs(network, host, now):

@@ -813,8 +813,38 @@ class TestH18:
         assert ("each hop's route toward 2001:db8:1::14 is known via what intent configures "
                 "there") in ruled
         checks = [n["check"] for n in got["not_checked"]]
-        assert "the path past r1" in checks and "the IPv6 access lists bound on the path" in checks
+        assert "the path past r1" in checks
+        assert "the IPv6 access lists bound on the path" not in checks
+        # r1's answers are not captured, so its side is said unread and nothing is ruled out.
+        assert "no hop binds an access list intent does not hold" not in ruled
+        assert got["hops"][1]["read"].endswith("s1 Gi0/2: no access list bound; "
+                                               "r1 Gi3's access lists not read")
         assert got["hypotheses"] == [] and got["words"] == "no cause found in what Mercury reads"
+
+    @pytest.mark.parametrize("host,port,platform", [
+        ("s1", "GigabitEthernet0/2", "cisco_ios"), ("r1", "GigabitEthernet3", "cisco_iosxe")])
+    def test_an_ipv6_access_list_on_the_path_and_its_entries_read(self, world, host, port,
+                                                                  platform):
+        """C2544: bound on the hop's egress or on its next hop's ingress, in the lines each
+        platform printed for one."""
+        from tests.test_heal_diagnose import observed
+        answers = s1_to_r4_v6()
+        answers[("r1", "show ipv6 interface GigabitEthernet3")] = diag(      # r4's, standing in
+            "r4__show_ipv6_interface_GigabitEthernet3.txt")
+        clean, _f = reach(answers, device="s1", address="2001:db8:1::14")
+        assert "no hop binds an access list intent does not hold" in [
+            r["check"] for r in clean["ruled_out"]]
+        command = f"show ipv6 interface {port}"
+        (way,) = [l for l in observed(platform).splitlines() if "Inbound access list" in l]
+        got, f = reach(changed(answers, host, command,
+                               answers[(host, command)].rstrip() + "\n" + way + "\n"),
+                       device="s1", address="2001:db8:1::14")
+        first = got["hypotheses"][0]
+        assert (first["rule"], first["layer"]) == ("hop_acl", "policy")
+        assert first["claim"] == (
+            f"{host} {port.replace('GigabitEthernet', 'Gi')}, on the path toward "
+            "2001:db8:1::14, has IPv6 access list NMASPROBE6 bound in; intent binds none")
+        assert (host, "show ipv6 access-list NMASPROBE6") in f.sent
 
     def test_a_switchs_unresolved_ipv6_next_hop_is_found_in_its_interfaces_table(self, world):
         """C2681: the same answers with r1's row taken out of the interface's table."""

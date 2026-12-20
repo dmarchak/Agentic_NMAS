@@ -165,12 +165,25 @@ def _rehydrate(list_name: str) -> dict:
         log.warning("inventory: unreadable cache for '%s': %s", list_name, exc)
         return {}
 
+    from modules import credentials
+
+    logins_at = credentials.store_mark()              # before the logins are resolved
+    return {"devices": _with_logins(payload.get("devices", []), load_source(list_name)),
+            "skipped": list(payload.get("skipped", [])),
+            "warnings": payload.get("warnings", []),
+            "fetched_at": payload.get("fetched_at", 0),
+            "stale": True, "error": "",
+            "stale_reason": "restored from cache — not yet refreshed from NetBox",
+            "logins_at": logins_at}
+
+
+def _with_logins(rows: list, cfg: dict) -> list:
+    """*rows* with each device's login resolved from the credential store as it is now."""
     from modules.credentials import resolve as resolve_credentials
     from modules.inventory.netbox_source import _encrypt_for_shape, no_login_words
 
-    cfg = load_source(list_name)
-    devices, skipped = [], list(payload.get("skipped", []))
-    for dev in payload.get("devices", []):
+    devices = []
+    for dev in rows:
         creds = resolve_credentials(dev.get("ip", ""), role=dev.get("role", ""),
                                     site=dev.get("_site", ""),
                                     credential_list=cfg.get("credential_list", ""),
@@ -190,12 +203,23 @@ def _rehydrate(list_name: str) -> dict:
                         "password": _encrypt_for_shape(creds["password"]),
                         "secret":   _encrypt_for_shape(creds["secret"]),
                         "_cred_source": creds["source"]})
+    return devices
 
-    return {"devices": devices, "skipped": skipped,
-            "warnings": payload.get("warnings", []),
-            "fetched_at": payload.get("fetched_at", 0),
-            "stale": True, "error": "",
-            "stale_reason": "restored from cache — not yet refreshed from NetBox"}
+
+def _logins_kept_current(list_name: str, entry: dict, cfg: dict) -> dict:
+    """*entry* with its logins resolved again when the credential store changed since they were:
+    a password rotated or a profile edited, in this process or another, is the next read's,
+    never the old one until NetBox is next asked (C1876)."""
+    from modules import credentials
+
+    mark = credentials.store_mark()
+    if entry.get("logins_at", mark) == mark:
+        return entry
+    now = dict(entry, devices=_with_logins(entry["devices"], cfg), logins_at=mark)
+    with _lock:
+        if _memory.get(list_name) is entry:           # a refresh that landed meanwhile is newer
+            _memory[list_name] = now
+    return now
 
 
 # ---------------------------------------------------------------------------
@@ -204,6 +228,7 @@ def _rehydrate(list_name: str) -> dict:
 
 def refresh_list(list_name: str, block: bool = True) -> dict:
     """Query NetBox and rebuild the cached inventory for *list_name*."""
+    from modules import credentials
     from modules.inventory.netbox_source import adapt_devices, fetch_netbox_devices
 
     cfg = load_source(list_name)
@@ -223,6 +248,7 @@ def refresh_list(list_name: str, block: bool = True) -> dict:
         _record_attempt(list_name, False, result["error"], cfg.get("filters"))
         return {"ok": False, "error": result["error"]}
 
+    logins_at = credentials.store_mark()              # before the logins are resolved
     devices, skipped, warnings = adapt_devices(
         result["devices"], credential_list=cfg.get("credential_list", ""),
         kinds=result.get("kinds"))
@@ -234,15 +260,15 @@ def refresh_list(list_name: str, block: bool = True) -> dict:
     previous_ips = _previous_ips(list_name)
 
     entry = {"devices": devices, "skipped": skipped, "warnings": warnings,
-             "fetched_at": time.time(), "stale": False, "error": "", "stale_reason": ""}
+             "fetched_at": time.time(), "stale": False, "error": "", "stale_reason": "",
+             "logins_at": logins_at}
     with _lock:
         _memory[list_name] = entry
     _persist(list_name, entry)
     _record_attempt(list_name, True, "", cfg.get("filters"))
 
     _record_stale_devices(list_name, devices, previous_ips)
-    _record_renames(list_name, devices)
-    _record_platforms(list_name)
+    _follow_in_manifest(list_name, devices)
     try:
         from modules import prometheus_targets
         prometheus_targets.inventory_changed(f"{list_name}: the NetBox inventory was refreshed")
@@ -302,6 +328,7 @@ def load_netbox_devices(list_name: str, use_cache: bool = True) -> tuple:
         return [], [], {"stale": True, "fetched_at": 0, "never_loaded": True,
                         "stale_reason": "loading from NetBox…", "warnings": []}
 
+    entry = _logins_kept_current(list_name, entry, cfg)
     age = time.time() - entry.get("fetched_at", 0)
     if use_cache and age > cfg["refresh_interval"]:
         refresh_async(list_name)
@@ -410,66 +437,21 @@ def invalidate(list_name: str = "") -> None:
 
 
 # ---------------------------------------------------------------------------
-# Renames
+# The manifest
 # ---------------------------------------------------------------------------
 
-def _record_renames(list_name: str, devices: list) -> None:
-    """Note devices whose NetBox name changed — in the manifest only.
-
-    This runs on the background refresh thread, which must never take the repo
-    lock or create a commit. The actual ``git mv`` happens at the next
-    ``save_golden``, or when the operator runs "Sync device names to repo".
-    Until then the manifest resolves either name, so the golden config stays
-    reachable under both.
-    """
-    import os as _os
+def _follow_in_manifest(list_name: str, devices: list) -> None:
+    """Each changed name (as a pending rename) and platform into the network's manifest,
+    committed as Mercury (`manifest.follow_inventory`). The golden's ``git mv`` waits for the
+    next save; until then the manifest resolves either name. A failure here never costs the
+    refresh, which has its devices."""
+    from modules.nsot import manifest
 
     try:
-        from modules.config import get_list_data_dir
-        from modules.nsot import manifest as _m
-    except ImportError:
-        return
-
-    repo = _os.path.join(get_list_data_dir(list_name), "config_repo")
-    if not _os.path.isdir(repo):
-        return                                 # nothing committed yet
-
-    for dev in devices:
-        identity = _m.identity_for(dev.get("_netbox_id"), dev.get("device_uid", ""))
-        if not identity:
-            continue
-        entry = _m.find_by_identity(repo, identity)
-        if entry is None:
-            continue                           # first sighting: save_golden records it
-        current_name = dev.get("hostname", "")
-        if current_name and entry.get("name") != current_name:
-            _m.record_pending_rename(repo, identity, current_name)
-
-
-def _record_platforms(list_name: str) -> None:
-    """Refresh the manifest's platform for every device — manifest only.
-
-    The inventory is the authority on config dialect, and it can be corrected
-    after migration: a device mis-recorded as ``cisco_ios`` and later fixed to
-    ``cisco_iosxe`` must reach the manifest, because Phase 4 onboarding and
-    parser selection read it from there. Runs on the refresh thread, so like
-    :func:`_record_renames` it takes no repo lock and creates no commit.
-    """
-    import os as _os
-
-    try:
-        from modules.config import get_list_data_dir
-        from modules.nsot import manifest as _m
-    except ImportError:
-        return
-
-    repo = _os.path.join(get_list_data_dir(list_name), "config_repo")
-    if not _os.path.isdir(repo):
-        return
-    try:
-        _m.sync_platforms(repo, list_name)
-    except Exception as exc:                   # noqa: BLE001
-        log.debug("inventory: platform sync failed for '%s': %s", list_name, exc)
+        manifest.follow_inventory(list_name, devices)
+    except Exception as exc:                   # noqa: BLE001 (logged, with its type)
+        log.warning("inventory: the manifest of '%s' could not follow the refresh: %s: %s",
+                    list_name, type(exc).__name__, exc)
 
 
 # ---------------------------------------------------------------------------

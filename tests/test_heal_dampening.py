@@ -6,9 +6,9 @@ network, no device.
   interface of a real committed document (r2's, tests/fixtures/committed/), IPv4 and IPv6
   interfaces alike; refused for an interface intent lacks, a dampening line with parameters
   held as unmodelled text, or two operations deciding one interface's dampening.
-- **The verify read's parser** on a fixture SHAPED from Cisco's documented ``show interfaces
-  dampening`` table (tests/fixtures/heal_dampening/; no device's answer is in the suite, and
-  the module says so, `VERIFY_CAPTURED`): tracked by the interface's own name or its short form;
+- **The verify read's parser** on each platform's own print of a port with dampening on (the
+  removal probe's observation, C2761), and on a table of two ports SHAPED like it
+  (tests/fixtures/heal_dampening/): tracked by the interface's own name or its short form;
   an empty answer tracks nothing; text it does not recognise is unreadable, never "not tracked".
 - **Raised** only in AUTO after a real bounce (still flapping, or 13d's second need), one per
   port while it waits; a policy that does not propose the kind records why; a device whose
@@ -268,14 +268,25 @@ class TestTheIntentPatch:
         assert after == before
 
 
-# ── The verify read's parser (shaped from Cisco's documented output) ───────────────────────
+# ── The verify read's parser ────────────────────────────────────────────────────────────────
 
 class TestTheVerifyParser:
-    def test_it_is_said_to_be_shaped_not_captured(self):
-        assert D().VERIFY_CAPTURED is False
-        assert any("not yet a capture" in w for w in D().units_words(
+    @pytest.mark.parametrize("platform", ["cisco_iosxe", "cisco_ios"])
+    def test_each_platforms_own_print_of_a_dampened_port(self, platform):
+        """C2761: a loopback given `dampening` by the removal probe, read back; the words no
+        longer say the read rests on documentation."""
+        from tests.test_heal_diagnose import observed
+        text = observed(platform, "show.dampening")
+        got = D().parse(text, "Loopback199")
+        assert (got["state"], got["tracked"]) == ("parsed", True), got
+        assert got["interfaces"]["Loopback199"] == {
+            "flaps": 0, "penalty": 0, "supp": False, "reuse_tm": 0, "half_life": 5,
+            "reuse": 1000, "suppress": 2000, "max_suppress": 20, "max_penalty": 16000,
+            "restart": 0}
+        assert D().parse(text, GI2)["tracked"] is False
+        assert f"verified by `show interfaces dampening` listing {GI2}" in D().units_words(
             {"device": "r2", "units": [], "action": {"interface": GI2},
-             "dampening": {"dialect": "cisco_iosxe"}}))
+             "dampening": {"dialect": platform}})
 
     @pytest.mark.parametrize("name, tracked", [("GigabitEthernet4", True), ("Gi4", True),
                                                ("GigabitEthernet2", True),

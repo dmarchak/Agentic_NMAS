@@ -22,6 +22,7 @@ carry ``last_rotated`` and ``rotation_policy``; both are unused here and exist
 as the hook for Part 2's automatic rotation.
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -75,6 +76,16 @@ def _preserve_corrupt(reason: str) -> None:
     """Copy the damaged store aside, owner-only, before anything can
     overwrite it (the settings file's `_preserve_corrupt`)."""
     _filestore.preserve_corrupt(_FILE, reason)
+
+
+def store_mark() -> tuple:
+    """What changes when the store is written, by any process: for a copy of a resolved login
+    to know it is old. Reads no credential."""
+    try:
+        st = os.stat(_FILE)
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return ()
 
 
 def _load() -> dict:
@@ -234,7 +245,13 @@ def set_device_override(device_key: str, username: str, password: str,
     the next such device, which is a credential for one device being served
     for another.
     """
-    if not (device_key or "").strip():
+    return set_device_overrides({device_key: (username, password, secret)})
+
+
+def set_device_overrides(logins: dict) -> dict:
+    """`set_device_override` for several devices in one write: ``{address: (username, password,
+    enable secret)}``, all of them or none."""
+    if any(not (key or "").strip() for key in logins):
         raise UnkeyedCredential(
             "a device credential needs a key — the management address the "
             "resolver will look it up by. An empty key stores a secret "
@@ -242,13 +259,14 @@ def set_device_override(device_key: str, username: str, password: str,
             "device cannot clear.")
     with _lock:
         data = _load()
-        data["device_overrides"][device_key] = {
-            "username": username,
-            "password": encrypt_value(password) if password else "",
-            "secret":   encrypt_value(secret) if secret else "",
-        }
+        for key, (username, password, secret) in logins.items():
+            data["device_overrides"][key] = {
+                "username": username,
+                "password": encrypt_value(password) if password else "",
+                "secret":   encrypt_value(secret) if secret else "",
+            }
         _save(data)
-    log.info("credentials: set device override for %s", device_key)
+    log.info("credentials: set device override for %s", ", ".join(logins))
     return {"ok": True}
 
 
@@ -258,6 +276,24 @@ def clear_device_override(device_key: str) -> dict:
         data["device_overrides"].pop(device_key, None)
         _save(data)
     return {"ok": True}
+
+
+def device_logins(addresses) -> dict:
+    """``{address: (username, password, enable secret)}``, plaintext, of each of *addresses*
+    holding a login of its own: only to move it (`login_carry`), never returned, logged or
+    printed."""
+    held = _load()["device_overrides"]
+    return {a: (held[a]["username"], decrypt_value(held[a].get("password", "")),
+                decrypt_value(held[a].get("secret", "")))
+            for a in addresses if (held.get(a) or {}).get("username")}
+
+
+def device_login_marks(addresses) -> dict:
+    """``{address: mark}``: what changes when the login held at each of *addresses* does (of the
+    sealed entry, so it tells nothing of the value), "" for one holding none."""
+    held = _load()["device_overrides"]
+    return {a: hashlib.sha256(json.dumps(held[a], sort_keys=True).encode()).hexdigest()[:16]
+            if held.get(a) else "" for a in addresses}
 
 
 def has_device_override(device_key: str) -> bool:

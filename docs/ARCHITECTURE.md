@@ -1458,10 +1458,13 @@ to it since.)
 - **Identity, not filename.** The manifest keys on `nb:<netbox_id>` or
   `uid:<uuid4>`. A rename is a `git mv` committed **alone**, which is what keeps
   `git log --follow` working across it.
-- **Refresh never writes to git.** An inventory refresh records
-  `pending_rename` in the manifest only; the `git mv` happens at the next
-  `save_golden` or via "Sync device names to repo". Both names resolve while
-  pending.
+- **A refresh commits what it changed in the manifest, and moves no golden.** An inventory
+  refresh records a changed name as `pending_rename` and a corrected platform, and commits the
+  manifest as Mercury, once per change (`manifest.follow_inventory`; until 2026-12-20 it was
+  left uncommitted, and Retire refused a repository that was not clean, C1468). The `git mv`
+  happens at the next `save_golden`; both names resolve while pending, and a name put back
+  before then withdraws the rename. A manifest another run is already changing is left for that
+  run's commit.
 - **Re-apply goes through the confirmed deploy path**, not the approval queue.
   Every read at a ref goes through `repo.RefSource`, whose allowlist is a
   **constructor argument** — restore declares `("golden/", "host_vars/")`, so

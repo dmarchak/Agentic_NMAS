@@ -687,10 +687,7 @@ EMPTY_IN_FIXTURE = {
     "v2/_monitoring.html m.folded.panels": "a dashboard's folded rows: the captured dashboards the lab's Grafana answers with fold none",
     "v2/_neighbours.html n.errors": _ERRORS,
     "v2/_netbox.html nb.errors": _ERRORS,
-    "v2/_network_source.html pv.would.skipped": _OP + " (the source change's preview, NetBox read with new filters)",
     "v2/_network_source.html s.credential_choices": "the source card's credentials networks: the walk's one network has no other network with its own list",
-    "v2/_network_source.html to.filters.items()": _OP + " (the source change's preview)",
-    "v2/_network_source.html to.filters.items() #2": _OP + " (the source change's preview)",
     "v2/_onboard_add.html ((done.result or {}).targets or ())": _OP + " (Add device…'s result)",
     "v2/_onboard_add.html f.items()": _OP + " (Add device…'s review)",
     "v2/_onboard_add.html platforms": _OP + " (Add device…'s form, never opened)",
@@ -890,7 +887,7 @@ EMPTY_IN_FIXTURE = {
 #: -2 2026-12-17: C3166, a metrics question's LogQL lines and interface choices are parts its
 #: page asks for once it has drawn, each drawn full by a provider (Loki's and Grafana's real
 #: captures standing in), measured.
-EMPTY_IN_FIXTURE_CEILING = 314
+EMPTY_IN_FIXTURE_CEILING = 311
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

@@ -553,6 +553,7 @@ def test_golden_interfaces_are_the_interface_lines_as_written():
 #: don't-fragment probe), named here so a third cannot arrive unseen.
 RUNBOOK_ONLY = {
     "acl_counters": "an access list's entries are configuration",
+    "acl_counters6": "an access list's entries are configuration",
     "df_ping": "'size' is a word the shape `ping {address}` does not name",
     # C2828's lost-stream runbook (C2894): a subscription's state and receiver hold the
     # collector's address and port, data the AI set has not been decided to carry off the host.
@@ -631,7 +632,7 @@ def test_every_runbook_command_matches_the_ai_read_set_but_the_named_exceptions(
     assert excepted == set(RUNBOOK_ONLY)
     assert plain == RUNBOOK_SPELLS_THE_DEFAULTS
     # the floor: every other template (39 since C2742's OSPFv3 neighbours' detail)
-    assert matched == 2 * 39 - 2 * len(RUNBOOK_ONLY)
+    assert matched == 2 * 40 - 2 * len(RUNBOOK_ONLY)
 
 
 # ── The forms a device refuses for every account (the operator, 2026-11-13) ───────────────────

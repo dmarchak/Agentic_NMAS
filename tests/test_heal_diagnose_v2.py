@@ -66,9 +66,9 @@ class TestTheChoices:
         assert v4["error"] == "" and v4["plan"]["words"] == "r3 to 10.255.1.14 (r4 Lo0)"
         v6 = card("r3", runbook="cant_reach", address="2001:db8:51::2")
         assert v6["error"] == "" and v6["plan"]["words"] == "r3 to 2001:db8:51::2 (r5 Gi2)"
-        assert "show ipv6 cef" in v6["ipv4_only"] and "link-local" in v6["ipv4_only"] and \
-            "IPv6 access lists bound on the path are not read" in v6["ipv4_only"], \
+        assert "show ipv6 cef" in v6["ipv4_only"] and "link-local" in v6["ipv4_only"], \
             "the card says what the IPv6 form does not do before it is asked"
+        assert "access list" not in v6["ipv4_only"], "they are read since C2544"
         ll = card("r3", runbook="cant_reach", address="fe80::1")
         assert ll["plan"] is None and "is a link-local address" in ll["error"], ll["error"]
 

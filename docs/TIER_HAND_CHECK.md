@@ -6590,3 +6590,62 @@ tests/test_heal_diagnose_reach.py, each mutant alone in a throwaway worktree
 | 8 any neighbour counted as the next hop | killed | `test_a_switchs_unresolved_ipv6_next_hop_is_found_in_its_interfaces_table` |
 
 **The result: 9 mutants with the canary, all killed.**
+
+## 2026-12-20: a rotated login kept where a NetBox network's device signs in from (C1876, C1878, C1468), by hand
+
+A rotation on a network whose inventory is NetBox's records the new login as the device's own on
+Credentials, and the held inventory uses it at once; the manifest follows the inventory's names.
+`credential_rotation._commit`, `_distinct_enable_secret` and `consumer_report`;
+`inventory._logins_kept_current`; `manifest.follow_inventory`, `find_by_netbox_id` and
+`record_pending_rename`; `repo.resolve_identity`; `device._sync_manifest_platforms`;
+tests/test_netbox_inventory_followed.py, each mutant alone in a throwaway worktree
+(`scripts/nmas-control`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the row written as before | killed | `test_it_is_the_devices_login_at_once`, and 3 more |
+| 1 the enable secret dropped | killed | `test_an_enable_secret_of_its_own_is_kept` |
+| 2 a copy of the old password kept as the enable secret | killed | `test_a_copy_of_the_old_password_is_not` |
+| 3 the preview names the list's row | killed | `test_the_preview_says_where_it_is_kept` |
+| 4 the new login waits for NetBox's next refresh | killed | `test_it_is_the_devices_login_at_once`, and 4 more |
+| 5 logins resolved on every read | killed | `test_an_unchanged_store_resolves_nothing_again` |
+| 6 a device found by its key alone | killed | `test_a_device_keyed_by_its_uid_is_found_by_its_netbox_id`, and 2 more |
+| 7 two entries recording one id: the first taken | killed | `test_two_entries_recording_one_id_answer_none` |
+| 8 a rename noted again at every refresh | killed | `test_it_is_committed_as_mercury_and_only_once` |
+| 9 a name put back leaves its rename noted | killed | `test_a_name_put_back_withdraws_the_rename` |
+| 10 another run's uncommitted change committed | killed | `test_its_own_commit_carries_both` |
+| 11 never committed | killed | `test_it_is_committed_as_mercury_and_only_once`, and 2 more |
+| 12 a commit that failed unsaid | killed | `test_a_commit_that_fails_is_said_and_costs_no_refresh` |
+| 13 a save finds its device by address alone | killed | `test_a_save_after_the_name_and_address_both_changed_finds_the_device` |
+| 14 a local network's manifest not followed | killed | `test_it_is_committed_with_the_inventory` |
+
+**The result: 15 mutants with the canary, all killed.**
+
+## 2026-12-20: devices' logins carried when a network's inventory changes source (C1879, C1893), by hand
+
+Saving another inventory source moves each device's own login to where the new source reads it,
+each read back before the change stands. `login_carry.plan` and `apply`; `network_source.apply`,
+`_bound` and `_logins`; `credentials.set_device_overrides`; tests/test_login_carry.py, each
+mutant alone in a throwaway worktree (`scripts/nmas-control`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: nothing moved to NetBox's side | killed | `test_each_device_signs_in_as_before`, and 5 more |
+| 1 nothing moved back | killed | `test_a_password_rotated_meanwhile_comes_back`, and 1 more |
+| 2 an older login on Credentials wins | killed | `test_a_stale_login_on_credentials_is_replaced_and_named`, and 1 more |
+| 3 another network's device given this one's login | killed | `test_an_address_another_netbox_network_uses_is_left` |
+| 4 a copy of the password kept as an enable secret | killed | 1 test |
+| 5 the enable secret lost going back | killed | `test_a_password_rotated_meanwhile_comes_back` |
+| 6 the confirm not bound to the logins | killed | `test_each_device_signs_in_as_before`, and 8 more |
+| 7 bound to the list's side alone | killed | `test_a_login_that_changed_since_the_preview_refuses` |
+| 8 the source not put back when a login cannot move | killed | `test_logins_that_cannot_move_leave_the_source_as_it_was` |
+| 9 a login written and not read back | killed | the same, and 2 more |
+| 10 logins moved by any change of the source's settings | killed | `test_a_change_of_filters_alone_moves_no_login`, once it asserted that the change is saved and its record names no device; it survived before |
+| 11 the record names none | killed | `test_the_record_names_the_devices_and_no_value` |
+| 12 an empty login moved | killed | `test_each_device_signs_in_as_before`, and 3 more |
+| 13 the preview says the default profile for every device | killed | `test_the_preview_says_how_and_writes_nothing` |
+| 14 devices NetBox lacks not named | killed | the same |
+| 15 one login of several written | killed | `test_each_device_signs_in_as_before`, and 6 more |
+
+**The result: 16 mutants with the canary, all killed.** Mutant 10 was run again with the canary
+after its test was made stronger.

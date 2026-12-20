@@ -362,6 +362,7 @@ NO_CASE = {
     ("scripts/nmas-assistant-cases", "press_cases"): "the run's; the loop names each case",
     ("scripts/nmas-fixit-cases", "record"): "the run's; the loop names each case",
     ("scripts/nmas-sdn-cases", "record_batch"): "a batch: custom_id names the case",
+    ("scripts/nmas-sdn-cases", "record_policies"): "a batch: custom_id names the case",
     ("scripts/nmas-sdn-classify-normal", "classify_normal"): "one collection, no cases",
     ("scripts/nmas-sdn-classify-normal", "score_cases"): "a batch: custom_id names the case",
 }

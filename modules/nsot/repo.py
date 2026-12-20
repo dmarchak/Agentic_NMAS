@@ -709,6 +709,11 @@ def resolve_identity(repo: str, item):
         # names nothing is not evidence of anything.
         if _manifest.find_by_identity(repo, item.identity) is not None:
             return item.identity
+        if item.identity.startswith("nb:"):
+            # A device onboarded before its network moved to NetBox keeps its uid (C1895).
+            known, _entry = _manifest.find_by_netbox_id(repo, item.identity[3:])
+            if known:
+                return known
         log.warning("repo: %s supplied identity %s, which the manifest does "
                     "not hold — resolving by address instead",
                     item.hostname, item.identity)

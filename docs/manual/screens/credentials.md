@@ -61,6 +61,11 @@ yet draw which of these a device's credential came from: the device page's Crede
 shows its age and its rotation policy only (a known gap, registered to be built). Values are write-only:
 none is ever shown back.
 
+A password Mercury rotates on a device of a network whose inventory is NetBox's becomes that
+device's own override, because such a network has no list of Mercury's to write a login in. A
+login changed here is the one the next session uses: it does not wait for NetBox to be read
+again.
+
 ## Profiles {#profiles}
 
 The **Profiles** tab lists the credential profiles, which apply to every network on this

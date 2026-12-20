@@ -1837,6 +1837,7 @@ def installation_settings(ctx):
                                 ("Changes", "; ".join(I.change_words(c)
                                                       for c in r.get("changes") or [])),
                                 ("Fields", ", ".join(r.get("fields") or [])),
+                                ("Logins moved", ", ".join(r.get("logins_moved") or [])),
                                 ("Reason", r.get("reason"))])
                  for r in got["rows"] if _recent(ctx, r.get("at"))])
 

@@ -252,6 +252,7 @@ WRITERS = {
     "modules/credentials.py": "credential_profiles.json",
     "modules/list_settings.py": JSON_STORE_GLOBS[0],
     "modules/device.py": CSV_STORE_GLOB,
+    "modules/login_carry.py": CSV_STORE_GLOB,
     "modules/nsot/credential_rotation.py": CSV_STORE_GLOB + " and " + TOKEN_FILE_GLOBS[0],
     "modules/nsot/onboard.py": CSV_STORE_GLOB + " (and memory: phase two's device row)",
     "scripts/nmas-credential-dedupe": CSV_STORE_GLOB,

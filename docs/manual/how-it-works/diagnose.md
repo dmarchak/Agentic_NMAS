@@ -25,10 +25,9 @@ The card opens in place of the tab. Choose what is wrong, then its target:
   you give. An address is checked as one IPv4 or IPv6 address. An IPv6 address is followed
   with `show ipv6 cef`. IPv6 forwarding names a link-local next hop. On a segment intent
   shares among several devices, the device's `show ospfv3 neighbor detail` names it: the
-  OSPFv3 neighbour heard there with that address, by its router id. Two limits are said on
-  the result. Where that read cannot say (a vIOS-L2 switch has no such read, or no neighbour
-  holds the address), the path stops there, naming the devices, never guessing one. And the
-  IPv6 access lists bound on the path are not read.
+  OSPFv3 neighbour heard there with that address, by its router id. Where that read cannot say
+  (a vIOS-L2 switch has no such read, or no neighbour holds the address), the path stops
+  there, naming the devices, never guessing one.
 - **A telemetry stream is lost:** every telemetry subscription the device's intent declares.
   Each is read on the device (its subscriptions, its connections on IOS-XE, each
   subscription's receiver, a ping to each collector), and on Mercury's host (the collector's
@@ -69,7 +68,7 @@ first. Nothing is read until you press **Run the diagnosis**.
 
 1. `plan`: both ends of the adjacency from intent and the network model: each end's interface,
    its addresses on the link, its OSPF and OSPFv3 area and the BGP session over it; every read
-   on each end. At most 14 reads a device.
+   on each end. At most 15 reads a device.
 2. `hold`: both ends are held for this diagnosis. One diagnosis at a time per device: a device
    already in one refuses this one by name ("not diagnosed: edge1 is in diagnosis dg-..."), never
    queued.
@@ -100,8 +99,9 @@ first. Nothing is read until you press **Run the diagnosis**.
    `show ip bgp neighbors <peer>` was read, whose state and last reset it cites; only a
    complete one can choose a session clear ([The BGP session clear](heal#clear)). On a
    link whose ends hold only IPv6, the subnet check compares intent's address with the global addresses `show ipv6
-   interface` lists and asks that the ends share a prefix; its access-list check is not made
-   there, and says so, as no capture binds an IPv6 access list yet.
+   interface` lists and asks that the ends share a prefix. The access-list check reads each
+   family an end holds: the lists `ip access-group` binds, and those `ipv6 traffic-filter`
+   does, each against intent's.
 7. `rank`: decisive before strong before circumstantial; within a strength, bottom-up by layer;
    then by how many reads agree. A hypothesis whose evidence is incomplete ranks below every
    complete one of its strength, naming the read it lacks. At most five are shown.

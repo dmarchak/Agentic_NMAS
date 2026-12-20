@@ -30,6 +30,38 @@
   {%- elif to.source == 'local' %}
   <p>Its own list on this host holds {{ pv.now.local_count }} device{{ '' if pv.now.local_count == 1 else 's' }}{% if pv.now.source == 'netbox' %}; NetBox's inventory for it is no longer read{% endif %}.</p>
   {%- endif %}
+  {#- C1879: the devices' logins move with the inventory. How each would sign in leads; which
+      devices, one level down. -#}
+  {%- set lg = pv.logins %}
+  {%- if lg and lg.to == 'netbox' and lg.signs_in %}
+  <p>They would sign in with: {% for g in lg.signs_in %}<strong>{{ g.how }}</strong> ({{ g.count }}){% if not loop.last %}, {% endif %}{% endfor %}. Each login this list holds is copied to Credentials as its device's own; the list keeps its copy.</p>
+  <details class="set-details" data-keep="src-signs-in"><summary>Which device signs in with which</summary>
+    <div class="table-wrap"><table class="table set-table"><thead><tr><th>Login</th><th>Devices</th></tr></thead><tbody>
+    {%- for g in lg.signs_in %}
+    <tr><td>{{ g.how }}</td><td>{{ g.names | join(', ') }}</td></tr>
+    {%- endfor %}
+    </tbody></table></div>
+  </details>
+  {%- endif %}
+  {%- if lg and lg.newer %}
+  <details class="set-details" data-keep="src-newer"><summary>{% if lg.to == 'netbox' %}{{ lg.newer | length }} other login{{ '' if lg.newer | length == 1 else 's' }} on Credentials replaced by this list's{% else %}{{ lg.newer | length }} login{{ '' if lg.newer | length == 1 else 's' }} changed since this list was last used, copied into it{% endif %}</summary>
+    <p class="small">{{ lg.newer | join(', ') }}</p>
+  </details>
+  {%- endif %}
+  {%- if lg and lg.left %}
+  <details class="set-details" data-keep="src-left"><summary>{{ lg.left | length }} login{{ '' if lg.left | length == 1 else 's' }} not moved</summary>
+    <div class="table-wrap"><table class="table set-table"><thead><tr><th>Device</th><th>Why</th></tr></thead><tbody>
+    {%- for d in lg.left %}
+    <tr><td>{{ d.device }}</td><td>{{ d.why }}</td></tr>
+    {%- endfor %}
+    </tbody></table></div>
+  </details>
+  {%- endif %}
+  {%- if lg and lg.not_returned and not pv.would.error %}
+  <details class="set-details" data-keep="src-not-returned"><summary>{{ lg.not_returned | length }} of this list's devices {{ 'is' if lg.not_returned | length == 1 else 'are' }} not at {{ 'its' if lg.not_returned | length == 1 else 'their' }} address in what NetBox returned, and would leave the network</summary>
+    <p class="small">{{ lg.not_returned | join(', ') }}</p>
+  </details>
+  {%- endif %}
   <form class="set-foot set-form-note" method="post" action="{{ url_for('settings_v2.network_source_apply', list_name=s.network) }}"
         hx-post="{{ url_for('settings_v2.network_source_apply', list_name=s.network) }}" hx-target="#network-source" hx-swap="outerHTML">
     <input type="hidden" name="fingerprint" value="{{ pv.fingerprint }}"><input type="hidden" name="source" value="{{ to.source }}">

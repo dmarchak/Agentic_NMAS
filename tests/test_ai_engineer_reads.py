@@ -358,6 +358,7 @@ def test_every_read_set_shape_and_runbook_command_is_one_of_the_families(lab):
     named = {
         # A configuration form: show_config's, under the configuration class.
         "acl_counters": "prints the device's configuration: it is show_config's",
+        "acl_counters6": "prints the device's configuration: it is show_config's",
         # Each dialect's own form, refused on the other: another platform's.
         "telemetry_connection": "this form is cisco_iosxe's",
     }

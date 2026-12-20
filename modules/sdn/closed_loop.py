@@ -886,7 +886,8 @@ def checked_answer(network: str, detection: dict, prep: dict, got: dict, out: di
     if why:
         calls.record_use(got["call_id"], "refused by validation", actor=actor, detail=why,
                          links=links)
-        return dict(out, error="couldnt_classify", why=why,
+        # *proposed*: what the refused answer named, for an evaluation to grade (C2023).
+        return dict(out, error="couldnt_classify", why=why, proposed=answer.action_id.value,
                     detail=f"couldn't classify: {why}; nothing of the answer is used")
     action = answer.action_id.value
     calls.record_use(got["call_id"], f"proposed: {action}" if action != NO_ACTION

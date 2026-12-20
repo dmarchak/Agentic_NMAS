@@ -123,12 +123,22 @@ count:
    knows). Sent: nothing anywhere. A filter that is not a NetBox slug, a credential network
    that is not one with its own list, an interval out of bounds, or NetBox with no filter at
    all (every device NetBox holds) is refused, naming it. The confirm carries the preview's
-   fingerprint and is refused, naming both, if the source changed since.
-2. `write`: the network's source file is written.
-3. `refresh`: its cached inventory is dropped, and for NetBox read again now, so every page
+   fingerprint and is refused, naming both, if the source, or a login that moves with it,
+   changed since.
+2. `logins`: when the network moves between its own list and NetBox, its devices' logins move
+   with it. Moving to NetBox, each login the list holds becomes that device's own on
+   Credentials, replacing one already there, and the list keeps its copy. Moving back, a login
+   changed meanwhile, such as a rotated password, is written into the list's row. Each is read
+   back where it was written; if one is missing, the source is put back and the refusal names
+   the device. A login is left, with its reason, when the list's row holds none, when this host
+   cannot open it, or when another network's device uses the same address. The preview says how
+   each device NetBox returned would sign in, and which of the list's devices NetBox did not
+   return at their address. No value is shown or recorded.
+3. `write`: the network's source file is written.
+4. `refresh`: its cached inventory is dropped, and for NetBox read again now, so every page
    shows the new devices.
-4. `record`: who, how that was established, when, the network and its new source, in the
-   installation's settings record. Nothing is written to NetBox; no device is contacted. A
+5. `record`: who, how that was established, when, the network, its new source and the devices
+   whose login moved, in the installation's settings record. Nothing is written to NetBox; no device is contacted. A
    network's own list on this host is kept when it moves to NetBox, and read again if it moves
    back.
 

@@ -2055,11 +2055,12 @@ def _netbox_source(client, lab, _mp):
     (tests/fake_netbox.py), as tests/test_network_source_v2.py's `nb_branch` reads it: a device
     with no primary address and one on a platform Mercury does not map (skipped), one whose
     role NetBox does not classify (a warning), and one deleted from NetBox between two reads
-    (gone). Its patches are undone and the network put back on its own list before the next
-    provider."""
+    (gone); before it, the preview of the move there. Its patches are undone and the network
+    put back on its own list before the next provider."""
     import pytest
 
-    from modules import credentials, inventory
+    from modules import credentials, inventory, login_carry
+    from modules.device import fernet
     from modules.inventory.source_config import save
     from tests.fake_netbox import FakeNetBox
 
@@ -2093,6 +2094,19 @@ def _netbox_source(client, lab, _mp):
         # The lab points `get_list_data_dir` at its folder (where a save writes); a read finds
         # the file through `list_data_path`, which the lab leaves on the store.
         mp.setattr("modules.config.list_data_path", lambda name: folder)
+        # The move's preview (C1879): a login of its own going with its device over an older one
+        # on Credentials, a row holding none left, and one at an address NetBox does not return.
+        mp.setattr(login_carry, "_rows", lambda name: [
+            {"hostname": "nb-r1", "ip": "192.0.2.31", "username": "admin",
+             "password": fernet.encrypt(b"its-own").decode(), "secret": ""},
+            {"hostname": "nb-r2", "ip": "192.0.2.32", "username": "", "password": ""},
+            {"hostname": "nb-old", "ip": "192.0.2.39", "username": "admin",
+             "password": fernet.encrypt(b"its-own").decode(), "secret": ""}])
+        credentials.set_device_override("192.0.2.31", "admin", "older", "")
+        r = client.post("/v2/settings/network/Lab/source/preview", data={
+            "source": "netbox", "filter_site": "lab", "credential_list": "",
+            "refresh_interval": "300"}, headers={"HX-Request": "true"})
+        assert r.status_code == 200 and "not moved" in r.get_data(as_text=True), r.status_code
         save("Lab", {"source": "netbox", "filters": {"site": "lab"}})
         inventory.invalidate()
         got = inventory.refresh_list("Lab")
