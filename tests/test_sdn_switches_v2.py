@@ -137,6 +137,25 @@ class TestTheVerifyView:
         assert tab["opened"] == [] and tab["ctl"].reads == 0
         assert len(flow_intent.operations(LIST)["rows"]) == 2
 
+    def test_a_host_with_a_marked_port_is_no_switch(self, tab, monkeypatch):
+        """C2608: the machine a controller runs on holds an interface tagged openflow too. Its
+        role's kind is host, so it is drawn in no state and counted in none."""
+        from tests.test_openflow_vendor import ROWS
+        before = _groups(tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True))
+        assert "arista-sw2" in before["not_configured"]
+        monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [
+            dict(d, role="host") if d["hostname"] == "arista-sw2" else dict(d) for d in ROWS])
+        html = tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True)
+        assert _groups(html) == dict(before, not_configured=[
+            n for n in before["not_configured"] if n != "arista-sw2"])
+        drawn = sum(len(v) for v in before.values())
+        (marked,) = re.findall(r"<strong>(\d+)</strong> marked for OpenFlow", html)
+        assert int(marked) == drawn - 1
+        from modules import sdn_switches_page
+        view = sdn_switches_page.switches_view(LIST)
+        assert "arista-sw2" not in {r["name"] for r in view["rows"]}
+        assert view["total"] == drawn - 1
+
     def test_a_configuration_s_outcome_is_said_in_words(self, tab):
         """C2911's shots: a rolled-back switch's Last configured said "rolled_back 38 d ago",
         and its detail "by op: rolled_back", the record's own slug; both now say it in words,

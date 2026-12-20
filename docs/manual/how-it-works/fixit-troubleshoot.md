@@ -59,7 +59,9 @@ refused at its preflight has no Approve; the line under the buttons says why.
 so beside the plan, and the card draws it under the plan's buttons: **A shorter route, saving
 <what it saves>**, opened to what it does and its own steps, each preflighted as the plan's
 are. **Approve the shorter route** runs it in place of the plan, held to its own hash. One
-decision decides both: approving or denying either leaves neither waiting.
+decision decides both: approving or denying either leaves neither waiting. When the AI knows a
+better way but names no steps for it, the answer says it as a note, **A better way, in the AI's
+words**, with what it saves; there is nothing to approve.
 
 ## Modify {#modify}
 

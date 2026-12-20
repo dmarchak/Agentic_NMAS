@@ -103,6 +103,16 @@ self-signed certificate is named in the summary as not drift.
   network, and the schedule runs every network that is due, whichever network the tool is
   showing.
 
+## After a planned operation {#after-window}
+
+A run that meets a device inside a planned window (it is restarting, or the operation said it
+would be out of reach) cannot read it, and that is the operation's effect: no row is raised for
+it. Once the window and its settle time are over, the schedule reads that device again by itself,
+within about a minute, instead of leaving it unread until the next run. It is read once: what
+that read finds is its drift row, clean, drifted or not readable, and a device still not
+answering is raised then. The read is recorded as {{product}}'s, after a planned operation. While
+the network's checks are switched off, nothing is read.
+
 ## Switching it off is recorded {#disable}
 
 Each network's row on the Drift checks card has **Turn off** or **Turn on**. Switching it off records

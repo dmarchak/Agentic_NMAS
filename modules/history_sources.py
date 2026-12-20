@@ -882,6 +882,9 @@ def receipts(ctx):
         # C1775: the intent commit it deployed, the link to it and back (`?commit=`).
         if re.fullmatch(r"[0-9a-f]{40}", str(r.get("intent_commit") or "")):
             e["intent_commit"] = r["intent_commit"]
+        if R.has_card(r):
+            # C3177: the run's own result card on its device's page, drawn from this receipt.
+            e["card"] = {"device": r["device"], "list": ctx["ref"].name, "run": r["id"]}
         events.append(e)
     return _out(events, cut=[f"the receipts' newest {ctx['limit']}"]
                 if len(got.get("rows") or []) >= ctx["limit"] else [])
@@ -1436,7 +1439,7 @@ def ai_calls(ctx):
     then what became of the answer, its own use row). Opened, the row fetches the prompt as
     sent and the answer as received (`/v2/history/ai-call/<id>`). A device's tab shows the
     calls whose subject names the device; the installation's own calls are no device's."""
-    from modules.ai import calls, profiles, triggers
+    from modules.ai import calls, profiles, spend_view, triggers
     from modules.ai.triggers import JOB_PREFIX
     # One kept read (`calls.kept_all`), its calls and their use rows both: the whole record
     # read twice (`read` and `uses`) was this page's 13 s on the host (2026-10-29).
@@ -1481,7 +1484,8 @@ def ai_calls(ctx):
     def what(r):
         verdict = r.get("verdict") or "?"
         last = (used.get(r.get("id")) or [{}])[-1].get("use", "")
-        head = (f"AI call{' (batched)' if batched(r) else ''}, {r.get('feature', '?')} on "
+        head = (f"AI call{' (batched)' if batched(r) else ''}: "
+                f"{spend_view.feature_words(str(r.get('feature') or '?'))} · "
                 f"{subject_words(r.get('subject'))}: ")
         if verdict == calls.JOINED:
             head += f"joined call {r.get('joined', '?')}, nothing sent"
@@ -1518,6 +1522,7 @@ def ai_calls(ctx):
                    outcome=outcome(r), call=r.get("joined") or r.get("id", ""),
                    record=[("Call", r.get("id")), ("Job", job), ("Joined call", r.get("joined")),
                            ("About", subject_words(r.get("subject"))),
+                           ("Feature", r.get("feature")),
                            ("Prompt", r.get("prompt")), ("Schema", r.get("schema")),
                            ("Model", profiles.words_of(r.get("model"))), ("Batch", batched(r)),
                            ("Tokens", tokens(r)),
@@ -2480,6 +2485,8 @@ def privileged(ctx):
 SDN_KINDS = {"response": "Response", "expiry": "Meter expiry",
              # A lost response put back (C2018); its record names the operation it re-applies.
              "reapply": "Re-apply", "policy": "Policy", "dhcp-steering": "DHCP steering",
+             # A committed policy ended whole, or its missing flows put back (C1913).
+             "policy_withdraw": "Policy withdrawn", "policy_put_back": "Policy put back",
              # A switch's OpenFlow configuration (modules/sdn/openflow_config.py).
              "openflow_config": "OpenFlow configuration"}
 #: What each request a flow operation sent did (`flow_ops`' roles), singular and plural.
@@ -2859,6 +2866,9 @@ def reloads(ctx):
                                      ("Steps", "; ".join(f"{s.get('step')}: {s.get('detail')}"
                                                          for s in r.get("steps") or [])),
                                      ("Window", (r.get("window") or {}).get("end_words"))]))
+        # C3177: its own result card, drawn from this row.
+        events[-1]["card"] = {"device": host, "list": ctx["ref"].name,
+                              "run": reload_op.record_id(r)}
         if len(events) >= ctx["limit"]:
             break
     return _out(events)

@@ -53,15 +53,49 @@ def policies_view(network: str) -> dict:
               {"state": "none" if got.get("absent") else "unreadable", "error": got["error"],
                "sha256": ""})
     held = policy_intent.committed(network)
+    lost = _lost(network)
     rows = []
     for p in held["policies"][:POLICIES_DRAWN]:
         dpids = sorted({f.get("dpid") for f in p["flows"] if f.get("dpid") is not None})
         rows.append({"id": p["id"], "words": p["words"], "rules": _rule_lines(p["rules"]),
                      "switches": [dpid_hex(d) for d in dpids], "flows": len(p["flows"]),
-                     "by": p["by"], "at": p["at"], "operation": p["operation"]})
+                     "by": p["by"], "at": p["at"], "operation": p["operation"],
+                     "lost": lost.get(p["id"])})
     return {"network": network, "export": export, "pin": pin_words(),
             "committed": {"state": held["state"], "error": held["error"], "rows": rows,
                           "more": max(0, len(held["policies"]) - POLICIES_DRAWN)}}
+
+
+def _lost(network: str) -> dict:
+    """``{policy id: {"missing_words", "as_of"}}`` of the committed policies the SDN reader last
+    read part of missing from their switch (`policy_standing.not_in_force`): its stored value,
+    never a controller. Nothing read yet says nothing of a policy."""
+    from modules import reader_job
+    from modules.readers import sdn_controllers as R
+    from modules.sdn import policy_standing
+
+    good = ((reader_job.read_cached_for(R.READER_NAME, network).get("doc") or {})
+            .get("last_good") or {})
+    return {x["id"]: {"missing_words": x["missing_words"],
+                      "as_of": x["as_of"] or good.get("value_at") or ""}
+            for x in policy_standing.not_in_force(good.get("value") or {})}
+
+
+def committed_card(network: str, got: dict, refusal: dict = None) -> dict:
+    """A committed policy's withdrawal or put-back (`policy_standing.preview`) as the
+    flow-operation card draws it: what it does, on which policy; or its refusal."""
+    from modules import sdn_ops_page
+    from modules.sdn.policy_standing import WITHDRAW
+
+    if not got.get("plan"):
+        return sdn_ops_page.refused(network, "committed", got.get("error") or "refused", refusal)
+    withdraw = got["ask"]["committed"]["what"] == WITHDRAW
+    return sdn_ops_page.preview(network, "committed", got["ask"], got["plan"], {
+        # The heading is a summary, whatever length the policy's own words are: those lead the
+        # line under it.
+        "label": "Withdraw this policy" if withdraw else "Put this policy back",
+        "policy_words": got["policy"].get("words") or "policy " + got["policy"]["id"],
+        "policy_id": got["policy"].get("id", ""), "committed_words": got["words"]}, refusal)
 
 
 def answer_view(network: str, got: dict) -> dict:

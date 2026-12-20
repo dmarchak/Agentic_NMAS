@@ -539,9 +539,11 @@ mode and whether the loop is running.
   it has awaited you for the network's **SDN: incident escalation (minutes)**
   (15 unless set on the network's Settings, Network tab), its row turns red whatever its
   classification and says "unanswered for N minutes", counted on Mercury's clock from when
-  its response was proposed. It stays the one row, and clears only as above. Mercury has no
-  on-call integration (no paging, chat or webhook notifier), so nothing is sent anywhere: the
-  row says so, and it is the only notice. A threshold that cannot be read is said on the row,
+  its response was proposed. It stays the one row, and clears only as above. The network's team
+  is told then, once, by email or webhook, when the network's **Self-healing** tab names one
+  under **Who is told** for a fix waiting for a person ([Notifications](notifications#unanswered));
+  the row says who was told and when, that nothing reached them, or that nobody is told and
+  why. A threshold that cannot be read is said on the row,
   which is then drawn escalated. **Open the incident** opens this tab with that incident open.
   What the log says:
   - a pass that finds nothing new says which of these it is: **network healthy: no threat

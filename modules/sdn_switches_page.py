@@ -190,6 +190,7 @@ def switches_view(network: str, args=None) -> dict:
     """The tab's data from stored reads (see the module). *args*: ``q`` (name, DPID or
     address), ``state`` and ``platform`` filters."""
     from modules.device import load_saved_devices
+    from modules.inventory.management import is_host
     from modules.nsot import export as X, listref
     from modules.sdn import openflow_templates as T, openflow_values as V
 
@@ -226,9 +227,11 @@ def switches_view(network: str, args=None) -> dict:
         return committed
     for dev in (_marked(export) if export else []):
         name = dev["name"]
+        inv = inventory.get(name) or {}
+        if is_host(inv):
+            continue                  # the controller's own machine is no switch (C2608)
         vals = V.from_export(export, name)
         v = vals.get("values") or {}
-        inv = inventory.get(name) or {}
         template = T.for_driver(inv.get("device_type") or "") or ""
         rec = records.get(name)
         dpid_hex = _switch_dpid(v, rec)

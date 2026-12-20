@@ -25,6 +25,7 @@ changed without restarting the server.  Default: 4 hours.
 
 from __future__ import annotations
 
+import calendar
 import difflib
 import json
 import logging
@@ -514,6 +515,46 @@ def merged(previous: dict, one: dict, hostname: str, by: str) -> dict:
     return out
 
 
+def device_read_ts(last: dict, hostname: str, run_ts) -> float:
+    """When *hostname* was last asked, by a stored run *last* of *run_ts*: its own later check
+    (``device_checks``), else the run's time; 0.0 when neither is known."""
+    own = ((last or {}).get("device_checks") or {}).get(hostname) or {}
+    try:
+        return float(calendar.timegm(time.strptime(own["at"], "%Y-%m-%dT%H:%M:%SZ")))
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        return float(run_ts or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def owed_after_window(list_name: str, now: float = None) -> list:
+    """The devices of *list_name* to ask again (C2274, PHASE8_PLAN 20.3): each one the last run
+    could not read because a planned window explained it then (`restarts.explained_by`, the
+    rule that kept its row off Needs attention), that window over, its settle time with it, and
+    no other explaining it now. Each once: its check after the window is its latest read, so a
+    device still silent is owed nothing more and is raised. ``[{"device", "window"}]``."""
+    from modules import restarts
+
+    now = time.time() if now is None else now
+    state = _load_state(list_name)
+    last = state.get("last_result") or {}
+    missed = [e.get("hostname") for e in last.get("errors") or [] if e.get("hostname")]
+    if not missed or UNREADABLE in state:
+        return []
+    planned, ended = restarts.planned_rows(), restarts.ends()
+    out = []
+    for host in missed:
+        at = device_read_ts(last, host, state.get("last_check_ts"))
+        why = restarts.explained_by(host, list_name, at, planned=planned, ended=ended) \
+            if at else None
+        if why and restarts.explained_by(host, list_name, now, planned=planned,
+                                         ended=ended) is None:
+            out.append({"device": host, "window": why["words"]})
+    return out
+
+
 def check_device(list_name: str, hostname: str, by: str) -> dict:
     """Check drift now on ONE device (C2336, the operator, 2026-11-03: the read-only way to
     confirm a revert, on the device's own page and its drift row): the same fresh read and
@@ -554,6 +595,9 @@ def check_device(list_name: str, hostname: str, by: str) -> dict:
             "departure": entry.get("departure", ""), "read_at": entry.get("read_at"),
             "skipped": bool(skipped)}
 
+
+#: Who a check after a planned window is recorded as (`DriftChecker.read_again`).
+AFTER_WINDOW = "Mercury, after a planned operation"
 
 #: The kinds of device outside config drift's population (`not_in_config_drift`).
 OUTSIDE_HOST, OUTSIDE_NO_LOGIN, OUTSIDE_NO_GOLDEN = "host", "no_login", "no_golden_platform"
@@ -1054,6 +1098,33 @@ class DriftChecker:
             log.error("drift_check: %s's run was not recorded: %s", list_name, exc)
         return result
 
+    def read_again(self, list_name: str, now: float = None) -> list:
+        """Ask again, once, each device *list_name*'s last run missed inside a planned window
+        that is over (`owed_after_window`): the next run could be hours away, and until then
+        nothing said whether the operation left the device changed. The names asked."""
+        try:
+            owed = owed_after_window(list_name, now)
+        except Exception as exc:                # noqa: BLE001 (the next run reads it)
+            log.warning("drift_check: %s: which devices a planned window hid could not be told "
+                        "(%s: %s)", list_name, type(exc).__name__, exc)
+            return []
+        asked = []
+        # One device after another: a window names few, and each takes the network's one run
+        # lock for its own read.
+        for one in owed:
+            try:
+                got = check_device(list_name, one["device"], by=AFTER_WINDOW)
+            except DriftRunning:
+                break                           # that run reads them
+            except Exception as exc:            # noqa: BLE001 (said; asked again in a minute)
+                log.warning("drift_check: %s's %s could not be read again: %s: %s", list_name,
+                            one["device"], type(exc).__name__, exc)
+                continue
+            asked.append(one["device"])
+            log.info("drift_check: %s's %s read again after a planned window: %s", list_name,
+                     one["device"], got.get("state"))
+        return asked
+
     def _loop(self) -> None:
         log.info("drift_check: scheduler loop running")
         while not self._stop.is_set():
@@ -1063,10 +1134,11 @@ class DriftChecker:
             for name in names:
                 if self._stop.is_set():
                     break
-                if time.time() < self.next_ts(name):
-                    continue
                 if _is_disabled(name):
                     continue   # paused: its next run stays due, and enabling re-arms it
+                if time.time() < self.next_ts(name):
+                    self.read_again(name)
+                    continue
                 self.run_one(name)
             waits = [max(0.0, self.next_ts(n) - time.time()) for n in names]
             # Wake when the soonest is due or on trigger(), whichever first; at least once a

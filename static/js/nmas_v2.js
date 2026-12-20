@@ -3242,9 +3242,23 @@
     root.document.body.classList.remove('op-open');
     var opener = layer.nmasOpener;
     layer.nmasOpener = null;
+    if (layer.nmasReload) { root.location.reload(); return; }
     if (refocus && opener && opener.isConnected && opener.focus) {
       try { opener.focus({preventScroll: true}); } catch (x) { opener.focus(); }
     }
+  }
+
+  /* A region of a device just retired answers "reload the page" (C1418: its address is the
+     retired record now). The page whose own press retired it holds that reload while the
+     result is on it, or on its way, so what is still to remove is read (C4592: the result was
+     gone within 0.3 s of the press); the reload happens when the card is closed. */
+  function holdReload(e) {
+    var xhr = e.detail && e.detail.xhr, card = root.document.getElementById('device-op');
+    if (!card || !xhr || !/HX-Refresh:/i.test(xhr.getAllResponseHeaders())) return;
+    if (!card.hasAttribute('data-op-result') && !card.querySelector('.htmx-request')) return;
+    e.preventDefault();
+    var layer = opLayer();
+    if (layer) layer.nmasReload = true;
   }
 
   /* The card drawn in the layer has the focus, on its title, so a keyboard and a reader start
@@ -3551,6 +3565,7 @@
     // Step 7d: Escape is heard before the menus close on it (the layer's swap hook is below,
     // after the holds).
     root.document.addEventListener('htmx:afterSettle', opLayerDrawn);
+    root.document.addEventListener('htmx:beforeOnLoad', holdReload);
     root.document.addEventListener('keydown', opLayerEscape);
     root.document.addEventListener('input', trayEdited);
     root.document.addEventListener('change', trayEdited);

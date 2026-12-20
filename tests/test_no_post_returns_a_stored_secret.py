@@ -119,6 +119,10 @@ def _bodies(v):
         "sdn_policies_v2.preview": (400, ("form", {"list": LIST}),
                                     "the form carries no checked policy: refused before any "
                                     "switch is read"),
+        # C1913: Withdraw… and Put back… on a committed policy.
+        "sdn_policies_v2.committed_preview": (409, ("form", {"list": LIST}),
+                                              "the form names neither a policy nor what to do: "
+                                              "refused naming it, no switch read"),
         # The operator's decision of 2026-11-10: Add an app as a Draft…'s preview.
         "sdn_v2.apps_draft_preview": (400, ("form", {"list": LIST}),
                                       "no folder was chosen: refused before the repository is "
@@ -730,6 +734,7 @@ RECORDS_A_REFUSAL = {
     "sdn_v2.watch_tripwire": "tests/test_sdn_tripwire_route.py",
     "sdn_policies_v2.check": "tests/test_sdn_refusals.py",
     "sdn_policies_v2.preview": "tests/test_sdn_refusals.py",
+    "sdn_policies_v2.committed_preview": "tests/test_sdn_refusals.py",
 }
 
 

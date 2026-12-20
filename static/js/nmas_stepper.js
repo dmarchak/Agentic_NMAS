@@ -14,7 +14,7 @@
  * (modules/run_stepper.py `_wait`). It is a display of a declared wait, never a guess: at zero
  * it says the time is up and waits for the server's next step, which replaces it.
  *
- * ES5. `secondsSince` and `waitWords` are PURE, executed in duktape by
+ * ES5. `secondsSince`, `tookWords` and `waitWords` are PURE, executed in duktape by
  * tests/test_one_stepper.py and tests/test_run_progress.py.
  */
 (function () {
@@ -24,6 +24,21 @@
     var t = Date.parse(iso);
     if (isNaN(t)) { return null; }
     return Math.max(0, Math.round((nowMs - t) / 1000));
+  }
+
+  /* A length of time in the server's own words (modules/run_stepper.py `duration_words`; C4593):
+     `45 s`, `4 min 12 s`, `1 h 3 min`, `3 d 19 h 50 min`. */
+  function tookWords(s) {
+    if (s < 60) { return s + ' s'; }
+    var m = Math.floor(s / 60), r = s % 60;
+    if (m < 60) { return m + ' min' + (r ? ' ' + r + ' s' : ''); }
+    var h = Math.floor(m / 60), d = Math.floor(h / 24), out = [];
+    m = m % 60;
+    h = h % 24;
+    if (d) { out.push(d + ' d'); }
+    if (h) { out.push(h + ' h'); }
+    if (m) { out.push(m + ' min'); }
+    return out.join(' ');
   }
 
   function waitWords(iso, lengthS, bound, nowMs) {
@@ -40,7 +55,7 @@
     var now = Date.now();
     for (var i = 0; i < els.length; i++) {
       var s = secondsSince(els[i].getAttribute('data-run-since'), now);
-      if (s !== null) { els[i].textContent = s + ' s'; }
+      if (s !== null) { els[i].textContent = tookWords(s); }
     }
     var waits = document.querySelectorAll('[data-run-stepper] [data-run-wait-began]');
     for (var j = 0; j < waits.length; j++) {
@@ -52,7 +67,8 @@
   }
 
   if (typeof window !== 'undefined') {
-    window.nmasStepper = { secondsSince: secondsSince, waitWords: waitWords };
+    window.nmasStepper = { secondsSince: secondsSince, tookWords: tookWords,
+                           waitWords: waitWords };
     if (typeof document !== 'undefined' && document.addEventListener) {
       document.addEventListener('DOMContentLoaded', function () {
         tick();

@@ -1,8 +1,9 @@
 # Was this right? on an AI answer, and the review of answers said wrong
 
 Under every answer the model gave that {{product}} draws (Explain on an alert, Ask in words on
-the metrics and the logs builder, an intent change in words, and the AI's classification of an
-SDN detection) is one question: **Was this right?** You answer **Yes**, or **No…** with what was
+the metrics and the logs builder, an intent change in words, the AI's classification of an
+SDN detection, AI troubleshooting on an incident, the analysis of what self-healing could not
+fix, and the Assistant) is one question: **Was this right?** You answer **Yes**, or **No…** with what was
 wrong. A No is a candidate recorded case: a reviewer reads it on **Settings › Installation ›
 AI**, under **Answers said wrong**, and accepts it into a case draft or dismisses it.
 

@@ -17,6 +17,7 @@ are different facts, and an unreadable record is drawn as that, never as
 
 import json
 import os
+import re
 import stat
 import time
 
@@ -97,10 +98,17 @@ class TestTheRoutesDrawFromTheRecordedRow:
         monkeypatch.setattr("modules.nsot.onboard.run_phase_two",
                             lambda repo, host, lst, **k: {
                                 "ok": False, "reason": "the capture timed out",
+                                "stopped_at": "capture",
                                 "mgmt_ip": "192.0.2.7", "steps": _steps(1)})
         r = _client().post("/v2/onboard/r7/verify",
                            data={"list_name": "probe", "fingerprint": "f", "actor": "forged"})
         assert r.status_code == 409
+        # C3163: where it stopped, as its stages; why, once, in the stage that failed.
+        html = r.get_data(as_text=True)
+        assert re.findall(r'class="run-stage run-stage-(\w+)" data-stage="(\w+)"', html) == [
+            ("failed", "reached"), ("not_reached", "secured"), ("not_reached", "configuring"),
+            ("not_reached", "done")]
+        assert "Stopped at Config read: timeout" in html
         repo = str(lab / "probe" / "config_repo")
         rows = read_runs(repo)["rows"]
         assert [row["kind"] for row in rows] == ["verify"]

@@ -241,7 +241,7 @@ def test_the_panel_draws_every_figure(spend):
                   "no complete day since it was turned on",
                   f"Prices from Mercury's table as of {profiles.PRICES_AS_OF}.",
                   "The provider bills what is spent; its own limit is the backstop.",
-                  "Every AI call (History)", "Settings › AI"):
+                  "Every AI call, with spend by feature, person and day", "Settings › AI"):
         assert words in text, words
     assert re.search(r"This month \([A-Z][a-z]+, [0-9.]+ of (28|29|30|31) days\)", text), text
     assert re.search(r"Estimate (\$[0-9.]+ a day|no measured estimate) · no complete day since "

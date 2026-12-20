@@ -62,7 +62,9 @@ FEATURES = {"explain": "Explain", "sdn_explain": "Explain (an SDN detection)",
             "sdn_policy": "An SDN policy in words",
             "sdn_analyse_tools": "Analyse with the trace tool (SDN)",
             "change_record": "A change record draft",
-            "fixit_troubleshoot": "Troubleshoot with AI (an incident)"}
+            "fixit_troubleshoot": "Troubleshoot with AI (an incident)",
+            "heal_analysis": "What self-healing could not fix",
+            "assistant": "The assistant"}
 #: The review's status filter, in the board's order.
 STATUSES = {TO_REVIEW: "To review", ACCEPTED: "Accepted", DISMISSED: "Dismissed",
             "right": "Said right"}

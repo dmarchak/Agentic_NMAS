@@ -599,9 +599,11 @@ def _named_result(ref, dev, back, result: str):
             return tier2
         from modules.heal import diagnose_page
         try:
-            found = diagnose_page.record_card(ref.name, host, result, back)
+            # Else a deploy's or a restore's receipt, or a reload's record (C3177).
+            found = (diagnose_page.record_card(ref.name, host, result, back)
+                     or device_actions.kept_card(ref, host, result))
         except Exception as exc:                      # noqa: BLE001 (the tab is drawn as usual)
-            log.warning("device_v2: %s's diagnosis %s could not be read: %s", host, result, exc)
+            log.warning("device_v2: %s's run %s could not be read: %s", host, result, exc)
             return None
         if found is None:
             return None

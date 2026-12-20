@@ -449,6 +449,12 @@ RUN_STEPS = (("plan", "Plan made again, holding the controller"),
              ("command", "The one command, and its outcome"), ("post-check", "Post-check"),
              ("rollback", "Rollback, on a miss"), ("record", "Record"))
 
+#: The deploy drawn as its stages (C3163, `run_stepper.stages`): ``(key, name, its steps)``.
+RUN_STAGES = (("planned", "Planned", ("plan", "window")), ("staging", "Staging", ("stage",)),
+              ("applying", "Applying", ("command",)),
+              ("checking", "Checking", ("post-check", "rollback")),
+              ("done", "Done", ("record",)))
+
 
 def _step_note(key: str, st: dict) -> str:
     """What a running or finished step says beside it (artboard E): the post-check's counts
@@ -477,6 +483,7 @@ def run_card(job_id: str) -> dict:
         return {"state": "lost", "job": job_id}
     if job["state"] == "running":
         from modules import run_stepper as RS
+        from modules.device_actions import _iso  # the stepper's own format for its ``since``
 
         got = p.get("steps") or {}
         steps = []
@@ -484,19 +491,15 @@ def run_card(job_id: str) -> dict:
             st = got.get(key) or {}
             state = {"running": "running", "done": "done", "failed": "failed"}.get(
                 st.get("state"), "waiting")
+            if key == "rollback" and state == "waiting" and got.get("record"):
+                state = "skipped"                # the record is written: nothing to roll back
             took = round(st["at"] - st["since"], 1) if st.get("since") and st.get("at") else None
-            steps.append(RS.step(key, words, state, took_s=took, note=_step_note(key, st)))
-        model = RS.card([RS.row(p.get("controller") or "?", "running", steps, device=False)],
-                        label="Controller app deploy", key="controller-deploy")
-        # The model as the one stepper draws it (its counts and total are for a card that
-        # groups many rows; a deploy has one).
-        model = {k: v for k, v in model.items() if k not in ("counts", "total")}
-        model["rows"] = [{k: v for k, v in r.items() if k != "elapsed_s"}
-                         for r in model.get("rows") or []]
-        model["groups"] = []                     # one row: never grouped (`card`'s grouped)
+            since = _iso(st["since"]) if state == "running" and st.get("since") else ""
+            steps.append(RS.step(key, words, state, took_s=took, note=_step_note(key, st),
+                                 since=since))
         return {"state": "running", "job": job_id, "controller": p.get("controller"),
                 "actor": p.get("actor"), "short": short(p.get("plan_sha256")),
-                "hash": p.get("plan_sha256"), "run": model}
+                "hash": p.get("plan_sha256"), "steps": steps}
     payload = job.get("payload") or {}
     if job["state"] == "failed":
         return {"state": "failed", "job": job_id, "error": job.get("error", "")}

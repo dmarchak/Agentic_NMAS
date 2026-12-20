@@ -145,6 +145,15 @@ STEP_LABELS = {"preview": "Preview", "confirm": "Confirm", "hold": "Hold", "wake
                "reads": "Read", "release": "Release", "recheck": "Blank check again",
                "type": "Type the lines", "verify": "Verify", "readback": "Read back",
                "copy": "Fetch the bootstrap", "record": "Record"}
+#: Each run drawn as its stages (C3163, `run_stepper.stages`): ``(key, name, its steps)``.
+SURVEY_STAGES = (("checked", "Checked", ("preview", "confirm", "hold")),
+                 ("reading", "Reading", ("wake", "reads", "release")),
+                 ("done", "Done", ("verify", "record")))
+KICKSTART_STAGES = (("checked", "Checked", ("preview", "confirm", "hold")),
+                    ("console", "Console", ("wake", "recheck")),
+                    ("typing", "Typing", ("type", "verify", "readback")),
+                    ("fetching", "Fetching", ("copy",)),
+                    ("done", "Done", ("record",)))
 STEP_NOTES = {
     KIND_SURVEY: {"hold": ("opening the console",), "wake": ("waking the console",),
                   "reads": ("survey: prelude", "survey: mac", "survey: blank"),

@@ -96,6 +96,10 @@ EVENTS = {"cant_fix": "could not fix", "proposal": "a fix waits for a person",
           # A named person's change waiting for them to keep it or put it back (the operator,
           # 2026-11-16; `heal_notice.grace_notice`).
           "heal_grace": "your change waits: keep it or put it back",
+          # An SDN incident left awaiting a person past its network's escalation time (C1999,
+          # C2128; modules/sdn/escalation.py), once per incident or attack, to the team told
+          # about a fix waiting for a person.
+          "sdn_unanswered": "an SDN incident is unanswered",
           "test": "a test send", "verification": "a verification code"}
 #: An event's fields and each one's bound; nothing else is carried.
 #: C2817, C2823: *happened* is what happened, the cause the decision stated (facts first, a

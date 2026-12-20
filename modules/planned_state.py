@@ -249,7 +249,7 @@ PREDICTED_BY = {"reachability": {"restarting": "the operation's own device",
                                   "peer": "the peer's window",
                                   "far_end": "the window naming it a link's far end",
                                   "near_end": "the window naming it a link's near end"},
-                "drift": "the window (read again by the next run)"}
+                "drift": "the window (read again once it is over)"}
 ALERTS_PREDICTED = "the window and its settle time"
 
 

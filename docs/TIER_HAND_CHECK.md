@@ -6436,3 +6436,38 @@ its test was written then, and the whole set run again. Run 2026-12-19 23:30 UTC
 | M7 a person's row read as having a case | killed | `test_only_an_evaluation_s_row_has_a_case` |
 
 **The result: 8 mutants with the canary, all killed.**
+
+## 2026-12-20: an unanswered SDN incident is told to its network's team (C2128), by hand
+
+**The change.** A new notice leaves the host: `modules/sdn/escalation.py` sends the event
+`sdn_unanswered` through `notify.delivery.deliver_event`, the one sender, whose event check, egress
+mask and secret check are unchanged. It carries the incident's id, the network's name, the rule's
+title, the source's address (an attack's target and its number of sources), how long it has waited,
+the response's label and Mercury's own link: no flow, no controller address, no configuration line.
+It goes only to the team the network's Who is told names, only for the choice that covers it.
+`notify/once.py` holds what was told; self-healing's two notices use it in place of their own copies.
+
+**The run.** Each mutant was applied by exact replacement, one match asserted, in a throwaway
+worktree (scripts/nmas-control), and the file put back after it. The scripts are in the session's
+scratch: `ctl28.py`, `ctl28b.py`. Run 2026-12-20 01:13 UTC.
+
+| mutant | result | killed by |
+|---|---|---|
+| C0 canary: sent under another choice | killed | 7 tests of tests/test_sdn_escalation.py |
+| 1 told before its time | killed | `test_it_is_told_once_at_its_network_s_time_and_the_row_says_who` |
+| 2 the wait off by one | killed | the same, and 5 more |
+| 3 an unknown threshold waits | killed | `test_a_threshold_not_known_tells_rather_than_waits` |
+| 4 each incident of an attack its own message | killed | `test_an_attack_s_incidents_are_one_message` |
+| 5 recorded as told with no team named | killed | `test_with_no_team_nothing_is_recorded_so_one_named_later_is_told` |
+| 6 a failed delivery called told | killed | `test_a_notice_nothing_took_is_said_and_not_sent_again_every_read` |
+| 7 no team named, unsaid | killed | `test_an_incident_unanswered_past_the_threshold_escalates_to_danger` |
+| 8 the reader sends it itself | killed | `test_the_reader_tells_after_its_read_and_is_never_held_up` |
+| 9 two passes at once | killed | the same |
+| 10 the link is not the row's | killed | `test_the_link_opens_the_incident_s_own_row` |
+| 11 told again | killed | `test_it_is_told_once_at_its_network_s_time_and_the_row_says_who` |
+| 12 an answered one never forgotten | killed | `test_an_answered_incident_is_forgotten_and_a_new_one_told` |
+| 13 one not sent kept as told | killed | `test_one_not_sent_is_asked_again_and_an_unreadable_record_is_none` |
+| 14 the record never written | killed | `test_a_raise_is_told_once_to_every_team_and_again_after_a_clear` |
+| 15 the reader never tells | killed | `test_the_reader_tells_after_its_read_and_is_never_held_up` |
+
+**The result: 16 mutants with the canary, all killed.**

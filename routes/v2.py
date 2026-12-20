@@ -36,6 +36,15 @@ def one_run(steps, name, label="Progress", device=True, op="") -> dict:
                               declared=device_actions.job_stages(op) if op else None)
 
 
+@bp.app_template_filter("took")
+def took(seconds) -> str:
+    """How long a step took, or has run: its seconds as measured under a minute (``4.6 s``), a
+    person's words past it (`run_stepper.duration_words`; C4593: a device waited for since
+    October read "6107306 s")."""
+    from modules import run_stepper
+    return f"{seconds} s" if seconds < 60 else run_stepper.duration_words(seconds)
+
+
 @bp.app_template_filter("verify_verdict")
 def verify_verdict(checks) -> dict:
     """A receipt's checks as THE verify verdict (`preview_confirm.verify_verdict`, C1541): the
@@ -196,13 +205,13 @@ def setting_label(key) -> str:
 
 @bp.app_template_filter("ai_feature")
 def ai_feature(key) -> str:
-    """A background AI feature as Settings › AI's list names it (`background.FEATURES`'
-    ``words``, "Self-healing analyses what it could not fix"; C2820's survey, item 25): a
-    notice names the feature a person turned on, its key on hover, never the key as the text;
-    a key not listed is said as it is."""
-    from modules.ai import background
+    """An AI feature in words (`spend_view.feature_words`): a background one as Settings › AI's
+    list names it ("Self-healing analyses what it could not fix"; C2820's survey, item 25), a
+    pressed one as its control does: a screen names the feature, its key on hover, never the key
+    as the text; a key not listed is said as it is."""
+    from modules.ai import spend_view
 
-    return (background.FEATURES.get(str(key or "")) or {}).get("words") or str(key or "")
+    return spend_view.feature_words(str(key or ""))
 
 
 @bp.app_template_filter("model_words")
@@ -1779,6 +1788,24 @@ def history_timeline_more():
     f = _history_filters(request)
     return _strict(render_template("v2/_history_timeline.html", page_only=True,
                                    h=_history_timeline(ref, f, _history_members(ref)), f=f))
+
+
+@bp.route("/history/ai-spend", methods=["GET"])
+def history_ai_spend():
+    """What AI cost, by feature, by who asked and by day (board AI4; C1953), drawn when its
+    fold on History's AI calls is opened and again on `ai_calls`: this network's calls, or
+    every network's (`every`), over the last `days` of the viewer's own days. A read of the
+    record of AI calls."""
+    from flask import request
+
+    from modules.ai import spend_view
+    from modules.nsot import listref
+
+    name, every = listref.active().name, request.args.get("every") == "1"
+    return _strict(render_template(
+        "v2/_history_ai_spend.html", network=name, every=every, ranges=spend_view.HISTORY_DAYS,
+        s=spend_view.history("" if every else name,
+                             request.args.get("days", 30, type=int), zone=viewer_zone())))
 
 
 @bp.route("/history/ai-call/<call_id>", methods=["GET"])

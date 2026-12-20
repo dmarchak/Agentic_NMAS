@@ -432,8 +432,9 @@ Prometheus reads (a link down, adjacencies it cannot measure, or its read failin
 (a drifted, skipped or unreachable device, a check that is off, failed, never ran or is
 old); and SDN (an SDN loop a restart stopped; one row per incident awaiting a person, red
 once it has gone unanswered past its network's escalation threshold, 15 minutes unless set,
-and saying no on-call integration exists to notify; a response's flows missing before their
-hard timeout; a link down whose reroute is not verified, red once a verify found it not
+and saying which team was told, or why nobody was; a response's flows missing before their
+hard timeout; a committed policy's flows or meter missing from its switch, opening [SDN ›
+Policies](sdn-policies) where it is put back or withdrawn; a link down whose reroute is not verified, red once a verify found it not
 rerouted, opening its card on SDN › Responses ([Link failures](sdn#link-failure)); a
 network whose SDN controller is not answering, or whose host's clock is not Mercury's; see
 [SDN](sdn#controllers); a running loop that

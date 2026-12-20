@@ -2370,6 +2370,43 @@ class TestSdnOperationCards(_Cards):
         return html
 
 
+class TestCommittedPolicyCards(_Cards):
+    """SDN › Policies' Committed policies (C1913) on tests/test_sdn_policies_v2.py's world: one
+    policy committed through the routes, its switch read without one of its flows: Put back…
+    and Withdraw…. Both blocked for a verified service (`may` refuses)."""
+    from tests import (test_sdn_connections as _sc, test_sdn_policies_v2 as _pv,
+                       test_sdn_policy_intent as _pi)
+    networks, lab, ui = hosted(_sc.networks), hosted(_pi.lab), hosted(_pv.ui)
+
+    CASES = {
+        "put_back": ("_sdn_policies.html", "Put back…", r"Put back…", "viewer"),
+        "withdraw": ("_sdn_policies.html", "Withdraw…", r"Withdraw…", "viewer"),
+    }
+
+    def _tab(self, request, as_viewer=None):
+        from tests import test_sdn_policy_standing as PS
+        ui, mp = request.getfixturevalue("ui"), request.getfixturevalue("monkeypatch")
+        pol = PS.commit(ui, "allow", "h1", "web-1", "tcp", 80)
+        PS.stored(mp, PS.missing(pol))
+        if as_viewer:
+            as_viewer(mp)
+        html = _text(ui.client.get(f"/v2/sdn/policies?list={PS.NET}"))
+        assert "Not in force" in html, "floor: the policy is drawn with what is missing"
+        return html
+
+    def drawn_put_back(self, request):
+        return self._tab(request)
+
+    def blocked_put_back(self, request, monkeypatch):
+        return self._tab(request, as_service)
+
+    def drawn_withdraw(self, request):
+        return self._tab(request)
+
+    def blocked_withdraw(self, request, monkeypatch):
+        return self._tab(request, as_service)
+
+
 class TestControllerAppDeployCards(_Cards):
     """SDN › Apps (P6, C2677; board controller-app-deploy) on tests/test_sdn_apps_v2.py's world
     (the real routes, plan, post-check and receipt store; `deploy_op.Sources` faked at its seam):
@@ -3154,9 +3191,10 @@ class TestThePopulation:
         2026-12-19; 111 until NetBox's job card's Set management, C2617, the same day;
         112 until the Update page's Return to <release>, C2523, the same day; 113 until
         NetBox's job card's Plan this address, C1634, the same day; 114 until its
-        Plan <device>, C2527, the same day)."""
+        Plan <device>, C2527, the same day); 115 until a committed policy's Put back… and
+        Withdraw…, C1913, 2026-12-20)."""
         cases = _cases()
-        assert sum(len(v) for v in cases.values()) == 115, sum(len(v) for v in cases.values())
+        assert sum(len(v) for v in cases.values()) == 117, sum(len(v) for v in cases.values())
 
     def test_a_planted_control_of_each_kind_is_found_and_a_plain_one_is_not(self):
         planted = """

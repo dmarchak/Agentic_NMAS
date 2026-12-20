@@ -1898,9 +1898,33 @@ STEP_WORDS = {"netbox_mask": "NetBox's copy masked", "override": "Overrides clea
               "legacy": "Legacy file deleted", "host_key": "SSH host key forgotten",
               "row": "Inventory row deleted"}
 
+#: Retire drawn as its stages (C3163, `run_stepper.stages`): ``(key, name, its steps)``.
+STAGES = (("credentials", "Credentials", ("netbox_mask", "override", "staged")),
+          ("addresses", "Addresses", ("reservations", "leases", "ztp_subnet")),
+          ("intent", "Intent", ("commit", "tags", "rolled_back", "approvals",
+                                "rotation_policy", "topology")),
+          ("monitoring", "Monitoring", ("probes", "heartbeat", "telemetry", "console", "legacy",
+                                        "host_key")),
+          ("done", "Done", ("netbox_record", "row")))
+#: A step the plan found already done: its words on the result's stepper begin so.
+ALREADY = "already done: "
+
+
+def _stage_said(g: dict) -> str:
+    """A finished stage's sentence: how many of its steps this run did, and how many needed
+    nothing. Any other stage says the stepper's own (the step that failed and why)."""
+    if g["state"] != "done":
+        return ""
+    idle = sum(1 for s in g["steps"] if s["said"].startswith(ALREADY))
+    did = len(g["steps"]) - idle
+    if not did:
+        return "Nothing to do"
+    return f"{did} done now" + (f", {idle} needed nothing" if idle else "")
+
 
 def result_run(host: str, out: dict, plan: dict):
-    """Retire's result on THE stepper (`modules.run_stepper`; the one stepper, 2026-10-12): the
+    """Retire's result on THE stepper (`modules.run_stepper`; the one stepper, 2026-10-12), as
+    its stages: the
     plan's steps, each done (already, or by this run), failed where it stopped with its
     error, or not reached after it. None for a refusal before any step ran (`apply` returns
     no ``done`` then): the card says that refusal and nothing ran."""
@@ -1913,7 +1937,7 @@ def result_run(host: str, out: dict, plan: dict):
     for s in (plan or {}).get("steps") or []:
         words = STEP_WORDS.get(s["key"], s["key"])
         if s["done"]:
-            steps.append(RS.step(s["key"], words, "done", note="already done: " + s["what"]))
+            steps.append(RS.step(s["key"], words, "done", note=ALREADY + s["what"]))
         elif s["key"] in done or (out.get("ok") and not stopped):
             steps.append(RS.step(s["key"], words, "done", note=s["what"]))
         elif s["key"] == failed_at:
@@ -1923,7 +1947,8 @@ def result_run(host: str, out: dict, plan: dict):
         else:
             steps.append(RS.step(s["key"], words, "not_reached", note=s["what"]))
     group = "done" if out.get("ok") else "failed"
-    return RS.card([RS.row(host, group, steps)], label="Retire", key="retire")
+    return RS.ended_stages(RS.card([RS.row(host, group, steps)], label="Retire", key="retire"),
+                           STAGES, _stage_said)
 
 
 @_holds_the_device

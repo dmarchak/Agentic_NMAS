@@ -4156,6 +4156,8 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
 /* Describe a policy and Committed policies as sections (Stage 5 step 6, the survey's Policies
    line: "the form as a section"): a rule above each, no box; the preview drawn in #pol-op keeps
    its own card. */
+.pol-op-row:has(> td:empty) { display: none; }
+.pol-acts form { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .sdn-policies > .pol-describe.card, .sdn-policies > .pol-committed.card { background: none;
   border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0 10px; }
 .heal-kind-pick { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
@@ -4862,3 +4864,11 @@ html:has(.intent-tray:not([hidden])) { scroll-padding-bottom: 96px; }
   .op-layer-body { min-height: 100%; background: var(--surface); }
   .op-layer-body > .op-card { border: 0; border-radius: 0; box-shadow: none; }
 }
+/* History › AI calls, What it cost (C1953, board AI4): three short tables side by side. */
+.hist-ai-spend > summary { cursor: pointer; font-weight: 600; }
+.hist-ai-spend .num { text-align: right; white-space: nowrap; }
+.hist-ai-spend td { vertical-align: middle; }
+.hist-ai-spend .hist-ai-bar { width: 30%; min-width: 60px; }
+.hist-ai-spend h3 { margin: 0; }
+.hist-ai-spend button.seg-btn { border: 0; background: none; font: inherit; font-size: 13px; cursor: pointer; }
+.hist-ai-spend button.seg-btn.on { background: var(--accent-soft); font-weight: 600; }

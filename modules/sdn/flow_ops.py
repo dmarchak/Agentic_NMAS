@@ -800,6 +800,8 @@ def _plan_remove_flow(drv, dpid, change, table, recorded, own, ask, before, out,
     target = dict(change.get("target") or {})
     target["match"] = normalise(target.get("match") or {})
     found = _find(table, target)
+    if found is None and change.get("gone"):
+        return _plan_remove_gone(drv, dpid, target, recorded, out)
     if found is None:
         raise Refused(f"no flow at {_target_said(target)} is in switch {dpid}'s table "
                       f"({len(table)} flows read): nothing to remove")
@@ -838,6 +840,27 @@ def _plan_remove_flow(drv, dpid, change, table, recorded, own, ask, before, out,
             "request": request, "undo": undo,
             "undo_words": "add it back as it was (its hard timeout's remainder)",
             "expect": {"absent": spec}, "owner": owner}
+
+
+def _plan_remove_gone(drv, dpid, target, recorded, out) -> dict:
+    """Closing the record of a Mercury flow the switch no longer holds (C1913): its delete is
+    sent all the same and its absence read back, so its record ends by the one path every
+    removal takes. Nothing to undo: nothing of it was there."""
+    from modules.sdn import flow_intent
+
+    rec = recorded.get(target.get("cookie"))
+    if rec is None or rec.get("dpid") != dpid or not _same_place(rec, target):
+        raise Refused(f"cookie {flow_intent.cookie_hex(target.get('cookie'))} has no record of "
+                      f"Mercury's at {_target_said(target)} on switch {dpid}: no record to close")
+    spec = {k: rec.get(k) for k in ("table_id", "priority", "cookie", "match", "actions",
+                                    "idle_timeout", "hard_timeout")}
+    out["intent_changes"].append({"kind": "withdrawn", "cookie": spec["cookie"]})
+    out["words"].append(f"Close the record of Mercury's flow on {out['dpid_hex']}, already gone "
+                        f"from the switch (its delete is sent all the same): {flow_words(spec)}.")
+    return {"role": "remove_flow", "words": f"remove Mercury's flow: {flow_words(spec)}",
+            "request": _rendered(drv.render_delete_flow_strict(dpid, spec), "the delete"),
+            "undo": None, "undo_words": "", "expect": {"absent": spec}, "owner": "Mercury's",
+            "was_gone": True}
 
 
 def _plan_edit_flow(drv, dpid, change, table, recorded, meter_ids, before, out, external=(),
@@ -977,6 +1000,15 @@ def _plan_add_meter(drv, dpid, change, meter_ids, features, table, out, recorded
 def _plan_remove_meter(drv, dpid, change, meter_ids, table, changes, out):
     meter_id = change.get("meter_id")
     held = meter_ids.get(meter_id)
+    if held is None and change.get("gone"):
+        # The switch lost it (C1913): its delete is sent all the same, and its record closed.
+        out["intent_changes"].append({"kind": "meter_withdrawn", "meter_id": meter_id})
+        out["words"].append(f"Close the record of meter {meter_id} on {out['dpid_hex']}, "
+                            "already gone from the switch (its delete is sent all the same).")
+        return {"role": "remove_meter", "words": f"remove meter {meter_id}", "undo": None,
+                "request": _rendered(drv.render_delete_meter(dpid, {"meter_id": meter_id}),
+                                     "the delete"),
+                "undo_words": "", "expect": {"no_meter": meter_id}, "was_gone": True}
     if held is None:
         raise Refused(f"switch {dpid} holds meters {sorted(meter_ids) or 'none'}, not "
                       f"{meter_id!r}")
@@ -1245,6 +1277,10 @@ def _rollback(drv, dpid: int, sent: list, *, sleep=time.sleep) -> dict:
     undone = []
     for row in reversed(sent):
         step = row["step"]
+        if step.get("was_gone"):
+            out["steps"].append({"role": step["role"], "state": "nothing to undo",
+                                 "words": "the switch did not hold it"})
+            continue
         if step.get("undo") is None:
             out["ok"] = False
             out["steps"].append({"role": step["role"], "state": "not undone",

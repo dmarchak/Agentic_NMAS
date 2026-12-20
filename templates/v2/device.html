@@ -42,7 +42,7 @@
       run it is and when (the operator: "Your run, started 13:01"; "no "Reopened" label";
       C3122, C3162), each time in the viewer's zone (C3121). A self-heal's card says who it is
       by itself, so it carries none (C3161). -#}
-  {% if op_card and op_card.reopened and op_card.reopened.whose %}{% set R = op_card.reopened %}<p class="op-reopened"><span class="badge badge-info">{{ R.whose }}, started {{ clock(R.started) }}{% if R.finished %}, finished {{ clock(R.finished) }} while you were elsewhere{% endif %}</span></p>{% endif %}
+  {% if op_card and op_card.reopened and op_card.reopened.whose %}{% set R = op_card.reopened %}<p class="op-reopened"><span class="badge badge-info">{{ R.whose }}{% if R.started %}, started {{ clock(R.started) }}{% endif %}{% if R.finished %}, finished {{ clock(R.finished) }}{% if R.started %} while you were elsewhere{% endif %}{% endif %}</span></p>{% endif %}
   {% if op_card %}{% with c=op_card %}{% include "v2/_" ~ op_card.op ~ ".html" %}{% endwith %}{% elif tab == 'monitoring' %}{% include "v2/_monitoring.html" %}{% elif tab == 'history' %}{% include "v2/_history.html" %}{% elif tab == 'intent' and ed %}{% with c=ed %}{% include "v2/_intent_edit.html" %}{% endwith %}{% elif tab == 'intent' %}{% include "v2/_intent.html" %}{% if ifa %}{% include "v2/_interfaces.html" %}{% endif %}{% elif tab == 'neighbours' %}{% include "v2/_neighbours.html" %}{% elif tab == 'ask' %}{% with c=ask %}{% include "v2/_ask.html" %}{% endwith %}{% elif tab == 'logs' %}{% include "v2/_logs.html" %}{% elif tab == 'netbox' %}{% include "v2/_netbox.html" %}{% else %}{% include "v2/_overview.html" %}{% endif %}
 </div>
 {#- The UX fork's step 7c (board device-tabs): Ask the device as a command bar at the foot of

@@ -168,9 +168,9 @@ CONTROLS = {
         "beside": "Analyse this network, the collection's Collect now, the planted-issue sheet "
                   "and its download, and the flow tables below",
     },
-    # Board H, H8: a background feature, never a press. No screen draws a control for it yet
-    # (section 12's Analyse again, a person's press behind its cost confirm, is not built):
-    # Needs attention's can't-fix row and the notice draw what it kept.
+    # Board H, H8: a background feature, never a press: a person asks by Start AI
+    # troubleshooting on the incident's page (C2487). Needs attention's can't-fix row and the
+    # notice draw what it kept.
     "heal_analysis": {
         "task": "heal_analysis",
         "words": "Analyse what self-healing could not fix",

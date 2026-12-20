@@ -1,0 +1,48 @@
+{%- from "v2/_macros.html" import icon, clock -%}
+{%- from "v2/_ai_parts.html" import usd, bar -%}
+{#- History › AI calls, What it cost (board AI4, `AiSpendHistory`; C1953): asked when its fold is
+    opened and again on `ai_calls` while it is drawn (`spend_view.history`, the record of AI
+    calls alone). By feature, by who asked, by day; a background feature's estimate beside
+    what it cost is the spend panel's. -#}
+<div id="hist-ai-spend" hx-get="{{ url_for('v2.history_ai_spend', days=s.days, every=every or None) }}" hx-trigger="nmas:ai_calls from:body delay:2s" hx-swap="outerHTML">
+  <div class="hist-chips">
+    <div class="seg" role="group" aria-label="Days">
+      {%- for d in ranges %}
+      <button type="button" class="seg-btn{{ ' on' if d == s.days }}" aria-pressed="{{ 'true' if d == s.days else 'false' }}" hx-get="{{ url_for('v2.history_ai_spend', days=d, every=every or None) }}" hx-target="#hist-ai-spend" hx-swap="outerHTML">Last {{ d }} days</button>
+      {%- endfor %}
+    </div>
+    <div class="seg" role="group" aria-label="Networks">
+      <button type="button" class="seg-btn{{ ' on' if not every }}" aria-pressed="{{ 'false' if every else 'true' }}" hx-get="{{ url_for('v2.history_ai_spend', days=s.days) }}" hx-target="#hist-ai-spend" hx-swap="outerHTML" title="{{ network }}">This network</button>
+      <button type="button" class="seg-btn{{ ' on' if every }}" aria-pressed="{{ 'true' if every else 'false' }}" hx-get="{{ url_for('v2.history_ai_spend', days=s.days, every=1) }}" hx-target="#hist-ai-spend" hx-swap="outerHTML">Every network</button>
+    </div>
+  </div>
+  {%- if s.state == 'unreadable' %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>Couldn't read the record of AI calls: {{ s.error }}. What was spent is unknown, never $0.</p></div>
+  {%- elif not s.total.calls %}
+  <p class="muted">No AI call {{ 'on any network' if every else 'on ' ~ network }} in the last {{ s.days }} days.</p>
+  {%- else %}
+  <p><strong>{{ usd(s.total.usd) }}</strong> for {{ s.total.calls }} call{{ '' if s.total.calls == 1 else 's' }} in the last {{ s.days }} days, today included. The provider bills what is spent.</p>
+  {%- macro cost(r) %}<td class="hist-ai-bar">{{ bar(r.bar, 'month') }}</td><td class="num mono">{{ usd(r.usd) }}</td><td class="num">{{ r.calls }}</td>{% endmacro %}
+  {%- macro more(t, what) %}{% if t.more %}<p class="small muted">{{ t.more }} more {{ what }}: <a href="{{ url_for('v2.history_page', tab='export') }}">Export</a> has every call.</p>{% endif %}{% endmacro %}
+  <div class="hist-export-cols">
+    <section class="card" aria-label="By feature"><h3 class="set-label">By feature</h3>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Feature</th><th scope="col"><span class="sr-only">Share</span></th><th scope="col" class="num">Cost</th><th scope="col" class="num">Calls</th></tr></thead><tbody>
+      {%- for r in s.features.rows %}
+      <tr data-key="aif-{{ r.feature }}"><td title="{{ r.feature }}">{{ r.feature | ai_feature or 'not recorded' }}</td>{{ cost(r) }}</tr>
+      {%- endfor %}
+      </tbody></table></div>{{ more(s.features, 'features') }}</section>
+    <section class="card" aria-label="By who asked"><h3 class="set-label">By who asked</h3>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Person or job</th><th scope="col"><span class="sr-only">Share</span></th><th scope="col" class="num">Cost</th><th scope="col" class="num">Calls</th></tr></thead><tbody>
+      {%- for r in s.who.rows %}
+      <tr data-key="aiw-{{ r.kind }}-{{ loop.index }}"><td>{% if r.kind == 'person' %}{{ (r.name | people) or 'a person not recorded' }}{% elif r.kind == 'background' %}{{ r.name | ai_feature }} <span class="faint">· by itself</span>{% elif r.kind == 'evaluation' %}Evaluations{% else %}not recorded{% endif %}</td>{{ cost(r) }}</tr>
+      {%- endfor %}
+      </tbody></table></div>{{ more(s.who, 'people or jobs') }}</section>
+    <section class="card" aria-label="By day"><h3 class="set-label">By day</h3>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Day</th><th scope="col"><span class="sr-only">Share</span></th><th scope="col" class="num">Cost</th><th scope="col" class="num">Calls</th></tr></thead><tbody>
+      {%- for r in s.by_day %}
+      <tr data-key="aid-{{ r.day }}"><td>{{ r.day }}</td>{{ cost(r) }}</tr>
+      {%- endfor %}
+      </tbody></table></div>{% if s.quiet_days %}<p class="small muted">{{ s.quiet_days }} day{{ '' if s.quiet_days == 1 else 's' }} had no AI call.</p>{% endif %}</section>
+  </div>
+  {%- endif %}
+</div>

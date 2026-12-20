@@ -208,6 +208,9 @@ amounts (the limit's row, the provider's words and the moment) and has **Open th
 panel**, which opens this panel in place (see [Needs attention](needs-attention#sources)).
 Mercury never raises a cap.
 
+**Every AI call, with spend by feature, person and day**, at the panel's foot, opens History on
+the AI calls, where [What it cost](history#ai-cost) has the last 7 or 30 days.
+
 Who sees the amounts is not a choice yet: everyone who can make AI calls sees them.
 
 ## Self-healing in Auto {#self-healing-auto}

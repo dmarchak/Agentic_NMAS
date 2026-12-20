@@ -124,7 +124,7 @@
   {#- C1579: THE stepper from the confirm's own answer, every run step not yet run, each filled
       as the run notes it begins (`device_progress`); the record replaces it (`console_ztp`). -#}
   <div class="op-part"><h3>Where it is</h3><div>
-    {{ run_stepper(c.steps | one_run(who, ('Survey' if survey else 'Kick-start') ~ ' progress', False)) }}
+    {{ run_stepper(c.steps | one_run(who, ('Survey' if survey else 'Kick-start') ~ ' progress', False, 'console_survey' if survey else 'console_kickstart')) }}
     {#- C1595: leaving is safe, and said where it is read, never in small print. -#}
     <div class="oob-leave" role="status"><strong>Safe to leave this page: the run continues.</strong>
       <span>{{ 'Surveying' if survey else 'Kick-starting' }} {{ who }} over its console, holding it and its console-server port until it ends; its record keeps the result, on History.</span>

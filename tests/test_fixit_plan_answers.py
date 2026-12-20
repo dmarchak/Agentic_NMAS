@@ -161,6 +161,32 @@ class TestTheImprovement:
         assert section._waiting(F.read(incident(iid))) == [], \
             "denying the plan decides its shorter route too"
 
+    def test_a_note_with_no_steps_is_drawn_beside_the_plan_and_offers_nothing(self, ai):
+        """C3773: an improvement that named no steps was kept with the plan's line and drawn
+        nowhere. It is said under the answer, as a note: no second line, no Approve of its own."""
+        iid = stopped(ai)
+        ai.answer = planned([step(CLOSE, subscriptions=["101", "102"])],
+                            improvement={"what": "one timer for both streams",
+                                         "saves": "a minute", "steps": [], "shapes": []})
+        _r, html = press(ai, iid)
+        (line,) = lines(iid)
+        assert line["shown"]["improvement"] == {"what": "one timer for both streams",
+                                                "saves": "a minute"}
+        sec = sec_of(html)
+        assert "data-improvement-note" in sec and "one timer for both streams" in sec
+        assert "Saves: a minute" in sec and "data-shorter-route" not in sec
+
+
+def test_every_operation_a_proposal_may_name_says_what_it_fixes():
+    """C3773: an investigation that lacked an operation is restarted once one fixing its
+    problem exists (`ai.missing.available`); one that names no condition restarts nothing."""
+    from modules import bluf
+    from modules.heal import catalog
+
+    have = catalog.capabilities()
+    assert len(have) >= 7 and {k for k, fixes in have.items() if not fixes} == set()
+    assert {c for fixes in have.values() for c in fixes} <= set(bluf.TABLE)
+
 
 def NET_OF(_iid):
     from tests.test_fixit_section_v2 import NET

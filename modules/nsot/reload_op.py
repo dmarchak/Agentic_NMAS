@@ -512,6 +512,24 @@ def read_records(repo_dir: str) -> dict:
     return {"state": "ok", "rows": list(reversed(rows)), "error": ""}
 
 
+def record_id(row: dict) -> str:
+    """A name for one reload's row, which records none: the digest of the row itself, the same
+    for every reader of the same record (C3177: History's Open the card names the run by it)."""
+    import hashlib
+
+    return "reload-" + hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def find(repo_dir: str, host: str, run_id: str):
+    """*host*'s reload (or Verify again) named *run_id* (`record_id`), or None. OSError when
+    the record cannot be read."""
+    got = read_records(repo_dir)
+    if got["state"] == "unreadable":
+        raise OSError(got["error"] or "the reload record could not be read")
+    return next((r for r in got["rows"]
+                 if r.get("device") == host and record_id(r) == run_id), None)
+
+
 def run(list_name: str, host: str, *, actor: str, fingerprint: str, reason: str,
         wait=None, reader=None, reloader=None, clock=None, verify_sleep=None) -> dict:
     """The run, holding the device. ``{"ok", "outcome", "steps", "record", ...}``; *wait*,

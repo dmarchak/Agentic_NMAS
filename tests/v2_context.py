@@ -899,7 +899,7 @@ def _reload_effects(client, _lab, _mp):
         mp.setattr(R, "planned_rows", lambda: [w])
         mp.setattr(R, "ends", lambda: {})
         held = [{"source": "drift", "window": R.window_id(w), "devices": ["r3"],
-                 "what": "Drift: r3 not read; read again by the next run", "how": "restarting",
+                 "what": "Drift: r3 not read; read again once it is over", "how": "restarting",
                  "back_by": R._iso(now - 6600 + R.SETTLE_SECONDS)}]
         rows = [{"what": "r9 is not answering", "devices": ["r9"], "since": now - 7000},
                 {"what": "r3 is not answering", "devices": ["r3"], "since": now - 7100}]
@@ -3987,6 +3987,16 @@ def _ai_spend(client, _lab, _mp):
         # C2123: an evaluation run is counted, never listed by name (each is in History).
         assert "The planted loop" in panel and "Evaluations, 1 run" in panel
         assert "walk-run" not in panel
+        # What it cost, on History's AI calls (board AI4, C1953): read, and with the record
+        # unreadable.
+        cost = client.get("/v2/history/ai-spend?every=1", headers=hx).get_data(as_text=True)
+        assert "The planted loop" in cost and "Evaluations" in cost, cost
+        kept = calls.kept_all
+        mp.setattr(calls, "kept_all", lambda copies=True: {"state": "unreadable", "rows": [],
+                                                           "error": "planted by the walk"})
+        cost = client.get("/v2/history/ai-spend", headers=hx).get_data(as_text=True)
+        assert "planted by the walk" in cost and "never $0" in cost, cost
+        mp.setattr(calls, "kept_all", kept)
         real = calls.rows_since
         mp.setattr(calls, "rows_since", lambda start: {"state": "unreadable", "rows": [],
                                                        "error": "planted by the walk"})
@@ -6054,8 +6064,8 @@ def _sdn_policies(client, _lab, _mp):
     DHCP Services, Ryu's captured topology, FakeRyu behind the real Ryu driver), hosted AI
     allowed and the adapter answering each draft as planted: Mercury's question (its buttons),
     an unknown host, an impossible rate limit (its offers) and its Drop instead…, the model's
-    question back, a checked policy, its preview and its Send's result, a refused preview, and
-    the tab with the committed policy listed. Its patches and stores are undone after."""
+    question back, a checked policy, its preview and its Send's result, a refused preview, the
+    tab with the committed policy listed, then part of it lost, put back, and withdrawn. Its patches and stores are undone after."""
     import json
     import shutil
     import tempfile
@@ -6153,6 +6163,32 @@ def _sdn_policies(client, _lab, _mp):
         page = client.get(f"{base}?list=Lab").get_data(as_text=True)
         assert "block h2 to the hosts tagged web" in page
         assert client.get(f"{base}/view?list=Lab").status_code == 200
+        # C1913: the switch lost one of its flows, as the SDN reader read it: Not in force, Put
+        # back… and its Send; then Withdraw…, previewed.
+        from modules import reader_job
+        from modules.readers import sdn_controllers
+        (pol,) = PI.committed("Lab")["policies"]
+        gone = pol["flows"][0]
+        fake.table[gone["dpid"]] = [f for f in fake.table[gone["dpid"]]
+                                    if f.get("cookie") != gone["cookie"]]
+        real_read = reader_job.read_cached_for
+        lost = {"state": "read", "doc": {"last_good": {
+            "value_at": "2026-12-20T00:00:00Z", "value": {"controllers": [{
+                "name": CONN, "state": "read", "read_at": "2026-12-20T00:00:00Z", "switches": [{
+                    "dpid": gone["dpid"], "dpid_hex": f"{gone['dpid']:016x}", "name": "",
+                    "records": [{"cookie": gone["cookie"], "state": "missing",
+                                 "expires_at": None, "response": gone["response"]}]}]}]}}}}
+        mp.setattr(reader_job, "read_cached_for", lambda name, network: (
+            lost if name == sdn_controllers.READER_NAME else real_read(name, network)))
+        assert "Not in force" in client.get(f"{base}/view?list=Lab").get_data(as_text=True)
+        for what, said in (("put_back", "Puts back 1 flow missing"),
+                           ("withdraw", "Ends the policy: 2 flows removed")):
+            card = client.post(f"{base}/committed/preview", data={
+                "list": "Lab", "policy": pol["id"], "what": what}).get_data(as_text=True)
+            assert said in card, card[:600]
+            done = client.post(f"{base}/committed/confirm",
+                               data=hidden(card)).get_data(as_text=True)
+            assert "Done, verified" in done, done[:600]
     finally:
         mp.undo()
         shutil.rmtree(folder, ignore_errors=True)

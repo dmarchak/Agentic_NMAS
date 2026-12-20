@@ -11,8 +11,8 @@ C1869's row carried into C1999).
 - **Escalation** (C1999): an incident awaiting a person for its network's
   `sdn_escalate_after_minutes` (15 by default) is the same row raised to DANGER whatever its
   classification, saying "unanswered for N minutes", counted from the time its response was
-  proposed on Mercury's clock (never the detection's or a device's), and saying no on-call
-  integration is configured (Mercury has none). A threshold that cannot be read is said and
+  proposed on Mercury's clock (never the detection's or a device's), and saying who was told
+  (C2128, tests/test_sdn_escalation.py) or why nobody was. A threshold that cannot be read is said and
   the row drawn escalated. Escalation never clears a row; the row is still one per incident.
 - It clears when the incident's response is applied or it is dismissed (it resolves), and the
   page reads it again on `sdn` (the loop's announcement, the routes' invalidation) and on
@@ -166,8 +166,7 @@ def test_the_source_is_read_by_the_page_and_moved_by_sdn_and_settings():
 
 def test_an_incident_unanswered_past_the_threshold_escalates_to_danger(networks):  # noqa: F811
     """At 14:59 it awaits; at 15:00 the same row (one per incident) is danger, says how long
-    it has gone unanswered and that no on-call integration is configured, and still clears
-    only when a person answers it."""
+    it has gone unanswered and that nobody is told here and why, and still clears only when a person answers it."""
     row = _propose("k1", classification={"severity": "low"}, also=2)
     (before,) = _rows(T0 + 15 * MIN - 1)
     assert before["level"] == "warning" and not before["operands"]["escalated"]
@@ -179,9 +178,9 @@ def test_an_incident_unanswered_past_the_threshold_escalates_to_danger(networks)
                              "person, unanswered for 15 minutes")
     assert ("; escalated: unanswered for 15 minutes, at or past Default's escalation time "
             "(its setting \"SDN: incident escalation (minutes)\"), 15 "
-            "minutes, whatever its classification; no on-call "
-            "integration is configured for this network (Mercury has none to notify), so this "
-            "row is the only notice. Nothing is sent") in after["cause"]
+            "minutes, whatever its classification; nobody was told: Default's Who is told, on "
+            "its Self-healing tab, names no team for a fix waiting for a person, so this row is "
+            "the only notice. Nothing is sent") in after["cause"]
     assert (after["operands"]["escalated"], after["operands"]["unanswered_minutes"],
             after["operands"]["escalate_after_minutes"]) == (True, 15, 15)
     assert after["clears"]["ways"] == ["resolves"] and after["since"] == LP._iso(T0)
@@ -228,14 +227,15 @@ def test_a_threshold_not_known_is_said_and_drawn_escalated(networks, monkeypatch
             else f"is {answer!r}, not a whole number of minutes from 1 to 1440")
     assert (f"; escalated, since its escalation threshold is not known (Default's "
             f"escalation time (its setting \"SDN: incident escalation (minutes)\") {want}); "
-            f"no on-call integration is configured"
+            f"nobody was told: "
             in r["cause"]), r["cause"]
 
 
 def test_the_setting_is_declared_bounded_and_drawn_on_a_network_card():
     from modules import settings_schema as S
     from modules import settings_scope as SC
-    assert S.DEFAULTS["sdn_escalate_after_minutes"] == A.SDN_ESCALATE_DEFAULT == 15
+    from modules.sdn import escalation
+    assert S.DEFAULTS["sdn_escalate_after_minutes"] == escalation.DEFAULT == 15
     assert S.validate(dict(S.DEFAULTS, sdn_escalate_after_minutes=0))[0] is False
     assert S.validate(dict(S.DEFAULTS, sdn_escalate_after_minutes=1441))[0] is False
     assert SC.scope_of("sdn_escalate_after_minutes")[0] == SC.NETWORK

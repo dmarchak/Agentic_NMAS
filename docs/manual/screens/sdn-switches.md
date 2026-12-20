@@ -2,7 +2,8 @@
 
 Every switch NetBox marks for OpenFlow (a device with an interface tagged `openflow` in the
 network's committed NSOT export), joined on one row: what NetBox says it should be, what the
-controller lists, and what Mercury last configured. It is a read of stored state (the committed
+controller lists, and what Mercury last configured. A host is left out, whatever its interfaces
+are tagged: the machine a controller runs on is not a switch. It is a read of stored state (the committed
 export, the SDN reader's last switch lists and the network's SDN operation record): opening it
 contacts no switch and no controller.
 

@@ -1,8 +1,8 @@
 # Notifications: how a team is told
 
 Mercury tells a network's team when self-healing needs a person or did something they should
-know: a can't-fix, a fix waiting for a person, a device held, every automatic heal, and an
-incident cleared. Who is told, and about which events, is chosen on each network's
+know: a can't-fix, a fix waiting for a person, a device held, every automatic heal, an
+incident cleared, and an SDN incident nobody answered. Who is told, and about which events, is chosen on each network's
 **Self-healing** tab (**Who is told**); the teams, their addresses and webhooks and the email
 relay are on Settings › Installation › **Notifications** ([Notifications](settings#notifications)).
 A message carries Mercury's facts and a link, never a configuration line or a secret; a
@@ -132,8 +132,20 @@ Which event it is sent as decides which teams are told, by their choices under *
   once;
 - **every automatic heal**: an automatic bounce that ended bounced and stable, or an automatic
   clear that ended cleared, sent as "an action taken, verified";
-- **a fix waiting for a person**: a proposal not yet approved or declined;
+- **a fix waiting for a person**: a proposal not yet approved or declined, and an SDN incident
+  left unanswered (below);
 - **cleared**: an incident its team was told something to act on, closed.
+
+## An SDN incident nobody answered {#unanswered}
+
+An SDN incident awaiting a person on SDN › Responses longer than its network's escalation time
+(**SDN: incident escalation (minutes)**, 15 unless set on the network's Settings) is told to the
+network's team, as "an SDN incident is unanswered", under the **a fix waiting for a person**
+choice. It says what was seen, from where, how long it has waited and the response proposed, and
+links the incident. It is told once: an attack from several sources is one message, and one whose
+delivery failed is the delivery log's row and Needs attention's, never sent again at each read.
+A network that names no team for that choice tells nobody, and the incident's row on
+[Needs attention](needs-attention) says so; a team named while it still waits is told then.
 
 ## Where it goes {#destinations}
 

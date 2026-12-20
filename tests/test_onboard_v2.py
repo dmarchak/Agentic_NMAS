@@ -392,7 +392,9 @@ class TestAPendingDevice:
         assert [(k, s) for s, k, _t in got] == [
             ("verify", "done"), ("capture", "done"), ("rotate", "failed")] + [
             (k, "not_reached") for k in PHASE_TWO_STEPS[3:]]
-        assert got[2][2] == "the new secret did not log in"
+        # C3163: why it stopped is its stage's sentence, naming the step, and not a hover.
+        assert re.search(r'run-stage-failed" data-stage="secured".*?Stopped at [^<:]+: '
+                         r'the new secret did not log in', html, re.S)
         assert "bp1 is still pending" in html
 
 

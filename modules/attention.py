@@ -343,7 +343,7 @@ ROW_KINDS = {
     # C1999: a HITL network's threat is seen without opening Responses, one row per incident
     # (one attack, however many switches saw it).
     # Escalated (danger, "unanswered for N minutes") once it has waited the network's
-    # sdn_escalate_after_minutes; no on-call integration exists to notify (C1999).
+    # sdn_escalate_after_minutes, its team told once (C1999, C2128).
     ("sdn_responses", "awaiting"): ("an SDN incident (one attack, seen on one switch or many) "
                                     "awaits a person on a network, escalated once unanswered "
                                     "past the network's escalation threshold",
@@ -411,6 +411,11 @@ ROW_KINDS = {
                                  "answered is not being mitigated",
                                  "re-apply it on SDN › Flows (a preview, then your confirm), "
                                  "or let it expire"),
+    ("sdn_mitigation", "policy_lost"): ("a committed policy's flows or meter are missing from "
+                                        "their switch, so the traffic it names is handled as "
+                                        "if there were no policy",
+                                        "put it back on SDN › Policies (a preview, then your "
+                                        "confirm), or withdraw it there"),
     # C2766: a switch NetBox marks for OpenFlow left its controller, or never came back to it.
     ("sdn_switches", "not_connected"): ("a switch NetBox marks for OpenFlow is not at its SDN "
                                         "controller, so its flows are not read and no "
@@ -707,6 +712,11 @@ CLEARS = {
                                  "response would have expired anyway, or a newer response "
                                  "answers the same threat on that switch (its detection fired "
                                  "again and was answered as new)"),
+    ("sdn_mitigation", "policy_lost"): (("resolves", "time"), "the SDN reader reads the policy's "
+                                        "flows and meter installed again (after its Put back… on "
+                                        "SDN › Policies), or the policy is withdrawn there, or "
+                                        "its hard timeout passes, when it would have expired "
+                                        "anyway"),
     ("sdn_switches", "not_connected"): (("resolves",), "the SDN reader's next read (every 30 s) "
                                         "finds each switch named listed by a controller, or "
                                         "the network's committed export no longer marks it for "
@@ -1699,18 +1709,22 @@ def drift_source(status=None, now=None, presence=None) -> dict:
     explained_drift, held_for = [], []
     for d in last.get("errors") or []:
         # The attribution rule (PHASE8_PLAN 20.2): a device a planned window explained when
-        # the run read it (restarting, or predicted unreachable) is that operation's effect;
-        # the next run reads it again, and only that reading is raised.
+        # it was read (restarting, or predicted unreachable) is that operation's effect; it is
+        # read again once the window is over (`drift_check.read_again`, C2274), and only that
+        # reading is raised. "When it was read" is its own later check's time, if it had one:
+        # judged by the run's, a device still silent after the window stayed explained.
         from modules import restarts as _R
+        from modules.drift_check import device_read_ts
         try:
-            why_held = _R.explained_by(d["hostname"], lst, _ts(last_ts) or now)
+            why_held = _R.explained_by(d["hostname"], lst,
+                                       device_read_ts(last, d["hostname"], _ts(last_ts)) or now)
         except RuntimeError:
             why_held = None
         if why_held:
             explained_drift.append(f"{d['hostname']} ({why_held['words']})")
             held_for.append(_held("drift", why_held, [d["hostname"]],
-                                  f"Drift: {d['hostname']} not read; read again by the next "
-                                  "run"))
+                                  f"Drift: {d['hostname']} not read; read again once it is "
+                                  "over"))
             continue
         # During a boot the reachability reader saw the device go silent: said
         # first, so a booting device does not read as a broken one.
@@ -1730,8 +1744,8 @@ def drift_source(status=None, now=None, presence=None) -> dict:
                          checked=f"list {lst}, the run of {_iso(last_ts) or 'an unrecorded time'}: "
                                  f"{coverage}, triggered by {last.get('triggered_by') or 'unrecorded'}"
                                  + (f"; {outside}" if outside else "")
-                                 + (f"; not read during a planned operation, read again by the "
-                                    f"next run: {'; '.join(explained_drift)}"
+                                 + (f"; not read during a planned operation, read again once "
+                                    f"it is over: {'; '.join(explained_drift)}"
                                     if explained_drift else ""))
 
 
@@ -5001,39 +5015,6 @@ def sdn_loop_source(found=None, now: float = None, tripped=None) -> dict:
                                  "off, within 24 hours")
 
 
-#: The setting an unanswered SDN incident escalates after (C1999), and its default.
-SDN_ESCALATE_SETTING, SDN_ESCALATE_DEFAULT = "sdn_escalate_after_minutes", 15
-#: What the escalation's second step would notify, said on every escalated row: Mercury has no
-#: on-call integration (no paging, chat or webhook notifier), so the row is the only notice.
-SDN_NO_ON_CALL = ("no on-call integration is configured for this network (Mercury has none to "
-                  "notify), so this row is the only notice")
-
-
-def _sdn_escalate_said(network: str) -> str:
-    """The escalation threshold as a person reads it (C2820's survey, item 15): *network*'s
-    setting by the name its card gives it (`settings_scope.group_label`), never its key."""
-    from modules import settings_scope
-
-    return (f"{network}'s escalation time (its setting "
-            f"\"{settings_scope.group_label(SDN_ESCALATE_SETTING)}\")")
-
-
-def _sdn_escalate_after(network: str) -> tuple:
-    """``(minutes, why)``: *network*'s `sdn_escalate_after_minutes`, or ``(None, why)`` when it
-    cannot be read or is not a whole number from 1 to 1440 (said on the row, never guessed)."""
-    from modules import list_settings
-
-    try:
-        got = list_settings.value(network, SDN_ESCALATE_SETTING, SDN_ESCALATE_DEFAULT)
-    except Exception as exc:                          # noqa: BLE001 (said on the row)
-        return None, f"{_sdn_escalate_said(network)} could not be read " \
-                     f"({type(exc).__name__})"
-    if isinstance(got, bool) or not isinstance(got, int) or not 1 <= got <= 1440:
-        return None, (f"{_sdn_escalate_said(network)} is {got!r}, not a whole number of "
-                      "minutes from 1 to 1440")
-    return got, ""
-
-
 def _sdn_switch_said(network: str, d: dict, named: dict) -> str:
     """The switch a detection *d* on *network* was seen at, as SDN › Responses draws it
     (C2820's survey, item 15; its one namer, `sdn_ops_page.switch_namer`: NetBox's name, else
@@ -5120,9 +5101,9 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
     `sdn_escalate_after_minutes` or longer (15 by default) is escalated: the same row, DANGER
     whatever its classification, its words "unanswered for N minutes", N counted on Mercury's
     clock from the time its response was proposed (the response store's ``at``, never a
-    device's). Its second step, the network's on-call integration, does not exist (Mercury has
-    no paging, chat or webhook notifier), so an escalated row says no on-call integration is
-    configured. A threshold that cannot be read is said on the row, and the row is drawn
+    device's). Its second step is the network's team, told once by email or webhook (C2128,
+    `sdn.escalation`, the one rule and the notice); the row says who was told and when, or why
+    nobody was. A threshold that cannot be read is said on the row, and the row is drawn
     escalated: a threshold not known is never read as not reached. Nothing announces the
     moment an incident crosses it; the SDN reader announces `sdn` at each read (every 30 s),
     and this source is re-read then.
@@ -5132,6 +5113,7 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
     when it joins a flood, ends or is dismissed. *watched* is ``{network: watching rows}``
     (tests)."""
     from modules.nsot import listref
+    from modules.sdn import escalation as ESC
     from modules.sdn import incidents
     from modules.sdn import loop as LP
 
@@ -5154,7 +5136,7 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
             unread.setdefault(network, got.get("error"))
             continue
         listed = incidents.order(got.get("rows") or [])
-        after, after_why = _sdn_escalate_after(network) if listed else (None, "")
+        after, after_why = ESC.threshold(network) if listed else (None, "")
         for r in listed:
             d = r.get("detection") or {}
             inc = r.get("incident") or {}
@@ -5167,24 +5149,24 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
             ingress = inc.get("ingress_words") or ("kept before incidents were grouped: "
                                                    f"proposed at {where}, the switch that saw it")
             since = _ts(r.get("at"))
-            waited = int(max(0.0, clock - since) // 60) if since is not None else None
-            # Escalated past the threshold, or when the threshold or the wait is not known.
-            up = after is None or waited is None or waited >= after
+            one = ESC.judged(r, after, clock)
+            up, waited = one["up"], one["waited"]
             escalated += up
             mins = f"{waited} minute{'' if waited == 1 else 's'}"
+            heard = ESC.told_words(network, r) if up else ""
             if not up:
                 escalation = ""
             elif after is None:
                 escalation = (f"; escalated, since its escalation threshold is not known "
-                              f"({after_why}); {SDN_NO_ON_CALL}")
+                              f"({after_why}); {heard}")
             elif waited is None:
                 escalation = (f"; escalated, since the time it was proposed is not recorded "
-                              f"({r.get('at')!r}); {SDN_NO_ON_CALL}")
+                              f"({r.get('at')!r}); {heard}")
             else:
                 escalation = (f"; escalated: unanswered for {mins}, at or past "
-                              f"{_sdn_escalate_said(network)}, {after} minute"
+                              f"{ESC.threshold_said(network)}, {after} minute"
                               f"{'' if after == 1 else 's'}, whatever its "
-                              f"classification; {SDN_NO_ON_CALL}")
+                              f"classification; {heard}")
             waits = ("awaits a person" + (f", unanswered for {mins}"
                                           if up and waited is not None else
                                           ", escalated" if up else ""))
@@ -5276,8 +5258,7 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
                          checked=f"{len(waiting)} network(s): "
                                  f"{sum(1 for x in rows if x['kind'] == 'awaiting')} "
                                  f"incident(s) awaiting a person, {escalated} escalated "
-                                 "(unanswered past its network's escalation time); no "
-                                 "on-call integration exists to notify"
+                                 "(unanswered past its network's escalation time)"
                                  + (f"; {watched_n} high packet rate(s) watched"
                                     if watched_n else "")
                                  + (f"; unreadable for {', '.join(sorted(unread))}"
@@ -5355,16 +5336,18 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
     SDN › Flows where Re-apply… is; it clears when the reader reads them installed again, at
     their hard timeout (``clears_at``), or once a newer response in force answers the same
     threat on that switch (C2070: `reapply.answered_by`, by the loop's own test of what holds
-    a detection off, `loop.holds` and `loop.covering`; named under What was checked). The
+    a detection off, `loop.holds` and `loop.covering`; named under What was checked). Each
+    committed policy read with part of it missing is a WARNING row too (``policy_lost``, C1913:
+    `policy_standing.not_in_force`), its action SDN › Policies, where Put back… is. The
     reader's stored value and the network's flow intent only, never a controller.
     *found* is ``{network: reader_job.read_cached_for's answer}`` (tests)."""
     from modules import reader_job
     from modules.nsot import listref
     from modules.readers import sdn_controllers as R
-    from modules.sdn import loop, reapply
+    from modules.sdn import loop, policy_standing, reapply
 
     started = time.time() if now is None else now
-    label = "SDN responses in force"
+    label = "SDN responses and policies in force"
     try:
         got = found if found is not None else {
             n: reader_job.read_cached_for(R.READER_NAME, n) for n in listref.names()}
@@ -5399,6 +5382,8 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
         value_at = _ts(good.get("value_at"))
         if value_at is not None:
             oldest = value_at if oldest is None else min(oldest, value_at)
+        rows += [_sdn_policy_lost(network, x, good.get("value_at")) for x in
+                 policy_standing.not_in_force(good.get("value") or {}, started)]
         judged = None
         for x in reapply.lost(good.get("value") or {}, now=started):
             # C2070: a newer response in force answers the same threat on that switch (its
@@ -5444,10 +5429,13 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
                                                              "q": x["dpid_hex"]})}))
     took = int((time.time() - started) * 1000) if now is None else 0
     lost = sum(1 for x in rows if x["kind"] == "lost")
+    policies = sum(1 for x in rows if x["kind"] == "policy_lost")
     return source_result("sdn_mitigation", label, read_at=started, took_ms=took, rows=rows,
                          value_at=oldest, reader=R.READER_NAME,
                          checked=(f"{read} network(s)' last SDN read: {lost} response(s) "
-                                  "with a flow or meter missing before its hard timeout"
+                                  "with a flow or meter missing before its hard timeout, "
+                                  f"{policies} polic{'y' if policies == 1 else 'ies'} with one "
+                                  "missing"
                                   + (f"; unreadable for {', '.join(unreadable)}"
                                      if unreadable else "")
                                   + (f"; {len(answered)} more missing and answered by a newer "
@@ -5455,6 +5443,29 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
                                      if answered else "")
                                   + ("; whether a newer response answers them could not be "
                                      f"read for {', '.join(unjudged)}" if unjudged else "")))
+
+
+def _sdn_policy_lost(network: str, x: dict, read_at) -> dict:
+    """One committed policy not in force on its switch (*x*, `policy_standing.not_in_force`'s)
+    as its row (C1913)."""
+    switch = f"{x['dpid_hex']}" + (f" ({x['name']})" if x["name"] else "")
+    since = (f" (its controller {x['connection']} has not answered since; this is its last good "
+             "read)" if x["controller_state"] == "not_answering" else "")
+    return row(
+        source="sdn_mitigation", kind="policy_lost",
+        key=f"{network}:{x['connection']}:{x['dpid_hex']}:policy:{x['id']}",
+        level="warning", clears_at=x["expires_at"], read_at=_ts(read_at),
+        what=(f"The policy “{x['words'] or x['id']}” on {network} is not in force on switch "
+              f"{switch}: {x['missing_words']} missing"),
+        cause=(f"Policy {x['id']} is committed on {network}, and the switch does not hold "
+               f"{x['missing_words']} of it, as the SDN reader read it at {read_at}{since}. A "
+               "switch that restarts drops its flows and meters, so the traffic the policy "
+               "names is handled as if there were none"),
+        operands={"network": network, "connection": x["connection"], "dpid": x["dpid_hex"],
+                  "switch": x["name"], "policy": x["id"], "missing": x["missing_words"]},
+        action={"label": (f"Put it back on {network}'s SDN › Policies: preview exactly what is "
+                          "missing, then confirm (or withdraw the policy there)"),
+                "href": "/v2/sdn/policies?" + urlencode({"list": network})})
 
 
 #: A link-failure card's latest verify outcome in a row's words (`link_failure.OUTCOMES`);

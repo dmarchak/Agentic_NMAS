@@ -91,6 +91,11 @@
    title="{% if f.identity %}Showing only the commits not verified; press to show every identity{% else %}{{ idn.verified }} of {{ idn.commits }} commits here carry a verified identity (signed in through the access proxy){% if idn.policy %}, {{ idn.policy }} of them by the policy a verified person confirmed{% endif %}{% for w, n in idn.others if n %}; {{ n }} {{ w }}{% endfor %}; press to show only the {{ n_unv }} that do not{% endif %}">Unverified <span class="chip-n">{{ n_unv }}</span></a>
 {%- endif %}
 </div>
+{%- if f.kinds == ['ai_calls'] and not f.call %}
+<details class="card hist-ai-spend" data-keep="hist-ai-spend"><summary>What it cost, by feature, by who asked and by day</summary>
+  <div hx-get="{{ url_for('v2.history_ai_spend') }}" hx-trigger="toggle once from:closest details" hx-swap="innerHTML"><p class="small muted" role="status">Reading the record of AI calls…</p></div>
+</details>
+{%- endif %}
 {% include "v2/_history_timeline.html" %}
 {%- elif tab == 'query' and metric %}
 {% include "v2/_history_metric.html" %}

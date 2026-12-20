@@ -139,9 +139,12 @@ Open a line for the full record underneath. It shows:
   card, before and after, the verdict and the reason, drawn from the run's record at any age;
   so does a diagnosis you ran (**Diagnose…**), its card opening on the device it read first,
   drawn from the self-healing step log's record (a refused one read nothing, and has none).
-  The operations whose card is drawn only while their job is kept (a deploy, a reload, a
-  credential rotation and the rest) have no **Open the card** yet: their rows hold the record
-  alone. A step that read the device through the read engine (a verify's reads, a Tier 2
+  A deploy's, a restore's and a re-apply's row has it as well, its result card drawn from the
+  receipt, and so has a reload's and a **Verify again**'s, drawn from the reload's record. Such
+  a card offers nothing to do next: what still stands is on Needs attention. A deploy whose
+  receipt names no saved config for the lines it sent is drawn amber, never green. A row whose
+  batch is still committing has none yet, and a credential rotation's and an onboarding's hold
+  their record alone. A step that read the device through the read engine (a verify's reads, a Tier 2
   command's before-read) also offers **Open the <step> step's last read**, which opens that
   read's stored, masked answer on its run page, one press from the record;
 - for a **self-healing** row, a line its decision ended (would have put it back, a proposal,
@@ -311,6 +314,28 @@ When a filter narrows the window, the line says which ("shown (person: alex)"). 
 commit says so rather than "0 of 0". **Show only these** keeps your filters and lists just the
 commits not verified; **Show every identity** undoes it. Each commit's own row says how its
 person was identified when it was not a verified sign-in.
+
+## What AI cost {#ai-cost}
+
+With only **AI calls** chosen under Kind, **What it cost, by feature, by who asked and by day**
+stands above the list, closed. Open it to read the record of AI calls:
+
+- **the total**, and how many calls it paid for;
+- **By feature:** each AI feature by the name its control or its setting carries, the dearest
+  first;
+- **By who asked:** each person, each background feature ("by itself"), and every evaluation run
+  together;
+- **By day:** the days with a call, the newest first, in your time zone; the days without one
+  are counted in a line under them.
+
+**Last 7 days** and **Last 30 days** choose the range, today included. The network's own name and
+**Every network** choose whose calls. The bars compare the rows of one table with its largest.
+A table names 20 rows at most and says how many more there are; [Export](#export) has every call.
+The figures count evaluation runs too, which the list below leaves out until asked for, and they
+count a press that joined a call already running as no call, because it cost nothing. They read
+again when an AI call is recorded while the fold is open. If the record cannot be read, the fold
+says what was spent is unknown, never $0. What a background feature was estimated to cost,
+beside what it does cost, is in [the spend panel](getting-started#ai-spend).
 
 ## Reveal a version {#reveal}
 

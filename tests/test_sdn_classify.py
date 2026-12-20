@@ -161,7 +161,9 @@ def test_history_names_the_detection_a_call_was_about(world):
     classify_as_person(world)
     (event,) = HS.ai_calls({"device": None, "limit": 10})["events"]
     assert event["what"].startswith(
-        f"AI call, sdn_classify on the SDN detection scan {SCAN['detection']['key']}: ")
+        # The feature as people name it (C1953).
+        "AI call: The SDN loop classifies each detection with AI · the SDN detection scan "
+        f"{SCAN['detection']['key']}: ")
 
 
 def test_a_passing_answer_proposes_its_catalogue_action_with_checked_parameters(world):

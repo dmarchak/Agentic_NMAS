@@ -293,6 +293,11 @@ drops at its next regeneration, and the card says when:
 - Its credential, only in the emergency access backup. Managing it again is onboarding or adopt,
   not an undo.
 
+**The result** stays on the page until you close it, so what is still to remove can be read:
+its steps are drawn as five stages (Credentials, Addresses, Intent, Monitoring, Done), each
+saying how many it did now and how many needed nothing, and opening to them. Closing it (or
+**Back to Devices**) leaves it; any other page open on the device reloads by itself.
+
 **Its address afterwards.** The device has no device page once retired: its address shows
 its retired record instead, read from the retire commit (who retired it, the reason, the
 commit, when). **Its history (the same timeline, filtered to <device>)** opens History

@@ -1,0 +1,5 @@
+{#- Parts the AI spend panel and History's AI spend share: an amount, and a bar. -#}
+{%- macro usd(v) -%}{% if v is none %}unknown{% else %}{{ v | usd }}{% endif %}{%- endmacro -%}
+{%- macro bar(fill, level, marks=False, more=0) -%}
+<svg class="ai-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ai-bar-track" x="0" y="0" width="100" height="8"/><rect class="ai-bar-fill ai-fill-{{ level }}" x="0" y="0" width="{{ fill }}" height="8"/>{% if more %}<rect class="ai-bar-more" x="{{ fill }}" y="0" width="{{ more }}" height="8"/>{% endif %}{% if marks %}<rect class="ai-bar-mark" x="49.6" y="0" width="0.8" height="8"/><rect class="ai-bar-mark" x="79.6" y="0" width="0.8" height="8"/>{% endif %}</svg>
+{%- endmacro -%}

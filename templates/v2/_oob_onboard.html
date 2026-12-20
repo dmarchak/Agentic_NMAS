@@ -145,7 +145,7 @@
   {%- elif c.state == 'running' %}
   {#- C1579: THE stepper from the confirm's own answer; C1595: leaving is safe, and said. -#}
   <div class="op-part"><h3>Where it is</h3><div>
-    {{ run_stepper(c.steps | one_run(who, 'Onboarding progress', False)) }}
+    {{ run_stepper(c.steps | one_run(who, 'Onboarding progress', False, 'console_onboard')) }}
     <div class="oob-leave" role="status"><strong>Safe to leave this page: the run continues.</strong>
       <span>It holds {{ who }} and its console-server port until it ends, and keeps its record on History.</span>
       {%- if (r.created or {}).get('ok') %}<a class="btn btn-small" href="{{ url_for('device_v2.device', name=who, list=c.list_name) }}">Open {{ who }}'s page – the run continues</a>

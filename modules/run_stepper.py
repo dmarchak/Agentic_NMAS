@@ -39,7 +39,10 @@ steps fall under each (``((key, name, step keys), ...)``: the heal's in
 a record card as them: each stage's state, time and sentence from its steps (its operation's
 own sentence where it says one), its steps one level down, and a step's own sub-steps under it
 (the deploy's stages inside a heal's Apply: "ONE stepper"). Every record card is drawn so;
-every other operation's stepper keeps its rows until it declares its stages (C3163's rest).
+a one-run operation's card is drawn so too (`single` while it runs, `ended_stages` once it has
+its result). An operation of at most `STAGES_FROM` steps declares none: each step is already a
+stage of its own. A run over many devices keeps its rows (C3163's rest, with the app's own
+update, whose steps its page's script sets).
 
 **Each fact once, and no "failed" for a decision that worked** (the GUI review's item 6,
 C3454; docs/UI_RULES.md, "Each fact appears once", "A stepper uses labels of 2 to 4 words",
@@ -71,6 +74,9 @@ TALLY_ORDER = ("done", "partial", "running", "waiting", "not_reached", "failed")
 #: From this many rows the card groups and collapses them, with Find above; fewer read at a
 #: glance, every row on its stepper (board C605).
 GROUP_FROM = 25
+#: An operation with more steps than this on its one row declares its stages (C3163; the
+#: operator's "FIVE stages"); with this many or fewer, each step is a stage already.
+STAGES_FROM = 5
 #: A step's states. `not_reached`: the run stopped before it (drawn struck through).
 #: `skipped`: the run went past it without needing it (a rollback when nothing failed).
 #: `needs`: a decision that worked and hands the work to a person (a heal's can't-fix: C3454),
@@ -131,7 +137,7 @@ def from_stepper(rows: list) -> list:
     out = []
     for s in rows or []:
         note = "" if "waits" in s else (s.get("note") or "")
-        if s.get("state") == "running":
+        if s.get("state") == "running" and "waits" in s:
             note = f"waits on {s['waits']}" if s.get("waits") else ""
             if s.get("last"):
                 # A finished part of the running step, in words (C741: never its code name).
@@ -224,6 +230,29 @@ def single(steps: list, name: str, label: str, *, device: bool = True, declared=
     out["rows"] = [dict(out["rows"][0], steps=_timed(mine, now))]
     # A running job's card: its run has not ended while the card draws (its result replaces it).
     return stages(out, declared, ended=False, now=now)
+
+
+def ended_stages(out: dict, declared, sentence=None) -> dict:
+    """A one-row card whose run has ENDED (Retire's result, Verify's) drawn as its operation's
+    declared stages (C3163). What a finished step did, or why one failed, is what it ``said``:
+    its stage's sentence takes it (`stages`, or the operation's own *sentence*), so a failure's
+    why is read once."""
+    out = dict(out)
+    out["rows"] = [dict(r, steps=[dict(s, state_words=STATE_WORDS.get(s["state"], s["state"]),
+                                       said=s["note"], note="")
+                                  for s in r.get("steps") or []])
+                   for r in out["rows"]]
+
+    def said(g):
+        lead = g["lead"] or {}
+        if g["state"] == "failed":
+            # Its steps are named as done ("Credential rotated"): never "Credential rotated
+            # failed". Cut here, so a why longer than the line is read whole on its step alone.
+            return bounded(f"Stopped at {lead['words']}" + (
+                f": {lead['said']}" if lead["said"] else ""))
+        return sentence(g) if sentence else ""
+
+    return stages(out, declared, ended=True, sentence=said)
 
 
 def _timed(steps: list, now: float) -> list:

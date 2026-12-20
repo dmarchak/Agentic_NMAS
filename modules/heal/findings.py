@@ -17,7 +17,6 @@ its creation) counts toward neither (`real`, C3842): its fault was injected on p
 """
 
 import calendar
-import json
 import logging
 import os
 import time
@@ -217,8 +216,9 @@ def notify_fights(network: str, now: float = None, *, deliver=None) -> list:
     """One ``heal_fight`` notice per fight (keyed by its device, object, operation and first
     fix), to the team told about *network*'s can't-fix; a fight that ended is forgotten. Returns
     the keys sent. Never raises."""
-    from modules import filestore, heal_notify
+    from modules import heal_notify
     from modules.heal import decisions, incidents, policy
+    from modules.notify import once
 
     now = time.time() if now is None else float(now)
     try:
@@ -231,31 +231,18 @@ def notify_fights(network: str, now: float = None, *, deliver=None) -> list:
                      s["heal_fight_minutes"], s["heal_recurrence_hours"])
         live = {f"{f['device']}|{f['object']}|{f['operation']}|{int(f['first'])}": f
                 for f in got}
-        path = _path(network)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        sent = []
-        with filestore.PathLock(path):
-            try:
-                with open(path, encoding="utf-8") as fh:
-                    told = json.load(fh).get("told") or {}
-            except (OSError, ValueError):
-                told = {}
-            told = {k: v for k, v in told.items() if k in live}
-            for key, f in live.items():
-                if key in told:
-                    continue
-                teams = heal_notify.teams_for(network, TOLD_AS)
-                event = notice(network, f, stop=bool(s["heal_fight_stop"]))
-                if deliver is None:
-                    from modules.notify import delivery
-                    result = delivery.deliver_event(event, teams) if teams else {"sent": 0}
-                else:
-                    result = deliver(event, teams)
-                told[key] = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
-                             "sent": result.get("sent", 0)}
-                sent.append(key)
-            filestore.write_atomic(path, json.dumps({"told": told}, indent=1, sort_keys=True))
-        return sent
+
+        def send(_key, f):
+            teams = heal_notify.teams_for(network, TOLD_AS)
+            event = notice(network, f, stop=bool(s["heal_fight_stop"]))
+            if deliver is None:
+                from modules.notify import delivery
+                result = delivery.deliver_event(event, teams) if teams else {"sent": 0}
+            else:
+                result = deliver(event, teams)
+            return {"sent": result.get("sent", 0)}
+
+        return once.tell(_path(network), live, send, now)
     except Exception as exc:                          # noqa: BLE001 (never fails the pass)
         log.error("heal: %s's fight notices could not be judged or sent: %s: %s", network,
                   type(exc).__name__, exc)

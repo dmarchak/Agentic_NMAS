@@ -20,7 +20,6 @@ A notice that cannot be sent is the delivery log's row, as every delivery's; it 
 the read or the press it rides on.
 """
 
-import json
 import logging
 import os
 import re
@@ -34,10 +33,6 @@ ON_BY_DEFAULT = True
 DIR = "heal"
 FILE = "blind_notices.json"
 LINK = "/v2/attention"
-
-
-def _iso(epoch: float) -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
 
 
 def _path() -> str:
@@ -78,23 +73,11 @@ def send(incident: str, network: str, happened: str, outcome: str, todo: str, *,
             "teams": len(team_ids), "error": got.get("error", "")}
 
 
-def _read() -> dict:
-    try:
-        with open(_path(), encoding="utf-8") as fh:
-            doc = json.load(fh)
-        return doc if isinstance(doc, dict) else {}
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as exc:
-        log.error("heal: the blind notices' record cannot be read (%s): read as none", exc)
-        return {}
-
-
 def notify_detection(now: float = None, *, rows=None, deliver=None, teams=None) -> list:
     """Send the notice for each detection store whose row is ``blind`` and was not told for
     this raise; forget the raises that cleared. Returns the keys sent. *rows* stands in for
     every detection store's liveness rows (`detect_read.liveness`). Never raises."""
-    from modules import filestore
+    from modules.notify import once
 
     now = time.time() if now is None else now
     try:
@@ -102,24 +85,9 @@ def notify_detection(now: float = None, *, rows=None, deliver=None, teams=None) 
             rows = _detection_rows(now)
         blind = {f"{r['unit']}:{int(r.get('since') or 0)}": r for r in rows
                  if r.get("state") == "blind"}
-        path = _path()
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        sent = []
-        with filestore.PathLock(path):
-            doc = _read()
-            told = {k: v for k, v in (doc.get("told") or {}).items() if k in blind}
-            for key, r in blind.items():
-                if key in told:
-                    continue
-                got = send(key, r.get("list") or "", r.get("headline") or "",
-                           r.get("detail") or "", (r.get("action") or {}).get("label") or "",
-                           deliver=deliver, teams=teams)
-                told[key] = dict(got, at=_iso(now))
-                sent.append(key)
-            if told != (doc.get("told") or {}):
-                filestore.write_atomic(path, json.dumps({"told": told}, indent=1,
-                                                        sort_keys=True))
-        return sent
+        return once.tell(_path(), blind, lambda key, r: send(
+            key, r.get("list") or "", r.get("headline") or "", r.get("detail") or "",
+            (r.get("action") or {}).get("label") or "", deliver=deliver, teams=teams), now)
     except Exception as exc:                            # noqa: BLE001 (never fails the read)
         log.error("heal: the blind notice could not be judged or sent: %s: %s",
                   type(exc).__name__, exc)

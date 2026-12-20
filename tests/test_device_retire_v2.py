@@ -402,12 +402,22 @@ class TestTheReadBack:
                           {"key": "legacy", "what": "delete the file", "done": False},
                           {"key": "row", "what": "delete the row", "done": False}]}
         out = {"ok": False, "failed_at": "legacy", "error": "disk full", "done": ["commit"]}
-        (row,) = RT.result_run("r5", out, plan)["rows"]
+        run = RT.result_run("r5", out, plan)
+        (row,) = run["rows"]
         assert [(s["key"], s["state"]) for s in row["steps"]] == [
             ("override", "done"), ("commit", "done"), ("legacy", "failed"),
             ("row", "not_reached")]
-        assert row["group"] == "failed" and row["steps"][2]["note"] == "disk full"
-        assert row["steps"][0]["note"].startswith("already done")
+        assert row["group"] == "failed"
+        # C3163: its stages, each the plan's steps under it; one with none is left out.
+        assert [(g["name"], g["state"], g["sentence"]) for g in run["stages"]] == [
+            ("Credentials", "done", "Nothing to do"),
+            ("Intent", "done", "1 done now"),
+            ("Monitoring", "failed", "Stopped at Legacy file deleted: disk full"),
+            ("Done", "not_reached", "Not reached: the run stopped before it")]
+        # Why it stopped is read once: in the stage's sentence, not again on its step.
+        (failed,) = run["stages"][2]["steps"]
+        assert (failed["said"], failed["note"]) == ("", "")
+        assert (run["stage_at"], run["stage_of"]) == (3, 4)
         assert RT.result_run("r5", {"ok": False, "error": "break-glass: x"}, plan) is None
 
     def test_retired_record_matches_the_trailer_exactly(self, world):  # noqa: F811
@@ -428,3 +438,44 @@ CARD = "document.querySelector('#device-op')"
 SETTLED = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
 
 
+class TestInARealBrowser:
+    def test_the_result_stays_until_it_is_closed_then_the_retired_record(self, exported):
+        """C4592: the result is what still has to be removed, and it was gone within 0.3 s of
+        the press: the regions behind it, asked again as the device left, answer "reload the
+        page" (C1418), and the page reloaded over the card. It now waits for the card to be
+        closed; the address then shows the retired record."""
+        from tests import browser
+
+        if not browser.available()[0]:
+            pytest.skip(browser.available()[1])
+        import app as A
+        with browser.Served(A.app) as srv, browser.Browser() as b:
+            b.go(srv.url("/v2/device/r5"))
+            b.wait_for("return !!window.Alpine && window.NMAS && "
+                       f"NMAS.live().state === 'connected' && {SETTLED}", 20)
+            b.js("window.refreshes = 0; document.addEventListener('htmx:beforeOnLoad', "
+                 "function (e) { if (e.detail.xhr.getResponseHeader('HX-Refresh')) "
+                 "window.refreshes += 1; }); return 1")
+            b.click('#actions-menu button[aria-haspopup="menu"]')
+            b.wait_for("var m = document.querySelector('#actions-menu .menu');"
+                       "return m && getComputedStyle(m).display !== 'none'", 5)
+            b.click('#actions-menu .menu-item[data-op="retire"]')
+            b.wait_for(f"return {CARD} && !!{CARD}.querySelector('[name=reason]') && {SETTLED}",
+                       15)
+            b.js(f"var i = {CARD}.querySelector('[name=reason]'); i.value = arguments[0]; "
+                 "i.dispatchEvent(new Event('input', {bubbles: true})); "
+                 "i.dispatchEvent(new Event('change', {bubbles: true})); return 1", REASON)
+            b.wait_for(f"return {CARD} && !!{CARD}.querySelector('.op-confirm') && {SETTLED}",
+                       15)
+            b.click("#device-op .op-confirm")
+            b.wait_for("return window.refreshes > 0", 20)
+            b.wait_for(f"return {CARD} && {CARD}.hasAttribute('data-op-result') && {SETTLED}",
+                       10)
+            text = b.js(f"return {CARD}.textContent")
+            assert "r5 is retired" in text and "Still to remove" in text, text[:300]
+            b.js("document.getElementById('op-title').dispatchEvent("
+                 "new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return 1")
+            b.wait_for("return !!document.querySelector('.retired-card')", 15)
+            assert b.js("return location.pathname") == "/v2/device/r5"
+            b.go("about:blank")
+            browser.close_socketio_sessions()

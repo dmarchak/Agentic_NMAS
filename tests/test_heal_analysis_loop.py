@@ -263,6 +263,14 @@ class TestTheLoop:
         assert "AI analysis: asked for 3 reads; 1 run, 2 refused; second pass answered" in html
         assert f'href="/v2/history?call={b["reads_call"]}">History</a>' in html
         assert "2 background calls" in html
+        # C2487: Was this right? under it, its answer recorded against the analysis's own call.
+        from modules.ai import feedback
+        call = drawn["provenance"]["call_id"]
+        assert f'id="ai-fb-{call}"' in html and "Was this right?" in html
+        monkeypatch.setattr(feedback, "person", lambda: ("ana@example.com", "access", ""))
+        row = feedback.say(call, feedback.YES)
+        assert (row["task"], row["call_id"]) == (HA.FEATURE, call)
+        assert set(feedback.FEATURES) >= {HA.FEATURE, "assistant"}
 
     def test_an_analysis_that_asked_for_no_read_draws_no_reads_line(self, ai, device,
                                                                      monkeypatch):

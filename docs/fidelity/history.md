@@ -31,7 +31,7 @@ Kind menu open (`history-kinds-menu`, 1280); Show only these (`history-unverifie
 the fixture's counts unfiltered); the Baselines tab (`history-baselines`, 1280 and 390); the
 real records (`history-real`, 1280).
 Compared 2026-10-16.
-Templates compared: templates/v2/history.html, templates/v2/_history_body.html, templates/v2/_history_remote.html, templates/v2/_history_timeline.html, templates/v2/_timeline.html, templates/v2/_history_ai_call.html, templates/v2/_ack_withdraw.html
+Templates compared: templates/v2/history.html, templates/v2/_history_body.html, templates/v2/_history_remote.html, templates/v2/_history_timeline.html, templates/v2/_timeline.html, templates/v2/_history_ai_call.html, templates/v2/_history_ai_spend.html, templates/v2/_ack_withdraw.html
 Hashed again 2026-11-11 for declared fault drills (the operator's decision of that day):
 `_history_timeline.html`'s region also re-reads on `fault_drills` (a declaration made), so a
 new "Fault drill declared" row appears without a reload; the kind filter gains "Fault drills
@@ -91,7 +91,9 @@ Compared again 2026-12-13 (C4529): in `_timeline.html` a day's heading carries `
 Compared again 2026-12-17 (C3166): the header's uncommitted paths are the remote-publication reader's held answer, so `_history_remote.html` gains one state of its first sentence, drawn before the reader's first read in the place "Everything is committed" takes: "Whether anything is uncommitted is not read yet: it is read with the remote's check". Words only, in the same element and position; no control or region moves, and every verdict stands. Compared by the template's diff (that one branch) and the page's render (tests/test_history_v2.py, tests/test_remote_setup_v2.py), not a new shot. Templates sha256 before: `e18d064560a86b2aa89def950f8ca6fe3098665275e149cf92b7bb13713df0ca`.
 Compared again 2026-12-19 (C1793): `_timeline.html` names one more event kind, **endpoint**, drawn with the chip every kind has, in the muted colour; its rows are drawn as any other event's, and the kind filter's "What happened to a device" heading gains **Endpoints seen and moved**. The Timeline with no kind chosen leaves the kind out (log: Board top-search revised: G). No region moved and no other element changed; every verdict stands. Templates sha256 before: `d640d027b46981a0648ee02bf6a3b44285a70037ccf01b9ae085ebfae4b2e868`.
 Compared again 2026-12-19 (C4579): branches no route ever reached are removed, by the template's diff; nothing drawn moves but one hover, where the estimate of automatic troubleshooting on an incident names its source again. Every verdict stands. Templates sha256 before: `b349570020c15b7174aa26cf0ccbc6fd4ca04d31fcbef472aebaaf276abd5007`.
-Templates sha256: `d79213a417d117439005c50640edebc77418389aeb3d492cf47bbed5731e54ee`
+Compared again 2026-12-20 (C1953, the AI spend history (board AI4): History with only AI calls chosen gains a closed fold above its list, What it cost, by feature, by who asked and by day, read when opened (`_history_ai_spend.html`, new), shot at 1280 and 500 px and read; the spend panel's foot link takes the board's own words, its amount and bar macros moved to `_ai_parts.html` unchanged. Every other kind, tab and view draws as before)
+Compared again 2026-12-20 ((C1953, the same day): the networks' first button says "This network", its name on hover, so the manual can name it; no region's verdict moved)
+Templates sha256: `9ff9e6d5e4eabd250101ad380764510f4ecd7b44729001b662b3497e8d32c885`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_timeline.html` and `_history_remote.html`, each place

@@ -30,7 +30,10 @@
 {%- elif d.state == 'preview' %}
 {#- C3543: a policy's heading is its words (at most 70, "a title is a summary"); its id and
     switch are the line beside it. -#}
-<div class="sdn-op-hd"><h3>{% if d.kind == 'response' %}{{ d.label }}{% if d.params.source %} from <span class="mono">{{ d.params.source }}</span>{% endif %} on <span class="mono">{{ d.dpid_hex }}</span>{% elif d.kind == 'policy' %}{{ d.label }}{% elif d.kind == 'reapply' %}{{ d.label }} on <span class="mono">{{ d.dpid_hex }}</span>{% else %}Preview: {{ d.count }} request{{ 's' if d.count != 1 }} on <span class="mono">{{ d.dpid_hex }}</span>{% endif %}</h3> <span class="faint small">{% if d.kind == 'policy' %}policy <span class="mono">{{ d.policy_id }}</span> on <span class="mono">{{ d.dpid_hex }}</span>, {% endif %}nothing sent yet</span> {{ how('sdn-flows', compact=True, op='Preview') }}</div>
+<div class="sdn-op-hd"><h3>{% if d.kind == 'response' %}{{ d.label }}{% if d.params.source %} from <span class="mono">{{ d.params.source }}</span>{% endif %} on <span class="mono">{{ d.dpid_hex }}</span>{% elif d.kind in ('policy', 'committed') %}{{ d.label }}{% elif d.kind == 'reapply' %}{{ d.label }} on <span class="mono">{{ d.dpid_hex }}</span>{% else %}Preview: {{ d.count }} request{{ 's' if d.count != 1 }} on <span class="mono">{{ d.dpid_hex }}</span>{% endif %}</h3> <span class="faint small">{% if d.kind in ('policy', 'committed') %}policy <span class="mono">{{ d.policy_id }}</span> on <span class="mono">{{ d.dpid_hex }}</span>, {% endif %}nothing sent yet</span> {{ how('sdn-flows', compact=True, op='Preview') }}</div>
+{%- if d.kind == 'committed' %}
+<p class="small"><strong>{{ d.policy_words }}.</strong> {{ d.committed_words }}.</p>
+{%- endif %}
 {%- if d.kind == 'reapply' %}
 <p class="small"><strong>Lost:</strong> {{ d.reapply_words }}.</p>
 {%- endif %}
@@ -57,7 +60,7 @@
 {%- if d.kind == 'response' and d.inactive_since %}
 <div class="notice notice-warn sdn-op-inactive" role="status">{{ icon('warn', 16) }}<p><strong>No longer active:</strong> the loop logged this threat as no longer active at {{ clock(d.inactive_since) }}: no switch has shown it since. Sending is still your choice; Dismiss on its row closes it without sending.</p></div>
 {%- endif %}
-<form class="sdn-op-confirm" {% if d.kind == 'response' %}hx-post="{{ url_for('sdn_v2.response_confirm') }}"{% elif d.kind == 'reapply' %}hx-post="{{ url_for('sdn_v2.reapply_confirm') }}"{% elif d.kind == 'policy' %}hx-post="{{ url_for('sdn_policies_v2.confirm') }}"{% else %}hx-post="{{ url_for('sdn_v2.flow_confirm') }}"{% endif %} hx-target="closest .sdn-op" hx-swap="outerHTML" hx-disabled-elt="find button">
+<form class="sdn-op-confirm" {% if d.kind == 'response' %}hx-post="{{ url_for('sdn_v2.response_confirm') }}"{% elif d.kind == 'reapply' %}hx-post="{{ url_for('sdn_v2.reapply_confirm') }}"{% elif d.kind == 'policy' %}hx-post="{{ url_for('sdn_policies_v2.confirm') }}"{% elif d.kind == 'committed' %}hx-post="{{ url_for('sdn_policies_v2.committed_confirm') }}"{% else %}hx-post="{{ url_for('sdn_v2.flow_confirm') }}"{% endif %} hx-target="closest .sdn-op" hx-swap="outerHTML" hx-disabled-elt="find button">
   <input type="hidden" name="list" value="{{ d.network }}">
   <input type="hidden" name="ask" value="{{ d.ask }}">
   <input type="hidden" name="hash" value="{{ d.hash }}">

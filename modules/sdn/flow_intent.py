@@ -466,7 +466,9 @@ def operations(network: str) -> dict:
 #: What a refused write was, and where its press was refused (C2944), as the record names
 #: them and History and History › Export say them.
 REFUSED_WHAT = {"flow": "flow change", "policy": "policy", "response": "response",
-                "reapply": "re-apply", "dhcp-steering": "DHCP steering"}
+                "reapply": "re-apply", "dhcp-steering": "DHCP steering",
+                "policy_withdraw": "policy withdrawal",
+                "policy_put_back": "policy's missing flows"}
 REFUSED_STAGE = {"preview": "at its preview", "confirm": "at its confirm",
                  "draft": "when it was drafted", "check": "when it was checked again"}
 #: Why a refusal is not recorded for a request that is no verified person's, in the words its

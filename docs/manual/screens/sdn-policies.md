@@ -34,7 +34,9 @@ outcome, what was sent, Verify's checks, any rollback and the record) is drawn i
 
 Every policy confirmed here on this network, newest first: its id and words, its rules, the
 switch it is on (a link to SDN › Flows, where its flows are listed), how many flows, and who
-confirmed it and when, with its operation's id on History. A policy is withdrawn by removing
-its flows on SDN › Flows (each flow's Remove), and one with a duration ends by itself; either
-leaves this list. A flow intent that cannot be read is said here, and no policy can be drafted
+confirmed it and when, with its operation's id on History. **Withdraw…** previews ending the
+whole policy, its flows and meter together; a policy with a duration also ends by itself. Either
+leaves this list. A policy whose switch was last read without part of it is marked **Not in
+force**, says what is missing and when that was read, and offers **Put back…**, which previews
+restoring exactly that ([how both work](sdn-policy#committed)). A flow intent that cannot be read is said here, and no policy can be drafted
 until it can.

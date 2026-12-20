@@ -511,7 +511,8 @@ def test_results_are_recorded_at_the_batch_rate_with_the_cache_tokens(world):
 
 def test_history_draws_a_batched_call_as_such(world):
     """History's AI calls: a batched request says so in its words, and its record names the
-    batch, the request and the rate; a call made one at a time says neither."""
+    batch, the request and the rate; a call made one at a time says neither. The feature is
+    said as its control says it (C1953)."""
     from modules import history_sources as HS
     _batch(_requests("a"), FakeBatches())
     _ask_body(world, {"word": "w"})
@@ -520,10 +521,11 @@ def test_history_draws_a_batched_call_as_such(world):
     rows = {r["id"]: r for r in _rows()}
     batched = next(e for c, e in by.items() if rows[c].get("batch"))
     single = next(e for c, e in by.items() if not rows[c].get("batch"))
-    assert batched["what"].startswith("AI call (batched), connection_check on the installation")
+    assert batched["what"].startswith("AI call (batched): Test (the AI card) · the "
+                                      "installation")
     assert dict(batched["record"])["Batch"] == ("msgbatch_0test, request r0, at 50% of the "
                                                 "standard rates")
-    assert single["what"].startswith("AI call, connection_check")
+    assert single["what"].startswith("AI call: Test (the AI card) · ")
     assert "Batch" not in dict(single["record"])
 
 

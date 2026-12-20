@@ -362,6 +362,10 @@ STAGES = {
     "sdn_policies_v2.confirm": Stages(
         "sdn_policies_v2.preview", "hash", "modules.sdn.flow_ops.verify_installed",
         "modules.sdn.flow_ops._rollback", "modules.sdn.flow_intent.record_operation"),
+    # A committed policy withdrawn whole, or put back (C1913, modules/sdn/policy_standing.py).
+    "sdn_policies_v2.committed_confirm": Stages(
+        "sdn_policies_v2.committed_preview", "hash", "modules.sdn.flow_ops.verify_installed",
+        "modules.sdn.flow_ops._rollback", "modules.sdn.flow_intent.record_operation"),
     # A lost response put back (C2018): the same core, its ask held to the records again.
     "sdn_v2.reapply_confirm": Stages(
         "sdn_v2.reapply_preview", "hash", "modules.sdn.flow_ops.verify_installed",
@@ -882,6 +886,7 @@ HISTORY = {
     "sdn_dhcp_v2.remove_confirm": ("sdn_operations",),
     # Lab 9 B2: a policy's flows are one SDN operation's record; its draft is one AI call.
     "sdn_policies_v2.confirm": ("sdn_operations",),
+    "sdn_policies_v2.committed_confirm": ("sdn_operations",),
     "sdn_policies_v2.draft": "n/a: one AI call, kept in the fleet's ai_calls record (its "
                              "subject the network); its draft sends nothing, and its confirm "
                              "is recorded by sdn_policies_v2.confirm",

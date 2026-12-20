@@ -219,8 +219,8 @@ class TestTheCardsExpectedEffects:
             "OSPF r1–r2 not up", "OSPFv3 r1–r2 not up", "r2's protocols not measured",
             f"r1 logged its OSPF adjacency to r2 down (1)",
             f"r1 logged its OSPFv3 adjacency to r2 down (1)",
-            "Drift: r2 not read; read again by the next run",
-            "Drift: s2 not read; read again by the next run"]), whats
+            "Drift: r2 not read; read again once it is over",
+            "Drift: s2 not read; read again once it is over"]), whats
         assert all(e["state"] == "held" for e in got["effects"])
         by = {e["what"]: e for e in got["effects"]}
         assert by["s2 out of Mercury's reach"]["predicted_by"] == \

@@ -9,6 +9,9 @@ drifted, r3 with no golden, r4 unreachable), through the real `run_drift_check` 
 `check_device`.
 """
 
+import threading
+import time
+
 import pytest
 
 from modules import attention as A
@@ -94,6 +97,92 @@ class TestOneDevice:
     def test_a_device_not_in_the_inventory_says_so(self, world):
         got = D.check_device(world["list"], "nope", by="op@example.invalid")
         assert got["ok"] is False and "not in" in got["error"], got
+
+
+class TestAfterAPlannedWindow:
+    """C2274 (PHASE8_PLAN 20.3): a device the run could not read because a planned window
+    explained it is read again once, when the window and its settle time are over."""
+
+    @pytest.fixture
+    def window(self, world, monkeypatch):
+        """r4, which the run could not read, inside a Reload's window at the run's time; the
+        function ends it *ago* seconds before now."""
+        from modules import restarts as R
+        asked = []
+        real = D.check_device
+        monkeypatch.setattr(D, "check_device", lambda network, host, by: (
+            asked.append((network, host, by)), real(network, host, by))[1])
+
+        def put(ago):
+            now = time.time()
+            with D._state_lock(world["list"]):
+                state = dict(D._load_state(world["list"]), last_check_ts=now - ago - 60)
+                D._write_state(state, world["list"])
+            iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))  # noqa: E731
+            monkeypatch.setattr(R, "planned_rows", lambda: [{
+                "devices": ["r4"], "from": iso(now - ago - 300), "until": iso(now - ago),
+                "by": "ana@example.com", "why": "upgrade", "via": "reload",
+                "list": world["list"]}])
+            monkeypatch.setattr(R, "ends", lambda: {})
+            return now
+        return put, asked
+
+    def _unread(self, world):
+        return [r for r in A.drift_source()["rows"] if r["id"].endswith("unreachable:r4")]
+
+    def test_it_is_read_again_once_the_window_is_over_and_once_only(self, world, window):
+        from modules.restarts import SETTLE_SECONDS
+        put, asked = window
+        put(SETTLE_SECONDS + 30)
+        # r4 alone was owed: r1 clean and r2 drifted were read, and r3 has no golden.
+        assert D.DriftChecker().read_again(world["list"]) == ["r4"]
+        assert asked == [(world["list"], "r4", D.AFTER_WINDOW)]
+        # Still silent: that reading is raised, judged by its own time and not the run's, and
+        # nothing more is owed.
+        assert len(self._unread(world)) == 1
+        assert D.DriftChecker().read_again(world["list"]) == [] and len(asked) == 1
+
+    def test_a_device_back_at_its_golden_leaves_the_run_s_errors(self, world, window):
+        from modules.restarts import SETTLE_SECONDS
+        put, _asked = window
+        put(SETTLE_SECONDS + 30)
+        world["mp"].setattr("modules.connection.get_persistent_connection",
+                            lambda d, pool, lock: d["ip"])
+        world["mp"].setattr("modules.commands.run_device_command",
+                            lambda conn, cmd: "hostname r4\n!\nend\n")
+        assert D.DriftChecker().read_again(world["list"]) == ["r4"]
+        assert _stored(world)["errors"] == [] and self._unread(world) == []
+
+    def test_nothing_is_asked_while_the_window_or_its_settle_time_runs(self, world, window):
+        from modules.restarts import SETTLE_SECONDS
+        put, asked = window
+        put(SETTLE_SECONDS - 30)
+        assert D.DriftChecker().read_again(world["list"]) == [] and asked == []
+        assert self._unread(world) == [], "its operation explains it until then"
+
+    def test_a_device_no_window_explained_waits_for_the_next_run(self, world, window,
+                                                                 monkeypatch):
+        put, asked = window
+        put(3600)
+        monkeypatch.setattr("modules.restarts.planned_rows", lambda: [])
+        assert D.owed_after_window(world["list"]) == []
+        assert D.DriftChecker().read_again(world["list"]) == [] and asked == []
+
+    def test_the_scheduler_asks_between_runs_and_never_for_a_paused_network(self, world,
+                                                                            monkeypatch):
+        checker, asked = D.DriftChecker(), []
+        monkeypatch.setattr(checker, "networks", lambda: ["paused", "lab"])
+        monkeypatch.setattr(checker, "next_ts", lambda name: time.time() + 3600)
+        monkeypatch.setattr(D, "_is_disabled", lambda name="": name == "paused")
+        monkeypatch.setattr(checker, "read_again",
+                            lambda name: (asked.append(name), checker._stop.set(),
+                                          checker._trigger.set()))
+        loop = threading.Thread(target=checker._loop, daemon=True)
+        loop.start()
+        loop.join(5)                        # ended by the read; bounded if none is made
+        checker._stop.set()
+        checker._trigger.set()
+        assert asked == ["lab"]
 
 
 from tests.test_device_revert_retry_v2 import page  # noqa: E402,F401 (fixtures)

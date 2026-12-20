@@ -15,6 +15,9 @@ The tab is a read: the network's committed policies, from its flow intent
   Writes nothing.
 - **Send** (`confirm`): every check again, the same requests compiled, then `flow_ops.apply`
   as the verified person, bound to the hash; recorded in the flow intent as the policy.
+- **Withdraw…**, **Put back…** on a committed policy (`committed_preview`,
+  `committed_confirm`; C1913): the whole policy ended, or what its switch lost of it put back,
+  by the same core's preview, confirm by hash and record (`modules/sdn/policy_standing.py`).
 """
 
 import logging
@@ -183,4 +186,41 @@ def confirm():
     done = policy_intent.confirm(network, policy, ask, (request.form.get("hash") or "").strip(),
                                  actor=actor, actor_verified=identity.actor_verification(actor))
     return _op_card(sdn_ops_page.result(network, "policy", done),
+                    200 if done.get("outcome") != "refused" else 409)
+
+
+@bp.route("/committed/preview", methods=["POST"])
+def committed_preview():
+    """Withdraw… or Put back… on a committed policy (C1913): exactly the requests that end the
+    whole policy, or put back what its switch lost of it, the switch read now, and their hash.
+    Writes nothing but the record of a preview the protected set refused."""
+    from modules import sdn_policies_page
+    from modules.sdn import policy_standing
+
+    network = _network_of_form()
+    got = policy_standing.preview(network, (request.form.get("policy") or "").strip(),
+                                  (request.form.get("what") or "").strip())
+    kept = _refusal_kept(network, {"check": {"ok": True, "policy": got["policy"]},
+                                   "plan": got["plan"]}, "preview")
+    return _op_card(sdn_policies_page.committed_card(network, got, refusal=kept),
+                    200 if got["ok"] else 409)
+
+
+@bp.route("/committed/confirm", methods=["POST"])
+def committed_confirm():
+    """Apply the previewed withdrawal or put-back as the verified person, bound to its hash:
+    built again from the records and the switch, and refused unless it is the same
+    (`policy_standing.confirm`)."""
+    from modules import identity, sdn_ops_page
+    from modules.sdn import policy_standing
+
+    network = _network_of_form()
+    ask, refused = sdn_ops_page.carried_ask(request.form)
+    if refused:
+        return _op_card(sdn_ops_page.refused(network, "committed", refused), 400)
+    actor = identity.request_actor()
+    done = policy_standing.confirm(network, ask, (request.form.get("hash") or "").strip(),
+                                   actor=actor,
+                                   actor_verified=identity.actor_verification(actor))
+    return _op_card(sdn_ops_page.result(network, "committed", done),
                     200 if done.get("outcome") != "refused" else 409)

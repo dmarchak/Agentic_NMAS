@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, how, stamp, resets -%}
+{%- from "v2/_ai_parts.html" import usd, bar -%}
 {#- The spend panel the top bar's AI chip opens (board AI2, `AiSpendPanel.dc.html`, the mockups
     canvas's page "C1843: AI cost safety", signed off under the Phase 7 mode 2026-10-27;
     PHASE8_PLAN 18.3 rules 8, 9 and 10b). From `/v2/ai/spend` (`spend_view.panel`), read when it
@@ -10,10 +11,6 @@
     against actual, with Turn off (the Settings › AI route and gate, its answer drawn here).
     At a glance only: the panel is held inside the screen and scrolls within (.ai-menu). Every
     figure is Mercury's, priced from its dated table; the provider bills. -#}
-{%- macro usd(v) -%}{% if v is none %}unknown{% else %}{{ v | usd }}{% endif %}{%- endmacro -%}
-{%- macro bar(fill, level, marks=False, more=0) -%}
-<svg class="ai-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="ai-bar-track" x="0" y="0" width="100" height="8"/><rect class="ai-bar-fill ai-fill-{{ level }}" x="0" y="0" width="{{ fill }}" height="8"/>{% if more %}<rect class="ai-bar-more" x="{{ fill }}" y="0" width="{{ more }}" height="8"/>{% endif %}{% if marks %}<rect class="ai-bar-mark" x="49.6" y="0" width="0.8" height="8"/><rect class="ai-bar-mark" x="79.6" y="0" width="0.8" height="8"/>{% endif %}</svg>
-{%- endmacro -%}
 <div class="ai-head card-head"><h2 class="grow">AI spend</h2><span class="card-head-how">{{ how('getting-started', 'ai-spend') }}</span><button type="button" class="icon-btn ai-close" aria-label="Close the spend panel" data-ai-close>{{ icon('x', 16) }}</button></div>
 {%- if refused %}
 <div class="notice notice-danger ai-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not changed:</strong> {{ refused }}</div></div>
@@ -85,5 +82,5 @@
 {%- endif %}
 <div class="ai-foot">
   <span>Prices from Mercury's table as of {{ s.prices_as_of }}. The provider bills what is spent; its own limit is the backstop.</span>
-  <span><a href="{{ url_for('v2.history_page', kind='ai_calls') }}">Every AI call (History)</a> · <a href="{{ s.settings_href }}">Settings › AI</a></span>
+  <span><a href="{{ url_for('v2.history_page', kind='ai_calls') }}">Every AI call, with spend by feature, person and day</a> · <a href="{{ s.settings_href }}">Settings › AI</a></span>
 </div>

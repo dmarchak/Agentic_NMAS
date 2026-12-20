@@ -56,15 +56,22 @@
   <p class="muted">No policy is committed on {{ net }}: each one confirmed here is listed, and every new request is checked against it.</p>
   {%- else %}
   <div class="table-wrap"><table class="table pol-table">
-    <thead><tr><th>Policy</th><th>Rules</th><th>Switch</th><th>Flows</th><th>Confirmed</th></tr></thead>
+    <thead><tr><th>Policy</th><th>Rules</th><th>Switch</th><th>Flows</th><th>Confirmed</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     {%- for p in g.committed.rows %}
-    <tr><td><span class="mono">{{ p.id }}</span><div class="small">{{ p.words }}</div></td><td>{% for r in p.rules %}<div>{{ r }}</div>{% endfor %}</td><td>{% for s in p.switches %}<a class="mono" href="{{ url_for('sdn_v2.flows', list=net) }}" title="SDN › Flows, where its flows are listed and each one's Remove withdraws it">{{ s }}</a> {% endfor %}</td><td>{{ p.flows }}</td><td>{{ p.by | people }}, {{ stamp(p.at) }}{% if p.operation %}<div class="faint small">operation <span class="mono">{{ p.operation }}</span>, on History</div>{% endif %}</td></tr>
+    <tr data-key="{{ p.id }}"><td><span class="mono">{{ p.id }}</span><div class="small">{{ p.words }}</div></td><td>{% for r in p.rules %}<div>{{ r }}</div>{% endfor %}</td><td>{% for s in p.switches %}<a class="mono" href="{{ url_for('sdn_v2.flows', list=net) }}" title="SDN › Flows, where its flows are listed and each one's Remove withdraws it">{{ s }}</a> {% endfor %}</td><td>{{ p.flows }}</td><td>{{ p.by | people }}, {{ stamp(p.at) }}{% if p.operation %}<div class="faint small">operation <span class="mono">{{ p.operation }}</span>, on History</div>{% endif %}</td><td class="pol-acts">
+      {#- C1913: the policy as one thing on its switch (modules/sdn/policy_standing.py): what its
+          switch was last read without, put back; or the whole policy ended. -#}
+      {%- if p.lost %}<p class="small">{{ badge('Not in force', 'warn') }} {{ p.lost.missing_words }} missing from the switch, read {{ stamp(p.lost.as_of) }}</p>{% endif %}
+      <form hx-post="{{ url_for('sdn_policies_v2.committed_preview') }}" hx-target="#pol-op-{{ p.id }}" hx-swap="innerHTML" hx-disabled-elt="find button"><input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="policy" value="{{ p.id }}">
+      {%- if p.lost %}<button class="btn btn-small" type="submit" name="what" value="put_back" hx-disabled-elt="this" data-op="sdn-policy" title="Previews putting back exactly what is missing, as recorded; nothing is sent until you confirm"{{ gate('confirm') }}><span class="op-idle">Put back…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn-policy', 'committed', compact=True, op='Put back') }} {% endif -%}
+      <button class="btn btn-small" type="submit" name="what" value="withdraw" hx-disabled-elt="this" data-op="sdn-policy" title="Previews removing the whole policy: exactly its recorded flows and meter; nothing is sent until you confirm"{{ gate('confirm') }}><span class="op-idle">Withdraw…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn-policy', 'committed', compact=True, op='Withdraw') }}</form></td></tr>
+    <tr class="pol-op-row"><td colspan="6" id="pol-op-{{ p.id }}" aria-live="polite"></td></tr>
     {%- endfor %}
     </tbody>
   </table></div>
   {%- if g.committed.more %}<p class="faint small">and {{ g.committed.more }} more, the newest first.</p>{% endif %}
-  <p class="faint small">A policy is withdrawn by removing its flows on SDN › Flows (each flow's Remove); a policy with a duration ends by itself.</p>
+  <p class="faint small">A policy with a duration ends by itself.</p>
   {%- endif %}
 </section>
 </div>

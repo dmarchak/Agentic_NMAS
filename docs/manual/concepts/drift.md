@@ -64,7 +64,9 @@ changing anything:
 Everything else is drift, including a line that only moved: the comparison is ordered.
 
 The check runs every 4 hours by default (Settings › Installation › Diagnostics sets the
-interval), the first run 5 minutes after the app starts.
+interval), the first run 5 minutes after the app starts. A device a run could not read because it
+was restarting as planned is read again once its window is over
+([after a planned operation](drift-check#after-window)).
 
 ## A regenerated self-signed certificate is not drift {#certificate}
 

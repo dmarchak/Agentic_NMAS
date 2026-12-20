@@ -21,6 +21,7 @@ import re
 
 
 from modules import device_actions as DA
+from modules import run_stepper as RS
 from modules.nsot import credential_rotation as cr
 from modules.nsot import device_ops
 from modules.nsot import rotate_op as RO
@@ -297,11 +298,42 @@ class TestEveryJobCard:
                 continue
             staged += 1
             steps = [s[0] for s in getattr(importlib.import_module(ref[0]), ref[1])]
-            under = [k for _key, _name, keys in declared for k in keys]
-            assert sorted(under) == sorted(steps), (op, under, steps)
-            assert len({key for key, _n, _k in declared}) == len(declared), op
+            self._each_once(op, declared, steps)
         assert staged >= 6, ("reload, rotate, deploy, restore, restore intent and adopt declare "
                              "their stages")
+
+    @staticmethod
+    def _each_once(op, declared, steps):
+        under = [k for _key, _name, keys in declared for k in keys]
+        assert sorted(under) == sorted(steps), (op, under, steps)
+        assert len({key for key, _n, _k in declared}) == len(declared), op
+
+    def test_a_page_s_own_run_and_a_result_declare_theirs_too(self):
+        """C3163: a console survey, a kick-start, a console onboarding, the controller app
+        deploy, Retire and Verify: each step of each under exactly one stage, in at most five."""
+        import importlib
+
+        from modules.nsot import onboard, retire
+        seen = []
+        for op, (mod, _stages, steps) in DA.PAGE_STAGES.items():
+            names = [s[0] for s in getattr(importlib.import_module(mod), steps)]
+            self._each_once(op, DA.job_stages(op), names)
+            seen.append((op, DA.job_stages(op)))
+        self._each_once("retire", retire.STAGES, retire.STEPS)
+        self._each_once("verify", onboard.PHASE_TWO_STAGES, onboard.PHASE_TWO_STEPS)
+        seen += [("retire", retire.STAGES), ("verify", onboard.PHASE_TWO_STAGES)]
+        assert [op for op, _s in seen] == ["console_survey", "console_kickstart",
+                                           "console_onboard", "controller_deploy", "retire",
+                                           "verify"]
+        assert all(3 <= len(s) <= RS.STAGES_FROM for _op, s in seen)
+
+    def test_a_running_step_s_own_words_survive_a_second_pass(self):
+        """A page that hands its template rows already in the card's shape (a console run's)
+        keeps what its running step waits on: `one_run` passes them through again."""
+        once = RS.from_stepper([{"key": "wake", "words": "Wake", "state": "running",
+                                 "waits": "one carriage return", "since": "", "last": ""}])
+        assert once[0]["note"] == "waits on one carriage return"
+        assert RS.from_stepper(once)[0]["note"] == "waits on one carriage return"
 
 
 

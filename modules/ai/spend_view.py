@@ -71,10 +71,15 @@ def _unavailable() -> str:
 
 
 def feature_words(name: str) -> str:
-    """A background feature in words (`background.FEATURES`' *words*), or its name."""
-    from modules.ai import background
+    """An AI feature in words: a background one's (`background.FEATURES`' *words*, as Settings ›
+    AI lists it), else the control a person presses for it (`controls.CONTROLS`, "Ask in
+    words"; two controls of one task both named), else its own name."""
+    from modules.ai import background, controls
 
-    return (background.FEATURES.get(name) or {}).get("words", name)
+    own = (background.FEATURES.get(name) or {}).get("words")
+    pressed = dict.fromkeys(c["words"] for c in controls.CONTROLS.values()
+                            if c.get("task") == name)
+    return own or " or ".join(pressed) or name
 
 
 def background_on_words(pairs) -> str:
@@ -232,3 +237,81 @@ def panel(viewer: str = "", now=None) -> dict:
                "last_day": f"{last.day} {MONTHS[last.month - 1]}",
                "bar": _bar(m_ratio), "bar_projected": max(0, _bar(proj_ratio) - _bar(m_ratio))},
         features=[_feature(f) for f in p["features"]])
+
+
+#: The ranges the spend history offers, in whole days with today.
+HISTORY_DAYS = (7, 30)
+#: The most people, jobs or features one table names; the rest are counted.
+HISTORY_ROWS = 20
+
+
+def _who(row: dict) -> tuple:
+    """Who or what a call is put down to in the spend history: ``(kind, name)``, a person by
+    their identity, a background job by its feature, every evaluation run as one."""
+    from modules.ai import spend
+
+    trig = spend.trigger_of(row)
+    kind = trig.get("kind") or ""
+    if kind == "person":
+        return kind, str(trig.get("by") or row.get("actor") or "")
+    if kind == "background":
+        return kind, str(trig.get("feature") or row.get("feature") or "")
+    return (kind, "") if kind == "evaluation" else ("", "")
+
+
+def history(network: str = "", days: int = 30, zone=None, now=None, rows=None) -> dict:
+    """The spend history (board AI4, `AiSpendHistory`): what AI cost over the last *days* whole
+    days, today included, by feature, by who or what asked, and by day, *zone*'s days (a
+    tzinfo). *network* one network's calls, "" every network's. ``{"state": "ok" |
+    "unreadable", "error", "days", "total", "features", "who", "by_day", "quiet_days"}``, each
+    row with its calls, its dollars and its share of the largest; the days with no call are
+    counted, never listed. The record of AI calls alone, its kept
+    rows (`calls.kept_all`): no provider request. A call that joined another's answer cost
+    nothing and is not counted, as the panel counts. Grouped from the rows as kept, never
+    through the download's own (`history_export.calls`), which masks every field of every row
+    (1.6 s for 1,391 calls on the host, 2026-12-20)."""
+    from modules import history_export as E
+    from modules.ai import calls
+
+    days = days if days in HISTORY_DAYS else HISTORY_DAYS[-1]
+    out = {"state": "ok", "error": "", "days": days, "total": {"usd": 0.0, "calls": 0},
+           "features": {"rows": [], "more": 0}, "who": {"rows": [], "more": 0}, "by_day": [],
+           "quiet_days": days}
+    got = rows if rows is not None else calls.kept_all(copies=False)
+    if got["state"] == "unreadable":
+        return dict(out, state="unreadable", error=got.get("error") or "no reason given")
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    today = now.astimezone(zone).date()
+    rng = E.parse_range((today - datetime.timedelta(days=days - 1)).isoformat(),
+                        today.isoformat(), now.timestamp(), zone)
+    slug = E._slug(network) if network else ""
+    by = {"feature": {}, "who": {}, "day": {}}
+    for r in got.get("rows") or []:
+        if "use_of" in r or r.get("joined") or not E._in(E._instant(r.get("at")), rng) \
+                or (slug and E.call_network(r) != slug):
+            continue
+        usd = float(r.get("cost_usd") or 0)
+        out["total"]["usd"] += usd
+        out["total"]["calls"] += 1
+        for kind, key in (("feature", str(r.get("feature") or "")), ("who", _who(r)),
+                          ("day", E._day(r.get("at"), zone))):
+            cell = by[kind].setdefault(key, {"usd": 0.0, "calls": 0})
+            cell["usd"] += usd
+            cell["calls"] += 1
+
+    def drawn(groups, key, name) -> dict:
+        """One row of *groups*, its bar its share of the group's largest."""
+        cell = groups[key]
+        top = max((c["usd"] for c in groups.values()), default=0.0)
+        return dict(name, usd=cell["usd"], calls=cell["calls"],
+                    bar=_bar(cell["usd"] / top if top else None))
+
+    def ranked(groups, name) -> dict:
+        keys = sorted(groups, key=lambda k: (-groups[k]["usd"], str(k)))
+        return {"rows": [drawn(groups, k, name(k)) for k in keys[:HISTORY_ROWS]],
+                "more": max(0, len(keys) - HISTORY_ROWS)}
+
+    out["by_day"] = [drawn(by["day"], d, {"day": d}) for d in sorted(by["day"], reverse=True)]
+    out["quiet_days"] = days - len(out["by_day"])
+    return dict(out, features=ranked(by["feature"], lambda k: {"feature": k}),
+                who=ranked(by["who"], lambda k: {"kind": k[0], "name": k[1]}))

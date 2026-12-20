@@ -41,7 +41,7 @@ Each part names a **source** (a host, a NetBox tag such as `web`, an address or 
 about 18 hours; none means until it is withdrawn). One request holds up to four parts. There is
 no redirect: a redirect needs a port to send to, and no name says one.
 
-## The steps
+## The steps {#steps}
 
 1. `quote`: text you put in quotes is taken out first, and an opaque placeholder put in its
    place, so the model never reads it as an instruction. A quoted text that is exactly a NetBox
@@ -109,7 +109,31 @@ no redirect: a redirect needs a port to send to, and no name says one.
    [SDN › Flows](sdn-flows).
 8. `record`: each flow is recorded in the network's flow intent with its policy, which is what
    **Committed policies** lists and every later request is checked against; the operation is on
-   History. A policy is withdrawn by removing its flows on SDN › Flows; one with a duration ends
-   by itself.
+   History. A policy is ended with [Withdraw…](#committed); one with a duration ends by itself.
 
 Verify checks installation and counters; testing traffic between the hosts is yours.
+
+## Withdraw a policy, or put it back {#committed}
+
+A committed policy is one thing on its switch: its flows, and a rate limit's meter. Both buttons
+are on its row under **Committed policies**, and each reads the switch, then previews exactly the
+requests it would send; nothing is sent until you confirm them by their hash.
+
+- **Withdraw…** ends the whole policy: each of its recorded flows is deleted, then its meter. A
+  flow the switch no longer holds is deleted all the same and its record closed, so a policy a
+  restart wiped off its switch can be ended too. Nothing else on the switch is touched.
+- **Put back…** is offered when the switch was last read without part of the policy, which the
+  row marks **Not in force** with what is missing. It adds exactly that, as recorded: a policy
+  with no duration comes back with none, and one with a duration comes back for the time it has
+  left, so it never outlives what was confirmed. A confirm too late for that is refused: preview
+  again.
+
+A switch that restarts drops its flows and meters, and {{product}} never puts a policy back by
+itself: [Needs attention](needs-attention) has a row for each policy not in force, which clears
+when the switch is read holding it again, when it is withdrawn, or when its duration ends.
+
+The confirm builds the operation again from the records and the switch, and sends nothing if
+either moved since the preview. Each request is sent through the controller, the table read back,
+and what landed undone on a failure; the operation is on History as a policy withdrawn or put
+back. A put-back that a [protected flow](#steps) class now covers is refused, and recorded as any
+such refusal is.

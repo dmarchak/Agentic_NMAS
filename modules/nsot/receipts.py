@@ -641,7 +641,7 @@ def write(list_name: str, rows: list) -> dict:
 
 
 def read(list_name: str, device: str = "", limit: int = 50) -> dict:
-    """``{"state": "absent"|"ok"|"unreadable", "rows"}``, newest first.
+    """``{"state": "absent"|"ok"|"unreadable", "rows"}``, newest first (*limit* None: every one).
 
     Absent and unreadable are different facts: no deploy yet, against a
     record that exists and cannot be read. A line that will not parse makes
@@ -668,6 +668,24 @@ def read(list_name: str, device: str = "", limit: int = 50) -> dict:
     if device:
         rows = [r for r in rows if r.get("device") == device]
     return {"state": "ok", "rows": list(reversed(rows))[:limit]}
+
+
+def find(list_name: str, device: str, receipt_id: str):
+    """*device*'s receipt *receipt_id* in *list_name*, however old (a run's card drawn from its
+    record, C3177), or None when it holds none by that id. OSError when the receipts cannot be
+    read: unreadable is never "no such run"."""
+    got = read(list_name, device=device, limit=None)
+    if got["state"] == "unreadable":
+        raise OSError(got.get("error") or "the receipts could not be read")
+    return next((r for r in got["rows"] if receipt_id and r.get("id") == receipt_id), None)
+
+
+def has_card(row: dict) -> bool:
+    """Whether *row*'s run has the deploy's or the restore's own result card to open (C3177): a
+    person's deploy, restore or re-apply that has ended. A heal's and a command plan's open
+    their incident's and their plan's; a row whose batch has not committed it has none yet."""
+    return (bool((row or {}).get("id")) and row.get("action") in ("deploy", "restore", "reapply")
+            and not is_heal(row) and not is_pending(row))
 
 
 def current_rows(list_name: str, rows: list, cut: dict = None) -> list:

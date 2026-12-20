@@ -411,6 +411,22 @@ class TestTheClock:
                            " window.nmasStepper.secondsSince('not a time', 0)]")
         assert got == [65, None]
 
+    def test_a_long_time_is_in_a_person_s_words_the_same_drawn_and_counted(self):
+        """C4593: an onboarding's "Waiting for it" counts from the device's Create, and read
+        "6107306 s". The server draws it and the script counts it on, in the same words."""
+        import dukpy
+
+        from routes.v2 import took
+        said = {45: "45 s", 60: "1 min", 252: "4 min 12 s", 3600: "1 h", 3780: "1 h 3 min",
+                86400: "1 d", 6107306: "70 d 16 h 28 min"}
+        js = _read("static/js/nmas_stepper.js")
+        drawn = dukpy.evaljs("var window = {};\n" + js + "\n"
+                             f"{list(said)}.map(window.nmasStepper.tookWords)")
+        assert drawn == list(said.values())
+        assert [took(s) for s in said] == list(said.values())
+        assert took(4.6) == "4.6 s", "a measured step keeps its tenths"
+        assert "els[i].textContent = tookWords(s)" in js
+
 
 def test_a_read_line_keeps_the_engine_run_that_holds_its_answer():
     """C3087 (its card half): a read under a step keeps the reads engine's run holding its

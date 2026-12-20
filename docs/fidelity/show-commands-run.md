@@ -39,7 +39,8 @@ Compared again 2026-11-24 (C3087, its card half): a read under a step that the r
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `d67ab837c92d14ebdc0ed79469426d0b9a387650a634f37ac92948d0a94103d2`.
 Compared again 2026-12-05 (C4452 step 12d, the fork only): the summary table is the answers grid, compared with board run-grid in the section "Board run-grid" below; the table's counts head the grid's columns, and each cell keeps its own key, so a redraw leaves an opened cell open (C472). Every other region and verdict stands. Templates sha256 before: `ea4231dbf62988888ebc0e24d20501d86ee099e324f3a4ecfb21b44c918eb294`.
 Compared again 2026-12-14 (C3290, the shared stepper): `_run_stepper.html`'s step hover says an instant in it in the viewer's zone (`times_text`); this page's steps carry none, so nothing it draws changes. Compared by the template's diff. Templates sha256 before: `95b6399ff0d404a092a84a453c1166726e20a13c367649200c5c65fc0ce3c864`.
-Templates sha256: `eb1e3098fb3a1da1eae2274832418914ab309e258d3a2a56c450f8458c2de9ac`
+Compared again 2026-12-20 (C4593: the shared stepper's template changed only in how a row's time over a minute is written ("2 min 5 s"). This run draws its bar and counts from the same file and no row of steps, so nothing here moves; every verdict stands. Compared by the template's diff, not by new shots.)
+Templates sha256: `56eb992832debbcebd974f5c06d3afe14f5a2844a977ec1ed01b9459e0451cc1`
 
 **Hashed again 2026-11-13 for the one stepper's stages** (C3454, docs/fidelity/stepper.md): a
 stage draws its whole sentence one level down where its line was cut. This page draws the

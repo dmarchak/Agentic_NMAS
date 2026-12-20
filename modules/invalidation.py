@@ -773,6 +773,8 @@ DECLARED = {
     "sdn_v2.reapply_confirm": ("sdn",),
     # Lab 9 B2: a policy's flows through the same core; SDN's tabs (Flows, Policies) read again.
     "sdn_policies_v2.confirm": ("sdn",),
+    "sdn_policies_v2.committed_confirm": ("sdn",),
+    "sdn_policies_v2.committed_preview": Nothing("previews a committed policy's withdrawal or put-back in its card; the confirm sends; one the protected set refuses is recorded for a verified person and answers 409, and a refusal declares nothing (C656): History and History › Export read it when next loaded"),
     "sdn_policies_v2.draft": ("ai_calls",),
     "sdn_policies_v2.check": Nothing("checks a drafted policy again with the person's choice and draws it in the answer's slot; the confirm sends; one the protected set refuses is recorded for a verified person and answers 409, and a refusal declares nothing (C656): History and History › Export read it when next loaded"),
     "sdn_policies_v2.preview": Nothing("compiles and plans a checked policy in its card; the confirm sends; one the protected set refuses is recorded for a verified person and answers 409, and a refusal declares nothing (C656): History and History › Export read it when next loaded"),

@@ -880,9 +880,12 @@ nothing else reaches a device.
   - Mercury's facts (detected, steps tried, results);
   - "AI analysis: Advisory (beta), a person should confirm", with its measured score, the
     hypothesis and the recommended next step.
-- **Kept until regenerated:** **Analyse again** is a person's press (trigger `person`, behind
-  its cost confirm, 15.13's AI mark). It replaces the stored analysis, and the old one stays in
-  History.
+- **Asked again by a person:** **Start AI troubleshooting** on the incident's page, one press
+  that investigates anew and may propose a fix. Its answer is drawn in the analysis's place, and
+  the old one stays in History. The **Analyse again** control first designed here is not built:
+  it would be a second way to ask the same question (C2487, 2026-12-20; C3769 folded the
+  analysis into AI troubleshooting).
+- **Was this right?** stands under an analysis's answer, as under every AI answer.
 
 **The beta label and the measurement.**
 - **The label:** "Advisory (beta)" until measured. It never claims Explain's score: Explain's

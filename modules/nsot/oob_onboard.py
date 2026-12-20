@@ -101,6 +101,13 @@ STEP_NOTES = {"hold": ("opening the console",), "wake": ("waking the console",),
               "copy": ("onboard: copy",), "release": ("onboard: release",),
               "answering": ("onboard: answering",), "record": ("onboard: record",)}
 
+#: The run drawn as its stages (C3163, `run_stepper.stages`): ``(key, name, its steps)``.
+RUN_STAGES = (("checked", "Checked", ("preview", "confirm", "hold")),
+              ("console", "Console", ("wake", "blank")),
+              ("typing", "Typing", ("create", "kickstart", "readback")),
+              ("copying", "Copying", ("copy", "release")),
+              ("done", "Done", ("answering", "record")))
+
 #: The stops (design section 4): each rule's outcome and its words for the review.
 STOPS = (
     ("busy", "busy", "the device or its console-server port is held by another operation: "

@@ -388,6 +388,10 @@ PAGE_RECORD = {
     "sdn_policies_v2.confirm": ("templates/v2/_sdn_op.html",
                                 ("d.state == 'result'", "d.checks", "d.rollback", "d.record"),
                                 "v2.history_page"),
+    # C1913: a committed policy withdrawn whole or put back, the same card, its run on History.
+    "sdn_policies_v2.committed_confirm": ("templates/v2/_sdn_op.html",
+                                          ("d.state == 'result'", "d.checks", "d.rollback",
+                                           "d.record"), "v2.history_page"),
     # P6 (board controller-app-deploy, artboards F to H): the controller app deploy's result in
     # place of its card (the outcome, the post-check, the rollback's, the receipt), read again
     # on History (`history_sources.controller_deploys`).

@@ -235,9 +235,10 @@ nothing.
 
 ## While it runs, and the result {#running}
 
-The confirm is busy on itself, **Deploying…**, and the card draws the steps as they go (the
-one stepper): the plan made again, the window, staging, the command and its outcome, the
-post-check with what is not back yet, a rollback, the record. On every other page the top
+The confirm is busy on itself, **Deploying…**, and the card draws the run as five stages, each
+opening to its steps: **Planned** (the plan made again, the window), **Staging**, **Applying**
+(the command and its outcome), **Checking** (the post-check with what is not back yet, and a
+rollback when one is needed) and **Done** (the record). On every other page the top
 bar's In progress chip lists the controller as held. There is no Cancel once the command is
 sent: the restart cannot be taken back mid-way, and closing the tab changes nothing; the
 operation runs to its receipt either way.

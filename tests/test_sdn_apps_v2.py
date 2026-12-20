@@ -21,6 +21,7 @@ Cases, each planted:
 
 import json
 import re
+import time
 from html import unescape
 
 import pytest
@@ -263,6 +264,39 @@ def test_the_confirm_runs_busy_on_itself_and_ends_in_its_result_and_receipt(apps
     got = HS.timeline(listref.resolve(NET), kinds=["controller_deploy"])
     assert [e["outcome"] for e in got["events"]] == ["deployed"], got["errors"]
     assert got["events"][0]["kind"] == "controller_deploy"
+
+
+def test_the_running_deploy_is_drawn_as_its_stages(apps, monkeypatch):
+    """C3163: five stages, the post-check's counts under Checking while it reads; once the
+    receipt is being written, a rollback that never ran reads not needed, never pending."""
+    from modules.apps import deploy_op
+    from modules.nsot import capture_job
+    job = "0" * 32
+    now = time.time()
+    steps = {k: {"state": "done", "since": now - 60 + i, "at": now - 59 + i}
+             for i, k in enumerate(("plan", "window", "stage", "command"))}
+    steps["post-check"] = {"state": "running", "since": now - 50, "at": now, "reads": 4,
+                           "missing_switches": 2}
+    monkeypatch.setattr(capture_job, "get", lambda _j: {"state": "running", "list": NET})
+    monkeypatch.setattr(deploy_op, "progress", lambda _j: {
+        "steps": steps, "controller": CTL, "actor": "a@b", "plan_sha256": "f" * 64})
+
+    def drawn():
+        html = apps["client"].get(f"/v2/sdn/apps/run/{job}").get_data(as_text=True)
+        return html, re.findall(r'class="run-stage run-stage-(\w+)" data-stage="(\w+)"', html)
+
+    html, got = drawn()
+    assert got == [("done", "planned"), ("done", "staging"), ("done", "applying"),
+                   ("running", "checking"), ("waiting", "done")]
+    assert "4 reads: 2 switch(es)" in html and "data-run-since" in html
+    steps["post-check"].update(state="done")
+    steps["record"] = {"state": "running", "since": now, "at": now}
+    html, got = drawn()
+    assert got[3:] == [("done", "checking"), ("running", "done")]
+    assert re.search(r'run-step-skipped" data-step="rollback"', html)
+    from modules import sdn_apps_page
+    assert {s["key"]: s["state"] for s in sdn_apps_page.run_card(job)["steps"]}[
+        "rollback"] == "skipped"
 
 
 def test_a_confirm_whose_plan_moved_sends_nothing_and_names_what_moved(apps):

@@ -163,6 +163,8 @@ class TestARowThatClearsByTime:
                          ("sdn_loop", "auto_tripped"),
                          # A lost response's hard timeout, when it would have expired (C2018).
                          ("sdn_mitigation", "lost"),
+                         # A committed policy's hard timeout, when it would have ended (C1913).
+                         ("sdn_mitigation", "policy_lost"),
                          # A day after the last AI call that withheld a line (C2272).
                          ("ai_withheld", "withheld"),
                          # A dry-run heal record's marking window ends (board H, H3).

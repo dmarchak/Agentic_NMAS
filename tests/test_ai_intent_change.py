@@ -10,7 +10,7 @@ and s1 committed as the host holds them), the gateway allowed with a fake `send`
   device lacks are each said, with nothing previewed, and recorded as what became of it.
 - A sentence naming no device, or a device with no committed intent, is Mercury's own answer:
   no call.
-- History: the call reads "AI call, intent_patch on an intent change on s1: ...".
+- History: the call reads "AI call: An intent change in words · an intent change on s1: ...".
 """
 import json
 
@@ -549,8 +549,8 @@ def test_history_names_the_change_and_its_devices(world):
     world.answer = DESCRIBE
     _change(world)
     (e,) = HS.ai_calls({"device": "s1", "limit": 50})["events"]
-    # Premise corrected (C4562): History names the model as people do, not its id.
-    assert e["what"].startswith("AI call, intent_patch on an intent change on s1: "
+    # Premise corrected (C4562, C1953): the model and the feature as people name them.
+    assert e["what"].startswith("AI call: An intent change in words · an intent change on s1: "
                                 "previewed in the intent editor (Claude Sonnet 5.5, $")
     assert HS.ai_calls({"device": "r2", "limit": 50})["events"] == []
 

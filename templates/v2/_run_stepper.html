@@ -44,7 +44,7 @@
   {%- if x.steps %}
   <ol class="run-steps" aria-label="{{ x.name }}'s steps">
     {%- for s in x.steps %}
-    <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="step-{{ s.key }}"{% if s.title or s.note %} title="{{ (s.title or s.note) | times_text | people }}"{% endif %}{% if s.state == 'running' %} aria-current="step"{% endif %}><span class="run-dot"></span><span class="run-words">{{ s.words }}{% if s.state_words %}<span class="sr-only"> ({{ s.state_words }})</span>{% endif %}</span><span class="run-took"{% if s.state == 'running' and s.since %} data-run-since="{{ s.since }}"{% endif %}>{% if s.took_s is not none and s.state in ('done', 'running', 'failed', 'partial') %}{{ s.took_s }} s{% endif %}</span>{% if s.note %}<span class="run-note">{{ s.note | people }}</span>{% endif %}</li>
+    <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="step-{{ s.key }}"{% if s.title or s.note %} title="{{ (s.title or s.note) | times_text | people }}"{% endif %}{% if s.state == 'running' %} aria-current="step"{% endif %}><span class="run-dot"></span><span class="run-words">{{ s.words }}{% if s.state_words %}<span class="sr-only"> ({{ s.state_words }})</span>{% endif %}</span><span class="run-took"{% if s.state == 'running' and s.since %} data-run-since="{{ s.since }}"{% endif %}>{% if s.took_s is not none and s.state in ('done', 'running', 'failed', 'partial') %}{{ s.took_s | took }}{% endif %}</span>{% if s.note %}<span class="run-note">{{ s.note | people }}</span>{% endif %}</li>
     {%- endfor %}
   </ol>
   {%- else %}
@@ -81,7 +81,7 @@
     <details class="run-stage-box" data-keep="{{ r.key }}-stage-{{ g.key }}">
       <summary><span class="run-mark run-mark-{{ g.state }}" aria-hidden="true"></span><span class="run-stage-name">{{ g.name }}<span class="sr-only"> ({{ g.state_words }})</span></span>
         <span class="run-stage-said"{% if g.state == 'failed' %} role="alert"{% endif %}>{{ g.sentence }}{% if g.wait %} · <span class="run-left" data-run-wait-began="{{ g.wait.began }}" data-run-wait-s="{{ g.wait.length_s }}"{% if g.wait.bound %} data-run-wait-bound="1"{% endif %}>{{ g.wait.words }}</span>{% endif %}</span>
-        <span class="run-stage-time">{% if g.began %}{{ clock(g.began) }}{% endif %}{% if g.state == 'running' and g.since %} · <span class="run-took" data-run-since="{{ g.since }}">{{ g.took_s }} s</span>{% elif g.took_words %} · {{ g.took_words }}{% endif %}</span></summary>
+        <span class="run-stage-time">{% if g.began %}{{ clock(g.began) }}{% endif %}{% if g.state == 'running' and g.since %} · <span class="run-took" data-run-since="{{ g.since }}">{{ g.took_s | took }}</span>{% elif g.took_words %} · {{ g.took_words }}{% endif %}</span></summary>
       {#- The stage's own sentence whole, where its line was cut at `run_stepper.STAGE_SAID_WORDS`
           words (C3454): one level down, above its steps. -#}
       {%- if g.long %}<p class="run-stage-long">{{ g.long }}</p>{% endif %}
@@ -95,7 +95,7 @@
           {%- if s.substeps %}
           <ol class="run-sub" aria-label="{{ s.words }}'s stages">
             {%- for u in s.substeps %}
-            <li class="run-line run-line-{{ u.state }}" data-sub="{{ u.key }}"{% if u.waits and u.state == 'running' %} title="waits on {{ u.waits }}"{% endif %}><strong>{{ u.words }}</strong> ({{ {'done': 'done', 'running': 'running now', 'waiting': 'pending', 'failed': 'failed', 'partial': 'not fully done', 'not_reached': 'not reached', 'skipped': 'not needed'}.get(u.state, u.state) }}){% if u.took_s is not none and u.state in ('done', 'running', 'failed', 'partial') %} · {{ u.took_s }} s{% endif %}</li>
+            <li class="run-line run-line-{{ u.state }}" data-sub="{{ u.key }}"{% if u.waits and u.state == 'running' %} title="waits on {{ u.waits }}"{% endif %}><strong>{{ u.words }}</strong> ({{ {'done': 'done', 'running': 'running now', 'waiting': 'pending', 'failed': 'failed', 'partial': 'not fully done', 'not_reached': 'not reached', 'skipped': 'not needed'}.get(u.state, u.state) }}){% if u.took_s is not none and u.state in ('done', 'running', 'failed', 'partial') %} · {{ u.took_s | took }}{% endif %}</li>
             {%- endfor %}
           </ol>
           {%- endif %}</li>

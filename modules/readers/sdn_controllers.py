@@ -347,6 +347,12 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
     return out
 
 
+def _tell_unanswered() -> None:
+    from modules.sdn import escalation
+
+    escalation.tell_soon()
+
+
 READER = reader_job.register(reader_job.Reader(
     name=READER_NAME,
     what=("each network's SDN controller connections: whether each answers, its switches, "
@@ -368,4 +374,6 @@ READER = reader_job.register(reader_job.Reader(
     window="each controller's switches and flow tables as they are at the read",
     per_group=("sdn_controllers",),
     read_for=lambda list_name: read(list_name=list_name),
+    # An incident nobody answered in time is told to its network's team (C2128), in a thread.
+    after_store=lambda: _tell_unanswered(),
 ))

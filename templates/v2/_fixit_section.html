@@ -479,6 +479,10 @@
       <p class="small"><strong>{{ 'The steps it proposes' if sh.steps | length != 1 else 'The step it proposes' }}:</strong></p>
       <ol class="small fixit-ai-steps">{% for st in sh.steps %}<li data-ai-step="{{ st.n }}"><span class="mono">{{ st.operation }}</span>: {{ st.why | times }} <span class="mono faint">{{ (st.cites or []) | join(' · ') }}</span>{% if st.unverified_words %} <span class="warn-text fixit-unverified" data-unverified>{{ st.unverified_words }}{% if st.only_unverified %}: not approvable{% endif %}</span>{% endif %}</li>{% endfor %}</ol>
       {%- elif sh.why %}<p class="small">Why this fix: {{ sh.why }} <span class="mono faint">{{ (sh.cites or []) | join(' · ') }}</span></p>{% endif %}
+      {%- if sh.improvement and not sh.improvement.steps %}
+      {#- C3773: a note with no steps of its own; one with steps is the shorter route below. -#}
+      <p class="small" data-improvement-note><strong>A better way, in the AI's words:</strong> {{ sh.improvement.what | times }}{% if sh.improvement.saves %} <span class="muted">Saves: {{ sh.improvement.saves | times }}</span>{% endif %} <span class="muted">It names no steps, so there is nothing to approve.</span></p>
+      {%- endif %}
       {%- if sh.gap %}<p class="small">What the fix needs, which no Mercury operation does yet: {{ sh.gap }} <span class="mono faint">{{ (sh.cites or []) | join(' · ') }}</span>{% if sh.gap_unverified_words %} <span class="warn-text fixit-unverified" data-unverified>{{ sh.gap_unverified_words }}</span>{% endif %}</p>
       {%- if sh.gap_overlooked %}<p class="small warn-text" data-gap-overlooked>Flagged: {{ sh.gap_overlooked }}.</p>{% endif %}
       {%- endif %}

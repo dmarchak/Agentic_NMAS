@@ -646,6 +646,22 @@ class TestWhoIsRecorded:
         assert [b["name"] for b in row["refused_by"]] == ["dhcp", "dns"]
         assert ui.sent == [] and ui.fake.writes == []
 
+    def test_a_committed_policy_s_put_back(self, ui, monkeypatch):  # noqa: F811
+        """C1913: a flow the switch lost, in a class NetBox protects since: not put back."""
+        from tests.test_sdn_policy_standing import commit, lose
+        ui.client, _nobody = _people(monkeypatch)
+        pol = commit(ui, "block", "h1", "web-2", "tcp", 22)
+        lose(ui, pol)
+        at = pol["flows"][0]["match"]["ipv4_dst"]
+        pset = _pset([dict(MGMT, match=[{"eth_type": 0x0800, "ipv4_dst": at}])])
+        monkeypatch.setattr("modules.protected.for_network", lambda network: pset)
+        row = _unverified_then_verified(
+            lambda c: c.post("/v2/sdn/policies/committed/preview", data={
+                "list": NET, "policy": pol["id"], "what": "put_back"}),
+            NET, monkeypatch, what="policy", stage="preview")
+        assert row["refused_by"][0]["name"] == "management" and ui.fake.writes == []
+        assert row["policy"]["id"] == pol["id"]
+
     def test_a_policy_s_draft(self, ui, monkeypatch):  # noqa: F811
         """The draft is an AI call a person starts: signed out it is refused at its gate,
         before any check, so no refusal by the protected set can be reached unverified."""

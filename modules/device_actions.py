@@ -636,11 +636,25 @@ def job_steps(op: str, list_name: str, host: str, *, now=None, holder: dict = No
                    starts=len(ref) > 3 and ref[3] == "starts")
 
 
+#: The stages of the operations whose own pages read their steps (C3163):
+#: ``op -> (module, its stage table, its steps' table)``.
+PAGE_STAGES = {
+    "console_survey": ("modules.nsot.console_ztp", "SURVEY_STAGES", "SURVEY_STEPS"),
+    "console_kickstart": ("modules.nsot.console_ztp", "KICKSTART_STAGES", "KICKSTART_STEPS"),
+    "console_onboard": ("modules.nsot.oob_onboard", "RUN_STAGES", "STEPS"),
+    "controller_deploy": ("modules.sdn_apps_page", "RUN_STAGES", "RUN_STEPS"),
+}
+
+
 def job_stages(op: str) -> tuple:
     """*op*'s declared stages (its module's ``STAGES``: ``((key, name, step keys), ...)``,
-    `run_stepper.stages`), or () for an operation drawn as its steps alone (C3163)."""
+    `run_stepper.stages`; another page's, `PAGE_STAGES`), or () for an operation
+    drawn as its steps alone (C3163)."""
     import importlib
 
+    if op in PAGE_STAGES:
+        mod, table, _steps = PAGE_STAGES[op]
+        return getattr(importlib.import_module(mod), table)
     ref = JOB_STEPPERS.get(op)
     if not isinstance(ref, tuple):
         return ()
@@ -1203,6 +1217,61 @@ def restore_job_card(ref, host: str, job_id: str, got, moment: str = "") -> dict
                         and i.get("kind") in SAID_AS_SAVED] + list(c.get("did_not") or [])
     if c.get("state") == "deploying":
         c["state"] = "restoring"
+    return c
+
+
+def _epoch_of(at: str):
+    """A record's ``at`` as a time, or None."""
+    from modules.restarts import _epoch
+    return _epoch(at) if at else None
+
+
+def kept_card(ref, host: str, run_id: str):
+    """``(card, as_job)`` of *host*'s ended deploy, restore or reload *run_id*, drawn from its
+    RECORD by its own job's card (C3177: History's Open the card, at any age and after any
+    restart), or None when neither record holds it. ``kept`` on the card: what it offered to do
+    next was for then, so it is not offered again (Needs attention offers what still stands)."""
+    from modules.nsot import receipts, reload_op
+
+    if run_id.startswith("reload-"):
+        row = reload_op.find(ref.repo_dir, host, run_id)
+        if row is None:
+            return None
+        c = reload_job_card(ref, host, "", {
+            "state": "done", "payload": row,
+            "kind": "reload_verify" if row.get("kind") == "verify_again" else "reload"})
+        who = row.get("by")
+    else:
+        row = receipts.find(ref.name, host, run_id)
+        if not receipts.has_card(row):
+            return None
+        c = _receipt_card(ref, host, row)
+        who = row.get("actor")
+    return dict(c, kept=True), {"actor": who, "state": "done", "started_at": None,
+                                "finished_at": _epoch_of(row.get("at", ""))}
+
+
+def _receipt_card(ref, host: str, row: dict) -> dict:
+    """The deploy's or the restore's result card from its receipt *row*: the same result
+    builder over the same row the live card used. What only the live run knew is not claimed:
+    the receipt names its saved config commit, and not why one is absent nor any fleet
+    snapshot's tag."""
+    from modules.nsot import receipts
+    from modules.preview_confirm import operation_result
+
+    action = "deploy" if row.get("action") == "deploy" else "restore"
+    got = {"state": "done", "payload": {
+        "ref": row.get("source_ref") or "a saved config",
+        "result": operation_result([row], {}, {"ok": True, "written": 1}, action)}}
+    c = (deploy_job_card if action == "deploy" else restore_job_card)(ref, host, "", got)
+    commit = row.get("golden_commit") or ""
+    c["record"] = (f"Saved config commit {commit[:12]} records its capture." if commit else
+                   "Its receipt names no saved config commit.") + " This card is its receipt."
+    if c["level"] == "ok" and c["sent"] and not commit:
+        c["level"] = "warn"                # lines sent and no capture recorded: never green
+    if row.get("scope"):
+        what = receipts.noun(row)          # part of intent: never "Deploy to" (C364)
+        c["what"] = what[:1].upper() + what[1:]
     return c
 
 

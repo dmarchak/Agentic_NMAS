@@ -3695,9 +3695,16 @@ PHASE_TWO_WORDS = {"verify": "Reached, logged in", "capture": "Config read",
                    "profile": "Profile sent", "persist": "Saved to startup",
                    "golden": "First saved config", "netbox": "NetBox record", "promote": "Promoted"}
 
+#: Verify drawn as its stages (C3163, `run_stepper.stages`): ``(key, name, its steps)``.
+PHASE_TWO_STAGES = (("reached", "Reached", ("verify", "capture")),
+                    ("secured", "Secured", ("rotate", "remove_rw")),
+                    ("configuring", "Configuring", ("profile", "persist")),
+                    ("done", "Done", ("golden", "netbox", "promote")))
+
 
 def phase_two_run(host: str, out: dict):
-    """Verify's result on THE stepper (`modules.run_stepper`; the one stepper, 2026-10-12):
+    """Verify's result on THE stepper (`modules.run_stepper`; the one stepper, 2026-10-12),
+    as its stages:
     each of PHASE_TWO_STEPS done with its detail, the step it stopped at (`stopped_at`)
     failed with its reason, the rest not reached. None when it recorded no steps (a refusal
     before phase two began)."""
@@ -3721,8 +3728,8 @@ def phase_two_run(host: str, out: dict):
         else:
             steps.append(RS.step(k, words, "done" if r.get("ok") else "not_reached",
                                  note=detail))
-    return RS.card([RS.row(host, "done" if out.get("ok") else "failed", steps)],
-                   label="Verify", key="verify")
+    return RS.ended_stages(RS.card([RS.row(host, "done" if out.get("ok") else "failed", steps)],
+                                   label="Verify", key="verify"), PHASE_TWO_STAGES)
 
 
 def capture_config(mgmt_ip: str, username: str, password: str, secret: str,
