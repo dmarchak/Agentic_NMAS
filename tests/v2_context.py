@@ -4801,6 +4801,15 @@ def _sdn_operations(client, mp, session):
     assert "another action in 1" in page and "dismissed in 1" in page and "End the dry run" in page
     LP.resolve("Lab", dry["id"], "dismissed", actor="op@example.com", why="our own test")
     assert client.post("/v2/sdn/mode", data={"list": "Lab", "mode": "hitl"}).status_code == 200
+    # C2014: a rule is approved for AUTO only once its dry run earned it (20 answered, 95%).
+    # The dry run above answered some responses otherwise (dismissed, another action), so the
+    # agreeing ones are seeded to keep 95%: same >= 19 x the rest.
+    from modules.sdn import modes as MD
+    from tests.test_sdn_modes_loop import agreed
+    n = MD.agreement("Lab")["rules"].get("scan") or {}
+    agreed("Lab", ["scan"], same=max(MD.AGREEMENT_CASES,
+                                     19 * (n.get("other", 0) + n.get("dismissed", 0))))
+    assert not MD.agreement_refusal("Lab", "scan"), MD.agreement_refusal("Lab", "scan")
     assert client.post("/v2/sdn/declared/add", data={
         "list": "Lab", "kind": "auto", "rule": "scan", "risk": "low", "days": "7",
         "owner": "the security team", "reason": "12 of 12 in the dry run"}).status_code == 200

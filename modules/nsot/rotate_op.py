@@ -47,8 +47,9 @@ STEPS = (
      "the device's account line, read live and compared with the plan you confirmed",
      ("preflight", "confirmation")),
     ("stage", "Stage the new password",
-     "the new password generated and kept, encrypted, before anything is sent",
-     ("generate", "stage", "invalidate_redaction_cache")),
+     "the new password generated (or, for a read-only account, the one given) and kept, "
+     "encrypted, before anything is sent",
+     ("generate", "given", "stage", "invalidate_redaction_cache")),
     ("send", "Send",
      "a held session to the device, the account's entry kind read again, the new line sent",
      ("original_session", "recheck_entry_kind", "push")),
@@ -85,27 +86,33 @@ def plan(list_name: str, hostname: str) -> dict:
     return p
 
 
-def _inventory_password(list_name: str, hostname: str) -> str:
-    """The credential the record holds NOW, which after a rotation is the new
-    one: persist is handed what the rotation recorded, read back from where it
-    was written, never passed from step to step."""
+def _inventory_login(list_name: str, hostname: str) -> tuple:
+    """``(username, password)``: the login the record holds NOW, which after a rotation is the
+    new one: persist is handed what the rotation recorded, read back from where it was
+    written, never passed from step to step."""
     from modules.device import decrypt_field, load_saved_devices
     from modules.nsot import credential_rotation as cr
 
     row = next((d for d in load_saved_devices(cr._csv_path_for(list_name))
                 if d.get("hostname") == hostname), None)
-    return decrypt_field(row.get("password", "")) if row else ""
+    return (row.get("username", ""), decrypt_field(row.get("password", ""))) if row else ("", "")
+
+
+def _inventory_password(list_name: str, hostname: str) -> str:
+    return _inventory_login(list_name, hostname)[1]
 
 
 def run(list_name: str, hostname: str, *, actor: str, fingerprint: str,
         started_iso: str = "", via: str = "device page", actor_kind: str = "person",
-        source: str = "rotation") -> dict:
+        source: str = "rotation", account: dict = None) -> dict:
     """Rotate, then persist, holding the device across both. The result of the
     last step that ran, with `persist_skipped` saying why when it did not.
 
     *via*, *actor_kind* and *source* name the caller on the record and the commit: the
     scheduled rotation (`scheduled_rotation`, C724) runs THIS path with its own words, so its
-    stages, records and History rows are a manual rotation's."""
+    stages, records and History rows are a manual rotation's. *account* (C3427): another
+    account rotated to its given password (`credential_rotation._rotate`); the device's own
+    login, unchanged, signs in for the save."""
     from modules.nsot import credential_rotation as cr
     from modules.nsot import device_ops
 
@@ -113,10 +120,12 @@ def run(list_name: str, hostname: str, *, actor: str, fingerprint: str,
     try:
         with device_ops.hold(list_name, hostname, "rotate", actor):
             result = cr.rotate(list_name, hostname, confirmed_fingerprint=fingerprint,
-                               actor=actor, actor_kind=actor_kind, via=via, source=source)
+                               actor=actor, actor_kind=actor_kind, via=via, source=source,
+                               **({"account": account} if account else {}))
             if result.get("state") != cr.ROTATED_PENDING_PERSIST:
                 return result
             password = _inventory_password(list_name, hostname)
+            login = _inventory_login(list_name, hostname)[0] if account else ""
             if not result.get("new_hash") or not password:
                 # C541: the device's own save, never the lab boot-file chain (C50).
                 result["persist_skipped"] = (
@@ -127,7 +136,8 @@ def run(list_name: str, hostname: str, *, actor: str, fingerprint: str,
                 return result
             device_ops.note("persisting")
             return cr.persist(result, mgmt_ip=result.get("mgmt_ip", ""),
-                              username=result.get("username", ""), password=password,
+                              username=login if account else result.get("username", ""),
+                              password=password,
                               hostname=hostname, new_hash=result["new_hash"],
                               after_iso=started_iso,
                               platform=cr.platform_of(list_name, hostname),

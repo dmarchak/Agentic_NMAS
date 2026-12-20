@@ -622,7 +622,8 @@ def _judged(network: str, risk: str, mode: dict, detection: dict, action: str, n
                          f"{mode['allowed_risk']} and below"}
     if approval:
         from modules.sdn import declared as hosts
-        no = hosts.not_approved(network, (detection or {}).get("rule"), risk, now)
+        rule = (detection or {}).get("rule")
+        no = hosts.not_approved(network, rule, risk, now) or agreement_refusal(network, rule)
         if no:
             return {"auto": False, "autonomous": None, "words": f"{THIS_ONE_WORDS}: {no}"}
     if action == "remove_flow":
@@ -673,6 +674,35 @@ def agreement(network: str) -> dict:
             else:
                 rule["would"] -= 1
     return {"state": got["state"], "error": got["error"], "rules": rules}
+
+
+#: C2014: AUTO answers a rule only once its dry run agreed with the people who answered it at
+#: PHASE8_PLAN 15.12's done bar (95%, a version's adoption bar), over at least 20 answered
+#: responses, the fewest at which one disagreement still leaves the bar met (19 of 20). Held in
+#: code, not a setting: the bar is the operator's, and a lower one per network would be AUTO
+#: earned on less than every AI feature's bar.
+AGREEMENT_PERCENT = 95
+AGREEMENT_CASES = 20
+
+
+def agreement_refusal(network: str, rule: str, seen: dict = None) -> str:
+    """Why *rule*'s dry run on *network* has not yet earned AUTO (C2014), naming both figures
+    and both bounds, or "". *seen*: `agreement`'s answer, when the caller holds it. Agreeing
+    is a person sending the action the dry run said AUTO would; another action, or none, is
+    not; responses no one has answered yet, or the loop closed, are not counted."""
+    seen = agreement(network) if seen is None else seen
+    if seen["state"] == "unreadable":
+        return f"what people did with its dry run cannot be read ({seen['error']})"
+    n = seen["rules"].get(rule) or {}
+    same = n.get("same", 0)
+    answered = same + n.get("other", 0) + n.get("dismissed", 0)
+    if answered < AGREEMENT_CASES:
+        return (f"its dry run has {answered} response(s) a person answered, and AUTO needs at "
+                f"least {AGREEMENT_CASES}, of which {AGREEMENT_PERCENT}% agree")
+    if same * 100 < AGREEMENT_PERCENT * answered:
+        return (f"people sent what its dry run would have in {same} of {answered} "
+                f"({same * 100 // answered}%), and AUTO needs {AGREEMENT_PERCENT}%")
+    return ""
 
 
 #: How far back a rule's record goes: the longest an approval may hold (`declared.MAX_DAYS`), so

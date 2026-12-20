@@ -284,7 +284,10 @@ def _timed(steps: list, now: float) -> list:
         if end is None or s["state"] != "done" or s.get("took_s") is None:
             break
         s["at"] = _iso(end)
-        end -= s["took_s"]
+        # The stepper's own record of when the step began, where it carries one (C4597);
+        # otherwise its took_s earlier.
+        known = _epoch(s.get("began"))
+        end = known if known is not None else end - s["took_s"]
         s["began"] = _iso(end)
     return out
 

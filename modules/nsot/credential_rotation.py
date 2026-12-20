@@ -972,7 +972,7 @@ def verify_with_retry(device: dict, username: str, password: str, *,
 # ---------------------------------------------------------------------------
 
 def preflight(list_name: str, hostname: str, *, device: dict = None,
-              capture: str = "") -> dict:
+              capture: str = "", account: str = "") -> dict:
     """Everything checked before a password is even generated.
 
     *device* and *capture* exist for the **onboarding** path, and they change
@@ -1053,7 +1053,9 @@ def preflight(list_name: str, hostname: str, *, device: dict = None,
                "onboarding: the capture is in hand and no saved config is written "
                "until the RW community has been removed from it")
 
-    username = device.get("username", "")
+    # *account*: another account the device holds, rotated in its place (C3427: the
+    # read-only account's new password); the deploy account's login still reads and holds.
+    username = account or device.get("username", "")
     out["username"] = username
     line = current_user_line(config, username)
     out["current_line"] = line
@@ -1189,9 +1191,10 @@ def platform_of(list_name: str, hostname: str) -> str:
     return ""
 
 
-def plan(list_name: str, hostname: str) -> dict:
-    """What the operator is shown, and the fingerprint they confirm."""
-    pre = preflight(list_name, hostname)
+def plan(list_name: str, hostname: str, *, account: str = "") -> dict:
+    """What the operator is shown, and the fingerprint they confirm. *account*: another
+    account's line, rotated in the login's place (C3427, `preflight`)."""
+    pre = preflight(list_name, hostname, account=account)
     if not pre["ok"]:
         return {"ok": False, "preflight": pre,
                 "error": "; ".join(c["detail"] or c["name"]
@@ -1319,9 +1322,15 @@ def _yang_push_consumer(mgmt_ip: str) -> dict:
 
 def _rotate(list_name: str, hostname: str, *, confirmed_fingerprint: str,
            actor: str = "", actor_kind: str = "", device: dict = None,
-           capture: str = "", record: str = "csv", source: str = "rotation") -> dict:
+           capture: str = "", record: str = "csv", source: str = "rotation",
+           account: dict = None) -> dict:
     """Rotate one device. Returns one of the five states. *source* is the commit's
     ``Source:`` slug (a scheduled rotation's is ``scheduled_rotation``, C724).
+
+    *account* (C3427): ``{"username", "password", "ref"}``, another account the device holds,
+    given its new password rather than one generated here (the read-only account's, the same
+    on every device of its profile). The order below is the same; only the password's source
+    and what `_commit` records differ: the device's own form under *ref*, never its login.
 
     The ordering is the lockout defence, and every line of it is load-bearing:
 
@@ -1350,7 +1359,8 @@ def _rotate(list_name: str, hostname: str, *, confirmed_fingerprint: str,
     # `device` / `capture` / `record` change only WHERE two facts come from
     # and where one is written. The ordering below is untouched: it is the
     # lockout defence, and every line of it is load-bearing.
-    pre = preflight(list_name, hostname, device=device, capture=capture)
+    pre = preflight(list_name, hostname, device=device, capture=capture,
+                    account=(account or {}).get("username", ""))
     # CARRIED OUT, ALWAYS. `failed_before_any_change` is the safety property
     # and covers every refusal here; the CHECK that refused is the finding.
     # A caller given only the state knows it stopped and not what to fix.
@@ -1397,13 +1407,19 @@ def _rotate(list_name: str, hostname: str, *, confirmed_fingerprint: str,
     original_line = pre.get("original_line") or pre["current_line"]
 
     # ---- generate, then stage BEFORE anything is pushed ------------------
-    try:
-        password = generate_password(hostname)
-    except RotationRefused as exc:
-        _step("generate", False, str(exc))
-        result["reason"] = str(exc)
-        return result
-    _step("generate", True, f"{LENGTH} chars")
+    if account:
+        password = account.get("password") or ""
+        if not _step("given", bool(password), "the account's new password, held sealed"):
+            result["reason"] = f"no new password is held for {username}"
+            return result
+    else:
+        try:
+            password = generate_password(hostname)
+        except RotationRefused as exc:
+            _step("generate", False, str(exc))
+            result["reason"] = str(exc)
+            return result
+        _step("generate", True, f"{LENGTH} chars")
 
     stage_plaintext(repo, hostname, password)
     _step("stage", True, "encrypted, before the push")
@@ -1578,7 +1594,7 @@ def _rotate(list_name: str, hostname: str, *, confirmed_fingerprint: str,
 
     commit = _commit(list_name, repo, hostname, device, username, privilege,
                      password, new_hash, golden_config, actor, record=record,
-                     source=source)
+                     source=source, ref=(account or {}).get("ref", ""))
     result["golden_updated"] = capture_ok
     _step("commit", commit["ok"], commit.get("error", commit.get("commit", "")))
     result["commit"] = commit
@@ -1704,8 +1720,13 @@ def _distinct_enable_secret(device: dict) -> str:
 
 def _commit(list_name, repo, hostname, device, username, privilege, password,
             new_hash, post_config, actor, *, record: str = "csv",
-            source: str = "rotation") -> dict:
+            source: str = "rotation", ref: str = "") -> dict:
     """Record the rotation: credential store, devices.csv, golden + intent.
+
+    *ref* (C3427): another account's rotation, recorded as the device's own form under that
+    reference and the golden alone. Its login, its intent and devices.csv are not this
+    account's, so none is written; the account's one password is the store's, made current
+    once every device holding it has taken it (`credentials.promote_read_pending`).
 
     One commit for the golden capture and the intent change, because the
     device's stored secret and the intent that renders it are the same fact
@@ -1746,6 +1767,22 @@ def _commit(list_name, repo, hostname, device, username, privilege, password,
 
     out = {"ok": False}
     try:
+        if ref:
+            set_template_secret(template_secret_key(list_name, hostname, ref),
+                                new_hash, secret_kind="hash", list_name=list_name)
+            out["secret_ref"] = ref
+            items = [GoldenItem(hostname, post_config, device.get("ip", ""),
+                                netbox_id=device.get("_netbox_id"),
+                                device_uid=device.get("device_uid", ""))] if post_config else []
+            commit = save_golden(
+                list_name, items, source=source or "rotation", actor=actor or "operator",
+                message=f"credential: {hostname}'s {username} account took its new password",
+                allow_new=False)
+            out.update(commit=commit.get("commit", ""), ok=bool(commit.get("ok")),
+                       devices_csv="not written: not the device's login")
+            if not commit.get("ok"):
+                out["error"] = commit.get("error", "")
+            return out
         # 1. The hash the DEVICE produced becomes the template secret.
         ref = f"user_{username}_secret"
         set_template_secret(template_secret_key(list_name, hostname, ref),

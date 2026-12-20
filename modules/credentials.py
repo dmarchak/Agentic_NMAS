@@ -458,6 +458,10 @@ def device_credential_values() -> dict:
         # one back, as the deploy account's.
         for entry in (data.get("read_accounts") or {}).values():
             _add(decrypt_value(entry.get("password", "")), "device-password")
+            # Its new password while a rollout carries it (C3427): sent to devices before it
+            # is current, so masked from the moment it is held.
+            _add(decrypt_value((entry.get("pending") or {}).get("password", "")),
+                 "device-password")
     except Exception as exc:                  # noqa: BLE001
         log.error("credentials: could not read profiles for redaction: %s", exc)
 
@@ -990,10 +994,6 @@ def set_read_account(profile: str, username: str, password: str, *, actor: str,
     if not password:
         raise ReadAccountRefused("a read-only account needs its password, typed here: none "
                                  "was given")
-    if not READ_PASSWORD.fullmatch(password):
-        raise ReadAccountRefused(
-            f"the password is {len(password)} characters; it must be 8 to 128 printable ASCII "
-            "characters with no space (it reaches the device's command line)")
     now = time.time() if now is None else now
     with _lock:
         data = _load()
@@ -1018,10 +1018,7 @@ def set_read_account(profile: str, username: str, password: str, *, actor: str,
             raise ReadAccountRefused(
                 f"the read-only account's name {name} is {profile}'s deploy account's: the AI's "
                 "reads must never sign in as the account that changes devices")
-        if password == decrypt_value(owner.get("password", "")):
-            raise ReadAccountRefused(
-                f"the password typed is {profile}'s deploy account's password: two accounts "
-                "with one password are one account; type another")
+        _check_read_password(profile, owner, password)
         store[profile] = {"username": name, "password": encrypt_value(password),
                           "set_at": now, "set_by": actor, "set_verified": verified or ""}
         _save(data)
@@ -1030,15 +1027,117 @@ def set_read_account(profile: str, username: str, password: str, *, actor: str,
     return {"ok": True, "profile": profile, "username": name, "replaced": bool(held)}
 
 
+def _check_read_password(profile: str, owner: dict, password: str) -> None:
+    """`set_read_account`'s checks of a password, raising `ReadAccountRefused` naming why."""
+    if not password:
+        raise ReadAccountRefused("a read-only account needs its password, typed here: none "
+                                 "was given")
+    if not READ_PASSWORD.fullmatch(password):
+        raise ReadAccountRefused(
+            f"the password is {len(password)} characters; it must be 8 to 128 printable ASCII "
+            "characters with no space (it reaches the device's command line)")
+    if password == decrypt_value(owner.get("password", "")):
+        raise ReadAccountRefused(
+            f"the password typed is {profile}'s deploy account's password: two accounts "
+            "with one password are one account; type another")
+
+
+def set_read_account_pending(profile: str, password: str, *, actor: str, verified: str = "",
+                             now: float = None) -> dict:
+    """Hold *password* as *profile*'s read-only account's PENDING password (C3427): sealed
+    beside the current one, which stays the one every read and render uses, until a rollout
+    has carried the new one to each device that holds the account and `promote_read_pending`
+    makes it current. One pending at a time. ``{"ok", "profile", "username"}``; raises
+    `ReadAccountRefused` with nothing written, naming why. Never returns the value."""
+    profile = (profile or "").strip()
+    if not actor or verified in ("", "none"):
+        raise ReadAccountRefused("a read-only account's password is replaced by a verified "
+                                 "person")
+    now = time.time() if now is None else now
+    with _lock:
+        data = _load()
+        owner = data["profiles"].get(profile)
+        held = (data.get(READ_ACCOUNTS) or {}).get(profile) or {}
+        if not owner or not held.get("password"):
+            raise ReadAccountRefused(f"{profile!r} carries no read-only account: there is no "
+                                     "password to replace")
+        if held.get("pending"):
+            p = held["pending"]
+            raise ReadAccountRefused(
+                f"{profile}'s read-only account already has a new password waiting, held by "
+                f"{p.get('by', '?')}: finish its rollout or drop it first")
+        _check_read_password(profile, owner, password)
+        if password == decrypt_value(held["password"]):
+            raise ReadAccountRefused("the password typed is the account's current one: "
+                                     "nothing would change")
+        held["pending"] = {"password": encrypt_value(password), "at": now, "by": actor,
+                           "verified": verified}
+        _save(data)
+    log.info("credentials: %s holds a new password for %s's read-only account %s, pending its "
+             "rollout", actor, profile, held.get("username"))
+    return {"ok": True, "profile": profile, "username": held.get("username", "")}
+
+
+def read_pending_login(profile: str) -> dict:
+    """*profile*'s read-only account with its PENDING password, for the rollout that carries
+    it to the devices and nothing else: `read_account_login`'s shape, not ok naming why when
+    none is pending."""
+    profile = (profile or "").strip()
+    e = (_load().get(READ_ACCOUNTS) or {}).get(profile) or {}
+    p = e.get("pending") or {}
+    if e.get("username") and p.get("password"):
+        return {"ok": True, "username": e["username"], "password": decrypt_value(p["password"]),
+                "error": ""}
+    return {"ok": False, "username": "", "password": "",
+            "error": f"{profile!r}'s read-only account has no new password waiting"}
+
+
+def _end_pending(profile: str, *, promote: bool, actor: str, verified: str, now: float) -> dict:
+    with _lock:
+        data = _load()
+        e = (data.get(READ_ACCOUNTS) or {}).get(profile) or {}
+        p = e.get("pending")
+        if not p:
+            raise ReadAccountRefused(f"{profile!r}'s read-only account has no new password "
+                                     "waiting")
+        if promote:
+            e.update(password=p["password"], set_at=now, set_by=actor,
+                     set_verified=verified or "")
+        del e["pending"]
+        _save(data)
+    log.info("credentials: %s %s the new password of %s's read-only account %s", actor,
+             "made current" if promote else "dropped", profile, e.get("username"))
+    return {"ok": True, "profile": profile, "username": e.get("username", ""),
+            "promoted": promote}
+
+
+def promote_read_pending(profile: str, *, actor: str, verified: str = "",
+                         now: float = None) -> dict:
+    """Make *profile*'s pending read-only password the current one (its rollout reached every
+    device holding the account), recording who and when as `set_read_account` does."""
+    return _end_pending((profile or "").strip(), promote=True, actor=actor, verified=verified,
+                        now=time.time() if now is None else now)
+
+
+def drop_read_pending(profile: str, *, actor: str, verified: str = "") -> dict:
+    """Drop *profile*'s pending read-only password; the current one stays."""
+    return _end_pending((profile or "").strip(), promote=False, actor=actor, verified=verified,
+                        now=time.time())
+
+
 def read_accounts() -> dict:
-    """``{profile: {"username", "password_set", "set_at", "set_by", "set_verified"}}``, never
-    a value."""
+    """``{profile: {"username", "password_set", "set_at", "set_by", "set_verified",
+    "pending"}}``, never a value: *pending* is None, or ``{"at", "by"}`` of a new password
+    waiting for its rollout (C3427)."""
     out = {}
     for profile, e in sorted((_load().get(READ_ACCOUNTS) or {}).items()):
+        p = e.get("pending") or {}
         out[profile] = {"username": e.get("username", ""),
                         "password_set": bool(e.get("password")),
                         "set_at": e.get("set_at"), "set_by": e.get("set_by", ""),
-                        "set_verified": e.get("set_verified", "")}
+                        "set_verified": e.get("set_verified", ""),
+                        "pending": ({"at": p.get("at"), "by": p.get("by", "")}
+                                    if p.get("password") else None)}
     return out
 
 

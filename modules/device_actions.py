@@ -585,8 +585,10 @@ def stepper(steps, progress, *, detours=None, now=None, starts=False) -> list:
     for i, (key, words, waits, _names) in enumerate(steps):
         if i < current:
             end = ends.get(i, started)
+            # C4597: when it began, from the trail itself, so a stage's time is never rebuilt
+            # from the next step's whole second less a rounded duration (a second late).
             rows.append({"key": key, "words": words, "state": "done",
-                         "took_s": round(max(0.0, end - started))})
+                         "took_s": round(max(0.0, end - started)), "began": _iso(started)})
             started = end
         elif i == current:
             # A step whose waits depend on how it was noted (the pipeline's verify: QUICK or

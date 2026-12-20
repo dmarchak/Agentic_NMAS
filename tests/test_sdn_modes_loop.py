@@ -52,10 +52,37 @@ def approve_rules(network=NET, risk="medium"):
 
     from modules.sdn import closed_loop, declared
     held = {r["rules"][0] for r in declared.approvals(network, T0)["rows"]}
+    agreed(network, set(closed_loop.RULES) - held)
     for rule in set(closed_loop.RULES) - held:
         declared.approve(network, rule, risk=risk, owner="the lab's owner", days=90,
                          reason="the lab's own rules", actor="admin@example.com",
                          actor_verified="access", now=max(T0, time.time()))
+
+
+#: When `agreed` seeds a dry run: 100 days before T0, outside every rule's 90-day record
+#: (`MD.RECORD_DAYS`), so what an approval keeps of the rule is unchanged by it.
+AGREED_AT = T0 - 100 * 86400
+
+
+def agreed(network=NET, rules=None, *, same=None, other=0):
+    """C2014: a dry run of each of *rules* (every rule by default) that people answered through
+    the loop's own record: *same* responses (`MD.AGREEMENT_CASES` by default) sent the action
+    AUTO would have, *other* sent another. A rule already holding as many agreeing is left."""
+    from modules.sdn import closed_loop
+    from modules.sdn import loop as LP
+
+    same = MD.AGREEMENT_CASES if same is None else same
+    seen = MD.agreement(network)["rules"]
+    for rule in sorted(closed_loop.RULES if rules is None else rules):
+        start = (seen.get(rule) or {}).get("same", 0) if not other else 0
+        for n in range(start, same + other):
+            rid = LP.propose(network, detection(f"agreed-{rule}-{n}-{same}-{other}", rule),
+                             "drop_source", "low", why="the dry run", now=AGREED_AT + n,
+                             dry_run={"auto": True, "action": "drop_source",
+                                      "words": "AUTO would drop it"})["id"]
+            LP.resolve(network, rid, "confirmed", actor="admin@example.com",
+                       action="drop_source" if n < same else "rate_limit_source",
+                       now=AGREED_AT + n)
 
 
 def test_hitl_is_the_default_and_an_unreadable_record_is_never_auto(networks):  # noqa: F811

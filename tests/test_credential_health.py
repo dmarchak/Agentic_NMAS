@@ -249,6 +249,85 @@ class TestAges:
         assert c["state"] == "warning" and c["id"] == "secret:lab:r2:snmp_community_ro"
 
 
+#: The held secrets no source judges, each with why (C1496's survey): NetBox's, Grafana's and
+#: Proxmox's are judged by their own sources; the label key is generated, never typed or sent;
+#: the rest belong to retiring or retired groups.
+JUDGED_ELSEWHERE = {"netbox_token": "CH.netbox", "grafana_token": "CH.grafana",
+                    "proxmox_token_secret": "CH.proxmox"}
+LEFT_OUT = {"person_label_key": "generated at install, never typed, sent or shown",
+            "oxidized_password": "Oxidized's group is retiring",
+            "topology_service_token": "the topology service's group is retiring",
+            "nsot_git_token": "the git remote's group is retired"}
+
+
+def unjudged(keys) -> list:
+    """The held secrets in *keys* no source of the reader judges and no reason leaves out."""
+    held = {k[0] for k in CH.INSTALLATION_HELD} | {k[1] for k in CH.NETWORK_HELD}
+    return sorted(set(keys) - held - set(JUDGED_ELSEWHERE) - set(LEFT_OUT))
+
+
+class TestEveryHeldCredentialHasAnAge:
+    """C1496: each credential Mercury holds is judged, by its age where its service shows no
+    expiry, from when Settings last wrote it."""
+
+    def test_the_survey_covers_every_secret_the_store_holds(self):
+        from modules.secrets_store import SECRET_KEYS
+        assert unjudged(SECRET_KEYS) == []
+        assert unjudged(SECRET_KEYS + ("snmp_v3_auth_key",)) == ["snmp_v3_auth_key"]
+        assert set(LEFT_OUT) <= set(SECRET_KEYS) and set(JUDGED_ELSEWHERE) <= set(SECRET_KEYS)
+
+    def test_each_by_when_its_card_last_wrote_it(self, tmp_path, monkeypatch):
+        from modules import installation_settings as I
+        from modules import list_settings as L
+        from modules.secrets_store import set_secret
+        from tests.test_sdn_connections import make_networks
+
+        make_networks(tmp_path, monkeypatch)
+        monkeypatch.setattr(L, "_now", lambda: NOW - 200 * DAY)
+        L.save_values("Default", "prometheus", {
+            "prometheus_url": "http://192.0.2.9:9090", "prometheus_auth_mode": "basic",
+            "prometheus_username": "mercury", "prometheus_password": "planted-prom-value"},
+            actor="admin@example.com", actor_verified="access")
+        monkeypatch.setattr(I, "_now", lambda: NOW - 10 * DAY)
+        set_secret("anthropic_api_key", "planted-ai-value")
+        I._record({"kind": "card_replace", "card": "ai", "actor": "admin@example.com",
+                   "actor_verified": "access", "fields": ["anthropic_api_key"]})
+        set_secret("records_db_password", "planted-db-value")          # no record names it
+        got = {c["id"]: c for c in CH.held_ages(NOW)}
+        assert sorted(got) == ["anthropic_api_key", "prometheus_password", "records_db_password"]
+        prom = got["prometheus_password"]
+        assert (prom["state"], prom["kind"], prom["set_at"]) == (
+            "warning", "age", CH._iso(NOW - 200 * DAY))
+        assert prom["put_at"] == "Settings › Default, the Prometheus card (or the network's own)"
+        assert got["anthropic_api_key"]["state"] == "ok"
+        assert "AI (hosted): Replace…" in got["anthropic_api_key"]["put_at"]
+        db = got["records_db_password"]
+        assert db["state"] == "listed" and db["why"] == "no settings record says when it was set"
+        assert "planted" not in json.dumps(list(got.values()))
+
+    def test_a_later_write_of_the_same_card_without_it_does_not_age_it_anew(self):
+        rows = [{"at": NOW - DAY, "written": ["prometheus_url"]},
+                {"at": NOW - 50 * DAY, "written": ["prometheus_password", "prometheus_url"]},
+                {"at": NOW - 90 * DAY, "fields": ["prometheus_password"]}]
+        assert CH._written_at(rows, "prometheus_password") == NOW - 50 * DAY
+        assert CH._written_at(rows, "loki_password") is None
+
+    def test_an_unreadable_record_is_said(self, tmp_path, monkeypatch):
+        from modules import installation_settings as I
+        from modules.secrets_store import set_secret
+        from tests.test_sdn_connections import make_networks
+
+        make_networks(tmp_path, monkeypatch)
+        set_secret("anthropic_api_key", "planted-ai-value")
+        monkeypatch.setattr(I, "changes", lambda kinds=None: {"state": "unreadable", "rows": []})
+        (c,) = CH.held_ages(NOW)
+        assert c["state"] == "listed"
+        assert c["why"] == "its settings record cannot be read, so its age is not known"
+
+    def test_it_is_one_of_the_reader_s_sources(self):
+        assert CH.held_ages in CH.SOURCES
+
+
 class TestTheRead:
     def test_a_source_that_raises_is_said_and_the_rest_kept(self, monkeypatch):
         def boom(now):

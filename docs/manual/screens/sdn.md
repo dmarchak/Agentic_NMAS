@@ -776,7 +776,11 @@ one, on its incident and in the loop's log, Mercury writes what AUTO would have 
 Then you do what you would have done anyway. The rule's row counts it: **the same** (you sent the
 action AUTO would have), **another action**, or **dismissed**. Many of the same, over enough
 incidents, is the case for approving that rule; a dismissal is an answer AUTO would have sent that
-should not have been. A dry run sends nothing, so a network of any stage may run one, and it lasts
+should not have been. **A rule is approved only once its dry run has earned it:** at least 20
+responses you answered, and in at least 95% of them you sent what AUTO would have (19 of 20).
+That is the bar every AI feature in Mercury is held to. Until then **Approve the rule** is
+refused, naming both figures. An approval made earlier stops counting if later answers bring the
+rule under the bar: AUTO then leaves that rule to a person, saying why. A dry run sends nothing, so a network of any stage may run one, and it lasts
 until **End the dry run**. It does not judge AUTO's own limits (how many answers in an hour).
 
 **Then, approve a rule.** **Approve a rule for AUTO…** takes the rule, the highest risk AUTO may

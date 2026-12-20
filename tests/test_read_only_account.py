@@ -136,6 +136,93 @@ def test_an_account_is_added_never_changed(store):
     assert _raw(store) == before
 
 
+RO_PW3 = "ReadOnly-Pass-4417"
+
+
+def _pend(password=RO_PW2, **kw):
+    return C.set_read_account_pending("default", password, actor=kw.pop("actor", "op@x"),
+                                      verified=kw.pop("verified", "access"), **kw)
+
+
+class TestThePendingPassword:
+    """C3427: a replaced password is held sealed beside the current one while a rollout carries
+    it to the devices; every read and render keeps the current one until it is promoted."""
+
+    def test_held_sealed_masked_and_the_current_one_still_used(self, store, caplog):
+        _profiles("default")
+        _set()
+        with caplog.at_level(logging.DEBUG):
+            got = _pend(now=1_800_000_000.0)
+        assert got == {"ok": True, "profile": "default", "username": "mercury-ro"}
+        assert RO_PW2 not in _raw(store) and RO_PW2 not in caplog.text
+        info = C.read_accounts()["default"]
+        assert info["pending"] == {"at": 1_800_000_000.0, "by": "op@x"}
+        assert RO_PW2 not in json.dumps(info)
+        assert C.read_account_login("default")["password"] == RO_PW
+        assert C.resolve_read()["password"] == RO_PW
+        assert C.read_pending_login("default") == {"ok": True, "username": "mercury-ro",
+                                                   "password": RO_PW2, "error": ""}
+        values = C.device_credential_values()
+        assert values[RO_PW] == values[RO_PW2] == "device-password"
+
+    def test_promoted_it_is_current_and_recorded(self, store):
+        _profiles("default")
+        _set()
+        _pend()
+        got = C.promote_read_pending("default", actor="op2@x", verified="access", now=5.0)
+        assert got["promoted"] is True
+        info = C.read_accounts()["default"]
+        assert info["pending"] is None and (info["set_at"], info["set_by"]) == (5.0, "op2@x")
+        assert C.read_account_login("default")["password"] == RO_PW2
+        assert RO_PW not in C.device_credential_values()
+        assert C.read_pending_login("default")["ok"] is False
+
+    def test_dropped_the_current_one_stays(self, store):
+        _profiles("default")
+        _set()
+        _pend()
+        assert C.drop_read_pending("default", actor="op@x")["promoted"] is False
+        assert C.read_accounts()["default"]["pending"] is None
+        assert C.read_account_login("default")["password"] == RO_PW
+        assert RO_PW2 not in C.device_credential_values()
+        with pytest.raises(C.ReadAccountRefused, match="no new password waiting"):
+            C.promote_read_pending("default", actor="op@x")
+
+    @pytest.mark.parametrize("kw,said", [
+        (dict(verified="none"), "a read-only account's password is replaced by a verified "
+                                "person"),
+        (dict(password=RO_PW), "the password typed is the account's current one: nothing "
+                               "would change"),
+        (dict(password=DEPLOY_PW), "the password typed is default's deploy account's password: "
+                                   "two accounts with one password are one account; type "
+                                   "another"),
+        (dict(password="short"), "the password is 5 characters; it must be 8 to 128 printable "
+                                 "ASCII characters with no space (it reaches the device's "
+                                 "command line)"),
+    ])
+    def test_refused_with_nothing_written(self, store, kw, said):
+        _profiles("default")
+        _set()
+        before = _raw(store)
+        with pytest.raises(C.ReadAccountRefused) as exc:
+            _pend(**kw)
+        assert str(exc.value) == said
+        assert _raw(store) == before
+
+    def test_one_at_a_time_and_only_for_an_account_that_exists(self, store):
+        _profiles("default")
+        with pytest.raises(C.ReadAccountRefused, match="carries no read-only account"):
+            _pend()
+        _set()
+        _pend()
+        before = _raw(store)
+        with pytest.raises(C.ReadAccountRefused) as exc:
+            _pend(password=RO_PW3)
+        assert str(exc.value) == ("default's read-only account already has a new password "
+                                  "waiting, held by op@x: finish its rollout or drop it first")
+        assert _raw(store) == before
+
+
 class TestResolution:
     def test_the_order_is_platform_kind_site_default(self, store):
         _profiles("platform:cisco-ios-xe", "role:router", "site:lab", "default")

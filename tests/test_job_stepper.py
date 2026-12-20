@@ -414,3 +414,29 @@ class TestARunOverManyDevicesDrawsStages:
 
 from tests.test_device_rotate_v2 import rot  # noqa: E402,F401 (the fixture, and its lab)
 from tests.test_persist_screen import lab  # noqa: E402,F401
+
+
+class TestAStageBeginsWhenItsFirstStepDid:
+    """C4597 (CI run 2815): a finished stage's start was rebuilt from the next step's
+    whole-second stamp less its rounded duration, so a step begun in a second's last moments
+    was drawn a second late. The stepper records each finished step's own start, from the
+    trail, and the stage time reads it."""
+
+    def test_a_step_begun_late_in_a_second_keeps_its_second(self):
+        steps = (("one", "One", "", ("a",)), ("two", "Two", "", ("b",)),
+                 ("three", "Three", "", ("c",)))
+        rows = DA.stepper(steps, {"trail": [["a", 1_797_799_303.995],
+                                            ["b", 1_797_799_304.0003]]},
+                          now=1_797_799_310.0)
+        assert [r["state"] for r in rows] == ["done", "done", "running"]
+        assert rows[0]["began"] == "2026-12-20T20:41:43Z" == DA._iso(1_797_799_303.995)
+        timed = RS._timed(rows, 1_797_799_310.0)
+        assert RS._epoch(timed[0]["began"]) == 1_797_799_303
+        assert timed[1]["at"] == rows[2]["since"]
+
+    def test_a_step_without_its_start_is_timed_back_from_the_next(self):
+        rows = [{"key": "one", "words": "One", "state": "done", "took_s": 4},
+                {"key": "two", "words": "Two", "state": "running",
+                 "since": "2026-12-20T20:41:44Z"}]
+        timed = RS._timed(rows, 1_797_799_310.0)
+        assert timed[0]["began"] == "2026-12-20T20:41:40Z"

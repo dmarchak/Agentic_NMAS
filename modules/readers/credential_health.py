@@ -330,6 +330,82 @@ def grafana_other_networks(now: float) -> list:
     return out
 
 
+#: The credentials Mercury holds that no source above judges (C1496's survey, 2026-12-20, of
+#: `secrets_store.SECRET_KEYS`): none of these services lets its own credential read an expiry,
+#: so each is judged by its age, from when Settings last wrote it. Left out: NetBox's, Grafana's
+#: and Proxmox's (their own sources above), `person_label_key` (generated, never typed or sent),
+#: and the retiring and retired groups' (Oxidized, the topology service, the git remote).
+#: The installation's: (key, label, the card that replaces it, where it is renewed).
+INSTALLATION_HELD = (
+    ("anthropic_api_key", "Anthropic API key", "Settings › Installation › Connections, "
+     "AI (hosted): Replace…", "the provider's console, API keys"),
+    ("records_db_password", "Records database password", "Settings › Installation, Records "
+     "database: Replace…", "the records database's password host step (postgres-rotate.sh)"),
+)
+#: A network's: (group, key, label, where it is renewed); one entry per configuration.
+NETWORK_HELD = (
+    ("prometheus", "prometheus_password", "Prometheus password", "Prometheus's own users"),
+    ("prometheus", "prometheus_bearer_token", "Prometheus bearer token",
+     "whatever issues Prometheus's tokens"),
+    ("loki", "loki_password", "Loki password", "Loki's own users"),
+    ("loki", "loki_bearer_token", "Loki bearer token", "whatever issues Loki's tokens"),
+    ("kea", "kea_password", "Kea control agent password", "Kea's control agent"),
+    ("s3_archive", "s3_access_key", "S3 archive access key", "the object store's access keys"),
+    ("s3_archive", "s3_secret_key", "S3 archive secret key", "the object store's access keys"),
+)
+
+
+def _written_at(rows: list, key: str):
+    """When *key* was last written, from a settings record's *rows* (newest first): a network's
+    save lists it in ``written``, an installation card's Replace in ``fields``; None if no
+    row names it."""
+    for r in rows:
+        if key in (r.get("written") or ()) or key in (r.get("fields") or ()):
+            at = r.get("at")
+            return at if isinstance(at, (int, float)) else None
+    return None
+
+
+def _held(cid, label, set_at, record, *, renew, put, now) -> dict:
+    why = ("" if set_at else
+           "its settings record cannot be read, so its age is not known" if record == "unreadable"
+           else "no settings record says when it was set")
+    return _entry(cid, label, kind="age", state=judge_age(set_at, now), set_at=set_at, why=why,
+                  renew_at=renew, put_at=put, now=now)
+
+
+def held_ages(now: float) -> list:
+    """Each credential in `INSTALLATION_HELD` and `NETWORK_HELD` that is set, by its age: names
+    and times from the settings records, never a value (C1496)."""
+    from modules import installation_settings as I
+    from modules import integration_groups as IG
+    from modules import list_settings as L
+    from modules.secrets_store import is_set
+    from modules.settings_scope import GROUP_LABELS
+
+    out = []
+    held = [k for k in INSTALLATION_HELD if is_set(k[0])]
+    if held:
+        got = I.changes()
+        for key, label, put, renew in held:
+            out.append(_held(key, label, _written_at(got["rows"], key), got["state"],
+                             renew=renew, put=put, now=now))
+    records = {}
+    for group, key, label, renew in NETWORK_HELD:
+        for g in IG.groups((group,)):
+            if not L.secret(g["list"], key):
+                continue
+            got = records.setdefault(g["list"], L.changes(g["list"]))
+            default = g["id"] == IG.DEFAULT_GROUP
+            out.append(_held(
+                key if default else f"{key}@{g['id']}",
+                label if default else f"{label} ({', '.join(g['lists'])})",
+                _written_at(got["rows"], key), got["state"], renew=renew, now=now,
+                put=(I.settings_place(group, GROUP_LABELS[group]) if default else
+                     f"Settings › {g['list']} › Integrations › {GROUP_LABELS[group]}")))
+    return out
+
+
 def others(now: float) -> list:
     """The credentials Mercury does not hold, each by the name and the day a person declared
     (`modules/other_credentials.py`, C1496): judged as every exposed expiry is."""
@@ -350,7 +426,7 @@ def others(now: float) -> list:
 
 
 SOURCES = (netbox, proxmox, tls, grafana, grafana_other_networks, device_ages, community_ages,
-           read_account_ages, others)
+           read_account_ages, held_ages, others)
 
 
 def read(now: float = None) -> dict:

@@ -2474,3 +2474,96 @@ def test_nothing_runs_oxidizeds_router_db_helper():
     assert scanned > 100, scanned
     assert ("modules/nsot/credential_rotation.py", "assign") in uses
     assert set(uses) <= allowed, sorted(set(uses) - allowed)
+
+
+class TestAnotherAccountTakesItsGivenPassword:
+    """C3427: the read-only account's new password, the same on every device of its profile, is
+    carried by this rotation's own order (held session, fresh-login verify, revert only on a
+    failed verify), given rather than generated, and recorded as the device's own form under
+    its reference alone."""
+
+    GIVEN = "ReadOnly-New-5512"
+    REF = "read-account:profile:default"
+
+    def _spy(self, monkeypatch):
+        seen = []
+
+        def commit(*a, **k):
+            seen.append({"password": a[6], "ref": k.get("ref", "")})
+            return {"ok": True, "commit": "abc123"}
+        monkeypatch.setattr(cr, "_commit", commit)
+        return seen
+
+    def test_the_device_takes_the_given_password_and_the_reference_is_recorded(
+            self, wired, monkeypatch):
+        seen = self._spy(monkeypatch)
+        result = cr.rotate("Lab", "r2", confirmed_fingerprint=_fingerprint(wired),
+                           account={"username": "admin", "password": self.GIVEN,
+                                    "ref": self.REF})
+        assert result["state"] == cr.ROTATED_PENDING_PERSIST
+        assert wired["router"].password == self.GIVEN, "the device holds the given password"
+        assert seen == [{"password": self.GIVEN, "ref": self.REF}]
+        names = [s["name"] for s in result["steps"]]
+        assert "given" in names and "generate" not in names
+        assert self.GIVEN not in repr(result["steps"])
+
+    def test_no_password_held_refuses_before_anything_is_sent(self, wired, monkeypatch):
+        seen = self._spy(monkeypatch)
+        result = cr.rotate("Lab", "r2", confirmed_fingerprint=_fingerprint(wired),
+                           account={"username": "admin", "password": "", "ref": self.REF})
+        assert result["state"] == cr.NOT_STARTED
+        assert result["reason"] == "no new password is held for admin"
+        assert wired["session"].sent == [] and seen == []
+
+    def test_a_failed_verify_reverts_as_for_the_login(self, wired, monkeypatch):
+        seen = self._spy(monkeypatch)
+        wired["router"].honours_new_secret = False
+        result = cr.rotate("Lab", "r2", confirmed_fingerprint=_fingerprint(wired),
+                           account={"username": "admin", "password": self.GIVEN,
+                                    "ref": self.REF})
+        assert result["state"] == cr.REVERTED and seen == []
+        assert ORIGINAL_LINE in wired["session"].sent
+
+    def test_preflight_reads_the_account_s_line_not_the_login_s(self, monkeypatch, tmp_path):
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path))
+        device = {"hostname": "r2", "ip": "192.0.2.12", "username": "admin", "password": "enc"}
+        monkeypatch.setattr("modules.device.load_saved_devices", lambda p=None: [device])
+        monkeypatch.setattr("modules.nsot.manifest.find_by_name", lambda r, h: ("uid:r2", {}))
+        monkeypatch.setattr("modules.inventory.is_stale", lambda ip, ln: False)
+        golden = ("username admin privilege 15 secret 9 $9$aa$bb\n"
+                  "username mercury-ro privilege 1 secret 9 $9$cc$dd\n")
+        monkeypatch.setattr("modules.nsot.repo.committed_golden_for",
+                            lambda r, e: {"text": golden, "refused": ""})
+        asked = []
+
+        def live(dev, username):
+            asked.append(username)
+            return {"ok": True, "line": cr.users_line(golden, username), "kind": "secret"}
+        monkeypatch.setattr(cr, "live_user_line", live)
+        got = cr.preflight("Lab", "r2", account="mercury-ro")
+        assert asked == ["mercury-ro"] and got["username"] == "mercury-ro"
+        assert got["current_line"].startswith("username mercury-ro privilege 1")
+        assert got["privilege"] == "1"
+        assert cr.preflight("Lab", "r2")["username"] == "admin"
+
+    def test_its_commit_writes_the_reference_and_the_golden_and_no_login(
+            self, monkeypatch, tmp_path):
+        written, saved = [], []
+        monkeypatch.setattr("modules.credentials.set_template_secret",
+                            lambda key, value, **k: written.append((key, value, k)))
+        monkeypatch.setattr("modules.nsot.repo.save_golden",
+                            lambda ln, items, **k: saved.append((items, k)) or
+                            {"ok": True, "commit": "c0ffee"})
+        monkeypatch.setattr("modules.device.write_devices_csv",
+                            lambda *a, **k: pytest.fail("the inventory was written"))
+        monkeypatch.setattr("modules.credentials.set_device_override",
+                            lambda *a, **k: pytest.fail("a login override was written"))
+        device = {"hostname": "r2", "ip": "192.0.2.12", "username": "admin"}
+        out = cr._commit("Lab", str(tmp_path), "r2", device, "mercury-ro", "1", self.GIVEN,
+                         "9 $9$ee$ff", "hostname r2\n", "op@x", ref=self.REF)
+        assert out["ok"] is True and out["secret_ref"] == self.REF
+        ((key, value, kw),) = written
+        assert key.endswith(self.REF) and value == "9 $9$ee$ff" and kw["secret_kind"] == "hash"
+        ((items, kw),) = saved
+        assert [i.hostname for i in items] == ["r2"] and "extra_paths" not in kw
+        assert self.GIVEN not in repr(saved)

@@ -8,6 +8,22 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### claude-md-0330-resume
+
+- **Asked (2026-12-20 ~20:3x UTC):** your message of 2026-12-20 (a daily message at 03:30 Denver
+  resumes the work after the 02:30 backup) is a standing change to CLAUDE.md's "Sessions run
+  until 02:30 Denver" rule, which says only to stop. The exact words to add after its "then end
+  the turn.":
+
+  ```
+  A daily message at 03:30 Denver, after the backup, resumes the work from that handoff (the
+  operator, 2026-12-20).
+  ```
+
+- **Options:** (a) "use it", and the edit is made with the file tools, your words quoted; (b) word
+  it otherwise. **Recommendation:** (a). Until then the routine is followed as you asked; only
+  the rule's text lags.
+
 ### c1496-name-the-tokens
 
 - **Asked (2026-12-20 ~08:1x UTC, 01:1x Denver):** once this release is deployed, Settings ›

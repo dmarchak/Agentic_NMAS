@@ -6649,3 +6649,55 @@ mutant alone in a throwaway worktree (`scripts/nmas-control`).
 
 **The result: 16 mutants with the canary, all killed.** Mutant 10 was run again with the canary
 after its test was made stronger.
+
+## 2026-12-20: a read-only account's new password held pending its rollout (C3427), by hand
+
+A replaced read-only password is held sealed beside the current one, masked by value from the
+moment it is held, never returned, and current only once promoted. `credentials.set_read_account_pending`,
+`read_pending_login`, `promote_read_pending`, `drop_read_pending`, `_check_read_password`,
+`read_accounts` and the read-only accounts' part of `device_credential_values`;
+tests/test_read_only_account.py, each mutant alone in a throwaway worktree of a snapshot of the
+working tree, run 20:3x UTC.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the pending field renamed in `read_accounts` | killed | `test_held_sealed_masked_and_the_current_one_still_used`, and 1 more |
+| 1 the pending password stored in plaintext | killed | `test_held_sealed_masked_and_the_current_one_still_used` |
+| 2 the pending password not masked by value | killed | the same |
+| 3 `read_accounts` returns the pending value | killed | the same |
+| 4 promoting keeps the old password | killed | `test_promoted_it_is_current_and_recorded` |
+| 5 dropping promotes | killed | `test_dropped_the_current_one_stays` |
+| 6 a pending password equal to the current one allowed | killed | `test_refused_with_nothing_written[kw1]` |
+| 7 an unverified person allowed | killed | `test_refused_with_nothing_written[kw0]` |
+| 8 a second pending password allowed over the first | killed | `test_one_at_a_time_and_only_for_an_account_that_exists` |
+| 9 the deploy account's password allowed | killed | `test_refused_with_nothing_written[kw2]`, and the existing set's |
+
+**The result: 10 mutants with the canary, all killed.**
+
+## 2026-12-20: a held read-only password carried to every device as a rotation (C3427), by hand
+
+The seam by which a device takes a given password for another account: `credential_rotation.preflight`,
+`plan` and `_rotate` with `account`, `_commit` with `ref` (the account's own reference written, never
+the login's, and no inventory, override or host_vars write), `rotate_op.run` with `account` (the save
+signs in as the login), and `read_account_replace.run` (a verified person, the confirmed fingerprint,
+each device's plan bound, promoted only when every device took it). tests/test_read_account_replace.py
+and `TestAnotherAccountTakesItsGivenPassword` in tests/test_credential_rotation.py, each mutant alone
+in a throwaway worktree of a snapshot of the working tree, run 20:4x to 21:0x UTC.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the given step renamed | killed | `test_the_device_takes_the_given_password_and_the_reference_is_recorded` |
+| 1 a generated password in place of the given one | killed | the same |
+| 2 the account's reference not passed to the commit | killed | the same |
+| 3 the commit writes the login's reference | killed | the same |
+| 4 preflight reads the login's line | killed | `TestAnotherAccountTakesItsGivenPassword` |
+| 5 the account not passed to the rotation | killed | `test_the_account_reaches_the_rotation_and_the_save_signs_in_as_the_login` |
+| 6 the save signs in as the account | killed | the same |
+| 7 promoted when a device did not take it | killed | `TestTheApply` |
+| 8 another password carried | killed | `test_every_device_takes_the_pending_password_then_it_is_current` |
+| 9 the fingerprint not compared | killed | `test_refused_with_nothing_sent` |
+| 10 an unverified person allowed | killed | the same |
+| 11 the fingerprint not bound to each device | killed | `test_the_fingerprint_binds_each_device_s_plan` |
+
+**The result: 12 mutants with the canary, all killed.** Mutants 5 and 6 survived the first run;
+the test named beside them was added, and both were run again with the canary.

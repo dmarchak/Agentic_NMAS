@@ -1369,6 +1369,12 @@ class TestB3ClosedLoop:
                 "owner": "the lab's owner", "reason": "the lab's AUTO pass", "days": "1"}
         out = k.nobody.post("/v2/sdn/declared/add", data=rule)
         assert out.status_code == 409 and declared.approvals(self.NET)["rows"] == []
+        # C2014: and only once its dry run agreed with the people who answered it.
+        out = k.me.post("/v2/sdn/declared/add", data=rule)
+        assert "AUTO needs at least 20, of which 95% agree" in _text(out)
+        assert declared.approvals(self.NET)["rows"] == []
+        from tests.test_sdn_modes_loop import agreed
+        agreed(self.NET, ["scan"])
         r = k.me.post("/v2/sdn/declared/add", data=rule)
         assert r.status_code == 200, _text(r)[:800]
         (approved,) = declared.approvals(self.NET)["rows"]

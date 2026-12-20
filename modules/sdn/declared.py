@@ -230,6 +230,9 @@ def approve(network: str, rule: str, *, risk: str, owner: str, days, reason: str
     if seen["state"] == "unreadable":
         raise DeclaredRefused("what the rule did so far cannot be read "
                               f"({seen['error']}), so there is nothing to approve it on")
+    earned = modes.agreement_refusal(network, rule)
+    if earned:
+        raise DeclaredRefused(f"{rule} cannot be approved for AUTO yet: {earned}")
     row = {"kind": "auto", "id": f"dec-{secrets.token_hex(4)}", "network": network, "address": "",
            "record": modes.record_words(seen["rules"].get(rule)),
            "rules": [rule], "risk": risk, "reason": reason[:300], "by": actor,

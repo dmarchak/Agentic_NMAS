@@ -16,7 +16,7 @@ from modules.sdn import declared as D
 from modules.sdn import loop as LP
 from modules.sdn import modes as MD
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
-from tests.test_sdn_modes_loop import NET, T0, collected, detection, mark_lab, observed
+from tests.test_sdn_modes_loop import NET, T0, agreed, collected, detection, mark_lab, observed
 from tests.test_sdn_ops_v2 import _scan, form_fields, lab, mark_stage  # noqa: F401 - the fixture
 from tests.test_sdn_snapshots import _ctx
 
@@ -32,7 +32,11 @@ def net(networks, monkeypatch):  # noqa: F811
     return NET
 
 
-def approve(rule="scan", risk="low", days=1, owner="the security team", **kw):
+def approve(rule="scan", risk="low", days=1, owner="the security team", earned=True, **kw):
+    """Approve *rule*, its dry run first agreeing at the bar (`agreed`, C2014) unless not
+    *earned*."""
+    if earned:
+        agreed(NET, [rule])
     return D.approve(NET, rule, **dict(WHO, **{"risk": risk, "owner": owner, "days": days,
                                                "reason": "12 of 12 in the dry run", "now": T0,
                                                **kw}))
@@ -204,6 +208,46 @@ class TestItIsComparedWithThePerson:
             "flood": {"would": 1, "same": 1, "other": 0, "dismissed": 0, "waiting": 0}}
 
 
+class TestARuleEarnsAutoByItsDryRun:
+    """C2014: a rule is approved for AUTO, and AUTO answers it, only while its dry run agreed
+    with the people who answered it at 15.12's bar (95%) over at least 20 answered."""
+
+    @pytest.mark.parametrize("same,other,said", [
+        (19, 0, "its dry run has 19 response(s) a person answered, and AUTO needs at least 20, "
+                "of which 95% agree"),
+        (18, 2, "people sent what its dry run would have in 18 of 20 (90%), and AUTO needs 95%"),
+    ])
+    def test_short_of_the_bar_it_is_refused_naming_both(self, net, same, other, said):
+        agreed(NET, ["scan"], same=same, other=other)
+        with pytest.raises(D.DeclaredRefused) as got:
+            approve(earned=False)
+        assert str(got.value) == f"scan cannot be approved for AUTO yet: {said}"
+        assert D.approvals(NET, T0)["rows"] == []
+
+    def test_at_the_bar_it_is_approved_and_another_rule_s_record_does_not_count(self, net):
+        agreed(NET, ["flood"])
+        with pytest.raises(D.DeclaredRefused, match="has 0 response"):
+            approve(earned=False)
+        agreed(NET, ["scan"], same=19, other=1)
+        assert approve(earned=False)["rules"] == ["scan"]
+
+    def test_an_approval_whose_dry_run_falls_under_the_bar_stops_auto(self, net):
+        approve()
+        auto()
+        assert decide()["auto"] is True
+        agreed(NET, ["scan"], same=0, other=2)                 # 20 of 22
+        got = decide()
+        assert got["auto"] is False and got["autonomous"] is None
+        assert got["words"] == (f"{MD.THIS_ONE_WORDS}: people sent what its dry run would have "
+                                "in 20 of 22 (90%), and AUTO needs 95%")
+
+    def test_an_unreadable_record_is_never_read_as_earned(self, net, monkeypatch):
+        monkeypatch.setattr(MD, "agreement", lambda _n: {"state": "unreadable", "rules": {},
+                                                          "error": "line 3 is not JSON"})
+        assert MD.agreement_refusal(NET, "scan") == (
+            "what people did with its dry run cannot be read (line 3 is not JSON)")
+
+
 class TestAnApprovalIsTheRulesReview:
     """C2015: what the rule did is put before the person approving it, and kept with that."""
 
@@ -283,9 +327,15 @@ class TestOnTheScreen:
         r = c.post("/v2/sdn/mode", data={"list": NET, "mode": "auto", "reason": "r", "hours": "1",
                                          "risk": "low"})
         assert r.status_code == 409 and "approve a rule first" in r.get_data(as_text=True)
-        r = c.post("/v2/sdn/declared/add", data={
-            "list": NET, "kind": "auto", "rule": "scan", "risk": "low", "owner": "the team",
-            "reason": "12 of 12", "days": "7"})
+        add = {"list": NET, "kind": "auto", "rule": "scan", "risk": "low", "owner": "the team",
+               "reason": "20 of 20", "days": "7"}
+        # C2014: refused in place, naming the dry run's figures and the bar, until it earns it.
+        said = unescape(c.post("/v2/sdn/declared/add", data=add).get_data(as_text=True))
+        assert ("scan cannot be approved for AUTO yet: its dry run has 0 response(s) a person "
+                "answered, and AUTO needs at least 20, of which 95% agree") in said
+        assert D.approvals(NET)["rows"] == []
+        agreed(NET, ["scan"])
+        r = c.post("/v2/sdn/declared/add", data=add)
         html = self.card(r.get_data(as_text=True))
         assert "owner the team" in html and "no rule is approved for AUTO" not in html
         assert html.count("a person confirms it") == 2
