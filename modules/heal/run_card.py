@@ -141,7 +141,7 @@ def ended_steps(steps: list) -> list:
 
 def waited(steps: list) -> dict:
     """What the act's apply waited out inside the deploy's verify, as its first step after the
-    apply keeps it (`act.bgp_hold`): ``{"hold_s", "watched_s"}``, or ``{}`` when none is
+    apply keeps it (`act.bgp_hold`): ``{"hold_s", "watched_s", "of"?}``, or ``{}`` when none is
     recorded (a record written before it was kept says no wait)."""
     from modules.heal import act
 
@@ -372,7 +372,8 @@ def heal_stages(card: dict, *, host: str, facts: dict, ended: bool, now: float =
             took = g.get("took_s")
             if hold and took and took > hold:
                 return (f"Applied {lines} to {device} ({run_stepper.duration_words(took - hold)})"
-                        f", then waited out {device}'s BGP hold "
+                        f", then waited out {device}'s "
+                        f"{(facts.get('waited') or {}).get('of') or 'BGP hold'} "
                         f"({run_stepper.duration_words(hold)})")
             return f"Applied {lines} to {device}"
         if g["key"] == "checking":

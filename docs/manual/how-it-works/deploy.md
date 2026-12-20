@@ -258,7 +258,12 @@ the run ends. Its stages, in the order the code declares them:
    `ip tftp|ssh source-interface`), which no session depends on, and one whose every other
    line is cosmetic (an interface's `description`, an `alias`, `logging buffered`, a banner,
    SNMP's location or contact), which no session can depend on: the result says the hold
-   was not waited and why. A program with any other line waits the whole hold. Every
+   was not waited and why. A program with any other line waits the whole hold. A change that
+   can stop OSPF's hellos matching (an interface's OSPF authentication, timers, area or
+   network type; a filter, VLAN or encapsulation on an interface; a key chain) leaves the
+   neighbour reading FULL until the dead interval passes, so OSPF and OSPFv3 are read once
+   more that long after the push (40 s, or the longest configured), and a neighbour gone by
+   then fails verify. A link changed on both ends is read again the same way. Every
    new line is read back from the configuration read after the push, whatever the program
    touches; a `vlan <N>` line and the `name` under it are read where a switch keeps them,
    `show vlan id <N>` (one read per VLAN after the push: a switch in VTP server or client mode

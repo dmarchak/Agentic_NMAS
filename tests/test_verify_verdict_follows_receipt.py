@@ -183,9 +183,13 @@ class TestTheBatchCard:
         page = self._render(r7_receipt())
         steps = {key: state for state, key in re.findall(
             r'<li class="run-step run-step-([a-z_]+)" data-step="([a-z_]+)"', page)}
-        assert len(steps) >= 10, steps                 # the floor: every pipeline stage drawn
+        from modules import pipeline
+        assert set(pipeline.STAGE_NAMES) <= set(steps), steps   # the floor: every step drawn
         assert steps["verify"] == "partial", steps
-        assert [k for k, s in steps.items() if s != "done"] == ["verify"], steps
+        # At both levels, the deploy's five stages and every step under them (C3163): the stage
+        # holding verify is the partial one, and nothing else reads as less than done.
+        assert {k for k, _n, _s in pipeline.STAGES} <= set(steps), steps
+        assert {k for k, s in steps.items() if s != "done"} == {"verifying", "verify"}, steps
 
     def test_a_clean_batch_draws_every_step_done_and_verify_passed(self):
         page = self._render(r7_clean())

@@ -293,8 +293,9 @@ class TestR3sWaits:
 
     def test_the_bgp_hold_is_the_devices_timer_and_skipped_for_what_cannot_reach_it(self):
         from modules.waits import WAITS
-        w = WAITS["modules/pipeline.py::_watch_bgp_hold"]
+        w = WAITS["modules/pipeline.py::_neighbours_after"]
         assert w["basis"] == "device timer" and "bgp_reach" in w["why"]
+        assert "ospf_reach" in w["why"], "and OSPF's dead interval, by its own rule (C1958)"
 
     def test_the_resubscribe_verify_ends_early_on_its_direct_checks(self):
         from modules.waits import WAITS

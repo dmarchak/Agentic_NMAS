@@ -137,6 +137,57 @@ def wait_for(check: str, probe, is_converged, sleep=time.sleep,
             "observation": observation, "window": timing, "error": last_error}
 
 
+#: IOS's OSPF dead interval when nothing configures one (hello 10, dead 40), and on the
+#: network types whose hello is 30 s (non-broadcast, point-to-multipoint).
+IOS_OSPF_DEFAULT_DEAD, IOS_OSPF_SLOW_DEAD = 40, 120
+_OSPF_LINE = r"(?:ip ospf|ipv6 ospf|ospfv3)(?: \d+)?(?: ipv[46])? "
+
+
+def ospf_dead_time(*configs) -> dict:
+    """``{"dead", "basis"}``: the longest OSPF dead interval any interface of *configs* (the
+    device's configuration before and after a push) waits, in seconds (C1958); ``{}`` when none
+    runs OSPF or OSPFv3.
+
+    A router ignores a hello that does not match its own (RFC 2328 section 10.5: the area, the
+    authentication, the mask, the timers), and resets nothing: the adjacency reads FULL until
+    the dead interval has passed since the last hello it took. Both configurations are read
+    because the far end still waits the old interval after this end is given another. Each
+    interface's own ``dead-interval``, else 4 times its ``hello-interval``, else its network
+    type's default; IOS's 40 s is always among them, so this is an upper bound, never short."""
+    import re as _re
+
+    found = []
+    for config in configs:
+        text = config or ""
+        if not _re.search(r"^(router ospf |router ospfv3 |ipv6 router ospf )", text, _re.M):
+            continue
+        found.append((IOS_OSPF_DEFAULT_DEAD, "IOS default"))
+        name, own = "", {}
+        for raw in text.splitlines() + ["!"]:
+            if raw[:1] not in (" ", "\t"):
+                if own:
+                    dead = own.get("dead") or (4 * own["hello"] if own.get("hello") else
+                                               IOS_OSPF_SLOW_DEAD)
+                    found.append((dead, f"{name}'s " + ("dead interval" if own.get("dead") else
+                                                        "hello interval, 4 times"
+                                                        if own.get("hello") else
+                                                        "network type's default")))
+                name, own = (raw.split(None, 1)[1].strip() if raw.startswith("interface ")
+                             else ""), {}
+                continue
+            m = _re.match(_OSPF_LINE + r"(dead|hello)-interval (\d+)\s*$", raw.strip()) \
+                if name else None
+            if m:
+                own[m.group(1)] = int(m.group(2))
+            elif name and _re.match(
+                    _OSPF_LINE + r"network (non-broadcast|point-to-multipoint)", raw.strip()):
+                own["slow"] = True
+    if not found:
+        return {}
+    dead, basis = max(found, key=lambda f: f[0])
+    return {"dead": dead, "basis": basis}
+
+
 #: IOS's BGP hold time when nothing configures one (keepalive 60, hold 180).
 IOS_BGP_DEFAULT_HOLD = 180
 

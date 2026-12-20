@@ -424,8 +424,10 @@ def _autoinstall_client_id(line: str, interface: str, serial: str = "") -> bool:
 #: never intent, never sent, never residue, never a departure. Only that exact line, directly
 #: under `router bgp`: its negation is a person's choice and stays configuration. The rule is
 #: in IOS syntax and keyed on that shape, not on the platform (no comparison here knows it);
-#: classic IOS documents the same default (on since 15.0(1)M), its print not yet measured on
-#: this fleet (no IOS device runs BGP).
+#: classic IOS documents the same default (on since 15.0(1)M) and prints nothing of it
+#: (measured 2026-12-20 on IOS 15.2, a new `router bgp` read back: the header alone, C1230), so
+#: a device there showing the line was given it, and leaving it out loses nothing the default
+#: does not already do.
 _BGP_LOG_NEIGHBOR_CHANGES = " bgp log-neighbor-changes"
 
 

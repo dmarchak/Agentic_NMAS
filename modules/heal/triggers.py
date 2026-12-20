@@ -39,6 +39,11 @@ store's cursor moves), so turning healing on later does not replay old lines.
 **Never stops a reader.** Each step runs after the reader stored its value; a step that fails
 is logged, and the reader goes on (`reader_job._run_once`'s rule). A step reads its reader's
 stored value only when what the page draws moved.
+
+**Never loses what it could not record** (C3333, `modules/heal/held.py`): a trigger its
+network's incidents refused, and a line that could not be judged, are held and tried again for
+up to 24 h after any reader's store, never by holding the reading back. A step over a whole
+value (the alerts, the adjacencies) that fails has its cursors put back, and runs again.
 """
 
 import calendar
@@ -128,18 +133,96 @@ def _after_store(reader, moved: bool = True) -> None:
     from modules import reader_job
 
     base = (getattr(reader, "name", "") or "").split("@", 1)[0]
-    if base not in STEPS or not moved:
+    retry_held()
+    if base not in STEPS or not (moved or reader.name in _failed
+                                 or _lines_wait(base, reader.name)):
         return
+    before = {}
     try:
+        before = _consumed(reader.name)
         got = reader_job.read_cached(reader.name)
         good = (got.get("doc") or {}).get("last_good") or {}
         value = good.get("value")
         if not isinstance(value, dict):
             return
         STEPS[base](reader.name, value)
+        _failed.discard(reader.name)
     except Exception as exc:
         log.error("heal: the %s trigger step failed: %s: %s", reader.name,
                   type(exc).__name__, exc)
+        _failed.add(reader.name)
+        if base != SYSLOG_READER:
+            _put_back(reader.name, before)
+
+
+#: The stores whose last step failed: each runs again with its reader's next store, whether or
+#: not what that reader holds moved (C3333).
+_failed = set()
+#: What the cursors keep of a store whose step reads its whole value each time (an alert firing,
+#: an adjacency down, a logged drop): put back when the step fails, so its next run sees the
+#: same episodes as new. The configuration-change step holds its lines instead.
+CONSUMED = ("seen", "resighted", "cursors", "duplicates")
+
+
+def _consumed(store: str) -> dict:
+    doc = _cursors()
+    return {k: (doc.get(k) or {}).get(store) for k in CONSUMED}
+
+
+def _put_back(store: str, before: dict) -> None:
+    """*store*'s cursors as they were before a step that failed. Never raises."""
+    def change(doc):
+        for k, was in before.items():
+            if was is None:
+                (doc.get(k) or {}).pop(store, None)
+            else:
+                doc.setdefault(k, {})[store] = was
+    try:
+        _move(change)
+    except Exception as exc:                          # noqa: BLE001 (never stops a reader)
+        log.error("heal: %s's cursors could not be put back: %s: %s", store,
+                  type(exc).__name__, exc)
+
+
+#: The configuration-change step's name on the lines it holds (`held.hold_lines`).
+LINES_STEP = "configuration-change"
+
+
+def _lines_wait(base: str, store: str) -> bool:
+    """Whether the configuration-change step holds lines of *store* to judge again, so it runs
+    though its read brought nothing new."""
+    from modules.heal import held
+
+    return base == SYSLOG_READER and held.holds_lines(LINES_STEP, store)
+
+
+def retry_held(now: float = None) -> dict:
+    """Sight again each trigger whose incident could not be written (`held.due`: at most every
+    15 s, never one an incident already holds). Never raises: it runs after a reader's
+    store."""
+    from modules.heal import held
+
+    now = time.time() if now is None else float(now)
+    counts = _counts()
+    try:
+        ctx = _Context(now)
+        for row in held.due(now):
+            if row["network"] not in ctx.networks_of(row["device"], None):
+                # Retired or moved since (an inventory that cannot be read raises): a device
+                # given its name later takes nothing of it.
+                log.info("heal: a held trigger on %s ends: it is no longer in %s",
+                         row["device"], row["network"])
+                held.recorded(row)
+                continue
+            got = _deliver(ctx, [(row["network"], row["device"], row["trigger"])], _counts())
+            if not got["failed"]:
+                held.recorded(row)
+            for k in ("sighted", "failed", "incidents"):
+                counts[k] += got[k]
+    except Exception as exc:                          # noqa: BLE001 (never stops a reader)
+        log.error("heal: the held triggers were not tried again: %s: %s", type(exc).__name__,
+                  exc)
+    return counts
 
 
 # ── The cursors: what each store showed that was already consumed ──────────────────────────
@@ -424,50 +507,71 @@ def _errdisable_trigger(ctx, counts: dict, out: list, store: str, allowed, line:
 
 def from_syslog(store: str, value: dict, now: float = None) -> dict:
     """The configuration-change step, on self-healing's own read of the devices' syslog
-    (`SYSLOG_READER`, C3330): each configuration-change line newer than the store's cursor."""
-    from modules.heal import attribution as AT
+    (`SYSLOG_READER`, C3330): each configuration-change line newer than the store's cursor,
+    and each it held because it could not judge it (C3333)."""
+    from modules.heal import held
 
     now = time.time() if now is None else float(now)
     lines = sorted((value or {}).get("lines") or [], key=lambda l: float(l.get("ts") or 0))
     seen = cursor_for(store)
     new = [l for l in lines if seen is None or float(l.get("ts") or 0) > float(seen)]
+    again = held.take_lines(LINES_STEP, store, now)
+    new = again + [l for l in new if l not in again]
     if not new:
         return _counts()
-    _move(lambda d: d.setdefault("cursors", {}).__setitem__(
-        store, max(float(l.get("ts") or 0) for l in new)))
-    ctx, counts, out = _Context(now), _counts(), []
-    allowed = _store_networks(store, SYSLOG_READER)
+    newest = max([float(l.get("ts") or 0) for l in new] + [float(seen or 0)])
+    ctx, counts, out, waits = _Context(now), _counts(), [], []
+    try:
+        _move(lambda d: d.setdefault("cursors", {}).__setitem__(store, newest))
+        allowed = _store_networks(store, SYSLOG_READER)
+    except Exception:
+        held.hold_lines(LINES_STEP, store, new)
+        raise
     for l in new:
-        ending = next((e for e in PORT_EVENT_LINES if str(l.get("mn") or "").endswith(e)), "")
-        port = PORT_EVENT_LINES[ending].search(str(l.get("text") or "")) if ending else None
-        if port:
-            _errdisable_trigger(ctx, counts, out, store, allowed, l, port,
-                                cause=port.group("cause") or PORT_EVENT_CAUSE.get(ending, ""))
-            continue
-        if not AT.is_change(l.get("mn"), l.get("text")):
-            continue
-        dev = l.get("dev") or ""
-        network, why = _one_network(ctx, dev, allowed)
-        if network is None:
-            counts["unplaced"].append(why)
-            continue
-        if ctx.mode(network) == "off":
-            counts["off"] += 1
-            continue
-        at = float(l.get("ts") or 0)
-        a = AT.attribute(network, dev, at)
-        if a["by"] == AT.MERCURY:
-            counts["mercury"] += 1
-            continue
-        person = AT.person_of(l.get("mn"), l.get("text"))
-        out.append((network, dev, {
-            "kind": "config_change", "key": "cfg:" + _key(dev, l.get("ts"), l.get("text")),
-            "epoch": at, "at": l.get("at") or _iso(at), "source": store,
-            "attribution": {k: a.get(k) for k in ("by", "words", "evidence")},
-            "person": person,
-            "words": (f"{l.get('mn')} on {dev} at {l.get('at') or _iso(at)}: {a['words']}; "
-                      f"{person.get('words') or 'the line names nobody'}")}))
+        try:
+            _line_trigger(ctx, counts, out, store, allowed, l)
+        except Exception as exc:                      # noqa: BLE001 (held, and judged again)
+            log.error("heal: a line of %s could not be judged: %s: %s", l.get("dev"),
+                      type(exc).__name__, exc)
+            waits.append(l)
+    if waits:
+        held.hold_lines(LINES_STEP, store, waits)
     return _deliver(ctx, out, counts)
+
+
+def _line_trigger(ctx, counts: dict, out: list, store: str, allowed, l: dict) -> None:
+    """One line of the configuration-change step: its trigger added to *out*, when it is one."""
+    from modules.heal import attribution as AT
+
+    ending = next((e for e in PORT_EVENT_LINES if str(l.get("mn") or "").endswith(e)), "")
+    port = PORT_EVENT_LINES[ending].search(str(l.get("text") or "")) if ending else None
+    if port:
+        _errdisable_trigger(ctx, counts, out, store, allowed, l, port,
+                            cause=port.group("cause") or PORT_EVENT_CAUSE.get(ending, ""))
+        return
+    if not AT.is_change(l.get("mn"), l.get("text")):
+        return
+    dev = l.get("dev") or ""
+    network, why = _one_network(ctx, dev, allowed)
+    if network is None:
+        counts["unplaced"].append(why)
+        return
+    if ctx.mode(network) == "off":
+        counts["off"] += 1
+        return
+    at = float(l.get("ts") or 0)
+    a = AT.attribute(network, dev, at)
+    if a["by"] == AT.MERCURY:
+        counts["mercury"] += 1
+        return
+    person = AT.person_of(l.get("mn"), l.get("text"))
+    out.append((network, dev, {
+        "kind": "config_change", "key": "cfg:" + _key(dev, l.get("ts"), l.get("text")),
+        "epoch": at, "at": l.get("at") or _iso(at), "source": store,
+        "attribution": {k: a.get(k) for k in ("by", "words", "evidence")},
+        "person": person,
+        "words": (f"{l.get('mn')} on {dev} at {l.get('at') or _iso(at)}: {a['words']}; "
+                  f"{person.get('words') or 'the line names nobody'}")}))
 
 
 #: The closes of one alert episode's incident the cursor keeps as sighted again (C3702): each
@@ -981,7 +1085,7 @@ def _counts() -> dict:
 
 def _deliver(ctx: _Context, out: list, counts: dict) -> dict:
     """Sight each ``(network, device, trigger)`` and wake the detect pass."""
-    from modules.heal import detect, incidents
+    from modules.heal import detect, held, incidents
 
     for network, device, trigger in out:
         if trigger.get("kind") == "drift":
@@ -1007,6 +1111,10 @@ def _deliver(ctx: _Context, out: list, counts: dict) -> dict:
             counts["failed"].append(f"{device} in {network}: {type(exc).__name__}: {exc}")
             log.error("heal: a trigger on %s in %s was not recorded: %s: %s", device, network,
                       type(exc).__name__, exc)
+            # A refusal is the trigger's own fault and would be refused again (C3333).
+            if not isinstance(exc, incidents.Refused):
+                held.hold_trigger(network, device, trigger, f"{type(exc).__name__}: {exc}",
+                                  ctx.now)
             continue
         counts["sighted"] += 1
         counts["incidents"].append(got)

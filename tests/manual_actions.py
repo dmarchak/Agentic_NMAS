@@ -207,6 +207,7 @@ NOT_AN_OPERATION = {
                                               "empty again, a read; nothing is sent",
     ("_sdn_of_config.html", "Export from NetBox…"): "opens SDN › Apps' NSOT export card, where "
                                                     "the export operation has its own link",
+    ("_fleet_run.html", "Open the record"): "opens History on the run's commit, a read",
     ("_sdn_of_config.html", "Open the record"): "opens History's SDN records, a read",
     ("_sdn_of_template.html", "btn"): "Cancel or Close: draws the templates card's slot empty "
                                       "again, a read; nothing is committed",

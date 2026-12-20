@@ -147,3 +147,9 @@ ways out and what each asserts. It never offers one as a single click.
 - **A line intent has that the device lacks:**
   - *Deploy it.* Asserts intent is right and the device is behind it.
   - *Remove it from intent* (edit intent). Asserts the device is right and intent was wrong.
+
+A device whose intent, monitoring profile or template changed after it was last saved, and which
+no deploy has reached for an hour, is named on [Needs attention](needs-attention): "edge1 holds
+settings in intent that nothing has sent". A change across many devices that stopped leaves one
+on every device it never reached. There is one row for each network, however many devices, and
+its action opens the deploy plan with them chosen.

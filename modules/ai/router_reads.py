@@ -550,20 +550,68 @@ def plain_trace(command: str) -> str:
     return " ".join(head + rest[:1]) if len(rest) > 1 else ""
 
 
-def _with_plain_traces(record: dict, host: str, scope: dict) -> dict:
-    """*record* with each traceroute its device refused at its options answered by the plain
-    form instead (`plain_trace`), asked once in a second run of the reads engine (recorded on
-    History › Reads as its own run), its answer led by what Mercury did and why. A device that
-    takes the options is asked once, as before; one that refuses the plain form too answers
-    with that refusal."""
+#: The IPv6 neighbour table, and the form that asks it for one address.
+ND_TABLE = "show ipv6 neighbors"
+
+
+def nd_address(command: str) -> str:
+    """The address `show ipv6 neighbors <address>` asks for, or ``""`` for any other command
+    (the whole table, an interface's). Measured 2026-12-12 (C2681): an IOSvL2 15.2 switch
+    answers ``% Invalid input`` at the address, link-local or global, in either case, and
+    answers the table; IOS-XE 17.6 takes the address."""
+    words = (command or "").split()
+    if [w.lower() for w in words[:3]] != ND_TABLE.split() or len(words) != 4:
+        return ""
+    try:
+        return str(ipaddress.IPv6Address(words[3]))
+    except ValueError:
+        return ""
+
+
+def _nd_entry(table: str, address: str) -> str:
+    """The heading and *address*'s own rows of an IPv6 neighbour *table* (the address asked
+    for is all that is handed on, never the device's other neighbours); words saying it has no
+    entry when none is its; ``""`` when *table* is no such table."""
+    from modules.heal import diagnose_parse as P
+
+    got = P.nd(table)
+    if got.get("state") != P.PARSED:
+        return ""
+    rows = [l for l in table.splitlines() if l.split() and _same_v6(l.split()[0], address)]
+    head = next(l for l in table.splitlines() if P._ND_HEAD.match(l))
+    return "\n".join([head] + rows) if rows else (
+        f"{head}\n(no entry for {address} among the {len(got['facts']['entries'])} the table "
+        "holds)")
+
+
+def _same_v6(text: str, address: str) -> bool:
+    try:
+        return ipaddress.IPv6Address(text) == ipaddress.IPv6Address(address)
+    except ValueError:
+        return False
+
+
+def _with_device_forms(record: dict, host: str, scope: dict) -> dict:
+    """*record* with each read its device refused, where a form the device takes is known,
+    answered by that form instead: a traceroute refused at its options by its plain form
+    (`plain_trace`, C4436), and an IPv6 neighbour refused by its address by its row of the
+    whole table (`nd_address`, C2681). Asked once in a second run of the reads engine (recorded
+    on History › Reads as its own run), its answer led by what Mercury did and why. A device
+    that takes the form asked is asked once, as before; one that refuses the other form too
+    answers with that refusal."""
     from modules import readonly_commands
     from modules.nsot import reads
 
     got = (record.get("results") or {}).get(host) or {}
     redo = {}
     for a in got.get("answers") or []:
+        if a.get("state") != "answered" or INVALID_INPUT not in (a.get("answer") or ""):
+            continue
+        if nd_address(a.get("command") or ""):
+            redo[a["command"]] = ND_TABLE
+            continue
         plain = plain_trace(a.get("command") or "")
-        if plain and a.get("state") == "answered" and INVALID_INPUT in (a.get("answer") or ""):
+        if plain:
             # Only where the scope's own bound admits the plain form's worst case (the
             # independent review of 2026-12-02: heal analysis and AI troubleshooting keep 40 s,
             # so their refused traceroute stays the device's answer, never a 270 s hold).
@@ -574,15 +622,24 @@ def _with_plain_traces(record: dict, host: str, scope: dict) -> dict:
         return record
     again = reads.run(scope["network"], [host], list(dict.fromkeys(redo.values())),
                       scope.get("actor") or "the AI analysis", by=KIND,
-                      purpose="the AI's read: traceroute, its plain form (the device refused "
-                              "its options)", **_session_of(scope, KIND))
+                      purpose="the AI's read: the form this device takes (it refused the one "
+                              "asked)", **_session_of(scope, KIND))
     plain_answers = {a.get("command"): a for a in
                      (((again.get("results") or {}).get(host) or {}).get("answers") or [])}
     answers = []
     for a in got.get("answers") or []:
         plain = redo.get(a.get("command"))
         b = plain_answers.get(plain) if plain else None
-        if b is not None:
+        address = nd_address(a.get("command") or "") if b is not None else ""
+        if address:
+            entry = (_nd_entry(b.get("answer") or "", address)
+                     if b.get("state") == "answered" else "")
+            if entry:
+                a = dict(b, command=a["command"], answer=(
+                    f"(Mercury: {host} answered `{a['command']}` with % Invalid input at the "
+                    f"address, so Mercury read `{plain}` (History › Reads, run "
+                    f"{again.get('id') or '?'}) and looked the address up in it.)\n{entry}"))
+        elif b is not None:
             said = (f"(Mercury: {host} answered `{a['command']}` with % Invalid input at its "
                     f"options, so Mercury asked the plain form `{plain}` (History › Reads, run "
                     f"{again.get('id') or '?'}): the device's own defaults, 3 probes of 3 s "
@@ -622,7 +679,7 @@ def run(op: str, args: dict, requests: list, scope: dict) -> RL.Answered:
                        scope.get("actor") or "the AI analysis", by=KIND,
                        purpose=scope.get("purpose") or f"the AI's read: {op}",
                        **_session_of(scope, KIND))
-    record = _with_plain_traces(record, host, scope)
+    record = _with_device_forms(record, host, scope)
     signed =((record.get("results") or {}).get(host) or {}).get("signed_in_as") or {}
     return RL.Answered(_answer_of(record, host), run=record.get("id") or "",
                        signed_in_as=dict(signed))
@@ -644,7 +701,7 @@ def run_many(items: list, scope: dict) -> list:
                        purpose=scope.get("purpose") or "the AI's reads: "
                        + ", ".join(dict.fromkeys(op for op, _a, _r in items)),
                        **_session_of(scope, KIND))
-    record = _with_plain_traces(record, host, scope)
+    record = _with_device_forms(record, host, scope)
     got =(record.get("results") or {}).get(host) or {}
     by_command = {a.get("command"): a for a in got.get("answers") or []}
     signed = dict(got.get("signed_in_as") or {})

@@ -44,6 +44,11 @@ HIDDEN = (
      "an interface that is up prints no `no shutdown` line, only a shut one prints "
      "`shutdown` (measured on IOS-XE 17.06 after a deploy that sent it, C1401; every up "
      "interface in the fleet's IOS and IOS-XE captures prints neither)"),
+    # C2572: intent saying a one-day lease would otherwise be sent on every deploy and read as
+    # missing after each. A pool printing another lease is still a replace.
+    (re.compile(r"^ip dhcp pool \S+$"), re.compile(r"^lease 1( 0){0,2}$"), 1,
+     "a DHCP pool's lease at its default (one day) is not printed (measured on IOS-XE 17 "
+     "and IOS 15.2, `nmas-removal-probe --observe print.dhcp-pool`, 2026-12-20, C2572)"),
 )
 
 

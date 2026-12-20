@@ -2093,6 +2093,9 @@ button.menu-item[disabled]:hover { background: none; }
 .run-stage-list > .run-step-waiting, .run-stage-list > .run-step-skipped { color: var(--ink-3); }
 .run-sub { margin: 3px 0 2px 4px; }
 .run-checks { margin: 2px 0 0; }
+/* A device's own steps under its row's stages, in a run over many devices (C3163). */
+.run-every { grid-column: 2 / -1; font-size: 12.5px; }
+.run-every > summary { cursor: pointer; color: var(--accent); width: fit-content; }
 .run-checks > summary { cursor: pointer; color: var(--ink-2); }
 .run-trail > summary { cursor: pointer; font-size: 13px; font-weight: 600; }
 /* A held device's actions (the operator, 2026-11-11): the Actions menu's note naming the run
@@ -2123,7 +2126,7 @@ button.menu-item[disabled]:hover { background: none; }
   .run-row { grid-template-columns: minmax(0, 1fr) auto; }
   .run-name { order: -2; }
   .run-el { order: -1; text-align: right; }
-  .run-steps, .run-wait, .run-detail { grid-column: 1 / -1; }
+  .run-steps, .run-wait, .run-detail, .run-every { grid-column: 1 / -1; }
   .run-row-done .run-steps, .run-row-partial .run-steps, .run-row-waiting .run-steps,
   .run-row-not_reached .run-steps { display: none; }
 }

@@ -6567,3 +6567,26 @@ worktree (`scripts/nmas-control`).
 | 13 a row that will not parse stops the start | killed | `test_it_is_refused_and_written_again`, a torn row, and 1 more |
 
 **The result: 14 mutants with the canary, all killed.**
+
+## 2026-12-20: an IPv6 neighbour the device won't look up by address (C2681), by hand
+
+When a device refuses `show ipv6 neighbors <address>`, Mercury reads its whole table and hands
+the model that neighbour's row alone, so what is checked is that nothing else in the table
+leaves. `router_reads.nd_address`, `_nd_entry`, `_with_device_forms`, and the diagnosis
+runbook's form (`diagnose_reach._next_hop_read`); tests/test_ai_engineer_reads.py and
+tests/test_heal_diagnose_reach.py, each mutant alone in a throwaway worktree
+(`scripts/nmas-control`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the table is never asked | killed | `test_a_switch_that_takes_no_address_is_read_by_its_table`, both cases |
+| 1 the whole table handed on | killed | the same |
+| 2 asked again though the device answered | killed | the same, and the traceroute's two |
+| 3 no entry, and nothing said | killed | the same, the case with no entry |
+| 4 a refused table handed on as the answer | killed | the same, both cases |
+| 5 an interface's name read as an address | killed | `test_a_neighbour_asked_by_address_is_told_from_the_table` |
+| 6 the runbook asks IOS by address | killed | `test_ipv6_followed_hop_by_hop_on_s1_s_real_answers`, and 1 more |
+| 7 the runbook gives the interface form an address | killed | the same, and 2 more |
+| 8 any neighbour counted as the next hop | killed | `test_a_switchs_unresolved_ipv6_next_hop_is_found_in_its_interfaces_table` |
+
+**The result: 9 mutants with the canary, all killed.**

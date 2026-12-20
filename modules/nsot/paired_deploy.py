@@ -790,12 +790,39 @@ def _judge_trunk(link: dict, got: dict) -> dict:
                                        f"{next(iter(native.values())) or 'none'}; {shown}")}
 
 
+def hellos_due(contexts: dict, programs: dict) -> dict:
+    """``{"seconds", "dead", "basis"}`` until the longer of both ends' OSPF dead intervals has
+    passed since the last push that can stop hellos matching (C1958,
+    `verify_scope.ospf_reach`), or ``{}`` when neither end's program can: before that, the
+    link's adjacency reads FULL whether or not it will last."""
+    from modules import pipeline
+    from modules.nsot.convergence import ospf_dead_time
+    from modules.nsot.verify_scope import ospf_reach
+
+    configs, left = [], []
+    for host, ctx in contexts.items():
+        for ip in (getattr(ctx, "device_ips", None) or []):
+            pre, post = ctx.pre_snapshots.get(ip) or {}, ctx.post_snapshots.get(ip) or {}
+            after = pipeline._hold_config(pre, post)
+            configs += [pre.get("running_config") or "", after]
+            if ospf_reach(programs.get(host) or [], after)["reaches"]:
+                clock, pushed = ctx.settle_clock or time.monotonic, ctx.pushed_at.get(ip)
+                left.append(0.0 if pushed is None else pushed - clock())
+    dead = ospf_dead_time(*configs)
+    if not left or not dead:
+        return {}
+    return dict(dead, seconds=max(0.0, max(left) + dead["dead"]))
+
+
 def verify_link(link: dict, devices: dict, checks: list, *, list_name: str,
-                before: dict = None) -> dict:
+                before: dict = None, hellos: dict = None) -> dict:
     """The link's verify (``link_verify``): each check polled within its settle window until it
     passes (`convergence.wait_for`), both ends read each time. ``{"state", "checks": [{"family",
     "state", "words", "elapsed"}], "words"}``: FAILED if any check failed, else UNREADABLE if any
-    could not be read, else NOT_JUDGED if any was not judged, else PASSED."""
+    could not be read, else NOT_JUDGED if any was not judged, else PASSED.
+
+    *hellos* (`hellos_due`): an adjacency that passed is read once more when the dead interval
+    has passed, so one whose hellos no longer match is not called formed (C1958)."""
     from modules.nsot import convergence
 
     out = []
@@ -819,6 +846,18 @@ def verify_link(link: dict, devices: dict, checks: list, *, list_name: str,
         if result.get("error") and verdict["state"] != PASSED:
             verdict = {"state": UNREADABLE, "words": f"not read: {result['error']}"}
         out.append(dict(verdict, family=check["family"], elapsed=result.get("elapsed", 0.0)))
+    formed = [(i, c) for i, c in enumerate(checks)
+              if c["family"] in ("ospf", "ospfv3") and c["expect"] == "full"
+              and out[i]["state"] == PASSED]
+    if hellos and formed:
+        (SLEEP or time.sleep)(hellos["seconds"])
+        for i, check in formed:
+            late = _judge(check, link, {host: _end_read(check["family"], devices.get(host) or {},
+                                                        port) for host, port in ends(link)}, before)
+            out[i] = dict(late, family=check["family"],
+                          elapsed=out[i]["elapsed"] + hellos["seconds"],
+                          words=f"{late['words']}, read again past the {hellos['dead']} s dead "
+                                f"interval ({hellos['basis']})")
     states = [c["state"] for c in out]
     state = next((s for s in (FAILED, UNREADABLE, NOT_JUDGED) if s in states), PASSED)
     return {"state": state, "checks": out,
@@ -977,7 +1016,8 @@ def settle(report: dict, link: dict, order: list, *, contexts: dict, devices: di
                   + f"{r.get('reason') or r.get('outcome', '')}), so both ends of the link "
                   f"{words} were rolled back")
     else:
-        verdict = verify_link(link, devices, checks, list_name=list_name, before=before)
+        verdict = verify_link(link, devices, checks, list_name=list_name, before=before,
+                              hellos=hellos_due(contexts, programs))
         if verdict["state"] == FAILED:
             reason = (f"the link's verify failed ({verdict['words']}), so both ends of the "
                       f"link {words} were rolled back")

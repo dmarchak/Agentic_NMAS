@@ -681,13 +681,13 @@ class TestTheRecord:
 
 R2_PING = "ping 10.255.1.14 source Loopback0 repeat 5 timeout 2"
 R2_PING6 = "ping ipv6 2001:db8:1::14 source Loopback0 repeat 5 timeout 2"
-S1_ND = "show ipv6 neighbors fe80::a8c1:abff:fe93:3623"
+S1_ND = "show ipv6 neighbors GigabitEthernet0/2"
 
 
 def s1_to_r4_v6() -> dict:
     """s1 to r4's loopback over IPv6, every answer s1's own (2026-11-07): the ping unanswered
     (`.....`), CEF's default route via r1's link-local out Gi0/2, Gi0/2's state and IPv6
-    interface, its neighbour asked by address (vIOS-L2 refuses that form), and its route
+    interface, that interface's neighbours (vIOS-L2 refuses the address form), and its route
     (RIPng's default). r1's answers are not captured, so the trace stops at r1, said."""
     return {("s1", "ping ipv6 2001:db8:1::14 source Loopback0 repeat 5 timeout 2"): diag(
                 "s1__ping_ipv6_2001_DB8_1_14_source_Loopback0_repeat_5_timeout_2.txt"),
@@ -696,7 +696,7 @@ def s1_to_r4_v6() -> dict:
                 "s1__show_interfaces_GigabitEthernet0_2.txt"),
             ("s1", "show ipv6 interface GigabitEthernet0/2"): diag(
                 "s1__show_ipv6_interface_GigabitEthernet0_2.txt"),
-            ("s1", S1_ND): diag("s1__show_ipv6_neighbors_FE80_A8C1_ABFF_FE93_3623.txt"),
+            ("s1", S1_ND): diag("s1__show_ipv6_neighbors_GigabitEthernet0_2.txt"),
             ("s1", "show ipv6 route 2001:db8:1::14"): diag(
                 "s1__show_ipv6_route_2001_DB8_1_14.txt")}
 
@@ -805,14 +805,28 @@ class TestH18:
         # r1's ingress is the one interface intent puts on s1 Gi0/2's prefix.
         assert ("r1", "show ipv6 interface GigabitEthernet3") in f.sent
         hop = next(s for s in got["steps"] if s["step"] == "hop" and s.get("device") == "s1")
-        assert (f"`{S1_ND}` not interpreted: the device has no such read") in hop["words"]
+        # C2681: the switch takes no address there, so its egress's neighbours are read and the
+        # next hop looked up in them.
+        assert ("s1", S1_ND) in f.sent and "not interpreted" not in hop["words"], hop["words"]
         ruled = [r["check"] for r in got["ruled_out"]]
+        assert "every hop's next hop is resolved" in ruled
         assert ("each hop's route toward 2001:db8:1::14 is known via what intent configures "
                 "there") in ruled
         checks = [n["check"] for n in got["not_checked"]]
         assert "the path past r1" in checks and "the IPv6 access lists bound on the path" in checks
-        assert "next_hop_unresolved" in [n.get("rule") for n in got["not_checked"]]
         assert got["hypotheses"] == [] and got["words"] == "no cause found in what Mercury reads"
+
+    def test_a_switchs_unresolved_ipv6_next_hop_is_found_in_its_interfaces_table(self, world):
+        """C2681: the same answers with r1's row taken out of the interface's table."""
+        table = diag("s1__show_ipv6_neighbors_GigabitEthernet0_2.txt")
+        head = table.splitlines()[0]
+        got, _f = reach(changed(s1_to_r4_v6(), "s1", S1_ND, head + "\n"
+                                "2001:DB8:3::99                              0 aac1.ab93.3699  "
+                                "REACH Gi0/2\n"), device="s1", address="2001:db8:1::14")
+        first = got["hypotheses"][0]
+        assert first["rule"] == "next_hop_unresolved", got["hypotheses"]
+        assert first["claim"] == ("s1 has not resolved its next hop fe80::a8c1:abff:fe93:3623 on "
+                                  "Gi0/2 (IPv6 neighbours has no entry)")
 
     def test_ipv6_route_source_against_intent(self, world):
         def no_ripng(intents):

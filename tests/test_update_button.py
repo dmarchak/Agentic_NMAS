@@ -1884,6 +1884,39 @@ class TestClickingTheShippedButton:
         assert b.js("return getComputedStyle(document.querySelector('[data-update-steps]'))"
                     ".display") != "none"
 
+    def test_the_card_draws_the_updates_stages_and_names_the_step_one_failed_at(
+            self, served_update):
+        """C3163: the update's twelve steps are five stages across, each set from its steps as
+        the updater reports them, the steps one level down; a failure names its step."""
+        b, calls = served_update["b"], served_update["calls"]
+        calls["answer"] = {"ok": True, "id": "0123456789abcdef", "target": "b" * 40,
+                           "from": "a" * 40, "up_bound_s": 120, "updater_timeout_s": 900}
+        calls["status"]["outcome"] = {"state": "ok", "value": {
+            "id": "0123456789abcdef", "outcome": "running", "step": "ci"}}
+        b.go(served_update["srv"].url("/v2/update"))
+        b.wait_for("return window.Alpine && !document.querySelector('#update-confirm').disabled")
+        b.click("#update-confirm")
+        drawn = ("return [].map.call(document.querySelectorAll('[data-update-steps] "
+                 "[data-steps]'), function (x) { return x.querySelector('.run-words')"
+                 ".textContent + ' ' + x.className.split('run-step-')[1]; })")
+        b.wait_for("return !!document.querySelector('[data-steps].run-step-running')")
+        assert b.js(drawn) == ["Asked done", "Checked running", "Moving waiting",
+                               "Checking it waiting", "Done waiting"]
+        at = ("return (document.querySelector('[data-update-steps] .run-step-%s .run-note')"
+              " || {}).textContent")
+        assert b.js(at % "running") == "CI re-checked for the target"
+        calls["status"]["outcome"]["value"].update(outcome="refused", step="ci",
+                                                   reason="CI has not passed it")
+        b.wait_for("return !!document.querySelector('[data-steps].run-step-failed')")
+        assert b.js(drawn) == ["Asked done", "Checked failed", "Moving not_reached",
+                               "Checking it not_reached", "Done not_reached"]
+        assert b.js(at % "failed") == ("CI re-checked for the target: failed: CI has not "
+                                       "passed it")
+        line = b.js("return document.querySelector('.run-every [data-step=ci]').textContent")
+        assert "(failed)" in line and "CI has not passed it" in line, line
+        assert "(not reached: the run stopped before it)" in b.js(
+            "return document.querySelector('.run-every [data-step=move]').textContent")
+
     def test_a_wait_in_force_does_not_hold_the_panel(self, served_update, monkeypatch):
         """The operator, 2026-10-01: with a wait active, Check again said "No
         answer after 12 s" and the page read "asked 7 min ago". The wait held
@@ -2363,6 +2396,26 @@ class TestCheckAgain:
         monkeypatch.setattr(reader_job, "run_once", lambda r, announce=None, trigger=None: seen.append(trigger))
         remote_publication.refresh_hook({})
         assert seen == [{"kind": "after_commit"}]
+
+    @pytest.mark.parametrize("states,want", [
+        ("pending pending", "waiting"), ("done pending", "running"), ("done current", "running"),
+        ("done done", "done"), ("done failed", "failed"), ("failed not_reached", "failed"),
+        ("not_reached not_reached", "not_reached")])
+    def test_a_stage_is_its_steps_as_the_server_says_it(self, states, want):
+        """The script's one copy of `run_stepper.stage_state` and its words (C3163): the app
+        is down for part of an update, so the page cannot ask."""
+        import json
+
+        import dukpy
+        from modules import run_stepper as RS
+        src = open(os.path.join(ROOT, "static/js/nmas_update.js"), encoding="utf-8").read()
+        one, two = states.split()
+        given = json.dumps({"a": {"state": one}, "b": {"state": two}})
+        assert dukpy.evaljs([src, f"NMAS_UPDATE.stageOf(['a', 'b'], {given}).state"]) == want
+        named = {"pending": "waiting", "current": "running"}
+        assert RS.stage_state([named.get(s, s) for s in (one, two)], False) == want
+        words = dukpy.evaljs([src, "NMAS_UPDATE.STEP_WORDS"])
+        assert words == {k: RS.STATE_WORDS[k] for k in words} and len(words) == 6
 
     @pytest.mark.parametrize("call,want", [
         ("checkLabel(true)", "Checking…"),

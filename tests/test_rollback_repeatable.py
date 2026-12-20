@@ -19,13 +19,16 @@ before, and the read-back names a pushed line still there beside what was re-sen
 Real captures, minimal edits; the pipeline's own rollback stage runs over a fake device.
 """
 
+import json
 import os
 import threading
 
 import pytest
 
-from modules.nsot.deploy import (REPEATABLE_COMMANDS, assert_rollback_provenance,
-                                 landed_between, rollback_commands)
+from modules.nsot import deploy
+from modules.nsot.deploy import (REPEATABLE_COMMANDS,
+                                 assert_rollback_provenance, landed_between,
+                                 rollback_commands)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FLEET = os.path.join(ROOT, "tests", "fixtures", "configs", "fleet")
@@ -185,6 +188,95 @@ class TestANegationNeverReachesAHeldInstance:
         assert not any(line.startswith("no ") for line in out), out
 
 
+#: (held, pushed): the same instance with another option, whose key is not the held line's.
+REOPTIONED = [
+    ("ntp server 192.0.2.11", "ntp server 192.0.2.11 prefer"),
+    ("ntp server 192.0.2.11 prefer", "ntp server 192.0.2.11"),
+    ("ntp server 2001:DB8::11", "ntp server 2001:DB8::11 prefer"),
+    ("ntp server vrf clab-mgmt 192.0.2.11", "ntp server vrf clab-mgmt 192.0.2.11 prefer"),
+    ("ip route 192.0.2.128 255.255.255.192 Null0",
+     "ip route 192.0.2.128 255.255.255.192 Null0 250"),
+    ("ip route 192.0.2.128 255.255.255.192 Null0 250",
+     "ip route 192.0.2.128 255.255.255.192 Null0"),
+    ("ip route 192.0.2.128 255.255.255.192 Null0 200",
+     "ip route 192.0.2.128 255.255.255.192 Null0 250"),
+    ("ipv6 route 2001:DB8:FFFF::/48 Null0", "ipv6 route 2001:DB8:FFFF::/48 Null0 250"),
+]
+
+
+class TestTheSameInstanceWithAnotherOption:
+    """C2215, measured with `nmas-removal-probe --observe` on IOS-XE and IOS: `ntp server X
+    prefer` takes the place of `ntp server X`, and a route with a distance that of the same
+    route without one; `no <the pushed line>` then leaves neither, and sending the held line
+    again puts it back. So the undo is the held line, never a `no`."""
+
+    @pytest.mark.parametrize("held,pushed", REOPTIONED, ids=[p for _h, p in REOPTIONED])
+    def test_the_held_line_is_sent_again(self, held, pushed):
+        pre = _with(R3, held)
+        post = _with(R3, pushed)
+        for out in (_undo([pushed], pre), _undo([pushed], pre, post)):
+            assert out == [held], out
+
+    def test_the_plain_line_over_the_preferred_one_beside_another_server(self):
+        """The key of `ntp server X` is every server's, so it matched the other one held, and
+        `no ntp server X` took the held `ntp server X prefer` with it."""
+        pre = _with(R3, "ntp server 192.0.2.11 prefer")
+        assert _held(R3, "ntp server ")                       # the other server is there
+        assert _undo(["ntp server 192.0.2.11"], pre) == ["ntp server 192.0.2.11 prefer"]
+
+    def test_a_syslog_host_at_another_port_is_a_second_host(self):
+        """Measured the same way: IOS keeps both, and the pushed one's own `no` takes it
+        alone; the held line sent again would leave it there."""
+        for held in ("logging host 192.0.2.10",
+                     "logging host 192.0.2.10 transport udp port 5141"):
+            pushed = "logging host 192.0.2.10 transport udp port 5140"
+            assert _undo([pushed], _with(R3, held)) == ["no " + pushed], held
+
+    @pytest.mark.parametrize("held,pushed", [
+        ("ip route 192.0.2.128 255.255.255.192 GigabitEthernet1 192.0.2.1",
+         "ip route 192.0.2.128 255.255.255.192 GigabitEthernet1 192.0.2.5 250"),
+        ("ipv6 route 2001:DB8:FFFF::/48 GigabitEthernet1 FE80::1",
+         "ipv6 route 2001:DB8:FFFF::/48 GigabitEthernet1 FE80::5"),
+        ("ntp server ip time1.example.com", "ntp server ip time2.example.com")])
+    def test_another_next_hop_or_name_is_another_instance(self, held, pushed):
+        assert _undo([pushed], _with(R3, held)) == ["no " + pushed]
+
+    def test_a_held_line_of_another_instance_is_not_a_restoration(self):
+        """The provenance check takes the held line of the pushed instance, and no other."""
+        from modules.nsot.deploy import RollbackNotInverse
+        pushed = ["ntp server 192.0.2.11 prefer"]
+        assert_rollback_provenance(["ntp server 192.0.2.11"], pushed)
+        with pytest.raises(RollbackNotInverse):
+            assert_rollback_provenance(["ntp server 192.0.2.12"], pushed)
+
+
+class TestTheReoptionedCommandsAreTheMeasuredOnes:
+    """`REOPTION_REPLACES` against what each platform did (the probe's record, C2215): for
+    every command observed, the held line is gone once the same instance is sent with another
+    option exactly when the command is declared, and sending it again brings it back."""
+
+    @pytest.mark.parametrize("dev", ["r2", "s1"])
+    def test_each_observed_command(self, dev):
+        path = os.path.join(ROOT, "tests", "fixtures", "operational", "platform_defaults",
+                            "observe_2026-12-20T0500Z", f"{dev}__removal_probe_observe.json")
+        with open(path, encoding="utf-8") as fh:
+            observed = {k: v for k, v in json.load(fh)["observed"].items()
+                        if k.startswith("reoption.") and v.get("steps")}
+        assert len(observed) >= 3, sorted(observed)
+        for name, got in observed.items():
+            first, pushed, again, _pushed, undone = got["steps"]
+            (held,), (line,) = first["sent"], pushed["sent"]
+            replaced = pushed["gone"] == [held]
+            assert replaced == (tuple(held.split()[:2]) in deploy.REOPTION_REPLACES), (
+                name, pushed)
+            assert pushed["appeared"] == [line], name
+            assert again["gone"] == ([line] if replaced else []), name
+            assert undone["gone"] == [line], name       # its own `no` takes the pushed line
+            assert rollback_commands([line], held + "\n") == undone["sent"] or replaced, name
+            if replaced:
+                assert rollback_commands([line], held + "\n") == again["sent"], name
+
+
 class TestWhatIsNotDeclaredIsUnchanged:
     def test_a_single_valued_setting_is_restored_the_control(self):
         assert _undo(["logging trap debugging"], R3) == ["logging trap critical"]
@@ -273,6 +365,9 @@ class _Device:
             if cmd.startswith("no "):
                 lines = [line for line in lines if line != cmd[3:]]
             elif cmd not in lines:
+                if cmd.startswith("ntp server "):   # measured (C2215): one line per server
+                    server = cmd.split()[:3]
+                    lines = [line for line in lines if line.split()[:3] != server]
                 lines.append(cmd)
         self.running = "\n".join(lines) + "\n"
 
@@ -282,8 +377,11 @@ def run(monkeypatch):
     import modules.connection as C
     import modules.pipeline as P
 
-    def _run(pushed, pre=R3, hostname="r3", device_type="cisco_xe", capture_dialect=None):
-        device = _Device(_with(pre, *pushed))
+    def _run(pushed, pre=R3, hostname="r3", device_type="cisco_xe", capture_dialect=None,
+             replaced="", post=None):
+        """*post*: the device after a push it refused part-way; else every line landed."""
+        kept = "\n".join(line for line in pre.splitlines() if not replaced or line != replaced)
+        device = _Device(post or _with(kept, *pushed))
         monkeypatch.setattr(P, "_pre_change", lambda _ctx, ip: pre)
         monkeypatch.setattr(C, "with_temp_connection", device.fresh)
         monkeypatch.setattr(C, "get_persistent_connection", lambda dev, pool, lock: object())
@@ -299,7 +397,7 @@ def run(monkeypatch):
             settle_sleep=lambda _s: None)
         ctx.rendered_commands = {IP: list(pushed)}
         ctx.capture_dialect = capture_dialect
-        ctx.push_results = {IP: {"ok": True, "output": ""}}
+        ctx.push_results = {IP: {"ok": post is None, "output": ""}}
         P._capture_failure_state(ctx)
         P._stage_rollback(ctx)
         return ctx, device
@@ -314,6 +412,25 @@ class TestThePipelineSaysWhatItAchieved:
         assert "ntp server 10.255.1.10" in device.running.splitlines()
         assert ctx.rollback_outcome[IP]["state"] == "restored", ctx.rollback_outcome[IP]
         assert ctx.final_status == "rolled_back"
+
+    def test_a_held_server_made_preferred_is_back_as_it_was(self, run):
+        """C2215: the push replaced the held line, so the device's configuration after it holds
+        the pushed line alone; the rollback ends with the held one back."""
+        held, pushed = "ntp server 192.0.2.11", "ntp server 192.0.2.11 prefer"
+        ctx, device = run([pushed], pre=_with(R3, held), replaced=held)
+        assert device.sent == [held]
+        assert held in device.running.splitlines()
+        assert pushed not in device.running.splitlines()
+        assert ctx.rollback_outcome[IP]["state"] == "restored", ctx.rollback_outcome[IP]
+
+    def test_a_port_a_refused_push_brought_up_is_shut_again(self, run):
+        """C4595, through the pipeline: the push was refused after ` no shutdown` took effect;
+        the undo shuts the port, and the line after it, never applied, is not undone."""
+        pre = _with(R3, "interface Loopback77", " shutdown")
+        ctx, device = run(["interface Loopback77", " no shutdown", " ip mtu 20000", "exit"],
+                          pre=pre, post=_with(R3, "interface Loopback77"))
+        assert device.sent == ["interface Loopback77", " shutdown", "exit"]
+        assert ctx.rollback_not_undone[IP] == [" ip mtu 20000"]
 
     def test_an_undeclared_pair_still_there_is_named_by_the_read_back(self, run):
         """`boot system` is not declared: the held line is re-sent, the fake device keeps

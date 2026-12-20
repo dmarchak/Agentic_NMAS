@@ -14,7 +14,7 @@ subnet pools each with routers and a 30-day lease; its addresses moved to 192.0.
 them, the shapes the pack leaves as lines: an option (ZTP's TFTP server, option 150), a network
 entered as a prefix length, a VRF's excluded range, a secondary subnet's submode, and IOS's
 DHCPv6 pool (the IPv6 case). The network is written in mask form, the form the guide's own
-example shows; how a lab device prints it is unmeasured (docs/FEATURE_PACKS.md).
+example shows and both lab platforms print (measured 2026-12-20, C2572).
 
 What is held:
 
@@ -39,6 +39,7 @@ What is held:
 """
 
 import copy
+import json
 import os
 import subprocess
 
@@ -201,6 +202,37 @@ def test_a_pool_is_compared_as_a_set_and_an_access_list_still_in_order():
     the round trip compares a pool as a set; the order-significant sections stay ordered."""
     assert roundtrip.section_is_unordered("ip dhcp pool LAN10")
     assert not roundtrip.section_is_unordered("ip access-list extended EDGE")
+
+
+#: What r2 (IOS-XE 17) and s1 (IOS 15.2) printed for a pool they were sent in another order,
+#: its lease the default (C2572, the removal probe's `--observe print.dhcp-pool`).
+OBSERVED = os.path.join(ROOT, "tests", "fixtures", "operational", "platform_defaults",
+                        "observe_2026-12-20T0500Z")
+
+
+@pytest.mark.parametrize("name, platform, dev", [c + (d,) for c, d in zip(CAPTURES, ("r2", "s1"))])
+def test_the_pool_a_device_printed_round_trips(name, platform, dev):
+    with open(os.path.join(OBSERVED, f"{dev}__removal_probe_observe.json"),
+              encoding="utf-8") as fh:
+        step = json.load(fh)["observed"]["print.dhcp-pool"]["steps"][0]
+    assert " lease 1" in step["sent"]
+    printed = [" " + line.split(" > ", 1)[1].strip() if " > " in line else line
+               for line in step["appeared"]]
+    # As measured: the default lease is not printed, the mask is dotted, the network is first.
+    assert printed[:2] == ["ip dhcp pool NMASPROBE", " network 192.0.2.0 255.255.255.0"]
+    assert not any("lease" in line for line in printed) and len(printed) == 5
+    text = _edited(name, "\n".join(printed) + "\n")
+    hv = get_parser(platform).parse(text)
+    (pool,) = hv["dhcp_server"]["pools"]
+    assert pool == {"name": "NMASPROBE", "network": "192.0.2.0/24",
+                    "default_router": ["192.0.2.1"], "dns_servers": ["192.0.2.53"],
+                    "domain_name": "example.invalid", "raw": []}
+    # Intent naming the one day the device holds is at intent: nothing to send.
+    pool["lease"] = {"days": "1"}
+    rendered = roundtrip.render(hv, platform)
+    assert " lease 1" in rendered.splitlines()
+    assert deploy.merge_diff(rendered, text)["to_add"] == []
+    assert roundtrip.compare(text, rendered, hv)["ok"]
 
 
 # ── 2. parse → fields ────────────────────────────────────────────────────────

@@ -1188,9 +1188,10 @@ class HeldBGP(FakeAct):
     captures), and the act's clock moves by the seconds it watched, as the deploy's sleep
     moves the wall clock."""
 
-    def __init__(self, running, watch, **kw):
+    def __init__(self, running, watch, ospf=None, **kw):
         super().__init__(running, **kw)
-        self.watch = watch
+        self.watches = {"bgp_watch": watch, "ospf_watch": ospf}
+        self.watches = {k: w for k, w in self.watches.items() if w}
 
     def apply(self, device, **kw):
         inner = kw["after_verify"]
@@ -1198,8 +1199,8 @@ class HeldBGP(FakeAct):
         def after_verify(host, r, ctx):
             from modules.heal import act
 
-            act.time.now += self.watch["watched_s"]
-            return inner(host, dict(r, verify={"bgp_watch": self.watch}), ctx)
+            act.time.now += max(w["watched_s"] for w in self.watches.values())
+            return inner(host, dict(r, verify=self.watches), ctx)
 
         return super().apply(device, **dict(kw, after_verify=after_verify))
 
@@ -1346,6 +1347,23 @@ class TestFixingShowsItsWholeDuration:
         assert said == (f"Applied 1 line to edge-b ({duration_words(whole - 180)}), then "
                         "waited out edge-b's BGP hold (3 min)"), said
         assert when.endswith(" · " + duration_words(whole)) and whole > 180, when
+
+
+    @pytest.mark.parametrize("dead,said", [(40, "BGP hold (3 min)"),
+                                           (240, "OSPF timer (4 min)")])
+    def test_the_longer_of_bgp_s_and_ospf_s_waits_is_the_one_said(self, client, bgp_watch, dead,
+                                                                  said):
+        """Both count from the push, so the longer holds the shorter (C1958)."""
+        iid = heal_with(HeldBGP(GOLDEN + ROUTE4, bgp_watch, ospf={
+            "state": "converged", "dead_s": dead, "watched_s": dead}), GOLDEN + ROUTE4)
+        text, _when = stage(page(client, iid), "fixing")
+        assert text.endswith(f", then waited out edge-b's {said}"), text
+
+    def test_ospf_s_wait_alone_is_said(self, client):
+        iid = heal_with(HeldBGP(GOLDEN + ROUTE4, None, ospf={
+            "state": "converged", "dead_s": 40, "watched_s": 40}), GOLDEN + ROUTE4)
+        text, _when = stage(page(client, iid), "fixing")
+        assert text.endswith(", then waited out edge-b's OSPF timer (40 s)"), text
 
 
 class TestOneDuration:

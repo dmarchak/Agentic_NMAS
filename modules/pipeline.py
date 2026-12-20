@@ -488,8 +488,9 @@ STAGE_WORDS = {
     "post_snapshot": ("Read after", "the running configuration read again"),
     # The verify the program gets, as the stage notes it (`_verify_note`): the words say what
     # it waits on, never settle windows for a quick read-back (the operator, 2026-10-08).
-    "verify": ("Verify", {"verify": "each protocol's settle window, BGP's hold time, and each "
-                                    "new line read back",
+    "verify": ("Verify", {"verify": "each protocol's settle window, BGP's hold time, OSPF's "
+                                    "dead interval where the change can stop its hellos, and "
+                                    "each new line read back",
                           "verify_quick": "each new line read back (a quick verify: the "
                                           "change touches management sections only, so no "
                                           "protocol settle window is waited)"}),
@@ -1826,46 +1827,95 @@ def _await_interfaces(ctx, ip: str, settled, check: str = "unexpected") -> dict:
             "elapsed": result["elapsed"], "window": window}
 
 
+def _neighbours_after(ctx, ip: str, seconds: float) -> dict:
+    """The routing neighbours of *ip* read once, no earlier than *seconds* after its push: the
+    one read both of verify's timer watches make (`_watch_bgp_hold`, `_watch_ospf_dead`).
+    ``{"snapshot", "watched_s", "since", "error"}``; *error* names why nothing was read."""
+    from modules.connection import get_persistent_connection
+
+    clock = ctx.settle_clock or time.monotonic
+    pushed, since = ctx.pushed_at.get(ip), "the push"
+    if pushed is None:
+        # Nothing records when this device's push ended: count the whole time from now, which
+        # can only wait longer, never shorter.
+        pushed, since = clock(), "this check (no push time was recorded)"
+    remaining = pushed + seconds - clock()
+    if remaining > 0:
+        (ctx.settle_sleep or time.sleep)(remaining)
+    dev = next((d for d in ctx.selected_devices if d["ip"] == ip), None)
+    snap, error = {}, ""
+    try:
+        if dev is None:
+            raise RuntimeError("the device is not in this run")
+        get_persistent_connection(dev, ctx.connections_pool, ctx.pool_lock)  # reachable, or raise
+        snap = _detect_routing_neighbors(_session_for(ctx, dev))
+    except Exception as exc:                  # noqa: BLE001
+        error = f"{type(exc).__name__}: {exc}"
+    return {"snapshot": snap, "watched_s": round(clock() - pushed), "since": since,
+            "error": error}
+
+
+def _watch_ospf_dead(ctx, ip: str, baselines: dict, held_out: dict, dead: dict) -> dict:
+    """Read OSPF and OSPFv3 once more, no earlier than the dead interval after the push
+    (C1958): an adjacency whose hellos no longer match reads FULL until then. *baselines*:
+    each protocol's count that must hold; *held_out*: what of a link changed on both ends is
+    the link's own verify's to judge (C1964), left out here as in the first comparison; *dead*:
+    `convergence.ospf_dead_time`'s. ``{"state", "dead_s", "basis", "watched_s", "before",
+    "after", "issues"?, "unreadable"?}``, its states those of `_watch_bgp_hold`."""
+    late = _neighbours_after(ctx, ip, dead["dead"])
+    snap = late["snapshot"]
+    counts, issues, unread = _protocol_counts(snap), [], []
+    after = {}
+    for proto, before in sorted(baselines.items()):
+        got = counts.get(proto, -1)
+        if got >= 0 and held_out.get(proto):
+            got -= held_out[proto](snap)
+        after[proto] = got
+        why = _unread_protocol(snap, proto)
+        if why:
+            unread.append(f"{proto} at its {dead['dead']} s dead interval could not be read "
+                          f"reliably ({why})")
+        elif got < 0:
+            issues.append(f"{proto} not re-read after its {dead['dead']} s dead interval "
+                          f"({late['error'] or 'it was not in the read'}): whether the "
+                          "adjacencies survived it is unknown")
+        elif got < before:
+            issues.append(f"{proto} adjacencies {before} -> {got} when read "
+                          f"{late['watched_s']} s after {late['since']}, past the "
+                          f"{dead['dead']} s dead interval ({dead['basis']}): an adjacency "
+                          "did not survive to it")
+    out = {"state": _FAILED if issues else _UNREADABLE if unread else _CONVERGED,
+           "dead_s": dead["dead"], "basis": dead["basis"], "since": late["since"],
+           "watched_s": late["watched_s"], "before": dict(baselines), "after": after}
+    if issues:
+        out["issues"] = issues
+    if unread:
+        out["unreadable"] = unread
+    log.info("pipeline[8/verify]: %s ospf watched %s s after %s (dead %s s, %s): %s -> %s",
+             ip, late["watched_s"], late["since"], dead["dead"], dead["basis"], baselines, after)
+    return out
+
+
 def _watch_bgp_hold(ctx, ip: str, baseline: int, config: str) -> dict:
     """Read BGP once more, no earlier than the hold time after the push
     (C178). ``{"state", "hold_s", "basis", "watched_s", "before", "after",
     "issue"?}``: ``converged`` when the established count held, ``failed``
     (with the issue verify records) when it fell or could not be read,
     ``skipped`` when the configuration names no BGP neighbor."""
-    from modules.connection import get_persistent_connection
     from modules.nsot.convergence import bgp_hold_times
 
     holds = bgp_hold_times(config)
     if not holds["peers"]:
         return {"state": _SKIPPED, "why": holds["basis"]}
-    clock = ctx.settle_clock or time.monotonic
-    pushed = ctx.pushed_at.get(ip)
-    since = "the push"
-    if pushed is None:
-        # Nothing records when this device's push ended: count the whole hold
-        # time from now, which can only wait longer, never shorter.
-        pushed, since = clock(), "this check (no push time was recorded)"
     hold = holds["max"]
-    remaining = pushed + hold - clock()
-    if remaining > 0:
-        (ctx.settle_sleep or time.sleep)(remaining)
+    late = _neighbours_after(ctx, ip, hold)
+    snap, since = late["snapshot"], late["since"]
+    after = _protocol_counts(snap).get("bgp", -1)
+    unread = _unread_protocol(snap, "bgp")
+    why = late["error"] or ("BGP was not in the read" if after < 0 else "")
     out = {"hold_s": hold, "basis": holds["basis"], "since": since,
            "peers": {n: p["hold"] for n, p in holds["peers"].items()},
-           "before": baseline}
-    dev = next((d for d in ctx.selected_devices if d["ip"] == ip), None)
-    try:
-        if dev is None:
-            raise RuntimeError("the device is not in this run")
-        get_persistent_connection(dev, ctx.connections_pool, ctx.pool_lock)  # reachable, or raise
-        snap = _detect_routing_neighbors(_session_for(ctx, dev))
-        after = _protocol_counts(snap).get("bgp", -1)
-        unread = _unread_protocol(snap, "bgp")
-    except Exception as exc:                  # noqa: BLE001
-        after, why, unread = -1, f"{type(exc).__name__}: {exc}", ""
-    else:
-        why = "BGP was not in the read" if after < 0 else ""
-    out["watched_s"] = round(clock() - pushed)
-    out["after"] = after
+           "before": baseline, "watched_s": late["watched_s"], "after": after}
     if unread:
         # Read, and the reply could not be trusted (C272): unknown, said so,
         # never a session lost.
@@ -2070,6 +2120,7 @@ def _stage_verify(ctx: PipelineContext) -> None:
         # Which verify this program gets (the operator, 2026-10-01): one
         # classifier for the preview and here, so the preview says what runs.
         from modules.nsot import verify_scope
+        from modules.nsot.convergence import ospf_dead_time
         scope = verify_scope.classify(ctx.rendered_commands.get(ip) or [])
         unmet: list[str] = []
         # Reads after the change that could not be trusted (C272): verify
@@ -2213,6 +2264,28 @@ def _stage_verify(ctx: PipelineContext) -> None:
             if new_ids and pre_counts.get(proto) is not None:
                 notes.append(f"{'OSPFv3' if proto == 'ospfv3' else 'OSPF'}: an adjacency nobody declared "
                              f"formed with {', '.join(sorted(new_ids))} (additional, so a note)")
+
+        # ── OSPF, watched to its dead interval (C1958) ───────────────────
+        # Only for a program that can stop hellos matching without resetting the adjacency
+        # (`verify_scope.HELLOS`): every other loss shows in the reads above.
+        ospf = [p for p in ("ospf", "ospfv3") if p in checked
+                and not any(i.startswith(f"{p} ") for i in issues)
+                and not any(u.startswith(f"{p} ") for u in unmet)]
+        if ospf and not hard and not snap_scope and scope["scope"] != verify_scope.QUICK:
+            configs = ((pre or {}).get("running_config") or "", _hold_config(pre, post))
+            reach = verify_scope.ospf_reach(ctx.rendered_commands.get(ip) or [], configs[1])
+            dead = ospf_dead_time(*configs)
+            # Each count as the first comparison made it: less what the program drops on
+            # purpose and what the link's own verify judges. None left, nothing to watch.
+            hold = {p: (pre_counts[p] - expected_gone.get(p, 0)
+                        - (held_out[p](pre_nbr) if p in held_out else 0)
+                        if pre_counts.get(p) else 1) for p in ospf}
+            hold = {p: n for p, n in hold.items() if n > 0}
+            if reach["reaches"] and dead and hold:
+                watch = _watch_ospf_dead(ctx, ip, hold, held_out, dead)
+                record["ospf_watch"] = dict(watch, why=reach["why"])
+                issues += watch.get("issues") or []
+                cant_read += watch.get("unreadable") or []
 
         # ── BGP, watched to its hold time (C178) ─────────────────────────
         # A session a change broke without resetting TCP reads Established
@@ -2497,6 +2570,9 @@ def _stage_verify(ctx: PipelineContext) -> None:
             # How long BGP was watched after the push, against which hold
             # time and on what basis (C178); absent when BGP was not checked.
             "bgp_watch": record.get("bgp_watch"),
+            # And OSPF to its dead interval (C1958); absent when the program could not stop its
+            # hellos matching.
+            "ospf_watch": record.get("ospf_watch"),
             "removals_left": [u["line"].strip() for u in removals_left],
             # The re-created IP SLA operations read back, by number.
             "recreates_checked": [u["number"] for u in recreated],
@@ -2785,7 +2861,7 @@ def _stage_rollback(ctx: PipelineContext) -> None:
     targets = [ip for ip, r in ctx.push_results.items() if not r.get("skipped")]
     log.warning("pipeline[rollback]: restoring %d device(s): %s", len(targets), targets)
 
-    from modules.nsot.deploy import (assert_rollback_provenance,
+    from modules.nsot.deploy import (assert_rollback_provenance, landed_by_loss,
                                      landed_leaves, rollback_commands)
 
     for ip in targets:
@@ -2868,7 +2944,7 @@ def _stage_rollback(ctx: PipelineContext) -> None:
             # pushed, and undoing a line the device rejected would send a
             # command answering something that never happened.
             state = ctx.failure_state.get(ip) or {}
-            landed = state.get("landed") if state.get("landed") is not None else None
+            landed = landed_by_loss(pushed, state.get("landed"), state.get("lost"))
             # A push that COMPLETED refused no line: the error pattern raises on the first
             # one the device rejects. So every pushed line was accepted, and nothing may be
             # filed "rejected, never applied" (C501: a landed ` shutdown` was, from a

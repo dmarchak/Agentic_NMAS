@@ -136,8 +136,10 @@ first. Nothing is read until you press **Run the diagnosis**.
     hold, a configuration change). At 70 commands it stops and says where: about nine hops.
 
 Some devices do not have a read the runbook sends: an IOS switch refuses the bounded
-traceroute and `show ipv6 neighbors <address>`. The step then says the device has no such read,
-and a rule that needed it says its evidence is incomplete.
+traceroute. The step then says the device has no such read, and a rule that needed it says its
+evidence is incomplete. An IOS switch does not look up one IPv6 neighbour by its address
+either, so there the runbook reads the neighbours of the interface and finds the next hop among
+them.
 
 ## The steps: a telemetry stream lost {#stream}
 

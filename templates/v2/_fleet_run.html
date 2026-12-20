@@ -20,6 +20,26 @@
   </tbody>
 </table>
 {%- endmacro %}
+{#- C2283 (board FC's FC5, drawn 2026-11-01: Plan again for…, Undo on…, Open the record): what
+    a person does next from an ended or paused run. The undo is THE change's own plan with each
+    setting's two values exchanged: nothing is committed or sent until that plan is approved. -#}
+{%- macro after_it(r) %}
+    {%- if r.missed %}
+    <p class="op-act" data-fc-missed><a class="btn btn-primary btn-small" data-op="deploy" href="{{ url_for('v2.devices_deploy', list=r.list, device=r.missed) }}">Plan a deploy for the ones not reached…</a>{{ how('deploy', compact=True, op='a deploy') }}</p>
+    <p class="small muted">{{ r.missed | join(', ') }} {{ 'hold' if r.missed | length != 1 else 'holds' }} the approved settings in intent and {{ 'were' if r.missed | length != 1 else 'was' }} sent nothing. Fix what stopped the run first.</p>
+    {%- endif %}
+    {%- if r.undo.rows %}
+    <form method="post" action="{{ url_for('intent_layers_v2.change_plan') }}" hx-post="{{ url_for('intent_layers_v2.change_plan') }}" hx-target="#fc-plan" hx-swap="outerHTML" data-fc-undo>
+      <input type="hidden" name="list" value="{{ r.list }}">{% if r.undo.devices %}<input type="hidden" name="target" value="devices">{% for d in r.undo.devices %}<input type="hidden" name="device" value="{{ d }}">{% endfor %}{% else %}<input type="hidden" name="layer" value="{{ r.layer }}">{% endif %}
+      {% for x in r.undo.rows %}<input type="hidden" name="path" value="{{ x.path }}"><input type="hidden" name="before" value="{{ x.before }}"><input type="hidden" name="after" value="{{ x.after }}">{% endfor %}
+      <p class="op-act"><button type="submit" class="btn btn-small" data-op="fleet-change" hx-disabled-elt="this"><span class="op-idle">Plan the undo…</span><span class="op-busy">Planning…</span></button>{{ how('fleet-change', compact=True, op='undoing a shared settings change') }}</p>
+      <p class="small muted">Plans the same settings back to the values they had. Nothing is committed or sent until you approve that plan.</p>
+    </form>
+    {%- endif %}
+    {%- if r.commit %}
+    <p class="op-act"><a class="btn btn-small" href="{{ url_for('v2.history_page', list=r.list, commit=r.commit, since='') }}">Open the record</a></p>
+    {%- endif %}
+{%- endmacro %}
 {%- if r.state == 'running' %}
 <section class="op-card" id="fc-plan" aria-labelledby="fc-run-title" hx-get="{{ url_for('intent_layers_v2.change_run', job=r.job, list=r.list, layer=r.layer) }}" hx-trigger="nmas:fleet_change from:body, nmas:device_progress from:body" hx-swap="outerHTML">
   <div class="op-hd"><h2 id="fc-run-title">Running {{ (r.layer ~ "'s change") if r.layer else 'the change' }}{% if r.run %} · {{ r.run.total }} device{{ 's' if r.run.total != 1 }}{% endif %}</h2></div>
@@ -58,8 +78,10 @@
     <p class="small muted">Each device's program is checked again before it is sent. Leaving it paused sends nothing more; the shared settings stay committed, so the devices not yet run show intent unmet until they are.</p>
   </div></div>
   </form>
+  <div class="op-part"><h3>Or</h3><div>{{ after_it(r) }}
+  </div></div>
   {%- else %}
-  <div class="op-part"><h3>Next</h3><div>
+  <div class="op-part"><h3>Next</h3><div>{{ after_it(r) }}
     <p><a class="btn btn-small" href="{{ url_for('intent_layers_v2.page', list=r.list, layer=r.layer) }}">Back to shared settings</a></p>
   </div></div>
   {%- endif %}

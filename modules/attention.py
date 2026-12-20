@@ -214,6 +214,10 @@ ROW_KINDS = {
     ("intent", "departs"): ("a device's saved config departs from its committed intent, and "
                             "nothing else here says so (a capture took the change in)",
                             "put it back to intent, or keep it by adding it to intent"),
+    ("intent", "unsent"): ("devices hold settings in their committed intent that nothing has "
+                           "sent them (a change across many devices that stopped, or an edit "
+                           "nobody deployed)",
+                           "plan a deploy for them, or change their intent back"),
     ("templates", "behind_blocks"): ("a template behind the shipped version stops a device's "
                                      "round trip the shipped version passes",
                                      "bring in the shipped version on Templates"),
@@ -645,6 +649,8 @@ CLEARS = {
     ("intent", "departs"): (("resolves",), "the device's next measurement (Restore intent, a "
                             "deploy, a capture or Save all configs) reads it at its intent, or "
                             "its intent is changed to what it runs"),
+    ("intent", "unsent"): (("resolves",), "each device is deployed to, or its intent is changed "
+                           "to what its saved config holds"),
     ("templates", "behind_blocks"): (("resolves",), "the template is brought to the shipped "
                                      "version, or the device's round trip passes on it"),
     ("host_steps", "owed"): (("resolves", "acknowledge"), "its check finds it done, or a person "
@@ -6503,6 +6509,39 @@ def template_behind_source(ref=None) -> dict:
                          checked=f"{ref.name}'s templates against the shipped ones")
 
 
+#: The devices the unsent-intent row names, and the most its link carries.
+UNSENT_NAMED, UNSENT_LINKED = 8, 100
+
+
+def _unsent_row(name: str, net: dict, value_at) -> dict:
+    """One row for every device of network *name* holding approved settings nothing has sent
+    (C2283, `readers.intent_departs._unsent`): named with how many lines and since when, the
+    rest counted, its action the ordinary deploy plan with them chosen."""
+    from urllib.parse import urlencode
+
+    waiting = sorted(net["unsent"], key=lambda d: (d.get("since") or "", d.get("device") or ""))
+    hosts = [d["device"] for d in waiting]
+    n = len(hosts)
+    said = "; ".join(f"{d['device']}: {d['lines']} line{'' if d['lines'] == 1 else 's'} in "
+                     f"intent not on the device, changed at {d['since']}"
+                     for d in waiting[:UNSENT_NAMED])
+    linked = hosts[:UNSENT_LINKED]
+    return row(
+        source="intent", kind="unsent", key=name, level="warning", devices=hosts,
+        since=_ts(waiting[0].get("since")), read_at=value_at,
+        what=(f"{hosts[0] if n == 1 else f'{n} devices'} hold{'s' if n == 1 else ''} settings "
+              "in intent that nothing has sent"),
+        cause=(said + (f"; and {n - UNSENT_NAMED} more" if n > UNSENT_NAMED else "")
+               + ". Their intent, the monitoring profile or a template changed after each was "
+                 "last saved, and no deploy has carried it since"),
+        operands={"network": name, "devices": n},
+        action={"label": (f"Plan a deploy for {hosts[0] if n == 1 else 'them'}"
+                          + (f" (the first {UNSENT_LINKED})" if n > UNSENT_LINKED else "")
+                          + ", or change their intent back"),
+                "href": "/v2/devices/deploy?" + urlencode(
+                    [("list", name)] + [("device", h) for h in linked])})
+
+
 def intent_departs_source(cached=None, presence=None) -> dict:
     """A device whose newest measurement read its saved config DEPARTING from its committed
     intent, with nothing else on this page saying so (C1822): after a capture took in a
@@ -6534,6 +6573,7 @@ def intent_departs_source(cached=None, presence=None) -> dict:
     v = good.get("value") or {}
     value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
     rows, judged, devices, held, failed, empty, partly = [], 0, 0, 0, [], [], []
+    unsent = uncompared = 0
     from modules import device
 
     judge = presence if presence is not None else (device.presence if cached is None else None)
@@ -6553,6 +6593,10 @@ def intent_departs_source(cached=None, presence=None) -> dict:
                           ("self-healing incidents", "incidents_error")):
             if net.get(key):
                 partly.append(f"{name}'s {what} could not be read ({net[key]})")
+        if net.get("unsent"):
+            rows.append(_unsent_row(name, net, value_at))
+            unsent += len(net["unsent"])
+        uncompared += int(net.get("uncompared") or 0)
         for d in net.get("departing") or []:
             host = d.get("device") or ""
             rows.append(row(
@@ -6590,6 +6634,10 @@ def intent_departs_source(cached=None, presence=None) -> dict:
         checked=(f"{devices} device(s) with intent in {judged} network(s) against their newest "
                  f"measurement: {departing} departing"
                  + (f", and {held} more on a self-healing incident's row" if held else "")
+                 + (f", {unsent} holding settings nothing has sent" if unsent else "")
+                 + (f", {uncompared} whose intent changed since not compared (not yet, or it "
+                    "could not be: its device page says why)"
+                    if uncompared else "")
                  + (f"; {'; '.join(partly)}, so a departure may be said beside its row"
                     if partly else "")
                  + (f"; not read: {'; '.join(failed)}" if failed else "")

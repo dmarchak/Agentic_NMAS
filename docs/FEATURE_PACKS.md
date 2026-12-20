@@ -186,9 +186,10 @@ and its indented lines, `class`), a second block for one pool's name, a network 
 `/length`, and every DHCPv6 line (`ipv6 dhcp pool`): **DHCPv6 is not covered**, and an IPv6
 address in any field is refused naming it. **A pool is compared as a set** by the round trip
 (`roundtrip.UNORDERED_SECTIONS`): each line sets one of the pool's parameters, and IOS prints
-them in its own order. **Not measured:** no capture in the lab holds a pool, so how IOS and
-IOS-XE print one (line order, the mask form, whether the default `lease 1` shows) waits on the
-router's first capture with one.
+them in its own order. **Measured 2026-12-20** on IOS-XE 17 and IOS 15.2 (C2572): the network
+is printed first, its mask dotted, the other lines in the order they were sent, and a lease at
+the default one day is not printed, so intent naming one day is at intent
+(`platform_defaults.HIDDEN`).
 
 ## Modelled, and left as lines
 

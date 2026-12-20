@@ -178,6 +178,57 @@ def bgp_reach(commands: list) -> dict:
             "why": f"every line is {', '.join(found)}: no line here can reach a BGP session"}
 
 
+#: The lines that can end an OSPF adjacency without resetting it, so it reads FULL until the
+#: dead interval passes (C1958): what a hello must match (RFC 2328 section 10.5: the area and
+#: its type, the authentication, the timers; the network type sets the timers) and what can
+#: stop hellos being heard. ``(what it is, the section it sits under, the line's shape)``. A
+#: line that resets the adjacency at once (a shut port, a passive interface, an address) or
+#: that no hello carries (a cost, a priority) is not here: the first reads show it.
+HELLOS = (
+    ("OSPF's hello settings", re.compile(r"^interface \S"), re.compile(
+        r"^(ip ospf|ipv6 ospf|ospfv3)\b(?!.*\b(cost|priority|bfd|mtu-ignore)\b)")),
+    ("a filter on the interface", re.compile(r"^interface \S"), re.compile(
+        r"^(ip access-group|ipv6 traffic-filter|ip verify unicast|service-policy|"
+        r"zone-member|crypto map)\b")),
+    ("the interface's VLAN or encapsulation", re.compile(r"^interface \S"), re.compile(
+        r"^(switchport|encapsulation)\b")),
+    ("an OSPF area's settings", re.compile(r"^(router ospf|router ospfv3|ipv6 router ospf)\b"),
+     re.compile(r"^area \S+ (authentication|stub|nssa|virtual-link|sham-link|encryption)\b")),
+    ("OSPF's keys", re.compile(r"^key chain \S"), re.compile(r"")),
+    ("the control plane's policy", re.compile(r"^(control-plane|policy-map|class-map)\b"),
+     re.compile(r"")),
+)
+_ACL = re.compile(r"^(?:ip access-list (?:standard |extended )?|ipv6 access-list |access-list )"
+                  r"(\S+)")
+_APPLIES = re.compile(r"^\s*(?:ip access-group|ipv6 traffic-filter|match access-group(?: name)?|"
+                      r"match access-group ipv6)\s+(\S+)")
+
+
+def ospf_reach(commands: list, config: str = "") -> dict:
+    """``{"reaches", "why"}``: whether *commands* (one device's program) can end an OSPF
+    adjacency with nothing resetting it, so it is read again once the dead interval has passed
+    (`HELLOS`). An access list's own lines count when *config* (the device's, after the push)
+    applies that list to an interface or a class map; one used for management only does not."""
+    from modules.nsot.deploy import program_leaves
+
+    applied = {m.group(1) for m in map(_APPLIES.match, (config or "").splitlines()) if m}
+    for leaf in program_leaves(list(commands or [])):
+        chain = tuple(c.strip() for c in leaf.chain or ())
+        line = leaf.line.strip().removeprefix("no ").strip()
+        top = chain[0] if chain else line
+        acl = _ACL.match(top)
+        what = (f"access list {acl.group(1)}, which an interface or a class applies"
+                if acl and acl.group(1) in applied else
+                next((w for w, section, shape in HELLOS
+                      if section.match(top) and (shape.match(line) if chain else
+                                                 not shape.pattern)), ""))
+        if what:
+            return {"reaches": True, "why": f"`{' > '.join(chain + (leaf.line.strip(),))}` "
+                                            f"changes {what}"}
+    return {"reaches": False, "why": "no line here can stop OSPF's hellos matching without "
+                                     "ending the adjacency at once"}
+
+
 def vlan_reads(commands: list) -> list:
     """The VLANs whose ``vlan <N>`` lines (bare, or heading a ``name``) *read_back* reads
     where the device keeps them (C1646): each id once, in the program's order."""

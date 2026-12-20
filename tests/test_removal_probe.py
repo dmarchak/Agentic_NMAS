@@ -448,10 +448,16 @@ class _Device:
         return "\n".join(self.lines) + "\n"
 
     def _drop(self, line):
-        """*line* gone; an `ntp server` by its address, whatever its options."""
+        """*line* gone, a section with its own lines; an `ntp server` by its address, whatever
+        its options."""
         def instance(ln):
             return ln.split()[:3] if ln.startswith("ntp server") else ln
-        self.lines = [ln for ln in self.lines if instance(ln) != instance(line)]
+        kept, inside = [], False
+        for ln in self.lines:
+            inside = inside if ln[0] == " " else instance(ln) == instance(line)
+            if not inside:
+                kept.append(ln)
+        self.lines = kept
 
     def send(self, lines):
         self.sent.append(list(lines))
@@ -533,7 +539,33 @@ class TestObserve:
         for name, ob in P.OBSERVATIONS.items():
             text = " ".join(ln for step in ob["steps"] for ln in step)
             assert "username" not in text and "line vty" not in text, name
-            assert "192.0.2." in text or "2001:DB8:" in text or name.startswith("print."), name
+            assert "192.0.2." in text or "2001:DB8:" in text or name.startswith(
+                ("print.", "show.")), name
+
+    def test_a_show_command_is_asked_while_its_scratch_stands(self):
+        """C2544 and C2761: the answer is kept beside the step it followed, and the loopback is
+        gone after."""
+        dev, asked = _Device("hostname edge1\n"), []
+        before = dev.read()
+
+        def show(command):
+            asked.append((command, " ipv6 traffic-filter NMASPROBE6 in" in dev.read()))
+            return "Loopback199 is up"
+        got, damaged = P.observe(["show.ipv6-access-list"], before, dev.read, dev.send,
+                                 show=show)
+        steps = got["show.ipv6-access-list"]["steps"]
+        assert "read" not in steps[0], "asked only where the observation names a command"
+        assert steps[2]["read"] == {"command": "show ipv6 interface Loopback199",
+                                    "output": "Loopback199 is up"}
+        assert [bound for _c, bound in asked] == [False, True], "without the list, then with it"
+        assert damaged is None and dev.read() == before
+
+    def test_each_command_it_asks_is_read_only(self):
+        from modules import readonly_commands
+        commands = [c for ob in P.OBSERVATIONS.values() for c in (ob.get("reads") or {}).values()]
+        assert len(commands) >= 3
+        for command in commands:
+            assert readonly_commands.refusal(command) == "", command
 
     def test_the_dry_run_connects_to_nothing_and_prints_each_step(self):
         out = subprocess.run([sys.executable, SCRIPT, "--observe", self.NTP],

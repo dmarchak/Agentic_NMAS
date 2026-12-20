@@ -1228,7 +1228,8 @@ def run_card(run_id: str) -> dict:
             step_now = next((s["words"] for s in row_["steps"] if s["state"] == "running"),
                             row_.get("detail") or "starting")
             headline = f"device {i} of {len(order)}: {row_['name']}, {step_now}"
-    card = RS.card(rows, label="Rotate due devices", key="scheduled-rotation")
+    card = RS.card(rows, label="Rotate due devices", key="scheduled-rotation",
+                   declared=rotate_op.STAGES)
     return {"card": card, "skipped": skipped, "state": got.get("state", "running"),
             "headline": headline,
             "error": got.get("error", ""), "finished": got.get("finished", ""),

@@ -276,14 +276,15 @@ TEMPLATES = {
     "arp": {"*": "show ip arp {nh}"},
     "acl_counters": {"*": "show ip access-lists {acl}"},
     # The IPv6 form (H15's rest, H18's captures): B's forwarding, route and ping, and the next
-    # hop's neighbour entry by its address (the AI's shape; vIOS-L2 refuses it, measured on an
-    # IOS switch, so there it is "no such read", C2681).
+    # hop's neighbour entry: by its address on IOS-XE (the AI's shape), and on IOS, which
+    # refuses the address form (measured on an IOS switch, C2681), the egress interface's
+    # table, the rule looking the next hop up in it.
     "cef6": {"*": "show ipv6 cef {dest}"},
     "route6": {"*": "show ipv6 route {dest}"},
     "reach_ping6": {"*": "ping ipv6 {dest} repeat 5 timeout 2"},
     "reach_ping6_src": {"*": "ping ipv6 {dest} source {src} repeat 5 timeout 2"},
     "traceroute6": {"*": "traceroute ipv6 {dest} numeric timeout 2 probe 1 ttl 1 16"},
-    "nd": {"*": "show ipv6 neighbors {nh}"},
+    "nd": {"*": "show ipv6 neighbors {nh}", "cisco_ios": "show ipv6 neighbors {if}"},
     # C2742: an IPv6 link-local next hop on a segment intent shares among several devices,
     # named by the OSPFv3 neighbour holding that link-local (its router id). IOS-XE answers
     # (captured on a router); vIOS-L2 refuses the IOS form (captured on a switch, 2026-12-12),

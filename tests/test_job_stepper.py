@@ -19,6 +19,7 @@ import ast
 import os
 import re
 
+import pytest
 
 from modules import device_actions as DA
 from modules import run_stepper as RS
@@ -310,9 +311,10 @@ class TestEveryJobCard:
 
     def test_a_page_s_own_run_and_a_result_declare_theirs_too(self):
         """C3163: a console survey, a kick-start, a console onboarding, the controller app
-        deploy, Retire and Verify: each step of each under exactly one stage, in at most five."""
+        deploy, Retire, Verify and Mercury's own update: each step of each under exactly one stage, in at most five."""
         import importlib
 
+        from modules import update_op
         from modules.nsot import onboard, retire
         seen = []
         for op, (mod, _stages, steps) in DA.PAGE_STAGES.items():
@@ -321,10 +323,12 @@ class TestEveryJobCard:
             seen.append((op, DA.job_stages(op)))
         self._each_once("retire", retire.STAGES, retire.STEPS)
         self._each_once("verify", onboard.PHASE_TWO_STAGES, onboard.PHASE_TWO_STEPS)
-        seen += [("retire", retire.STAGES), ("verify", onboard.PHASE_TWO_STAGES)]
+        self._each_once("update", update_op.STAGES, [k for k, _w in update_op.STEPS])
+        seen += [("retire", retire.STAGES), ("verify", onboard.PHASE_TWO_STAGES),
+                 ("update", update_op.STAGES)]
         assert [op for op, _s in seen] == ["console_survey", "console_kickstart",
                                            "console_onboard", "controller_deploy", "retire",
-                                           "verify"]
+                                           "verify", "update"]
         assert all(3 <= len(s) <= RS.STAGES_FROM for _op, s in seen)
 
     def test_a_running_step_s_own_words_survive_a_second_pass(self):
@@ -334,6 +338,77 @@ class TestEveryJobCard:
                                  "waits": "one carriage return", "since": "", "last": ""}])
         assert once[0]["note"] == "waits on one carriage return"
         assert RS.from_stepper(once)[0]["note"] == "waits on one carriage return"
+
+
+class TestARunOverManyDevicesDrawsStages:
+    """C3163's rest: a batch apply's, a rollout's and the scheduled rotation's rows drew each
+    device's eleven steps across; each row is its operation's stages, its steps one level
+    down."""
+
+    NOTED = (("netbox_query", 1001), ("template_render", 1002), ("ci_gate", 1003),
+             ("pre_snapshot", 1004), ("config_diff", 1009), ("deploy", 1010),
+             ("post_snapshot", 1014), ("verify", 1020))
+
+    def _row(self, outcome="", now=1050.0, noted=NOTED):
+        from modules import pipeline
+        steps = RS.from_stepper(DA.stepper(pipeline.STEPS, _trail(*noted), now=now, starts=True))
+        if outcome:
+            steps = RS.finished(steps, outcome, partial_at="verify")
+        row = RS.row("edge1", {"": "running"}.get(outcome, outcome), steps)
+        (out,) = RS.card([row], label="Applying", declared=pipeline.STAGES)["rows"]
+        return out
+
+    def test_a_running_row_is_five_stages_and_names_the_step_it_is_at(self):
+        row = self._row()
+        assert [(s["words"], s["state"], s["took_s"]) for s in row["steps"]][:3] == [
+            ("Planned", "done", 3), ("Checked", "done", 6), ("Sending", "done", 4)], row["steps"]
+        at, last = row["steps"][3:]
+        assert (at["words"], at["state"]) == ("Verifying", "running")
+        # From where the stage began (the read after, 1014), never its running step's start.
+        assert (at["since"], at["took_s"]) == ("1970-01-01T00:16:54Z", 36)
+        assert at["note"].startswith("Verify: waits on each protocol's settle window")
+        assert (last["words"], last["state"], last["took_s"]) == ("Done", "waiting", None)
+        assert len(row["every"]) == 11, "its own steps, one level down"
+
+    @pytest.mark.parametrize("outcome,states", [
+        ("done", ["done"] * 5),
+        ("partial", ["done", "done", "done", "partial", "done"]),
+        ("failed", ["done", "done", "done", "failed", "not_reached"])])
+    def test_an_ended_row_is_never_greener_than_its_steps(self, outcome, states):
+        row = self._row(outcome)
+        assert [s["state"] for s in row["steps"]] == states
+        said = [s["note"] for s in row["steps"] if s["state"] in ("partial", "failed")]
+        # The step it stopped at; what that step was waiting on is not why it stopped.
+        assert said == ([] if outcome == "done" else ["Verify"]), said
+        assert not [s for s in row["every"] if "waits on" in s["note"]], row["every"]
+
+    def test_a_short_run_and_an_undeclared_one_keep_their_steps(self):
+        from modules import pipeline
+        five = [RS.step(f"s{i}", f"Step {i}", "waiting") for i in range(5)]
+        (row,) = RS.card([RS.row("edge1", "waiting", five)], label="x",
+                         declared=pipeline.STAGES)["rows"]
+        assert row["steps"] == five and "every" not in row
+        (row,) = RS.card([RS.row("edge1", "waiting", five * 2)], label="x")["rows"]
+        assert row["steps"] == five * 2 and "every" not in row
+
+    def test_the_row_draws_its_stages_and_its_steps_under_them(self):
+        import app as A
+        from modules import pipeline
+        rows = [RS.row(n, "running", RS.from_stepper(DA.stepper(
+            pipeline.STEPS, _trail(*self.NOTED), now=1050.0, starts=True)))
+            for n in ("edge1", "edge2")]
+        card = RS.card(rows, label="Applying 2 devices", key="apply-j", declared=pipeline.STAGES)
+        with A.app.test_request_context("/"):
+            html = A.app.jinja_env.from_string(
+                '{% from "v2/_run_stepper.html" import run_stepper %}{{ run_stepper(c) }}'
+            ).render(c=card)
+        across, under = html.split('<details class="run-every"', 1)
+        assert re.findall(r'class="run-step run-step-(\w+)" data-step="(\w+)"', across) == [
+            ("done", "planned"), ("done", "checked"), ("done", "sending"),
+            ("running", "verifying"), ("waiting", "done")]
+        assert 'data-keep="apply-j-every-edge1"' in under
+        assert '<strong>Read before</strong> (<span class="run-state">done</span>)' in under
+        assert html.count('data-step="verify"') == 2, "once a device, one level down"
 
 
 

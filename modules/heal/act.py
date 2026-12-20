@@ -1465,25 +1465,34 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
 
 
 #: The field a heal's first step after its apply keeps what the deploy's verify waited out on:
-#: BGP's hold time (C178, `pipeline._watch_bgp_hold`), ``{"hold_s", "watched_s"}``.
+#: BGP's hold time (C178, `pipeline._watch_bgp_hold`) or OSPF's dead interval (C1958,
+#: `pipeline._watch_ospf_dead`), ``{"hold_s", "watched_s", "of"?}``; the field keeps the name
+#: the records before C1958 hold it under, and a record without ``of`` waited on BGP.
 BGP_HOLD = "bgp_hold"
 
 
 def bgp_hold(result) -> dict:
     """``{"bgp_hold": {"hold_s", "watched_s"}}`` when the deploy's verify of *result* (the
     device's row of the apply's report) watched BGP to its hold time: the hold, and how long
-    after the push BGP was read again (`pipeline._watch_bgp_hold`'s own measurement); else
-    ``{}`` (BGP not watched, or skipped)."""
-    watch = ((result or {}).get("verify") or {}).get("bgp_watch") or {}
-    if not isinstance(watch, dict):
-        return {}
-    try:
-        watched = int(watch.get("watched_s") or 0)
-    except (TypeError, ValueError):
-        watched = 0
-    if watched <= 0:
-        return {}
-    return {BGP_HOLD: {"hold_s": int(watch.get("hold_s") or 0), "watched_s": watched}}
+    after the push BGP was read again (`pipeline._watch_bgp_hold`'s own measurement). Where
+    OSPF's dead interval was the longer wait, or the only one, that one, its ``of`` naming it
+    (both count from the push, so the longer holds the shorter). Else ``{}`` (neither watched,
+    or skipped)."""
+    verify = (result or {}).get("verify") or {}
+    found = []
+    for field, length, of in (("bgp_watch", "hold_s", ""),
+                              ("ospf_watch", "dead_s", "OSPF timer")):
+        watch = verify.get(field) or {}
+        if not isinstance(watch, dict):
+            continue
+        try:
+            watched = int(watch.get("watched_s") or 0)
+        except (TypeError, ValueError):
+            continue
+        if watched > 0:
+            found.append({"hold_s": int(watch.get(length) or 0), "watched_s": watched,
+                          **({"of": of} if of else {})})
+    return {BGP_HOLD: max(found, key=lambda w: w["watched_s"])} if found else {}
 
 
 def symptom_bound(triggers: list) -> int:

@@ -41,8 +41,11 @@ own sentence where it says one), its steps one level down, and a step's own sub-
 (the deploy's stages inside a heal's Apply: "ONE stepper"). Every record card is drawn so;
 a one-run operation's card is drawn so too (`single` while it runs, `ended_stages` once it has
 its result). An operation of at most `STAGES_FROM` steps declares none: each step is already a
-stage of its own. A run over many devices keeps its rows (C3163's rest, with the app's own
-update, whose steps its page's script sets).
+stage of its own. **A run over many devices** (a batch apply, a rollout, the scheduled
+rotation) keeps its row per device, each row drawn as the operation's stages (`card`'s
+*declared*, `staged_steps`: five across, not twelve), the steps under them one level down on
+the row (``every``). The app's own update is drawn the same way, its page's script setting each
+step's state and each stage's from its steps (static/js/nmas_update.js).
 
 **Each fact once, and no "failed" for a decision that worked** (the GUI review's item 6,
 C3454; docs/UI_RULES.md, "Each fact appears once", "A stepper uses labels of 2 to 4 words",
@@ -164,7 +167,9 @@ def finished(steps: list, outcome: str, partial_at: str = "") -> list:
     """*steps* as a finished row draws them: all done for a good outcome; for a failed one, the
     step it stopped in failed and the rest not reached. A partial one marks its last step
     partial, or the step keyed *partial_at* when the row has one: the step that did not pass
-    (a deploy's verify, C1541), never drawn done beside it."""
+    (a deploy's verify, C1541), never drawn done beside it. What its running step waited on
+    (its note) ends with it: a failed step never reads "waits on ..." as if that were why."""
+    steps = [dict(s, note="") if s["state"] == "running" else s for s in steps]
     if outcome in ("done", "partial"):
         at = next((i for i, s in enumerate(steps) if partial_at and s.get("key") == partial_at),
                   len(steps) - 1)
@@ -284,17 +289,53 @@ def _timed(steps: list, now: float) -> list:
     return out
 
 
+def staged_steps(steps: list, declared) -> list:
+    """A device's *steps* (`from_stepper`'s, or `finished`'s) on a row of a run over many
+    devices as its operation's *declared* stages (C3163), each in a step's own shape: its state
+    from its steps' (`stage_state`), its time theirs added up (counting from where the stage
+    began while it runs), and, where it runs, failed or is not fully done, the step it is at
+    and that step's note. A step no stage names joins the one before it, as `stages` does."""
+    owner, last = {key: i for i, (_k, _n, keys) in enumerate(declared) for key in keys}, 0
+    groups = [[] for _ in declared]
+    for s in _timed(steps, time.time()):
+        last = owner.get(s["key"], last)
+        groups[last].append(s)
+    out = []
+    for (key, name, _keys), group in zip(declared, groups):
+        if not group:
+            continue
+        state = stage_state([s["state"] for s in group], False)
+        lead = _stage_lead(group, state)
+        took = [s["took_s"] for s in group if s.get("took_s") is not None]
+        since = next((s.get("began") for s in group if s.get("began")), "")
+        out.append(dict(step(key, name, state, took_s=sum(took) if took else None,
+                             note=(lead["words"] + (f": {lead['note']}" if lead.get("note")
+                                                    else "") if lead else ""),
+                             since=since if state == "running" else ""),
+                        # The steps it holds, for a page whose script sets their states
+                        # (Update's: the app is down for part of its run).
+                        under=" ".join(s["key"] for s in group)))
+    return out
+
+
 def card(rows: list, *, label: str, final: dict = None, q: str = "", search: tuple = None,
          search_target: str = "", key: str = "run", noun: str = "device",
          group_from: int = GROUP_FROM,
-         group_words: dict = None) -> dict:
+         group_words: dict = None, declared=()) -> dict:
     """The card's model: ``{"rows", "total", "counts", "tally", "bar", "groups", "grouped",
     "final", "label", "q", "search", "single"}``. *final*: the operation's own last row
     (the batch commit, a save, a reload's wait), ``{"name", "words", "state", "detail"}``,
     drawn after the rows. *q* filters the rows drawn, never the counts. *group_words*: an
     operation's own words for a group (Save's done rows are "through their turn, waiting for
-    the commit")."""
+    the commit"). *declared*: the operation's stages, for a run over many devices whose rows
+    take more than `STAGES_FROM` steps: each such row is drawn as them (`staged_steps`), its
+    own steps kept beside (``every``, one level down on the row)."""
     words = dict({g: w for g, w, _k in GROUPS}, **(group_words or {}))
+    if declared:
+        rows = [dict(r, steps=staged_steps(r["steps"], declared),
+                     every=[dict(s, state_words=STATE_WORDS.get(s["state"], s["state"]))
+                            for s in r["steps"]])
+                if len(r.get("steps") or []) > STAGES_FROM else r for r in rows]
     # Each row's state in words, for a reader the mark's colour does not reach.
     rows = [dict(r, state_words=words[r["group"]]) for r in rows]
     total = len(rows)

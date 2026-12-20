@@ -46,8 +46,9 @@ it says its evidence is incomplete, naming the read.
 **Measured, not assumed (H18's captures, tests/fixtures/diagnose/):** IPv4's `show ip route
 <address>` never matches the default route, so a hop CEF forwards by 0.0.0.0/0 has its route
 read as `show ip route 0.0.0.0`; IPv6's lookup by address does match it. vIOS-L2 refuses the
-traceroute's bounded form and `show ipv6 neighbors <address>`: there those reads answer "no
-such read" (C2681), and a rule that needed them says its evidence is incomplete.
+traceroute's bounded form, which there answers "no such read" (C2681), and a rule that needed
+it says its evidence is incomplete; it refuses `show ipv6 neighbors <address>` too, so there the
+egress interface's neighbours are read and the next hop looked up in them (`_next_hop_read`).
 
 **Not yet built (C2414):** a switch BETWEEN two routed hops (a separate managed switch on the
 segment): its MAC table and spanning tree are read only where the hop's own egress is an SVI;
@@ -560,7 +561,7 @@ def _check_hop(reader: _Reader, n: int, hop: dict, dest: str, held: dict, sleep,
     first = {h.device: [
         {"kind": "interfaces", "command": D.render("interfaces", dd, **eg)},
         {"kind": k["ip"], "command": D.render(k["ip"], dd, **eg)},
-        {"kind": k["nh"], "command": D.render(k["nh"], dd, nh=h.nh)},
+        {"kind": k["nh"], "command": _next_hop_read(k["nh"], dd, h)},
         {"kind": k["route"], "command": D.render(k["route"], dd, dest=_route_dest(
             family, dest, h.prefix))}]}
     if ingress:
@@ -599,6 +600,13 @@ def _check_hop(reader: _Reader, n: int, hop: dict, dest: str, held: dict, sleep,
         _take_round(h, out, third, got, dialects, 3, f"{label}, the switch port: ")
         h.capped = 3 if got is None else 0
     return h
+
+
+def _next_hop_read(kind: str, dialect: str, h: Hop) -> str:
+    """The read of *h*'s next hop's entry: by its address, or, where the platform takes no
+    address there (IOS's IPv6 neighbours, C2681), the egress interface's table."""
+    by_interface = "{if}" in D.TEMPLATES[kind].get(dialect, "")
+    return D.render(kind, dialect, **({"if": h.egress} if by_interface else {"nh": h.nh}))
 
 
 def _learned_port(h: Hop, mac: str) -> str:

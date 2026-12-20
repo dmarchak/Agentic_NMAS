@@ -365,6 +365,9 @@ class TestTheRunOnTheStepper:
                          % pipeline.STAGE_NAMES[2], running), running
         assert 'class="run-step run-step-done" data-step="%s"' % pipeline.STAGE_NAMES[0] \
             in running
+        # C3163: across the row its five stages, those steps one level down.
+        assert re.findall(r'data-step="(\w+)"', running.split("run-every", 1)[0]) == [
+            key for key, _name, _steps in pipeline.STAGES], running
         assert 'run-step-done" data-step="verify"' in rows[0][2], rows[0][2]
         assert "waiting its turn: batch 3" in rows[2][2]
         assert "running batch 2" in html, "the last row says the batch it is on"
@@ -386,6 +389,88 @@ class TestTheRunOnTheStepper:
         assert "run-step-failed" in rows[1][2] and "a sent line was not read back" in rows[1][2]
         assert '<tr data-outcome="deployed"><td>batch 1</td><td>r3</td>' in html, \
             "the rows table stays the answer"
+
+
+class TestWhatIsLeftToDoAfterARun:
+    """C2283 (board FC's FC5: Plan again for…, Undo on…, Open the record): from a stopped or
+    ended run's card, the devices never reached, the settings planned back, and the record."""
+
+    def _stopped(self, page, sent, monkeypatch):
+        from modules.nsot import fleet_change as F
+        sent["fail"] = {"r3"}
+        job = F.run_start("Lab", _plan_of(["r2", "r3", "r4", "r5"], monkeypatch), "abc123",
+                          [["r2"], ["r3"], ["r4"], ["r5"]], after_canary="go", actor="op",
+                          actor_kind="person")
+        return _run(page, job)
+
+    def test_a_stop_offers_a_deploy_of_the_devices_it_never_reached(self, page, sent,  # noqa: F811
+                                                                    monkeypatch):
+        html = self._stopped(page, sent, monkeypatch)
+        assert sent["calls"] == [["r2"], ["r3"]], "r4 and r5 were sent nothing"
+        href = re.search(r'data-op="deploy" href="([^"]+)"', html).group(1).replace("&amp;", "&")
+        assert href.startswith("/v2/devices/deploy?")
+        assert re.findall(r"device=(\w+)", href) == ["r4", "r5"], "never r2, nor r3 that failed"
+        assert "Plan a deploy for the ones not reached…" in html
+        assert "commit=abc123" in html and "Open the record" in html
+
+    def test_the_undo_is_planned_and_approved_like_any_change(self, page, r2, sent):  # noqa: F811
+        """Pressed for real: the change run, its undo planned from the card, that plan approved,
+        and the shared settings are as they were, the program the undo's own."""
+        def layer():
+            import subprocess
+            got = subprocess.run(["git", "-C", r2["repo"], "show",
+                                  "HEAD:layers/tag-blind-lab.yml"],
+                                 capture_output=True, text=True)
+            return got.stdout if got.returncode == 0 else ""
+
+        def approve(form):
+            r = page.post("/v2/intent/change/approve", data=dict(
+                form, summary="s", reason="r", canary="r2", batch="1", after_canary="go"))
+            job = r.get_data(as_text=True).split("/v2/intent/change/run/", 1)[1].split("?")[0]
+            return _run(page, job)
+        was = layer()
+        html = approve(_form_of(_planned(page))[1])
+        assert "192.0.2.123" in layer()
+        assert "data-fc-done" in html and "data-fc-missed" not in html, "every device reached"
+        form = re.search(r"<form[^>]*data-fc-undo>.*?</form>", html, re.S).group(0)
+        assert "Nothing is committed or sent until you approve that plan" in form
+        fields = {}
+        for k, v in re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">', form):
+            fields.setdefault(k, []).append(v)
+        assert fields["before"] == ["[192.0.2.123]"] and fields["after"] == ["(absent)"]
+        head = _head(r2["repo"])
+        started = page.post("/v2/intent/change/plan", data=fields).get_data(as_text=True)
+        job = started.split("/v2/intent/change/job/", 1)[1].split("?", 1)[0]
+        assert capture_job.wait(job, 30)
+        plan = page.get(f"/v2/intent/change/job/{job}?list=Lab&layer=tag-blind-lab") \
+            .get_data(as_text=True)
+        assert _head(r2["repo"]) == head, "the undo's plan committed nothing"
+        approve(_form_of(plan)[1])
+        assert "192.0.2.123" not in layer() and layer().strip() in (was.strip(), "{}"), layer()
+
+    def test_the_undo_of_each_ticked_device_names_the_ones_that_took_it(self, page,
+                                                                        monkeypatch):
+        from modules.nsot import capture_job as C
+        plan = {"target": {"devices": ["r2", "r3"], "label": "2 devices"}, "texts": {"r2": "x"},
+                "steps": [{"path": ["ntp_servers"], "before": {"__absent__": True},
+                           "after": ["192.0.2.9"]}], "devices": [{"device": "r2"}]}
+        from modules.nsot.bulk_intent import ABSENT
+        plan["steps"][0]["before"] = dict(ABSENT)
+        with monkeypatch.context() as mp:
+            mp.setattr(C, "get", lambda job: {"state": "ended", "payload": {
+                "state": "done", "commit": "abc123", "plan": plan, "batches": [["r2"]], "next": 1,
+                "results": [{"device": "r2", "outcome": "deployed", "verify": {"ok": True}}]}})
+            html = page.get("/v2/intent/change/run/j1?list=Lab").get_data(as_text=True)
+        form = re.search(r"<form[^>]*data-fc-undo>.*?</form>", html, re.S).group(0)
+        fields = {}
+        for k, v in re.findall(r'<input type="hidden" name="(\w+)" value="([^"]*)">', form):
+            fields.setdefault(k, []).append(v)
+        assert "layer" not in fields
+        started = page.post("/v2/intent/change/plan", data=fields).get_data(as_text=True)
+        job = started.split("/v2/intent/change/job/", 1)[1].split("?", 1)[0]
+        assert capture_job.wait(job, 30)
+        planned = capture_job.get(job)["payload"]
+        assert planned["target"]["devices"] == ["r2"], "r3 took nothing"
 
 
 # ── C3601: In progress lists a plan and a run, and their page reopens them ────────────────────

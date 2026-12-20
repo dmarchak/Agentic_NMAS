@@ -59,7 +59,9 @@ per platform. The JSON it prints (or writes with --out) is what
 **--observe NAME** asks another question of the device in the same hold, record and
 put-back: what the running config gains and loses after each of a few scratch lines, sent
 one step at a time (`OBSERVATIONS`: a line sent again with another option, C2215; what a new
-`router bgp` prints by itself, C1230; how a DHCP pool is printed, C2572). It prints each step and is never written into the
+`router bgp` prints by itself, C1230; how a DHCP pool is printed, C2572), and, where the
+observation names one, what a read-only show command answers while the scratch stands (an
+interface with an IPv6 access list bound, C2544; one with dampening, C2761). It prints each step and is never written into the
 platform record: it says what a device did, not what Mode B may remove.
 
     nmas-removal-probe --observe reoption.ntp-server            # dry run
@@ -386,6 +388,21 @@ OBSERVATIONS = {
                                    " network 192.0.2.0 255.255.255.0"]],
                         "refuse": r"^ip dhcp pool NMASPROBE$",
                         "teardown": ["no ip dhcp pool NMASPROBE"]},
+    # What a show command answers while a scratch loopback carries the line, so a parser is
+    # built from a device's own words. The loopback holds a link-local address alone: no prefix
+    # of it can be redistributed. `reads`: the command asked after that step (counted from 0).
+    "show.ipv6-access-list": {
+        "steps": [["ipv6 access-list NMASPROBE6", " permit ipv6 any any"],
+                  ["interface Loopback199", " ipv6 enable"],
+                  ["interface Loopback199", " ipv6 traffic-filter NMASPROBE6 in",
+                   " ipv6 traffic-filter NMASPROBE6 out"]],
+        "reads": {1: "show ipv6 interface Loopback199", 2: "show ipv6 interface Loopback199"},
+        "refuse": r"^interface Loopback199$|^ipv6 access-list NMASPROBE6$",
+        "teardown": ["no interface Loopback199", "no ipv6 access-list NMASPROBE6"]},
+    "show.dampening": {
+        "steps": [["interface Loopback199", " dampening"]],
+        "reads": {0: "show interfaces dampening"},
+        "refuse": r"^interface Loopback199$", "teardown": ["no interface Loopback199"]},
 }
 
 
@@ -425,6 +442,8 @@ def print_observed(observed: dict) -> None:
                   + (f"   REFUSED: {row['error']}" if row["error"] else ""))
             print("    appeared: " + ("; ".join(row["appeared"]) or "(nothing)"))
             print("    gone:     " + ("; ".join(row["gone"]) or "(nothing)"))
+            if row.get("read"):
+                print(f"    {row['read']['command']}:\n" + row["read"]["output"])
 
 
 #: When exemplars disagree, the shape reads as the worst of them.
@@ -724,9 +743,10 @@ def put_back(name: str, before: str, teardown: list, read, send) -> tuple:
                      "only_now": final["only_right"]}
 
 
-def observe(names: list, start: str, read, send, note=lambda words: None) -> tuple:
+def observe(names: list, start: str, read, send, note=lambda words: None, show=None) -> tuple:
     """Each observation of *names* on the device *read* and *send* reach: ``(observed,
-    damaged)``, stopping at one the device did not come back from."""
+    damaged)``, stopping at one the device did not come back from. *show(command)* asks the
+    show command an observation's step names (its `reads`)."""
     observed = {}
     for name in names:
         note(f"probe {name}")
@@ -736,10 +756,13 @@ def observe(names: list, start: str, read, send, note=lambda words: None) -> tup
             continue
         before = last = read()
         rows = []
-        for lines in OBSERVATIONS[name]["steps"]:
+        for n, lines in enumerate(OBSERVATIONS[name]["steps"]):
             err = send(lines)
             now = read()
             rows.append(step_row(lines, last, now, err))
+            command = (OBSERVATIONS[name].get("reads") or {}).get(n)
+            if command and show:
+                rows[-1]["read"] = {"command": command, "output": show(command)}
             last = now
         restore, damaged = put_back(name, before, OBSERVATIONS[name]["teardown"], read, send)
         observed[name] = {"steps": rows, "restore": restore}
@@ -803,6 +826,8 @@ def main() -> int:
             print(f"{name}  (observed, step by step)")
             for lines in OBSERVATIONS[name]["steps"]:
                 print("  send:     " + " / ".join(lines))
+            for command in sorted(set((OBSERVATIONS[name].get("reads") or {}).values())):
+                print("  ask:      " + command)
             print("  teardown: " + (" / ".join(OBSERVATIONS[name]["teardown"])
                                     or "(whatever is left, by its own `no`)"))
         print("\n--apply --list <list> --device <device> --actor <you> measures them.")
@@ -858,6 +883,14 @@ def main() -> int:
                 except Exception as exc:          # noqa: BLE001
                     return f"{type(exc).__name__}: {exc}"
 
+            def show(command):
+                """*command*'s answer, or why there is none: a failed read never leaves the
+                scratch standing."""
+                try:
+                    return run_device_command(conn, command, read_timeout=60)
+                except Exception as exc:          # noqa: BLE001
+                    return f"not read: {type(exc).__name__}: {exc}"
+
             start = read()
             bgp = _bgp_header(start)
             for key in keys:
@@ -899,7 +932,8 @@ def main() -> int:
                 if damaged:
                     break
             if not damaged:
-                observed, damaged = observe(args.observe, start, read, send, device_ops.note)
+                observed, damaged = observe(args.observe, start, read, send, device_ops.note,
+                                            show)
         finally:
             if conn is not None:
                 conn.disconnect()

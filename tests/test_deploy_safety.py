@@ -1289,6 +1289,56 @@ class TestALandedLineIsKnownByItsSection:
             rollback_commands(self.PUSHED, self.PRE, landed=[" shutdown"])
 
 
+class TestALandedLineThatPrintsNothingIsKnownByTheLineItReplaced:
+    """C4595: a push refused part-way. ` no shutdown` reached the port and IOS prints nothing
+    for a port that is up, so it was filed as never applied and the rollback left the port up.
+    The held line it took the place of is gone: that is how it is known."""
+
+    PRE = ("interface GigabitEthernet2\n ip address 192.0.2.81 255.255.255.255\n shutdown\n"
+           "interface GigabitEthernet3\n no ip address\n shutdown\n"
+           "ip dhcp pool LAN\n network 192.0.2.0 255.255.255.0\n lease 7\n")
+
+    def _undo(self, pushed, gone, under):
+        from modules.nsot.deploy import (assert_rollback_provenance, landed_between,
+                                         landed_by_loss, rollback_commands)
+        head, _, tail = self.PRE.partition(under + "\n")
+        assert gone + "\n" in tail
+        post = head + under + "\n" + tail.replace(gone + "\n", "", 1)
+        landed = landed_by_loss(pushed, landed_between(self.PRE, post),
+                                landed_between(post, self.PRE))
+        undo = rollback_commands(pushed, self.PRE, landed=landed)
+        assert_rollback_provenance(undo, pushed, self.PRE)
+        return undo
+
+    def test_a_port_brought_up_is_shut_again(self):
+        pushed = ["interface GigabitEthernet2", " no shutdown", " ip mtu 20000", "exit"]
+        assert self._undo(pushed, " shutdown", "interface GigabitEthernet2") == [
+            "interface GigabitEthernet2", " shutdown", "exit"]
+
+    def test_a_value_set_to_the_devices_default_goes_back(self):
+        pushed = ["ip dhcp pool LAN", " lease 1", " dns-server 192.0.2.999", "exit"]
+        assert self._undo(pushed, " lease 7", "ip dhcp pool LAN") == [
+            "ip dhcp pool LAN", " lease 7", "exit"]
+
+    def test_the_port_it_never_reached_is_left_alone_the_control(self):
+        """Gi2 came up; Gi3, pushed the same line, is still shut: nothing there is undone."""
+        pushed = ["interface GigabitEthernet2", " no shutdown", "exit",
+                  "interface GigabitEthernet3", " no shutdown", "exit"]
+        assert self._undo(pushed, " shutdown", "interface GigabitEthernet2") == [
+            "interface GigabitEthernet2", " shutdown", "exit"]
+
+    def test_a_refused_line_is_not_claimed_by_a_line_lost_beside_it(self):
+        """The refused value prints when it lands, so its absence still means never applied."""
+        from modules.nsot.deploy import landed_by_loss
+        pushed = ["interface GigabitEthernet2", " ip address 192.0.2.82 255.255.255.255", "exit"]
+        lost = [(("interface GigabitEthernet2",), "ip address 192.0.2.81 255.255.255.255")]
+        assert landed_by_loss(pushed, [], lost) == []
+
+    def test_an_unread_device_stays_unread(self):
+        from modules.nsot.deploy import landed_by_loss
+        assert landed_by_loss(["interface Loopback1", " no shutdown", "exit"], None, None) is None
+
+
 class TestDiffCategoriesDistinguishReplaceFromResidue:
     """`removal_warnings` listed lines that were about to be replaced.
 

@@ -18,6 +18,7 @@ On the nine real fleet configs (`tests/fixtures/configs/fleet/`):
   (operator text, excluded for another reason) or a CA-signed trustpoint.
 """
 
+import json
 import os
 import re
 
@@ -249,6 +250,15 @@ class TestBgpLogNeighborChanges:
         asn = re.search(r"^router bgp (\d+)$", _text(name), re.M).group(1)
         assert f"router bgp {asn}: bgp log-neighbor-changes" in \
             normalize.device_owned(_text(name))
+
+    def test_classic_ios_prints_nothing_of_it_under_a_new_process(self):
+        """C1230, measured on IOS 15.2: the header came back alone."""
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
+                            "operational", "platform_defaults", "observe_2026-12-20T0500Z",
+                            "s1__removal_probe_observe.json")
+        with open(path, encoding="utf-8") as fh:
+            (step,) = json.load(fh)["observed"]["print.router-bgp"]["steps"]
+        assert step["sent"] == step["appeared"] == ["router bgp 64999"] and not step["error"]
 
     @pytest.mark.parametrize("line", [" no bgp log-neighbor-changes",
                                       "  bgp log-neighbor-changes"])

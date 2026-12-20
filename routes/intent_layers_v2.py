@@ -252,8 +252,7 @@ def _plan_of_job(job: str, name: str, layer: str) -> dict:
              # The approval form carries the change as planned, and offers the planned devices
              # as the canary; what it carries is masked, so a masked value cannot match and the
              # approval refuses rather than send it.
-             "rows": [{"path": ".".join(map(str, s["path"])), "before": _shown(_held(s, "before")),
-                       "after": _shown(_held(s, "after"))} for s in plan.get("steps") or []],
+             "rows": _rows_of(plan),
              "hosts": [d["device"] for d in plan["devices"]],
              # The approval still commits a change no program moves on (a value each device's
              # own document holds); a layer left as it is commits nothing.
@@ -263,6 +262,14 @@ def _plan_of_job(job: str, name: str, layer: str) -> dict:
                          for d in plan["devices"] if d["pending"]]}
     return {"state": "plan", "list": name, "layer": layer, "job": job, "plan": drawn,
             "elapsed_s": got.get("elapsed_s")}
+
+
+def _rows_of(plan: dict, undo: bool = False) -> list:
+    """A plan's settings as its form's rows, masked; *undo* asks for each one back: the value
+    it became is the value held now, and the value it had is the value it becomes."""
+    now, then = ("after", "before") if undo else ("before", "after")
+    return [{"path": ".".join(map(str, s["path"])), "before": _shown(_held(s, now)),
+             "after": _shown(_held(s, then))} for s in plan.get("steps") or []]
 
 
 def _held(step: dict, side: str):
@@ -407,9 +414,16 @@ def _run_of_job(job: str, name: str, layer: str) -> dict:
     batch_of = {d: n for n, b in enumerate(run.get("batches") or []) for d in b}
     # Each device's steps, one level down, while this server keeps their trail.
     steps = stepper(run.get("results") or [])
+    plan = run.get("plan") or {}
     return {"state": run["state"], "list": name, "layer": layer, "job": job,
             "run": steps if steps and any(x["steps"] for x in steps["rows"]) else None,
-            "title": _run_title(run.get("plan") or {}, layer),
+            "title": _run_title(plan, layer),
+            # C2283: what is left to do from here. The devices a stop never reached hold intent
+            # nobody sent them; the undo is the same settings planned back, its own approval.
+            "missed": [r["device"] for r in rows if r["outcome"] == "unattempted"],
+            "undo": {"rows": _rows_of(plan, undo=True) if run.get("commit") else [],
+                     "devices": (sorted(plan.get("texts") or {})
+                                 if not plan.get("layer") else [])},
             "commit": run.get("commit", ""), "stopped": run.get("stopped", ""),
             "became": run.get("became", ""),
             "rows": [dict(r, batch=batch_of.get(r["device"], 0)) for r in rows],

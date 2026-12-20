@@ -165,18 +165,52 @@
      group words as modules/run_stepper.GROUPS says them. */
   var RUN_STATE = {pending: 'waiting', current: 'running', done: 'done', failed: 'failed',
                    not_reached: 'not_reached', partial: 'partial'};
+  var STEP_WORDS = {waiting: 'pending', running: 'running now', done: 'done', failed: 'failed',
+                    not_reached: 'not reached: the run stopped before it',
+                    partial: 'not fully done'};
   var ROW_WORDS = {failed: 'failed', running: 'running', waiting: 'waiting their turn',
                    done: 'done'};
 
+  /* PURE. A stage's state and note from its steps' (*under*: their keys) in a stepStates()
+     answer: modules/run_stepper.stage_state's order, and the step it stopped or is at. */
+  function stageOf(under, states) {
+    var run = [], worst = ['failed', 'running', 'partial'];
+    for (var i = 0; i < under.length; i++) {
+      run.push(RUN_STATE[(states[under[i]] || {}).state] || 'waiting');
+    }
+    for (var w = 0; w < worst.length; w++) {
+      var at = run.indexOf(worst[w]);
+      if (at >= 0) return {state: worst[w], at: under[at], note: states[under[at]].note || ''};
+    }
+    function all(x) { return run.every(function (r) { return r === x; }); }
+    if (all('done')) return {state: 'done', at: '', note: ''};
+    if (all('not_reached')) return {state: 'not_reached', at: '', note: ''};
+    return {state: run.indexOf('done') >= 0 ? 'running' : 'waiting', at: '', note: ''};
+  }
+
   /* Draw a stepStates() answer into the server-rendered stepper (run_stepper): each step's
-     class, its note (the hover, and drawn under it at phone width), and the row's group. */
+     class, state and note in the row's own steps, each stage's from its steps (its note on
+     the hover, and drawn under it at phone width), and the row's group. */
   function drawSteps(card, states) {
-    var items = card.querySelectorAll('[data-step]');
-    var seen = {};
+    var each = card.querySelectorAll('.run-every [data-step]');
+    var seen = {}, names = {};
+    for (var e = 0; e < each.length; e++) {
+      var key = each[e].getAttribute('data-step');
+      var one = states[key] || {state: 'pending', note: ''};
+      var now = RUN_STATE[one.state] || 'waiting';
+      seen[now] = true;
+      each[e].className = 'run-step run-step-' + now;
+      if (now === 'running') each[e].setAttribute('aria-current', 'step');
+      else each[e].removeAttribute('aria-current');
+      each[e].querySelector('.run-state').textContent = STEP_WORDS[now];
+      each[e].querySelector('.run-why').textContent = one.note ? ': ' + one.note : '';
+      names[key] = each[e].querySelector('strong').textContent;
+    }
+    var items = card.querySelectorAll('[data-steps]');
     for (var i = 0; i < items.length; i++) {
-      var s = states[items[i].getAttribute('data-step')] || {state: 'pending', note: ''};
-      var run = RUN_STATE[s.state] || 'waiting';
-      seen[run] = true;
+      var s = stageOf(items[i].getAttribute('data-steps').split(' '), states);
+      var run = s.state;
+      if (s.at) s.note = names[s.at] + (s.note ? ': ' + s.note : '');
       items[i].className = 'run-step run-step-' + run;
       if (run === 'running') items[i].setAttribute('aria-current', 'step');
       else items[i].removeAttribute('aria-current');
@@ -271,7 +305,7 @@
           var timeout = parseInt(el.getAttribute('data-timeout'), 10) || 900;
           var list = el.querySelector('[data-run-stepper]');
           var keys = [];
-          var items = list.querySelectorAll('[data-step]');
+          var items = list.querySelectorAll('.run-every [data-step]');
           for (var i = 0; i < items.length; i++) keys.push(items[i].getAttribute('data-step'));
           Promise.all([getJson(el.getAttribute('data-health-url')),
                        getJson(el.getAttribute('data-status-url'))]).then(function (got) {
@@ -409,7 +443,8 @@
     root.document.addEventListener('htmx:beforeRequest', holdWhileAsking);
     root.document.addEventListener('htmx:afterRequest', holdIfNotAnswered);
   }
-  root.NMAS_UPDATE = {stepStates: stepStates, TERMINAL: TERMINAL, checkLabel: checkLabel,
+  root.NMAS_UPDATE = {stepStates: stepStates, stageOf: stageOf, STEP_WORDS: STEP_WORDS,
+                      TERMINAL: TERMINAL, checkLabel: checkLabel,
                       waitOutcome: waitOutcome, isAnnounced: isAnnounced,
                       checkLateWords: checkLateWords, checkStillWords: checkStillWords};
 })(typeof window !== 'undefined' ? window : this);

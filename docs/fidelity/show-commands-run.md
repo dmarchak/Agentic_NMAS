@@ -40,7 +40,8 @@ Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, fro
 Compared again 2026-12-05 (C4452 step 12d, the fork only): the summary table is the answers grid, compared with board run-grid in the section "Board run-grid" below; the table's counts head the grid's columns, and each cell keeps its own key, so a redraw leaves an opened cell open (C472). Every other region and verdict stands. Templates sha256 before: `ea4231dbf62988888ebc0e24d20501d86ee099e324f3a4ecfb21b44c918eb294`.
 Compared again 2026-12-14 (C3290, the shared stepper): `_run_stepper.html`'s step hover says an instant in it in the viewer's zone (`times_text`); this page's steps carry none, so nothing it draws changes. Compared by the template's diff. Templates sha256 before: `95b6399ff0d404a092a84a453c1166726e20a13c367649200c5c65fc0ce3c864`.
 Compared again 2026-12-20 (C4593: the shared stepper's template changed only in how a row's time over a minute is written ("2 min 5 s"). This run draws its bar and counts from the same file and no row of steps, so nothing here moves; every verdict stands. Compared by the template's diff, not by new shots.)
-Templates sha256: `56eb992832debbcebd974f5c06d3afe14f5a2844a977ec1ed01b9459e0451cc1`
+Compared again 2026-12-20 (C3163: the shared stepper's template gained the **Every step** list under a device's row in a run over many devices. This run draws its bar and counts from the same file and no such row, so nothing here moves)
+Templates sha256: `5cab7575424e8d76b5163956674718099ab10148d6cb1bd9bb561eb304af2c37`
 
 **Hashed again 2026-11-13 for the one stepper's stages** (C3454, docs/fidelity/stepper.md): a
 stage draws its whole sentence one level down where its line was cut. This page draws the

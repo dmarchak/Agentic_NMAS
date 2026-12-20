@@ -1,0 +1,292 @@
+{
+ "observed": {
+  "print.dhcp-pool": {
+   "restore": {
+    "extras_sent": [],
+    "readded": [],
+    "teardown": [
+     "no ip dhcp pool NMASPROBE"
+    ],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "ip dhcp pool NMASPROBE",
+      "ip dhcp pool NMASPROBE >  network 192.0.2.0 255.255.255.0",
+      "ip dhcp pool NMASPROBE >  domain-name example.invalid",
+      "ip dhcp pool NMASPROBE >  dns-server 192.0.2.53",
+      "ip dhcp pool NMASPROBE >  default-router 192.0.2.1"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "ip dhcp pool NMASPROBE",
+      " lease 1",
+      " domain-name example.invalid",
+      " dns-server 192.0.2.53",
+      " default-router 192.0.2.1",
+      " network 192.0.2.0 255.255.255.0"
+     ]
+    }
+   ]
+  },
+  "reoption.ip-route": {
+   "restore": {
+    "extras_sent": [],
+    "readded": [],
+    "teardown": [],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "ip route 192.0.2.128 255.255.255.192 Null0"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "ip route 192.0.2.128 255.255.255.192 Null0"
+     ]
+    },
+    {
+     "appeared": [
+      "ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ],
+     "error": "",
+     "gone": [
+      "ip route 192.0.2.128 255.255.255.192 Null0"
+     ],
+     "sent": [
+      "ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ]
+    },
+    {
+     "appeared": [
+      "ip route 192.0.2.128 255.255.255.192 Null0"
+     ],
+     "error": "",
+     "gone": [
+      "ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ],
+     "sent": [
+      "ip route 192.0.2.128 255.255.255.192 Null0"
+     ]
+    },
+    {
+     "appeared": [
+      "ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ],
+     "error": "",
+     "gone": [
+      "ip route 192.0.2.128 255.255.255.192 Null0"
+     ],
+     "sent": [
+      "ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ]
+    },
+    {
+     "appeared": [],
+     "error": "",
+     "gone": [
+      "ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ],
+     "sent": [
+      "no ip route 192.0.2.128 255.255.255.192 Null0 250"
+     ]
+    }
+   ]
+  },
+  "reoption.ipv6-route": {
+   "restore": {
+    "extras_sent": [],
+    "readded": [],
+    "teardown": [],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0"
+     ]
+    },
+    {
+     "appeared": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ],
+     "error": "",
+     "gone": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0"
+     ],
+     "sent": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ]
+    },
+    {
+     "appeared": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0"
+     ],
+     "error": "",
+     "gone": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ],
+     "sent": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0"
+     ]
+    },
+    {
+     "appeared": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ],
+     "error": "",
+     "gone": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0"
+     ],
+     "sent": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ]
+    },
+    {
+     "appeared": [],
+     "error": "",
+     "gone": [
+      "ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ],
+     "sent": [
+      "no ipv6 route 2001:DB8:FFFF::/48 Null0 250"
+     ]
+    }
+   ]
+  },
+  "reoption.logging-host": {
+   "restore": {
+    "extras_error": "",
+    "extras_sent": [
+     "no logging host 192.0.2.10"
+    ],
+    "readded": [],
+    "teardown": [],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "logging host 192.0.2.10"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "logging host 192.0.2.10"
+     ]
+    },
+    {
+     "appeared": [
+      "logging host 192.0.2.10 transport udp port 5140"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "logging host 192.0.2.10 transport udp port 5140"
+     ]
+    },
+    {
+     "appeared": [],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "logging host 192.0.2.10"
+     ]
+    },
+    {
+     "appeared": [],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "logging host 192.0.2.10 transport udp port 5140"
+     ]
+    },
+    {
+     "appeared": [],
+     "error": "",
+     "gone": [
+      "logging host 192.0.2.10 transport udp port 5140"
+     ],
+     "sent": [
+      "no logging host 192.0.2.10 transport udp port 5140"
+     ]
+    }
+   ]
+  },
+  "reoption.ntp-server": {
+   "restore": {
+    "extras_sent": [],
+    "readded": [],
+    "teardown": [],
+    "teardown_error": ""
+   },
+   "steps": [
+    {
+     "appeared": [
+      "ntp server 192.0.2.11"
+     ],
+     "error": "",
+     "gone": [],
+     "sent": [
+      "ntp server 192.0.2.11"
+     ]
+    },
+    {
+     "appeared": [
+      "ntp server 192.0.2.11 prefer"
+     ],
+     "error": "",
+     "gone": [
+      "ntp server 192.0.2.11"
+     ],
+     "sent": [
+      "ntp server 192.0.2.11 prefer"
+     ]
+    },
+    {
+     "appeared": [
+      "ntp server 192.0.2.11"
+     ],
+     "error": "",
+     "gone": [
+      "ntp server 192.0.2.11 prefer"
+     ],
+     "sent": [
+      "ntp server 192.0.2.11"
+     ]
+    },
+    {
+     "appeared": [
+      "ntp server 192.0.2.11 prefer"
+     ],
+     "error": "",
+     "gone": [
+      "ntp server 192.0.2.11"
+     ],
+     "sent": [
+      "ntp server 192.0.2.11 prefer"
+     ]
+    },
+    {
+     "appeared": [],
+     "error": "",
+     "gone": [
+      "ntp server 192.0.2.11 prefer"
+     ],
+     "sent": [
+      "no ntp server 192.0.2.11 prefer"
+     ]
+    }
+   ]
+  }
+ }
+}

@@ -59,6 +59,24 @@ class TestTheRows:
         assert held["expects"] == "held"
         assert held["read"] == "to its hold time, 30 s after the push", "the neighbour's timers"
 
+    def test_a_change_to_ospf_s_hellos_is_read_again_past_the_dead_interval(self, windows):
+        """C1958: said before the confirm, with the longer interval this change itself sets; a
+        change no hello carries says the settle window alone."""
+        ospf = "router ospf 1\n network 10.255.2.0 0.0.0.1 area 0\n"
+        settle = f"within OSPF's settle window, {windows['ospf']['timeout']} s"
+
+        def reads(line):
+            rows = _rows(commands=["interface GigabitEthernet2", line, "exit"],
+                         captured=CAPTURED_BGP + ospf)
+            got = {r["read"] for c, r in rows.items() if c.startswith("OSPF to ")}
+            assert got, sorted(rows)
+            return got
+        assert reads(" ip ospf cost 10") == {settle}
+        assert reads(" ip ospf authentication message-digest") == {
+            settle + ", and again past the dead interval, 40 s after the push (this change can "
+                     "stop its hellos)"}
+        assert all("120 s after the push" in r for r in reads(" ip ospf dead-interval 120"))
+
     def test_an_ended_session_is_expected_gone_not_held(self, windows):
         rows = _rows([END])
         assert rows["BGP to 198.51.100.1 gone"]["expects"] == "declared end"

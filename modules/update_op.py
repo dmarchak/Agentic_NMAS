@@ -68,6 +68,14 @@ STEPS = (("request", "Request written"), ("started", "Updater started"),
          ("ready", "Waiting for <target> to be ready"),
          ("smoke", "Pages checked on <target>"), ("running", "Running <target>"))
 
+#: Their stages on the card (`run_stepper.card`'s *declared*, C3163): asked, what is checked
+#: before anything moves, the move and the app's restart, the new version's own checks, the end.
+STAGES = (("asked", "Asked", ("request", "started")),
+          ("checked", "Checked", ("checkout", "fetch", "ci", "loops")),
+          ("moving", "Moving", ("move", "restart", "wait")),
+          ("checking", "Checking it", ("ready", "smoke")),
+          ("done", "Done", ("running",)))
+
 #: How long the updater and `nmas-deploy` wait for the running target to say `ready`
 #: (C2514; `nmas-deploy` READY_BOUND_S, about 2.5x the ~40 s the host's first pages waited on
 #: 2026-11-04): stated for the page and Needs attention, which never ask the gate.
@@ -78,14 +86,14 @@ DEPLOY_NOT_READY = 11
 
 
 def run_card(target: str) -> dict:
-    """STEPS on THE stepper (`run_stepper`), every step waiting: the page's script sets each
-    one's state from the updater's record (static/js/nmas_update.js), since the app itself
+    """STEPS on THE stepper (`run_stepper`) under their `STAGES`, every step waiting: the
+    page's script sets each one's state, and each stage's, from the updater's record (static/js/nmas_update.js), since the app itself
     restarts part way through and cannot redraw it."""
     from modules import run_stepper as RS
     short = (target or "")[:10] or "?"
     steps = [RS.step(k, w.replace("<target>", short), "waiting") for k, w in STEPS]
     return RS.card([RS.row("This server", "waiting", steps, device=False)],
-                   label="Update progress", key="update-run")
+                   label="Update progress", key="update-run", declared=STAGES)
 
 
 #: The ONE lock a terminal deploy and the updater both take (C242): whoever

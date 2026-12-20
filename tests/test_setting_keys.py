@@ -400,6 +400,13 @@ class TestASecondInstanceIsAnAdd:
         assert d["add"] == [] and d["residue"] == []
         assert d["replace"] == [{"line": new, "old": held, "new": new}]
 
+    def test_a_syslog_host_at_another_port_is_an_add_and_the_held_one_stays(self):
+        """Measured (C2215): the device keeps both, so the plan names the old one as left on
+        the device, never as replaced."""
+        held, new = "logging host 192.0.2.10", "logging host 192.0.2.10 transport udp port 5140"
+        d = classify_diff(R1.rstrip("\n") + f"\n{new}\n", R1.rstrip("\n") + f"\n{held}\n")
+        assert d["add"] == [new] and d["replace"] == [] and held in d["residue"]
+
     def test_its_no_form_still_pairs_with_it(self):
         held = _held("ntp server ")
         d = classify_diff(_swap(R1, held, "no " + held), R1)

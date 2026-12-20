@@ -38,13 +38,13 @@
 </details>
 {%- endfor %}
 {%- endmacro %}
-{%- macro _row(x) %}
+{%- macro _row(x, key='run') %}
 <li class="run-row run-row-{{ x.group }}" data-row="{{ x.name }}">
   <span class="run-name"><span class="run-mark run-mark-{{ x.group }}" aria-hidden="true"></span><span class="sr-only">{{ x.state_words }}: </span>{% if x.device %}<a href="{{ url_for('device_v2.device', name=x.name) }}">{{ x.name }}</a>{% elif x.href %}<a href="{{ x.href }}">{{ x.name }}</a>{% else %}{{ x.name }}{% endif %}</span>
   {%- if x.steps %}
   <ol class="run-steps" aria-label="{{ x.name }}'s steps">
     {%- for s in x.steps %}
-    <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="step-{{ s.key }}"{% if s.title or s.note %} title="{{ (s.title or s.note) | times_text | people }}"{% endif %}{% if s.state == 'running' %} aria-current="step"{% endif %}><span class="run-dot"></span><span class="run-words">{{ s.words }}{% if s.state_words %}<span class="sr-only"> ({{ s.state_words }})</span>{% endif %}</span><span class="run-took"{% if s.state == 'running' and s.since %} data-run-since="{{ s.since }}"{% endif %}>{% if s.took_s is not none and s.state in ('done', 'running', 'failed', 'partial') %}{{ s.took_s | took }}{% endif %}</span>{% if s.note %}<span class="run-note">{{ s.note | people }}</span>{% endif %}</li>
+    <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="step-{{ s.key }}"{% if s.under %} data-steps="{{ s.under }}"{% endif %}{% if s.title or s.note %} title="{{ (s.title or s.note) | times_text | people }}"{% endif %}{% if s.state == 'running' %} aria-current="step"{% endif %}><span class="run-dot"></span><span class="run-words">{{ s.words }}{% if s.state_words %}<span class="sr-only"> ({{ s.state_words }})</span>{% endif %}</span><span class="run-took"{% if s.state == 'running' and s.since %} data-run-since="{{ s.since }}"{% endif %}>{% if s.took_s is not none and s.state in ('done', 'running', 'failed', 'partial') %}{{ s.took_s | took }}{% endif %}</span>{% if s.note %}<span class="run-note">{{ s.note | people }}</span>{% endif %}</li>
     {%- endfor %}
   </ol>
   {%- else %}
@@ -53,6 +53,17 @@
   <span class="run-el">{{ x.elapsed_words }}</span>
   {%- if x.steps and x.detail %}
   <span class="run-detail">{{ x.detail }}</span>
+  {%- endif %}
+  {#- A row drawn as its operation's stages (`run_stepper.card`'s *declared*): its own steps
+      one level down. -#}
+  {%- if x.every %}
+  <details class="run-every" data-keep="{{ key }}-every-{{ x.name }}"><summary>Every step</summary>
+    <ol class="run-stage-list" aria-label="{{ x.name }}'s steps, each">
+      {%- for s in x.every %}
+      <li class="run-step run-step-{{ s.state }}" data-step="{{ s.key }}" data-key="every-{{ s.key }}"{% if s.state == 'running' %} aria-current="step"{% endif %}><strong>{{ s.words }}</strong> (<span class="run-state">{{ s.state_words }}</span>){% if s.took_s is not none and s.state != 'running' %} <span class="run-at">{{ s.took_s | took }}</span>{% endif %}<span class="run-why">{% if s.note %}: {{ s.note | people }}{% endif %}</span></li>
+      {%- endfor %}
+    </ol>
+  </details>
   {%- endif %}
 </li>
 {%- endmacro %}
@@ -125,11 +136,11 @@
   {%- for g in r.groups %}
   <details class="run-grp" data-keep="{{ r.key }}-{{ g.name }}"{% if g.open %} open{% endif %}>
     <summary>{{ badge(g.words, g.kind) }}<span>{{ g.count }}</span>{% if r.q %}<span class="muted">· {{ g.rows | length }} match "{{ r.q }}"</span>{% endif %}</summary>
-    <ol class="run-rows">{% for x in g.rows %}{{ _row(x) }}{% endfor %}</ol>
+    <ol class="run-rows">{% for x in g.rows %}{{ _row(x, r.key) }}{% endfor %}</ol>
   </details>
   {%- endfor %}
   {%- else %}
-  <ol class="run-rows">{% for x in r.rows %}{{ _row(x) }}{% endfor %}</ol>
+  <ol class="run-rows">{% for x in r.rows %}{{ _row(x, r.key) }}{% endfor %}</ol>
   {%- endif %}
   {%- if r.final %}
   <div class="run-final run-final-{{ r.final.state }}"><span class="run-name">{{ r.final.name }}</span><span class="run-final-words">{{ r.final.words }}</span><span class="run-el">{{ r.final.detail }}</span></div>

@@ -663,7 +663,7 @@ def verify_checks(effects: dict, *, commands, list_name: str, captured: str = ""
     verify scope and BGP's hold time in the device's captured config. The same rules the
     pipeline runs (`pipeline._stage_verify`), stated before the confirm."""
     from modules.nsot import verify_scope
-    from modules.nsot.convergence import bgp_hold_times, window_for
+    from modules.nsot.convergence import bgp_hold_times, ospf_dead_time, window_for
 
     def secs(check):
         try:
@@ -705,6 +705,9 @@ def verify_checks(effects: dict, *, commands, list_name: str, captured: str = ""
     ended = {(d.get("proto"), d.get("rid") or d.get("address")) for d in declared
              if d.get("kind") == "ends"}
     hold = bgp_hold_times(captured or "") if captured else {"max": None, "peers": {}}
+    # OSPF read once more past its dead interval, for a program that can stop its hellos (C1958).
+    dead = (ospf_dead_time((captured or "") + "\n" + "\n".join(commands or []))
+            if verify_scope.ospf_reach(list(commands or []), captured or "")["reaches"] else {})
     for e in (fx.get("offers") or {}).get("ends") or []:
         if (e["proto"], e.get("rid") or e.get("address")) in ended:
             continue
@@ -713,6 +716,9 @@ def verify_checks(effects: dict, *, commands, list_name: str, captured: str = ""
             read = (f"to its hold time, {h} s after the push" if h else "to its hold time")
         else:
             read = within(e["proto"], f"{_PROTO_WORDS.get(e['proto'])}'s settle window")
+            if dead and e["proto"] in ("ospf", "ospfv3"):
+                read += (f", and again past the dead interval, {dead['dead']} s after the push "
+                         "(this change can stop its hellos)")
         rows.append({"check": offer_words(e), "expects": "held", "read": read})
     from modules.pipeline import _ROUTE_RETENTION_MIN     # the floor verify applies
     routes_declared = next((d for d in declared if d.get("kind") == "routes"), None)

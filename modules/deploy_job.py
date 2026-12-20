@@ -308,9 +308,11 @@ def failed_devices(st: dict) -> list:
 
 def run_card(st: dict, list_name: str, *, q: str = "") -> dict:
     """The batch on THE stepper (`modules.run_stepper`): a row per device in the rollout order,
-    the pipeline's declared steps (`pipeline.STEPS`) with the time in each, read from its hold
+    drawn as the pipeline's five stages (`pipeline.STAGES`, C3163), its declared steps
+    (`pipeline.STEPS`) with the time in each one level down, read from its hold
     while it runs and from the trail kept when it finished; the batch's commit as the last
     row. *st* is `state()`'s."""
+    from modules import pipeline
     from modules import run_stepper as RS
 
     by_name = {s["device"]: s for s in st.get("steps") or []}
@@ -325,6 +327,7 @@ def run_card(st: dict, list_name: str, *, q: str = "") -> dict:
                            by_name.get(t.get("name", "")) or {})
                 for t in result["targets"]]
         return RS.card(rows, label=f"Applied to {len(rows)} devices", key=f"apply-{st['job']}",
+                       declared=pipeline.STAGES,
                        search=("v2.profile_apply_job", {"job": st["job"]}),
                        search_target="#apply-job",
                        q=q, final={"name": "Commit", "state": "done", "detail": "",
@@ -340,6 +343,7 @@ def run_card(st: dict, list_name: str, *, q: str = "") -> dict:
                        "committing the batch's saved configs and receipts now" if running else
                        "the batch's saved configs and receipts are committed")}
     return RS.card(rows, label=f"Applying {len(rows)} devices", final=final, q=q,
+                   declared=pipeline.STAGES,
                    search=("v2.profile_apply_job", {"job": st.get("job", "")}),
                    search_target="#apply-job",
                    key=f"apply-{st.get('job', '')}")
@@ -431,6 +435,7 @@ def waves_card(st: dict, list_name: str, *, results=None, label: str, key: str, 
     Ended, *results* (the run's ``results``, the authority) give each device's outcome, its
     steps from the trail kept. None when the run recorded no device (still making its plan
     again, or this server has no record of it)."""
+    from modules import pipeline
     from modules import run_stepper as RS
 
     if not st or not st.get("order"):
@@ -451,7 +456,8 @@ def waves_card(st: dict, list_name: str, *, results=None, label: str, key: str, 
                                    r.get("reason") or verify.get("summary") or "", None,
                                    by_name.get(r.get("device", "")) or {}))
         return RS.card(rows, label=f"{label}: {len(rows)} devices", key=key, q=q,
-                       search=search, search_target=search_target, final=last)
+                       declared=pipeline.STAGES, search=search, search_target=search_target,
+                       final=last)
     rows = _live_rows(st, list_name, waiting=lambda name: (
         f"waiting its turn: {named[name]}" if name in named else
         "waiting its turn: one device at a time, in the rollout order"))
@@ -464,7 +470,7 @@ def waves_card(st: dict, list_name: str, *, results=None, label: str, key: str, 
                   else f"running {at}")
         + f"; each {unit} commits its saved configs and receipts as it ends"}
     return RS.card(rows, label=f"{label}: {len(rows)} devices", final=final, q=q, key=key,
-                   search=search, search_target=search_target)
+                   declared=pipeline.STAGES, search=search, search_target=search_target)
 
 
 def _doing(list_name: str, host: str) -> str:

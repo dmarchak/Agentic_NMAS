@@ -960,3 +960,105 @@ class TestADepartureIsANeedsAttentionRow:
                 and "; Lab's last drift run could not be read (the drift record could not be "
                     "read (OSError)), so a departure may be said beside its row"
                 in got["checked"]), got["checked"]
+
+
+class TestSettingsNothingHasSentAreARow:
+    """C2283: a change across many devices that stopped leaves the devices after the failure
+    holding approved settings in intent and sent nothing, and only its own card said so, for
+    half an hour. The reader compares each device whose intent moved after it was last saved, an
+    hour after the move, and Needs attention raises one row a network, its action a deploy of
+    exactly those devices. On the real repository and the real comparison."""
+
+    judged = TestADepartureIsANeedsAttentionRow.judged
+    _source = staticmethod(TestADepartureIsANeedsAttentionRow._source)
+
+    @pytest.fixture(autouse=True)
+    def due(self, monkeypatch):
+        from modules.readers import intent_departs as D
+        monkeypatch.setattr(D, "_compared", {}, raising=False)
+        monkeypatch.setattr(D, "_unmade", set(), raising=False)
+        monkeypatch.setattr(D, "UNSENT_AFTER_S", -1, raising=False)
+        return D
+
+    def test_intent_nothing_sent_is_one_row_whose_action_is_its_deploy(self, inv, judged):
+        _ntp_into_intent(inv)
+        net = judged()
+        assert [(d["device"], d["lines"]) for d in net["unsent"]] == [("r2", 1)], net
+        got = self._source(net)
+        (r,) = got["rows"]
+        assert (r["source"], r["kind"], r["level"], r["devices"]) == \
+            ("intent", "unsent", "warning", ["r2"])
+        assert r["what"] == "r2 holds settings in intent that nothing has sent"
+        assert "r2: 1 line in intent not on the device, changed at 20" in r["cause"]
+        assert r["action"]["href"] == "/v2/devices/deploy?list=Lab&device=r2"
+        assert ", 1 holding settings nothing has sent" in got["checked"], got["checked"]
+
+    def test_it_goes_when_the_device_is_saved_with_them_or_the_intent_goes_back(
+            self, inv, judged):
+        _ntp_into_intent(inv)
+        assert judged()["unsent"]
+        _capture("r2", inv["captured"].replace("\nend", f"\n{NTP}\nend"))
+        assert judged()["unsent"] == []
+
+    def test_an_edit_made_this_hour_is_not_said_yet(self, inv, judged, due, monkeypatch):
+        monkeypatch.setattr(due, "UNSENT_AFTER_S", 3600)
+        _ntp_into_intent(inv)
+        net = judged()
+        assert (net["unsent"], net["uncompared"]) == ([], 0)
+
+    def test_the_comparison_is_made_once_until_something_moves(self, inv, judged, monkeypatch):
+        from modules import device_page
+        _ntp_into_intent(inv)
+        real, asked = device_page._intent_check, []
+        monkeypatch.setattr(device_page, "_intent_check",
+                            lambda ref, dev: asked.append(dev["hostname"]) or real(ref, dev))
+        assert judged()["unsent"] == judged()["unsent"] != []
+        # r6's intent was committed after its saved config too, and has nothing to send.
+        assert asked == ["r2", "r6"], "the second cycle reads what the first compared"
+
+    def test_past_its_bound_a_cycle_counts_the_rest_never_none(self, inv, judged, due,
+                                                               monkeypatch):
+        monkeypatch.setattr(due, "UNSENT_PER_CYCLE", 0)
+        _ntp_into_intent(inv)
+        net = judged()
+        assert (net["unsent"], net["uncompared"]) == ([], 2)
+        assert "2 whose intent changed since not compared (not yet" in \
+            self._source(net)["checked"]
+
+    def test_a_comparison_that_could_not_be_made_is_counted_never_at_intent(
+            self, inv, judged, monkeypatch):
+        from modules import device_page
+        _ntp_into_intent(inv)
+        monkeypatch.setattr(device_page, "_intent_check",
+                            lambda ref, dev: ({}, {"state": "unknown", "why": "no template"}))
+        assert (judged()["unsent"], judged()["uncompared"]) == ([], 2)
+
+    def test_one_that_cannot_be_compared_never_keeps_the_others_waiting(
+            self, inv, judged, due, monkeypatch):
+        """r2, first by name, cannot be compared and the cycle's bound is one: r6 is next."""
+        from modules import device_page
+        _ntp_into_intent(inv)
+        monkeypatch.setattr(due, "UNSENT_PER_CYCLE", 1)
+        monkeypatch.setattr(device_page, "_intent_check", lambda ref, dev: (
+            {}, {"state": "unknown"} if dev["hostname"] == "r2" else
+            {"state": "differs", "adds": 3}))
+        assert judged()["unsent"] == []
+        assert [(d["device"], d["lines"]) for d in judged()["unsent"]] == [("r6", 3)]
+
+    def test_lines_only_the_device_has_are_not_a_deploy_s_to_send(self, inv, judged,
+                                                                  monkeypatch):
+        from modules import device_page
+        _ntp_into_intent(inv)
+        monkeypatch.setattr(device_page, "_intent_check",
+                            lambda ref, dev: ({}, {"state": "differs", "adds": 0, "removes": 2}))
+        assert (judged()["unsent"], judged()["uncompared"]) == ([], 0)
+
+    def test_many_devices_are_one_row_the_first_named_and_linked(self):
+        net = {"with_intent": 300, "departing": [], "on_incident": [], "uncompared": 0,
+               "unsent": [{"device": f"edge{n:03}", "since": "2026-12-20T00:00:00Z", "lines": 2}
+                          for n in range(300)]}
+        (r,) = self._source(net)["rows"]
+        assert r["what"] == "300 devices hold settings in intent that nothing has sent"
+        assert "; and 292 more. " in r["cause"] and "edge008" not in r["cause"]
+        assert r["action"]["href"].count("device=") == 100
+        assert "(the first 100)" in r["action"]["label"]

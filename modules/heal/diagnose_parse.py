@@ -469,7 +469,8 @@ def access_list(text: str, interface: str = "") -> dict:
                                      for m in rx.finditer(text[h.end():])]})
 
 
-#: `show ipv6 neighbors <a>` (IOS-XE; vIOS-L2 refuses the address form) and `<if>` (both).
+#: `show ipv6 neighbors <a>` (IOS-XE; vIOS-L2 refuses the address form), `<if>` and the whole
+#: table (both).
 _ND_HEAD = re.compile(r"^IPv6 Address\s+Age\s+Link-layer Addr\s+State\s+Interface",
                       re.MULTILINE)
 _ND_ROW = re.compile(r"^(?P<address>[0-9A-Fa-f:]+)\s+(?P<age>\S+)\s+(?P<mac>[0-9a-f]{4}\."

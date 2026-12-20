@@ -75,8 +75,9 @@ no approval.
 6. **The canary.** Read: the canary's program as committed, which must be the one approved.
    Sent: its program, through the deploy every device takes (held, sent, verified, rolled back
    on its own if it fails). Recorded: its receipt. While it runs, the card draws the deploy's
-   own stepper: a row per device in batch order, the running one on its step with each step's
-   time, a waiting one naming its batch, and the batch the run is on. Once it ends, the card
+   own stepper: a row per device in batch order, its five stages across (Planned, Checked,
+   Sending, Verifying, Done) with the time in each and **Every step** under them, a waiting
+   one naming its batch, and the batch the run is on. Once it ends, the card
    draws each device's step (canary or batch N), outcome and why, and each device's steps one
    level down, under "Each device's steps", while this server keeps them.
 7. **The batches.** After a pause, the card names the devices left and offers **Go on: the N
@@ -86,3 +87,17 @@ no approval.
    long, across a server restart too (its place is kept on disk). The first device that does not deploy and
    verify stops the run; the devices after it are not attempted, and the card says which. A
    finished run offers **Back to shared settings**.
+
+## After the run {#after}
+
+The card of a run that ended, stopped or paused offers what is left to do:
+
+- **Plan a deploy for the ones not reached…**, after a stop. The devices after the one that
+  failed hold the approved settings in their intent and were sent nothing. This opens the
+  ordinary deploy plan with those devices chosen. Fix what stopped the run first.
+- **Plan the undo…** makes a new plan with the same settings going back to the values they had,
+  for the shared settings or for each device whose own intent took the change. It commits and
+  sends nothing until you approve that plan, as any other. Mercury's deploy adds and changes
+  lines and never removes one, so where the change added a setting, the undo's plan names the
+  lines it leaves on each device.
+- **Open the record** opens History on the change's commit and its deploys.

@@ -52,6 +52,20 @@ def test_a_frequency_outside_an_ip_sla_section_is_not_a_default():
     assert hidden([], "frequency 60") == ""
 
 
+def test_a_dhcp_pools_one_day_lease_is_held_unprinted():
+    """C2572, measured: `lease 1` sent into a pool, the pool prints no lease. Another lease is
+    printed, so going back to one day is still sent."""
+    from modules.nsot.deploy import classify_diff
+
+    want = "ip dhcp pool LAN\n network 192.0.2.0 255.255.255.0\n lease 1\n"
+    d = classify_diff(want, "ip dhcp pool LAN\n network 192.0.2.0 255.255.255.0\n")
+    assert d["add"] == [] and d["replace"] == []
+    d = classify_diff(want, want.replace("lease 1", "lease 7"))
+    assert [(r["old"], r["new"]) for r in d["replace"]] == [(" lease 7", " lease 1")]
+    d = classify_diff(want.replace("lease 1", "lease 1 12"), want.replace(" lease 1\n", ""))
+    assert d["add"] == [" lease 1 12"]
+
+
 def test_every_comparison_asks_the_one_table():
     """By parsing: each comparison's own function names `platform_defaults`, so a fifth rule
     added to the table reaches all four."""

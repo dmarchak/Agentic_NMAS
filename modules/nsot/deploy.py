@@ -1051,8 +1051,25 @@ REPEATABLE_COMMANDS = (
 )
 
 #: Words naming WHERE an instance lives rather than which it is, with the number of
-#: arguments each takes: part of the identity, skipped when counting its words.
-_QUALIFIERS = {"vrf": 1, "ipv6": 0}
+#: arguments each takes (`ip` and `ipv6`: the family a name is looked up in): part of the
+#: identity, skipped when counting its words.
+_QUALIFIERS = {"vrf": 1, "ip": 0, "ipv6": 0}
+
+#: Options AFTER the instance that name another instance of a command, not a value of the same
+#: one: a syslog host at another transport port is a second host, both kept, each with its own
+#: `no` (measured by `nmas-removal-probe --observe reoption.logging-host`, C2215); a VRF after
+#: the address names where, as one before it does.
+_INSTANCE_OPTIONS = {("logging", "host"): ("vrf", "transport", "port")}
+
+#: The routes, whose instance is also the next hop AFTER an interface: `... Gi1 192.0.2.1` and
+#: `... Gi1 192.0.2.5` are two routes, both kept.
+_ROUTES = (("ip", "route"), ("ipv6", "route"))
+
+#: The commands whose held instance is REPLACED by the same instance with other options, and
+#: restored by sending the held line again (measured the same way, C2215): `ntp server X
+#: prefer` takes the place of `ntp server X`, and `no ntp server X prefer` then leaves neither.
+#: A command not here is undone as before, and the read-back names a held line it lost.
+REOPTION_REPLACES = (("ntp", "server"),) + _ROUTES
 
 
 def _in_section(parent: str, sections: tuple) -> bool:
@@ -1108,7 +1125,18 @@ def _repeatable_identity(chain, line):
     ident = rest[at:at + count]
     if at > len(rest) or len(ident) < count:
         return None
-    return tuple(lead) + tuple(rest[:at]) + tuple(ident)
+    options, after = _INSTANCE_OPTIONS.get(lead, ()), rest[at + count:]
+    named = [w for i, word in enumerate(after) if word in options for w in after[i:i + 2]]
+    if lead in _ROUTES and after and ("." in after[0] or ":" in after[0]):
+        named = after[:1]               # an address there is a next hop; a distance is a number
+    return tuple(lead) + tuple(rest[:at]) + tuple(ident) + tuple(named)
+
+
+def _reoptioned_instance(chain, line):
+    """The instance *line* configures when its command is one whose held line the same
+    instance with other options replaces (`REOPTION_REPLACES`); None for any other line."""
+    row = _repeatable_row(chain, line)
+    return _repeatable_identity(chain, line) if row and row[1] in REOPTION_REPLACES else None
 
 
 def _negates_exactly(chain, line, held: list):
@@ -1222,6 +1250,38 @@ def landed_leaves(pushed: list, landed) -> tuple:
     applied = [e for e in leaves if landed_key(e.chain, e.line) in seen]
     rejected = [e for e in leaves if e not in applied]
     return applied, rejected
+
+
+def landed_by_loss(pushed: list, landed, lost) -> list:
+    """*landed* with the pushed lines that reached the device and print nothing there, known by
+    the held line each took the place of being gone (C4595). A push refused part-way had
+    ` no shutdown` filed as never applied, since a port that is up prints no such line, and the
+    rollback left the port up. Only a `no X` whose held ``X ...`` is in *lost* (`landed_between`
+    read the other way), or a line at a default the device does not print
+    (`platform_defaults.hidden`) whose held value of the same setting is; nothing else is
+    claimed. None stays None: everything is treated as applied then."""
+    from modules.nsot import platform_defaults
+
+    if landed is None:
+        return None
+    gone = {}
+    for chain, line in lost or []:
+        gone.setdefault(landed_key(chain, line)[0], []).append(landed_key(chain, line)[1].split())
+    seen, out = _landed_set(landed), list(landed)
+    for leaf in program_leaves(pushed):
+        chain, line = landed_key(leaf.chain, leaf.line)
+        words = line.split()
+        if (chain, line) in seen or not words:
+            continue
+        if words[0] == "no":
+            setting = words[1:]
+        elif platform_defaults.hidden(leaf.chain, leaf.line):
+            setting = words[:1]
+        else:
+            continue
+        if any(held[:len(setting)] == setting for held in gone.get(chain, ())):
+            out.append((chain, line))
+    return out
 
 
 #: A terminal-line stanza header: ``line vty 0 4``, ``line con 0``.
@@ -1391,7 +1451,9 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
     held one left the added one on the device. A pushed line whose command is declared in
     `REPEATABLE_COMMANDS`, and whose instance no held line is, is undone by its own `no`
     form, which names that instance alone (`_negates_exactly`). Any other key match is
-    restored as before; when *unsure* is a list, each such pair whose command is not
+    restored as before. **The same instance with other options** is restored by its held line
+    even where their keys differ (C2215: `ntp server X prefer` over `ntp server X`), for the
+    commands measured to replace it (`REOPTION_REPLACES`); when *unsure* is a list, each such pair whose command is not
     declared is appended to it (``{"chain", "line", "held"}``), so a read-back that still
     finds the pushed line can say why it is there.
 
@@ -1405,8 +1467,11 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
     from modules.nsot import ifnames, removal as _removal
 
     precise_index, broad_index, negations, prefixes = {}, {}, {}, {}
-    precise_all = {}
+    precise_all, instances = {}, {}
     for line, chain in _section_chains(pre_config):
+        instance = _reoptioned_instance(tuple(chain), line)
+        if instance:
+            instances[(tuple(chain), instance)] = line
         precise, broad = _command_keys(Leaf(line, tuple(chain)))
         precise_index.setdefault((tuple(chain), precise), line)
         precise_all.setdefault((tuple(chain), precise), []).append(line)
@@ -1415,7 +1480,11 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
 
     def _previous(chain, line):
         """``(the held line setting the same thing, the held lines its key matched)``;
-        the second is empty for a negation pair, which names its setting exactly."""
+        the second is empty for a negation pair, which names its setting exactly, and for a
+        held line of the same instance, which the pushed one replaced."""
+        held = instances.get((tuple(chain), _reoptioned_instance(tuple(chain), line)))
+        if held is not None:
+            return held, []
         precise, broad = _command_keys(Leaf(line, tuple(chain)))
         hit = precise_index.get((tuple(chain), precise))
         if hit is not None:
@@ -1774,6 +1843,9 @@ def assert_rollback_provenance(rollback: list, pushed: list,
         if entry["leaf"]:
             precise, broad = _command_keys(Leaf(canonical, chain))
             keys = {canonical.strip(), f"key:{precise}"}
+            instance = _reoptioned_instance(chain, canonical)
+            if instance:
+                keys.add(f"instance:{' '.join(instance)}")
             if broad in FREE_FORM_COMMANDS:
                 keys.add(f"key:{broad}")
             # Across a negation (C193): a pushed `no X` is undone by the
@@ -1856,6 +1928,8 @@ def assert_rollback_provenance(rollback: list, pushed: list,
 
         if f"key:{precise}" in known or broad_ok:
             continue
+        if f"instance:{' '.join(_reoptioned_instance(chain, canonical) or ())}" in known:
+            continue              # the held line the pushed one took the place of
         words = stripped.split()
         if any(f"negated:{' '.join(words[:i])}" in known
                for i in range(1, len(words) + 1)):

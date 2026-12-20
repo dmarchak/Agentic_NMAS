@@ -810,6 +810,66 @@ def test_several_reads_in_one_run_fall_back_only_where_the_device_refused(lab, m
     assert show.answer == answers["show version"]
 
 
+# ── An IPv6 neighbour by its address, where a device takes no address (C2681) ────────────────
+
+DIAGNOSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "diagnose")
+
+
+def diagnose_capture(name: str) -> str:
+    with open(os.path.join(DIAGNOSE, name), encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
+@pytest.mark.parametrize("command,address", [
+    ("show ipv6 neighbors FE80::A8C1:ABFF:FE93:3623", "fe80::a8c1:abff:fe93:3623"),
+    ("show ipv6 neighbors 2001:db8::1", "2001:db8::1"),
+    ("show ipv6 neighbors", ""), ("show ipv6 neighbors GigabitEthernet0/2", ""),
+    ("show ip arp 192.0.2.1", ""), ("show ipv6 neighbors 192.0.2.1", ""),
+])
+def test_a_neighbour_asked_by_address_is_told_from_the_table(command, address):
+    assert R.nd_address(command) == address
+
+
+@pytest.mark.parametrize("asked,row,said", [
+    ("fe80::a8c1:abff:fe93:3623", "FE80::A8C1:ABFF:FE93:3623", ""),
+    ("fe80::1", "", "(no entry for fe80::1 among the 2 the table holds)"),
+])
+def test_a_switch_that_takes_no_address_is_read_by_its_table(lab, monkeypatch, asked, row, said):
+    """The switch's own refusal of the address form, then its table: the answer is that
+    neighbour's row alone, or that it has none, never the switch's other neighbours."""
+    other = "2001:DB8:3::99                              0 aac1.ab93.3699  REACH Gi0/3"
+    command = f"show ipv6 neighbors {asked}"
+    refusal = diagnose_capture("s1__show_ipv6_neighbors_FE80_A8C1_ABFF_FE93_3623.txt")
+    answers = {command: refusal, "show ipv6 neighbors": diagnose_capture(
+        "s1__show_ipv6_neighbors_GigabitEthernet0_2.txt").rstrip("\r\n") + "\n" + other + "\n"}
+    sent = []
+
+    def device(conn, c, **_kw):
+        sent.append(c)
+        return answers[c]
+    monkeypatch.setattr("modules.commands.run_device_command", device)
+    _state_on()
+    got = R.run("nd", {"device": "s1", "address": asked}, [command], scope())
+    assert sent == [command, "show ipv6 neighbors"]
+    assert got.answer.startswith(f"(Mercury: s1 answered `{command}` with % Invalid input"), \
+        got.answer
+    assert (row or said) in got.answer and "3699" not in got.answer
+    assert "Link-layer Addr" in got.answer and INVALID not in got.answer.split("\n", 1)[1]
+    # The controls: a device that takes the address is asked once, and one that refuses the
+    # table too answers with its refusal.
+    sent.clear()
+    xe = diagnose_capture("r2__show_ipv6_neighbors_FE80_A8C1_ABFF_FE7B_A0DB.txt")
+    answers["show ipv6 neighbors fe80::a8c1:abff:fe7b:a0db"] = xe
+    got = R.run("nd", {"device": "r3", "address": "fe80::a8c1:abff:fe7b:a0db"},
+                ["show ipv6 neighbors fe80::a8c1:abff:fe7b:a0db"], scope())
+    assert len(sent) == 1 and got.answer == xe
+    answers["show ipv6 neighbors"] = refusal
+    assert R.run("nd", {"device": "s1", "address": asked}, [command], scope()).answer == refusal
+
+
+INVALID = "% Invalid input"
+
+
 # ── A policy's configuration and counters: show_config's (C4435) ──────────────────────────────
 
 @pytest.mark.parametrize("words", [

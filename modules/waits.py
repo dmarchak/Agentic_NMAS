@@ -234,12 +234,22 @@ WAITS = {
         "the caller's diag_wait, wait_s and follow_s; each ends when its thread does",
         "caller", True),
     # ── Deploys and device operations ────────────────────────────────────────────────────
-    "modules/pipeline.py::_watch_bgp_hold": _w(
-        "BGP's hold time to pass after the push, then one read of the sessions: a session a "
-        "change broke without resetting TCP reads Established until it expires (C178)",
+    "modules/pipeline.py::_neighbours_after": _w(
+        "BGP's hold time, or OSPF's dead interval, to pass after the push, then one read of the "
+        "neighbours: a session a change broke without resetting TCP reads Established until the "
+        "one expires (C178), and an adjacency whose hellos no longer match reads FULL until the "
+        "other does (C1958)",
         "the hold time configured on the device for each peer (`convergence.bgp_hold_times`, "
         "neighbor then group then process), IOS's 180 s when none is set; skipped for a "
-        "program that cannot reach BGP (`verify_scope.bgp_reach`, R3)",
+        "program that cannot reach BGP (`verify_scope.bgp_reach`, R3); the longest dead interval "
+        "configured (`convergence.ospf_dead_time`), IOS's 40 s at least, and only for a program "
+        "that can stop hellos matching (`verify_scope.ospf_reach`)",
+        "device timer", False),
+    "modules/nsot/paired_deploy.py::verify_link": _w(
+        "the longer of both ends' OSPF dead intervals to pass after the last push, then one "
+        "read of the link's adjacency on both ends (C1958)",
+        "the dead interval configured (`convergence.ospf_dead_time`), less what has passed "
+        "since the push; only when an end's program can stop hellos matching",
         "device timer", False),
     "modules/nsot/convergence.py::wait_for": _w(
         "a protocol, an interface set or the route table to settle after a push, read every "

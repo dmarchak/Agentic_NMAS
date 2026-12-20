@@ -407,7 +407,10 @@ configuration departing from its committed intent, when nothing else here says s
 that took in a change made outside {{product}} leaves the drift check nothing to find), with
 **Put it back to intent, or keep it: add it to intent**; a device on an open self-healing
 incident is that incident's row instead, and it clears when the next measurement reads the
-device at its intent or its intent is changed to what it runs; the
+device at its intent or its intent is changed to what it runs; the devices of a network that
+hold settings in their committed intent which nothing has sent for an hour (a change across many
+devices that stopped, or an edit nobody deployed), as one row whose action opens their deploy
+plan, and which clears as each is deployed to or its intent is changed back; the
 log redaction found unhealthy; and, under **Mercury itself**
 (above), never in the list or its counts: the CI verdict on the running commit (a warning, since the release keeps running: when its runs disagree, such as one run that
 passed and a later one that failed, it lists each run with its attempt, names the failed job

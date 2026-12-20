@@ -600,6 +600,18 @@ def test_every_runbook_command_matches_the_ai_read_set_but_the_named_exceptions(
             assert got["verdict"] == "refused" and RUNBOOK_ONLY[kind] in got["reason"], got
             excepted.add(kind)
             continue
+        if (kind, dialect) == ("nd", "cisco_ios"):
+            # C2681: IOS takes no address there. The runbook knows the next hop's interface and
+            # reads that; the AI's read names the address alone, and the refused form is
+            # answered from the table (`test_ai_engineer_reads.py`).
+            assert command == "show ipv6 neighbors GigabitEthernet0/1"
+            assert got["verdict"] == "refused" and "is not one IPv6 address" in got["reason"], got
+            by_address = R.match("show ipv6 neighbors 2001:db8::1", devices[dialect], sc,
+                                 network=NETWORK)
+            assert by_address["verdict"] == "allowed", by_address
+            assert R.nd_address(by_address["command"]) == "2001:db8::1"
+            matched += 1
+            continue
         if kind in RUNBOOK_SPELLS_THE_DEFAULTS:
             # The runbook's unsourced ping spells out the device's defaults; the read set's is
             # the same ping without them: the runbook's command less those words is the read

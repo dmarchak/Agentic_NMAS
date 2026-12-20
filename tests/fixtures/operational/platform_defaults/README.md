@@ -50,3 +50,19 @@ its configuration carrying `cdp run`); the probe's result file
   Measured: an ABSENT `cdp run` on IOS-XE is the state `no cdp run` sets, CDP
   OFF. Had the default been on, the negation would have been printed
   (`overrides_default`). This is the measurement set1's r6 capture could not be.
+
+## observe_2026-12-20T0500Z (`scripts/nmas-removal-probe --observe`)
+
+Run by the agent on the NMAS host against r2 (C8000V, IOS-XE 17) and s1 (vIOS L2, IOS 15.2),
+each put back exactly as it was; the `observed` part of the probe's result, every address a
+documentation one. Each step is what was sent, and what the running configuration gained and
+lost. The two platforms answered alike:
+
+- **A held line sent again with another option** (C2215): an NTP server, an IPv4 route and an
+  IPv6 route REPLACE the held line; the changed line's own `no` then leaves neither; the held
+  line sent again puts it back. A syslog host at another transport port is a SECOND host, kept
+  beside the first, and its own `no` takes it alone.
+- **A DHCP pool** (C2572): the network first, its mask dotted, then the other lines in the order
+  they were sent; a lease of one day, the default, is not printed.
+- **A new `router bgp`** (C1230, s1 only: IOS-XE's print is in the fleet's captures): the header
+  alone; no `bgp log-neighbor-changes`, which IOS-XE writes by itself.

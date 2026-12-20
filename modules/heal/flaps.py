@@ -92,12 +92,18 @@ def uninstall() -> None:
     _installed["on"] = False
 
 
+#: This step's name on the lines it holds (`held.hold_lines`, C3333).
+LINES_STEP = "flap"
+
+
 def _after_store(reader, moved: bool = True) -> None:
-    """A detection store whose lines moved: its step. Never raises."""
+    """A detection store whose lines moved, or whose lines an earlier step could not record
+    (C3333): its step. Never raises."""
     from modules import reader_job
 
     base = (getattr(reader, "name", "") or "").split("@", 1)[0]
-    if base != READER or not moved:
+    from modules.heal import held
+    if base != READER or not (moved or held.holds_lines(LINES_STEP, reader.name)):
         return
     try:
         got = reader_job.read_cached(reader.name)
@@ -155,17 +161,24 @@ def cursor_for(store: str, doc: dict = None):
 
 def from_syslog(store: str, value: dict, now: float = None) -> dict:
     """The step: each UPDOWN line newer than *store*'s cursor, recorded on its network's
-    interface. ``{"recorded", "off", "unplaced"}``."""
+    interface. ``{"recorded", "off", "unplaced"}``. Lines it cannot record (the record
+    unreadable, or its write refused) are held for its next run (C3333): its cursor moves only
+    with the record, so a held line is recorded once."""
+    from modules.heal import held
     from modules.heal import triggers as T
 
     now = time.time() if now is None else float(now)
-    lines = sorted((value or {}).get("lines") or [], key=lambda l: float(l.get("ts") or 0))
+    given = list((value or {}).get("lines") or [])
+    again = held.take_lines(LINES_STEP, store, now)
+    lines = sorted(again + [l for l in given if l not in again],
+                   key=lambda l: float(l.get("ts") or 0))
     counts = {"recorded": 0, "off": 0, "unplaced": []}
     seen = None
     try:
         seen = cursor_for(store)
     except (OSError, ValueError) as exc:
         log.error("heal: the flap record cannot be read (%s); the step waits", exc)
+        held.hold_lines(LINES_STEP, store, lines)
         return counts
     new = [l for l in lines if seen is None or float(l.get("ts") or 0) > float(seen)]
     if not new:
@@ -215,7 +228,11 @@ def from_syslog(store: str, value: dict, now: float = None) -> dict:
             if not devices:
                 del nets[nid]
 
-    _move(write)
+    try:
+        _move(write)
+    except Exception:
+        held.hold_lines(LINES_STEP, store, new)
+        raise
     return counts
 
 

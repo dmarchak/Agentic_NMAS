@@ -48,7 +48,7 @@ the page draws.
 The Fixing stage's time is the whole of the fix: from its first check to the end of its apply,
 including every wait inside the deploy's verify. When the verify waited out a BGP hold time,
 the stage says so: "Applied 3 lines to edge1 (11 s), then waited out edge1's BGP hold
-(3 min)". A
+(3 min)"; a fix to what OSPF's hellos carry waits out OSPF's dead interval, said as "edge1's OSPF timer". A
 program's lines are counted as you read them: a sub-mode's exit (`exit`,
 `exit-address-family`) and `!` are not lines.
 

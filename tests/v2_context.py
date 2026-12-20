@@ -1024,9 +1024,15 @@ def _fleet_run(client, _lab, _mp):
             {"device": d, "outcome": "failed" if d == "r4" else DEPLOYED,
              "verify": {"ok": d != "r4", "summary": "a sent line was not read back"}}
             for d in conf]})
+        # The settings an ended run offers back (Plan the undo…), and a change of ticked devices,
+        # whose undo names the ones that took it.
         plan = {"layer": {"label": "tag blind-lab"},
+                "steps": [{"path": ["ntp_servers"], "before": ["192.0.2.9"],
+                           "after": ["192.0.2.123"]}],
                 "devices": [{"device": d, "command_hash": f"h-{d}"} for d in ("r3", "r4", "r9")]}
-        for after in ("pause", "go"):
+        ticked = {"target": {"devices": ["r3", "r4", "r9"], "label": "3 devices"},
+                  "texts": {"r3": "x"}, "steps": plan["steps"], "devices": plan["devices"]}
+        for after, plan in (("pause", plan), ("go", plan), ("go", ticked)):
             job = fleet_change.run_start("Lab", plan, "5a1e2f0" + "0" * 33,
                                          [["r3"], ["r4"], ["r9"]], after_canary=after,
                                          actor="op@example.com", actor_kind="person")
