@@ -1071,7 +1071,7 @@ def _judge_holds(network: str, collected: dict, seen: dict, candidates: list,
             named = f"response {h['id']} ({h['action']}, operation {h['key']})"
             notes.setdefault(key, []).append(
                 f"{named} would hold {_source_words(d)} off and is not in force: {h['words']}; "
-                "Needs attention names it and SDN › Flows offers its Re-apply… (C2018); "
+                "Needs attention names it and SDN › Flows offers its Re-apply…; "
                 "answered as new" if h["state"] == "lost" else
                 f"{named} held {_source_words(d)} off until {_iso(h['until'])}, its hard "
                 "timeout; answered as new" if h["state"] == "expired" else

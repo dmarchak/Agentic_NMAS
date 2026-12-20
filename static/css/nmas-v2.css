@@ -3005,7 +3005,7 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .topo-of-form { align-items: flex-end; }
 .topo-of-q { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
 .topo-of-field { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
-.topo-of-field input, .topo-of-field select { font: inherit; font-size: 13px; padding: 6px 8px;
+.topo-of-field input, .topo-of-field select, .topo-of-find input, .topo-of-find select { font: inherit; font-size: 13px; padding: 6px 8px;
   border: 1px solid var(--field-line); border-radius: var(--r); background: var(--surface); color: var(--ink);
   width: 190px; max-width: 100%; }
 .topo-of-field select { width: auto; }
@@ -3041,6 +3041,9 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .topo-of-branch { padding: 6px 0 6px 14px; border-left: 2px solid var(--line-2); margin: 6px 0; }
 .topo-of-branch p { margin: 4px 0 0; }
 .topo-of-kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; font-size: 13px; margin: 6px 0 0; }
+.topo-of-find { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.topo-of-find input { flex: 0 1 260px; }
+.topo-of-offers { margin: 8px 0; }
 .topo-of-kv dt { color: var(--ink-2); } .topo-of-kv dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .topo-of-layer .topo-wide-only { display: none; }
@@ -3049,6 +3052,18 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
   .topo-of-field input, .topo-of-field select.topo-of-host { width: 100%; }
   .topo-of-field { flex: 1 1 140px; }
   .topo-of-kv { grid-template-columns: 1fr; }
+  /* The hops as stacked rows (board D, artboard G): each cell its own line, led by its name. */
+  .topo-of-lead, .topo-of-table > thead { display: none; }
+  .topo-of-table, .topo-of-table > tbody, .topo-of-table > tbody > tr,
+  .topo-of-table > tbody > tr > td { display: block; width: auto; }
+  .topo-of-table > tbody > tr { position: relative; padding: 8px 0 8px 26px;
+    border-bottom: 1px solid var(--line); }
+  .topo-of-table > tbody > tr > td { border: 0; padding: 2px 0; overflow-wrap: anywhere; }
+  .topo-of-table > tbody > tr > td:first-child { position: absolute; left: 4px; top: 8px;
+    color: var(--ink-3); }
+  .topo-of-table > tbody > tr > td[data-l]::before { content: attr(data-l) " "; color: var(--ink-3);
+    font-size: 12px; }
+  .topo-of-table > tbody > tr > td:empty { display: none; }
 }
 .topo-trace-table td { vertical-align: top; }
 .topo-trace-drop { color: var(--danger); }

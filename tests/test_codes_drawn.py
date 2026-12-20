@@ -132,3 +132,55 @@ def test_no_v2_template_writes_a_register_row_in_its_own_words():
     assert found == [], (
         f"{len(found)} template passage(s) write a register or plan code in their own words; "
         "say what it stands for, or leave it to a comment:\n" + "\n".join(found))
+
+
+#: The keys whose text a person reads: a refusal, a reason, a result's words.
+_SAID_KEYS = {"error", "reason", "words", "why", "detail", "note"}
+
+
+def _said(tree):
+    """Each expression a person can be shown: what is raised, and what is given as a refusal,
+    a reason or words (a dict's value or a call's argument under `_SAID_KEYS`)."""
+    import ast
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Raise) and n.exc is not None:
+            yield n.exc
+        elif isinstance(n, ast.Dict):
+            yield from (v for k, v in zip(n.keys, n.values)
+                        if isinstance(k, ast.Constant) and k.value in _SAID_KEYS)
+        elif isinstance(n, ast.keyword) and n.arg in _SAID_KEYS:
+            yield n.value
+
+
+def _said_codes(name: str, tree) -> tuple:
+    """``(how many strings, the ones holding a `CODE`)`` among what *tree* says to a person."""
+    import ast
+    strings = {id(c): c for e in _said(tree) for c in ast.walk(e)
+               if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return len(strings), [f"{name}:{c.lineno}: {m.group(0)}" for c in strings.values()
+                          for m in CODE.finditer(c.value)]
+
+
+def test_no_refusal_reason_or_result_names_a_register_row():
+    """C4234's last part, 2026-12-20: 28 refusals and reasons in 24 modules ended in "(C1245)",
+    "(C175)" or "(PHASE8_PLAN 13.5)", in states the v2 walk's fixtures never reach. A
+    protected-set refusal's own citation ("(B, C2379)", `protected.CITATION`) is a name in a
+    variable, read back by History's failure log, so this scan does not see it."""
+    import ast
+    from pathlib import Path
+
+    from tests import source_index
+
+    planted = ast.parse('def f():\n    raise ValueError("IPv4 only (C1245)")\n'
+                        'def g():\n    return {"ok": False, "error": f"{x} is busy (C98)"}\n'
+                        'def h():\n    """C1245\'s fix."""\n    say(reason="held, PHASE8_PLAN 3")\n')
+    assert _said_codes("p", planted)[1] == ["p:2: (C1245)", "p:4: (C98)", "p:7: PHASE8_PLAN"]
+    total, found = 0, []
+    for path in source_index.tracked("modules", "routes", suffix=".py"):
+        n, hits = _said_codes(Path(path).name, source_index.tree(path))
+        total, found = total + n, found + hits
+    # 17,693 strings on 2026-12-20: a scan that stopped reading them would fall below this.
+    assert total >= 12000, total
+    assert found == [], (
+        f"{len(found)} refusal(s) or reason(s) name a register or plan code; say what it stands "
+        "for in words, or leave it to a comment:\n" + "\n".join(found))

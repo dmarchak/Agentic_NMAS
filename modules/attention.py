@@ -392,8 +392,7 @@ ROW_KINDS = {
                                       "stopped it, so its detections are not watched",
                                       "start the loop on SDN › Responses, or leave it stopped"),
     ("sdn_loop", "auto_tripped"): ("AUTO on a network reached one of its own limits, or an action "
-                                   "of its own did not end verified, and turned itself off "
-                                   "(C2011)",
+                                   "of its own did not end verified, and turned itself off",
                                    "read what AUTO did on SDN › Responses, then turn AUTO on "
                                    "again, or leave it off"),
     # C2018: a switch's restart drops a response's flows and meter before their hard timeout.
@@ -2186,9 +2185,9 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
                 action=_persist_action(lst, host, (
                     f"Decide for {host}: read the receipt on its History tab, then Persist… on "
                     "its device page saves what it runs to startup and reads it back. To roll "
-                    "it back instead: no control rolls back a change whose verify did not fail "
-                    f"yet; until it is saved, startup holds {host} as it was before the change, "
-                    "and a reload returns it there")),
+                    "it back instead, Revert intent… there takes the change out of its intent, "
+                    "then Restore intent… makes the device match. Until one is done, startup "
+                    f"holds {host} as it was before the change, and a reload returns it there")),
                 devices=[host], since=_ts(r.get("at")),
                 operands={"list": lst, "action": r.get("action"),
                           "outcome": r.get("outcome", ""),

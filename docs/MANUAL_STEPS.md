@@ -15,6 +15,13 @@ today's host steps; the rest of the scope is surveyed into it at the usability r
 of which this register is a criterion.** That a walk, host-step script or manual page names no
 step missing from here is not mechanised yet (C1461).
 
+**The controls themselves are declared in code since 2026-12-20 (C3585):**
+`modules/action_registry.py` says of every gated action, and of every command Mercury's own words
+name, whether Mercury also does it by itself, which of the operator's four reasons keeps it a
+person's, or which register row removes it. tests/test_action_registry.py fails on one left out.
+This document keeps what that table cannot hold: the steps taken outside Mercury, in a walk, on a
+host or in NetBox.
+
 **Kinds.** DECISION: stays a person's. LABOUR: Mercury should do it; *justified* says why it
 cannot yet, *finding* removes it. LAB: lab tooling outside the product (containerlab, the lab
 host), kept out of the product by the lab-specifics rule; listed so the walk's count is whole.

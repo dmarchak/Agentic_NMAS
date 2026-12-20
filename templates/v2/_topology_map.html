@@ -23,7 +23,7 @@
 {%- import "v2/_topology_flowtrace.html" as ft with context -%}
 {%- macro path_form(t, tr, sfx='', cls='topo-popform') -%}
     <form method="post" action="{{ url_for('topology_v2.path_run') }}" hx-post="{{ url_for('topology_v2.path_run') }}" hx-target="#topo" hx-swap="outerHTML" class="{{ cls }}">
-      {{- hidden_state(t, ('a', 'b', 'sel', 'trace', 'layer', 'src', 'dst', 'proto', 'dport')) }}
+      {{- hidden_state(t, ('a', 'b', 'sel', 'trace', 'layer', 'src', 'dst', 'proto', 'dport', 'via', 'ending')) }}
       {{- ft.layer_switch(t) }}
       <label for="topo-a{{ sfx }}">From</label>
       <select id="topo-a{{ sfx }}" name="a"><option value="">a device…</option>{% for d in t.path_from %}<option{% if d == t.s.a %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
@@ -160,6 +160,7 @@
   <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok" x1="1" y1="5" x2="25" y2="5"></line></svg>one LLDP reports</span>
   <span><svg width="26" height="10" aria-hidden="true"><line class="topo-line topo-ok topo-ov topo-ov-host" x1="1" y1="5" x2="25" y2="5"></line></svg>a host the controller learned</span>
   {%- if not t.sdn.hosts_drawn %}<span class="topo-faint">{{ t.sdn.hosts }} hosts learned, more than the map draws: each is in the endpoint layer</span>{% endif %}
+  {%- if flow_shown and t.flow.others %}<span id="topo-leg-copies"><svg width="26" height="10" aria-hidden="true"><line class="topo-pathglow topo-path-on" x1="1" y1="5" x2="25" y2="5"></line></svg>the traced path; {{ t.flow.others }} other cop{{ 'y' if t.flow.others == 1 else 'ies' }} of the packet {{ 'is' if t.flow.others == 1 else 'are' }} in the answer, not drawn here</span>{% endif %}
   {%- endif %}
 </div>
 <p class="topo-how small"><span class="topo-wide-inline">Drag a device to move it: saved for everyone on {{ t.list }}, recorded on History. </span>Drag empty space to pan; the wheel or a pinch zooms at the pointer. <span class="topo-narrow-inline">Devices are moved on a wider screen.</span>

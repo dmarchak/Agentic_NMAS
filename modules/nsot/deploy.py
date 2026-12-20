@@ -1229,7 +1229,7 @@ def _landed_set(landed):
     for item in landed:
         if isinstance(item, str):
             raise TypeError("landed is (chain, line) pairs from landed_between(), never bare "
-                            f"text: {item!r} cannot say which section it is in (C501)")
+                            f"text: {item!r} cannot say which section it is in")
         chain, line = item
         out.add(landed_key(chain, line))
     return out

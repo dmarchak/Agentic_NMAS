@@ -216,7 +216,7 @@ def test_a_lost_rate_limit_is_answered_as_new_naming_c2018_s_path(world):
                            "force: 3 of its 3 flow(s) (")
     assert said.endswith("are not on the switch as this collection read it, with 7 min 0 s of "
                          "its hard timeout left; Needs attention names it and SDN › Flows "
-                         "offers its Re-apply… (C2018); answered as new")
+                         "offers its Re-apply…; answered as new")
 
 
 # ── IPv6, lost and the meter, on a switch the real code wrote ─────────────────────────────────

@@ -347,8 +347,8 @@ def address_among(dev: dict, rows: list) -> dict:
                **{"from": f"NetBox IPAM, {how} ({row.get('address')}, id {row.get('id')})"})
     if iface.version == 6:
         out["why"] = (f"NetBox's address for {dev.get('name')} is IPv6 ({row.get('address')}), "
-                      "and the console's static path types an IPv4 address and mask only "
-                      "(C1245): plan an IPv4 management address, or onboard it another way")
+                      "and the console's static path types an IPv4 address and mask "
+                      "only: plan an IPv4 management address, or onboard it another way")
     return out
 
 

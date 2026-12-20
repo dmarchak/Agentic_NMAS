@@ -1560,6 +1560,32 @@ def _intent_normalise(client, lab, _mp):
         assert save_host_vars("Lab", ["r3"], actor="t", source="extraction")["ok"]
 
 
+def _revert_intent(client, _lab, _mp):
+    """Revert intent's card (C2739: its menu row opens it with no rollback behind it) on r3,
+    whose intent the providers before this one committed: the newest change that can be undone
+    previewed, a confirm bound to another preview refused, and the real confirm, one commit."""
+    import html as _html
+    import json
+    import re
+
+    page = client.get("/v2/device/r3/revert?list=Lab").get_data(as_text=True)
+    shas = re.findall(r'<option value="([0-9a-f]+)"', page)
+    assert shas, "r3 has no intent commit to revert"
+    for sha in shas:
+        card = client.get(f"/v2/device/r3/revert?list=Lab&sha={sha}").get_data(as_text=True)
+        vals = re.search(r"hx-vals='([^']*\"hash\"[^']*)'", card)
+        if vals:
+            break
+    else:
+        raise AssertionError(f"none of r3's {len(shas)} intent commits can be reverted")
+    confirm = json.loads(_html.unescape(vals.group(1)))
+    for posted, words in ((dict(confirm, hash="0" * 64), "nothing was changed"),
+                          (confirm, "is undone")):
+        r = client.post("/v2/device/r3/revert/confirm", data=posted)
+        assert r.status_code == 200 and words in r.get_data(as_text=True), (
+            r.status_code, r.get_data(as_text=True)[:600])
+
+
 def _attention_scheduled_ack(client, _lab, _mp):
     """Needs attention with a scheduled job's failed run acknowledged until the workflow's
     next scheduled run (the operator, 2026-11-11): the mutation workflow's captured runs
@@ -7127,4 +7153,4 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    # syslog heartbeat, so a draft on it is refused before the patch.
                    _intent_words,
                    # After _intent_words, on the r3 it leaves (its syslog heartbeat committed).
-                   _intent_normalise, _metric_names]
+                   _intent_normalise, _revert_intent, _metric_names]

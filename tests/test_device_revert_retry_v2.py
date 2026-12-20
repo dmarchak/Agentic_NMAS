@@ -67,12 +67,17 @@ def _menu(lab):
 
 class TestTheMenu:
     def test_no_block_offers_neither_and_says_why_on_each(self, page):
+        """Revert undoes any recent intent commit, so it needs no block (C2739): it is how a
+        change whose save is held is rolled back."""
         menu = _menu(page)
-        assert "/v2/device/r2/revert" not in menu and "/v2/device/r2/retry" not in menu
-        for label in ("Revert intent…", "Retry rolled-back change…"):
-            row = menu[menu.index(label) - 300:menu.index(label) + 200]
-            assert 'aria-disabled="true"' in row
-            assert "no rollback block stands on r2: nothing to revert or retry" in row
+        assert "/v2/device/r2/retry" not in menu
+        row = menu[menu.index("Retry rolled-back change…") - 300:][:500]
+        assert 'aria-disabled="true"' in row
+        assert "no rollback block stands on r2: nothing to retry" in row
+        assert 'hx-get="/v2/device/r2/revert?back=overview&amp;list=Lab"' in menu
+        _r, card = _get(page, "/v2/device/r2/revert?back=overview&list=Lab")
+        assert "Revert a change to r2" in card and _vals(card)["sha"] == page["b"][:12], \
+            "with no block the newest intent commit is chosen"
 
     def test_a_standing_block_offers_both_here_and_without_script(self, blocked):
         menu = _menu(blocked)
@@ -106,9 +111,12 @@ class TestRevert:
         head = _git(blocked["repo"], "rev-parse", "HEAD")
         r, card = _get(blocked, "/v2/device/r2/revert")
         assert r.status_code == 200 and "Revert a change to r2" in card
-        chosen = re.search(r'<option value="(\w+)" selected>([^<]*)</option>', card)
+        chosen = re.search(r'<option value="(\w+)" selected title="([^"]*UTC)">([^<]*)</option>',
+                           card)
         assert chosen.group(1) == blocked["a"][:12]
-        assert "(the change a rollback undid)" in chosen.group(2)
+        assert "(the change a rollback undid)" in chosen.group(3)
+        # The commit's time in the viewer's zone, its UTC on the hover, never git's ISO text.
+        assert not re.search(r"\d{4}-\d\d-\d\dT", chosen.group(3)), chosen.group(3)
         assert "CHANGED-BY-A" in card
         assert "Nothing is sent to the device" in card
         vals = _vals(card)
@@ -148,6 +156,32 @@ class TestRevert:
         now = hostvars.read_committed(page["repo"], HOST)
         assert now["interfaces"][1]["description"] != "CHANGED-BY-A"
         assert "192.0.2.123" in now["ntp_servers"], "B, the later commit, is kept"
+
+    def test_a_revert_with_no_rollback_behind_it_offers_restore_intent(self, page):
+        """C2739: nothing undid the change on the device, so it may still run it; the result
+        offers the operation that makes it match, and the card it opens."""
+        _r, card = _get(page, "/v2/device/r2/revert")
+        head = _git(page["repo"], "rev-parse", "HEAD")
+        out = page["client"].post("/v2/device/r2/revert/confirm",
+                                  data=_vals(card)).get_data(as_text=True)
+        assert _git(page["repo"], "rev-parse", "HEAD~1") == head, "one intent commit"
+        assert f"Reverts: {page['b']}" in _git(page["repo"], "log", "-1", "--format=%B")
+        assert "op-ok" in out and "There was no rollback block" in out
+        offered = re.search(r'<button[^>]*data-next-acts="restore_intent"[^>]*>', out)
+        assert offered and "if it still runs the change" in out
+        url = html_mod.unescape(re.search(r'hx-get="([^"]*)"', offered.group(0)).group(1))
+        r, restore = _get(page, url)
+        assert r.status_code == 200 and "/v2/device/r2/restore-intent/start" in restore
+
+    def test_a_refused_revert_offers_no_restore(self, page):
+        from tests.test_intent_ops import _add_ntp, _edit
+        _r, card = _get(page, "/v2/device/r2/revert")
+        _edit(page["repo"], _add_ntp, "host_vars: r2 moved after the preview")
+        head = _git(page["repo"], "rev-parse", "HEAD")
+        out = page["client"].post("/v2/device/r2/revert/confirm",
+                                  data=_vals(card)).get_data(as_text=True)
+        assert _git(page["repo"], "rev-parse", "HEAD") == head, "nothing committed"
+        assert "op-ok" not in out and "data-next-acts" not in out
 
     def test_intent_that_moved_since_the_preview_commits_nothing(self, blocked):
         from tests.test_intent_ops import _add_ntp, _edit

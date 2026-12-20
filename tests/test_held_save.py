@@ -134,8 +134,10 @@ class TestTheReceiptAndItsWords:
         w = saved_startup_words({"state": "held", "detail": "bgp"})
         assert w["state"] == "held"
         assert w["words"].startswith("Held, NOT saved to startup: verify did not pass (bgp); "
-                                     "Persist… on its device page saves it, or roll back"), w
-        assert "no control rolls back" in w["words"]
+                                     "Persist… on its device page saves it."), w
+        # C2739: the way back, by the two controls that do it, in their order.
+        back = w["words"]
+        assert 0 < back.index("Revert intent…") < back.index("Restore intent…"), back
 
     def test_a_held_save_is_never_green_and_is_said_among_what_did_not_happen(
             self, monkeypatch, store):
@@ -167,7 +169,9 @@ class TestNeedsAttention:
         assert "HELD" in r["what"] and "verify did not pass" in r["what"]
         assert f"Held, NOT saved to startup: verify did not pass ({MISSED_WORDS})" in r["cause"]
         assert r["action"].get("open") == "persist" and r["action"]["device"] == "s4"
-        assert "no control rolls back" in r["action"]["label"]
+        label = r["action"]["label"]
+        assert 0 < label.index("Persist…") < label.index("Revert intent…") \
+            < label.index("Restore intent…"), label
         assert "Persist" in r["clears"]["when"]
         assert ">Persist s4…</a>" in _drawn(r)
 

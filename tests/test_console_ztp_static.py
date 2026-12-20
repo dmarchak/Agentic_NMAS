@@ -133,7 +133,7 @@ class TestThePlan:
 
     def test_an_ipv6_address_is_refused_by_name(self, lab):
         plan = _plan(mgmt_ip="2001:db8:4::14", console_check=None)
-        assert any("is IPv6" in r and "C1245" in r for r in plan.blocking_reasons), \
+        assert any("is IPv6" in r and "IPv4" in r and " only" in r for r in plan.blocking_reasons), \
             plan.blocking_reasons
 
     def test_it_never_reserves(self, lab):
@@ -202,7 +202,7 @@ class TestConsolePlan:
     def test_ipv6_is_refused_by_name(self):
         got = ztp_relayed.console_plan("2001:db8:4::14", GATEWAY, facts=FACTS, addrs=ADDRS)
         assert "the address 2001:db8:4::14 is IPv6" in got["reasons"][0]
-        assert "(C1245)" in got["reasons"][0]
+        assert "addresses only" in got["reasons"][0]
 
 
 # ── The pending intent and its re-render ──────────────────────────────────────────────────
@@ -421,7 +421,7 @@ class TestThePreview:
         p = world.kick_preview()
         assert p["refused_by"]["params"] == ("parameter gateway '2001:db8:4::13' is IPv6: "
                                              "out-of-band ZTP reserves and serves IPv4 (DHCPv4) "
-                                             "addresses only (C1245)")
+                                             "addresses only")
 
     def test_an_ipv6_server_is_refused_by_name(self, world, monkeypatch):
         world.survey(greeting=PNP, answers=blank_answers())
@@ -452,7 +452,7 @@ def test_a_mask_must_be_contiguous(value, ok):
 
 
 def test_an_ipv6_mask_is_refused_by_name():
-    with pytest.raises(ValueError, match=r"is IPv6: .*\(C1245\)"):
+    with pytest.raises(ValueError, match=r"is IPv6: .* only"):
         V.check_param("mask", "ipv4_mask", "ffff:ffff::")
 
 
@@ -804,7 +804,7 @@ class TestTheGate:
         got = _gate(peer="2001:db8:4::14", entries=(dict(ENTRY, mgmt_ip="2001:db8:4::14"),))
         assert got["serve"] is False and got["device"] == ""
         assert got["reason"] == ("2001:db8:4::14 is an IPv6 address: out-of-band ZTP serves "
-                                 "IPv4 (DHCPv4) addresses only (C1245)")
+                                 "IPv4 (DHCPv4) addresses only")
 
     def test_an_unreadable_hold_is_refused(self):
         from modules.nsot import device_ops

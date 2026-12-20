@@ -207,7 +207,7 @@ def console_gate(peer: str, filename: str, *, pending=_pending_ztp_devices,
     out = {"serve": False, "device": "", "list": "", "repo": "", "reason": ""}
     if ":" in str(peer):
         out["reason"] = (f"{peer} is an IPv6 address: out-of-band ZTP serves IPv4 (DHCPv4) "
-                         "addresses only (C1245)")
+                         "addresses only")
         return out
     try:
         devices = [(ln, repo, e) for ln, repo, e in pending()
@@ -285,7 +285,7 @@ def restore_gate(peer: str, filename: str, *, records=_restore_records, holder=_
     key = m.group(1)
     if ":" in str(peer):
         out["reason"] = (f"{peer} is an IPv6 address: Restore intent's file is fetched over "
-                         "IPv4 only (C1245)")
+                         "IPv4 only")
         return out
     try:
         found = records()

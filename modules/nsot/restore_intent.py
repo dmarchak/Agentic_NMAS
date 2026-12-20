@@ -261,7 +261,7 @@ def _transfer_gate(host: str, mgmt_ip: str, address: str, address_why: str,
     if family == 6:
         return _gate("transfer", name, "fail", (
             f"{host} is managed over IPv6 ({mgmt_ip}), and the device fetches the file by "
-            "TFTP from Mercury over IPv4 only (C1245): Restore intent cannot serve a device "
+            "TFTP from Mercury over IPv4 only: Restore intent cannot serve a device "
             "managed over IPv6 yet"))
     if not address:
         return _gate("transfer", name, "fail", address_why or (

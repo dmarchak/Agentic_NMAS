@@ -887,7 +887,7 @@ def _stage_template_render(ctx: PipelineContext) -> None:
     if ctx.confirmed_commands is None:
         raise PipelineStageError(
             "no confirmed command list: the pipeline sends only a list the operator "
-            "confirmed, and renders none of its own (C765)")
+            "confirmed, and renders none of its own")
     if not ctx.confirmed_commands:
         raise PipelineStageError(
             "a confirmed command list was declared but is empty — refusing "

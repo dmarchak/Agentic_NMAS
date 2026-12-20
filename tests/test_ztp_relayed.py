@@ -224,10 +224,10 @@ class TestThePostureEndToEnd:
         kea = self.Kea(_dhcp4(_relayed_subnet()))
         p = ztp.plan_check(MAC, "2001:db8:4::2", kea=kea, addrs=ADDRS,
                            get=lambda k, d="": "/f", relayed=_seams())
-        assert not p["ok"] and "IPv6" in _said(p) and "C1245" in _said(p)
+        assert not p["ok"] and "IPv6" in _said(p) and "addresses only" in _said(p)
 
     def test_an_ipv6_relayed_prefix_is_refused_by_name(self):
-        with pytest.raises(ztp.Refused, match="IPv6.*C1245"):
+        with pytest.raises(ztp.Refused, match="IPv6.*addresses only"):
             ztp_relayed.relay_for("2001:db8:4::/64", _facts(prefix="2001:db8:4::/64"))
 
 
@@ -529,7 +529,7 @@ class TestTheSubnetIsDeclaredAtAdd:
         p = S.plan("Lab", {"op": "add", "family": "IPv6", "prefix": "2001:db8:4::/64",
                            "pool": "2001:db8:4::10 - 2001:db8:4::20", "ztp": "1"},
                    kea=Kea6(), file_text="[]\n", intent=intent)
-        assert not p["ok"] and "IPv6" in p["refused"] and "C1245" in p["refused"], p
+        assert not p["ok"] and "IPv6" in p["refused"] and "addresses only" in p["refused"], p
         # Control: the same IPv6 Add, not for ZTP, is board C's.
         ok = S.plan("Lab", {"op": "add", "family": "IPv6", "prefix": "2001:db8:4::/64",
                             "pool": "2001:db8:4::10 - 2001:db8:4::20"},
@@ -853,7 +853,7 @@ class TestTheLinkIsDerivedFromIntent:
 
     def test_an_ipv6_address_is_refused_by_name(self):
         """IPv6's twin: ZTP is IPv4 only (C1245), so no link is derived for an IPv6 address."""
-        with pytest.raises(ztp.Refused, match="IPv6.*C1245"):
+        with pytest.raises(ztp.Refused, match="IPv6.*addresses only"):
             ztp_relayed.link_for_address("2001:db8:4::6", _link_facts())
 
 

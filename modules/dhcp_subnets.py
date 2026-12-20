@@ -584,7 +584,7 @@ def _declare_for_ztp(p, s, after, family, prefix, entries, list_name="", errors=
         raise Refused(str(exc)) from None
     if family != "IPv4":
         raise Refused(f"{prefix} is an {family} subnet: ZTP reserves and serves IPv4 (DHCPv4) "
-                      "addresses only (C1245)")
+                      "addresses only")
     if s.get("gateway") or s.get("dns"):
         raise Refused("a relayed ZTP subnet carries no gateway or DNS option (D4): a "
                       "configless device given a route and a resolver phones Cisco; option 3 "

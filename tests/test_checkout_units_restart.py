@@ -188,7 +188,7 @@ class TestTheUpdater:
     def test_the_app_draws_updated_partly_as_a_warning_with_its_words(self):
         from modules import update_op
         assert "updated_partly" in update_op.FINISHED
-        assert "C1404" in update_op.OUTCOME_WORDS["updated_partly"]
+        assert "still runs the code it started with" in update_op.OUTCOME_WORDS["updated_partly"]
         text = open(os.path.join(ROOT, "templates", "v2", "_update.html"), encoding="utf-8").read()
         assert "'updated_partly': 'warn'" in text
 

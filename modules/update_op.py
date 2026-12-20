@@ -138,7 +138,7 @@ CI_PERSON = {
 OUTCOME_WORDS = {
     "updated": "updated",
     "updated_partly": ("updated, but not every unit that runs the checkout restarted: the one "
-                       "named still runs the code it started with (C1404)"),
+                       "named still runs the code it started with"),
     "refused": "refused: nothing was changed",
     "rolled_back": "rolled back: the new version did not come up, the previous one runs again",
     "rollback_failed": "ROLLBACK FAILED: neither the new version nor the previous one came up",

@@ -96,14 +96,28 @@ and its chip, then the switches in order, each its DPID with the port it came in
 it left by, both named: the lab's question in one line. Below, the hops table: each switch (its
 link opens its flows on SDN › Flows), the flow that decided it (table, priority, cookie, match
 and instructions) and its owner, and where the packet went next; open a hop's flow to see every
-flow its pipeline ran, in order. **The packet traced** shows the exact fields walked. A trace
-with several branches leads with a summary by ending; the delivered branch is drawn, the others
-grouped by ending and closed; a branch longer than six switches folds its middle.
+flow its pipeline ran, in order. **Open next**, under the hops, names what the ending leaves to
+look at: the flow that dropped the packet or sent it astray, the table that had no flow for it,
+each switch in a loop, or SDN › Controllers where a table was not read. **The packet traced**
+shows the exact fields walked. On a phone each hop is a row of its own, every value led by its
+name.
+
+A trace with several branches leads with a summary by ending; the delivered branch is drawn, the
+others grouped by ending and closed; a branch longer than six switches folds its middle.
+
+### Find in the branches {#branches}
+
+The box above the groups keeps the branches that pass what you type: part of a switch's name, of
+a DPID or of a port's name, a port's number (a number alone is a port, never part of a DPID), or
+the host a branch reaches. Press Enter to search. The list beside it keeps one ending. The groups found are opened, and "2 of
+212 branches" says how many; the counts above them stay the whole. **Show all** takes both away,
+and so does asking another question. The map draws the branch the answer leads with; its legend
+(**?**) says how many other copies it leaves out.
 
 **Trace the reverse** swaps From and to: each direction is its own flows in OpenFlow, so the
 way back is a second question, never assumed. **Copy the hops** copies the answer's one line,
 the DPIDs with their in and out ports. **Clear the path** takes the card and the map's
-highlight away. Layer, From, to, Protocol and Port are in the page's address, so a trace is a
+highlight away. Layer, From, to, Protocol, Port and what is looked for in the branches are in the page's address, so a trace is a
 link anyone can open. On the map the path is drawn on, each switch on it ringed; a branch that
 stops short is drawn red to the switch where it stops.
 

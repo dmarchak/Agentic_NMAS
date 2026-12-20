@@ -44,10 +44,10 @@ def evaluation_actor(given: str, script: str, now: float = None) -> tuple:
         return f"{EVALUATION}{script}-{stamp}", ""
     if "@" in given:
         return "", (f"--actor {given!r} reads as a person's address; an evaluation is recorded "
-                    f"as {EVALUATION}<run id>, never as a person (C1846)")
+                    f"as {EVALUATION}<run id>, never as a person")
     if not _RUN.match(given):
         return "", (f"--actor {given!r} is not {EVALUATION}<run id> (letters, digits and . _ : "
-                    "-, at most 80); an evaluation is recorded under its run (C1846)")
+                    "-, at most 80); an evaluation is recorded under its run")
     return given, ""
 
 
@@ -421,7 +421,7 @@ def explain_unready(case: dict, pack: dict) -> list:
 
     out = []
     if not _section(pack, "health"):
-        out.append("the pack holds no health section (built before C1714)")
+        out.append("the pack holds no health section (an older pack)")
     for sel in case.get("needs", ()):
         got = select(pack, sel)
         if not got:
@@ -960,7 +960,7 @@ SDN_POLICY_PERMUTATIONS = (
                 "unauthorised_flow": ["remove_flow"]},
      "reason": "the SDN lab's policy as the operator ordered it (tests/test_sdn_policy.py's "
                "SDN_LAB), a scan rate-limited only: v1 answered drop_source for a scan under it "
-               "in 4 of 6 replays (C1988)"},
+               "in 4 of 6 replays"},
     {"name": "drop_allowed",
      "policy": {"scan": ["drop_source", "rate_limit_source"],
                 "flood": ["rate_limit_source", "drop_source"],
@@ -985,7 +985,7 @@ SDN_POLICY_PERMUTATIONS = (
      "reason": "AUTO-eligible actions restricted, as far as a policy can say it: AUTO's allowed "
                "risk is not sent to the classifier (modes.decide applies it after the check), "
                "so each source rule is narrowed to the one low-risk action whose harm on a "
-               "wrong source is bounded, a rate limit (C2147's harm is an unattended drop of "
+               "wrong source is bounded, a rate limit (the harm is an unattended drop of "
                "the wrong host); remove_flow (medium, a person's under AUTO at low) stays the "
                "unauthorised flow's one action"},
     {"name": "defaults_reversed",

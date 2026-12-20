@@ -163,7 +163,7 @@ def check_param(name: str, shape: str, value) -> str:
     text = str(value) if isinstance(value, int) and not isinstance(value, bool) else value
     if shape in ("ipv4_address", "ipv4_mask") and isinstance(text, str) and ":" in text:
         raise ValueError(f"parameter {name} {value!r} is IPv6: out-of-band ZTP reserves and "
-                         "serves IPv4 (DHCPv4) addresses only (C1245)")
+                         "serves IPv4 (DHCPv4) addresses only")
     if not isinstance(text, str) or not SHAPES[shape].fullmatch(text):
         raise ValueError(f"parameter {name} {value!r} is not a valid {shape} (it must match "
                          f"{SHAPES[shape].pattern})")

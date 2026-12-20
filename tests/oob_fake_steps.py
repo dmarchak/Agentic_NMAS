@@ -50,7 +50,7 @@ def _ipv4(what: str, value: str) -> str:
         raise ValueError(f"the {what} {value!r} is not an address") from None
     if ip.version == 6:
         raise ValueError(f"the {what} {text} is IPv6, and the console's static path types an "
-                         "IPv4 address, mask and gateway only (C1245)")
+                         "IPv4 address, mask and gateway only")
     return text
 
 
@@ -207,7 +207,7 @@ def copy_line(server: str, boot_file: str) -> str:
     text = str(server or "").strip()
     if ":" in text:
         raise ValueError(f"the config server {text} is IPv6: out-of-band ZTP serves IPv4 "
-                         "only (C1245)")
+                         "only")
     try:
         address = ipaddress.IPv4Address(text)
     except ValueError:

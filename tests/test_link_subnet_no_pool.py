@@ -134,7 +134,7 @@ def test_an_ipv6_link_subnet_is_refused_by_name_not_for_its_pool(kea_files, monk
          "relays": ["2001:db8::10"]}]}}
     p = S.plan("Lab", {"op": "add", "family": "IPv6", "prefix": "2001:db8:4::/64",
                        "ztp": "1"}, kea=Kea6(), file_text="[]\n", intent=intent)
-    assert not p["ok"] and "IPv6" in p["refused"] and "C1245" in p["refused"], p["refused"]
+    assert not p["ok"] and "IPv6" in p["refused"] and "addresses only" in p["refused"], p["refused"]
     assert "pool" not in p["refused"]
 
 

@@ -83,7 +83,7 @@ def masked_golden(data: bytes, values: dict = None) -> bytes:
     masked = redact.redact_text(text, values)
     if redact.redact_text(masked, values) != masked:
         raise Unmaskable("masking it a second time still changed it, so the first pass is "
-                         "not shown complete (C743)")
+                         "not shown complete")
     return masked.encode("utf-8")
 
 
@@ -180,7 +180,7 @@ class S3ArchiveIntegration(IntegrationClient):
         for root in (self.key(GOLDENS), GOLDENS):
             if bare == root or bare.startswith(root + "/"):
                 raise ValueError(f"refused: the key {key} is under {root}/, where a saved config is "
-                                 "written only masked, by put_golden (C730)")
+                                 "written only masked, by put_golden")
         self._put_object(key, data, metadata, client)
 
     def put_golden(self, network: str, device: str, stamp: str, data: bytes,

@@ -121,7 +121,9 @@ ASKS = {"p": None,          # the protocols toggled on, comma-separated; absent:
         "trace": "",        # the path trace's record id (board D)
         # Path…'s Flow tables layer (docs/boards/sdn-trace.html; modules/sdn_trace_page.py):
         # the layer ("" routing, "of" flow tables), From, to, Protocol and destination port.
+        # `via` and `ending` filter its answer's branches.
         "layer": "", "src": "", "dst": "", "proto": "icmp", "dport": "",
+        "via": "", "ending": "",
         "out": "",          # a device taken out (what-if)
         "q": "",            # find on the map
         "f": "",            # filter the attention list
@@ -148,7 +150,7 @@ def ask(values) -> dict:
     s["tab"] = s["tab"] if s["tab"] in ("att", "dev", "map") else "att"
     s["layer"] = "of" if s["layer"] == "of" else ""
     s["proto"] = s["proto"].lower() if s["proto"].lower() in ("icmp", "tcp", "udp") else "icmp"
-    for k in ("src", "dst", "dport"):
+    for k in ("src", "dst", "dport", "via", "ending"):
         s[k] = s[k][:128]
     return s
 

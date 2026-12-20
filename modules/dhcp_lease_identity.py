@@ -119,7 +119,7 @@ def plan(list_name: str, values, kea=None, file_text=None, intent=None) -> dict:
          "version": "", "hash": "", "subject": ""}
     try:
         if s["family"] != "IPv4":
-            raise Refused(f"{s['family']!r}: ZTP serves IPv4 only (C1245)")
+            raise Refused(f"{s['family']!r}: ZTP serves IPv4 only")
         try:
             sid = int(s["id"])
         except ValueError:

@@ -328,7 +328,7 @@ class TestDerive:
         try:
             d = self.derive(w)
             assert "IPv6 (2001:db8::14/64)" in d["refused_by"]["address"]
-            assert "C1245" in d["refused_by"]["address"] and d["gateway"] == ""
+            assert "IPv4" in d["refused_by"]["address"] and d["gateway"] == ""
         finally:
             w.server.close()
 
@@ -684,7 +684,7 @@ class TestTheStandInsKeepPhaseAsShapes:
                   "address": ADDRESS, "mask": MASK, "gateway": GATEWAY, field: value}
         with pytest.raises(ValueError) as err:
             S.static_lines(None, params)
-        assert "IPv6" in str(err.value) and "C1245" in str(err.value)
+        assert "IPv6" in str(err.value) and " only" in str(err.value)
 
     def test_an_ipv6_config_server_is_refused_by_name(self):
         with pytest.raises(ValueError) as err:

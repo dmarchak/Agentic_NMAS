@@ -324,7 +324,7 @@ def test_the_record_taking_the_late_row_settles_it_on_the_calls_own_day(world, m
     assert len(late) == 1 and late[0]["recorded_late"] is True
     assert late[0]["at"] == entry["at"] and late[0]["cost_usd"] == pytest.approx(
         first["cost_usd"])
-    assert "recorded late (C2047)" in late[0]["detail"]
+    assert "recorded late" in late[0]["detail"]
 
 
 def test_a_late_row_still_refused_keeps_the_reservation(world, monkeypatch):

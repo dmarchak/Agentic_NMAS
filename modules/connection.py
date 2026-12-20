@@ -483,7 +483,7 @@ def _claim(ip: str, owner: str, pool: dict = None, pool_lock=None) -> tuple:
                 f"holds {len(held)} ({holders}), and its budget is {budget['budget']} "
                 f"of the device's {budget['lines']} vty line(s) ({budget['source']}), "
                 f"keeping {RESERVED_FOR_PEOPLE} free for a person. Wait for one to "
-                "finish; if none is running, a session has leaked (register C97).")
+                "finish; if none is running, a session has leaked.")
         # ACROSS PROCESSES (R11): a host CLI's sessions count against the same budget.
         n, fd, holders = _take_slot(ip, budget["budget"], owner)
         if n is None:

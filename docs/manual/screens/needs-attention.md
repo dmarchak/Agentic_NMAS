@@ -514,7 +514,8 @@ or saw no change): the words say which.
 **Persist <device>…** is the action of three rows: a deploy that was verified and not saved to
 startup, a deploy whose save was held because its verify did not pass, and job health's row for a device whose running configuration holds the only working
 credential. It opens the device's Persist card on its page, with its preview and confirm (see
-[Persist](persist)); the row clears once a save's read-back matches. A device's "not monitored"
+[Persist](persist)); the row clears once a save's read-back matches. To roll a held change back
+instead, see [A change whose save was held](revert-retry#held-save). A device's "not monitored"
 row offers **Preview the apply…** when the network's monitoring profile already covers what is
 missing, and **Propose on Profile…** when it does not (the network has no profile, or no
 section of it applies to the device): it opens the Profile tab of Monitoring with Propose's

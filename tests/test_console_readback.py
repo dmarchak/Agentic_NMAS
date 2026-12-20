@@ -454,7 +454,7 @@ def test_the_copy_line_is_exactly_ios_s():
 
 @pytest.mark.parametrize("server,why", [
     ("2001:db8::10", "the config server 2001:db8::10 is IPv6: out-of-band ZTP reserves and "
-                     "serves IPv4 (DHCPv4) addresses only (C1245)"),
+                     "serves IPv4 (DHCPv4) addresses only"),
     ("[2001:db8::10]", "is IPv6"),
     ("server.example", "the config server 'server.example' is not an IPv4 address"),
     ("", "the config server '' is not an IPv4 address"),

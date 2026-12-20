@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details, clock_option -%}
 {#- The device page's Revert intent (7.3; the device-actions canvas, board 11): undo one intent
     commit's change, the change was WRONG. The card in place of the tab, from
     modules/device_actions.py over THE revert preview (`intent_ops.revert_entry`); choosing
@@ -21,7 +21,7 @@
     <label class="op-reason">Commit to revert
       <select name="sha">
         {%- for m in c.commits %}
-        <option value="{{ m.sha }}"{% if m.chosen %} selected{% endif %}>{{ m.sha }} · {{ m.date }} · "{{ m.subject }}"{% if m.rolled_back %} (the change a rollback undid){% endif %}</option>
+        {{ clock_option(m.sha, m.sha ~ ' · {at} · "' ~ m.subject ~ '"' ~ (' (the change a rollback undid)' if m.rolled_back else ''), m.date, chosen=m.chosen) }}
         {%- endfor %}
       </select></label>
     {%- else %}<p>{{ c.none }}</p>{% endif %}
@@ -63,6 +63,10 @@
   <div class="op-part"><h3>What next</h3><div class="op-next">
     <div><button type="button" class="btn" data-op="revert-retry" data-next-acts="revert" hx-get="{{ url_for('device_v2.revert', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Revert another commit…</button>{{ how('revert-retry', compact=True, op='revert') }}</div>
     <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button>{{ how('deploy', compact=True, op='deploy') }}</div>
+  </div></div>
+  {%- elif c.may_still_run %}
+  <div class="op-part"><h3>What next</h3><div class="op-next">
+    <div><button type="button" class="btn" data-op="restore-intent" data-next-acts="restore_intent" hx-get="{{ url_for('device_v2.restore_intent_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Restore intent…</button>{{ how('restore-intent', compact=True, op='Restore intent') }}<span class="muted">to make {{ c.host }} run exactly its intent, if it still runs the change</span></div>
   </div></div>
   {%- endif %}
   <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p><p class="muted">{{ c.not_watched }}</p></div></div>

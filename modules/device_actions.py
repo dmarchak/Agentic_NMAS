@@ -1010,18 +1010,21 @@ def intent_op_card(op: str, ref, host: str, preview: dict, viewer: dict, *,
                           or "").split(": ", 1)[-1]
     may = bool(t["may"]) and bool(lines) and not (need_reason and (not reason or reason_problem))
     confirm = preview.get("confirm") or {}
-    return {"op": op, "state": "preview", "host": host, "list": ref.name,
+    card = {"op": op, "state": "preview", "host": host, "list": ref.name,
             "summary": (preview.get("what") or {}).get("summary", ""),
             "sent": lines, "caption": program.get("caption", ""), "none": program.get("none", ""),
             "notes": [{"title": n.get("title", ""), "lines": list(n.get("lines") or [])}
                       for n in program.get("notes") or []],
-            "commits": list(commits or []), "reason": reason, "reason_problem": reason_problem,
+            "commits": list(commits or []),
             "what_not": t["what_not"], "operands": list(t["target"].get("operands") or []),
             "gates": t["gates"], "failing": t["failing"], "held": held(t["gates"]),
             "may": may, "effect": confirm.get("effect", ""),
             "button": confirm.get("button", ""),
             "confirm": ({"hash": data.get("hash", ""), "sha": data.get("sha", "")}
                         if may else None)}
+    if need_reason:
+        card.update(reason=reason, reason_problem=reason_problem)
+    return card
 
 
 def intent_op_result_card(op: str, ref, host: str, result: dict) -> dict:
@@ -1036,7 +1039,6 @@ def intent_op_result_card(op: str, ref, host: str, result: dict) -> dict:
                if i.get("kind") != "not_sent"]
     return {"op": op, "state": "result", "host": host, "list": ref.name,
             "level": INTENT_OP_LEVELS.get(result.get("level"), "danger"),
-            "outcome": happened.get("outcome", target.get("outcome", "unknown")),
             "words": happened.get("words", ""),
             "summary": (result.get("happened") or {}).get("summary", ""),
             "checks": list(checks.get("statements") or ([checks["why"]]

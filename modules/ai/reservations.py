@@ -137,7 +137,7 @@ def late_row(row: dict, *, verdict: str, cost_usd: float) -> dict:
     said to be late. Its time is the reservation's (`hold_unrecorded`)."""
     kept = {k: row[k] for k in LATE_ROW_KEYS if k in row}
     return dict(kept, verdict=verdict, cost_usd=float(cost_usd), recorded_late=True,
-                detail=("recorded late (C2047): the record of AI calls refused this call's "
+                detail=("recorded late: the record of AI calls refused this call's "
                         "row when it was made; its request, answer and tokens were not kept, "
                         f"and its cost {_usd(float(cost_usd))} was held against the caps "
                         "until this row was taken"))

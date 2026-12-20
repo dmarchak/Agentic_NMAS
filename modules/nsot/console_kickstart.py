@@ -327,7 +327,7 @@ def copy_line(server: str, boot_file: str) -> str:
     text = str(server or "").strip()
     if ":" in text:
         raise ValueError(f"the config server {text} is IPv6: out-of-band ZTP reserves and serves "
-                         "IPv4 (DHCPv4) addresses only (C1245)")
+                         "IPv4 (DHCPv4) addresses only")
     try:
         address = ipaddress.IPv4Address(text)
     except ValueError:

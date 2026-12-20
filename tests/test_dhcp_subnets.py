@@ -907,8 +907,7 @@ class TestEveryPathServesIPv6:
         (dict(EDIT6, pool="", dns="dns.example"), "is not an address"),
         (dict(EDIT6, pool="", valid="1 h", preferred="2 h"),
          "the preferred lifetime is longer than the valid one"),
-        (dict(ADD6, ztp="1", pool=""), "ZTP reserves and serves IPv4 (DHCPv4) addresses only "
-                                       "(C1245)"),
+        (dict(ADD6, ztp="1", pool=""), "ZTP reserves and serves IPv4 (DHCPv4) addresses only"),
     ], ids=["outside", "ipv4-pool", "backwards", "dns-name", "preferred-longer", "ztp"])
     def test_what_it_cannot_do_on_ipv6_is_refused_by_name(self, moved, values, words):
         p = S.plan("Lab", values, kea=moved["kea"])
@@ -1163,5 +1162,5 @@ class TestAnAddsPlanInFull:
                                            f"{prefix} in committed intent"), p["refused"]
         else:
             assert p["refused"] == (f"the subnet {prefix} is IPv6: ZTP reserves and serves IPv4 "
-                                    "(DHCPv4) addresses only (C1245), so a relayed IPv6 subnet "
+                                    "(DHCPv4) addresses only, so a relayed IPv6 subnet "
                                     "is never a ZTP subnet")

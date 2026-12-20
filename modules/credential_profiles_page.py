@@ -368,7 +368,7 @@ def replace_refusal(profile: str) -> str:
             f"{got['at'] or 'at a time not recorded'}), and a replaced password reaches none of "
             "them: each keeps the password it was given, so the AI's reads of it would fail to "
             "sign in. Replacing it waits for the rollout that carries a new password to every "
-            "device holding it (C3427); nothing was saved")
+            "device holding it; nothing was saved")
 
 
 def save_read(profile: str, username: str, password: str, *, actor: str,

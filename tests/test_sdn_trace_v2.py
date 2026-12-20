@@ -310,7 +310,7 @@ def test_a_long_flooded_path_leads_with_a_summary_folds_and_groups(web, monkeypa
                       r'</div>\s*(?=<div class="topo-of-groups")', card, re.S).group(0)
     head, rest = table.split('<tr class="topo-of-fold">')
     folded, tail = rest.split("</details></td></tr>", 1)
-    drawn = re.compile(r"<td>(\d)</td>\s*<td><a")
+    drawn = re.compile(r"<td>(\d)</td>\s*<td[^>]*><a")
     assert drawn.findall(head) + drawn.findall(tail) == ["1", "2", "8", "9"]
     assert drawn.findall(folded) == ["3", "4", "5", "6", "7"]
     # Every branch grouped by ending, the delivered group open, the others closed.
@@ -318,6 +318,145 @@ def test_a_long_flooded_path_leads_with_a_summary_folds_and_groups(web, monkeypa
                         card)
     assert groups == [("delivered", " open"), ("elsewhere", ""), ("leaves", "")]
     assert "it leaves the fabric by 0000000000000009 port 5" in card
+
+
+def _chain(web, monkeypatch, query="", n=9, src="192.0.2.1", dst="192.0.2.3"):
+    from modules.sdn import trace as TR
+    monkeypatch.setattr(TR, "fabric", lambda network, cached=None, now=None: chain_fabric(n))
+    return _map(web, f"&src={src}&dst={dst}{query}")
+
+
+def _groups(card):
+    """Each group drawn: its ending, whether it is open, and its branches' strips."""
+    out = []
+    for m in re.finditer(r'<details class="topo-of-group" data-keep="topo-of-group-(\w+)"( open)?'
+                         r'[^>]*>(.*?)</details>', card, re.S):
+        out.append((m.group(1), bool(m.group(2)), m.group(3).count('class="topo-of-branch"')))
+    return out
+
+
+@pytest.mark.parametrize("query,want,said", [
+    ("&ending=leaves", [("leaves", True, 2)], "2 of 4 branches"),
+    ("&via=port+1,", [("leaves", True, 1)], "1 of 4 branches"),            # an ending's words
+    ("&via=sw9-eth4", [("elsewhere", True, 1)], "1 of 4 branches"),        # a port's name
+    ("&via=5", [("leaves", True, 1)], "1 of 4 branches"),                  # a port's number
+    ("&via=SW4", [("delivered", True, 1), ("elsewhere", True, 1), ("leaves", True, 2)],
+     "4 of 4 branches"),                                                   # a switch, any case
+    ("&via=0000000000000009&ending=elsewhere", [("elsewhere", True, 1)], "1 of 4 branches"),
+])
+@pytest.mark.parametrize("src,dst", [("192.0.2.1", "192.0.2.3"),
+                                     ("2001:db8:8::1", "2001:db8:8::3")])
+def test_the_branches_are_found_by_what_they_pass_and_how_they_end(web, monkeypatch, src, dst,
+                                                                   query, want, said):
+    """Board D, artboard F: Find in the branches and the ending filter. What is found is open;
+    the counts by ending stay the whole, and the answer does not move."""
+    html = _chain(web, monkeypatch, query, src=src, dst=dst)
+    card = _card(html)
+    assert _groups(card) == want and said in card, (_groups(card), want)
+    assert "delivered through 9 switches; and 3 other copies of it" in card
+    summed = re.findall(r'<b class="topo-of-n-\w+">(\d+)</b>', card)
+    assert summed == ["1", "1", "2"], summed
+    cleared = re.search(r'<a class="btn btn-small" data-op="sdn-trace" href="([^"]+)"[^>]*>Show '
+                        r'all</a>', card).group(1)
+    back = _card(web["client"].get(cleared.replace("/v2/topology?", "/v2/topology/map?"))
+                 .get_data(as_text=True))
+    assert "4 of 4 branches" in back and ">Show all</a>" not in back
+
+
+def test_no_branch_found_says_so_with_the_way_back(web, monkeypatch):
+    card = _card(_chain(web, monkeypatch, "&via=sw77"))
+    assert _groups(card) == [] and "No branch passes sw77" in card
+    assert "0 of 4 branches" in card and ">Show all</a>" in card
+
+
+def test_another_question_drops_the_filter(web, monkeypatch):
+    card = _card(_chain(web, monkeypatch, "&via=sw9&ending=leaves"))
+    reverse = re.search(r'href="([^"]+)"[^>]*>Trace the reverse</a>', card).group(1)
+    clear = re.search(r'href="([^"]+)"[^>]*>Clear the path</a>', card).group(1)
+    assert all("via=" not in u and "ending=" not in u for u in (reverse, clear))
+    asking = re.search(r'<form id="topo-of-form-c".*?</form>', card, re.S).group(0)
+    assert 'name="via"' not in asking and 'name="ending"' not in asking
+    finding = re.search(r'<form class="topo-of-find".*?</form>', card, re.S).group(0)
+    assert 'name="src" value="192.0.2.1"' in finding and 'value="sw9"' in finding
+    assert '<option value="leaves" selected>' in finding
+
+
+def test_the_legend_says_the_copies_the_map_does_not_draw(web, monkeypatch):
+    assert "3 other copies of the packet are in the answer, not drawn here" in \
+        _chain(web, monkeypatch)
+
+
+def test_a_path_with_no_copies_has_no_such_legend_and_no_filter(web):
+    html = _map(web, "&src=2001:db8:8::1&dst=2001:db8:8::3")
+    assert "topo-leg-copies" not in html and "topo-of-find" not in html
+
+
+def test_each_ending_offers_what_to_open_next(web):
+    """Board D, artboard C's table: the flow that sent it astray, the table that had none, the
+    reader's page for a table not read; nothing after a delivery."""
+    def offers(card):
+        m = re.search(r'<p class="small topo-of-offers">Open next: (.*?)</p>', card, re.S)
+        return [(html_mod.unescape(u).split("?", 1)[0], w, DPID2 in u) for u, w in re.findall(
+            r'<a href="([^"]+)">([^<]+)</a>', m.group(1))] if m else []
+    assert offers(_card(_map(web, "&src=192.0.2.1&dst=192.0.2.3"))) == [
+        ("/v2/sdn/flows", "Open s2's flow", True)]
+    assert offers(_card(_map(web, "&src=2001:db8:8::1&dst=2001:db8:8::3"))) == []
+
+
+def test_a_loop_offers_each_switch_in_it_and_no_other():
+    from modules import sdn_trace_page as P
+    hop = [{"dpid_hex": f"{d:016x}", "switch": f"sw{d}"} for d in (1, 2, 3, 4, 2)]
+    got = P._offers({"outcome": "loop", "hops": hop})
+    assert [o["words"] for o in got] == ["Open sw2's flow", "Open sw3's flow", "Open sw4's flow"]
+    assert [o["dpid"] for o in got] == [f"{d:016x}" for d in (2, 3, 4)]
+    assert P._offers({"outcome": "not_read", "hops": hop[:2]}) == [
+        {"words": "SDN › Controllers", "dpid": ""}]
+    assert P._offers({"outcome": "leaves", "hops": hop}) == []
+    assert set(P.OFFERS) <= set(P.ENDINGS) and set(P.ENDINGS) - set(P.OFFERS) == {
+        "delivered", "leaves", "not_read"}
+
+
+def test_the_hops_are_stacked_rows_at_phone_width_and_the_filter_is_pressed(web, monkeypatch):
+    """Board D, artboards F and G, in a real browser: at 390 each hop is a row of named lines
+    inside the screen, the strip not drawn twice; at 1280 it is the table. The ending is chosen
+    and a switch typed, each redrawing the branches in place."""
+    from tests import browser
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+    from modules.sdn import trace as TR
+    monkeypatch.setattr(TR, "fabric", lambda network, cached=None, now=None: chain_fabric(9))
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        for width, stacked in ((1280, False), (390, True)):
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 900})
+            b.go(srv.url("/v2/topology?list=Lab&layer=of&src=192.0.2.1&dst=192.0.2.3&tab=map"))
+            b.wait_for("return !!document.querySelector('.topo-of-table') && !!window.htmx", 20)
+            got = b.js("""
+                var t = document.querySelector('.topo-of-table'), r = t.tBodies[0].rows[0];
+                var shown = function (e) { return getComputedStyle(e).display !== 'none'; };
+                return {block: getComputedStyle(r).display === 'block',
+                        cell: getComputedStyle(r.cells[2]).display === 'block', head: shown(t.tHead),
+                        strip: shown(document.querySelector('.topo-of-lead')),
+                        wide: t.getBoundingClientRect().right > innerWidth + 1,
+                        label: getComputedStyle(r.cells[2], '::before').content}""")
+            assert got["block"] is stacked and got["cell"] is stacked, got
+            assert got["head"] is not stacked, got
+            assert got["strip"] is not stacked, got
+            if stacked:
+                assert not got["wide"] and "In port" in got["label"], got
+            if SHOTS:
+                for at, where in (("hops", ".topo-of-table"), ("find", ".topo-of-groups")):
+                    b.js(f"document.querySelector('{where}').scrollIntoView();")
+                    b.screenshot(os.path.join(SHOTS, f"sdn-trace-{at}-{width}.png"))
+            b.js("var s = document.querySelector('#topo-of-ending'); s.value = 'leaves';"
+                 "s.dispatchEvent(new Event('change', {bubbles: true}));")
+            b.wait_for("var f = document.querySelector('.topo-of-find'); "
+                       "return f && f.textContent.indexOf('2 of 4 branches') >= 0", timeout=20)
+            b.type("#topo-of-via", "sw9-eth1")
+            b.js("document.querySelector('.topo-of-find').requestSubmit();")
+            b.wait_for("var f = document.querySelector('.topo-of-find'); "
+                       "return f && f.textContent.indexOf('1 of 4 branches') >= 0", timeout=20)
+            assert b.js("return document.querySelectorAll('.topo-of-group').length") == 1
 
 
 def test_reverse_copy_and_clear(web):

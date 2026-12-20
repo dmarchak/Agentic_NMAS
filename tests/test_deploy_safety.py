@@ -1285,7 +1285,7 @@ class TestALandedLineIsKnownByItsSection:
     def test_bare_text_cannot_be_passed_as_landed(self):
         """The defect's shape refused at the boundary: a line without its section."""
         from modules.nsot.deploy import rollback_commands
-        with pytest.raises(TypeError, match="C501"):
+        with pytest.raises(TypeError, match="cannot say which section it is in"):
             rollback_commands(self.PUSHED, self.PRE, landed=[" shutdown"])
 
 

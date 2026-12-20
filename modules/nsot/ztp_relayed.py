@@ -167,7 +167,7 @@ def ipv4_only(text: str, what: str) -> None:
         return
     if version == 6:
         raise Refused(f"{what} {value} is IPv6: ZTP reserves and serves IPv4 (DHCPv4) "
-                      "addresses only (C1245), so a relayed IPv6 subnet is never a ZTP subnet")
+                      "addresses only, so a relayed IPv6 subnet is never a ZTP subnet")
 
 
 def fragment(main_config: str, subnet_id) -> str:

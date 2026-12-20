@@ -22,13 +22,23 @@ If the record of blocks cannot be read, every plan on the list is blocked until 
 repaired, because whether any device's program is one that was rolled back is then unknown.
 
 Both operations are under the device page's Actions: **Revert intent…** and
-**Retry rolled-back change…**. They are offered only while a block stands on the device; otherwise
-each row says why it is not offered (no block, or the record of blocks cannot be read). A
+**Retry rolled-back change…**. Retry is offered only while a block stands on the device; otherwise
+its row says why it is not offered (no block, or the record of blocks cannot be read). Revert
+needs no block: any of the device's last 20 intent commits can be reverted. A
 deploy or restore whose verify failed and rolled back offers both in its result too, and so
 does the block's row on Needs attention, each button opening its card on the device's page. Each
 opens its card in place of the tab: the preview below, then the confirm, then the result in
 the same card. A revert whose block still stands says so, and offers
 **Revert another commit…** (a new revert card) or **Plan a deploy…**.
+
+### A change whose save was held {#held-save}
+
+A deploy whose verify neither passed nor failed is not rolled back, and its save to startup is
+held until you decide. Its result offers both decisions: **Persist…** keeps the change, and
+**Revert intent…** starts rolling it back. The revert takes the change out of intent, and its
+result then offers **Restore intent…**, which makes the device run exactly its intent, with
+its own preview and confirm ([Restore a device to its intent](restore-intent)). A line removed
+by hand in a deploy was never in intent, so a revert does not put it back.
 
 ## Revert: the change was wrong {#revert}
 
@@ -84,8 +94,8 @@ throw away an unrelated edit made since.
    commit than the one reverted. If the program cannot be computed, the block is left
    standing and the next plan decides.
 
-The device is not touched. Its next plan shows what a deploy would send to bring it to the
-reverted intent; see [Deploy a change](deploy).
+The device is not touched. Where no rollback had undone the change, the result offers
+**Restore intent…**, since the device may still run it and a deploy never removes a line.
 
 ## Retry: the change was right {#retry}
 
@@ -126,7 +136,7 @@ verified like any other, and if it fails it rolls back and blocks again.
 ## What neither does {#not}
 
 - Neither sends anything to the device or opens a session. A revert changes intent; a
-  retry changes the block. Converging the device is a deploy.
+  retry changes the block. Converging the device is a deploy or Restore intent.
 - A revert does not lift a block by its name. It lifts one only when the measurement after
   its commit says the failed lines are gone.
 - A retry does not change intent, and does not approve the change for any later failure.

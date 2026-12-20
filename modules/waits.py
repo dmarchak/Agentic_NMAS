@@ -63,7 +63,7 @@ HEAL_BOUNDS = {
         "seconds": 120,
         "why": ("reasoned from the whole tail's parts, about 2.5 times their sum: measured, "
                 "a router's save to startup 20 s and its saved config commit with the read again 6 s "
-                "(the operator's rehearsal, 2026-11-16, C3865) and the whole configuration read "
+                "(the operator's rehearsal, 2026-11-16) and the whole configuration read "
                 "9.3 s (a switch's, the slowest that day); not measured apart, the read again's "
                 "own sign-in (that switch's 5.0 s taken for it), the batch's saved config commit and "
                 "the receipts (their share of the 6 s is not split), so about 48 s x 2.5 = "

@@ -957,12 +957,13 @@ SAVED_STARTUP_WORDS = {
 }
 
 #: The person's decision a held save waits on (C2701), with the controls that exist for it.
-#: Persist… saves it; no control rolls back a change whose verify did not FAIL (Revert and
-#: Retry stand only behind a rollback's block), so the words say so, and say what a reload
-#: would do meanwhile.
-HELD_DECISION = ("Persist… on its device page saves it, or roll back: no control rolls back "
-                 "a change whose verify did not fail yet, and until it is saved, startup "
-                 "holds the device as it was before the change (a reload returns it there)")
+#: Persist… saves it; the way back is two steps that each have their own preview (C2739):
+#: Revert intent… takes the change out of committed intent, then Restore intent… makes the
+#: device exactly that. The words say what a reload would do meanwhile.
+HELD_DECISION = ("Persist… on its device page saves it. To roll it back instead, Revert "
+                 "intent… there takes the change out of its intent, then Restore intent… "
+                 "makes the device match. Until one is done, startup holds the device as it "
+                 "was before the change (a reload returns it there)")
 
 
 def saved_startup_words(saved) -> dict:

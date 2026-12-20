@@ -456,7 +456,6 @@ UNREACHED = {
     "v2/_netbox_removals.html": _A_STATE + "NetBox objects tagged and recorded as created",
     "v2/retired.html": _A_STATE + "a retired device",
     "v2/_retry.html": _A_STATE + "a deploy blocked by a rolled-back change",
-    "v2/_revert.html": _A_STATE + "a change to revert (a rolled-back deploy's way out)",
     "v2/reapply.html": _A_STATE + "a History moment chosen to re-apply",
     "v2/_sc_result.html": _A_JOB + " (a show-commands run)",
     "v2/show_commands_run.html": _A_JOB + " (a show-commands run)",
@@ -467,7 +466,7 @@ UNREACHED = {
 #: -2 2026-11-02: bulk_intent.html and _bulk_intent.html, retired with their screen (C2307).
 #: +1 2026-11-18: _assistant_panel.html, the operator's one authorized entry (C4091).
 #: -1 2026-11-28: _assistant_panel.html, reached by the chat's provider (C4091 closed).
-UNREACHED_CEILING = 19
+UNREACHED_CEILING = 18
 
 # ── C1274: the loops no fixture reaches ─────────────────────────────────────────────────────
 #: Reasons shared by many loops. Each names the state the walk and the providers do not hold;

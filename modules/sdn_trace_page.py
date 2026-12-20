@@ -40,9 +40,10 @@ import logging
 log = logging.getLogger(__name__)
 
 STEPS = ("name", "read", "find", "packet", "walk", "answer")
-#: The question's keys in Topology's address (`topology_page.ASKS`): the layer, and the flow
-#: trace's From, to, Protocol and destination port.
-KEYS = ("layer", "src", "dst", "proto", "dport")
+#: The question's keys in Topology's address (`topology_page.ASKS`): the layer, the flow
+#: trace's From, to, Protocol and destination port, and its answer's filter (what a branch
+#: passes, and how it ends).
+KEYS = ("layer", "src", "dst", "proto", "dport", "via", "ending")
 PROTO_WORDS = {"icmp": "ICMP echo", "tcp": "TCP", "udp": "UDP"}
 #: The most hosts to's combo box suggests (board D, D7): its suggestion list is never one of
 #: every host; From's choice lists every host Mercury knows (C3013).
@@ -80,6 +81,16 @@ ORDER = ("delivered", "unknown", "not_read", "elsewhere", "to_host", "leaves", "
 #: fault of the tables, so "not delivered" is not said before it.
 _NEUTRAL = ("to_controller", "table_miss_controller", "leaves", "to_host", "unknown",
             "not_read", "local")
+
+#: What to open next after each ending (board D, artboard C's table), naming the switch it
+#: ended at; an ending not here offers nothing (delivered; left the fabric, where nothing the
+#: controller knows is left to open). `loop` offers each switch in the loop.
+OFFERS = {"dropped": "Open {at}'s flow", "dropped_by_flow": "Open {at}'s flow",
+          "elsewhere": "Open {at}'s flow", "local": "Open {at}'s flow",
+          "unknown": "Open {at}'s flow", "loop": "Open {at}'s flow",
+          "table_miss_dropped": "Open {at}'s flow table",
+          "table_miss_controller": "Open {at}'s flow table",
+          "to_controller": "Open {at}'s flow table", "to_host": "Open {at}'s flow"}
 
 
 def asked(s: dict) -> bool:
@@ -232,6 +243,40 @@ def _branch(b: dict, links: dict, names: dict, dst_words: str) -> dict:
             "path": " → ".join(h["switch"] for h in hops), "at": last.get("switch", "")}
 
 
+def _offers(branch: dict) -> list:
+    """What the branch's ending offers to open (`OFFERS`): ``[{"words", "dpid"}]``, each a
+    switch's flows on SDN › Flows; an empty ``dpid`` is SDN › Controllers (a table not read)."""
+    hops = branch["hops"]
+    if not hops:
+        return []
+    if branch["outcome"] == "not_read":
+        return [{"words": "SDN › Controllers", "dpid": ""}]
+    words = OFFERS.get(branch["outcome"])
+    if not words:
+        return []
+    at = [hops[-1]]
+    if branch["outcome"] == "loop":
+        # From where the packet first met the switch it comes back to.
+        first = next(i for i, h in enumerate(hops) if h["dpid_hex"] == hops[-1]["dpid_hex"])
+        at = hops[first:]
+    seen = {}
+    for h in at:
+        seen.setdefault(h["dpid_hex"], words.format(at=h["switch"]))
+    return [{"words": w, "dpid": d} for d, w in seen.items()]
+
+
+def _passes(branch: dict, via: str) -> bool:
+    """Whether *branch* passes what was typed: a switch's name, a DPID or a port's name holding
+    it, or an ending's words holding it (the host it reaches). A short number is a port's
+    number and nothing else: "5" is never every DPID with a 5 in it."""
+    want = via.strip().lower()
+    if want.isdigit() and len(want) < 6:
+        return any(want == str(h.get(k)) for h in branch["hops"] for k in ("in_port", "out_port"))
+    return any(want in str(h.get(k) or "").lower() for h in branch["hops"]
+               for k in ("switch", "dpid_hex", "in_port_name", "out_port_name")) or \
+        want in branch["words"].lower()
+
+
 def _asked_words(text: str, end: dict, address: str) -> str:
     """An end as the title names it: what was asked, unless that is a MAC (a choice's value):
     then the host's NetBox name, else the address traced."""
@@ -288,12 +333,23 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
     if not got["current"]:
         summary += ", as last read"
         chip, kind = f"{chip}, as last read", "neutral"
-    groups = []
+    if lead is not None:
+        lead["offers"] = _offers(lead)
+    # The counts are always the whole; the groups are what the filter keeps (artboard F), each
+    # open once one is asked, so what was looked for is on screen.
+    via, ending = s.get("via") or "", s.get("ending") or ""
+    sums, groups = [], []
     for o in ORDER:
         members = [b for b in branches if b["outcome"] == o]
-        if members:
+        if not members:
+            continue
+        sums.append({"outcome": o, "chip": members[0]["chip"], "kind": members[0]["kind"],
+                     "n": len(members)})
+        kept = [b for b in members if not via or _passes(b, via)] \
+            if ending in ("", o) else []
+        if kept:
             groups.append({"outcome": o, "chip": members[0]["chip"], "kind": members[0]["kind"],
-                           "branches": members, "open": o == "delivered"})
+                           "branches": kept, "open": o == "delivered" or bool(via or ending)})
     notes = []
     for h in (lead or {}).get("hops") or []:
         for note in h.get("notes") or []:
@@ -329,6 +385,8 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
             "summary": summary, "chip": chip, "kind": kind,
             "from_words": from_words, "to_words": to_words,
             "lead": lead, "branches": branches, "groups": groups,
+            "sums": sums, "via": via, "ending": ending, "others": others,
+            "kept": sum(len(g["branches"]) for g in groups),
             "more": got["more"], "max": TR.MAX_BRANCHES, "many": len(branches) > 1,
             "way_notes": notes, "packet_lines": _packet_lines(pkt), "proto": proto,
             "family": "IPv6" if pkt.get("eth_type") == 0x86DD else "IPv4",

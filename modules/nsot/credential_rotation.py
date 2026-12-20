@@ -2231,7 +2231,7 @@ def persist(result: dict, **kw) -> dict:
     list_name, hostname = kw.get("list_name") or "", kw.get("hostname") or ""
     if not list_name or not hostname:
         raise TypeError("persist() needs list_name and hostname: it holds the device "
-                        "while it saves (C203), and a hold names both")
+                        "while it saves, and a hold names both")
     actor = kw.get("actor") or host_actor()
 
     def recorded(out):

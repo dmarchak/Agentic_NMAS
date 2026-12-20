@@ -252,7 +252,7 @@ def _pool_module():
         import psycopg_pool
     except ImportError as exc:
         raise Unavailable(f"psycopg_pool could not be loaded on this host ({_first(exc)}): the "
-                          "psycopg-pool package requirements.lock pins (C1330); a virtualenv "
+                          "psycopg-pool package requirements.lock pins; a virtualenv "
                           "built before it lacks it, and scripts/host-steps/venv-1-build.sh "
                           "builds one that has it") from None
     return psycopg_pool

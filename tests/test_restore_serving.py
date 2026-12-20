@@ -111,7 +111,7 @@ class TestTheGate:
     def test_an_ipv6_peer_is_refused_by_name(self):
         got = _gate(peer="2001:db8::12")
         assert got == _refused("2001:db8::12 is an IPv6 address: Restore intent's file is "
-                               "fetched over IPv4 only (C1245)", device="", list_name="")
+                               "fetched over IPv4 only", device="", list_name="")
 
     def test_no_record_for_the_fingerprint_is_refused(self):
         got = _gate(records=lambda: [_record(fingerprint="f" * 16)])

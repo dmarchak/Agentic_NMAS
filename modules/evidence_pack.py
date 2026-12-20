@@ -1828,7 +1828,7 @@ def diagnosis_section(entry: dict, now: float) -> dict:
     out = _section(DIAGNOSIS_SECTION, source, now, "ok" if s["hypotheses"] else "empty",
                    pieces=pieces, reads=s["reads"], outcome_words=s["words"],
                    values="not sent: the values a diagnosis compared are the device state "
-                          "class, which is not built (C2419)")
+                          "class, which is not built")
     n = 0
     for p in out["pieces"]:
         if p["what"] == "hypothesis":

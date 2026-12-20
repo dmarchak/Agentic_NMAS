@@ -287,9 +287,10 @@ the run ends. Its stages, in the order the code declares them:
    trusted, a sent line not read back), or recorded no verify at all, is not saved: its save
    is **held** until a person decides, recorded as its own state, and the result says "Held,
    NOT saved to startup: verify did not pass (…)" with verify's own words, then that Persist…
-   on its device page saves it, or roll back. No control rolls back a change whose verify did
-   not fail yet; until it is saved, startup holds the device as it was before the change, so
-   a reload returns it there. A hold starts no rollback and is not a failed save. Needs
+   on its device page saves it, and that Revert intent… and then Restore intent… roll it back
+   ([A change whose save was held](revert-retry#held-save)); the card offers Persist… and Revert
+   intent…. Until one is done, startup holds the device as it was before the change, so a
+   reload returns it there. A hold starts no rollback and is not a failed save. Needs
    attention keeps a row for it (a warning, its button Persist on the device's page) until a
    save of the device reads its startup config back saved (Persist, or Save) or a later
    deploy finishes clean. A receipt recorded before the hold says "Saved to startup, although

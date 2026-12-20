@@ -641,6 +641,27 @@ class TestTheConfirm:
         assert "captured config is unchanged" in text and "intent or the template" in text
         assert "Nothing was sent" in text
 
+    @pytest.mark.parametrize("held", [True, False])
+    def test_a_held_save_offers_to_keep_or_to_roll_back(self, deploy, monkeypatch, held):
+        """C2739: verify did not pass without failing, so the save waits for a person, and the
+        result names both their controls; a save that was made offers neither."""
+        import routes.deploy as rd
+        from modules.nsot import capture_job
+        _spy(monkeypatch)
+        spied = rd._deploy_one
+        monkeypatch.setattr(rd, "_deploy_one", lambda *a, **k: dict(
+            spied(*a, **k), verify={"ok": not held, "intent_unmet": ["bgp"] if held else []},
+            saved_startup=({"held": True, "detail": "bgp"} if held else {"ok": True})))
+        _r, card = _get(deploy, "/v2/device/r2/deploy?" + _reasons()[1:])
+        r = self._confirm(deploy, _vals(card))
+        job = re.search(r"/deploy/job/([0-9a-f]+)", r.get_data(as_text=True)).group(1)
+        assert capture_job.wait(job, 20)
+        _r, out = _get(deploy, f"/v2/device/r2/deploy/job/{job}")
+        assert ("Held, NOT saved to startup" in out) is held, out[-2500:]
+        acts = re.findall(r'data-next-acts="(\w+)"[^>]*hx-get="([^"?]*)', out)
+        assert acts == ([("persist", "/v2/device/r2/persist"),
+                         ("revert", "/v2/device/r2/revert")] if held else []), acts
+
     def test_a_failed_verify_rolled_back_offers_its_two_ways_out(self, deploy, monkeypatch):
         from modules.nsot import capture_job
         _spy(monkeypatch, outcome="failed",

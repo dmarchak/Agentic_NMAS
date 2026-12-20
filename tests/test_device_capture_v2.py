@@ -130,7 +130,7 @@ class TestTheMenu:
         assert "Every action runs here." not in menu and "today's device page" not in menu
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
         assert labels == ["Start intent from saved config…", "Restore from…",
-                          "Remove lines…",
+                          "Remove lines…", "Revert intent…",
                           "Rotate credential…", "Persist", "Run a privileged command…",
                           "Reload…", "Check drift now…", "Diagnose…",
                           "Declare a fault drill…", "Retire…"], labels

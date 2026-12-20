@@ -325,7 +325,7 @@ class TestAGoldenLeavesTheHostMasked:
         got, srv = hook({"r1": PLANTED_GOLDEN})
         assert got["ok"] is False
         assert got["error"] == ("r1: masking it a second time still changed it, so the first "
-                                "pass is not shown complete (C743)")
+                                "pass is not shown complete")
         assert srv.objects == {}
 
     def test_a_golden_that_is_not_text_is_not_written(self, hook):

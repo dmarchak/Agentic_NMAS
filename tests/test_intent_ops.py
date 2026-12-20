@@ -414,7 +414,7 @@ class TestTheShippedClient:
         (marked,) = [o for o in chooser.split("<option")[1:]
                      if "(the change a rollback undid)" in o]
         assert lab["a"][:12] in marked
-        (chosen,) = [o for o in chooser.split("<option")[1:] if " selected>" in o]
+        (chosen,) = [o for o in chooser.split("<option")[1:] if " selected" in o.split(">")[0]]
         assert lab["b"][:12] in chosen
 
     def test_the_device_page_offers_both(self):

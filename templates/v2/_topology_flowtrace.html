@@ -7,7 +7,7 @@
 {%- macro layer_switch(t, short=False) -%}
 {%- if t.layer_switch %}
 <span class="seg topo-of-layer" role="group" aria-label="Layer">
-  <a class="seg-btn{{ ' on' if t.layer != 'of' }}" href="{{ page }}{{ t.qs({'layer': '', 'src': '', 'dst': '', 'dport': '', 'proto': 'icmp'}) }}" hx-get="{{ region }}{{ t.qs({'layer': '', 'src': '', 'dst': '', 'dport': '', 'proto': 'icmp'}) }}" hx-target="#topo" hx-swap="outerHTML" hx-push-url="{{ page }}{{ t.qs({'layer': '', 'src': '', 'dst': '', 'dport': '', 'proto': 'icmp'}) }}" aria-pressed="{{ 'false' if t.layer == 'of' else 'true' }}"><span class="topo-wide-only">Routing (CEF)</span><span class="topo-narrow-only">Routing</span></a>
+  <a class="seg-btn{{ ' on' if t.layer != 'of' }}" href="{{ page }}{{ t.qs({'layer': '', 'src': '', 'dst': '', 'dport': '', 'proto': 'icmp', 'via': '', 'ending': ''}) }}" hx-get="{{ region }}{{ t.qs({'layer': '', 'src': '', 'dst': '', 'dport': '', 'proto': 'icmp', 'via': '', 'ending': ''}) }}" hx-target="#topo" hx-swap="outerHTML" hx-push-url="{{ page }}{{ t.qs({'layer': '', 'src': '', 'dst': '', 'dport': '', 'proto': 'icmp', 'via': '', 'ending': ''}) }}" aria-pressed="{{ 'false' if t.layer == 'of' else 'true' }}"><span class="topo-wide-only">Routing (CEF)</span><span class="topo-narrow-only">Routing</span></a>
   <a class="seg-btn{{ ' on' if t.layer == 'of' }}" href="{{ page }}{{ t.qs({'layer': 'of', 'a': '', 'b': '', 'trace': ''}) }}" hx-get="{{ region }}{{ t.qs({'layer': 'of', 'a': '', 'b': '', 'trace': ''}) }}" hx-target="#topo" hx-swap="outerHTML" hx-push-url="{{ page }}{{ t.qs({'layer': 'of', 'a': '', 'b': '', 'trace': ''}) }}" aria-pressed="{{ 'true' if t.layer == 'of' else 'false' }}"><span class="topo-wide-only">Flow tables (OpenFlow)</span><span class="topo-narrow-only">Flow tables</span></a>
 </span>
 {%- endif %}
@@ -17,7 +17,7 @@
 {%- endmacro -%}
 {%- macro of_form(t, f, sfx='', cls='topo-popform') -%}
 <form id="topo-of-form{{ sfx }}" method="get" action="{{ page }}" hx-get="{{ region }}" hx-target="#topo" hx-swap="outerHTML" class="{{ cls }} topo-of-form" x-data="ofproto" data-proto="{{ t.s.proto }}">
-  {{- hidden_state(t, ('layer', 'src', 'dst', 'proto', 'dport', 'a', 'b', 'trace', 'sel')) }}
+  {{- hidden_state(t, ('layer', 'src', 'dst', 'proto', 'dport', 'via', 'ending', 'a', 'b', 'trace', 'sel')) }}
   <input type="hidden" name="layer" value="of">
   {{- layer_switch(t) }}
   {%- if f.read_at %}<span class="faint small topo-of-read">{{ f.controller }}'s tables, read {{ stamp(f.read_at) }}</span>{% endif %}
@@ -42,18 +42,18 @@
 {%- macro hop_row(t, h, b) -%}
 <tr class="{{ 'topo-of-stop' if h.last and b.outcome != 'delivered' }}">
   <td>{{ h.n }}</td>
-  <td><a href="{{ url_for('sdn_v2.flows', list=t.list, q=h.dpid_hex) }}" title="{{ h.switch }}'s flows on SDN › Flows">{{ h.switch }}</a><div class="mono faint">{{ h.dpid_hex }}</div></td>
-  <td>{{ h.in_port }} <span class="faint">{{ h.in_port_name }}</span></td>
-  <td class="topo-of-flow">{%- if h.decided %}<details data-keep="topo-of-hop-{{ b.outcome }}-{{ h.n }}-{{ h.dpid_hex }}"><summary><span class="mono">table {{ h.decided.table }} · priority {{ h.decided.priority }} · cookie {{ h.decided.cookie }}</span><br><span class="mono">{{ h.decided.match }} → {{ h.decided.actions }}</span>{% if h.flows_drawn | length > 1 %} <span class="faint">· {{ h.flows_drawn | length }} flows, tables {{ h.flows_drawn[0].table }} to {{ h.flows_drawn[-1].table }}</span>{% endif %}</summary>
+  <td data-l="Switch"><a href="{{ url_for('sdn_v2.flows', list=t.list, q=h.dpid_hex) }}" title="{{ h.switch }}'s flows on SDN › Flows">{{ h.switch }}</a><div class="mono faint">{{ h.dpid_hex }}</div></td>
+  <td data-l="In port">{{ h.in_port }} <span class="faint">{{ h.in_port_name }}</span></td>
+  <td class="topo-of-flow" data-l="Flow">{%- if h.decided %}<details data-keep="topo-of-hop-{{ b.outcome }}-{{ h.n }}-{{ h.dpid_hex }}"><summary><span class="mono">table {{ h.decided.table }} · priority {{ h.decided.priority }} · cookie {{ h.decided.cookie }}</span><br><span class="mono">{{ h.decided.match }} → {{ h.decided.actions }}</span>{% if h.flows_drawn | length > 1 %} <span class="faint">· {{ h.flows_drawn | length }} flows, tables {{ h.flows_drawn[0].table }} to {{ h.flows_drawn[-1].table }}</span>{% endif %}</summary>
     <p class="small muted">{{ h.flows_drawn | length }} flow{{ 's' if h.flows_drawn | length != 1 }}, in the order the switch's pipeline ran them (table 0 first, forward only):</p>
     <div class="table-wrap"><table class="table topo-of-pipe">
       <thead><tr><th scope="col">Table</th><th scope="col">Priority</th><th scope="col">Cookie</th><th scope="col">Owner</th><th scope="col">Match</th><th scope="col">Instructions</th><th scope="col"><span class="sr">Open</span></th></tr></thead>
       <tbody>{% for fl in h.flows_drawn %}<tr><td>{{ fl.table }}</td><td>{{ fl.priority }}</td><td class="mono">{{ fl.cookie }}</td><td>{{ badge(fl.owner, fl.owner_kind) }}</td><td class="mono">{{ fl.match }}</td><td class="mono">{{ fl.actions }}</td><td><a href="{{ url_for('sdn_v2.flows', list=t.list, q=h.dpid_hex) }}">Open in SDN › Flows</a></td></tr>{% endfor %}</tbody>
     </table></div>
   </details>{%- else %}<span class="faint">{{ 'its table was not read' if b.outcome == 'not_read' and h.last else 'no flow taken' }}</span>{% endif %}</td>
-  <td>{% if h.decided %}{{ badge(h.decided.owner, h.decided.owner_kind) }}{% endif %}</td>
-  <td>{% if h.out_port is not none %}{{ h.out_port }} <span class="faint">{{ h.out_port_name }}</span>{% else %}<span class="faint">no out port</span>{% endif %}</td>
-  <td class="small">{{ h.then }}</td>
+  <td{% if h.decided %} data-l="Owner"{% endif %}>{% if h.decided %}{{ badge(h.decided.owner, h.decided.owner_kind) }}{% endif %}</td>
+  <td data-l="Out port">{% if h.out_port is not none %}{{ h.out_port }} <span class="faint">{{ h.out_port_name }}</span>{% else %}<span class="faint">no out port</span>{% endif %}</td>
+  <td class="small"{% if h.then %} data-l="Then"{% endif %}>{{ h.then }}</td>
 </tr>
 {%- endmacro -%}
 {%- macro hops_table(t, b, label) -%}
@@ -106,16 +106,30 @@
   <p class="small muted">From {{ f.from_words }} to {{ f.to_words }} · through {{ f.controller }}'s flow tables, read {{ stamp(f.read_at) }}</p>
   {%- if f.many %}
   <div class="topo-of-sum" aria-label="The branches by ending">
-    {%- for g in f.groups %}<div><b class="topo-of-n-{{ g.kind }}">{{ g.branches | length }}</b>{{ g.chip }}</div>{% endfor %}
+    {%- for g in f.sums %}<div><b class="topo-of-n-{{ g.kind }}">{{ g.n }}</b>{{ g.chip }}</div>{% endfor %}
     {%- if f.more %}<div><b class="topo-of-n-warn">{{ f.more }}</b>past the {{ f.max }} drawn</div>{% endif %}
   </div>
   {%- endif %}
   {%- if f.lead %}
-  {{ strip(f.lead) }}
+  {#- At phone width the stacked hops are the strip (board D, artboard G). -#}
+  <div class="topo-of-lead">{{ strip(f.lead) }}</div>
   {{ hops_table(t, f.lead, 'The hops') }}
+  {%- if f.lead.offers %}
+  <p class="small topo-of-offers">Open next: {% for o in f.lead.offers %}{% if o.dpid %}<a href="{{ url_for('sdn_v2.flows', list=t.list, q=o.dpid) }}">{{ o.words }}</a>{% else %}<a href="{{ url_for('sdn_v2.page', list=t.list) }}">{{ o.words }}</a>{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</p>
+  {%- endif %}
   {%- endif %}
   {%- if f.many %}
-  <div class="topo-of-groups" aria-label="Every branch, grouped by ending">
+  <div class="topo-of-groups" aria-label="{{ 'The branches found' if f.via or f.ending else 'Every branch' }}, grouped by ending">
+  <form class="topo-of-find" method="get" action="{{ page }}" hx-get="{{ region }}" hx-trigger="submit, change" hx-target="#topo" hx-swap="outerHTML">
+    {{- hidden_state(t, ('via', 'ending')) }}
+    <label class="sr" for="topo-of-via">Find in the branches</label>
+    <input id="topo-of-via" type="search" name="via" value="{{ f.via }}" placeholder="A switch, DPID, port or host" enterkeyhint="search">
+    <label class="sr" for="topo-of-ending">How the branch ends</label>
+    <select id="topo-of-ending" name="ending"><option value="">Every ending</option>{% for g in f.sums %}<option value="{{ g.outcome }}"{% if g.outcome == f.ending %} selected{% endif %}>{{ g.chip }}</option>{% endfor %}</select>
+    <span class="faint small" role="status">{{ f.kept }} of {{ f.branches | length }} branches</span>
+    {%- if f.via or f.ending %} {{ of_link(t, {'via': '', 'ending': ''}, 'Show all') }}{% endif %}
+  </form>
+  {%- if not f.kept %}<p class="small">No branch {% if f.via %}passes {{ f.via }}{% endif %}{{ ' and ' if f.via and f.ending }}{% if f.ending %}ends that way{% endif %}: the counts above are the whole.</p>{% endif %}
   {%- for g in f.groups %}
     <details class="topo-of-group" data-keep="topo-of-group-{{ g.outcome }}"{% if g.open %} open{% endif %}>
       <summary>{{ badge(g.chip, g.kind) }} {{ g.branches | length }} branch{{ 'es' if g.branches | length != 1 }}{% if g.branches[0].at %} <span class="faint">· first: {{ g.branches[0].path }}</span>{% endif %}</summary>
@@ -142,9 +156,9 @@
   <p class="faint small">Walked through {{ f.controller }}'s tables as the SDN reader stored them, {{ stamp(f.read_at) }}; nothing was asked of the controller or any switch, and no traffic was sent. The answer redraws as each new read arrives. On the map: {{ 'the path drawn on, each switch on it ringed' if f.trace_state == 'delivered' else 'the branch drawn to the switch where it ends' }}. <a href="{{ url_for('sdn_v2.page', list=t.list) }}">SDN › Controllers</a></p>
   <div class="topo-trace-acts">
     {#- No reverse from an address nothing lists: a trace starts at a host Mercury knows. -#}
-    {%- if not f.address_only %}{{ of_link(t, {'src': t.s.dst, 'dst': t.s.src}, 'Trace the reverse') }}{% endif %}
+    {%- if not f.address_only %}{{ of_link(t, {'src': t.s.dst, 'dst': t.s.src, 'via': '', 'ending': ''}, 'Trace the reverse') }}{% endif %}
     <button type="button" class="btn btn-small" data-op="sdn-trace" x-data="copy" data-label="Copy the hops" data-copy="{{ f.words }}" x-on:click="copy" x-text="label">Copy the hops</button>{{ how('sdn-trace', compact=True, op='a flow-table trace') }}
-    {{- of_link(t, {'src': '', 'dst': '', 'dport': '', 'proto': 'icmp'}, 'Clear the path') }}
+    {{- of_link(t, {'src': '', 'dst': '', 'dport': '', 'proto': 'icmp', 'via': '', 'ending': ''}, 'Clear the path') }}
   </div>
   {%- endif %}
 </section>

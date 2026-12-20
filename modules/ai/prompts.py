@@ -54,6 +54,6 @@ def load(name: str, version: int) -> dict:
                           f"({bad[0]!r})")
     if re.search(r"\bjson\b", text, re.I):
         raise PromptError(f"{os.path.relpath(p, ROOT)} asks for JSON: the schema rides in the "
-                          "request, never in the prompt (PHASE8_PLAN 13.5)")
+                          "request, never in the prompt")
     return {"name": name, "version": version, "text": text,
             "sha256": hashlib.sha256(text.encode("utf-8")).hexdigest()}

@@ -126,7 +126,7 @@ ROW_EXCEPTIONS = {
     (device, at): {"field": "state", "recorded": "rotated_and_persisted",
                    "was": "persisted", "finding": "C362", "via": via,
                    "why": ("recorded with the rotation's state because the device's own "
-                           "save wrote the rotation record's states until C362; this run "
+                           "save wrote the rotation record's states then; this run "
                            "saved the running configuration and read it back, and rotated "
                            "nothing")}
     for device, at, via in (

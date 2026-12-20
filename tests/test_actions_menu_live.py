@@ -9,9 +9,9 @@ On test_device_revert_retry_v2's lab (r2, its rollback record real):
   re-reads it on every key that changes what it offers;
 - every operation that records or lifts a block, or retires the device, announces a key the
   menu listens to (read from the deploy job's and the routes' own declarations);
-- the fragment offers Revert and Retry exactly while a block stands;
-- in a real browser: a block recorded while the page is open, and announced, puts Revert and
-  Retry in the menu without a reload.
+- the fragment offers Retry exactly while a block stands, and Revert always (C2739);
+- in a real browser: a block recorded while the page is open, and announced, puts Retry in the
+  menu without a reload.
 """
 
 import re
@@ -56,7 +56,8 @@ class TestTheFragment:
         from modules import csp
         r, html = _get(page, "/v2/device/r2/actions")
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        assert 'role="menu"' in html and "/v2/device/r2/revert" not in html
+        assert 'role="menu"' in html and "/v2/device/r2/retry" not in html
+        assert "/v2/device/r2/revert" in html
         assert 'aria-disabled="true"' in html
 
     def test_a_standing_block_offers_both(self, blocked):  # noqa: F811
@@ -79,7 +80,7 @@ def test_a_real_browser_offers_revert_and_retry_without_a_reload(page):  # noqa:
             b.wait_for("return !!window.Alpine && window.NMAS && "
                        "NMAS.live().state === 'connected' && " + SETTLED, 15)
             b.js("window.__notReloaded = 1; return 1")
-            assert not b.js("return !!document.querySelector('#actions-menu a[href*=\"op=revert\"]')")
+            assert not b.js("return !!document.querySelector('#actions-menu a[href*=\"op=retry\"]')")
             _note(page, "blocking")                          # the rollback recorded
             invalidation.announce(("rolled_back",), by="deploy-job")
             b.wait_for("return !!document.querySelector('#actions-menu a[href*=\"op=revert\"]')"

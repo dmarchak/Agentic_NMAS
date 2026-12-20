@@ -896,7 +896,7 @@ def main(argv, *, arms: dict, root: str, send=None, now=None, clock=time.monoton
         + ("" if asked["in_use"] else f" (a candidate: {asked['in_use_words']} is in use)"))
     if not args.yes_spend:
         out("nmas-sdn-b4-eval: refused: nothing was asked or spent; read the ledger's spend "
-            "left first (PHASE8_PLAN 0.5), then run again with --yes-spend")
+            "left first, then run again with --yes-spend")
         return 2
     trig = triggers.evaluation(actor)
     results = run(picked, arms, runs=args.runs, network=network, actor=actor, trigger=trig,

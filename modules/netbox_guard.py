@@ -153,7 +153,7 @@ def assert_writes_allowed(operation: str = "write") -> None:
             f"NetBox {operation} refused: this write declares no authority. Every "
             "NetBox write names the confirmation it stands on (the NetBox page's "
             "one-time confirmation, a person's Verify or Abandon, or a host "
-            "script's --apply); a path that names none is refused here (C155).")
+            "script's --apply); a path that names none is refused here.")
 
 
 # ---------------------------------------------------------------------------

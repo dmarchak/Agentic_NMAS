@@ -714,7 +714,7 @@ class TestTheRefusals:
         ip6 = _mgmt(lab["captured"], "ipv6")
         j = _judge(lab, device=_device(lab, ip=ip6))
         g = _gate(j, "transfer")
-        assert g["state"] == "fail" and "IPv6" in g["detail"] and "C1245" in g["detail"]
+        assert g["state"] == "fail" and "IPv6" in g["detail"] and "over IPv4 only" in g["detail"]
         assert _gate(j, "path")["state"] == "pass", _gate(j, "path")
 
     def test_an_ipv4_device_s_transfer_passes(self, lab):  # noqa: F811

@@ -390,7 +390,7 @@ def stage_exactly(repo: str, paths: list) -> list:
         if p in WHOLE_TREES or os.path.isdir(os.path.join(repo, p)):
             raise StagesMoreThanItWrote(
                 f"{p} is a directory: a commit stages the files it wrote, never a "
-                f"tree, or another device's uncommitted edit rides along (C175)")
+                f"tree, or another device's uncommitted edit rides along")
     _rc, before, _err = git(repo, "diff", "--cached", "--name-only")
     outside = sorted(set(l for l in (before or "").splitlines() if l.strip()) - set(wanted))
     if outside:

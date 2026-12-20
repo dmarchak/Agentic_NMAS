@@ -97,7 +97,7 @@ def ztp_server(unit_path: str = "", addrs=None) -> str:
             f"a pool with ztp: true needs Mercury's ZTP server address: expected exactly one "
             f"IPv4 address of this host on {iface}, the interface {unit} binds the responder "
             f"to, found {len(found)}: {found}. Option 150 carries an IPv4 address: ZTP is "
-            "IPv4 only (C1245), so an IPv6 address there is never one")
+            "IPv4 only, so an IPv6 address there is never one")
     return found[0]
 
 

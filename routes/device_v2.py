@@ -2960,7 +2960,7 @@ def _revert_card(ref, dev, back, fields):
                for c in out["entry"].get("commits") or []]
     c = device_actions.intent_op_card("revert", ref, host, out["preview"], _viewer(),
                                       commits=commits)
-    c.update(back=back, ip=dev.get("ip", ""), chosen=chosen)
+    c.update(back=back, chosen=chosen)
     return c
 
 
@@ -3017,7 +3017,10 @@ def revert_confirm(name):
                                   identity.identify(request).actor or "")
     c = device_actions.intent_op_result_card("revert", ref, host,
                                              mask_payload(revert_result(out)))
-    c.update(back=_back(request.form), ip=dev.get("ip", ""))
+    # C2739: with no rollback behind it, the device may still run what intent stopped asking for.
+    c.update(back=_back(request.form),
+             may_still_run=(out.get("outcome") == "reverted"
+                            and (out.get("block") or {}).get("state") == "none"))
     return _strict(render_template("v2/_revert.html", c=c))
 
 

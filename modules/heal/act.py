@@ -1424,7 +1424,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
              "read_before": (f"stage 4 read {device} again before the push and compared it "
                              f"with this heal's own read at apply, made holding the "
                              "device and held since; a change made from outside between the "
-                             "two is refused, nothing sent (C3967)")}
+                             "two is refused, nothing sent")}
     # Section 4: the program and its hash are written to the step log BEFORE anything is sent,
     # so a heal whose job ends mid-apply leaves what it was sending (H6).
     try:
