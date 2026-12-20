@@ -8,43 +8,6 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
-### c3097-auto-sentence
-
-- **Asked (2026-12-19 ~02:10 UTC, 19:10 Denver on the 18th):** HEAL_TO_INTENT section 12's
-  rule says a plan is "approved once by a person by hash"; SDN AUTO applies a catalogue
-  response with no person approving that run. Your 2026-11-11 wording (LAB9-RESUME.md, C3097)
-  covered AUTO by a standing approval, but was written against the one-operation sentence your
-  2026-11-14 plan wording later replaced; applying it as written would undo the plan wording.
-  The check is built (tests/test_ai_fix_rule.py, SDN AUTO: one apply, bound to its preview,
-  catalogue only). **Options:** (a) your words for a merged sentence, e.g. the 11-14 rule with
-  "approved once by a person by hash, or covered by a standing approval: an AUTO window a person
-  turns on with a reason and an expiry of at most 24 hours, on networks marked lab, covering
-  catalog operations only"; (b) other wording. **Recommendation:** (a).
-- **2026-12-19 18:44 UTC, 11:44 Denver:** asked for more detail; given in chat with one sentence to add after the
-  2026-11-14 rule, which stays as it is (section 12 and the charter): "The one standing
-  approval is SDN AUTO: on a network marked lab, a verified person may turn on an AUTO window
-  with a reason, the risk it allows and an expiry of at most 24 hours. While it is open,
-  Mercury may apply a catalogue response without a person approving that run; code still
-  checks it and binds it to its own preview. No other operation is covered." **Needed:**
-  "use it", or other words.
-
-### c2008-temporary-grants
-
-- **Asked (2026-12-20 08:5x UTC):** your rule of 2026-10-28 for temporary privilege grants (C2008)
-  was to become a CLAUDE.md line and never did. The exact line, to go at the end of "Operations and
-  safety", checked by tests/test_claude_md.py's own rule reader:
-
-  ```
-  - **A temporary privilege grant names its exact commands, never `ALL`, and gets a register row
-    when it is made, with its removal step and its check; the row closes only when that check
-    passes (`sudo -n true` refused)** (the operator, 2026-10-28). Cost: one row per grant.
-    Prevents: a passwordless root grant outliving the run it was for, tracked by nobody
-    (C2008). [not mechanised]
-  ```
-
-- **Options:** (a) "use it", and the edit is made with the file tools, your words quoted; (b) word it
-  otherwise. **Recommendation:** (a).
-
 ### c1496-name-the-tokens
 
 - **Asked (2026-12-20 ~08:1x UTC, 01:1x Denver):** once this release is deployed, Settings ›
@@ -289,6 +252,45 @@ and the next session unblocks the item and moves the entry to Answered.
   digests, no login), a fix outside ci.yml. Caching (a) still answers a slow or failing mirror.
 
 ## Answered
+
+### c3097-auto-sentence
+
+- **Asked (2026-12-19 ~02:10 UTC, 19:10 Denver on the 18th):** HEAL_TO_INTENT section 12's
+  rule says a plan is "approved once by a person by hash"; SDN AUTO applies a catalogue
+  response with no person approving that run. Your 2026-11-11 wording (LAB9-RESUME.md, C3097)
+  covered AUTO by a standing approval, but was written against the one-operation sentence your
+  2026-11-14 plan wording later replaced; applying it as written would undo the plan wording.
+  The check is built (tests/test_ai_fix_rule.py, SDN AUTO: one apply, bound to its preview,
+  catalogue only). **Options:** (a) your words for a merged sentence, e.g. the 11-14 rule with
+  "approved once by a person by hash, or covered by a standing approval: an AUTO window a person
+  turns on with a reason and an expiry of at most 24 hours, on networks marked lab, covering
+  catalog operations only"; (b) other wording. **Recommendation:** (a).
+- **2026-12-19 18:44 UTC, 11:44 Denver:** asked for more detail; given in chat with one sentence to add after the
+  2026-11-14 rule, which stays as it is (section 12 and the charter): "The one standing
+  approval is SDN AUTO: on a network marked lab, a verified person may turn on an AUTO window
+  with a reason, the risk it allows and an expiry of at most 24 hours. While it is open,
+  Mercury may apply a catalogue response without a person approving that run; code still
+  checks it and binds it to its own preview. No other operation is covered." **Needed:**
+  "use it", or other words.
+- **Answered (2026-12-20 20:15 UTC, 13:15 Denver):** "use it". The sentence is in HEAL_TO_INTENT section 12 and the charter, held by tests/test_ai_fix_rule.py; C3097 closed.
+
+### c2008-temporary-grants
+
+- **Asked (2026-12-20 08:5x UTC):** your rule of 2026-10-28 for temporary privilege grants (C2008)
+  was to become a CLAUDE.md line and never did. The exact line, to go at the end of "Operations and
+  safety", checked by tests/test_claude_md.py's own rule reader:
+
+  ```
+  - **A temporary privilege grant names its exact commands, never `ALL`, and gets a register row
+    when it is made, with its removal step and its check; the row closes only when that check
+    passes (`sudo -n true` refused)** (the operator, 2026-10-28). Cost: one row per grant.
+    Prevents: a passwordless root grant outliving the run it was for, tracked by nobody
+    (C2008). [not mechanised]
+  ```
+
+- **Options:** (a) "use it", and the edit is made with the file tools, your words quoted; (b) word it
+  otherwise. **Recommendation:** (a).
+- **Answered (2026-12-20 20:15 UTC, 13:15 Denver):** "use it". The line is in CLAUDE.md, made with the file tools; C2008 closed.
 
 ### c4573-rung-2
 

@@ -33,7 +33,9 @@ person's approval; any other shape is refused and recorded.
 - **E, the document says what the code does:** section 12 holds the operator's sentence
   exactly (the plan wording of 2026-11-14, its saved-fix clause in the same bullet and in no
   other), its Mechanised bullet
-  names this file, and the charter's fix-it path holds the rule too.
+  names this file, and the charter's fix-it path holds the rule too; the one standing
+  approval, SDN AUTO (the operator, 2026-12-20; C3097), is the bullet after the rule's, word
+  for word, and follows the rule in the charter.
 - **F, SDN AUTO is a catalogue operation validated in code (C3097):** parsed, the SDN loop's
   `respond` is the one AUTO confirm of `closed_loop.respond_to_threat` in app.py, modules/ and
   routes/, bound to its own preview's ask and plan hash for the same action and verified as
@@ -79,6 +81,13 @@ RULE = ("No fix runs from AI text. The AI may propose a plan of catalog operatio
         "once by a person by hash, executed in order, stopping on the first failure; it never "
         "composes commands, runs anything itself, or retries on its own; a saved fix is the "
         "operation a person saved from a verified run.")
+#: The one standing approval, exactly (the operator, 2026-12-20: "use it", for the sentence
+#: proposed on 2026-12-19, added after RULE and leaving it as it is; C3097).
+AUTO = ("The one standing approval is SDN AUTO: on a network marked lab, a verified person may "
+        "turn on an AUTO window with a reason, the risk it allows and an expiry of at most 24 "
+        "hours. While it is open, Mercury may apply a catalogue response without a person "
+        "approving that run; code still checks it and binds it to its own preview. No other "
+        "operation is covered.")
 #: The rule's saved-fix clause, exactly: stated once, in the rule's own bullet.
 SAVED = "a saved fix is the operation a person saved from a verified run."
 DOOR = "modules/ai/fix_proposal.py"
@@ -1426,10 +1435,19 @@ class TestTheDocumentSaysIt:
         assert flat.count("No fix is ever chosen or run from AI text") == 1
         assert 'replacing "No fix is ever chosen or run from AI text"' in flat
 
+    def test_section_12_names_sdn_auto_as_the_one_standing_approval(self):
+        # C3097: its own bullet, straight after the rule's, word for word, and no other bullet
+        # speaks of a standing approval.
+        bullets = _bullets(_section(_source("docs/HEAL_TO_INTENT.md"), "## 12. "))
+        at = next(i for i, b in enumerate(bullets) if b.startswith("No fix runs from AI text."))
+        assert bullets[at + 1].startswith(AUTO + " "), bullets[at + 1]
+        assert [b for b in bullets if "standing approval" in b] == [bullets[at + 1]]
+
     def test_the_charters_fix_it_path_rests_on_it(self):
         section = " ".join(_section(_source("docs/MERCURY_CHARTER.md"),
                                     "## The fix-it path").replace("**", "").split())
         assert RULE in section
+        assert RULE + " " + AUTO in section
 
     def test_the_door_and_the_analysis_say_the_same(self):
         assert RULE in " ".join(FP.__doc__.split())
@@ -1445,6 +1463,9 @@ class TestTheDocumentSaysIt:
         assert not [b for b in reworded if b.startswith(RULE + " ")]
         resaid = _bullets(section.replace("saved from a verified run", "saved from any run"))
         assert not [b for b in resaid if SAVED in b]
+        widened = _bullets(section.replace("No other operation is covered.",
+                                           "Other operations may be covered."))
+        assert not [b for b in widened if b.startswith(AUTO + " ")]
         unnamed = _bullets(section.replace("tests/test_ai_fix_rule.py", "a test"))
         assert not [b for b in unnamed if b.startswith("Mechanised:")
                     and "tests/test_ai_fix_rule.py" in b]

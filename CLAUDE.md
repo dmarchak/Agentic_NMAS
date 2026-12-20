@@ -466,6 +466,11 @@ Each rule ends with where it is enforced; `[not mechanised]` means only this fil
   [the late refusal and the correction: tests/test_restarts.py, tests/test_acknowledge.py;
   the Reload's window: tests/test_reload_v2.py; that every restarting operation declares one:
   not mechanised]
+- **A temporary privilege grant names its exact commands, never `ALL`, and gets a register row
+  when it is made, with its removal step and its check; the row closes only when that check
+  passes (`sudo -n true` refused)** (the operator, 2026-10-28). Cost: one row per grant.
+  Prevents: a passwordless root grant outliving the run it was for, tracked by nobody
+  (C2008). [not mechanised]
 
 ### Measurement and testing
 

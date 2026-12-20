@@ -734,6 +734,13 @@ only.**
   parameters", itself replacing "No fix is ever chosen or run from AI text"; "by hash" the
   operator's, 2026-11-12. The toolbar assistant's proposals are the plan engine's plans; the
   fix-it path's is one operation of the catalog, a plan of one.)
+- **The one standing approval is SDN AUTO:** on a network marked lab, a verified person may turn
+  on an AUTO window with a reason, the risk it allows and an expiry of at most 24 hours. While
+  it is open, Mercury may apply a catalogue response without a person approving that run; code
+  still checks it and binds it to its own preview. No other operation is covered. (The
+  operator's words, 2026-12-20: "use it", for this sentence proposed on 2026-12-19, which adds to
+  the 2026-11-14 rule above and leaves it as it is; C3097. Held by tests/test_ai_fix_rule.py,
+  parts E and F.)
 - **The AI is a senior network engineer using Mercury, not Mercury's admin** (the operator's
   change of approach, 2026-11-14). It MAY read anything Mercury can read, investigate with
   Mercury's read tools, propose catalog operations (or a plan of them), draft text for a

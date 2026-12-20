@@ -440,7 +440,12 @@ for the ease-of-use review after the labs.
 2026-11-14): No fix runs from AI text. The AI may propose a plan of catalog operations,
 approved once by a person by hash, executed in order, stopping on the first failure; it never
 composes commands, runs anything itself, or retries on its own; a saved fix is the operation a
-person saved from a verified run. The plan engine (modules/plan_engine.py) runs such a plan:
+person saved from a verified run. The one standing approval is SDN AUTO: on a network marked
+lab, a verified person may turn on an AUTO window with a reason, the risk it allows and an
+expiry of at most 24 hours. While it is open, Mercury may apply a catalogue response without a
+person approving that run; code still checks it and binds it to its own preview. No other
+operation is covered. (The operator, 2026-12-20; C3097.) The plan engine
+(modules/plan_engine.py) runs such a plan:
 the toolbar assistant may propose one of its plans; the fix-it path's proposal is still one
 operation of the catalog, a plan of one.
 
