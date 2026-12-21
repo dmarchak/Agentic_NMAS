@@ -59,6 +59,12 @@ def register_blueprints(app) -> list:
     from routes import page_network
     page_network.install(app)
 
+    # AI amounts only to those who see them (C1953 part 3): each amount in a v2 response a
+    # viewer may not see is replaced in place by "(amount hidden)". Outside the try: without
+    # it a network that chose admins would draw its spend to everyone.
+    from modules.ai import amounts
+    amounts.install(app)
+
     # Every mutating route's response names the data it changed, so the
     # panels showing that data re-fetch (Stage 7.0, NSOT_STAGE7_GUI 6b).
     from modules import invalidation

@@ -175,6 +175,15 @@ case draft…** or **Dismiss…**. Nothing here calls a model or changes an answ
 
 What each action does, step by step: [Was this right? and the review](ai-feedback#review).
 
-## Not here yet {#not-here-yet}
+## Who sees amounts {#amounts}
 
-The board for this tab draws one thing more than is built: who sees amounts, per network.
+Under Background features' opening words, a line says who sees what the chosen network's AI
+costs: everyone who can make AI calls (the default), or the people the admin right names
+(Settings › Installation › Access and identity). It is each network's own switch, **AI:
+amounts to admins only**, set on that network's Settings card; the line's link opens it. With
+the switch on, a person who is not an admin sees the AI chip's colour and "AI on" with no
+figure, and every other amount on Mercury's screens as "(amount hidden)": the spend panel,
+History's AI calls, Needs attention's spend rows and this tab. Nothing is removed from the
+record, and History's Download keeps each call's cost: the switch decides what the screens
+draw, not who may read the record. While the admin right names nobody, every verified person
+holds it, so the switch hides nothing and the line says so.

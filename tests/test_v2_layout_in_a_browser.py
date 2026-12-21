@@ -540,7 +540,7 @@ class TestTheTopBarFits:
         monkeypatch.setattr(capture_job, "card_jobs", lambda now=None: done)
         monkeypatch.setattr(device_actions, "job_card", lambda ref, host, card, job: {
             "state": "result", "level": "danger", "words": "rolled back"})
-        monkeypatch.setattr(spend_view, "chip", lambda now=None: {
+        monkeypatch.setattr(spend_view, "chip", lambda now=None, amounts=True: {
             "state": "on", "level": "neutral", "label": "AI $888.88 today · 9 background on",
             "text": "$888.88 today · 9 background on", "short": "$888.88", "no_cap": True,
             "title": "planted: the widest chip"})

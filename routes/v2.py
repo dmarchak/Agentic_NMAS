@@ -792,9 +792,10 @@ def ai_chip():
     on `ai_calls` and `settings`: today's AI spend against the day cap, or AI off, never blank.
     A read of today's window of the record of AI calls and the settings: no provider request,
     no per-device work (`spend_view.chip`)."""
-    from modules.ai import spend_view
+    from modules.ai import amounts, spend_view
 
-    return _strict(render_template("v2/_ai_chip.html", c=spend_view.chip()))
+    return _strict(render_template("v2/_ai_chip.html",
+                                   c=spend_view.chip(amounts=amounts.request_seen())))
 
 
 @bp.route("/ai/spend", methods=["GET"])
@@ -802,11 +803,15 @@ def ai_spend():
     """The spend panel the chip opens (board AI2; C1843): asked when it opens and again on
     `ai_calls` while open; one window of at most 31 days (`spend_view.panel`), the viewer's own
     spend by `identity.viewer()`."""
-    from modules.ai import spend_view
+    from modules.ai import amounts, spend_view
+    from modules.nsot import listref
     from routes.operations import viewer_key
 
+    # C1953 part 3: a viewer the network shows no amounts to reads board AI2's line saying so;
+    # the figures themselves are hidden as the response leaves (`amounts.install`).
+    hidden_on = "" if amounts.request_seen() else listref.active_name()
     return _strict(render_template("v2/_ai_spend.html",
-                                   s=spend_view.panel(viewer_key())))
+                                   s=spend_view.panel(viewer_key()), hidden_on=hidden_on))
 
 
 @bp.route("/attention", methods=["GET"])

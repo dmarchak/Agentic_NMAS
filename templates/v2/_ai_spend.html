@@ -20,6 +20,9 @@
   {%- if turned_off.nothing %}<strong>Already off for {{ off_network }}:</strong> <span title="{{ turned_off.feature }}">{{ turned_off.feature | ai_feature }}</span>; nothing was written.
   {%- else %}<strong>Turned off for {{ off_network }}: <span title="{{ turned_off.feature }}">{{ turned_off.feature | ai_feature }}</span></strong> by {{ turned_off.actor_label | people }} {{ stamp(turned_off.at_iso) }}: its next call is refused; a call already sent finishes and is recorded. Recorded in History{% if not turned_off.recorded %}, and its record could not be written: {{ turned_off.record_error }}{% endif %}.{% endif %}</div></div>
 {%- endif %}
+{%- if hidden_on %}
+<p class="ai-sec ai-hidden-note" data-amounts="hidden">{{ icon('info', 15) }} Amounts are shown to admins on network {{ hidden_on }}.</p>
+{%- endif %}
 {%- if s.hosted %}
 <p class="ai-sec ai-off-note">{{ icon('info', 15) }} {{ s.hosted | times }} Nothing is sent to a model; what was spent before is below.</p>
 {%- endif %}

@@ -17,6 +17,12 @@
   </div>
   {{ setting_desc('ai_background') }}
   <p class="muted small ai-lead">A background feature calls the model with no person pressing, only when Mercury's own checks have found something. Each is off on every network until an admin turns it on here, after its estimate, with its own day and month caps inside the installation's. An approval lasts {{ ai.approval_days }} days. Reaching a cap stops that feature and raises a Needs attention row; Mercury never raises a cap. A network never inherits another's switch.</p>
+  {#- Board AI3's who sees amounts (decision 6; C1953 part 3): the network's own switch, set on
+      its Settings card (one home), said here for the network chosen above. -#}
+  {%- set am = ai.amounts %}
+  <p class="ai-amounts small" id="ai-amounts" data-admins-only="{{ 'on' if am.admins_only else 'off' }}"><span class="set-label">Who sees amounts on {{ ai.network }}</span>
+    {% if not am.admins_only %}everyone who can make AI calls{% elif am.admins %}admins only ({{ am.admins }} named), so the chip shows others its colour and no figure, and other screens "(amount hidden)"{% else %}admins only, and the admin right names nobody, so every verified person holds it and sees them{% endif %}.
+    <a href="{{ am.href }}">Change on {{ am.where }}, AI: amounts to admins only</a>{{ info('settings-ai', 'amounts', 'Who sees amounts') }}</p>
   {%- if refused %}
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not changed:</strong> {{ refused }}</div></div>
   {%- endif %}

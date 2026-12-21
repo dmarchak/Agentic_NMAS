@@ -89,7 +89,7 @@ def background_on_words(pairs) -> str:
     return "; ".join(f"{feature_words(f)}, on {network_name(n)}" for n, f in pairs or [])
 
 
-def chip(now=None) -> dict:
+def chip(now=None, amounts=True) -> dict:
     """The chip, as drawn: ``{"state", "level", "text", "short", "label", "title", "no_cap"}``.
     *text* follows the chip's "AI" mark ("$0.42 today · 0 background on", "AI off",
     "unavailable until 1 Nov 00:00 UTC" (C2084), "AI spend unknown"); *short* is its
@@ -98,14 +98,28 @@ def chip(now=None) -> dict:
     figure's provenance, on hover. Never blank: a read that raises is drawn as unknown.
     With a background feature on, *title* and *label* end naming each, with its network
     (C2123); the bar has no room for the names (test_v2_layout_in_a_browser measures it at
-    its widest), so the text keeps the count."""
+    its widest), so the text keeps the count. With *amounts* false (a viewer the network shows
+    no amounts to, `modules.ai.amounts.request_seen`) an "on" chip reads "on · N background on"
+    and its colour, never a figure, and its hover says why (C1953 part 3)."""
     out = _chip(now)
     pairs = out.pop("background", None) or []
+    if not amounts and out["state"] == "on":
+        # C1953 part 3: a viewer this network shows no amounts to reads AI on and the colour,
+        # never a figure, and why (`modules.ai.amounts`).
+        out.update(text=f"on · {len(pairs)} background on", short="on",
+                   label=f"AI on · {len(pairs)} background on; amounts are shown to admins only",
+                   title=AMOUNTS_HIDDEN)
     named = background_on_words(pairs)
     if named:
         out["title"] = f"{out['title']} {len(pairs)} background on: {named}."
         out["label"] = f"{out['label']}; background on: {named}"
     return out
+
+
+#: The chip's hover for a viewer who sees no amounts (C1953 part 3).
+AMOUNTS_HIDDEN = ("This network shows what AI costs to its admins only (its Settings card "
+                  "AI: who sees amounts). The colour still says how near today's spend is to "
+                  "the day cap: amber from half of it, red from 80%.")
 
 
 def _chip(now=None) -> dict:

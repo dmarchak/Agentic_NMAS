@@ -682,6 +682,11 @@ DEFAULTS: dict = {
     # it off per network (modules/ai/egress_classes.py). No measurement can decide it: it is
     # a person's decision about what leaves the host.
     "ai_topology_class": True,
+    # C1953 part 3 (PHASE8_PLAN 18.3 rule 10d, boards AI1 to AI3 decision 6): whether only
+    # the admin right's holders see what this network's AI costs (modules/ai/amounts.py).
+    # Off, everyone who can make AI calls sees them, as ruled and as before it; no
+    # measurement can decide it: it is a person's decision about who reads the spend.
+    "ai_amounts_admins_only": False,
     # The device state class (the operator, N20; board H, H28): the answers to the AI read
     # set's show commands may go with a hosted AI call about the network. OFF by default on
     # every network, each network's own; an admin turns it on with a reason, and who, how
@@ -1292,6 +1297,7 @@ SCHEMA: dict = {
         "reads_retention_days": {"type": "integer", "minimum": 1},
         "alert_history_retention_days": {"type": "integer", "minimum": 1},
         "ai_topology_class": _BOOL,
+        "ai_amounts_admins_only": _BOOL,
         "ai_device_state_class": _BOOL,
         "ai_configuration_class": _BOOL,
         "ai_configuration_on": {
@@ -1761,6 +1767,8 @@ DESCRIPTIONS: dict = {
                                     "the archive.",
     "ai_topology_class": "Whether AI calls about this network may include its topology: "
                          "devices and links.",
+    "ai_amounts_admins_only": "Whether only the people who hold the admin right see what this "
+                              "network's AI costs; off, everyone who can make AI calls sees it.",
     "ai_device_state_class": "Whether AI calls about this network may include show-command "
                              "answers.",
     "ai_device_state_on": "Who turned on sending show-command answers to AI, when and why.",

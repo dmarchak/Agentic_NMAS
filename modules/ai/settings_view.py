@@ -103,7 +103,7 @@ def chosen(network: str) -> str:
 
 def view(network: str = "", now=None) -> dict:
     """``{"network", "slug", "networks", "hosted_allowed", "day_cap", "spend_state", "spend_error",
-    "features", "elsewhere"}`` for Settings › AI's background section on *network* (its name;
+    "features", "elsewhere", "amounts"}`` for Settings › AI's background section on *network* (its name;
     empty or unknown: the active network)."""
     from modules.ai import background, calls, gateway, spend
     from modules.nsot import listref
@@ -174,7 +174,22 @@ def view(network: str = "", now=None) -> dict:
             "spend_error": "" if readable else got.get("error", ""),
             "features": features, "elsewhere": elsewhere,
             "approval_days": background.APPROVAL_DAYS, "renew_days": background.RENEW_DAYS,
-            "card_href": CARD_HREF}
+            "card_href": CARD_HREF, "amounts": amounts_view(name)}
+
+
+def amounts_view(network: str) -> dict:
+    """Who sees *network*'s AI amounts, for board AI3's line on Settings › AI (C1953 part 3):
+    ``{"admins_only", "admins", "href", "where"}``, *admins* how many the admin right names
+    (none: every verified person holds it), *href* and *where* the network's Settings card that
+    sets it (`settings_index`, the one home of the switch)."""
+    from modules import identity, settings_index
+    from modules.ai import amounts
+
+    h = settings_index.home(amounts.SETTING)
+    return {"admins_only": amounts.admins_only(network),
+            "admins": len(identity.holders("admin")),
+            "href": settings_index.href(h, network),
+            "where": settings_index.where_words(h, network)}
 
 
 def turn_on_form(network: str, feature: str, now=None) -> dict:

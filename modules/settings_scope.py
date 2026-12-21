@@ -115,6 +115,8 @@ SCOPES: dict = {
         "settings_not_applicable", "reads_answer_cap_kib",
         "reads_max_workers", "reads_retention_days", "ai_topology_class",
         "alert_history_retention_days",
+        # C1953 part 3: who sees what this network's AI costs (modules/ai/amounts.py).
+        "ai_amounts_admins_only",
         # C1999: how long an SDN incident awaits a person before Needs attention escalates it.
         # A group of one on the generic card, so it is set in Mercury, never by a host edit.
         "sdn_escalate_after_minutes",
@@ -263,6 +265,7 @@ GROUP_LABELS: dict = {
     "reads_max_workers": "Show commands: devices read at once",
     "reads_retention_days": "Show commands: answers kept (days)",
     "ai_topology_class": "AI: the topology class",
+    "ai_amounts_admins_only": "AI: amounts to admins only",
     "alert_history_retention_days": "Alert history: transitions kept (days)",
     "sdn_escalate_after_minutes": "SDN: incident escalation (minutes)",
     "endpoints": "Endpoints", "sdn_controllers": "SDN controllers",
