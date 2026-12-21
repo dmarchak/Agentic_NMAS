@@ -50,8 +50,43 @@ def planned(lab, monkeypatch):  # noqa: F811
 
 
 def _page(lab, tag=TAG):  # noqa: F811
-    r = lab["client"].get(f"/v2/history/reapply?list=Lab&tag={tag}")
+    """The Re-apply page as the person sees it: drawn at once, its preview region planned once
+    it has drawn (C3166, tests/starting_slot.py)."""
+    from tests import starting_slot
+    r, html = _get(lab, f"/v2/history/reapply?list=Lab&tag={tag}")
+    if starting_slot.slot(html, starting_slot.APPLY) is None:   # no fleet snapshot: no plan
+        return r, html
+    asked, region = _get(lab, starting_slot.url(html, starting_slot.APPLY))
+    assert asked.status_code == 200, region[:600]
+    return r, starting_slot.swap(html, region, starting_slot.APPLY)
+
+
+def _get(lab, url):
+    r = lab["client"].get(url)
     return r, r.get_data(as_text=True)
+
+
+def test_the_page_draws_at_once_and_its_preview_plans_once_it_has_drawn(lab, monkeypatch):  # noqa: F811
+    """C3166: the Re-apply page plans nothing: it draws its preview region as a starting slot,
+    busy, whose request (once the page has drawn) plans the fleet snapshot once for the page's
+    network and draws the counts and the confirm."""
+    from tests import starting_slot
+
+    plans = []
+
+    def counted(*a, **k):
+        plans.append(a[:2])
+        return json.loads(json.dumps(PLAN))
+    monkeypatch.setattr("routes.golden.restore_plan", counted)
+    r = lab["client"].get(f"/v2/history/reapply?list=Lab&tag={TAG}")
+    page = r.get_data(as_text=True)
+    assert r.status_code == 200 and plans == []
+    assert "Planning the re-apply" in page and 'class="tpl-counts"' not in page
+    url = starting_slot.url(page, starting_slot.APPLY)
+    assert url.startswith("/v2/history/reapply/preview?") and "list=Lab" in url, url
+    drawn = starting_slot.drawn(lab["client"], page, starting_slot.APPLY)
+    assert plans == [("Lab", TAG)], plans
+    assert 'class="tpl-counts"' in drawn and 'id="apply-confirm"' in drawn
 
 
 def test_each_device_falls_in_one_state_the_counts_first(planned):

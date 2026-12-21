@@ -42,7 +42,9 @@ as it is; its confirm checks again.
 
 ## Approve… {#approve}
 
-Opens the check below the table: every bound device's captured configuration, parsed into
+Opens the check below the table (a link to the page at a template's Approve…, such as a next
+step's, draws the page at once and the check once it has drawn: "Checking each bound
+device…"): every bound device's captured configuration, parsed into
 intent and rendered back through the template, compared line by line. Approval needs at
 least one device that reproduces exactly. Each device says what was compared and every line
 that failed: lines the render misses, lines it invents, sections it reorders, and lines the

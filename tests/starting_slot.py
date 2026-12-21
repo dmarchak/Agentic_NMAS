@@ -42,11 +42,18 @@ def drawn(client, page_html: str, target: str = CARD) -> str:
     """*page_html* as the person sees it once the slot has answered: the slot's whole section
     swapped for its request's answer (htmx's outerHTML). A page that draws no slot is
     returned as it is."""
-    tag = slot(page_html, target)
-    if tag is None:
+    if slot(page_html, target) is None:
         return page_html
-    start = page_html.index(tag)
-    end = page_html.index("</section>", start) + len("</section>")
     r, body = follow(client, page_html, target)
     assert r.status_code == 200, (r.status_code, body[:600])
-    return page_html[:start] + body + page_html[end:]
+    return swap(page_html, body, target)
+
+
+def swap(page_html: str, answer: str, target: str = CARD) -> str:
+    """*page_html* with its slot's whole section replaced by *answer* (htmx's outerHTML), for a
+    test that sends the slot's request itself (`url`); the page must draw a slot."""
+    tag = slot(page_html, target)
+    assert tag is not None, "the page draws no starting slot"
+    start = page_html.index(tag)
+    end = page_html.index("</section>", start) + len("</section>")
+    return page_html[:start] + answer + page_html[end:]

@@ -1,10 +1,11 @@
-{#- The batch preview's starting slot (C3166: no page load waits on a computation): the page
-    (Devices › Plan a deploy, Monitoring's Apply) draws at once with the devices chosen, and
-    this region asks its preview once the page has drawn (`starting`, `profile_apply_preview`,
-    which plans every device as the page's own request carried them), swapping the preview in
-    its place. Busy on itself until the plan answers. -#}
-{%- set n = order | length -%}
+{#- A batch preview's starting slot (C3166: no page load waits on a computation): the page
+    (Devices › Plan a deploy, Monitoring's Apply, History's Re-apply) draws at once, and this
+    region asks its preview once the page has drawn (`starting`: `profile_apply_preview`, or
+    `history_reapply_preview`, each planning every device as the page's own request carried
+    them), swapping the preview in its place. Busy on itself until the plan answers; its words
+    are the page's (`starting_words`) where the page knows no count yet. -#}
+{%- set n = order | default([]) | length -%}
 <section class="card apply" id="apply-preview" aria-busy="true"
          hx-get="{{ starting }}" hx-trigger="load" hx-swap="outerHTML">
-  <p class="op-wait">Planning {{ n }} device{{ 's' if n != 1 }} in the order chosen: each one's program from what is committed for it…</p>
+  <p class="op-wait">{% if starting_words is defined and starting_words %}{{ starting_words }}{% else %}Planning {{ n }} device{{ 's' if n != 1 }} in the order chosen: each one's program from what is committed for it…{% endif %}</p>
 </section>

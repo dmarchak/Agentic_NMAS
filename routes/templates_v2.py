@@ -68,6 +68,21 @@ def _check_op(name: str, path: str) -> dict:
     return {"state": "check", "list": name, "c": approve_op.check(name, path), "may": _may()}
 
 
+def _starting(name: str, endpoint: str, path: str) -> dict:
+    """The card's starting slot for *endpoint* (`check`, Approve…; `bring_form`, Bring in…) on
+    template *path*: its heading and a busy line, asking the card once the page has drawn."""
+    from flask import url_for
+    approve = endpoint == "check"
+    return {"state": "starting", "list": name, "path": path,
+            "url": url_for(f"templates_v2.{endpoint}", list=name, path=path),
+            "title": f"Approve {path} for {name}" if approve else f"Bring in the shipped {path}",
+            "part": "The comparison" if approve else "The shipped version",
+            "words": ("Checking each bound device: its saved config parsed and rendered back "
+                      "through the template…") if approve else
+                     ("Comparing the shipped file with this network's copy, and what each bound "
+                      "device's render gains and loses…")}
+
+
 def _revoke_op(name: str, path: str) -> dict:
     from modules.nsot import approval, approve_op
     return {"state": "revoke", "list": name, "path": path, "may": _may(),
@@ -126,9 +141,12 @@ def page():
     if request.args.get("seed"):
         return _page("v2/templates.html", active_nav="templates", known=True,
                      **_lib_ctx(name, _seed_view(name)))
-    op = _check_op(name, approve_path) if approve_path else \
+    # C3166: Approve…'s check and Bring in…'s preview render every bound device (about 1 s a
+    # template of five to seven devices on the host), so the page draws the card's starting
+    # slot and the card's own request computes them once the page has drawn.
+    op = _starting(name, "check", approve_path) if approve_path else \
         _revoke_op(name, revoke_path) if revoke_path else \
-        _bring_op(name, bring_path) if bring_path else \
+        _starting(name, "bring_form", bring_path) if bring_path else \
         dict(_editor(name, edit_path), editor=True) if edit_path else None
     return _page("v2/templates.html", active_nav="templates", known=True,
                  **_lib_ctx(name, op))

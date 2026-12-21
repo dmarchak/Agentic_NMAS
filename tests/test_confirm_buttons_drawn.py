@@ -383,7 +383,7 @@ class TestCaptureLabCards(_Cards):
                    "round(0, 'ceil') | int }} minutes out)",
                    r"Reload r2 \(up to \d+ minutes out\)",
                    "data: startup differs from running (unsaved changes)"),
-        "reapply": ("reapply.html", "Re-apply to {{ counts.ready }} device(s)",
+        "reapply": ("_reapply_preview.html", "Re-apply to {{ counts.ready }} device(s)",
                     r"Re-apply to 2 device\(s\)", "data: no device in the plan can go"),
         "adopt": ("_adopt.html", "Adopt {{ f.hostname }}", r"Adopt r9", "viewer"),
         "restore_intent": ("_restore_intent.html", "Restore {{ c.host }} to its intent",
@@ -483,7 +483,10 @@ class TestCaptureLabCards(_Cards):
         lab = request.getfixturevalue("lab")
         monkeypatch.setattr("routes.golden.restore_plan",
                             lambda *a, **k: json.loads(json.dumps(plan)))
-        return _text(lab["client"].get(f"/v2/history/reapply?list=Lab&tag={TAG}"))
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
+        # C3166: the page draws at once; its preview region plans once it has drawn.
+        html = _text(lab["client"].get(f"/v2/history/reapply?list=Lab&tag={TAG}"))
+        return starting_slot.drawn(lab["client"], html, starting_slot.APPLY)
 
     def drawn_reapply(self, request):
         from tests.test_reapply_v2 import PLAN

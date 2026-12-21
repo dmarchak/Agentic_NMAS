@@ -83,6 +83,28 @@ class TestThePage:
         _r, html = _get(tl, f"/v2/templates?list=Lab&approve={REL}")
         assert f"Approve {REL} for Lab" in html and 'id="templates"' in html
 
+    def test_the_deep_link_checks_once_the_page_has_drawn(self, tl, monkeypatch):
+        """C3166: Approve…'s check renders every bound device (about 1 s a template on the
+        host), so the page opened with `?approve=` checks nothing: it draws the card's
+        starting slot, whose own request (once the page has drawn) checks once and draws the
+        comparison."""
+        from modules.nsot import approve_op
+        from tests import starting_slot
+
+        checks = []
+        real = approve_op.check
+
+        def counted(*a, **k):
+            checks.append(a)
+            return real(*a, **k)
+        monkeypatch.setattr(approve_op, "check", counted)
+        _r, html = _get(tl, f"/v2/templates?list=Lab&approve={REL}")
+        assert checks == [] and "Checking each bound device" in html
+        assert "The comparison" in html and "quantum-tunnel" not in html
+        r, card = starting_slot.follow(tl["client"], html, "tpl-card")
+        assert r.status_code == 200 and checks == [("Lab", REL)], checks
+        assert f"Approve {REL} for Lab" in card and "quantum-tunnel profile ALPHA" in card
+
 
 class TestApproveRefusesNamingTheLine:
     def test_the_unacknowledged_line_is_named_with_where_to_clear_it(self, tl):

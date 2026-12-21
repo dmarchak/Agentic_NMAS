@@ -285,6 +285,16 @@ def _monitored_by(ref, dev) -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
 
 
+def _monitoring_slot(dev) -> dict:
+    """The Monitoring tab as the device page draws it (C3166): a slot asking the tab's own
+    route (`monitoring`, which reads Grafana) once the page has drawn, with the dashboard and
+    range the address chose, so the page itself waits on no Grafana read."""
+    from flask import url_for
+    return {"monitoring_slot": url_for(
+        "device_v2.monitoring", name=dev.get("hostname", ""),
+        dashboard=request.args.get("dashboard") or None, range=request.args.get("range") or None)}
+
+
 def _monitoring_ctx(ref, dev):
     hw = device_page.hardware(ref, dev)
     streams = device_page.streams_telemetry(ref, dev)
@@ -479,7 +489,7 @@ def device(name):
                _history_ctx(ref, dev) if tab == "history" else
                _neighbours_ctx(ref, dev) if tab == "neighbours" else
                _logs_ctx(ref, dev) if tab == "logs" else
-               _netbox_ctx(ref, dev) if tab == "netbox" else _monitoring_ctx(ref, dev))
+               _netbox_ctx(ref, dev) if tab == "netbox" else _monitoring_slot(dev))
     if tab == "intent" and not ctx.get("ed"):
         # The Interfaces card under the document (board interface-actions).
         ctx.update(_interfaces_ctx(ref, dev))

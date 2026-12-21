@@ -127,13 +127,8 @@ UNDRAWN = {
                                  "with its own headings, and its explain is empty"),
         ("list target", "echoes of the network's name, which the card draws throughout")],
     "GET /v2/device/<name>": [
-        ("datasource field_mappings gridPos mappings max min no_value organize targets "
-         "thresholds", GRAFANA),
-        # "description" left this list on 2026-11-29: the Intent tab's Interfaces card draws an
-        # interface's description (the key, by name, as this check reads it; a Grafana panel's
-        # own description is still drawn nowhere, DESCRIPTION).
-        ("transformations", TRANSFORMS),
-        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
+        # The Performance tab's keys left this list on 2026-12-21 (C3166): the page draws the
+        # tab's slot, and the tab's own route carries them (its entry below).
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED),
         ("age_seconds counts elapsed_s total", PENDING_UNDRAWN),
         ("intent_state", INTENT_STATE)],
@@ -419,7 +414,9 @@ UNDRAWN = {
 #: -12 2026-12-18: C2032 (a), the profiles page's four routes draw a device's `on` (its Next
 #: due), its policy words (the Policy from cell's title) and an unreadable run record.
 #: -2 2026-12-19: C1430, the intent editor's check hands its card only what it draws.
-UNDRAWN_CEILING = 337
+#: -15 2026-12-21: C3166, the device page opened at Performance carries none of the tab's
+#: keys; its slot asks the tab's own route, whose entry keeps them.
+UNDRAWN_CEILING = 322
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.
@@ -456,7 +453,6 @@ UNREACHED = {
     "v2/_netbox_removals.html": _A_STATE + "NetBox objects tagged and recorded as created",
     "v2/retired.html": _A_STATE + "a retired device",
     "v2/_retry.html": _A_STATE + "a deploy blocked by a rolled-back change",
-    "v2/reapply.html": _A_STATE + "a History moment chosen to re-apply",
     "v2/_sc_result.html": _A_JOB + " (a show-commands run)",
     "v2/show_commands_run.html": _A_JOB + " (a show-commands run)",
     "v2/_template_check.html": _A_POST + " (a template edit checked; the lab has no library)",
@@ -466,7 +462,8 @@ UNREACHED = {
 #: -2 2026-11-02: bulk_intent.html and _bulk_intent.html, retired with their screen (C2307).
 #: +1 2026-11-18: _assistant_panel.html, the operator's one authorized entry (C4091).
 #: -1 2026-11-28: _assistant_panel.html, reached by the chat's provider (C4091 closed).
-UNREACHED_CEILING = 18
+#: -1 2026-12-21: reapply.html, reached by its provider with its preview region (C3166).
+UNREACHED_CEILING = 17
 
 # ── C1274: the loops no fixture reaches ─────────────────────────────────────────────────────
 #: Reasons shared by many loops. Each names the state the walk and the providers do not hold;

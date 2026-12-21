@@ -359,7 +359,9 @@ red, "Not reachable · overdue after edge1's reload". The states are the Devices
 
 ## Performance {#monitoring-tab}
 
-The **Performance** tab (its address still `?tab=monitoring`).
+The **Performance** tab (its address still `?tab=monitoring`). Opened by its address, the
+device's page draws at once and the tab reads Grafana once the page has drawn ("Reading
+<device>'s dashboard from Grafana…").
 
 What the device is monitored by, and its dashboard. **Monitored by** opens with its answer:
 that the device is configured for everything the network uses; or, when the network's

@@ -16,50 +16,7 @@
   </div>
 </div>
 <div class="tab-body">
-<section class="card apply" id="apply-preview">
-{%- if error %}
-  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Not offered:</strong> {{ error }}. Nothing was planned or sent.{% if choose_baseline is defined and choose_baseline %} <a href="{{ url_for('v2.history_page', tab='baselines', list=list_name) }}" data-choose-baseline>Choose one on History › Fleet snapshots</a>{% endif %}</p></div>
-{%- else %}
-  <p class="tpl-counts">{% for s, n in counts.items() if n %}<span>{{ states[s][0] }} <strong>{{ n }}</strong></span>{{ ' · ' if not loop.last }}{% endfor %}{% if skipped %} · <span>left as they are <strong>{{ skipped | length }}</strong></span>{% endif %}</p>
-  {%- if skipped %}
-  <details class="apply-dev" data-keep="reapply-skipped"><summary>{{ skipped | length }} device{{ '' if skipped | length == 1 else 's' }} left exactly as they are</summary>
-    <ul class="small">{% for s in skipped %}<li><strong>{{ s.name }}</strong>{% if s.why %}: {{ s.why }}{% endif %}</li>{% endfor %}</ul></details>
-  {%- endif %}
-  {%- for s, (words, level) in states.items() %}
-  {%- set group = rows | selectattr('state', 'equalto', s) | list %}
-  {%- if group %}
-  <h2 class="apply-h">{{ badge(words, level) }} {{ group | length }} device{{ '' if group | length == 1 else 's' }}</h2>
-  {%- for r in group %}
-  <details class="apply-dev" data-keep="reapply-{{ r.name }}" id="apply-{{ r.name }}">
-    <summary><strong>{{ r.name }}</strong>{% if r.program %} <span class="muted">· {{ r.program | length }} line(s) sent</span>{% endif %}{% if r.intent.action == 'restore' %} <span class="muted">· its intent set back</span>{% endif %}</summary>
-    {%- if r.error or r.blocking %}<p class="apply-refused">{{ (r.blocking + ([r.error] if r.error else [])) | join('; ') }}</p>{% endif %}
-    {%- if s == 'needs_reason' %}<p><a data-op="restore" href="{{ url_for('device_v2.device', name=r.name, op='restore', moment=tag, list=list_name) }}">Restore {{ r.name }} to {{ tag }} on its own page…</a>{{ how('restore', compact=True, op='restore') }} <span class="muted">where each line needing a reason is given one</span></p>{% endif %}
-    {%- if r.program %}<pre class="op-diff">{% for l in r.program %}{{ l }}
-{% endfor %}</pre>{% endif %}
-    {%- if r.residue %}<p class="muted small">{{ r.residue }} line(s) on {{ r.name }} that the fleet snapshot lacks stay as they are.</p>{% endif %}
-    {%- if r.excluded %}<p class="muted small">Not re-applied (a device's own blocks): {{ r.excluded | join(', ') }}.</p>{% endif %}
-    {%- if r.checks %}<ul class="op-gates">{% for g in r.checks %}<li>{{ badge(g.state, {'pass': 'ok', 'fail': 'danger'}.get(g.state, 'muted')) }}<span>{{ g.name }}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}
-  </details>
-  {%- endfor %}
-  {%- endif %}
-  {%- endfor %}
-  {#- The confirm is THE pattern (C850): htmx posts the body this page drew from the hashes it
-      shows, busy on itself; the run is drawn below (#apply-result), or the refusal with nothing
-      sent. A viewer `may` refuses sees it disabled with the reason on it (gate()). -#}
-  <div class="confirm">
-    <p>{{ may.statement }}</p>
-    {%- if confirm_body %}
-    <span class="op-act"><button type="button" class="btn btn-primary" id="apply-confirm" data-op="restore"
-            hx-post="{{ url_for('v2.history_reapply_confirm') }}" hx-target="#apply-result" hx-swap="innerHTML"
-            hx-vals='{{ {"list": confirm_body.list, "tag": confirm_body.tag, "confirmations": confirm_body.confirmations | tojson, "command_hashes": confirm_body.command_hashes | tojson} | tojson }}'
-            hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Re-apply to {{ counts.ready }} device(s)</span><span class="op-busy">Starting the re-apply…</span></button>{{ how('restore') }}</span>
-    <p class="muted small">Bound to each device's program as shown: one that moved is refused alone, with nothing sent to it.</p>
-    {%- elif not confirm_body %}
-    <p class="muted">Nothing to re-apply: no device here can be restored to it as it is.</p>
-    {%- endif %}
-  </div>
-{%- endif %}
-</section>
+{%- if plan_after %}{% set starting = url_for('v2.history_reapply_preview', list=list_name, tag=tag) %}{% include "v2/_apply_starting.html" %}{% else %}{% include "v2/_reapply_preview.html" %}{% endif %}
 <div id="apply-result"></div>
 </div>
 {% endblock %}

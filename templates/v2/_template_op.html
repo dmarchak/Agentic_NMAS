@@ -8,7 +8,15 @@
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ close_url }}" hx-target="#templates" hx-swap="outerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- if op.state == 'check' %}
+{%- if op.state == 'starting' %}
+{#- C3166: the page opened with `?approve=` or `?bring=` draws this, and the card's own
+    request (`op.url`) checks once the page has drawn, so the page itself renders nothing. -#}
+<section class="op-card" id="tpl-card" aria-labelledby="tpl-h" aria-busy="true"
+         hx-get="{{ op.url }}" hx-trigger="load" hx-swap="outerHTML">
+  <div class="op-hd"><h2 id="tpl-h">{{ op.title }}</h2></div>
+  <div class="op-part"><h3>{{ op.part }}</h3><div><p class="op-wait">{{ op.words }}</p></div></div>
+</section>
+{%- elif op.state == 'check' %}
 {%- set c = op.c %}
 <section class="op-card{{ ' op-danger' if not c.can_approve }}" id="tpl-card" aria-labelledby="tpl-h">
   <div class="op-hd"><h2 id="tpl-h">Approve {{ c.template }} for {{ c.list }}</h2>

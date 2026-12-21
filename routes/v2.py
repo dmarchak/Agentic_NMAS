@@ -1288,9 +1288,33 @@ def _reapply_ctx(req) -> dict:
 @bp.route("/history/reapply", methods=["GET"])
 def history_reapply():
     """Re-apply a baseline: the preview of every device it holds, restored to it as one batch.
-    A READ: the plan reads captured configs only."""
+    The page draws at once (C3166): its preview region asks `history_reapply_preview` once the
+    page has drawn, which plans; a tag that is no fleet snapshot is said here, with nothing
+    planned. A READ."""
     from flask import request
-    return _page("v2/reapply.html", active_nav="history", **_reapply_ctx(request))
+
+    from modules.nsot import listref
+    from routes.list_param import named_list
+
+    name = named_list(request) or listref.active().name
+    tag = (request.args.get("tag") or "").strip()
+    if not tag.startswith("baseline/"):
+        return _page("v2/reapply.html", active_nav="history", **_reapply_ctx(request))
+    # The region's address is drawn by the page (`url_for` in reapply.html), so the preview
+    # and its confirm are reached from the page's source as every other region is.
+    return _page("v2/reapply.html", active_nav="history", list_name=name, tag=tag,
+                 plan_after=True,
+                 starting_words=(f"Planning the re-apply: each device {name}'s fleet snapshot "
+                                 "holds, against its last capture…"))
+
+
+@bp.route("/history/reapply/preview", methods=["GET"])
+def history_reapply_preview():
+    """Re-apply's preview region, planned (`_reapply_ctx`: every device's program and checks,
+    the confirm bound to their hashes), asked by the page once it has drawn (C3166). A READ:
+    the plan reads captured configs only."""
+    from flask import request
+    return _strict(render_template("v2/_reapply_preview.html", **_reapply_ctx(request)))
 
 
 @bp.route("/history/reapply/confirm", methods=["POST"])
@@ -2913,15 +2937,10 @@ def _apply_page_ctx(req, scope: str, names: list = None) -> dict:
 
     from flask import url_for
 
-    from modules.nsot import listref
-
     args = _apply_args(req, names)
-    list_name = args["list"] or listref.active().name
-    ctx = {"list_name": list_name, "order": args["order"], "rows": [], "preview": None,
-           "confirm_body": None, "ready": [], "scope": scope, "words": SCOPE_WORDS[scope],
-           "pair": None, "starting": ""}
+    ctx = _apply_base(args, scope)
     if args["order"]:
-        params = [("list", list_name), ("scope", scope)]
+        params = [("list", ctx["list_name"]), ("scope", scope)]
         params += [("device", d) for d in args["order"]]
         params += [(k, v) for k, v in req.args.items(multi=True)
                    if k.startswith(("rm::", "why::")) or k == "pair"]
@@ -2929,22 +2948,30 @@ def _apply_page_ctx(req, scope: str, names: list = None) -> dict:
     return ctx
 
 
+def _apply_base(args: dict, scope: str) -> dict:
+    """What the batch preview's page and its preview both start from (`_apply_page_ctx`,
+    `_apply_ctx`): the network, the devices in their order and the scope's words, nothing
+    planned yet."""
+    from modules.nsot import listref
+
+    return {"list_name": args["list"] or listref.active().name, "order": args["order"],
+            "rows": [], "preview": None, "confirm_body": None, "ready": [], "scope": scope,
+            "words": SCOPE_WORDS[scope], "pair": None, "starting": ""}
+
+
 def _apply_ctx(req, scope: str = None, names: list = None) -> dict:
     """The batch preview: every device's profile-scoped plan, as
     `routes.deploy.plan_devices` with scope `profile` computes it, masked on the way out
     AFTER every hash is computed, and the confirm body built from those
     hashes, so the confirm sends exactly what this preview showed."""
-    from modules.nsot import listref
     from modules.outbound import mask_payload
     from modules.preview_confirm import deploy_preview
     from routes.deploy import plan_devices
 
     args = _apply_args(req, names)
     scope = scope or _scope(req)
-    list_name = args["list"] or listref.active().name
-    ctx = {"list_name": list_name, "order": args["order"], "rows": [], "preview": None,
-           "confirm_body": None, "ready": [], "scope": scope, "words": SCOPE_WORDS[scope],
-           "pair": None}
+    ctx = _apply_base(args, scope)
+    list_name = ctx["list_name"]
     if not args["order"]:
         return ctx
     devices = plan_devices(list_name, args["order"], remove=args["picked"], scope=plan_scope(scope))

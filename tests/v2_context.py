@@ -1859,6 +1859,29 @@ def _rekey(client, _lab, mp):
     assert r.status_code == 200, r.status_code
 
 
+def _reapply(client, _lab, mp):
+    """History's Re-apply (C3166): the page drawn at once, then its preview region asked as the
+    page asks it once drawn, on tests/test_reapply_v2.py's plan of a fleet snapshot (each
+    device state, one held, one with a secret line masked); the plan is replaced, as that
+    file's own tests replace it."""
+    import json
+
+    from tests import starting_slot
+    from tests.test_reapply_v2 import PLAN, TAG
+
+    plan = json.loads(json.dumps(PLAN))
+    # The blocked device's gate drawn by its checks, as a plan names a failed one.
+    blocked = next(d for d in plan["devices"] if not d["deployable"])
+    blocked["checks"] = [{"name": "saved config", "state": "fail",
+                          "detail": "no saved config at the fleet snapshot"}]
+    mp.setattr("routes.golden.restore_plan", lambda *a, **k: json.loads(json.dumps(plan)))
+    page = client.get(f"/v2/history/reapply?list=Lab&tag={TAG}")
+    assert page.status_code == 200, page.status_code
+    region = client.get(starting_slot.url(page.get_data(as_text=True), starting_slot.APPLY))
+    assert region.status_code == 200 and "Re-apply to 2 device(s)" in region.get_data(
+        as_text=True), region.status_code
+
+
 def _onboard_kept(client, _lab, _mp):
     """An onboarding Verify's kept card (C3177): r3's Verify recorded by the real recorder,
     opened as its History row's Open the card opens it; one that onboarded, and one that
@@ -7306,7 +7329,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_heal_analysis,
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
-                   _persist_read, _unlinked, _rekey, _onboard_kept, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
+                   _persist_read, _unlinked, _rekey, _reapply, _onboard_kept, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _history_remote_held, _coverage_held,
                    _silenced_alert,

@@ -222,3 +222,4 @@ reader's first read, Committed intent, Saved config and Last measured each say "
 Words in the elements already drawn, and one trigger: no region changed, no deviation. Compared
 by the template's diff and the HTML tests/test_device_overview_reader.py draws, not by new shots.
 Templates sha256 before: `960490f849d6ef555d2b7cc856f85084e709d8bee1993a967b8fa1c292860251`.
+Compared again 2026-12-21 (C3166, the device page opened at Performance): `device.html` draws the Performance tab's slot when the page is opened at `?tab=monitoring` (one busy line, which asks the tab's own route once the page has drawn); this record's regions are untouched. Nothing else moved.

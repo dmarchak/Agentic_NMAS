@@ -58,6 +58,27 @@ class TestTheRow:
 
 
 class TestThePreview:
+    def test_the_deep_link_previews_once_the_page_has_drawn(self, stale, monkeypatch):
+        """C3166: Bring in…'s preview renders every bound device, so the Templates page opened
+        with `?bring=` previews nothing: it draws the card's starting slot, whose own request
+        (once the page has drawn) previews once and draws the diff."""
+        from modules.nsot import template_bring
+        from tests import starting_slot
+
+        previews = []
+        real = template_bring.preview
+
+        def counted(*a, **k):
+            previews.append(a)
+            return real(*a, **k)
+        monkeypatch.setattr(template_bring, "preview", counted)
+        html = stale["client"].get("/v2/templates?list=Lab&bring=_common.j2").get_data(
+            as_text=True)
+        assert previews == [] and "Comparing the shipped file" in html
+        r, card = starting_slot.follow(stale["client"], html, "tpl-card")
+        assert r.status_code == 200 and previews == [("Lab", "_common.j2")], previews
+        assert "Bring in the shipped" in card and "source_interfaces" in html_mod.unescape(card)
+
     def test_it_shows_the_diff_and_what_r2_gains(self, stale):
         html = html_mod.unescape(stale["client"].get(
             "/v2/templates/bring?list=Lab&path=_common.j2").get_data(as_text=True))

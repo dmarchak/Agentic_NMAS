@@ -326,6 +326,25 @@ class TestThePage:
         assert 'hx-get="/v2/device/r3/ask' not in tabs
         assert 'class="cmd-bar"' in html and 'hx-post="/v2/device/r3/ask?list=Lab"' in html
 
+    def test_the_page_opened_at_monitoring_reads_grafana_once_it_has_drawn(self, lab):
+        """C3166: the page opened at its Monitoring tab asks Grafana nothing; its slot asks the
+        tab's own route, with the dashboard and range the address chose, once it has drawn."""
+        from tests import starting_slot
+
+        before = len(lab["fake"].gets)
+        r, html = _get(lab, "/v2/device/r3?tab=monitoring&range=last+3d")
+        assert r.status_code == 200 and len(lab["fake"].gets) == before, "the page asked Grafana"
+        # The slot carries the tab's own id, as the tab it is swapped for does, so the page's
+        # live merge knows the tab as a region it drew (tests/test_live_merge.py).
+        assert 'class="monitoring"' not in html and "Reading r3's dashboard from Grafana" in html
+        assert starting_slot.url(html, "monitoring") == \
+            "/v2/device/r3/monitoring?range=last+3d&list=Lab"
+        page = starting_slot.drawn(lab["client"], html, "monitoring")
+        assert 'class="monitoring" id="monitoring"' in page and starting_slot.slot(
+            page, "monitoring") is None
+        srcs = re.findall(r'data-panel-src="([^"]+)"', page)
+        assert srcs and all("range=last+3d" in s or "range=last%203d" in s for s in srcs)
+
     def test_an_unknown_device_is_a_404_naming_it_and_the_list(self, lab):
         r, html = _get(lab, "/v2/device/nope")
         assert r.status_code == 404

@@ -651,7 +651,8 @@ re-applied without changing a credential a device holds now (a fleet snapshot ol
 rotation cannot). A withdrawn fleet snapshot is drawn with why. The judgement is made in the
 background whenever a commit or a tag moves.
 
-**Re-apply…** on a fleet snapshot's row opens its re-apply: every device the fleet snapshot holds, with
+**Re-apply…** on a fleet snapshot's row opens its re-apply, which draws at once and plans once it has
+drawn ("Planning the re-apply…"): every device the fleet snapshot holds, with
 the counts first (will be restored, needs a stated reason, blocked, already as the fleet snapshot
 holds it, and the devices it predates, left as they are), each device's program and checks
 one level down. A device whose program needs a stated reason (a dangerous line, a secret
