@@ -32,6 +32,17 @@ ID, controller and ports up, with **Its flows** and **Plan it in NetBox**
 devices of its own says how many its controllers report. Read: what the SDN reader last stored,
 never a switch or a controller.
 
+**OpenFlow switches read through a controller only.** A switch NetBox marks for OpenFlow that
+{{product}} cannot sign in to (NetBox gives it no management address, or it is left out of the
+device list) is still one of the network's switches, so a second line under the list counts
+them. Open it for a row per switch: its name (opening it on SDN › Switches) with why it is not a
+device here, as the device list gave it; "OpenFlow switch via" the controller that lists it; its
+datapath ID; Connected, or Not listed by a controller; its ports up; and **Flows** and
+**Responses** where a device has Show commands. Until a NetBox network's device list has loaded
+once, the line says so in place of guessing. A network with none of its own devices counts them
+in its sentence. Read: the committed NetBox export, the SDN reader's stored switch list and the
+device list, never a switch or a controller.
+
 ## Under a planned operation {#planned}
 
 A device an operation is working on reads as that operation in its status, amber and linked

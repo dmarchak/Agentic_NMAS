@@ -74,6 +74,20 @@ the item clears.
 digits in a row, saves nothing of it and does not show it again. A day that is not in the
 calendar, a name given twice and a name over 80 characters refuse the whole Save, naming it.
 
+### Credentials: expiry and age {#credential-list}
+
+The **Credentials: expiry and age** card, at the foot of Connections, lists every credential the
+hourly credential check judges, from what it last read: NetBox's, Proxmox's and Grafana's tokens,
+the certificate of the service Mercury verifies, every device's login, the SNMP communities,
+each profile's read-only account, the other secrets Mercury holds, and the ones named under Other
+credentials. Its first line counts the ones to act on; then a group per state, the ones to act on
+first and open (expired, expiring within 7 days, expiring within 30 days or older than kept, an
+expiry that cannot be read), then the ones within their expiry and age, and the listed ones, each
+folded. Each row says the credential's expiry or age, where it is renewed and where the new value
+goes. A group draws its 50 nearest to expiry, or oldest, and counts the rest. A source the check
+could not read is named above the groups, so the list says when it is short. It never shows a
+value, and it redraws when the check reads again.
+
 ### Outside services {#outside}
 
 **Ask GitHub** is whether {{product}} asks GitHub about its own releases: whether a newer one

@@ -73,7 +73,9 @@ def installation():
                 "lg": D.app_log(None)}
     if tab == "connections":
         from modules import records_migrate as RM
-        diag = {"st": RM.view(), "st_changed": RM.changed(), "r_changed": I.records_changed()}
+        diag = {"st": RM.view(), "st_changed": RM.changed(), "r_changed": I.records_changed(),
+                # Every credential's expiry or age (C1496), the reader's stored value.
+                "cl": I.credentials_view()}
     if tab == "console":
         from routes.console_servers_v2 import view as console_servers
         diag = {"cs": console_servers()}
@@ -304,6 +306,15 @@ def _stores(status: int = 200, **ctx):
 
     return _fragment("v2/_records_stores.html", status, st=RM.view(),
                      st_changed=RM.changed(), **ctx)
+
+
+@bp.route("/installation/credentials", methods=["GET"])
+def install_credential_list():
+    """Connections › Credentials (C1496): every credential's expiry or age, drawn again when
+    the credential-health reader announces. A read of its stored value."""
+    from modules import installation_settings as I
+
+    return _fragment("v2/_credential_list.html", 200, cl=I.credentials_view())
 
 
 @bp.route("/installation/records/stores", methods=["GET"])

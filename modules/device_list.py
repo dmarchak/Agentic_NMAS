@@ -684,19 +684,33 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
             "platform": platform, "bound": LOG_BOUND,
             # Asked only of an empty list, whose sentence counts them; else the part below the
             # list loads them itself (`v2.devices_reported`), so the list never waits on it.
-            "reported": 0 if total else len(reported(ref.name)["rows"])}
+            **(_empty_counts(ref.name) if not total else {"reported": 0, "adopted": 0})}
 
+
+def _empty_counts(network: str) -> dict:
+    """What an empty list's sentence counts (C1989): the switches its controllers report, and
+    the OpenFlow switches NetBox marks that Mercury reads through a controller only."""
+    got = reported(network)
+    return {"reported": len(got["rows"]), "adopted": len(got["adopted"]["rows"])}
 
 
 def reported(network: str) -> dict:
     """The switches *network*'s controllers report and no device here is (C1989;
-    `sdn_switches_page.not_adopted`): a wrong store is its ``error``, never an empty answer."""
+    `sdn_switches_page.not_adopted`), and under ``adopted`` the switches NetBox marks for
+    OpenFlow that are not devices here (part 3; `sdn_switches_page.not_devices`): a wrong store
+    is its ``error``, never an empty answer."""
     from modules import sdn_switches_page
     try:
-        return sdn_switches_page.not_adopted(network)
+        got = sdn_switches_page.not_adopted(network)
     except Exception as exc:                      # noqa: BLE001 - said where it is drawn
         log.warning("devices: %s's controllers' switches could not be read: %s", network, exc)
-        return {"at": "", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
+        got = {"at": "", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
+    try:
+        got["adopted"] = sdn_switches_page.not_devices(network)
+    except Exception as exc:                      # noqa: BLE001 - said where it is drawn
+        log.warning("devices: %s's OpenFlow switches could not be read: %s", network, exc)
+        got["adopted"] = {"rows": [], "waiting": "", "error": f"{type(exc).__name__}: {exc}"}
+    return got
 
 
 def _devices(n: int) -> str:

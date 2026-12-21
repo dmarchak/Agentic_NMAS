@@ -109,8 +109,9 @@ def last_attempt(list_name: str) -> dict:
 
 
 def last_good(list_name: str) -> dict:
-    """The persisted last good inventory's time and device names, ``{}`` when none.
-    Creates nothing (C51)."""
+    """The persisted last good inventory's time and device names, ``{}`` when none, and
+    ``skipped``: each device NetBox listed that it left out, ``{name: why}`` (C1989: Devices
+    says why an OpenFlow switch is not one of its devices). Creates nothing (C51)."""
     from modules.config import list_data_path
 
     path = os.path.join(list_data_path(list_name), _CACHE_FILE)
@@ -123,7 +124,10 @@ def last_good(list_name: str) -> dict:
         return {}
     return {"fetched_at": payload.get("fetched_at", 0),
             "devices": [d.get("hostname") or d.get("ip") or "?"
-                        for d in payload.get("devices") or []]}
+                        for d in payload.get("devices") or []],
+            "skipped": {str(s.get("name")): str(s.get("reason") or "")
+                        for s in payload.get("skipped") or []
+                        if isinstance(s, dict) and s.get("name")}}
 
 
 def _persist(list_name: str, entry: dict) -> None:

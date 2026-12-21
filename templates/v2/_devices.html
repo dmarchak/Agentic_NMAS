@@ -24,8 +24,13 @@
   {%- endif %}
   {%- if not d.total %}
   {#- A network whose controllers report switches is not empty (C1989): the part below names
-      them, so the sentence counts them and never says there is nothing. -#}
+      them, so the sentence counts them and never says there is nothing; nor does one whose
+      OpenFlow switches Mercury reads through a controller only (part 3). -#}
+  {%- if d.adopted %}
+  <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices {{ brand.short }} signs in to yet, and NetBox marks {{ d.adopted }} OpenFlow switch{{ '' if d.adopted == 1 else 'es' }} {{ brand.short }} reads through a controller only{% if d.reported %}; its controllers report {{ d.reported }} more{% endif %}, listed below. {{ setup_step('devices', d.list) }}.</p>
+  {%- else %}
   <p class="cov-head">{{ icon('info') }} {{ d.list }} has no devices yet{% if d.reported %}, and its controllers report {{ d.reported }} switch{{ '' if d.reported == 1 else 'es' }}, listed below{% endif %}. {{ setup_step('devices', d.list) }}.</p>
+  {%- endif %}
   {%- elif not d.rows %}
   <p class="cov-head">{{ icon('info') }} No device of {{ d.total }} matches{% if d.q %} "{{ d.q }}"{% endif %}{% if d.state %}, state {{ d.state | replace('_', ' ') }}{% endif %}{% if d.platform %}, platform {{ d.platform }}{% endif %}.</p>
   {%- else %}

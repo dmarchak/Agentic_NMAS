@@ -123,3 +123,91 @@ def test_a_network_no_controller_serves_reads_nothing_more(page, monkeypatch):
                         lambda network: pytest.fail("the export was read for no switch"))
     html = page["drawn"]()
     assert _rows(html) == [] and "<details" not in html and 'id="dev-reported"' in html
+
+
+# ── Part 3: an OpenFlow switch NetBox marks that is not a device here (C1989) ──────────────────
+
+#: What the inventory's NetBox adapter says of a device with no management address.
+NO_ADDRESS = "no management address: neither its OOB IP nor a primary IP is set in NetBox"
+
+
+@pytest.fixture
+def loaded(page, monkeypatch):
+    """The network's inventory has loaded from NetBox and left ovs1 (datapath 3 in NetBox's
+    export) out, with its reason; every other switch of the fixture's inventory is a device
+    here, and ovs2 is in no inventory row."""
+    from tests.test_openflow_vendor import ROWS
+    skipped = {"ovs1": NO_ADDRESS}
+    monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [
+        dict(d) for d in ROWS if d["hostname"] not in skipped])
+    monkeypatch.setattr("modules.inventory.last_good", lambda name: {
+        "fetched_at": 1, "devices": [d["hostname"] for d in ROWS if d["hostname"] not in skipped],
+        "skipped": skipped})
+    return dict(page, skipped=skipped)
+
+
+def _openflow_rows(html):
+    return re.findall(r'data-key="openflow-([^"]+)"', html)
+
+
+def _row(html, name):
+    m = re.search(rf'<tr data-key="openflow-{re.escape(name)}">(.*?)</tr>', html, re.S)
+    assert m, name
+    from html import unescape
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", m.group(1))).split())
+
+
+def test_a_marked_switch_the_inventory_left_out_is_a_row_of_its_own(loaded):
+    loaded["switches"].append(_switch(3, "ovs-bridge", [
+        {"port_no": 1, "name": "eth1", "link_up": True, "admin_up": True}]))
+    html = loaded["drawn"]()
+    # ovs2 is marked in NetBox and in no inventory row of the fixture: it is listed too.
+    assert _openflow_rows(html) == ["ovs1", "ovs2"]
+    assert "2 OpenFlow switches Mercury reads through a controller only" in html
+    assert "it is not in this network's device list" in _row(html, "ovs2")
+    text = _row(html, "ovs1")
+    assert NO_ADDRESS in text and "OpenFlow switch via ryu" in text
+    assert f"{3:016x}" in text and "Connected" in text and "1 of 1" in text
+    assert f"/v2/sdn/flows?q={3:016x}" in html
+    assert "/v2/sdn/responses" in html and "/v2/sdn/switches?q=ovs1" in html
+    # The controller's switch is a device here by its datapath ID: never also "not adopted".
+    assert _rows(html) == []
+
+
+def test_one_no_controller_lists_says_so_and_never_connected(loaded):
+    text = _row(loaded["drawn"](), "ovs1")
+    assert "Not listed by a controller" in text and "Connected" not in text
+    assert "via" not in text and "not read" in text
+
+
+def test_its_reason_is_the_inventory_s_own_else_said_by_what_netbox_gives(loaded, monkeypatch):
+    monkeypatch.setattr("modules.inventory.last_good", lambda name: {
+        "fetched_at": 1, "devices": [], "skipped": {}})
+    text = _row(loaded["drawn"](), "ovs1")
+    assert NO_ADDRESS not in text and "it is not in this network's device list" in text
+
+
+def test_a_netbox_inventory_never_loaded_lists_none_and_says_why(page, monkeypatch):
+    monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [])
+    monkeypatch.setattr("modules.inventory.last_good", lambda name: {})
+    html = page["drawn"]()
+    assert _openflow_rows(html) == []
+    assert ("Which of lab9's OpenFlow switches are devices here is not known yet: its device "
+            "list has not loaded from NetBox yet.") in html
+
+
+def test_an_empty_network_counts_them_and_never_says_it_has_no_devices(page, monkeypatch):
+    monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [])
+    monkeypatch.setattr("modules.inventory.last_good", lambda name: {
+        "fetched_at": 1, "devices": [], "skipped": {}})
+    page["switches"].append(_switch(0x999))
+    html = page["client"].get("/v2/devices/table").get_data(as_text=True)
+    assert "has no devices yet" not in html
+    from modules import device_list
+    got = device_list.reported(LIST)
+    adopted = len(got["adopted"]["rows"])
+    assert adopted >= 4, "every marked switch of the fixture is read through its controller only"
+    assert (f"has no devices Mercury signs in to yet, and NetBox marks {adopted} OpenFlow "
+            "switches Mercury reads through a controller only; its controllers report 1 more, "
+            "listed below.") in html
+

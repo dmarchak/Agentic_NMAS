@@ -3724,6 +3724,35 @@ def _settings_last_changed(client, _lab, _mp):
     assert r.status_code == 200 and "Last changed by dana" in r.get_data(as_text=True)
 
 
+def _credential_list(client, _lab, _mp):
+    """Connections › Credentials (C1496): the credential-health reader's stored value holding a
+    credential to act on and one within its expiry, each built by the reader's own `_entry`, so
+    the groups and their rows draw. Reads only; the reader's store is the walk's own after."""
+    import time
+
+    import pytest
+
+    from modules import reader_job
+    from modules.readers import credential_health as CH
+
+    now = time.time()
+    creds = [CH._entry("proxmox", "Proxmox's API token", kind="expiry", state="danger",  # noqa: SLF001
+                       expires_at=now + 3 * 86400, renew_at="Proxmox", put_at="Connections",
+                       now=now),
+             CH._entry("netbox", "NetBox's API token", kind="expiry", state="ok",  # noqa: SLF001
+                       expires_at=now + 200 * 86400, renew_at="NetBox",
+                       put_at="Connections", now=now)]
+    held = {"state": "ok", "why": "", "doc": {"last_good": {
+        "value_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+        "value": {"credentials": creds, "errors": []}}}}
+    real = reader_job.read_cached
+    with pytest.MonkeyPatch.context() as on:
+        on.setattr(reader_job, "read_cached",
+                   lambda name: held if name == "credential-health" else real(name))
+        r = client.get("/v2/settings/installation/credentials")
+    assert r.status_code == 200 and 'data-key="cred-proxmox"' in r.get_data(as_text=True)
+
+
 def _settings_find(client, _lab, _mp):
     """Find a setting (Stage 5 step 2, `settings_index.find`): a search matching settings on two
     tabs of a network's Settings, and one matching a setting no screen sets, so the count by
@@ -7290,7 +7319,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _display_names, _approval_rights,
                    _update_owed, _update_return, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
                    _console_ztp, _console_servers, _day_cap_confirm, _settings_find,
-                   _settings_last_changed, _settings_ai,
+                   _settings_last_changed, _credential_list, _settings_ai,
                    _settings_ai_catch_up, _ai_feedback,
                    _ai_spend, _assistant, _plans, _oob_onboard, _onboard_planned, _sdn,
                    _sdn_apps,

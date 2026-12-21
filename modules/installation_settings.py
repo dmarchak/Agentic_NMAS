@@ -1421,3 +1421,85 @@ def ratify_keys(keys, actor: str, verified: str) -> dict:
     entry = _record({"kind": "ratify", "card": "access", "actor": actor,         # record
                      "actor_verified": verified, "fields": written})
     return dict(entry, ok=True, nothing=False, written=written)
+
+
+# ── Connections › Credentials: every credential's expiry or age (C1496) ─────────────────────
+
+#: The credential-health reader's states, the one to act on first; each a group of the list.
+CREDENTIAL_STATES = (
+    ("expired", "Expired", "danger"),
+    ("danger", "Expires within 7 days", "danger"),
+    ("warning", "Expires within 30 days, or older than it is kept", "warn"),
+    ("unknown", "Its expiry cannot be read", "warn"),
+    ("ok", "Within its expiry and age", "ok"),
+    ("listed", "Listed: no expiry within a year, or no record of when it was set", "muted"))
+#: Each state to act on, counted in the list's lead sentence.
+CREDENTIAL_LEAD = {"expired": "expired", "danger": "expiring within 7 days",
+                   "warning": "expiring within 30 days or older than kept",
+                   "unknown": "whose expiry cannot be read"}
+#: The states a person acts on: their groups are drawn open, the rest folded.
+CREDENTIAL_ACT = ("expired", "danger", "warning", "unknown")
+#: The most rows one group draws; the rest are counted, never dropped silently (a fleet's
+#: device logins are one row each).
+CREDENTIAL_SHOWN = 50
+
+
+def _credential_when(c: dict) -> str:
+    """A credential's expiry or age in words, from the reader's own fields."""
+    days = c.get("days")
+    if c.get("expires_at"):
+        if c.get("state") == "expired":
+            return f"expired {c['expires_at'][:10]}"
+        return f"expires {c['expires_at'][:10]}" + (f", in {days:g} days" if days is not None
+                                                      else "")
+    if c.get("set_at"):
+        return f"set {c['set_at'][:10]}" + (f", {days:g} days ago" if days is not None else "")
+    return c.get("why") or "no expiry and no record of when it was set"
+
+
+def credentials_view(cached=None) -> dict:
+    """Every credential the credential-health reader judges (C1496), for Connections: its
+    stored value only, never a service or a value. ``{"state", "why", "at", "total", "lead",
+    "groups": [{"state", "label", "tone", "count", "open", "rows", "more"}], "errors"}``, the
+    groups in `CREDENTIAL_STATES`' order, each row ``{"id", "label", "state", "when",
+    "renew_at", "put_at", "why"}``. *errors* are the sources the reader could not read: the
+    list is then a subset, and says so. *state* is the stored value's: ``absent`` (never
+    read, *why* says why) or ``unreadable`` is drawn as such, never as an empty list."""
+    from modules import reader_job
+
+    got = reader_job.read_cached("credential-health") if cached is None else cached
+    doc = got.get("doc") or {}
+    good = doc.get("last_good") or {}
+    out = {"state": got.get("state") or "absent", "why": got.get("why") or "", "at": "",
+           "total": 0, "lead": "", "groups": [], "errors": []}
+    if out["state"] == "ok" and not good:
+        out["state"] = "absent"
+        out["why"] = ("the reader has never stored a value; its last attempt: "
+                      + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
+    if out["state"] != "ok":
+        return out
+    value = good.get("value") or {}
+    creds = [c for c in value.get("credentials") or [] if isinstance(c, dict)]
+    out.update(at=good.get("value_at") or "", total=len(creds),
+               errors=[str(e) for e in value.get("errors") or []])
+    for state, label, tone in CREDENTIAL_STATES:
+        mine = [c for c in creds if c.get("state") == state]
+        if not mine:
+            continue
+        # The nearest expiry, or the oldest, first: the one to renew next leads its group.
+        mine.sort(key=lambda c: (c.get("days") is None,
+                                 (c.get("days") or 0) if c.get("expires_at")
+                                 else -(c.get("days") or 0), str(c.get("label"))))
+        out["groups"].append({
+            "state": state, "label": label, "tone": tone, "count": len(mine),
+            "open": state in CREDENTIAL_ACT,
+            "rows": [{"id": c.get("id", ""), "label": c.get("label") or c.get("id", "?"),
+                      "state": state, "when": _credential_when(c),
+                      "renew_at": c.get("renew_at") or "", "put_at": c.get("put_at") or "",
+                      "why": c.get("why") or ""} for c in mine[:CREDENTIAL_SHOWN]],
+            "more": max(0, len(mine) - CREDENTIAL_SHOWN)})
+    act = [f"{g['count']} {CREDENTIAL_LEAD[g['state']]}" for g in out["groups"] if g["open"]]
+    out["lead"] = ("To act on: " + ", ".join(act) + "." if act else
+                   f"None to act on: all {len(creds)} are within their expiry and age, or "
+                   "listed." if creds else "")
+    return out

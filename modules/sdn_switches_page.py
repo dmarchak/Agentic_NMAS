@@ -323,6 +323,41 @@ def not_adopted(network: str) -> dict:
     return out
 
 
+def not_devices(network: str) -> dict:
+    """The switches NetBox marks for OpenFlow that are not devices of *network* (C1989, part 3),
+    for Devices: ``{"rows": [{"name", "dpid", "controller", "seen", "ports", "up", "why"}],
+    "waiting", "error"}``. A switch Mercury has no management address or login for is left out
+    of the device list (`inventory.netbox_source.adapt_devices`), yet Mercury reads it through
+    its controller: it is drawn on Devices as an OpenFlow switch, never absent. The rows are
+    SDN › Switches' own (`switches_view`, one join), those the inventory does not hold; *why*
+    is the inventory's own reason when it left the switch out, else that NetBox gives it no
+    management address. *waiting* names why no row can be judged yet: a NetBox network whose
+    inventory has never loaded would list every switch as missing from it. Stored reads only."""
+    from modules import inventory
+
+    out = {"rows": [], "waiting": "", "error": ""}
+    netbox = inventory.is_netbox_sourced(network)
+    good = inventory.last_good(network) if netbox else {}
+    if netbox and not good:
+        out["waiting"] = "its device list has not loaded from NetBox yet"
+        return out
+    view = switches_view(network)
+    out["error"] = view["export"]["error"] or view["records_error"]
+    skipped = good.get("skipped") or {}
+    for r in view["rows"]:
+        if r["in_inventory"]:
+            continue
+        health = r["health"]
+        out["rows"].append({
+            "name": r["name"], "dpid": r["dpid"], "controller": r["seen_by"],
+            "seen": r["seen"], "ports": health.get("total"),
+            "up": len(health["up"]) if health.get("state") == "read" else None,
+            "why": skipped.get(r["name"]) or (
+                "NetBox gives it no management address" if not r["address"] else
+                "it is not in this network's device list")})
+    return out
+
+
 def missing(network: str, planned=()) -> dict:
     """The switches NetBox marks for OpenFlow that should be at a controller and are not, for
     Needs attention (C2766): ``{"rows": [{"name", "dpid", "controller", "since",

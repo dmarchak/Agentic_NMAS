@@ -21,4 +21,33 @@
     </table></div>
   </details>
 {%- endif %}
+{#- Part 3: the OpenFlow switches NetBox marks that are not devices here (no management address
+    or login), which Mercury reads through their controller only (`sdn_switches_page.not_devices`):
+    each a row of its own, never absent from Devices. -#}
+{%- set a = r.adopted or {} %}
+{%- if a.error %}
+  <div class="notice notice-warn">{{ icon('warn') }}<p>Which of {{ list_name }}'s OpenFlow switches are devices here could not be read ({{ a.error | times }}).</p></div>
+{%- endif %}
+{%- if a.waiting %}
+  <p class="muted small">Which of {{ list_name }}'s OpenFlow switches are devices here is not known yet: {{ a.waiting }}.</p>
+{%- endif %}
+{%- if a.rows %}
+  <details class="dev-reported dev-openflow" data-keep="dev-openflow">
+    <summary><strong>{{ a.rows | length }} OpenFlow switch{{ '' if a.rows | length == 1 else 'es' }} {{ brand.short }} reads through a controller only</strong></summary>
+    <p class="muted small">NetBox marks {{ 'it' if a.rows | length == 1 else 'them' }} for OpenFlow, and {{ brand.short }} cannot sign in to {{ 'it' if a.rows | length == 1 else 'them' }}: {{ 'its' if a.rows | length == 1 else 'their' }} flows, ports and responses are read and written through the controller, and Show commands has nothing to ask.</p>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th scope="col">Device</th><th scope="col">Platform</th><th scope="col">Datapath ID</th><th scope="col">Status</th><th scope="col">Ports up</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <tbody>
+      {%- for s in a.rows %}
+        <tr data-key="openflow-{{ s.name }}"><th scope="row"><a href="{{ url_for('sdn_switches_v2.page', q=s.name) }}">{{ s.name }}</a><br><span class="muted small">{{ s.why }}</span></th>
+          <td>OpenFlow switch{% if s.controller %} via {{ s.controller }}{% endif %}</td>
+          <td class="mono">{{ s.dpid or 'no datapath ID' }}</td>
+          <td>{% if s.seen %}{{ badge('Connected', 'ok', title='listed by ' ~ s.controller ~ ' at the reader\'s last read') }}{% else %}{{ badge('Not listed by a controller', 'warn', title='no controller listed its datapath ID at the reader\'s last read') }}{% endif %}</td>
+          <td>{% if s.up is none %}<span class="muted">not read</span>{% else %}{{ s.up }} of {{ s.ports }}{% endif %}</td>
+          <td class="nowrap">{% if s.dpid %}<a href="{{ url_for('sdn_v2.flows', q=s.dpid) }}">Flows</a> · {% endif %}<a href="{{ url_for('sdn_v2.responses') }}">Responses</a></td></tr>
+      {%- endfor %}
+      </tbody>
+    </table></div>
+  </details>
+{%- endif %}
 </div>
