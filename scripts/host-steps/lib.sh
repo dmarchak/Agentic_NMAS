@@ -123,6 +123,16 @@ not_root() {
     check "run as the operator's own user, not root" eq "no" '[ "$(id -u)" = 0 ] && echo yes || echo no'
 }
 
+# The installation's no-change windows (the setting `no_change_windows`, Settings ›
+# Installation) hold none now: read by the setting's own tool in the app's interpreter and
+# judged by `change_windows.holding`, as Update and nmas-deploy judge it (C1681). A step holds
+# no window of its own. NO_CHANGE_CHECK is the check's name, for `plan`.
+NO_CHANGE_CHECK="outside every no-change window (the installation's setting)"
+outside_no_change_windows() {
+    check "$NO_CHANGE_CHECK" re '^outside$' \
+        "cd $(printf '%q' "$CHECKOUT") && scripts/nmas-no-change-windows holding"
+}
+
 # strip_marked FILE BEGIN END: FILE printed without its marked block, the whole lines BEGIN to
 # END and the one blank line after END (phase7-mode-on.sh inserts the block with one).
 # Exported, so a step's or a check's command can use it.

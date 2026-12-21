@@ -10,18 +10,15 @@ America/Denver, and converted at the instant asked: 08:30 to 09:30 UTC under MDT
 10:30 UTC under MST. A machine that cannot read the zone refuses.
 
 The population is defined by the property, a guard: a tracked file under scripts/ or
-.github/workflows/ that names the backup window AND decides on it (a host step's
-`echo inside`, a probe's `in_backup_window`, the workflow's `ok=false`). The scan has a floor
-and a planted case.
+.github/workflows/ that names the backup window AND decides on it (a probe's
+`in_backup_window`, the workflow's `ok=false`, a script's `echo inside`). The scan has a floor
+and a planted case. The host steps hold no window of their own since C1681: they ask the
+installation's no-change windows (tests/test_no_change_windows_tool.py, `TestTheHostStepsCheck`).
 """
 
-import calendar
 import os
 import re
 import subprocess
-import time
-
-import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -33,7 +30,8 @@ _DECIDES = re.compile(r"echo inside|in_backup_window|ok=false")
 #: A clock read in UTC deciding the window: the shape every guard had before C2613.
 _UTC_ONLY = re.compile(r"date -u \+%H|-ge 0?830\b|-ge 510\b|BACKUP_WINDOW = \(\(8, 30\)")
 
-#: Floor: the workflow, the two probes and the four host steps (2026-11-06).
+#: Floor: seven guards (2026-11-06: the workflow, two probes and four host steps; 2026-12-21,
+#: the host steps gone to the setting (C1681): the workflow, nmas-deploy and five probes).
 FLOOR = 7
 
 
@@ -82,42 +80,3 @@ class TestEveryGuard:
         assert _DECIDES.search(planted)
         got = guard_problems(planted)
         assert any("zone" in g for g in got) and any("UTC clock" in g for g in got), got
-
-
-def _host_step_checks():
-    """Each host step's window check: (path, its shell expression)."""
-    out = []
-    for path, text in guards().items():
-        if not path.startswith("scripts/host-steps/"):
-            continue
-        m = re.search(r"check \"outside the (?:nightly )?backup window[^\"]*\" eq \"outside\" "
-                      r"\\\n\s+'([^\n]*)'\n", text)
-        assert m, f"{path}: its window check is not the one shape"
-        out.append((path, m.group(1)))
-    assert len(out) >= 4, out
-    return out
-
-
-@pytest.mark.parametrize("utc, answer", [
-    ("2026-10-30T08:29:00Z", "outside"), ("2026-10-30T08:30:00Z", "inside"),
-    ("2026-10-30T09:29:00Z", "inside"), ("2026-10-30T09:30:00Z", "outside"),      # MDT
-    ("2026-11-06T08:30:00Z", "outside"), ("2026-11-06T09:29:00Z", "outside"),
-    ("2026-11-06T09:30:00Z", "inside"), ("2026-11-06T10:29:00Z", "inside"),
-    ("2026-11-06T10:30:00Z", "outside")])                                         # MST
-def test_each_host_steps_check_answers_in_both_seasons(utc, answer):
-    at = calendar.timegm(time.strptime(utc, "%Y-%m-%dT%H:%M:%SZ"))
-    for path, expr in _host_step_checks():
-        assert expr.startswith("t=$(date +%s);"), path
-        got = subprocess.run(["bash", "-c", expr.replace("t=$(date +%s);", f"t={at};", 1)],
-                             check=True, capture_output=True, text=True).stdout.strip()
-        assert got == answer, (path, utc, got)
-
-
-def test_a_host_step_that_cannot_read_the_zone_is_not_outside():
-    noon = calendar.timegm((2026, 11, 6, 12, 0, 0, 0, 0, 0))
-    for path, expr in _host_step_checks():
-        script = expr.replace("t=$(date +%s);", f"t={noon};", 1).replace(
-            "TZ=America/Denver", "TZ=Nowhere/Invalid")
-        got = subprocess.run(["bash", "-c", script], check=True, capture_output=True,
-                             text=True).stdout.strip()
-        assert got == "zone unreadable", (path, got)

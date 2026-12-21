@@ -114,3 +114,87 @@ class TestTheHostStepsValue:
         assert change_windows.covers(window, calendar.timegm((2026, 11, 6, 10, 29, 0, 0, 0, 0)))
         assert not change_windows.covers(window,
                                          calendar.timegm((2026, 11, 6, 10, 30, 0, 0, 0, 0)))
+
+
+# C1681: a host step holds no window of its own; it asks the installation's setting through
+# `holding`, by lib.sh's `outside_no_change_windows`.
+LIB = os.path.join(ROOT, "scripts", "host-steps", "lib.sh")
+AT_0900 = calendar.timegm((2026, 11, 6, 9, 0, 0, 0, 0, 0))
+AT_1030 = calendar.timegm((2026, 11, 6, 10, 30, 0, 0, 0, 0))
+
+
+class TestHolding:
+    def test_none_set_is_outside(self, tool, capsys):
+        assert tool.main(["holding", "--at", str(AT_0900)]) == 0
+        assert capsys.readouterr().out == "outside\n"
+
+    def test_a_window_holding_the_instant_is_named_and_its_end_is_outside(self, tool, capsys):
+        tool.store["no_change_windows"] = NEW
+        assert tool.main(["holding", "--at", str(AT_0900)]) == 0
+        out = capsys.readouterr().out
+        assert out == ("inside the daily no-change window 2026-11-06T08:30:00Z to "
+                       "2026-11-06T10:30:00Z (a nightly backup, both seasons)\n"), out
+        assert tool.main(["holding", "--at", str(AT_1030)]) == 0
+        assert capsys.readouterr().out == "outside\n"
+
+
+def _run_lib_check(tmp_path, stub_body):
+    """lib.sh's `outside_no_change_windows`, run by a step in a checkout at *tmp_path* whose
+    windows tool is a stub running *stub_body*: ``(exit code, output)``."""
+    import subprocess
+    scripts = tmp_path / "scripts"
+    (scripts / "host-steps").mkdir(parents=True)
+    stub = scripts / "nmas-no-change-windows"
+    stub.write_text("#!/usr/bin/env bash\n[ \"$1\" = holding ] || exit 9\n" + stub_body + "\n")
+    stub.chmod(0o755)
+    step = scripts / "host-steps" / "step.sh"
+    step.write_text(f". '{LIB}'\nplan \"$NO_CHANGE_CHECK\"\noutside_no_change_windows\nsummary\n")
+    got = subprocess.run(["bash", str(step)], capture_output=True, text=True, timeout=30,
+                         stdin=subprocess.DEVNULL)
+    return got.returncode, got.stdout
+
+
+class TestTheHostStepsCheck:
+    def test_outside_passes_beside_the_interpreters_re_run_line(self, tmp_path):
+        rc, out = _run_lib_check(tmp_path, "echo 'flask-app runs /x/python: re-running' >&2\n"
+                                           "echo outside")
+        assert rc == 0 and "PASS  outside every no-change window" in out, out
+
+    def test_a_window_holding_stops_the_step_naming_it(self, tmp_path):
+        rc, out = _run_lib_check(tmp_path, "echo 'inside the daily no-change window "
+                                           "2026-11-06T08:30:00Z to 2026-11-06T10:30:00Z'")
+        assert rc == 1 and "FAIL  outside every no-change window" in out, out
+        assert "inside the daily no-change window" in out, out
+
+    def test_a_read_that_fails_is_not_outside(self, tmp_path):
+        rc, out = _run_lib_check(tmp_path, "echo 'Traceback: settings unreadable' >&2; exit 1")
+        assert rc == 1 and "FAIL  outside every no-change window" in out, out
+
+    def test_no_product_file_or_host_step_decides_on_a_clock_of_its_own(self):
+        """The scan that refuses a hardcoded window (C1681): a clock read deciding a fixed
+        window, in the shapes every hardcoded guard has had (a host step's `echo inside` on a
+        zone's or UTC's hour, a probe's `in_backup_window`), in no product file or host step.
+        The lab's probes and nmas-deploy's fast lane still hold one, C1681's rest."""
+        import subprocess
+        own = re.compile(r"echo inside|TZ=\S+ date|date -u \+%H|in_backup_window|BACKUP_WINDOW")
+        scope = ("modules", "routes", "templates", "static/js", "deploy", "app.py",
+                 "scripts/host-steps")
+        files = subprocess.run(["git", "-C", ROOT, "ls-files", "--", *scope], check=True,
+                               capture_output=True, text=True).stdout.split()
+        assert len(files) >= 500 and any(f.startswith("scripts/host-steps/") for f in files)
+        assert own.search("t=$(date +%s); n=$(TZ=America/Denver date -d \"@$t\" +%H%M); "
+                          "[ \"$n\" -ge 230 ] && echo inside || echo outside")   # planted
+        bad = []
+        for f in files:
+            try:
+                with open(os.path.join(ROOT, f), encoding="utf-8") as fh:
+                    if own.search(fh.read()):
+                        bad.append(f)
+            except (UnicodeDecodeError, OSError):
+                continue
+        assert not bad, bad
+        steps = [f for f in files if f.startswith("scripts/host-steps/") and f.endswith(".sh")]
+        callers = [f for f in steps
+                   if "\noutside_no_change_windows\n" in open(os.path.join(ROOT, f),
+                                                              encoding="utf-8").read()]
+        assert len(callers) >= 4, callers

@@ -250,6 +250,12 @@ def test_each_script_sources_the_library_plans_every_check_and_summarises(name):
     stops = re.findall(r'_stop "([^"]+)"', text)
     if "not_root" in text:
         checked.append("run as the operator's own user, not root")
+    # C1681: lib.sh's no-change-windows check, planned by its name's variable.
+    lib = open(os.path.join(FOLDER, "lib.sh"), encoding="utf-8").read()
+    no_change = re.search(r'^NO_CHANGE_CHECK="([^"]+)"$', lib, re.M).group(1)
+    planned = [no_change if p == "$NO_CHANGE_CHECK" else p for p in planned]
+    if re.search(r"^outside_no_change_windows$", text, re.M):
+        checked.append(no_change)
     assert checked, f"{name} makes no check"
     assert not set(checked + stops) - set(planned), f"{name}: checks missing from its plan"
     assert not set(planned) - set(checked), f"{name}: planned checks it never makes"

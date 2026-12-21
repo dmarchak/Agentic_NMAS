@@ -9,6 +9,10 @@ UTC only (C2614).
         # the windows as set, one JSON line (`[]` when none)
     nmas-no-change-windows set --expect JSON --to JSON --actor WHO
         # writes TO only when the windows set now are exactly EXPECT
+    nmas-no-change-windows holding [--at EPOCH]
+        # "outside" when no window holds now (or at EPOCH), else "inside " and the window
+        # as the screens say it: a host step's window check (C1681), judged by
+        # `change_windows.holding`, the one judgement Update's gate and nmas-deploy make
 
 `set` refuses, naming both operands, when the windows set now are not EXPECT (so a value
 changed since it was read is never overwritten blind), when TO is not a list of
@@ -44,6 +48,15 @@ def _line(value) -> str:
 
 def show() -> int:
     print(_line(_current()))
+    return 0
+
+
+def holding(now=None) -> int:
+    """One line: "outside", or "inside " and the window holding *now* (the clock when None),
+    as `change_windows.words` says it. A host step checks for the line "outside" (C1681)."""
+    from modules import change_windows
+    held = change_windows.holding(now)
+    print(f"inside {change_windows.words(held, now)}" if held else "outside")
     return 0
 
 
@@ -85,9 +98,13 @@ def main(argv=None) -> int:
     s.add_argument("--expect", required=True, help="the windows set now, as JSON")
     s.add_argument("--to", required=True, help="the windows to set, as JSON")
     s.add_argument("--actor", default="", help="who is accountable")
+    h = sub.add_parser("holding")
+    h.add_argument("--at", type=float, default=None, help="epoch seconds (the clock when absent)")
     args = ap.parse_args(argv)
     if args.cmd == "show":
         return show()
+    if args.cmd == "holding":
+        return holding(args.at)
     try:
         expect, to = json.loads(args.expect), json.loads(args.to)
     except ValueError as exc:
