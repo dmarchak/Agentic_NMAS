@@ -82,11 +82,15 @@
   {%- elif vs.state == 'could_not_ask' %}
   <div class="notice notice-muted">{{ icon('info', 16) }}<div>Whether the variable lists {{ m.device_value }} could not be asked: {{ vs.error }}. The panels below still try.</div></div>
   {%- endif %}
+  {%- if m.checks_unread %}
+  {#- C3166: the checks are the device-folds reader's; none held yet, every panel is drawn. -#}
+  <p class="limits" data-checks="unread">Which panels apply to {{ dev_name }} is not checked yet: {{ m.checks_unread }}. Every panel is drawn.</p>
+  {%- endif %}
   {%- if m.folded %}
   {#- ONE line for every panel that does not apply to this device; the panels' own
       explanations, unchanged, one level down (the operator, 2026-09-30). -#}
   <details class="limits folded" id="folded-panels" data-keep="folded-panels">
-    <summary>{{ m.folded.line }} <span class="muted">· details</span></summary>
+    <summary{% if m.folded.checked_at %} title="Checked against Grafana {{ m.folded.checked_at }}"{% endif %}>{{ m.folded.line }} <span class="muted">· details</span></summary>
     <ul class="plain-list">
       {%- for f in m.folded.panels %}
       <li data-folded="{{ f.id }}"><strong>{{ f.title }}</strong> ({{ f.short }}): <span{% if f.hover %} title="{{ f.hover }}"{% endif %}>{{ f.words }}</span></li>

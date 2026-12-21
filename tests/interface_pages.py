@@ -232,8 +232,10 @@ def seed(lab: dict, mp, folder: str) -> None:
     _commit_intent(lab["repo"], "r3")
     # The device-overview reader read after that commit, as the commit's wake runs it in the
     # product (C3166: the Overview draws what it holds; the lab's hooks are switched off).
-    from tests.test_device_v2 import hold_overview
+    from tests.test_device_v2 import hold_checks, hold_overview
     hold_overview()
+    # And the device-folds reader, whose Performance checks read r3's model and subscriptions.
+    hold_checks()
     _pending_surveyed(lab["repo"], mp, folder)
     _loop_run("Lab", mp, folder)
     _plan_running("Lab", mp)

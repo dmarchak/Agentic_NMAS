@@ -380,7 +380,9 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            # C3166: Monitoring › Heartbeat windows' re-measure.
                            "modules.readers.heartbeat_plan",
                            # C3166: a device page's Overview tab.
-                           "modules.readers.device_overview")
+                           "modules.readers.device_overview",
+                           # C3166: a device page's Performance tab's Grafana checks.
+                           "modules.readers.device_folds")
 
 #: Readers switched OFF, each with why: not imported, never started, no job-health row, no
 #: Needs attention source. Removed with their system (the operator decides when).
@@ -753,6 +755,10 @@ CHANGE_ONLY = {
                         "redraws on its announcement, drawing when each device was read; parts "
                         "standing still redraw nothing (its 1800 s keepalive proves it alive; "
                         "C3166)"),
+    "device-folds": ("it reads every 300 s and at once on a config or intent commit, and the "
+                     "Performance tab redraws on its announcement, drawing when the checks "
+                     "were read on hover; checks standing still redraw nothing (its 900 s "
+                     "keepalive proves it alive; C3166)"),
 }
 
 

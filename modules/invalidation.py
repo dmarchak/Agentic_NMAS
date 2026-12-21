@@ -118,7 +118,7 @@ VOCABULARY = {
                      "destination whose last delivery failed (board H, H7)",
     "job_health": "job-health rows, as the job-health reader last stored them",
     "alerts": "Grafana's alert rules and instances, as the grafana-alerts reader last stored them",
-    "dashboards": "Grafana's dashboards and their models, as the grafana-dashboards reader last stored them",
+    "dashboards": "Grafana's dashboards and their models, as the grafana-dashboards reader last stored them, and each device's Performance checks against them, as the device-folds reader last stored them",
     "reachability": "whether each device answers, as the reachability reader last stored it",
     "drained": "whether each device is measured drained, as the drained reader last stored it",
     "integration_health": "whether each integration answers, as the integration-health reader last stored it",

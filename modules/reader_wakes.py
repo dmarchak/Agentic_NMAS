@@ -141,6 +141,10 @@ WOKEN_BY = {
     # config, intent or the template library, a drift run (its intent state), the inventory
     # (a device added or retired) and settings (the stale-after rule, a network's profile).
     "device-overview": ("goldens", "intent", "templates", "drift", "inventory", "settings"),
+    # C3166: a device page's Performance checks: a saved config (the model a platform rule
+    # reads, the subscriptions telemetry panels fold by), intent, the inventory (a device added
+    # or retired) and settings (the device dashboard, its variable, Grafana's address).
+    "device-folds": ("goldens", "intent", "inventory", "settings"),
     # the planned-restart windows a person declares; Prometheus by settings.
     "restarts": ("restarts", "settings"),
     # C906: the planned windows that expect new host keys; TIME closes a window, but a window

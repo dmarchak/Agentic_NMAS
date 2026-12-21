@@ -375,10 +375,13 @@ and the line under the rows names when; until its first read of the device the c
 **Reading** with why, never that nothing monitors it. Below it, the panels of the device dashboard that select this
 device, drawn here, with the same range controls as Monitoring's Dashboards. A panel that does not apply (telemetry on a switch that
 streams none) is folded, with why. A panel folded by a rule about the device's model is
-folded only once Grafana, asked as the page is drawn, finds no series for its queries for this
-device in the last hour; if one is found, the panel is drawn. Each hidden panel's line says
-one reason, its provenance (the rule's measurement, a condition with this device's values) on
-hover. An empty panel says what it asked and that nothing matched ("No series matched
+folded only once Grafana finds no series for its queries for this device in the last hour; if
+one is found, the panel is drawn. Each hidden panel's line says one reason, its provenance (the
+rule's measurement, a condition with this device's values) on hover. These checks, and whether
+the dashboard's device variable lists the device, are asked of Grafana by {{product}} in the
+background for every device, every 5 minutes and at once after a commit of its configuration or
+intent, so the tab never waits on them; the line's hover says when they were checked, and
+before the first check every panel is drawn, the tab saying the checks are not read yet. An empty panel says what it asked and that nothing matched ("No series matched
 ifHCInOctets{device="edge1"} in the last 1 h."), with the dashboard's own explanation on hover;
 one a known platform limit explains (vIOS reports no memory pool or platform CPU) leads with
 that reason instead, the query on hover. A range longer than the live store keeps (90 days by

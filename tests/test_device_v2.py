@@ -189,11 +189,23 @@ def lab_setup(tmp_path, monkeypatch):
         "answering": True, "since": "2026-09-30T08:00:00Z", "checked_at": "2026-09-30T10:00:00Z",
         "last_result": "answered"}}})
     hold_overview()
+    hold_checks()
     yield {"client": A.app.test_client(), "fake": fake, "settings": settings,
            "repo": str(list_dir / "config_repo")}
     for name in ("grafana-dashboards", "reachability", "freshness", "grafana-alerts", "integrations",
-                 "device-overview"):
+                 "device-overview", "device-folds"):
         _unstore(name)
+
+
+def hold_checks():
+    """The device-folds reader run once over the lab as it stands, as its schedule or a
+    commit's wake would (C3166: a device's Performance tab draws the checks that reader holds);
+    a test that changes the dashboards, the settings or Grafana's answers after the lab is
+    built calls it again before its tab load."""
+    from modules import device_page, reader_job
+    from modules.readers import device_folds
+    device_page._VALUES_CACHE.clear()
+    return reader_job.run_once(device_folds.READER, announce=None)
 
 
 def hold_overview():
@@ -538,6 +550,7 @@ class TestMonitoringStates:
 
     def test_a_variable_listing_nothing_is_c232_named_never_a_blank(self, lab):
         lab["fake"].label_values = []
+        hold_checks()   # the device-folds reader reads Grafana's new answer (C3166)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         text = _text(html)
         assert "lists no devices at all" in text and "its address. Fix it in Grafana" in text
@@ -545,6 +558,7 @@ class TestMonitoringStates:
 
     def test_a_device_the_variable_does_not_list_is_named(self, lab):
         lab["fake"].label_values = ["r1", "r2"]
+        hold_checks()   # the device-folds reader reads Grafana's new answer (C3166)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Prometheus holds no series for r3" in _text(html)
 

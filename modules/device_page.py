@@ -1001,11 +1001,17 @@ def _dashboard(stored: dict, uid: str, client=None) -> tuple:
 
 
 def monitoring(dev: dict, list_name: str, chosen_uid: str = "", range_text: str = "1h",
-               client=None, streams: tuple = (None, ""), model: tuple = ("", "")) -> dict:
+               client=None, streams: tuple = (None, ""), model: tuple = ("", ""),
+               held: dict = None) -> dict:
     """Everything the Monitoring tab draws, or the state that replaces it:
     no dashboard set, the dashboards not read yet, the configured UID gone,
     no such variable, the variable listing nothing, or the panels. All of it is the
-    network *list_name*'s: its role settings, its Grafana's stored read and its Grafana."""
+    network *list_name*'s: its role settings, its Grafana's stored read and its Grafana.
+
+    *held*: the device's checks as the device-folds reader holds them (`held_checks`; the tab
+    passes it, C3166: a load asks Grafana nothing), drawn with when they were read; a dashboard
+    they hold nothing for draws every panel, saying the checks are not read yet. None asks
+    them now (`performance_checks`, the reader's one code path)."""
     cfg = device_dashboard_settings(list_name)
     client = client or grafana_client(list_name)
     value, at, why = _cached("grafana-dashboards", list_name)
@@ -1056,16 +1062,26 @@ def monitoring(dev: dict, list_name: str, chosen_uid: str = "", range_text: str 
         out.update(state="range_refused", why=str(exc))
         return out
     device_value = variable_value(dev, cfg["value_from"])
-    fill = panels.variable_values(dash, cfg["variable"], device_value, datasources)
-    out["variable_state"] = device_variable_state(dash, cfg["variable"], device_value, fill,
-                                                  datasources, client=client, network=list_name)
     drawn, left_out = panels.split_device_panels(dash, cfg["variable"])
+    if held is None:
+        got = performance_checks(dev, list_name, dash, cfg, datasources, client=client,
+                                 streams=streams, model=model)
+    else:
+        got = (held.get("parts") or {}).get(uid)
+        if got is None:
+            out["checks_unread"] = held.get("why") or (
+                f"the device-folds reader holds no checks of {uid} for "
+                f"{dev.get('hostname', '')} yet")
+            got = {"variable_state": {}, "folds": [], "streams": [None, ""]}
+    out["variable_state"] = got["variable_state"]
+    streams = tuple(got.get("streams") or streams)
     if streams[0] is None and streams[1]:
         out["streams_unknown"] = streams[1]
-    folds = fold_panels(drawn, dev, dash, fill, datasources, streams=streams, model=model,
-                        client=client)
+    folds = got["folds"]
     if folds:
         out["folded"] = fold_summary(dev.get("hostname", ""), folds)
+        if held is not None and held.get("at"):
+            out["folded"]["checked_at"] = held["at"]
     out.update(device_value=device_value, drawn=[p for p in drawn if p.get("id") not in
                                                  {f["id"] for f in folds}],
                left_out=left_out,
@@ -1077,6 +1093,83 @@ def monitoring(dev: dict, list_name: str, chosen_uid: str = "", range_text: str 
         if cell.get("kind") == "panel" and panels.known_limit(cell["panel"], (model or ("",))[0]):
             cell["limit"] = True
     return out
+
+
+def performance_checks(dev: dict, list_name: str, dash: dict, cfg: dict, datasources: list,
+                       client=None, streams: tuple = (None, ""),
+                       model: tuple = ("", "")) -> dict:
+    """What the Performance tab asks Grafana about *dev* on the dashboard *dash*: whether its
+    device variable lists the device (`device_variable_state`) and the panels that do not
+    apply to it (`fold_panels`), with the streams answer they were judged by:
+    ``{"variable_state", "folds", "streams"}``. Asked by the device-folds reader for every
+    device (`fold_parts`), never on a tab's load (C3166)."""
+    device_value = variable_value(dev, cfg["value_from"])
+    fill = panels.variable_values(dash, cfg["variable"], device_value, datasources)
+    drawn, _left_out = panels.split_device_panels(dash, cfg["variable"])
+    return {"variable_state": device_variable_state(dash, cfg["variable"], device_value, fill,
+                                                    datasources, client=client,
+                                                    network=list_name),
+            "folds": fold_panels(drawn, dev, dash, fill, datasources, streams=streams,
+                                 model=model, client=client),
+            "streams": list(streams)}
+
+
+def fold_parts(ref, dev: dict, client=None) -> dict:
+    """`performance_checks` for *dev* on every dashboard its network's Performance tab offers
+    (a dashboard with the device variable, from the grafana-dashboards reader's stored list):
+    ``{uid: checks}``, empty when the network draws no Performance panels (Grafana not
+    applicable or not configured, the dashboards not read yet). The device-folds reader's
+    read of one device (modules/readers/device_folds.py)."""
+    list_name = ref.name
+    if grafana_whose(list_name) is None or _not_configured({}, list_name):
+        return {}
+    value, _at, _why = _cached("grafana-dashboards", list_name)
+    if value is None:
+        return {}
+    cfg = device_dashboard_settings(list_name)
+    dashboards, datasources = value.get("dashboards") or {}, value.get("datasources") or []
+    offered = panels.dashboards_with_variable(dashboards, cfg["variable"])
+    if not offered:
+        return {}
+    client = client or grafana_client(list_name)
+    streams = streams_telemetry(ref, dev)
+    hw = hardware(ref, dev)
+    model = (hw.get("model") or "", hw.get("model_from") or "")
+    return {d["uid"]: performance_checks(dev, list_name, dashboards[d["uid"]], cfg,
+                                         datasources, client=client, streams=streams,
+                                         model=model)
+            for d in offered if d["uid"] in dashboards}
+
+
+def held_checks(ref, dev: dict) -> dict:
+    """*dev*'s `fold_parts` as the device-folds reader last stored them, never asked here
+    (C3166: a Performance tab's load asks Grafana nothing): ``{"parts", "at", "why"}``,
+    *parts* None when nothing is held for it yet, *why* saying which (the reader has not read
+    the network or the device, its store is unreadable, its read of the device failed with
+    nothing kept); a held value whose newest read failed keeps it, *why* naming the failure."""
+    from modules import reader_job
+    from modules.nsot import listref
+    from modules.readers import device_folds as reader
+
+    got = reader_job.read_cached(reader.NAME)
+    stored = got.get("doc") or {}
+    value = (stored.get("last_good") or {}).get("value") or {}
+    attempt = stored.get("last_attempt") or {}
+    failed = (f"the device-folds reader's newest read failed: "
+              f"{attempt.get('error') or 'no reason given'}" if attempt.get("ok") is False
+              else "")
+    try:
+        net = listref.keyed(value.get("networks") or {}, ref.name) or {}
+    except listref.UnknownList as exc:
+        return {"parts": None, "at": "", "why": str(exc)}
+    entry = (net.get("devices") or {}).get(reader.key(dev.get("hostname"))) or {}
+    if not isinstance(entry.get("parts"), dict):
+        why = (got.get("why") if got.get("state") == "unreadable" else "") or (
+            entry.get("error") or net.get("error") or failed
+            or f"the device-folds reader has not read {dev.get('hostname')} yet")
+        return {"parts": None, "at": "", "why": why}
+    return {"parts": entry["parts"], "at": entry.get("at", ""),
+            "why": entry.get("error") or net.get("error") or failed}
 
 
 def fold_panels(drawn: list, dev: dict, dash: dict, fill: dict, datasources: list,

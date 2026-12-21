@@ -45,7 +45,6 @@ NOT_YET_CONVERTED = {
     # Slice 3: the rest. The device page's header reads the drained reader (slice 3's first
     # piece), and the page opened at a tab that reads outside draws that tab's slot; the
     # tabs' own routes below still wait until each is converted.
-    "device_v2.monitoring": "Grafana (variables, folds): slice 3, in grafana-dashboards' value",
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
@@ -213,6 +212,9 @@ LATER_PARTS = {
 #: A device's Overview (`device_v2.overview`) draws the device-overview reader's records, Intent
 #: row and measured time (C3166: about 0.7 s of git and intent's render a load on the host
 #: before); tests/test_device_overview_reader.py counts that a load and a redraw compute none.
+#: A device's Performance tab (`device_v2.monitoring`) draws the device-folds reader's checks
+#: (C3166: the device variable's listing and the panels that do not apply, 1 to 3 Grafana
+#: queries a load before); tests/test_device_folds.py counts that a load asks Grafana nothing.
 #: The walk reaches all five; the badge and Devices called nothing here before either, as the
 #: measurement is switched off (C552), so tests/test_drained.py holds that, switched on, they
 #: measure nothing on a request.
@@ -222,7 +224,7 @@ HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device
                   "v2.monitoring_profile_rows", "device_v2.monitored_by", "device_v2.netbox",
                   "v2.history_query_metric", "device_v2.diagnose_card",
                   "device_v2.diagnose_unreachable", "v2.heartbeat",
-                  "device_v2.overview")
+                  "device_v2.overview", "device_v2.monitoring")
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.

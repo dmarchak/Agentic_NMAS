@@ -296,13 +296,15 @@ def _monitoring_slot(dev) -> dict:
 
 
 def _monitoring_ctx(ref, dev):
+    # C3166: the tab asks Grafana nothing as it draws; its checks (the device variable's
+    # listing and the panels that do not apply) are the device-folds reader's.
     hw = device_page.hardware(ref, dev)
     streams = device_page.streams_telemetry(ref, dev)
     return {"device": dev, "mb": _monitored_by(ref, dev), "streams": streams,
             "m": device_page.monitoring(
         dev, ref.name, chosen_uid=request.args.get("dashboard", ""), range_text=request.args.get("range", "1h"),
-        streams=streams,
-        model=(hw.get("model") or "", hw.get("model_from") or ""))}
+        streams=streams, model=(hw.get("model") or "", hw.get("model_from") or ""),
+        held=device_page.held_checks(ref, dev))}
 
 
 def _retired(name):
