@@ -19,8 +19,9 @@ person planted.
    fixed snapshot: HEAL_TO_INTENT 19.13). A link an earlier snapshot discovered and this one
    does not is kept as "not discovered now", since when: the controller forgets a link whose
    LLDP stopped, and a lost redundant link is what the lab plants.
-3. **egress**: the classification marking and the topology class (`egress_classes`): flows and
-   port rates are the topology class, sent only while it is allowed for the network.
+3. **egress**: the classification marking, then the topology and device state classes
+   (`egress_classes.sdn_state_allowed`, C2493): flows and port rates are device state, read
+   around the switches and hosts (topology), sent only while both are allowed for the network.
 4. **ask** (`analyse`): ONE recorded, capped call through the gateway on the task
    ``sdn_analyse`` (its pin, modules/ai/pins/sdn_analyse.json: Haiku 5.5), a person's press
    only. No loop and no retry: an iteration limit of one call (B4 adds the loop). The prompt is
@@ -145,8 +146,9 @@ STEPS = (
                  "evidence id, masked and sealed by its hash, so it can be analysed again; a "
                  "link an earlier snapshot discovered and this one does not is kept as not "
                  "discovered now"),
-    ("egress", "flows and port rates are the topology class: sent only while it is allowed for "
-               "the network, and never for a network carrying a classification marking"),
+    ("egress", "flows and port rates are device state, read around the switches and hosts (the "
+               "topology class): sent only while both classes are allowed for the network, and "
+               "never for a network carrying a classification marking"),
     ("ask", "one recorded, capped AI call through the gateway, a person's press only, with the "
             "snapshot's facts and nothing else (no planted issue reaches it); no retry"),
     ("check", "the answer parsed strictly; every evidence id held to the snapshot's: an id it "
@@ -962,7 +964,7 @@ def analyse(network: str, snap_id: str, *, actor: str, trigger: dict, send=None,
     made the network's latest. ``{"ok", "error", "detail", "id", "snapshot_id", "call_id",
     "cost_usd", "model", "findings", "dropped", "dropped_words", "removed_ids", "at", ...}``.
     Refused before any call: no such snapshot, one changed since kept, the classification
-    marking, the topology class off. The gateway's own refusals (its trigger, hosted AI, the
+    marking, the topology or device state class off. The gateway's own refusals (its trigger, hosted AI, the
     caps, the prompt's size) and a malformed answer (``schema``) are kept as such."""
     from modules.ai import calls
 
@@ -997,7 +999,7 @@ def ask_snapshot(network: str, snap: dict, *, actor: str, trigger: dict, send=No
     """`analyse`'s call and check over *snap* (a sealed snapshot in hand), reading and writing
     no store: the baseline arm of B4's evaluation (scripts/nmas-sdn-b4-eval), which asks about
     a case's snapshot without making it the network's. Refused before any call on the
-    classification marking or the topology class off (``refused_before`` set). *prompt* is a
+    classification marking, or the topology or device state class off (``refused_before`` set). *prompt* is a
     version of the analyst's prompt asked in place of the one in use (`asked_as`: a candidate
     measured before it is adopted; the evaluation's ``--prompt``), never a press's."""
     from modules.ai import egress_classes, gateway, profiles
@@ -1010,10 +1012,11 @@ def ask_snapshot(network: str, snap: dict, *, actor: str, trigger: dict, send=No
         return _refused(network, snap_id, actor, "classified", f"{network} carries the "
                         f"classification marking {marked!r}, which forces AI off; nothing was "
                         "sent", refused_before=True)
-    gate = egress_classes.topology_allowed(network)
+    gate = egress_classes.sdn_state_allowed(network)        # C2493: both classes
     if not gate["allowed"]:
         return _refused(network, snap_id, actor, "withheld", "the snapshot's flows and port "
-                        f"rates are the topology class, and {gate['why']}; nothing was sent",
+                        "rates are device state, read around its switches and hosts (the "
+                        f"topology class), and {gate['why']}; nothing was sent",
                         refused_before=True)
     model = profiles.task(FEATURE)["model"]
     asked = gateway.ask(FEATURE, named, schema, {"snapshot": facts(snap)},

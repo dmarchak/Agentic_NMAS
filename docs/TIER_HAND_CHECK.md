@@ -6757,3 +6757,30 @@ a gap: `test_a_write_that_fails_keeps_no_line` was written for it and the run re
 | 8 the writer named as the store itself | killed | the same |
 
 **The result: 9 mutants with the canary, all killed.**
+
+## 2026-12-21: an SDN switch's state needs the device state class (C2493), by hand
+
+An SDN switch's flows and port rates are device state (the operator's D2 (a)), and the five
+gates that send them asked the topology class alone. They now ask one helper,
+`egress_classes.sdn_state_allowed`: the topology class, then device state, both on, each
+refusal naming its class; the trace tool's sealed reads go out under device state
+(`sdn_analyst_tools.SEALED`). The egress tier's changed lines: the helper and the five gates
+(`closed_loop.prepare_classify` and `prepare_collection`, `sdn/analyst.analyse`,
+`sdn_analyst_tools.analyse`, `explain.sent_sections`) and the family's class. Each mutant alone
+in a throwaway worktree of a snapshot of the working tree, run 01:1x UTC, against
+tests/test_device_state_class.py, test_sdn_classify.py, test_sdn_classify_normal.py,
+test_sdn_analyst.py, test_sdn_analyst_tools.py and test_sdn_source_egress.py.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the helper always allows | killed (13) | `test_the_topology_class_off_sends_nothing` and the new device state tests |
+| 1 the helper asks no device state | killed (6) | each site's `..._device_state_class_off_...` test |
+| 2 the helper asks no topology | killed (7) | `test_an_sdn_switch_s_state_is_withheld_while_topology_is_off_though_device_state_is_on` and the sites' topology tests |
+| 3 classify asks topology alone | killed | `test_the_device_state_class_off_sends_nothing_though_topology_is_on` (test_sdn_classify.py) |
+| 4 a collection asks topology alone | killed | `test_the_device_state_class_off_refuses_a_collection_and_sends_nothing` |
+| 5 the analyst asks topology alone | killed | `test_the_device_state_class_off_sends_nothing_though_topology_is_on` (test_sdn_analyst.py) |
+| 6 the trace tool asks topology alone | killed | `test_the_device_state_class_off_sends_nothing_and_keeps_nothing` |
+| 7 Explain's sdn section asks topology alone | killed | `test_the_device_state_class_off_withholds_explain_s_sdn_section` |
+| 8 the sealed reads go out under topology | killed (2) | `test_the_sdn_analyst_s_sealed_reads_are_device_state`, `test_every_read_is_served_from_the_seal_and_never_live` |
+
+**The result: 9 mutants with the canary, all killed.**

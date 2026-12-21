@@ -36,7 +36,13 @@ def windows() -> list:
     entry is left out and logged (the schema refuses one on write; this is a file edited by
     hand)."""
     from modules.settings_schema import get_setting
-    got = get_setting("no_change_windows", []) or []     # SETTING, the installation's
+    return well_formed(get_setting("no_change_windows", []) or [])   # SETTING, the installation's
+
+
+def well_formed(got) -> list:
+    """*got* (the setting's value, as stored or as `scripts/nmas-no-change-windows show` prints
+    it) as its well-formed windows, a malformed entry left out and logged: the one filter the
+    setting's reader (`windows`) and nmas-deploy's read of it share (C1681)."""
     out = []
     for w in got if isinstance(got, list) else []:
         if (isinstance(w, dict) and _HHMM.match(str(w.get("start", "")))

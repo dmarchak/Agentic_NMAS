@@ -97,6 +97,14 @@ def world(networks, monkeypatch):  # noqa: F811 - the fixture, used
     assert write_settings({"ai_hosted": {"by": PERSON, "at": "2026-10-27T00:00:00Z",
                                          "reason": "the lab's proof of concept"},
                            "ai_cap_usd_per_day": 1.50})["ok"]
+    # C2493: a detection's flows and port rates are device state, so the class is turned on for
+    # the network by an admin with a reason (its real switch), as the topology class is by
+    # default.
+    from modules.ai import egress_classes
+    got = egress_classes.turn_on_device_state(NET, "the lab's classifier reads its flows",
+                                              actor=PERSON, actor_verified="access",
+                                              person=True)
+    assert got.get("ok") is not False, got
     monkeypatch.setattr(gateway, "_api_key", lambda: KEY)
     monkeypatch.setattr(calls, "_path", lambda: str(networks / "ai_calls.jsonl"))
     w = types.SimpleNamespace(sent=[], answer=answer(), dir=networks)
@@ -198,6 +206,19 @@ def test_the_topology_class_off_sends_nothing(world, monkeypatch):
     got = classify_as_person(world)
     assert got["error"] == "withheld" and "topology class" in got["detail"]
     assert world.sent == []
+
+
+def test_the_device_state_class_off_sends_nothing_though_topology_is_on(world):
+    # C2493: a detection's flows and port rates are device state, so the class turned off for
+    # the network (its real switch) withholds them, whatever the topology class says.
+    from modules.ai import egress_classes
+    keep_pack(SCAN)
+    assert egress_classes.topology_allowed(NET)["allowed"], "premise: topology is on"
+    egress_classes.turn_off_device_state(NET, actor=PERSON, actor_verified="access",
+                                         person=True)
+    got = classify_as_person(world)
+    assert got["error"] == "withheld" and "the device state class is off" in got["detail"]
+    assert "nothing was sent" in got["detail"] and world.sent == []
 
 
 def test_a_network_carrying_a_classification_marking_sends_nothing(world, monkeypatch):

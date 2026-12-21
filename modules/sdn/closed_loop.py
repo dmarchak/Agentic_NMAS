@@ -39,8 +39,8 @@ the confirm's hash binds, and held to those hosts again at the confirm,
 detection the rules already found is: the lab's schema (`ThreatAssessment`: threat_detected,
 threat_type, severity, affected_devices, recommended_action, reasoning), plus `action_id` from
 the catalogue (or ``none``), its parameters and the evidence ids it cites. Its evidence is the
-detection's evidence pack, its ``sdn`` section the topology class (sent only while the class is
-allowed for the network). **The model proposes; code checks; a person or AUTO decides**: the
+detection's evidence pack, its ``sdn`` section device state read around the switches and hosts
+(sent only while the device state and topology classes are both allowed for the network, C2493). **The model proposes; code checks; a person or AUTO decides**: the
 answer is checked against what was sent (`check_classification`), and a passing answer only
 changes which catalogue action is proposed, which then goes through HITL or AUTO exactly as the
 catalogue's default does. Two triggers reach it: the loop's (`loop.py`), a background call the
@@ -556,9 +556,10 @@ CLASSIFY_PROMPT = ("sdn_classify", 3)
 CLASSIFY_STEPS = (
     ("pack", "the detection's evidence pack, as kept when it fired, its hash checked: a pack "
              "changed since, or none kept, is refused and nothing is sent"),
-    ("egress", "the flows and port rates are the topology class: sent only while the class is "
-               "allowed for the network, else nothing is sent; the catalogue sent is only the "
-               "actions the network's response policy allows for the detection's rule"),
+    ("egress", "the flows and port rates are device state, read around the switches and hosts "
+               "(the topology class): sent only while both classes are allowed for the network, "
+               "else nothing is sent; the catalogue sent is only the actions the network's "
+               "response policy allows for the detection's rule"),
     ("ask", "one recorded, capped call through the AI gateway: a person's Classify, or the "
             "loop's background call, which the gateway refuses unless the feature is on for "
             "the network and within its caps"),
@@ -997,10 +998,11 @@ def prepare_classify(network: str, detection: dict, pack: dict, *, intact: bool 
     if marked:
         return refused("classified", f"{network} carries the classification marking "
                        f"{marked!r}, which forces AI off; nothing was sent")
-    gate = egress_classes.topology_allowed(network)
+    gate = egress_classes.sdn_state_allowed(network)        # C2493: both classes
     if not gate["allowed"]:
-        return refused("withheld", "the detection's flows and port rates are the topology "
-                       f"class, and {gate['why']}; nothing was sent")
+        return refused("withheld", "the detection's flows and port rates are device state, "
+                       "read around its switches and hosts (the topology class), and "
+                       f"{gate['why']}; nothing was sent")
     limits = flow_ops.settings_of(network)
     if not limits["ok"]:
         return refused("limits", f"{limits['error']}; nothing was sent")
@@ -1180,10 +1182,11 @@ def prepare_collection(network: str, collected: dict) -> dict:
     if marked:
         return dict(out, error="classified", detail=f"{network} carries the classification "
                     f"marking {marked!r}, which forces AI off; nothing was sent")
-    gate = egress_classes.topology_allowed(network)
+    gate = egress_classes.sdn_state_allowed(network)        # C2493: both classes
     if not gate["allowed"]:
         return dict(out, error="withheld", detail="the collection's flows and port rates are "
-                    f"the topology class, and {gate['why']}; nothing was sent")
+                    "device state, read around its switches and hosts (the topology class), "
+                    f"and {gate['why']}; nothing was sent")
     limits = flow_ops.settings_of(network)
     if not limits["ok"]:
         return dict(out, error="limits", detail=f"{limits['error']}; nothing was sent")

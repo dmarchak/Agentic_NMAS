@@ -294,7 +294,13 @@ the controller, so every switch drops and reconnects. How a deploy works, step b
   a table naming each side (each app's version, the User, the drop-in) and **Preview the
   redeploy…**. It reads what systemd holds, not the running process's own command line, so a
   unit changed and not yet restarted reads as changed. To keep what the controller runs
-  instead, deploy that version from its app's page: the deploy makes it the record.
+  instead, deploy that version from its app's page: the deploy makes it the record. The host
+  is read by a deploy's preview, and by {{product}} itself when something could have changed
+  it: a deploy recorded since, the controller's connection or an app's /health changing on the
+  SDN reader (a restart shows there first), or a last read 6 hours old (a unit edited and not
+  restarted changes nothing a controller answers). A controller that differs is a Needs
+  attention row (see [Needs attention](needs-attention)), cleared by the next read that finds
+  the record, or by a deploy.
 - **The apps** are grouped by what to do: **/health failing**, **Differs from Mercury's
   record**, **A newer Published version**, **Running as recorded**, and **Registered, not in
   the set**. Each row names the version running and its place in the load order, the newest
@@ -319,7 +325,7 @@ the controller, so every switch drops and reconnects. How a deploy works, step b
   on the code repository's card in Settings; where each fact comes from:
   [Deploy apps to an SDN controller](controller-app-deploy#sources)), Publish (every
   registered version is a Draft until it is published),
-  **Compare** two versions and **Open the review**, and a Needs attention row for drift. A
+  **Compare** two versions and **Open the review**. A
   controller not answering inside the planned restart window its deploy declared is waited
   for, never a row. A deploy whose outcome is not
   known, or that left the controller not back as it was, is a row (see

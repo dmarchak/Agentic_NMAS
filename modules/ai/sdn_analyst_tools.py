@@ -17,7 +17,7 @@ with the reads' part added; .v3.md and .v4.md are the same on B1's v2, `PASSES_O
 snapshot facts.
 
 **The tools are a closed set of reads served from the SEALED snapshot** (`SEALED`, the
-``seal`` transport, the topology class): nothing is read live, ever, during an analysis or an
+``seal`` transport, the device state class; C2493): nothing is read live, ever, during an analysis or an
 evaluation. The executor (`_run`) is handed the snapshot and nothing else.
 - ``trace(src, dst, proto, port)``: Mercury's flow-table trace (`modules/sdn/trace.py`, its one
   walk, `trace.over`) over the snapshot's own flow tables, links and hosts (`sealed_fabric`);
@@ -437,9 +437,11 @@ HOST = RL.AnyOf((RL.Address(), RL.Mac(),
                 "a host's IPv4 or IPv6 address, or its MAC in lower-case colon form, or its "
                 "NetBox name")
 
-#: The closed set: each read answered from the sealed snapshot (``seal``), the topology class.
+#: The closed set: each read answered from the sealed snapshot (``seal``). A read's answer is a
+#: switch's flows and ports, device state (C2493), so each is asked under that class; the run
+#: that asks them needs the topology class too (`egress_classes.sdn_state_allowed`).
 SEALED = RL.ReadFamily(
-    name="sdn_sealed", transport="seal", egress_class="topology", run=_run,
+    name="sdn_sealed", transport="seal", egress_class="device_state", run=_run,
     words="the SDN analyst's reads, each answered from the kept snapshot it analyses",
     operations=(
         RL.Operation("trace", {"src": RL.Arg(HOST, against=_host_listed),
@@ -686,7 +688,7 @@ def ask_snapshot(network: str, snap: dict, *, actor: str, trigger: dict, send=No
     """The tool-calling analysis of *snap* (sealed, in hand), reading and writing no analyst
     store: the loop's two passes at most (`read_loop.run` over `SEALED`), then B1's check of the
     final answer. B4's technique arm (scripts/nmas-sdn-b4-eval) and the press's core. Refused
-    before any call on the classification marking or the topology class off
+    before any call on the classification marking, or the topology or device state class off
     (``refused_before``). ``{"ok", "error", "detail", "network", "snapshot_id", "actor", "at",
     "call_id", "calls", "cost_usd", "model", "technique", "passes", "state", "words", "loop",
     "reads", "findings", "dropped", "dropped_words", "removed_ids", "capped"}``. *prompt* is a
@@ -713,11 +715,12 @@ def ask_snapshot(network: str, snap: dict, *, actor: str, trigger: dict, send=No
         return dict(base, error="classified", refused_before=True,
                     detail=f"{network} carries the classification marking {marked!r}, which "
                            "forces AI off; nothing was sent")
-    gate = egress_classes.topology_allowed(network)
+    gate = egress_classes.sdn_state_allowed(network)        # C2493: both classes
     if not gate["allowed"]:
         return dict(base, error="withheld", refused_before=True,
                     detail=("the snapshot's flows and port rates, and every read of it, are "
-                            f"the topology class, and {gate['why']}; nothing was sent"))
+                            "device state, read around its switches and hosts (the topology "
+                            f"class), and {gate['why']}; nothing was sent"))
     scope = {"snapshot": snap, "said": {}}
     from modules.ai import gateway
 

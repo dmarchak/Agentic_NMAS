@@ -120,6 +120,21 @@ def test_the_topology_class_off_sends_nothing_of_a_port_s_source(world, monkeypa
     assert piece["source_from"]["hosts"] == [{"mac": H2_MAC, "address": H2}], "premise: open"
 
 
+def test_the_device_state_class_off_withholds_explain_s_sdn_section(world):  # noqa: F811
+    # C2493: Explain's sdn section (flows and port rates) is device state: off for the network,
+    # its pieces are withheld, saying which class, though the topology class is on.
+    from modules.ai import egress_classes
+    _d, pack = flood(stored())
+    (sec,) = [s for s in explain.sent_sections(pack) if s["name"] == EP.SDN_SECTION]
+    assert sec["pieces"], "premise: sent while both classes are on"
+    egress_classes.turn_off_device_state(NET, actor=PERSON, actor_verified="access",
+                                         person=True)
+    (sec,) = [s for s in explain.sent_sections(pack) if s["name"] == EP.SDN_SECTION]
+    assert sec["pieces"] == [] and "source_from" not in json.dumps(sec)
+    assert sec["withheld"].startswith("the flows and port rates are not sent: they are device "
+                                      "state") and "the device state class is off" in sec["withheld"]
+
+
 def test_a_credential_shape_in_a_host_s_entry_is_masked_and_its_mac_and_address_are_not(
         world):  # noqa: F811
     planted = "username planted password 0 planted-pw-0123"

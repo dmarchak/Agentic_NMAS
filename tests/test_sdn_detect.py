@@ -530,6 +530,15 @@ class TestThePack:
 
 @pytest.mark.usefixtures("lab")
 class TestExplainReadsIt:
+    @pytest.fixture(autouse=True)
+    def _device_state_on(self, monkeypatch):
+        """C2493: the section's flows and port rates are device state, so the class is on for
+        the network (as an admin turns it on; its real switch writes the store, which these
+        tests' store may not hold); the topology class is on by default and asked for real."""
+        from modules.ai import egress_classes
+        monkeypatch.setattr(egress_classes, "device_state_allowed",
+                            lambda network: {"allowed": True, "why": ""})
+
     def test_the_section_is_sent_while_the_topology_class_is_allowed(self):
         from modules.ai import explain
         pack, _d = TestThePack()._pack(flows=scan_flows(25))

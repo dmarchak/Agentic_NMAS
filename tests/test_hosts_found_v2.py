@@ -317,17 +317,25 @@ def test_in_a_browser_a_rename_redraws_the_preview_and_the_confirm_adds_it(ui):
 
     ui["endpoints"].append(seen(MAC2, port="GigabitEthernet1/0/4", addresses=[]))
     compare(ui)
+    # The choices' form is in the page before htmx binds its change trigger (htmx 2 processes
+    # swapped content in its settle task, after the swap): an event sent in between posts
+    # nothing, and the card never redraws (CI #2818, 8968a1cb: "Add 1 host" not drawn in 20 s).
+    # Each event waits for the form htmx has bound (its `initHash`).
+    bound = ("var f = document.querySelector('#hosts-found form[hx-trigger=change]');"
+             "return !!(f && f['htmx-internal-data'] && f['htmx-internal-data'].initHash)")
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url(f"/v2/sdn/apps?list={NET}"))
             b.wait_for("return !!document.querySelector('#hosts-found button')", 20)
             b.click("#hosts-found form.apps-act button")
             b.wait_for("return !!document.querySelector('#hosts-found input[name=job]')", 30)
+            b.wait_for(bound, 20)
             b.js("var n = document.querySelector('#hosts-found input[type=text]');"
                  "n.value = 'web1'; n.dispatchEvent(new Event('change', {bubbles: true}));")
             b.wait_for("var h = document.querySelector('#hosts-found input[name=hash]');"
                        "return !!h && document.querySelector('#hosts-found input[type=text]')"
                        ".defaultValue === 'web1'", 20)
+            b.wait_for(bound, 20)
             b.js("document.querySelectorAll('#hosts-found input[type=checkbox]')[1].click()")
             b.wait_for("return document.querySelector('#hosts-found h2').textContent === "
                        "'Add 1 host to NetBox'", 20)

@@ -254,3 +254,40 @@ def test_an_unknown_network_is_refused(client):
     assert "There is no network named 'Nowhere'" in r.get_data(as_text=True)
     # Nothing was written anywhere: no network's class moved, and no record was made.
     assert E.device_state_allowed(NET)["allowed"] is False and not _record(NET)
+
+
+# ── An SDN switch's state needs both classes (C2493) ─────────────────────────────────────────
+#
+# A switch's flows and port rates are device state (the operator's D2 (a)), read around the
+# switches and hosts (topology): the five gates that send them ask `sdn_state_allowed`, each of
+# its own refusals tested in its own file (tests/test_sdn_classify.py, test_sdn_classify_normal.py,
+# test_sdn_analyst.py, test_sdn_analyst_tools.py).
+
+def test_an_sdn_switch_s_state_is_withheld_while_device_state_is_off_though_topology_is_on(nets):
+    assert E.topology_allowed(NET)["allowed"] is True, "premise: topology is on by default"
+    assert E.sdn_state_allowed(NET) == {"allowed": False, "why": (
+        "the device state class is off: off by default, and no admin has turned it on "
+        "(ai_device_state_class is false)")}
+    _on()
+    assert E.sdn_state_allowed(NET) == {"allowed": True, "why": ""}
+
+
+def test_an_sdn_switch_s_state_is_withheld_while_topology_is_off_though_device_state_is_on(
+        nets):
+    _on()
+    assert L.write(NET, {E.TOPOLOGY_SETTING: False}, actor="op@example.com")["ok"]
+    assert E.sdn_state_allowed(NET) == {"allowed": False, "why": (
+        "the topology class is off for Branch (ai_topology_class, an admin's setting)")}
+
+
+def test_a_marked_network_withholds_an_sdn_switch_s_state(nets, monkeypatch):
+    _on()
+    monkeypatch.setattr(E, "classification_marking", lambda network: "CUI")
+    assert E.sdn_state_allowed(NET) == {"allowed": False, "why": (
+        "Branch carries the classification marking 'CUI', which forces AI off")}
+
+
+def test_the_sdn_analyst_s_sealed_reads_are_device_state():
+    from modules.ai import sdn_analyst_tools as AT
+    assert AT.SEALED.egress_class == "device_state"
+    assert {AT.SEALED.class_of(op) for op in AT.SEALED.operations} == {"device_state"}

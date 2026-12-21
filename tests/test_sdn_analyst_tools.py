@@ -207,7 +207,8 @@ def test_every_read_is_served_from_the_seal_and_never_live(tw, monkeypatch):
     assert [e["commands"] for e in row["reads"]] == [
         ["snapshot trace 198.51.100.10 198.51.100.20 icmp"], [f"snapshot flows {OVS3}"],
         [f"snapshot link {OVS3} 3"]]
-    assert {e["egress_class"] for e in row["reads"]} == {"topology"}
+    # C2493: a sealed read's answer is a switch's flows and ports, device state.
+    assert {e["egress_class"] for e in row["reads"]} == {"device_state"}
 
 
 # ── each read checked ─────────────────────────────────────────────────────────────────────────
@@ -409,6 +410,19 @@ def test_the_topology_class_off_sends_nothing_and_keeps_nothing(tw, monkeypatch)
                         lambda n: {"allowed": False, "why": "the topology class is off"})
     r = tools(tw, snap)
     assert r["error"] == "withheld" and tw.sent == [] and "every read of it" in r["detail"]
+    assert "analysis_tools" not in AN._latest(NET)
+
+
+def test_the_device_state_class_off_sends_nothing_and_keeps_nothing(tw):
+    # C2493: the snapshot's flows and port rates, and every sealed read of it, are device state:
+    # off for the network (its real switch), nothing is sent and nothing kept.
+    from modules.ai import egress_classes
+    snap, _s = collected_snapshot()
+    egress_classes.turn_off_device_state(NET, actor=PERSON, actor_verified="access",
+                                         person=True)
+    r = tools(tw, snap)
+    assert r["error"] == "withheld" and tw.sent == [] and "every read of it" in r["detail"]
+    assert "the device state class is off" in r["detail"]
     assert "analysis_tools" not in AN._latest(NET)
 
 

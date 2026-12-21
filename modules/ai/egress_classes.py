@@ -211,6 +211,23 @@ def configuration_allowed(network: str) -> dict:
     return class_allowed(network, "configuration")
 
 
+def sdn_state_allowed(network: str) -> dict:
+    """``{"allowed": bool, "why": str}``: whether a call about *network* may carry an SDN
+    switch's state, its flows and port rates, with the switches, hosts and bindings they are
+    read around (C2493). Flows and port rates are device state (the operator's D2 (a),
+    2026-11-04: SDN state is device state), and they went out under the topology class alone,
+    whose definition holds no flows, so a network with device state off still sent them. The
+    switches and hosts they are drawn around are the topology class. Both must be on: the
+    topology class first (its own why), then device state (its why, the class named)."""
+    topo = topology_allowed(network)
+    if not topo["allowed"]:
+        return {"allowed": False, "why": topo["why"]}
+    state = device_state_allowed(network)
+    if not state["allowed"]:
+        return {"allowed": False, "why": f"the device state class is off: {state['why']}"}
+    return {"allowed": True, "why": ""}
+
+
 def _person(actor: str, actor_verified: str, person: bool, what: str) -> None:
     if not actor or actor_verified in ("", "none") or not person:
         raise DeviceStateRefused(

@@ -293,6 +293,15 @@ and the next session unblocks the item and moves the entry to Answered.
   address in DHCP, then the agent applies the step; (b) admit the laptop's subnet instead;
   (c) apply now on the lease. **Recommendation:** (a). BLOCKED; Mercury reaches NetBox either way.
 
+### c2493-sdn-device-state
+
+- **Told (2026-12-21, once its commit is deployed):** C2493. An SDN switch's flows and port
+  rates now go out only while the network's **device state** class is on, as well as topology
+  (they are device state, your D2 (a)). Device state is off on SDN lab and Lab (on on Default),
+  so the SDN classifier, Analyse this network, its trace tool and Explain's SDN section send
+  nothing there and say why. **To use them on SDN lab:** Settings › Network (SDN lab), What AI
+  may send, Device state, **Turn on…** with a reason. Nothing else waits on it.
+
 ## Answered
 
 ### c3097-auto-sentence

@@ -91,7 +91,7 @@ def _run(world, runs_by_sha, passed=(), offline=False, suite_rc=0, health="fresh
          reachable=True, restart_fails=False, ready=(True, "test: sudo authorised"),
          wait=False, host_check=None, operations=None, to=None, setup=None, units=None,
          store=None, override=None, readiness=None, seen=None, jobs=None, extra=(),
-         smoke=None):
+         smoke=None, windows=None):
     """*units*: ``(restart_unit, unit_of)`` for the checkout's other units (C1404); by default
     none is installed here, as on a host without the ZTP responder.
 
@@ -191,7 +191,8 @@ def _run(world, runs_by_sha, passed=(), offline=False, suite_rc=0, health="fresh
                     restart_unit=(units or (None, None))[0] or (lambda u: pytest.fail(u)),
                     unit_of=(units or (None, None))[1] or (lambda u: {"MainPID": 0, "start": "",
                                                                       "load": "not-found"}),
-                    store=store, smoke=smoke if smoke is not None else _green_smoke)
+                    store=store, smoke=smoke if smoke is not None else _green_smoke,
+                    windows=windows or (lambda repo, now: ("", "")))
     return code, restarted, calls
 
 
@@ -812,6 +813,97 @@ class TestLocalState:
         sha = world.advance({"app.py": "v = 2\n"})
         code, _, _ = _run(world, {sha: _run_entry(sha)})
         assert code == 4
+
+
+class TestTheNoChangeWindows:
+    """C1681: the installation's no-change windows hold a deploy as they hold Update
+    (`update_op.WINDOW_GATE`), read by the setting's own tool and judged by
+    `change_windows`; a --revert is never held, as Update's Return is not. A read that fails
+    holds nothing and is said: a deploy is how a broken service is repaired."""
+
+    HELD = "the daily no-change window 2027-01-15T08:30:00Z to 2027-01-15T10:30:00Z (a backup)"
+
+    def test_a_deploy_inside_a_window_is_refused_naming_it_and_nothing_moves(self, world,
+                                                                             capsys):
+        sha = world.advance({"app.py": "v = 2\n"})
+        code, restarted, calls = _run(world, {sha: _run_entry(sha)},
+                                      windows=lambda repo, now: (self.HELD, ""))
+        err = capsys.readouterr().err
+        assert code == 4 and _head(world) == world.base and not restarted and calls == []
+        assert self.HELD in err and "no-change windows" in err and "nothing moved" in err
+        assert _record(world)[-1]["no_change_window"] == self.HELD
+
+    def test_outside_every_window_it_deploys_and_records_none(self, world):
+        sha = world.advance({"app.py": "v = 2\n"})
+        code, restarted, _ = _run(world, {sha: _run_entry(sha)})
+        assert code == 0 and _head(world) == sha and restarted
+        assert _record(world)[-1]["no_change_window"] == "none"
+
+    def test_windows_that_cannot_be_read_hold_nothing_and_it_says_so(self, world, capsys):
+        sha = world.advance({"app.py": "v = 2\n"})
+        code, restarted, _ = _run(world, {sha: _run_entry(sha)},
+                                  windows=lambda repo, now: ("", "the tool exited 1"))
+        assert code == 0 and _head(world) == sha and restarted
+        assert "no-change windows could not be read (the tool exited 1)" in (
+            capsys.readouterr().err)
+        assert _record(world)[-1]["no_change_window"] == "not read: the tool exited 1"
+
+    def test_a_revert_is_never_held(self, world, capsys):
+        target = world.advance({"app.py": "v = 2\n"})
+        assert _run(world, {target: _run_entry(target)})[0] == 0
+        asked = []
+        code, restarted, _ = _run(world, {}, extra=("--revert",),
+                                  windows=lambda repo, now: asked.append(now) or (self.HELD, ""))
+        assert code == 0, capsys.readouterr()
+        assert _head(world) == world.base and restarted and asked == []
+
+
+class TestTheWindowsRead:
+    """`no_change_window` itself: the setting's tool's answer judged by the checkout's
+    `change_windows`, each failure an error and never a window."""
+
+    @staticmethod
+    def _ran(stdout="", rc=0, raises=None):
+        def run(argv, **kw):
+            if raises:
+                raise raises
+            assert argv[1:] == [os.path.join(ROOT, "scripts", "nmas-no-change-windows"), "show"]
+            assert kw["timeout"] == _script().WINDOWS_BOUND_S
+            return subprocess.CompletedProcess(argv, rc, stdout=stdout, stderr="boom")
+        return run
+
+    WINDOWS = json.dumps([{"start": "08:30", "end": "10:30", "reason": "a backup"}])
+
+    def _at(self, hh):
+        """*hh* o'clock UTC on 2027-01-15."""
+        day = 1_800_000_000.0 - 1_800_000_000.0 % 86400
+        return day + hh * 3600
+
+    def test_inside_a_window_set_it_names_the_window(self):
+        held, err = _script().no_change_window(ROOT, self._at(9), run=self._ran(self.WINDOWS))
+        assert err == "" and "the daily no-change window" in held and "(a backup)" in held
+
+    def test_outside_it_holds_nothing(self):
+        assert _script().no_change_window(ROOT, self._at(12),
+                                          run=self._ran(self.WINDOWS)) == ("", "")
+
+    def test_none_set_holds_nothing(self):
+        assert _script().no_change_window(ROOT, self._at(9), run=self._ran("[]\n")) == ("", "")
+
+    @pytest.mark.parametrize("ran, says", [
+        (dict(rc=1), "exited 1: boom"),
+        (dict(stdout="not json"), "printed no list of windows"),
+        (dict(stdout="{}"), "printed no list of windows"),
+        (dict(raises=subprocess.TimeoutExpired("python", 0.5)), "did not answer within 0.5 s"),
+        (dict(raises=FileNotFoundError("no python")), "could not run (FileNotFoundError"),
+    ])
+    def test_a_read_that_fails_is_an_error_never_a_window(self, ran, says):
+        held, err = _script().no_change_window(ROOT, self._at(9), run=self._ran(**ran))
+        assert held == "" and says in err
+
+    def test_a_malformed_window_holds_nothing(self):
+        bad = json.dumps([{"start": "8:30", "end": "10:30"}])
+        assert _script().no_change_window(ROOT, self._at(9), run=self._ran(bad)) == ("", "")
 
 
 class TestDeployExactlyACommit:

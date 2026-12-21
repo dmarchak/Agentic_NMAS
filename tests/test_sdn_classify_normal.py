@@ -164,6 +164,18 @@ def test_the_gates_refuse_as_a_detection_s_do_and_send_nothing(world, monkeypatc
 
 
 @pytest.mark.usefixtures("lab")
+def test_the_device_state_class_off_refuses_a_collection_and_sends_nothing(world, monkeypatch):
+    # C2493: a collection's flows and port rates are device state, withheld while that class is
+    # off for the network, though the topology class is on.
+    monkeypatch.setattr("modules.ai.egress_classes.device_state_allowed",
+                        lambda net: {"allowed": False, "why": "off by default, and no admin has turned it on "
+                                                "(ai_device_state_class is false)"})
+    got = ask(world)
+    assert got["error"] == "withheld" and "the device state class is off" in got["detail"]
+    assert "nothing was sent" in got["detail"] and world.sent == [] and rows() == []
+
+
+@pytest.mark.usefixtures("lab")
 def test_a_collection_that_read_no_switch_or_another_network_s_sends_nothing(world):
     empty = dict(normal(), summary={"switches": 0}, state="unreadable", error="planted")
     got = ask(world, empty)

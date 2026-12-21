@@ -138,6 +138,14 @@ def world(networks, monkeypatch):  # noqa: F811 - the fixture, used
                            "ai_cap_usd_per_day": 1.50})["ok"]
     assert C.save_connection(NET, {"name": "ctl-1", "kind": "ryu", "url": BASE_URL},
                              actor="op@example.com")["ok"]
+    # C2493: a snapshot's flows and port rates are device state, so the class is turned on for
+    # the network by an admin with a reason (its real switch), as the topology class is by
+    # default.
+    from modules.ai import egress_classes
+    got = egress_classes.turn_on_device_state(NET, "the lab's analyst reads its flows",
+                                              actor=PERSON, actor_verified="access",
+                                              person=True)
+    assert got.get("ok") is not False, got
     monkeypatch.setattr(gateway, "_api_key", lambda: KEY)
     monkeypatch.setattr(calls, "_path", lambda: str(networks / "ai_calls.jsonl"))
     w = types.SimpleNamespace(sent=[], answer=answer(), dir=networks, raw=None)
@@ -641,6 +649,18 @@ def test_the_topology_class_off_sends_nothing(world, monkeypatch):
                         lambda n: {"allowed": False, "why": "the topology class is off"})
     r = analyse(world, snap)
     assert r["error"] == "withheld" and world.sent == [] and "nothing was sent" in r["detail"]
+
+
+def test_the_device_state_class_off_sends_nothing_though_topology_is_on(world):
+    # C2493: a snapshot's flows and port rates are device state: off for the network (its real
+    # switch), nothing is sent.
+    from modules.ai import egress_classes
+    snap = snap_of(world)
+    egress_classes.turn_off_device_state(NET, actor=PERSON, actor_verified="access",
+                                         person=True)
+    r = analyse(world, snap)
+    assert r["error"] == "withheld" and world.sent == []
+    assert "the device state class is off" in r["detail"] and "nothing was sent" in r["detail"]
 
 
 # ── the collection job ───────────────────────────────────────────────────────────────────────

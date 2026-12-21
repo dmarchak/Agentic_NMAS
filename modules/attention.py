@@ -417,6 +417,13 @@ ROW_KINDS = {
                                         "or there was nothing to roll back to)",
                                         "open its receipt on SDN › Apps, then preview a deploy "
                                         "of the set it should run"),
+    # C2766 (artboards I and J): a controller running other than Mercury's record.
+    ("controller_deploy", "drift"): ("what systemd holds for a controller's service differs "
+                                     "from the set Mercury's last deploy recorded (an app at "
+                                     "another version, missing or extra, its User or its "
+                                     "drop-in)",
+                                     "preview the redeploy on SDN › Apps to put the record "
+                                     "back, or deploy what it runs to make that the record"),
     ("sdn_mitigation", "lost"): ("a response's flows or meter are missing from their switch "
                                  "while their hard timeout has time left, so the threat it "
                                  "answered is not being mitigated",
@@ -726,6 +733,10 @@ CLEARS = {
     ("controller_deploy", "not_back"): (("resolves",), "the controller's next deploy from SDN › "
                                         "Apps leaves it running a set Mercury recorded "
                                         "(deployed, or rolled back to the request before)"),
+    ("controller_deploy", "drift"): (("resolves",), "the controller drift reader reads the "
+                                     "unit as the record (after a restart or a change seen by "
+                                     "the SDN reader, a deploy, or within 6 hours), or a "
+                                     "deploy records what it runs"),
     ("sdn_mitigation", "lost"): (("resolves", "time"), "the SDN reader reads the response's "
                                  "flows and meter installed again (after its Re-apply… on "
                                  "SDN › Flows), or their hard timeout passes, when the "
@@ -5320,7 +5331,7 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
                                     if watched_n else "")
                                  + (f"; unreadable for {', '.join(sorted(unread))}"
                                     if unread else ""))
-def controller_deploy_source(found=None, now: float = None) -> dict:
+def controller_deploy_source(found=None, now: float = None, drift=None) -> dict:
     """Each network's controller whose last controller app deploy (P6; board
     controller-app-deploy, artboard I; `modules/controller_deploy_receipts`) ended leaving what it runs
     not known ("unknown": the command was sent and this run's outcome was not read, K7) or not
@@ -5378,11 +5389,68 @@ def controller_deploy_source(found=None, now: float = None) -> dict:
                 rows.append(row(source="controller_deploy", kind="not_back", level="danger",
                                 what=(f"{ctl} is not back as it was after a controller app "
                                       f"deploy ({outcome})"), **common))
+    not_back = len(rows) - len(unread)
+    drifts, drift_said = _controller_drift(sorted(reads), drift)
+    rows += drifts
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("controller_deploy", label, read_at=started, took_ms=took, rows=rows,
                          checked=(f"{len(reads)} network(s)' controller deploy receipts: "
-                                  f"{len(rows) - len(unread)} controller(s) not known or not "
-                                  "back" + (f"; {len(unread)} unreadable" if unread else "")))
+                                  f"{not_back} controller(s) not known or not "
+                                  "back" + (f"; {len(unread)} unreadable" if unread else "")
+                                  + drift_said))
+
+
+def _controller_drift(networks: list, found=None) -> tuple:
+    """Artboard I's drift row (C2766): one WARNING row per controller the controller drift
+    reader (`modules/readers/controller_drift.py`) last read differing from Mercury's record,
+    naming each line that differs and the action, while that read was judged against the
+    record that stands now (a deploy since clears it until the next read). A read that could
+    not tell is said under What was checked, never a row and never drawn as matching (the
+    controller not answering is the SDN source's own row). *found* is ``{network: stored()}``
+    (tests). Returns the rows and the words for What was checked."""
+    from modules import controller_deploy_receipts as DR
+    from modules.readers import controller_drift as CD
+
+    rows, cannot, read = [], [], 0
+    for network in networks:
+        got = (found or {}).get(network) if found is not None else CD.stored(network)
+        if not got or got.get("state") != "ok":
+            if got and got.get("state") == "unreadable":
+                cannot.append(f"{network}'s drift read is unreadable ({got.get('why')})")
+            continue
+        if got.get("why"):
+            cannot.append(f"{network}: {got['why']}")
+        for name, e in sorted((got.get("controllers") or {}).items()):
+            read += 1
+            rec = DR.record(network, name)
+            if rec.get("state") != "ok" or e.get("request") != CD.request_mark(rec["request"]):
+                continue            # a deploy since: the next read judges against it
+            if e.get("state") == "unreadable":
+                cannot.append(f"{name} on {network} could not be read ({e.get('error')})")
+                continue
+            if e.get("state") != "drift":
+                continue
+            lines = list(e.get("rows") or [])
+            first = lines[0].split("; Preview the redeploy")[0] if lines else "it differs"
+            what = (f"{name} differs from Mercury's record: {first}" if len(lines) == 1 else
+                    f"{name} differs from Mercury's record in {len(lines)} ways: {first}, "
+                    "and more")
+            each = (x.split("; Preview the redeploy")[0] for x in lines)
+            rows.append(row(
+                source="controller_deploy", kind="drift", key=f"{network}:{name}:drift",
+                level="warning", what=what, devices=[name], since=_ts(e.get("since")),
+                cause=(f"Read {e.get('at')} from {e.get('read') or 'what systemd holds'}; "
+                       f"Mercury's record is the deploy of "
+                       f"{e.get('deploy_at') or 'its last receipt'}. "
+                       + "What differs: " + "; ".join(each) + "."),
+                operands={"network": network, "controller": name,
+                          "deploy": e.get("deploy") or ""},
+                action={"label": "Preview the redeploy on SDN › Apps",
+                        "href": f"/v2/sdn/apps?list={network}&controller={name}"}))
+    said = f"; {read} controller(s) read for drift, {len(rows)} differing"
+    if cannot:
+        said += "; " + "; ".join(cannot)
+    return rows, said
 
 
 def sdn_mitigation_source(found=None, now: float = None) -> dict:

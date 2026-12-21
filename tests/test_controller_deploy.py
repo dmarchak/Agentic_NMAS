@@ -462,4 +462,6 @@ def test_no_drift_when_the_controller_runs_the_render():
     shown = f"User=ryu\nExecStart={{ path={MANAGER} ; argv[]={argv} ; pid=1 }}\n"
     cat = f"# /etc/systemd/system/{UNIT}.d/mercury.conf\n{dropin}"
     got = post_check.drift(req, show_text=shown, cat_text=cat, unit=UNIT)
-    assert got == {"state": "ok", "rows": [], "read": got["read"]}
+    assert got == {"state": "ok", "rows": [], "read": got["read"], "table": got["table"]}
+    assert [(r["what"], r["differs"]) for r in got["table"]] == [
+        ("switch_quirks", False), ("User", False), ("The drop-in", False)]

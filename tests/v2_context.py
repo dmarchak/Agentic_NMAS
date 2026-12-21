@@ -5222,7 +5222,13 @@ def _sdn_analyse(client, _lab, _mp):
             return {"ok": True, "output": out, "call_id": f"c-v2-context-{prompt[0]}-{prompt[1]}",
                     "cost_usd": 0.0021}
         mp.setattr(gateway, "ask", answered)
-        with pressed_by("v2-context@example.com"):
+        # C2493: a snapshot's flows and port rates are device state, so the two analyses are
+        # asked with that class on for Lab (as an admin would turn it on), and only for them:
+        # nothing else this context draws reads it.
+        from modules.ai import egress_classes
+        with pressed_by("v2-context@example.com"), pytest.MonkeyPatch.context() as on:
+            on.setattr(egress_classes, "device_state_allowed",
+                       lambda network: {"allowed": True, "why": ""})
             r = AN.analyse("Lab", snap["id"], actor="v2-context@example.com",
                            trigger=triggers.person("v2-context@example.com"))
             t = AT.analyse("Lab", snap["id"], actor="v2-context@example.com",

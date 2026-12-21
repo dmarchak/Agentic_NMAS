@@ -1513,7 +1513,8 @@ def sdn_analyse():
         "controller's links, through the controller's driver; the collection is kept as a "
         "snapshot under its own id, each fact with its evidence id, masked and sealed; Analyse "
         "sends that snapshot's facts and nothing else in one recorded, capped call through the "
-        "AI gateway, while the topology class is allowed; the answer is parsed strictly and "
+        "AI gateway, while the topology and device state classes are allowed; the answer is "
+        "parsed strictly and "
         "each finding's evidence held to the snapshot, a finding citing nothing it holds "
         "dropped and counted; each planted issue is marked found or missed by the evidence its "
         "findings cite. Nothing is sent to a switch."), [
@@ -1530,7 +1531,7 @@ def sdn_analyse():
         doc("box", 14, 262, 186, 36, "The snapshot's facts", "each with its evidence id"),
         num(14, 262, 3),
         t(14, 316, "no planted issue is sent", "sm"),
-        t(14, 340, "the topology class off: nothing sent", "sm"),
+        t(14, 340, "either class off: nothing sent", "sm"),
         doc("box", 14, 376, 186, 40, "Checked in code", "every id held to the snapshot"),
         num(14, 376, 4),
         t(14, 432, "citing nothing it holds: dropped, counted", "sm"),

@@ -7,7 +7,7 @@ checks each one against the collection before it is shown. **Planted issues** co
 model found with problems you planted yourself, for an evaluation such as a lab's. Nothing is
 sent to a switch: the analysis reads, and it changes nothing on the network.
 
-![Analyse this network: Collect now runs a read job, never a page view, that reads every switch's flows, its port counters twice and its port descriptions, and the controller's links, through the controller's driver; the collection is kept as a snapshot under its own id, each fact with its evidence id, masked and sealed; Analyse sends that snapshot's facts and nothing else in one recorded, capped call through the AI gateway, while the topology class is allowed; the answer is parsed strictly and each finding's evidence held to the snapshot, a finding citing nothing it holds dropped and counted; each planted issue is marked found or missed by the evidence its findings cite. Nothing is sent to a switch.](diagrams/sdn-analyse.svg)
+![Analyse this network: Collect now runs a read job, never a page view, that reads every switch's flows, its port counters twice and its port descriptions, and the controller's links, through the controller's driver; the collection is kept as a snapshot under its own id, each fact with its evidence id, masked and sealed; Analyse sends that snapshot's facts and nothing else in one recorded, capped call through the AI gateway, while the topology and device state classes are allowed; the answer is parsed strictly and each finding's evidence held to the snapshot, a finding citing nothing it holds dropped and counted; each planted issue is marked found or missed by the evidence its findings cite. Nothing is sent to a switch.](diagrams/sdn-analyse.svg)
 
 ## The steps
 
@@ -25,9 +25,11 @@ sent to a switch: the analysis reads, and it changes nothing on the network.
    snapshot discovered and this one does not is kept as **not discovered now**, with when it was
    last seen: a controller forgets a link once its discovery packets stop, which is exactly
    what a failed link looks like.
-3. `egress`: flows and port rates are the topology class. They are sent only while that class is
-   allowed for the network (Settings › AI), and never for a network carrying a classification
-   marking; otherwise nothing is sent and the card says why.
+3. `egress`: flows and port rates are device state, read around the switches and hosts (the
+   topology class). They are sent only while both classes are allowed for the network
+   (Settings › AI: device state is off until an admin turns it on with a reason), and never for
+   a network carrying a classification marking; otherwise nothing is sent and the card says
+   why.
 4. `ask`: one recorded, capped AI call through the AI gateway, as the person who pressed
    **Analyse this network**, on its own task (Haiku 5.5, the smallest model). It sends the
    snapshot's facts, one to a line, and nothing else: no planted issue's name, evidence or note

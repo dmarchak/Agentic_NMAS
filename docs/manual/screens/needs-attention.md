@@ -451,7 +451,11 @@ such as the one a controller app deploy declares: inside it, it is waited for), 
 host's clock is not Mercury's; see
 [SDN](sdn#controllers); one row per network naming each controller app Mercury deployed
 whose /health has answered not OK, or not answered, for longer than the 55 s a deploy gives an
-app to come back, opening the app on [SDN › Apps](sdn#apps); a running loop that
+app to come back, opening the app on [SDN › Apps](sdn#apps); a controller whose service runs
+other than Mercury's record (an app at another version, missing or extra, its User or its
+drop-in), a warning naming what differs and opening the controller on SDN › Apps with
+**Preview the redeploy…**, cleared by the next read that finds the record or by a deploy; a
+running loop that
 cannot see a port scan on some switches, whose flows have named no transport port for 10
 minutes ([What each switch shows](sdn#responses)); and, one row per
 network, the switches NetBox marks for OpenFlow that a controller no longer lists, or that

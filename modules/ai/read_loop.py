@@ -81,7 +81,7 @@ held-device skip, run by the reads engine as kind ``ai_analysis``, which signs i
 read-only account) as one more `ReadFamily` over ``cli``; the SDN analyst's sealed
 family is built (`modules/ai/sdn_analyst_tools.SEALED`, Lab 9 B4: the trace, a switch's flows, its
 port counters and a link's state, each answered from a kept snapshot over ``seal``, under the
-topology class); the live SDN family
+device state class, C2493); the live SDN family
 (B4-1 to B4-3: `ReadOnlyDriver` behind an ``http`` family, its arguments compared with the live
 switch list) is another, not built; the device state class's switch is H28's
 (`egress_classes.device_state_allowed`, built: off by default on every network, on per network
@@ -180,9 +180,9 @@ PASS_WORDS = {
              "run"}
 
 #: The egress classes a read's answer may go out under, each the `egress_classes` function
-#: that answers for a network (a class whose function is not built is off everywhere). The
-#: topology class is a kept SDN snapshot's (Lab 9 B4: its sealed reads hold nothing the
-#: snapshot's facts, sent under that class, do not).
+#: that answers for a network (a class whose function is not built is off everywhere). A kept
+#: SDN snapshot's sealed reads are device state (C2493: a switch's flows and ports); the run
+#: that asks them needs the topology class too (`egress_classes.sdn_state_allowed`).
 CLASSES = {"configuration": "configuration_allowed", "device_state": "device_state_allowed",
            "topology": "topology_allowed"}
 CLASS_WORDS = {"configuration": "configuration", "device_state": "device state",

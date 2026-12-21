@@ -361,6 +361,8 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            "modules.readers.host_key_windows",
                            "modules.readers.onboarding_progress",
                            "modules.readers.sdn_controllers",
+                           # C2766: whether each controller runs Mercury's record (drift).
+                           "modules.readers.controller_drift",
                            "modules.readers.drained_state",
                            # C3166: Monitoring › Coverage's grid.
                            "modules.readers.coverage_fleet",

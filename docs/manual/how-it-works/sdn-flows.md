@@ -555,9 +555,10 @@ why; forwards and unknown set no floor.
 
 1. `pack`: the detection's evidence pack, as kept when it fired, its hash checked. A pack that
    changed since, or none kept, is refused and nothing is sent.
-2. `egress`: the flows and port rates are the network's topology class, so they are sent only
-   while that class is allowed for the network; otherwise nothing is sent, and the card says
-   why. The catalogue sent is only the actions the network's response policy allows for the
+2. `egress`: the flows and port rates are device state, read around the switches and hosts
+   (the topology class), so they are sent only while both classes are allowed for the network
+   (Settings › AI: device state is off until an admin turns it on with a reason); otherwise
+   nothing is sent, and the card says why. The catalogue sent is only the actions the network's response policy allows for the
    detection's rule.
 3. `ask`: one call through the AI gateway: the detection, its flows and port rates with their
    evidence ids, the names a device may be given, the network's response timeouts, and the

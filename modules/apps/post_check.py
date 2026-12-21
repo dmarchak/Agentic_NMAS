@@ -591,8 +591,12 @@ def running_apps(argv, apps_root: str) -> dict:
 
 
 def drift(req: dict, *, show_text: str, cat_text: str, unit: str) -> dict:
-    """``{"state": "ok"|"drift"|"unreadable", "rows": [...], "read": words}`` for the
-    controller's service configuration against the enabled set's request *req*."""
+    """``{"state": "ok"|"drift"|"unreadable", "rows": [...], "table": [...], "read": words}``
+    for the controller's service configuration against the enabled set's request *req*: the
+    one judgement of drift, for the controller drift reader's Needs attention row (*rows*, a
+    sentence per line that differs) and SDN › Apps' card (*table*, artboard J: each app, the
+    User and the drop-in, ``{"what", "record", "unit", "differs"}``, the drop-in's record the
+    request's sha256)."""
     from modules.apps import channel
 
     s = channel.script()
@@ -602,9 +606,19 @@ def drift(req: dict, *, show_text: str, cat_text: str, unit: str) -> dict:
             "host's reads")
     if not shown["readable"]:
         return {"state": "unreadable", "rows": [f"{unit}'s command line cannot be read, so "
-                                                "drift can't be told"], "read": read}
+                                                "drift can't be told"], "table": [],
+                "read": read}
     want = {a["name"]: a["version"] for a in req["apps"]}
     have = running_apps(shown["argv"], s.APPS_ROOT)
+    table = [{"what": name, "record": want.get(name, "not in the set"),
+              "unit": have.get(name, "not loaded"), "differs": want.get(name) != have.get(name)}
+             for name in sorted(set(want) | set(have))]
+    table.append({"what": "User", "record": s.RYU_USER, "unit": shown["user"] or "(none)",
+                  "differs": (shown["user"] or "") != s.RYU_USER})
+    rendered = channel.render_dropin(req, shown["exec_path"] or shown["argv"][0])
+    same = channel.dropin_before(cat_text, unit) == rendered
+    table.append({"what": "The drop-in", "record": s.request_sha256(req),
+                  "unit": "that render" if same else "not that render", "differs": not same})
     rows = []
     for name in sorted(set(want) | set(have)):
         if name not in have:
@@ -618,8 +632,7 @@ def drift(req: dict, *, show_text: str, cat_text: str, unit: str) -> dict:
                         f"{want[name]}; Preview the redeploy")
     if (shown["user"] or "") != s.RYU_USER:
         rows.append(f"{unit} runs as {shown['user']!r}, not {s.RYU_USER}; Preview the redeploy")
-    rendered = channel.render_dropin(req, shown["exec_path"] or shown["argv"][0])
-    if channel.dropin_before(cat_text, unit) != rendered:
+    if not same:
         rows.append(f"{unit}'s drop-in is not the one Mercury's record renders; Preview the "
                     "redeploy")
-    return {"state": "drift" if rows else "ok", "rows": rows, "read": read}
+    return {"state": "drift" if rows else "ok", "rows": rows, "table": table, "read": read}

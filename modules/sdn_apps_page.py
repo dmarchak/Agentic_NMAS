@@ -57,36 +57,24 @@ def _drift_rows(rec: dict, read: dict, unit: str) -> dict:
     """Artboard J's table: each app and the User and the drop-in, Mercury's record against what
     the unit says, from what systemd holds. ``{"state": "ok"|"drift"|"unreadable"|"none",
     "rows", "words"}``."""
-    from modules.apps import channel, post_check
+    from modules.apps import post_check
 
     if (read or {}).get("state") != "ok":
         return {"state": "unread", "rows": [],
                 "words": (read or {}).get("error") or "the controller has not been read"}
     if rec.get("state") != "ok":
         return {"state": "none", "rows": [], "words": rec.get("words", "")}
-    s = channel.script()
-    shown = channel.parse_show(read.get("show"))
-    if not shown["readable"]:
+    # ONE JUDGEMENT OF DRIFT (C2766): the controller drift reader's row and this card both
+    # read `post_check.drift`; the card draws its table.
+    judged = post_check.drift(rec["request"], show_text=read.get("show"),
+                              cat_text=read.get("cat"), unit=unit)
+    if judged["state"] == "unreadable":
         return {"state": "unreadable", "rows": [],
                 "words": (f"{unit}'s command line cannot be read, so drift can't be told "
                           f"(`systemctl show` answered no ExecStart or User line)")}
-    want = {a["name"]: a["version"] for a in rec["request"]["apps"]}
-    have = post_check.running_apps(shown["argv"], s.APPS_ROOT)
-    rows = []
-    for name in sorted(set(want) | set(have)):
-        rows.append({"what": name, "record": want.get(name, "not in the set"),
-                     "unit": have.get(name, "not loaded"),
-                     "differs": want.get(name) != have.get(name)})
-    rows.append({"what": "User", "record": s.RYU_USER, "unit": shown["user"] or "(none)",
-                 "differs": (shown["user"] or "") != s.RYU_USER})
-    rendered = channel.render_dropin(rec["request"], shown["exec_path"] or shown["argv"][0])
-    before = channel.dropin_before(read.get("cat"), unit)
-    rows.append({"what": "The drop-in",
-                 "record": f"the render of request {short(s.request_sha256(rec['request']))}",
-                 "unit": "that render" if before == rendered else "not that render",
-                 "differs": before != rendered})
-    differs = [r for r in rows if r["differs"]]
-    return {"state": "drift" if differs else "ok", "rows": rows,
+    rows = [dict(r, record=f"the render of request {short(r['record'])}")
+            if r["what"] == "The drop-in" else r for r in judged["table"]]
+    return {"state": judged["state"], "rows": rows,
             "words": ("what systemd holds for the unit; the running process's own command line "
                       "is not among the host's reads, so a unit changed and not yet restarted "
                       "reads as changed here")}

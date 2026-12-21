@@ -34,7 +34,9 @@ Exit codes. Each means one thing; none is "probably fine":
      deploys an unverified commit; --offline verifies it here instead.
   3  --offline: the suite failed on this machine against the target: refused
   4  refused by local state: edits in the checkout, root-owned files in .git,
-     the target is not a fast-forward, or the --to commit is not on origin/main
+     the target is not a fast-forward, or the --to commit is not on origin/main;
+     or one of the installation's no-change windows holds now (Settings >
+     Installation, No-change windows; C1681), which a --revert never is
   5  moved (or already there), but NOT confirmed running: the restart failed,
      or /health never reported the target from a freshly started process. The
      verdict's FIRST line names a mixed version when the service still runs
@@ -1441,6 +1443,57 @@ def backup_window_words(now: float) -> str:
     return _probe_helpers().backup_window_words(now)
 
 
+# C1681: the installation's no-change windows hold a deploy as they hold Update (`update_op.
+# WINDOW_GATE`) and every other change Mercury starts. The setting is read by its own tool in
+# the app's interpreter (`scripts/nmas-no-change-windows show`, the host step's read) and judged
+# by the checkout's `modules/change_windows.py`, the one judgement Update's gate makes; this
+# file reads no settings file itself. A --revert is never held, as Update's Return is not: it
+# puts a bad release right.
+WINDOWS_TOOL = os.path.join("scripts", "nmas-no-change-windows")
+#: The read's bound: 2.5 times its slowest of ten runs on the NMAS host, 0.18 s (0.09 to 0.18 s,
+#: 2026-12-21). A read that fires it is a read that could not be made.
+WINDOWS_BOUND_S = 0.5
+
+
+def _change_windows(repo):
+    """The checkout's `modules/change_windows.py`, loaded from its file (it imports nothing of
+    the app's at load: the setting's own read is the tool's)."""
+    import importlib.util
+    path = os.path.join(repo, "modules", "change_windows.py")
+    spec = importlib.util.spec_from_file_location("nmas_deploy_change_windows", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def no_change_window(repo, now, run=subprocess.run):
+    """``(words, error)``: *words* the installation's no-change window holding *now* as the
+    screens say it (`change_windows.words`), "" when none holds; *error* why the windows could
+    not be read, "" when they were. A deploy is how a broken service is repaired, so a read
+    that fails holds nothing: the caller says so and continues."""
+    py = os.path.join(VENV_LINK, "bin", "python")
+    argv = [py, os.path.join(repo, WINDOWS_TOOL), "show"]
+    try:
+        got = run(argv, cwd=repo, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                  timeout=WINDOWS_BOUND_S)
+    except subprocess.TimeoutExpired:
+        return "", f"`{' '.join(argv)}` did not answer within {WINDOWS_BOUND_S} s"
+    except OSError as exc:
+        return "", f"`{' '.join(argv)}` could not run ({type(exc).__name__}: {exc})"
+    if got.returncode != 0:
+        return "", (f"`{' '.join(argv)}` exited {got.returncode}: "
+                    f"{(got.stderr or '').strip()[-200:]}")
+    try:
+        value = json.loads((got.stdout or "").strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        value = None
+    if not isinstance(value, list):
+        return "", f"`{' '.join(argv)}` printed no list of windows: {(got.stdout or '')[-200:]!r}"
+    cw = _change_windows(repo)
+    held = cw.holding(now, given=cw.well_formed(value))
+    return (cw.words(held, now) if held else ""), ""
+
+
 def previous_deployed(repo, head):
     """The commit this checkout was deployed from to reach *head*: the deploy record's newest
     row whose deploy ended well (exit 0) and moved it to *head* from another commit, never a
@@ -1658,7 +1711,8 @@ def wait_for_ready(health, clock, sleep, timeout=READY_BOUND_S, interval=2):
 
 def main(argv=None, get=github_get, run=subprocess.run, restart=None, health=None,
          clock=time.time, sleep=time.sleep, unit=unit_state, ready=None, host_check=None,
-         operations=None, restart_unit=None, unit_of=None, store=None, smoke=None) -> int:
+         operations=None, restart_unit=None, unit_of=None, store=None, smoke=None,
+         windows=None) -> int:
     # In the order it happened: over SSH stdout was block-buffered and the
     # verdict (stderr) printed first, above the lines that led to it.
     if hasattr(sys.stdout, "reconfigure"):
@@ -1743,7 +1797,7 @@ def main(argv=None, get=github_get, run=subprocess.run, restart=None, health=Non
                               "again when it has finished (Help > About shows the last update)")
     try:
         code = _deploy(args, repo, row, finish, get, run, restart, health, clock, sleep, unit,
-                       ready, operations, restart_unit, unit_of, store, smoke)
+                       ready, operations, restart_unit, unit_of, store, smoke, windows=windows)
     finally:
         os.close(lock)
     # LAST on screen: the host steps, when the checkout is at the target (a
@@ -1850,12 +1904,26 @@ def take_lock(repo):
 
 
 def _deploy(args, repo, row, finish, get, run, restart, health, clock, sleep, unit, ready,
-            operations=None, restart_unit=None, unit_of=None, store=None, smoke=None):
+            operations=None, restart_unit=None, unit_of=None, store=None, smoke=None,
+            windows=None):
     fast = getattr(args, "fast_lane", None) is not None
     back = bool(getattr(args, "revert", False))
     if (fast or back) and in_backup_window(clock()):
         return finish(LOCAL_REFUSED, "refused: inside the hypervisor's nightly backup window, "
                                      f"{backup_window_words(clock())}; nothing moved")
+    if not back:
+        now = clock()
+        held, unread = (windows or no_change_window)(repo, now)
+        row["no_change_window"] = held or ("not read: " + unread if unread else "none")
+        if held:
+            return finish(LOCAL_REFUSED, (
+                f"refused: now, {iso_ms(now)}, is inside {held}, one of this installation's "
+                "no-change windows (Settings › Installation, No-change windows), which hold "
+                "every change Mercury starts; deploy after it ends; nothing moved"))
+        if unread:
+            print(f"nmas-deploy: this installation's no-change windows could not be read "
+                  f"({unread}); a deploy is how a broken service is repaired, so it goes on",
+                  file=sys.stderr)
     dirty = git(repo, "status", "--porcelain", "--untracked-files=no")
     if dirty:
         return finish(LOCAL_REFUSED, "local changes present, refused:\n" + dirty)

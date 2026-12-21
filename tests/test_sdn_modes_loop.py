@@ -316,9 +316,13 @@ def test_classify_refuses_and_makes_no_call(networks, monkeypatch, tmp_path):  #
     """The loop's classify is a background call (C1843 live): with hosted AI off, the default,
     the gateway refuses it before anything is read or sent, and records the refusal under the
     loop's job; no provider request is made (tests/test_sdn_classify.py holds the rest)."""
-    from modules.ai import calls, triggers
+    from modules.ai import calls, egress_classes, triggers
     from tests.test_sdn_classify import SCAN, detection_of, keep_pack
     monkeypatch.setattr(calls, "_path", lambda: str(tmp_path / "ai_calls.jsonl"))
+    # C2493: a switch's state goes out only as device state, which is off by default and
+    # refused before the gateway; on here (as an admin turns it on) so the gateway is asked.
+    monkeypatch.setattr(egress_classes, "device_state_allowed",
+                        lambda network: {"allowed": True, "why": ""})
     keep_pack(SCAN)
     d = detection_of(SCAN)
     t = triggers.background("sdn_classify", "sdn-loop-default", "default", "detection", d["key"])
