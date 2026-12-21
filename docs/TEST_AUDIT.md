@@ -82,8 +82,12 @@ No classification and no fixes:
   Each one's outputs are under `docs/test_audit/<tool>/2026-11-03/`.
 - **The combined suspects list:** 1,730 of 21,154 tests, in
   `docs/test_audit/suspects/2026-11-03/`.
-- **(b), mutation with per-test kills: built and canaried (2026-11-04 ~10:0x UTC), not yet run
-  on a real module.**
+- **(b), first run on a real function (2026-12-21, step (1) of the decision below):**
+  `detect.transfer` against coverage nightly #85's map, canaries held, 116 of 163 mutants
+  killed, one of its 152 tests killing none; the measured cost, 6.02 s of start-up a run and
+  0.030 s a test execution, puts `mark_replies` and `mask_typed` at about 70 minutes of wall
+  together. The record: `docs/test_audit/mutation/2026-12-21/run.md`.
+- **(b), mutation with per-test kills: built and canaried (2026-11-04 ~10:0x UTC).**
   - **The tool:** `scripts/nmas-test-audit-mutation`, the operator's option (1) below:
     - mutmut 3.8.0's mutants, made once by `--generate` and committed to a file;
     - the weekly run's canaries first, a must-die canary and a null canary;
