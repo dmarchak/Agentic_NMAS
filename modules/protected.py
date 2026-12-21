@@ -63,8 +63,10 @@ NetBox that cannot be read, is ``unreadable``. Its SHA-256 is the export's, so a
 operation core (`flow_ops.plan`, so SDN › Flows, the closed loop's responses and their re-apply
 share one guard; `flow_refusal`), the OpenFlow render (`openflow_templates.render`, so every
 switch's OpenFlow configuration; `ports_refusal`), Restore intent's judge (`restore_intent.
-_protected_gate`) and the Cisco deploy pipeline's stage 5 (`pipeline._protected_refusals`, so
-every deploy, restore, batch apply and heal; `program_refusal`, C2782).
+_protected_gate`), the Cisco deploy pipeline's stage 5 (`pipeline._protected_refusals`, so
+every deploy, restore, batch apply and heal; `program_refusal`, C2782) and an app deploy, at its
+preview and again at its send (`apps.transport.owned_classes_refusal`: each class an app's
+manifest says it owns must name the app among its owners; `app_classes_refusal`, C2784).
 """
 
 import contextlib
@@ -1140,6 +1142,47 @@ def flow_refusal(pset: dict, changes: list, dpid, connection: dict, *, writer: s
     classes *writer* does not own, then the protected objects a flow names. An unreadable
     *pset* refuses every change, naming why."""
     return flow_refusal_detail(pset, changes, dpid, connection, writer=writer)["words"]
+
+
+def app_owner(name: str) -> str:
+    """The owner name an app's flows are written as, the one a class's ``owners`` names to let
+    the app write its traffic (docs/LAB9_NETBOX_STEPS.md: ``"owners": ["app:dns_blacklist"]``)."""
+    return f"app:{name}"
+
+
+def app_classes_refusal(pset: dict, manifests) -> str:
+    """Why an app deploy of *manifests* (``{name: Manifest}``) may not run, or ``""`` (C2784):
+    each protected class an app's manifest says it owns (``owns_flows.classes``) must be one of
+    the network's classes (`for_network`'s *pset*) whose owners name the app (`app_owner`). A
+    class the set does not hold, or one whose owners do not name the app, is refused, naming the
+    app, the class, its owners and its NetBox source; an app that claims no class is not asked
+    about, and an unreadable set refuses only a deploy whose apps claim one."""
+    claims = []
+    for name, m in sorted((manifests or {}).items()):
+        owns = getattr(m, "owns_flows", None)
+        for cls in (getattr(owns, "classes", None) or ()):
+            claims.append((name, cls))
+    if not claims:
+        return ""
+    if (pset or {}).get("state") == "unreadable":
+        return (f"the protected set could not be read ({pset.get('error')}), so "
+                f"{claims[0][0]}'s claim on the protected class {claims[0][1]} cannot be "
+                f"checked against its owners: nothing is sent ({CITATION})")
+    by_name = {c.get("name"): c for c in (pset or {}).get("classes") or []}
+    for name, cls in claims:
+        held = by_name.get(cls)
+        if held is None:
+            return (f"{name}'s manifest says it owns the protected class {cls}, and the "
+                    f"network's protected set holds no class of that name (its classes: "
+                    f"{', '.join(sorted(by_name)) or 'none'}; {pset.get('source') or 'no source'}"
+                    f"): declare it with {app_owner(name)} among its owners, or take it out of "
+                    f"the manifest. Nothing is sent ({CITATION})")
+        if app_owner(name) not in (held.get("owners") or []):
+            owners = ", ".join(held.get("owners") or []) or "none"
+            return (f"{name}'s manifest says it owns the protected class {cls} "
+                    f"({held.get('invariant')}; {held.get('source')}), and the class's owners "
+                    f"are {owners}, not {app_owner(name)}: nothing is sent ({CITATION})")
+    return ""
 
 
 #: The closed loop's writer (`flow_ops.plan`'s ``writer``, passed by the response's own code,

@@ -107,6 +107,14 @@ Mercury's record of the set that cannot be read, a unit's own command line that 
 carried as it is, or a drop-in that would drop, widen or change Ryu's REST bind or stop loading
 something the unit loads now ([what is kept](#kept)).
 
+**An app that says it owns a protected flow class.** An app's manifest may name protected
+classes it owns (its `owns_flows`), such as the DNS blacklist's `dns`. Each named class must be
+one of the network's protected classes, and NetBox must name the app among that class's owners
+(`app:<name>` in the class's `owners`). Otherwise the plan is refused, naming the app, the class
+and the class's owners, or the classes the network does hold. The same check is made again at
+the confirm, holding the controller, before anything is staged. Putting back the set that ran
+before is never refused this way.
+
 ## A controller as it is: what is kept {#kept}
 
 Mercury takes a controller as it finds it. Its unit may already bind Ryu's REST to one address

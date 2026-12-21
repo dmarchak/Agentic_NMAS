@@ -346,6 +346,25 @@ def _parse_line(text) -> dict:
     return None
 
 
+def owned_classes_refusal(plan: dict) -> str:
+    """B for an app deploy (C2784), asked again at the send, holding the controller: each
+    protected class the plan's apps say they own (`protected.app_classes_refusal`) against the
+    network's protected set read now. A rollback's put-back carries no manifests (it puts back
+    what ran before, as the pipeline's undo does) and is never refused here; a plan whose apps
+    claim a class and that names no network is."""
+    from modules import protected
+
+    manifests = plan.get("manifests") or {}
+    if not any(getattr(getattr(m, "owns_flows", None), "classes", None)
+               for m in manifests.values()):
+        return ""
+    network = plan.get("network") or ""
+    if not network:
+        return ("the plan's apps claim a protected class and the plan names no network, so "
+                "their owners cannot be read: nothing is sent")
+    return protected.app_classes_refusal(protected.for_network(network), manifests)
+
+
 def send(conn, plan: dict, *, ip: str) -> dict:
     """Stage *plan*'s files, write its request, send the one command and read the outcome, over
     *conn*, a host kind's plain session to the controller at *ip* that THIS thread holds.
@@ -364,6 +383,10 @@ def send(conn, plan: dict, *, ip: str) -> dict:
         result["error"] = (f"REFUSED: this operation does not hold the controller at {ip}: the "
                            "deploy channel stages and applies only while the device is held "
                            "(device_ops.hold). Nothing was sent.")
+        return result
+    why = owned_classes_refusal(plan)
+    if why:
+        result["error"] = f"REFUSED: {why}"
         return result
     try:
         items = _items(plan)

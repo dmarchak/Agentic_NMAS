@@ -68,6 +68,12 @@ GUARDED = {
     # `protected.program_refusal`). The reach is the run's stage order (`_after_stage`).
     ("modules/pipeline.py", "_push_via_netmiko"): (
         "_stage_config_diff", ("modules/pipeline.py", "_protected_refusals")),
+    # An app deploy (C2784): `send` asks B itself before it stages anything, holding the
+    # controller (`owned_classes_refusal`: each protected class an app's manifest says it owns
+    # against the network's owners, `protected.app_classes_refusal`); the deploy's plan
+    # (`deploy_op.build`) asks the same function, so the preview refuses as the send does.
+    ("modules/apps/transport.py", "send"): (
+        "owned_classes_refusal", ("modules/apps/transport.py", "owned_classes_refusal")),
 }
 
 #: Sends that can change no protected kind (no interface, VLAN, prefix, address or flow), each
@@ -126,8 +132,6 @@ CHANGES_NO_PROTECTED_KIND = {
 GUARD_GAPS = {
     ("modules/heal/bounce.py", "send"): "C2783 (B for the port bounce; its path_refusal reads "
                                         "the device's management interface meanwhile)",
-    ("modules/apps/transport.py", "send"): "C2784 (B for H: an app's owned classes against "
-                                           "NetBox's owners, at the app deploy's plan)",
 }
 
 #: Calls of a name the driver writes with whose receiver is not a controller driver, each with

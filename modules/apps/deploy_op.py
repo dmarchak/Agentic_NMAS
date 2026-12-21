@@ -376,6 +376,13 @@ def build(network: str, controller_name: str, chosen: dict, *, root: str,
     items, why = stage_set(registered, chosen, root)
     if why:
         return dict(base, refusals=why)
+    # B (C2784): each protected class an app says it owns, against the network's owners, at
+    # the preview as at the send (`transport.owned_classes_refusal`, one check for both).
+    from modules.apps import transport
+    owned = transport.owned_classes_refusal(
+        {"network": network, "manifests": {i["manifest"].name: i["manifest"] for i in items}})
+    if owned:
+        return dict(base, refusals=[owned])
     # The compile step (C2760): each app's start-time config from its manifest's `compiled`
     # and the expected switches' platform profiles, in place on the items, so the plan stages
     # it and its sha256 rides in the request and the plan's hash.
