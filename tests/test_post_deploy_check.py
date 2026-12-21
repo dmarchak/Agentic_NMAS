@@ -50,11 +50,29 @@ class _Lazy:
 S = _Lazy()
 
 
+#: What each smoke page's body draws on a healthy installation, by path: its heading and the
+#: element it exists for, as the running Mercury drew them (read on the NMAS host 2026-12-21
+#: ~20:3x UTC: each page's first <h1> and its element ids).
+HEALTHY = {
+    "/v2/": '<main><h1 class="pg">Needs attention</h1><div id="attention" class="attention">',
+    "/v2/devices": '<h1>Devices <span class="n">· 12</span></h1><section id="devices">',
+    "/v2/history": '<h1>Activity</h1><section class="card hist-timeline" id="hist-timeline">',
+    "/v2/settings/installation?tab=notifications":
+        '<h1>Mercury · Notifications <small>every network</small></h1><div id="notify-tab">',
+    "/v2/settings/installation":
+        '<h1>Mercury · Connections <small>every network</small></h1><div id="tab-body">',
+}
+
+
+def _healthy_fetch(url):
+    return 200, HEALTHY[url.split("http://mercury.invalid", 1)[1]]
+
+
 def _answers(**over):
     """A healthy installation's answers, each replaceable: what `run` is handed."""
     base = {
         "health": lambda _b: {"ok": True, "commit": SHA + "aa", "started_at": "2026-11-11T22:45:19Z"},
-        "fetch": lambda _u: 200,
+        "fetch": _healthy_fetch,
         "journal": lambda _s: "started\nready\n",
         "modes": lambda: {"Default": {"mode": "dry_run", "set": "dry_run", "state": "ok"},
                           "Lab": {"mode": "off", "set": "off", "state": "ok"}},
@@ -145,7 +163,13 @@ class TestSmokeOk:
         ok, said = _run(expected_heal={"Default": "dry_run"})
         assert ok is True and said[-1] == "SMOKE OK"
         assert said[0] == "health: True 669017fc started 2026-11-11T22:45:19Z"
-        assert [s for s in said if s.startswith("page ")] == [f"page {p} 200" for p in S.PAGES]
+        assert [s for s in said if s.startswith("page ")] == [
+            'page /v2/ 200 | heading "Needs attention" | #attention drawn',
+            'page /v2/devices 200 | heading "Devices" | #devices drawn',
+            'page /v2/history 200 | heading "Activity" | #hist-timeline drawn',
+            'page /v2/settings/installation?tab=notifications 200 | heading "Notifications" '
+            '| #notify-tab drawn',
+            'page /v2/settings/installation 200 | heading "Connections" | #tab-body drawn']
         assert "journal since start: 2 lines, 0 tracebacks" in said
         assert "heal Default | mode now dry_run | set dry_run | state ok" in said
         assert OFF in said
@@ -153,7 +177,8 @@ class TestSmokeOk:
     @pytest.mark.parametrize("over, line", [
         ({"health": lambda _b: {"ok": True, "commit": "5829af4856", "started_at": "x"}}, "health: True 5829af48"),
         ({"health": lambda _b: {"ok": False, "commit": SHA, "started_at": "x"}}, "health: False"),
-        ({"fetch": lambda u: 500 if u.endswith("/v2/history") else 200}, "page /v2/history 500"),
+        ({"fetch": lambda u: (500, "") if u.endswith("/v2/history") else _healthy_fetch(u)},
+         "page /v2/history 500"),
         ({"journal": lambda _s: "x\nTraceback (most recent call last)\n  y\n"}, "1 tracebacks"),
         ({"local_account": lambda: {"setting": True, "proxied": True, "loopback": False}},
          "local account: NOT as expected (setting ON, access proxy configured, not loopback-only)"),
@@ -197,6 +222,64 @@ class TestSmokeOk:
         assert any(s.startswith("local account: NOT as expected") for s in said)
         ok, said = _run(account_off=True, **on)
         assert ok is False and said[-1] == "SMOKE FAILED"
+
+
+def _history_drawing(body):
+    """The healthy answers, but /v2/history answers 200 with *body*."""
+    return lambda u: (200, body) if u.endswith("/v2/history") else _healthy_fetch(u)
+
+
+class TestAPageMustDrawItsContent:
+    """Board TI item 4: the deploy smoke asserts each page's key content, not a 200. A page
+    answering 200 that draws a different heading, none, or not the element it exists for fails
+    the smoke, said with what was expected and what was drawn."""
+
+    @pytest.mark.parametrize("body, line", [
+        ('<h1>Couldn&#39;t load</h1><section id="hist-timeline">',
+         'page /v2/history 200 | heading: expected "Activity", drawn "Couldn\'t load" '
+         '| #hist-timeline drawn'),
+        ('<p>Activity</p><section id="hist-timeline">',
+         'page /v2/history 200 | heading: expected "Activity", and the page draws no <h1> '
+         '| #hist-timeline drawn'),
+        ('<h1>Activity</h1><p>Couldn\'t load: the records store did not answer</p>',
+         'page /v2/history 200 | heading "Activity" | #hist-timeline NOT drawn'),
+        ('<h1>Activity</h1><section data-id="hist-timeline">',
+         'page /v2/history 200 | heading "Activity" | #hist-timeline NOT drawn'),
+    ])
+    def test_a_200_without_its_content_fails_and_says_both(self, body, line):
+        ok, said = _run(fetch=_history_drawing(body))
+        assert ok is False and said[-1] == "SMOKE FAILED"
+        assert line in said, said
+        assert 'page /v2/devices 200 | heading "Devices" | #devices drawn' in said
+
+    def test_the_heading_is_the_first_h1_with_its_tags_and_spaces_dropped(self):
+        assert S.first_heading('<h1 class="x">Devices\n  <span>· 12</span></h1><h1>Other</h1>') \
+            == "Devices · 12"
+        assert S.first_heading("<h2>Devices</h2>") == ""
+
+
+class TestThePagesDrawTheirContent:
+    """Each page the smoke reads draws its heading and its element on a fresh install (this
+    run's empty data folder), through the real app: a smoke that would refuse every new
+    install's first deploy is caught here, not on a host."""
+
+    def test_the_smoke_passes_every_page_of_a_fresh_install(self):
+        import app as A
+        client = A.app.test_client()
+        base = "http://fresh.invalid"
+
+        def fetch(url):
+            answer = client.get(url[len(base):])
+            return answer.status_code, answer.get_data(as_text=True)
+
+        ok, lines = S.page_lines(base, S.PAGES, fetch)
+        assert ok, lines
+        assert len(lines) == 5, lines
+
+    def test_every_page_the_smoke_reads_is_one_of_these(self):
+        assert [p for p, _h, _e in S.PAGES] == [
+            "/v2/", "/v2/devices", "/v2/history", "/v2/settings/installation?tab=notifications",
+            "/v2/settings/installation"]
 
 
 class TestTheCommandLine:

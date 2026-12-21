@@ -159,7 +159,9 @@ operator.
   - **The inventory:** every UI test asserting only presence (a control drawn, a status code).
   - **The fix:** each converted to press and assert, the list only shrinking (a ratchet).
   - **The smoke:** its page list gains a per-page content assertion. It moves into the
-    repository with C2339.
+    repository with C2339. **Built 2026-12-21 (C4608):** `scripts/nmas-post-deploy-check`'s
+    `PAGES` names each page's heading and the one element it exists for, and a page passes
+    only at 200 with both drawn.
 - **Cost:** about a test an hour to convert. The inventory comes first, to size it.
 - **The inventory, built 2026-11-03:**
   - **The tool and the list:** `scripts/nmas-presence-inventory`, and its list

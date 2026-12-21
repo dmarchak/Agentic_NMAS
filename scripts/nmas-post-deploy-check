@@ -10,12 +10,14 @@
 
 It asks the running Mercury for `/health` and five pages, counts the tracebacks its service has
 logged since it started, reads each network's self-healing mode, and reads whether a local
-account could be offered. It prints status codes, counts, mode names and yes-or-no facts,
-never a value of a setting, and it changes nothing.
+account could be offered. It prints status codes, counts, mode names, headings and yes-or-no
+facts, never a value of a setting, and it changes nothing.
 
 `SMOKE OK` is printed, and the exit is 0, only when every one of these holds:
 - `/health` answers ok and names the expected commit;
-- each page answers 200;
+- each page answers 200 and draws its key content (board TI item 4): its first heading holds
+  the words `PAGES` names, and it draws the one element the page exists for, by its id; a page
+  that does not is said with what was expected and what was drawn;
 - the service's journal since its start holds no traceback;
 - each `--expect-heal NETWORK=MODE` is that network's mode now (an installation states its
   own; with none given the modes are printed and not judged);
@@ -63,8 +65,17 @@ sys.path.insert(0, CHECKOUT)
 from modules.app_interpreter import adopt  # noqa: E402
 adopt(__name__)
 
-PAGES = ("/v2/", "/v2/devices", "/v2/history", "/v2/settings/installation?tab=notifications",
-         "/v2/settings/installation")
+#: Each page the smoke reads, the words its heading (its first <h1>) holds, and the one element
+#: (by id) the page exists for (board TI item 4: the deploy smoke asserts each page's key
+#: content, not a 200). Each is drawn on a fresh install's empty state as on a running one
+#: (tests/test_post_deploy_check.py `TestThePagesDrawTheirContent`).
+PAGES = (
+    ("/v2/", "Needs attention", "attention"),
+    ("/v2/devices", "Devices", "devices"),
+    ("/v2/history", "Activity", "hist-timeline"),
+    ("/v2/settings/installation?tab=notifications", "Notifications", "notify-tab"),
+    ("/v2/settings/installation", "Connections", "tab-body"),
+)
 SERVICE = "flask-app"
 #: The one line that passes `--expect-local-account-off`, word for word (the operator's).
 LOCAL_ACCOUNT_OFF = "local account: off (setting off, access proxy configured, not loopback-only)"
@@ -187,24 +198,58 @@ def _detection() -> list:
     return detect_read.last_good_reads()
 
 
+def first_heading(body: str) -> str:
+    """The text of *body*'s first ``<h1>``, its tags dropped and its spaces collapsed; "" when
+    it draws none."""
+    import html
+    import re
+    m = re.search(r"<h1\b[^>]*>(.*?)</h1>", body or "", re.S | re.I)
+    if not m:
+        return ""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", m.group(1))).split())
+
+
+def content_said(body: str, heading: str, element: str) -> tuple:
+    """``(ok, words)``: whether *body* draws *heading* in its first ``<h1>`` and an element whose
+    id is *element*, each said with what was expected and what was drawn."""
+    import re
+    drawn = first_heading(body)
+    has_heading = heading in drawn
+    has_element = re.search(r'(?<![\w-])id="' + re.escape(element) + '"', body or "") is not None
+    words = (f'heading "{heading}"' if has_heading
+             else f'heading: expected "{heading}", drawn "{drawn[:80]}"' if drawn
+             else f'heading: expected "{heading}", and the page draws no <h1>')
+    words += f" | #{element} " + ("drawn" if has_element else "NOT drawn")
+    return has_heading and has_element, words
+
+
 def page_lines(base: str, pages, fetch) -> tuple:
-    """``(ok, lines)``: each page's status through *fetch* (``fetch(url) -> status``; an HTTP
-    error's code, any other failure its type's name)."""
+    """``(ok, lines)``: each page's status and content through *fetch* (``fetch(url) ->
+    (status, body)``; an HTTP error's code, any other failure its type's name). A page is OK
+    only at 200 with its heading and its element drawn (`content_said`); a page that is not 200
+    has its content unjudged."""
     ok, lines = True, []
-    for path in pages:
+    for path, heading, element in pages:
+        body = ""
         try:
-            code = fetch(base + path)
+            code, body = fetch(base + path)
         except urllib.error.HTTPError as exc:
             code = exc.code
         except Exception as exc:                        # noqa: BLE001
             code = type(exc).__name__
-        lines.append(f"page {path} {code}")
-        ok = ok and code == 200
+        if code != 200:
+            lines.append(f"page {path} {code}")
+            ok = False
+            continue
+        drawn_ok, words = content_said(body, heading, element)
+        lines.append(f"page {path} {code} | {words}")
+        ok = ok and drawn_ok
     return ok, lines
 
 
-def _fetch(url: str) -> int:
-    return urllib.request.urlopen(url, timeout=20).status
+def _fetch(url: str) -> tuple:
+    with urllib.request.urlopen(url, timeout=20) as r:
+        return r.status, r.read().decode("utf-8", "replace")
 
 
 def _health(base: str) -> dict:
