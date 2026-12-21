@@ -218,6 +218,9 @@ operator.
   every new browser test, until red, then green can run one).
 - **Cost:** a few minutes of reading a week.
 - **Prevents:** a safety finding quietly made smaller.
+- **Built 2026-12-21 (C4609):** `scripts/nmas-register-weekly [--since] [--until]`, read-only,
+  about 16 s a week. The first entry above is not in the history: C2371 to C2378 were first
+  committed already tagged "Lab 10: blocks", so the report reads no such move.
 
 ### 7. Evaluation expectations
 
@@ -228,6 +231,11 @@ operator.
   the case has a recorded run (its id in an evaluation's kept record), needs the trailer.
 - **Cost:** one line of the operator's for each changed expectation.
 - **Prevents:** a case made to pass by changing what it expects.
+- **Built in part 2026-12-21 (C4610):** `scripts/nmas-case-expect-check`, not yet wired into
+  the commit-msg hook or CI's job a (protected guards, the operator's words). Every case the
+  parent holds counts, without reading the host's evaluation records. Over the history it finds
+  79 expectations changed in 19 commits from 2026-10-25 to 2026-11-02, none approved, and none
+  since this board.
 
 ## Decisions (each at its recommendation, logged)
 

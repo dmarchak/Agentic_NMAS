@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""A recorded case's expectation changes only with the operator's approval (board TI item 7,
+docs/TEST_INTEGRITY.md; C4610).
+
+    scripts/nmas-case-expect-check --message .git/COMMIT_EDITMSG   # the commit being made
+    scripts/nmas-case-expect-check --commit SHA                    # one commit already made
+    scripts/nmas-case-expect-check --range A..B                    # each commit of a range (CI)
+
+**The rule.** A commit that changes what an evaluation case expects carries
+`Approved-By: operator — "<the operator's own words, quoted>"`, judged exactly as
+scripts/nmas-guard-check judges it (its `approvals`: the role, a quoted span of at least three
+words, no placeholder). Such a change is, in any `*.json` file under `tests/fixtures/ai_cases/`
+or `tests/fixtures/blind_sets/` that the parent holds:
+
+- a case the parent holds whose `expect` differs at the commit (compared as parsed JSON, so
+  whitespace and key order do not count), or which the commit removes;
+- a file the parent holds removed, or no longer readable as cases.
+
+A case is one entry of the file's `cases` list, identified by its first field of `key`, `n`,
+`name` or `id` (a list with two entries of one identity compares them in order). A case new at
+the commit is free: its first run is what records it. A blind set's answer key (a `*.md`
+beside its cases) is a change too: a commit that removes or edits any of its lines needs the
+approval; one that only adds lines is free.
+
+**Why:** a case made to pass by changing what it expects, or by being dropped, reads as the
+feature improving (TI item 7: "a case made to pass by changing what it expects"). Every case
+the parent holds counts, without asking whether a kept evaluation record names it: those
+records are on the host, and a case committed is one that a run can have read.
+
+Exit 0 passes; 1 refuses, naming each case and its file; 2 means git could not be asked, which
+is never a pass. Not wired yet: the commit-msg hook and CI's job a are protected guards (C4610).
+"""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+_HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(_HERE))
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+
+def _guard_check():
+    """scripts/nmas-guard-check as a module: its git reads and its `Approved-By` judgement."""
+    path = os.path.join(_HERE, "nmas-guard-check")
+    loader = importlib.machinery.SourceFileLoader("nmas_guard_check", path)
+    spec = importlib.util.spec_from_loader("nmas_guard_check", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+G = _guard_check()
+FOLDERS = ("tests/fixtures/ai_cases/", "tests/fixtures/blind_sets/")
+IDENTITY = ("key", "n", "name", "id")
+
+
+def _cases(text):
+    """``{identity: [expect, ...]}`` of a case file's *text*, or None where it is not a cases
+    file (no `cases` list, or not JSON)."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None
+    cases = doc.get("cases") if isinstance(doc, dict) else None
+    if not isinstance(cases, list):
+        return None
+    out = {}
+    for i, case in enumerate(cases):
+        if not isinstance(case, dict):
+            continue
+        ident = next((f"{k}={case[k]}" for k in IDENTITY if k in case), f"#{i + 1}")
+        out.setdefault(ident, []).append(case.get("expect"))
+    return out
+
+
+def json_changes(old_text, new_text):
+    """The changed expectations between two versions of one case file, each in words."""
+    old = _cases(old_text)
+    if old is None:
+        return []
+    new = _cases(new_text) if new_text else None
+    if new is None:
+        return [f"its {sum(len(v) for v in old.values())} case(s) are gone or unreadable"]
+    out = []
+    for ident, expects in old.items():
+        now = new.get(ident, [])
+        for i, expect in enumerate(expects):
+            which = ident if len(expects) == 1 else f"{ident} (number {i + 1} of that name)"
+            if i >= len(now):
+                out.append(f"case {which} removed")
+            elif now[i] != expect:
+                out.append(f"case {which}: expect changed")
+    return out
+
+
+def key_changes(old_text, new_text):
+    """An answer key's lines the new version removes or edits, as one line of words."""
+    new_lines = set((new_text or "").splitlines())
+    gone = [line for line in old_text.splitlines() if line.strip() and line not in new_lines]
+    return [f"{len(gone)} line(s) of the answer key removed or edited"] if gone else []
+
+
+def expectation_changes(root, parent, commit):
+    """``[(path, words)]``: every expectation *commit* changes against *parent*."""
+    out = []
+    for status, path, _old, _new in G.changes_between(root, parent, commit):
+        if not path.startswith(FOLDERS) or status == "A":
+            continue
+        old_text = G.show(root, parent, path)
+        new_text = "" if status == "D" else G.show(root, commit, path)
+        if path.endswith(".json"):
+            found = json_changes(old_text, new_text)
+        elif path.endswith(".md") and path.startswith(FOLDERS[1]):
+            found = key_changes(old_text, new_text)
+        else:
+            found = []
+        out += [(path, words) for words in found]
+    return out
+
+
+def check(root, parent, commit, message, label):
+    """``(lines, refused)`` for one commit: *commit* a commit or G.INDEX."""
+    changed = expectation_changes(root, parent, commit)
+    proper, bad = G.approvals(message)
+    lines = [f"nmas-case-expect-check: {label}"]
+    refused = []
+    for path, words in changed:
+        if proper:
+            lines.append(f"  approved  {path}: {words}: {G.KEY}: {G.ROLE} — {proper[0][:120]}")
+        else:
+            lines.append(f"  REFUSED   {path}: {words}")
+            refused.append(f"{path}: {words}, with no proper {G.KEY} trailer; excuse with: "
+                           f"{G.EXCUSE}")
+    if changed:
+        refused += bad if not proper else []
+        lines += [f"  REFUSED   {why}" for why in (bad if not proper else [])]
+    else:
+        lines.append("  no recorded expectation changed: passes")
+    return lines, refused
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--repo", default=os.getcwd(), help="the checkout (default: here)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--commit", help="the commit to check (default HEAD)")
+    g.add_argument("--range", help="A..B: each commit in it (CI)")
+    ap.add_argument("--message", help="read the trailers from this file; without --commit, "
+                    "the commit being made (the index against HEAD)")
+    a = ap.parse_args(argv)
+    if a.range and a.message:
+        ap.error("--message reads one commit's trailers: not with --range")
+    root = os.path.abspath(a.repo)
+    out, refused = [], []
+    try:
+        if a.range:
+            todo = [(s, None) for s in
+                    G.git(root, "rev-list", "--no-merges", "--reverse", a.range).split()]
+            if not todo:
+                out.append(f"nmas-case-expect-check: {a.range} holds no commit to check")
+        elif a.message and not a.commit:
+            G._staged_index_ok(root)                    # noqa: SLF001 (the one reader of it)
+            head = G.git(root, "rev-parse", "--verify", "-q", "HEAD", ok_missing=True)
+            todo = []
+            if head is None:
+                out.append("nmas-case-expect-check: the first commit: no parent, passes")
+            else:
+                head = head.strip()
+                lines, why = check(root, head, G.INDEX, G._read(a.message),  # noqa: SLF001
+                                   f"the commit being made (the index on {head[:12]})")
+                out += lines
+                refused += [("the commit being made", w) for w in why]
+        else:
+            sha = G.git(root, "rev-parse", "--verify",
+                        (a.commit or "HEAD") + "^{commit}").strip()
+            todo = [(sha, a.message)]
+        for sha, message_file in todo:
+            parents = G.git(root, "log", "-1", "--format=%P", sha).split()
+            label = f"{sha[:12]} {G.git(root, 'log', '-1', '--format=%s', sha).strip()[:80]}"
+            if not parents:
+                out.append(f"nmas-case-expect-check: {label}: a root commit, passes")
+                continue
+            message = G._read(message_file) if message_file else \
+                G.git(root, "log", "-1", "--format=%B", sha)    # noqa: SLF001
+            lines, why = check(root, parents[0], sha, message, label)
+            out += lines
+            refused += [(sha[:12], w) for w in why]
+    except (G.CannotAsk, OSError) as exc:
+        print("\n".join(out), flush=True)
+        print(f"nmas-case-expect-check: COULD NOT ASK: {exc}", file=sys.stderr)
+        return 2
+    print("\n".join(out), flush=True)
+    for where, why in refused:
+        print(f"nmas-case-expect-check: REFUSED: {where} {why}", file=sys.stderr)
+    return 1 if refused else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

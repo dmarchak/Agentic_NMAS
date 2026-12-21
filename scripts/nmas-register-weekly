@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""The register's downgrades, for the week's review (board TI item 6, docs/TEST_INTEGRITY.md).
+
+    scripts/nmas-register-weekly [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--repo DIR]
+
+The window is from --since (00:00 UTC) to --until (00:00 UTC; default: the end of today, UTC),
+and --since defaults to seven days before --until. Read-only: it reads `docs/OPEN_FINDINGS.md` as each
+commit on HEAD's first-parent line left it, and the window's commit messages; it writes nothing.
+
+**What it reads.** The register as it stood at the window's start (the last first-parent commit
+before --since) and after each first-parent commit in the window that changed it. In each, a
+row's state is its bucket (`A`, `B`, `UNKNOWN`, `C`) where it is open (a row in a live section,
+its bucket tag read as tests/test_register_hygiene.py reads it), `closed` in the Closed section,
+and whether it carries "Phase 8: blocks" (the cap's population: open A and B rows so tagged,
+register rule 4). Between each version and the next, the commit that made the change is named.
+
+**What it prints**, each section headed with its count:
+- **A rows re-sorted down:** an open A row that the next version holds open at B, UNKNOWN or
+  C: `C<n> A → <bucket>  <sha> <subject>`.
+- **A rows closed:** an open A row the next version holds in Closed (listed so that a closure
+  is read as well as a re-sort).
+- **A rows closed in part:** a commit in the window whose subject names a row "in part"
+  (`C<n> in part`) while that row is open at A in the version it left.
+- **The Phase 8 cap:** its count (open A and B rows tagged "Phase 8: blocks") at the window's
+  start and end, and each row that left it while still open (re-tagged, or re-sorted out of A
+  and B), with its old and new bucket and tag and the count before and after that commit.
+- **Guards-Existing:** every such trailer in the window's commits (all of them, not only the
+  first-parent line), the test it names and its reason, under its commit.
+
+A row whose bucket tag cannot be read is counted under no bucket and never listed as moved.
+Exit 0; 2 for a usage error or a directory with no register at HEAD.
+"""
+import argparse
+import datetime
+import os
+import re
+import subprocess
+import sys
+
+_HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, _HERE)
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+from tests.test_register_hygiene import LIVE, TAG, rows_by_section  # noqa: E402
+
+REGISTER = "docs/OPEN_FINDINGS.md"
+PHASE8 = "Phase 8: blocks"
+IN_PART = re.compile(r"\b([A-Z]\d+) in part\b")
+GUARDS = re.compile(r"^Guards-Existing:\s*(\S+)\s*[—-]+\s*(.*)$", re.M)
+#: Each live row line's state, by its text: a week's versions repeat almost every line, and
+#: splitting a row's cells is most of a version's parse (0.3 s a version unremembered).
+_SEEN = {}
+
+
+def _live_state(sec: str, line: str) -> tuple:
+    if line not in _SEEN:
+        rows = rows_by_section(sec + "\n" + line)
+        cells = rows[0][2] if rows else []
+        m = TAG.match(cells[2] if len(cells) > 2 else "")
+        _SEEN[line] = (m.group(1) if m else None, PHASE8 in line)
+    return _SEEN[line]
+
+
+def states(text: str) -> dict:
+    """``{row id: (bucket, phase8)}`` for the register *text*: an open row's bucket (None where
+    its tag cannot be read), ``"closed"`` for a row in Closed; *phase8* whether the row's line
+    carries "Phase 8: blocks". A row in neither (a triage section's copy) is left out. Rows
+    and sections as tests/test_register_hygiene.py's `rows_by_section` reads them."""
+    out, sec = {}, None
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            sec = line
+            continue
+        m = re.match(r"^\| ([A-Z]\d+) \|", line)
+        if not m or not sec:
+            continue
+        if sec.startswith(LIVE):
+            out[m.group(1)] = _live_state(sec, line)
+        elif sec.startswith("## Closed"):
+            out.setdefault(m.group(1), ("closed", False))
+    return out
+
+
+def cap(state: dict) -> int:
+    """The Phase 8 cap's count: open A and B rows tagged "Phase 8: blocks"."""
+    return sum(1 for bucket, p8 in state.values() if bucket in ("A", "B") and p8)
+
+
+def moves(before: dict, after: dict, commit: tuple) -> dict:
+    """What one commit moved, from the register *before* it to *after* it; *commit* is
+    ``(sha, subject)``. ``{"down": [...], "closed": [...], "cap": [...]}``, each a line."""
+    sha, subject = commit
+    said = f"{sha[:10]} {subject}"
+    out = {"down": [], "closed": [], "cap": []}
+    n_before, n_after = cap(before), cap(after)
+    for rid, (bucket, p8) in sorted(before.items(), key=lambda kv: _num(kv[0])):
+        now, now_p8 = after.get(rid, (None, False))
+        if bucket == "A" and now in ("B", "UNKNOWN", "C"):
+            out["down"].append(f"{rid} A → {now}  {said}")
+        if bucket == "A" and now == "closed":
+            out["closed"].append(f"{rid} A → closed  {said}")
+        if bucket in ("A", "B") and p8 and now in ("A", "B", "UNKNOWN", "C") \
+                and not (now in ("A", "B") and now_p8):
+            tag = PHASE8 if now_p8 else "not " + PHASE8
+            out["cap"].append(f"{rid} {bucket}, {PHASE8} → {now}, {tag}  (cap {n_before} → "
+                              f"{n_after})  {said}")
+    return out
+
+
+def _num(rid: str):
+    return (rid[0], int(rid[1:]) if rid[1:].isdigit() else 0)
+
+
+def _git(repo, *args) -> str:
+    """git in *repo* through the one runner pinned to it (C931, `repo.run_git`); a failure
+    raises `subprocess.CalledProcessError`, never an empty answer."""
+    from modules.nsot.repo import run_git
+    out = run_git(repo, *args)
+    if out.returncode != 0:
+        raise subprocess.CalledProcessError(out.returncode, "git " + " ".join(args), out.stdout,
+                                            out.stderr)
+    return out.stdout
+
+
+def _show(repo, sha) -> str:
+    from modules.nsot.repo import run_git
+    out = run_git(repo, "show", f"{sha}:{REGISTER}")
+    return out.stdout if out.returncode == 0 else ""
+
+
+def report(repo: str, since: str, until: str) -> list:
+    """The report's lines for the window [*since*, *until*) (git dates)."""
+    start = _git(repo, "rev-list", "-1", "--first-parent", f"--before={since}", "HEAD").strip()
+    shas = _git(repo, "rev-list", "--reverse", "--first-parent", f"--since={since}",
+                f"--until={until}", "HEAD", "--", REGISTER).split()
+    subjects = {}
+    for line in _git(repo, "log", "--first-parent", f"--since={since}", f"--until={until}",
+                     "--format=%H%x1f%s", "HEAD").splitlines():
+        sha, _, subject = line.partition("\x1f")
+        subjects[sha] = subject
+    first = states(_show(repo, start)) if start else {}
+    prev, found = first, {"down": [], "closed": [], "cap": []}
+    by_sha = {}
+    for sha in shas:
+        cur = states(_show(repo, sha))
+        by_sha[sha] = prev
+        for key, lines in moves(prev, cur, (sha, subjects.get(sha, ""))).items():
+            found[key].extend(lines)
+        prev = cur
+    in_part = []
+    for sha, subject in subjects.items():
+        for rid in IN_PART.findall(subject):
+            before = by_sha.get(sha) or _before(repo, sha)
+            if before.get(rid, (None,))[0] == "A":
+                in_part.append(f"{rid} A, in part  {sha[:10]} {subject}")
+    guards = []
+    for block in _git(repo, "log", f"--since={since}", f"--until={until}",
+                      "--format=%H%x1f%s%x1f%B%x1e", "HEAD").split("\x1e"):
+        if not block.strip():
+            continue
+        sha, subject, body = (block.strip("\n").split("\x1f") + ["", ""])[:3]
+        for test, reason in GUARDS.findall(body):
+            guards.append((f"{sha[:10]} {subject}", f"    {test} — {reason.strip()}"))
+    lines = [f"# the register's downgrades, {since} to {until}",
+             f"# {len(shas)} commits changed the register; the cap {cap(first)} at the start, "
+             f"{cap(prev)} at the end"]
+    for title, key in (("A rows re-sorted down", "down"), ("A rows closed", "closed")):
+        lines += ["", f"## {title}: {len(found[key])}"] + found[key]
+    lines += ["", f"## A rows closed in part: {len(in_part)}"] + sorted(in_part)
+    lines += ["", f"## rows that left the Phase 8 cap while open: {len(found['cap'])}"]
+    lines += found["cap"]
+    lines += ["", f"## Guards-Existing: {len(guards)}"] + [l for pair in guards for l in pair]
+    return lines
+
+
+def _before(repo, sha) -> dict:
+    """The register as *sha*'s first parent left it (a commit that did not change it)."""
+    try:
+        return states(_show(repo, _git(repo, "rev-parse", f"{sha}^").strip()))
+    except subprocess.CalledProcessError:
+        return {}
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    ap.add_argument("--since")
+    ap.add_argument("--until")
+    ap.add_argument("--repo", default=_HERE)
+    a = ap.parse_args(argv)
+    try:
+        until = (datetime.date.fromisoformat(a.until) if a.until
+                 else datetime.datetime.now(datetime.timezone.utc).date()
+                 + datetime.timedelta(days=1))
+        since = (datetime.date.fromisoformat(a.since) if a.since
+                 else until - datetime.timedelta(days=7))
+    except ValueError as exc:
+        print(f"nmas-register-weekly: a date is YYYY-MM-DD ({exc})", file=sys.stderr)
+        return 2
+    if not _show(a.repo, "HEAD"):
+        print(f"nmas-register-weekly: {a.repo} holds no {REGISTER} at HEAD", file=sys.stderr)
+        return 2
+    print("\n".join(report(a.repo, f"{since}T00:00:00Z", f"{until}T00:00:00Z")))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
