@@ -9,7 +9,9 @@
     C2406: it reads again on `history`, which every write landing a record in one of its
     sources sends (`invalidation.with_history`), never on a reader's timer; a burst of writes
     is one read, 2 s after the last (`attention_store.DEBOUNCE_S`, a heal's steps measured
-    within a second of each other; htmx keeps one delay per element). -#}
+    within a second of each other; htmx keeps one delay per element). C3166: History opened
+    as it opens draws the history-newest reader's rows (`h.held_at`), and redraws when it
+    stores new ones (`history_newest`); a newest read that failed is said over the rows kept. -#}
 {#- Every filter its addresses keep, the route's one list (`_history_filters`' `keep`). -#}
 {%- set keep = dict(f.keep or []) -%}
 {%- set more_url = url_for('v2.history_timeline_more', before=h.next, **keep) if h.next else '' -%}
@@ -19,7 +21,10 @@
 {%- else %}
 <section class="card hist-timeline" id="hist-timeline"
          hx-get="{{ url_for('v2.history_timeline', before=f.before or None, call=f.call or None, **keep) }}"
-         hx-trigger="nmas:history from:body delay:2s" hx-swap="outerHTML">
+         hx-trigger="nmas:history from:body delay:2s, nmas:history_newest from:body" hx-swap="outerHTML">
+  {%- if h.held_why %}
+  <div class="notice notice-muted">{{ icon('info', 16) }}<div>The records as read {{ stamp(h.held_at) }}: the newest read failed, {{ h.held_why }}.</div></div>
+  {%- endif %}
   {%- if f.error %}
   <div class="notice notice-warn">{{ icon('warn') }}<p>Not applied: {{ f.error }}.</p></div>
   {%- endif %}
@@ -35,7 +40,7 @@
   {%- elif h.events %}
   {#- Board D's count; the place a page starts at (Load more's, or a day jumped to) said with
       the way back to the newest. -#}
-  <p class="muted small hist-count">Showing the {% if f.before_at %}{{ h.events | length }} before {{ stamp(f.before_at) }}{% elif f.on %}{{ h.events | length }} on or before {{ f.on }}{% else %}newest {{ h.events | length }}{% endif %}{% if h.total > h.events | length %} of {{ h.total }} read{% endif %}{% if h.more %} · Load more, at the foot, reads the next {{ h.limit }}{% endif %}{% if f.before or f.on %} · <a href="{{ url_for('v2.history_page', **dict(keep, on=None)) }}">Back to the newest</a>{% endif %}</p>
+  <p class="muted small hist-count"{% if h.held_at %} title="Read {{ h.held_at }}"{% endif %}>Showing the {% if f.before_at %}{{ h.events | length }} before {{ stamp(f.before_at) }}{% elif f.on %}{{ h.events | length }} on or before {{ f.on }}{% else %}newest {{ h.events | length }}{% endif %}{% if h.total > h.events | length %} of {{ h.total }} read{% endif %}{% if h.more %} · Load more, at the foot, reads the next {{ h.limit }}{% endif %}{% if f.before or f.on %} · <a href="{{ url_for('v2.history_page', **dict(keep, on=None)) }}">Back to the newest</a>{% endif %}</p>
   {%- endif %}
   {{ timeline_rows(h, more_url=more_url, page_url=page_url, opened=f.call, days=True) }}
 </section>

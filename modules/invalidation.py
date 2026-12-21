@@ -130,6 +130,9 @@ VOCABULARY = {
     "coverage": "Monitoring › Coverage's grid, each device's monitoring templates configured or missing, as the coverage-fleet reader last stored it (C3166)",
     "fleet_charts": "the fleet's top CPU, interface errors and traffic over each Overview "
                     "range, as the fleet-charts reader last stored them (Monitoring › Overview)",
+    "history_newest": "each network's newest records over the last 7 days, History's "
+                      "timeline as it opens, as the history-newest reader last stored them "
+                      "(C3166)",
     "activity_days": "how many records each network's timeline holds for each hour of the "
                      "last 14 days, as the activity-days reader last stored them (Activity's "
                      "bars)",

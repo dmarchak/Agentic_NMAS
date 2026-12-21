@@ -64,6 +64,14 @@ own words; an import of every network is on each network's timeline it names). A
 History tab is this same timeline filtered to that device, read by the same code, so the two
 can never show different things.
 
+**Opened as it opens, the list draws at once.** With no filter chosen, no day jumped to and the
+7 days it opens on, the list is the one Mercury reads in the background, every 5 minutes and at
+once when an operation records something, so the page waits on none of the record stores; hover
+the count above the rows for when it was read. Anything you choose (a filter, another time,
+**Jump to**, **Load more**) is read when you ask, as before. If the newest background read
+failed, a line above the rows says so and why, and the rows are those of the last read that
+worked.
+
 Each record is one line:
 
 - **When.**

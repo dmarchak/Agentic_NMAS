@@ -943,7 +943,9 @@ class TestTheShippedScripts:
         # heartbeat-plan reader stores a new plan; heard above).
         # +1 2026-12-17: device_overview (C3166: a device's Overview redraws when the
         # device-overview reader stores moved records or Intent row; heard above, on it).
-        assert len(keys) == 67
+        # +1 2026-12-21: history_newest (C3166: History's timeline card redraws when the
+        # history-newest reader stores moved rows; heard on History's timeline).
+        assert len(keys) == 68
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

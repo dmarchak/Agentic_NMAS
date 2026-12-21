@@ -382,7 +382,9 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            # C3166: a device page's Overview tab.
                            "modules.readers.device_overview",
                            # C3166: a device page's Performance tab's Grafana checks.
-                           "modules.readers.device_folds")
+                           "modules.readers.device_folds",
+                           # C3166: History's timeline as it opens.
+                           "modules.readers.history_newest")
 
 #: Readers switched OFF, each with why: not imported, never started, no job-health row, no
 #: Needs attention source. Removed with their system (the operator decides when).
@@ -759,6 +761,10 @@ CHANGE_ONLY = {
                      "Performance tab redraws on its announcement, drawing when the checks "
                      "were read on hover; checks standing still redraw nothing (its 900 s "
                      "keepalive proves it alive; C3166)"),
+    "history-newest": ("it reads every 300 s and at once on each operation's record, and "
+                       "History's timeline redraws on its announcement, drawing when the rows "
+                       "were read on hover; rows standing still redraw nothing (its 900 s "
+                       "keepalive proves it alive; C3166)"),
 }
 
 

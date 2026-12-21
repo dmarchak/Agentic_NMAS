@@ -10,7 +10,9 @@ would redraw an open History page about every 15 s. Held here:
 - a write announced under one of them (a job's) carries `history` as well, and a reader's run
   never does;
 - a route's write that meets them tells every open page, not only the one that posted;
-- the timeline listens for `history` alone, debounced once across a burst.
+- the timeline listens for `history` alone, debounced once across a burst, and for the
+  history-newest reader's own rows (C3166: History as it opens draws what that reader holds),
+  which it announces only when they move.
 """
 import re
 from pathlib import Path
@@ -115,4 +117,11 @@ class TestTheTimelineListensForHistoryAlone:
         text = TEMPLATE.read_text(encoding="utf-8")
         triggers = re.findall(r'<section class="card hist-timeline"[^>]*?hx-trigger="([^"]*)"',
                               text, re.S)
-        assert triggers == ["nmas:history from:body delay:2s"]
+        assert triggers == ["nmas:history from:body delay:2s, nmas:history_newest from:body"]
+        # C3166: the second is the rows the card draws, sent by their one reader only when they
+        # move (`history_newest._moved`), never another reader's timer.
+        from modules import reader_job
+        from modules.readers import history_newest
+        senders = [r for r in reader_job.readers() if "history_newest" in r.invalidates]
+        assert [r.name for r in senders] == [history_newest.NAME]
+        assert senders[0].announce_if is history_newest._moved

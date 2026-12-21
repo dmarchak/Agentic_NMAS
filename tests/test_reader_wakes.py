@@ -137,10 +137,12 @@ class TestTheMechanism:
         # intent-departs (C1822), whose departures are each golden's measurement; and
         # coverage-fleet (C3166), whose grid reads what each golden configures; and
         # device-overview (C3166), whose Overview draws the saved config and compares it; and
-        # device-folds (C3166), whose Performance checks read the model and subscriptions in it
+        # device-folds (C3166), whose Performance checks read the model and subscriptions in it;
+        # and history-newest (C3166), History's timeline as it opens, which a golden joins
         assert set(woke) == {"baseline-usability", "netbox-lag", "drained",
                              "read-account-coverage", "activity-days", "intent-departs",
-                             "coverage-fleet", "device-overview", "device-folds"}
+                             "coverage-fleet", "device-overview", "device-folds",
+                             "history-newest"}
         assert {(n, k) for n, _b, k in asked} == {(n, "after_operation") for n in woke}
         assert {b for _n, b, _k in asked} == {"capture-record"}
 

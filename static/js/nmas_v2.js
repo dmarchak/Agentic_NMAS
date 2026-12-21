@@ -59,6 +59,9 @@
               'fleet_charts',
               // Activity's bars: the activity-days reader stored its counts.
               'activity_days',
+              // History's timeline as it opens: the history-newest reader stored its rows
+              // (C3166).
+              'history_newest',
               // Heartbeat windows' plan: the heartbeat-plan reader stored a new one (C3166).
               'heartbeat_plan',
               // A device page's Overview: the device-overview reader stored new parts (C3166).
@@ -1939,6 +1942,7 @@
   function relayCoverage() { relay('coverage'); }
   function relayFleetCharts() { relay('fleet_charts'); }
   function relayActivityDays() { relay('activity_days'); }
+  function relayHistoryNewest() { relay('history_newest'); }
   function relayHeartbeatPlan() { relay('heartbeat_plan'); }
   function relayDeviceOverview() { relay('device_overview'); }
   function relayAlerts() { relay('alerts'); }
@@ -2260,6 +2264,7 @@
     NMAS.subscribe('coverage', 'v2Coverage', relayCoverage);
     NMAS.subscribe('fleet_charts', 'v2FleetCharts', relayFleetCharts);
     NMAS.subscribe('activity_days', 'v2ActivityDays', relayActivityDays);
+    NMAS.subscribe('history_newest', 'v2HistoryNewest', relayHistoryNewest);
     NMAS.subscribe('heartbeat_plan', 'v2HeartbeatPlan', relayHeartbeatPlan);
     NMAS.subscribe('device_overview', 'v2DeviceOverview', relayDeviceOverview);
     NMAS.subscribe('alerts', 'v2Alerts', relayAlerts);

@@ -145,6 +145,11 @@ WOKEN_BY = {
     # reads, the subscriptions telemetry panels fold by), intent, the inventory (a device added
     # or retired) and settings (the device dashboard, its variable, Grafana's address).
     "device-folds": ("goldens", "intent", "inventory", "settings"),
+    # C3166: History's timeline as it opens, the same timeline Activity's bars count: every
+    # operation's record joins it.
+    "history-newest": ("goldens", "intent", "heal_decisions", "deploy_job", "restarts",
+                       "fault_drills", "acknowledgements", "rotation", "device_state",
+                       "inventory", "reveals", "netbox", "ai_calls", "notifications"),
     # the planned-restart windows a person declares; Prometheus by settings.
     "restarts": ("restarts", "settings"),
     # C906: the planned windows that expect new host keys; TIME closes a window, but a window

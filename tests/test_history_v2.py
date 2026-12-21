@@ -406,8 +406,11 @@ def test_a_self_healing_decision_redraws_history():
     assert "history" in I.with_history(I.ANNOUNCERS["heal-decide"], "heal-decide")
     assert "history" in I.with_history(I.DECLARED["heal_proposal_v2.mark"],
                                        "heal_proposal_v2.mark")
-    for path in ("templates/v2/_history_timeline.html", "templates/v2/_history.html"):
+    # History's own card also redraws when the history-newest reader stores the rows it draws
+    # as History opens (C3166), which it announces only when they move.
+    for path, want in (("templates/v2/_history_timeline.html", ["history", "history_newest"]),
+                       ("templates/v2/_history.html", ["history"])):
         text = open(path, encoding="utf-8").read()
         heard = re.findall(r"nmas:(\w+) from:body", re.search(r'hx-trigger="([^"]*)"',
                                                                 text).group(1))
-        assert heard == ["history"], (path, heard)
+        assert heard == want, (path, heard)

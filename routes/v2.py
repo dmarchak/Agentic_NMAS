@@ -1130,14 +1130,28 @@ def _history_remote(ref) -> dict:
 
 def _history_members(ref):
     """The network's devices, ``[]`` for a network with none, or None when its inventory
-    cannot be read (absent and unreadable are different: the timeline then says so)."""
-    from modules.device import load_saved_devices
-    try:
-        return sorted(d.get("hostname", "") for d in load_saved_devices(ref.csv_path)
-                      if d.get("hostname"))
-    except Exception as exc:                          # noqa: BLE001
-        log.warning("v2 history: the inventory could not be read: %s", exc)
-        return None
+    cannot be read (absent and unreadable are different: the timeline then says so): the
+    history-newest reader's one reading of them (`history_newest.members`)."""
+    from modules.readers import history_newest
+    return history_newest.members(ref)
+
+
+def _history_view(ref, f) -> tuple:
+    """``(h, members)``: the timeline the address asks for and the network's devices. History
+    opened as it opens (`_history_filters`' defaults: no filter, no place, the last 7 days) is
+    the history-newest reader's, never read here (C3166: 4.1 s a load at the median on the
+    host). Any other view is the person's own question, read now (`_history_timeline`), and
+    so is the default before the reader has ever stored the network's rows (a fresh install's
+    first seconds: its store outlives a restart)."""
+    from modules.readers import history_newest
+    default = not (f["device"] or f["person"] or f["kinds"] or f["identity"] or f["before"]
+                   or f["on"] or f["call"] or f["commit"] or f["limit"] or f["error"]
+                   or f["since"] != history_newest.SINCE)
+    got = history_newest.held(ref) if default else {"h": None}
+    if got["h"] is None:
+        members = _history_members(ref)
+        return _history_timeline(ref, f, members), members
+    return dict(got["h"], held_at=got["at"], held_why=got["why"]), got["members"]
 
 
 def _history_timeline(ref, f, members) -> dict:
@@ -1178,9 +1192,8 @@ def _history_ctx(request) -> dict:
         # pages open on their question (Stage 5 step 6: it repeated above every query).
         ctx["remote"] = _history_remote(ref)
     if tab == "timeline":
-        members = _history_members(ref)
+        ctx["h"], members = _history_view(ref, f)
         ctx["devices"] = members or []
-        ctx["h"] = _history_timeline(ref, f, members)
         # The UX fork's step 12b: the bars over the last 14 days, the activity-days reader's
         # held counts in the viewer's days (board activity-days).
         from modules.device_page import _cached
@@ -1819,8 +1832,7 @@ def history_timeline():
     from modules.nsot import listref
     ref = listref.active()
     f = _history_filters(request)
-    return _strict(render_template("v2/_history_timeline.html",
-                                   h=_history_timeline(ref, f, _history_members(ref)), f=f,
+    return _strict(render_template("v2/_history_timeline.html", h=_history_view(ref, f)[0], f=f,
                                    kind_groups=HS.KIND_GROUPS))
 
 
