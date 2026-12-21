@@ -506,8 +506,15 @@ class TestThePage:
             return [{"device": d, "deployable": False, "blocking_reasons": ["planted"],
                      "to_add": [], "removal_warnings": []} for d in order]
         monkeypatch.setattr("routes.deploy.plan_devices", plan)
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         r, html = self._get(inv, "/v2/devices/deploy?device=r6&device=r7")
         assert r.status_code == 200, html[:300]
+        # C3166: the page plans nothing; its preview region plans once the page has drawn,
+        # its address naming the page's network (`Lab`, this fixture's current one, which is
+        # one listref knows).
+        assert seen == {}
+        monkeypatch.setattr("modules.nsot.listref.exists", lambda n: n == "Lab")
+        html = starting_slot.drawn(inv["client"], html, starting_slot.APPLY)
         assert seen == {"scope": "", "order": ["r6", "r7"]}
         assert "Deploy committed intent" in html and '<a href="/v2/devices' in html
         assert '<input type="hidden" name="scope" value="intent">' in html

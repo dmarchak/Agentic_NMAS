@@ -48,7 +48,8 @@ Apply is a deploy scoped to the profile's lines (see [Deploy a change](deploy)):
    nothing. Recorded: nothing. The device travels in the page's address to the preview.
    Coverage has no profile-only apply: its **Deploy missing templates…** sends the profile's
    missing lines together with the IP SLA probes committed to intent ([below](#combined)).
-2. **The preview.** Read: each device's committed saved config (the capture the plan computes
+2. **The preview.** The page draws at once, its preview planning once it has drawn ("Planning
+   2 devices in the order chosen…"). Read: each device's committed saved config (the capture the plan computes
    against), its committed intent and the committed profile. Sent: nothing; no device is
    contacted. Recorded: nothing. Each device's plan is the deploy plan with scope `profile`:
    the lines it would send (masked), the profile's lines already in place, the device's own

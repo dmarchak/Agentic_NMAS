@@ -1032,7 +1032,11 @@ def _committed_pair(world, host, monkeypatch, s2_in_inventory=True,  # noqa: F81
                               r.get_data(as_text=True)).group(1))
     page = host["client"].get(href)
     assert page.status_code == 200, page.get_data(as_text=True)[-800:]
-    return unescape(page.get_data(as_text=True))
+    # C3166: the page draws at once; its preview region, carrying the pair, plans once it has
+    # drawn, as the browser asks it.
+    from tests import starting_slot
+    return unescape(starting_slot.drawn(host["client"], page.get_data(as_text=True),
+                                        starting_slot.APPLY))
 
 
 def test_the_paired_plan_draws_the_link_and_confirms_to_its_own_route(world, pair, host,  # noqa: F811

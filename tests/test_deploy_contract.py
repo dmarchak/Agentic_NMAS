@@ -632,9 +632,12 @@ class TestARequestReachesTheWire:
         for the device (the program the page draws, from the same `plan_devices`)."""
         from tests.v2_confirm import confirm_body
 
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         r = client.get(self.PAGE)
         assert r.status_code == 200, r.get_data(as_text=True)[:500]
-        body = confirm_body(r.get_data(as_text=True))
+        # C3166: the page draws at once; its preview region plans once it has drawn.
+        body = confirm_body(starting_slot.drawn(client, r.get_data(as_text=True),
+                                                starting_slot.APPLY))
         assert body, "the page offers no confirm"
         planned = deploy_core.plan({"devices": [self.DEVICE]}, "Lab")["devices"][0]
         assert body["command_hashes"] == {self.DEVICE: planned["command_hash"]}, body

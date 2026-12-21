@@ -2901,6 +2901,34 @@ def _coverage_words(list_name: str, rows: list) -> None:
                               for k in (cov or {}).get("not_reporting") or []]
 
 
+def _apply_page_ctx(req, scope: str, names: list = None) -> dict:
+    """The batch preview's PAGE as it draws at once (C3166: no page load waits on a
+    computation): its words, its network and the devices chosen, and ``starting``, the address
+    its preview region asks once the page has drawn (`profile_apply_preview`, which plans every
+    device with `_apply_ctx`, 0.5 to 1.7 s a device on the host). The address carries what the
+    page's own request carried for the plan (the devices in their order, a move or a leave-out
+    already applied, each ticked removal and its reason, the paired link), so the region plans
+    what the page would have. With nothing chosen, the page's one sentence, as before."""
+    from urllib.parse import urlencode
+
+    from flask import url_for
+
+    from modules.nsot import listref
+
+    args = _apply_args(req, names)
+    list_name = args["list"] or listref.active().name
+    ctx = {"list_name": list_name, "order": args["order"], "rows": [], "preview": None,
+           "confirm_body": None, "ready": [], "scope": scope, "words": SCOPE_WORDS[scope],
+           "pair": None, "starting": ""}
+    if args["order"]:
+        params = [("list", list_name), ("scope", scope)]
+        params += [("device", d) for d in args["order"]]
+        params += [(k, v) for k, v in req.args.items(multi=True)
+                   if k.startswith(("rm::", "why::")) or k == "pair"]
+        ctx["starting"] = url_for("v2.profile_apply_preview") + "?" + urlencode(params)
+    return ctx
+
+
 def _apply_ctx(req, scope: str = None, names: list = None) -> dict:
     """The batch preview: every device's profile-scoped plan, as
     `routes.deploy.plan_devices` with scope `profile` computes it, masked on the way out
@@ -3071,7 +3099,11 @@ def profile_apply():
     batch preview, the rollout order drawn and settable, then one confirm."""
     from flask import request
     try:
-        ctx = _apply_ctx(request)
+        scope = _scope(request)
+        # C3166: the profile and IP SLA scopes' page draws at once, its preview region planning
+        # once the page has drawn; Coverage's combined deploy still plans here, its heading
+        # counting the devices with something to send.
+        ctx = _apply_ctx(request) if scope == "templates" else _apply_page_ctx(request, scope)
     except UnknownScope as exc:
         return _strict(str(escape(str(exc))), 400)
     # Coverage's combined deploy is its own page (artboard A2); the profile and IP SLA
@@ -3686,7 +3718,8 @@ def devices_deploy():
 
     every = device_list.matching(listref.resolve(named_list(request) or listref.active().name),
                                  request.args)
-    ctx = _apply_ctx(request, scope="intent", names=every)
+    # C3166: the page draws at once; its preview region plans once the page has drawn.
+    ctx = _apply_page_ctx(request, "intent", names=every)
     return _page("v2/apply.html", active_nav="devices", **ctx)
 
 

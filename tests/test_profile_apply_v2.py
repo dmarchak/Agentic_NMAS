@@ -64,8 +64,12 @@ def _get(lab, url):
 
 
 def _page(lab, devices=("r6", "r2"), extra=""):
+    """The Apply page as the person sees it: drawn at once, its preview region planned once it
+    has drawn (C3166, tests/starting_slot.py)."""
+    from tests import starting_slot
     q = "&".join(f"device={d}" for d in devices)
-    return _get(lab, f"/v2/monitoring/apply?list=Lab&{q}{extra}")
+    r, html = _get(lab, f"/v2/monitoring/apply?list=Lab&{q}{extra}")
+    return r, starting_slot.drawn(lab["client"], html, starting_slot.APPLY)
 
 
 def _body(page_html):
@@ -192,12 +196,40 @@ class TestThePreview:
         _r, page = _get(ready, "/v2/monitoring/apply?list=Lab")
         sec = re.search(r'<section class="([^"]*)" id="apply-preview">', page).group(1)
         assert sec.split() == ["card", "apply", "apply-empty"], sec
-        _r, page = _get(ready, "/v2/monitoring/apply?list=Lab&device=r6")
+        _r, page = _page(ready, devices=("r6",))
         sec = re.search(r'<section class="([^"]*)" id="apply-preview">', page).group(1)
         assert sec.split() == ["card", "apply"], sec
         css = open("static/css/nmas-v2.css", encoding="utf-8").read()
         rule = re.search(r"section\.card\.apply\.apply-empty \{([^}]*)\}", css)
         assert rule and "border: 0" in rule.group(1) and "background: none" in rule.group(1)
+
+    def test_the_page_draws_at_once_and_its_preview_plans_once_it_has_drawn(self, ready,
+                                                                             monkeypatch):
+        """C3166: the Apply page plans nothing (each device's plan is 0.5 to 1.7 s on the
+        host): it draws its preview region as a starting slot, busy, naming how many devices
+        it plans, whose request (once the page has drawn) plans them in the page's order, with
+        a ticked removal's reason carried, and draws the preview with its confirm."""
+        from tests import starting_slot
+        import routes.deploy as D
+
+        plans = []
+        real = D.plan_devices
+
+        def counted(list_name, order, **k):
+            plans.append(list(order))
+            return real(list_name, order, **k)
+        monkeypatch.setattr(D, "plan_devices", counted)
+        r, page = _get(ready, "/v2/monitoring/apply?list=Lab&device=r6&device=r2"
+                              "&rm::r6=x1&why::r6::x1=retired")
+        assert r.status_code == 200 and plans == []
+        assert "Planning 2 devices in the order chosen" in page and "apply-confirm" not in page
+        url = starting_slot.url(page, starting_slot.APPLY)
+        assert url.startswith("/v2/monitoring/apply/preview?"), url
+        assert ("device=r6&device=r2" in url and "list=Lab" in url and "scope=profile" in url
+                and "rm%3A%3Ar6=x1" in url and "why%3A%3Ar6%3A%3Ax1=retired" in url), url
+        drawn = starting_slot.drawn(ready["client"], page, starting_slot.APPLY)
+        assert plans and plans[0] == ["r6", "r2"], plans
+        assert 'id="apply-confirm"' in drawn and "Planning 2 devices" not in drawn
 
     def test_the_fragment_replans_under_the_strict_policy(self, ready):
         from modules import csp
@@ -974,7 +1006,10 @@ class TestMonitoredBy:
     def test_the_link_opens_the_same_preview_for_that_device(self, ready, page):
         _r, html = page("r6")
         href = html_mod.unescape(re.search(r'href="(/v2/monitoring/apply\?[^"]+)"', html).group(1))
+        from tests import starting_slot
         _r, preview = _get(ready, href)
+        # C3166: the page draws at once; its preview region plans once it has drawn.
+        preview = starting_slot.drawn(ready["client"], preview, starting_slot.APPLY)
         assert _order(preview) == ["r6"] and _body(preview)["order"] == ["r6"]
 
     def test_a_failed_read_is_said_never_an_empty_section(self, page, monkeypatch):

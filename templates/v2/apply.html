@@ -2,7 +2,9 @@
 {%- from "v2/_macros.html" import info -%}
 {#- The batch Apply (P.9 d2) and, with scope `intent`, Devices › Plan a deploy for the ticked
     devices (7.4's board B; cutover nice-to-have, 2026-10-10): one preview in a rollout order,
-    then one confirm, the run a job drawn in place. -#}
+    then one confirm, the run a job drawn in place. The page draws at once: with devices
+    chosen, its preview region is a starting slot that plans once the page has drawn
+    (C3166). -#}
 {%- set on_devices = scope == 'intent' -%}
 {% block title %}{{ words.title }} · {{ 'Devices' if on_devices else 'Monitoring' }} · {{ brand.short }}{% endblock %}
 {% block main %}
@@ -19,7 +21,7 @@
 {% include "v2/_monitoring_tabs.html" %}
 {%- endif %}
 <div class="tab-body">
-{% include "v2/_apply_preview.html" %}
+{%- if starting %}{% include "v2/_apply_starting.html" %}{% else %}{% include "v2/_apply_preview.html" %}{% endif %}
 <div id="apply-result"></div>
 </div>
 {% endblock %}

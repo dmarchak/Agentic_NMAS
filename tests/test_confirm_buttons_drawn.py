@@ -338,12 +338,17 @@ class TestProfileLabCards(_Cards):
         return html
 
     def drawn_profile_apply(self, request):
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         lab = request.getfixturevalue("ready")
-        return _text(lab["client"].get("/v2/monitoring/apply?list=Lab&device=r6&device=r2"))
+        # C3166: the page draws at once; its preview region plans once it has drawn.
+        html = _text(lab["client"].get("/v2/monitoring/apply?list=Lab&device=r6&device=r2"))
+        return starting_slot.drawn(lab["client"], html, starting_slot.APPLY)
 
     def blocked_profile_apply(self, request, monkeypatch):
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         lab = request.getfixturevalue("idle")
         html = _text(lab["client"].get("/v2/monitoring/apply?list=Lab&device=r2"))
+        html = starting_slot.drawn(lab["client"], html, starting_slot.APPLY)
         assert 'id="apply-nothing"' in html, "floor: r2 is drawn with nothing to send"
         return html
 

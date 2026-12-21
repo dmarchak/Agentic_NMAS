@@ -130,8 +130,9 @@ anything is done. Untick one row and the selection is the ticked names again.
 
 The Actions menu:
 
-- **Plan a deploy for the ticked devices…** opens Devices › Plan a deploy: each device's whole
-  committed intent planned at once, the devices in a rollout order you can change, each
+- **Plan a deploy for the ticked devices…** opens Devices › Plan a deploy: the page draws at
+  once and its preview plans once it has drawn ("Planning 3 devices in the order chosen…"),
+  each device's whole committed intent planned together, the devices in a rollout order you can change, each
   device's exact program and what it holds back, then one confirm. Drag a device by its grip,
   or use Earlier and Later (the keyboard's and touch's way): the order changes on the page at
   once and plans nothing, since no device's program depends on its place, and a device let go

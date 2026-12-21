@@ -99,9 +99,14 @@ class TestTheServerResolvesAllMatching:
             return [{"device": d, "deployable": False, "blocking_reasons": ["planted"],
                      "to_add": [], "removal_warnings": []} for d in order]
         monkeypatch.setattr("routes.deploy.plan_devices", plan)
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         r = scale["client"].get("/v2/devices/deploy?list=Lab&match=1&q=cor01"
                                 "&device=edg0001&device=cor0000")
         assert r.status_code == 200
+        # C3166: the page plans nothing; its preview region, once drawn, plans the devices the
+        # page resolved from the list's search, carried by name.
+        assert "order" not in seen
+        starting_slot.drawn(scale["client"], r.get_data(as_text=True), starting_slot.APPLY)
         assert sorted(seen["order"]) == _names(q="cor01")
 
     def test_change_across_the_ticked_names_exactly_the_matching_devices(self, scale):

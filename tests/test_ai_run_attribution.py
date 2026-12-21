@@ -26,6 +26,10 @@ from tests.test_plan_binds_drawn import kept_jobs  # noqa: F401 (the fixture)
 from tests.test_plan_engine import HX, REASON, RES, client, kea  # noqa: F401 (fixtures)
 from tests.test_sdn_connections import networks  # noqa: F401 (the fixture `kea` builds on)
 
+# A deploy's commit starts the post-commit hook, whose re-read of the remote's
+# publication writes a reader store after the test returns (C1522, C4606).
+pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
+
 #: Three run ids, as the reads engine makes them, and what each run is called.
 ONE, TWO, NET = (f"20261220T00000{n}000000Z-{str(n) * 32}" for n in (1, 2, 3))
 NAMES = {ONE: "one", TWO: "two", NET: "net"}

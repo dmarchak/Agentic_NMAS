@@ -380,9 +380,12 @@ class TestTheCommit:
         assert _policy(lab).status_code == 200
         _r, page = _page(lab)
         url = self._commit(lab, page).get_json()["url"]
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         r = lab["client"].get(url)
         apply_page = r.get_data(as_text=True)
         assert r.status_code == 200, apply_page[:300]
+        # C3166: the page draws at once; its preview region plans once it has drawn.
+        apply_page = starting_slot.drawn(lab["client"], apply_page, starting_slot.APPLY)
         assert "<h1>Send the IP SLA probes " in apply_page
         prog = re.search(r'<pre class="apply-program">([^<]*)</pre>', apply_page).group(1)
         lines = html_mod.unescape(prog).splitlines()
@@ -512,9 +515,12 @@ class TestTheFrequencyPath:
         _r, page = _page(lab)
         url = lab["client"].post("/v2/monitoring/ip-sla/commit?list=Lab", json={
             **_commit_body(page), "picked": ["retune/r2/1"]}).get_json()["url"]
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         r = lab["client"].get(url)
-        text = html_mod.unescape(r.get_data(as_text=True))
         assert r.status_code == 200
+        # C3166: the page draws at once; its preview region plans once it has drawn.
+        text = html_mod.unescape(starting_slot.drawn(lab["client"], r.get_data(as_text=True),
+                                                     starting_slot.APPLY))
         # C3506: the shape in words, no key and no host command.
         assert "a global `ip sla` line" in text and "nmas-removal-probe" not in text, text[:3000]
 

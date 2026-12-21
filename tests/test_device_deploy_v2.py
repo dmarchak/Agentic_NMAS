@@ -300,8 +300,10 @@ class TestTheAttribution:
         from modules.nsot import repo as R
         sha, subject = R.git(deploy["repo"], "log", "-1", "--format=%H %s", "--",
                              "host_vars/r2.yml")[1].strip().split(" ", 1)
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         r, page = _get(deploy, "/v2/devices/deploy?device=r2")
         assert r.status_code == 200
+        page = starting_slot.drawn(deploy["client"], page, starting_slot.APPLY)
         assert "Where the added lines come from" in page
         assert "<div data-attribution>" in page, "the batch preview draws only the note's title"
         i = page.index("<div data-attribution>")
