@@ -14,7 +14,8 @@ At phone width the shot narrows the page after it has drawn (Firefox's narrowest
 CSS px). Compared 2026-12-04.
 Templates compared: templates/v2/_monitoring_explore_head.html, templates/v2/_monitoring_tabs.html, templates/v2/history_ask_metrics.html, templates/v2/history_ask_logs.html
 Compared again 2026-12-04 (C4452 step 10c, board monitoring-logs): Monitoring's Logs tab is marked current on the Logs page, which now draws the tabs; on this page nothing drawn moves. Compared by the template's diff. Templates sha256 before: `2a8dc36ff579eb040c4a0f5b063a5331968fa937ec636b8cd8ae09696406114d`.
-Templates sha256: `be204c519bf5638bb5444b47acffea8aa61e78ca2c72cf13913eee49e58c8ad7`
+Compared again 2026-12-21 (C3166, the page waits on nothing): the metrics page draws Monitoring's heading and tabs at once and the builder (the sentence, the query, the answer) as a starting slot, "Reading <network>'s metrics from Prometheus…", replaced by the same builder once the page has drawn; every region's verdict stands once it has answered (history-ask-metrics.md logs the deviation). Compared by the template's diff. Templates sha256 before: `be204c519bf5638bb5444b47acffea8aa61e78ca2c72cf13913eee49e58c8ad7`.
+Templates sha256: `39f346b7e8367db6cd8da7fe80197522b8f7be41ff1d80277cc4afa086452dd6`
 
 The builder region itself (its rows, the query, the answer) is compared in
 docs/fidelity/history-ask-metrics.md, and the logs builder's in history-ask-logs.md; this record

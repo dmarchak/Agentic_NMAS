@@ -571,7 +571,8 @@ How it works: [Reveal a log line](reveal-log-line).
 Ask a question of the network's metrics by choosing, not by writing PromQL. It shares the logs
 builder's head (**Source**, **Mode**), its range, its query box and its actions; **Edit as code**
 hands the PromQL formed to Code mode. The network's **Saved queries** are listed beside it, each
-one click from its answer.
+one click from its answer. The page draws at once, saying it is reading the network's metrics
+from Prometheus, and the builder appears in that place once Prometheus has answered.
 
 As on the logs builder, the scope comes first: **Range** is the row after **Start from**,
 before **What**, **Devices** and **Interfaces**, since the metrics and their labels are read

@@ -1198,10 +1198,12 @@ def test_history_ask_metrics(tmp_path, monkeypatch):
                                                   "fl": "ifDescr", "fo": "!~",
                                                   "fv": "Loopback.*"})
     asked = base + history_promq.qs(spec, "Lab", {"ask": "1", "hl": "op3", "mq": "octets"})
-    opened = ("!document.querySelector('.panel-wait') && "
+    # The builder is drawn into its page's starting slot once the page has drawn (C3166).
+    slot = "!document.querySelector('#lq[aria-busy]')"
+    opened = (slot + " && !document.querySelector('.panel-wait') && "
               "(document.querySelector('.lq-pickbox').open = true, "
               "document.querySelector('[data-keep=pq-op-add]').open = true, true)")
-    settled = "!document.querySelector('.panel-wait')"
+    settled = slot + " && !document.querySelector('.panel-wait')"
     import app as A
     with browser.Served(A.app) as served:
         _shoot("history-ask-metrics", "QueryBuilderMetrics3.dc.html", lambda w: board, served,
@@ -1211,22 +1213,23 @@ def test_history_ask_metrics(tmp_path, monkeypatch):
         # The operator's walk of 2026-10-26: a device chosen that the range does not hold,
         # kept and marked.
         _shoot("history-ask-metrics-unseen", "", lambda w: base + history_promq.qs(
-            dict(spec, dev=["r99"]), "Lab", {}), served, widths=((1440, 1.0),))
+            dict(spec, dev=["r99"]), "Lab", {}), served, widths=((1440, 1.0),), settled=slot)
         refused = copy.deepcopy(prom.config)
         prom.config["data"]["yaml"] = prom.config["data"]["yaml"].replace(
             "scrape_interval: 30s", "scrape_interval: 1m")
         history_promq.forget()
         bad = dict(spec, op=["rate:1m", "bits", "sum:role"])
         _shoot("history-ask-metrics-refused", "", lambda w: base + history_promq.qs(
-            bad, "Lab", {"ask": "1"}), served, widths=((1440, 1.0),))
+            bad, "Lab", {"ask": "1"}), served, widths=((1440, 1.0),), settled=settled)
         prom.config = refused
         history_promq.forget()
         prom.empty = True
         june = dict(spec, **{"from": "2026-06-01 06:00", "to": "2026-07-01 06:00"})
         _shoot("history-ask-metrics-empty", "", lambda w: base + history_promq.qs(
-            june, "Lab", {"ask": "1"}), served, widths=((1440, 1.0),))
+            june, "Lab", {"ask": "1"}), served, widths=((1440, 1.0),), settled=settled)
         prom.empty, prom.fail = False, "Could not connect to http://192.0.2.10:9090"
-        _shoot("history-ask-metrics-down", "", lambda w: asked, served, widths=((1440, 1.0),))
+        _shoot("history-ask-metrics-down", "", lambda w: asked, served, widths=((1440, 1.0),),
+               settled=slot)
     history_promq.forget()
     history_logq.forget()
 
@@ -4993,7 +4996,8 @@ def test_monitoring_explore(tmp_path, monkeypatch):
                         lambda list_name, wait=65.0: LQ.FakeLoki())
     HP.forget()
     history_logq.forget()
-    drawn = "document.querySelectorAll('#lq .panel-wait').length === 0"
+    drawn = ("!document.querySelector('#lq[aria-busy]') && "
+             "document.querySelectorAll('#lq .panel-wait').length === 0")
     import app as A
     base = "/v2/history/query/ask/metrics?" + urlencode(dict(T.BOARD, list="Lab", ask="1"),
                                                          doseq=True)

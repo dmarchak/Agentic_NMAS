@@ -227,9 +227,6 @@ UNDRAWN = {
                                "whole query is drawn token by token"),
         ("notes", "copies of the explain's device and severity notes, which the same region "
                   "draws")],
-    "GET /v2/history/query/ask/metrics": [
-        ("end kept kept_from now_ts seconds start", RANGE_RAW),
-        ("meta", "Prometheus metadata, drawn as the metric's kind, unit and help")],
     "GET /v2/history/query/ask/metrics/region": [
         ("end kept kept_from now_ts seconds start", RANGE_RAW),
         ("meta", "Prometheus metadata, drawn as the metric's kind, unit and help")],
@@ -416,7 +413,9 @@ UNDRAWN = {
 #: -2 2026-12-19: C1430, the intent editor's check hands its card only what it draws.
 #: -15 2026-12-21: C3166, the device page opened at Performance carries none of the tab's
 #: keys; its slot asks the tab's own route, whose entry keeps them.
-UNDRAWN_CEILING = 322
+#: -7 2026-12-21: C3166, the metrics builder's page carries none of the builder's keys; its
+#: slot asks the builder's region, whose entry keeps them.
+UNDRAWN_CEILING = 315
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

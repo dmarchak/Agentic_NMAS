@@ -168,12 +168,16 @@ def test_a_write_that_stops_part_way_says_what_it_made_and_the_next_finishes(  #
     assert "created dcim/manufacturers #" not in html, "only what this run wrote is said"
 
 
+@pytest.mark.usefixtures("reader_stores_in_tmp")
 def test_add_device_sends_a_name_netbox_lacks_to_the_form(networks, world):  # noqa: F811
-    """Add device's out-of-band source names the missing record and links Mercury's own NetBox
-    page, whose Plan a device then starts with that name; pressed, it plans it."""
+    """Add device's out-of-band source names the missing record (from the Planned devices the
+    reader holds, C3166) and links Mercury's own NetBox page, whose Plan a device then starts
+    with that name; pressed, it plans it."""
+    from tests.test_oob_onboard import _held
+    assert _held()["last_attempt"]["ok"]
     part = networks["client"].get("/v2/onboard/oob/source?list_name=Branch&hostname=edge9"
                                   ).get_data(as_text=True)
-    assert "NetBox holds no device named edge9" in part
+    assert "NetBox&#39;s Planned devices, as last read, include none named edge9" in part
     href = H.unescape(re.search(r'<a href="([^"]*)"[^>]*>Plan edge9 in NetBox</a>', part)[1])
     page = networks["client"].get(href).get_data(as_text=True)
     row = next(f for f in page.split("<form")[1:]

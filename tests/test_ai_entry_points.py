@@ -190,7 +190,8 @@ def _pages(world):
                     "/v2/monitoring/alerts/history?range=all&show=all",
                     "/v2/monitoring/alerts/history/list?range=all&show=all",
                     f"/v2/monitoring/alerts/pack/{pid}"],
-        "ask_in_words": ["/v2/history/query/ask/metrics?list=Lab",
+        # The metrics builder's region, which its page's starting slot asks (C3166).
+        "ask_in_words": ["/v2/history/query/ask/metrics/region?list=Lab",
                          "/v2/history/query/ask/logs?list=Lab"],
         "ai_card_test": ["/v2/settings/installation?tab=ai"],
         # The toolbar assistant's panel, as the top bar's Assistant asks for it on a page the

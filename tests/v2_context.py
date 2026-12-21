@@ -4362,6 +4362,13 @@ def _oob_onboard(client, _lab, _mp):
                                                       "tcp_port": server.port},
                                         actor="v2-context")["ok"]
         form = dict(ADD, list_name="Lab")
+        # Address from is drawn from what the Planned devices' reader holds (C3166): its read
+        # of this NetBox, held.
+        from modules.readers import netbox_planned
+        planned = netbox_planned.read()
+        assert planned["configured"] and planned["devices"], planned
+        mp.setattr(netbox_planned, "held", lambda: {"state": "ok", "at": "2026-12-21T06:00:00Z",
+                                                    "why": "", "devices": planned["devices"]})
         r = client.get("/v2/onboard/oob/source?list_name=Lab&hostname=edge1"
                        "&address_source=ztp_console")
         assert '<option value="ztp_console" selected>' in r.get_data(as_text=True)

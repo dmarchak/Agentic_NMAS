@@ -5,8 +5,9 @@ blank vIOS-L2 was measured routing, ``ip route 0.0.0.0 0.0.0.0`` too: C1606), th
 allowing for the key generation, the run's last device step honouring Verify's key settle).
 
 **Eligible** (`eligibility`) only when NetBox holds a console path for the device's Planned
-record (`console_path.read_console_path`) AND Mercury holds a port record for that path's
-console-server port (`console_servers.get_port`); otherwise the reason, and what fixes it.
+record (as the netbox-planned reader holds it, read with `console_path.read_console_paths`)
+AND Mercury holds a port record for that path's console-server port
+(`console_servers.get_port`); otherwise the reason, and what fixes it.
 
 **Derived, asked only when it cannot be** (`derive`): the address and mask (NetBox IPAM's
 address for the Planned record), the VLAN (the interface that address is on, ``Vlan<N>``; else
@@ -239,35 +240,63 @@ def _ui(base: str, rel: str) -> str:
     return f"{(base or '').rstrip('/')}/{rel.lstrip('/')}"
 
 
-def eligibility(list_name: str, hostname: str, *, session=None, base: str = "") -> dict:
+#: How `eligibility` starts its words when the held Planned devices hold no such name.
+ABSENT_HELD = "NetBox's Planned devices, as last read, include none named"
+
+
+def eligibility(list_name: str, hostname: str) -> dict:
     """Whether Add device offers **Out-of-band (console)** for *hostname*, and why not, with
     what fixes it: ``{"state": "ok" | "no_name" | "no_record" | "no_path" | "no_port" |
-    "unreadable", "why", "fix": {"href", "words", "where"}, "netbox_id", "port_id"}``. *where*
-    is ``netbox`` (an absolute NetBox link), ``plan_device`` (Mercury's NetBox page, where Plan
-    a device makes the record, C2527) or ``console_servers`` (Settings › Installation ›
-    Console servers, the route draws its link). Reads NetBox and Mercury's store; writes
-    nothing."""
-    from modules.nsot import console_path, console_servers
+    "unreadable", "why", "fix": {"href", "words", "where"}, "netbox_id", "port_id", "as_of"}``.
+    *where* is ``netbox`` (an absolute NetBox link), ``plan_device`` (Mercury's NetBox page,
+    where Plan a device makes the record, C2527) or ``console_servers`` (Settings ›
+    Installation › Console servers, the route draws its link). The record and its console path
+    are the ones the netbox-planned reader holds, read when *as_of* says (C3166: Address from
+    never waits on NetBox as the name is typed; the run reads NetBox again, live). Reads that
+    held list and Mercury's console-server store; asks NetBox nothing; writes nothing."""
+    from modules.netbox_client import _nb_ready
+    from modules.readers import netbox_planned
 
     out = {"state": "no_name", "why": "", "fix": {}, "netbox_id": None, "port_id": None,
-           "hostname": hostname, "list_name": list_name}
+           "hostname": hostname, "list_name": list_name, "as_of": ""}
     if not hostname:
         out["why"] = "give the device's name first: its console path is read from NetBox by it"
         return out
-    session, base, err = console_path._ready(session, base)      # noqa: SLF001 - the one reader
-    if err:
-        return dict(out, state="unreadable", why=err)
-    dev, why = _planned(session, base, hostname)
-    if dev is None:
-        state = "unreadable" if why.startswith("NetBox could not") else "no_record"
-        if why.startswith(ABSENT):
-            return dict(out, state=state, why=why, fix={
-                "href": "", "words": f"Plan {hostname} in NetBox", "where": "plan_device"})
-        return dict(out, state=state, why=why,
-                    fix={"href": _ui(base, "dcim/devices/"), "words": "Open NetBox's devices",
-                         "where": "netbox"})
-    out["netbox_id"] = dev_id = dev.get("id")
-    path = console_path.read_console_path(dev_id, session=session, base=base)
+    got = netbox_planned.held()
+    out["as_of"] = got.get("at") or ""
+    if got["state"] != "ok":
+        why = {"never": "NetBox's Planned devices have not been read yet",
+               "not_configured": "NetBox is not configured, so its Planned devices are not read"}
+        return dict(out, state="unreadable",
+                    why=got.get("why") or why.get(got["state"]) or "NetBox's Planned devices "
+                    "could not be read")
+    base = _nb_ready()[3] or ""                    # the links' base: settings, no request
+    hits = [d for d in got["devices"] if d.get("name") == hostname]
+    if not hits:
+        return dict(out, state="no_record", why=(
+            f"{ABSENT_HELD} {hostname}: plan it first, then cable its record's console port to "
+            "a console server's port in NetBox"), fix={
+            "href": "", "words": f"Plan {hostname} in NetBox", "where": "plan_device"})
+    if len(hits) > 1:
+        return dict(out, state="no_record", why=(
+            f"NetBox holds {len(hits)} Planned devices named {hostname} (ids "
+            + ", ".join(str(d.get("id")) for d in hits) + ")"),
+            fix={"href": _ui(base, "dcim/devices/"), "words": "Open NetBox's devices",
+                 "where": "netbox"})
+    out["netbox_id"] = dev_id = hits[0].get("id")
+    path = hits[0].get("console")
+    if not path:
+        return dict(out, state="unreadable",
+                    why="its console path has not been read with the Planned devices yet")
+    return _by_path(out, hostname, base, path)
+
+
+def _by_path(out: dict, hostname: str, base: str, path: dict) -> dict:
+    """`eligibility` once the Planned record's console path is known: exactly one path, to a
+    port Mercury holds a record of."""
+    from modules.nsot import console_servers
+
+    dev_id = out["netbox_id"]
     page = {"href": _ui(base, f"dcim/devices/{dev_id}/"),
             "words": f"Open {hostname} in NetBox", "where": "netbox"}
     if path.get("state") == "unreadable":

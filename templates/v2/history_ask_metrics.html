@@ -4,11 +4,13 @@
     monitoring-explore, its sentence leading the builder): Monitoring's heading and tabs, Explore
     current, and the builder drawn as one region, _history_ask_metrics.html, compared region by
     region in docs/fidelity/history-ask-metrics.md. Its address stays under History › Query,
-    whose questions open it. -#}
+    whose questions open it. The builder reads Prometheus, so the page draws its starting slot
+    and the slot asks the region with the page's own address once the page has drawn (C3166:
+    the page waits on nothing; routes/v2.history_ask_metrics). -#}
 {% block title %}Explore, metrics · Monitoring · {{ brand.short }}{% endblock %}
 {% block main %}
 {% include "v2/_monitoring_explore_head.html" %}
 <div class="tab-body">
-{% include "v2/_history_ask_metrics.html" %}
+<section id="lq" class="lq pq" aria-busy="true" hx-get="{{ starting }}" hx-trigger="load" hx-swap="outerHTML"><p class="op-wait">Reading {{ q.list }}'s metrics from Prometheus…</p></section>
 </div>
 {% endblock %}

@@ -367,7 +367,9 @@ def _words(site, question, **form):
 
 def test_the_page_draws_ask_in_words_with_its_model_and_its_manual(site):
     from html import unescape
-    html = unescape(site.get("/v2/history/query/ask/metrics?list=Lab").get_data(as_text=True))
+    # The builder is drawn by its region, which the page's starting slot asks (C3166).
+    html = unescape(site.get("/v2/history/query/ask/metrics/region?list=Lab"
+                             ).get_data(as_text=True))
     assert 'name="words"' in html and "Fill the builder" in html
     assert "Claude Sonnet 5.5, claude-sonnet-5-5" in html
     assert 'data-op="ask-in-words"' in html and 'data-manual="ask-in-words"' in html
@@ -383,8 +385,9 @@ def test_ask_in_words_is_an_ai_control_and_the_builder_stays_usable(site, monkey
     from tests import ai_controls_check as AIC
 
     def get():
-        # A metric chosen, so the builder draws its Ask.
-        return site.get("/v2/history/query/ask/metrics?list=Lab&m=ifHCInOctets"
+        # A metric chosen, so the builder draws its Ask; its region, which the page's
+        # starting slot asks (C3166).
+        return site.get("/v2/history/query/ask/metrics/region?list=Lab&m=ifHCInOctets"
                         ).get_data(as_text=True)
 
     def parity(html):
@@ -771,8 +774,10 @@ def test_the_words_form_draws_the_timezone_inputs_on_both_builders(site):
     since nl_logs v2), so both forms carry the inputs."""
     import re
     from html import unescape
-    for builder in ("metrics", "logs"):
-        html = unescape(site.get(f"/v2/history/query/ask/{builder}?list=Lab").get_data(
+    # The metrics builder is drawn by its region, which its page's starting slot asks (C3166).
+    for path in ("metrics/region", "logs"):
+        builder = path.split("/")[0]
+        html = unescape(site.get(f"/v2/history/query/ask/{path}?list=Lab").get_data(
             as_text=True))
         form = re.search(r'<form class="lq-row lq-words".*?</form>', html, re.S).group(0)
         assert '<input type="hidden" name="tz" value="" data-lq-tz="name">' in form, builder

@@ -115,13 +115,15 @@ def source_ctx(list_name: str, hostname: str, chosen: str) -> dict:
         fix["href"] = url_for("settings_v2.installation", tab="console")
     if fix.get("where") == "plan_device":
         fix["href"] = url_for("netbox_v2.page", plan=hostname)
-    return {"oob": {"state": el.get("state", ""), "why": el.get("why", ""), "fix": fix},
+    return {"oob": {"state": el.get("state", ""), "why": el.get("why", ""), "fix": fix,
+                    "as_of": el.get("as_of", "")},
             "chosen": chosen or "static", "hostname": hostname}
 
 
 @bp.route("/source", methods=["GET"])
 def source_view():
-    """Address from, drawn again for the name typed: one NetBox read and the port store."""
+    """Address from, drawn again for the name typed, from the Planned devices the
+    netbox-planned reader holds and the port store (C3166: no NetBox read as it draws)."""
     a = request.args
     return _strict(render_template(
         "v2/_oob_source.html",

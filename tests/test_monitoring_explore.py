@@ -36,10 +36,19 @@ def _slots(out):
 
 
 def _get(web, path, **qs):
+    """*path* as the person sees it: the metrics builder's page draws the builder's starting
+    slot, asked once the page has drawn (C3166, tests/starting_slot.py)."""
+    from tests import starting_slot
     qs.setdefault("list", "Lab")
     r = web.get(path, query_string=qs)
     assert r.status_code == 200, r.status_code
-    return r, unescape(r.get_data(as_text=True))
+    html = r.get_data(as_text=True)
+    if starting_slot.slot(html, "lq") is not None:
+        asked = web.get(starting_slot.url(html, "lq"), headers={"HX-Request": "true",
+                                                                "HX-Trigger": "lq"})
+        assert asked.status_code == 200, asked.status_code
+        html = starting_slot.swap(html, asked.get_data(as_text=True), "lq")
+    return r, unescape(html)
 
 
 def _sentence(html):

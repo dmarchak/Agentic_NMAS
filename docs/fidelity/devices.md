@@ -47,7 +47,7 @@ Compared again 2026-12-14 (C3290, a planned operation's "back by"): a row's stat
 Compared again 2026-12-19 (The list gains a second part under it, loaded after it (C1989): one folded line counting the switches a controller reports that no device here is, opening to a table with Its flows and Plan it in NetBox; a network with no controller draws nothing there, and an empty list's sentence counts them. Compared by the templates' diff and tests/test_devices_reported.py, not from new shots. One deviation logged (Devices: switches a controller reports that are not devices here); no other region moves.)
 Compared again 2026-12-20 (Compared again 2026-12-19 (C2562, Planned in NetBox): Add device's form gains one table above its fields, the devices NetBox holds as Planned and Mercury does not hold yet, each with Use; those outside the network's part of NetBox folded under their own line, and a search past five rows. A chosen one fills the form, and a line under the table names the record. No board drew it (docs/STANDING_APPROVAL_LOG.md, "Add device: Planned in NetBox"); with nothing Planned it is one sentence. The form's own fields, order and buttons are as before. Compared by the template's diff, not by new shots.)
 Compared again 2026-12-21 (C1989, part 3): the list's second part gains a second folded line, the OpenFlow switches NetBox marks that the device list does not hold, each a row in the list's own columns (its name with why it is not a device here, "OpenFlow switch via" its controller, its datapath ID, Connected or Not listed by a controller, ports up, Flows and Responses), and an empty list's sentence counts them ("has no devices Mercury signs in to yet, and NetBox marks N OpenFlow switches Mercury reads through a controller only"); with none, the sentence and every region are as before. Compared by the templates' diff and tests/test_devices_reported.py, not from new shots. One deviation logged (Devices: OpenFlow switches read through a controller only); no other region moves.
-Templates sha256: `8eb4e0533aeeb67a79df4c75724970f33ef4be048bce1395ba28b9b9f0df67ea`
+Templates sha256: `cb59932a55d831278f66fd515ee84be8de31d28bf4ca162b9ea85040ff04af4f`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_console_kick.html` and `_in_progress_panel.html`, each
@@ -246,3 +246,9 @@ by new shots. In `devices.html`, the Adopt card's placeholder (`#adopt-card`) lo
 adoption's card when the page is opened from In progress (`?adopt_job=`): running on its
 stepper, or its result, the card Adopt… already draws. Opened any other way the placeholder is
 empty, as before; no region is added, removed or moved. Every verdict stands.
+
+**Compared again 2026-12-21 (C3166, Address from's held read):** by the template diff, not by
+new shots. In `_oob_source.html`, the line under Address from carries, on hover, when NetBox's
+Planned devices were read (the check is now drawn from that held read, never asked of NetBox as
+the name is typed); nothing drawn on the page moves, and no region is added, removed or moved.
+Every verdict stands.

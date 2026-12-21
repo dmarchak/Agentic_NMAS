@@ -209,10 +209,17 @@ def web(tmp_path, monkeypatch):
 
 
 def _page(web, **qs):
+    """The builder's page as the person sees it: drawn at once, the builder asked by its
+    starting slot once it has drawn (C3166, tests/starting_slot.py)."""
+    from tests import starting_slot
     qs.setdefault("list", "Lab")
     r = web.get("/v2/history/query/ask/metrics", query_string=qs)
     assert r.status_code == 200, r.status_code
-    return unescape(r.get_data(as_text=True))
+    html = r.get_data(as_text=True)
+    asked = web.get(starting_slot.url(html, "lq"), headers={"HX-Request": "true",
+                                                            "HX-Trigger": "lq"})
+    assert asked.status_code == 200, asked.status_code
+    return unescape(starting_slot.swap(html, asked.get_data(as_text=True), "lq"))
 
 
 def _ranges(web):
@@ -799,11 +806,29 @@ class TestThePage:
         from modules import csp
         r = web.get("/v2/history/query/ask/metrics?list=Lab")
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
-        html = r.get_data(as_text=True)
+        html = _page(web)                   # the builder, asked by the page's starting slot
         assert 'data-manual="history#ask-metrics"' in html and "<script>" not in html
         # The UX fork's step 10b (board monitoring-explore): the builder is drawn under
         # Monitoring's tabs, Explore current, at the same address.
         assert 'aria-current="page">Explore</a>' in html
+
+    def test_the_page_asks_prometheus_nothing_and_its_slot_asks_the_builder(self, web):
+        """C3166: the page draws Explore's heading and the builder's starting slot, asking
+        Prometheus nothing; the slot asks the region with the page's own address once the
+        page has drawn, and its answer replaces the address, never pushes a second one."""
+        from tests import starting_slot
+        r = web.get("/v2/history/query/ask/metrics", query_string=dict(BOARD, list="Lab"))
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and web.asked == [], web.asked
+        assert "Reading Lab's metrics from Prometheus…" in html
+        url = starting_slot.url(html, "lq")
+        assert url.startswith("/v2/history/query/ask/metrics/region?") and "m=" in url
+        asked = web.get(url, headers={"HX-Request": "true", "HX-Trigger": "lq"})
+        assert asked.status_code == 200 and web.asked, "the slot reads the builder"
+        assert "HX-Push-Url" not in asked.headers
+        assert asked.headers["HX-Replace-Url"].startswith(
+            "/v2/history/query/ask/metrics?list=Lab&m=")
+        assert asked.get_data(as_text=True).lstrip().startswith('<div id="lq"')
 
     def test_the_region_pushes_the_page_s_own_address(self, web):
         r = web.get("/v2/history/query/ask/metrics/region",

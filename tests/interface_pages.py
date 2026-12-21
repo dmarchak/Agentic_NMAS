@@ -94,8 +94,30 @@ def _walk(client) -> dict:
             assert url not in START, f"{url} did not render ({r.status_code})"
             continue
         pages[url] = body
-        todo += [k for k in map(_page_key, _LINK.findall(body)) if k not in seen]
+        todo += [k for k in map(_page_key, _LINK.findall(body) + _slot_links(client, body))
+                 if k not in seen]
     return pages
+
+
+#: A starting slot (C3166): a region a page draws busy, asked once the page has drawn.
+_SLOT = re.compile(r'<section\b[^>]*\baria-busy="true"[^>]*>')
+_SLOT_GET = re.compile(r'\bhx-get="(/v2/[^"#]*)"')
+
+
+def _slot_links(client, body: str) -> list:
+    """The page links in what *body*'s starting slots answer: the page as the person sees it
+    once it has drawn (C3166: Monitoring › Explore's metrics builder, whose saved queries and
+    questions link pages no other page does, is drawn into its slot)."""
+    out = []
+    for tag in _SLOT.findall(body):
+        got = _SLOT_GET.search(tag)
+        if 'hx-trigger="load"' not in tag or not got:
+            continue
+        r = client.get(unescape(got.group(1)), headers={"HX-Request": "true",
+                                                        "Accept": "text/html"})
+        if r.status_code == 200 and r.mimetype == "text/html":
+            out += _LINK.findall(r.get_data(as_text=True))
+    return out
 
 
 def _todays(app_module, monkeypatch, client) -> dict:

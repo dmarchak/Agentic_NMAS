@@ -24,7 +24,7 @@ import pytest
 from modules.nsot import console_ztp as Z
 from modules.nsot import oob_onboard as O
 from tests.test_console_ztp import LIST
-from tests.test_oob_onboard import FAST, FIELDS, OobWorld, answers
+from tests.test_oob_onboard import FAST, FIELDS, OobWorld, _held, answers
 
 PERSON = "operator@example.invalid"
 QUICK = O.Timings(settle_s=0.05, quiet_s=0.3, step_timeout_s=3.0, poll_s=0.02, bound_s=60.0,
@@ -88,6 +88,7 @@ ADD = dict(FIELDS, address_source="ztp_console", mgmt_ip="", mgmt_mask="", mgmt_
 
 # ── Add device's option (board A) ─────────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures("reader_stores_in_tmp")
 class TestTheOption:
     def test_the_form_draws_four_sources_the_fourth_waiting_for_a_name(self, client):
         from modules import csp
@@ -103,16 +104,20 @@ class TestTheOption:
         assert html.count('<option value="ztp_console"') == 1
 
     def test_an_eligible_device_enables_it(self, world, client):
+        _held()
         html = _text(client.get(f"/v2/onboard/oob/source?list_name={LIST}&hostname=edge1"
                                 "&address_source=ztp_console"))
         assert '<option value="ztp_console" selected>' in html
         assert "Out-of-band (console) is available: NetBox shows edge1's console path" in html
         assert '<span class="set-origin ob-oob-why" id="ob-oob-why" hx-swap-oob="true"' in html
+        assert re.search(r"data-oob-state=\"ok\" title=\"As NetBox's Planned devices were "
+                         r"read, \d{4}-", html), "when it was read, on hover (C3166)"
         assert "<select" not in html, "the options alone: the select keeps its own attributes"
 
     def test_a_port_with_no_record_is_disabled_with_its_reason_and_fix(self, world, client):
         from modules.nsot import console_servers
         console_servers.remove_port(world.sport["id"], actor=PERSON)
+        _held()
         html = _text(client.get(f"/v2/onboard/oob/source?list_name={LIST}&hostname=edge1"))
         assert '<option value="ztp_console" disabled>' in html
         assert "has no record in Mercury, so Mercury does not know how to reach it." in html
@@ -121,6 +126,7 @@ class TestTheOption:
     def test_no_console_path_links_the_device_s_netbox_page(self, world, client):
         world.fake.store["dcim/cables"] = [c for c in world.fake.store["dcim/cables"]
                                            if c["id"] != world.cable["id"]]
+        _held()
         html = _text(client.get(f"/v2/onboard/oob/source?list_name={LIST}&hostname=edge1"))
         assert "No console path in NetBox for edge1" in html
         assert (f'<a href="http://nb.invalid/dcim/devices/{world.dev["id"]}/" target="_blank" '

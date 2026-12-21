@@ -1575,20 +1575,37 @@ def _ask_metrics_ctx(q: dict = None) -> dict:
 @bp.route("/history/query/ask/metrics", methods=["GET"])
 def history_ask_metrics():
     """History › Query › Ask your own, metrics (board E3): the builder, the PromQL as the
-    choices form it, and the answer once asked. A read."""
-    return _page("v2/history_ask_metrics.html", active_nav="history", **_ask_metrics_ctx())
+    choices form it, and the answer once asked. A read.
+
+    The page never waits on Prometheus (C3166): it draws Explore's heading and the builder's
+    starting slot, which asks the region with the page's own address once the page has drawn
+    (the network's metrics for the range, the chosen metric's labels and, with ask=1, the
+    answer, each read live as a person's choice is)."""
+    from urllib.parse import urlencode
+
+    from flask import url_for
+
+    from modules.nsot import listref
+    from routes.list_param import named_list
+
+    args = list(request.args.items(multi=True))
+    starting = url_for("v2.history_ask_metrics_region") + ("?" + urlencode(args) if args else "")
+    return _page("v2/history_ask_metrics.html", active_nav="history", starting=starting,
+                 q={"list": named_list(request) or listref.active().name})
 
 
 @bp.route("/history/query/ask/metrics/region", methods=["GET"])
 def history_ask_metrics_region():
-    """The metrics builder and its answer alone, redrawn as a choice is made or Ask is
-    pressed; the page's own address for the choices is pushed, so what is drawn is a link.
-    A read."""
+    """The metrics builder and its answer alone, drawn into its page's starting slot once the
+    page has drawn, and redrawn as a choice is made or Ask is pressed; the page's own address
+    for the choices is pushed, so what is drawn is a link (replaced, not pushed, for the
+    starting slot: the page's address already is it, and Back leaves the page). A read."""
     from flask import url_for
 
     ctx = _ask_metrics_ctx()
     resp = _strict(render_template("v2/_history_ask_metrics.html", **ctx))
-    resp.headers["HX-Push-Url"] = url_for("v2.history_ask_metrics") + ctx["q"]["qs"]()
+    header = "HX-Replace-Url" if request.headers.get("HX-Trigger") == "lq" else "HX-Push-Url"
+    resp.headers[header] = url_for("v2.history_ask_metrics") + ctx["q"]["qs"]()
     return resp
 
 

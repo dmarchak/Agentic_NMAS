@@ -143,7 +143,7 @@ def test_the_card_s_save_turns_one_off_and_its_page_says_so(networks, monkeypatc
     from tests.test_installation_settings import _card_save, _get
 
     monkeypatch.setattr(controls, "_hosted", lambda: {"allowed": True})
-    page = "/v2/history/query/ask/metrics"
+    page = "/v2/history/query/ask/metrics/region"     # the region its page's slot asks (C3166)
     every = {k: "on" for k, _w in pressed.SWITCH_OF.values()}
     r, html = _card_save(networks, "pressed", {k: v for k, v in every.items()
                                                if k != "ai_press_ask_in_words"})

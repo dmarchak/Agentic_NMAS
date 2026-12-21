@@ -247,35 +247,64 @@ def _sent_lines(world, index=0):
 
 # ── eligibility ───────────────────────────────────────────────────────────────────────────
 
+def _held():
+    """The Planned devices' reader run once against the test's NetBox, as it runs on its
+    interval: eligibility is read from what it holds (C3166)."""
+    from modules import reader_job
+    from modules.readers import netbox_planned
+    return reader_job.run_once(netbox_planned.READER, announce=None)
+
+
+@pytest.mark.usefixtures("reader_stores_in_tmp")
 class TestEligibility:
-    def nb(self, w):
-        return {"session": w.fake, "base": "http://nb.invalid"}
+    @pytest.fixture
+    def world(self, world, monkeypatch):
+        """The world's NetBox as the integration's, so the Planned devices' reader reads it."""
+        monkeypatch.setattr("modules.netbox_client._nb_ready",
+                            lambda: (True, "", world.fake, "http://nb.invalid"))
+        return world
 
     def test_a_console_path_and_a_port_record_make_it_available(self, world):
-        got = O.eligibility(LIST, "edge1", **self.nb(world))
-        assert got["state"] == "ok" and got["netbox_id"] == world.dev["id"]
-        assert got["port_id"] == world.sport["id"]
+        assert _held()["last_attempt"]["ok"]
+        got = O.eligibility(LIST, "edge1")
+        assert got["state"] == "ok" and got["netbox_id"] == world.dev["id"], got
+        assert got["port_id"] == world.sport["id"] and got["as_of"]
+
+    def test_it_asks_netbox_nothing_as_it_draws(self, world, monkeypatch):
+        _held()
+        asked = []
+        monkeypatch.setattr("modules.nsot.console_path.read_console_path",
+                            lambda *a, **k: asked.append(a) or {})
+        monkeypatch.setattr("modules.netbox_client._nb_get",
+                            lambda *a, **k: asked.append(a) or [])
+        assert O.eligibility(LIST, "edge1")["state"] == "ok" and asked == []
 
     def test_no_name_asks_for_one_and_reads_nothing(self):
-        got = O.eligibility(LIST, "", session=object(), base="x")
+        got = O.eligibility(LIST, "")
         assert got["state"] == "no_name" and "give the device's name first" in got["why"]
 
     def test_no_planned_record_says_so_and_links_netbox(self, world):
-        got = O.eligibility(LIST, "nosuch", **self.nb(world))
+        _held()
+        got = O.eligibility(LIST, "nosuch")
         assert got["state"] == "no_record"
-        assert got["why"].startswith("NetBox holds no device named nosuch")
+        assert got["why"].startswith("NetBox's Planned devices, as last read, include none "
+                                     "named nosuch")
         assert got["fix"] == {"href": "", "words": "Plan nosuch in NetBox",
                               "where": "plan_device"}
 
-    def test_another_status_is_refused_naming_it(self, world):
+    def test_another_status_is_not_among_the_planned_devices(self, world):
         world.dev["status"] = "active"
-        got = O.eligibility(LIST, "edge1", **self.nb(world))
-        assert got["state"] == "no_record" and "with status active, not Planned" in got["why"]
+        world.fake.store["dcim/devices"] = [d for d in world.fake.store["dcim/devices"]
+                                            if d["id"] != world.dev["id"]]
+        _held()
+        got = O.eligibility(LIST, "edge1")
+        assert got["state"] == "no_record" and "include none named edge1" in got["why"]
 
     def test_no_console_path_names_the_device_and_links_its_netbox_page(self, world):
         world.fake.store["dcim/cables"] = [c for c in world.fake.store["dcim/cables"]
                                            if c["id"] != world.cable["id"]]
-        got = O.eligibility(LIST, "edge1", **self.nb(world))
+        _held()
+        got = O.eligibility(LIST, "edge1")
         assert got["state"] == "no_path"
         assert got["why"].startswith("No console path in NetBox for edge1")
         assert got["fix"]["href"] == f"http://nb.invalid/dcim/devices/{world.dev['id']}/"
@@ -284,16 +313,23 @@ class TestEligibility:
     def test_no_port_record_names_the_port_and_points_at_console_servers(self, world):
         from modules.nsot import console_servers
         console_servers.remove_port(world.sport["id"], actor=ACTOR)
-        got = O.eligibility(LIST, "edge1", **self.nb(world))
+        _held()
+        got = O.eligibility(LIST, "edge1")
         assert got["state"] == "no_port" and got["fix"]["where"] == "console_servers"
         assert got["why"] == (f"cons-1's port port 5 (NetBox {world.sport['id']}) has no record "
                               "in Mercury, so Mercury does not know how to reach it")
 
+    def test_a_list_never_read_is_unreadable_never_unavailable(self, world):
+        got = O.eligibility(LIST, "edge1")
+        assert got["state"] == "unreadable"
+        assert got["why"] == "NetBox's Planned devices have not been read yet"
+
     def test_an_unreachable_netbox_is_unreadable_never_unavailable(self, monkeypatch):
         monkeypatch.setattr("modules.netbox_client._nb_ready",
                             lambda: (False, "no token", None, ""))
+        _held()
         got = O.eligibility(LIST, "edge1")
-        assert got["state"] == "unreadable" and "NetBox is not reachable" in got["why"]
+        assert got["state"] == "unreadable" and "not configured" in got["why"]
 
 
 # ── derive ────────────────────────────────────────────────────────────────────────────────
@@ -316,6 +352,13 @@ class TestDerive:
         assert d["from"]["gateway"] == ("committed intent: relay1 GigabitEthernet3's own "
                                         "address on 192.0.2.12/30")
         assert d["netbox_id"] == world.dev["id"]
+
+    def test_a_record_with_another_status_is_refused_naming_it(self, world):
+        """The review reads NetBox live: a record no longer Planned is refused by its status,
+        whatever Address from's held list last said (C3166)."""
+        world.dev["status"] = "active"
+        d = self.derive(world)
+        assert "with status active, not Planned" in d["refused_by"]["device"]
 
     def test_the_vlan_is_the_interface_the_address_is_on(self, world):
         world.vlan1["name"] = "Vlan10"

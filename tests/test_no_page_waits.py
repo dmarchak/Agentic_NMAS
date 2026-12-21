@@ -5,8 +5,9 @@ background already holds").
 Every GET page route the interface reaches is requested through the real app: the pages a
 person navigates to (followed by their links from Needs attention and the device pages, on
 tests/test_device_v2.py's lab with tests/interface_pages.py's seed), and every GET those pages
-ask for (each `hx-get` and `href` they carry, with its query). Grafana, Loki, Prometheus,
-NetBox and Kea are configured (each integration's address set, `IntegrationClient.url`,
+ask for (each `hx-get` and `href` they carry, with its query, and each chart's
+`data-panel-src`, which its panel island fetches once the page has drawn). Grafana, Loki,
+Prometheus, NetBox and Kea are configured (each integration's address set, `IntegrationClient.url`,
 `netbox_client.get_netbox_config`), and every HTTP request this process makes is a COUNTER
 (`requests.Session.request`, which every integration client, NetBox's included, sends
 through), as is the SSH opener (modules/connection.py's `open_ssh`, `read_host_key`,
@@ -45,17 +46,11 @@ NOT_YET_CONVERTED = {
     # piece), and the page opened at a tab that reads outside draws that tab's slot; the
     # tabs' own routes below still wait until each is converted.
     "device_v2.monitoring": "Grafana (variables, folds): slice 3, in grafana-dashboards' value",
-    "device_v2.panel": "Grafana (a panel's data): slice 3, a per-panel value while on screen",
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.monitoring_panel": "Grafana (a panel's data): slice 3, a per-panel value",
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline_more": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.history_query_metric_data": "Grafana; Loki for a logql: slice 3, browser-driven data",
-    "v2.history_ask_metrics": "Prometheus and Loki's limits: slice 3, a catalogue reader",
-    "v2.history_ask_metrics_region": "Prometheus and Loki's limits: slice 3, a reader",
-    "oob_onboard_v2.source_view": "NetBox (the planned device): slice 3, a cache or a lazy part",
 }
 
 #: `NOT_YET_CONVERTED` as slice 1 left it: the list may lose a route, never gain one (the
@@ -118,6 +113,14 @@ PRESSES = {
     "v2.history_ask_logs_region": ("Ask's answer (ask=1), the person's question to Loki, "
                                    "asked live in place while Ask is busy; its page waits on "
                                    "nothing (C3204)"),
+    # C3166: the metrics builder's page asks Prometheus nothing; it draws the builder's
+    # starting slot, which asks this region with the page's address once the page has drawn.
+    "v2.history_ask_metrics_region": ("the metrics builder, each choice and Ask a person's "
+                                      "press: Prometheus's metrics for the range, the chosen "
+                                      "metric's labels and the answer, read live in place "
+                                      "while the control is busy, and asked by its page's "
+                                      "starting slot once the page has drawn; its page waits "
+                                      "on nothing"),
 }
 
 #: Needs attention's three routes, converted by slice 1: they read the background store. The
@@ -144,7 +147,11 @@ UNLINKED = ("/v2/device/r3/drift", "/v2/history/query/syslog?d=r3", "/v2/logs/vi
             "/v2/device/r3/diagnose/unreachable?list=Lab",
             # Heartbeat windows (C3166): the heartbeat check's Needs attention row links it;
             # this walk raises no such row.
-            "/v2/monitoring/heartbeat")
+            "/v2/monitoring/heartbeat",
+            # A Monitoring overview panel's series (C3166, a part its panel island fetches):
+            # this walk's network sets no fleet dashboard, so no page draws one; the overview
+            # dashboard the lab's Grafana holds, its "Devices online" panel.
+            "/v2/monitoring/panel/rcn-lab-overview/3?list=Lab&range=1h")
 #: A part a page asks for once it has drawn (``hx-trigger="load"``), whose question goes to a
 #: source on purpose while the page itself waits on nothing: the design's "Loading older lines"
 #: (C3166). Like `PRESSES`, a kind of route by design, each with its why; never a route still
@@ -164,6 +171,19 @@ LATER_PARTS = {
     "v2.history_query_metric_logql": ("Ask your own's LogQL answer, the person's query from "
                                       "the address: one bounded Loki query_range, asked once "
                                       "the page has drawn"),
+    # C3166: the three routes a chart's panel island fetches once its page or tab has drawn
+    # (`data-panel-src`, static/js/nmas_panels.js), each chart drawn when its answer arrives.
+    "v2.history_query_metric_data": ("a metrics question's chart: its series, asked by the "
+                                     "chart's panel island once the page has drawn (one "
+                                     "Grafana query_range, Loki's for a LogQL), the chart "
+                                     "drawn when it answers"),
+    "device_v2.panel": ("a device's Performance panel: its series for the range chosen, asked "
+                        "by the panel island once the tab has drawn (the dashboard's own "
+                        "query through Grafana), the chart drawn when it answers"),
+    "v2.monitoring_panel": ("a Monitoring overview panel: its series for the range chosen, "
+                            "asked by the panel island once the page has drawn (the "
+                            "dashboard's own query through Grafana), the chart drawn when it "
+                            "answers"),
 }
 #: Slice 3's first piece (C3166): the header's Drained badge and Devices draw the drained
 #: reader's value, the Neighbours tab the adjacencies reader's (tests/test_held_readers.py).
@@ -206,7 +226,7 @@ HELD_CONVERTED = ("device_v2.drained", "v2.devices", "v2.devices_table", "device
 
 #: The integrations are configured at their own names under `.invalid` (RFC 6761: nothing
 #: resolves it), so a counted call names its service: grafana, loki, prometheus, netbox, kea.
-_LINK = re.compile(r'\b(?:href|hx-get)="(/v2/[^"#]*)"')
+_LINK = re.compile(r'\b(?:href|hx-get|data-panel-src)="(/v2/[^"#]*)"')
 #: A bound on the requests, about 2.5x the 204 distinct ones measured on 2026-11-12.
 MAX_REQUESTS = 510
 
