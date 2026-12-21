@@ -17,8 +17,9 @@ what the screens draw, not who may read the record.
 **One place hides them** (`hide`, run on every v2 response by `install`'s after-request hook):
 every amount a screen draws goes through `modules.money.usd`, whose shape is fixed ("$" and
 digits, thousands grouped, a point and two or four places; the AI card's Test draws five), so
-a response is matched on that shape, whether a template's `usd` filter wrote it or Python built the words. A "$" not in that
-shape (a configuration's "$9$" hash form, a command's "$interface") is no amount and is left.
+a response is matched on that shape, whether a template's `usd` filter wrote it or Python
+built the words. A "$" not in that shape (a configuration's "$9$" hash form, a command's
+"$interface") is no amount and is left.
 """
 
 import logging

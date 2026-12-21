@@ -49,7 +49,6 @@ NOT_YET_CONVERTED = {
     "device_v2.panel": "Grafana (a panel's data): slice 3, a per-panel value while on screen",
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
     "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
-    "device_v2.rekey": "the device over SSH (its host key): slice 3, a job",
     "v2.monitoring_panel": "Grafana (a panel's data): slice 3, a per-panel value",
     "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
     "v2.history_timeline": "git log and about 50 stores: slice 3, a timeline index",
@@ -92,11 +91,17 @@ PRESSES = {
     "dhcp_v2.subnet_preview": "Add subnet…'s preview: Kea read live, its hash bound",
     "dhcp_v2.exclusion_preview": "Exclude a range…'s preview: Kea read live, its hash bound",
     "dhcp_v2.lease_preview": "Release a lease…'s preview: Kea read live, its hash bound",
-    "device_v2.retire": "Retire…'s preview: NetBox and Kea read live, its hash bound",
+    "device_v2.retire": ("Retire…'s preview: NetBox and Kea read live, its hash bound; asked "
+                         "by the Actions menu, the reason typed, and the device page's "
+                         "starting slot once the page has drawn (C3166), never by the page"),
     "device_v2.prerequisite_offer": ("Configure it…'s plan (C4470): `show file systems` read "
                                      "live for the archive's value, its hash bound"),
     "v2.monitoring_recommended": ("Add to the N missing it…'s plan (C4471): `show file "
                                   "systems` read live on each device, its hash bound"),
+    "device_v2.rekey": ("Re-key's preview (C906): the key the device answers with read live, "
+                        "the confirm bound to both keys; asked by the Actions menu, Preview it "
+                        "again, and the device page's starting slot once the page has drawn "
+                        "(C3166), never by the page"),
     # C3204: the logs builder's page asks Loki nothing (slice 2 moved its bounds and labels to
     # the loki-labels reader; an address carrying ask=1 draws a slot that asks this region);
     # the region asks Loki only for Ask's answer, a person's question: Ask, Older, Ask again,

@@ -103,8 +103,8 @@ def chosen(network: str) -> str:
 
 def view(network: str = "", now=None) -> dict:
     """``{"network", "slug", "networks", "hosted_allowed", "day_cap", "spend_state", "spend_error",
-    "features", "elsewhere", "amounts"}`` for Settings › AI's background section on *network* (its name;
-    empty or unknown: the active network)."""
+    "features", "elsewhere", "amounts"}`` for Settings › AI's background section on *network*
+    (its name; empty or unknown: the active network)."""
     from modules.ai import background, calls, gateway, spend
     from modules.nsot import listref
 

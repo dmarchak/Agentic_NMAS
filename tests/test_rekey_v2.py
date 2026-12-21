@@ -90,9 +90,18 @@ class TestARefusedKeySurfaces:
         assert _fp(world, 1) in row["cause"] and _fp(world, 0) in row["cause"]
         assert row["action"]["href"] == "/v2/device/r2?op=rekey&list=Lab"
         assert row["clears"]["ways"] == ["resolves"] and "re-key" in row["clears"]["when"]
+        # The row's link opens the page at once (C3166): the page reads no key; its slot asks
+        # the card once drawn, and the card's own request reads the key and binds the confirm.
+        before = len(world["reads"])
         page = world["client"].get("/v2/device/r2?op=rekey").get_data(as_text=True)
         body = page[page.index('id="tab-body"'):]
-        assert 'id="device-op"' in body and "Accept r2's new host key" in body and "op-confirm" in body
+        assert len(world["reads"]) == before, world["reads"][before:]
+        slot = re.search(r'<section class="op-card" id="device-op"[^>]*>', body).group(0)
+        assert 'hx-trigger="load"' in slot and "Accept r2's new host key" in body, slot
+        card = _card(world, back=re.search(r'hx-get="/v2/device/r2/rekey\?back=([a-z_]+)',
+                                           slot).group(1))
+        assert len(world["reads"]) == before + 1
+        assert "Accept r2's new host key" in card and "op-confirm" in card
 
     def test_an_unreadable_record_is_the_source_s_own_row(self, world, lab):  # noqa: F811
         import os

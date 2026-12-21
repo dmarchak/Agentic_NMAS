@@ -758,7 +758,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_reapply_v2.py::test_each_device_falls_in_one_state_the_counts_first",
     "tests/test_reapply_v2.py::test_the_confirm_carries_only_the_devices_that_can_go",
     "tests/test_reapply_v2.py::test_what_is_drawn_is_masked",
-    "tests/test_rekey_v2.py::TestARefusedKeySurfaces::test_needs_attention_names_both_keys_and_opens_the_card",
     "tests/test_rekey_v2.py::TestTheConfirm::test_a_viewer_who_may_not_confirm_gets_no_confirm",
     "tests/test_rekey_v2.py::TestThePreview::test_a_held_device_fails_its_check_by_name",
     "tests/test_rekey_v2.py::TestThePreview::test_no_key_held_has_nothing_to_replace",

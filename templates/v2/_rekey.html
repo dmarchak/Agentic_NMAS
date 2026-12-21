@@ -3,12 +3,20 @@
     `rekey_preview` and `rekey_result`, in persist's card pattern. The preview reads the key the
     device presents now with no credential; the two keys lead, since they are the decision. The
     confirm keeps the new key, busy on itself, and the result replaces the card. Opened from
-    the Needs attention row a refused key raises (`?op=rekey`). -#}
+    the Needs attention row a refused key raises (`?op=rekey`): that page draws the card's
+    starting slot, which asks the card once the page has drawn, so the page itself waits on no
+    device (C3166). -#}
 {%- set back_url = url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) -%}
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- if c.state == 'preview' %}
+{%- if c.state == 'starting' %}
+<section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
+         hx-get="{{ url_for('device_v2.rekey', name=c.host, back=c.back) }}" hx-trigger="load" hx-swap="outerHTML">
+  <div class="op-hd"><h2 id="op-title">Accept {{ c.host }}'s new host key</h2></div>
+  <div class="op-part"><h3>What</h3><div><p class="op-wait">Reading the key {{ c.host }} answers with now…</p></div></div>
+</section>
+{%- elif c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='rekey', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML"{% endif %}>
   <div class="op-hd"><h2 id="op-title">Accept {{ c.host }}'s new host key</h2>

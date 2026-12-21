@@ -13,7 +13,9 @@ and NetBox's record of the device.
 
 ## How you start it {#start}
 
-On the device page, under Actions, **Retire…**: its card opens in place of the tab. The row
+On the device page, under Actions, **Retire…**: its card opens in place of the tab (opened
+with `?op=retire` on the device's page, the page draws at once and the card plans once it has
+drawn: "Planning the retire: reading NetBox and DHCP for <device>…"). The row
 says on hover what it does, and it is offered on an observe-only device and on a host as well,
 because it sends nothing to the device: the menu's note says so there. The card opens with
 **What Retire does**, before the reason: nothing is sent to the device; what changes in

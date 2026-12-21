@@ -5,12 +5,20 @@
     modules/device_actions.py over THE retire plan (`retire.plan`); the reason typed plans
     again; the confirm retires in the list the card carries. What is GENERATED is dropped at its
     next regeneration, said with when; what SURVIVES is named with how it is removed. Nothing is
-    sent to the device. Cancel and Close put back the tab it replaced. -#}
+    sent to the device. Cancel and Close put back the tab it replaced. The device page opened
+    with `?op=retire` draws the starting slot, which asks the card once the page has drawn, so
+    the page itself waits on no NetBox, Kea or Prometheus read (C3166). -#}
 {%- set back_url = url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) -%}
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- if c.state == 'preview' %}
+{%- if c.state == 'starting' %}
+<section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
+         hx-get="{{ url_for('device_v2.retire', name=c.host, back=c.back, reason=c.reason or None) }}" hx-trigger="load" hx-swap="outerHTML">
+  <div class="op-hd"><h2 id="op-title">Retire {{ c.host }} from management</h2></div>
+  <div class="op-part"><h3>What Retire does</h3><div><p class="op-wait">Planning the retire: reading NetBox and DHCP for {{ c.host }}…</p></div></div>
+</section>
+{%- elif c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='retire', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML" hx-include="find .op-form"{% endif %}>
   <div class="op-hd"><h2 id="op-title">Retire {{ c.host }} from management</h2>

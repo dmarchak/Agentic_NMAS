@@ -495,9 +495,16 @@ def device(name):
                       _revert_card(ref, dev, tab, request.args) if op == "revert" else
                       _retry_card(ref, dev, tab, request.args) if op == "retry" else
                       _seed_card(ref, dev, tab) if op == "seed" else
-                      _retire_card(ref, dev, tab, request.args) if op == "retire" else
+                      # C3166: Retire's plan asks NetBox, Kea and Prometheus, so the card's
+                      # own request plans it once the page has drawn (`retire`), never the page.
+                      {"state": "starting", "op": "retire", "host": dev.get("hostname", ""),
+                       "list": ref.name, "back": tab,
+                       "reason": request.args.get("reason", "")} if op == "retire" else
                       _privileged_card(ref, dev, tab, request.args) if op == "privileged" else
-                      _rekey_card(ref, dev, tab) if op == "rekey" else
+                      # C3166: the key is read by the card's own request once the page has
+                      # drawn (`rekey`), never by the page.
+                      {"state": "starting", "op": "rekey", "host": dev.get("hostname", ""),
+                       "list": ref.name, "back": tab} if op == "rekey" else
                       {"state": "starting", "op": "reload", "host": dev.get("hostname", ""),
                        "list": ref.name, "back": tab} if op == "reload" else
                       _reload_verify_card(ref, dev, tab) if op == "reload_verify" else

@@ -97,6 +97,32 @@ class TestTheMenu:
         _r, body = _get(page, "/v2/device/r5?op=retire")
         assert "Retire r5 from management" in body[body.index('id="tab-body"'):]
 
+    def test_the_page_opened_to_retire_plans_once_it_has_drawn(self, page, monkeypatch):
+        """C3166: Retire's plan asks NetBox, Kea and Prometheus, so the device page opened with
+        `?op=retire` plans nothing: it draws the card's starting slot, whose own request (once
+        the page has drawn) plans once and draws the plan with the reason the address carried."""
+        from modules.nsot import retire
+
+        plans = []
+        real = retire.plan
+
+        def counted(*a, **k):
+            plans.append(a)
+            return real(*a, **k)
+        monkeypatch.setattr(retire, "plan", counted)
+        _r, body = _get(page, "/v2/device/r5?op=retire&reason=decommissioned")
+        assert plans == []
+        slot = body[body.index('id="device-op"') - 60:]
+        slot = slot[:slot.index("</section>")]
+        assert 'hx-trigger="load"' in slot and 'aria-busy="true"' in slot
+        url = html_mod.unescape(re.search(r'hx-get="([^"]+)"', slot).group(1))
+        assert url.startswith("/v2/device/r5/retire?") and "list=Lab" in url, url
+        assert "reason=decommissioned" in url, url
+        _r, card = _get(page, url)
+        assert len(plans) == 1 and plans[0][1:] == ("r5", "decommissioned"), plans
+        assert "What Retire does" in card and "Nothing is sent to r5" in _words(card)
+        assert 'value="decommissioned"' in card and 'hx-trigger="load"' not in card
+
 
 def _words(html: str) -> str:
     """*html* as a person reads it: tags dropped, entities read, spaces folded."""
