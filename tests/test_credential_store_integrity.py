@@ -223,3 +223,78 @@ def test_kills_credentials__key_changes_mutmut_44_and_45_a_write_changing_no_key
     with caplog.at_level(logging.INFO, logger="modules.credentials"):
         credentials.delete_profile("absent")
     assert _logged_changes(caplog) == ["no key changed"]
+
+
+# Every store write kept where it lasts (C4602): the log line rotates out of the app's log in
+# about two weeks on the NMAS host, so each write is also one line beside the store.
+
+def _kept(path) -> list:
+    from modules import credentials
+    kept = path.parent / credentials.WRITES
+    return [json.loads(line) for line in kept.read_text(encoding="utf-8").splitlines()]
+
+
+def test_each_write_is_kept_beside_the_store_by_its_writer_and_keys_never_a_value(store):
+    """An override set and then cleared leaves two lines beside the store, each naming its
+    writer and the key it added or removed, both addresses' families; no value is in it, and
+    the file is owner-only."""
+    credentials, path = store
+    credentials.set_device_override("192.0.2.33", "admin", PLANTED, "")
+    credentials.set_device_override("2001:db8::33", "admin", PLANTED_2, "")
+    credentials.clear_device_override("192.0.2.33")
+    got = _kept(path)
+    assert [g["changes"] for g in got] == ["device_overrides: +192.0.2.33",
+                                           "device_overrides: +2001:db8::33",
+                                           "device_overrides: -192.0.2.33"]
+    assert [g["writer"].split(":") for g in got] == [[__name__, "test_each_write_is_kept_beside_"
+                                                     "the_store_by_its_writer_and_keys_never_a_"
+                                                     "value"]] * 3, "the writer is the caller"
+    assert all(g["pid"] == os.getpid() and g["at"].endswith("Z") for g in got)
+    text = (path.parent / credentials.WRITES).read_text(encoding="utf-8")
+    assert PLANTED not in text and PLANTED_2 not in text and "admin" not in text
+    if os.name == "posix":
+        assert stat.S_IMODE((path.parent / credentials.WRITES).stat().st_mode) == 0o600
+
+
+def test_a_write_that_cannot_be_kept_is_still_made_and_said(store, monkeypatch, caplog):
+    """The store is written before the line is kept: a line that cannot be appended leaves the
+    write made and says so, naming the writer and the file, never raising."""
+    from modules import config
+    credentials, path = store
+
+    def refuse(p, mode="w", **kw):
+        if p.endswith(credentials.WRITES):
+            raise PermissionError("refused")
+        return open(p, mode, **kw)
+    monkeypatch.setattr(config, "open_secure", refuse)
+    with caplog.at_level(logging.WARNING, logger="modules.credentials"):
+        credentials.set_device_override("192.0.2.34", "admin", PLANTED, "")
+    assert "192.0.2.34" in json.loads(path.read_text())["device_overrides"]
+    assert any(f"was not kept in {credentials.WRITES} (PermissionError)" in r.getMessage()
+               for r in caplog.records)
+    assert not (path.parent / credentials.WRITES).exists()
+
+
+def test_a_refused_write_keeps_no_line(store, monkeypatch):
+    """A write the store refuses (made while the AI acts) is not kept: only a write made is."""
+    from modules import identity
+    credentials, path = store
+    monkeypatch.setattr(identity, "ai_refusal", lambda what: "refused while the AI acts")
+    with pytest.raises(credentials.RefusedForTheAI):
+        credentials.set_device_override("192.0.2.35", "admin", PLANTED, "")
+    assert not (path.parent / credentials.WRITES).exists()
+
+
+def test_a_write_that_fails_keeps_no_line(store, monkeypatch):
+    """A write the disk refuses is not kept: the line follows the store's own write, so the
+    record never names a change the store does not hold."""
+    from modules import filestore
+    credentials, path = store
+
+    def fail(p, text, **kw):
+        raise OSError("disk full")
+    monkeypatch.setattr(filestore, "write_atomic", fail)
+    with pytest.raises(OSError):
+        credentials.set_device_override("192.0.2.36", "admin", PLANTED, "")
+    assert not path.exists()
+    assert not (path.parent / credentials.WRITES).exists()

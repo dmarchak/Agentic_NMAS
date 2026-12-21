@@ -347,21 +347,13 @@ class Wired(deploy_op.Sources):
                 "error": f"the controller connection: {why}"}) for app in apps}
             return {"switches": dict(no), "links": dict(no), "health": health,
                     "connection": name}
-        out = {"health": {}, "connection": name}
+        out = {"connection": name}
         for what in ("switches", "links"):
             try:
                 out[what] = getattr(drv, what)()
             except Exception as exc:                  # noqa: BLE001 (a read's failure, said)
                 out[what] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
-        # One controller, its few apps, each answered in its own process: read in turn, each
-        # bounded per request (`base.app_health_bound`); a fan-out is across devices.
-        for app, prefix in sorted(apps.items()):
-            try:
-                got = drv.app_health(prefix)
-            except Exception as exc:                  # noqa: BLE001 (a read's failure, said)
-                got = {"state": post_check.UNREADABLE,
-                       "error": f"{app}'s /health read failed: {type(exc).__name__}"}
-            out["health"][app] = post_check.health_entry(got)
+        out["health"] = post_check.read_health(drv, apps)
         return out
 
     def controller_read(self, network, controller):
@@ -372,6 +364,7 @@ class Wired(deploy_op.Sources):
         problems = controller.get("problems") or []
         if problems:
             return dict(none, state="unread", error="; ".join(problems))
+        none["health"] = self._stored_health(network, controller)
         host = (controller.get("dev") or {}).get("hostname") or controller["name"]
         cmds = channel.host_commands(controller["unit"])
         try:
@@ -396,6 +389,23 @@ class Wired(deploy_op.Sources):
                            "preview reads it" + (f"; {len(got['unreadable'])} reads record(s) "
                                                  "could not be read" if got["unreadable"]
                                                  else "")))
+
+    def _stored_health(self, network, controller):
+        """Each app's ``/health`` as the SDN reader last read it for *controller* (C2766),
+        ``{app: entry}`` in the post-check's shape with ``at`` (and ``since`` for one not
+        healthy); {} when it holds none (no deploy recorded, the connection not answering, or
+        the store not read yet). The reader's store only, never the controller."""
+        from modules import reader_job
+        from modules.readers import sdn_controllers as R
+        from modules.sdn import connections
+
+        name, why = connections.choose(network, controller.get("connection") or "")
+        if why:
+            return {}
+        got = reader_job.read_cached_for(R.READER_NAME, network)
+        value = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
+        entry = next((c for c in value.get("controllers") or [] if c.get("name") == name), {})
+        return dict((entry.get("apps") or {}).get(controller["name"]) or {})
 
     def _stored_topology(self, network, controller):
         """The SDN reader's stored switches and links for the controller's connection, in the

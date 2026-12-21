@@ -173,7 +173,7 @@
       <td data-l="Running">{% if r.running %}{{ r.running }}{% if r.order %} · {{ r.order }}{{ {1: 'st', 2: 'nd', 3: 'rd'}.get(r.order if r.order < 4 else 0, 'th') }}{% endif %}{% else %}–{% endif %}</td>
       <td data-l="Newest Published">{{ r.newest or '–' }}{% if r.newest_by %}<span class="faint">, reviewed by {{ r.newest_by | people }}</span>{% endif %}{% if r.draft %} <span class="faint">({{ r.draft }} Draft)</span>{% endif %}</td>
       <td data-l="OpenFlow">{{ r.openflow or '–' }}</td>
-      <td data-l="/health">{% if r.health is none %}<span class="faint">not read</span>{% elif r.health.ok %}{{ badge('OK', 'ok') }}{% else %}{{ badge(r.health.status or 'failing', 'danger') }}{% if r.health.error %} "{{ r.health.error }}"{% endif %}{% endif %}</td>
+      <td data-l="/health"{% if r.health and r.health.at %} title="read {{ r.health.at }}{% if r.health.since %}; not OK since {{ r.health.since }}{% endif %}"{% endif %}>{% if r.health is none %}<span class="faint">not read</span>{% elif r.health.ok %}{{ badge('OK', 'ok') }}{% else %}{{ badge(r.health.status or 'failing', 'danger') }}{% if r.health.error %} "{{ r.health.error }}"{% endif %}{% endif %}</td>
     </tr>
     {%- endfor %}
     {%- endfor %}

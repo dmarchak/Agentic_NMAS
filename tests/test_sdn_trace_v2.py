@@ -792,6 +792,35 @@ def test_a_to_that_is_only_an_address_is_followed_to_the_table_miss(web, src, ds
     assert 'badge badge-ok">' not in card
 
 
+@pytest.mark.parametrize("src,dst,hop", [("192.0.2.1", "192.0.2.99", "192.0.2.3"),
+                                         ("2001:db8:8::1", "2001:db8:8::99", "2001:db8:8::3")])
+def test_via_a_next_hop_the_packet_is_sent_to_it_and_the_card_says_so(web, src, dst, hop):
+    """C3031: via names a host Mercury knows that the packet is sent to, as a host sends a
+    packet for an address beyond its gateway: it carries that host's MAC and the walk follows
+    it there; the via choice shows it chosen, and the notice says what was assumed."""
+    html = _map(web, f"&src={src}&dst={dst}&hop={hop}")
+    assert web["asked"] == ["Lab"], "one read of the stored value, nothing else asked"
+    card = _card(html)
+    assert "<strong>Sent to an address through a next hop:</strong>" in card
+    assert "delivered to the next hop through 2 switches" in card
+    assert "eth_dst=00:00:00:00:00:03" in card
+    assert f"to {dst}, an address no controller lists, via the next hop " in card
+    picked = re.search(r'<select id="topo-hop" name="hop"[^>]*>(.*?)</select>', html, re.S)
+    assert picked and re.findall(r'<option value="([^"]*)" selected', picked.group(1)) == [
+        "00:00:00:00:00:03"]
+    web["store"] = fresh(s2=with_flows(S2, 2, _for(
+        "nw_dst" if "." in dst else "ipv6_dst", dst, [])))
+    dropped = _card(_map(web, f"&src={src}&dst={dst}&hop={hop}"))
+    assert "not delivered, dropped by a flow at s2" in dropped, "the drop past s1, shown"
+
+
+def test_via_a_next_hop_for_a_listed_host_is_refused_beside_via(web):
+    html = _map(web, "&src=192.0.2.1&dst=192.0.2.3&hop=192.0.2.2")
+    assert web["asked"] == ["Lab"]
+    assert "a next hop is for an address no controller lists, and 192.0.2.3 is " in \
+        html_mod.unescape(html)
+
+
 @pytest.mark.parametrize("src,dst,field,echo", ONLY)
 def test_a_to_dropped_by_a_priority_100_flow_is_red_and_names_the_flow(web, src, dst, field,
                                                                          echo):

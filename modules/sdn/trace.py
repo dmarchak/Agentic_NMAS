@@ -69,6 +69,12 @@ Nobody knows that address's MAC, and the answer says what was assumed (`ASSUMED`
 packet carries `known.UNKNOWN_MAC`, so a flow that names a destination MAC does not take it.
 A real host would first ask for the address (ARP, or IPv6 neighbour discovery), and where the
 address is beyond a gateway it would send the packet to the gateway's MAC: neither is traced.
+**A next hop** may be given for such a destination (C3031): a host Mercury knows, named as an
+end is, the gateway the packet is sent to. The packet then carries the next hop's MAC as its
+destination MAC, as a host's packet for an address beyond its gateway does, so a fabric that
+forwards by destination MAC takes it, and the walk follows it to the next hop's port: a drop on
+any switch on the way is shown where it happens. The answer says it is delivered to the next
+hop and that the next hop's own routing is not traced (`VIA_ASSUMED`).
 """
 
 import collections
@@ -99,6 +105,13 @@ ASSUMED = ("no controller lists a host with {address}{netbox}, so its MAC is "
            "take. A host would first ask for the address (ARP, or IPv6 neighbour discovery), "
            "and would send a packet for an address beyond its gateway to the gateway's MAC: "
            "neither is traced")
+#: What an address-only destination's answer says when a next hop is given (C3031): the packet
+#: is the one a host sends for an address beyond its gateway, to the gateway's MAC.
+VIA_ASSUMED = ("no controller lists a host with {address}{netbox}, so the packet is traced "
+               "as a host sends one for an address beyond its gateway: to the next hop, "
+               "{hop}, with its MAC {mac} as the destination MAC. Where the next hop sends it "
+               "on (its routing) is not traced, and neither is the ARP request a host would "
+               "send first for the next hop's own address")
 #: The answer's state, leading with what to act on.
 STATES = ("delivered", "not_delivered", "cannot_tell")
 #: The outcomes that leave the trace unable to say where the packet went.
@@ -628,7 +641,7 @@ def _hops_words(hops: list) -> str:
 
 
 def trace(network: str, source: str, destination: str, *, protocol: str = "icmp", port=None,
-          cached=None, now: float = None, netbox: dict = None) -> dict:
+          cached=None, now: float = None, netbox: dict = None, next_hop: str = "") -> dict:
     """Where a packet from *source* to *destination* goes through *network*'s OpenFlow fabric,
     from the stored read. Each end is an IPv4 or IPv6 address or a MAC a controller lists as a
     host, or, with NetBox's view handed in (*netbox*, `known.read`'s), a NetBox name or
@@ -638,14 +651,17 @@ def trace(network: str, source: str, destination: str, *, protocol: str = "icmp"
     "branches", "more", "dpids", "ending", "address_only", "assumed", "notes"}``; *dpids* the
     delivered branch's switches in order; *ending* the leading branch's (`ending`); *assumed*
     what an address-only destination's packet assumes, in words; *notes* how a name or a NetBox
-    address was resolved. A refusal is ``ok`` False with *error* naming why. Read-only: it asks
-    no controller and writes nothing."""
+    address was resolved. *next_hop* (C3031), for an address-only destination alone, is a host
+    Mercury knows (named as an end is) that the packet is sent to, as a host sends a packet for
+    an address beyond its gateway: its MAC is the packet's destination MAC, the walk follows it
+    to that host's port, and the answer's *next_hop* is that end. A refusal is ``ok`` False with
+    *error* naming why. Read-only: it asks no controller and writes nothing."""
     return over(fabric(network, cached=cached, now=now), network, source, destination,
-                protocol=protocol, port=port, netbox=netbox)
+                protocol=protocol, port=port, netbox=netbox, next_hop=next_hop)
 
 
 def over(fab: dict, network: str, source: str, destination: str, *, protocol: str = "icmp",
-         port=None, netbox: dict = None) -> dict:
+         port=None, netbox: dict = None, next_hop: str = "") -> dict:
     """`trace`'s answer over a fabric already in `fabric`'s shape: the stored read's
     (`trace`), or a kept snapshot's (`modules/ai/sdn_analyst_tools.sealed_fabric`, B4's trace
     tool, which never reads anything live). One walk and one answer for both. *netbox* is
@@ -670,6 +686,26 @@ def over(fab: dict, network: str, source: str, destination: str, *, protocol: st
             raise Refused(str(exc), exc.places, "destination") from None
         sc = next(c for c in fab["controllers"] if c["name"] == src["controller"])
         lone = bool(dst.get("address_only"))
+        hop = None
+        if str(next_hop or "").strip():
+            if not lone:
+                raise Refused(f"a next hop is for an address no controller lists, and "
+                              f"{destination} is {known.end_words(dst, names)}: the trace "
+                              "follows it to its own port", (), "next_hop")
+            try:
+                # Resolved as a source is: an address nothing lists is no next hop.
+                hop = known.resolve(fab["controllers"], next_hop, nb, "source")
+            except Refused as exc:
+                raise Refused(f"the next hop: {exc}", exc.places, "next_hop") from None
+            if hop["controller"] != src["controller"]:
+                raise Refused(f"the source is on {src['controller']}'s fabric and the next "
+                              f"hop on {hop['controller']}'s: a trace stays inside one "
+                              "controller's fabric", (), "next_hop")
+            if (hop["mac"], hop["dpid"], hop["port_no"]) == (
+                    src["mac"], src["dpid"], src["port_no"]):
+                raise Refused(f"the next hop is the source itself, "
+                              f"{known.end_words(src, names)}", (), "next_hop")
+            dst = dict(dst, mac=hop["mac"])
         if not lone and src["controller"] != dst["controller"]:
             raise Refused(f"the source is on {src['controller']}'s fabric and the destination "
                           f"on {dst['controller']}'s: a trace stays inside one controller's "
@@ -683,13 +719,17 @@ def over(fab: dict, network: str, source: str, destination: str, *, protocol: st
         return {"ok": False, "error": str(exc), "state": "", "branches": [],
                 "places": [{"mac": p["mac"], "words": p["words"]} for p in exc.places],
                 "end": exc.end}
+    # With a next hop the packet's end is the next hop's port; with none, an address-only
+    # destination has no port of its own, and the walk says how the packet ends.
+    to = hop if hop is not None else (None if lone else dst)
     got = walk(sc, pkt, (int(src["dpid"]), src["port_no"]),
-               None if lone else (int(dst["dpid"]), dst["port_no"]))
+               None if to is None else (int(to["dpid"]), to["port_no"]))
     branches = got["branches"]
     outcomes = [b["outcome"] for b in branches]
     delivered = [b for b in branches if b["outcome"] == "delivered"]
     lead = None
-    if lone:
+    followed = lone and hop is None
+    if followed:
         # No port is the destination's: the answer leads with how the packet ends, the first
         # branch the trace cannot follow before any it can (never a known ending over a doubt).
         unsure = got["more"] or any(o in UNSURE for o in outcomes)
@@ -706,7 +746,9 @@ def over(fab: dict, network: str, source: str, destination: str, *, protocol: st
     elif delivered:
         state = "delivered"
         b = delivered[0]
-        words = f"Delivered: {_hops_words(b['hops'])}"
+        words = (f"Delivered: {_hops_words(b['hops'])}" if hop is None else
+                 f"Delivered to the next hop, {known.end_words(hop, names)}: "
+                 f"{_hops_words(b['hops'])}; where it sends the packet on is not traced")
         others = len(branches) - 1 + got["more"]
         if others:
             words += f"; and {others} other cop{'y' if others == 1 else 'ies'} of it"
@@ -723,20 +765,24 @@ def over(fab: dict, network: str, source: str, destination: str, *, protocol: st
         state = "not_delivered"
         b = branches[0]
         words = f"Not delivered: {b['words']} ({_hops_words(b['hops'])})"
-    if not lone:
+    if not followed:
         lead = b
     current = sc["state"] == "read"
     if not current:
         words += f" (as last read at {sc['read_at'] or 'an unknown time'}: {sc['why']})"
-    assumed = ASSUMED.format(
-        address=dst["address"], mac=dst["mac"],
-        netbox=(" and NetBox records no interface with it"
-                if (nb or {}).get("state") == "read" else "")) if lone else ""
+    nb_words = (" and NetBox records no interface with it"
+                if (nb or {}).get("state") == "read" else "")
+    assumed = "" if not lone else ASSUMED.format(
+        address=dst["address"], mac=dst["mac"], netbox=nb_words) if hop is None else \
+        VIA_ASSUMED.format(address=dst["address"], mac=hop["mac"], netbox=nb_words,
+                           hop=known.end_words(hop, names))
     return {"ok": True, "error": "", "state": state, "words": words, "network": network,
             "controller": sc["name"], "read_at": sc["read_at"], "current": current,
             "read_why": sc["why"], "source": dict(src, words=known.end_words(src, names)),
             "destination": dict(dst, words=known.end_words(dst, names)), "packet": pkt,
             "branches": branches, "more": got["more"],
             "ending": ending(lead) if lead else "unknown", "address_only": lone,
-            "assumed": assumed, "notes": [e["note"] for e in (src, dst) if e.get("note")],
+            "assumed": assumed,
+            "notes": [e["note"] for e in (src, dst, hop) if e and e.get("note")],
+            "next_hop": dict(hop, words=known.end_words(hop, names)) if hop else None,
             "dpids": [h["dpid_hex"] for h in delivered[0]["hops"]] if delivered else []}

@@ -373,6 +373,10 @@ ROW_KINDS = {
                                         "watch a busy source's ports from its High packet rate "
                                         "row, or run an app whose flows name ports, on SDN › "
                                         "Responses and SDN › Apps"),
+    ("sdn_controllers", "app_failing"): ("a controller app Mercury deployed is failing its "
+                                         "/health, so it may not be serving its switches",
+                                         "read what its /health says on SDN › Apps, then roll "
+                                         "its set back or deploy a version that fixes it"),
     ("sdn_controllers", "clock_skew"): ("a controller host's clock and Mercury's differ, so the "
                                         "times its applications write are wrong, and its HTTPS "
                                         "lookups can fail",
@@ -695,6 +699,9 @@ CLEARS = {
     ("sdn_controllers", "scan_blind"): (("resolves",), "the loop stops, by itself or on Stop, "
                                         "or the SDN reader's next read (every 30 s) finds each "
                                         "switch's flows naming a transport port"),
+    ("sdn_controllers", "app_failing"): (("resolves",), "the SDN reader's next read (every "
+                                         "30 s) finds each app's /health OK, or a deploy "
+                                         "leaves the app out of its controller's set"),
     ("sdn_controllers", "clock_skew"): (("resolves",), "the SDN reader's next read (every 30 s) "
                                         "finds the two clocks within 5 s"),
     ("sdn_controllers", "not_answering"): (("resolves",), "the SDN reader's next read (every "
@@ -5742,6 +5749,78 @@ def _scan_blind(network: str, controllers: list, now: float, read_at, *, running
                 "href": "/v2/sdn/responses?" + urlencode({"list": network})})]
 
 
+def _restarting(network: str, controllers: list, planned: list, now: float) -> dict:
+    """``{connection: host}`` for each of *network*'s controller connections one of whose hosts
+    (the reader's ``hosts``) a planned restart window covers at *now* (`restarts.planned_for`):
+    a deploy restarting it, so its silence and its apps' are waited out (C2766)."""
+    from modules import restarts
+
+    out = {}
+    for c in controllers:
+        for host in c.get("hosts") or []:
+            if restarts.planned_for(host, now, planned, network):
+                out[c.get("name")] = host
+                break
+    return out
+
+
+def _apps_failing(network: str, controllers: list, read_at, now: float,
+                  restarting: dict = None) -> list:
+    """The row of a network with a controller app failing its ``/health`` (C2766): one, naming
+    each app, its controller, what its /health said and since when, or none. Failing is an
+    answer whose own ``ok`` is false (the app's problems) or no answer (not loaded, or not
+    answering in its bound), for longer than the post-check's bound (`post_check.bound`, the
+    time a deploy gives an app to come back), so an app a deploy is starting is no row. An
+    unreadable read (a registry that cannot say where its /health is) is not a failing app:
+    SDN › Apps says it. A controller not answering is its own row's: its apps are not read. A
+    connection whose host is inside a planned restart window (*restarting*, `_restarting`) is
+    waited out: a deploy is restarting its apps."""
+    from modules.apps import post_check
+
+    hold = post_check.bound()["seconds"]
+    failing = []
+    for c in controllers:
+        if c.get("state") == "not_answering" or c.get("name") in (restarting or {}):
+            continue
+        for ctl, apps in sorted((c.get("apps") or {}).items()):
+            for app, h in sorted(apps.items()):
+                since = _ts(h.get("since"))
+                if h.get("ok") or h.get("state") not in (post_check.ANSWERED,
+                                                         post_check.NO_ANSWER):
+                    continue
+                if since is None or now - since < hold:
+                    continue
+                failing.append((since, ctl, app, h))
+    if not failing:
+        return []
+    failing.sort(key=lambda f: f[0])
+    each = "; ".join(
+        f"{app} on {ctl}: {'no answer' if h['state'] == post_check.NO_ANSWER else 'not OK'}"
+        f" ({h.get('error') or 'no reason given'}), since {h.get('since')}, read {h.get('at')}"
+        for _s, ctl, app, h in failing)
+    _s, ctl, app, _h = failing[0]
+    names = ", ".join(f"{a} on {c}" for _t, c, a, _x in failing)
+    query = {"list": network, "controller": ctl}
+    if len(failing) == 1:
+        query["app"] = app
+    return [row(
+        source="sdn_controllers", kind="app_failing", key=f"{network}:apps", level="danger",
+        since=failing[0][0], read_at=read_at, devices=sorted({c for _t, c, _a, _x in failing}),
+        what=(f"Controller app {app} on {ctl} ({network}) is failing its /health"
+              if len(failing) == 1 else
+              f"{len(failing)} controller apps on {network} are failing their /health "
+              f"({names})"),
+        cause=(f"As the SDN reader read each app Mercury deployed: {each}. An app failing its "
+               "/health may not be serving its switches: the flows it should install may not "
+               f"be there. Counted after {hold} s, the time a deploy gives an app to come back"),
+        operands={"network": network, "apps": [a for _t, _c, a, _x in failing],
+                  "controllers": [c for _t, c, _a, _x in failing],
+                  "states": [x["state"] for _t, _c, _a, x in failing]},
+        action={"label": (f"Open {ctl} on SDN › Apps: read what the app's /health says, then "
+                          "roll its set back or deploy a version that fixes it"),
+                "href": "/v2/sdn/apps?" + urlencode(query)})]
+
+
 def _clock_skew(network: str, controllers: list, read_at) -> list:
     """The row of a network with a controller whose host's clock is not Mercury's (C2982): one,
     naming each, or none. A controller not answering is its own row's: its clock is old."""
@@ -5770,7 +5849,8 @@ def _clock_skew(network: str, controllers: list, read_at) -> list:
                 "href": "/v2/sdn?" + urlencode({"list": network})})]
 
 
-def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
+def sdn_controllers_source(found=None, now: float = None, running=None,
+                           planned=None) -> dict:
     """Each network whose SDN controller does not answer the SDN reader (C1869's row, carried
     into C1999): one DANGER row per network, naming each controller not answering (its name,
     driver and URL), the failure, since when and how many reads in a row, and the last good
@@ -5790,8 +5870,16 @@ def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
     *found* is ``{network: reader_job.read_cached_for's answer}`` (tests), *running* whether a
     network's loop runs (`loop.status`). A loop running where switches cannot show a port scan
     is a row too (`_scan_blind`, C1995), and so is a controller host whose clock is not
-    Mercury's (`_clock_skew`, C2982)."""
-    from modules import reader_job
+    Mercury's (`_clock_skew`, C2982), and a controller app failing its /health (`_apps_failing`,
+    C2766).
+
+    **A controller not answering inside its host's planned restart window** (a controller app
+    deploy declares one on the host, `deploy_op._declare`) is waiting, never a row: it is named
+    under What was checked, and it is a row again once the window ends with it still not
+    answering, its since kept. The reader names the hosts answering on each connection (``hosts``,
+    for each controller a deploy is recorded for); *planned* is `restarts.planned_rows`'s
+    answer (tests). A record that cannot be read counts nothing as waiting, said."""
+    from modules import reader_job, restarts
     from modules.nsot import listref
     from modules.readers import sdn_controllers as R
     from modules.sdn import loop
@@ -5806,7 +5894,16 @@ def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
         return source_result("sdn_controllers", label, read_at=started, took_ms=0,
                              error=f"the SDN reader's stores could not be read: "
                                    f"{type(exc).__name__}")
+    planned_error = ""
+    if planned is None:
+        try:
+            planned = restarts.planned_rows()
+        except Exception as exc:                      # noqa: BLE001 (said under What was checked)
+            # Read as nothing planned, so a controller not answering is still its row: hiding
+            # it on a record nobody can read would be the wrong way round.
+            planned, planned_error = [], f"{type(exc).__name__}: {exc}"[:200]
     rows, unreadable, never, oldest, counted, down_n = [], [], [], None, 0, 0
+    waiting = []
     for network, cached in sorted(got.items()):
         state = (cached or {}).get("state")
         if state in ("not_applicable", "not_configured"):
@@ -5837,7 +5934,12 @@ def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
         rows += _scan_blind(network, controllers, started, value_at,
                             running=running(network))
         rows += _clock_skew(network, controllers, value_at)
+        restarting = _restarting(network, controllers, planned, started)
+        rows += _apps_failing(network, controllers, value_at, started, restarting)
         down = [c for c in controllers if c.get("state") == "not_answering"]
+        waiting += [f"{c.get('name')} on {network} ({restarting[c.get('name')]}'s window)"
+                    for c in down if c.get("name") in restarting]
+        down = [c for c in down if c.get("name") not in restarting]
         if not down:
             continue
         down_n += len(down)
@@ -5881,7 +5983,12 @@ def sdn_controllers_source(found=None, now: float = None, running=None) -> dict:
                                   + (f"; not read yet on {', '.join(never)} (job health's "
                                      "reader row says why)" if never else "")
                                   + (f"; unreadable for {', '.join(unreadable)}"
-                                     if unreadable else "")))
+                                     if unreadable else "")
+                                  + (f"; not answering inside a planned restart, waiting: "
+                                     f"{', '.join(waiting)}" if waiting else "")
+                                  + (f"; the planned-restart record could not be read "
+                                     f"({planned_error}), so no controller was counted as "
+                                     "waiting" if planned_error else "")))
 
 
 def controller_python_source(found=None, now: float = None) -> dict:

@@ -89,6 +89,15 @@ is shown as it is; a flow further along a path that forwards by destination MAC 
 reached, because the first switch's flows for a known MAC do not take this packet. There is
 no **Trace the reverse** from an address nothing lists: a trace starts at a host.
 
+To see a drop further along, choose the address's gateway in **via**, one of the hosts
+Mercury knows: the packet is then the one a host sends for an address beyond its gateway, its
+destination MAC the gateway's, so the flows that forward by destination MAC take it, and the
+walk follows it to the gateway's port. A drop on any switch on the way is shown where it
+happens; a packet that reaches the gateway is "delivered to the next hop", green, and where
+the gateway sends it on (its routing) is not traced, which the answer says. via is refused
+for a destination the controller lists (the trace follows it to its own port) and for the
+From host itself.
+
 ## The answer
 
 The card leads with the answer (delivered through how many switches, or where and how it ended)

@@ -671,6 +671,9 @@ def test_the_page_says_prometheus_could_not_be_read_never_not_configured(kit, mo
     assert re.search(r'class="topo-n topo-c-sdn[^"]*" data-node="leaf-1"', html)
     strip = re.search(r'<div class="topo-cov small".*?</div>', html, re.S).group(0)
     assert "LLDP: not read (Prometheus could not be read)" in strip
+    # Said once (C3033's comparison with board J): the reader keeps the reason among its
+    # errors too, and the page does not draw it again under the notice.
+    assert html.count(value["prometheus_unread"]) == 1, "the reason is drawn once"
 
 
 def test_netbox_s_view_that_cannot_be_read_is_said_and_the_layer_still_drawn():

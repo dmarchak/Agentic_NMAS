@@ -138,6 +138,28 @@ def _writer_label() -> str:
     return f"{frame.f_globals.get('__name__', '?')}:{frame.f_code.co_name}" if frame else "?"
 
 
+#: Every store write, kept where it lasts (C4602): the log line above rotates out of the app's
+#: log in about two weeks on a busy host, so a credential that left the store before then had
+#: no trace again. One line per write beside the store: when, the process, the writer and the
+#: keys it added, removed and changed, names only, never a value.
+WRITES = "credential_store_writes.jsonl"
+
+
+def _keep_write(writer: str, changes: str) -> None:
+    """Append the write just made to `WRITES`, owner-only. Never raises: the store is already
+    written, and the log line holds the write if this append cannot be made (said)."""
+    from modules import config
+    line = json.dumps({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                       "pid": os.getpid(), "writer": writer, "changes": changes})
+    try:
+        with config.open_secure(os.path.join(os.path.dirname(_FILE), WRITES), "a",
+                                encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    except OSError as exc:
+        log.warning("credentials: the write by %s was not kept in %s (%s); the log line "
+                    "holds it", writer, WRITES, type(exc).__name__)
+
+
 def _save(data: dict) -> None:
     if not _lock.depth():
         # A save outside the lock is a read-modify-write that nothing
@@ -159,11 +181,13 @@ def _save(data: dict) -> None:
         log.warning("credentials: %s", why)
         raise RefusedForTheAI(why)
     os.makedirs(os.path.dirname(_FILE), exist_ok=True)
-    log.info("credentials: write by pid %d (%s): %s", os.getpid(), _writer_label(), changes)
+    writer = _writer_label()
+    log.info("credentials: write by pid %d (%s): %s", os.getpid(), writer, changes)
     # OWNER-ONLY, and a temp file PER WRITE (C157, C20): a shared `.tmp` let
     # two writers share one inode and install a mixture. The name matches the
     # checker's `credential_profiles.json.*` pattern.
     _filestore.write_atomic(_FILE, json.dumps(data, indent=2))
+    _keep_write(writer, changes)
 
     # EVERY write to the credential store, not just template secrets. Profiles,
     # device overrides, deletions and the scope migration all change what

@@ -172,6 +172,24 @@ def health_entry(answer) -> dict:
                 error=words or "its /health answered ok false, naming no problem")
 
 
+def read_health(drv, apps: dict) -> dict:
+    """Each of *apps*' ``/health`` (``{name: its manifest's REST prefix}``) through the
+    controller connection's driver *drv*, ``{name: health_entry}``: GETs only, each bounded per
+    request (`base.app_health_bound`), a read that raises unreadable, naming it. The one read of
+    apps' /health, for the post-check's polls (`Wired.observe`) and the SDN reader's standing
+    read (C2766). One controller, its few apps, each answered in its own process: read in turn;
+    a fan-out is across devices."""
+    out = {}
+    for app, prefix in sorted((apps or {}).items()):
+        try:
+            got = drv.app_health(prefix)
+        except Exception as exc:                      # noqa: BLE001 (a read's failure, said)
+            got = {"state": UNREADABLE,
+                   "error": f"{app}'s /health read failed: {type(exc).__name__}"}
+        out[app] = health_entry(got)
+    return out
+
+
 def evaluate(expected: dict, observed: dict) -> dict:
     """One poll. *expected*: ``{"switches": [dpid], "links": [{"src", "dst"}], "apps": [name]}``;
     *observed*: ``{"switches": driver.switches(), "links": driver.links(), "health": {app:

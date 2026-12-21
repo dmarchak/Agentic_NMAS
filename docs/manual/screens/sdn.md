@@ -299,7 +299,9 @@ the controller, so every switch drops and reconnects. How a deploy works, step b
   record**, **A newer Published version**, **Running as recorded**, and **Registered, not in
   the set**. Each row names the version running and its place in the load order, the newest
   Published version and its reviewer (a newer Draft beside it), the OpenFlow versions it
-  declares and its /health as last read. A row opens its app's page.
+  declares and its /health as last read: the SDN reader reads each app Mercury deployed every
+  30 s, and the read's time, and since when it has not been OK, are on hover. A row opens its
+  app's page.
 - **An app's page** lists its versions as registered (each pinned by commit and content
   hash): a **Published** one by its reviewer, a **Draft** with why it is never offered (it
   deploys only in the container harness), a **Retired** one kept for audit. Choosing a version
@@ -317,11 +319,13 @@ the controller, so every switch drops and reconnects. How a deploy works, step b
   on the code repository's card in Settings; where each fact comes from:
   [Deploy apps to an SDN controller](controller-app-deploy#sources)), Publish (every
   registered version is a Draft until it is published),
-  **Compare** two versions and **Open the review**, and the Needs attention rows drawn from the
-  controller's reads (an app's /health failing, a switch or link missing outside a window,
-  drift). A deploy whose outcome is not known, or that left the controller not back as it
-  was, is already a row (see
-  [Deploy apps to an SDN controller](controller-app-deploy)).
+  **Compare** two versions and **Open the review**, and a Needs attention row for drift. A
+  controller not answering inside the planned restart window its deploy declared is waited
+  for, never a row. A deploy whose outcome is not
+  known, or that left the controller not back as it was, is a row (see
+  [Deploy apps to an SDN controller](controller-app-deploy)); so are an app failing its
+  /health, a switch a controller no longer lists, and a link down whose reroute is not
+  verified ([Needs attention](needs-attention)).
 
 ## Responses {#responses}
 

@@ -120,9 +120,10 @@ ASKS = {"p": None,          # the protocols toggled on, comma-separated; absent:
         "a": "", "b": "",   # Path…'s From (a device) and To (an address)
         "trace": "",        # the path trace's record id (board D)
         # Path…'s Flow tables layer (docs/boards/sdn-trace.html; modules/sdn_trace_page.py):
-        # the layer ("" routing, "of" flow tables), From, to, Protocol and destination port.
-        # `via` and `ending` filter its answer's branches.
-        "layer": "", "src": "", "dst": "", "proto": "icmp", "dport": "",
+        # the layer ("" routing, "of" flow tables), From, to, the next hop for an address no
+        # controller lists (`hop`, C3031), Protocol and destination port. `via` and `ending`
+        # filter its answer's branches.
+        "layer": "", "src": "", "dst": "", "hop": "", "proto": "icmp", "dport": "",
         "via": "", "ending": "",
         "out": "",          # a device taken out (what-if)
         "q": "",            # find on the map
@@ -150,7 +151,7 @@ def ask(values) -> dict:
     s["tab"] = s["tab"] if s["tab"] in ("att", "dev", "map") else "att"
     s["layer"] = "of" if s["layer"] == "of" else ""
     s["proto"] = s["proto"].lower() if s["proto"].lower() in ("icmp", "tcp", "udp") else "icmp"
-    for k in ("src", "dst", "dport", "via", "ending"):
+    for k in ("src", "dst", "hop", "dport", "via", "ending"):
         s[k] = s[k][:128]
     return s
 
@@ -871,7 +872,10 @@ def view(list_name: str, values) -> dict:
     weak = _weak(an, phys, accepted) + [_accept(e, accepted) for e in _control_points(nodes, phys)]
     from modules import topology_positions
     arranged = topology_positions.read(list_name)
-    out.update(state="ok", errors=value.get("errors") or [], present=present, on=on,
+    # SAID ONCE (C3033's comparison): Prometheus's failure is the reader's error too, and
+    # the routed-map notice already names it, so it is not drawn again beneath it.
+    errors = [e for e in value.get("errors") or [] if e != out.get("prometheus_unread")]
+    out.update(state="ok", errors=errors, present=present, on=on,
                layout=net.get("layout"), arranged=arranged,
                nodes=nodes,
                icon_of={name: _ICON[node_class(name, n)] for name, n in nodes.items()})

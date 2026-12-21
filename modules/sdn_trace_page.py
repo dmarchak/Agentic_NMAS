@@ -41,9 +41,9 @@ log = logging.getLogger(__name__)
 
 STEPS = ("name", "read", "find", "packet", "walk", "answer")
 #: The question's keys in Topology's address (`topology_page.ASKS`): the layer, the flow
-#: trace's From, to, Protocol and destination port, and its answer's filter (what a branch
-#: passes, and how it ends).
-KEYS = ("layer", "src", "dst", "proto", "dport", "via", "ending")
+#: trace's From, to, the next hop for an address no controller lists (C3031), Protocol and
+#: destination port, and its answer's filter (what a branch passes, and how it ends).
+KEYS = ("layer", "src", "dst", "hop", "proto", "dport", "via", "ending")
 PROTO_WORDS = {"icmp": "ICMP echo", "tcp": "TCP", "udp": "UDP"}
 #: The most hosts to's combo box suggests (board D, D7): its suggestion list is never one of
 #: every host; From's choice lists every host Mercury knows (C3013).
@@ -213,7 +213,7 @@ def lit(got: dict, primary: dict) -> dict:
         if name not in nodes or RANK[cls] > RANK[nodes[name]]:
             nodes[name] = cls
 
-    src, dst = got["source"], got["destination"]
+    src, dst = got["source"], got.get("next_hop") or got["destination"]
     for b in branches:
         cls = ENDINGS[TR.ending(b)][2]
         keys = [T.switch_key(h["dpid"]) for h in b["hops"]]
@@ -301,6 +301,9 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
     v4 = "ipv4_src" in pkt
     src, dst = got["source"], got["destination"]
     lone = bool(got.get("address_only"))
+    hop = got.get("next_hop")
+    # Followed to an address: no next hop given, so no port is the packet's end (C3031).
+    followed = lone and not hop
     src_words = _asked_words(s["src"], src, pkt["ipv4_src" if v4 else "ipv6_src"])
     dst_words = _asked_words(s["dst"], dst, pkt["ipv4_dst" if v4 else "ipv6_dst"])
     primary = _primary(got)
@@ -312,7 +315,8 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
     unsure = count["unknown"] + count["not_read"] + got["more"]
     if got["state"] == "delivered":
         n = len(lead["hops"])
-        summary = f"delivered through {n} switch{'es' if n != 1 else ''}"
+        summary = (f"delivered{' to the next hop' if hop else ''} through {n} "
+                   f"switch{'es' if n != 1 else ''}")
         if others:
             summary += f"; and {others} other cop{'y' if others == 1 else 'ies'} of it"
             if unsure:
@@ -325,9 +329,9 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
         heading = ENDINGS[lead["outcome"]][3].format(at=lead["at"])
         # An address-only destination has no port of its own, so nothing is "not delivered":
         # the answer leads with how the packet ends (C3013).
-        summary = heading if lone or lead["outcome"] in _NEUTRAL \
+        summary = heading if followed or lead["outcome"] in _NEUTRAL \
             else f"not delivered, {heading}"
-        if lone and others:
+        if followed and others:
             summary += f"; and {others} other cop{'y' if others == 1 else 'ies'} of it"
         chip, kind = lead["chip"], lead["kind"]
     if not got["current"]:
@@ -368,13 +372,17 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
         return words if h.get("learnt", True) else f"{words}, by NetBox's cable"
 
     from_words = end_words(src, pkt["ipv4_src" if v4 else "ipv6_src"])
-    to_words = (f"{dst['address']}, an address no controller lists" if lone else
-                end_words(dst, pkt["ipv4_dst" if v4 else "ipv6_dst"]))
+    to_words = (f"{dst['address']}, an address no controller lists"
+                + (", via the next hop " + end_words(
+                    hop, (hop.get("ipv4" if v4 else "ipv6") or [hop["mac"]])[0]) if hop else "")
+                if lone else end_words(dst, pkt["ipv4_dst" if v4 else "ipv6_dst"]))
     mac_words = (f"the source's from {got['controller']}'s host table"
                  + ("" if src.get("learnt", True) else " (NetBox's, the controller having "
                                                        "learnt none)")
-                 + f"; the destination's is {known.UNKNOWN_MAC}, the \"not known\" value, "
-                   "since nothing lists the address" if lone else
+                 + (f"; the destination's is the next hop's, {hop['mac']}, as a host sends a "
+                    "packet for an address beyond its gateway" if hop else
+                    f"; the destination's is {known.UNKNOWN_MAC}, the \"not known\" value, "
+                    "since nothing lists the address") if lone else
                  f"{got['controller']}'s host table"
                  + ("" if src.get("learnt", True) and dst.get("learnt", True) else
                     ", and NetBox's for a host it has not learnt")
@@ -392,6 +400,7 @@ def answer(got: dict, s: dict, fab: dict, nb: dict = None) -> dict:
             "family": "IPv6" if pkt.get("eth_type") == 0x86DD else "IPv4",
             "source_port": pkt.get("tcp_src") or pkt.get("udp_src") or "",
             "address_only": lone, "assumed": got.get("assumed") or "",
+            "next_hop": (hop or {}).get("words", ""),
             "mac_words": mac_words, "notes": list(got.get("notes") or []),
             "packet_from": src_words, "packet_to": dst_words,
             "words": got["words"], "lit": lit(got, primary)}
@@ -444,22 +453,31 @@ def _choices(fab: dict, nb: dict, s: dict) -> dict:
     """From's choices (`sdn.known.options`, every host Mercury knows) and to's suggestions:
     ``{"options": [{value, label}], "picked": the option's value From shows chosen, "typed":
     a From given that is no choice (an address in a link, a host since gone), kept as one more
-    option so the form sends back what was asked, "suggest": `_suggestions`'s}``."""
+    option so the form sends back what was asked, "hop" and "hop_typed": the same for the next
+    hop (C3031), "suggest": `_suggestions`'s}``."""
     from modules.sdn import known
 
     options = _options(fab, nb)
-    picked, typed = "", ""
-    asked_src = str(s.get("src") or "").strip()
-    if asked_src:
+    values = {o["value"] for o in options}
+
+    def chosen(key):
+        """The option *key* (From or the next hop) shows chosen, and what was asked that is no
+        choice, kept so the form sends it back."""
+        asked_end = str(s.get(key) or "").strip()
+        if not asked_end:
+            return "", ""
         try:
-            end = known.resolve(fab.get("controllers") or [], asked_src, nb, "source")
-            picked = end.get("mac", "")
+            got = known.resolve(fab.get("controllers") or [], asked_end, nb, "source")
+            value = got.get("mac", "")
         except Exception:                               # noqa: BLE001 (the trace says why)
-            picked = ""
-        if picked not in {o["value"] for o in options}:
-            picked, typed = "", asked_src
+            value = ""
+        return (value, "") if value in values else ("", asked_end)
+
+    picked, typed = chosen("src")
+    hop, hop_typed = chosen("hop")
     return {"options": [{"value": o["value"], "label": o["label"]} for o in options],
-            "picked": picked, "typed": typed, "suggest": _suggest(options)}
+            "picked": picked, "typed": typed, "hop": hop, "hop_typed": hop_typed,
+            "suggest": _suggest(options)}
 
 
 def view(network: str, s: dict, cached=None, now: float = None, export_read=None) -> dict:
@@ -474,7 +492,7 @@ def view(network: str, s: dict, cached=None, now: float = None, export_read=None
     from modules.sdn import trace as TR
 
     out = {"state": "form", "notes": [], "read_at": "", "controller": "",
-           "choices": {"options": [], "picked": "", "typed": "",
+           "choices": {"options": [], "picked": "", "typed": "", "hop": "", "hop_typed": "",
                        "suggest": {"hosts": [], "of": 0}}, "netbox_words": ""}
     try:
         nb = known.shaped(export_read) if export_read is not None else known.read(network)
@@ -499,7 +517,8 @@ def view(network: str, s: dict, cached=None, now: float = None, export_read=None
                 return out
         port = s.get("dport") if s.get("proto") in ("tcp", "udp") else None
         got = TR.trace(network, s["src"], s["dst"], protocol=s.get("proto") or "icmp",
-                       port=port, cached=got_store, now=now, netbox=nb)
+                       port=port, cached=got_store, now=now, netbox=nb,
+                       next_hop=s.get("hop") or "")
         if not got["ok"]:
             out.update(state="refused", error=got["error"], end=got.get("end", ""),
                        places=[{"mac": p["mac"], "words": p["words"]}

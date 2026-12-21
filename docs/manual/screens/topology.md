@@ -202,7 +202,11 @@ NetBox names it (then its MAC and its address; a host NetBox does not name by it
 port), and each host NetBox cables to a switch port that the controller has not learnt;
 nothing is chosen until a person chooses. **to** takes one of the same hosts (the first 20 are
 suggested; any may be typed) or an IPv4 or IPv6 address, a MAC or a NetBox name typed in: an
-address nothing lists is followed to how its packet ends. **Protocol** is an ICMP echo, TCP or
+address nothing lists is followed to how its packet ends. **via**, for such an address, is
+its gateway, one of the same hosts: the packet is sent to it as a host sends one for an
+address beyond its gateway, so a drop on any switch on the way is shown ([A destination that
+is only an address](sdn-trace#a-destination-that-is-only-an-address)).
+**Protocol** is an ICMP echo, TCP or
 UDP, and **Port** the destination port for TCP or UDP. **Trace the path** is busy on itself
 until the answer arrives; any viewer may trace, because it reads only the stored value and
 changes nothing.

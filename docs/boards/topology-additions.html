@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Topology additions board (boards D and F, C3033)</title>
+<!-- C3033: boards D (docs/boards/sdn-trace.html, Topology › Path… through the flow tables) and F
+     (TopoSdn.dc.html, an SDN fabric on Topology) gain the four regions built after them and never
+     drawn: From as a choice of the hosts Mercury knows (C3013), the answer followed to an address
+     nothing lists and its notice (C2950), the notice when the routed map cannot be drawn because
+     Prometheus is not read (C4139), and the "Not scraped (N)" group (C3010). Drawn from the
+     templates as built (templates/v2/_topology_flowtrace.html, _topology_map.html) and their
+     words' sources (modules/sdn/trace.py ASSUMED, modules/topology_page.py NOT_SCRAPED_WHY and
+     GROUP_WORDS). Self-contained: no external fonts or scripts. Example names (campus-sdn,
+     ctl-1, ovs-1, of-eos-1, web1, edge1) and documentation addresses (192.0.2.0/24,
+     198.51.100.0/24, 2001:db8::/32) only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--surface-2:#F9FAF8;--ink:#15191E;--ink-2:#4A5260;--ink-3:#9AA3AE;--line:#DADDE2;--line-2:#EEF0EC;
+--accent:#1E5E8C;--accent-ink:#14476B;--accent-soft:#E6EFF6;--ok:#0B6B45;--ok-soft:#E7F5EE;--warn:#9A4B00;--warn-soft:#FDF1E2;
+--danger:#B42318;--danger-soft:#FDECEA;--muted-soft:#E9EBE7;--side:#14202B;--side-ink:#C9D2DB;--side-ink-2:#8FA1B2;--side-on:#22384A;--on-accent:#FFFFFF;
+--sdn:#2F6FB0;--sdn-soft:#E4EEF8;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;--mono:ui-monospace,'SFMono-Regular',Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead{width:1440px;margin:0 auto;padding:22px 0 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.artlabel{width:1440px;margin:28px auto 8px;font-size:13px;color:#333}
+.artlabel strong{font-size:15px}
+.art{width:1440px;margin:0 auto;background:var(--ground);display:flex;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+a{color:var(--accent)}
+.side{width:216px;flex-shrink:0;background:var(--side);color:var(--side-ink);padding:18px 10px;display:flex;flex-direction:column;gap:2px}
+.side .brand{font-weight:600;color:#FFFFFF;padding:4px 10px 14px;font-size:15px}
+.side .h{font-size:11px;letter-spacing:.08em;color:var(--side-ink-2);padding:14px 10px 4px}
+.side a{color:var(--side-ink);text-decoration:none;padding:7px 10px;border-radius:6px;display:block}
+.side a.on{background:var(--side-on);color:#FFFFFF}
+main{flex:1;min-width:0;padding:24px 32px;display:flex;flex-direction:column;gap:14px}
+h1.page{margin:0;font-size:24px;font-weight:600}
+h2{margin:0;font-size:16px;font-weight:600}
+h3{margin:0;font-size:14px;font-weight:600}
+.mono{font-family:var(--mono);font-size:12.5px}
+.chip{white-space:nowrap;display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;background:var(--muted-soft);color:var(--ink-2)}
+.chip.ok{background:var(--ok-soft);color:var(--ok)}.chip.warn{background:var(--warn-soft);color:var(--warn)}.chip.bad{background:var(--danger-soft);color:var(--danger)}
+.btn{white-space:nowrap;display:inline-block;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:8px 14px;font:inherit;text-decoration:none;cursor:pointer}
+.btn.sm{min-height:30px;padding:3px 10px;font-size:13px;box-sizing:border-box}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+.muted{color:var(--ink-2)}.faint{color:var(--ink-3)}
+.small{font-size:12.5px}
+.how{font-size:12.5px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.how .i{display:inline-flex;width:15px;height:15px;border-radius:50%;border:1.4px solid currentColor;font-size:10px;font-weight:700;align-items:center;justify-content:center;font-style:normal}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:4px;font-size:13px}
+input,select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+input:disabled{background:var(--surface-2);color:var(--ink-3)}
+.hint{font-size:12px;color:var(--ink-2);margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line-2);vertical-align:top}
+thead th{font-size:12px;color:var(--ink-2);font-weight:500;background:var(--surface-2)}
+.topbar{display:flex;justify-content:flex-end;gap:12px;align-items:center;font-size:13px}
+.aichip{border:1px solid var(--line);border-radius:14px;padding:3px 10px;background:var(--surface)}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg a{padding:5px 11px;text-decoration:none;color:var(--ink-2);font-size:13px;border-right:1px solid var(--line);background:var(--surface)}
+.seg a:last-child{border-right:0}
+.seg a.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+.notice{border-left:3px solid var(--line);background:var(--surface-2);padding:8px 12px;border-radius:4px;font-size:13px;margin:0}
+.notice.bad{border-left-color:var(--danger);background:var(--danger-soft)}
+.notice.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+.pop{background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:14px 16px;display:flex;flex-direction:column;gap:10px;width:760px}
+.list{border:1px solid var(--line);border-radius:6px;background:var(--surface);box-shadow:0 4px 12px rgba(0,0,0,.12);font-size:13px;width:340px}
+.list div{padding:5px 10px;border-bottom:1px solid var(--line-2)}
+.list div.on{background:var(--accent-soft)}
+.list div:last-child{border-bottom:0}
+ol.hops{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+ol.hops li{border:1px solid var(--line);border-radius:6px;padding:4px 9px;background:var(--surface-2)}
+ol.hops li.arrow{border:0;background:none;padding:0;color:var(--ink-3)}
+ol.hops li.stop{border-color:var(--warn);background:var(--warn-soft)}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:0}
+.mapbox{background:var(--surface);border:1px solid var(--line);border-radius:8px;flex:1;min-height:420px;position:relative}
+.layout{display:flex;gap:16px;align-items:flex-start}
+aside.att{width:360px;flex-shrink:0;display:flex;flex-direction:column;gap:8px}
+details.grp{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+details.grp summary{font-weight:600;cursor:pointer}
+.ent{display:flex;flex-direction:column;gap:2px;padding:6px 0;border-bottom:1px solid var(--line-2)}
+.ent:last-child{border-bottom:0}
+.node{position:absolute;font-size:12px;text-align:center}
+.node b{display:block;width:46px;height:30px;margin:0 auto 3px;border-radius:6px;border:1.5px solid var(--sdn);background:var(--sdn-soft)}
+.node.host b{width:22px;height:22px;border-radius:50%;border-color:var(--ink-3);background:var(--surface-2)}
+.phone{width:390px;background:var(--ground);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.phone .pbar{background:var(--side);color:#fff;padding:10px 14px;font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.phone .pbody{padding:12px;display:flex;flex-direction:column;gap:10px}
+.phones{width:1440px;margin:0 auto;display:flex;gap:24px;align-items:flex-start}
+</style>
+</head>
+<body>
+
+<div class="boardhead">
+<h1>Topology additions: boards D and F's four regions built after them (C3033)</h1>
+<div>Boards D (<span class="mono">docs/boards/sdn-trace.html</span>, Path… through the flow tables) and F (<span class="mono">TopoSdn.dc.html</span>, an SDN fabric on Topology) as built since they were drawn. <strong>H</strong> From as a choice of the hosts Mercury knows, and via, the next hop for an address nothing lists; <strong>I</strong> an answer followed to an address nothing lists, and its notice, and the same sent through a next hop; <strong>J</strong> the routed map not drawn because Prometheus is not read, the controller's layer drawn; <strong>K</strong> the "Not scraped (N)" group; <strong>L</strong> phone width. Everything else on both boards stands as drawn. Yellow dashed notes are the board's annotations, not part of the screen; every other link and control is one the built screen has. Counted as signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, 2026-12-20, "Topology additions board: C3033").</div>
+</div>
+
+<!-- ============================================================ H -->
+<div class="artlabel"><strong>H · From is a choice (board D, artboard A's form)</strong>: What Mercury knows is chosen, never typed. From lists the hosts Mercury knows, nothing chosen until a person chooses; to is a box of the same hosts that also takes an address, a MAC or a NetBox name typed in. A From asked in a link that is no choice stays, said as such.</div>
+<div class="art">
+<nav class="side" aria-label="Main">
+<div class="brand">Mercury</div>
+<a href="#">Needs attention</a><a href="#">Devices</a><a href="#">History</a>
+<div class="h">OBSERVE</div>
+<a href="#">Monitoring</a><a href="#" class="on">Topology</a><a href="#">SDN</a><a href="#">Show commands</a><a href="#">Logs</a>
+<div class="h">SOURCE OF TRUTH</div>
+<a href="#">Intent</a><a href="#">Templates</a><a href="#">NetBox</a><a href="#">DHCP</a><a href="#">Credentials</a>
+<div style="flex-grow:1"></div>
+<a href="#">Help</a><a href="#">Settings</a>
+</nav>
+<main>
+<div class="topbar"><span>Network <select><option>campus-sdn</option></select></span><span class="aichip">AI $0.04 today · 1 background on</span><span>operator@example.com (verified)</span></div>
+<div class="row" style="justify-content:space-between"><h1 class="page">Topology <span class="muted" style="font-size:14px;font-weight:400">campus-sdn · 4 switches, 6 hosts · read 14:03 UTC</span></h1><span class="row"><input type="search" placeholder="Find a device, switch or address" style="width:240px"><a href="#" class="how"><i class="i">i</i>How does this work?</a></span></div>
+<div class="toolbar">
+<a class="btn sm on" href="#">Labels</a><a class="btn sm" href="#">Ports</a><a class="btn sm" href="#">Snap to grid</a><a class="btn sm" href="#">Reset layout</a>
+<span class="seg"><a href="#">−</a><a href="#" class="on">100%</a><a href="#">+</a></span>
+<a class="btn sm" href="#">Weak points</a><a class="btn sm on" href="#">Path…</a>
+</div>
+<div class="row" style="align-items:flex-start;gap:24px">
+<div class="pop" aria-label="Path…">
+<div class="row"><span class="small muted">Layer</span><span class="seg" role="group" aria-label="Layer"><a href="#">Routing (CEF)</a><a href="#" class="on" aria-pressed="true">Flow tables (OpenFlow)</a></span></div>
+<div class="row" style="align-items:flex-end">
+<label class="field">From<select style="width:230px"><option selected>Choose a host…</option></select></label>
+<label class="field">to<input value="" placeholder="a host, or any address" style="width:200px"></label>
+<label class="field" title="For an address no controller lists: the host the packet is sent to, as a host sends a packet for an address beyond its gateway">via<select style="width:150px"><option selected>no next hop</option></select></label>
+<label class="field">Protocol<select><option>ICMP echo</option><option selected>TCP</option><option>UDP</option></select></label>
+<label class="field">Port<input value="443" style="width:70px" inputmode="numeric" placeholder="1 to 65535"></label>
+<span class="row" style="gap:6px"><a class="btn primary sm" href="#">Trace the path</a><a href="#" class="how"><i class="i">i</i>How does this work?</a></span>
+</div>
+<div class="list" role="listbox" aria-label="From: the hosts Mercury knows">
+<div class="on">web1 · 192.0.2.101</div>
+<div>web2 · 192.0.2.102</div>
+<div>db1 · 192.0.2.202</div>
+<div>192.0.2.203 · on ovs-2 port 5</div>
+<div>2001:db8:10::211 · on of-eos-2 port 9</div>
+<div>dns1 · 192.0.2.53</div>
+</div>
+<p class="hint">From is one of the 6 hosts Mercury knows: each host ctl-1 lists on an edge port, by its NetBox name where NetBox names it, and each NetBox cables to a switch port. to is one of the same, or an IPv4 or IPv6 address, a MAC or a NetBox name typed in; an address nothing lists is followed until a flow drops it, the table-miss takes it, or it leaves by a port, or, with via, sent to the next hop chosen there, its gateway, as a host sends it. NetBox's names are from campus-sdn's committed NSOT export (3f2a9c1). The packet is the one a host sends: an ICMP echo, or TCP or UDP from port 49152 to the port given, untagged.</p>
+</div>
+<div style="display:flex;flex-direction:column;gap:12px;flex:1;min-width:0">
+<section class="card" aria-label="A From that is no choice">
+<h3>A From asked in a link that is no choice</h3>
+<div class="row small"><select style="width:300px"><option selected>192.0.2.99 (not a host Mercury knows)</option></select> to <input value="db1" style="width:120px"></div>
+<p class="hint">The address stays in From, said as not a host Mercury knows, so the form sends back what was asked; the answer below is its refusal (board D, artboard A's refusals).</p>
+</section>
+<section class="card" aria-label="to suggests, any may be typed">
+<h3>to: suggestions, and anything typed</h3>
+<div class="row small"><input value="198.51.100.7" style="width:200px"><span class="faint">an address no host holds is followed (artboard I)</span></div>
+<p class="hint">On a fabric with more hosts than the box suggests: "to is one of the same (20 of 214 suggested; any may be typed)".</p>
+</section>
+</div>
+</div>
+<p class="callout">Each host by its NetBox name where NetBox names it, else its address and the switch port it was learned on. Nothing is chosen until a person chooses; Trace the path with no From is refused in place, naming it.</p>
+</main>
+</div>
+
+<!-- ============================================================ I -->
+<div class="artlabel"><strong>I · Followed to an address, not to a host (board D, artboard C's endings)</strong>: a destination no controller lists, and NetBox names no interface with it, is followed with the "not known" MAC until a flow drops it, the table-miss takes it, or it leaves by a port. The note above the hops says what was assumed, once.</div>
+<div class="art">
+<nav class="side" aria-label="Main">
+<div class="brand">Mercury</div>
+<a href="#">Needs attention</a><a href="#">Devices</a><a href="#">History</a>
+<div class="h">OBSERVE</div>
+<a href="#">Monitoring</a><a href="#" class="on">Topology</a><a href="#">SDN</a><a href="#">Show commands</a><a href="#">Logs</a>
+<div class="h">SOURCE OF TRUTH</div>
+<a href="#">Intent</a><a href="#">Templates</a><a href="#">NetBox</a><a href="#">DHCP</a><a href="#">Credentials</a>
+<div style="flex-grow:1"></div>
+<a href="#">Help</a><a href="#">Settings</a>
+</nav>
+<main>
+<section class="card" aria-label="Path">
+<div class="row" style="justify-content:space-between"><h2>web1 to 198.51.100.7, TCP 443: not delivered, the table-miss sends it to the controller at of-eos-1 <span class="chip warn">to the controller</span></h2><a class="btn sm" href="#">Close</a></div>
+<p class="small muted" style="margin:0">From web1 (192.0.2.101) to 198.51.100.7 · through ctl-1's flow tables, read 14:03:12 UTC (18 s ago)</p>
+<div class="notice" role="note"><strong>Followed to an address, not to a host:</strong> no controller lists a host with 198.51.100.7 and NetBox records no interface with it, so its MAC is not known: the packet is traced with the destination MAC 00:00:00:00:00:00 (the "not known" value an ARP request carries), which a flow naming a destination MAC does not take. A host would first ask for the address (ARP, or IPv6 neighbour discovery), and would send a packet for an address beyond its gateway to the gateway's MAC: neither is traced. The answer says how the packet ends: a flow drops it, the table-miss takes it, it leaves by a port with nothing listed behind it, or it reaches a listed host's port.</div>
+<ol class="hops"><li>ovs-1 <span class="faint">in 2 · out 1</span></li><li class="arrow">→</li><li class="stop">of-eos-1 <span class="faint">in 3 · the table-miss: to the controller</span></li></ol>
+<table aria-label="The hops">
+<thead><tr><th>#</th><th>Switch</th><th>In port</th><th>Flow</th><th>Owner</th><th>Out port</th><th>Then</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><a href="#">ovs-1</a><div class="mono faint">0000000000000011</div></td><td>2 <span class="faint">ovs1-eth2</span></td><td class="mono">table 0 · priority 10 · cookie 0x0<br>ip,nw_dst=198.51.100.0/24 → output:1</td><td><span class="chip">fabric_forwarding</span></td><td>1 <span class="faint">ovs1-eth1</span></td><td class="small">to of-eos-1 port 3</td></tr>
+<tr><td>2</td><td><a href="#">of-eos-1</a><div class="mono faint">00000000000000e1</div></td><td>3 <span class="faint">Ethernet3</span></td><td class="mono">table 0 · priority 0 · cookie 0x0<br>(match any) → CONTROLLER</td><td><span class="chip">the table-miss</span></td><td><span class="faint">no out port</span></td><td class="small">sent to the controller</td></tr>
+</tbody>
+</table>
+</section>
+<section class="card" aria-label="The same for IPv6">
+<h3>The same for an IPv6 destination</h3>
+<p class="notice"><strong>Followed to an address, not to a host:</strong> no controller lists a host with 2001:db8:99::7 and NetBox records no interface with it, so its MAC is not known: …</p>
+<p class="hint">Where NetBox was not read, its clause is left out ("no controller lists a host with 2001:db8:99::7, so its MAC is not known: …").</p>
+</section>
+<section class="card" aria-label="Sent through a next hop">
+<h3>The same address, via a next hop (C3031)</h3>
+<div class="row" style="justify-content:space-between"><h2>web1 to 198.51.100.7, TCP 443: not delivered, dropped at of-eos-2 <span class="chip danger">dropped</span></h2></div>
+<p class="small muted" style="margin:0">From web1 (192.0.2.101) to 198.51.100.7, an address no controller lists, via the next hop edge1, 192.0.2.1 (02:00:00:00:00:01) on of-eos-2 port 4 · through ctl-1's flow tables, read 14:03:12 UTC (18 s ago)</p>
+<div class="notice" role="note"><strong>Sent to an address through a next hop:</strong> no controller lists a host with 198.51.100.7 and NetBox records no interface with it, so the packet is traced as a host sends one for an address beyond its gateway: to the next hop, edge1, with its MAC 02:00:00:00:00:01 as the destination MAC. Where the next hop sends it on (its routing) is not traced, and neither is the ARP request a host would send first for the next hop's own address. The answer says whether the packet reaches the next hop, and if not, where it ends on the way.</div>
+<ol class="hops"><li>ovs-1 <span class="faint">in 2 · out 1</span></li><li class="arrow">→</li><li>of-eos-1 <span class="faint">in 3 · out 5</span></li><li class="arrow">→</li><li class="stop">of-eos-2 <span class="faint">in 1 · dropped by a flow</span></li></ol>
+<p class="hint">Where nothing drops it: "delivered to the next hop through 3 switches", green, its words ending "where it sends the packet on is not traced". A next hop given for a host the controller lists is refused beside via ("a next hop is for an address no controller lists"), and so is the source itself.</p>
+</section>
+<p class="callout">One notice per answer, before the hops, never beside each branch. Followed to an address with no next hop, the notice ends "To see a drop past the first switch, choose the gateway in via." The answer's own chip leads with how it ended; an address followed is never drawn as delivered to a host.</p>
+</main>
+</div>
+
+<!-- ============================================================ J -->
+<div class="artlabel"><strong>J · The routed map not drawn: Prometheus not read (board F)</strong>: on a network whose Prometheus is configured and not answering, or not configured, the routed layer is not drawn and every managed device is "not scraped", never an island; the controller's layer is drawn from the SDN reader, and Path… traces through its flow tables.</div>
+<div class="art">
+<nav class="side" aria-label="Main">
+<div class="brand">Mercury</div>
+<a href="#">Needs attention</a><a href="#">Devices</a><a href="#">History</a>
+<div class="h">OBSERVE</div>
+<a href="#">Monitoring</a><a href="#" class="on">Topology</a><a href="#">SDN</a><a href="#">Show commands</a><a href="#">Logs</a>
+<div class="h">SOURCE OF TRUTH</div>
+<a href="#">Intent</a><a href="#">Templates</a><a href="#">NetBox</a><a href="#">DHCP</a><a href="#">Credentials</a>
+<div style="flex-grow:1"></div>
+<a href="#">Help</a><a href="#">Settings</a>
+</nav>
+<main>
+<div class="row" style="justify-content:space-between"><h1 class="page">Topology <span class="muted" style="font-size:14px;font-weight:400">campus-sdn · 2 devices, 4 switches, 6 hosts · read 14:03 UTC</span></h1><a href="#" class="how"><i class="i">i</i>How does this work?</a></div>
+<div class="notice warn" role="status"><strong>The routed map is not drawn: Prometheus could not be read (connection refused).</strong> No LLDP link, no routing neighbourship and no device's state is read (Settings › Prometheus), so each managed device is "not scraped", never an island. What is drawn is the controller's layer, from the SDN reader: its switches, their links and the hosts it learned; Path… traces through their flow tables.</div>
+<p class="hint">Not configured at all, its first words are "The routed map is not drawn: Prometheus is not configured."</p>
+<div class="layout">
+<div class="mapbox" aria-label="The controller's layer">
+<div class="node" style="left:120px;top:60px"><b></b>ovs-1</div>
+<div class="node" style="left:420px;top:60px"><b></b>of-eos-1</div>
+<div class="node" style="left:120px;top:220px"><b></b>ovs-2</div>
+<div class="node" style="left:420px;top:220px"><b></b>of-eos-2</div>
+<div class="node host" style="left:40px;top:150px"><b></b>web1</div>
+<div class="node host" style="left:40px;top:320px"><b></b>db1</div>
+<div class="node host" style="left:540px;top:320px"><b></b>dns1</div>
+<svg width="700" height="420" style="position:absolute;left:0;top:0;pointer-events:none" aria-hidden="true"><line x1="168" y1="75" x2="443" y2="75" stroke="#2F6FB0" stroke-width="2"/><line x1="143" y1="92" x2="143" y2="232" stroke="#2F6FB0" stroke-width="2"/><line x1="443" y1="92" x2="443" y2="232" stroke="#2F6FB0" stroke-width="2"/><line x1="168" y1="235" x2="443" y2="235" stroke="#2F6FB0" stroke-width="2"/></svg>
+</div>
+<aside class="att" aria-label="What needs a look">
+<details class="grp" open><summary>Not scraped (2): not measured, so not counted as islands</summary>
+<div class="ent"><span class="mono">edge1 <span class="chip">not scraped</span></span><span class="small">no LLDP target of Prometheus scrapes it and no neighbour or controller names it, so whether it is connected was not measured: it is not an island.</span></div>
+<div class="ent"><span class="mono">edge2 <span class="chip">not scraped</span></span><span class="small">no LLDP target of Prometheus scrapes it and no neighbour or controller names it, so whether it is connected was not measured: it is not an island.</span></div>
+</details>
+</aside>
+</div>
+<p class="callout">The notice is a fact about a source, so it stays on the page and is not a Needs attention row (Prometheus's own reader raises that). The switches and hosts are drawn as on board F; only the routed devices are absent from the map.</p>
+</main>
+</div>
+
+<!-- ============================================================ K -->
+<div class="artlabel"><strong>K · "Not scraped (N)" (board F's attention list)</strong>: a managed device no LLDP target scrapes was never measured, so it is listed apart, closed (a fleet's worth is one line until opened), and never counted with the islands.</div>
+<div class="art">
+<nav class="side" aria-label="Main">
+<div class="brand">Mercury</div>
+<a href="#">Needs attention</a><a href="#">Devices</a><a href="#">History</a>
+<div class="h">OBSERVE</div>
+<a href="#">Monitoring</a><a href="#" class="on">Topology</a><a href="#">SDN</a><a href="#">Show commands</a><a href="#">Logs</a>
+<div class="h">SOURCE OF TRUTH</div>
+<a href="#">Intent</a><a href="#">Templates</a><a href="#">NetBox</a><a href="#">DHCP</a><a href="#">Credentials</a>
+<div style="flex-grow:1"></div>
+<a href="#">Help</a><a href="#">Settings</a>
+</nav>
+<main>
+<div class="layout">
+<div class="mapbox" style="min-height:300px" aria-label="The map"><p class="faint small" style="padding:12px">The map as on board F.</p></div>
+<aside class="att" aria-label="What needs a look">
+<details class="grp" open><summary>Down, or an intended neighbour missing (1)</summary>
+<div class="ent"><span class="mono">ovs-2 Gi0/1 – of-eos-2 Ethernet4 <span class="chip bad">down</span></span><span class="small">the link the controller had is gone.</span></div>
+</details>
+<details class="grp"><summary>Weak points (2)</summary></details>
+<details class="grp"><summary>Not scraped (3): not measured, so not counted as islands</summary></details>
+</aside>
+<aside class="att" aria-label="The group opened">
+<details class="grp" open><summary>Not scraped (3): not measured, so not counted as islands</summary>
+<div class="ent"><span class="mono">edge1 <span class="chip">not scraped</span></span><span class="small">no LLDP target of Prometheus scrapes it and no neighbour or controller names it, so whether it is connected was not measured: it is not an island.</span></div>
+<div class="ent"><span class="mono">edge2 <span class="chip">not scraped</span></span><span class="small">no LLDP target of Prometheus scrapes it and no neighbour or controller names it, so whether it is connected was not measured: it is not an island.</span></div>
+<div class="ent"><span class="mono">core1 <span class="chip">not scraped</span></span><span class="small">no LLDP target of Prometheus scrapes it and no neighbour or controller names it, so whether it is connected was not measured: it is not an island.</span></div>
+</details>
+</aside>
+</div>
+<p class="callout">Closed by default (left), opened (right). The group comes after the others, since nothing in it is known to be wrong; a device in it is never counted in the islands' number.</p>
+</main>
+</div>
+
+<!-- ============================================================ L -->
+<div class="artlabel"><strong>L · Phone width (390)</strong>: the form wraps, From's choice first; the notices wrap above what they are about; the group is one closed line.</div>
+<div class="phones">
+<div class="phone">
+<div class="pbar"><span>Topology</span><span>☰</span></div>
+<div class="pbody">
+<div class="row"><span class="seg"><a href="#">Routing</a><a href="#" class="on">Flow tables</a></span></div>
+<label class="field">From<select><option>Choose a host…</option></select></label>
+<label class="field">to<input placeholder="a host, or any address"></label>
+<label class="field">via<select><option>no next hop</option></select></label>
+<div class="row"><label class="field">Protocol<select><option>TCP</option></select></label><label class="field">Port<input value="443" style="width:70px"></label></div>
+<a class="btn primary sm" href="#">Trace the path</a>
+<p class="notice"><strong>Followed to an address, not to a host:</strong> no controller lists a host with 198.51.100.7 …</p>
+</div>
+</div>
+<div class="phone">
+<div class="pbar"><span>Topology</span><span>☰</span></div>
+<div class="pbody">
+<p class="notice warn"><strong>The routed map is not drawn: Prometheus could not be read (connection refused).</strong> No LLDP link, no routing neighbourship and no device's state is read …</p>
+<details class="grp"><summary>Not scraped (2): not measured, so not counted as islands</summary></details>
+</div>
+</div>
+</div>
+
+<div class="artlabel"><strong>Decided by practice</strong>: each with its source; none waits on the operator.</div>
+<div class="card" style="width:1404px;margin:0 auto 30px;box-sizing:border-box">
+<ul style="margin:0;padding-left:18px;font-size:13px">
+<li>From is a choice, to a box that also takes what is typed: the charter's "What Mercury knows is chosen, never typed" (C3013), with C2950's trace to any address.</li>
+<li>The assumption is said once, above the hops: "a view showing a subset says so", and the answer must not look like a delivery to a host.</li>
+<li>The Prometheus notice stays on the page and is not a Needs attention row: a fact about a source is its source's finding (CLAUDE.md, Needs attention).</li>
+<li>Not scraped is its own group, never islands: never measured is not cut off (C3010).</li>
+<li>via is a choice of the same hosts, empty by default (C3031): what a host does for an address beyond its gateway, so a drop on any switch on the way to the gateway is shown where it happens. Alternatives: a typed MAC (refused: what Mercury knows is chosen), and following the gateway's own routing (refused: past the fabric, nothing Mercury reads says where a router sends it).</li>
+</ul>
+</div>
+
+</body>
+</html>

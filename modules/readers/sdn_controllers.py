@@ -31,6 +31,12 @@ page view (CLAUDE.md, "Enterprise scale"). Per network, every `sdn_controllers` 
 **A switch the controller no longer lists** is kept as ``gone`` with since when (`_gone`), for
 Needs attention's row on a switch that left (C2766).
 
+**Each app Mercury's record runs** on a controller answering on the connection has its
+``/health`` read (``apps``, `_app_health`; C2766), GET only, in the post-check's shape, with
+since when one has not been healthy: SDN › Apps draws it and Needs attention's row on an app
+failing its /health reads it. Where each /health is comes from the registered manifests of the
+set recorded (`_deployed`), read once per deployed set.
+
 **A connection that fails keeps what it last read** (reader_job rule 3, per connection): it is
 ``not_answering`` with the error, since when and how many reads in a row, and its switches as
 last read, with that read's time. A network whose connection list cannot be read fails the whole
@@ -43,7 +49,8 @@ topology's 1 (3 requests on Ryu: switches, links, hosts), and per switch its des
 meters and meter features for a driver that reads meters, and its port descriptions for one
 that reads them (4N driver calls on Ryu, which declares both; 5N requests, its meters being
 two, configuration and statistics), else N: every switch's reads at once
-(`fanout.read_each`).
+(`fanout.read_each`); and one /health request per app Mercury's record runs there, each
+bounded per request (`base.app_health_bound`).
 """
 
 import logging
@@ -209,6 +216,103 @@ def _topology(drv, decl: dict, before: dict, now_iso: str) -> dict:
             "links_note": got.get("links_note", "")}
 
 
+#: Each deployed request's ``{app: REST prefix}`` (`deploy_op.sent_prefixes`), by network and the
+#: request's own text. A request names each app's version and its bytes' sha256, so its
+#: manifests, and the prefixes they declare, never change: the registry (every version's blobs
+#: read again) is read once per deployed set in a process, never on each 30 s read. Bounded by
+#: `_PREFIXES_KEPT` sets, the oldest dropped first.
+_PREFIXES: dict = {}
+_PREFIXES_KEPT = 64
+
+
+def _deployed(network: str) -> dict:
+    """``{"apps": {connection: {controller: {app: prefix or None}}}, "hosts": {connection:
+    [controller]}, "error"}``: each app Mercury's record runs on each of *network*'s
+    controllers (`controller_deploy_receipts.record`, C2766), by the controller connection that
+    controller answers on (`connections.choose`), with where its ``/health`` is; None for an
+    app whose version is not registered, so where its /health is is not known. *hosts* names
+    each controller host a deploy is recorded for by the connection it answers on, so a
+    connection not answering inside its host's planned restart window (a deploy declares it on
+    the host) is told apart from one that stopped. With no deploy recorded, only the receipts
+    file is read."""
+    import json
+
+    from modules import controller_deploy_receipts as DR
+    from modules.apps import deploy_op
+    from modules.sdn import connections
+
+    got = DR.read(network, limit=10 ** 6)
+    if got["state"] == "unreadable":
+        return {"apps": {}, "hosts": {}, "error": f"its controller app deploy receipts cannot "
+                                                  f"be read ({got['error']})"}
+    names = sorted({str(r["controller"]) for r in got["rows"] if r.get("controller")})
+    if not names:
+        return {"apps": {}, "hosts": {}, "error": ""}
+    src = deploy_op.sources()
+    listed = src.controllers(network)
+    if listed.get("state") != "ok":
+        return {"apps": {}, "hosts": {},
+                "error": f"its controllers: {listed.get('error') or listed.get('state')}"}
+    by_name = {c["name"]: c for c in listed.get("controllers") or []}
+    out, hosts, why = {}, {}, []
+    for name in names:
+        ctl = by_name.get(name)
+        if ctl is None:
+            continue                # left NetBox: nothing to read
+        conn, words = connections.choose(network, ctl.get("connection") or "",
+                                         purpose=f"the one {name} answers on")
+        if words:
+            why.append(f"{name}'s apps: {words}")
+            continue
+        hosts.setdefault(conn, []).append(name)
+        rec = DR.record(network, name)
+        if rec.get("state") != "ok":
+            continue                # no set recorded: no app runs to read
+        request = rec.get("request") or {}
+        key = (network, json.dumps(request, sort_keys=True))
+        if key not in _PREFIXES:
+            registered = src.registered(network)
+            if registered.get("state") != "ok":
+                why.append(f"{name}'s apps: the app registry "
+                           f"({registered.get('error') or registered.get('state')})")
+                continue
+            while len(_PREFIXES) >= _PREFIXES_KEPT:
+                _PREFIXES.pop(next(iter(_PREFIXES)))
+            _PREFIXES[key] = deploy_op.sent_prefixes(request, registered)
+        out.setdefault(conn, {})[name] = {
+            a.get("name"): _PREFIXES[key].get(a.get("name")) for a in request.get("apps") or []}
+    return {"apps": out, "hosts": hosts, "error": "; ".join(why)}
+
+
+def _app_health(drv, deployed: dict, before: dict, now_iso: str) -> dict:
+    """``{controller: {app: entry}}``: each app Mercury's record runs on a controller answering
+    on this connection (*deployed*, `_deployed`'s ``{controller: {app: prefix}}``), its
+    ``/health`` read now through the connection's driver (`post_check.read_health`, GETs only),
+    in the post-check's shape with the read's time ``at`` and, for one not healthy, ``since``,
+    the first read in a row that found it so (*before*, the last read's, carries it). An app
+    whose version is not registered is unreadable, naming why, and nothing is sent for it."""
+    from modules.apps import post_check
+
+    out = {}
+    for ctl, apps in sorted(deployed.items()):
+        known = {a: p for a, p in apps.items() if p}
+        got = post_check.read_health(drv, known)
+        for app in sorted(set(apps) - set(known)):
+            got[app] = post_check.health_entry({
+                "state": post_check.UNREADABLE,
+                "error": (f"{app}'s version is not registered, so where its /health is is not "
+                          "known")})
+        was = before.get(ctl) or {}
+        for app, entry in got.items():
+            entry["at"] = now_iso
+            if not entry["ok"]:
+                prior = was.get(app) or {}
+                entry["since"] = (prior.get("since") if prior and not prior.get("ok")
+                                  else None) or now_iso
+        out[ctl] = got
+    return out
+
+
 def read(list_name: str = "", clock=time.time, previous=None, driver=None,
          sleep=time.sleep) -> dict:
     """One network's controllers (see the module). *driver* is ``driver(network, name) ->
@@ -254,6 +358,14 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                                                 "error")}
     meter_rows = (flow_intent.meters(network).get("meters") or []) \
         if intent["state"] == "ok" else []
+    # The apps Mercury's record runs on each controller (C2766), whose /health each answering
+    # connection reads below; what kept them from being known is said, never the read's end.
+    try:
+        deployed = _deployed(network)
+    except Exception as exc:                          # noqa: BLE001 (said, never raised)
+        deployed = {"apps": {}, "hosts": {}, "error": f"the deployed apps could not be read "
+                                                      f"({type(exc).__name__}: {exc})"[:300]}
+    out["apps_error"] = deployed["error"]
     for conn in listed["connections"]:
         cls = DRIVERS.get(conn["kind"])
         decl = cls.declaration() if cls else {"capabilities": [], "absent": {}}
@@ -262,7 +374,8 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                  "verify_tls": conn["verify_tls"], "timeout": conn["timeout"],
                  "southbound": conn["southbound"], "own_cookies": conn["own_cookies"],
                  "capabilities": decl["capabilities"], "absent": decl["absent"],
-                 "read_at": now_iso}
+                 "read_at": now_iso,
+                 "hosts": (deployed.get("hosts") or {}).get(conn["name"]) or []}
         prior = before.get(conn["name"]) or {}
         got = collected.get(conn["name"]) or {"state": "unreadable", "error": "not read",
                                          "switches": []}
@@ -282,6 +395,8 @@ def read(list_name: str = "", clock=time.time, previous=None, driver=None,
                      clock=host_clock.kept(getattr(drv, "host_clock", None),
                                            prior.get("clock"), now_iso))
         entry["topology"] = _topology(drv, decl, prior.get("topology") or {}, now_iso)
+        entry["apps"] = _app_health(drv, deployed["apps"].get(conn["name"]) or {},
+                                    prior.get("apps") or {}, now_iso)
         reads_meters = "read_meters" in decl["capabilities"]
         reads_ports = "read_port_desc" in decl["capabilities"]
         switches = got.get("switches") or []
@@ -361,7 +476,7 @@ READER = reader_job.register(reader_job.Reader(
     endpoints=("each connection's driver: test, the switch list, its topology (switches, "
                "links, hosts) where it declares read_topology, and per switch its flows, "
                "port counters (twice), description, meters and meter features and port "
-               "descriptions",
+               "descriptions, and each app Mercury's record runs there, its /health",
                "the network's flow intent (flow_intent.jsonl or the records database)"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the lab's controller application idles its flows out after 30 s, so a "

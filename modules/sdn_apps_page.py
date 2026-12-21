@@ -146,7 +146,9 @@ def controller_card(network: str, ctl: dict, registered: dict, src, *, open_app:
                "openflow": ", ".join((newest or (entries[-1] if entries else {})).get(
                    "manifest").openflow_versions) if entries else "",
                "health": ({"ok": bool(h.get("ok")), "status": h.get("status", ""),
-                           "error": h.get("error", "")} if isinstance(h, dict) else None)}
+                           "error": h.get("error", ""), "at": h.get("at") or "",
+                           "since": h.get("since") or ""}
+                          if isinstance(h, dict) else None)}
         if app in running and h is not None and not h.get("ok"):
             key, chip_words = "health", ("/health failing", "danger")
         elif app in drifted:

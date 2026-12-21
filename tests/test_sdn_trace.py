@@ -520,6 +520,65 @@ def test_a_listed_destination_s_table_miss_is_said_as_the_table_miss(src, dst):
     assert named["ending"] == "to_controller" and not named["branches"][0]["miss"]
 
 
+# ───────────────────────────────────────────────────────────────────────────── a next hop
+
+#: An address no controller lists, sent through a next hop (C3031): h3 is the gateway, and h1
+#: to h3 crosses s1, then s2, by the capture's L2 flows (each family's).
+VIA = [("192.0.2.1", "192.0.2.99", "192.0.2.3", "nw_dst"),
+       ("2001:db8:8::1", "2001:db8:8::99", "2001:db8:8::3", "ipv6_dst")]
+
+
+@pytest.mark.parametrize("src,dst,hop,field", VIA)
+def test_a_next_hop_s_mac_is_the_packet_s_and_it_is_delivered_to_the_next_hop(src, dst, hop,
+                                                                             field):
+    got = run(src, dst, next_hop=hop)
+    assert got["ok"], got.get("error")
+    assert got["address_only"] and got["state"] == "delivered"
+    pkt = got["packet"]
+    assert (pkt["eth_src"], pkt["eth_dst"]) == (H1, H3)
+    assert pkt["ipv4_dst" if "." in dst else "ipv6_dst"] == dst, "the address, not the hop's"
+    assert [h[0] for h in path(got)] == [DPID1, DPID2]
+    assert got["words"].startswith("Delivered to the next hop, ")
+    assert got["words"].endswith("where it sends the packet on is not traced")
+    assert got["next_hop"]["mac"] == H3 and got["dpids"] == [DPID1, DPID2]
+    assert "to the next hop, " in got["assumed"] and H3 in got["assumed"]
+    assert UNKNOWN_MAC not in got["assumed"]
+
+
+@pytest.mark.parametrize("src,dst,hop,field", VIA)
+def test_a_drop_past_the_first_switch_is_shown_on_the_switch_that_drops_it(src, dst, hop,
+                                                                           field):
+    """C3031's case: s2 drops the address. With no next hop the packet ends at s1's table-miss
+    and the drop is never reached; sent through h3, it reaches s2, which drops it there."""
+    store = cached(s2=with_flows(S2, 2, _for(field, dst, [], priority=200)))
+    alone = run(src, dst, store)
+    assert alone["ending"] == "table_miss_controller"
+    assert [h[0] for h in path(alone)] == [DPID1]
+    got = run(src, dst, store, next_hop=hop)
+    assert got["ok"], got.get("error")
+    assert (got["ending"], got["state"]) == ("dropped_by_flow", "not_delivered")
+    assert [h[0] for h in path(got)] == [DPID1, DPID2] and path(got)[-1][3] is None
+    assert got["words"].startswith("Not delivered: ")
+
+
+def test_a_next_hop_for_a_listed_destination_is_refused_naming_it():
+    got = run("192.0.2.1", "192.0.2.3", next_hop="192.0.2.2")
+    assert not got["ok"] and got["end"] == "next_hop"
+    assert got["error"].startswith("a next hop is for an address no controller lists, and "
+                                   "192.0.2.3 is ")
+
+
+@pytest.mark.parametrize("hop,said", [
+    ("192.0.2.98", "the next hop: no controller lists a host with 192.0.2.98"),
+    ("192.0.2.1", "the next hop is the source itself"),
+    ("2001:db8:8::1", "the next hop is the source itself"),
+])
+def test_a_next_hop_that_is_no_host_or_is_the_source_is_refused(hop, said):
+    got = run("192.0.2.1", "192.0.2.99", next_hop=hop)
+    assert not got["ok"] and got["end"] == "next_hop"
+    assert got["error"].startswith(said), got["error"]
+
+
 # ───────────────────────────────────────────────────────────────────────────── read-only, scale
 
 def test_the_trace_reads_only_the_value_it_is_given_and_changes_nothing(monkeypatch):

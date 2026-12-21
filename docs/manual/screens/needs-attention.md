@@ -446,8 +446,12 @@ and saying which team was told, or why nobody was; a response's flows missing be
 hard timeout; a committed policy's flows or meter missing from its switch, opening [SDN ›
 Policies](sdn-policies) where it is put back or withdrawn; a link down whose reroute is not verified, red once a verify found it not
 rerouted, opening its card on SDN › Responses ([Link failures](sdn#link-failure)); a
-network whose SDN controller is not answering, or whose host's clock is not Mercury's; see
-[SDN](sdn#controllers); a running loop that
+network whose SDN controller is not answering (outside a planned restart window on its host,
+such as the one a controller app deploy declares: inside it, it is waited for), or whose
+host's clock is not Mercury's; see
+[SDN](sdn#controllers); one row per network naming each controller app Mercury deployed
+whose /health has answered not OK, or not answered, for longer than the 55 s a deploy gives an
+app to come back, opening the app on [SDN › Apps](sdn#apps); a running loop that
 cannot see a port scan on some switches, whose flows have named no transport port for 10
 minutes ([What each switch shows](sdn#responses)); and, one row per
 network, the switches NetBox marks for OpenFlow that a controller no longer lists, or that

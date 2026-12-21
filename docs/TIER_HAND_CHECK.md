@@ -6731,3 +6731,29 @@ working tree, run 21:1x UTC.
 | 11 Drop by an unverified person | killed | `test_drop_needs_a_verified_person` |
 
 **The result: 12 mutants with the canary, all killed.**
+
+## 2026-12-20: every credential-store write kept where it lasts (C4602), by hand
+
+The one write path of the credential store (`credentials._save`) now keeps a line per write
+beside the store, `credential_store_writes.jsonl` (`credentials._keep_write`): when, the process,
+the writer (the caller's module and function) and the keys it added or removed, never a value,
+owner-only from creation (`config.open_secure`), appended after the store is written; a line
+that cannot be kept leaves the write made and says so; a write refused or failed keeps none.
+tests/test_credential_store_integrity.py (`-k "kept or cannot_be_kept or refused_write or
+fails_keeps"`), each mutant alone in a throwaway worktree of a snapshot of the working tree,
+run 23:4x UTC. The first run's one survivor (2, the line kept before the store is written) was
+a gap: `test_a_write_that_fails_keeps_no_line` was written for it and the run repeated.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: no write is kept | killed | `test_each_write_is_kept_beside_the_store_by_its_writer_and_keys_never_a_value` |
+| 1 the line kept before the AI's refusal | killed | `test_a_refused_write_keeps_no_line` |
+| 2 the line kept before the store is written | killed (second run) | `test_a_write_that_fails_keeps_no_line` |
+| 3 the store's values kept in the line | killed | `test_each_write_is_kept_beside_the_store_by_its_writer_and_keys_never_a_value` |
+| 4 the file opened without owner-only | killed | the same |
+| 5 a failed keep raises | killed | `test_a_write_that_cannot_be_kept_is_still_made_and_said` |
+| 6 a failed keep is silent | killed | the same |
+| 7 each line overwrites the last | killed | `test_each_write_is_kept_beside_the_store_by_its_writer_and_keys_never_a_value` |
+| 8 the writer named as the store itself | killed | the same |
+
+**The result: 9 mutants with the canary, all killed.**

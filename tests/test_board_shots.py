@@ -1410,6 +1410,58 @@ def test_topology(tmp_path, monkeypatch):
                served, widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
 
 
+def test_topology_additions(tmp_path, monkeypatch):
+    """C3033: Topology's four regions built after boards D and F, beside
+    docs/boards/topology-additions.html (copied into NMAS_BOARDS_DIR; artboards H to L on one
+    page) at 1440, 1280 and 390. On tests/test_sdn_trace_v2.py's fabric, Path… on the flow
+    tables with From a choice (H), then a host chosen, an address no controller lists
+    (192.0.2.99, ICMP echo) typed in to and Trace the path pressed (I), then a host chosen in
+    via on the answer's form and Trace the path pressed again (I, C3031); on tests/test_sdn_topology.py's kit with Prometheus not
+    answering, the routed map not drawn (J) and the "Not scraped (N)" group pressed open (K)."""
+    from tests import browser
+    from tests import test_sdn_topology as ST
+    from tests import test_sdn_trace_v2 as V
+    from tests.test_topology_v2 import _store
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    gen = V.web.__wrapped__(tmp_path, monkeypatch)
+    next(gen)
+    try:
+        import app as A
+        form = "document.querySelector('form.topo-popform')"
+        traced = (f"var f = {form}; var s = f.querySelector('select[name=src]'); "
+                  "s.value = '00:00:00:00:00:01'; s.dispatchEvent(new Event('change')); "
+                  "f.querySelector('input[name=dst]').value = '192.0.2.99'; "
+                  "f.querySelector('button[type=submit]').click()")
+        # C3031: the same address sent through a next hop, h3 chosen in via on
+        # the answer card's own form.
+        card = "document.querySelector('form#topo-of-form-c')"
+        via = (f"var f = {card}; var h = f.querySelector('select[name=hop]'); "
+               "h.value = '00:00:00:00:00:03'; h.dispatchEvent(new Event('change')); "
+               "f.querySelector('button[type=submit]').click()")
+        with browser.Served(A.app) as served:
+            _d_walk("topology-additions", served, "/v2/topology?list=Lab&layer=of", [
+                ("from", None, f"!!{form} && !!{form}.querySelector('select[name=src]')"),
+                ("address", traced, "!!document.querySelector('#topo-of-assumed')"),
+                ("via", via, "!!document.querySelector('#topo-of-assumed') && /through a next "
+                             "hop/.test(document.querySelector('#topo-of-assumed').textContent)")],
+                boards=(("topology-additions.html", 1440),))
+
+        def unreachable():
+            raise RuntimeError("Prometheus could not be asked for lldpRemEntry: Could not "
+                               "connect")
+        _store(ST._kit_value(source=unreachable))
+        group = "document.querySelector('details[data-keep=\"topo-att-unscraped\"]')"
+        with browser.Served(A.app) as served:
+            _d_walk("topology-additions", served, "/v2/topology?list=Lab", [
+                ("no-prometheus", None, "!!document.querySelector('#topo-no-prometheus')"),
+                ("not-scraped", f"{group}.querySelector('summary').click()",
+                 f"!!{group} && {group}.open")])
+    finally:
+        next(gen, None)
+
+
 def test_stepper(lab, monkeypatch):            # noqa: F811 (Save's lab, imported below)
     """THE stepper (2026-10-12; docs/fidelity/stepper.md) beside its boards: Save's running
     card, the one component, at the desk's 1440 beside `SaveProgress.dc.html` (C605) and at
