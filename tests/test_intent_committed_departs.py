@@ -165,6 +165,13 @@ class TestAnEditThatOnlyDeletes:
         r = s1["client"].get(href)
         page = r.get_data(as_text=True)
         assert r.status_code == 200, page[:600]
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
+        # C3166: the page draws the card's starting slot, which the browser asks once it has
+        # drawn; the card answers there. The slot's address names the page's network (`lab`,
+        # this fixture's current one), so that network is one listref knows.
+        monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "lab")
+        r, page = starting_slot.follow(s1["client"], page)
+        assert r.status_code == 200, page[:600]
         assert "op-focus" in page and 'id="removal"' in page, page[:2000]
         removal = page[page.index('id="removal"'):]
         assert "Left on the device" in removal and "tick the lines to remove here" in removal

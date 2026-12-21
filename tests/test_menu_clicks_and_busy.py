@@ -359,7 +359,13 @@ class TestC403:
         assert "Nothing to remove: r2 holds no line its committed intent lacks." in row
 
     def test_the_page_without_script_draws_the_focused_card(self, deploy):  # noqa: F811
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
         _r, page = _hx_get(deploy, "/v2/device/r2?op=deploy&focus=removal")
+        # C3166: the page draws the card's starting slot, planning nothing; the browser asks
+        # it once the page has drawn, scrolling to the lines, and the focused card answers.
+        tag = starting_slot.slot(page)
+        assert tag and 'id="removal"' not in page and "show:#removal:top" in tag, tag
+        _r, page = starting_slot.follow(deploy["client"], page)
         assert "op-focus" in page and 'id="removal"' in page
 
     def test_in_a_real_browser_the_row_opens_the_card_at_the_lines(self, deploy):  # noqa: F811

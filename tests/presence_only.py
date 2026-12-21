@@ -533,7 +533,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_integration_health.py::TestTheStrip::test_within_its_promise_it_is_not_stale",
     "tests/test_intent_committed_departs.py::TestAnEditThatOnlyAdds::test_the_control_plan_a_deploy_and_no_mode_b",
     "tests/test_intent_committed_departs.py::TestAnEditThatOnlyDeletes::test_it_is_headed_by_the_departure_and_mode_b_is_the_action",
-    "tests/test_intent_committed_departs.py::TestAnEditThatOnlyDeletes::test_the_link_opens_the_device_page_s_mode_b_card",
     "tests/test_intent_diffs.py::TestTheCard::test_differing_diffs_draw_both_and_label_the_pending_line",
     "tests/test_intent_diffs.py::TestTheCard::test_equal_diffs_draw_one",
     "tests/test_intent_editor_concurrency.py::TestTheTabDrawsIt::test_it_keeps_the_base_it_opened_and_sends_it",

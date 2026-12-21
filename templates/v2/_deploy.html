@@ -13,12 +13,20 @@
     below), the reason's check reading "checking" until then, so a failing check and an
     enabled Deploy never appear together (C1847); Deploy carries the form and plans again
     with every reason as typed, sending only the program the card drew (C1434, one click;
-    nmas_v2.js `reasonTyped`, `drawDeploys`). -#}
+    nmas_v2.js `reasonTyped`, `drawDeploys`). The device page opened with `?op=deploy` draws
+    the starting slot, which asks the card once the page has drawn, so the page itself never
+    waits on the plan (C3166). -#}
 {%- set back_url = url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) -%}
 {%- macro close_button(words) -%}
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
-{%- if c.state == 'preview' %}
+{%- if c.state == 'starting' %}
+<section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
+         hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back, focus=c.focus or None) }}" hx-trigger="load" hx-swap="outerHTML{{ ' show:#removal:top' if c.focus == 'removal' }}">
+  <div class="op-hd"><h2 id="op-title">Deploy committed intent to {{ c.host }}</h2></div>
+  <div class="op-part"><h3>What</h3><div><p class="op-wait">Planning the deploy: rendering {{ c.host }}'s committed intent against its last capture…</p></div></div>
+</section>
+{%- elif c.state == 'preview' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title"
          {%- if c.held %} hx-get="{{ url_for('device_v2.when_free', name=c.host, op='deploy', back=c.back) }}" hx-trigger="nmas:device_holds from:body" hx-swap="outerHTML" hx-include="find .op-form"{% endif %}>
   <div class="op-hd"><h2 id="op-title">Deploy committed intent to {{ c.host }}</h2>

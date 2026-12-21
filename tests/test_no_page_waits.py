@@ -62,7 +62,6 @@ NOT_YET_CONVERTED = {
     "v2.profile_apply": "local but slow (the apply's plan): slice 3",
     "v2.profile_apply_preview": "local but slow (the apply preview's render): slice 3",
     "v2.devices_deploy": "local but slow (routes/deploy.py plan_devices): slice 3",
-    "device_v2.deploy": "local but slow (routes/deploy.py plan_devices): slice 3",
     "v2.history_reapply": "local but slow (the re-apply's plan): slice 3",
     "templates_v2.check": "local but slow (Approve…'s preview, approve_op.check): slice 3",
 }
@@ -98,6 +97,10 @@ PRESSES = {
                                      "live for the archive's value, its hash bound"),
     "v2.monitoring_recommended": ("Add to the N missing it…'s plan (C4471): `show file "
                                   "systems` read live on each device, its hash bound"),
+    "device_v2.deploy": ("Deploy…'s preview: the plan (`plan_devices`, 0.5 to 1.7 s a device "
+                         "on the host) planned live, its program's hash bound; asked by the "
+                         "Actions menu, the form's changes, and the device page's starting "
+                         "slot once the page has drawn (C3166), never by the page"),
     "device_v2.rekey": ("Re-key's preview (C906): the key the device answers with read live, "
                         "the confirm bound to both keys; asked by the Actions menu, Preview it "
                         "again, and the device page's starting slot once the page has drawn "

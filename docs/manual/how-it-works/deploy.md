@@ -13,7 +13,9 @@ its saved config in the list's repository, and the deploy record.
 You change intent and commit it (the Intent tab's **Edit**, see
 [Edit a device's intent](edit-intent)). Then you open the plan from one of three places: **Plan a deploy…** beside a device's name on its
 v2 page, whose card plans that one device (the same plan, drawn in place of the tab, the
-stages shown as they run); the v2 Devices list's selection bar, **Plan a deploy for the ticked devices…**, which
+stages shown as they run; a link that opens the device's page at its Deploy card, such as
+**Deploy intent…**, draws the page at once and the card plans once the page has drawn:
+"Planning the deploy: rendering <device>'s committed intent against its last capture…"); the v2 Devices list's selection bar, **Plan a deploy for the ticked devices…**, which
 opens Devices › Plan a deploy with them (every device's whole committed intent, one preview in
 a rollout order you set, one confirm, the batch run as a job); or Monitoring > Coverage's
 **Deploy missing templates…**, which plans every missing profile line and the IP SLA probes

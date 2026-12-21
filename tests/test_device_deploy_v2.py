@@ -162,6 +162,29 @@ class TestTheCard:
         _r, page = _get(deploy, "/v2/device/r2?op=deploy")
         assert "Deploy committed intent to r2" in page
 
+    def test_the_page_opened_to_deploy_plans_once_it_has_drawn(self, deploy, monkeypatch):
+        """C3166: Deploy's plan renders intent and reads the captures (0.5 to 1.7 s a device on
+        the host), so the device page opened with `?op=deploy` plans nothing: it draws the
+        card's starting slot, whose own request (once the page has drawn) plans it and draws
+        the card with its program and confirm form."""
+        from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
+        import routes.deploy as D
+
+        plans = []
+        real = D.plan_devices
+
+        def counted(*a, **k):
+            plans.append(a[:2])
+            return real(*a, **k)
+        monkeypatch.setattr(D, "plan_devices", counted)
+        _r, page = _get(deploy, "/v2/device/r2?op=deploy")
+        assert plans == []
+        assert "Planning the deploy" in page and 'id="deploy-form"' not in page
+        assert starting_slot.url(page).startswith("/v2/device/r2/deploy?")
+        r, card = starting_slot.follow(deploy["client"], page)
+        assert r.status_code == 200 and plans and all(p[1] == ["r2"] for p in plans), plans
+        assert 'id="deploy-form"' in card and "Planning the deploy" not in card
+
 
 @pytest.fixture
 def profiled(lab, monkeypatch):  # noqa: F811

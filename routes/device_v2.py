@@ -490,7 +490,12 @@ def device(name):
                        "list": ref.name, "back": tab} if op == "capture" else
                       _persist_card(ref, dev, tab) if op == "persist" else
                       _rotate_starting(ref, dev, tab) if op == "rotate" else
-                      _deploy_card(ref, dev, tab, {}, focus=request.args.get("focus", "")) if op == "deploy" else
+                      # C3166: Deploy's plan renders intent and reads every capture (0.5 to
+                      # 1.7 s a device on the host), so the card's own request plans it once
+                      # the page has drawn (`deploy`), never the page.
+                      {"state": "starting", "op": "deploy", "host": dev.get("hostname", ""),
+                       "list": ref.name, "back": tab,
+                       "focus": request.args.get("focus", "")} if op == "deploy" else
                       _restore_card(ref, dev, tab, request.args) if op == "restore" else
                       _revert_card(ref, dev, tab, request.args) if op == "revert" else
                       _retry_card(ref, dev, tab, request.args) if op == "retry" else
