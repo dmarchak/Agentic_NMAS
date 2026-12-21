@@ -1903,6 +1903,46 @@ class TestTestsThatFailInTheCopy:
         assert log.startswith("....F partial � run\n")
         assert f"the copy's run passed its {cli.COPY_RUN_TIMEOUT_S} s bound" in log
 
+    #: A pytest-xdist run at verbosity one cut before its summary, as a bound cuts it (a real
+    #: capture of a planted file: two failures, an error at setup, two passes).
+    CUT = "copy-run-cut-at-its-bound-xdist-v.txt"
+    SEEN = ["test_planted.py::test_fails", "test_planted.py::test_param[a b]",
+            "test_planted.py::test_errors"]
+
+    def test_a_run_cut_before_its_summary_names_each_failure_it_saw(self):
+        """C1697: the summary is printed only at the end, so a cut run's names come from the
+        lines printed as each test ends; a passed test is none."""
+        text = _fixture(self.CUT)
+        assert "short test summary" not in text
+        assert M.failing_tests(text) == []
+        assert M.failing_as_run(text) == self.SEEN
+
+    def test_a_quiet_run_s_progress_names_nothing(self):
+        """The dots of a quiet run (the copy check's old form) carry no names to read."""
+        assert M.failing_as_run(_fixture("copy-prepass-2026-10-14.txt")) == []
+
+    def test_the_copy_check_past_its_bound_names_what_it_saw(self, tmp_path, monkeypatch):
+        """C1697 (tier run #66): the copy check passed its bound having seen failures and named
+        none. Its run now prints each test as it ends (`-v`, never cancelled by `-q`), and a run
+        cut at its bound returns every failure it saw, each set aside at once."""
+        import subprocess as sp
+
+        cli = _cli()
+        root, out = tmp_path / "root", tmp_path / "out"
+        (root / "mutants").mkdir(parents=True)
+        out.mkdir()
+        monkeypatch.setattr(cli.M, "ROOT", str(root))
+        asked = []
+
+        def past_the_bound(cmd, **kw):
+            asked.append(cmd)
+            raise sp.TimeoutExpired(cmd, kw.get("timeout"),
+                                    output=_fixture(self.CUT).encode("utf-8"))
+        monkeypatch.setattr(cli.subprocess, "run", past_the_bound)
+        assert cli._fails_in_the_copy({"tests": ["tests/test_x.py"]}, str(out)) == self.SEEN
+        assert "-v" in asked[0] and "-q" not in asked[0]
+        assert "passed its" in (out / "copy-run.log").read_text(encoding="utf-8")
+
     def test_the_copy_runs_bound_is_about_two_and_a_half_times_the_runner_s(self):
         """The bound is read against the runner's measured copy runs (299 s and 340 s, nights #9
         and #10), never a laptop's: about 2.5 times the larger."""

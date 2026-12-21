@@ -1,0 +1,19 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.1.1, pluggy-1.6.0 -- <home>/.local/share/nmas-py312/bin/python
+rootdir: <home>/mutants
+plugins: cov-7.1.0, xdist-3.8.0
+created: 2/2 workers
+2 workers [5 items]
+
+scheduling tests via LoadScheduling
+
+test_planted.py::test_param[a b] 
+test_planted.py::test_passes 
+[gw0] [ 20%] PASSED test_planted.py::test_passes 
+test_planted.py::test_fails 
+[gw0] [ 40%] FAILED test_planted.py::test_fails 
+[gw1] [ 60%] FAILED test_planted.py::test_param[a b] 
+test_planted.py::test_param[c] 
+test_planted.py::test_errors 
+[gw1] [ 80%] PASSED test_planted.py::test_param[c] 
+[gw0] [100%] ERROR test_planted.py::test_errors 

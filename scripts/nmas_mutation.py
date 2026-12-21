@@ -116,6 +116,20 @@ def failing_tests(text: str) -> list:
     return out
 
 
+def failing_as_run(text: str) -> list:
+    """The test ids a pytest-xdist run at verbosity one names FAILED or ERROR as each ends
+    (``[gw0] [ 40%] FAILED tests/x.py::test_y``), in its order, each once: what a run cut at
+    its bound had already seen, before any short summary was printed (C1697: the copy check
+    saw two failures 16 tests in and named none)."""
+    out = []
+    for raw in re.split(r"[\r\n]+", _ANSI.sub("", text or "")):
+        m = re.match(r"^\[gw\d+\] \[\s*\d+%\] (?:FAILED|ERROR) (\S+?\.py(?:::.+?)?)\s*$",
+                     raw.strip())
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
 def with_deselected(cfg: str, ids: list) -> str:
     """mutmut's setup.cfg with `--deselect <id>` for each of *ids* among its pytest arguments
     (one argument a line, as mutmut reads them)."""
