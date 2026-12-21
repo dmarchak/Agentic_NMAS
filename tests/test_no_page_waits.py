@@ -41,8 +41,9 @@ import pytest
 #: row's part and Syslog by device's two (`LOGS_CONVERTED`); slice 3's first piece removed the
 #: header's badge, Devices' two and Neighbours (`HELD_CONVERTED`).
 NOT_YET_CONVERTED = {
-    # Slice 3: the rest. The page's header reads the drained reader (slice 3's first piece);
-    # the tabs it draws inline still wait until each tab's own route is converted.
+    # Slice 3: the rest. The device page's header reads the drained reader (slice 3's first
+    # piece), and the page opened at a tab that reads outside draws that tab's slot; the
+    # tabs' own routes below still wait until each is converted.
     "device_v2.monitoring": "Grafana (variables, folds): slice 3, in grafana-dashboards' value",
     "device_v2.panel": "Grafana (a panel's data): slice 3, a per-panel value while on screen",
     "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
@@ -54,11 +55,7 @@ NOT_YET_CONVERTED = {
     "v2.history_query_metric_data": "Grafana; Loki for a logql: slice 3, browser-driven data",
     "v2.history_ask_metrics": "Prometheus and Loki's limits: slice 3, a catalogue reader",
     "v2.history_ask_metrics_region": "Prometheus and Loki's limits: slice 3, a reader",
-    "console_ztp_v2.offer_view": "NetBox (the console path): slice 3, recorded at Create",
     "oob_onboard_v2.source_view": "NetBox (the planned device): slice 3, a cache or a lazy part",
-    # Local but slow (no outside call; the operator's addition 4): each on this list.
-    "v2.profile_apply": ("local but slow (Coverage's combined deploy, scope `templates`: its "
-                         "heading counts the devices the plan sends to): slice 3"),
 }
 
 #: `NOT_YET_CONVERTED` as slice 1 left it: the list may lose a route, never gain one (the

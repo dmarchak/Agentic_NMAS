@@ -96,6 +96,26 @@ class TestTheReader:
             "192.0.2.31", "255.255.255.0", 4, "GigabitEthernet2", MAC)
         assert (got["edge2"]["address"], got["edge2"]["addresses"]) == ("", 0)
 
+    def test_each_record_s_console_path_is_held(self, world):
+        """C3166: Add device's review offers a console kick-start from what this holds, so each
+        record carries its console path as `console_path` reads it."""
+        fake = world["fake"]
+        cs = fake.seed("dcim/devices", {"name": "cons-1", "status": {"value": "active"},
+                                        "tags": []})
+        port = fake.seed("dcim/console-ports", {"device": world["edge1"]["id"], "name": "con 0"})
+        sport = fake.seed("dcim/console-server-ports", {"device": cs["id"], "name": "port 5"})
+        fake.seed("dcim/cables", {
+            "a_terminations": [{"object_type": "dcim.consoleport", "object_id": port["id"]}],
+            "b_terminations": [{"object_type": "dcim.consoleserverport",
+                                "object_id": sport["id"]}],
+            "status": "connected", "label": ""})
+        got = _read()
+        e1, e2 = got["edge1"]["console"], got["edge2"]["console"]
+        assert e1["state"] == "path" and [(p["console_port"]["name"], p["server"]["name"],
+                                           p["server_port"]["name"]) for p in e1["paths"]] == [
+            ("con 0", "cons-1", "port 5")]
+        assert e2["state"] == "no_path" and "holds no console port" in e2["why"]
+
     def test_the_reads_do_not_grow_with_the_devices(self, world):
         _read()
         before = len(world["fake"].gets)

@@ -3662,7 +3662,13 @@ def _console_ztp(client, lab, _mp):
                                                       "tcp_port": server.port},
                                         actor="v2-context")["ok"]
         # Add device's review asks for the offer as it draws: a device NetBox holds as Planned
-        # with its console path, and one it holds no Planned record of.
+        # with its console path, and one it holds no Planned record of. The offer is drawn from
+        # what the Planned devices' reader holds (C3166): its read of this NetBox, held.
+        from modules.readers import netbox_planned
+        planned = netbox_planned.read()
+        assert planned["configured"] and planned["devices"], planned
+        mp.setattr(netbox_planned, "held", lambda: {"state": "ok", "at": "2026-12-21T06:00:00Z",
+                                                    "why": "", "devices": planned["devices"]})
         r = client.get(f"/v2/onboard/console/offer?list_name=Lab&netbox_id={dev['id']}"
                        "&hostname=edge1&platform=cisco_ios&role=switch")
         assert "Kick-start through the console…" in r.get_data(as_text=True), r.status_code

@@ -91,41 +91,64 @@ def _url(world, path=""):
 
 # ── The offer (O7) ─────────────────────────────────────────────────────────────────────────
 
+def _held():
+    """The Planned devices' reader run once against the test's NetBox, as it runs on its
+    interval: the offer is drawn from what it holds (C3166)."""
+    from modules import reader_job
+    from modules.readers import netbox_planned
+    return reader_job.run_once(netbox_planned.READER, announce=None)
+
+
+@pytest.mark.usefixtures("reader_stores_in_tmp")
 class TestTheOffer:
     def test_no_planned_record_says_why_and_reads_nothing(self, monkeypatch):
         from routes import console_ztp_v2 as R
         read = []
         monkeypatch.setattr("modules.nsot.console_path.read_console_path",
                             lambda *a, **k: read.append(a) or {})
-        got = R.offer(LIST, None, "edge1", "cisco_ios", "switch")
+        got = R.held_offer(LIST, None, "edge1", "cisco_ios", "switch")
         assert got["state"] == "no_record" and read == []
         assert got["why"].startswith("NetBox holds no Planned record of edge1")
 
     def test_a_console_path_is_offered_with_the_profile_for_its_role(self, world):
         from routes import console_ztp_v2 as R
-        got = R.offer(LIST, world.dev["id"], "edge1", "cisco_ios", "switch")
+        assert _held()["last_attempt"]["ok"]
+        got = R.held_offer(LIST, world.dev["id"], "edge1", "cisco_ios", "switch")
         assert got["state"] == "path" and got["profile"] == "cisco_ios_switch"
-        assert got["paths"][0]["server_port"]["name"] == "port 5"
-        assert R.offer(LIST, world.dev["id"], "edge1", "cisco_ios", "router")["profile"] == \
-            "cisco_ios_router"
+        assert got["paths"][0]["server_port"]["name"] == "port 5" and got["as_of"]
+        assert R.held_offer(LIST, world.dev["id"], "edge1", "cisco_ios", "router")[
+            "profile"] == "cisco_ios_router"
 
     def test_no_cable_and_an_unreadable_netbox_are_said_apart(self, world, monkeypatch):
         from routes import console_ztp_v2 as R
+        got = R.held_offer(LIST, world.dev["id"], "edge1")
+        assert got["state"] == "unreadable" and "have not been read yet" in got["why"]
         world.fake.store["dcim/cables"] = []
         world.port["cable"] = None
-        got = R.offer(LIST, world.dev["id"], "edge1")
+        _held()
+        got = R.held_offer(LIST, world.dev["id"], "edge1")
         assert got["state"] == "no_path" and "has no cable" in got["why"]
         monkeypatch.setattr("modules.netbox_client._nb_ready",
                             lambda: (False, "NetBox URL and API token are not configured",
                                      None, ""))
-        got = R.offer(LIST, world.dev["id"], "edge1")
-        assert got["state"] == "unreadable" and "NetBox is not reachable" in got["why"]
+        _held()
+        got = R.held_offer(LIST, world.dev["id"], "edge1")
+        assert got["state"] == "unreadable" and "NetBox is not configured" in got["why"]
+
+    def test_a_record_the_held_list_lacks_is_no_record_never_asked(self, world, monkeypatch):
+        from routes import console_ztp_v2 as R
+        _held()
+        monkeypatch.setattr("modules.nsot.console_path.read_console_path",
+                            lambda *a, **k: pytest.fail("asked NetBox"))
+        got = R.held_offer(LIST, 99999, "edge9")
+        assert got["state"] == "no_record" and "do not include device 99999" in got["why"]
 
     def test_a_platform_with_no_profile_chooses_none(self):
         from routes import console_ztp_v2 as R
         assert R.profile_for("no_such_dialect", "switch") == ""
         assert R.profile_for("cisco_ios", "") == ""        # two fit, and no role to choose by
 
+    @pytest.mark.usefixtures("reader_stores_in_tmp")
     def test_add_device_s_review_draws_the_offer_or_its_absence(self, world, client, person,
                                                                  monkeypatch):
         from modules.nsot import onboard as O
@@ -144,6 +167,16 @@ class TestTheOffer:
                           r'hx-trigger="load"', html)
             assert m, "the review asks for no offer"
             return _text(client.get(m.group(1).replace("&amp;", "&")))
+
+        # C3166: the offer is drawn from the console path the Planned devices' reader holds,
+        # read here from the same NetBox the review's record is in; the offer asks NetBox
+        # nothing as it draws.
+        from modules import reader_job
+        from modules.readers import netbox_planned
+        doc = reader_job.run_once(netbox_planned.READER, announce=None)
+        assert doc["last_attempt"]["ok"], doc["last_attempt"]
+        monkeypatch.setattr("modules.nsot.console_path.read_console_path",
+                            lambda *a, **k: pytest.fail("the offer asked NetBox as it drew"))
 
         form = dict(FORM, list_name=LIST, hostname="edge1", role="switch")
         monkeypatch.setattr(O, "build_plan", planned({"id": world.dev["id"],
@@ -348,8 +381,12 @@ class TestThePendingPage:
         assert re.search(r'hx-get="/v2/onboard/console/\d+\?[^"]*step=survey[^"]*'
                          r'profile=cisco_ios_switch', html)
 
+    @pytest.mark.usefixtures("reader_stores_in_tmp")
     def test_no_survey_asks_netbox_for_the_path_as_the_page_draws(self, world, client, pending):
+        """The path the page draws is the one the Planned devices' reader holds (C3166), read
+        here as it reads on its interval; the page asks for it as it draws, never waits."""
         pending(netbox_id=world.dev["id"])
+        _held()
         html = self._actions(client)
         lazy = re.search(r'id="ob-console" aria-busy="true" hx-get="([^"]+)" hx-trigger="load"',
                          html)
@@ -359,6 +396,7 @@ class TestThePendingPage:
         assert "add=1" not in got, "not inside Add device: no plan to put the MAC in"
         world.fake.store["dcim/cables"] = []
         world.port["cable"] = None
+        _held()
         got = _text(client.get(lazy.group(1).replace("&amp;", "&")))
         assert 'hidden data-console-absent="no_path"' in got and "No console" not in got
 

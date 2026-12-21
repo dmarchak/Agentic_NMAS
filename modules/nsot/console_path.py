@@ -146,6 +146,13 @@ def _one_path(session, base: str, port: dict) -> tuple:
         return None, {"console_port": mine,
                       "why": f"console port {mine['name']!r} (id {mine['id']}) has no cable"}, ""
     state, cable = _nb_read_by_id(session, base, EP_CABLES, cable_id)
+    return _path_with(mine, cable_id, state, cable)
+
+
+def _path_with(mine: dict, cable_id: int, state: str, cable) -> tuple:
+    """``(path, gap, error)`` for console port *mine* from its cable as read: *state* is
+    `_nb_read_by_id`'s (``ok``, ``gone``, else the read failed, *cable* then its error). The one
+    rule for what a cable's far end makes of a port, for one read and for a batch's."""
     if state == "gone":
         return None, {"console_port": mine,
                       "why": f"{EP_CABLES}/{cable_id}/ answered 404: the cable console port "
@@ -171,6 +178,57 @@ def _one_path(session, base: str, port: dict) -> tuple:
             "cable": {"id": cable_id, "label": cable.get("label") or "",
                       "status": _status(cable.get("status"))},
             "server_port": _brief(peer), "server": _brief(server)}, None, ""
+
+
+def read_console_paths(device_ids: list, *, session, base: str, chunk: int = 100) -> tuple:
+    """Every device in *device_ids*' console path, read in batches (C3166: the planned devices'
+    reader holds them, so Add device's review never asks NetBox as it draws): one read of the
+    console ports per *chunk* devices and one of their cables per *chunk* cables, never one per
+    device. ``({device id: answer}, error)``: each answer is `read_console_path`'s shape and
+    rule; *error* names the read that failed, and the dict is then empty (never a partial set
+    read as whole)."""
+    ids = sorted({i for i in device_ids if not _bad_id(i)})
+    ports = []
+    for i in range(0, len(ids), chunk):
+        rows, err = _list(session, base, EP_PORTS, device_id=ids[i:i + chunk])
+        if err:
+            return {}, err
+        ports.extend(rows)
+    cable_ids = sorted({c for c in (_ref_id(p.get("cable")) for p in ports) if c is not None})
+    cables = {}
+    for i in range(0, len(cable_ids), chunk):
+        rows, err = _list(session, base, EP_CABLES, id=cable_ids[i:i + chunk])
+        if err:
+            return {}, err
+        cables.update({c.get("id"): c for c in rows})
+    out = {i: {"ok": True, "state": "no_path", "device_id": i, "paths": [], "gaps": [],
+               "why": (f"{_query(EP_PORTS, {'device_id': i})} returned nothing: NetBox holds "
+                       "no console port on this device"), "error": ""} for i in ids}
+    for port in sorted(ports, key=lambda p: p.get("id") or 0):
+        owner = _ref_id(port.get("device"))
+        if owner not in out:
+            continue
+        mine = _brief(port)
+        cable_id = _ref_id(port.get("cable"))
+        if cable_id is None:
+            path, gap = None, {"console_port": mine,
+                               "why": f"console port {mine['name']!r} (id {mine['id']}) has no "
+                                      "cable"}
+        elif cable_id not in cables:
+            path, gap = None, {"console_port": mine,
+                               "why": (f"{_query(EP_CABLES, {'id': cable_id})} returned nothing: "
+                                       f"the cable console port {mine['name']!r} names is not "
+                                       "there")}
+        else:
+            path, gap, _err = _path_with(mine, cable_id, "ok", cables[cable_id])
+        entry = out[owner]
+        (entry["paths"].append(path) if path else entry["gaps"].append(gap))
+    for entry in out.values():
+        if entry["paths"]:
+            entry.update(state="path", why="")
+        elif entry["gaps"]:
+            entry["why"] = "; ".join(g["why"] for g in entry["gaps"])
+    return out, ""
 
 
 def _ready(session, base):

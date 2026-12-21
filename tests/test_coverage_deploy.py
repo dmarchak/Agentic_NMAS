@@ -196,17 +196,64 @@ def _page(lab, monkeypatch, report, devices=("r6", "r2")):
     monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (report, "", ""))
     q = "&".join(f"device={d}" for d in devices)
     r = lab["client"].get(f"/v2/monitoring/apply?list=Lab&scope=templates&{q}")
-    return r, r.get_data(as_text=True)
+    return r, _drawn(lab, r.get_data(as_text=True))
+
+
+def _drawn(lab, page):
+    """The page as the person sees it once its preview region has planned (C3166: the page
+    draws at once; tests/starting_slot.py), the region's request sent as the page sends it."""
+    from tests import starting_slot
+    if starting_slot.slot(page, starting_slot.APPLY) is None:
+        return page
+    asked = lab["client"].get(starting_slot.url(page, starting_slot.APPLY))
+    assert asked.status_code == 200, asked.get_data(as_text=True)[:600]
+    return starting_slot.swap(page, asked.get_data(as_text=True), starting_slot.APPLY)
 
 
 class TestThePage:
+    def test_the_page_draws_at_once_and_its_heading_counts_after(
+            self, lab, monkeypatch, r6_probe_unsent, r2_snmp_down):
+        """C3166: the page plans nothing: it draws its heading without a count over the
+        starting region, whose answer (once the page has drawn) carries the heading again,
+        out of band, counting the devices with something to send."""
+        from modules.nsot import listref
+        from tests import starting_slot
+        from tests.test_coverage_page import R2, R6
+        monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
+        monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+        monkeypatch.setattr("modules.device.load_saved_devices",
+                            lambda *a, **k: [dict(R2), dict(R6)])
+        monkeypatch.setattr("time.time", lambda: r2_snmp_down["read_at"])
+        monkeypatch.setattr("modules.device_page._cached",
+                            lambda name, *_l: (r2_snmp_down, "", ""))
+        from routes import deploy
+        planned, real = [], deploy.plan_devices
+
+        def counted(*a, **k):
+            planned.append(list(a[1]))
+            return real(*a, **k)
+        monkeypatch.setattr(deploy, "plan_devices", counted)
+        r = lab["client"].get("/v2/monitoring/apply?list=Lab&scope=templates&device=r6"
+                              "&device=r2")
+        page = html_mod.unescape(r.get_data(as_text=True))
+        assert r.status_code == 200 and planned == [] and 'id="apply-r6"' not in page
+        assert '<h1 id="cdep-title">Deploy missing templates <' in page
+        assert "Planning one program for each of the 2 devices chosen" in page
+        url = starting_slot.url(page, starting_slot.APPLY)
+        assert url.startswith("/v2/monitoring/apply/preview?") and "scope=templates" in url
+        region = html_mod.unescape(lab["client"].get(url).get_data(as_text=True))
+        assert planned == [["r6", "r2"]], planned
+        assert '<h1 id="cdep-title" hx-swap-oob="true">Deploy missing templates to 1 device ' \
+            in region and 'id="apply-r6"' in region
+
     def test_drawn_as_the_board(self, lab, monkeypatch, r6_probe_unsent, r2_snmp_down):
         r, page = _page(lab, monkeypatch, r2_snmp_down)
         assert r.status_code == 200, page[:400]
         assert "Content-Security-Policy" in r.headers
         text = html_mod.unescape(page)
-        # r6 sends; r2 has everything, its SNMP not reporting.
-        assert "<h1>Deploy missing templates to 1 device " in text
+        # r6 sends; r2 has everything, its SNMP not reporting. The heading's count is the
+        # plan's, carried by the region's answer out of band (C3166).
+        assert 'hx-swap-oob="true">Deploy missing templates to 1 device ' in text
         card = re.search(r'<section class="card cdep-device" id="apply-r6">(.*?)</section>',
                          text, re.S)
         assert card, "r6's card"
@@ -296,7 +343,8 @@ class TestTheProfileRowsDeploy:
         assert held, "floor: a section every device holds"
         assert not [r for r in held if "Deploy to" in r], \
             "no press where every device holds the section: " + str(held)
-        page = lab["client"].get(html_mod.unescape(link.group(1))).get_data(as_text=True)
+        page = _drawn(lab, lab["client"].get(html_mod.unescape(link.group(1))).get_data(
+            as_text=True))
         seen = {}
         monkeypatch.setattr("modules.deploy_job.start",
                             lambda *a, **k: seen.update(devices=list(a[1]), **k) or "job1")

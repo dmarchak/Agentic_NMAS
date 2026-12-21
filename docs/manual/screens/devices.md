@@ -278,9 +278,9 @@ Abandon) is that device's, never this one's, and stays in History.
 - **Console**, under the three, for a device onboarded through its console (out-of-band ZTP):
   when its console survey is recorded, **Kick-start <device> through the console…** (the survey
   found it factory-blank) or **Survey <device>'s console again…** (it did not) opens the console
-  card in place, the same card Add device opens; with no survey recorded, the page asks NetBox
-  for the device's console path as it draws and offers **Survey <device>'s console…** when it
-  has one, and draws nothing when it has none. A survey or kick-start draws its steps on the one
+  card in place, the same card Add device opens; with no survey recorded, the page draws the
+  device's console path as Mercury read it with NetBox's Planned devices and offers **Survey
+  <device>'s console…** when it has one, and draws nothing when it has none. A survey or kick-start draws its steps on the one
   stepper from the moment you confirm, each filled as it runs. See [Out-of-band ZTP: through
   the console](onboard#out-of-band-ztp). A device onboarded by the one-decision out-of-band
   run (Address from: Out-of-band (console)) is offered neither: its console was its run's, so

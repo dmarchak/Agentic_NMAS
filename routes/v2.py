@@ -3127,10 +3127,10 @@ def profile_apply():
     from flask import request
     try:
         scope = _scope(request)
-        # C3166: the profile and IP SLA scopes' page draws at once, its preview region planning
-        # once the page has drawn; Coverage's combined deploy still plans here, its heading
-        # counting the devices with something to send.
-        ctx = _apply_ctx(request) if scope == "templates" else _apply_page_ctx(request, scope)
+        # C3166: the page draws at once, its preview region planning once the page has drawn;
+        # Coverage's combined deploy's heading takes its count (the devices with something to
+        # send) from the region's answer, which carries it out of band.
+        ctx = _apply_page_ctx(request, scope)
     except UnknownScope as exc:
         return _strict(str(escape(str(exc))), 400)
     # Coverage's combined deploy is its own page (artboard A2); the profile and IP SLA

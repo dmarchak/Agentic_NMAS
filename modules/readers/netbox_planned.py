@@ -9,7 +9,9 @@ one is decided by the one rule the out-of-band onboarding decides it by
 (`oob_onboard.address_among`).
 
 One read of the Planned records, one of the role kinds (`role_kind.read`), then one of the
-addresses per `CHUNK` records and one of the interfaces they are on: never one per device. With
+addresses per `CHUNK` records and one of the interfaces they are on, and one of the console
+ports per `CHUNK` records and one of their cables, each record's console path (C3166: Add
+device's review offers a console kick-start from it): never one per device. With
 no Planned record the first read is the only one. It asks on its interval and at once after
 Mercury writes to NetBox, or an onboarding is created or abandoned (modules/reader_wakes.py).
 
@@ -96,6 +98,22 @@ def _macs(session, base: str, interface_ids: list) -> dict:
     return out
 
 
+def _consoles(session, base: str, devices: list) -> dict:
+    """``{device id: its console path}`` (`console_path.read_console_paths`, in chunks), so Add
+    device's review offers a console kick-start from what this holds (C3166). A read that
+    failed is each device's answer, unreadable with why: the Planned list itself still
+    stands, since a token may read devices and not console ports."""
+    from modules.nsot import console_path
+
+    ids = [d["id"] for d in devices]
+    got, err = console_path.read_console_paths(ids, session=session, base=base, chunk=CHUNK)
+    if err:
+        log.warning("netbox-planned reader: the console paths could not be read: %s", err)
+        return {i: {"ok": False, "state": "unreadable", "device_id": i, "paths": [],
+                    "gaps": [], "why": "", "error": err} for i in ids}
+    return got
+
+
 def read(ready=None, population=None) -> dict:
     """``{"configured": bool, "devices": [record]}``, by name. *ready* stands in for
     `netbox_client._nb_ready`, *population* for the networks' names (tests). Raises when NetBox
@@ -115,6 +133,7 @@ def read(ready=None, population=None) -> dict:
     rows = _addresses(session, base, raw)
     chosen = {d["id"]: address_among(d, rows.get(d["id"]) or []) for d in raw}
     macs = _macs(session, base, [a["on_id"] for a in chosen.values() if a["on_id"]])
+    consoles = _consoles(session, base, raw)
     held = held_by(population)
     out = []
     for d in raw:
@@ -131,7 +150,7 @@ def read(ready=None, population=None) -> dict:
             "tags": sorted(_value(t, "slug") for t in d.get("tags") or []),
             "address": a["address"], "mask": a["mask"], "family": a["family"],
             "addresses": a["count"], "interface": a["on"], "mac": macs.get(a["on_id"], ""),
-            "held_by": held.get(d["id"], "")})
+            "held_by": held.get(d["id"], ""), "console": consoles[d["id"]]})
     return {"configured": True, "devices": sorted(out, key=lambda r: (r["name"], r["id"]))}
 
 
@@ -166,7 +185,8 @@ READER = reader_job.register(reader_job.Reader(
     name=NAME,
     what="the devices NetBox holds as Planned, for Add device to offer",
     endpoints=("NetBox: GET /api/dcim/devices/?status=planned, the role kinds, and the "
-               "addresses and interfaces of those devices, through the NetBox integration",),
+               "addresses, interfaces, console ports and their cables of those devices, "
+               "through the NetBox integration",),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("as NetBox's cables: an inventory source's default refresh interval, "
                     "300 s; Mercury's own NetBox writes and onboardings wake it at once"),

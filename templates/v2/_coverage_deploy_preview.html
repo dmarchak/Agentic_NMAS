@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how -%}
+{%- from "v2/_macros.html" import icon, badge, how, info -%}
 {#- The combined deploy's preview (artboard A2): a card per device in the rollout order, its
     ONE program (the first open, the rest one level down), its checks, and each template that is
     configured and not reporting named beside it, never part of the deploy; then the bound
@@ -9,6 +9,9 @@
 {%- set idle = rows | selectattr('nothing') | list -%}
 {%- set GATE = {'pass': ('pass', 'ok'), 'fail': ('fail', 'danger'), 'not_applicable': ('n/a', 'muted'),
                 'at_apply': ('at apply', 'muted'), 'not_reached': ('not reached', 'muted')} -%}
+{#- The page's heading, its count the plan's (C3166: the page draws at once, and this region,
+    planned after, carries the heading out of band, so a move or a leave-out recounts it too). -#}
+<h1 id="cdep-title" hx-swap-oob="true">Deploy missing templates to {{ sending | length }} device{{ 's' if sending | length != 1 }} {{ info('monitoring-templates', 'combined') }}</h1>
 <section class="cdep" id="apply-preview">
 {%- if not order %}
   <p class="cov-head">{{ icon('info') }} No device was chosen. Tick devices on <a href="{{ url_for('v2.coverage') }}">Coverage</a> and deploy from there.</p>

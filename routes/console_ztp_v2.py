@@ -52,11 +52,9 @@ def profile_for(platform: str, role: str) -> str:
     return one_home(platform, role)
 
 
-def offer(list_name: str, netbox_id, hostname: str, platform: str = "", role: str = "") -> dict:
-    """Whether Add device offers "Kick-start through the console" for *hostname*, and why not:
-    ``{"state": "path" | "no_record" | "no_path" | "unreadable", "why", "paths", "device_id",
-    "profile", "list_name", "hostname"}``. One read of NetBox (the console path), only for a
-    device NetBox holds as a Planned record (*netbox_id*)."""
+def _offer_base(list_name: str, netbox_id, hostname: str, platform: str, role: str) -> dict:
+    """The offer before its console path is known: no record, said, when there is no
+    *netbox_id*."""
     out = {"state": "no_record", "why": "", "paths": [], "device_id": netbox_id,
            "profile": profile_for(platform, role), "list_name": list_name,
            "hostname": hostname}
@@ -65,10 +63,43 @@ def offer(list_name: str, netbox_id, hostname: str, platform: str = "", role: st
                       "console path is read from the device's NetBox record: plan the device "
                       "in NetBox, with its console port cabled to a console server's port, to "
                       "be offered a console kick-start")
-        return out
-    from modules.nsot import console_path
+    return out
 
-    got = console_path.read_console_path(netbox_id)
+
+def held_offer(list_name: str, netbox_id, hostname: str, platform: str = "",
+               role: str = "") -> dict:
+    """Whether Add device offers "Kick-start through the console" for *hostname*, and why not:
+    ``{"state": "path" | "no_record" | "no_path" | "unreadable", "why", "paths", "device_id",
+    "profile", "list_name", "hostname", "as_of"}``, from what the netbox-planned reader holds
+    (C3166: the review never waits on NetBox as it draws): the console path read with the
+    Planned records, and when (*as_of*). Only a device NetBox holds as a Planned record
+    (*netbox_id*) has one; a record the held list lacks, or a list not read, is said with why,
+    never asked now."""
+    from modules.readers import netbox_planned
+
+    out = _offer_base(list_name, netbox_id, hostname, platform, role)
+    if not netbox_id:
+        return out
+    got = netbox_planned.held()
+    out["as_of"] = got.get("at") or ""
+    if got["state"] != "ok":
+        why = {"never": "NetBox's Planned devices have not been read yet",
+               "not_configured": "NetBox is not configured, so its Planned devices are not read"}
+        return dict(out, state="unreadable",
+                    why=got.get("why") or why.get(got["state"]) or "NetBox's Planned devices "
+                    "could not be read")
+    record = next((d for d in got["devices"] if d.get("id") == netbox_id), None)
+    if record is None:
+        return dict(out, why=(f"NetBox's Planned devices, as last read, do not include device "
+                              f"{netbox_id}: its console path is read with them"))
+    if not record.get("console"):
+        return dict(out, state="unreadable",
+                    why="its console path has not been read with the Planned devices yet")
+    return _offer_of(out, record["console"])
+
+
+def _offer_of(out: dict, got: dict) -> dict:
+    """The offer from a console path as `console_path` answers it."""
     if got["state"] == "path":
         out.update(state="path", paths=got["paths"])
     elif got["state"] == "no_path":
@@ -81,16 +112,18 @@ def offer(list_name: str, netbox_id, hostname: str, platform: str = "", role: st
 
 @bp.route("/offer", methods=["GET"])
 def offer_view():
-    """The offer, drawn in Add device's review as it loads (one NetBox read, the console path):
-    "Kick-start through the console…" when NetBox shows one, its absence said when not. With
+    """The offer, drawn in Add device's review as it loads, from the console path the Planned
+    devices' reader holds (`held_offer`, C3166: no NetBox read as it draws): "Kick-start
+    through the console…" when NetBox shows one, its absence said when not. With
     ``pending=1``, on a pending device's page with no survey recorded (C1575): "Survey its
     console…" when NetBox shows a path, nothing when it shows none (the device is onboarded
     another way), and an unreadable NetBox said."""
     args = request.args
     nb = (args.get("netbox_id") or "").strip()
-    console = offer((args.get("list_name") or "").strip(), int(nb) if nb.isdigit() else None,
-                    (args.get("hostname") or "").strip(), (args.get("platform") or "").strip(),
-                    (args.get("role") or "").strip())
+    console = held_offer((args.get("list_name") or "").strip(),
+                         int(nb) if nb.isdigit() else None,
+                         (args.get("hostname") or "").strip(),
+                         (args.get("platform") or "").strip(), (args.get("role") or "").strip())
     return _strict(render_template("v2/_console_offer.html", console=console,
                                    pending=args.get("pending") == "1"))
 

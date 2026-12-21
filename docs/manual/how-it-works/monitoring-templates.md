@@ -123,7 +123,9 @@ is removed. It is the deploy above with scope `templates`:
 2. **The preview.** Read: each device's committed saved config, its committed intent, the
    committed profile, and Coverage's stored reading of which templates are missing and which
    are configured and not reporting. Sent: nothing; no device is contacted. Recorded:
-   nothing. A card per device in the order they will go: the templates its program holds, the
+   nothing. The page draws at once ("Planning one program for each of the <n> devices
+   chosen…"), and the preview, with the heading's count of the devices it sends to, follows
+   once each device is planned. A card per device in the order they will go: the templates its program holds, the
    program itself (the first device's open, the others one click down), its checks, with the
    operands they compared on hover, and each template that is configured but not reporting,
    named with **Diagnose it on <device>**. A template not reporting is never part of the deploy: its

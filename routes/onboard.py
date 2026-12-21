@@ -392,7 +392,7 @@ def plan_of(data) -> tuple:
         "preview": _onboard_preview(built.summary, built.bootstrap_config),
         "shown": shown, "fingerprint": plan_fingerprint(shown),
         # The Planned NetBox record's id, the id a console path is read by (out-of-band ZTP's
-        # offer, routes/console_ztp_v2.offer); None for a name NetBox does not hold Planned.
+        # offer, routes/console_ztp_v2.held_offer); None for a name NetBox does not hold Planned.
         "netbox_id": _planned_id(built),
     }, 200
 

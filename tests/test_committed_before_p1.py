@@ -142,8 +142,12 @@ class TestTheWalksPreview:
         assert sorted(l.strip() for l in rows["r2"]["program"]) == LINES
 
     def test_the_page_draws_only_the_ticked_device(self, host):
-        html = host["client"].get("/v2/monitoring/apply?list=Lab&scope=templates&picked=1"
+        from tests import starting_slot   # the file collects on its parent
+        page = host["client"].get("/v2/monitoring/apply?list=Lab&scope=templates&picked=1"
                                   "&device=s1").get_data(as_text=True)
+        # C3166: the page draws at once; its preview region plans once the page has drawn.
+        html = host["client"].get(starting_slot.url(page, starting_slot.APPLY)).get_data(
+            as_text=True)
         assert 'id="apply-s1"' in html and 'id="apply-r2"' not in html
         assert "Not sent:" not in html
         program = html[html.index('id="apply-s1"'):].split('<pre class="apply-program">', 1)[1]
@@ -171,7 +175,9 @@ def test_a_real_browser_sends_only_the_ticked_devices(host, monkeypatch):
             assert boxes == {"r2": True, "s1": True}, boxes
             b.click("#cov-s1")
             b.click("#cov-bar button[type=submit]")
-            b.wait_for("return !!document.getElementById('apply-preview')", 30)
+            # C3166: the page draws at once; its region is planned once the page has drawn.
+            b.wait_for("return !!document.querySelector('#apply-preview .cdep-device') && "
+                       + settled, 30)
             shown = b.js("return Array.prototype.map.call(document.querySelectorAll("
                          "'#apply-preview .cdep-device'), function (x) { return x.id; })")
             assert shown == ["apply-r2"], shown

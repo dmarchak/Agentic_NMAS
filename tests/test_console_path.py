@@ -234,6 +234,69 @@ class TestTheRead:
         assert got["state"] == "unreadable" and "not configured" in got["error"]
 
 
+class TestTheBatchRead:
+    """C3166: the Planned devices' reader reads every record's console path in batches
+    (`read_console_paths`), so Add device's review offers a kick-start from what it holds.
+    Each device's answer is the one its own read gives, by the one rule (`_path_with`)."""
+
+    @staticmethod
+    def _three(nb):
+        """edge-a wired to cons-1; edge-b with a port and no cable; edge-c with no port."""
+        _wire(nb)
+        b = nb.fake.seed("dcim/devices", {"name": "edge-b", "status": "planned"})
+        nb.fake.seed("dcim/console-ports", {"device": b["id"], "name": "con 0"})
+        c = nb.fake.seed("dcim/devices", {"name": "edge-c", "status": "planned"})
+        return [nb.dev["id"], b["id"], c["id"]]
+
+    @pytest.mark.parametrize("chunk", [100, 1])
+    def test_each_device_s_answer_is_its_own_read_s(self, nb, chunk):
+        ids = self._three(nb)
+        got, err = nb.cp.read_console_paths(ids, session=nb.fake, base=BASE, chunk=chunk)
+        assert err == "" and sorted(got) == sorted(ids)
+        for i in ids:
+            assert got[i] == nb.cp.read_console_path(i, session=nb.fake, base=BASE), i
+        assert [got[i]["state"] for i in ids] == ["path", "no_path", "no_path"]
+
+    def test_the_reads_do_not_grow_with_the_devices(self, nb, monkeypatch):
+        ids = self._three(nb)
+        asked = []
+        real_get = nb.fake.get
+
+        def counting(url, params=None, timeout=None):
+            asked.append(url)
+            return real_get(url, params=params, timeout=timeout)
+
+        monkeypatch.setattr(nb.fake, "get", counting)
+        nb.cp.read_console_paths(ids[:1], session=nb.fake, base=BASE)
+        one = len(asked)
+        asked.clear()
+        nb.cp.read_console_paths(ids, session=nb.fake, base=BASE)
+        assert one == len(asked) == 2, asked           # the ports, then their cables
+
+    def test_a_cable_the_batch_did_not_return_is_named(self, nb):
+        _port, _sport, cable = _wire(nb)
+        nb.fake.store["dcim/cables"].clear()
+        nb.fake.store["dcim/console-ports"][0]["cable"] = {"id": cable["id"]}
+        nb.fake._console_port = lambda endpoint, port: dict(port)   # its stale brief, as held
+        got, err = nb.cp.read_console_paths([nb.dev["id"]], session=nb.fake, base=BASE)
+        assert err == "" and got[nb.dev["id"]]["state"] == "no_path"
+        assert f"dcim/cables/?id={cable['id']} returned nothing" in got[nb.dev["id"]]["why"]
+
+    def test_a_failed_read_is_the_batch_s_error_never_a_partial_answer(self, nb, monkeypatch):
+        ids = self._three(nb)
+        real_get = nb.fake.get
+
+        def refused(url, params=None, timeout=None):
+            r = real_get(url, params=params, timeout=timeout)
+            if "dcim/cables" in url:
+                r.status_code = 403
+            return r
+
+        monkeypatch.setattr(nb.fake, "get", refused)
+        got, err = nb.cp.read_console_paths(ids, session=nb.fake, base=BASE)
+        assert got == {} and "dcim/cables" in err and "HTTP 403" in err
+
+
 # ── the create ──────────────────────────────────────────────────────────────────────────────
 
 class TestTheCreate:
