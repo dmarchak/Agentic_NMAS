@@ -210,6 +210,13 @@ def main_verdict(token, opener=None) -> dict:
     return {"state": "none", "run": None}
 
 
+def jobs_path(run_id, attempt=None) -> str:
+    """The API path of a run's jobs: its newest attempt's, or *attempt*'s (1 the first)."""
+    if attempt:
+        return f"/repos/{REPO}/actions/runs/{run_id}/attempts/{int(attempt)}/jobs"
+    return f"/repos/{REPO}/actions/runs/{run_id}/jobs"
+
+
 def job_minutes(job: dict):
     """A finished job's minutes (started to completed), or None when either time is missing."""
     try:
@@ -262,6 +269,10 @@ def main(argv=None) -> int:
     # from the log's own times, so --log can keep them.
     u.add_argument("--timestamps", action="store_true",
                    help="with --log, keep each line's time as GitHub wrote it")
+    # C3020 (2026-12-21): a flake's job passes on its re-run, and the run's jobs are then the
+    # re-run's, so the failure's own log is only in the attempt that failed.
+    u.add_argument("--attempt", type=int,
+                   help="that attempt's jobs and logs (1 is the first), not the newest's")
     # C791 (2026-10-15): the gate asks this before a push, and refuses on red.
     sub.add_parser("main-ci", help="CI's newest verdict on main, as one JSON line; exit 0 "
                                    f"green, {EXIT_RED} red, {EXIT_GITHUB} none or unaskable")
@@ -313,7 +324,7 @@ def main(argv=None) -> int:
             run = _json(get(f"/repos/{REPO}/actions/runs/{args.run_id}", token))
             print(f"#{run['run_number']} {run['head_sha'][:7]} {run.get('conclusion') or run['status']}"
                   f" {run['html_url']}")
-            jobs = _json(get(f"/repos/{REPO}/actions/runs/{args.run_id}/jobs", token))["jobs"]
+            jobs = _json(get(jobs_path(args.run_id, args.attempt), token))["jobs"]
             for job in jobs:
                 m = job_minutes(job)
                 print(f"  job {job['name']}: {job.get('conclusion')}, "

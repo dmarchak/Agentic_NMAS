@@ -220,6 +220,19 @@ class TestAJobsLog:
         assert "2026-11-04T23:39:10.1234567Z ##[group]Run scripts/nmas-test\n" in out
         assert "2026-11-04T23:40:12.7654321Z bringing up nodes...\n" in out
 
+    def test_an_attempt_reads_that_attempt_s_jobs(self, token_file, monkeypatch):
+        """C3020: a flake's job passes on its re-run, so its failed log is only in the
+        attempt that failed; without --attempt the newest attempt's jobs are read."""
+        asked = []
+        real = CL.get
+        monkeypatch.setattr(CL, "get", lambda path, *a, **k: (asked.append(path),
+                                                               real(path, *a, **k))[1])
+        assert self._main(monkeypatch, "--attempt", "1") == 0
+        assert "/repos/" + CL.REPO + "/actions/runs/41935366642/attempts/1/jobs" in asked, asked
+        asked.clear()
+        assert self._main(monkeypatch) == 0
+        assert "/repos/" + CL.REPO + "/actions/runs/41935366642/jobs" in asked, asked
+
 
 def test_the_failing_lines_are_what_a_reader_needs():
     log = ("2026-10-01T02:57:39.2Z ............\n"

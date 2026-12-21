@@ -466,16 +466,30 @@ class Browser:
         return self._call("POST", f"/session/{self.session}/execute/sync",
                           {"script": script, "args": list(args)})
 
-    def wait_for(self, script: str, timeout: float = 10.0, *args):
+    def wait_for(self, script: str, timeout: float = 10.0, *args, navigating: bool = False):
         """Poll *script* until it returns a truthy value; return it, or raise
-        naming the script."""
+        naming the script.
+
+        *navigating*: the poll begins while a navigation started under page_load "none" is
+        still replacing the document, so a script error from WebDriver (the script landed on
+        the document being torn down) is read as not yet, and polled again until the
+        deadline, whose failure names the last such error. C3020: five CI failures over about
+        1,200 runs, each this file's first poll after `go`, each Firefox's
+        NS_ERROR_OUT_OF_MEMORY from `evalInSandbox` on the document being replaced."""
         deadline = time.time() + timeout
+        last_error = ""
         while True:
-            value = self.js(script, *args)
+            try:
+                value = self.js(script, *args)
+            except urllib.error.HTTPError as exc:
+                if not navigating or "WebDriver javascript error" not in str(exc):
+                    raise
+                value, last_error = None, str(exc)
             if value:
                 return value
             if time.time() > deadline:
-                raise AssertionError(f"not true within {timeout} s: {script}")
+                said = f"; its last script error: {last_error}" if last_error else ""
+                raise AssertionError(f"not true within {timeout} s: {script}{said}")
             time.sleep(0.1)
 
     def settled_place(self, bound: float = None) -> float:

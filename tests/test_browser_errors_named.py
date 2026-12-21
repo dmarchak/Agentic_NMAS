@@ -33,6 +33,54 @@ def test_a_script_error_is_named_with_webdrivers_error_and_message():
             b.go("about:blank")
 
 
+class TestAWaitDuringANavigation:
+    """C3020: a poll that begins while a navigation replaces the document may land on the one
+    torn down, and Firefox answers it with a script error; `wait_for(navigating=True)` reads
+    that as not yet, and any other wait still fails on it at once."""
+
+    def _browser(self, answers):
+        b = browser.Browser.__new__(browser.Browser)
+        b.session, b.sent = "s", []
+
+        def js(script, *args):
+            b.sent.append(script)
+            got = answers.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return got
+        b.js = js
+        return b
+
+    @staticmethod
+    def _script_error(kind="javascript error"):
+        import io
+        return urllib.error.HTTPError(
+            "u", 500, f"POST /session/s/execute/sync: WebDriver {kind}: [Exception... "
+            "\"Component returned failure code: 0x8007000e (NS_ERROR_OUT_OF_MEMORY)\"",
+            {}, io.BytesIO(b"{}"))
+
+    def test_a_script_error_while_navigating_is_polled_again(self):
+        b = self._browser([self._script_error(), self._script_error(), None, "here"])
+        assert b.wait_for("return 1", 5, navigating=True) == "here"
+        assert len(b.sent) == 4
+
+    def test_any_other_wait_fails_on_the_script_error_at_once(self):
+        b = self._browser([self._script_error(), "here"])
+        with pytest.raises(urllib.error.HTTPError, match="NS_ERROR_OUT_OF_MEMORY"):
+            b.wait_for("return 1", 5)
+        assert len(b.sent) == 1
+
+    def test_another_webdriver_error_while_navigating_still_fails(self):
+        b = self._browser([self._script_error("no such window"), "here"])
+        with pytest.raises(urllib.error.HTTPError, match="no such window"):
+            b.wait_for("return 1", 5, navigating=True)
+
+    def test_a_navigation_that_never_lands_names_its_last_script_error(self):
+        b = self._browser([self._script_error() for _ in range(200)])
+        with pytest.raises(AssertionError, match="its last script error: .*OUT_OF_MEMORY"):
+            b.wait_for("return 1", 0.3, navigating=True)
+
+
 class TestOneBrowserStartsAtATime:
     """C3380: two Firefoxes starting together made one fail at `POST /session`; a start holds
     the machine's one start lock (`browser.one_start`), sessions still side by side."""

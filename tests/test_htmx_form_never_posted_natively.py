@@ -242,9 +242,10 @@ def test_a_press_before_htmx_has_loaded_is_kept_and_sent_once_it_has(history, mo
         try:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
             b.go(srv.url(PAGE))
+            # C3020: page_load "none", so this poll begins while the page replaces the blank.
             b.wait_for("return location.pathname.indexOf('/alerts/history') !== -1 && "
                        "!!document.getElementById('alert-history') && "
-                       "document.readyState === 'interactive'", 15)
+                       "document.readyState === 'interactive'", 15, navigating=True)
             # C4467 (two local gates, 2026-12-06, browser3, under the gate's load): the press
             # reached no listener at all, the early script's steps empty, though the button's
             # centre held the button. C2234's cause in the other early-click test: a person
