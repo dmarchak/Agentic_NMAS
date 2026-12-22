@@ -354,6 +354,43 @@ class TestEvaluationCallsAreTheirOwnFilter:
         assert got["errors"] == [], got["errors"]
         return [e["call"] for e in got["events"] if e["kind"] == "ai_call"], got
 
+    def test_the_since_filter_keeps_only_the_window_s_calls(self, world):  # noqa: F811
+        """C4631: a call older than the window is no row of it, and is one of a wider window."""
+        import time
+        base = {"feature": "explain", "model": "", "prompt": "explain.v1", "verdict": "ok",
+                "cost_usd": 0.0, "subject": {"kind": "alert", "id": "a1", "devices": []},
+                "actor": "alex@example.invalid",
+                "trigger": {"kind": "person", "by": "alex@example.invalid"}}
+        old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 20 * 86400))
+        calls.record(dict(base, id="old-1", at=old))
+        self._plant()
+        assert self._ids(since_days="14")[0] == ["person-1"]
+        assert sorted(self._ids(since_days="30")[0]) == ["old-1", "person-1"]
+
+    def test_a_page_s_place_is_read_before_the_newest_cut(self, world):  # noqa: F811
+        """C4631: Load more's page holds the newest calls at or before its place, each source's
+        newest *limit* read from there, so newer calls never crowd the older page out."""
+        import time
+        base = {"feature": "explain", "model": "", "prompt": "explain.v1", "verdict": "ok",
+                "cost_usd": 0.0, "subject": {"kind": "alert", "id": "a1", "devices": []},
+                "actor": "alex@example.invalid",
+                "trigger": {"kind": "person", "by": "alex@example.invalid"}}
+        now = time.time()
+        for i, hours in enumerate((3, 2, 1)):
+            calls.record(dict(base, id=f"c-{i}", at=time.strftime(
+                "%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - hours * 3600))))
+        assert self._ids(since_days="14", limit=1)[0] == ["c-2"]
+        assert self._ids(since_days="14", limit=1,
+                         before=(now - 2.5 * 3600, ""))[0] == ["c-0"]
+        # The source itself, asked once for its newest at or before the place: the timeline
+        # reads a short source again with more, so only the source's own answer shows it.
+        import types
+        ctx = {"ref": types.SimpleNamespace(name="Lab", repo_dir=None), "device": "",
+               "limit": 1, "since": now - 14 * 86400, "until": now - 2.5 * 3600, "call": "",
+               "members": None, "inventory": set(), "commit": ""}
+        assert [e["call"] for e in HS.ai_calls(ctx)["events"]] == ["c-0"]
+        assert [e["call"] for e in HS.ai_calls(dict(ctx, until=None))["events"]] == ["c-2"]
+
     def test_the_default_timeline_leaves_an_evaluation_run_s_calls_out(self, world):  # noqa: F811
         self._plant()
         ids, got = self._ids()
@@ -380,3 +417,57 @@ class TestEvaluationCallsAreTheirOwnFilter:
         ids, _ = self._ids(call="eval-1")
         assert ids == ["eval-1"], ids
         assert HS.kind_filter(["ai_evaluations"]) == (["ai_evaluations"], "")
+
+
+class TestTheWindowReadsBackOnlyToItsStart:
+    """History's AI calls read the record from the newest back only to the window's start, less
+    the record's order slack (`HS._newest_within`): every build read all 40,155 calls ever made
+    to keep a fortnight's (the NMAS host, 2026-12-22)."""
+
+    SLACK = calls.ORDER_SLACK_S
+
+    @staticmethod
+    def _at(t):
+        import time as _t
+        return _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(t))
+
+    def _rows(self, n=400, step=97.0, t0=1_790_000_000.0):
+        """Newest first, each row's time up to half the slack out of order with its neighbour,
+        as rows stamped before a writer waits for the lock are."""
+        rows = [{"id": f"c{i}", "at": self._at(t0 - i * step + (self.SLACK / 2 if i % 3 == 1
+                                                                    else 0))}
+                for i in range(n)]
+        return rows
+
+    def test_it_keeps_what_the_whole_read_keeps(self):
+        rows = self._rows()
+        t0 = HS.epoch(rows[0]["at"])
+        for since in (None, t0 - 5_000, t0 - 20_000, t0 - 39_000, t0 - 90_000, t0 + 10,
+                      HS.epoch(rows[50]["at"]), HS.epoch(rows[51]["at"])):
+            for until in (None, t0 - 2_000, t0 - 30_000):
+                ctx = {"since": since, "until": until}
+                assert HS._newest_within(ctx, rows, self.SLACK) == [
+                    r for r in rows if HS._recent(ctx, r.get("at"))], (since, until)
+
+    def test_nothing_older_than_the_slack_before_the_start_is_read(self):
+        class Unread(dict):
+            def get(self, *a):
+                raise AssertionError(f"{self['id']} was read")
+
+        rows = self._rows(n=60)
+        since = HS.epoch(rows[20]["at"])
+        floor = since - self.SLACK
+        cut = next(i for i, r in enumerate(rows) if HS.epoch(r["at"]) < floor - self.SLACK)
+        rows = rows[:cut + 1] + [Unread(r) for r in rows[cut + 1:]]
+        got = HS._newest_within({"since": since, "until": None}, rows, self.SLACK)
+        assert got and all(HS.epoch(r["at"]) >= since for r in got)
+        assert len(rows) - cut - 1 >= 20, "the planted rows past the floor are most of them"
+
+    def test_a_row_whose_time_does_not_read_never_stops_the_read(self):
+        rows = self._rows(n=40)
+        since = HS.epoch(rows[-1]["at"])
+        broken = [dict(r) for r in rows]
+        broken[5]["at"], broken[9]["at"] = "not a time", None
+        got = HS._newest_within({"since": since, "until": None}, broken, self.SLACK)
+        assert got[-1]["id"] == rows[-1]["id"]
+        assert [r["id"] for r in got] == [r["id"] for r in rows if r["id"] not in ("c5", "c9")]

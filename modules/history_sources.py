@@ -172,6 +172,27 @@ def _recent(ctx, at) -> bool:
     return ctx.get("until") is None or t <= ctx["until"]
 
 
+def _newest_within(ctx, rows: list, slack_s: float) -> list:
+    """*rows*, NEWEST first, those `_recent` keeps: read from the newest back only until one
+    stamped *slack_s* before the window's start, for a record in time order to within
+    *slack_s* (the AI calls record, `calls.ORDER_SLACK_S`), where every older row is outside
+    the window too. Each build of History read every AI call ever made to keep a fortnight's
+    (29,375 of 40,155 rows parsed for their time, about 0.2 s of the timeline's, on the host,
+    2026-12-22). A row whose time does not read is left out as `_recent` leaves it, and never
+    stops the read."""
+    since = ctx.get("since")
+    if since is None:
+        return [r for r in rows if _recent(ctx, r.get("at"))]
+    out, floor, until = [], since - slack_s, ctx.get("until")
+    for r in rows:
+        t = epoch(r.get("at"))
+        if 0 < t < floor:
+            break
+        if t >= since and (until is None or t <= until):     # `_recent`'s, its time read once
+            out.append(r)
+    return out
+
+
 # ---------------------------------------------------------------------------- git records
 
 _FIELD, _RECORD, _END = "\x1f", "\x1e", "\x1d"
@@ -1527,7 +1548,7 @@ def ai_calls(ctx):
     # before the newest-N cut, so an old call is found and a page reads older calls.
     if ctx.get("call"):
         rows = [r for r in rows if r.get("id") == ctx["call"]]
-    rows = [r for r in rows if _recent(ctx, r.get("at"))]
+    rows = _newest_within(ctx, rows, calls.ORDER_SLACK_S)
 
     def batched(r):
         # An evaluation round's request sent in a batch (PHASE8_PLAN 15.12, the operator's
