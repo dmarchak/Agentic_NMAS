@@ -27,12 +27,21 @@ implies an adjacency only where the subnet and the network statements say so (a
 neighbour statement, a virtual link or a demand circuit is not modelled here).
 """
 
+import copy
 import ipaddress
 import logging
 import re
 import subprocess
+import threading
 
 log = logging.getLogger(__name__)
+
+#: Each repository's committed intent documents as last parsed, by their blobs' ids
+#: (`committed_intents`, C4620): a blob's id names its bytes, so its parse never moves, and
+#: only the ids committed at the last read are kept. Never handed out: readers get copies.
+_parsed = {}
+_parsed_lock = threading.Lock()
+_UNPARSED = object()
 
 #: ospfNbrState / ospfv3NbrState (OSPF-MIB, OSPFV3-MIB).
 OSPF_STATES = {1: "down", 2: "attempt", 3: "init", 4: "2-way", 5: "exchange start",
@@ -153,12 +162,25 @@ def committed_intents(repo: str) -> tuple:
         pos = nl + 1 + size + 1
         return body
 
-    for host, _sha in entries:
+    # C4620: a document committed unchanged since the last read is not parsed again (on the
+    # NMAS host, 2026-12-22: Default's 12 documents, about 90 ms of parsing a read against
+    # 8 ms to copy them, read by every Needs attention pass and 21 other readers).
+    with _parsed_lock:
+        held = _parsed.get(repo) or {}
+    now_held = {}
+    for host, sha in entries:
         body = _next()
-        try:
-            docs[host] = hostvars.from_yaml(body)
-        except Exception:                             # noqa: BLE001
-            bad.append(host)
+        doc = held.get(sha, now_held.get(sha, _UNPARSED))
+        if doc is _UNPARSED:
+            try:
+                doc = hostvars.from_yaml(body)
+            except Exception:                         # noqa: BLE001
+                bad.append(host)
+                continue
+        now_held[sha] = doc
+        docs[host] = copy.deepcopy(doc)
+    with _parsed_lock:
+        _parsed[repo] = now_held
     errors = [f"intent that does not parse is left out: {', '.join(bad)}"] if bad else []
     if manifest_sha:
         manifest, why = leased_address.parse_manifest(_next())

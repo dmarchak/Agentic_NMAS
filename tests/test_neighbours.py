@@ -411,6 +411,81 @@ class TestTheFleetIsReadInFixedCalls:
         assert docs["r3"]["routing"]["ospf"] == intents["r3"]["routing"]["ospf"]
         assert calls == ["ls-tree", "cat-file"]
 
+    @staticmethod
+    def _commit(repo, docs, first=False):
+        import subprocess
+        if first:
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            os.makedirs(os.path.join(repo, "host_vars"))
+        for host, text in docs.items():
+            with open(os.path.join(repo, "host_vars", f"{host}.yml"), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        subprocess.run(["git", "-C", repo, "add", "host_vars"], check=True)
+        subprocess.run(["git", "-C", repo, "-c", "user.email=t@example.com", "-c", "user.name=t",
+                        "commit", "-q", "-m", "intent"], check=True)
+
+    @pytest.fixture
+    def parses(self, monkeypatch):
+        """Every intent document `committed_intents` parses, by its hostname line."""
+        from modules.nsot import hostvars
+        seen, real = [], hostvars.from_yaml
+
+        def counting(text):
+            seen.append(text.splitlines()[0])
+            return real(text)
+        monkeypatch.setattr(hostvars, "from_yaml", counting)
+        return seen
+
+    def test_a_document_committed_unchanged_is_not_parsed_again(self, tmp_path, parses):
+        """C4620: every Needs attention pass read the whole fleet's intent, parsing every
+        document again though nothing was committed."""
+        from modules import neighbours as N
+        repo = str(tmp_path)
+        self._commit(repo, {"edge1": "hostname: edge1\nrouter_id: 192.0.2.1\n",
+                            "edge2": "hostname: edge2\nrouter_id: 2001:db8::2\n"}, first=True)
+        first = N.committed_intents(repo)
+        assert sorted(parses) == ["hostname: edge1", "hostname: edge2"]
+        parses.clear()
+        assert N.committed_intents(repo) == first
+        assert parses == [], "an unchanged document was parsed again"
+        assert first[0]["edge2"]["router_id"] == "2001:db8::2"
+
+    def test_a_document_committed_changed_is_read_at_once_and_only_it_parsed(
+            self, tmp_path, parses):
+        from modules import neighbours as N
+        repo = str(tmp_path)
+        self._commit(repo, {"edge1": "hostname: edge1\nrouter_id: 192.0.2.1\n",
+                            "edge2": "hostname: edge2\nrouter_id: 192.0.2.2\n"}, first=True)
+        N.committed_intents(repo)
+        parses.clear()
+        self._commit(repo, {"edge2": "hostname: edge2\nrouter_id: 2001:db8::2\n"})
+        docs, err = N.committed_intents(repo)
+        assert err == "" and docs["edge2"]["router_id"] == "2001:db8::2"
+        assert docs["edge1"]["router_id"] == "192.0.2.1"
+        assert parses == ["hostname: edge2"]
+        parses.clear()
+        assert N.committed_intents(repo) == (docs, "")
+        assert parses == [], "the newly committed document was parsed again"
+
+    def test_a_document_a_reader_changes_is_its_own_copy(self, tmp_path, parses):
+        from modules import neighbours as N
+        repo = str(tmp_path)
+        self._commit(repo, {"edge1": "hostname: edge1\ninterfaces:\n- name: Gi1\n"}, first=True)
+        docs, _ = N.committed_intents(repo)
+        docs["edge1"]["interfaces"].append({"name": "changed by a reader"})
+        docs["edge1"]["hostname"] = "changed"
+        again, _ = N.committed_intents(repo)
+        assert again["edge1"] == {"hostname": "edge1", "interfaces": [{"name": "Gi1"}]}
+
+    def test_a_document_that_does_not_parse_is_named_on_every_read(self, tmp_path, parses):
+        from modules import neighbours as N
+        repo = str(tmp_path)
+        self._commit(repo, {"edge1": "hostname: edge1\n",
+                            "edge2": "hostname: edge2\n  bad: [unclosed\n"}, first=True)
+        for _ in range(2):
+            docs, err = N.committed_intents(repo)
+            assert set(docs) == {"edge1"} and "edge2" in err
+
     def test_no_intent_committed_is_empty_not_an_error(self, tmp_path):
         import subprocess
         from modules import neighbours as N
