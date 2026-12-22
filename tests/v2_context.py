@@ -6131,7 +6131,7 @@ def _heal_proposal(client, _lab, _mp):
                    refusals=["`clear ip ospf 1 process` is not measured on cisco_iosxe"])
     mp = pytest.MonkeyPatch()
     try:
-        mp.setattr(HD, "decisions", lambda n: [d, would] if n == net else [])
+        mp.setattr(HD, "decisions", lambda n, **kw: [d, would] if n == net else [])
         mp.setattr(SL, "incidents", lambda n, device="", **kw: (
             {"state": "ok", "entries": [entry], "error": ""} if n == net else
             {"state": "absent", "entries": [], "error": ""}))
@@ -6170,7 +6170,7 @@ def _heal_proposal(client, _lab, _mp):
         attached = client.get(f"/v2/attention?list={net}").get_data(as_text=True)
         assert f'id="heal-mark-{would["id"]}"' in attached
         mp.undo()
-        mp.setattr(HD, "decisions", lambda n: [d, would] if n == net else [])
+        mp.setattr(HD, "decisions", lambda n, **kw: [d, would] if n == net else [])
         mp.setattr(SL, "incidents", lambda n, device="", **kw: (
             {"state": "ok", "entries": [entry], "error": ""} if n == net else
             {"state": "absent", "entries": [], "error": ""}))

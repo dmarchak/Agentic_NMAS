@@ -103,7 +103,8 @@ def read(network: str, kept: bool = False) -> dict:
     will not parse makes the whole read unreadable: a decision quietly missing from the record
     is what it exists to prevent.
 
-    *kept* (C4615, History's readers, which change nothing they are given): the rows kept in
+    *kept* (C4615, C4617; readers shown to change nothing they are given: History's, Needs
+    attention's heal source, the Incidents list's and the incident page's): the rows kept in
     this process (`records_migrate.file_rows_kept`), so a read parses only the lines appended
     since the last, the same answer as a whole read. Measured on the NMAS host (2026-12-22,
     after e32244f4): History's heal row read the store whole three times a device load, 0.42 s
@@ -330,11 +331,12 @@ def halt(network: str, *, guard: int, name: str, words: str, operands: dict,
     return _append(network, row)
 
 
-def halted(network: str) -> dict:
+def halted(network: str, kept: bool = False) -> dict:
     """The network's halt in force, or ``{}``: the newest halt with no lift after it. An
-    unreadable record raises (guard 2 then fails closed)."""
+    unreadable record raises (guard 2 then fails closed). *kept*: `read`'s (Needs attention,
+    C4617; the heal pipeline's guards read the record whole)."""
     current = {}
-    for r in _rows(network):
+    for r in _rows(network, kept=kept):
         if r.get("row") == "halt":
             current = r
         elif r.get("row") == "lift" and current and r.get("halt") == current.get("id"):

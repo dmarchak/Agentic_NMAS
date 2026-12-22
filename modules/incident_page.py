@@ -259,7 +259,7 @@ def resolve(network: str, incident_id: str) -> dict:
     except RuntimeError as exc:
         out["unreadable"].append(str(exc))
     try:
-        every = HD.decisions(network)
+        every = HD.decisions(network, kept=True)
         out["decisions"] = [d for d in every if d.get("incident") == iid]
         out["entry"] = with_later(out["entry"], HD.later_done(every))
     except RuntimeError as exc:

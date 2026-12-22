@@ -450,19 +450,33 @@ class TestHistory:
                               "triggers": [{"t": 1}], "policy": {"fingerprint": "f"},
                               "cause": {"facts": ["x"]}, "action": {"kind": "k"},
                               "steps": [{"step": "s", "detail": {"a": 1}}]})
+        # C4617: the heal decisions too, one whose nested values the decisions share.
+        from types import SimpleNamespace
+
+        from modules.heal import decisions as HD
+        HD.record("Default", {"outcome": "held", "device": "edge-b", "incident": iid,
+                              "guard": {"guard": "g", "operands": {"lines": ["a"]}},
+                              "units": [{"unit": "u"}], "action": {"kind": "k"},
+                              "cause": {"facts": ["x"]}})
         first = incidents_list.rows("Default")
         found = incident_page.resolve("Default", iid)
         lines = open(SL._path("Default"), encoding="utf-8").read().splitlines()
         logged = set(lines)
+        made = set(open(HD.path("Default"), encoding="utf-8").read().splitlines())
         parsed = self._counting(monkeypatch)
+        monkeypatch.setattr(HD, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
         assert incidents_list.rows("Default") == first
         assert logged and not [t for t in parsed if t.strip() in logged], "parsed again"
         assert incident_page.resolve("Default", iid) == found
         assert len([t for t in parsed if t.strip() in logged]) == len(lines)
+        assert made and not [t for t in parsed if t.strip() in made], "decisions parsed again"
         from modules import records_migrate
-        monkeypatch.setattr(records_migrate, "json", json)  # the real one, the lab kept
+        monkeypatch.setattr(records_migrate, "json", json)  # the real ones, the lab kept
+        monkeypatch.setattr(HD, "json", json)
         assert SL.incidents("Default", kept=True) == SL.incidents("Default")
         assert SL.advisories("Default", kept=True) == SL.advisories("Default")
+        assert HD.decisions("Default", kept=True) == HD.decisions("Default")
 
     def test_a_kept_read_answers_as_a_whole_read_of_the_same_bytes(self, lab):
         """After appends, a rewrite in place and another file put in its place, History's rows

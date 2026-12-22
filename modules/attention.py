@@ -7686,7 +7686,7 @@ def heal_source(got=None, now=None, found=None) -> dict:
     label = "Self-healing: dry run"
     lst = _page_network()
     try:
-        rows = HD.decisions(lst) if got is None else got
+        rows = HD.decisions(lst, kept=True) if got is None else got
     except Exception as exc:
         return source_result("heal", label, read_at=started, took_ms=0,
                              error=f"{lst}'s heal decisions could not be read: {exc}")
@@ -8947,7 +8947,7 @@ def _heal_halted_rows(lst: str, halt: dict = None, stopped: dict = None) -> list
     from modules.heal import decisions as HD
     from modules.heal import policy
 
-    halt = HD.halted(lst) if halt is None else halt
+    halt = HD.halted(lst, kept=True) if halt is None else halt
     stopped = policy.stopped() if stopped is None else stopped
     out = []
     if halt.get("id"):
@@ -9650,7 +9650,7 @@ def _heal_interrupted_rows(lst: str, rows: list, found=None) -> list:
             later[d.get("device")] = max(later.get(d.get("device"), 0.0),
                                          float(d.get("epoch") or 0))
     if found is None:
-        got = interrupted.find(lst)
+        got = interrupted.find(lst, kept=True)
         found = got["found"] if got["state"] == "ok" else []
     pending = {d["id"]: d for d in found}
     out = []
@@ -9665,7 +9665,7 @@ def _heal_interrupted_rows(lst: str, rows: list, found=None) -> list:
         said = ((d.get("applied") or {}).get("words") if recorded else
                 interrupted.words(lst, pending[d["id"]], {"state": "ok"}))
         try:
-            halt = HD.halted(lst)
+            halt = HD.halted(lst, kept=True)
         except Exception as exc:
             halt = {"words": f"whether it is halted cannot be read ({exc})", "id": "?"}
         halted = (f" Self-healing on {lst} is halted (guard {halt.get('guard')}): nothing more "

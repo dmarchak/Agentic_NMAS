@@ -75,7 +75,7 @@ def stores(networks, monkeypatch):  # noqa: F811
         json.dump({"version": incidents.VERSION, "incidents": fx["incidents"]}, fh)
     monkeypatch.setattr(steplog, "incidents", lambda net, **kw: {
         "state": "ok", "error": "", "entries": fx["steplog"] if net == NET else []})
-    monkeypatch.setattr(HD, "decisions", lambda net: fx["decisions"] if net == NET else [])
+    monkeypatch.setattr(HD, "decisions", lambda net, **kw: fx["decisions"] if net == NET else [])
     # The alerts' episodes as the host's cursor held them: both seen when they began.
     from modules.evidence_pack import alert_key, firing
     seen = sorted(alert_key(i) for i in firing(fx["alerts"]))

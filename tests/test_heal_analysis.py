@@ -512,19 +512,27 @@ class TestTheCantFixRow:
         from types import SimpleNamespace
 
         from modules import records_migrate
+        from modules.heal import decisions as HD
         from modules.heal import steplog
 
         inc = cant_fix()
         (first,) = self.rows(monkeypatch)
         parsed = []
-        monkeypatch.setattr(records_migrate, "json", SimpleNamespace(
-            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
+        counting = SimpleNamespace(loads=lambda text: parsed.append(text) or json.loads(text),
+                                   dumps=json.dumps)
+        monkeypatch.setattr(records_migrate, "json", counting)
+        monkeypatch.setattr(HD, "json", counting)
         (again,) = self.rows(monkeypatch)
         assert again["event"] == first["event"] == inc
         logged = set(open(steplog._path("Default"), encoding="utf-8").read().splitlines())
         assert logged and not [t for t in parsed if t.strip() in logged], "parsed again"
-        monkeypatch.setattr(records_migrate, "json", json)  # the real one, the lab kept
+        # C4617: and the heal decisions, kept too.
+        made = set(open(HD.path("Default"), encoding="utf-8").read().splitlines())
+        assert made and not [t for t in parsed if t.strip() in made], "decisions parsed again"
+        monkeypatch.setattr(records_migrate, "json", json)  # the real ones, the lab kept
+        monkeypatch.setattr(HD, "json", json)
         assert steplog.incidents("Default", kept=True) == steplog.incidents("Default")
+        assert HD.decisions("Default", kept=True) == HD.decisions("Default")
 
     def test_the_row_says_what_to_do_then_the_facts_then_draws_the_analysis(self, ai,
                                                                            monkeypatch):

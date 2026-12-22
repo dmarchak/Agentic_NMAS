@@ -165,18 +165,20 @@ def mark_state(network: str, decision_id: str) -> tuple:
 TAKEN_OUTCOMES = ("heal", "propose")
 
 
-def _open_takes(network: str) -> list:
+def _open_takes(network: str, kept: bool = False) -> list:
     from modules.heal import decisions
 
-    return [d for d in decisions.decisions(network)
+    return [d for d in decisions.decisions(network, kept=kept)
             if d.get("outcome") in TAKEN_OUTCOMES and d.get("taken") and not d.get("applied")]
 
 
-def find(network: str) -> dict:
+def find(network: str, kept: bool = False) -> dict:
     """Every heal of *network* whose job ended before it recorded its outcome: ``{"state":
-    "ok"|"unreadable", "found": [decision + {"mark", "left"}], "error"}``. A READ."""
+    "ok"|"unreadable", "found": [decision + {"mark", "left"}], "error"}``. A READ. *kept*:
+    the decisions as `decisions.read` keeps them (Needs attention, C4617; each found is a new
+    dict, and nothing here changes what it reads)."""
     try:
-        taken = _open_takes(network)
+        taken = _open_takes(network, kept=kept)
     except Exception as exc:
         return {"state": "unreadable", "found": [],
                 "error": f"{network}'s heal decisions cannot be read: {exc}"}
@@ -194,7 +196,7 @@ def find(network: str) -> dict:
         return {"state": "ok", "found": [], "error": ""}
     # Read again AFTER the marks: a heal that finished meanwhile wrote its outcome first.
     try:
-        still = {d["id"] for d in _open_takes(network)}
+        still = {d["id"] for d in _open_takes(network, kept=kept)}
     except Exception as exc:
         return {"state": "unreadable", "found": [],
                 "error": f"{network}'s heal decisions cannot be read: {exc}"}

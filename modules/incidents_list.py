@@ -394,7 +394,7 @@ def rows(network: str) -> dict:
     if entries["state"] == "unreadable":
         unreadable.append(f"{network}'s heal step log cannot be read: {entries['error']}")
     try:
-        decided = HD.decisions(network)
+        decided = HD.decisions(network, kept=True)
     except RuntimeError as exc:
         decided = []
         unreadable.append(str(exc))
