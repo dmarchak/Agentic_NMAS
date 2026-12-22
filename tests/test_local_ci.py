@@ -59,6 +59,7 @@ import io
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import time
@@ -473,6 +474,59 @@ def _fake_act(results, calls, raise_timeout=False):
 
 
 PLATFORM = "ubuntu-24.04=example/runner@sha256:" + "a" * 64
+
+
+class TestTheCloneActCopies:
+    """C2516: the local runner recorded a false red on every code commit, every test that runs
+    git failing "not a git repository" in act's jobs. `tick`'s mirror (`init --bare` plus a
+    fetch) has a HEAD naming a branch it never fetched, so the run's clone held every ref
+    packed and `.git/refs` only empty folders, which act's files-only copy drops. Here the
+    mirror is made as `tick` makes it, and act is a copy of the clone's files alone with git
+    asked in the copy, as a job's step asks it."""
+
+    @staticmethod
+    def _tick_mirror(world):
+        mirror = os.path.join(world["store"], "mirror.git")
+        shutil.rmtree(mirror)
+        subprocess.run(["git", "init", "-q", "--bare", mirror], check=True, capture_output=True,
+                       timeout=30)
+        subprocess.run(["git", "-C", mirror, "fetch", "-q", "--prune", str(world["dev"]),
+                        "+refs/heads/*:refs/heads/*"], check=True, capture_output=True,
+                       timeout=30)
+
+    def test_git_answers_in_a_files_only_copy_of_the_run_s_clone(self, LC, world, tmp_path):
+        self._tick_mirror(world)
+        asked = {}
+
+        def act(argv, **kw):
+            if argv[0] == "/usr/bin/docker":
+                return _fake_docker(argv)
+            if argv[0] != "/usr/local/bin/act":
+                return _real(argv, **kw)
+            clone, job = argv[argv.index("-C") + 1], tmp_path / "job"
+            for root, _dirs, files in os.walk(clone):
+                for name in files:
+                    to = job / os.path.relpath(os.path.join(root, name), clone)
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(os.path.join(root, name), to)
+            got = subprocess.run(["git", "-C", str(job), "ls-files", "-z"],
+                                 capture_output=True, text=True, timeout=30)
+            asked.update(code=got.returncode, err=got.stderr)
+            return _fake_act([("Run actions/checkout@v4", "success", 1_000_000_000),
+                              (TESTS, "success", 1_000_000_000)], [])(argv, **kw)
+
+        rec = LC.run_commit(world["store"], world["sha"], "", "owner/repo", PLATFORM, run=act)
+        assert asked.get("code") == 0, asked
+        assert rec["state"] == "passed", rec
+
+    def test_a_clone_whose_refs_hold_no_file_is_refused_before_act(self, LC, tmp_path):
+        clone = tmp_path / "checkout"
+        (clone / ".git" / "refs" / "heads").mkdir(parents=True)
+        (clone / ".git" / "refs" / "tags").mkdir()
+        assert LC.refs_without_a_file(str(clone)) == "only empty folders"
+        (clone / ".git" / "refs" / "heads" / "main").write_text("0" * 40 + "\n")
+        assert LC.refs_without_a_file(str(clone)) == ""
+        assert LC.refs_without_a_file(str(tmp_path / "nothing")) == "no refs folder"
 
 
 class TestARun:

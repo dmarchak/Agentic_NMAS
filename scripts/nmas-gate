@@ -23,6 +23,9 @@ everything after it:
                     and left out of the commit is named, and each named file the edit ledger
                     did not see (a shell edit, an applied patch, another session's);
   2. stage guard:   scripts/nmas-stage-guard refuses a secret or a stray, and lists new files;
+                    first, in a worktree outside the main checkout, each local file the main
+                    checkout holds and this one lacks (`SNAPSHOT_LOCAL`) refuses the run,
+                    naming it, before any suite (C3006);
   2b. the snapshot: the staged tree (`git write-tree`) checked out in a worktree of its own,
                     where every step after this one runs and the commit is made, so the
                     working tree is never locked: an edit made during the run is simply not in
@@ -705,6 +708,24 @@ def _exit_on_signal(signum, _frame):
     raise SystemExit(128 + signum)
 
 
+def local_files_lacking(repo) -> tuple:
+    """``(main checkout, [rel, ...])``: each `SNAPSHOT_LOCAL` file the repository's main
+    checkout holds and *repo*, a worktree of it elsewhere, does not (C3006). Such a run skips
+    the publication and lab-hosts checks and is refused at its skip check only after a whole
+    suite, so the gate asks first. ``("", [])`` in the main checkout itself, or where git names
+    no main checkout."""
+    common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir",
+                 check=False).stdout.strip()
+    if not common or os.path.basename(common.rstrip("/")) != ".git":
+        return "", []
+    main = os.path.dirname(common.rstrip("/"))
+    if os.path.realpath(main) == os.path.realpath(repo):
+        return "", []
+    return main, [rel for rel in SNAPSHOT_LOCAL
+                  if os.path.isfile(os.path.join(main, rel))
+                  and not os.path.isfile(os.path.join(repo, rel))]
+
+
 def make_snapshot(repo, tree, head):
     """A worktree of *head*, set to exactly *tree* (index and files), with SNAPSHOT_LOCAL
     copied in: ``(path, remove)``. Its folder is owner-only (0700, `mkdtemp`'s mode, checked).
@@ -1221,6 +1242,13 @@ def main(argv=None):
                 say(f"1c. named, and not touched by this session's Edit or Write tools: "
                     f"{', '.join(unseen)} (a shell edit, an applied patch or another "
                     "session's; check each belongs here)")
+    main_checkout, lacking = local_files_lacking(repo)
+    if lacking:
+        refuse("the local files", f"this checkout ({repo}) lacks {', '.join(lacking)}, which "
+               f"the main checkout ({main_checkout}) holds: without them the stage guard and "
+               "the publication and lab-hosts checks run without their data, and the run is "
+               "refused at its skip check after the whole suite (C3006). Link or copy them "
+               "into this checkout, then run the gate again")
     say("2. the stage guard")
     guard = subprocess.run([sys.executable, os.path.join(HERE, "nmas-stage-guard"),
                             "--repo", repo], capture_output=True, text=True)

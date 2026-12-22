@@ -70,6 +70,8 @@ DECLARED = {
     ("scripts/nmas_mutation.py", "moved_from"): "the APPLICATION's checkout",
     ("scripts/nmas-gate", "git"): "the APPLICATION's checkout (the developer's gate)",
     ("scripts/nmas-gate", "main"): "the APPLICATION's checkout (the developer's gate)",
+    ("scripts/nmas-worktree", "main"): "the APPLICATION's checkout (a worktree of it for the "
+                                       "gate, C3006)",
     ("scripts/nmas-pregate", "git"): "the APPLICATION's checkout (the staged change or range "
                                      "whose tests it chooses, read-only)",
     ("scripts/nmas-stage-guard", "_git"): "the APPLICATION's checkout (what is staged)",

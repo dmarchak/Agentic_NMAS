@@ -84,6 +84,12 @@ Each rule ends with where it is enforced; `[not mechanised]` means only this fil
   day's report as the morning session's handoff, then end the turn. Cost: no progress shown in
   chat until the handoff. Prevents: work stopping for a report, or for an answer nobody is
   there to give.** [not mechanised]
+- **Work resumes after the backup window without a message (the operator, 2026-12-22: "Work
+  should always resume after the backup window unless there is an issue completely preventing
+  progress without my intervention."): the session arms its own resume at 03:30 Denver, and
+  anything that truly needs the operator goes in docs/handoff/OPERATOR.md. Cost: one scheduled
+  resume per session. Prevents: a night's work stopping at the backup because the morning
+  nudge cannot reach the session.** [not mechanised]
 - **Every new finding is judged against the charter as CORE, LAB or FUTURE before any design work; only CORE is active.** [not mechanised]
 - **Walk the path for real:** a path never run fails on first use, and the suite cannot say so.
   Every operation gets a real run on the host; watch what else moves. [not mechanised] [why](docs/LESSONS.md#walk-the-path-for-real)

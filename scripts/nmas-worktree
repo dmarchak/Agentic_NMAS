@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Make a worktree of this repository that a gate can run in (C3006; the operator,
+2026-11-10: "the worktree's setup links the local files in").
+
+    nmas-worktree PATH [--branch NAME | --detach] [COMMIT]
+
+1. `git worktree add` at PATH (outside the checkout: a worktree inside it starts hundreds of
+   the editor's searches, C2980), on a new branch NAME, or detached, at COMMIT (HEAD by
+   default).
+2. Each local file the gate copies into its snapshot (`nmas-gate`'s `SNAPSHOT_LOCAL`: the
+   publication denylist, the lab hosts, `.env`, the generated heartbeat rule, `setup.cfg`) that
+   the main checkout holds is LINKED into the worktree (a symbolic link to the main checkout's
+   file, never a copy, so there is one copy to keep current and no second place a value
+   lives), each named. A file the main checkout lacks is named as absent.
+
+It reads none of those files and prints no value: it names them. A worktree made otherwise is
+refused by the gate before its suite, naming what it lacks (`nmas-gate`'s
+`local_files_lacking`).
+
+Exit: 0 made; 2 refused (PATH inside the checkout, or PATH exists); git's own code if git
+refused.
+"""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+sys.path.insert(0, os.path.dirname(HERE))
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+
+def _gate():
+    path = os.path.join(HERE, "nmas-gate")
+    loader = importlib.machinery.SourceFileLoader("nmas_gate_for_worktree", path)
+    spec = importlib.util.spec_from_loader("nmas_gate_for_worktree", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def main(argv=None, repo=None) -> int:
+    ap = argparse.ArgumentParser(prog="nmas-worktree", description=__doc__.split("\n\n")[0])
+    ap.add_argument("path")
+    ap.add_argument("commit", nargs="?", default="HEAD")
+    how = ap.add_mutually_exclusive_group()
+    how.add_argument("--branch", default="")
+    how.add_argument("--detach", action="store_true")
+    a = ap.parse_args(argv)
+    repo = repo or subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+    path = os.path.abspath(a.path)
+    if os.path.realpath(path).startswith(os.path.realpath(repo) + os.sep):
+        print(f"nmas-worktree: REFUSED: {path} is inside the checkout {repo}: make it outside "
+              "(C2980)", file=sys.stderr)
+        return 2
+    if os.path.exists(path):
+        print(f"nmas-worktree: REFUSED: {path} exists", file=sys.stderr)
+        return 2
+    cmd = ["git", "-C", repo, "worktree", "add", "-q"]
+    cmd += ["-b", a.branch] if a.branch else ["--detach"]
+    r = subprocess.run(cmd + [path, a.commit], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"nmas-worktree: git refused: {(r.stderr or r.stdout).strip()}", file=sys.stderr)
+        return r.returncode
+    print(f"nmas-worktree: made {path} at {a.commit}"
+          + (f" on the new branch {a.branch}" if a.branch else ", detached"))
+    for rel in _gate().SNAPSHOT_LOCAL:
+        src = os.path.join(repo, rel)
+        if not os.path.isfile(src):
+            print(f"  {rel}: absent in the main checkout, not linked")
+            continue
+        dst = os.path.join(path, rel)
+        if os.path.lexists(dst):
+            print(f"  {rel}: tracked in the commit, left as it is")
+            continue
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.symlink(src, dst)
+        print(f"  {rel}: linked to the main checkout's")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

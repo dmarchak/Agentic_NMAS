@@ -710,6 +710,19 @@ def confinement(seccomp: str) -> dict:
             "online", LIMITS)
 
 
+def refs_without_a_file(checkout: str) -> str:
+    """Why *checkout*'s `.git/refs` would not survive a copy of its files alone (act's copy into
+    a job's container, which drops empty folders), or ``""``: no `refs` folder, or one holding
+    no file (C2516)."""
+    refs = os.path.join(checkout, ".git", "refs")
+    if not os.path.isdir(refs):
+        return "no refs folder"
+    for _root, _dirs, files in os.walk(refs):
+        if files:
+            return ""
+    return "only empty folders"
+
+
 def run_commit(store: str, sha: str, before: str, origin_slug: str, platform: str,
                run=subprocess.run, clock=time.time, workflow_file: str = WORKFLOW,
                seccomp: str = "") -> dict:
@@ -739,6 +752,15 @@ def run_commit(store: str, sha: str, before: str, origin_slug: str, platform: st
         # a worktree's `.git` file, or a shared clone's alternates, would point at nothing.
         _git(None, "clone", "-q", "--no-local", "--no-checkout", mirror, clone, run=run)
         _git(clone, "checkout", "-q", "--detach", sha, run=run)
+        # C2516: the mirror's HEAD names a branch it never fetched, so the clone holds every ref
+        # packed and `.git/refs` only empty folders; act copies files only, and git in the job
+        # then finds no `refs` and says "not a git repository". The branch the push names, as
+        # a loose ref, gives the folder a file; a clone still without one is refused here.
+        _git(clone, "update-ref", "refs/heads/main", sha, run=run)
+        bare = refs_without_a_file(clone)
+        if bare:
+            raise RuntimeError(f"the run's clone {clone} holds no file under .git/refs ({bare}), "
+                               "so act's copy of it would not be a git repository in the job")
         rec["tree"] = _git(clone, "rev-parse", f"{sha}^{{tree}}", run=run)
         with open(os.path.join(clone, workflow_file), encoding="utf-8") as fh:
             text = fh.read()

@@ -1723,3 +1723,54 @@ class TestTheVerdictIsRecorded:
         gv = d.gate_verdict(str(host), sha)
         assert gv["state"] == "passed", gv
         assert d.gate_harness(gv)[0] is True
+
+
+class TestAWorktreeLackingTheLocalFiles:
+    """C3006: a gate run in a worktree outside the main checkout copied the local files
+    (`SNAPSHOT_LOCAL`) from the worktree, which had none, so the publication and lab-hosts
+    checks were skipped and the run was refused at its skip check after the whole suite (12
+    minutes). The gate now asks first, naming each file the main checkout holds and the
+    worktree lacks."""
+
+    def test_each_file_the_main_checkout_holds_and_the_worktree_lacks_is_named(
+            self, repo, tmp_path):
+        g = _gate_module()
+        (repo / "setup.cfg").write_text("[x]\n")
+        wt = tmp_path / "elsewhere"
+        _git(repo, "worktree", "add", "-q", "--detach", str(wt))
+        main, lacking = g.local_files_lacking(str(wt))
+        assert os.path.realpath(main) == os.path.realpath(repo) and lacking == ["setup.cfg"]
+        assert g.local_files_lacking(str(repo)) == ("", []), "the main checkout lacks nothing"
+        (wt / "setup.cfg").write_text("[x]\n")
+        assert g.local_files_lacking(str(wt))[1] == [], "a worktree holding it lacks nothing"
+
+    def test_the_gate_refuses_before_the_stage_guard_and_any_suite(self, repo, tmp_path):
+        (repo / "setup.cfg").write_text("[x]\n")
+        wt = tmp_path / "elsewhere"
+        _git(repo, "worktree", "add", "-q", "-b", "side", str(wt))
+        (wt / "docs" / "a.md").write_text("three\n")
+        r = _gate(wt, tmp_path)
+        assert r.returncode == 1, r.stdout + r.stderr
+        assert "REFUSED at the local files: this checkout" in r.stdout, r.stdout
+        assert "lacks setup.cfg, which the main checkout" in r.stdout
+        assert "2. the stage guard" not in r.stdout and "3. " not in r.stdout, r.stdout
+
+    def test_nmas_worktree_links_them_and_the_gate_then_lacks_nothing(self, repo, tmp_path):
+        """The other half of C3006's fix: `scripts/nmas-worktree` makes the worktree outside
+        the checkout and links in each local file the main checkout holds (never a copy)."""
+        import importlib.machinery
+        import importlib.util
+        path = os.path.join(ROOT, "scripts", "nmas-worktree")
+        loader = importlib.machinery.SourceFileLoader("nmas_worktree", path)
+        spec = importlib.util.spec_from_loader("nmas_worktree", loader)
+        wt_mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(wt_mod)
+        (repo / "setup.cfg").write_text("[x]\n")
+        wt = tmp_path / "elsewhere"
+        assert wt_mod.main([str(wt), "--detach"], repo=str(repo)) == 0
+        assert os.path.islink(wt / "setup.cfg")
+        assert os.path.realpath(wt / "setup.cfg") == os.path.realpath(repo / "setup.cfg")
+        assert _gate_module().local_files_lacking(str(wt))[1] == []
+        inside = repo / "inner"
+        assert wt_mod.main([str(inside)], repo=str(repo)) == 2, "never inside the checkout"
+        assert not inside.exists()
