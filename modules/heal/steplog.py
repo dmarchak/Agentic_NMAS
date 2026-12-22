@@ -204,7 +204,9 @@ def read(network: str, kept: bool = False) -> dict:
     (the "8,121 rows parsed twice" first written here was not reproduced). The failures of
     Mercury's fix (`fixit.auto.failures`, C4626) read them too. The kept rows
     are shallow copies whose nested values the kept store shares, so only a reader that changes
-    nothing it is given asks for them; the heal pipeline reads the file whole, as before."""
+    nothing it is given asks for them. The heal loop's notices and tail reaper (`heal_notice`'s
+    `actions_due`, `due`, `missed` and `steps_said`; `act.tail_holds` and `reap_tails`, C4627)
+    read them too, each audited to read and copy only; the rest read the file whole."""
     from modules import records_migrate
 
     if not network:

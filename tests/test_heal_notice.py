@@ -213,6 +213,30 @@ class TestWhichIncidents:
             "started"] == [], "taken once"
         assert N.due("Default", now=T0 + N.NEW_WITHIN_S + 1) == [], "the past is never told"
 
+    def test_the_heal_loop_never_parses_the_step_log_whole(self, ai, monkeypatch):
+        """C4627: the notify and reap steps parsed the network's whole step log at every pass
+        of the heal loop (about 40 of 510 active samples at rest, on the host). Each reads its
+        kept rows, audited to read and copy only, so a pass parses what was appended."""
+        from modules import records_migrate as RM
+        from modules.heal import act, steplog
+        inc = cant_fix(now=T0)
+        real, whole = RM.store_rows, []
+
+        def counted(store, *a, **k):
+            if store == steplog.STORE:
+                whole.append(store)
+            return real(store, *a, **k)
+        monkeypatch.setattr(RM, "store_rows", counted)
+        assert [e["incident"] for e in N.due("Default", now=T0 + 30)] == [inc]
+        assert N.missed("Default", inc, now=T0 + 30) is False
+        N.actions_due("Default", now=T0 + 30)
+        entry = steplog.incidents("Default", kept=True)["entries"][-1]
+        assert entry["incident"] == inc
+        N.steps_said("Default", entry["device"], entry, [])
+        act.reap_tails("Default", now=T0 + 30)
+        act.tail_holds("Default", entry["device"], T0, now=T0 + 30)
+        assert whole == []
+
     def test_a_can_t_fix_the_notifier_passed_by_is_missed_and_one_taken_never(self, ai):
         """C2490: one never taken and past the window will never be told, and says so; within
         the window it is still due, and once taken it was told (or tried), never missed."""

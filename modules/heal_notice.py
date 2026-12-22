@@ -228,7 +228,7 @@ def actions_due(network: str, now: float = None) -> list:
     from modules.heal import steplog
 
     now = time.time() if now is None else float(now)
-    got = steplog.read(network)
+    got = steplog.read(network, kept=True)       # C4627: only read
     if got["state"] == "unreadable":
         log.error("heal notice: %s's step log cannot be read: %s", network, got["error"])
         return []
@@ -486,7 +486,7 @@ def due(network: str, now: float = None) -> list:
     from modules.heal import steplog
 
     now = time.time() if now is None else float(now)
-    got = steplog.incidents(network)
+    got = steplog.incidents(network, kept=True)  # C4627: only read
     if got["state"] == "unreadable":
         log.error("heal notice: %s's step log cannot be read: %s", network, got["error"])
         return []
@@ -579,7 +579,7 @@ def missed(network: str, incident_id: str, now: float = None) -> bool:
     from modules.heal import steplog
 
     now = time.time() if now is None else float(now)
-    got, kept = steplog.incidents(network), HA.read(network)
+    got, kept = steplog.incidents(network, kept=True), HA.read(network)  # C4627
     if got["state"] == "unreadable" or kept["state"] == "unreadable":
         return False
     taken = _taken(kept["rows"])
@@ -1500,7 +1500,7 @@ def steps_said(network: str, host: str, entry: dict, lines) -> list:
               "a": iter(run_card.act_phase(acted, ended=True, host=host)["trail"]
                         if acted else [])}
     stamps = {}
-    got = steplog.read(network)
+    got = steplog.read(network, kept=True)       # C4627: only read
     for r in got.get("rows") or []:
         if r.get("incident") == entry.get("incident") and r.get("at"):
             stamps[(r.get("decision") or "", r.get("row") or "")] = r["at"]

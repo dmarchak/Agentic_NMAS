@@ -2434,7 +2434,7 @@ def tail_holds(network: str, device: str, epoch: float, now: float = None) -> st
     the heal's own is sighted as usual. Read from the step log, never the device."""
     from modules.heal import steplog
 
-    got = steplog.incidents(network, device)
+    got = steplog.incidents(network, device, kept=True)  # C4627: only read
     if got.get("state") == "unreadable":
         return ""
     for e in reversed(got.get("entries") or []):
@@ -2476,7 +2476,7 @@ def reap_tails(network: str, *, now: float = None, by: str = "heal to intent") -
     now = time.time() if now is None else float(now)
     marked = []
     try:
-        got = steplog.incidents(network)
+        got = steplog.incidents(network, kept=True)  # C4627: only read
     except Exception as exc:                          # noqa: BLE001 (the next pass)
         log.error("heal: %s's step log could not be read for tails: %s", network, exc)
         return marked
