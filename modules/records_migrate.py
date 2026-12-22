@@ -674,6 +674,69 @@ def kept_save(path: str, side: str, since, drop: tuple = (), whole: bool = False
     return len(new)
 
 
+# ── C1980: a moved store's window read, kept between reads as the file's is ─────────────────
+#
+# On the records database a window read selected every row's whole body and dropped the keys
+# in Python, and kept nothing: History's AI calls (`calls.kept_all`, the window from 2000)
+# would have fetched every row's request on every load, about 568 MB on the host
+# (2026-12-21), where on files the rows are kept and only what was appended is parsed. Here
+# the keys are dropped by the server (jsonb ``body - text[]``), and the rows are kept per
+# process by (store, network, keys dropped): a later read fetches only the rows whose `seq`
+# is past the last kept, after one count that the kept rows are still the table's (a table
+# emptied and copied again, by a move back and a second move, has new `seq`s, so the rows at
+# or before the kept `seq` no longer number what was kept; a table made again has a new oid;
+# a row committed late with an earlier `seq` changes the count; each reads the window whole). A
+# fetched row that was copied from the file (`source_line` set), which `_ORDER` places before
+# the rows written since, means a copy ran after the kept read: the window is read whole.
+# A window older than the kept one is read whole and kept instead.
+
+_pg_kept = {}
+
+
+def _pg_rows_kept(store: str, network: str, since, drop: tuple, copies: bool) -> list:
+    """The rows of *store*'s table for *network* recorded at or after *since*, oldest first
+    in `_ORDER`, each without the keys in *drop* (dropped by the server), kept between reads
+    as the comment above says. Raises what the database raises."""
+    from modules import records_db
+
+    st = store_of(store)
+    body = "body - %s::text[]" if drop else "body"
+    head = [list(drop)] if drop else []
+    key = (store, network, drop)
+    with _kept_lock:
+        kept = _pg_kept.get(key)
+        with records_db.pooled() as c:
+            if kept is not None and since >= kept["floor"]:
+                (count, oid) = c.execute(f"select count(*), '{st.qualified}'::regclass::oid "
+                                         f"from {st.qualified} where network = %s and seq <= %s",
+                                         (network, kept["seq"])).fetchone()
+                if (count, oid) != (kept["count"], kept["oid"]):
+                    kept = None
+            if kept is not None and since >= kept["floor"]:
+                new = c.execute(f"select seq, at, source_line, {body} from {st.qualified} "
+                                "where network = %s and seq > %s order by seq",
+                                head + [network, kept["seq"]]).fetchall()
+                if any(r[2] is not None for r in new):
+                    kept = None
+                else:
+                    kept["rows"].extend((r[1], r[3]) for r in new)
+                    if new:
+                        kept["seq"] = new[-1][0]
+                    kept["count"] += len(new)
+            if kept is None or since < kept["floor"]:
+                (count, top, oid) = c.execute(
+                    f"select count(*), coalesce(max(seq), 0), '{st.qualified}'::regclass::oid "
+                    f"from {st.qualified} where network = %s", (network,)).fetchone()
+                got = c.execute(f"select at, {body} from {st.qualified} where network = %s "
+                                "and at >= %s and seq <= %s " + _ORDER,
+                                head + [network, since, top]).fetchall()
+                kept = {"floor": since, "seq": top, "count": count, "oid": oid,
+                        "rows": [(r[0], r[1]) for r in got]}
+            _pg_kept[key] = kept
+        return [_copy(row) if copies else row for at, row in kept["rows"]
+                if at is not None and at >= since]
+
+
 def store_rows_since(store: str, path: str, since, slack_s: float,
                      skip_unparsable: bool = False, network: str = "",
                      drop: tuple = (), copies: bool = True) -> dict:
@@ -681,20 +744,18 @@ def store_rows_since(store: str, path: str, since, slack_s: float,
     without reading the rest: from the file's end back, stopping at the first row recorded
     more than *slack_s* before *since* (rows are appended in the order their `at` was stamped
     to within a lock's wait, which the slack covers); on the records database, the rows whose
-    `at` column is that late. A row with no readable `at` is no window's. ``{"state",
-    "rows", "error"}``, oldest first, as `store_rows` says. Each row comes without the keys
-    in *drop*, on either backend: the file's kept rows hold none of them (`_tail_rows_kept`).
-    Each is a copy a caller may change, unless *copies* is False: then a file's rows are the
-    kept rows themselves, for a caller that only reads them (`_window`)."""
+    `at` column is that late, kept between reads as the file's are (`_pg_rows_kept`, C1980).
+    A row with no readable `at` is no window's. ``{"state", "rows", "error"}``, oldest first,
+    as `store_rows` says. Each row comes without the keys in *drop*, on either backend: the
+    file's kept rows hold none of them (`_tail_rows_kept`), and the database drops them
+    before a row is sent. Each is a copy a caller may change, unless *copies* is False: then
+    the rows are the kept rows themselves, for a caller that only reads them (`_window`)."""
     from modules import records_db
 
     floor = since - datetime.timedelta(seconds=slack_s)
     if records_db.backend(store) == records_db.POSTGRES:
-        st = store_of(store)
-        sql = f"select body from {st.qualified} where network = %s and at >= %s " + _ORDER
         try:
-            with records_db.pooled() as c:
-                rows = [_without(r[0], drop) for r in c.execute(sql, (network, since)).fetchall()]
+            rows = _pg_rows_kept(store, network, since, tuple(drop), copies)
             return {"state": "ok", "rows": rows, "error": ""}
         except Exception as exc:                      # noqa: BLE001 (said, never "none")
             first = (str(exc).strip().splitlines() or [type(exc).__name__])[0]

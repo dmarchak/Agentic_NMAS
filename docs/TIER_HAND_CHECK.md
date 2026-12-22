@@ -6784,3 +6784,34 @@ test_sdn_analyst.py, test_sdn_analyst_tools.py and test_sdn_source_egress.py.
 | 8 the sealed reads go out under topology | killed (2) | `test_the_sdn_analyst_s_sealed_reads_are_device_state`, `test_every_read_is_served_from_the_seal_and_never_live` |
 
 **The result: 9 mutants with the canary, all killed.**
+
+## 2026-12-22: the AI calls window read on the records database (C1980), by hand
+
+The AI calls record's windowed read (`records_migrate.store_rows_since`) on the records
+database now drops the record's keys in the query (jsonb `body - %s::text[]`), so no request
+leaves the server, and keeps the rows it read between reads (`_pg_rows_kept`, keyed by store,
+network and dropped keys): a later read fetches only the rows written since, and the kept rows
+are read whole again when the table's count up to the kept `seq` or its oid moved, when a
+fetched row carries a source line, or when an older window is asked. The data tier's changed
+lines are those of `_pg_rows_kept` and the branch that calls it. Each mutant alone in a
+throwaway worktree of a snapshot of the working tree, against
+tests/test_records_ai_calls_window.py and tests/test_ai_spend.py on a real PostgreSQL
+(`NMAS_REQUIRE_PG=1`, so a skip fails). The first run, 2026-12-22 ~01:5x UTC, left mutants 7
+and 10 alive; the two tests that kill them were written, and the second run, ~02:00 UTC, is
+the table.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the window answers nothing | killed (10) | every test of the window file |
+| 1 the keys dropped after the fetch | killed (2) | `test_no_request_leaves_the_server`, `test_the_rows_read_are_the_same_before_and_after_the_move` |
+| 2 the count never compared | killed (2) | `test_a_row_committed_late_with_an_earlier_seq_is_read`, `test_a_table_made_again_with_the_same_seqs_is_read_whole` |
+| 3 the oid never compared | killed | `test_a_table_made_again_with_the_same_seqs_is_read_whole` |
+| 4 a copied row appended | killed | `test_a_row_copied_after_the_kept_read_is_placed_where_the_table_orders_it` |
+| 5 nothing kept between reads | killed | `test_a_later_read_fetches_only_what_was_written_since` |
+| 6 an older window answered from the kept one | killed | `test_an_older_window_after_a_newer_one_is_read_whole` |
+| 7 the window not applied to the kept rows | killed (survived the first run) | `test_a_newer_window_after_an_older_one_leaves_out_the_older_rows` |
+| 8 new rows not fetched | killed (2) | `test_a_later_read_fetches_only_what_was_written_since`, `test_a_row_committed_between_count_and_fetch_is_read_once` |
+| 9 the kept seq not moved | killed | `test_a_later_read_fetches_only_what_was_written_since` |
+| 10 rows above the counted top read | killed (survived the first run) | `test_a_row_committed_between_count_and_fetch_is_read_once` |
+
+**The result: 11 mutants with the canary, all killed.**
