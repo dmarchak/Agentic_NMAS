@@ -2264,13 +2264,48 @@ def read() -> dict:
     return got
 
 
+#: The alert keys of the store's file as last read, by the file's identity (C4625).
+_keys_held: dict = {}
+_keys_lock = threading.Lock()
+
+
+def _file_ident(path: str):
+    """The store file's identity, (device, inode, size, mtime), or None where its rows are not
+    the file's (the records database) or the file cannot be stated."""
+    from modules import records_db
+
+    if records_db.backend(STORE) == records_db.POSTGRES:
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+
+
 def known_keys():
     """The alert keys the store holds packs for, or None when it cannot be read (then no pack
-    is built: building blind would build each alert's pack again)."""
+    is built: building blind would build each alert's pack again).
+
+    Held by the file's identity (C4625): the alerts reader asks after every store while an
+    alert fires, and a whole read of the host's store (949 packs in 34.9 MB, 2026-12-22) took
+    1.08 s. A pack appended changes the identity, so the next ask reads the file again; a
+    failed read is never held."""
+    path = _path()
+    ident = _file_ident(path)
+    if ident is not None:
+        with _keys_lock:
+            held = _keys_held.get(path)
+        if held and held[0] == ident:
+            return set(held[1])
     got = read()
     if got["state"] == "unreadable":
         return None
-    return {r.get("alert_key") for r in got["rows"]}
+    keys = {r.get("alert_key") for r in got["rows"]}
+    if ident is not None and got["state"] == "ok":
+        with _keys_lock:
+            _keys_held[path] = (ident, frozenset(keys))
+    return keys
 
 
 def find(pid: str):

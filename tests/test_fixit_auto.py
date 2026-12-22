@@ -414,6 +414,38 @@ class TestTheInvestigation:
         assert ai.sent == []
 
 
+class TestTheStepLogIsReadKept:
+    """C4626: the Incidents list asks for the failures once per incident it draws, and each ask
+    parsed the whole step log (on the host, 39 of 510 active samples in 45 s). The log's kept
+    rows answer: a read parses only what was appended since the last."""
+
+    HOLD = {"guard": 4, "name": "a person's approval", "words": ["waits for a person"]}
+
+    def test_the_log_is_never_read_whole_and_an_appended_failure_is_in_the_next_answer(
+            self, ai, clock, monkeypatch):
+        from modules import records_migrate as RM
+        from modules.fixit import auto as A
+        iid = plant()
+        decide(iid, 1, "held", DETECTED + 10, self.HOLD)
+        real, whole = RM.store_rows, []
+        monkeypatch.setattr(RM, "store_rows", lambda *a, **k: whole.append(1) or real(*a, **k))
+        first = A.failures(NET)
+        assert first == A.failures(NET)
+        assert [f["key"] for f in first["failures"]] == [f"held:{iid}"]
+        decide(iid, 2, "cant_fix", DETECTED + 20)
+        assert [f["key"] for f in A.failures(NET)["failures"]] == [f"held:{iid}",
+                                                                   f"decision:{iid}"]
+        assert whole == []
+
+    def test_a_failure_s_guard_is_its_own_copy(self, ai, clock):
+        from modules.fixit import auto as A
+        iid = plant()
+        decide(iid, 1, "held", DETECTED + 10, self.HOLD)
+        got = A.failures(NET)["failures"][0]
+        got["guard"]["words"].append("planted")
+        assert A.failures(NET)["failures"][0]["guard"]["words"] == ["waits for a person"]
+
+
 def test_the_switch_s_own_estimate_names_where_its_figures_came_from(ai, clock):
     """C4579: on, the Costs line's figures carry the frequency's and the cost's basis and the
     estimate's digest, as it was turned on with; its hover had drawn nothing since the estimate

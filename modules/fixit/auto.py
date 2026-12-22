@@ -196,10 +196,17 @@ def failures(network: str, *, open_ids=None) -> dict:
     incident's ``retries``, `heal.retry.finish`'s fix ``decision``: "a daily retry's never starts
     the AI"); and a ``refused`` act refused by a guard that waits (`heal.act.refusal_waits`,
     R2). An ``interrupted`` row (`interrupted.reap`'s, `steplog.record_interrupted`) is the act
-    failure it is (finding 6)."""
+    failure it is (finding 6).
+
+    The step log's kept rows (`steplog.read`'s *kept*, C4626): this reads them and changes
+    nothing, and each failure it returns is built new, its guard's fields copied. The Incidents
+    list asks once per incident drawn, and every ask read the whole log (on the host,
+    2026-12-22: 39 of 510 active samples in 45 s, the largest reader of the log)."""
+    import copy
+
     from modules.heal import act, incidents, steplog
 
-    got = steplog.read(network)
+    got = steplog.read(network, kept=True)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "failures": [], "error": got["error"]}
     daily = {x.get("decision") for i in incidents.read(network).get("incidents") or []
@@ -241,7 +248,8 @@ def failures(network: str, *, open_ids=None) -> dict:
                     "device": r.get("device") or "", "outcome": outcome, "epoch": epoch,
                     "at": r.get("at") or (_iso(epoch) if epoch else ""),
                     "fix_kind": r.get("kind") or "",
-                    **({"guard": {k: guard.get(k) for k in ("guard", "name", "words")}}
+                    **({"guard": {k: copy.deepcopy(guard.get(k))
+                                  for k in ("guard", "name", "words")}}
                        if kind == "held" else {}),
                     **({"step": TAIL_STEP_WORDS.get(failed, failed or "a step after it"),
                         "flag": tail.get("flag") or ""} if kind == "tail" else {})})

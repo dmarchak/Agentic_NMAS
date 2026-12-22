@@ -201,7 +201,8 @@ def read(network: str, kept: bool = False) -> dict:
     since the last, the same answer as a whole read. Measured on the NMAS host (2026-12-22, after
     e32244f4): Default's log holds 2,124 rows, and History's three readers of it (incidents,
     advisories, diagnoses) parsed 6,372 lines a load in 0.47 s read whole, none in 0.05 s kept
-    (the "8,121 rows parsed twice" first written here was not reproduced). The kept rows
+    (the "8,121 rows parsed twice" first written here was not reproduced). The failures of
+    Mercury's fix (`fixit.auto.failures`, C4626) read them too. The kept rows
     are shallow copies whose nested values the kept store shares, so only a reader that changes
     nothing it is given asks for them; the heal pipeline reads the file whole, as before."""
     from modules import records_migrate

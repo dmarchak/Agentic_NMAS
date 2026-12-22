@@ -487,6 +487,56 @@ class TestBuiltWhenTheReaderStoresItFiring:
         assert EP.known_keys() is None
         assert EP.after_alerts_read(clock=lambda: NOW) is False
 
+    def _counted_reads(self, monkeypatch, fail_first=False):
+        """The store's reads, counted where the records module reads the file; with
+        *fail_first* the first one is unreadable, as a store that cannot be read answers."""
+        from modules import records_migrate as RM
+        real, reads = RM.store_rows, []
+
+        def counted(store, *a, **k):
+            if store != EP.STORE:
+                return real(store, *a, **k)
+            reads.append(1)
+            if fail_first and len(reads) == 1:
+                return {"state": "unreadable", "rows": [], "error": "busy"}
+            return real(store, *a, **k)
+        monkeypatch.setattr(RM, "store_rows", counted)
+        return reads
+
+    def test_an_unchanged_store_is_read_once_for_its_keys(self, pack_lab, monkeypatch):
+        """C4625: the alerts reader asks after every store while an alert fires, and the
+        host's store (949 packs, 34.9 MB) took 1.08 s to read whole each time."""
+        _store("grafana-alerts", _alerts(V4), at="2026-10-15T08:24:00Z")
+        assert EP.after_alerts_read(clock=lambda: NOW) is True
+        stored = {r["alert_key"] for r in EP.read()["rows"]}
+        reads = self._counted_reads(monkeypatch)
+        assert EP.known_keys() == stored and EP.known_keys() == stored
+        assert EP.after_alerts_read(clock=lambda: NOW) is False, "built once"
+        assert len(reads) == 1
+
+    def test_a_pack_appended_is_in_the_next_answer(self, pack_lab, monkeypatch):
+        _store("grafana-alerts", _alerts(V4), at="2026-10-15T08:24:00Z")
+        assert EP.after_alerts_read(clock=lambda: NOW) is True
+        assert len(EP.known_keys()) == 1
+        _store("grafana-alerts", _alerts(V4, active="2026-10-15T08:18:00Z"))
+        assert EP.after_alerts_read(clock=lambda: NOW) is True, "a re-fire is a new alert"
+        assert EP.known_keys() == {r["alert_key"] for r in EP.read()["rows"]}
+        assert len(EP.known_keys()) == 2
+
+    def test_a_held_answer_is_handed_out_as_a_copy(self, pack_lab):
+        _store("grafana-alerts", _alerts(V4), at="2026-10-15T08:24:00Z")
+        assert EP.after_alerts_read(clock=lambda: NOW) is True
+        EP.known_keys().add("planted")
+        assert "planted" not in EP.known_keys()
+
+    def test_a_failed_read_is_never_held(self, pack_lab, monkeypatch):
+        _store("grafana-alerts", _alerts(V4), at="2026-10-15T08:24:00Z")
+        assert EP.after_alerts_read(clock=lambda: NOW) is True
+        stored = {r["alert_key"] for r in EP.read()["rows"]}
+        reads = self._counted_reads(monkeypatch, fail_first=True)
+        assert EP.known_keys() is None
+        assert EP.known_keys() == stored and len(reads) == 2
+
     def test_the_reader_runs_it_after_each_stored_read(self, pack_lab, monkeypatch):
         """The real run: the reader's own after-store step, with the read answered by the
         capture, builds the pack before the read is announced."""
