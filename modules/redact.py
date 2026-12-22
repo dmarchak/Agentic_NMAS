@@ -28,6 +28,7 @@ in the credential store and cannot be matched. Rotation is what makes an
 unknown secret harmless; this makes a known one stop travelling.
 """
 
+import hashlib
 import logging
 import re
 import threading
@@ -543,11 +544,46 @@ def redact_positional(text: str, keyed: bool = False) -> str:
     survive, so the model still sees what the line *is*. Idempotent — a token
     that is already a placeholder is left alone. A diff's marked line is masked as the line
     it carries, its marker kept (`_DIFF_MARKED`, C3989).
+
+    An unkeyed answer for a short text is kept (`_POSITIONAL_KEPT`, C4628): the answer is a
+    function of the text and the table it was masked by (`_POSITIONAL`, and the plain
+    placeholder names only the label), so a text masked before by the same table is answered
+    without its patterns. An answer kept under another table is never served: the log canary
+    (`canary`) must see a pattern that is gone.
     """
     if not text:
         return text
-    text = _positional(text, keyed)
-    return _DIFF_MARKED.sub(lambda m: m.group(1) + _positional(m.group(2), keyed), text)
+    kept = not keyed and len(text) <= _POSITIONAL_KEPT_TEXT
+    table = _POSITIONAL
+    if kept:
+        key = hashlib.blake2b(text.encode("utf-8", "surrogatepass"), digest_size=16).digest()
+        with _positional_kept_lock:
+            got = _POSITIONAL_KEPT.get(key)
+        if got is not None and got[0] is table:
+            return got[1]
+    out = _positional(text, keyed)
+    out = _DIFF_MARKED.sub(lambda m: m.group(1) + _positional(m.group(2), keyed), out)
+    if kept:
+        global _positional_kept_chars
+        with _positional_kept_lock:
+            if _positional_kept_chars + len(out) > _POSITIONAL_KEPT_CHARS:
+                _POSITIONAL_KEPT.clear()
+                _positional_kept_chars = 0
+            _POSITIONAL_KEPT[key] = (table, out)
+            _positional_kept_chars += len(out)
+    return out
+
+
+#: Positional masking's unkeyed answers, by a digest of the text (C4628): History's readers
+#: mask the same heal and AI rows again at every run (on the host, 2026-12-22, 7,396 calls and
+#: 1.2 s in one 4.2 s build of a network's 14 days). Keyed by digest, so no text it masked is
+#: held; at most `_POSITIONAL_KEPT_CHARS` characters of answers, cleared whole past them; a text
+#: longer than `_POSITIONAL_KEPT_TEXT` (a configuration) is masked each time, never kept.
+_POSITIONAL_KEPT: dict = {}
+_POSITIONAL_KEPT_TEXT = 2000
+_POSITIONAL_KEPT_CHARS = 4_000_000
+_positional_kept_chars = 0
+_positional_kept_lock = threading.Lock()
 
 
 def replace_positional_values(text: str, replace) -> str:

@@ -100,6 +100,7 @@ def _read(html):
 
 class TestTheReader:
     def test_each_network_s_own_configuration_is_probed_once(self, networks):
+        CALLS.clear()          # C4629: the probes of this read alone, never an earlier test's
         v = IH.read(REG, controllers=[])
         assert {k: sorted(c) for k, c in v["configs"].items()} == {
             "grafana": ["branch"], "monitoring_profile": ["remote"], "prometheus": ["remote"]}

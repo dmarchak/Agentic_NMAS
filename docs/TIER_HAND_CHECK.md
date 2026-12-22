@@ -6841,3 +6841,37 @@ test_ai_spend.py on a real PostgreSQL (`NMAS_REQUIRE_PG=1`).
 | 9 rows above the counted top read | killed | `test_a_row_committed_between_count_and_fetch_is_read_once` |
 
 **The result: 10 mutants with the canary, all killed.**
+
+## 2026-12-22: positional masking's unkeyed answers kept by a digest of the text (C4628), by hand
+
+`redact_positional` keeps its answer for an unkeyed call on a text of at most
+`_POSITIONAL_KEPT_TEXT` (2,000) characters, keyed by a 16-byte BLAKE2b digest of the text, so no
+text it masked is held; at most `_POSITIONAL_KEPT_CHARS` characters of answers, cleared whole
+past them. The answer is a function of the text and the table it was masked by: each answer is
+kept beside the `_POSITIONAL` it came from and served only while that table is the one in
+place, so the log canary sees a pattern that is gone (the gate's first run found an answer kept
+under the whole table served after a test removed a pattern:
+tests/test_reveal_and_log_redaction.py `test_a_broken_pattern_is_caught_by_shape`). The plain
+placeholder names only the label. A keyed call (the reads engine's fingerprints, salted by its
+run) is masked each time. The changed lines: the kept test, the digest, the lookup and its table
+comparison, the store, the count and the clear. Each mutant alone in a throwaway worktree of a
+snapshot of the working tree, run ~22:0x UTC, against tests/test_redact_positional_kept.py,
+test_reveal_and_log_redaction.py, test_redact_diff_lines.py, test_redact_ios_shapes.py,
+test_sealed_values_masked.py, test_redact_compiled.py, test_redact_typed.py,
+test_provider_redaction.py and test_unmodeled_secrets.py (1,210 tests).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: `redact_positional` raises | killed (963) | every new test, and the masking tests of every shape |
+| 1 a keyed call kept | killed | `test_a_keyed_call_and_a_long_text_are_never_kept_and_no_text_is_held` |
+| 2 a long text kept | killed | `test_a_keyed_call_and_a_long_text_are_never_kept_and_no_text_is_held` |
+| 3 nothing kept | killed (3) | `test_a_text_masked_twice_is_answered_from_what_was_kept` |
+| 4 keyed by the text's length | killed (571) | `test_two_texts_of_one_length_each_get_their_own_answer`, the masking tests of every shape |
+| 5 the text itself held as the key | killed | `test_a_keyed_call_and_a_long_text_are_never_kept_and_no_text_is_held` |
+| 6 never cleared | killed | `test_past_the_budget_what_is_kept_is_cleared_whole` |
+| 7 kept before the diff's marked lines are masked | killed | `test_a_text_masked_twice_is_answered_from_what_was_kept` |
+| 8 characters not counted | killed | `test_past_the_budget_what_is_kept_is_cleared_whole` |
+| 9 an answer served only under another table | killed (3) | `test_an_answer_kept_under_another_table_is_never_served`, `test_a_broken_pattern_is_caught_by_shape` |
+| 10 the table never compared | killed (2) | `test_an_answer_kept_under_another_table_is_never_served`, `test_a_broken_pattern_is_caught_by_shape` |
+
+**The result: 10 mutants with the canary, all killed.**
