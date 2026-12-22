@@ -379,7 +379,7 @@ class TestTheJudgement:
                 {"id": "dc-2", "outcome": "heal", "epoch": T0, "units": []},
                 {"id": "dc-3", "outcome": "would_heal", "epoch": T0,
                  "action": {"kind": "port_bounce", "device": "core-b"}}]
-        monkeypatch.setattr(decisions, "decisions", lambda network: rows)
+        monkeypatch.setattr(decisions, "decisions", lambda network, **kw: rows)
         assert [r["id"] for r in A().history("Default", "heal")] == ["dc-1"]
 
 

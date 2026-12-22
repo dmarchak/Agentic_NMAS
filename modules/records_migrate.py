@@ -821,10 +821,19 @@ def store_rows_kept(store: str, path: str, skip_unparsable: bool = False,
     if not os.path.exists(path):
         return {"state": "absent", "rows": [], "error": ""}
     try:
-        rows = _tail_rows_kept(path, _EVERY, skip_unparsable)
+        rows = file_rows_kept(path, skip_unparsable)
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
-    return {"state": "ok", "rows": [r for _, r in rows], "error": ""}
+    return {"state": "ok", "rows": rows, "error": ""}
+
+
+def file_rows_kept(path: str, skip_unparsable: bool = False) -> list:
+    """Every row of the line file *path*, oldest first, kept in this process: a read parses
+    only the lines appended since the last one (`_tail_rows_kept` over the whole file), each
+    row a shallow copy of what is kept. `store_rows_kept`'s file side, and a plain file
+    store's that is not one of the records stores (the heal decisions, C4615). Raises
+    `OSError` or, a line that will not parse unless *skip_unparsable*, `ValueError`."""
+    return [r for _, r in _tail_rows_kept(path, _EVERY, skip_unparsable)]
 
 
 def store_append(store: str, path: str, row: dict, network: str = ""):

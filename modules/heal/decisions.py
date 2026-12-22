@@ -98,24 +98,36 @@ def _append(network: str, row: dict) -> dict:
     return row
 
 
-def read(network: str) -> dict:
+def read(network: str, kept: bool = False) -> dict:
     """``{"state": "ok"|"absent"|"unreadable", "rows", "error"}``, oldest first. A line that
     will not parse makes the whole read unreadable: a decision quietly missing from the record
-    is what it exists to prevent."""
+    is what it exists to prevent.
+
+    *kept* (C4615, History's readers, which change nothing they are given): the rows kept in
+    this process (`records_migrate.file_rows_kept`), so a read parses only the lines appended
+    since the last, the same answer as a whole read. Measured on the NMAS host (2026-12-22,
+    after e32244f4): History's heal row read the store whole three times a device load, 0.42 s
+    of its 0.61 s, all of it parsing. The kept rows are shallow copies whose nested values the
+    kept store shares; the heal pipeline reads the file whole, as before."""
+    from modules import records_migrate
+
     p = path(network)
     if not os.path.exists(p):
         return {"state": "absent", "rows": [], "error": ""}
     try:
-        with open(p, encoding="utf-8") as fh:
-            rows = [json.loads(x) for x in fh if x.strip()]
+        if kept:
+            rows = records_migrate.file_rows_kept(p)
+        else:
+            with open(p, encoding="utf-8") as fh:
+                rows = [json.loads(x) for x in fh if x.strip()]
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "rows": [],
                 "error": f"{network}'s heal decisions cannot be read ({type(exc).__name__})"}
     return {"state": "ok", "rows": rows, "error": ""}
 
 
-def _rows(network: str) -> list:
-    got = read(network)
+def _rows(network: str, kept: bool = False) -> list:
+    got = read(network, kept=kept)
     if got["state"] == "unreadable":
         raise RuntimeError(got["error"])
     return got["rows"]
@@ -132,9 +144,10 @@ def record(network: str, decision: dict, now: float = None) -> dict:
     return _append(network, row)
 
 
-def decisions(network: str) -> list:
-    """Every decision, oldest first, each with its mark, its take and what was applied."""
-    rows = _rows(network)
+def decisions(network: str, kept: bool = False) -> list:
+    """Every decision, oldest first, each with its mark, its take and what was applied.
+    *kept*: `read`'s (each decision is a copy of its row, so nothing here changes the kept)."""
+    rows = _rows(network, kept=kept)
     by = {r["id"]: dict(r) for r in rows if r.get("row") == "decision"}
     for r in rows:
         target = by.get(r.get("decision") or "")

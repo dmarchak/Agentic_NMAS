@@ -227,7 +227,7 @@ class TestTheTitle:
             return dict(x, headline=old, cause=None) if x.get("incident") == iid else x
 
         read_d, read_all, read_one = HD.decisions, steplog.incidents, steplog.incident
-        monkeypatch.setattr(HD, "decisions", lambda n: [older(d) for d in read_d(n)])
+        monkeypatch.setattr(HD, "decisions", lambda n, **kw: [older(d) for d in read_d(n)])
         monkeypatch.setattr(steplog, "incidents", lambda n, *a, **kw: dict(
             read_all(n, *a, **kw), entries=[older(e) for e in read_all(n, *a, **kw)["entries"]]))
         monkeypatch.setattr(steplog, "incident", lambda n, i: older(read_one(n, i) or {}))

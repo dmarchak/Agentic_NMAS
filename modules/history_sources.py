@@ -3244,7 +3244,7 @@ def _heal_batches(ctx) -> list:
     from modules import identity
     from modules.heal import decisions as HD
 
-    got = HD.read(ctx["ref"].name)
+    got = HD.read(ctx["ref"].name, kept=True)
     if got["state"] != "ok":
         return []
     out = []
@@ -3337,7 +3337,7 @@ def _heal_titled(network: str, entries: list) -> tuple:
     if not any(e.get("state") == "decided" for e in entries):
         return {}, {}
     try:
-        made = {d.get("id"): d for d in HD.decisions(network) if d.get("id")}
+        made = {d.get("id"): d for d in HD.decisions(network, kept=True) if d.get("id")}
     except Exception as exc:                            # noqa: BLE001 (the stored line stands)
         log.info("history: %s's heal decisions could not be read: %s", network, exc)
         made = {}
@@ -3357,7 +3357,7 @@ def _heal_marks(network: str, entries: list) -> dict:
                for e in entries):
         return {}
     try:
-        rows = HD.decisions(network)
+        rows = HD.decisions(network, kept=True)
     except Exception as exc:                            # noqa: BLE001 (said on the control)
         return {":unreadable": f"{network}'s heal decisions could not be read ({exc})"}
     out = {d.get("id"): d.get("mark") for d in rows if d.get("mark")}

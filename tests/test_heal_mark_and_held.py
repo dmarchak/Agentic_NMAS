@@ -223,7 +223,7 @@ class TestRightWrong:
     def test_decisions_that_cannot_be_read_are_said_never_unmarked(self, lab, monkeypatch):
         dry_run()
 
-        def torn(network):
+        def torn(network, **kw):
             raise RuntimeError("the store is torn")
         monkeypatch.setattr("modules.heal.decisions.decisions", torn)
         e = _event()
@@ -232,6 +232,31 @@ class TestRightWrong:
         html = _timeline(e)
         assert "Whether this record is marked cannot be read" in html
         assert "Not the same as unmarked" in html
+
+    def test_history_reads_the_decisions_kept_for_its_titles_and_marks(self, lab, monkeypatch):
+        """C4615: a dry-run record's History row (its title and its mark, each from the heal
+        decisions) parses no line of that store again on the next load, and a mark made since
+        is drawn from the one line appended."""
+        from types import SimpleNamespace
+
+        from modules import records_migrate
+        from modules.heal import decisions as HD
+
+        d = dry_run()
+        first = _event()
+        lines = set(open(HD.path("Default"), encoding="utf-8").read().splitlines())
+        parsed = []
+        counting = SimpleNamespace(loads=lambda t: parsed.append(t) or json.loads(t),
+                                   dumps=json.dumps)
+        monkeypatch.setattr(records_migrate, "json", counting)
+        monkeypatch.setattr(HD, "json", counting)
+        assert _event() == first
+        assert lines and not [t for t in parsed if t.strip() in lines], "parsed again"
+        HD.mark("Default", d["id"], True, by="admin@example.com", actor_verified="access",
+                person=True)
+        parsed.clear()
+        assert _event()["heal_mark"]["mark"]["right"] is True
+        assert len([t for t in parsed if t.strip() not in lines]) == 1
 
     def test_it_is_declared_in_its_tables(self):
         from modules.invalidation import DECLARED

@@ -383,6 +383,41 @@ class TestHistory:
         HS.heal(self._ctx())
         assert len(parsed) == 1 and json.loads(parsed[0])["incident"] == "hi-new"
 
+    def test_history_parses_only_the_heal_decisions_appended_since_its_last_read(
+            self, lab, monkeypatch):
+        """C4615: History's heal row reads the heal decisions kept (its batches, its titles and
+        its marks), so a load parses no line of that store again (on the host, three whole
+        reads a device load, 0.42 s of the heal row's 0.61 s); a decision appended is the one
+        line parsed, and the kept read still equals a whole one after History ran."""
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+        from modules.heal import decisions as HD
+
+        act(GOLDEN + ROUTE4)
+        first = HS.heal(self._ctx())["events"]
+        lines = set(open(HD.path("Default"), encoding="utf-8").read().splitlines())
+        parsed = self._counting(monkeypatch)
+        monkeypatch.setattr(HD, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
+        assert HS.heal(self._ctx())["events"] == first
+        assert lines and not [t for t in parsed if t.strip() in lines], "parsed again"
+        made = HD.record("Default", {"outcome": "nothing", "device": "edge-b", "incident": "hi-x"})
+        parsed.clear()
+        HS.heal(self._ctx())
+        assert [json.loads(t)["id"] for t in parsed
+                if t.strip() not in lines and '"row": "decision"' in t] == [made["id"]]
+        from modules import records_migrate
+        monkeypatch.setattr(records_migrate, "json", json)  # the real ones, the lab kept
+        monkeypatch.setattr(HD, "json", json)
+        assert HD.read("Default", kept=True) == HD.read("Default")
+        assert HD.decisions("Default", kept=True) == HD.decisions("Default")
+        with open(HD.path("Default"), "a", encoding="utf-8") as fh:
+            fh.write('{"torn\n')
+        assert HD.read("Default", kept=True) == HD.read("Default") == {
+            "state": "unreadable", "rows": [],
+            "error": "Default's heal decisions cannot be read (JSONDecodeError)"}
+
     def test_the_heal_pipeline_still_reads_the_step_log_whole(self, lab, monkeypatch):
         """Only the readers that change nothing ask for the kept rows: `steplog.read`,
         `incidents` and `diagnoses` as the heal pipeline calls them parse every line at every
