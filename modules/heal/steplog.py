@@ -190,15 +190,23 @@ def append(network: str, row: dict, now: float = None) -> dict:
     return kept
 
 
-def read(network: str) -> dict:
+def read(network: str, kept: bool = False) -> dict:
     """*network*'s rows, oldest first: ``{"state": "ok"|"absent"|"unreadable", "rows",
     "error"}``. Absent (nothing recorded yet) and unreadable are different answers, and a read
-    creates nothing."""
+    creates nothing.
+
+    *kept* (C3166, History's readers only): the rows kept in this process
+    (`records_migrate.store_rows_kept`), so a read parses only the lines appended since the
+    last, the same answer as a whole read. Measured on the NMAS host (2026-12-22): the log's
+    8,121 rows parsed whole twice a History load, 0.42 s of the timeline's 1.4 s. The kept rows
+    are shallow copies whose nested values the kept store shares, so only a reader that changes
+    nothing it is given asks for them; the heal pipeline reads the file whole, as before."""
     from modules import records_migrate
 
     if not network:
         return {"state": "unreadable", "rows": [], "error": "no network was named"}
-    got = records_migrate.store_rows(STORE, _path(network), network=_network(network))
+    rows_of = records_migrate.store_rows_kept if kept else records_migrate.store_rows
+    got = rows_of(STORE, _path(network), network=_network(network))
     if got["state"] == "unreadable":
         log.error("heal: %s's step log is unreadable (%s)", network, got["error"])
     return got
@@ -329,11 +337,11 @@ def record_advisory(network: str, incident: str, *, device: str, words: str, ste
                                 advisory={k: kept[k] for k in ADVISORY_FIELDS}), now)
 
 
-def advisories(network: str) -> dict:
+def advisories(network: str, kept: bool = False) -> dict:
     """``{"state", "by_incident": {incident: [its advisory rows' ``advisory``, oldest first,
     each with its ``at``]}, "error"}``: History's reader of the advisory step. No reader of the
-    heal loop calls it (tests/test_read_loop_never_read.py)."""
-    got = read(network)
+    heal loop calls it (tests/test_read_loop_never_read.py). *kept*: `read`'s."""
+    got = read(network, kept=kept)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "by_incident": {}, "error": got["error"]}
     out = {}
@@ -480,11 +488,12 @@ def finished_steps(entry: dict) -> list:
     return steps
 
 
-def diagnoses(network: str, device: str = "", incident: str = "") -> dict:
+def diagnoses(network: str, device: str = "", incident: str = "", kept: bool = False) -> dict:
     """*network*'s diagnoses, newest first: ``{"state", "diagnoses", "error"}``; *device* keeps
     those that read it, *incident* those attached to it. Each is its row's ``diagnosis`` with
-    the row's ``at``. A read creates nothing; absent and unreadable are different answers."""
-    got = read(network)
+    the row's ``at``. A read creates nothing; absent and unreadable are different answers.
+    *kept*: `read`'s."""
+    got = read(network, kept=kept)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "diagnoses": [], "error": got["error"]}
     out = []
@@ -500,14 +509,14 @@ def diagnoses(network: str, device: str = "", incident: str = "") -> dict:
     return {"state": got["state"], "diagnoses": out[::-1], "error": ""}
 
 
-def incidents(network: str, device: str = "") -> dict:
+def incidents(network: str, device: str = "", kept: bool = False) -> dict:
     """*network*'s step log, one entry per incident, oldest first: ``{"state", "entries",
     "error"}``; *device* keeps one device's. Each entry: its incident and device, its decisions,
     every step (``step``, ``result``, ``words`` and the ``row`` and ``decision`` it came from),
     the program (masked) and its hash, the outcome and words, the mode, the policy, its records,
     and its ``state``: ``decided``, ``applying`` (its act started and has not ended), ``done``
-    or ``interrupted``."""
-    got = read(network)
+    or ``interrupted``. *kept*: `read`'s (History's heal rows, C3166)."""
+    got = read(network, kept=kept)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "entries": [], "error": got["error"]}
     entries = _fold(got["rows"])

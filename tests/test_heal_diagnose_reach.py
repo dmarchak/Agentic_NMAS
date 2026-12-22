@@ -662,7 +662,7 @@ class TestOnHistory:
 
     def test_an_unreadable_step_log_is_said(self, world, monkeypatch):
         from modules.heal import steplog
-        monkeypatch.setattr(steplog, "read", lambda network: {
+        monkeypatch.setattr(steplog, "read", lambda network, kept=False: {
             "state": "unreadable", "rows": [], "error": "planted"})
         got = _history()
         assert got["events"] == [] and "could not be read: planted" in got["errors"][0]

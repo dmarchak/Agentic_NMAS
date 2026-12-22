@@ -251,9 +251,9 @@ class TestPageSpeedAndReads:
         for key, mod in (("incidents", HI), ("steps", SL), ("decisions", HD)):
             real = mod.read
 
-            def counted(network, _real=real, _key=key):
+            def counted(network, _real=real, _key=key, **kw):
                 calls[_key] += 1
-                return _real(network)
+                return _real(network, **kw)
             monkeypatch.setattr(mod, "read", counted)
         L.page(NET, "closed")
         assert calls == {"incidents": 1, "steps": 1, "decisions": 1}, calls

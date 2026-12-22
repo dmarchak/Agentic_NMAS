@@ -159,6 +159,38 @@ def test_history_copies_no_kept_row_and_a_spend_read_still_gets_copies(world, mo
         "a copy a caller changed reached the kept rows"
 
 
+def test_a_read_only_window_makes_no_object_for_any_kept_row(tmp_path):
+    """C3166 (2026-12-22): a window read with *copies* False is a slice of the kept rows, its
+    ``(at, row)`` pairs the kept pairs themselves, so a read makes nothing per row (a new pair
+    each set off the collector's walks of the kept record: on the host 61 to 106 ms a read of
+    40,279 rows, 13 ms with the collector off); the same rows, cut where the copying read cuts, with a row of no
+    time kept and a row older than the floor stopping the read back from the end."""
+    import datetime
+    import json as J
+
+    from modules import records_migrate as RM
+
+    def at(minute):
+        return f"2026-12-22T04:{minute:02d}:00Z"
+
+    path = tmp_path / "rows.jsonl"
+    rows = [{"at": at(1), "n": 1}, {"at": at(2), "n": 2}, {"n": 3}, {"at": at(4), "n": 4},
+            {"at": at(5), "n": 5}]
+    path.write_text("".join(J.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    every = RM._EVERY
+    copied = RM._tail_rows_kept(str(path), every, False)
+    shared = RM._tail_rows_kept(str(path), every, False, copies=False)
+    assert [r for _a, r in shared] == [r for _a, r in copied] == rows
+    kept = RM._kept[str(path)]["rows"]
+    assert all(a is b for a, b in zip(shared, kept)), "the kept pairs, none made anew"
+    assert shared is not kept, "a slice: a caller's list is never the kept one"
+    floor = datetime.datetime(2026, 12, 22, 4, 3, tzinfo=datetime.timezone.utc)
+    assert RM._window(kept, floor, copies=False) == RM._window(kept, floor) == kept[2:], \
+        "cut at the newest row older than the floor; a row of no time is kept"
+    assert RM._window(kept, datetime.datetime(2027, 1, 1, tzinfo=datetime.timezone.utc),
+                      copies=False) == []
+
+
 def test_a_device_s_tab_shows_only_the_calls_about_it(world):  # noqa: F811
     _call(world)
     assert len(HS.ai_calls({"device": "r1", "limit": 50})["events"]) == 1

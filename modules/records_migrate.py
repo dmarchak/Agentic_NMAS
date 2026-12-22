@@ -480,7 +480,19 @@ def _window(rows: list, floor, copies: bool = True) -> list:
     its parsed time. With *copies* False each is the kept row itself, for a caller that only
     reads (History's AI calls, `calls.kept_all`): copying the AI calls record's 40,155 kept
     rows was 0.67 s of every History load on the host (2026-12-17), under `_kept_lock`, which
-    every AI spend read waits on."""
+    every AI spend read waits on.
+
+    With *copies* False the window is a slice of *rows*, its ``(at, row)`` pairs the kept ones
+    (C3166): building a new pair for each kept row allocated one object a row, and with the AI
+    calls record's rows kept in the process those allocations set off the collector's walks of
+    them (measured on the host, 2026-12-22: 40,279 kept rows, 61 to 106 ms a read, 13 ms with
+    the collector off; C3047 measured the same on a kept store). The cut is found from the end
+    by the same rule, and nothing is made but the slice."""
+    if not copies:
+        cut = len(rows)
+        while cut and not (rows[cut - 1][0] is not None and rows[cut - 1][0] < floor):
+            cut -= 1
+        return rows[cut:]
     out = []
     for at, row in reversed(rows):
         if at is not None and at < floor:

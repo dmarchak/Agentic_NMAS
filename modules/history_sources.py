@@ -3093,14 +3093,16 @@ def heal(ctx):
 
     # The whole network's entries (the store is read whole either way): an action's far end
     # (C2749's window, H23) draws it on its own History too.
-    got = steplog.incidents(ctx["ref"].name)
+    # Kept between reads (C3166): only the rows appended since are parsed, and nothing here
+    # changes what it is given (`steplog.read`).
+    got = steplog.incidents(ctx["ref"].name, kept=True)
     if got["state"] == "unreadable":
         return _out(errors=[f"the self-healing step log could not be read: {got['error']}"])
     marks = _heal_marks(ctx["ref"].name, got["entries"])
     made, trig = _heal_titled(ctx["ref"].name, got["entries"])
     # The AI analysis's one step per incident (19.5, H26), drawn on its incident's row after
     # Mercury's own steps: advice, which nothing in self-healing reads.
-    advice = steplog.advisories(ctx["ref"].name).get("by_incident") or {}
+    advice = steplog.advisories(ctx["ref"].name, kept=True).get("by_incident") or {}
     events = []
     for e in reversed(got["entries"]):
         host = e["device"]
@@ -3378,7 +3380,7 @@ def diagnoses(ctx):
     def m(value):
         return redact_text(str(value)) if value not in (None, "") else ""
 
-    got = steplog.diagnoses(ctx["ref"].name, device=ctx["device"])
+    got = steplog.diagnoses(ctx["ref"].name, device=ctx["device"], kept=True)
     if got["state"] == "unreadable":
         return _out(errors=[f"the diagnoses in the self-healing step log could not be read: "
                             f"{got['error']}"])

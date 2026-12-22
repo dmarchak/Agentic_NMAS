@@ -354,6 +354,72 @@ class TestHistory:
         got = HS.heal(self._ctx())
         assert got["errors"] and "could not be read" in got["errors"][0]
 
+    def _counting(self, monkeypatch):
+        """Each line the records layer parses, counted (C3166's measure, as C3047's)."""
+        from types import SimpleNamespace
+
+        from modules import records_migrate
+        parsed = []
+        monkeypatch.setattr(records_migrate, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
+        return parsed
+
+    def test_history_parses_only_the_step_log_rows_appended_since_its_last_read(
+            self, lab, monkeypatch):
+        """C3166: History's heal and diagnosis rows read the step log kept, so a load parses
+        only what was appended since the last (the host's 8,121 rows were parsed whole twice
+        a load, 0.42 s of 1.4 s)."""
+        from modules import history_sources as HS
+
+        act(GOLDEN + ROUTE4)
+        first = HS.heal(self._ctx())["events"]
+        HS.diagnoses(self._ctx())
+        parsed = self._counting(monkeypatch)
+        assert HS.heal(self._ctx())["events"] == first
+        HS.diagnoses(self._ctx())
+        assert parsed == [], "nothing appended, nothing parsed"
+        SL.append("Default", {"row": "advisory", "incident": "hi-new", "device": "edge-b",
+                              "advisory": {"words": "advice"}})
+        HS.heal(self._ctx())
+        assert len(parsed) == 1 and json.loads(parsed[0])["incident"] == "hi-new"
+
+    def test_the_heal_pipeline_still_reads_the_step_log_whole(self, lab, monkeypatch):
+        """Only History asks for the kept rows: `steplog.read`, `incidents` and `diagnoses` as
+        the heal pipeline calls them parse every line at every read."""
+        act(GOLDEN + ROUTE4)
+        lines = len(open(SL._path("Default"), encoding="utf-8").read().splitlines())
+        SL.read("Default", kept=True)
+        parsed = self._counting(monkeypatch)
+        SL.read("Default")
+        SL.incidents("Default")
+        SL.diagnoses("Default")
+        assert len(parsed) == 3 * lines
+
+    def test_a_kept_read_answers_as_a_whole_read_of_the_same_bytes(self, lab):
+        """After appends, a rewrite in place and another file put in its place, History's rows
+        are those a whole read of the file gives."""
+        from modules import history_sources as HS
+
+        def both():
+            return SL.read("Default", kept=True)["rows"], SL.read("Default")["rows"]
+
+        act(GOLDEN + ROUTE4)
+        kept, whole = both()
+        assert kept == whole and whole
+        path = SL._path("Default")
+        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(lines[0] + "\n")
+        kept, whole = both()
+        assert kept == whole and len(whole) == 1
+        other = path + ".other"
+        with open(other, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines[:2]) + "\n")
+        os.replace(other, path)
+        kept, whole = both()
+        assert kept == whole and len(whole) == 2
+        assert HS.heal(self._ctx())["events"] == HS.heal(self._ctx())["events"]
+
     def test_it_is_a_declared_source_and_kind(self):
         from modules import history_sources as HS
         from modules import operation_stages as S
