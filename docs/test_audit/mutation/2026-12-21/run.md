@@ -56,3 +56,21 @@ scripts/nmas-test-audit-mutation --reach <coverage-drilldown> --commit 3223d6d8 
 - **At the measured rates,** `mark_replies` is about 347 runs x (6.0 + 203 x 0.03) s, about
   70 minutes, and `mask_typed` about 55 x (6.0 + 1,005 x 0.03) s, about 33 minutes; with
   `--jobs 2` the two run side by side, about 70 minutes of wall.
+
+## The second run: `mark_replies` and `mask_typed`, stopped by its bound
+
+- **What ran:** the same command with `--functions modules/sdn/detect.py::mark_replies
+  modules/ai/gateway.py::mask_typed --jobs 2`, under `timeout 7200` (about 1.7 times the
+  forecast 70 minutes), from 2026-12-21 ~23:35 UTC. The bound fired at 2026-12-22 ~01:35 UTC with
+  neither function finished, so the tool wrote no table (it writes once, at the end) and
+  nothing of the run is kept.
+- **What was measured instead,** by sampling the tool's pytest children for a minute at
+  2026-12-22 ~01:29 UTC: a `mark_replies` run (203 tests) was still going at 57 s, against the forecast
+  6.0 + 203 x 0.03 = 12 s; a `mask_typed` run (906 tests) was still going at 2 min 32 s,
+  against 6.0 + 906 x 0.03 = 33 s. Both are at least 4.6 times the forecast.
+- **So the rate does not carry from one function to another:** 0.030 s a test execution was
+  `transfer`'s tests, the SDN detection unit tests; `mask_typed`'s tests include page and
+  manual tests whose fixtures cost far more. A forecast for a function needs a rate measured
+  on that function's own tests (C4611). At the sampled rates `mark_replies` is at least 347 x
+  57 s, about 5.5 hours, and `mask_typed` at least 55 x 152 s, about 2.3 hours.
+- **Not run again tonight:** a run of 5.5 hours or more holds the test lock every gate needs.
