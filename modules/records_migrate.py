@@ -688,15 +688,24 @@ def kept_save(path: str, side: str, since, drop: tuple = (), whole: bool = False
 # a row committed late with an earlier `seq` changes the count; each reads the window whole). A
 # fetched row that was copied from the file (`source_line` set), which `_ORDER` places before
 # the rows written since, means a copy ran after the kept read: the window is read whole.
-# A window older than the kept one is read whole and kept instead.
+# A window older than the kept one is read whole and kept instead. A read of every row
+# (*since* None: `store_rows_kept`, C3047) is a window older than any, and rows with no time
+# are among its rows.
 
 _pg_kept = {}
 
 
+def _pg_covers(kept, since) -> bool:
+    """Whether *kept* holds every row a read from *since* needs (None: every row)."""
+    return kept is not None and (kept["floor"] is None
+                                 or (since is not None and since >= kept["floor"]))
+
+
 def _pg_rows_kept(store: str, network: str, since, drop: tuple, copies: bool) -> list:
-    """The rows of *store*'s table for *network* recorded at or after *since*, oldest first
-    in `_ORDER`, each without the keys in *drop* (dropped by the server), kept between reads
-    as the comment above says. Raises what the database raises."""
+    """The rows of *store*'s table for *network* recorded at or after *since* (None: every
+    row, those with no time included), oldest first in `_ORDER`, each without the keys in
+    *drop* (dropped by the server), kept between reads as the comment above says. Raises what
+    the database raises."""
     from modules import records_db
 
     st = store_of(store)
@@ -706,13 +715,13 @@ def _pg_rows_kept(store: str, network: str, since, drop: tuple, copies: bool) ->
     with _kept_lock:
         kept = _pg_kept.get(key)
         with records_db.pooled() as c:
-            if kept is not None and since >= kept["floor"]:
+            if _pg_covers(kept, since):
                 (count, oid) = c.execute(f"select count(*), '{st.qualified}'::regclass::oid "
                                          f"from {st.qualified} where network = %s and seq <= %s",
                                          (network, kept["seq"])).fetchone()
                 if (count, oid) != (kept["count"], kept["oid"]):
                     kept = None
-            if kept is not None and since >= kept["floor"]:
+            if _pg_covers(kept, since):
                 new = c.execute(f"select seq, at, source_line, {body} from {st.qualified} "
                                 "where network = %s and seq > %s order by seq",
                                 head + [network, kept["seq"]]).fetchall()
@@ -723,18 +732,20 @@ def _pg_rows_kept(store: str, network: str, since, drop: tuple, copies: bool) ->
                     if new:
                         kept["seq"] = new[-1][0]
                     kept["count"] += len(new)
-            if kept is None or since < kept["floor"]:
+            if not _pg_covers(kept, since):
                 (count, top, oid) = c.execute(
                     f"select count(*), coalesce(max(seq), 0), '{st.qualified}'::regclass::oid "
                     f"from {st.qualified} where network = %s", (network,)).fetchone()
+                window = "" if since is None else "and at >= %s "
                 got = c.execute(f"select at, {body} from {st.qualified} where network = %s "
-                                "and at >= %s and seq <= %s " + _ORDER,
-                                head + [network, since, top]).fetchall()
+                                + window + "and seq <= %s " + _ORDER,
+                                head + [network] + ([] if since is None else [since])
+                                + [top]).fetchall()
                 kept = {"floor": since, "seq": top, "count": count, "oid": oid,
                         "rows": [(r[0], r[1]) for r in got]}
             _pg_kept[key] = kept
         return [_copy(row) if copies else row for at, row in kept["rows"]
-                if at is not None and at >= since]
+                if since is None or (at is not None and at >= since)]
 
 
 def store_rows_since(store: str, path: str, since, slack_s: float,
@@ -780,14 +791,21 @@ def store_rows_kept(store: str, path: str, skip_unparsable: bool = False,
     """`store_rows`, its file's rows kept in this process (`_tail_rows_kept` over the whole
     file): a read parses only the lines appended since the last one, where `store_rows` parses
     every line at every call (C3047: a store of 100,000 rows, 772 ms a read). The same answer:
-    ``{"state", "rows", "error"}``, every row oldest first, each a copy of what is kept; the
-    records database is read as `store_rows` reads it. What is kept is the whole store for as
-    long as the process runs, so it serves a store whose readers need every row, which each read
-    held anyway."""
+    ``{"state", "rows", "error"}``, every row oldest first, each a copy of what is kept; on the
+    records database the table's rows are kept too (`_pg_rows_kept`, every row), so a read
+    fetches only the rows written since. What is kept is the whole store for as long as the
+    process runs, so it serves a store whose readers need every row, which each read held
+    anyway."""
     from modules import records_db
 
     if records_db.backend(store) == records_db.POSTGRES:
-        return store_rows(store, path, skip_unparsable, network)
+        try:
+            return {"state": "ok", "rows": _pg_rows_kept(store, network, None, (), True),
+                    "error": ""}
+        except Exception as exc:                      # noqa: BLE001 (said, never "none")
+            first = (str(exc).strip().splitlines() or [type(exc).__name__])[0]
+            return {"state": "unreadable", "rows": [],
+                    "error": f"the records database: {type(exc).__name__}: {first}"}
     if not os.path.exists(path):
         return {"state": "absent", "rows": [], "error": ""}
     try:

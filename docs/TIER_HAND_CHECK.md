@@ -6815,3 +6815,29 @@ the table.
 | 10 rows above the counted top read | killed (survived the first run) | `test_a_row_committed_between_count_and_fetch_is_read_once` |
 
 **The result: 11 mutants with the canary, all killed.**
+
+## 2026-12-22: a moved store read whole, kept between reads (C3047), by hand
+
+`store_rows_kept` (the flow intent's read, and the endpoint history's) on the records database
+now goes through C1980's kept read with no window (`_pg_rows_kept`, *since* None: every row,
+those with no time included), and one test, `_pg_covers`, answers whether the kept rows serve a
+read, where three comparisons with the kept floor stood. The changed lines: `_pg_covers`, the
+whole read's query without its time clause, the answer's filter and `store_rows_kept`'s branch.
+Each mutant alone in a throwaway worktree of a snapshot of the working tree, run ~02:3x UTC,
+against tests/test_records_network_logs.py, test_records_ai_calls_window.py and
+test_ai_spend.py on a real PostgreSQL (`NMAS_REQUIRE_PG=1`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: an every-row read answers nothing | killed (6) | the flow intent cases of the move and move back, and the new class |
+| 1 every row read as `store_rows` reads it | killed | `test_a_later_read_fetches_only_the_rows_written_since` |
+| 2 the kept rows themselves handed out | killed | `test_a_row_changed_by_its_reader_is_not_changed_for_the_next` |
+| 3 rows kept for every row never cover a read | killed | `test_a_later_read_fetches_only_the_rows_written_since` |
+| 4 an every-row read answered from a window's kept rows | killed | `test_every_row_after_a_window_is_read_whole` |
+| 5 an older window answered from a newer one's kept rows | killed | `test_an_older_window_after_a_newer_one_is_read_whole` |
+| 6 the window's time asked of an every-row read | killed (6) | the flow intent cases of the move and move back, and the new class |
+| 7 rows with no time left out of an every-row read | killed | `test_a_row_with_no_time_is_read` |
+| 8 the window not applied to the kept rows | killed | `test_a_newer_window_after_an_older_one_leaves_out_the_older_rows` |
+| 9 rows above the counted top read | killed | `test_a_row_committed_between_count_and_fetch_is_read_once` |
+
+**The result: 10 mutants with the canary, all killed.**
