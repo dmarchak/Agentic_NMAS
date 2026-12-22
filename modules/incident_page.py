@@ -265,7 +265,7 @@ def resolve(network: str, incident_id: str) -> dict:
     except RuntimeError as exc:
         out["unreadable"].append(str(exc))
     out["entry"] = with_past_kept(out["entry"], got, iid)
-    adv = steplog.advisories(network)
+    adv = steplog.advisories(network, kept=True)
     if adv["state"] != "unreadable":
         out["advisories"] = list(adv["by_incident"].get(iid) or [])
     inc = out["incident"]
@@ -1820,7 +1820,7 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
     from modules import attention as A
     attached = entry.get("diagnosis")
     if not attached:
-        logged = steplog.diagnoses(network, incident=found["id"])
+        logged = steplog.diagnoses(network, incident=found["id"], kept=True)
         attached = (logged["diagnoses"] or [None])[0] if logged["state"] != "unreadable" \
             else None
     diagnosis = (A.heal_diagnosis(network, dict(entry, incident=found["id"], device=device,

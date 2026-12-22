@@ -367,8 +367,8 @@ class TestHistory:
     def test_history_parses_only_the_step_log_rows_appended_since_its_last_read(
             self, lab, monkeypatch):
         """C3166: History's heal and diagnosis rows read the step log kept, so a load parses
-        only what was appended since the last (the host's 8,121 rows were parsed whole twice
-        a load, 0.42 s of 1.4 s)."""
+        only what was appended since the last (on the host, 6,372 lines of a 2,124-row log were
+        parsed a load, 0.47 s)."""
         from modules import history_sources as HS
 
         act(GOLDEN + ROUTE4)
@@ -384,8 +384,9 @@ class TestHistory:
         assert len(parsed) == 1 and json.loads(parsed[0])["incident"] == "hi-new"
 
     def test_the_heal_pipeline_still_reads_the_step_log_whole(self, lab, monkeypatch):
-        """Only History asks for the kept rows: `steplog.read`, `incidents` and `diagnoses` as
-        the heal pipeline calls them parse every line at every read."""
+        """Only the readers that change nothing ask for the kept rows: `steplog.read`,
+        `incidents` and `diagnoses` as the heal pipeline calls them parse every line at every
+        read."""
         act(GOLDEN + ROUTE4)
         lines = len(open(SL._path("Default"), encoding="utf-8").read().splitlines())
         SL.read("Default", kept=True)
@@ -394,6 +395,39 @@ class TestHistory:
         SL.incidents("Default")
         SL.diagnoses("Default")
         assert len(parsed) == 3 * lines
+
+    def test_the_incidents_list_parses_only_the_step_log_rows_appended_since_its_last(
+            self, lab, monkeypatch):
+        """C4614: the Incidents list's computation (`incidents_list.rows`, every 30 s a
+        network in the background) reads the step log kept, as History does; the incident
+        page's advisories too, so its `resolve` parses the log once (its own entry's read,
+        `steplog.incident`, still whole), not twice. What they were given is left as a whole
+        read gives it."""
+        from modules import incident_page, incidents_list
+
+        act(GOLDEN + ROUTE4)
+        # A decision row whose nested values the entries share with the kept rows, so a reader
+        # changing one in place is seen by the last two lines.
+        iid = incidents_list.rows("Default")["rows"][0]["id"]
+        SL.append("Default", {"row": "decision", "incident": iid, "device": "edge-b",
+                              "decision": "hd-shared", "outcome": "held",
+                              "guard": {"guard": "g", "words": "w"}, "units": [{"unit": "u"}],
+                              "triggers": [{"t": 1}], "policy": {"fingerprint": "f"},
+                              "cause": {"facts": ["x"]}, "action": {"kind": "k"},
+                              "steps": [{"step": "s", "detail": {"a": 1}}]})
+        first = incidents_list.rows("Default")
+        found = incident_page.resolve("Default", iid)
+        lines = open(SL._path("Default"), encoding="utf-8").read().splitlines()
+        logged = set(lines)
+        parsed = self._counting(monkeypatch)
+        assert incidents_list.rows("Default") == first
+        assert logged and not [t for t in parsed if t.strip() in logged], "parsed again"
+        assert incident_page.resolve("Default", iid) == found
+        assert len([t for t in parsed if t.strip() in logged]) == len(lines)
+        from modules import records_migrate
+        monkeypatch.setattr(records_migrate, "json", json)  # the real one, the lab kept
+        assert SL.incidents("Default", kept=True) == SL.incidents("Default")
+        assert SL.advisories("Default", kept=True) == SL.advisories("Default")
 
     def test_a_kept_read_answers_as_a_whole_read_of_the_same_bytes(self, lab):
         """After appends, a rewrite in place and another file put in its place, History's rows

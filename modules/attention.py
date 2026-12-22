@@ -7756,9 +7756,11 @@ def heal_source(got=None, now=None, found=None) -> dict:
     out += damp
     said = list(later_fixed)
     # The step log read once for the pass, by both readers of it below (C4560: each read and
-    # folded the whole log, 98 of a py-spy record's 810 samples at rest on the host).
+    # folded the whole log, 98 of a py-spy record's 810 samples at rest on the host), and read
+    # kept, parsing only what was appended since the last pass: neither reader changes what it
+    # is given (`steplog.read`'s *kept*).
     from modules.heal import steplog
-    logged = steplog.incidents(lst)
+    logged = steplog.incidents(lst, kept=True)
     out += _heal_cant_fix_rows(lst, rows, now, said, logged)
     cant_fix_n = (len(out) - marked - interrupted_n - proposals_n - len(held) - len(bounces)
                   - len(clears) - len(damp))
@@ -9108,7 +9110,7 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list, logged=Non
     from modules.ai import heal_analysis as HA
     from modules.heal import diagnose_page, steplog
 
-    got = steplog.incidents(lst) if logged is None else logged
+    got = steplog.incidents(lst, kept=True) if logged is None else logged
     if got["state"] == "unreadable":
         said.append(f"the step log cannot be read ({got['error']}), so no can't-fix is shown")
         return []
@@ -9199,7 +9201,7 @@ def _heal_tail_rows(lst: str, now: float, said: list, logged=None) -> list:
     from modules.heal import act, steplog
     from modules.heal import incidents as INC
 
-    got = steplog.incidents(lst) if logged is None else logged
+    got = steplog.incidents(lst, kept=True) if logged is None else logged
     if got["state"] == "unreadable":
         said.append(f"the step log cannot be read ({got['error']}), so no heal's tail is shown")
         return []

@@ -73,7 +73,7 @@ def stores(networks, monkeypatch):  # noqa: F811
     os.makedirs(os.path.dirname(incidents.path(NET)), exist_ok=True)
     with open(incidents.path(NET), "w", encoding="utf-8") as fh:
         json.dump({"version": incidents.VERSION, "incidents": fx["incidents"]}, fh)
-    monkeypatch.setattr(steplog, "incidents", lambda net: {
+    monkeypatch.setattr(steplog, "incidents", lambda net, **kw: {
         "state": "ok", "error": "", "entries": fx["steplog"] if net == NET else []})
     monkeypatch.setattr(HD, "decisions", lambda net: fx["decisions"] if net == NET else [])
     # The alerts' episodes as the host's cursor held them: both seen when they began.

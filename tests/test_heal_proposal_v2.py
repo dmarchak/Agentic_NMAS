@@ -136,7 +136,7 @@ def test_a_can_t_fix_an_act_ended_is_headed_by_who_and_where_its_words_its_cause
     words = "the symptom remained after the fix: the port is still down (Tier 1)"
     e = {"incident": "hi-c3543", "outcome": outcome, "device": "r3", "kind": "missing_line",
          "epoch": time.time() - 60, "words": words, "steps": []}
-    monkeypatch.setattr(steplog, "incidents", lambda lst: {"state": "ok", "entries": [e]})
+    monkeypatch.setattr(steplog, "incidents", lambda lst, **kw: {"state": "ok", "entries": [e]})
     monkeypatch.setattr(INC, "read", lambda lst: {"incidents": []})
     (r,) = attention._heal_cant_fix_rows("Lab", [], time.time(), [])
     assert r["what"] == "Self-healing could not fix r3 on Lab", r["what"]

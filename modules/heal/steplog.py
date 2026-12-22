@@ -195,10 +195,13 @@ def read(network: str, kept: bool = False) -> dict:
     "error"}``. Absent (nothing recorded yet) and unreadable are different answers, and a read
     creates nothing.
 
-    *kept* (C3166, History's readers only): the rows kept in this process
-    (`records_migrate.store_rows_kept`), so a read parses only the lines appended since the
-    last, the same answer as a whole read. Measured on the NMAS host (2026-12-22): the log's
-    8,121 rows parsed whole twice a History load, 0.42 s of the timeline's 1.4 s. The kept rows
+    *kept* (C3166, C4614; readers shown to change nothing they are given: History's, the
+    Incidents list's, the incident page's and Needs attention's heal source): the rows kept in
+    this process (`records_migrate.store_rows_kept`), so a read parses only the lines appended
+    since the last, the same answer as a whole read. Measured on the NMAS host (2026-12-22, after
+    e32244f4): Default's log holds 2,124 rows, and History's three readers of it (incidents,
+    advisories, diagnoses) parsed 6,372 lines a load in 0.47 s read whole, none in 0.05 s kept
+    (the "8,121 rows parsed twice" first written here was not reproduced). The kept rows
     are shallow copies whose nested values the kept store shares, so only a reader that changes
     nothing it is given asks for them; the heal pipeline reads the file whole, as before."""
     from modules import records_migrate

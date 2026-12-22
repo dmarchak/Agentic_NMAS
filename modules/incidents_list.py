@@ -380,7 +380,9 @@ def bluf_of(found: dict, why: str) -> dict:
 def rows(network: str) -> dict:
     """Every incident of *network*, newest first, each `_row`: ``{"rows", "folded",
     "unreadable"}``. *folded* counts the closed incidents folded into another (not rows of
-    their own); *unreadable* names each store that could not be read. ONE read of each store."""
+    their own); *unreadable* names each store that could not be read. ONE read of each store,
+    the step log's kept (it parses only what was appended since the last; nothing here changes
+    what it is given)."""
     from modules.heal import decisions as HD
     from modules.heal import incidents, steplog
 
@@ -388,7 +390,7 @@ def rows(network: str) -> dict:
     got = incidents.read(network)
     if got["state"] == "unreadable":
         unreadable.append(got["error"])
-    entries = steplog.incidents(network)
+    entries = steplog.incidents(network, kept=True)
     if entries["state"] == "unreadable":
         unreadable.append(f"{network}'s heal step log cannot be read: {entries['error']}")
     try:

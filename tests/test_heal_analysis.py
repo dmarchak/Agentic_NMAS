@@ -505,6 +505,27 @@ class TestTheCantFixRow:
         assert r["event"] == inc
         assert asked == ["Default"], asked
 
+    def test_a_pass_parses_only_the_step_log_rows_appended_since_the_last(self, ai,
+                                                                           monkeypatch):
+        """The pass's one read is kept: a second pass parses no line of the step log, and what
+        it was given is left as a whole read of the file gives it (the rows are shared)."""
+        from types import SimpleNamespace
+
+        from modules import records_migrate
+        from modules.heal import steplog
+
+        inc = cant_fix()
+        (first,) = self.rows(monkeypatch)
+        parsed = []
+        monkeypatch.setattr(records_migrate, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
+        (again,) = self.rows(monkeypatch)
+        assert again["event"] == first["event"] == inc
+        logged = set(open(steplog._path("Default"), encoding="utf-8").read().splitlines())
+        assert logged and not [t for t in parsed if t.strip() in logged], "parsed again"
+        monkeypatch.setattr(records_migrate, "json", json)  # the real one, the lab kept
+        assert steplog.incidents("Default", kept=True) == steplog.incidents("Default")
+
     def test_the_row_says_what_to_do_then_the_facts_then_draws_the_analysis(self, ai,
                                                                            monkeypatch):
         from modules.attention import ACKNOWLEDGED_HERE, CLEARS
