@@ -94,3 +94,64 @@ class TestTheHeldRead:
         assert ss.get_setting("loki_url") == "http://192.0.2.20:3100"
         data["loki_url"] = "http://192.0.2.21:3100"
         assert ss.get_setting("loki_url") == "http://192.0.2.21:3100"
+
+
+class TestTheReadersOfWhatIsStored:
+    """Whether a key is recorded, and its recorded value, read as `get_setting` reads: the
+    network settings' origins (`list_settings.resolve`, `group_state`, `plan_mode`,
+    `service_taken`) and the Settings page asked `key in load_user_settings()`, parsing the
+    whole file once for each key of each network."""
+
+    def test_resolving_every_key_of_every_network_parses_the_file_at_most_once(self, parsed):
+        from modules import list_settings as L
+        from modules.settings_scope import NETWORK, scope_of
+        from modules.settings_schema import DEFAULTS
+
+        keys = [k for k in DEFAULTS if scope_of(k)[0] == NETWORK]
+        assert len(keys) >= 10, keys
+        parsed.clear()
+        got = {(net, k): L.resolve(net, k) for net in ("Default", "Branch") for k in keys}
+        assert len(parsed) <= 1, f"the unchanged file was parsed {len(parsed)} times"
+        assert got[("Default", "loki_url")] == ("http://192.0.2.10:3100", L.SET_HERE)
+        assert got[("Default", "prometheus_url")][1] == L.UNSET_EVERYWHERE
+        assert got[("Branch", "loki_url")] == ("http://192.0.2.10:3100", L.INHERITED)
+        assert got[("Branch", "prometheus_url")][1] == L.UNSET_EVERYWHERE
+
+    def test_a_key_written_is_recorded_at_once(self, parsed):
+        from modules import list_settings as L
+        from modules.settings_schema import (has_setting, origin_of, stored_keys,
+                                             stored_setting, write_settings)
+
+        assert not has_setting("prometheus_url") and origin_of("prometheus_url") == "default"
+        assert "prometheus_url" not in stored_keys()
+        assert L.resolve("Branch", "prometheus_url")[1] == L.UNSET_EVERYWHERE
+        assert write_settings({"prometheus_url": "http://[2001:db8::70]:9090"},
+                              actor="admin@example.com")["ok"]
+        assert has_setting("prometheus_url") and origin_of("prometheus_url") == "file"
+        assert "prometheus_url" in stored_keys()
+        assert stored_setting("prometheus_url") == "http://[2001:db8::70]:9090"
+        assert L.resolve("Branch", "prometheus_url") == ("http://[2001:db8::70]:9090",
+                                                         L.INHERITED)
+        assert L.resolve("Default", "prometheus_url")[1] == L.SET_HERE
+
+    def test_a_stored_value_is_the_files_never_the_declared_default_and_a_copy(self, parsed):
+        from modules.settings_schema import DEFAULTS, stored_setting, write_settings
+
+        assert "heal_kinds_auto" in DEFAULTS
+        assert stored_setting("heal_kinds_auto") is None
+        assert stored_setting("heal_kinds_auto", "absent") == "absent"
+        assert write_settings({"heal_kinds_auto": ["admin_down"]}, actor="admin@example.com")["ok"]
+        got = stored_setting("heal_kinds_auto")
+        got.append("changed by a caller")
+        assert stored_setting("heal_kinds_auto") == ["admin_down"]
+
+    def test_the_settings_page_parses_the_unchanged_file_once_a_view(self, parsed):
+        from modules import settings_page as P
+
+        P.scope_bar("Default")
+        P.network_view("Branch")
+        parsed.clear()
+        P.scope_bar("Default")
+        P.network_view("Branch")
+        P.default_card("loki")
+        assert parsed == [], f"the unchanged file was parsed {len(parsed)} times"

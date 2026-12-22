@@ -120,12 +120,13 @@ def default_card(group: str, who: dict = None) -> dict:
     them (board G), counting only the networks that chose to inherit."""
     from modules import integration_groups as IG
     from modules import list_settings as L
-    from modules.settings_schema import load_user_settings
+    from modules.settings_schema import stored_keys
     from modules.settings_scope import group_keys, group_label
 
     who = IG.who(group) if who is None else who
     fields = _fields(L.DEFAULT_LIST, group, None)
-    set_any = any(k in load_user_settings() for k in group_keys(group))
+    stored = stored_keys()
+    set_any = any(k in stored for k in group_keys(group))
     return _chip({"group": group, "label": group_label(group), "state": "own" if set_any else
                   "unset_everywhere", "words": L.SET_HERE if set_any else "unset",
                   "kind": "ok" if set_any else "warn", "fields": fields, "who": who,
@@ -158,10 +159,10 @@ def scope_bar(current: str) -> dict:
     own row, never counted as inheriting."""
     from modules import integration_groups as IG
     from modules import list_settings as L
-    from modules.settings_schema import load_user_settings
+    from modules.settings_schema import stored_keys
     from modules.settings_scope import network_groups
 
-    default_keys = frozenset(load_user_settings())
+    default_keys = stored_keys()
     groups = network_groups()
     rows, unreadable = [], []
     for name in IG.network_names():
@@ -313,7 +314,7 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
     """Everything a network's Settings page draws for *tab*. An unreadable store is said, and
     nothing of the network is drawn as if it were known."""
     from modules import list_settings as L
-    from modules.settings_schema import load_user_settings
+    from modules.settings_schema import stored_keys
 
     tab = tab if tab in dict(TABS) else "integrations"
     out = {"network": list_name, "tab": tab, "tabs": TABS,
@@ -328,7 +329,7 @@ def network_view(list_name: str, tab: str = "integrations") -> dict:
     except L.ListSettingsUnreadable as exc:
         out["error"] = str(exc)
         return out
-    default_keys = frozenset(load_user_settings())
+    default_keys = stored_keys()
     out.update(mode=store["mode"], mode_words=L.MODE_WORDS[store["mode"]],
                since=mode_since(list_name),
                cards=[_editing(list_name, g, card(list_name, g, store, default_keys), reads)

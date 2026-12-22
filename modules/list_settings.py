@@ -158,14 +158,14 @@ def resolve(list_name: str, key: str, store: dict = None) -> tuple:
     never Default's (UNSET_HERE when something of it is set, NOT_CONFIGURED when nothing
     is); a key never inherited (`settings_scope.OWN_ONLY_KEYS`) reads its schema default,
     NEVER_DEFAULTS; otherwise Default's, inherited."""
-    from modules.settings_schema import DEFAULTS, get_setting, load_user_settings
+    from modules.settings_schema import DEFAULTS, get_setting, has_setting
     from modules.settings_scope import NETWORK, OWN_ONLY_KEYS, group_keys, scope_of
 
     scope, group = scope_of(key)
     if scope != NETWORK:
         return get_setting(key), HOST
     if is_default(list_name):
-        return get_setting(key), (SET_HERE if key in load_user_settings() else UNSET_EVERYWHERE)
+        return get_setting(key), (SET_HERE if has_setting(key) else UNSET_EVERYWHERE)
     store = load(list_name) if store is None else _shape(store)
     if key in store["not_applicable"] or group in store["not_applicable"]:
         return None, NOT_APPLICABLE
@@ -177,7 +177,7 @@ def resolve(list_name: str, key: str, store: dict = None) -> tuple:
     if key in OWN_ONLY_KEYS:
         # Never inherited (C2324), though the rest of its group is.
         return DEFAULTS.get(key), NEVER_DEFAULTS
-    in_default = key in load_user_settings()
+    in_default = has_setting(key)
     return get_setting(key), (INHERITED if in_default else UNSET_EVERYWHERE)
 
 
@@ -302,7 +302,7 @@ def service_taken(list_name: str, group: str, url) -> str:
     place as *url* (:func:`service_identity`), or ``""``. A network inheriting the group sets
     nothing, so it is never the one named. Raises :class:`SwitchRefused` when another network's
     store or the network registry cannot be read: a check that did not run has not passed."""
-    from modules.settings_schema import load_user_settings
+    from modules.settings_schema import stored_setting
     from modules.settings_scope import URL_KEYS
 
     key = URL_KEYS.get(group)
@@ -310,7 +310,7 @@ def service_taken(list_name: str, group: str, url) -> str:
     if group not in OWNED_GROUPS or not key or not want:
         return ""
     if not same_network(list_name, DEFAULT_LIST) and \
-            service_identity(load_user_settings().get(key)) == want:
+            service_identity(stored_setting(key)) == want:
         return DEFAULT_LIST
     from modules.nsot import listref
     try:
@@ -465,11 +465,11 @@ def group_state(list_name: str, group: str, store: dict = None,
     ``{"group", "label", "choice", "explicit", "follows", "state", "words", "url"}``.
     ``follows`` is whether the group still follows the network's mode (no choice of its own,
     nothing set, not declared not applicable): only those move when the mode moves."""
-    from modules.settings_schema import load_user_settings
+    from modules.settings_schema import stored_keys
     from modules.settings_scope import URL_KEYS, group_keys, group_label
 
     store = load(list_name) if store is None else _shape(store)
-    default_keys = frozenset(load_user_settings()) if default_keys is None else default_keys
+    default_keys = stored_keys() if default_keys is None else default_keys
     keys = group_keys(group)
     choice = group_choice(store, group)
     set_here = any(k in store["values"] for k in keys)
@@ -650,14 +650,14 @@ def plan_mode(list_name: str, to_mode: str) -> dict:
     """What making *list_name* inherit or standalone changes, group by group: only the groups
     still following the network's mode move (a group's own choice stands, its own values
     stay, a declaration stays). Writes nothing."""
-    from modules.settings_schema import load_user_settings
+    from modules.settings_schema import stored_keys
     from modules.settings_scope import network_groups
 
     _refuse_default(list_name)
     if to_mode not in MODES:
         raise SwitchRefused(f"{to_mode!r} is not a mode: {', '.join(MODES)}")
     store = load(list_name)
-    default_keys = frozenset(load_user_settings())
+    default_keys = stored_keys()
     after_doc = dict(_shape(json.loads(json.dumps(store))), mode=to_mode)
     rows = []
     for g in network_groups():

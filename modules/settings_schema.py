@@ -1946,11 +1946,35 @@ def get_setting(key: str, default=None):
     caller that changes it changes nothing held (`_read_settings`)."""
     import copy
 
-    settings = _read_settings()
+    settings = _read_settings() or {}
     if key in settings:
         value = settings[key]
         return copy.deepcopy(value) if isinstance(value, (dict, list)) else value
     return DEFAULTS.get(key, default)
+
+
+def has_setting(key: str) -> bool:
+    """Whether *key* is recorded in the settings file (not inherited from its default), read
+    as `get_setting` reads it (`_read_settings`, C4618): the readers that asked
+    `key in load_user_settings()` parsed the whole file for each key."""
+    return key in (_read_settings() or {})
+
+
+def stored_keys() -> frozenset:
+    """Every key recorded in the settings file, read as `get_setting` reads it."""
+    return frozenset(_read_settings() or {})
+
+
+def stored_setting(key: str, default=None):
+    """*key*'s value as recorded in the file, *default* when it is not (never the declared
+    default: that is `get_setting`); a list or dict is a copy."""
+    import copy
+
+    settings = _read_settings() or {}
+    if key not in settings:
+        return default
+    value = settings[key]
+    return copy.deepcopy(value) if isinstance(value, (dict, list)) else value
 
 
 def migrate() -> dict:
@@ -2122,7 +2146,7 @@ def write_settings(updates: dict, actor: str = "") -> dict:
 def origin_of(key: str) -> str:
     """``"file"`` or ``"default"`` — whether *key* is recorded or inherited."""
     try:
-        return "file" if key in (load_user_settings() or {}) else "default"
+        return "file" if has_setting(key) else "default"
     except Exception:                          # noqa: BLE001
         log.error("settings: could not read stored settings for '%s'", key)
         return "unknown"
