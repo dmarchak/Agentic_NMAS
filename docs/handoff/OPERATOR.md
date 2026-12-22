@@ -8,6 +8,68 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c1980-move-ai-calls
+
+- **Asked (2026-12-22 ~02:3x UTC):** please press Move on "AI calls" (Settings › Installation,
+  the stores card). That moves the record of AI calls to the records database. The database is
+  set up on the host, and no store has moved yet.
+- **Why now:** once moved, every History load would have fetched every call's request, about
+  568 MB. 08c7634b (deployed) fixes that: the server drops the requests, and a later read
+  fetches only new rows. It's tested on a real PostgreSQL, and all eleven hand-check mutants
+  died. Move back on the same card returns the rows to the file.
+- **After it:** I read History's AI calls on the host (counts and seconds only), then continue
+  C1980's rollups and index.
+- **BLOCKED** until you press it.
+
+### c1784-which-rows
+
+- **Asked (2026-12-22 ~03:5x UTC):** 1,534 AI calls carry your address as their actor. Nothing
+  kept can tell which were measurement runs: the run files in the host's /tmp are gone. 1,347
+  of them fall in twelve bursts on 2026-10-25 and 26 (one feature in one hour, 19 to 278 calls
+  each); the other 25 on those two days are single presses. **Options:** (a) a correction note on each
+  burst call, marking it an evaluation; (b) none, and the rows stay as recorded.
+- **Recommendation:** (a). Note C1784 on the register lists the bursts. **BLOCKED** until you say.
+
+### c2363-reads-drawn
+
+- **Asked (2026-12-21 ~23:5x UTC):** the presence-only list (C2363, board TI item 4) mixes two
+  kinds. A control drawn and never pressed is the defect the board names. A read whose whole
+  subject is what it draws (a device's page showing its captured facts) has nothing to press.
+  All 38 in tests/test_device_v2.py are the second kind, and the 25 left of the first kind are
+  each pressed by a sibling test.
+- **Options:** (a) the inventory script tells the two apart, the list keeps only controls drawn,
+  and reads move to a list of their own that also only shrinks (needs your words: moving tests
+  off a ratchet list); (b) leave one list and convert reads by asserting their data's source.
+- **Recommended:** (a). Converting a read to "press" has nothing to press, so as it stands the
+  list cannot reach empty.
+- **BLOCKED** until you answer.
+
+### c4610-case-expectations
+
+- **Asked (2026-12-21 ~20:3x UTC):** board TI item 7 (a recorded AI case's expected answer
+  changed after its first run needs your `Approved-By`) is unbuilt (C4610). The check reads a
+  commit's trailers, so it runs in the commit-msg hook and CI's job a, both protected guards.
+- **Built since, unwired:** `scripts/nmas-case-expect-check` (run by hand). Over the history it
+  finds 79 expectations changed in 19 commits (2026-10-25 to 2026-11-02), none approved, and
+  none since the board.
+- **Options:** (a) wire it into scripts/hooks/commit-msg and ci.yml's job a (two lines, shown
+  to you before they are committed); this needs your words for those two files, for example
+  "Approve the c4610 wiring"; (b) leave it run by hand.
+- **Recommended:** (a). Without it, an evaluation can be made to pass by changing what it
+  expects, with nothing to show it.
+- **BLOCKED** until you answer.
+
+### c1681-mutation-window
+
+- **Asked (2026-12-21 ~19:3x UTC):** the weekly mutation run still refuses to start from 02:30
+  to 03:30 Denver, the lab's backup. It runs on GitHub's own machines, which the backup never
+  loads, and CLAUDE.md's mutation rule says "outside the nightly backup window", so removing
+  that check is yours. The host steps now read Settings › Installation's no-change windows.
+- **Options:** (a) the window check goes (and CLAUDE.md's line loses "outside the nightly
+  backup window", its new lines shown to you first); (b) it stays as it is.
+- **Recommended:** (a). The check guards nothing: a run there makes no change to the lab and
+  takes no measurement of it.
+
 ### c3427-walk-carry
 
 - **Asked (2026-12-20 ~21:2x UTC):** C3427 is built (once its commit is deployed): replacing a
@@ -81,6 +143,12 @@ and the next session unblocks the item and moves the entry to Answered.
   **Options:** (a) your words, for example: "c3006-gate-local-files: (a). I authorise adding
   local_files_lacking and its refusal to scripts/nmas-gate, its tests, and scripts/nmas-worktree.
   No other change to nmas-gate."; (b) change the design. **Recommendation:** (a).
+- **Answered 2026-12-21 19:03 UTC, through your other session: "Approve both"** (this and
+  c2516-local-ci-refs). Not yet committable: the guard check (`scripts/nmas-guard-check`,
+  itself a guard) needs the quoted approval to hold at least three words (`QUOTE_MIN_WORDS`),
+  and two cannot carry the trailer; adding words you did not write would not be your approval.
+  **Wanted:** the same approval in three words or more, for example "Approve c3006 and c2516".
+  Both commits are ready and go in as soon as it comes. BLOCKED until then.
 
 ### c2516-local-ci-refs
 
@@ -91,6 +159,8 @@ and the next session unblocks the item and moves the entry to Answered.
   removed) writes the push's branch as a loose ref after the clone and refuses, before act, a
   clone whose refs hold no file (`refs_without_a_file`); tests/test_local_ci.py (+54). The file
   is guarded (scripts/nmas-guard-check), so the commit needs your words in its Approved-By.
+  **Answered 2026-12-21: "Approve both"; see c3006-gate-local-files for the three words the
+  trailer still needs.**
   **Options:** (a) your words, for example: "c2516-local-ci-refs: (a). I authorise the loose
   ref and the refs_without_a_file refusal in scripts/nmas-local-ci, and its tests. No other
   change to nmas-local-ci."; (b) change the design. **Recommendation:** (a). BLOCKED until
