@@ -737,17 +737,32 @@ GATE_REUSED = "GATE's verdict REUSED"
 GATE_HARNESS_STEP = "4e"
 
 
-def fetch_gate_notes(repo) -> tuple:
+#: A fetch that lost GATE_NOTES_REF's lock to another fetch of it (the app's ci_agreement reader
+#: fetches the same ref into the same checkout, C4612) is tried again, NOTES_LOCK_TRIES in all,
+#: NOTES_LOCK_WAIT_S apart: by then the other has written origin's notes. The wait is 2.5 times
+#: a round trip to origin from the NMAS host (`git ls-remote`, 0.92 to 1.05 s over five reads,
+#: 2026-12-22).
+NOTES_LOCK_TRIES = 3
+NOTES_LOCK_WAIT_S = 2.5
+
+
+def fetch_gate_notes(repo, sleep=time.sleep) -> tuple:
     """``(state, words)``: origin's GATE_NOTES_REF fetched into this checkout (forced: origin's
     is the record). *state* is ``fetched``, ``absent`` (origin holds none: no gate has recorded
-    a verdict) or ``error`` (it could not be fetched: never a pass)."""
-    try:
-        git(repo, "fetch", "--quiet", "origin", f"+{GATE_NOTES_REF}:{GATE_NOTES_REF}")
-    except RuntimeError as exc:
-        if "couldn't find remote ref" in str(exc).lower():
-            return "absent", f"origin holds no {GATE_NOTES_REF}"
-        return "error", f"origin's {GATE_NOTES_REF} could not be fetched ({exc})"
-    return "fetched", ""
+    a verdict) or ``error`` (it could not be fetched: never a pass). A fetch that could not lock
+    the ref, because another fetch held it, is tried again (NOTES_LOCK_TRIES)."""
+    for attempt in range(1, NOTES_LOCK_TRIES + 1):
+        try:
+            git(repo, "fetch", "--quiet", "origin", f"+{GATE_NOTES_REF}:{GATE_NOTES_REF}")
+        except RuntimeError as exc:
+            if "couldn't find remote ref" in str(exc).lower():
+                return "absent", f"origin holds no {GATE_NOTES_REF}"
+            if "cannot lock ref" in str(exc).lower() and attempt < NOTES_LOCK_TRIES:
+                sleep(NOTES_LOCK_WAIT_S)
+                continue
+            tried = f", tried {attempt} times" if attempt > 1 else ""
+            return "error", f"origin's {GATE_NOTES_REF} could not be fetched ({exc}{tried})"
+        return "fetched", ""
 
 
 def _gate_note(repo, sha) -> dict:

@@ -478,6 +478,12 @@ WAITS = {
         "within REGISTER_BOUND_S, 2.5 times the 12 s within which runs #2684 to #2692 were "
         "created after their commit (measured 2026-12-16, C1721)",
         "measured", True, ("REGISTER_POLL_S",)),
+    "scripts/nmas-deploy::fetch_gate_notes": _w(
+        "another fetch of the gate's notes ref (the ci_agreement reader's) to release its lock, "
+        "NOTES_LOCK_WAIT_S between NOTES_LOCK_TRIES tries",
+        "2.5 times a round trip to origin from Mercury's host (git ls-remote, 0.92 to 1.05 s "
+        "over five reads, 2026-12-22, C4612)",
+        "measured", False, ("NOTES_LOCK_WAIT_S",)),
     "scripts/nmas-deploy::restart_checkout_units": _w(
         "each restarted unit to run a new main process", "the caller's timeout and interval",
         "caller", True),

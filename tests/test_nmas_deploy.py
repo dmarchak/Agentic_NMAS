@@ -2063,6 +2063,47 @@ class TestTheGatesVerdict:
         assert code != mod.OK and "GATE passed" not in sentence, sentence
         assert "could not be fetched (timed out): never a pass" in sentence
 
+    @staticmethod
+    def _fetching(monkeypatch, answers):
+        """`nmas-deploy`'s git, answering each notes fetch from *answers* in turn (an error's
+        words, or None for a fetch that worked); returns the fetches made."""
+        mod = _script()
+        made = []
+
+        def git(repo, *args, check=True):
+            made.append(args)
+            words = answers[min(len(made), len(answers)) - 1]
+            if words:
+                raise RuntimeError(f"git {' '.join(args)}: {words}")
+            return ""
+        monkeypatch.setattr(mod, "git", git)
+        return mod, made
+
+    LOCK = ("error: cannot lock ref 'refs/notes/nmas-gate': is at 3ce23d64 but expected "
+            "be1f6694")
+
+    def test_a_fetch_that_lost_the_lock_to_another_is_tried_again(self, monkeypatch):
+        # C4612: the app's ci_agreement reader fetches the same ref into the same checkout.
+        mod, made = self._fetching(monkeypatch, [self.LOCK, None])
+        slept = []
+        assert mod.fetch_gate_notes("/repo", sleep=slept.append) == ("fetched", "")
+        assert len(made) == 2 and slept == [mod.NOTES_LOCK_WAIT_S]
+
+    def test_a_lock_lost_every_time_is_never_a_pass_and_says_how_often(self, monkeypatch):
+        mod, made = self._fetching(monkeypatch, [self.LOCK])
+        slept = []
+        state, words = mod.fetch_gate_notes("/repo", sleep=slept.append)
+        assert state == "error" and len(made) == mod.NOTES_LOCK_TRIES == 3, (state, made)
+        assert len(slept) == 2 and f"tried {mod.NOTES_LOCK_TRIES} times" in words, words
+        assert "cannot lock ref" in words
+
+    def test_a_fetch_that_failed_otherwise_is_not_tried_again(self, monkeypatch):
+        mod, made = self._fetching(monkeypatch, ["fatal: unable to access origin: timed out"])
+        slept = []
+        state, words = mod.fetch_gate_notes("/repo", sleep=slept.append)
+        assert state == "error" and len(made) == 1 and not slept, (state, made)
+        assert "tried" not in words and "timed out" in words
+
     @pytest.mark.parametrize("path", ["modules/sdn/loop.py", "tests/containers/compose.yml",
                                       "scripts/nmas-harness"])
     def test_a_gate_green_that_ran_the_harness_covers_the_harness_paths(self, world, nostore,
