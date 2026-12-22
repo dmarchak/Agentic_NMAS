@@ -19,6 +19,7 @@ import json
 import logging
 import os
 import re
+import threading
 
 from modules.config import load_user_settings, save_user_settings, settings_lock
 
@@ -1907,11 +1908,48 @@ def validate(settings: dict) -> tuple:
     return False, f"{path}: {exc.message}"
 
 
+#: The settings file as last parsed for `get_setting`, by the file's identity (C4618):
+#: ``{"ident": (path, inode, size, mtime_ns), "data": dict}``. Every write replaces the file
+#: (`config.save_user_settings`: a new inode), so a write in any process moves the identity.
+_held = {"ident": None, "data": None}
+_held_lock = threading.Lock()
+
+
+def _read_settings() -> dict:
+    """The settings as `load_user_settings` reads them, parsed again only when the file's
+    identity moved (C4618: on the NMAS host at rest, reading and parsing the file on every
+    `get_setting` was 34 of a py-spy record's 643 active samples, 2026-12-22). A loader other
+    than the file's own (a test's) is asked every time; a file that cannot be read raises as
+    before, and nothing is held for it. The held dict is never handed out: `get_setting`
+    copies what it returns."""
+    from modules import config
+
+    if load_user_settings is not config.load_user_settings:
+        return load_user_settings()
+    path = config.USER_SETTINGS_FILE
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return load_user_settings()
+    ident = (path, st.st_ino, st.st_size, st.st_mtime_ns)
+    with _held_lock:
+        if _held["ident"] == ident:
+            return _held["data"]
+    data = load_user_settings()
+    with _held_lock:
+        _held.update(ident=ident, data=data)
+    return data
+
+
 def get_setting(key: str, default=None):
-    """Read a setting, falling back to the declared default."""
-    settings = load_user_settings()
+    """Read a setting, falling back to the declared default. A list or dict is a copy, so a
+    caller that changes it changes nothing held (`_read_settings`)."""
+    import copy
+
+    settings = _read_settings()
     if key in settings:
-        return settings[key]
+        value = settings[key]
+        return copy.deepcopy(value) if isinstance(value, (dict, list)) else value
     return DEFAULTS.get(key, default)
 
 
