@@ -1027,6 +1027,49 @@ def _file(path: str) -> list:
         return [line.rstrip("\n") for line in fh if line.strip()]
 
 
+#: Each line file's count as last taken (`line_count`, C4624): ``{path: (inode, offset after
+#: the last newline counted, the lines before it)}``.
+_line_counts = {}
+_line_counts_lock = threading.Lock()
+
+
+def line_count(path: str) -> int:
+    """How many lines `_file` would return for *path*, counting only the bytes appended since
+    the last count (C4624: the records-check reader read every store's file whole every five
+    minutes to count it; on the NMAS host, 2026-12-22, the AI calls record alone was 40,283
+    lines in 567.6 MB, 1.9 s and a list of every line each time). A line store is only
+    appended to; a file replaced (another inode) or shorter than the place counted to is
+    counted again from its start. An unterminated last line counts, as `_file` counts it, and
+    is counted again next time, never kept."""
+    try:
+        st = os.stat(path) if path else None
+    except FileNotFoundError:
+        st = None
+    if st is None:
+        with _line_counts_lock:
+            _line_counts.pop(path, None)
+        return 0
+    with _line_counts_lock:
+        ino, offset, lines = _line_counts.get(path, (None, 0, 0))
+    if ino != st.st_ino or st.st_size < offset:
+        offset, lines = 0, 0
+    tail = b""
+    with open(path, "rb") as fh:
+        fh.seek(offset)
+        while True:
+            chunk = fh.read(1 << 20)
+            if not chunk:
+                break
+            *whole, tail = (tail + chunk).split(b"\n")
+            for line in whole:
+                offset += len(line) + 1
+                if line.decode("utf-8", errors="replace").strip():
+                    lines += 1
+    with _line_counts_lock:
+        _line_counts[path] = (st.st_ino, offset, lines)
+    return lines + (1 if tail.decode("utf-8", errors="replace").strip() else 0)
+
+
 def _counts(texts: list, st: LineStore = None) -> dict:
     """Lines, rows and the lines folded into them, or the first line that does not parse."""
     st = st or store_of(STORE)
