@@ -481,8 +481,16 @@ def owed(running: str, root: str = ROOT, log_text: str = None) -> dict:
         return {"ok": False, "steps": [], "error": "the host-step record could not be read: "
                                                   + done["__unreadable__"]["error"]}
     out, said, checked, declined = [], [], [], []
+    # C4621: each check asked once a read, its answer a function of its name alone. Four
+    # steps naming the updater's check ran its install check four times every Needs attention
+    # pass (each loads the installed updater and asks systemd; on the NMAS host, 2026-12-22,
+    # 113 ms of the source's 160 ms).
+    answers = {}
     for s in steps_in(text, when="after"):
-        c = check(s, root)
+        name = s.get("check") or ""
+        if name not in answers:
+            answers[name] = check(s, root)
+        c = answers[name]
         rec = done.get(s["id"])
         if c["state"] == "done":
             checked.append(dict(s, check_state="done", check_detail=c["detail"]))

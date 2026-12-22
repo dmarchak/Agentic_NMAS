@@ -679,8 +679,14 @@ def recent(list_name: str, since) -> dict:
                                    if "completes" not in r or r["completes"] in held]))
 
 
-def read(list_name: str, device: str = "", limit: int = 50) -> dict:
+def read(list_name: str, device: str = "", limit: int = 50, kept: bool = False) -> dict:
     """``{"state": "absent"|"ok"|"unreadable", "rows"}``, newest first (*limit* None: every one).
+
+    *kept* (C4623): from the receipts file, parse only the lines appended since this process
+    last read it (`records_migrate.file_rows_kept`); each row is a shallow copy, its nested
+    values shared with what is kept, so only a reader that changes nothing nested in a row
+    may ask (Needs attention's interrupted-operations source, `_pending_receipts_of`). The
+    records database is read whole either way.
 
     Absent and unreadable are different facts: no deploy yet, against a
     record that exists and cannot be read. A line that will not parse makes
@@ -701,7 +707,12 @@ def read(list_name: str, device: str = "", limit: int = 50) -> dict:
             path = path_for(list_name)
             if not os.path.exists(path):
                 return {"state": "absent", "rows": []}
-            rows = _merged([json.loads(line) for line in file_lines(list_name)])
+            if kept:
+                from modules import records_migrate
+
+                rows = _merged(records_migrate.file_rows_kept(path))
+            else:
+                rows = _merged([json.loads(line) for line in file_lines(list_name)])
     except Exception as exc:                   # noqa: BLE001
         return {"state": "unreadable", "rows": [], "error": str(exc)}
     if device:

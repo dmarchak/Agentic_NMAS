@@ -189,6 +189,48 @@ class TestTheFile:
             fh.write('{"device": "r3"}\nnot json\n')
         assert receipts.read("Default")["state"] == "unreadable"
 
+    def test_a_kept_read_parses_only_what_was_appended_and_answers_as_a_whole_read(
+            self, monkeypatch):
+        """C4623: Needs attention's interrupted-operations source read every receipt line
+        each pass (366 on the NMAS host) to find the ones still waiting for their commit."""
+        from types import SimpleNamespace
+
+        from modules import attention, records_migrate
+
+        path = receipts.path_for("Default")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lines = [{"id": "a1", "device": "edge1", "at": "2026-12-22T01:00:00Z",
+                  "commit_state": receipts.PENDING, "checks": [{"name": "ospf"}]},
+                 {"id": "a2", "device": "edge2", "at": "2026-12-22T01:00:01Z",
+                  "commit_state": receipts.PENDING, "checks": [{"name": "bgp"}]}]
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(r) + "\n" for r in lines)
+        parsed = []
+        monkeypatch.setattr(records_migrate, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or json.loads(text), dumps=json.dumps))
+        assert [r["device"] for r in attention._pending_receipts_of("Default")] == [
+            "edge2", "edge1"]
+        parsed.clear()
+        assert len(attention._pending_receipts_of("Default")) == 2
+        assert parsed == [], "the unchanged receipts were parsed again"
+        done = {"completes": "a1", "commit_state": receipts.COMMITTED,
+                "golden_commit": "c" * 40, "at": "2026-12-22T01:00:05Z"}
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(done) + "\n")
+        assert [r["device"] for r in attention._pending_receipts_of("Default")] == ["edge2"]
+        assert [t.strip() for t in parsed] == [json.dumps(done)]
+        monkeypatch.setattr(records_migrate, "json", json)
+        for _ in range(2):
+            assert receipts.read("Default", limit=None, kept=True) == \
+                receipts.read("Default", limit=None)
+
+    def test_a_kept_read_of_a_torn_line_is_unreadable_as_a_whole_read_is(self):
+        path = receipts.path_for("Default")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write('{"device": "r3", "id": "x"}\nnot json\n')
+        assert receipts.read("Default", kept=True)["state"] == "unreadable"
+
     def test_a_failed_write_is_loud_and_never_raises(self, monkeypatch):
         import modules.config as config
 

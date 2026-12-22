@@ -188,6 +188,31 @@ class TestWhatTheRunningReleaseOwes:
         assert "04:02 UTC" not in card
         assert 'id="update-owed"' not in html, "a checked step is not also owed"
 
+    def test_each_check_is_asked_once_a_read_however_many_steps_name_it(self, store,
+                                                                        monkeypatch):
+        """C4621: four steps naming the updater's check ran its install check (the installed
+        updater loaded, systemd asked) four times every Needs attention pass."""
+        from modules import host_steps
+        asked = []
+        monkeypatch.setitem(host_steps.CHECKS, "updater", lambda root: asked.append(
+            "updater") or {"state": "not_done", "detail": "the copy differs"})
+        monkeypatch.setitem(host_steps.CHECKS, "trap-label", lambda root: asked.append(
+            "trap-label") or {"state": "done", "detail": "read fine"})
+        text = _log(*[(c * 40, f"x\n\nHost-Step-After: [updater] re-install {c}\n")
+                      for c in "abc"],
+                    ("d" * 40, "x\n\nHost-Step-After: [trap-label] a link flap sends the trap\n"
+                               "Host-Step-After: tell the team\n"))
+        got = host_steps.owed("d" * 40, log_text=text)
+        assert sorted(asked) == ["trap-label", "updater"], asked
+        # The steps naming one check are drawn as one row (`grouped`), each carrying its answer.
+        updater = [s for s in got["steps"] if s.get("check") == "updater"]
+        assert updater and all((s["check_state"], s["check_detail"]) == (
+            "not_done", "the copy differs") for s in updater), updater
+        (team,) = [s for s in got["steps"] if s["step"] == "tell the team"]
+        assert team["check_state"] == "not_checkable"
+        (done,) = got["checked_done"]
+        assert (done["step"], done["check_detail"]) == ("a link flap sends the trap", "read fine")
+
     def test_no_person_records_nothing_and_an_unreadable_record_is_said(self, store):
         from modules import host_steps
         assert not host_steps.record_done("a" * 40, "x", "")["ok"]

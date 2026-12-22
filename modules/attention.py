@@ -7012,7 +7012,8 @@ def _pending_receipts_of(list_name: str) -> list:
     record cannot be read (the deploy source says that it cannot)."""
     from modules.nsot import receipts
 
-    got = receipts.read(list_name, limit=10 ** 6)
+    # Kept (C4623): the rows are only read here (their device, their state).
+    got = receipts.read(list_name, limit=10 ** 6, kept=True)
     # A retired device's are not a new device's of the name (C1334).
     return [r for r in receipts.current_rows(list_name, got.get("rows") or [])
             if receipts.is_pending(r)]

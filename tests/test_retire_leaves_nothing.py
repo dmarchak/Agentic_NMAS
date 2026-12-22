@@ -1316,3 +1316,92 @@ class TestTheNameCut:
     def test_a_name_with_no_earlier_life_has_no_cut_but_its_create(self, tmp_path):
         repo = plant_name_history(str(tmp_path / "r"), created=[(HOST, self.NOW - 600)])
         assert set(RT.name_cuts_in(repo)) == {HOST}
+
+    @pytest.fixture
+    def asked(self, monkeypatch):
+        """Every git command the name cuts run, by its verb."""
+        from modules.nsot import repo as R
+        seen, real = [], R.run_git
+
+        def counting(repo, *args, **kw):
+            seen.append(args[0])
+            return real(repo, *args, **kw)
+        monkeypatch.setattr(R, "run_git", counting)
+        return seen
+
+    def test_the_cuts_are_held_while_the_head_and_the_manifest_stay(self, tmp_path, asked):
+        """C4622: Needs attention's heal source asked for them in four git calls a pass."""
+        repo = plant_name_history(str(tmp_path / "r"), retired=[(HOST, self.NOW - 7200)],
+                                  abandoned=[(OTHER, self.NOW - 5400)])
+        first = RT.name_cuts_in(repo)
+        assert asked.count("log") == 2
+        asked.clear()
+        assert RT.name_cuts_in(repo) == first
+        assert asked == ["rev-parse"], "the unmoved history was read again"
+
+    def test_a_commit_is_read_at_once(self, tmp_path, asked):
+        import subprocess
+        repo = plant_name_history(str(tmp_path / "r"), retired=[(HOST, self.NOW - 7200)])
+        assert set(RT.name_cuts_in(repo)) == {HOST}
+        subprocess.run(["git", "-C", repo, "-c", "user.email=t@example.invalid", "-c",
+                        "user.name=t", "commit", "-q", "--allow-empty", "-m",
+                        f"abandon: {OTHER} - onboarding withdrawn"], check=True)
+        assert RT.name_cuts_in(repo)[OTHER]["why"] == "abandoned"
+
+    def test_a_manifest_put_in_its_place_is_read_at_once(self, tmp_path, asked):
+        repo = plant_name_history(str(tmp_path / "r"), retired=[(HOST, self.NOW - 7200)])
+        assert RT.name_cuts_in(repo)[HOST]["why"] == "retired"
+        path = os.path.join(repo, ".nsot", "manifest.json")
+        with open(path + ".new", "w", encoding="utf-8") as fh:
+            json.dump({"schema_version": 1, "devices": {"uid-x": {
+                "name": HOST, "onboarded_at": time.strftime(
+                    "%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.NOW - 600))}}}, fh)
+        os.replace(path + ".new", path)
+        assert RT.name_cuts_in(repo)[HOST]["why"] == "created"
+
+    def test_a_cut_a_caller_changes_is_its_own_copy(self, tmp_path, asked):
+        repo = plant_name_history(str(tmp_path / "r"), retired=[(HOST, self.NOW - 7200)])
+        cuts = RT.name_cuts_in(repo)
+        cuts[HOST]["epoch"] = 0
+        cuts.pop(HOST)
+        held = RT.name_cuts_in(repo)
+        assert held[HOST]["epoch"] == self.NOW - 7200
+        held[HOST]["epoch"] = 0                       # an answer from the hold, changed
+        assert RT.name_cuts_in(repo)[HOST]["epoch"] == self.NOW - 7200
+
+    def test_the_retirements_are_held_while_the_head_stays(self, tmp_path, asked, monkeypatch):
+        """C4623: every receipts reader's `current_rows` walked the history for them, Needs
+        attention's interrupted-operations source on every pass."""
+        import subprocess
+        from modules.nsot import repo as R
+        repo = plant_name_history(str(tmp_path / "r"), retired=[(HOST, self.NOW - 7200)])
+        first = RT.retirements_in(repo)
+        asked.clear()
+        again = RT.retirements_in(repo)
+        assert again == first and asked == ["rev-parse"], asked
+        again[HOST]["epoch"] = 0                       # an answer from the hold, changed
+        assert RT.retirements_in(repo)[HOST]["epoch"] == self.NOW - 7200
+        subprocess.run(["git", "-C", repo, "-c", "user.email=t@example.invalid", "-c",
+                        "user.name=t", "commit", "-q", "--allow-empty", "-m",
+                        f"retire: {OTHER}\n\nRetired-Device: {OTHER}\n"], check=True)
+        assert set(RT.retirements_in(repo)) == {HOST, OTHER}
+        RT._retirements_held.clear()
+        real = R.git
+        monkeypatch.setattr(R, "git", lambda r, *a: (128, "", "fatal: boom"))
+        assert RT.retirements_in(repo) == {}
+        monkeypatch.setattr(R, "git", real)
+        assert set(RT.retirements_in(repo)) == {HOST, OTHER}, "a failed walk was held"
+
+    def test_an_answer_with_a_failed_read_is_never_held(self, tmp_path, asked, monkeypatch):
+        from modules.nsot import repo as R
+        repo = plant_name_history(str(tmp_path / "r"), retired=[(HOST, self.NOW - 7200)],
+                                  abandoned=[(OTHER, self.NOW - 5400)])
+        real = R.git
+        for failing in ("--grep=Retired-Device: ", "--grep=^abandon: "):
+            monkeypatch.setattr(R, "git", lambda r, *a: (128, "", "fatal: boom")
+                                if failing in a else real(r, *a))
+            assert set(RT.name_cuts_in(repo)) == {HOST, OTHER} - (
+                {HOST} if "Retired" in failing else {OTHER})
+            monkeypatch.setattr(R, "git", real)
+            assert set(RT.name_cuts_in(repo)) == {HOST, OTHER}, failing
+            RT._cuts_held.clear()

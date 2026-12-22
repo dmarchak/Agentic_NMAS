@@ -94,13 +94,23 @@ SURVIVES, named with how it is removed (the NetBox device,
 a hand-built dashboard panel, the template's approval).
 """
 
+import copy
 import hashlib
 import json
 import logging
 import os
+import threading
 import time
 
 log = logging.getLogger(__name__)
+
+#: Each repository's name cuts as last read whole, by its head and its manifest file's identity
+#: (`name_cuts_in`, C4622): both reads are of the history reachable from the head and of that
+#: file, so while neither moves the answer cannot. Never handed out: callers get copies.
+_cuts_held = {}
+_cuts_lock = threading.Lock()
+#: Each repository's retirements as last walked, by its head (`retirements_in`, C4623).
+_retirements_held = {}
 
 
 class RetireRefused(Exception):
@@ -143,13 +153,44 @@ def retirements_in(repo: str) -> dict:
     "sha", "at", "epoch"}}``, from the retire commits' `Retired-Device:` trailers (one `git
     log`). A record keyed by a device's NAME (a receipt, a rotation, a tag) from at or before
     its name's newest retirement is the retired device's, never a new device's of that name
-    (C1332, C1334, C1336). {} when the history cannot be read."""
+    (C1332, C1334, C1336). {} when the history cannot be read.
+
+    Held while the repository's head stays (C4623: on the NMAS host, 2026-12-22, Needs
+    attention's interrupted-operations source walked the history for it on every pass,
+    through `receipts.current_rows`); a failed walk is never held."""
+    head = _head_of(repo)
+    if head:
+        with _cuts_lock:
+            held = _retirements_held.get(repo)
+        if held is not None and held[0] == head:
+            return copy.deepcopy(held[1])
+    found, complete = _retirements_read(repo)
+    if head and complete:
+        with _cuts_lock:
+            _retirements_held[repo] = (head, copy.deepcopy(found))
+    return found
+
+
+def _head_of(repo: str) -> str:
+    """*repo*'s head commit, one `git rev-parse`; "" when it cannot be read (nothing is held)."""
+    from modules.nsot import repo as R
+
+    try:
+        proc = R.run_git(repo, "rev-parse", "--verify", "-q", "HEAD", timeout=10)
+    except Exception:                                  # noqa: BLE001 (read whole, held never)
+        return ""
+    head = (proc.stdout or "").strip()
+    return head if proc.returncode == 0 else ""
+
+
+def _retirements_read(repo: str) -> tuple:
+    """``(retirements_in's answer, whether the history was read)``."""
     from modules.nsot import repo as R
 
     rc, out, _err = R.git(repo, "log", "--format=%H%x1f%ct%x1f%cI%x1f%B%x1e",
                           "--fixed-strings", "--grep=Retired-Device: ")
     if rc != 0:
-        return {}
+        return {}, False
     found = {}
     for chunk in (out or "").split("\x1e"):
         parts = chunk.strip().split("\x1f")
@@ -163,7 +204,7 @@ def retirements_in(repo: str) -> dict:
                 if name.lower() not in found:          # newest first
                     found[name.lower()] = {"name": name, "sha": sha, "at": at,
                                            "epoch": int(ct)}
-    return found
+    return found, True
 
 
 def retirements(list_name: str) -> dict:
@@ -209,14 +250,53 @@ def name_cuts_in(repo: str) -> dict:
     An abandon NEWER than the current device's Create is that device's own half-run abandon
     (its manifest entry is still there), never a new life, so it moves nothing. A device
     adopted or imported has no Create and is cut at its retirement or abandon only. A read
-    that fails contributes nothing, logged (as :func:`retirements_in` does)."""
+    that fails contributes nothing, logged (as :func:`retirements_in` does).
+
+    Held while the repository's head and its manifest file stay as they were (C4622: on the
+    NMAS host, 2026-12-22, Needs attention's heal source asked for them in four git calls a
+    pass, about 104 ms); an answer with a failed read in it is never held."""
+    key = _cuts_key(repo)
+    if key is not None:
+        with _cuts_lock:
+            held = _cuts_held.get(repo)
+        if held is not None and held[0] == key:
+            return copy.deepcopy(held[1])
+    cuts, complete = _name_cuts_read(repo)
+    if key is not None and complete:
+        with _cuts_lock:
+            _cuts_held[repo] = (key, copy.deepcopy(cuts))
+    return cuts
+
+
+def _cuts_key(repo: str):
+    """What :func:`name_cuts_in`'s answer is a function of: the head's commit and the manifest
+    file's identity (inode, size, modification time; a write replaces it); None when the
+    head cannot be read, so nothing is held."""
+    from modules.nsot import manifest
+
+    head = _head_of(repo)
+    if not head:
+        return None
+    try:
+        st = os.stat(manifest.manifest_path(repo))
+        ident = (st.st_ino, st.st_size, st.st_mtime_ns)
+    except FileNotFoundError:
+        ident = None
+    except OSError:
+        return None
+    return head, ident
+
+
+def _name_cuts_read(repo: str) -> tuple:
+    """``(name_cuts_in's answer read whole, whether every read in it succeeded)``."""
     import calendar
     import re
 
     from modules.nsot import manifest
     from modules.nsot import repo as R
 
-    cuts = {k: dict(v, why="retired") for k, v in retirements_in(repo).items()}
+    found, complete = _retirements_read(repo)
+    cuts = {k: dict(v, why="retired") for k, v in found.items()}
     created = {}
     try:
         for entry in (manifest.load(repo).get("devices") or {}).values():
@@ -227,9 +307,11 @@ def name_cuts_in(repo: str) -> dict:
                 continue
             created[name.lower()] = {"name": name, "at": at, "epoch": epoch, "why": "created"}
     except Exception as exc:                           # noqa: BLE001 (a read, logged)
+        complete = False
         log.warning("name cuts: the manifest of %s could not be read: %s", repo, exc)
     rc, out, _err = R.git(repo, "log", "--format=%H%x1f%ct%x1f%cI%x1f%s%x1e",
                           "--grep=^abandon: ")
+    complete = complete and rc == 0
     subject = re.compile(r"^abandon: (\S+) - onboarding withdrawn$")
     for chunk in (out or "").split("\x1e") if rc == 0 else ():
         parts = chunk.strip().split("\x1f")
@@ -246,7 +328,7 @@ def name_cuts_in(repo: str) -> dict:
     for key, c in created.items():
         if key not in cuts or c["epoch"] > cuts[key]["epoch"]:
             cuts[key] = c
-    return cuts
+    return cuts, complete
 
 
 def name_cuts(list_name: str) -> dict:
