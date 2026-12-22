@@ -2269,20 +2269,6 @@ _keys_held: dict = {}
 _keys_lock = threading.Lock()
 
 
-def _file_ident(path: str):
-    """The store file's identity, (device, inode, size, mtime), or None where its rows are not
-    the file's (the records database) or the file cannot be stated."""
-    from modules import records_db
-
-    if records_db.backend(STORE) == records_db.POSTGRES:
-        return None
-    try:
-        st = os.stat(path)
-    except OSError:
-        return None
-    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
-
-
 def known_keys():
     """The alert keys the store holds packs for, or None when it cannot be read (then no pack
     is built: building blind would build each alert's pack again).
@@ -2291,8 +2277,10 @@ def known_keys():
     alert fires, and a whole read of the host's store (949 packs in 34.9 MB, 2026-12-22) took
     1.08 s. A pack appended changes the identity, so the next ask reads the file again; a
     failed read is never held."""
+    from modules import records_migrate
+
     path = _path()
-    ident = _file_ident(path)
+    ident = records_migrate.store_file_ident(STORE, path)
     if ident is not None:
         with _keys_lock:
             held = _keys_held.get(path)

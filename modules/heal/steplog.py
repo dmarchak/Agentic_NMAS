@@ -43,6 +43,7 @@ draws `incidents`.
 
 import logging
 import os
+import threading
 import time
 import uuid
 
@@ -521,14 +522,41 @@ def incidents(network: str, device: str = "", kept: bool = False) -> dict:
     every step (``step``, ``result``, ``words`` and the ``row`` and ``decision`` it came from),
     the program (masked) and its hash, the outcome and words, the mode, the policy, its records,
     and its ``state``: ``decided``, ``applying`` (its act started and has not ended), ``done``
-    or ``interrupted``. *kept*: `read`'s (History's heal rows, C3166)."""
+    or ``interrupted``. *kept*: `read`'s (History's heal rows, C3166).
+
+    With *kept* the fold is held too (C4630), by the step log file's identity: `_fold` reads
+    nothing but the rows, so an unchanged file folds to the same entries, and Needs attention's
+    heal source refolded 2,206 rows each pass (106 ms of its 303, on the host, 2026-12-22).
+    Each caller gets its own entry dicts; what they hold is shared as the kept rows' is."""
+    from modules import records_migrate
+
+    path = _path(network) if kept and network else ""
+    ident = records_migrate.store_file_ident(STORE, path) if path else None
+    if ident is not None:
+        with _folds_lock:
+            held = _folds.get(path)
+        if held is not None and held[0] == ident:
+            return _entries_of(held[1], device)
     got = read(network, kept=kept)
     if got["state"] == "unreadable":
         return {"state": "unreadable", "entries": [], "error": got["error"]}
     entries = _fold(got["rows"])
-    if device:
-        entries = [e for e in entries if e["device"] == device]
-    return {"state": got["state"], "entries": entries, "error": ""}
+    if ident is not None:
+        with _folds_lock:
+            _folds[path] = (ident, entries)
+    return _entries_of(entries, device, state=got["state"])
+
+
+#: Each step log file folded (its path: its identity when read, its entries), C4630.
+_folds: dict = {}
+_folds_lock = threading.Lock()
+
+
+def _entries_of(entries: list, device: str, state: str = "ok") -> dict:
+    """`incidents`' answer: a new dict for each entry (a caller may set a key on its own),
+    *device*'s alone when named."""
+    out = [dict(e) for e in entries if not device or e["device"] == device]
+    return {"state": state, "entries": out, "error": ""}
 
 
 #: Rows are appended in the order their ``at`` was stamped to within a lock's wait; a windowed

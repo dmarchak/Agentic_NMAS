@@ -503,6 +503,91 @@ class TestHistory:
         assert kept == whole and len(whole) == 2
         assert HS.heal(self._ctx())["events"] == HS.heal(self._ctx())["events"]
 
+    # ── C4630: the fold held by the step log file's identity ──
+
+    @staticmethod
+    def _reads(monkeypatch, fail_first=False):
+        """Each kept read of the step log, counted at the store; *fail_first* answers the
+        first unreadable without touching the file."""
+        from modules import records_migrate
+
+        real, calls = records_migrate.store_rows_kept, []
+
+        def counted(store, path, *a, **kw):
+            calls.append(store)
+            if fail_first and len(calls) == 1:
+                return {"state": "unreadable", "rows": [], "error": "OSError: planted"}
+            return real(store, path, *a, **kw)
+
+        monkeypatch.setattr(records_migrate, "store_rows_kept", counted)
+        return calls
+
+    def test_an_unchanged_step_log_is_folded_once(self, lab, monkeypatch):
+        """Needs attention's heal source asks every pass; an unchanged file is not read or
+        folded again, and the held answer is a whole read's."""
+        act(GOLDEN + ROUTE4)
+        calls = self._reads(monkeypatch)
+        first = SL.incidents("Default", kept=True)
+        assert first["state"] == "ok" and first["entries"] and len(calls) == 1
+        assert SL.incidents("Default", kept=True) == first == SL.incidents("Default")
+        device = first["entries"][0]["device"]
+        assert SL.incidents("Default", device, kept=True) == SL.incidents("Default", device)
+        assert SL.incidents("Default", "no-such-device", kept=True)["entries"] == []
+        assert len(calls) == 1, "an unchanged step log was read again"
+
+    def test_a_row_appended_is_in_the_next_answer(self, lab, monkeypatch):
+        act(GOLDEN + ROUTE4)
+        calls = self._reads(monkeypatch)
+        before = SL.incidents("Default", kept=True)
+        SL.append("Default", {"row": "decision", "incident": "hi-later", "device": "edge-c",
+                              "decision": "hd-later", "outcome": "held"})
+        after = SL.incidents("Default", kept=True)
+        assert len(calls) == 2 and after == SL.incidents("Default")
+        assert [e["incident"] for e in after["entries"]] == (
+            [e["incident"] for e in before["entries"]] + ["hi-later"])
+
+    def test_a_key_set_on_an_answer_is_never_in_the_next(self, lab, monkeypatch):
+        act(GOLDEN + ROUTE4)
+        self._reads(monkeypatch)
+        for e in SL.incidents("Default", kept=True)["entries"]:
+            e["state"], e["planted"] = "planted", True
+        again = SL.incidents("Default", kept=True)
+        assert again == SL.incidents("Default")
+        assert not [e for e in again["entries"] if "planted" in e or e["state"] == "planted"]
+
+    def test_a_failed_read_is_never_held(self, lab, monkeypatch):
+        act(GOLDEN + ROUTE4)
+        calls = self._reads(monkeypatch, fail_first=True)
+        assert SL.incidents("Default", kept=True) == {
+            "state": "unreadable", "entries": [], "error": "OSError: planted"}
+        assert SL.incidents("Default", kept=True) == SL.incidents("Default")
+        assert len(calls) == 2
+
+    def test_an_absent_log_is_never_held(self, lab, monkeypatch):
+        calls = self._reads(monkeypatch)
+        assert not os.path.exists(SL._path("Default"))
+        assert SL.incidents("Default", kept=True) == {"state": "absent", "entries": [],
+                                                      "error": ""}
+        assert SL.incidents("Default", kept=True)["state"] == "absent" and len(calls) == 2
+        act(GOLDEN + ROUTE4)
+        got = SL.incidents("Default", kept=True)
+        assert got["entries"] and got == SL.incidents("Default")
+
+    def test_the_records_database_s_rows_are_never_held(self, lab, monkeypatch):
+        """On the records database there is no file whose identity says the rows are
+        unchanged, so every ask reads (its kept rows fetch only what was written since)."""
+        from modules import records_db, records_migrate
+
+        act(GOLDEN + ROUTE4)
+        rows = SL.read("Default")["rows"]
+        calls = []
+        monkeypatch.setattr(records_db, "backend", lambda store: records_db.POSTGRES)
+        monkeypatch.setattr(records_migrate, "store_rows_kept", lambda *a, **kw: (
+            calls.append(a[0]) or {"state": "ok", "rows": list(rows), "error": ""}))
+        assert records_migrate.store_file_ident(SL.STORE, SL._path("Default")) is None
+        assert SL.incidents("Default", kept=True) == SL.incidents("Default", kept=True)
+        assert len(calls) == 2
+
     def test_it_is_a_declared_source_and_kind(self):
         from modules import history_sources as HS
         from modules import operation_stages as S

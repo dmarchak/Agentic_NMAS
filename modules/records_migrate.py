@@ -827,6 +827,22 @@ def store_rows_kept(store: str, path: str, skip_unparsable: bool = False,
     return {"state": "ok", "rows": rows, "error": ""}
 
 
+def store_file_ident(store: str, path: str):
+    """The store file's identity, (device, inode, size, mtime), for a reader holding what it
+    derived from the rows (the evidence pack keys, C4625; the step log's fold, C4630), or None
+    where its rows are not the file's (the records database) or the file cannot be stated
+    (absent: nothing to hold)."""
+    from modules import records_db
+
+    if records_db.backend(store) == records_db.POSTGRES:
+        return None
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+
+
 def file_rows_kept(path: str, skip_unparsable: bool = False) -> list:
     """Every row of the line file *path*, oldest first, kept in this process: a read parses
     only the lines appended since the last one (`_tail_rows_kept` over the whole file), each
