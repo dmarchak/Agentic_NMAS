@@ -130,8 +130,16 @@ without a word, and nothing is edited by hand first.
   `--wsapi-port`), every other flag, and every app the unit loads. A kept app is drawn as
   "kept: <its file>, loaded from <its folder>, not managed by Mercury": it is not read, tested
   or versioned by Mercury, its OpenFlow versions are not in the conformance check, and it loads
-  before the set's apps. The apply script reads each kept file as root when it applies and
-  records its hash in the receipt, so a change to one shows between two receipts.
+  before the set's apps. Its bytes are still bound: the preview reads each kept file's hash
+  (`sha256sum <file>`, one more read of the host), the confirm names those hashes with the rest
+  of the request, and the apply script reads each file again as root and refuses one that
+  changed since the preview, naming it and both hashes, before it writes anything. A kept file
+  the preview cannot read refuses the preview, quoting what the read answered instead. The
+  rollback target is bound by the same reads, never by an earlier deploy's, so a kept file
+  edited between two deploys does not stop a rollback. The receipt records each hash. The
+  binding checks the bytes from the preview to the apply only: the deploy account, which
+  writes the request, could still leave the binding out, so a kept file that account can
+  write is not protected between deploys yet.
 - **Adopting a kept app.** Deploy an app of the same name through Mercury (add it as a Draft,
   run its tests, publish it, preview its deploy). The plan then draws the file as "replaced":
   it is no longer loaded, Mercury's version takes its place, and the file stays on the

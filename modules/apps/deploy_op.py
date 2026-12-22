@@ -97,7 +97,8 @@ class Sources:
         raise NotImplementedError
 
     def host_reads(self, network: str, controller: dict) -> dict:
-        """``{"state", "show", "ls", "cat", "at", "error"}``: the three shaped reads."""
+        """``{"state", "show", "ls", "cat", "hashes", "at", "error"}``: the three shaped reads,
+        and each kept app file's sha256 by its path (C3035, `channel.kept_file_commands`)."""
         raise NotImplementedError
 
     def expected(self, network: str, controller: dict) -> dict:

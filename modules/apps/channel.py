@@ -242,6 +242,52 @@ def host_commands(unit: str) -> dict:
             "ls": f"ls -la {script().APPS_ROOT}", "cat": f"systemctl cat {unit}"}
 
 
+def kept_file_commands(cat_text, unit: str) -> dict:
+    """``{path: its hash read}`` for each file *unit*'s own command line loads that Mercury does
+    not manage (C3035), read from `systemctl cat`'s answer *cat_text* by the script's own
+    functions (`unit_command`, `keep_from`) as the plan's `kept` reads it; {} when nothing is
+    kept or the command line cannot be read (the plan refuses that on its own). The plan binds
+    each answer (`kept_hashes`), so what the confirm names is the bytes read now."""
+    from modules.discovery import kept_file_read
+
+    s = script()
+    try:
+        own = s.unit_command(cat_text, unit)
+        keep, _listen = s.keep_from(own["argv"]) if own["argv"] else (None, {})
+    except s.Refused:
+        return {}
+    return {app: kept_file_read(app) for app in (keep or {}).get("apps") or []
+            if app.endswith(".py")}
+
+
+_SHA256SUM = re.compile(r"([0-9a-f]{64})[ \t]+\*?(\S+)\Z")
+
+
+def kept_hash(answer, path: str) -> str:
+    """The sha256 `sha256sum <path>` answered for *path*: its one line, the hash and that path;
+    "" for any other answer (an error, another file, more than one line)."""
+    lines = [ln.strip() for ln in str(answer or "").splitlines() if ln.strip()]
+    m = _SHA256SUM.match(lines[0]) if len(lines) == 1 else None
+    return m.group(1) if m and m.group(2) == path else ""
+
+
+def unhashed_words(read: dict) -> str:
+    """What a kept file's hash read (*read*, the reads engine's answer for it, masked as
+    recorded) said instead of its hash, for the plan's refusal: its failure's why, its
+    answer's first line (at most 160 characters), or that it answered nothing or was not
+    asked."""
+    if not read:
+        return "it was not asked"
+    if read.get("why"):
+        return f"it failed: {read['why']}"
+    lines = [ln.strip() for ln in str(read.get("answer") or "").splitlines() if ln.strip()]
+    if not lines:
+        return "it answered nothing"
+    more = f" (and {len(lines) - 1} more line{'s' if len(lines) > 2 else ''})" \
+        if len(lines) > 1 else ""
+    return f"it answered `{lines[0][:160]}`{more}"
+
+
 def parse_show(text: str) -> dict:
     """``{"user", "exec_path", "argv", "readable"}`` from `systemctl show -p User -p ExecStart
     <unit>`'s answer; an absent User line is unreadable, never root."""
@@ -333,7 +379,7 @@ def _app_entry(a: dict) -> dict:
     return entry
 
 
-def request(apps, listen: dict, sdk_sha256: str = "", keep=None) -> dict:
+def request(apps, listen: dict, sdk_sha256: str = "", keep=None, kept_sha256=None) -> dict:
     """The request the script reads, normalised by the script's own parser (so its hash is the
     script's): *apps* in load order, each ``{"name", "version", "sha256"}`` and, for an app
     with a start-time config (decision K9), its ``config_sha256`` (`config_bytes`'s sha256).
@@ -341,13 +387,16 @@ def request(apps, listen: dict, sdk_sha256: str = "", keep=None) -> dict:
     was, and hashes the same. *sdk_sha256*, the staged app SDK's hash (`stage_sdk`; C2852),
     rides as ``"sdk": {"sha256"}``; with none, no key. *keep*, what of the unit's own command
     line is carried (the script's `keep_from`; `kept`), rides as ``"keep"``; with none, no
-    key."""
+    key. *kept_sha256*, each kept file the drop-in loads with the hash the plan read
+    (``[{"path", "sha256"}]``, C3035), rides as ``"kept_sha256"``; with none, no key."""
     doc = {"apps": [_app_entry(a) for a in apps],
            "listen": {"host": listen.get("host"), "port": listen.get("port")}}
     if sdk_sha256:
         doc["sdk"] = {"sha256": sdk_sha256}
     if keep:
         doc["keep"] = keep
+    if kept_sha256:
+        doc["kept_sha256"] = kept_sha256
     body = json.dumps(doc, sort_keys=True).encode("utf-8")
     try:
         return script().parse_request(body)
@@ -550,9 +599,11 @@ def kept(cat_text, unit: str, versions: dict, listen: dict) -> dict:
                 apps=apps, listen_words=listen_words,
                 note=("A kept app is not Mercury's: it is not read, tested or versioned, its "
                       "OpenFlow versions are not in the conformance check, and it loads before "
-                      "the set's apps, in the unit's order. The apply script reads each kept "
-                      "file as root and records its sha256 in the receipt. Deploying an app of "
-                      "the same name through Mercury replaces it" if apps else ""))
+                      "the set's apps, in the unit's order. Its bytes are bound by the hash "
+                      "read with this preview: the apply script reads each kept file again as "
+                      "root, refuses one that changed, and records its sha256 in the receipt. "
+                      "Deploying an app of the same name through Mercury replaces it"
+                      if apps else ""))
 
 
 def carried_refusals(unit: str, argv, req: dict) -> list:
@@ -627,7 +678,8 @@ def _link_key(link) -> list:
     return sorted([[link[e]["dpid"], link[e]["port_no"]] for e in ("src", "dst")], key=_typed)
 
 
-def rollback_target(previous, *, controller: str, dropin_before_text: str) -> dict:
+def rollback_target(previous, *, controller: str, dropin_before_text: str,
+                    kept_hashes=None) -> dict:
     """What a miss puts back (the board's K2 and K3): *previous*, the request the controller ran
     before by Mercury's record (the last deploy whose outcome left the controller running its
     request), normalised by the script's parser; or, with none recorded (the first deploy
@@ -638,7 +690,12 @@ def rollback_target(previous, *, controller: str, dropin_before_text: str) -> di
     request kind (`put_back_request`) bound to the drop-in before by the script's own hash,
     which is *dropin_sha256*; with no drop-in before there is nothing to put back, *request* is
     None and the words say a miss is not rolled back. A recorded request the script would
-    refuse raises `ChannelRefused`."""
+    refuse raises `ChannelRefused`.
+
+    *kept_hashes*, ``{path: sha256}`` read with this preview (C3035): the recorded request's
+    kept files are bound by these, never by the hashes an earlier preview read, so a kept file
+    changed between two deploys does not refuse the rollback, and the confirm names the bytes
+    a rollback would load. A kept file it loads with no hash read now raises `ChannelRefused`."""
     s = script()
     if previous is None:
         before = dropin_before_text or ""
@@ -658,6 +715,7 @@ def rollback_target(previous, *, controller: str, dropin_before_text: str) -> di
                           f"apply script keeps it as {s.DROPIN_NAME}.prev; the put-back request "
                           f"is bound to it by its hash, {s.before_sha256(before)[:12]}), "
                           "restarts again and post-checks again")}
+    previous = rebind_kept(previous, kept_hashes or {}, controller)
     try:
         req = s.parse_request(json.dumps(previous, sort_keys=True).encode("utf-8"))
     except (s.Refused, TypeError, ValueError) as exc:
@@ -669,6 +727,29 @@ def rollback_target(previous, *, controller: str, dropin_before_text: str) -> di
             "words": (f"a miss applies the request {controller} runs by Mercury's record "
                       f"({apps}; request {s.request_sha256(req)[:12]}) as a second request, "
                       "restarts again and post-checks again")}
+
+
+def rebind_kept(previous, kept_hashes: dict, controller: str):
+    """*previous*, the recorded request, with its ``kept_sha256`` replaced by each kept file
+    it loads bound by *kept_hashes* (this preview's reads; C3035), or without the key when it
+    loads none. Not a dict, or a keep of another shape, is returned as it is for the script's
+    parser to refuse by its own words."""
+    if not isinstance(previous, dict):
+        return previous
+    try:
+        files = [a for a in script().kept_apps(previous) if a.endswith(".py")]
+    except (AttributeError, KeyError, TypeError):
+        return previous
+    out = {k: v for k, v in previous.items() if k != "kept_sha256"}
+    unread = [f for f in files if not kept_hashes.get(f)]
+    if unread:
+        raise ChannelRefused(
+            f"the rollback target, the request {controller} ran before by Mercury's record, "
+            f"loads the kept app {', '.join(unread)}, and this preview read no hash for it "
+            "(the unit's drop-in does not load it now), so a rollback's bytes are not known")
+    if files:
+        out["kept_sha256"] = [{"path": f, "sha256": kept_hashes[f]} for f in files]
+    return out
 
 
 def already_wrong(expected: dict, observed, switches) -> dict:
@@ -717,7 +798,9 @@ def plan(*, network: str, controller: str, unit: str, enabled, host: dict, liste
     answer or None, "config": the app's compiled start-time config (a JSON object) or absent}]``
     (an app's config is staged as ``configs[name]``, `config_bytes`'s text, and its sha256 is
     the request's ``config_sha256``, so it is in the plan's hash with the request); *host*:
-    ``{"show", "ls", "cat"}``, the three reads' texts; *listen*: NetBox's ``{"host", "port"}``
+    ``{"show", "ls", "cat"}``, the three reads' texts, and ``"hashes"``, ``{path: sha256}`` of
+    each kept file `kept_file_commands` named (C3035: a kept file the drop-in loads with no
+    hash refuses the plan); *listen*: NetBox's ``{"host", "port"}``
     for the controller's OpenFlow service; *switches*: the expected switches, ``[{"name",
     "dpid", "selected"}]`` (`profile.select`'s answer); *links*: every link NetBox names
     between them, ``[{"src": {"dpid", "port_no"}, "dst": {...}}]``; *previous*: the request the
@@ -727,6 +810,7 @@ def plan(*, network: str, controller: str, unit: str, enabled, host: dict, liste
     shape
     (`post_check.evaluate`), or None when it was not read."""
     from modules.apps import conformance, post_check
+    from modules.discovery import kept_file_read
     from modules.jobs.lifecycle import deploy_refusal
 
     s = script()
@@ -789,8 +873,21 @@ def plan(*, network: str, controller: str, unit: str, enabled, host: dict, liste
                  **({"config_sha256": hashlib.sha256(configs[m.name].encode("ascii"))
                      .hexdigest()} if m.name in configs else {}))
             for m in ordered]
+    # C3035: each kept file the drop-in loads, bound by the hash read now, so the confirm names
+    # its bytes and the script refuses one that moved after.
+    hashes = host.get("hashes") or {}
+    said = host.get("hash_answers") or {}
+    files = [a for a in s.kept_apps({"apps": apps, "keep": carried["keep"]}) if a.endswith(".py")]
+    unbound = [f for f in files if not hashes.get(f)]
+    if unbound:
+        return dict(out, refusals=[
+            f"can't bind the kept app {f}: `{kept_file_read(f)}` answered no one line of a "
+            f"sha256 and that path ({said.get(f) or 'it was not asked'}), so the bytes the "
+            "confirm would name are not known. Nothing is staged"
+            for f in unbound])
     try:
-        req = request(apps, listen, sdk["sha256"] if sdk else "", keep=carried["keep"])
+        req = request(apps, listen, sdk["sha256"] if sdk else "", keep=carried["keep"],
+                      kept_sha256=[{"path": f, "sha256": hashes[f]} for f in files])
     except ChannelRefused as exc:
         return dict(out, refusals=[str(exc)])
     ryu_manager = shown["exec_path"] or shown["argv"][0]
@@ -806,7 +903,8 @@ def plan(*, network: str, controller: str, unit: str, enabled, host: dict, liste
     after = render_dropin(req, ryu_manager)
     before = dropin_before(host.get("cat"), unit)
     try:
-        rollback = rollback_target(previous, controller=controller, dropin_before_text=before)
+        rollback = rollback_target(previous, controller=controller, dropin_before_text=before,
+                                   kept_hashes=hashes)
     except ChannelRefused as exc:
         return dict(out, refusals=[str(exc)])
     names = [sw.get("name") for sw in switches]

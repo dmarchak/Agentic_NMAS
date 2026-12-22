@@ -121,11 +121,18 @@ def kept_unit(tmp_path, rest_host, **kw):
     return m, str(folder)
 
 
-def request_for(m, apps_, keep=None):
+def request_for(m, apps_, keep=None, kept_sha256=None):
     body = {"apps": apps_, "listen": {"host": "192.0.2.10", "port": 6653}}
     if keep is not None:
         body["keep"] = keep
+    if kept_sha256 is not None:
+        body["kept_sha256"] = kept_sha256
     put_request(m, [], raw=json.dumps(body).encode())
+
+
+def sha_of(path) -> str:
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
 
 
 @pytest.mark.parametrize("rest_host", REST_HOSTS)
@@ -200,6 +207,114 @@ def test_a_kept_app_s_file_that_is_not_there_is_refused_before_anything_is_writt
     why = refused(m)
     assert f"the kept app {folder}/switch_quirks.py cannot be read" in why
     assert "Ryu would not start with it" in why
+
+
+# ── the script: a kept file's bytes bound before the confirm (C3035) ─────────────────────────
+
+def _bound_run(tmp_path, change=None):
+    """A request binding the kept file the drop-in loads by the hash read at the preview, its
+    file then changed by *change* (or not), and the script run."""
+    m, folder = kept_unit(tmp_path, "192.0.2.1")
+    sha = stage_app(m)                                   # of_versions replaced: one kept file
+    quirks = os.path.join(folder, "switch_quirks.py")
+    previewed = sha_of(quirks)
+    request_for(m, [{"name": "of_versions", "version": "1.0.0", "sha256": sha}],
+                keep=kept_of("192.0.2.1", folder),
+                kept_sha256=[{"path": quirks, "sha256": previewed}])
+    if change:
+        with open(quirks, "ab") as fh:
+            fh.write(change)
+    return m, quirks, previewed
+
+
+def test_a_kept_file_unchanged_since_the_preview_is_applied_and_recorded(tmp_path):
+    m, quirks, previewed = _bound_run(tmp_path)
+    out = run(m)
+    assert out["ok"] is True, out
+    assert out["kept_files"] == [{"path": quirks, "sha256": previewed}]
+    assert m.request_sha256(m.parse_request(json.dumps({
+        "apps": out["apps"], "listen": out["listen"], "keep": out["keep"]}).encode())) \
+        != out["request_sha256"], "the binding is in the request's hash"
+
+
+def test_a_kept_file_changed_since_the_preview_is_refused_naming_both_hashes(tmp_path):
+    m, quirks, previewed = _bound_run(tmp_path, change=b"planted = 1\n")
+    why = refused(m)
+    assert (f"the kept app {quirks} changed since the plan read it: its sha256 was {previewed} "
+            f"at the preview and is {sha_of(quirks)} now, so nothing was written") in why
+    assert "planted" not in why
+
+
+def test_a_kept_file_the_request_does_not_bind_is_refused(tmp_path):
+    m, folder = kept_unit(tmp_path, "192.0.2.1")
+    sha = stage_app(m, name="fabric_forwarding", version="0.3.0",
+                    files={"fabric_forwarding.py": b"x = 1\n"})
+    quirks = os.path.join(folder, "switch_quirks.py")
+    request_for(m, [{"name": "fabric_forwarding", "version": "0.3.0", "sha256": sha}],
+                keep=kept_of("192.0.2.1", folder),
+                kept_sha256=[{"path": quirks, "sha256": sha_of(quirks)}])
+    why = refused(m)
+    assert (f"the kept app {folder}/of_versions.py is loaded and the request binds no hash for "
+            "it, so nothing was written") in why
+
+
+def test_a_bound_file_the_drop_in_would_not_load_is_refused(tmp_path):
+    m, folder = kept_unit(tmp_path, "192.0.2.1")
+    sha = stage_app(m)                                   # replaces the kept of_versions.py
+    versions = os.path.join(folder, "of_versions.py")
+    quirks = os.path.join(folder, "switch_quirks.py")
+    request_for(m, [{"name": "of_versions", "version": "1.0.0", "sha256": sha}],
+                keep=kept_of("192.0.2.1", folder),
+                kept_sha256=[{"path": versions, "sha256": sha_of(versions)},
+                             {"path": quirks, "sha256": sha_of(quirks)}])
+    why = refused(m)
+    assert (f"the request binds the kept app {versions}, and the drop-in would not load it, so "
+            "nothing was written") in why
+
+
+@pytest.mark.parametrize("bound, words", [
+    ('"plantedvalue"', "kept_sha256 is not a list of one entry for each kept file"),
+    ("[]", "kept_sha256 is not a list of one entry for each kept file"),
+    ('[{"path": "/srv/a.py"}]', "kept_sha256[0] is not an object of exactly path and sha256"),
+    ('[{"path": "/srv/plantedvalue.py", "sha256": "' + "1" * 64 + '"}]',
+     "kept_sha256[0].path is not a file the request's keep.apps names"),
+    ('[{"path": "/srv/a.py", "sha256": "plantedvalue"}]', "kept_sha256[0].sha256 does not match"),
+    ('[{"path": "/srv/a.py", "sha256": "' + "1" * 64 + '"}, {"path": "/srv/a.py", "sha256": "'
+     + "2" * 64 + '"}]', "kept_sha256 is not a list of one entry for each kept file")],
+    ids=["not-a-list", "empty", "no-hash", "another-file", "not-a-hash", "more-than-kept"])
+def test_a_binding_of_any_other_shape_is_refused_without_quoting_it(tmp_path, bound, words):
+    m = load(tmp_path)
+    put_dropin(m)
+    put_request(m, [], raw=b'{"apps": [], "listen": {"host": "192.0.2.1", "port": 6653}, '
+                           b'"keep": {"apps": ["/srv/a.py"]}, "kept_sha256": '
+                           + bound.encode() + b"}")
+    why = refused(m)
+    assert words in why and "plantedvalue" not in why
+
+
+def test_a_binding_twice_and_a_binding_with_no_keep_are_refused(tmp_path):
+    m = load(tmp_path)
+    one = {"path": "/srv/a.py", "sha256": "1" * 64}
+    base = {"apps": [], "listen": {"host": "192.0.2.1", "port": 6653}}
+    with pytest.raises(m.Refused, match=r"kept_sha256\[1\]\.path names a file listed before it"):
+        m.parse_request(json.dumps(dict(base, keep={"apps": ["/srv/a.py", "/srv/b.py"]},
+                                        kept_sha256=[one, one])).encode())
+    with pytest.raises(m.Refused, match="kept_sha256 binds kept files, and the request carries "
+                                        "no keep"):
+        m.parse_request(json.dumps(dict(base, kept_sha256=[one])).encode())
+
+
+def test_a_request_recorded_before_the_binding_is_still_applied(tmp_path):
+    """Expand, then contract: a request with a keep and no kept_sha256 (every one recorded
+    before C3035, which a rollback sends again) keeps its shape, hash and run."""
+    m, folder = kept_unit(tmp_path, "192.0.2.1")
+    sha = stage_app(m)
+    request_for(m, [{"name": "of_versions", "version": "1.0.0", "sha256": sha}],
+                keep=kept_of("192.0.2.1", folder))
+    out = run(m)
+    assert out["ok"] is True, out
+    assert "kept_sha256" not in m.parse_request(json.dumps({
+        "apps": out["apps"], "listen": out["listen"], "keep": out["keep"]}).encode())
 
 
 @pytest.mark.parametrize("word", ['"--verbose"', "$OPTIONS", "%i", "a\\b", "'x'"],
@@ -422,13 +537,26 @@ def test_the_host_step_changes_nothing_before_its_checks_pass():
 
 # ── Mercury's plan ────────────────────────────────────────────────────────────────────────────
 
-def plan(tmp_path, line, cat=None, items=None, show_line=None):
+def read_hash(path: str) -> str:
+    """A kept file's hash as the host's `sha256sum` read would answer it here: one per path."""
+    return hashlib.sha256(path.encode()).hexdigest()
+
+
+def hashes_for(cat: str) -> dict:
+    """Every kept file the unit's own files name, hashed (`channel.kept_file_commands`)."""
+    return {path: read_hash(path) for path in channel.kept_file_commands(cat, UNIT)}
+
+
+def plan(tmp_path, line, cat=None, items=None, show_line=None, hashes=None, said=None,
+         previous=None):
+    cat = cat_text(line) if cat is None else cat
     return channel.plan(
         network="lab9", controller="ctl", unit=UNIT,
         enabled=enabled(tmp_path, names=("fabric_forwarding",)) if items is None else items,
-        host={"show": show_text(show_line or line), "ls": ls("mercury"),
-              "cat": cat_text(line) if cat is None else cat},
-        listen=LISTEN, switches=[eos()], links=[], previous=None)
+        host={"show": show_text(show_line or line), "ls": ls("mercury"), "cat": cat,
+              "hashes": hashes_for(cat) if hashes is None else hashes,
+              "hash_answers": said or {}},
+        listen=LISTEN, switches=[eos()], links=[], previous=previous)
 
 
 @pytest.mark.parametrize("rest_host", REST_HOSTS)
@@ -549,6 +677,122 @@ def test_a_unit_s_command_line_that_cannot_be_carried_refuses_the_plan(tmp_path)
         "Nothing is staged"]
 
 
+# ── Mercury's plan: each kept file bound by the hash it read (C3035) ─────────────────────────
+
+def test_the_plan_binds_each_kept_file_the_drop_in_loads_by_the_hash_read(tmp_path):
+    got = plan(tmp_path, unit_line("192.0.2.1"))
+    assert got["ok"] is True, got["refusals"]
+    assert got["request"]["kept_sha256"] == [
+        {"path": f"{LEGACY}/of_versions.py", "sha256": read_hash(f"{LEGACY}/of_versions.py")},
+        {"path": f"{LEGACY}/switch_quirks.py",
+         "sha256": read_hash(f"{LEGACY}/switch_quirks.py")}], "both, in the unit's order"
+    # A kept file an app of the set replaces is not loaded, so it is not bound.
+    mine = plan(tmp_path / "mine", unit_line("192.0.2.1"),
+                items=enabled(tmp_path / "mine", names=("of_versions",)))
+    assert mine["ok"] is True, mine["refusals"]
+    assert [f["path"] for f in mine["request"]["kept_sha256"]] == [f"{LEGACY}/switch_quirks.py"]
+    assert "Its bytes are bound by the hash read with this preview" in mine["kept"]["note"]
+
+
+def test_a_kept_file_with_no_hash_read_refuses_the_plan_naming_it(tmp_path):
+    line = unit_line("192.0.2.1")
+    only = {f"{LEGACY}/of_versions.py": read_hash(f"{LEGACY}/of_versions.py")}
+    said = {f"{LEGACY}/switch_quirks.py": "it answered `sha256sum: <redacted>`"}
+    got = plan(tmp_path, line, hashes=only, said=said)
+    assert got["ok"] is False
+    assert got["refusals"] == [
+        f"can't bind the kept app {LEGACY}/switch_quirks.py: `sha256sum {LEGACY}/"
+        "switch_quirks.py` answered no one line of a sha256 and that path (it answered "
+        "`sha256sum: <redacted>`), so the bytes the confirm would name are not known. "
+        "Nothing is staged"]
+    unasked = plan(tmp_path / "unasked", line, hashes=only)
+    assert "(it was not asked)" in unasked["refusals"][0]
+
+
+@pytest.mark.parametrize("read, words", [
+    ({}, "it was not asked"),
+    ({"state": "failed", "why": "the session closed"}, "it failed: the session closed"),
+    ({"state": "answered", "answer": "\n  \n"}, "it answered nothing"),
+    ({"state": "answered", "answer": "abc /opt/<redacted:discovery>\n"},
+     "it answered `abc /opt/<redacted:discovery>`"),
+    ({"state": "answered", "answer": "one\ntwo\nthree\n"},
+     "it answered `one` (and 2 more lines)"),
+    ({"state": "answered", "answer": "x" * 200}, f"it answered `{'x' * 160}`")],
+    ids=["not-asked", "failed", "nothing", "masked", "more-lines", "cut"])
+def test_what_a_hash_read_said_instead_is_put_in_words(read, words):
+    assert channel.unhashed_words(read) == words
+
+
+def test_the_rollback_binds_its_kept_files_by_this_preview_s_hashes(tmp_path):
+    """A kept file changed between two deploys: the recorded request carries the earlier
+    preview's hash, and the rollback the confirm names carries the one read now."""
+    line = unit_line("192.0.2.1")
+    first = plan(tmp_path, line)
+    assert first["ok"] is True, first["refusals"]
+    recorded = dict(first["request"], kept_sha256=[
+        dict(e, sha256="0" * 64) for e in first["request"]["kept_sha256"]])
+    got = plan(tmp_path / "next", line, previous=recorded)
+    assert got["ok"] is True, got["refusals"]
+    assert got["rollback"]["kind"] == "request"
+    assert got["rollback"]["request"]["kept_sha256"] == first["request"]["kept_sha256"]
+    # A request recorded before the binding is bound the same way.
+    older = {k: v for k, v in first["request"].items() if k != "kept_sha256"}
+    again = plan(tmp_path / "older", line, previous=older)
+    assert again["rollback"]["request"]["kept_sha256"] == first["request"]["kept_sha256"]
+
+
+def test_a_rollback_loading_a_kept_file_this_preview_did_not_hash_refuses(tmp_path):
+    line = unit_line("192.0.2.1")
+    first = plan(tmp_path, line)
+    keep = first["request"]["keep"]
+    recorded = dict(first["request"], keep=dict(keep, apps=list(keep["apps"]) + [
+        f"{LEGACY}/gone.py"]))
+    got = plan(tmp_path / "next", line, previous=recorded)
+    assert got["ok"] is False
+    assert got["refusals"] == [
+        "the rollback target, the request ctl ran before by Mercury's record, loads the kept "
+        f"app {LEGACY}/gone.py, and this preview read no hash for it (the unit's drop-in does "
+        "not load it now), so a rollback's bytes are not known"]
+
+
+def test_a_unit_with_no_kept_file_carries_no_binding(tmp_path):
+    line = f"{MANAGER} --wsapi-host 192.0.2.1 --observe-links ryu.app.ofctl_rest"
+    got = plan(tmp_path, line, hashes={})
+    assert got["ok"] is True, got["refusals"]
+    assert "kept_sha256" not in got["request"] and got["request"]["keep"]
+
+
+@pytest.mark.parametrize("answer, hashed", [
+    (f"{'ab' * 32}  /opt/x/a.py\n", "ab" * 32),
+    (f"{'ab' * 32} */opt/x/a.py\n", "ab" * 32),
+    (f"{'ab' * 32}  /opt/x/b.py\n", ""),
+    ("sha256sum: /opt/x/a.py: No such file or directory\n", ""),
+    (f"{'ab' * 32}  /opt/x/a.py\n{'cd' * 32}  /opt/x/a.py\n", ""),
+    ("", "")], ids=["text-mode", "binary-mode", "another-file", "an-error", "two-lines", "none"])
+def test_a_hash_is_read_only_from_one_line_naming_the_file(answer, hashed):
+    assert channel.kept_hash(answer, "/opt/x/a.py") == hashed
+
+
+@pytest.mark.parametrize("command", [f"sha256sum {LEGACY}/switch_quirks.py",
+                                     "sha256sum /srv/apps/a_b-c.d@1/x.py"])
+def test_a_kept_file_s_hash_read_is_one_of_a_linux_host_s_reads(command):
+    from modules import discovery
+    assert discovery.is_kept_file_read(command)
+    assert discovery._linux_refusal(command) == ""
+
+
+@pytest.mark.parametrize("command", [
+    "sha256sum /etc/shadow", "sha256sum x.py", "sha256sum /opt/a.py /opt/b.py",
+    "sha256sum /opt/a.py;id", "sha256sum /opt/$HOME.py", "sha256sum  /opt/a.py",
+    "sha256sum /opt/a b.py", "md5sum /opt/a.py", "sha256sum -c /opt/a.py"],
+    ids=["not-python", "relative", "two-files", "a-second-command", "expanded",
+         "two-spaces", "a-space", "another-tool", "a-flag"])
+def test_any_other_hash_read_is_refused(command):
+    from modules import discovery
+    assert not discovery.is_kept_file_read(command)
+    assert discovery._linux_refusal(command).startswith("REFUSED: ")
+
+
 # ── the post-check's two bounds ───────────────────────────────────────────────────────────────
 
 def test_both_bounds_are_2_5_times_what_was_measured():
@@ -613,7 +857,8 @@ class KeptSources(FakeSources):
 
     def host_reads(self, network, controller):
         return {"state": "ok", "show": show_text(self.line), "ls": ls("mercury"),
-                "cat": cat_text(self.line), "at": "2026-11-08T05:00:00Z", "error": ""}
+                "cat": cat_text(self.line), "hashes": hashes_for(cat_text(self.line)),
+                "at": "2026-11-08T05:00:00Z", "error": ""}
 
 
 def test_the_confirmed_request_carries_the_keep_and_the_receipt_records_it(tmp_path):
@@ -628,8 +873,12 @@ def test_the_confirmed_request_carries_the_keep_and_the_receipt_records_it(tmp_p
     assert run_op(src, {"of_versions": "1.0.0"}, shown["plan_sha256"])["outcome"] == "deployed"
     [sent] = src.sent
     assert sent["request"]["keep"] == kept_of("192.0.2.1")
+    bound = [{"path": f"{LEGACY}/switch_quirks.py",
+              "sha256": read_hash(f"{LEGACY}/switch_quirks.py")}]
+    assert sent["request"]["kept_sha256"] == bound, "the confirm sends what the preview read"
     row = deploy_receipts.read(NET)["rows"][0]
     assert row["request"]["keep"] == kept_of("192.0.2.1")
+    assert row["request"]["kept_sha256"] == bound
     assert row["kept"]["rest_words"].startswith("Ryu's REST stays bound to 192.0.2.1, port 8080")
     assert [a["state"] for a in row["kept"]["apps"]] == ["replaced", "kept"]
     [applied] = [s for s in row["steps"] if s["step"] == "apply"]

@@ -316,6 +316,50 @@ def test_the_reads_answer_while_this_thread_holds_the_controller(host):
     assert got["state"] == "ok", got["error"]
 
 
+#: C3035: a unit whose own command line loads a file Mercury does not manage.
+KEPT = "/opt/legacy/switch_quirks.py"
+CAT_KEPT = (f"# /etc/systemd/system/{UNIT}\n[Service]\nUser=ryu\n"
+            f"ExecStart={MANAGER} --observe-links ryu.app.ofctl_rest {KEPT}\n")
+
+
+def test_each_kept_file_s_hash_is_read_after_the_unit_names_it(host):
+    host["answers"][f"systemctl cat {UNIT}"] = CAT_KEPT
+    host["answers"][f"sha256sum {KEPT}"] = f"{'ab' * 32}  {KEPT}\n"
+    got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
+    assert got["state"] == "ok", got["error"]
+    assert got["hashes"] == {KEPT: "ab" * 32}
+    assert host["asked"][-1] == f"sha256sum {KEPT}", "asked once `systemctl cat` named it"
+    recorded = [reads.get(NET, r["id"]) for r in reads.runs(NET)["runs"]]
+    hashed = [r for r in recorded if any(
+        a.get("command") == f"sha256sum {KEPT}" for res in (r.get("results") or {}).values()
+        for a in res.get("answers") or [])]
+    assert hashed and hashed[0]["actor"] == "op@example.invalid", "recorded as a read"
+
+
+def test_a_kept_file_s_hash_not_answered_is_left_out_for_the_plan_to_refuse(host):
+    host["answers"][f"systemctl cat {UNIT}"] = CAT_KEPT
+    got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
+    assert got["state"] == "ok", got["error"]
+    assert got["hashes"] == {}
+    assert list(got["hash_answers"]) == [KEPT]
+    assert got["hash_answers"][KEPT].startswith("it failed: ")
+
+
+def test_a_kept_file_s_hash_answered_otherwise_is_kept_for_the_refusal_to_quote(host):
+    host["answers"][f"systemctl cat {UNIT}"] = CAT_KEPT
+    host["answers"][f"sha256sum {KEPT}"] = f"sha256sum: {KEPT}: Permission denied\n"
+    got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
+    assert got["state"] == "ok", got["error"]
+    assert got["hashes"] == {}
+    assert got["hash_answers"] == {KEPT: f"it answered `sha256sum: {KEPT}: Permission denied`"}
+
+
+def test_a_unit_with_nothing_kept_asks_no_hash(host):
+    got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
+    assert got["state"] == "ok" and "hashes" not in got
+    assert not [c for c in host["asked"] if c.startswith("sha256sum")]
+
+
 def test_an_unanswered_read_refuses_naming_the_command(host):
     del host["answers"][f"systemctl cat {UNIT}"]
     got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())

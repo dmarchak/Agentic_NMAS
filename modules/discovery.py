@@ -110,10 +110,15 @@ _FOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}\Z")
 #: host's read, P1b, runs it and records its answer through `controller_runtime`).
 PYTHON_READ = "/opt/<folder>/bin/python --version"
 _PYTHON_BIN = ("python", "python3")
+#: A kept controller app's bytes (C3035): the controller app deploy's plan reads each file the
+#: unit loads that Mercury does not manage, so the confirm binds its hash; one absolute path to
+#: a .py file, of the apply script's own shape for a kept app (`APP_FILE`).
+KEPT_FILE_READ = "sha256sum <kept app>.py"
 _LINUX_SHAPES = ("systemctl status --no-pager [-l] [-n <lines>] <unit>",
                  "systemctl show -p User -p ExecStart <unit>",
                  "systemctl cat <unit>", "ls -la /opt/<folder>", PYTHON_READ,
-                 "journalctl -u <unit> --no-pager [-n <lines>] [--since <when>] [-b]")
+                 "journalctl -u <unit> --no-pager [-n <lines>] [--since <when>] [-b]",
+                 KEPT_FILE_READ)
 #: A unit's status or journal read (C3927, the operator's Lab 9 session of 2026-11-17: a
 #: controller's crash loop is read from its journal; read-only tools are never gated). Each
 #: word is one of its shape, in any order: the unit once, ``--no-pager`` always (Show commands
@@ -173,6 +178,23 @@ def is_python_read(command) -> bool:
     parts = words[0].split("/")
     return (len(parts) == 5 and parts[0] == "" and parts[1] == "opt"
             and bool(_FOLDER.match(parts[2])) and parts[3] == "bin" and parts[4] in _PYTHON_BIN)
+
+
+def kept_file_read(path: str) -> str:
+    """The kept app *path*'s hash read (`KEPT_FILE_READ`), the one place its text is built."""
+    return f"sha256sum {path}"
+
+
+def is_kept_file_read(command) -> bool:
+    """Is *command* a kept app's hash read (`KEPT_FILE_READ`), whole: ``sha256sum`` and one
+    path of the apply script's kept-app shape (`APP_FILE`: absolute, ending ``.py``, no space,
+    quote or shell character)?"""
+    words = str(command or "").split()
+    if len(words) != 2 or words[0] != "sha256sum" or " ".join(words) != str(command or ""):
+        return False
+    from modules.apps import channel
+
+    return bool(channel.script().APP_FILE.match(words[1]))
 
 #: driver -> the family in words, its capture list, the command its platform-map Test asks,
 #: why netmiko's `enable()` for it is never sent (``no_enable``), the one write its session
@@ -242,6 +264,8 @@ def _linux_refusal(command) -> str:
             and _FOLDER.match(words[2][len("/opt/"):]):
         return ""
     if is_python_read(command):
+        return ""
+    if is_kept_file_read(command):
         return ""
     return (f"REFUSED: {str(command or '')[:80]!r} is not one of a Linux host's reads "
             f"({'; '.join(_LINUX_HOST + _LINUX_SHAPES)}). Nothing was sent.")

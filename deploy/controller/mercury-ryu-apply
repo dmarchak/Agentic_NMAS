@@ -59,7 +59,12 @@ The apply, step by step:
   word (quoted, escaped, or expanded by systemd) is refused by its position, a drop-in read
   after mercury.conf that sets ExecStart is refused by name (Mercury's would not be the command
   line that runs), and a kept app's file that is not there is refused before anything is
-  written. A kept file an app of the request replaces (the same name) is left out, by rule;
+  written. A kept file an app of the request replaces (the same name) is left out, by rule.
+  A request may bind each kept file's bytes (C3035), ``"kept_sha256": [{"path", "sha256"}]``
+  beside keep, one entry for each kept file the drop-in loads, in its order, as Mercury's plan
+  read them before the confirm (a request without it keeps its hash and its render): the
+  script reads each file again as root and refuses one whose hash moved, naming the file and
+  both hashes, before anything is written;
 - 5. it renders the ONE drop-in, DROPIN_ROOT/<unit>.d/mercury.conf: `User=` RYU_USER, an empty
   `ExecStart=`, then RYU_MANAGER with the fixed flags, the listen address, the kept REST bind
   and flags, the kept apps, the request's apps' files in order, then BUILTIN_APPS
@@ -374,11 +379,16 @@ def parse_request(raw):
     if isinstance(doc, dict) and "kind" in doc:
         return parse_put_back(doc)
     if not isinstance(doc, dict) or set(("apps", "listen")) - set(doc) \
-            or set(doc) - set(("apps", "listen", "sdk", "keep")):
+            or set(doc) - set(("apps", "listen", "sdk", "keep", "kept_sha256")):
         raise Refused("the request is not an object of exactly the keys apps and listen (and "
-                      "sdk, for a set given the app SDK, and keep, for a unit whose own "
-                      "arguments are carried)")
+                      "sdk, for a set given the app SDK, keep, for a unit whose own "
+                      "arguments are carried, and kept_sha256, binding its kept files)")
     keep = check_keep(doc["keep"]) if "keep" in doc else None
+    kept_sha256 = None
+    if "kept_sha256" in doc:
+        if keep is None:
+            raise Refused("kept_sha256 binds kept files, and the request carries no keep")
+        kept_sha256 = check_kept_sha256(doc["kept_sha256"], keep)
     sdk = None
     if "sdk" in doc:
         sdk = doc["sdk"]
@@ -426,6 +436,33 @@ def parse_request(raw):
         out["sdk"] = {"sha256": sdk["sha256"]}
     if keep is not None:
         out["keep"] = keep
+    if kept_sha256 is not None:
+        out["kept_sha256"] = kept_sha256
+    return out
+
+
+def check_kept_sha256(entries, keep):
+    """The request's ``kept_sha256`` in its exact shape (C3035): a non-empty list of
+    ``{"path", "sha256"}``, each path a kept app's file the request's ``keep`` names, listed
+    once; each field named, never its value."""
+    files = [a for a in keep.get("apps") or [] if a.endswith(".py")]
+    if not isinstance(entries, list) or not entries or len(entries) > len(files):
+        raise Refused("kept_sha256 is not a list of one entry for each kept file the request "
+                      "keeps")
+    out, seen = [], set()
+    for i, entry in enumerate(entries):
+        where = "kept_sha256[{}]".format(i)
+        if not isinstance(entry, dict) or sorted(entry) != ["path", "sha256"]:
+            raise Refused("{} is not an object of exactly path and sha256".format(where))
+        path, value = entry["path"], entry["sha256"]
+        if not isinstance(path, str) or path not in files:
+            raise Refused("{}.path is not a file the request's keep.apps names".format(where))
+        if path in seen:
+            raise Refused("{}.path names a file listed before it".format(where))
+        if not isinstance(value, str) or not SHA256.match(value):
+            raise Refused("{}.sha256 does not match {}".format(where, SHA256.pattern))
+        seen.add(path)
+        out.append({"path": path, "sha256": value})
     return out
 
 
@@ -691,6 +728,22 @@ def check_kept(request):
             raise Refused("the kept app {} cannot be read ({}): Ryu would not start with it, "
                           "so nothing was written".format(app, exc.strerror))
         out.append({"path": app, "sha256": hashlib.sha256(data).hexdigest()})
+    bound = request.get("kept_sha256")
+    if bound is not None:
+        # C3035: the bytes the plan read before the confirm, read again here as root.
+        now = dict((f["path"], f["sha256"]) for f in out)
+        then = dict((f["path"], f["sha256"]) for f in bound)
+        for path in sorted(set(now) | set(then)):
+            if path not in then:
+                raise Refused("the kept app {} is loaded and the request binds no hash for "
+                              "it, so nothing was written".format(path))
+            if path not in now:
+                raise Refused("the request binds the kept app {}, and the drop-in would not "
+                              "load it, so nothing was written".format(path))
+            if now[path] != then[path]:
+                raise Refused("the kept app {} changed since the plan read it: its sha256 was "
+                              "{} at the preview and is {} now, so nothing was written".format(
+                                  path, then[path], now[path]))
     return out
 
 

@@ -5,7 +5,7 @@ each from the carrier Mercury already has for it, and the one that has none refu
 |---|---|
 | ``controllers`` | the network's committed NSOT export (`modules/nsot/export.read`, HEAD, never the working tree): each device that parents a Service named ``openflow``; its listen address and port from that Service (`openflow_values.service_target`, IPv4 or IPv6); its systemd unit from its rendered config context's ``openflow.unit``; its login from the network's inventory (`load_saved_devices`, no I/O) |
 | ``registered`` | the registry's read side (`modules/coderepo.registered`; the SDN design revision 7, 11c.3, pulled forward by the operator's decision 8 of 2026-11-08): each ``apps/<name>/`` folder registered at a fetch of the network's code repository, keyed by its location, the commit and the folder's content hash, read again from blobs in Mercury's copy; a network with none set, or not fetched yet, says so. Every version is a Draft until P4's Publish |
-| ``host_reads`` | the host's three shaped reads (`channel.host_commands`), asked through the reads engine (`reads.run`, the one engine: the capture list's rule, the device held, masked, recorded in History › Reads), as the person previewing or confirming |
+| ``host_reads`` | the host's three shaped reads (`channel.host_commands`), then each kept app file's hash (`channel.kept_file_commands`, C3035), asked through the reads engine (`reads.run`, the one engine: the capture list's rule, the device held, masked, recorded in History › Reads), as the person previewing or confirming |
 | ``expected`` | the same committed export: every switch whose OpenFlow values (`openflow_values.from_export`) name this controller, its DPID from ``openflow_datapath_id`` as an integer (the driver's form, C2756), its profile entry by its platform and its ``os_version`` (`profile.select`); every connected cable between two of their OpenFlow ports, each end numbered by its ``openflow_port``, else by its platform's own numbering (`openflow_templates.numbered_by_platform`) |
 | ``observe`` | the controller live, through the network's controller connection (`connections.choose`: the controller host's ``openflow.connection``, or the only one) and its driver's ``switches()``, ``links()`` and, for each app the caller names with its manifest's REST prefix, ``app_health(prefix)`` (a GET of ``<prefix>/health``, bounded per request; C2677), each answer taken into the post-check's shape by `post_check.health_entry`: answered, no answer or unreadable, naming why |
 | ``controller_read`` | stored, for the Apps tab: the newest run in the reads engine's records holding both the unit's ``systemctl show`` and ``systemctl cat`` answers for the host (`reads.runs`), and the SDN reader's stored topology for its connection (`topology.stored`); nothing is asked of a device on a page view |
@@ -307,6 +307,30 @@ class Wired(deploy_op.Sources):
         if why:
             return dict(out, state="unreadable", error="; ".join(why))
         ats = [a.get("at") for a in answers.values() if a.get("at")]
+        # C3035: each kept app file's hash, read after `systemctl cat` names the files; one not
+        # answered is left out, and the plan refuses a kept file it loads with no hash.
+        kept = channel.kept_file_commands(out["cat"], controller["unit"])
+        if kept:
+            try:
+                rec = reads.run(network, [host], list(kept.values()), self.actor,
+                                purpose="the controller app deploy's plan: each kept app's hash",
+                                inline=True)
+            except reads.Refused as exc:
+                return dict(out, state="unreadable", error=str(exc))
+            res = (rec.get("results") or {}).get(host) or {}
+            got = {a.get("command"): a for a in res.get("answers") or []}
+            # Only an answered read carries an answer (`reads._answer`), and `kept_hash` takes
+            # nothing but one hash line naming the file; what any other read answered is kept,
+            # masked as the engine recorded it, for the plan's refusal to quote.
+            out["hashes"], out["hash_answers"] = {}, {}
+            for path, command in kept.items():
+                read = got.get(command) or {}
+                h = channel.kept_hash(read.get("answer"), path)
+                if h:
+                    out["hashes"][path] = h
+                else:
+                    out["hash_answers"][path] = channel.unhashed_words(read)
+            ats += [a.get("at") for a in got.values() if a.get("at")]
         return dict(out, state="ok", error="", at=_iso(max(ats)) if ats else None)
 
     def expected(self, network, controller):
