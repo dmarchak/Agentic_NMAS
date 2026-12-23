@@ -1581,3 +1581,34 @@ class TestThePrerequisiteOffer:
     def test_a_can_t_fix_naming_no_prerequisite_offers_none(self, client):
         body = page(client, cant_fix())
         assert "prereq-offer" not in body
+
+
+class TestARecordTimeIsParsedOnce:
+    """C4635: `_epoch` keeps each text's answer, the same answer `strptime` gives."""
+
+    TEXTS = ("2026-11-11T18:05:12Z", "2026-11-11T18:05:12.123456+00:00", "2026-1-5T3:4:5",
+             "", None, "not a time", "2026-13-40T99:99:99", 1700000000.0, "2026-11-11")
+
+    @staticmethod
+    def _whole(iso):
+        try:
+            return calendar.timegm(time.strptime(str(iso or "")[:19], "%Y-%m-%dT%H:%M:%S"))
+        except (ValueError, OverflowError):
+            return None
+
+    def test_each_answer_is_strptime_s_and_a_second_ask_parses_nothing(self, monkeypatch):
+        IP._EPOCHS.clear()
+        assert [IP._epoch(t) for t in self.TEXTS] == [self._whole(t) for t in self.TEXTS]
+        real, parsed = time.strptime, []
+        monkeypatch.setattr(time, "strptime",
+                            lambda *a: parsed.append(a[0]) or real(*a))
+        assert [IP._epoch(t) for t in self.TEXTS] == [self._whole(t) for t in self.TEXTS]
+        assert len(parsed) == len(self.TEXTS), "the kept answers were parsed again"
+
+    def test_what_is_kept_is_cleared_whole_past_its_bound(self, monkeypatch):
+        IP._EPOCHS.clear()
+        monkeypatch.setattr(IP, "_EPOCHS_KEPT", 3)
+        for s in range(5):
+            IP._epoch(f"2026-11-11T18:05:0{s}Z")
+        assert len(IP._EPOCHS) <= 3
+        assert IP._epoch("2026-11-11T18:05:04Z") == self._whole("2026-11-11T18:05:04Z")

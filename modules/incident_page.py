@@ -204,11 +204,30 @@ BASIS = {"config_change": "Mercury's log reader received the device's configurat
 
 
 def _epoch(iso):
-    """An ISO time a record keeps (``2026-11-11T18:05:12Z``) as an epoch, or None."""
+    """An ISO time a record keeps (``2026-11-11T18:05:12Z``) as an epoch, or None.
+
+    Each text's answer is kept (C4635): the Incidents list's computation asks it of the same
+    few thousand record times for every row at every pass, and `strptime` was the largest
+    leaf of the live process at rest (24 of 279 active samples on the NMAS host, 2026-12-23).
+    A pure function of the text, cleared whole past `_EPOCHS_KEPT` texts."""
+    text = str(iso or "")[:19]
     try:
-        return calendar.timegm(time.strptime(str(iso or "")[:19], "%Y-%m-%dT%H:%M:%S"))
+        return _EPOCHS[text]
+    except KeyError:
+        pass
+    try:
+        got = calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%S"))
     except (ValueError, OverflowError):
-        return None
+        got = None
+    if len(_EPOCHS) >= _EPOCHS_KEPT:
+        _EPOCHS.clear()
+    _EPOCHS[text] = got
+    return got
+
+
+#: `_epoch`'s answers by text (each at most 19 characters: about 6 MB when full).
+_EPOCHS: dict = {}
+_EPOCHS_KEPT = 1 << 15
 
 
 def _iso(epoch) -> str:
