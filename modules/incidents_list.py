@@ -451,9 +451,16 @@ def held(network: str) -> dict:
 def hold(network: str, value: dict, generation: int) -> None:
     """Hold *value* (`rows`' answer, computed while `invalidation.generation` was
     *generation*) for `held`: the attention store's recompute hands its own list here, so the
-    Incidents page reads it rather than computing it again."""
+    Incidents page reads it rather than computing it again.
+
+    Held as given, not copied (C4639: the copy was the live process's largest leaf at rest, 18
+    of about 300 samples). `held` hands each caller its own copy. The one caller,
+    `attention._incidents_listed`, and every reader of its answer only read it; an independent
+    audit of each use (`_incidents_agree`, `_fold_signals_into_problems`,
+    `_fold_device_rows_into_incidents`, `_batch_cards`, the store after `assemble`) found no
+    change in place, 2026-12-23. A new reader that changes what it is given copies it first."""
     with _held_lock:
-        _held[network] = (generation, time.monotonic(), time.time(), copy.deepcopy(value))
+        _held[network] = (generation, time.monotonic(), time.time(), value)
 
 
 def _found(got: dict, entries: list, decided: list) -> tuple:
