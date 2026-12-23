@@ -211,6 +211,115 @@ class TestTheRows:
         assert any("decisions cannot be read" in u for u in L.rows(NET)["unreadable"])
 
 
+class TestTheResolvedRowsAreKept:
+    """C4616: a resolved incident's row is built once and kept while its own records and every
+    store it is drawn from (the display names, the settings, the saved scripts, the network's
+    run records) are unchanged; an open one is built at every computation; nothing is kept in
+    a test session or when a store cannot be stated. Counted by the incident page's timeline,
+    built once per row built."""
+
+    @pytest.fixture
+    def kept(self, planted, monkeypatch):
+        import modules.attention_store as AS
+
+        monkeypatch.setattr(AS, "COMPUTE_ON_READ", False)
+        getattr(L, "_RESOLVED", {}).clear()
+        built = []
+        real = IP.timeline
+
+        def counted(inc, entry, decisions, network=""):
+            built.append((inc or {}).get("id") or entry.get("id") or "")
+            return real(inc, entry, decisions, network)
+        monkeypatch.setattr(IP, "timeline", counted)
+        yield {"docs": planted, "built": built, "healed": planted["healed"]["page"]}
+        getattr(L, "_RESOLVED", {}).clear()
+
+    def _built_twice(self, kept) -> dict:
+        first = L.rows(NET)
+        n = len(kept["built"])
+        second = L.rows(NET)
+        return {"first": first, "second": second, "again": kept["built"][n:]}
+
+    def test_a_resolved_row_is_built_once_while_nothing_it_draws_moves(self, kept):
+        got = self._built_twice(kept)
+        ids = {r["id"] for r in got["first"]["rows"]}
+        resolved = {r["id"] for r in got["first"]["rows"] if r["resolved"]}
+        assert resolved == {kept["healed"]}, "the fixture's floor: one resolved, others open"
+        assert kept["built"][:len(ids)].count(kept["healed"]) == 1
+        assert kept["healed"] not in got["again"]
+        assert sorted(got["again"]) == sorted(ids - resolved)
+        assert got["second"] == got["first"]
+
+    def test_its_own_record_changed_builds_it_again(self, kept, monkeypatch):
+        import modules.attention_store as AS
+        from modules.heal import incidents as HI
+
+        before = {r["id"]: r for r in L.rows(NET)["rows"]}[kept["healed"]]
+        with open(HI.path(NET), encoding="utf-8") as fh:
+            store = json.load(fh)
+        for inc in store["incidents"]:
+            if inc["id"] == kept["healed"]:
+                inc["opened_at"] = "2026-09-21T13:50:00Z"
+                inc["triggers"] = []
+        with open(HI.path(NET), "w", encoding="utf-8") as fh:
+            json.dump(store, fh)
+        n = len(kept["built"])
+        row = {r["id"]: r for r in L.rows(NET)["rows"]}[kept["healed"]]
+        assert kept["healed"] in kept["built"][n:]
+        # What a computation keeping nothing draws now: the kept list is never behind it.
+        monkeypatch.setattr(AS, "COMPUTE_ON_READ", True)
+        fresh = {r["id"]: r for r in L.rows(NET)["rows"]}[kept["healed"]]
+        assert row == fresh
+        assert row != before, "the change moved what the row draws"
+
+    @pytest.mark.parametrize("store", ["display names", "settings", "saved scripts",
+                                       "run records"])
+    def test_a_change_to_a_store_it_draws_from_builds_it_again(self, kept, store):
+        from modules import config, display_names
+        from modules.nsot import privileged, saved_plans
+
+        path = {"display names": display_names._path(),
+                "settings": config.USER_SETTINGS_FILE,
+                "saved scripts": saved_plans._path(),
+                "run records": privileged.records_dir(NET)}[store]
+        L.rows(NET)
+        if os.path.exists(path):
+            st = os.stat(path)
+            os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+        elif store == "run records":
+            os.makedirs(path)
+        else:
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write({"display names": "{}", "settings": "{}",
+                          "saved scripts": '{"plans": {}}'}[store])
+        n = len(kept["built"])
+        L.rows(NET)
+        assert kept["healed"] in kept["built"][n:], store
+
+    def test_nothing_is_kept_in_a_test_session(self, kept, monkeypatch):
+        import modules.attention_store as AS
+
+        monkeypatch.setattr(AS, "COMPUTE_ON_READ", True)
+        assert kept["healed"] in self._built_twice(kept)["again"]
+        assert L._RESOLVED == {}
+
+    def test_a_store_that_cannot_be_stated_keeps_nothing(self, kept, monkeypatch):
+        from modules import display_names
+
+        def unstated():
+            raise display_names.Unreadable("names cannot be stated", "PermissionError")
+        monkeypatch.setattr(display_names, "stamp", unstated)
+        assert kept["healed"] in self._built_twice(kept)["again"]
+        assert L._RESOLVED == {}
+
+    def test_an_incident_no_longer_listed_is_forgotten(self, kept):
+        L.rows(NET)
+        assert (NET, kept["healed"]) in L._RESOLVED
+        plant([d for k, d in kept["docs"].items() if k != "healed"])
+        L.rows(NET)
+        assert (NET, kept["healed"]) not in L._RESOLVED
+
+
 class TestPageSpeedAndReads:
     N = 900
 

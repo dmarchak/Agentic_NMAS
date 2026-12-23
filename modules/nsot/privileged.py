@@ -313,9 +313,21 @@ def verify(key: str, before: str, after: str) -> dict:
 
 # --------------------------------------------------------------------------- the record
 
+#: The folder under a list's data directory that holds its runs' records.
+DIRNAME = "privileged"
+
+
 def _dir(list_name: str) -> str:
     from modules import config
-    return os.path.join(config.get_list_data_dir(list_name), "privileged")
+    return os.path.join(config.get_list_data_dir(list_name), DIRNAME)
+
+
+def records_dir(list_name: str) -> str:
+    """Where *list_name*'s run records are, WITHOUT creating the list's folder (register C51),
+    for a reader that only asks whether a record there moved: a record is written whole into
+    it (`_write`, `write_atomic`), so the folder's own modification time moves with every one."""
+    from modules import config
+    return os.path.join(config.list_data_path(list_name), DIRNAME)
 
 
 #: A run's id, as its record's file is named.
@@ -363,7 +375,7 @@ def get(list_name: str, run_id: str, data_dir: str = ""):
     if data_dir:
         if not re.fullmatch(RUN_ID, run_id or ""):
             raise ValueError(f"not a run id: {run_id!r}")
-        path = os.path.join(data_dir, "privileged", f"{run_id}.json")
+        path = os.path.join(data_dir, DIRNAME, f"{run_id}.json")
     else:
         path = _path(list_name, run_id)
     try:
@@ -382,7 +394,7 @@ def runs(list_name: str, device: str = "", limit: int = 50, data_dir: str = "",
         from modules.plan_engine import devices_of
 
     out, bad = [], []
-    folder = os.path.join(data_dir, "privileged") if data_dir else _dir(list_name)
+    folder = os.path.join(data_dir, DIRNAME) if data_dir else _dir(list_name)
     try:
         names = sorted(os.listdir(folder), reverse=True)
     except FileNotFoundError:

@@ -101,6 +101,13 @@ def _signature(p: str):
     return (p, st.st_ino, st.st_size, st.st_mtime_ns)
 
 
+def stamp():
+    """The store's identity now (`_signature`: its path, inode, size and modification time,
+    or the path alone when absent), for a reader holding what it drew from the names; raises
+    `Unreadable` when the file cannot be stated."""
+    return _signature(_path())
+
+
 def _parse(p: str) -> dict:
     try:
         with open(p, encoding="utf-8") as fh:

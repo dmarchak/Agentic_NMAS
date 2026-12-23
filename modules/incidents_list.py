@@ -400,9 +400,86 @@ def rows(network: str) -> dict:
         unreadable.append(str(exc))
     found, folded = _found(got, entries["entries"], decided)
     fixit_ids = _fixit_ids(network)
-    out = [_row(network, f, fixit_ids) for f in found]
+    world = _world(network)
+    out = [_row_of(network, f, fixit_ids, world) for f in found]
+    _forget_gone(network, {f["id"] for f in found})
     out.sort(key=lambda r: r["since"] or "", reverse=True)
     return {"rows": out, "folded": folded, "unreadable": unreadable}
+
+
+#: Each resolved incident's row as last built, by network and id: ``(found, world, row)``
+#: (C4616: every computation rebuilt every row, closed ones included, 0.66 s of 0.92 s for 559
+#: rows on the NMAS host, 2026-12-22). Only a row resolved by both its heal state and its page
+#: state is kept.
+_RESOLVED = {}
+_RESOLVED_LOCK = threading.Lock()
+
+
+def _ident(path: str) -> tuple:
+    """*path*'s identity (device, inode, size, modification time), ``("absent",)`` when there
+    is none; raises `OSError` when it cannot be stated."""
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return ("absent",)
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+
+
+def _world(network: str):
+    """What a resolved incident's row is drawn from besides its own records (C4616's audit of
+    `_row`, 2026-12-22): the display names file (who fixed it, `identity.display_name`), the
+    settings file (a service's label, `identity.service_label`), the saved scripts store and
+    the network's run records (`incident_page.fixed_how`: the run, its script and the run the
+    script was learned from). Their identities now, or None when one cannot be stated, or in a
+    test session (`attention_store.COMPUTE_ON_READ`: a test changes a store and reads again):
+    nothing is then kept or reused."""
+    from modules import attention_store, config, display_names
+    from modules.nsot import privileged, saved_plans
+
+    if attention_store.COMPUTE_ON_READ:
+        return None
+    try:
+        try:
+            scripts = saved_plans.stamp()
+        except FileNotFoundError:
+            scripts = ("absent",)
+        return (display_names.stamp(), _ident(config.USER_SETTINGS_FILE), scripts,
+                _ident(privileged.records_dir(network)))
+    except (OSError, display_names.Unreadable):
+        return None
+
+
+def _row_of(network: str, found: dict, fixit_ids: set, world) -> dict:
+    """`_row` for *found*: a resolved incident's row as last built while its records (*found*,
+    compared whole) and *world* (`_world`) are unchanged, else built now. Nothing a resolved
+    row draws moves with time or with its troubleshooting record (``fixit_ids`` and the live
+    work are read only for an unresolved one). The row is shared: the one caller and every
+    reader of its answer only read it, and `held` copies for each page (C4639)."""
+    from modules import incident_page as IP
+
+    if world is None:
+        return _row(network, found, fixit_ids)
+    key = (network, found["id"])
+    with _RESOLVED_LOCK:
+        kept = _RESOLVED.get(key)
+    if kept is not None and kept[1] == world and kept[0] == found:
+        return kept[2]
+    row = _row(network, found, fixit_ids)
+    if row["resolved"] and IP.state_of(found["incident"], found["entry"],
+                                       found["decisions"]) in IP.RESOLVED:
+        with _RESOLVED_LOCK:
+            _RESOLVED[key] = (found, world, row)
+    else:
+        with _RESOLVED_LOCK:
+            _RESOLVED.pop(key, None)
+    return row
+
+
+def _forget_gone(network: str, ids: set) -> None:
+    """Drop the kept rows of *network*'s incidents no longer listed."""
+    with _RESOLVED_LOCK:
+        for key in [k for k in _RESOLVED if k[0] == network and k[1] not in ids]:
+            del _RESOLVED[key]
 
 
 #: How long a held list is drawn before it is read again with nothing announced (C3788): the
