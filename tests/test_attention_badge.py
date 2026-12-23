@@ -588,9 +588,18 @@ class TestInARealBrowser:
         # dropped, so this test's one source is the value the page loads (measured: kept, the
         # count stayed at the fixture's 0 for its 20 s cadence, past this test's wait).
         from modules import attention_store
+        # C4648: each badge message the store made (its pushes to the room and the one sent on
+        # a page's connect), so a failure says what the server sent beside what the page heard
+        # (the live client's record): a diagnosis only, nothing asserted on it.
+        made, real_message, loaded = [], attention_store._badge_message, [time.time()]
+
+        def badge_message(network, badge, at):
+            made.append((round(time.time() - loaded[0], 2), (badge or {}).get("n"), at))
+            return real_message(network, badge, at)
+        monkeypatch.setattr(attention_store, "_badge_message", badge_message)
         attention_store.clear()
         armed.set()
-        t0 = time.time()
+        t0 = loaded[0] = time.time()
         b.go(served["srv"].url("/v2/help/about"))
         try:
             _wait(b, f"return {COUNT} && {COUNT}.textContent.trim() === '1'", 15)
@@ -599,8 +608,9 @@ class TestInARealBrowser:
             # what the next failure needs to say which stage was late.
             raise AssertionError(f"{exc}\nthe source's reads, s from the page's load: "
                                  f"{[round(t - t0, 2) for t in asked]}; the clock started at "
-                                 f"{round(until[0] - LIFE - t0, 2) if until[0] else None}") \
-                from None
+                                 f"{round(until[0] - LIFE - t0, 2) if until[0] else None}; "
+                                 f"the store's badge messages (s, count, assembled at): "
+                                 f"{made}") from None
         b.js("window.__notReloaded = 1; return 1")
         _wait(b, f"return {COUNT}.textContent.trim() === '0'", LIFE + 15)
         assert b.js("return window.__notReloaded") == 1
