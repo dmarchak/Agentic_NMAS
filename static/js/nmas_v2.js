@@ -2276,14 +2276,29 @@
     drawBadge();
   }
 
+  /* PURE: whether the last push heard is drawn again over the count drawn at *drawnAt* showing
+     *drawnText*: when the push is newer, and when both were assembled in the same second
+     (times are to the second) and show different counts (C4648: CI #2882 drew the count's
+     load, 0, over the push heard just before it, 1, both stamped 13:25:34Z, and the page kept
+     0). On that tie the push is the newer: the store pushes each change of the count to the
+     page's room in order, so a load newer than the last push heard is followed by a push of
+     its own. */
+  function pushRedrawsOver(drawnAt, drawnText, push) {
+    if (!push) return false;
+    if (!drawnAt || pushIsOlder(drawnAt, push.at)) return true;
+    return String(drawnAt) === String(push.at || '') &&
+      String(drawnText || '').trim() !== badgeParts(push.badge).text;
+  }
+
   /* After a swap settles: a push newer than the count's drawn answer (or than its "Reading"
-     answer) is drawn again: it arrived while the count's one load was in flight, and the older
-     answer replaced it. */
+     answer, or tied with it and showing another count) is drawn again: it arrived while the
+     count's one load was in flight, and the older answer replaced it. */
   function redrawPushedOver() {
     var el = root.document.getElementById('attention-count');
     if (!el || !lastPush) return;
-    var drawn = el.getAttribute('data-at');
-    if (!drawn || pushIsOlder(drawn, lastPush.at)) drawPushedBadge(lastPush, true);
+    if (pushRedrawsOver(el.getAttribute('data-at'), el.textContent, lastPush)) {
+      drawPushedBadge(lastPush, true);
+    }
   }
 
   function wireAnnouncements() {
@@ -3735,7 +3750,8 @@
                   ackAnswer: ackAnswer, ackNoAnswer: ackNoAnswer, ACK_BOUND_MS: ACK_BOUND_MS,
                   focusWhenShown: focusWhenShown, FOCUS_TRIES: FOCUS_TRIES,
                   badgeDoubt: badgeDoubt, badgeParts: badgeParts, drawPushedBadge: drawPushedBadge,
-                  pushIsOlder: pushIsOlder,
+                  pushIsOlder: pushIsOlder, pushRedrawsOver: pushRedrawsOver,
+                  redrawPushedOver: redrawPushedOver,
                   staleNote: staleNote, missedKeys: missedKeys,
                   inFlightKeys: inFlightKeys,
                   stallBody: stallBody, drawStale: drawStale, leaving: leaving,

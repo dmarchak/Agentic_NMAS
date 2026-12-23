@@ -406,6 +406,23 @@ class TestThePushedBadge:
         assert self._js('pushIsOlder("", "2026-11-12T04:00:00Z")') is False
         assert self._js('pushIsOlder("2026-11-12T04:00:00Z", null)') is False
 
+    @pytest.mark.parametrize("drawn_at,drawn_text,push_at,n,again", [
+        ("2026-12-23T13:25:34Z", "0", "2026-12-23T13:25:34Z", 1, True),    # CI #2882's tie
+        ("2026-12-23T13:25:34Z", "1", "2026-12-23T13:25:34Z", 1, False),   # the same count
+        ("2026-12-23T13:25:33Z", "0", "2026-12-23T13:25:34Z", 1, True),    # the push newer
+        ("2026-12-23T13:25:35Z", "0", "2026-12-23T13:25:34Z", 1, False),   # the load newer
+        ("", "0", "2026-12-23T13:25:34Z", 1, True),                        # "Reading"
+    ])
+    def test_a_push_tied_to_the_second_with_another_count_is_drawn_again(
+            self, drawn_at, drawn_text, push_at, n, again):
+        """C4648: times are to the second, so a tie is no order; the push wins it when the
+        counts differ (the store pushes each change in order, so a newer load's own push
+        follows), and nothing is drawn again when they agree."""
+        import json
+        push = json.dumps({"network": "Lab", "at": push_at, "badge": {"n": n, "level": "warning"}})
+        assert self._js(f"pushRedrawsOver({json.dumps(drawn_at)}, {json.dumps(drawn_text)}, "
+                        f"{push})") is again
+
 
 class TestEachPushHeardIsRecorded:
     """C4648: a count that never drew a push says which stage lost it. Each push the page hears
@@ -432,7 +449,8 @@ class TestEachPushHeardIsRecorded:
             "  return id === 'attention-count' ? el : null; }};\n"
             "window.NMAS = {record: function (e) { rec.push(e); },\n"
             "               live: function () { return {state: 'connected'}; }};\n")
-        calls = "".join(f"window.NMAS_V2.drawPushedBadge({json.dumps(p)});\n" for p in pushes)
+        calls = "".join(p if isinstance(p, str) else
+                        f"window.NMAS_V2.drawPushedBadge({json.dumps(p)});\n" for p in pushes)
         return dukpy.evaljs("var window = {};\n" + src + "\n" + page + calls
                             + "[rec, el.textContent];")
 
@@ -451,6 +469,20 @@ class TestEachPushHeardIsRecorded:
         assert text == "0"
         assert [r.get("dropped") for r in rec] == [
             "older than the count drawn, 2026-12-23T05:59:25Z"], rec
+
+    def test_the_counts_load_landing_after_a_push_in_its_second_is_drawn_over(self):
+        """CI #2882 (C4648): the push, 1, heard at 0.65 s; then the count's one load landed
+        with the value assembled before it, 0, stamped the same second; the swap settled and
+        the page kept 0 for good. The push is drawn again, and recorded as drawn again."""
+        load = ("el.textContent = '0'; el.className = 'count count-zero';\n"
+                "attrs['data-at'] = '2026-12-23T13:25:34Z';\n"
+                "window.NMAS_V2.redrawPushedOver();\n")
+        rec, text = self._heard({"data-network": "Lab"},
+                                {"network": "Lab", "at": "2026-12-23T13:25:34Z",
+                                 "badge": {"n": 1, "level": "warning"}}, load)
+        assert text == "1"
+        assert [(r["n"], r.get("again"), r.get("dropped")) for r in rec] == [
+            (1, None, None), (1, True, None)], rec
 
     def test_another_networks_push_is_recorded_as_dropped(self):
         rec, text = self._heard({"data-network": "Lab"},
