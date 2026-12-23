@@ -414,6 +414,7 @@ def read_back(commands: list, running: str, vlans: dict = None) -> dict:
     from modules.nsot.vlan_read import vlan_of
 
     missing, skipped, checked, unread = [], [], 0, []
+    absences = {"checked": 0, "missing": 0}
     vlans = vlans or {}
     for leaf in program_leaves(list(commands or [])):
         line = leaf.line.strip()
@@ -452,8 +453,10 @@ def read_back(commands: list, running: str, vlans: dict = None) -> dict:
             # under the same parents; the line that stays is named.
             still = negated_still(leaf.chain, line, held, key)
             checked += 1
+            absences["checked"] += 1
             if still:
                 missing.append(f"{shown} (the device still prints `{still}`)")
+                absences["missing"] += 1
         elif not leaf.chain and account_form(line) is not None:
             # A secret-bearing account line (C2291: the lab account's four deploys verified
             # "0 of 1"): its value is stored in another form, but what CAN be read is checked,
@@ -478,4 +481,10 @@ def read_back(commands: list, running: str, vlans: dict = None) -> dict:
             why = [p for p in found if p]
             if found:
                 missing.append(f"{shown} ({'; '.join(why)})" if why else shown)
-    return {"missing": missing, "skipped": skipped, "checked": checked, "unread": unread}
+    out = {"missing": missing, "skipped": skipped, "checked": checked, "unread": unread}
+    if absences["checked"]:
+        # C1848: of *checked*, the `no` lines read as the absence they claim, and of
+        # *missing*, those the device still prints, so the words say "removed … confirmed
+        # absent" apart from the new lines read back. Absent when none (a receipt before it).
+        out["absences"] = absences
+    return out

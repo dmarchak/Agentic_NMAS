@@ -1484,6 +1484,11 @@ SUBJECT_WORDS = {"alert": "the alert", "query": "a question on", "device": "the 
                  "sdn_collection": "an SDN collection no rule fired on",
                  "deploy_preview": "a change record for the deploy to",
                  "manual_question": "a question on the manual, asked from",
+                 # C3042: every subject kind a gateway call names has its words, so none is
+                 # drawn as its code key.
+                 "sdn_policy": "an SDN policy drafted from words on",
+                 "sdn_snapshot": "the SDN analyst's snapshot",
+                 "heal_incident": "the incident on",
                  "": "the installation"}
 
 
@@ -1509,6 +1514,12 @@ def subject_words(subject: dict) -> str:
     if kind == "sdn_collection":
         # The Lab 8 walk's objective 2.3: a collection classified as an evaluation, by its time.
         return f"{head}, collected {s.get('id') or 'at an unrecorded time'}"
+    if kind == "sdn_policy":
+        return f"{head} {s.get('id') or 'the network'}"
+    if kind == "sdn_snapshot":
+        return f"{head} {s.get('id') or ''}".strip()
+    if kind == "heal_incident":
+        return f"{head} {', '.join(s.get('devices') or []) or 'no device'}"
     return head
 
 
@@ -4091,14 +4102,20 @@ _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def row_id(e: dict) -> str:
     """A row's stable id, its address on the page (``#<id>``) and the second half of the
     cursor: an AI call's own id (``ai-<hex>``, 15.14's link to its row); any other row the sha1
-    of what makes it that row (kind, time, commit, devices, what). The same record read again
-    has the same id."""
+    of what makes it that row (kind, time, commit, devices, what, who). The same record read
+    again has the same id; the same words by two people in one second are two ids, never one
+    id and its `-2` (C3441)."""
     call = re.sub(r"[^A-Za-z0-9_-]", "", str(e.get("call") or ""))[:64]
     if call:
         return call if call.startswith("ai-") else f"ai-{call}"
     import hashlib
-    key = "\x1f".join([e.get("kind", ""), e.get("at", ""), e.get("sha", ""),
-                       ",".join(e.get("devices") or []), e.get("what", "")])
+    parts = [e.get("kind", ""), e.get("at", ""), e.get("sha", ""),
+             ",".join(e.get("devices") or []), e.get("what", "")]
+    # Who joins the key only when the row names someone, so a row naming nobody keeps the id
+    # it had before C3441.
+    if e.get("who"):
+        parts.append(str(e["who"]))
+    key = "\x1f".join(parts)
     return "r-" + hashlib.sha1(key.encode("utf-8", "replace")).hexdigest()[:16]
 
 

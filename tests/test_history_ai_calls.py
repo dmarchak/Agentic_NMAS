@@ -202,6 +202,19 @@ def test_an_older_row_with_no_subject_reads_as_the_installation():
     assert HS.subject_words({"kind": "query", "id": "Lab"}) == "a question on Lab"
 
 
+def test_c3042_every_subject_a_call_names_reads_in_words_never_its_key():
+    """C3042: SDN › Policies' draft, the SDN analyst's snapshot and the fix-it path's incident
+    are drawn in words on History's AI-call row and in the calls file's `about` column."""
+    assert HS.subject_words({"kind": "sdn_policy", "id": "Lab", "devices": []}) == \
+        "an SDN policy drafted from words on Lab"
+    assert HS.subject_words({"kind": "sdn_snapshot", "id": "2026-12-23T10:00:00Z"}) == \
+        "the SDN analyst's snapshot 2026-12-23T10:00:00Z"
+    assert HS.subject_words({"kind": "heal_incident", "id": "x", "devices": ["edge1"]}) == \
+        "the incident on edge1"
+    for kind in ("sdn_policy", "sdn_snapshot", "heal_incident"):
+        assert kind not in HS.subject_words({"kind": kind, "id": "", "devices": []}), kind
+
+
 def test_the_opened_row_draws_the_prompt_as_sent_and_the_answer_as_received(world):  # noqa: F811
     from html import unescape
     call_id = _call(world)

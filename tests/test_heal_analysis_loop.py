@@ -279,3 +279,25 @@ class TestTheLoop:
         got = analyse(ai, inc)
         b = HA.drawn("Default", inc)["block"]
         assert got["state"] == "answered" and b["reads"] == "" and b["reads_call"] == ""
+
+
+class TestAnUnbuiltScope:
+    def test_c2693_every_read_is_refused_naming_why_never_as_an_unnamed_device(
+            self, monkeypatch):
+        """A read scope that cannot be built refuses each request saying so, not as "a device
+        the incident does not name"; the exception's own text stays in Mercury's log."""
+        from modules.ai import read_loop as RL
+
+        def unbuildable(*_a, **_k):
+            raise RuntimeError("the golden could not be read")
+
+        monkeypatch.setattr(RR, "scope_for", unbuildable)
+        scope = HA._scope("Default", "default", {"pack": {"device": DEVICE, "incident": "i1"}})
+        (row,) = RL.check(RR.AI_READS, [{"op": "interfaces",
+                                         "args": {"device": DEVICE,
+                                                  "interface": "GigabitEthernet4"},
+                                         "why": "its port", "hypothesis": "it is down"}],
+                          network="default", scope=scope)
+        assert row["verdict"] == "refused", row
+        assert row["reason"] == ("what incident i1 lets the AI read could not be built "
+                                 "(Mercury's log names why), so no read is allowed")

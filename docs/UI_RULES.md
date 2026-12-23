@@ -318,6 +318,6 @@ proposes (none is written yet). The rules above stay as they are, word for word.
 - **The email leads with the outcome and the link:** its first three lines say what happened,
   whether it needs the reader, and "Open in Mercury: <link>"; it holds no host command, no code
   key (`interface.ip-access-group`, `cisco_iosxe`, `CONFIG_I`) and no model or measurement
-  internals, and says the outcome once (today in Outcome and again in the Decide step).
-  [Proposed test: tests/test_cant_fix_email.py's `check_email` holds the link line within the
-  first six lines and no `scripts/` in the text.]
+  internals, and says the outcome once, on its Outcome line (the Decide step does not repeat
+  it). [tests/test_cant_fix_email.py, `check_email` (EM1 to EM4): the link the third line, no
+  `scripts/` or `--shape`, the outcome said once, no code key or model internal.]

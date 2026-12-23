@@ -645,6 +645,10 @@ class TestTheStates:
         body = page(client, declined_and_ended())
         assert 'data-state="cancelled"' in body and ">Cancelled<" in body
         assert "declined by op" in text_of(cell(body, "decided"))
+        # C3542: Events does not say the decline Decided names, each fact once; its other
+        # events stay.
+        events = body.split('class="card inc-events', 1)[1].split("</details>", 1)[0]
+        assert "declined" not in text_of(events) and "self-healing decided" in text_of(events)
         # Premise corrected (C3454): the decline is said once, in Decided; TIME TO REPAIR
         # holds its state words, the reason on its hover.
         assert text_of(cell(body, "ttr")).endswith("not repaired")

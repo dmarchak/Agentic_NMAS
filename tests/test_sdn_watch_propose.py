@@ -182,6 +182,40 @@ def test_the_function_refuses_an_actor_not_verified(networks, no_ai):  # noqa: F
     assert LP.awaiting(NET)["rows"] == [] and len(LP.watching(NET)["rows"]) == 1
 
 
+def test_c2352_two_presses_at_once_close_the_row_once(networks, no_ai, monkeypatch):  # noqa: F811
+    """A second press arriving while the first is making its response (here: from another
+    thread, while the first reads the ingress) waits for it, then reads the row closed and is
+    refused: one response, one closing row."""
+    import threading
+
+    from modules.sdn import incidents
+
+    w = watched(stream())
+    second = {}
+
+    def press_again():
+        try:
+            second["out"] = LP.propose_from_watch(NET, w["id"], actor=TEST_PERSON,
+                                                  actor_verified="access", actor_kind="person")
+        except LP.ProposalRefused as exc:
+            second["refused"] = str(exc)
+
+    def ingress(network, inc, stored):
+        if "thread" not in second:
+            second["thread"] = threading.Thread(target=press_again)
+            second["thread"].start()
+            second["thread"].join(0.5)           # the second press in flight meanwhile
+        return {"known": False, "words": "", "port": None}
+
+    monkeypatch.setattr(incidents, "ingress", ingress)
+    LP.propose_from_watch(NET, w["id"], actor=TEST_PERSON, actor_verified="access",
+                          actor_kind="person")
+    second["thread"].join(10)
+    assert not second["thread"].is_alive()
+    assert "out" not in second and "is open on" in second["refused"]
+    assert len(closings(w["id"])) == 1 and len(LP.awaiting(NET)["rows"]) == 1
+
+
 # ───────────────────────────────────────────────────────────────────────────── the policy
 
 POLICY_WORDS = ("a large-packet stream is checked as the flood rule's held candidate: "

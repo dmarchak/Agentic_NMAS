@@ -360,6 +360,15 @@ class TestThePreflightCheck:
             "checked": 1, "errors": [{"hostname": "r2", "reason": "authentication failed"}]}})
         assert SS.check("Lab", hosts=["r2"])["devices"]["r2"]["read_by_drift"] is False
 
+    @pytest.mark.parametrize("clean, read", [([], False), ([{"hostname": "r2"}], True)])
+    def test_c2104_a_run_naming_its_clean_devices_read_only_those(self, lab, monkeypatch,
+                                                                    clean, read):
+        """r2 in no list of a run that records ``clean_devices`` (added after it) is unread;
+        named clean, it was read."""
+        self._ready(lab, monkeypatch, drift={"last_check_ts": 1760000000, "last_result": {
+            "checked": 1, "errors": [], "skipped": [], "clean_devices": clean}})
+        assert SS.check("Lab", hosts=["r2"])["devices"]["r2"]["read_by_drift"] is read
+
     def test_no_drift_run_is_not_read(self, lab, monkeypatch):
         self._ready(lab, monkeypatch, drift={})
         assert SS.check("Lab", hosts=["r2"])["devices"]["r2"]["read_by_drift"] is False
@@ -612,7 +621,7 @@ class TestABaselineAfterAScopedDeploy:
 
     LATER = 4102444800                     # a drift run after every commit here (2100)
 
-    def _fleet(self, lab, monkeypatch, drift_at=LATER, errors=(), drifted=()):
+    def _fleet(self, lab, monkeypatch, drift_at=LATER, errors=(), drifted=(), clean=None):
         R.init_repo(lab)
         for h in ("r2", "r7"):
             _commit_intent(lab, h)
@@ -625,6 +634,9 @@ class TestABaselineAfterAScopedDeploy:
             "checked": 2, "errors": [{"hostname": h, "reason": "x"} for h in errors],
             "skipped": [], "drifted_devices": [{"hostname": h, "diff_lines": 1}
                                                for h in drifted]}}
+        if clean is not None:                     # a run recording the devices it read clean
+            state["last_result"]["clean_devices"] = [{"hostname": h, "read_at": drift_at}
+                                                     for h in clean]
         monkeypatch.setattr("modules.drift_check._load_state", lambda list_name="": state)
 
     ROUTE = "ip route 192.0.2.0 255.255.255.0 Null0"
@@ -800,6 +812,21 @@ class TestABaselineAfterAScopedDeploy:
         assert out["baseline"] is False
         assert out["baseline_reasons"] == [
             f"1 device(s) not targeted: ['r7'], not shown at intent (r7: {words})"]
+
+    def test_c2104_a_device_the_run_names_nowhere_was_not_read_by_it(self, lab, monkeypatch):
+        """A run recording ``clean_devices`` read only the devices it names: r7, in none of
+        its lists (onboarded after it), stands on no read."""
+        self._fleet(lab, monkeypatch, clean=("r2",))
+        out = self._earned()
+        assert out["baseline"] is False
+        assert out["baseline_reasons"] == [
+            "1 device(s) not targeted: ['r7'], not shown at intent (r7: the last drift run "
+            "did not read it (added to the network after that run))"]
+
+    def test_c2104_a_device_the_run_names_clean_was_read(self, lab, monkeypatch):
+        self._fleet(lab, monkeypatch, clean=("r2", "r7"))
+        out = self._earned()
+        assert out["baseline"] is True, out["baseline_reasons"]
 
     def test_a_capture_newer_than_the_last_drift_run_is_the_newest_read(self, lab, monkeypatch):
         """A drift run before r7's capture that could not read it says nothing about now:

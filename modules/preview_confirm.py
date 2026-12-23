@@ -1016,9 +1016,18 @@ def verify_words(checks: dict) -> list:
     if isinstance(rb, dict):
         missing = list(rb.get("missing") or [])
         looked = rb.get("checked")
+        # C1848: a `no` line is read as the absence it claims, never "read back": the
+        # receipt's `absences` (read_back's, when any was checked) are said apart.
+        gone = rb.get("absences") if isinstance(rb.get("absences"), dict) else {}
+        gone_n, gone_missing = int(gone.get("checked") or 0), int(gone.get("missing") or 0)
         if looked is not None:
-            out.append(f"{looked} new line(s) looked for, {max(looked - len(missing), 0)} "
-                       "read back")
+            new = looked - gone_n
+            if new or not gone_n:
+                out.append(f"{new} new line(s) looked for, "
+                           f"{max(new - (len(missing) - gone_missing), 0)} read back")
+            if gone_n:
+                out.append(f"{gone_n} removed line(s) looked for, "
+                           f"{max(gone_n - gone_missing, 0)} confirmed absent")
         out += [f"Not read back: {redact_text(str(line))}" for line in missing]
         # A line skipped for its secret position is masked by the read-back itself
         # (`verify_scope.read_back`).
@@ -3647,6 +3656,8 @@ RETIRE_GATES = (
      "its declaration and place, if any, are removed"),
     ("probes", "its read-only account probe records can be listed",
      "its records, kept by its identity or its name, are removed"),
+    ("pre_change", "whether its pre-change evidence is kept can be read",
+     "the copy of its running config before a deploy, if any, is deleted"),
     ("console", "its console runs and the console path Mercury made can be read",
      "its console port and runs, if any, are removed"),
     ("netbox_record", "Mercury's created-object record can be read",
@@ -3780,6 +3791,8 @@ RETIRE_STEP_WORDS = {"netbox_mask": "masked the credentials NetBox held in its s
                                         "naming it",
                      "topology": "removed its Topology declaration and arranged place",
                      "probes": "removed its read-only account probe records",
+                     "pre_change": "deleted its pre-change evidence, which held its "
+                                   "credentials",
                      "heartbeat": "removed its Grafana heartbeat rule from the generated rules "
                                   "file and named it for deletion; its host step installs both",
                      "telemetry": "removed its Grafana telemetry rules from the generated rules "

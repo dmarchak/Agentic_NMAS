@@ -659,7 +659,7 @@ known, registered and not fixed. It is never acknowledged away to make the page 
 
 | Row | At the end | Why | How it clears |
 |---|---|---|---|
-| "nmas-heartbeat-check is failing" (since 2026-10-18) | **remains** | s3 is INSEPARABLE: its heartbeat gaps (569 to 623 s after the pinning) exceed the 300 s setting (C1318; HOST_TUNING, change 2) | the hourly check reads ok |
+| "nmas-heartbeat-check is failing" (since 2026-10-18) | **remains** | s3 is INSEPARABLE: its heartbeat gaps (569 to 623 s after the pinning) spread so that twice its longest normal gap reaches three times its shortest (`scripts/nmas-heartbeat-rules`, `2 * hi < 3 * lo` fails), a spread that follows the lab host's load (C1318, C1682; HOST_TUNING, change 2; corrected 2026-12-23, C1790: it read "exceed the 300 s setting") | the hourly check reads ok |
 | "r1's OSPF adjacency to 10.255.1.23 went down 40 times in the last day" (s3) | **remains** while C1485's drops continue (D5); Friday's count `[READ]` | s3's vIOS clock runs slow under the lab VM's contention (C1485) | a day with no drop, or acknowledged within its band (D5) |
 | "r1's OSPF adjacency to 10.255.1.24 went down 13 times in the last day" (s4) | **remains**, as the row above; Friday's count `[READ]` | s4's clock, the same cause | as above |
 | "r1's OSPF adjacency to 10.255.1.13 went down 1 time in the last day" (r3, at 08:52 UTC) | **gone** a day after its drop; **present** if Friday's backup window drops it again | the nightly backup's load (C1514) | a day with no drop, or acknowledged with that cause |

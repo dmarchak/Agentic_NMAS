@@ -217,8 +217,15 @@ Everything after it is this operation: preview, confirm, apply, post-check, roll
   platform's own numbering where that numbering identifies it.
 - **What is connected now** is the controller's own switch and link lists, read through its
   controller connection.
-- **The app versions** come from the app registry, which is not built yet. Until it is, no
-  version can be listed, and every preview says so.
+- **The app versions** come from the app registry, read from the network's code repository:
+  each `apps/<name>/` folder registered at a fetch of the repository, pinned to its commit and
+  its folder's content hash (a network with no repository set, or not fetched yet, says so).
+  The set previewed is
+  the one Mercury's record says the controller runs, with the one version chosen on the app's
+  page changed or added. A chosen app or version the registry does not hold refuses the
+  preview, naming the versions it does hold, and each version is staged from its pinned
+  revision's files. A registry that cannot be read is said as a refusal, never as "nothing
+  registered".
 - **An app's /health** is read through the same controller connection, at the REST prefix the
   app's manifest declares: `GET <prefix>/health`, one request each, bounded at 5 s (a
   placeholder until a deploy's receipt measures the read), or the connection's own timeout

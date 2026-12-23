@@ -229,6 +229,21 @@ class TestControllers:
         assert "not answering" in html and "Not answering since" in html
         assert "1 read in a row" in html and "1 at the last good read" in html
 
+    def test_c2912_the_region_refuses_a_tab_it_does_not_draw_naming_it(self, lab):
+        """C2912: Switches and Policies have routes of their own, so the region asked for
+        either is refused, naming the tab, never drawn as Controllers under its name, and
+        the refusal asks the controller nothing."""
+        sent = len(lab["sessions"]["session"].sent)
+        for tab in ("switches", "policies", "nonsense"):
+            r = lab["client"].get(f"/v2/sdn/view?tab={tab}")
+            text = r.get_data(as_text=True)
+            assert r.status_code == 400 and f"not '{tab}'" in text, (tab, r.status_code, text)
+            assert "sdn-ctl" not in text and "sdn-sum" not in text, tab
+            assert len(lab["sessions"]["session"].sent) == sent, (tab, "asked the controller")
+        for tab in ("controllers", "flows", "apps", "responses", ""):
+            r = lab["client"].get(f"/v2/sdn/view?tab={tab}")
+            assert r.status_code == 200 and 'id="sdn"' in r.get_data(as_text=True), tab
+
     def test_saved_and_not_read_yet(self, lab):
         _r, html = get(lab, "/v2/sdn")
         assert "Not read yet" in html and "SDN controllers have not been read yet" in html

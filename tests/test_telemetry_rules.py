@@ -139,6 +139,24 @@ class TestRefusalsAndTheCheck:
     def test_current_is_exit_zero(self):
         assert T.check({("r1", "101")}, {"r1": ["101"]})[0] == T.EXIT_OK
 
+    def test_c3148_a_rule_without_the_severity_label_is_not_current(self):
+        """C3148: an installed rule with no severity label, or another one, is named, never
+        read as current; a rule carrying `SEVERITY` is."""
+        doc = {"groups": [{"rules": [
+            {"labels": {"device": "r1", "subscription": "101", "severity": T.SEVERITY}},
+            {"labels": {"device": "r1", "subscription": "102"}},
+            {"labels": {"device": "r2", "subscription": "101", "severity": "critical"}}]}]}
+        code, lines = T.check(T.installed(doc), {"r1": ["101", "102"], "r2": ["101"]},
+                              T.labels_off(doc))
+        assert code == T.EXIT_STALE
+        assert lines == [
+            "current    r1 subscription 101",
+            f"LABEL      r1 subscription 102: its rule has no severity label, not "
+            f"{T.SEVERITY!r}",
+            f"LABEL      r2 subscription 101: its rule has severity label 'critical', not "
+            f"{T.SEVERITY!r}"]
+        assert T.reported(lines)[0].startswith("FOUND: 2 of 3 stream(s)"), T.reported(lines)
+
     def test_main_writes_then_checks_current(self, monkeypatch, tmp_path, capsys):
         out = tmp_path / "nmas-telemetry.yaml"
         want = _expected()

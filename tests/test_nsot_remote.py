@@ -308,6 +308,29 @@ class TestTheRightRepository:
         assert "interleave" in out["fix"]
 
 
+class TestLsRemoteReadsNoCheckoutsConfiguration:
+    def test_c946_ls_remote_runs_in_an_empty_folder_of_its_own(self, monkeypatch):
+        """C946: `git ls-remote` ran where the process runs, on the host the application's
+        checkout, and read that checkout's git configuration; it now runs in an empty folder
+        of its own, with no repository found above it, removed after."""
+        seen = []
+
+        def run(args, **kw):
+            cwd = kw.get("cwd")
+            seen.append({"args": args, "cwd": cwd, "listed": os.listdir(cwd) if cwd else None,
+                         "ceiling": (kw.get("env") or {}).get("GIT_CEILING_DIRECTORIES")})
+            return subprocess.CompletedProcess(args, 0, "deadbeef\trefs/heads/main\n", "")
+
+        monkeypatch.setattr(R.subprocess, "run", run)
+        out = R.check_read({"owner": "o", "repo": "r", "ssh_alias": "a"})
+        assert out["ok"] and out["refs"] == 1, out
+        (s,) = seen
+        assert s["args"] == ["git", "ls-remote", "a:o/r"], s
+        assert s["cwd"] and os.path.abspath(s["cwd"]) != os.getcwd() and s["listed"] == [], s
+        assert s["ceiling"] == os.path.dirname(os.path.abspath(s["cwd"])), s
+        assert not os.path.exists(s["cwd"]), "the folder is removed after"
+
+
 class TestTheHistoryScanClassifiesLiveness:
     """A dead secret is evidence; a live one is an exposure.
 

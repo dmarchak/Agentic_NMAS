@@ -97,7 +97,7 @@ lab topology. Here "Lab 9" always means the final SDN lab.
 | 8 | **Per-network model choice** (economy tier, Haiku) | The model is fixed per task by its pin (`modules/ai/profiles.py:load_pins` and `TASKS`, ~L88 and L108; `modules/ai/gateway.py:_prepared` reads `profiles.TASKS.get(feature)`, ~L562). `ai_background` is per network and per feature but holds no model (`modules/settings_schema.py`, ~L154). Haiku 5.5 is in the price table (`profiles.MODELS`, ~L31; `PRICES_AS_OF` 2026-10-27) | **partial** | A per-network tier (economy or standard) on Settings › AI (board G); `_prepared` choosing from the trigger's network; caps and estimates from that model; each feature's recorded cases measured on Haiku, or the pinned-model test (`tests/test_ai_gateway.py`) refuses it | **1.5** (spend: about $1 to $2 for Explain's and words' Haiku rounds) |
 | 9 | **Laptop deployment:** Mercury native in a venv plus netbox-docker, its own data folder and key, local git only; two legs (Ethernet to lab management, Wi-Fi to the internet); everything that assumes the NMAS host degrades cleanly | See 2.3: most already degrades cleanly. **Identity is the blocker** (`modules/identity.py:identify`, ~L275; `is_configured`, ~L188) | **partial** | The install recipe (0.5); identity (1.5, a decision, section 5); an installation kind so job health, the updater and the GitHub readers say "not applicable on this install" (1, lean wording only: 0.5); the walk on the laptop (0.5 to 1) | **3** lean, **5** full; macOS +1 |
 | 10 | **B5 report export:** the false-positive and failure log, and the call and cost log, from History's AI audit, spend and evaluation logs | The records exist (B5 above); no export | **partial** | History › Export (board H): two CSV and JSON downloads, each with a date range and a network, columns stated, masked as History masks | **1.75** |
-| 11 | **B4:** propose 2 or 3 candidates built on existing work, to put to a TA this week | — | **this board** (section 4) | The proposal is section 4 (0.25, done). The build is 2 to 4 by candidate | **3.25** (proposal plus candidate 1's build) |
+| 11 | **B4:** propose 2 or 3 candidates built on existing work, to put to a TA this week | — | **this board** (section 4) | The proposal is section 4 (0.25, done). The build is 2 to 4 by candidate | **3.25** (proposal plus candidate 1's build; superseded: section 5 prices B4, restated as the AI read loop, at 6.0, up to about 10) |
 | — | **Hardware integration:** fixtures captured from each real switch, and the fixes the first real runs surface | — | — | — | **3** |
 | — | **Manual pages and fidelity records** for each new screen (a v2 screen is not done without them, CLAUDE.md) | — | — | — | **2.5** |
 | | **Total** | | | | **about 56** |
@@ -343,6 +343,11 @@ Survey of the product (`app.py`, `modules/`, `routes/`, the runtime scripts):
 | Nov 20–23 | SDN intent 7.5 | **7.5** | 7 | **−0.5** |
 | Nov 24–30 | link failure and loop 5, analyst 3.5, model tier 1.5, B5 export 1.75, B4 3.25, hardware 3, manual 2.5 | **20.5** | 12 | **−8.5** |
 | **All** | | **about 56** | **about 36.5** | **about −19.5** |
+
+**As estimated on 2026-11-03, before section 5's decisions:** section 5 withdraws the cut
+list below ("No cuts for time", 2026-11-03) and prices B4 at 6.0 agent-days, up to about 10
+(2026-11-04), in place of this table's 3.25; the table and the cuts are kept as the record of
+the estimate the decisions were made on.
 
 **Fit: it does not fit at full scope.**
 - **The operator's cut order** saves about 4.5 days, leaving it about 15 short:

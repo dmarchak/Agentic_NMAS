@@ -1254,12 +1254,32 @@ def refused_by(guard: str, name: str, *, invariant: str = "", source: str = "", 
             "met": [str(m) for m in met], "citation": citation}
 
 
+def _classes_met_words(n: int, verb: str, meets: list, writer: str) -> str:
+    """The refusal of change *n* (0-based) meeting each ``(class, met)`` of *meets* (C3043):
+    one class in the words it always had, more each named with its own owners."""
+    def owners(cls):
+        return ", ".join(cls.get("owners") or []) or "none"
+
+    if len(meets) == 1:
+        (cls, met), = meets
+        return (f"change {n + 1} {verb} a flow whose match meets the protected class "
+                f"{cls['name']} ({cls['invariant']}; {cls['source']}): "
+                f"{'; '.join(met)}. Its owners are {owners(cls)}, and this write is "
+                f"{writer}'s: nothing is sent ({CITATION})")
+    each = "; and ".join(f"the protected class {cls['name']} ({cls['invariant']}; "
+                         f"{cls['source']}): {'; '.join(met)}, its owners {owners(cls)}"
+                         for cls, met in meets)
+    return (f"change {n + 1} {verb} a flow whose match meets {each}; this write is "
+            f"{writer}'s: nothing is sent ({CITATION})")
+
+
 def flow_refusal_detail(pset: dict, changes: list, dpid, connection: dict, *,
                         writer: str, switch_flows=None) -> dict:
     """`flow_refusal` with what refused, for the record of a refused write (C2944):
     ``{"words", "by": [`refused_by`], "notes"}``; *words* ``""`` and *by* empty when nothing
-    refuses. *by* names what the refusal's words name: the control channel, the one class or
-    the objects the first refused change met, or the set that could not be read.
+    refuses. *by* names what the refusal's words name: the control channel, every class the
+    first refused change met (C3043) or the objects it named, or the set that could not be
+    read.
 
     Which classes a write may meet is ownership alone, as before. For a response's added flow
     (*writer* `RESPONSE_WRITER`), *notes* says, for its preview, what of each class it owns and
@@ -1292,6 +1312,7 @@ def flow_refusal_detail(pset: dict, changes: list, dpid, connection: dict, *,
         for verb, flow, removal in flows:
             match = flow.get("match") or {}
             said = writer == RESPONSE_WRITER and do == "add_flow" and bool(switch_flows)
+            meets = []                       # C3043: every class the flow meets, each named
             for cls in pset.get("classes") or []:
                 if writer in (cls.get("owners") or []):
                     if said and overlap(match, cls):
@@ -1306,14 +1327,12 @@ def flow_refusal_detail(pset: dict, changes: list, dpid, connection: dict, *,
                     met = overlap(match, cls)
                     if not met:
                         continue
-                owners = ", ".join(cls.get("owners") or []) or "none"
-                return {"words": (
-                    f"change {n + 1} {verb} a flow whose match meets the protected class "
-                    f"{cls['name']} ({cls['invariant']}; {cls['source']}): "
-                    f"{'; '.join(met)}. Its owners are {owners}, and this write is "
-                    f"{writer}'s: nothing is sent ({CITATION})"),
-                    "by": [refused_by("class", cls["name"], invariant=cls["invariant"],
-                                      source=cls["source"], met=met, citation=CITATION)]}
+                meets.append((cls, met))
+            if meets:
+                return {"words": _classes_met_words(n, verb, meets, writer),
+                        "by": [refused_by("class", cls["name"], invariant=cls["invariant"],
+                                          source=cls["source"], met=met, citation=CITATION)
+                               for cls, met in meets]}
             if said:
                 first = taken_first(flow, switch_flows, pset.get("classes") or [])
                 if first:

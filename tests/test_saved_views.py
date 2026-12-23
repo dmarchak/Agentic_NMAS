@@ -344,6 +344,21 @@ class TestOffTheActiveNetwork:
                  if (two["dir"] / n / SV.STORE).exists() else b"" for n in ("Lab", "Other")}
         assert after == before, "a refused write changed a network's views"
 
+    def test_c1946_a_name_and_its_slug_are_one_network_not_two(self, two, monkeypatch):
+        """C1946: the form naming a network by its display name and the address by its slug
+        (`listref.resolve` answers to either) is one network, so the write lands; two
+        networks stay refused (the test above)."""
+        from types import SimpleNamespace
+        monkeypatch.setattr("modules.nsot.listref.exists",
+                            lambda name: name in ("Lab", "Other", "other"))
+        monkeypatch.setattr("modules.nsot.listref.resolve", lambda name: SimpleNamespace(
+            name={"other": "Other"}.get(name, name),
+            data_dir=str(two["dir"] / {"other": "Other"}.get(name, name))))
+        r = two["client"].post("/v2/history/query/views?list=other", data={
+            "list": "Other", "title": "Core CPU", "address": "/v2/history/query/metric/cpu"})
+        assert r.status_code == 200, (r.status_code, r.get_data(as_text=True)[:400])
+        assert _titles("Other") == ["Core CPU"] and _titles("Lab") == []
+
     def test_a_network_that_does_not_exist_is_refused_naming_it(self, two):
         r = two["client"].post("/v2/history/query/views", data={
             "list": "Nowhere", "title": "x", "address": "/v2/history/query/metric/cpu"})

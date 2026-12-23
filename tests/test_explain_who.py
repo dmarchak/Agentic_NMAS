@@ -497,6 +497,20 @@ def test_an_actor_is_named_as_a_whole_word(claim, named):
     assert who.names_who(claim, "operator@example.com") is named
 
 
+def test_c3475_a_label_key_gone_after_the_request_is_no_raise_at_the_check(monkeypatch):
+    """C3475: `names_who` runs after the call; a label key that cannot be opened by then
+    leaves the label form out, never raises: the id and its local part still match."""
+    from modules import display_names
+
+    def gone(*_a, **_k):
+        raise display_names.LabelKeyMissing("no label key")
+
+    monkeypatch.setattr(display_names, "label", gone)
+    assert who.names_who("operator@example.com deployed it", "operator@example.com") is True
+    assert who.names_who("Operator deployed it", "operator@example.com") is True
+    assert who.names_who("person-3f9a1c deployed it", "operator@example.com") is False
+
+
 def test_no_record_of_who_is_named_only_in_those_words():
     assert who.names_who("No record of who changed it", "") is True
     assert who.names_who("an unknown person changed it", "") is False

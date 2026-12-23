@@ -841,8 +841,12 @@ def _scope(network: str, net_id: str, prep: dict) -> dict:
                             turned_on_by=entry.get("by") or "")
     except Exception as exc:                          # noqa: BLE001 (closed: no device named)
         log.error("heal analysis: the read scope of %s could not be built: %s", incident, exc)
+        # C2693: every request is refused naming why (`read_loop._judge`), never as a device
+        # the incident does not name.
         return {"network": network, "devices": {}, "addresses": [], "prefixes": [],
-                "actor": f"the AI analysis of incident {incident}"}
+                "actor": f"the AI analysis of incident {incident}",
+                "unbuilt": (f"what incident {incident} lets the AI read could not be built "
+                            "(Mercury's log names why), so no read is allowed")}
 
 
 def _reads_said(got: dict) -> dict:

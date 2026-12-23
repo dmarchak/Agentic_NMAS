@@ -412,6 +412,12 @@ edge design needs from them and does not design them again.
 
 ### 10.1 Local authentication
 
+**Amended by [IDENTITY.md](IDENTITY.md) section 7 (the operator, 2026-11-05):** Mercury's own
+local accounts are the default and the first way in, beside the network's own directory (AD) and
+smart cards through Mercury's connectors; Keycloak is an optional bundled identity provider, never
+one per instance by default. The text below is the design of 2026-10-16 that IDENTITY.md
+replaces, kept as the record; where they differ, IDENTITY.md governs.
+
 Decided (the operator, 2026-10-16), designed in OFFLINE_OPERATION.md: Keycloak is the product's
 identity, one per instance, on the instance's own PostgreSQL. Three ways in, in order:
 

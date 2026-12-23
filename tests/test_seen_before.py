@@ -651,7 +651,9 @@ class TestMercurysDiagnosis:
         assert got["state"] == "read" and got["words"] == HALF_OPEN
         assert (got["at"], got["by"], got["list"], got["cause"]) == (
             iso(NOW - 60), ACTOR, NET, "half_open")
-        assert got["next"].startswith("Re-subscribe r2's streams from the lost stream's row")
+        # Premise corrected (C3497: the incident's page carries the lost stream row's action,
+        # C3487, so the next step points there, never one level up).
+        assert got["next"].startswith("Re-subscribe r2's streams from its incident's page:")
         assert got["record"].startswith(f"diagnosis {d['id']} (\"a telemetry stream lost\"), "
                                         f"read {iso(NOW - 60)}; the first of 1 hypotheses, "
                                         "strong")

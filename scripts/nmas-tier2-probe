@@ -266,12 +266,11 @@ def bgp_peers(summary: str) -> dict:
 
 
 def management_interface(brief: str, address: str) -> str:
-    """The interface ``show ip interface brief`` names with *address*, or ``""``."""
-    for line in (brief or "").splitlines():
-        cols = line.split()
-        if len(cols) >= 2 and cols[1] == address:
-            return cols[0]
-    return ""
+    """The interface ``show ip interface brief`` names with *address*, or ``""``: the heal's
+    one reader (`heal.bounce.interface_with_address`, C2724), never a copy of it."""
+    from modules.heal.bounce import interface_with_address
+
+    return interface_with_address(brief, address)
 
 
 def arp_entries(text: str) -> int:

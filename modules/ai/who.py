@@ -209,7 +209,13 @@ def names_who(text: str, who: str) -> bool:
         return NO_RECORD in low
     forms = {who.lower()}
     if display_names.is_person(who):
-        forms.add(display_names.label(who))
+        # C3475: checked after the call, so a label key gone since the request is no raise
+        # here: the label form is left out and the id and its local part still match (an
+        # actor the model named by label alone is then added by Mercury, never lost).
+        try:
+            forms.add(display_names.label(who))
+        except display_names.LabelKeyMissing:
+            pass
     local = who.split("@", 1)[0].lower()
     if len(local) >= 3:
         forms.add(local)

@@ -29,6 +29,8 @@ import importlib.machinery
 import importlib.util
 import json
 import os
+import re
+import subprocess
 import types
 
 import pytest
@@ -502,7 +504,23 @@ def test_the_script_refuses_out_inside_the_checkout_and_writes_outside_it(ai, re
     with open(out, encoding="utf-8") as fh:
         got = json.load(fh)
     assert got["first"]["body"] and "doc_addresses" in got
-    assert "nothing was sent to the AI" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "nothing was sent to the AI" in said
+    # C3437: the file names the commit whose code built it, and the time.
+    head = subprocess.run(["git", "-C", ROOT, "rev-parse", "HEAD"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+    assert got["built"]["commit"] == head and f"built by {head}" in said
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", got["built"]["at"])
+
+
+def test_a_checkout_that_moved_while_the_preview_was_built_names_both_commits():
+    s = _script()
+    same = s.built_by("a" * 40, "a" * 40)
+    assert same["commit"] == "a" * 40 and "before" not in same
+    moved = s.built_by("a" * 40, "b" * 40)
+    assert moved["before"] == "a" * 40 and moved["after"] == "b" * 40
+    assert "a" * 40 in moved["commit"] and "b" * 40 in moved["commit"]
+    assert "moved" in moved["commit"]
 
 
 # ── Documentation addresses ─────────────────────────────────────────────────────────────────

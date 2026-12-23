@@ -259,8 +259,22 @@ def _run(args, timeout=45, pin="", **kw):
     if pin:
         from modules.nsot.repo import pinned_env
         env = pinned_env(pin, env)
+    if kw.get("cwd"):
+        # A run in a folder of its own (C946, `_ls_remote`) finds no repository above it.
+        env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(os.path.abspath(kw["cwd"]))
     return subprocess.run(args, capture_output=True, text=True,
                           timeout=timeout, env=env, **kw)
+
+
+def _ls_remote(config: dict):
+    """``git ls-remote <the remote>`` in an empty folder of its own (C946): run where the
+    process runs, on the host the application's checkout, git would read that checkout's own
+    configuration; here it reads no repository's, and finds none above the folder
+    (``GIT_CEILING_DIRECTORIES``). Through `_run`, the seam the tests replace."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="nmas-ls-remote-") as empty:
+        return _run(["git", "ls-remote", remote_url(config)], cwd=empty)
 
 
 def _git(repo_dir: str, *args, timeout=45):
@@ -303,7 +317,7 @@ def check_key_scope(config: dict) -> dict:
 
 
 def check_read(config: dict) -> dict:
-    proc = _run(["git", "ls-remote", remote_url(config)])
+    proc = _ls_remote(config)
     if proc.returncode != 0:
         return {"ok": False, "name": "read_works",
                 "detail": (proc.stderr or "")[:200],
@@ -457,7 +471,7 @@ def check_right_repository(config: dict, list_name: str, repo_dir: str) -> dict:
                     "fix": f"list '{slug}' already pushes to {target}. Two "
                            f"networks must not share a repository."}
 
-    ls = _run(["git", "ls-remote", remote_url(config)])
+    ls = _ls_remote(config)
     remote_refs = [l for l in ls.stdout.splitlines() if l.strip()]
     if not remote_refs:
         return {"ok": True, "name": "repository_is_empty_or_related",

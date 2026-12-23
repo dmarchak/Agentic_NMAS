@@ -43,7 +43,7 @@ DECLARED = {
         "pinned through `_run(pin=repo_dir)`, which applies `repo.pinned_env`; `_run` is the "
         "one seam this module's tests replace"),
     # No repository at all: a URL.
-    ("modules/nsot/remote.py", "check_read"): "`git ls-remote <url>`: a URL, no repository",
+    ("modules/nsot/remote.py", "_ls_remote"): "`git ls-remote <url>`: a URL, no repository",
     ("modules/nsot/remote.py", "check_right_repository"): (
         "the APPLICATION's own checkout root, asked its origin to refuse it as a list's remote; "
         "and `git ls-remote <url>`, a URL"),

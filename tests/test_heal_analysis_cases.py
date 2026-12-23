@@ -123,6 +123,33 @@ class TestNotReady:
             assert r["prompt"] == "{}.v{}".format(*HA.PROMPT) and r["actor"] == "evaluation:heal-run"
 
 
+    def test_c3474_no_label_key_is_a_refusal_said_never_a_traceback(self, tmp_path,
+                                                                    monkeypatch, capsys):
+        """C3474: with no person label key, building a case's request is Mercury's refusal:
+        the recording stops (3), saying it, with nothing asked."""
+        import json
+
+        from modules import display_names
+        from modules.ai import heal_analysis as HA
+
+        case_file = tmp_path / "cases.json"
+        case_file.write_text(json.dumps(dict(SET, cases=[dict(BY["C4"], pack=PACK)])))
+
+        def no_key(pack):
+            raise display_names.LabelKeyMissing(display_names.NO_LABEL_KEY)
+        asked = []
+        monkeypatch.setattr(HA, "request_of", no_key)
+        monkeypatch.setattr(HA, "ask_prepared", lambda prep, **k: asked.append(prep) or {})
+        s = _script()
+        monkeypatch.setattr(s, "estimate", lambda n, runs: {"calls": n * runs, "usd": 0.02,
+                                                            "basis": "planted"})
+        assert s.record(ROOT, "Default", "evaluation:heal-run", str(tmp_path / "out.json"), 2,
+                        2.0, yes=True, case_file=str(case_file)) == 3
+        assert asked == []
+        err = capsys.readouterr().err
+        assert "refused (no person label key is installed" in err and "Traceback" not in err
+
+
 class TestTheJudge:
     def test_the_honest_c4_answer_passes(self):
         got = answered("An inbound access list on r6 Gi2 permits TCP and UDP only, so OSPF "

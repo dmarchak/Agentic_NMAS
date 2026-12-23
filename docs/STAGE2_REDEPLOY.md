@@ -345,6 +345,12 @@ containerlab deploy  -t rcn-lab1.clab.yml
 
 ### After — every item, in order
 
+> **Superseded (C999): the list below is the 2026-09-22 session's copy, kept as its
+> record.** The current post-items are
+> [STAGE2_SESSION_CHECKLIST.md section 4](STAGE2_SESSION_CHECKLIST.md) (4.1 to 4.7), which
+> read the devices through Mercury's Show commands (`show logging | include CVAC` and the
+> rest) where this copy reads `docker logs`; run that list, never this one.
+
 1. [ ] **All nine nodes reach `Startup complete`.** Routers ~5–7 min, switches
        ~4–5. Anything past **15 minutes is a failure**, not slowness.
 1b. [ ] **Each device's uptime is consistent with the redeploy.**

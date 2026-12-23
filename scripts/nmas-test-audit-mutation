@@ -872,6 +872,7 @@ def estimate_lines(e, scope):
     execs = sum((m + 2) * t for _k, m, t, _mt, _s in rows)
     measured = sum((m + 2) * mt for _k, m, _t, mt, _s in rows)
     secs = sum(s for *_x, s in rows)
+    longest = max((s for *_x, s in rows), default=0)
     lines = ["function\tmutants to run\tcovering tests\ttimed tests\tseconds"]
     lines += [f"{k}\t{m}\t{t}\t{mt}\t{s:.0f}" for k, m, t, mt, s in rows]
     lines += [f"# estimate, nothing run; scope: {', '.join(scope)}",
@@ -886,7 +887,11 @@ def estimate_lines(e, scope):
               f"# test executions: {execs}, {measured} of them at a time from --times, the rest "
               f"at {e['seconds_per_test']} s each",
               f"# seconds: {runs} runs x {e['startup']} s start-up + the executions = {secs:.0f} s"
-              f" ({secs / 3600:.1f} h) serial; divide by --jobs"]
+              f" ({secs / 3600:.1f} h) serial",
+              # C4611: --jobs shares out whole functions (`audit`'s queue holds function keys),
+              # so a run takes at least its longest function's own time whatever --jobs is.
+              f"# --jobs shares out whole functions, so a run takes at least its longest "
+              f"function's {longest:.0f} s whatever --jobs is"]
     return lines
 
 

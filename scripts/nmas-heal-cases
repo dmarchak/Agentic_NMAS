@@ -114,13 +114,21 @@ def record(checkout: str, network: str, actor: str, out: str, runs: int, stop_us
         print("nmas-heal-cases: nothing asked: run again with --yes to spend it",
               file=sys.stderr)
         return 6
+    from modules import display_names
     from modules.sdn import evaluations
 
     by_case, spent, status = {c["n"]: [] for c in data["cases"]}, 0.0, 0
     missed = []
     for run in range(1, runs + 1):
         for case in data["cases"]:
-            prep = HA.request_of(case["pack"])
+            try:
+                prep = HA.request_of(case["pack"])
+            except display_names.LabelKeyMissing as exc:
+                # C3474: Mercury's refusal, said as one (nothing sent), never a traceback.
+                print(f"nmas-heal-cases: run {run} case {case['n']} refused ({exc}); stopped, "
+                      f"${spent:.4f} spent", file=sys.stderr)
+                status = 3
+                break
             t0 = time.monotonic()
             got = HA.ask_prepared(prep, trigger=triggers.evaluation(actor, case["n"]))
             took = time.monotonic() - t0

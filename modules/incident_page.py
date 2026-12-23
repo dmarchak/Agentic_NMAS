@@ -1037,9 +1037,11 @@ def _operation_events(tried: list) -> list:
     return out
 
 
-def _events(incident, entry: dict, decisions: list, ran: list, device: str) -> list:
+def _events(incident, entry: dict, decisions: list, ran: list, device: str,
+            said_decided: dict = None) -> list:
     """Every recorded event, oldest first: ``[{"at", "words"}]``. The first `TRIGGERS_SHOWN`
-    triggers and members are said one by one, the rest counted."""
+    triggers and members are said one by one, the rest counted. *said_decided*: the decline
+    the header's Decided cell already names, who and when, left out here (C3542)."""
     from modules.heal import incidents, said, steplog
 
     inc = incident or {}
@@ -1076,7 +1078,7 @@ def _events(incident, entry: dict, decisions: list, ran: list, device: str) -> l
         if by.endswith(APPROVED):
             add((d.get("taken") or {}).get("at"),
                 f"the fix was approved by {_name(by[:-len(APPROVED)])}")
-        elif by.endswith(DECLINED):
+        elif by.endswith(DECLINED) and d is not said_decided:
             add((d.get("taken") or {}).get("at"),
                 f"the fix was declined by {_name(by[:-len(DECLINED)])}")
     n = 0
@@ -1136,6 +1138,8 @@ def timeline(incident, entry: dict, decisions: list, network: str = "",
     if op and last and (_epoch(last["applied_at"] or last["ended_at"]) or 0) > (
             _epoch(op["started"]) or 0):
         op = None
+    # The decline Decided names, who and when (C3542): Events leaves it out, each fact once.
+    said_decided = {}
     if tried and not at and state != "cancelled":
         # A person's run is the decision whatever the incident's state now (measured on the
         # host 2026-12-14: two incidents a person's plan fixed read Decided "not yet" beside
@@ -1147,6 +1151,7 @@ def timeline(incident, entry: dict, decisions: list, network: str = "",
     elif state == "cancelled":
         decided = _cell("none", (declined.get("taken") or {}).get("at") or "",
                         "declined by " + _name(_taken_by(declined)[:-len(DECLINED)]))
+        said_decided = declined
     elif state == "cleared":
         decided = _cell("not_needed")
     else:
@@ -1222,7 +1227,8 @@ def timeline(incident, entry: dict, decisions: list, network: str = "",
     out = {"detected": {k: detected[k] for k in ("state", "at", "words", "hover")},
            "decided": decided, "fixed": fixed, "verified": verified, "ttr": ttr,
            "attempts": _with_operations(tries, tried) if tried else tries, "who": who,
-           "closed": closed, "events": _events(incident, entry, decisions, ran, device)}
+           "closed": closed, "events": _events(incident, entry, decisions, ran, device,
+                                               said_decided)}
     if tried:
         out["events"] = sorted(out["events"] + _operation_events(tried),
                                key=lambda e: _epoch(e["at"]) or 0)

@@ -212,12 +212,30 @@ def installed(doc: dict) -> set:
             for g in (doc or {}).get("groups", []) for r in g.get("rules", [])}
 
 
-def check(have: set, want: dict) -> tuple:
-    """(exit code, lines). Every (device, subscription) in one named state."""
+def labels_off(doc: dict) -> dict:
+    """``{(device, subscription): its severity label}`` for each rule of a rules document
+    whose `severity` label is not `SEVERITY` (C3148: a rule installed without it, or with
+    another, is not current), the label ``None`` when it has none."""
+    return {(r.get("labels", {}).get("device"), r.get("labels", {}).get("subscription")):
+            r.get("labels", {}).get("severity")
+            for g in (doc or {}).get("groups", []) for r in g.get("rules", [])
+            if r.get("labels", {}).get("severity") != SEVERITY}
+
+
+def check(have: set, want: dict, off: dict = None) -> tuple:
+    """(exit code, lines). Every (device, subscription) in one named state; *off* (`labels_off`)
+    names the rules whose severity label is not `SEVERITY`."""
     pairs = {(h, s) for h, subs in want.items() for s in subs}
+    off = off or {}
     lines, code = [], EXIT_OK
     for h, s in sorted(have | pairs):
-        if (h, s) not in have:
+        if (h, s) in have and (h, s) in pairs and (h, s) in off:
+            said = "no severity label" if off[(h, s)] is None else \
+                f"severity label {off[(h, s)]!r}"
+            lines.append(f"LABEL      {h} subscription {s}: its rule has {said}, not "
+                         f"{SEVERITY!r}")
+            code = EXIT_STALE
+        elif (h, s) not in have:
             lines.append(f"MISSING    {h} subscription {s}: configured to stream, no rule")
             code = EXIT_STALE
         elif (h, s) not in pairs:
@@ -291,11 +309,12 @@ def main(argv=None) -> int:
         import yaml
         try:
             with open(args.out, encoding="utf-8") as fh:
-                have = installed(yaml.safe_load(fh))
+                doc = yaml.safe_load(fh)
+            have = installed(doc)
         except FileNotFoundError:
             print(f"STALE: {args.out} does not exist")
             return EXIT_STALE
-        print("\n".join(reported(check(have, want)[1])))
+        print("\n".join(reported(check(have, want, labels_off(doc))[1])))
         return EXIT_OK
     try:
         uid = args.datasource_uid

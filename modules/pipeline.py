@@ -1,6 +1,7 @@
 """pipeline.py
 
-Nine-stage deployment pipeline with strict execution-order enforcement.
+The deployment pipeline with strict execution-order enforcement: nine numbered stages and two
+saves after verify (8.2 and 8.5), the eleven entries of `_STAGE_TABLE` (C1583).
 
 Required stage order (immutable):
   1. netbox_query       – fetch device inventory and intended config from NetBox
@@ -9,9 +10,14 @@ Required stage order (immutable):
   4. pre_snapshot       – capture BGP neighbors, interface states, route table size
   5. config_diff        – diff rendered commands vs running config; abort if empty or
                           exceeds DIFF_LINE_THRESHOLD
-  6. deploy             – NETCONF push (ncclient); Netmiko SSH fallback; canary first
+  6. deploy             – push over Netmiko SSH; NETCONF (ncclient) only where the platform
+                          map says the platform supports it and `netconf_enabled` does not
+                          turn it off, SSH its fallback (`_push_config`); a command
+                          plan's run always SSH (`ssh_only`); canary first
   7. post_snapshot      – capture the same metrics as Stage 4
   8. verify             – diff pre vs post snapshots; auto-rollback on failure
+  8.2 save_startup      – save the running config once the change passed verify (C501)
+  8.5 save_golden       – record what was actually pushed as the device's golden
   9. audit_log          – write structured JSON log (ALWAYS runs via finally)
 
 Hard invariants enforced at runtime:
@@ -1106,6 +1112,13 @@ def _pre_change(ctx, ip: str) -> str:
     return (((ctx.pre_snapshots or {}).get(ip)) or {}).get("running_config", "") or ""
 
 
+def pre_change_path(list_dir: str, host: str) -> str:
+    """Where a network's pre-change evidence for *host* is kept: the one place, written by
+    `_record_pre_change` and removed by retirement (C1423)."""
+    from modules.goldens import _safe_device_name
+    return os.path.join(list_dir, "pre_change", f"{_safe_device_name(host)}.cfg")
+
+
 def _record_pre_change(ctx, dev: dict, text: str, sections=None) -> None:
     """Keep the pre-change config as evidence in the CARRIED list's folder, 0600 (it
     holds the device's credentials). Nothing in the run reads it back: `_pre_change`
@@ -1113,13 +1126,11 @@ def _record_pre_change(ctx, dev: dict, text: str, sections=None) -> None:
     interfaces whose sections alone were read (`PipelineContext.config_scope`), said in its
     header so the file is never read as the whole configuration."""
     from modules.config import get_list_data_dir, open_secure
-    from modules.goldens import _safe_device_name
     host = dev.get("hostname") or dev.get("ip", "")
     only = (f"! Sections only: {', '.join(sections)} (not the whole configuration)\n"
             if sections else "")
     try:
-        path = os.path.join(get_list_data_dir(_list_of(ctx)), "pre_change",
-                            f"{_safe_device_name(host)}.cfg")
+        path = pre_change_path(get_list_data_dir(_list_of(ctx)), host)
         with open_secure(path, "w", encoding="utf-8") as fh:
             fh.write(f"! Pre-change snapshot — {host} ({dev.get('ip', '')})\n"
                      f"! Captured: {time.strftime('%Y-%m-%d %H:%M:%S')}\n" + only + "!\n"
@@ -2715,8 +2726,12 @@ def _capture_failure_state(ctx: PipelineContext) -> None:
             })
             entry["device_changed"] = bool(entry["landed"] or entry["lost"])
             if entry["device_changed"]:
-                log.warning("pipeline[failure-state]: %s CHANGED despite a failed "
-                            "push — %d line(s) landed, %d lost", hostname,
+                # C1963: a paired rollback reads back a push that succeeded (the run failed
+                # after it, at the link's verify), so the words follow the push's result.
+                log.warning("pipeline[failure-state]: %s CHANGED %s — %d line(s) landed, "
+                            "%d lost", hostname,
+                            "by a push that succeeded, the run failing after it"
+                            if entry["push_ok"] else "despite a failed push",
                             len(entry["landed"]), len(entry["lost"]))
             else:
                 log.info("pipeline[failure-state]: %s unchanged", hostname)

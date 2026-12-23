@@ -822,6 +822,8 @@ def _judge(family: ReadFamily, raw, n: int, network: str, scope: dict, off: dict
     marked = off.setdefault(":marking", _marking(network))
     if marked:
         return refused(marked)
+    if (scope or {}).get("unbuilt"):                 # C2693: the scope's own why, said
+        return refused(str(scope["unbuilt"]))
     if family.limit is not None and n > family.limit:
         return refused(f"past the {_plural(family.limit, 'read')} a pass may ask for")
     if not isinstance(raw, dict):

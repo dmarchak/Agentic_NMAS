@@ -4188,6 +4188,17 @@ handler its control calls, end to end, and is checked against that action's own 
   different source the auditor can read: the task logs. The row states which
   claim it makes.
 
+- **What a golden holds is read from the golden, never from the code that
+  writes it.** On 2026-11-13 the agent stated "r2's golden has no mercury-ro
+  line", the premise of a step and the reason a privilege-3 deploy would read
+  as an add, from `_stage_save_golden`'s docstring ("Runs after verify, so it
+  never records config that is about to be rolled back"); r2's golden was
+  never opened (C3569). A docstring says what a path is meant to do, not what
+  a store holds now. A claim about a golden's lines is read through
+  `scripts/nmas-config-read`, naming the golden's commit, and an absence there
+  is claimed only once the read is shown able to find the line (the same read
+  finding it on a device that holds it).
+
 - **A teardown that cannot be measured has not passed.** The Stage 4C probe's
   clean run proved onboarding end to end — rotated credential in the CSV, a
   device-generated `secret 9`, no `snmp-server` line in the first golden,

@@ -342,6 +342,21 @@ class TestTheFlowGuard:
         assert got.endswith("Its owners are none, and this write is person's: nothing is sent "
                             "(B, C2379)")
 
+    def test_c3043_a_flow_meeting_two_classes_names_both_in_words_and_record(self):
+        dns = {"name": "dns", "invariant": "untouchable", "owners": ["app:dns_blacklist"],
+               "source": "NetBox: d", "reason": "r",
+               "match": [{"eth_type": 0x0800, "ip_proto": 17, "udp_dst": 53}]}
+        flow = _add({"eth_type": 0x0800, "ip_proto": 17, "udp_dst": 53,
+                     "ipv4_src": "192.0.2.7", "ipv4_dst": "192.0.2.9"})
+        got = P.flow_refusal_detail(_pset([MGMT, dns]), flow, 1, {}, writer="person")
+        assert got["words"].startswith("change 1 adds a flow whose match meets the protected "
+                                       "class management (untouchable; NetBox: m): ")
+        assert (", its owners none; and the protected class dns (untouchable; NetBox: d): "
+                in got["words"])
+        assert got["words"].endswith(", its owners app:dns_blacklist; this write is person's: "
+                                     "nothing is sent (B, C2379)")
+        assert [b["name"] for b in got["by"]] == ["management", "dns"]
+
     def test_an_owner_writes_its_class(self):
         cls = dict(MGMT, owners=["feature:dhcp-unicast"])
         flow = _add({"eth_type": 0x0800, "ipv4_dst": "192.0.2.9"})

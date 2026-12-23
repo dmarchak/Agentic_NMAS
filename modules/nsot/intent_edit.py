@@ -341,16 +341,19 @@ def render_context(list_name: str, hostname: str) -> dict:
             "eff": _eff}
 
 
-def vlan_check(list_name: str, hostname: str, committed, parsed, capability=None):
+def vlan_check(list_name: str, hostname: str, committed, parsed, capability=None,
+               subject: str = "this edit"):
     """The VLAN check the commit runs (C2044), run by the preview too (C2061), so an edit the
     commit would refuse never shows as committable: None when the edit adds no VLAN to what
     is committed (the device's answer then not read at all), else ``{"ok", "added",
     "words"}``, *words* the refusal's (`vlan_capability.refusal`, the commit's own) or, on a
     yes, where the answer came from. *capability* is the answer its caller read already this
-    request (the intent patch's preview), so it is read once."""
+    request (the intent patch's preview), so it is read once. *subject* names what adds the
+    VLAN in the refusal (a revert names the commit it reverts, `intent_ops._vlan_check`;
+    C2197: one shaping for both)."""
     from modules.nsot import vlan_capability
 
-    got = vlan_capability.judge(list_name, hostname, committed, parsed, subject="this edit",
+    got = vlan_capability.judge(list_name, hostname, committed, parsed, subject=subject,
                                 capability=capability)
     if not got["added"]:
         return None

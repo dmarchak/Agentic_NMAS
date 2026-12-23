@@ -127,16 +127,13 @@ def _vlan_check(list_name: str, hostname: str, committed, after, target: str):
     """The VLAN check of a revert (C2062): `vlan_capability.judge` from the intent committed
     now to the document the revert would commit, the subject naming the commit reverted.
     None when the revert adds no VLAN (the device's answer then not read), else ``{"ok",
-    "added", "words"}``: the refusal's words, or on a yes where the answer came from."""
-    from modules.nsot import vlan_capability
+    "added", "words"}``: the refusal's words, or on a yes where the answer came from. The
+    edit's own check (`intent_edit.vlan_check`), its subject the commit reverted (C2197: one
+    shaping)."""
+    from modules.nsot import intent_edit
 
-    got = vlan_capability.judge(list_name, hostname, committed, after,
-                                subject=f"reverting {target[:12]}")
-    if not got["added"]:
-        return None
-    return {"ok": got["ok"], "added": list(got["added"]),
-            "words": (got.get("capability") or {}).get("words", "") if got["ok"]
-            else got["error"]}
+    return intent_edit.vlan_check(list_name, hostname, committed, after,
+                                  subject=f"reverting {target[:12]}")
 
 
 def revert_entry(list_name: str, hostname: str, sha: str = "") -> dict:

@@ -374,9 +374,13 @@ client, so this usually needs no change — but if you add a system-level
 
 ```bash
 cd /home/nmas/agentic-nmas
-sudo -u nmas .venv/bin/pytest          # expect 209 passed
+sudo -u nmas env PYTHON=.venv/bin/python scripts/nmas-test -q   # a pass: "passed", never "failed"
 curl -s localhost:5000/settings/integrations/status | head
 ```
+
+The suite is thousands of tests (`scripts/nmas-test` confines it to loopback, C46), so
+read its last line rather than a count: "N passed" (with skips said beside it) is a pass,
+and any "failed" or "error" is not.
 
 A healthy unconfigured install reports every integration as `not_configured` —
 that is correct, not an error.

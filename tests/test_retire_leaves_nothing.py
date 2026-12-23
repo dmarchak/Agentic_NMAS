@@ -906,6 +906,53 @@ class TestReadOnlyAccountProbeRecords:
         assert step["what"] == "no read-only account probe record is kept for it"
 
 
+class TestPreChangeEvidence:
+    """C1423: the pipeline's pre-change evidence (the running config before a deploy, which
+    holds the device's credentials) is deleted with the device; another device's stays."""
+
+    def _record(self, host):
+        from types import SimpleNamespace
+
+        from modules import pipeline as PL
+        PL._record_pre_change(SimpleNamespace(list_name="Lab"), {"hostname": host, "ip": ""},
+                              "hostname " + host)
+
+    def test_its_evidence_is_deleted_and_another_device_s_kept(self, lab):
+        from modules import config
+        from modules import pipeline as PL
+
+        self._record(HOST)
+        self._record(OTHER)
+        mine = PL.pre_change_path(config.get_list_data_dir("Lab"), HOST)
+        theirs = PL.pre_change_path(config.get_list_data_dir("Lab"), OTHER)
+        assert os.path.isfile(mine) and os.path.isfile(theirs)
+        p = RT.plan("Lab", HOST, REASON)
+        assert _step(p, "pre_change")["what"].startswith("remove its pre-change evidence")
+        _p, out = _retire()
+        assert not os.path.exists(mine), "the retired device's credentials are not kept"
+        assert os.path.isfile(theirs), "another device's evidence stays"
+        assert "pre_change" in out.get("done", [])
+
+    def test_nothing_kept_is_said(self, lab):
+        step = _step(RT.plan("Lab", HOST, REASON), "pre_change")
+        assert step["what"] == "no pre-change evidence is kept for it"
+
+    def test_a_folder_that_cannot_be_read_refuses_by_name(self, lab, monkeypatch):
+        """Could not read is not none kept: the plan refuses, naming the step."""
+        real = os.stat
+
+        def stat(path, *a, **k):
+            if os.sep + "pre_change" + os.sep in str(path):
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path, *a, **k)
+
+        monkeypatch.setattr(os, "stat", stat)
+        p = RT.plan("Lab", HOST, REASON)
+        assert not p["ok"]
+        (why,) = [r for r in p["refusals"] if "pre-change evidence" in str(r)]
+        assert "a copy of its credentials could be left behind" in str(why)
+
+
 # ----------------------------------------------------------------------------- C1342
 
 @pytest.fixture

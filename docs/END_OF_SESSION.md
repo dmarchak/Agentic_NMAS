@@ -425,7 +425,7 @@ decision 1; Phase 3 per decision 2.
 | Row | How it clears |
 |---|---|
 | The last IP SLA send to s3: failed | s3's Retry deploys clean (section 3) |
-| nmas-heartbeat-check is failing (INSEPARABLE s3) | s3's clock (C1318); Phase 3 is the lever; it remains until then |
+| nmas-heartbeat-check is failing (INSEPARABLE s3) | the check fails when twice s3's longest normal heartbeat gap reaches three times its shortest (`scripts/nmas-heartbeat-rules`, `2 * hi < 3 * lo`), a spread that follows the lab host's load (C1318, C1682); it clears when s3's gaps are steady enough to separate again |
 | r1's OSPF adjacency to 10.255.1.23 (s3) went down 38 times in the last day | the stalls' symptom: acknowledge with the cause (C1485), or it ages out of the day |
 | r1's OSPF adjacency to 10.255.1.24 (s4) went down 13 times | the same |
 | r1's OSPF adjacency to 10.255.1.13 (r3) went down once | at 08:52, inside the backup: acknowledge with that cause |

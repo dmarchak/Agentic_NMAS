@@ -177,6 +177,19 @@ class TestTheRuns:
         assert [len(r) for r in got] == [2, 1, 2, 1]
         assert [e for r in got for e in r] == rows
 
+    def test_identical_rows_by_two_people_have_ids_of_their_own(self):
+        """C3441: who is part of a row's id, so the same words by two people in one second
+        are two ids and neither depends on the other's place; one person's row read again
+        keeps its id, and a row naming nobody keeps the id it had before."""
+        a, b = _e(), _e(who="other@example.com")
+        assert HS.row_id(a) != HS.row_id(b)
+        assert HS.row_id(dict(a)) == HS.row_id(a)
+        nobody = _e(who="")
+        import hashlib
+        before = "r-" + hashlib.sha1("\x1f".join(
+            [nobody["kind"], nobody["at"], "", "r3", nobody["what"]]).encode()).hexdigest()[:16]
+        assert HS.row_id(nobody) == before
+
 
 # ---------------------------------------------------------------------------- the page
 

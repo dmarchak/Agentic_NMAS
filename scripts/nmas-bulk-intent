@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Apply one structured change to N devices' committed intent, as ONE commit.
 
-NSOT_PLAN.md P.1b. Runs IN-PROCESS on the host, through the same helpers v2's
-Change a setting uses (`routes.templatize._bulk_inputs`, `_bulk_render_and_eligible`)
-and the same `modules.nsot.bulk_intent.plan` / `apply`, so there is still one
-code path. It used to POST to the app, and from P.3 the app refuses an
+NSOT_PLAN.md P.1b. Runs IN-PROCESS on the host, through THE bulk intent preview and
+apply (`routes.templatize.bulk_plan_of`, `bulk_apply_of`, over
+`modules.nsot.bulk_intent.plan` / `apply`), so there is still one code path (C2063). It used to POST to the app, and from P.3 the app refuses an
 unidentified commit of intent: a shell on the host has no Access assertion.
 Shell access to the host is the authentication here, as for `nmas-retire`,
 and `--actor` names the person accountable (CLAUDE.md, ACTOR_CONVENTION).
@@ -35,23 +34,16 @@ adopt(__name__)
 
 
 def _run(body: dict, confirmed_hash: str = "", actor: str = "") -> tuple:
-    """(status, payload) with the routes' own shapes, computed in-process."""
-    from modules.nsot import bulk_intent
-    from routes.templatize import _bulk_inputs, _bulk_render_and_eligible
+    """(status, payload), computed in-process by THE bulk intent preview and apply
+    (`routes.templatize.bulk_plan_of`, `bulk_apply_of`), never a second call of their own
+    (C2063: one home for how bulk intent is planned)."""
+    from routes.templatize import bulk_apply_of, bulk_plan_of
 
-    list_name, repo, devices, steps, error = _bulk_inputs(body)
-    if error:
-        return 400, {"ok": False, "error": error}
-    render, eligible = _bulk_render_and_eligible(list_name, repo)
     if confirmed_hash:
-        out = bulk_intent.apply(list_name, repo, devices, steps, confirmed_hash,
-                                render=render, eligible=eligible,
-                                summary=body.get("summary", ""), actor=actor)
-        return (200 if out.get("ok") else 409), out
-    out = bulk_intent.plan(repo, devices, steps, render=render,
-                           eligible=eligible, summary=body.get("summary", ""),
-                           list_name=list_name)
-    return (200 if out.get("ok") else 400), out
+        out, status = bulk_apply_of(dict(body, confirmed_hash=confirmed_hash), actor)
+    else:
+        out, status = bulk_plan_of(body)
+    return status, out
 
 
 def main() -> int:

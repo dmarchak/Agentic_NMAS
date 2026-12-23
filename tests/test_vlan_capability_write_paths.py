@@ -633,8 +633,17 @@ class TestThePathsShareTheOneCheck:
                         or (isinstance(node.func, ast.Name) and node.func.id == "plan")):
                     calls.append((rel, node.lineno,
                                   {k.arg for k in node.keywords} >= {"list_name"}))
-        assert len(calls) >= 3, f"the floor: the route, the script and apply; found {calls}"
+        # Premise corrected (C2063): the script makes no plan call of its own; it calls the
+        # route's `bulk_plan_of` and `bulk_apply_of`, held below, so the floor is the route's
+        # and apply's.
+        assert len(calls) >= 2, f"the floor: the route and apply; found {calls}"
         assert all(named for _r, _l, named in calls), calls
+        assert not [c for c in calls if c[0] == "scripts/nmas-bulk-intent"], calls
+        with open(os.path.join(ROOT, "scripts/nmas-bulk-intent"), encoding="utf-8") as fh:
+            script = ast.parse(fh.read())
+        called = {n.func.id for n in ast.walk(script)
+                  if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        assert {"bulk_plan_of", "bulk_apply_of"} <= called, sorted(called)
 
     def test_the_revert(self, host, planted):  # noqa: F811
         from modules.nsot import intent_ops

@@ -127,7 +127,8 @@ FROM_PROFILE = {"ok": True, "why": "", "export": None, "from_profile": True,
 #: The manual's page names each (tests/test_manual.py reads this tuple).
 STEPS = ("netbox_mask", "override", "staged", "reservations", "leases", "ztp_subnet", "commit",
          "tags",
-         "rolled_back", "approvals", "rotation_policy", "topology", "probes", "heartbeat",
+         "rolled_back", "approvals", "rotation_policy", "topology", "probes", "pre_change",
+         "heartbeat",
          "telemetry",
          "console", "legacy", "host_key", "netbox_record", "row")
 
@@ -577,6 +578,9 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
     # command line kept flat by its name in this network: removed, so a new device of the name
     # inherits no probe verdict.
     take("probes", _probe_facts(list_name, hostname, identity or _former_identity(repo, hostname)))
+    # The pipeline's pre-change evidence of its running config (C1423): it holds the device's
+    # credentials, so it is removed with the device, never kept tracked against nothing.
+    take("pre_change", _pre_change_facts(list_name, hostname))
     # Its heartbeat rule never refuses: a rules file that cannot be read is said in what
     # still watches it (`_watchers`), the hourly check naming the rule EXTRA meanwhile.
     hb = _heartbeat_facts(hostname)
@@ -1123,6 +1127,26 @@ def _probe_facts(list_name: str, hostname: str, identity: str) -> dict:
     return {"step": (f"remove its read-only account probe records ({len(paths)} folder or "
                      "file, kept by its identity or its name): a new device of the name "
                      "inherits no verdict"), "done": False, "work": {"paths": paths}}
+
+
+def _pre_change_facts(list_name: str, hostname: str) -> dict:
+    """The pipeline's pre-change evidence for it (`pipeline.pre_change_path`, C1423): its
+    running config before its last deploy, credentials included, removed after the commit.
+    Read without creating the network's folder (a plan writes nothing)."""
+    from modules.config import list_data_path
+    from modules.pipeline import pre_change_path
+
+    path = pre_change_path(list_data_path(list_name), hostname)
+    try:
+        os.stat(path)
+    except FileNotFoundError:
+        return {"step": "no pre-change evidence is kept for it", "done": True}
+    except OSError as exc:                     # said as the refusal: could not read is not none
+        return {"refuse": (f"whether its pre-change evidence is kept could not be read ({exc}): "
+                           "a copy of its credentials could be left behind")}
+    return {"step": ("remove its pre-change evidence (its running config before its last "
+                     "deploy, credentials included): nothing is kept that holds them"),
+            "done": False, "work": {"path": path}}
 
 
 def _policy_facts(list_name: str, hostname: str) -> dict:
@@ -1974,6 +1998,7 @@ STEP_WORDS = {"netbox_mask": "NetBox's copy masked", "override": "Overrides clea
               "rolled_back": "Rollback block archived", "approvals": "Queue items withdrawn",
               "rotation_policy": "Rotation policies updated", "topology": "Topology entries removed",
               "probes": "Read-only account probe records removed",
+              "pre_change": "Pre-change evidence deleted",
               "heartbeat": "Heartbeat rule removed", "telemetry": "Telemetry rules removed",
               "console": "Console path and runs removed",
               "netbox_record": "NetBox record retired",
@@ -1985,8 +2010,8 @@ STAGES = (("credentials", "Credentials", ("netbox_mask", "override", "staged")),
           ("addresses", "Addresses", ("reservations", "leases", "ztp_subnet")),
           ("intent", "Intent", ("commit", "tags", "rolled_back", "approvals",
                                 "rotation_policy", "topology")),
-          ("monitoring", "Monitoring", ("probes", "heartbeat", "telemetry", "console", "legacy",
-                                        "host_key")),
+          ("monitoring", "Monitoring", ("probes", "pre_change", "heartbeat", "telemetry",
+                                        "console", "legacy", "host_key")),
           ("done", "Done", ("netbox_record", "row")))
 #: A step the plan found already done: its words on the result's stepper begin so.
 ALREADY = "already done: "
@@ -2310,6 +2335,15 @@ def apply(list_name: str, hostname: str, *, reason: str, actor: str,
             done.append("probes")
         except Exception as exc:               # noqa: BLE001
             return fail("probes", exc)
+
+    if "pre_change" in pending:
+        try:
+            os.remove((work.get("pre_change") or {})["path"])
+        except FileNotFoundError:
+            pass                               # gone already: what the step was for
+        except Exception as exc:               # noqa: BLE001
+            return fail("pre_change", exc)
+        done.append("pre_change")
 
     if "heartbeat" in pending:
         from modules import heartbeat_windows as HW

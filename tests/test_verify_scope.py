@@ -630,6 +630,25 @@ class TestV2sCardsDrawWhatVerifyRead:
         assert "Not read back: length 0" in text, text
         assert "Not looked for: password 7 x (the device prints it hashed)" in text, text
 
+    def test_c1848_a_removed_line_is_said_confirmed_absent_never_read_back(self):
+        """C1848 (the operator's Mode B re-walk on s1, `no load-interval 30`): a removal's
+        `no` line is counted as a removed line confirmed absent, the new lines apart; one the
+        device still prints is not confirmed. A receipt from before (no `absences`) keeps its
+        words."""
+        running = _r2().replace("interface GigabitEthernet2\n",
+                                "interface GigabitEthernet2\n shutdown\n", 1)
+        rb = V.read_back(["interface GigabitEthernet2", " no shutdown", " description up",
+                          "exit", "no logging console"], running)
+        assert rb["absences"] == {"checked": 2, "missing": 1}, rb
+        text = self._html({"ok": False, "checked_protocols": [], "read_back": rb})
+        assert "1 new line(s) looked for, 0 read back" in text, text
+        assert "2 removed line(s) looked for, 1 confirmed absent" in text, text
+        only = V.read_back(["no logging console"], _r2())
+        text = self._html({"ok": True, "checked_protocols": [], "read_back": only})
+        assert "1 removed line(s) looked for, 1 confirmed absent" in text, text
+        assert "new line(s)" not in text, text
+        assert "absences" not in V.read_back(["logging console"], _r2()), "none checked"
+
     def test_a_verify_that_recorded_neither_draws_none_of_it(self):
         text = self._html({"ok": True, "checked_protocols": ["ospf"]})
         assert "Verify was" not in text and "read back" not in text, text

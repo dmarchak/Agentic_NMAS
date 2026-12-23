@@ -599,7 +599,6 @@ def propose_from_watch(network: str, watch_id: str, *, actor: str, actor_verifie
     for a High packet rate: `closed_loop.answered_rule`). ``{"response", "closed"}``, the rows
     appended."""
     from modules import identity
-    from modules.sdn import closed_loop, incidents
 
     if (not actor or actor == identity.UNVERIFIED or actor_verified in ("", "none")
             or actor_kind != "person"):
@@ -607,6 +606,20 @@ def propose_from_watch(network: str, watch_id: str, *, actor: str, actor_verifie
                               f"person, and this request's is {actor or 'nobody'} "
                               f"(verified: {actor_verified or 'none'}, a "
                               f"{actor_kind or 'caller of no kind'}): nothing was proposed")
+    from modules.filestore import PathLock
+
+    # C2352: the row is read open, the response made and the row closed under the pending
+    # file's lock (re-entrant for `propose`'s own append), so two presses at once make one
+    # closing row: the second reads the row closed and is refused.
+    with PathLock(_path(network, PENDING_FILE)):
+        return _propose_from_watch(network, watch_id, actor=actor,
+                                   actor_verified=actor_verified, now=now, stored=stored)
+
+
+def _propose_from_watch(network: str, watch_id: str, *, actor: str, actor_verified: str,
+                        now, stored) -> dict:
+    from modules.sdn import closed_loop, incidents
+
     row = next((r for r in watching(network)["rows"] if r.get("id") == watch_id), None)
     if row is None:
         raise ProposalRefused(f"no watching row {watch_id} is open on {network}: nothing was "

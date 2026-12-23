@@ -183,6 +183,25 @@ def sources(repo: str, hosts, base: dict = None) -> dict:
     return out
 
 
+def _drift_unread(last: dict, host: str) -> str:
+    """Why the last drift run (*last*, its stored result) did not read *host*, or "" when it
+    did: the one judgement `standing` and the pre-flight's ``read_by_drift`` share (C2104). A
+    run recording ``clean_devices`` read only the devices it names clean or drifted, so a
+    device onboarded after it is unread; a run from before that field is judged by its errors
+    and skipped lists, as then."""
+    if not last.get("checked"):
+        return "no drift run has read it since its last measurement"
+    def names(key):
+        return {str((e.get("hostname", "") if isinstance(e, dict) else e) or "")
+                for e in last.get(key) or []}
+
+    if host in names("errors") | names("skipped"):
+        return "the last drift run could not read it"
+    if "clean_devices" in last and host not in names("clean_devices") | names("drifted_devices"):
+        return "the last drift run did not read it (added to the network after that run)"
+    return ""
+
+
 def standing(list_name: str, hosts) -> dict:
     """Whether each device OUTSIDE a deploy stands at its committed intent, by its record
     (C1454 (2)): ``{"head": sha, "devices": {host: {"ok", "why", "golden", "drift_at"}}}``.
@@ -204,8 +223,6 @@ def standing(list_name: str, hosts) -> dict:
     drift = drift_check._load_state(list_name) or {}           # noqa: SLF001
     last = drift.get("last_result") or {}
     ran_at = float(drift.get("last_check_ts") or 0)
-    unread = {str((e or {}).get("hostname", "")) for e in
-              (last.get("errors") or []) + (last.get("skipped") or [])}
     drifted = {str((d or {}).get("hostname", "")) for d in last.get("drifted_devices") or []}
     out = {}
     for h in hosts:
@@ -224,10 +241,8 @@ def standing(list_name: str, hosts) -> dict:
             why = "the last drift run found it departing from its golden"
         elif m and m["at"] > ran_at:
             pass                                       # its newest capture is the newest read
-        elif not last.get("checked"):
-            why = "no drift run has read it since its last measurement"
-        elif h in unread:
-            why = "the last drift run could not read it"
+        else:
+            why = _drift_unread(last, h)
         out[h] = {"ok": not why, "why": " ".join(why.replace(";", ",").split()),
                   "golden": golden, "drift_at": ran_at or None}
     return {"head": head, "devices": out}
@@ -361,9 +376,8 @@ def check(list_name: str, hosts=None, built=None) -> dict:
     drift = drift_check._load_state(list_name)                  # noqa: SLF001
     last = (drift or {}).get("last_result") or {}
     # A run stores the devices it could not read (`errors`) and did not check (`skipped`), each
-    # `{"hostname", "reason"}`; every other device of its inventory it read (clean or drifted).
-    failed = {str((e or {}).get("hostname", "")) for e in last.get("errors") or []}
-    failed |= {str((s or {}).get("hostname", "")) for s in last.get("skipped") or []}
+    # `{"hostname", "reason"}`, and the devices it read clean (`clean_devices`); whether it
+    # read a device is `_drift_unread`'s judgement, which reads a run of either shape (C2104).
     drifted = {str((x or {}).get("hostname", "")) for x in last.get("drifted_devices") or []}
     out = {}
     for host, d in sorted(got["devices"].items()):
@@ -414,7 +428,7 @@ def check(list_name: str, hosts=None, built=None) -> dict:
             row["golden_after_rotation"] = (None if not rotated or not committed_at.isdigit()
                                             else int(committed_at) >= int(rotated[0]))
         row["rotated_at"] = rotated[1] if rotated else ""
-        row["read_by_drift"] = bool(last.get("checked")) and host not in failed
+        row["read_by_drift"] = not _drift_unread(last, host)
         row["drifted"] = host in drifted
         row["drift_at"] = drift.get("last_check_ts") if isinstance(drift, dict) else None
         row["carries"] = [n for n, rx in _carries() if rx.search(text)]

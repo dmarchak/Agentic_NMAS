@@ -70,7 +70,9 @@ PRESSES = {
     "dhcp_v2.subnet_preview": "Add subnet…'s preview: Kea read live, its hash bound",
     "dhcp_v2.exclusion_preview": "Exclude a range…'s preview: Kea read live, its hash bound",
     "dhcp_v2.lease_preview": "Release a lease…'s preview: Kea read live, its hash bound",
-    "device_v2.retire": ("Retire…'s preview: NetBox and Kea read live, its hash bound; asked "
+    "device_v2.retire": ("Retire…'s preview: NetBox and Kea read live, and Prometheus's "
+                         "active targets where no target directory is set (whether it still "
+                         "scrapes the device's address, C3253), its hash bound; asked "
                          "by the Actions menu, the reason typed, and the device page's "
                          "starting slot once the page has drawn (C3166), never by the page"),
     "device_v2.prerequisite_offer": ("Configure it…'s plan (C4470): `show file systems` read "

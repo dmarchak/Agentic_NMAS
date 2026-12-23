@@ -55,6 +55,34 @@ and the next session unblocks the item and moves the entry to Answered.
   **Recommendation:** (a).
 - **BLOCKED** on your answer; nothing else waits on it.
 
+### c2501-c3200-guard-files
+
+- **Asked (2026-12-23):** two more fixes are ready but change guard files, which the guard
+  check refuses without your words:
+  - **C2501:** `scripts/nmas-local-ci run <sha>` would refuse a short sha in one line ("'…' is
+    not a full commit sha (40 lower-case hex characters; `git rev-parse <commit>` gives it)",
+    exit 2) instead of a Python traceback; with its test. Patch:
+    `~/Documents/nmas-reports/c2501-local-ci-sha-refusal.patch`.
+  - **C3200:** docs/TESTING.md would say the gate runs its ten shards (browser1 to browser3,
+    a to g) where its rule sections still say "CI's four shards". Patch:
+    `~/Documents/nmas-reports/c3200-testing-ten-shards.patch`.
+- **Options:** (a) approve both: reply with words to quote in `Approved-By:`, e.g. "Approve
+  the C2501 change to nmas-local-ci and the C3200 change to TESTING.md"; (b) approve one;
+  (c) leave both open. **Recommendation:** (a).
+- **BLOCKED** on your answer; nothing else waits on it.
+
+### c1583-claude-md-stage-count
+
+- **Asked (2026-12-23):** CLAUDE.md's module map calls the deploy pipeline "the 9-stage
+  deploy", while `_STAGE_TABLE` holds eleven entries (nine numbered stages and two saves after
+  verify, 8.2 and 8.5). `modules/pipeline.py`'s docstring is corrected in the same batch. The
+  exact line proposed (module map, "Legacy core"), in place of "`pipeline.py` (the 9-stage
+  deploy every deploy and restore runs;":
+  `pipeline.py` (the deploy every deploy and restore runs, nine numbered stages and two saves
+  after verify;
+- **Options:** (a) approve the line; (b) other words. **Recommendation:** (a).
+- **BLOCKED** on your answer; C1583 stays open until it lands.
+
 ### c1980-move-ai-calls
 
 - **Asked (2026-12-22 ~02:3x UTC):** please press Move on "AI calls" (Settings › Installation,

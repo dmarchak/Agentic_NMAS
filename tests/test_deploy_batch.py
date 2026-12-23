@@ -1052,6 +1052,38 @@ class TestARejectedCommandFailsCapturesAndRollsBack:
         # defect in its partial-push form.
         assert sent == ["no interface GigabitEthernet0/1"], sent
 
+    def test_c1963_a_push_that_succeeded_is_never_logged_as_failed(self, caplog):
+        """C1963: a paired rollback reads back a push that SUCCEEDED (the run failed after
+        it), so the failure-state log says so, never "despite a failed push"; a failed push
+        keeps those words."""
+        import logging
+
+        import modules.connection as C
+        from modules.pipeline import _capture_failure_state
+
+        class _Fresh:
+            def send_command(self, _cmd, read_timeout=None):
+                return "hostname s4\ninterface GigabitEthernet0/1\n"
+
+        orig = (_P._pre_change, C.with_temp_connection)
+        _P._pre_change = lambda _ctx, ip: "hostname s4\n"
+        C.with_temp_connection = lambda dev, func: func(_Fresh())
+        said = {}
+        try:
+            for ok in (True, False):
+                ctx = self._ctx()
+                ctx.push_results = {ctx.selected_devices[0]["ip"]: {"ok": ok}}
+                caplog.clear()
+                with caplog.at_level(logging.WARNING, logger="modules.pipeline"):
+                    _capture_failure_state(ctx)
+                said[ok] = " ".join(r.getMessage() for r in caplog.records
+                                    if "failure-state" in r.getMessage())
+        finally:
+            (_P._pre_change, C.with_temp_connection) = orig
+        assert "s4 CHANGED by a push that succeeded" in said[True], said
+        assert "despite a failed push" not in said[True], said
+        assert "s4 CHANGED despite a failed push" in said[False], said
+
     @pytest.mark.parametrize("rejection", REJECTIONS)
     def test_a_line_that_DID_land_is_undone(self, rejection):
         """The other half: a partial push undoes the part that applied."""

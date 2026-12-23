@@ -56,6 +56,20 @@ def named_list(req) -> str:
 FORM_KEYS = ("list",)
 
 
+def _one_network(a: str, b: str) -> bool:
+    """Whether two names a request carries answer to one network (C1946): each a network's
+    display name or its slug (`listref.resolve` takes either), so "Default" in a form and its
+    slug in the address are one network, not two. A name no network answers to is never the
+    same as another."""
+    from modules.nsot import listref
+
+    try:
+        return bool(listref.exists(a) and listref.exists(b)
+                    and listref.resolve(a).name == listref.resolve(b).name)
+    except listref.UnknownList:
+        return False
+
+
 def submitted_list(req) -> tuple:
     """``(name, refusal)``: the network a write acts on (C838). The one its SUBMITTED FORM
     names, which is the network the page drew; else the page's address's; else the active
@@ -67,7 +81,7 @@ def submitted_list(req) -> tuple:
         if form:
             break
     url = named_list(req)
-    if form and url and form != url:
+    if form and url and form != url and not _one_network(form, url):
         return "", (f"the form names the network {form!r} and the page's address names "
                     f"{url!r}: which one is meant cannot be told, so nothing was changed")
     name = form or url

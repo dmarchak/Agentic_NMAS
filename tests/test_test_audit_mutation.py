@@ -212,6 +212,11 @@ def test_the_estimate_is_mutants_times_tests_times_seconds_and_runs_nothing(tool
            "the canaries' aside" in lines
     assert "# test executions: 36, 0 of them at a time from --times, the rest at 1.0 s each" \
         in lines
+    # C4611: --jobs shares out whole functions, so the estimate never says to divide one
+    # function's time by it; it names the floor, the longest function's own time.
+    assert not [ln for ln in lines if "divide by --jobs" in ln], lines
+    assert "# --jobs shares out whole functions, so a run takes at least its longest " \
+           "function's 39 s whatever --jobs is" in lines, lines
     junit = tmp_path / "junit.xml"
     junit.write_text('<testsuites><testsuite><testcase classname="tests.test_fees" '
                      'name="test_plant_fee_kills_all" time="2.0"/></testsuite></testsuites>',

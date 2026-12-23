@@ -224,7 +224,10 @@ Cloudflare verification becomes one provider behind it, unchanged in behaviour.
 - **Passwords:**
   - hashed with argon2id;
   - the policy follows NIST SP 800-63B: 12 characters at least, no composition rules, a
-    check against a list of common passwords, no forced rotation.
+    check against a list of common passwords, no forced rotation. The 12 predates NIST SP
+    800-63B-4, whose floor for a single-factor passphrase is 15; docs/IDENTITY.md section
+    3.2 adopts 15, its section 12 decision 2, and governs this line once that decision is
+    taken (C2539).
 - **Two-factor:** TOTP (RFC 6238) with recovery codes, required for installation
   administrators. WebAuthn later.
 - **Sessions:**
@@ -322,7 +325,7 @@ They are replaced by **API tokens** issued in the app:
 | What reads identity today | Where (count) | What changes |
 |---|---|---|
 | Cloudflare JWT verification | `identity.identify()` (8 callers in 7 files), `_actor_from_claims`, `certs_url`, the JWKS client | Becomes the Cloudflare provider; `identify()` asks the configured provider |
-| Trusted peers | `trusted_peers()`, `peer_address()` (2 callers); `cf_access_trusted_peers` | Part of the Cloudflare provider only. Local and OIDC sessions do not use it |
+| Trusted peers | `trusted_peers()`, `peer_address()` (2 callers); `cf_access_trusted_peers` | Part of the Cloudflare provider only. Local and OIDC sessions do not use it. **Superseded in design:** OFFLINE_OPERATION ("What it must not break") requires a trusted peer for every session, and docs/IDENTITY.md 2.3 keeps the peer condition for every provider, its list set by the install kind (its section 12, decision 7), which governs this row once that decision is taken (C2536) |
 | The gates | `route_gates.enforce()` over 120 endpoints (configure 35, approve 19, confirm 16, publish_remote 5, reveal 4, not_device 41); 3 socket events; 11 inline `require()` calls (remote 5, onboard 4, freshness 1, identity 1) plus `outbound`'s reveal | Unchanged in shape; `may()` answers from roles and scope (section 3) |
 | The acting identity | `request_actor()`, 35 calls in 13 files; `viewer()` 3; `g.nmas_identity` read directly in 10 places | Unchanged callers; the value it returns gains provider, role and scope |
 | `Actor-Verified:` trailer | written once, `repo.git()` via `actor_verification()`: `access`, `host-shell`, `none` | New values name the source: `local`, `oidc`, `ldap`, `access` (Cloudflare), `api-token`, `break-glass`, `host-shell`, `none`. A new trailer, `Actor-Role:`, records the role and scope the actor held (3.6) |

@@ -235,6 +235,12 @@ device of the same name inherits no probe verdict
 ([Probe the read-only account](read-account-probe)); when that store cannot be listed, the plan
 says so and the retirement waits.
 
+Then **its pre-change evidence** (`pre_change`): the copy of its running configuration each
+deploy keeps from just before it changed the device, owner-only, which holds the device's
+credentials. Read: whether the network keeps one for it. Sent: nothing. Recorded: the file
+deleted, so nothing that holds a retired device's credentials is left tracked against nothing;
+when whether one is kept cannot be read, the plan says so and the retirement waits.
+
 Nothing is sent to the device at any step.
 
 ## What a new device of the same name sees {#same-name}

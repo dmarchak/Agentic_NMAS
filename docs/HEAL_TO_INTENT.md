@@ -1788,7 +1788,7 @@ request is refused, and each allowed form passes):
 | `show interfaces GigabitEthernet4` with a newline, then `show running-config` | refused: a newline |
 | `show interfaces GigabitEthernet4` with a control character | refused: a control character |
 | `show interfaces GigabitEthernet4 extra words` | refused: a word the shape does not name |
-| `show interfaces Gi4; reload` | refused: not an interface the device's golden holds |
+| `show interfaces Gi4; reload` | refused: `Gi4;` is not of the interface name's shape, before any golden is read (C2683: the build refuses at the shape, earlier than "not an interface the device's golden holds") |
 | `show ip route 999.1.1.1` | refused: not an address |
 | `show ip bgp neighbors 192.0.2.99` (a peer intent does not name) | refused: not a peer intent names |
 | `show running-config` on a network whose configuration class is off | refused, naming the class |

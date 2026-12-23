@@ -105,7 +105,8 @@ TCP_STATES = {"01": "ESTABLISHED", "02": "SYN-SENT", "03": "SYN-RECV", "04": "FI
 LISTEN, ESTABLISHED = "LISTEN", "ESTABLISHED"
 #: What to do next when the stream is stuck at its ends: the operator's sequence (C2838), the
 #: operation `modules/heal/resubscribe.py` runs.
-RECOVERY = ("Re-subscribe {host}'s streams from the lost stream's row on Needs attention: for "
+#: Pointed at the incident's page, which carries the row's action (C3487, C3497).
+RECOVERY = ("Re-subscribe {host}'s streams from its incident's page: for "
             "each lost subscription Mercury will remove its receiver, wait about 10 s, add it "
             "back and check its state")
 #: What to do next when the collector holds a stale session the device has given up (C3111):

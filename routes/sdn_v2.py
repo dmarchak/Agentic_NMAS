@@ -23,6 +23,8 @@ bp = Blueprint("sdn_v2", __name__, url_prefix="/v2/sdn")
 
 TABS = (("controllers", "Controllers"), ("switches", "Switches"), ("flows", "Flows"),
         ("apps", "Apps"), ("policies", "Policies"), ("responses", "Responses"))
+#: The tabs `region` draws (`_sdn_view.html`); Switches and Policies have routes of their own.
+REGION_TABS = ("controllers", "flows", "apps", "responses")
 
 
 def _list_name() -> str:
@@ -94,8 +96,14 @@ def apps():
 @bp.route("/view", methods=["GET"])
 def region():
     """The page's region alone: re-read when `sdn` is announced, and asked again with a filter.
-    Writes nothing."""
-    tab = request.args.get("tab") if request.args.get("tab") in dict(TABS) else "controllers"
+    Writes nothing. A tab the region does not draw (Switches and Policies have routes of their
+    own) is refused, naming it, never drawn as Controllers (C2912)."""
+    from flask import Response
+
+    tab = request.args.get("tab") or "controllers"
+    if tab not in REGION_TABS:
+        return Response(f"The SDN region draws {', '.join(REGION_TABS)}; not {tab!r}.\n",
+                        status=400, mimetype="text/plain")
     return _strict(render_template("v2/_sdn_view.html", **_ctx(tab)))
 
 
