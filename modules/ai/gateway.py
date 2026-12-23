@@ -84,6 +84,7 @@ import re
 
 from pydantic import ValidationError
 
+from modules import words as W
 from modules.ai import (anthropic_adapter, background, calls, pressed, profiles, prompts,
                         provider_limit, schemas, triggers)
 from modules.money import exact_usd as _usd
@@ -254,7 +255,7 @@ def mask_typed(parts: dict, names, values: dict) -> dict:
 
 
 def _listed(words: list) -> str:
-    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
+    return W.series(words)
 
 
 def typed_said(masked: list) -> dict:

@@ -31,6 +31,7 @@ the operator, 2026-11-09). A page draws each fact's own ``at`` in the viewer's z
 import logging
 import re
 import time
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -145,8 +146,7 @@ def fix_words(u: dict) -> str:
 
 def _join(parts: list, more: int = 0) -> str:
     parts = [p for p in parts if p]
-    text = parts[0] if len(parts) == 1 else (", ".join(parts[:-1]) + " and " + parts[-1]
-                                             if parts else "")
+    text = W.series(parts)
     return text + (f", and {_plural(more, 'more change')}" if more else "")
 
 

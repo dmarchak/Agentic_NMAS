@@ -234,11 +234,6 @@ def _iso(epoch) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
 
 
-def _cut(text: str, limit: int) -> str:
-    text = " ".join(str(text or "").split())
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
-
-
 def passed(outcome: str) -> bool:
     """Whether an act's recorded *outcome* is a verify that PASSED: one of `run_card.HEALED`,
     an allowlist. Every other outcome is not a fix, whatever it sent."""

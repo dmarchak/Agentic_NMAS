@@ -13,6 +13,7 @@ their own lines; the step running read live from its job, every other from its o
 record, so a finished run stays drawn with each step's result (`recorded`). A read."""
 
 import time
+from modules import words as W
 
 #: What an investigation still has to do after its last said step, greyed until reached.
 AI_NEXT = ("Checking the plan is safe to run", "Plan ready for your approval")
@@ -66,9 +67,7 @@ def _fill(text: str, **values) -> str:
 
 
 def _and(items) -> str:
-    items = [str(i) for i in items or [] if str(i)]
-    return (" and ".join(items) if len(items) <= 2 else
-            ", ".join(items[:-1]) + " and " + items[-1])
+    return W.series(i for i in items or [] if str(i))
 
 
 def investigation(network: str, incident_id: str) -> list:

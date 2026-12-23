@@ -27,6 +27,7 @@ what it is handed.
 """
 
 from dataclasses import asdict, dataclass, fields
+from modules import words as W
 
 #: The problem's fields, exactly (`Problem`). G7 (C3712; the operator's walk item 3,
 #: 2026-11-15) appends ``cleared`` (whether the cause has cleared: ``true``, ``false`` or
@@ -156,9 +157,7 @@ def declared_signals() -> tuple:
 
 
 def _listed(items) -> str:
-    items = [str(i) for i in items]
-    return " and ".join([", ".join(items[:-1]), items[-1]]) if len(items) > 1 else (
-        items[0] if items else "")
+    return W.series(items)
 
 
 def _object(condition: str, record: dict, triggers: list) -> str:

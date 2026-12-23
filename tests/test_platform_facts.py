@@ -137,6 +137,16 @@ class TestTheRead:
         assert PF.READER.invalidates == ("device_state",)
         assert "modules.readers.platform_facts" in R.DECLARED_MODULES
 
+    def test_c4656_prometheus_becoming_configured_before_any_device_answers_is_announced(self):
+        unconfigured = {"configured": False, "devices": {}}
+        configured_empty = {"configured": True, "devices": {}}
+        assert PF.changed(unconfigured, configured_empty)
+        assert PF.changed(configured_empty, unconfigured)
+        assert not PF.changed(configured_empty, dict(configured_empty))
+
+    def test_the_first_read_of_an_unconfigured_install_moves_nothing(self):
+        assert not PF.changed(None, {"configured": False, "devices": {}})
+
 
 class TestTheModel:
     def test_a_headerless_switch_golden_takes_its_model_from_its_own_sysDescr(self):

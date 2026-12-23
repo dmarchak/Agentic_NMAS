@@ -37,6 +37,7 @@ import re
 import time
 from urllib.parse import urlencode
 
+from modules import words as W
 from modules import money as _money
 # A reader's per-network value, keyed by the network's id, as a person reads it (C1944).
 from modules.nsot.listref import by_display_name
@@ -2581,7 +2582,7 @@ def baseline_source(log_fn=None, presence=None) -> dict:
                  "leaves nothing to take")
     elif state:
         names = sorted(state["differs"])
-        named = (_and(names) if len(names) <= 3
+        named = (W.series(names) if len(names) <= 3
                  else f"{', '.join(names[:3])} and {len(names) - 3} more")
         each =", ".join(f"{n} ({state['differs'][n]} line(s))" for n in names[:5]) + (
             f" and {len(names) - 5} more" if len(names) > 5 else "")
@@ -2950,7 +2951,7 @@ def stream_fix(action: dict, onset, value: dict, value_at, promise, now: float) 
         cost = f"Monitoring for {device} is blind until it does."
     else:
         who = (f"{device}'s telemetry subscription{'' if one else 's'} "
-               f"{SB._and(subs)}")
+               f"{W.series(subs)}")
         sent = "sent nothing"
         cost = (f"What {'it carries' if one else 'they carry'} is missing from monitoring "
                 f"until {'it does' if one else 'they do'}.")
@@ -4460,10 +4461,6 @@ _ROLE_PAGE = {"fleet": "Monitoring shows no fleet dashboard",
               "device": "a device's Monitoring tab shows no panels"}
 
 
-def _names(lists: list) -> str:
-    return lists[0] if len(lists) == 1 else ", ".join(lists[:-1]) + " and " + lists[-1]
-
-
 def dashboard_roles_source(read=None, current=None) -> dict:
     """P.8 step 8c (board E, C): a network's fleet or device dashboard setting naming a
     dashboard its Grafana does not hold. Drawn from what the grafana-dashboards reader
@@ -4508,7 +4505,7 @@ def dashboard_roles_source(read=None, current=None) -> dict:
         for (state, layer, setting, uid, role), rs in sorted(found.items()):
             lists = [r["list"] for r in rs]
             whose = (f"set in {layer}'s settings"
-                     + (f", which {_names([n for n in lists if n != layer])} inherit"
+                     + (f", which {W.series([n for n in lists if n != layer])} inherit"
                         if any(n != layer for n in lists) else ""))
             # C617: the v2 place, the Grafana card of the network that sets it.
             where = (f"Settings › Default, the Grafana card ({_ROLE_FIELD[setting]})"
@@ -4519,19 +4516,19 @@ def dashboard_roles_source(read=None, current=None) -> dict:
             if state == "absent":
                 rows.append(row(
                     source="dashboards", kind="missing", key=key, level="warning",
-                    what=f"{_names(lists)}'s {role} dashboard is missing from its Grafana",
+                    what=f"{W.series(lists)}'s {role} dashboard is missing from its Grafana",
                     cause=(f"{setting} names {uid} ({whose}), and {url} answered that it holds "
                            f"no such dashboard (asked {rs[0].get('asked_at') or 'at the read'}). "
                            f"Until it names one Grafana holds, {_ROLE_PAGE[role]} for "
-                           f"{_names(lists)}"),
-                    action={"label": f"Choose {_names(lists)}'s {role} dashboard in {where}"},
+                           f"{W.series(lists)}"),
+                    action={"label": f"Choose {W.series(lists)}'s {role} dashboard in {where}"},
                     operands={"setting": setting, "uid": uid, "grafana": url,
                               "networks": ", ".join(lists)},
                     read_at=at))
             else:
                 rows.append(row(
                     source="dashboards", kind="unconfirmed", key=key, level="unknown",
-                    what=(f"Whether {_names(lists)}'s {role} dashboard exists is not known"),
+                    what=(f"Whether {W.series(lists)}'s {role} dashboard exists is not known"),
                     cause=(f"{setting} names {uid} ({whose}); it is not in {url}'s list, and "
                            f"Grafana could not be asked: {rs[0].get('error') or 'no answer'}"),
                     action={"label": f"Check that {url} answers, or correct {setting} in "
@@ -7261,11 +7258,6 @@ def _explained(drop: dict, a: dict, planned: list, receipts, peers: dict = None,
     return ""
 
 
-def _and(names: list) -> str:
-    names = list(names)
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-
-
 def _duplicate_rows(v: dict, value_at, names: dict) -> list:
     """C2446: one CRITICAL row per duplicated router-id still logged (`adjacency_log.
     still_logged`: a line within its quiet time of the read). Two or more devices of the network
@@ -7303,8 +7295,8 @@ def _duplicate_rows(v: dict, value_at, names: dict) -> list:
                     f"time{'' if n == 1 else 's'}, the last at {r.get('last_at')}")
 
         if len(claimers) > 1:
-            what = f"{_and(claimers)} both claim {proto} router-id {rid}" if len(
-                claimers) == 2 else f"{_and(claimers)} all claim {proto} router-id {rid}"
+            what = f"{W.series(claimers)} both claim {proto} router-id {rid}" if len(
+                claimers) == 2 else f"{W.series(claimers)} all claim {proto} router-id {rid}"
         else:
             d = claimers[0]
             r = reports[d]
@@ -7316,7 +7308,7 @@ def _duplicate_rows(v: dict, value_at, names: dict) -> list:
         if owner and owner in claimers + others:
             departed = [d for d in claimers + others if d != owner]
             judged = (f"Committed intent gives {rid} to {owner}, so "
-                      f"{_and(departed) if departed else 'another router'} differs from its "
+                      f"{W.series(departed) if departed else 'another router'} differs from its "
                       "intent")
             fix = departed[0] if departed else owner
         else:
@@ -7337,7 +7329,7 @@ def _duplicate_rows(v: dict, value_at, names: dict) -> list:
             operands={"list": lst, "protocol": proto, "router_id": rid, "owner": owner,
                       "claimers": claimers, "neighbours": others, "last": last,
                       "still_logged": AL.still_logged(g, at)},
-            action={"label": (f"Compare {_and(sorted(set(claimers + others)))}'s {proto} "
+            action={"label": (f"Compare {W.series(sorted(set(claimers + others)))}'s {proto} "
                               f"router-id with committed intent (each device's Intent tab), "
                               f"and set back the one that differs: its router-id takes "
                               "effect only once its OSPF process resets"),
@@ -8057,8 +8049,7 @@ def _batch_cards(rows: list, listed=None) -> list:
                          "since": r.get("since") or ""})
         devices = [h["device"] for h in held]
         same = len(held) > 1 and phrases[0] and len(set(phrases)) == 1
-        names = " and ".join([", ".join(devices[:-1]), devices[-1]]) if len(devices) > 1 \
-            else (devices[0] if devices else "")
+        names = W.series(devices)
         one = ((by_id.get(held[0]["incident"]) or {}).get("bluf") or {}).get("what") \
             if len(held) == 1 else ""
         top["card"] = {"title": f"Same problem on {names}: {phrases[0]}" if same

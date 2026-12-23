@@ -28,6 +28,7 @@ the model reads of what was tried is what the page draws, from the operations' o
 """
 
 import logging
+from modules.cut import cut
 
 log = logging.getLogger(__name__)
 
@@ -135,11 +136,6 @@ RUN_STEP_READS_WORDS = 160
 STEP_PASSED = ("ok", "pass", "passed", "done", "skipped")
 
 
-def _cut(text, most: int) -> str:
-    text = " ".join(str(text or "").split())
-    return text if len(text) <= most else text[:most - 1] + "…"
-
-
 def _record_steps(rec: dict, actors=()) -> list:
     """*rec*'s steps in order, each ``{"step", "result", "words", "at"}`` and its reads in one
     line (``reads``) when it made any: a plan engine run's are its plan's steps (each its
@@ -152,21 +148,21 @@ def _record_steps(rec: dict, actors=()) -> list:
     if rec.get("key") == PE.KEY:
         for st in rec.get("plan_steps") or []:
             if isinstance(st, dict):
-                out.append({"step": _cut(f"step {st.get('n')}: "
+                out.append({"step": cut(f"step {st.get('n')}: "
                                          f"{st.get('words') or st.get('kind') or ''}", 120),
                             "result": str(st.get("state") or ""),
-                            "words": _cut(unnamed(st.get("words_said") or st.get("outcome")
+                            "words": cut(unnamed(st.get("words_said") or st.get("outcome")
                                                   or "", actors), RUN_STEP_WORDS), "at": ""})
         return out
     for s in rec.get("steps") or []:
         if not isinstance(s, dict):
             continue
-        step = {"step": _cut(s.get("step"), 60), "result": str(s.get("result") or ""),
-                "words": _cut(unnamed(s.get("words") or "", actors), RUN_STEP_WORDS),
+        step = {"step": cut(s.get("step"), 60), "result": str(s.get("result") or ""),
+                "words": cut(unnamed(s.get("words") or "", actors), RUN_STEP_WORDS),
                 "at": str(s.get("at") or "")}
         said = reads.reads_words(s)
         if said:
-            step["reads"] = _cut(said, RUN_STEP_READS_WORDS)
+            step["reads"] = cut(said, RUN_STEP_READS_WORDS)
         out.append(step)
     return out
 

@@ -81,6 +81,7 @@ import logging
 import re
 from enum import Enum
 
+from modules import words as W
 from modules.ai import calls, gateway
 from modules.ai.needs import Need
 from modules.ai.schemas import StrictModel, register
@@ -905,7 +906,7 @@ def marked_device(ref) -> str:
 
 
 def _uncited_words(names: list) -> str:
-    said = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    said = W.series(names)
     return (f"the answer names {said} but cites nothing of {'it' if len(names) == 1 else 'them'}"
             ": every device it names needs a citation of its own (its figures, its alerts or "
             "its id in the topology)")

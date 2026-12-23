@@ -64,6 +64,7 @@ same bytes with or without it.
 import logging
 import re
 import statistics
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -106,10 +107,7 @@ def _ref(p: dict) -> str:
 
 
 def _list(items) -> str:
-    items = [i for i in items if i]
-    if len(items) <= 1:
-        return "".join(items)
-    return ", ".join(items[:-1]) + " and " + items[-1]
+    return W.series(i for i in items if i)
 
 
 def _gap_words(p: dict) -> str:

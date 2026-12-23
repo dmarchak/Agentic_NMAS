@@ -34,6 +34,7 @@ import json
 import os
 import time
 import uuid
+from modules.cut import cut as cut_text
 
 #: The store's file, in the network's folder.
 FILE = "sdn_evaluations.jsonl"
@@ -107,8 +108,7 @@ def got_words(value, cut: int = 400) -> str:
     """What a run got, in one line of at most *cut* characters: text as it is, anything else
     as compact JSON; a longer one ends in an ellipsis, so its cut is visible."""
     text = value if isinstance(value, str) else json.dumps(value, sort_keys=True, default=str)
-    text = " ".join(text.split())
-    return text if len(text) <= cut else text[:cut - 1] + "…"
+    return cut_text(text, cut)
 
 
 def read(network: str) -> dict:

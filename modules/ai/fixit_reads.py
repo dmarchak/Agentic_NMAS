@@ -47,6 +47,7 @@ engine does, writes, or starts an operation (tests/test_ai_fix_rule.py).
 import dataclasses
 import logging
 
+from modules import words as W
 from modules.ai import read_loop as RL
 from modules.ai import router_reads as RR
 
@@ -486,8 +487,7 @@ def _noun(op: str, args: dict) -> str:
 
 
 def _and(items: list) -> str:
-    items = list(dict.fromkeys(i for i in items if i))
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    return W.series(dict.fromkeys(i for i in items if i))
 
 
 def checked_words(verdicts: list) -> str:

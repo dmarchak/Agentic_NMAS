@@ -93,6 +93,8 @@ import time
 from enum import Enum
 from typing import Optional
 
+from modules import words as W
+from modules.cut import cut
 from modules.ai import calls, gateway
 from modules.ai import read_loop as RL
 from modules.ai import fixit_reads as FR
@@ -1350,7 +1352,7 @@ RETRY_PART = "citation_check"
 
 def _listed(refs) -> str:
     refs = list(refs)
-    return refs[0] if len(refs) == 1 else ", ".join(refs[:-1]) + " and " + refs[-1]
+    return W.series(refs)
 
 
 def _cites_said(refs) -> str:
@@ -1586,8 +1588,7 @@ def reads_said(got: dict) -> dict:
 
 
 def _cut(text) -> str:
-    text = " ".join(str(text or "").split())
-    return text if len(text) <= SHOWN_CHARS else text[:SHOWN_CHARS - 1] + "…"
+    return cut(text, SHOWN_CHARS)
 
 
 def _marked(refs, marks_of_part) -> dict:

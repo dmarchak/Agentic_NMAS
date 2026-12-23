@@ -1298,8 +1298,7 @@ def fold_summary(host: str, folds: list) -> dict:
             groups.append({"short": f["short"], "titles": [f["title"]]})
         else:
             g["titles"].append(f["title"])
-    parts = [(" and ".join(g["titles"]) if len(g["titles"]) < 3 else
-              ", ".join(g["titles"][:-1]) + " and " + g["titles"][-1]) + f" ({g['short']})"
+    parts = [series(g["titles"]) + f" ({g['short']})"
              for g in groups]
     n = len(folds)
     return {"count": n, "panels": folds, "groups": groups,

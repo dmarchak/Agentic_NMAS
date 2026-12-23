@@ -25,7 +25,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 #: platform tables (all under modules/nsot), the dangerous-line patterns its notes come from
 #: (`pipeline.dangerous_commands`), and the versions it is installed with.
 CHECKED = ("modules/nsot", "modules/pipeline.py", "modules/redact.py", "modules/config_read.py",
-           "modules/yaml_load.py", "scripts/nmas-config-check", "requirements.lock")
+           "modules/yaml_load.py", "modules/words.py", "scripts/nmas-config-check",
+           "requirements.lock")
 _SHA = re.compile(r"^sha=([0-9a-f]{40})[ \t]*$", re.M)
 
 

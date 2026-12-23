@@ -69,3 +69,50 @@ def test_no_module_lowers_a_first_letter_by_hand():
     assert found == [], f"a first letter lowered by hand; use words.lower_start: {found}"
     assert hand.search('waits = waits[:1].lower() + waits[1:]')
     assert hand.search('label[0].lower() + label[1:]')
+
+
+def _hand_written(pattern, home):
+    """Every line of tracked program outside *home* matching *pattern*, and how many files
+    the scan read."""
+    import os
+
+    from tests.source_index import tracked
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    read, found = 0, []
+    for path in tracked("modules", "routes", suffix=".py"):
+        rel = os.path.relpath(path, root)
+        read += 1
+        if rel == os.path.join("modules", home):
+            continue
+        with open(path, encoding="utf-8") as fh:
+            found += [f"{rel}:{i}" for i, line in enumerate(fh, 1) if pattern.search(line)]
+    return read, found
+
+
+#: Names joined into "a, b and c" by hand: the last name added after " and " to the rest joined
+#: by commas, either way round (C4268: 23 copies before `words.series` held them all).
+HAND_JOIN = r'\.join\([^)]*\[:-1\]\)\s*\+\s*" and "|" and "\.join\(\[", "\.join'
+
+#: A text cut by hand: its first ``n - 1`` characters and "…" (C4256: 8 copies before
+#: `cut.cut` held them all).
+HAND_CUT = r'\[:\s*[\w.]+\s*-\s*1\s*\](\.rstrip\(\))?\s*\+\s*"…"'
+
+
+def test_c4268_no_module_joins_names_by_hand():
+    import re
+    hand = re.compile(HAND_JOIN)
+    read, found = _hand_written(hand, "words.py")
+    assert read > 300, f"the scan read {read} files"
+    assert found == [], f"names joined by hand; use words.series: {found}"
+    assert hand.search('return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and "')
+    assert hand.search('" and ".join([", ".join(devices[:-1]), devices[-1]])')
+
+
+def test_c4256_no_module_cuts_a_text_by_hand():
+    import re
+    hand = re.compile(HAND_CUT)
+    read, found = _hand_written(hand, "cut.py")
+    assert read > 300, f"the scan read {read} files"
+    assert found == [], f"a text cut by hand; use cut.cut: {found}"
+    assert hand.search('text[:limit - 1].rstrip() + "…"')
+    assert hand.search('else text[:JOURNAL_LINE_CHARS - 1] + "…"})')

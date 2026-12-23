@@ -60,6 +60,8 @@ import re
 import sys
 import time
 
+from modules.cut import cut
+from modules import words as W
 from modules.heal import diagnose as D
 
 log = logging.getLogger(__name__)
@@ -145,15 +147,9 @@ def _ago(seconds: float) -> str:
     return f"{s // 3600} hours"
 
 
-def _and(items) -> str:
-    items = list(items)
-    return " and ".join([", ".join(items[:-1]), items[-1]]) if len(items) > 1 else (
-        items[0] if items else "")
-
-
 def _subs_words(subs) -> str:
     subs = list(subs)
-    return ("subscription " if len(subs) == 1 else "subscriptions ") + _and(subs)
+    return ("subscription " if len(subs) == 1 else "subscriptions ") + W.series(subs)
 
 
 # ── Which triggers are a lost stream ────────────────────────────────────────────────────────
@@ -237,7 +233,7 @@ def cause_of(incident: dict, every, decided, lost_at: float) -> dict:
     if not pick:
         if len(devices) > 1:
             return {"state": "several", "why": (
-                f"{_and(devices)} each changed in the {LIKELY_S // 60} minutes before the "
+                f"{W.series(devices)} each changed in the {LIKELY_S // 60} minutes before the "
                 "stream was lost, so none is named as its cause")}
         return {"state": "none", "why": (
             f"no change on another device is in the heal records for the {LIKELY_S // 60} "
@@ -363,7 +359,7 @@ def plan(network: str, target: dict, lines: dict) -> dict:
     if len(reads) > D.MAX_PER_DEVICE:
         raise Refused(f"{len(reads)} reads on {a}, past the {D.MAX_PER_DEVICE} a device may be "
                       "asked in one diagnosis")
-    where = _and(sorted(collectors)) or "no collector intent names"
+    where = W.series(sorted(collectors)) or "no collector intent names"
     return {"network": network, "runbook": RUNBOOK, "runbook_words": D.RUNBOOKS[RUNBOOK],
             "target": dict(target or {}, device=a, subscriptions=subs),
             "words": f"{a}'s {_subs_words(subs)} to {where}", "source": a,
@@ -853,10 +849,8 @@ def collector_journal(unit: str, since: float, run=None,
             at = float(head)
         except ValueError:
             continue
-        text = " ".join(redact_text(rest).split())
         rows.append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at)),
-                     "text": text if len(text) <= JOURNAL_LINE_CHARS
-                     else text[:JOURNAL_LINE_CHARS - 1] + "…"})
+                     "text": cut(redact_text(rest), JOURNAL_LINE_CHARS)})
     if not rows:
         said = " ".join(str(err or "").split())[:160]
         return dict(base, state="empty", why=(
@@ -1369,7 +1363,7 @@ def _r_half_open(rule, ctx):
     if hits:
         return hits, ""
     return [], "; ".join(live + ([f"no session from {ctx.host} stands on the collector at "
-                                  f"{_and(none)}"] if none else []))
+                                  f"{W.series(none)}"] if none else []))
 
 
 def _r_stale_session(rule, ctx):
@@ -1450,7 +1444,7 @@ def _r_no_session(rule, ctx):
             rule_out=f"a session from {ctx.host} on the collector",
             todo=RECOVERY.format(host=ctx.host) + f"; or find what drops port {c['port']} "
                                                   "on the path"))
-    return hits, (f"the collector holds a session from {ctx.host} at {_and(held)}"
+    return hits, (f"the collector holds a session from {ctx.host} at {W.series(held)}"
                   if held and not hits else "")
 
 

@@ -35,6 +35,7 @@ unreadable store refuses writes and is preserved; reads say it is unreadable.
 """
 
 import hashlib
+from modules import words as W
 import json
 import logging
 import os
@@ -680,7 +681,7 @@ def plan_mode(list_name: str, to_mode: str) -> dict:
         what.append(f"{list_name} takes nothing from Default from now on: a group that has not "
                     "chosen for itself reads only what is set here")
         if unconfigured:
-            what.append(f"{_and(unconfigured)} {'is' if len(unconfigured) == 1 else 'are'} "
+            what.append(f"{W.series(unconfigured)} {'is' if len(unconfigured) == 1 else 'are'} "
                         f"inherited from Default today; after this "
                         f"{'it is' if len(unconfigured) == 1 else 'they are'} not configured "
                         f"for {list_name}")
@@ -688,14 +689,14 @@ def plan_mode(list_name: str, to_mode: str) -> dict:
         what.append(f"{list_name} inherits from Default from now on: a group that has not "
                     "chosen for itself reads Default's")
         if picked:
-            what.append(f"{list_name} picks up Default's {_and(picked)}")
+            what.append(f"{list_name} picks up Default's {W.series(picked)}")
     kept = [r["label"] for r in rows if not r["follows"]]
     what_not = ["Nothing is deleted: no value set here is removed",
                 "Default's values stay Default's, and every other network is unchanged",
                 "No device is contacted and no configuration changes"]
     if kept:
         what_not.append(f"Groups with a choice, values or a declaration of their own keep "
-                        f"them: {_and(kept)}")
+                        f"them: {W.series(kept)}")
     operands = {"list": list_name, "from": store["mode"], "to": to_mode,
                 "rows": [[r["group"], r["today"], r["today_url"], r["after"], r["after_url"]]
                          for r in rows]}
@@ -704,11 +705,6 @@ def plan_mode(list_name: str, to_mode: str) -> dict:
             "what": what, "what_not": what_not, "gates": gates,
             "confirmable": not same, "operands": operands,
             "fingerprint": _fingerprint(operands)}
-
-
-def _and(items: list) -> str:
-    items = list(items)
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def _moved(seen: dict, now: dict) -> str:

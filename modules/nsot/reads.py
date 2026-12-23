@@ -55,6 +55,7 @@ import re
 import threading
 import time
 import uuid
+from modules.cut import cut
 
 log = logging.getLogger(__name__)
 
@@ -573,9 +574,7 @@ def read_entry(command: str, result: str, words: str, *, at: str, read_id: str =
     engine."""
     if result not in READ_RESULTS:
         raise ValueError(f"a read's result is one of {READ_RESULTS}, not {result!r}")
-    words = str(words or "")
-    if len(words) > ENTRY_WORDS_MAX:
-        words = words[:ENTRY_WORDS_MAX - 1] + "…"
+    words = cut(words, ENTRY_WORDS_MAX)
     return dict({"at": at, "command": str(command or "")[:120], "result": result,
                  "words": words, "read_id": str(read_id or "")}, **more)
 

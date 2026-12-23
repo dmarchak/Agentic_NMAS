@@ -48,6 +48,7 @@ import os
 import re
 import threading
 import time
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -2458,8 +2459,7 @@ def runs_on(network: str, match: dict, incident_id: str, dry_run: bool = False, 
     else:
         named = devices[:RUNS_ON_NAMED]
         more = len(devices) - len(named)
-        on = (", ".join(named[:-1]) + " and " + named[-1] if len(named) > 1 and not more
-              else ", ".join(named) + (f" and {more} more" if more else ""))
+        on = W.series(named + ([f"{more} more"] if more else []))
         what = f"{n} {other}open incident{'s' if n != 1 else ''}" + (f", on {on}" if on else "")
         # A Dry run save starts no retry (the second review's N4): each records what it would
         # do when it is next decided.

@@ -85,6 +85,7 @@ from typing import Annotated, List
 
 from pydantic import Field
 
+from modules.cut import cut
 from modules.ai.schemas import StrictModel, register
 
 log = logging.getLogger(__name__)
@@ -877,7 +878,7 @@ def latest_snapshot(network: str) -> dict:
 
 def _cap(text: str, limit: int) -> tuple:
     text = " ".join(str(text or "").split())
-    return (text, False) if len(text) <= limit else (text[:limit - 1].rstrip() + "…", True)
+    return cut(text, limit), len(text) > limit
 
 
 def evidence_id(entry) -> str:

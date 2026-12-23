@@ -87,7 +87,11 @@ def read(source=None) -> dict:
 
 
 def changed(previous: dict, value: dict) -> bool:
-    return ((previous or {}).get("devices") or {}) != ((value or {}).get("devices") or {})
+    # Whether Prometheus is configured is drawn too (`facts` says "not configured"), so it
+    # moves the answer even while no device has a sysDescr (C4656).
+    def drawn(v):
+        return bool((v or {}).get("configured")), (v or {}).get("devices") or {}
+    return drawn(previous) != drawn(value)
 
 
 def facts() -> tuple:

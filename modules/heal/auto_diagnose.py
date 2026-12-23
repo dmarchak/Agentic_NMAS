@@ -50,6 +50,7 @@ import os
 import re
 import threading
 import time
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -515,8 +516,7 @@ def summary(d: dict) -> dict:
                 "ruled_out": []}
     devices = list(d.get("devices") or [])
     reads = (f"read-only; {int(d.get('commands') or 0)} reads on "
-             + (" and ".join([", ".join(devices[:-1]), devices[-1]]) if len(devices) > 1
-                else (devices[0] if devices else "no device")))
+             + (W.series(devices) or "no device"))
     hyps = [{"claim": said(h, words), "strength": h.get("strength") or "",
              "rule": h.get("rule") or "", "layer": h.get("layer") or "",
              "incomplete": bool(h.get("incomplete"))} for h in d.get("hypotheses") or []]

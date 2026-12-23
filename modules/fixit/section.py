@@ -85,6 +85,7 @@ import logging
 import os
 import re
 import time
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -1138,7 +1139,7 @@ def offers_words(offers) -> str:
 
 
 def _and_words(items: list) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    return W.series(items)
 
 
 def _why_person(nxt: dict, offer: dict, found: dict, answer: dict = None,

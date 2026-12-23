@@ -58,6 +58,7 @@ Recover an err-disabled interface (G7, C3712) is the first.
 import logging
 from dataclasses import dataclass
 
+from modules import words as W
 from modules.heal import resubscribe
 
 log = logging.getLogger(__name__)
@@ -104,9 +105,7 @@ def kind_of(value) -> str:
 
 
 def listed(items) -> str:
-    items = [str(i) for i in items]
-    return " and ".join([", ".join(items[:-1]), items[-1]]) if len(items) > 1 else (
-        items[0] if items else "none")
+    return W.series(items) or "none"
 
 
 def _device_refusal(value) -> str:

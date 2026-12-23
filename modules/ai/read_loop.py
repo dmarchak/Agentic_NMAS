@@ -114,6 +114,7 @@ from typing import Callable, Optional, Union
 
 from pydantic import BaseModel, StrictBool, StrictFloat, StrictInt, StrictStr, create_model
 
+from modules import words as W
 from modules.ai.schemas import StrictModel
 
 log = logging.getLogger(__name__)
@@ -235,7 +236,7 @@ def _listed(items) -> str:
     items = [str(i) for i in items]
     if not items:
         return "none"
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+    return W.series(items)
 
 
 def _plural(n: int, word: str) -> str:

@@ -61,6 +61,7 @@ import hashlib
 import json
 import logging
 import time
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -122,8 +123,7 @@ def _names(devices: list) -> str:
     devices = list(dict.fromkeys(d for d in devices if d))
     if len(devices) > 3:
         return f"{len(devices)} devices"
-    return " and ".join([", ".join(devices[:-1]), devices[-1]]) if len(devices) > 1 \
-        else (devices[0] if devices else "")
+    return W.series(devices)
 
 
 def lead_words(n: int, m: int, restores: int = None, scripts: int = 0, ai=()) -> str:

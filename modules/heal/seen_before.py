@@ -72,6 +72,7 @@ family in this module.
 """
 
 import logging
+from modules import words as W
 import threading
 import time
 
@@ -130,12 +131,6 @@ def _epoch(text):
     return alert_history.epoch(text)
 
 
-def _and(items) -> str:
-    items = [str(i) for i in items]
-    return " and ".join([", ".join(items[:-1]), items[-1]]) if len(items) > 1 else (
-        items[0] if items else "")
-
-
 def _numeric(subs) -> list:
     return sorted({str(s) for s in subs}, key=lambda x: (len(x), x))
 
@@ -155,7 +150,7 @@ def span_words(seconds) -> str:
 def streams_words(subs, verb: tuple = ("was", "were")) -> str:
     """"Telemetry subscription 101 was" or "Telemetry subscriptions 101 and 102 were"."""
     subs = _numeric(subs)
-    return (f"Telemetry subscription{'' if len(subs) == 1 else 's'} {_and(subs)} "
+    return (f"Telemetry subscription{'' if len(subs) == 1 else 's'} {W.series(subs)} "
             f"{verb[0] if len(subs) == 1 else verb[1]}")
 
 
@@ -394,7 +389,7 @@ def _network_of(nets, device: str) -> tuple:
         return found[0], ""
     if not found:
         return "", f"{device} is in no network's inventory"
-    return "", (f"{len(found)} networks hold a device named {device} ({_and(found)}), so which "
+    return "", (f"{len(found)} networks hold a device named {device} ({W.series(found)}), so which "
                 "one's records are its own is not decided")
 
 
@@ -547,7 +542,7 @@ def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dic
                     tail=(f"; its record says \"{o['outcome'] or 'no outcome'}\", and no record "
                           "says that operation cleared it."),
                     record=(f"{o['ref']} on {nb}; {len(near_ops)} Mercury operation(s) on "
-                            f"{_and(near)} during it, none on {device}"
+                            f"{W.series(near)} during it, none on {device}"
                             + (f"; not read: {'; '.join(near_unread)}" if near_unread
                                else "")))
     try:
@@ -589,11 +584,11 @@ def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dic
                            f"{device}'s log holds no configuration change from then; whether "
                            f"an operation on a neighbour cleared it is not known ({why})."))
     if held and got.get("whole"):
-        on = f"{device} or its neighbours ({_and(near)})" if near else device
+        on = f"{device} or its neighbours ({W.series(near)})" if near else device
         return dict(out, how="itself", settled=True,
                     record=(f"{device}'s log holds {held} line(s) from then, none a "
                             "configuration change; "
-                            + (f"no operation on its neighbours {_and(near)} either" if near
+                            + (f"no operation on its neighbours {W.series(near)} either" if near
                                else "it has no neighbour in its network's model")),
                     words=(f"It cleared by itself: no Mercury operation on {on} is "
                            f"recorded during it, and {device}'s log holds no configuration "
@@ -723,7 +718,7 @@ def finding_words(d: dict, device: str) -> tuple:
     lead = CAUSE_WORDS.get(rule, "").format(host=device)
     f = first.get("facts") or {}
     if rule == "half_open" and f.get("session") and f.get("connections") and f.get("connected"):
-        ids = _and(f["connections"])
+        ids = W.series(f["connections"])
         quiet = (f"no data has arrived on it for {span_words(f['quiet_s'])}"
                  if f.get("quiet_s") is not None else
                  "when data last arrived on it was not read")

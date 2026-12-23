@@ -95,6 +95,7 @@ import logging
 import re
 import threading
 
+from modules import words as W
 from modules.ai import read_loop as RL
 
 log = logging.getLogger(__name__)
@@ -136,7 +137,7 @@ def _listed(items, most: int = 6) -> str:
     if not items:
         return "none"
     shown = items[:most] + ([f"{len(items) - most} more"] if len(items) > most else [])
-    return shown[0] if len(shown) == 1 else ", ".join(shown[:-1]) + " and " + shown[-1]
+    return W.series(shown)
 
 
 def _device_named(value, scope) -> str:

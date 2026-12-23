@@ -47,6 +47,7 @@ its device inside a regular expression, not as a name).
 """
 
 import copy
+from modules.cut import cut
 import hashlib
 import json
 import logging
@@ -249,11 +250,6 @@ def completeness(definitions: dict, view_uids) -> tuple:
 
 # ----------------------------------------------------------------------------- the summary
 
-def _cut(text: str, n: int) -> str:
-    text = str(text)
-    return text if len(text) <= n else text[:n - 1] + "…"
-
-
 def _threshold(ev) -> str:
     kind, params = (ev or ["", []])[0], (ev or ["", []])[1]
     words = EVALUATOR_WORDS.get(kind, kind or "?")
@@ -266,11 +262,11 @@ def _dict_words(name: str, old: dict, new: dict, values: bool) -> str:
     parts = []
     for k in sorted(set(old) | set(new)):
         if k not in old:
-            parts.append(f"{k} added" + (f" ({_cut(new[k], VALUE_MAX)})" if values else ""))
+            parts.append(f"{k} added" + (f" ({cut(new[k], VALUE_MAX)})" if values else ""))
         elif k not in new:
             parts.append(f"{k} removed")
         elif old[k] != new[k]:
-            parts.append(f"{k} {_cut(old[k], VALUE_MAX)} → {_cut(new[k], VALUE_MAX)}"
+            parts.append(f"{k} {cut(old[k], VALUE_MAX)} → {cut(new[k], VALUE_MAX)}"
                          if values else f"{k} changed")
     return f"{name}: " + ", ".join(parts) if parts else ""
 
@@ -341,7 +337,7 @@ def summarise(old: dict, new: dict) -> tuple:
         elif key == "paused":
             parts.append("paused" if b else "resumed (no longer paused)")
         elif key == "title":
-            parts.append(f"renamed from {_cut(a or '', 60)!r}")
+            parts.append(f"renamed from {cut(a or '', 60)!r}")
         elif key == "interval":
             parts.append(f"evaluated every {a} s → {b} s")
         else:
@@ -368,7 +364,7 @@ def _change_words(prior: dict, now: dict, summary: str) -> str:
                 "a save with no edit)")
     if notes:
         text += f" ({'; '.join(notes)})"
-    return _cut(text, SUMMARY_MAX)
+    return cut(text, SUMMARY_MAX)
 
 
 # ----------------------------------------------------------------------------- the rows

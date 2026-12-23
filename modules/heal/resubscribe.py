@@ -130,6 +130,7 @@ writes) first closes that one session:
 """
 
 import logging
+from modules import words as W
 import time
 
 log = logging.getLogger(__name__)
@@ -329,12 +330,6 @@ class Refused(ValueError):
 
 def _iso(epoch: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(epoch)))
-
-
-def _and(items) -> str:
-    items = list(items)
-    return " and ".join([", ".join(items[:-1]), items[-1]]) if len(items) > 1 else (
-        items[0] if items else "")
 
 
 # ── The program, its hash and its authorisation ─────────────────────────────────────────────
@@ -566,7 +561,7 @@ def plan(network: str, device: str, subs, *, readd: bool = False, collector: boo
         u["sub"] for u in out["units"]
         if len(chosen[(u["address"], u["port"])]) == 1
         and (u["address"], u["port"]) not in shared]
-    subs_w = _and(u["sub"] for u in out["units"])
+    subs_w = W.series(u["sub"] for u in out["units"])
     noun = "subscription" if len(out["units"]) == 1 else "subscriptions"
     out.update(ok=True, words=(f"add back {device}'s receiver for telemetry {noun} {subs_w}"
                                if readd else
@@ -596,7 +591,7 @@ def _close_plan(network: str, device: str, units: list, hv: dict, src) -> tuple:
     if len(ends) != 1:
         return {}, (f"the collector step closes one session, to one receiver, and the chosen "
                     f"subscriptions send to {len(ends)} receivers "
-                    f"({_and(f'{a} port {p}' for a, p in ends)}): choose those of one")
+                    f"({W.series(f'{a} port {p}' for a, p in ends)}): choose those of one")
     address, port = ends[0]
     where = f"{address} port {port}"
     if ipaddress.ip_address(address).version != 4:
@@ -630,7 +625,7 @@ def _close_plan(network: str, device: str, units: list, hv: dict, src) -> tuple:
                     "has no last receive read (the kernel's socket diagnostics were not read), "
                     "so whether it is stale cannot be told")
     if len(idle) > 1:
-        each = _and(f"{x['remote']} port {x['rport']}" for x in idle)
+        each = W.series(f"{x['remote']} port {x['rport']}" for x in idle)
         return {}, (f"the collector holds {len(idle)} idle sessions from {device} on {where} "
                     f"({each}), and the step closes exactly one")
     s = idle[0]
@@ -705,9 +700,9 @@ def refusal(p: dict, confirmed: dict, reason: str, readd: bool = False, *, progr
                     'hash'}), and the one the collector holds now is from {close['remote']} to "
                     f"{close['local']} (program {p['hash']}). Nothing was sent; preview again")
     if not readd and str(program or "") != p["hash"]:
-        now = _and(u["sub"] for u in p["units"])
+        now = W.series(u["sub"] for u in p["units"])
         # The selection the form said it previewed, said back only as subscription ids.
-        was = _and([s.strip() for s in str(previewed or "").split(",")
+        was = W.series([s.strip() for s in str(previewed or "").split(",")
                     if s.strip().isascii() and s.strip().isdigit()][:20])
         was = f"subscription {was}" if was else "no named selection"
         return (f"the selection is not the one previewed: the program you confirmed was "
@@ -1145,7 +1140,7 @@ def apply(network: str, device: str, subs, *, actor: str, actor_verified: str, p
                                      f"({type(exc).__name__}: {exc}); whether each receiver is "
                                      "in place is not known: read the device's configuration "
                                      "before anything else"
-                                     + (f". Taken as removed until read: {_and(left)}"
+                                     + (f". Taken as removed until read: {W.series(left)}"
                                         if left else "")))
 
 
@@ -1412,7 +1407,7 @@ def _as_before(run: _Run, s, p: dict, put: list, gots: dict, after, why: str,
 
 
 def _subs(units: list) -> str:
-    return ("subscription " if len(units) == 1 else "subscriptions ") + _and(
+    return ("subscription " if len(units) == 1 else "subscriptions ") + W.series(
         u["sub"] for u in units)
 
 
@@ -1578,7 +1573,7 @@ def _close_and_wait(run: _Run, p: dict, actor: str, before: dict, sessions: dict
     start = src.clock()
     deadline = start + GONE_BOUND_S
     step = run.begin("gone", (f"reading {device}'s telemetry connections every {GONE_POLL_S} s "
-                              f"until connection {_and(map(str, leaving))} is gone, for at "
+                              f"until connection {W.series(map(str, leaving))} is gone, for at "
                               f"most {GONE_BOUND_S} s ({GONE_WHY})"),
                      wait_s=GONE_BOUND_S, bound=True, reads=[])
     while True:
@@ -1596,12 +1591,12 @@ def _close_and_wait(run: _Run, p: dict, actor: str, before: dict, sessions: dict
         src.sleep(min(GONE_POLL_S, max(0.0, deadline - src.clock())))
     took = round(src.clock() - start)
     if still == []:
-        run.step("gone", "ok", f"{device}'s connection {_and(map(str, leaving))} to "
+        run.step("gone", "ok", f"{device}'s connection {W.series(map(str, leaving))} to "
                                f"{close['collector']} is gone ({took} s); {found['words']}",
                  took_s=took)
     else:
         run.step("gone", "unknown" if still is None else "failed", (
-            f"{device}'s connection {_and(map(str, leaving))} to {close['collector']} "
+            f"{device}'s connection {W.series(map(str, leaving))} to {close['collector']} "
             + ("could not be read" if still is None else "is still there")
             + f" after {took} s ({found['words']}); the re-subscribe follows, whose removals "
               "release it"), took_s=took)
@@ -1918,7 +1913,7 @@ def _device_check(device: str, sub: str, was: dict, now: dict) -> dict:
     if new:
         return {"state": "pass", "words": (f"{device} reads its receiver Connected on "
                                            f"connection {new[0]['connection']}, a new one "
-                                           f"(before: {_and(sorted(x for x in old if x)) or 'none'})")}
+                                           f"(before: {W.series(sorted(x for x in old if x)) or 'none'})")}
     return {"state": "waiting", "words": (f"{device} reads its receiver Connected on connection "
                                           f"{up[0]['connection']}, the same connection as "
                                           "before: Connected is not a stream")}
