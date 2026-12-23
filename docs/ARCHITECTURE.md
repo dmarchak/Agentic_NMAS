@@ -507,9 +507,12 @@ and others have left since too.
   time to `MAX_READ`, no place), handed to THE timeline (`timeline(held=...)`) as that source's
   first read, so a filtered view, another window, Load more or a day jumped to is the page the
   timeline reads now, by the same code; a source whose held rows stop above the page is read
-  from its store for that page, as any short read is. A device's view, one call and one commit
-  still read on the request (a device's rows are not the fleet's filtered: 6 of 49 sources
-  differ, measured on the host). A write's keys (`history_sources.ANNOUNCED`, from
+  from its store for that page, as any short read is. A device's History tab is its own view (a
+  device's rows are not the fleet's filtered: 6 of 49 sources differ, measured on the host):
+  each device asked for is held apart (`full_reads(ref, None, device=...)`) from its first ask
+  until KEEP_S (1 h) unasked, and a held read serves only the view it was read for
+  (`history_sources._held_for`: the device and the members). History's device filter, one call
+  and one commit still read on the request. A write's keys (`history_sources.ANNOUNCED`, from
   `invalidation._changed`) re-read only the sources they touch, 2 s after the first mark; a
   reader's announcement marks nothing; every source at least every 300 s; the git sources when
   the refs move while History is viewed (compared every 20 s); every source when the network's

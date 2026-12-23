@@ -280,6 +280,13 @@ there, with **Back to the newest** above the records. **Jump to** a day and **Go
 at the end of that day (UTC; `on=`), keeping the kind chosen. Paging works as on the History
 page: [Load more and Jump to](history#timeline).
 
+From the first time a device's tab is opened, Mercury keeps the device's records in the
+background, read again a couple of seconds after an operation records something and at least
+every 5 minutes, for an hour after the tab was last opened, so the tab and **Load more** draw at
+once; hover the newest line for when they were read. The first opening, and a page deeper than
+the rows kept, read the stores when you ask. If the newest background read failed, a line above
+the rows says so and why.
+
 Above the records, one click chooses a kind: **All**, **Saved configs**, **Intent**, **Deploys and
 restores**, **Measured, unchanged** or **Restarts**. The kind is chosen before the newest 50 are
 cut, so the device's saved configs are all reachable under **Saved configs** even when a daily Save all configs has

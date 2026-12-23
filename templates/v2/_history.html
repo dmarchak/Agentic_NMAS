@@ -9,7 +9,10 @@
     15.14 part B: the newest 50, Load more at the foot appending the next 50 in place
     (`page_only`: the rows and the next foot alone) and pushing the device page's address with
     the new place (`before`); Jump to starts at the end of a day (`on`). It reads again on
-    `history`, as History's own timeline does (C2406, `_history_timeline.html`). -#}
+    `history`, as History's own timeline does (C2406, `_history_timeline.html`), and on
+    `history_index` (C3166): the rows are the device's sources as the timeline index holds
+    them (`h.held_at`, the hover "Read <time>"; a failed newest read said over the rows), and
+    the index announces when a read moved them. -#}
 {%- set kind_words = (quick_kinds | selectattr(0, 'in', kinds) | map(attribute=1) | list) if kinds else [] -%}
 {%- set more_url = url_for('device_v2.history_more', name=device.hostname, kind=kinds or None, on=on or None, before=h.next) if h.next else '' -%}
 {%- set page_url = url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None, on=on or None, before=h.next) if h.next else '' -%}
@@ -17,13 +20,13 @@
 {{ timeline_page(h, here=device.hostname, more_url=more_url, page_url=page_url, appended=True) }}
 {%- else %}
 <section class="card history" id="history" hx-get="{{ url_for('device_v2.history', name=device.hostname, kind=kinds or None, on=on or None, before=before or None) }}"
-         hx-trigger="nmas:history from:body delay:2s" hx-swap="outerHTML">
+         hx-trigger="nmas:history from:body delay:2s, nmas:history_index from:body" hx-swap="outerHTML">
 {{ activity_views(device, 'history') }}
 {#- C's sentence (Stage 5 step 6): what happened last, the newest record the rows below hold
     (never a count: the rows are a page of the newest 50). -#}
 {%- set newest = (h.events or [none])[0] %}
 {%- if newest and not before and not on %}
-<p class="doc-summary hist-said" data-said>{{ device.hostname }}'s newest {{ 'record' if not kind_words else (kind_words | join(' or ') | lower) ~ ' record' }}, {{ stamp(newest.at) }}: {{ newest.what | people | times }}.</p>
+<p class="doc-summary hist-said" data-said{% if h.held_at %} title="Read {{ h.held_at }}"{% endif %}>{{ device.hostname }}'s newest {{ 'record' if not kind_words else (kind_words | join(' or ') | lower) ~ ' record' }}, {{ stamp(newest.at) }}: {{ newest.what | people | times }}.</p>
 {%- endif %}
 <p class="tab-help">{{ info('device-page', 'history-tab', 'About this tab') }} <a class="small" href="{{ url_for('v2.history_page', device=device.hostname, since='', kind=kinds or None) }}">The fleet's timeline, filtered to {{ device.hostname }}</a></p>
 <div class="seg hist-quick" role="group" aria-label="Kind">
@@ -45,6 +48,9 @@
   {%- if kind_error %}
   <div class="notice notice-warn">{{ icon('warn') }}<p>Not applied: {{ kind_error }}.</p></div>
   {%- endif %}
+  {%- if h.held_why %}
+  <div class="notice notice-muted">{{ icon('info', 16) }}<div>The records as read {{ stamp(h.held_at) }}: the newest read failed, {{ h.held_why }}.</div></div>
+  {%- endif %}
   {%- if not h.events and not h.errors and kinds %}
   <p class="cov-head">{{ icon('info') }} No record of the kind chosen ({{ kind_words | join(', ') if kind_words else kinds | join(', ') }}) for {{ device.hostname }}{% if before or on %} this far back{% endif %}. <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history') }}">Every kind</a></p>
   {%- elif not h.events and not h.errors and (before or on) %}
@@ -52,9 +58,9 @@
   {%- elif not h.events and not h.errors %}
   <p class="cov-head">{{ icon('info') }} Nothing is recorded for {{ device.hostname }} yet: no saved config, no intent commit, no deploy.</p>
   {%- elif before or on %}
-  <p class="muted small hist-count">Showing the {{ h.events | length }} {% if on and not before %}on or before {{ on }}{% else %}before {{ stamp(before.rpartition('~')[0]) }}{% endif %} · <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None) }}">Back to the newest</a></p>
+  <p class="muted small hist-count"{% if h.held_at %} title="Read {{ h.held_at }}"{% endif %}>Showing the {{ h.events | length }} {% if on and not before %}on or before {{ on }}{% else %}before {{ stamp(before.rpartition('~')[0]) }}{% endif %} · <a href="{{ url_for('device_v2.device', name=device.hostname, tab='history', kind=kinds or None) }}">Back to the newest</a></p>
   {%- elif (h.total or 0) > h.events | length %}
-  <p class="muted small hist-count">Showing the newest {{ h.events | length }} of {{ h.total }} read · Load more, at the foot, reads the next {{ h.limit }}</p>
+  <p class="muted small hist-count"{% if h.held_at %} title="Read {{ h.held_at }}"{% endif %}>Showing the newest {{ h.events | length }} of {{ h.total }} read · Load more, at the foot, reads the next {{ h.limit }}</p>
   {%- endif %}
   {{ timeline_rows(h, here=device.hostname, more_url=more_url, page_url=page_url) }}
 </section>

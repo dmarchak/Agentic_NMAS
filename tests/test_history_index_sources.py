@@ -21,6 +21,18 @@ def test_the_real_sources_draw_the_page_read_now(planted):  # noqa: F811
         assert got["events"], kw
 
 
+def test_each_device_s_tab_held_is_the_tab_read_now(planted):  # noqa: F811
+    """A device's own view, as its tab reads it (no members): for each planted device."""
+    drawn = 0
+    for device in DEVICES:
+        held = HS.full_reads(planted, None, device=device)
+        for kw in ({}, {"kinds": ["golden"]}, {"limit": 3}):
+            got = HS.timeline(planted, device=device, held=held, **kw)
+            same_page(got, HS.timeline(planted, device=device, **kw))
+            drawn += len(got["events"])
+    assert drawn >= 3 * len(DEVICES), "the population's floor: rows drawn for every device"
+
+
 def test_on_refs_is_every_source_that_reads_the_repository_s_commits(planted,
                                                                      monkeypatch):  # noqa: F811
     current, read_git = [""], set()

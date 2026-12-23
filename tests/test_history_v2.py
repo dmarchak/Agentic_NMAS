@@ -408,10 +408,11 @@ def test_a_self_healing_decision_redraws_history():
                                        "heal_proposal_v2.mark")
     # History's own card also redraws when the history-newest reader stores the rows it draws
     # as History opens (C3166), which it announces only when they move, and when History's
-    # index re-reads the rows any other view draws and they moved (`history_index`).
+    # index re-reads the rows any other view draws and they moved (`history_index`); a
+    # device's tab when the index re-reads the device's own view and its rows moved.
     for path, want in (("templates/v2/_history_timeline.html",
                         ["history", "history_newest", "history_index"]),
-                       ("templates/v2/_history.html", ["history"])):
+                       ("templates/v2/_history.html", ["history", "history_index"])):
         text = open(path, encoding="utf-8").read()
         heard = re.findall(r"nmas:(\w+) from:body", re.search(r'hx-trigger="([^"]*)"',
                                                                 text).group(1))

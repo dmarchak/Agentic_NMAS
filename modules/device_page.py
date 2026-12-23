@@ -1489,11 +1489,20 @@ def history(ref, dev: dict, limit: int = None, kinds=None, before=None) -> dict:
     ``{"at", "kind", "what", "devices", "who", "detail", "sha", "outcome", "marks",
     "record"}``; a store that cannot be read is said, never a shorter timeline. *kinds*:
     `history_sources.KIND_FILTERS` keys, kept by the reader before its newest-*limit* cut;
-    *before*: the page's place (`history_sources.parse_cursor`, `parse_day`), Load more's."""
-    from modules import history_sources
+    *before*: the page's place (`history_sources.parse_cursor`, `parse_day`), Load more's.
 
-    return history_sources.timeline(ref, device=dev.get("hostname", ""), kinds=kinds,
-                                    limit=limit or HISTORY_LIMIT, before=before)
+    C3166: the device's sources as the timeline index holds them (`history_index.held`, the
+    tab's own view), the same timeline given them as its first reads, so the page is the one
+    read now; *held_at* and *held_why* say when they were read and why the newest read
+    failed. Before the index holds the device (its first ask), the stores are read now."""
+    from modules import history_index, history_sources
+
+    device = dev.get("hostname", "")
+    idx = history_index.held(ref, device=device) if device else None
+    h = history_sources.timeline(ref, device=device, kinds=kinds,
+                                 limit=limit or HISTORY_LIMIT, before=before,
+                                 held=idx["reads"] if idx else None)
+    return dict(h, held_at=idx["at"], held_why=idx["why"]) if idx else h
 
 
 # ---------------------------------------------------------------------------

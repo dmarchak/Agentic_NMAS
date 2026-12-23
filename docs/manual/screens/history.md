@@ -64,13 +64,16 @@ own words; an import of every network is on each network's timeline it names). A
 History tab is this same timeline filtered to that device, read by the same code, so the two
 can never show different things.
 
-**Opened as it opens, the list draws at once.** With no filter chosen, no day jumped to and the
-7 days it opens on, the list is the one Mercury reads in the background, every 5 minutes and at
-once when an operation records something, so the page waits on none of the record stores; hover
-the count above the rows for when it was read. Anything you choose (a filter, another time,
-**Jump to**, **Load more**) is read when you ask, as before. If the newest background read
-failed, a line above the rows says so and why, and the rows are those of the last read that
-worked.
+**The list draws at once.** Mercury keeps every record store's rows in the background, read
+again a couple of seconds after an operation records something and at least every 5 minutes,
+so the page waits on none of the stores: opened as it opens, and with a filter, another time,
+**Jump to** or **Load more**, the rows are drawn from what it keeps, by the same code that
+would read the stores now. Hover the count above the rows for when they were read. A page
+deeper than the rows kept is read from that store when you ask, as is a device chosen in the
+device filter, one AI call, and one commit. A device's History tab is kept the same way from
+the first time it is opened, for an hour after it was last opened. If the newest background
+read failed, a line above the rows says so and why, and the rows are those of the last read
+that worked.
 
 Each record is one line:
 

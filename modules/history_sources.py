@@ -4213,21 +4213,34 @@ def _read(name, source, ctx) -> dict:
             "more": more, "floor": floor, "last": last[0]}
 
 
-def full_reads(ref, members, names=None) -> dict:
+def full_reads(ref, members, names=None, device: str = "") -> dict:
     """Each source's read as the timeline index holds it (C3166, `modules.history_index`):
-    the network's own view (no device, call or commit), every row of all time to `MAX_READ`,
-    no place, with *members* as `timeline` is then given them. *names*: those sources only
-    (every one by default). Each is `_read`'s, so `timeline(held=...)` takes it as a first
-    read. Measured on the NMAS host (2026-12-23, read-only): the larger network's 49 sources
-    held 9,549 rows of all time, 8.8 MB as JSON, read in 1.6 s warm and 13.8 s cold; only the
-    record of AI calls reached `MAX_READ`."""
-    inventory, _error = _inventory(ref, members, "")
-    ctx = {"ref": ref, "device": "", "limit": MAX_READ, "since": None,
+    one view's (the network's, or *device*'s own: its tab's), every row of all time to
+    `MAX_READ`, no place, with *members* as `timeline` is then given them. *names*: those
+    sources only (every one by default). Each is `_read`'s, so `timeline(held=...)` takes it
+    as a first read, and carries the view it was read for (`_held_for`): a timeline takes a
+    held read only for that view. Measured on the NMAS host (2026-12-23, read-only): the
+    larger network's 49 sources held 9,549 rows of all time, 8.8 MB as JSON, read in 1.6 s
+    warm and 13.8 s cold; only the record of AI calls reached `MAX_READ`. A device's every
+    source: 0.5 to 0.9 s warm (three devices)."""
+    inventory, _error = _inventory(ref, members, device or "")
+    ctx = {"ref": ref, "device": device or "", "limit": MAX_READ, "since": None,
            "members": set(members) if members is not None else None, "inventory": inventory,
            "until": None, "call": "", "commit": ""}
     repo_dir = getattr(ref, "repo_dir", None)
     ctx["refs"] = _refs(repo_dir) if repo_dir else ""
-    return {n: _read(n, SOURCES[n], dict(ctx)) for n in (names or SOURCES)}
+    view = _held_for(device, members)
+    return {n: dict(_read(n, SOURCES[n], dict(ctx)), held_for=view) for n in (names or SOURCES)}
+
+
+def _held_for(device, members) -> tuple:
+    """The view a read is made for: the device asked (``""`` the network's) and the members
+    given (None, or each name once, sorted). A device's rows are not the network's rows
+    filtered (6 of 49 sources differ, measured on the host 2026-12-23: the rows' device
+    lists, the AI calls' depth, the saved configs' marks), and the members change a view
+    (the shared stores' inventory, a reveal's device, a Verify's card), so a held read
+    serves the one view it was read for."""
+    return (device or "", None if members is None else tuple(sorted(set(members))))
 
 
 def _short(r: dict, horizon: float, page_last: str) -> bool:
@@ -4266,17 +4279,21 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     feature's link to its row), whatever its age.
 
     **Held reads (C3166, the timeline index):** *held* maps each source's name to its read as
-    `modules.history_index` holds it (`full_reads`: the network's own view, no device, every
-    row of all time to `MAX_READ`, no place), and stands in for that source's first read. A
-    read with more rows and no place is a read like any other here: `_kept` applies the window
-    and the place to its rows, and `_short` sends a source whose held rows stop above the page
-    back to its own store in the next round, as any short read is. So a page drawn from held
-    reads is the page read now, rows and paging alike; only *total*, *people* and *counts*,
-    which are of the rows a load kept, count more. Refused with a device, a call or a commit:
-    a device's rows are not the fleet's filtered (6 of 49 sources, measured on the host
-    2026-12-23: the rows' device lists, the AI calls' depth, the saved configs' marks)."""
-    if held is not None and (device or call or commit):
-        raise ValueError("held reads are the network's own view: no device, call or commit")
+    `modules.history_index` holds it (`full_reads`: one view's, the network's or a device's,
+    every row of all time to `MAX_READ`, no place), and stands in for that source's first
+    read. A read with more rows and no place is a read like any other here: `_kept` applies
+    the window and the place to its rows, and `_short` sends a source whose held rows stop
+    above the page back to its own store in the next round, as any short read is. So a page
+    drawn from held reads is the page read now, rows and paging alike; only *total*, *people*
+    and *counts*, which are of the rows a load kept, count more. A held read made for another
+    view (another device, the network's for a device, other members: `_held_for`) is not
+    taken: that source reads its store. Refused with a call or a commit, which no index
+    holds."""
+    if held is not None and (call or commit):
+        raise ValueError("held reads are a network's or a device's view: no call or commit")
+    if held is not None:
+        view = _held_for(device, members)
+        held = {n: r for n, r in held.items() if r.get("held_for") == view}
     limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_LIMIT))
     since = (time.time() - int(since_days) * 86400) if str(since_days or "").isdigit() else None
     if call or commit:

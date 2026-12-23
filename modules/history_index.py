@@ -16,9 +16,14 @@ stop above the page (a deep Load more into the record of AI calls, the one sourc
 `MAX_READ` on the host) is read from its store for that page, as any short read is. So the
 page is the one the timeline reads now, by the same code.
 
-**Not held:** a device's view (its tab, or History's device filter), one AI call and one
-commit still read on the request: a device's rows are not the fleet's rows filtered (6 of 49
-sources differ, measured on the host 2026-12-23).
+**A device's tab** is its own view: a device's rows are not the network's rows filtered (6 of
+49 sources differ, measured on the host 2026-12-23), so a device asked for is held apart,
+every source read as its tab reads it (`full_reads(ref, None, device=...)`), from its first
+ask until it has not been asked for KEEP_S; until its first read its tab reads now, as
+before. A held read serves only the view it was read for (`history_sources._held_for`).
+
+**Not held:** History's device filter (the page gives its members, a view of its own), one
+AI call and one commit still read on the request.
 
 **When it reads:** each source a write announces (`history_sources.ANNOUNCED`, handed here by
 `invalidation._changed`, as Needs attention's store is) is read again DEBOUNCE_S after the
@@ -31,7 +36,10 @@ network's devices moving re-reads every source, since each keeps only its device
 
 **Cost** (measured on the NMAS host, 2026-12-23): the larger network's every source 1.6 s
 warm (13.8 s for a process's first), the other's 0.8 s; so about 2.4 s of a CPU every
-SLOW_S, under 1%, and about 12 MB of rows as JSON held in this process.
+SLOW_S, under 1%, and about 12 MB of rows as JSON held in this process. A device held adds
+its every source, 0.5 to 0.9 s warm, every SLOW_S while it is kept: all twelve of the larger
+network's at once about 11 s every SLOW_S, under 4%, and only while each was asked for within
+KEEP_S.
 
 **Display only:** the held reads draw History's pages; nothing in the heal pipeline or a
 deploy reads them. Process memory: a restart starts empty, the first pass fills every network,
@@ -54,6 +62,9 @@ SLOW_S = 300.0
 HEAD_S = 20.0
 #: A network is viewed while its History was asked for within this.
 VIEWED_S = 90.0
+#: A device's view is kept this long after its tab was last asked for: a device nobody opens
+#: costs nothing past it.
+KEEP_S = 3600.0
 #: The sources whose rows are the repository's commits (`history_sources._log`): read again
 #: when the refs move.
 ON_REFS = ("golden", "intent", "measured", "commits", "decisions")
@@ -74,7 +85,7 @@ class _Net:
         self.error, self.tried_at = "", None
 
 
-_nets = {}                   # network id -> _Net
+_nets = {}                   # (network id, device or "") -> _Net
 _lock = threading.Lock()
 _wake = threading.Event()
 _started = [False]
@@ -90,28 +101,30 @@ def _key(name: str) -> str:
     return listref.network_id(name)
 
 
-def refresh(name: str, names=None) -> None:
-    """Read *name*'s sources again (*names* only, or every one) and hold them. Its devices
+def refresh(name: str, names=None, device: str = "") -> None:
+    """Read *name*'s sources again (*names* only, or every one) and hold them: the network's
+    view, or *device*'s (its tab's: no members given, as the tab reads). The network's devices
     are read first; when they moved, every source is read. A read that raises is kept as the
-    network's error, its last reads held and their age growing."""
+    view's error, its last reads held and their age growing."""
     from modules import history_sources as HS
     from modules.nsot import listref
     from modules.readers import history_newest
 
-    key = _key(name)
+    key = (_key(name), device or "")
     try:
         ref = listref.resolve(name)
-        members = history_newest.members(ref)
+        members = None if device else history_newest.members(ref)
         with _lock:
             n = _nets.setdefault(key, _Net())
             n.tried_at = _clock()
             if not n.reads or members != n.members:
                 names = None
-        got = HS.full_reads(ref, members, names)
+        got = (HS.full_reads(ref, None, names, device=device) if device
+               else HS.full_reads(ref, members, names))
         refs = HS._refs(ref.repo_dir) if getattr(ref, "repo_dir", None) else ""
     except Exception as exc:                          # noqa: BLE001 (kept, said on the page)
-        log.error("history index: %s could not be read (its last reads are kept): %s",
-                  name, exc)
+        log.error("history index: %s%s could not be read (its last reads are kept): %s",
+                  name, f"'s device {device}" if device else "", exc)
         with _lock:
             _nets.setdefault(key, _Net()).error = f"{type(exc).__name__}: {exc}"
         return
@@ -145,12 +158,14 @@ def _drawn(read) -> tuple:
             tuple(read["errors"]), tuple(read["unborn"]))
 
 
-def held(ref):
+def held(ref, device: str = ""):
     """*ref*'s held reads, ``{"reads", "members", "at", "why"}`` (*at* the oldest source's
     read time; *why* a failed newest read, its reads kept), or None while none are held (a
-    process's first seconds: the caller reads the timeline itself). Marks the network viewed."""
+    process's first seconds, a device's first ask: the caller reads the timeline itself). The
+    network's view, or *device*'s tab's (*members* None, as the tab reads). Marks the view
+    viewed; a device's is held from its first ask (the worker woken)."""
     try:
-        key = _key(ref.name)
+        key = (_key(ref.name), device or "")
     except Exception:                                 # noqa: BLE001 (an unknown network: read)
         return None
     with _lock:
@@ -199,7 +214,8 @@ def _due(n: _Net, now: float):
 
 
 def step(now: float = None) -> int:
-    """One pass: every network's due sources read. Returns how many networks were read."""
+    """One pass: every view's due sources read (each network's, and each device's kept).
+    Returns how many views were read."""
     from modules import history_sources as HS
     from modules.nsot import listref
 
@@ -217,10 +233,15 @@ def step(now: float = None) -> int:
         except Exception:                             # noqa: BLE001 (a network going away)
             continue
     with _lock:
-        for gone in set(_nets) - set(keys):
+        # A network gone takes its devices' views with it; a device's view not asked for
+        # within KEEP_S is dropped (its tab reads now again, and is held from that ask).
+        for gone in [k for k, n in _nets.items() if k[0] not in keys
+                     or (k[1] and now - n.asked_at >= KEEP_S)]:
             del _nets[gone]
-        plan = [(name, *_due(_nets.setdefault(k, _Net()), now)) for k, name in keys.items()]
-    for name, todo, check_refs in plan:
+        for k in keys:
+            _nets.setdefault((k, ""), _Net())
+        plan = [(keys[k[0]], k, *_due(n, now)) for k, n in _nets.items()]
+    for name, key, todo, check_refs in plan:
         if check_refs:
             try:
                 ref = listref.resolve(name)
@@ -229,14 +250,15 @@ def step(now: float = None) -> int:
                 log.error("history index: %s's refs could not be read: %s", name, exc)
                 refs = None
             with _lock:
-                n = _nets[_key(name)]
-                n.refs_at = now
-                moved = refs is not None and refs != n.refs
+                n = _nets.get(key)
+                if n is not None:
+                    n.refs_at = now
+                moved = n is not None and refs is not None and refs != n.refs
             if moved:
                 git = set(ON_REFS) & set(HS.SOURCES)
                 todo = git | (todo or set()) if todo is not None else None
         if todo is None or todo:
-            refresh(name, todo)
+            refresh(name, todo, device=key[1])
             done += 1
     return done
 

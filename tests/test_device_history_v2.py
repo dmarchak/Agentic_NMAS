@@ -223,8 +223,11 @@ class TestTheTab:
         # the device is a History row (C3142); + heal_decisions: a pass's self-healing
         # decisions are History rows (C2851). C2406: it hears `history` alone, which a write
         # under each of those keys carries, so each still redraws it, a reader's timer never.
+        # + history_index (C3166): the timeline index announces when a read moved the rows it
+        # holds for the tab, a read after a write, never on its timer alone.
         from modules import invalidation
-        assert keys == ["history"]
+        assert keys == ["history", "history_index"]
+        assert invalidation.ANNOUNCERS["history-index"] == ("history_index",)
         for key in ("goldens", "heal_decisions", "deploy_job", "restarts", "fault_drills",
                     "acknowledgements", "rotation", "device_state", "inventory", "reveals"):
             assert "history" in invalidation.with_history([key], "a write"), key
