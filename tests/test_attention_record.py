@@ -372,3 +372,39 @@ class TestSightingsCoalesceInOneProcess:
         assert S.read("Lab")["store"]["state"] == "read", "the page is still held"
         assert any("the record could not be written" in r.getMessage()
                    for r in caplog.records)
+
+
+class TestASightingTimesEachRecordOnce:
+    """C4641: `_epoch` keeps each text's answer, the answer `strptime` gives, so a sighting
+    does not time every kept cleared row again."""
+
+    TEXTS = ("2026-11-11T18:05:12Z", "2026-11-11T18:05:12.5Z", "2026-11-11", "", None,
+             "not a time", "2026-13-40T99:99:99Z", 1700000000.0)
+
+    @staticmethod
+    def _whole(iso):
+        import calendar
+        try:
+            return calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ"))
+        except (TypeError, ValueError):
+            return None
+
+    def test_each_answer_is_strptime_s_and_a_second_ask_parses_nothing(self, monkeypatch):
+        AR._EPOCHS.clear()
+        assert [AR._epoch(t) for t in self.TEXTS] == [self._whole(t) for t in self.TEXTS]
+        real, parsed = time.strptime, []
+        monkeypatch.setattr(time, "strptime", lambda *a: parsed.append(1) or real(*a))
+        again = [AR._epoch(t) for t in self.TEXTS]
+        n = len(parsed)
+        assert again == [self._whole(t) for t in self.TEXTS]
+        texts = sum(type(t) is str for t in self.TEXTS)
+        assert n == len(self.TEXTS) - texts, "a kept text was parsed again"
+
+    def test_what_is_kept_is_cleared_whole_past_its_bound(self):
+        AR._EPOCHS.clear()
+        AR._EPOCHS.update({f"filler {i}": None for i in range(AR._EPOCHS_KEPT)})
+        try:
+            assert AR._epoch("2026-11-11T18:05:04Z") == self._whole("2026-11-11T18:05:04Z")
+            assert len(AR._EPOCHS) == 1
+        finally:
+            AR._EPOCHS.clear()

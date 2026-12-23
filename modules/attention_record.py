@@ -62,12 +62,28 @@ def _iso(ts) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ts)) if ts else ""
 
 
+#: Each text's epoch as `_epoch` parsed it, kept (C4641: every sighting timed each of the
+#: record's kept cleared rows again, 1,636 on the NMAS host, 20.6 ms of a sighting's 80 ms,
+#: 2026-12-23); cleared whole past `_EPOCHS_KEPT`.
+_EPOCHS = {}
+_EPOCHS_KEPT = 1 << 15
+
+
 def _epoch(iso: str):
+    if type(iso) is str:
+        got = _EPOCHS.get(iso, _EPOCHS)
+        if got is not _EPOCHS:
+            return got
     try:
         import calendar
-        return calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ"))
+        got = calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ"))
     except (TypeError, ValueError):
-        return None
+        got = None
+    if type(iso) is str:
+        if len(_EPOCHS) >= _EPOCHS_KEPT:
+            _EPOCHS.clear()
+        _EPOCHS[iso] = got
+    return got
 
 
 def _masked(text) -> str:
