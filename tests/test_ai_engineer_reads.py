@@ -854,7 +854,10 @@ def test_a_switch_that_takes_no_address_is_read_by_its_table(lab, monkeypatch, a
     assert sent == [command, "show ipv6 neighbors"]
     assert got.answer.startswith(f"(Mercury: s1 answered `{command}` with % Invalid input"), \
         got.answer
-    assert (row or said) in got.answer and "3699" not in got.answer
+    # The other neighbour's row, by its address and its link-layer address: the answer also
+    # carries a record id stamped to the microsecond, which may hold any four digits (C4650).
+    assert (row or said) in got.answer
+    assert "2001:DB8:3::99" not in got.answer and "aac1.ab93.3699" not in got.answer
     assert "Link-layer Addr" in got.answer and INVALID not in got.answer.split("\n", 1)[1]
     # The controls: a device that takes the address is asked once, and one that refuses the
     # table too answers with its refusal.
