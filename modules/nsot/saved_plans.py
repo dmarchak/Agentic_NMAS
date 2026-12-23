@@ -14,7 +14,8 @@ self-healing rights promotes it (`promote`, binding the plan's digest); then, wh
 runs through the runner as the promotion's authority (`authority_refusal`), its run Mercury's
 on the promoter's standing approval, never the AI's.
 
-**A reusable action** (``kind: action``, the installation's): a named, parameterised entry
+**A reusable action** (``kind: action``, the network's it was saved on, shared with every
+network only when an admin chooses, off by default: 4816fadb, C3849): a named, parameterised entry
 ("Bounce interface" with device and interface) the catalog lists beside the built-in command
 plans (`heal.catalog.entries`, a `PlanStep` each), so it is a plan step by registration and an
 entry the AI may propose. Only an admin saves one.

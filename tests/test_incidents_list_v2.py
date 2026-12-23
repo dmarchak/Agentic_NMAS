@@ -211,6 +211,14 @@ class TestTheRows:
         assert any("decisions cannot be read" in u for u in L.rows(NET)["unreadable"])
 
 
+def test_c4066_mercury_working_never_says_fixing_while_it_may_only_read():
+    """C4066: "Mercury working" is a heal, a saved script's run or an AI investigation (reads,
+    no fix), so its wait names both, never only a fix; a heal's own wait says it fixes."""
+    working = L.WAITS[IP.MERCURY_WORKING]
+    assert "fixing" not in working and "fix" in working and "investigation" in working, working
+    assert L.WAITS["healing"] == "Mercury is fixing it now"
+
+
 class TestTheResolvedRowsAreKept:
     """C4616: a resolved incident's row is built once and kept while its own records and every
     store it is drawn from (the display names, the settings, the saved scripts, the network's

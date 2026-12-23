@@ -70,6 +70,7 @@ last need of it (resolved by time, and said: its Approve is then refused as laps
 act that ended otherwise is its own row until a later need of the port, or 7 days.
 """
 
+from modules.nsot.platform import platform_words
 import hashlib
 import json
 import logging
@@ -112,7 +113,6 @@ OUTCOME_WORDS = {"dampened": "dampening deployed and verified",
 DONE_KEYS = ("drift", "goldens", "remote", "baselines", "device_state", "rolled_back",
              "intent")
 ANNOUNCER = "heal-dampening"
-READS_BY = "heal"
 ACTOR = "Mercury (self-healing)"
 #: An approved act that did not end dampened stays a row this long (as a bounce's, H20).
 ENDED_DAYS = 7
@@ -547,8 +547,8 @@ def units_words(decision: dict) -> list:
          f"committed as you (Source {SOURCE})"),
         f"verified by `{VERIFY_READ}` listing {iface}",
         (f"undone by removing `dampening` ({SHAPE}): "
-         + (f"not measured on {dialect}" if why else
-            f"measured on {dialect}, the rollback {' / '.join(x.strip() for x in undo)}"))]
+         + (f"not measured on {platform_words(dialect)}" if why else
+            f"measured on {platform_words(dialect)}, the rollback {' / '.join(x.strip() for x in undo)}"))]
 
 
 # ── The approved act ────────────────────────────────────────────────────────────────────────

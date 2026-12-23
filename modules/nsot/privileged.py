@@ -62,6 +62,7 @@ prompt alone, and reads the session until it is Established (a soft clear: still
 no connection dropped, a refresh sent) within about 2.5 times the measured settle time.
 """
 
+from modules.nsot.platform import platform_words
 import contextlib
 import hashlib
 import json
@@ -814,12 +815,12 @@ def reset_plan(key: str, process: str, *, dialect: str, device: str = "",
     row = (rec["by_dialect"].get(dialect) or {}).get(key)
     if row is None:
         why = (rec["unmeasured"].get(dialect) or {}).get(key) or "no run of it is recorded"
-        return refuse(f"`{out['command']}` is not measured on {dialect or 'an unknown platform'}"
+        return refuse(f"`{out['command']}` is not measured on {platform_words(dialect)}"
                       f" ({why}): what it asks, what answers it and how long the adjacencies "
                       f"take to form again are measured on a real device first ({name})")
     bad = _measured_row(row)
     if bad:
-        return refuse(f"the measurement of `{out['command']}` on {dialect} is incomplete: {bad}")
+        return refuse(f"the measurement of `{out['command']}` on {platform_words(dialect)} is incomplete: {bad}")
     out.update(ok=True, prompt=row["prompt"], answer=row.get("answer") or "",
                settle_s=row["settle_s"], bound_s=int(math.ceil(row["settle_s"] * SETTLE_FACTOR)),
                measured={"device": row["device"], "at": row["at"]})
@@ -1112,12 +1113,12 @@ def clear_plan(key: str, peer: str, *, dialect: str, device: str = "", sessions=
     row = (rec["by_dialect"].get(dialect) or {}).get(row_key)
     if row is None:
         why = (rec["unmeasured"].get(dialect) or {}).get(row_key) or "no run of it is recorded"
-        return refuse(f"`{out['command']}` is not measured on {dialect or 'an unknown platform'}"
+        return refuse(f"`{out['command']}` is not measured on {platform_words(dialect)}"
                       f" ({why}): what it asks, what answers it and how long the session takes "
                       f"are measured on a real device first ({name}, {row_key})")
     bad = _measured_row(row)
     if bad:
-        return refuse(f"the measurement of `{out['command']}` on {dialect} is incomplete: {bad}")
+        return refuse(f"the measurement of `{out['command']}` on {platform_words(dialect)} is incomplete: {bad}")
     out.update(ok=True, prompt=row["prompt"], answer=row.get("answer") or "",
                settle_s=row["settle_s"], bound_s=int(math.ceil(row["settle_s"] * SETTLE_FACTOR)),
                measured={"device": row["device"], "at": row["at"]})

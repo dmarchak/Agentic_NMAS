@@ -538,7 +538,7 @@ class TestTheCommittedRecord:
         out = program(running, [_unit([], "logging buffered 16001")], mgmt_ip="10.255.1.24",
                       dialect="cisco_ios")
         assert out["commands"] == []
-        assert "measured on cisco_ios (s4, 2026-09-29)" in out["refused"][0]["reason"]
+        assert "measured on IOS (s4, 2026-09-29)" in out["refused"][0]["reason"]
         assert "logging-buffered" not in {s.key for s in RM.SHAPES}, "retired from the probe"
 
     @pytest.mark.real_measurements
@@ -550,7 +550,7 @@ class TestTheCommittedRecord:
                         "route-map SCRATCH permit 10\n set metric 10\n")
         acl = program(running, [_unit([], "access-list 97 permit 192.0.2.1")],
                       mgmt_ip="10.255.1.24", dialect="cisco_ios")
-        assert acl["commands"] == [] and "measured on cisco_ios, s4" in acl["refused"][0]["reason"]
+        assert acl["commands"] == [] and "measured on IOS, s4" in acl["refused"][0]["reason"]
         ok = program(running, [
             _unit([], "ip prefix-list SCRATCH seq 5 permit 192.0.2.0/24"),
             _unit(["ip access-list extended SCRATCH"], " permit ip host 192.0.2.1 any"),

@@ -245,3 +245,18 @@ def test_the_row_offers_test_only_for_a_profile_the_resolver_reads(store):
     tests = re.findall(r'name="name" value="([^"]+)"><span class="op-act"><button[^>]*>'
                        r'<span class="op-idle">Test<', html)
     assert tests == ["role:router"], tests
+
+
+def test_c3513_what_the_read_account_runs_is_said_from_its_lines():
+    """C3513: the Read-only account card's "What it may run" says the level and the measured
+    platforms the account's own lines use (`privilege_exec`), and that ping and traceroute
+    wait on the installation's switch; never "measured before any device holds it"."""
+    from modules import credential_profiles_page as CP
+    from modules.nsot import privilege_exec as PE
+    from modules.nsot.platform import FACT_WORDS
+    assert f"privilege level {PE.READ_ACCOUNT_LEVEL}," in CP.READ_RUNS
+    for dialect in PE.MEASURED:
+        assert f"measured on {FACT_WORDS[dialect]}" in CP.READ_RUNS, dialect
+    assert len(PE.MEASURED) == 1, "the words name one measured platform"
+    assert "only when Settings › Installation › AI, the Read-only account card" in CP.READ_RUNS
+    assert "before any device holds it" not in CP.READ_RUNS

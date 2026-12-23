@@ -1,6 +1,6 @@
 # Self-healing: a device restored to its intent
 
-Self-healing finds a device that has departed from its committed intent and, by the network's
+Self-healing finds a device whose configuration differs from its committed intent and, by the network's
 own policy, either records what it would do (**Dry run**), restores it without a person (a
 Tier 1 fix in **Auto**), proposes the fix to a person (Tier 2), or says it cannot fix it. It
 restores intent: it never adds anything intent does not hold. Each network's policy is its own,
@@ -514,7 +514,7 @@ NetBox set it, and nothing is sent to the device. It is an item on **Needs atten
 Since the operator's decision of 2026-11-17 nothing else holds a device: a saved config that departs
 from its intent is a can't-fix ([Decide](#decide)), and the rates and many devices at once hold
 nothing. An item left from a hold recorded before then still draws what it held on: for a
-saved config that departed, each line it departs by (the first ten and how many more), said as **on
+saved config that differed, each line it differs by (the first ten and how many more), said as **on
 the device, not in intent** or **in intent, not on the device**, with its two ways out
 (**Remove it from the device…** or **Adopt it into intent…**; **Deploy it…** or **Remove it from
 intent…**), each saying on hover what choosing it asserts.

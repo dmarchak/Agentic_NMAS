@@ -133,12 +133,14 @@ def measured(list_name: str, hostname: str, *, cut: dict = None):
     commands runs (its newest :data:`RUNS_READ`): ``{"has", "why", "at", "run"}``, or None.
     An unreadable or failed answer is passed over for an older readable one (a failed read
     keeps the last good value); an answer from before the name's cut is an earlier device's,
-    and ends the search. Reads files only, where `reads` writes them; called for a network
-    whose committed intent was just read, so its folder is there (a caller that cannot say so
-    asks `of` with *measure* False where the network has no folder)."""
+    and ends the search. Reads files only, where `reads` writes them, through the network's
+    folder named and never created (`config.list_data_path`; C3519: it was made for a network
+    that had none)."""
+    from modules.config import list_data_path
     from modules.nsot import reads, retire
 
-    got = reads.runs(list_name, device=hostname, limit=RUNS_READ)
+    got = reads.runs(list_name, device=hostname, limit=RUNS_READ,
+                     data_dir=list_data_path(list_name))
     cut = retire.name_cuts(list_name) if cut is None else cut
     for run in got["runs"]:
         result = (run.get("results") or {}).get(hostname) or {}
@@ -223,7 +225,7 @@ def of(list_name: str, hostname: str, *, measure: bool = True) -> dict:
     if seen is not None:
         state = "a VLAN database" if seen["has"] else "no VLAN database"
         return dict(out, has=seen["has"], source=MEASURED, at=seen["at"], words=(
-            f"measured: {state} ({hostname}'s answer to `{CHECK}` at {seen['at']}, Show "
+            f"measured: {state} ({hostname}'s answer to \"{CHECK}\" at {seen['at']}, Show "
             f"commands run {seen['run']}: {seen['why']})"))
     return dict(out, words=unknown_words(hostname, dialect, model))
 
@@ -266,7 +268,7 @@ def ask(list_name: str, hostname: str, conn) -> dict:
 def unknown_words(hostname: str, dialect: str = "", model: str = "") -> str:
     """What an unknown answer says, naming what would answer it: the check, run through Show
     commands, or the device's NetBox device type, by which the platform table declares."""
-    measure = (f"not declared and not measured: run `{CHECK}` on {hostname} (Show commands, "
+    measure = (f"not declared and not measured: run \"{CHECK}\" on {hostname} (Show commands, "
                f"or Ask the device on its page) to measure it")
     if not model:
         return (f"{measure}, or name its device type in NetBox, by which Mercury's platform "

@@ -619,6 +619,30 @@ class TestHowItWasFixedNamesWhoPressed:
                               "closed_at": "2026-11-27T21:40:05Z"}}
         return section.card_of(out, found)["how"]
 
+    def test_c4064_a_close_naming_a_later_fix_is_the_fix_named(self, store):  # noqa: F811
+        """C4064: an attempt passed, then the incident closed on another fix (a heal act's
+        verify, or another run): the card names the fix the close names, never the attempt.
+        A close naming the attempt's own run names the attempt."""
+        from modules.fixit import section
+        attempt = {"n": 1, "run": "run-ai-plan", "device": "s1", "state": "passed",
+                   "source": "", "actor": PERSON, "finished": "2026-11-27T21:30:00Z"}
+
+        def how(fixed):
+            out = {"state": "resolved", "ended": "fixed", "network": NET, "id": INC,
+                   "device": "s1", "attempts": [attempt]}
+            found = {"incident": {"id": INC, "device": "s1", "fixed": fixed,
+                                  "closed_at": "2026-11-27T21:40:05Z"}}
+            return section.card_of(out, found)
+
+        for fixed in ({"act": "decision-1", "device": "s1", "at": "2026-11-27T21:40:05Z"},
+                      {"run": "run-another", "device": "s1"}):
+            card = how(fixed)
+            assert card["how"]["words"] == ("Mercury's self-healing, verified on the device"), (
+                fixed, card["how"])
+            assert card["fixed_at"] != attempt["finished"], card
+        card = how({"run": "run-ai-plan", "device": "s1"})
+        assert card["how"]["run"] == "run-ai-plan" and "Attempt 1" in card["how"]["words"], card
+
     def test_a_persons_press_names_the_person_and_links_its_run(self, store):  # noqa: F811
         from modules import display_names
         rid = self._run(store, actor=PERSON, actor_verified="access")

@@ -702,8 +702,15 @@ def known_secret_values() -> dict:
     # `show running-config` is not the only way they surface: a failed login
     # message or a connection error can echo one back.
     try:
+        from modules.config import key_never_made
         from modules.credentials import device_credential_values
-        for value, label in device_credential_values().items():
+        # C4218: the device store's reader imports `modules.device`, whose cipher is made at
+        # import through the one key producer; inside a read it opens the key, never makes it.
+        # A store with nothing sealed needs none; a template secret sealed with no key is
+        # refused above (`config.key_creation_refusal`) and counted.
+        with key_never_made():
+            held = device_credential_values()
+        for value, label in held.items():
             if value and len(value) >= MIN_REDACTABLE:
                 out.setdefault(value, label)
     except Exception as exc:                  # noqa: BLE001

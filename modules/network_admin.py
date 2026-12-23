@@ -237,6 +237,8 @@ def delete(name: str, typed: str, fingerprint: str, actor: str, verified: str) -
     from modules.config import list_slug
 
     netbox_guard.forget_created(pv["name"])          # its entry, empty (the check refused any other)
+    from modules import attention_store
+    attention_store.forget(pv["name"])               # its kept page (C4065)
 
     moved = device.removed_folders(list_slug(pv["name"]))
     entry = IS._record({"kind": "network_delete", "actor": actor, "actor_verified": verified,

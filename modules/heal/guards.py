@@ -158,13 +158,7 @@ def g6_many(incidents: list, now: float, grace_s: float, most: int, *, at: float
     return None
 
 
-# ── 7: a person working ─────────────────────────────────────────────────────────────────────
-
-def g7_person(incident: dict, now: float, changes: int, minutes: int):
-    """Retired (C3879; the operator, 2026-11-17): holds nothing. Kept, doing nothing, because
-    a test still calls it (`scripts/check_removed_definitions.py`)."""
-    del incident, now, changes, minutes
-    return None
+# ── 7: a person working: deleted (C3879; the operator, 2026-11-16) ─────────────────────────
 
 
 # ── 8: the grace period ─────────────────────────────────────────────────────────────────────
@@ -203,12 +197,7 @@ def g11_fight(fight: dict, stop: bool):
 GUARDS_A_DRILL_PASSES = (9, 11)
 
 
-def g9_device_rate(rows: list, device: str, outcome: str, now: float, most: int, *,
-                   drill=None):
-    """Retired (C3879; the operator, 2026-11-17): holds nothing. Kept, doing nothing, because
-    a test still calls it (`scripts/check_removed_definitions.py`)."""
-    del rows, device, outcome, now, most, drill
-    return None
+# Guard 9, the per-device rate, was deleted (C3879; the operator, 2026-11-16).
 
 
 def g11_repeat(rows: list, device: str, departure: str, outcome: str, now: float, hours: int,

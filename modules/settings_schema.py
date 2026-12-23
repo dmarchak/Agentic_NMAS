@@ -1847,7 +1847,8 @@ DESCRIPTIONS: dict = {
                         "alert only.",
     "heal_fight_minutes": "A fix undone within this many minutes counts toward a fight.",
     "heal_fight_stop": "Not used today: a fight never stops fixing; it only raises an alert.",
-    "heal_auto_default_hours": "How long one press of Self-healing's Auto lasts, in hours.",
+    "heal_auto_default_hours": ("No longer used: how long one press of Self-healing's Auto "
+                                "lasted, in hours; Auto now lasts until someone turns it off."),
     "heal_notify_team": "Team told about this network's self-healing.",
     "heal_notify_events": "Which self-healing events tell that team.",
     # ── Retired ───────────────────────────────────────────────────────────────────────────

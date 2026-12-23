@@ -553,15 +553,21 @@ def incident_cap(incident, spent_here) -> dict:
     incident's calls (`fixit.incident.calls_of`: those its proposals name and every call of its
     own investigations, a stopped or failed one's included) plus each of *spent_here()*'s, this
     investigation's calls so far as ``{call id: cost}``, that those do not already hold, so
-    each call counts once; its calls in flight are held under ``incident:<id>``. None when the
-    cap cannot be read (the start's check refuses that first)."""
+    each call counts once; its calls in flight are held under ``incident:<id>``. When the cap
+    cannot be read here (the start's check refuses that first, but it can become unreadable
+    after it), the cap's spend answers unreadable, so the gateway refuses every call naming
+    why, never sends one with no cap (C4062)."""
     from modules.fixit import incident as F
     from modules.fixit import policy as P
 
     network = getattr(incident, "network", None)
     cap = P.cap_usd(network)
     if cap["state"] != "ok":
-        return None
+        why = f"its cap cannot be read ({cap.get('error') or 'no reason given'})"
+        return {"name": "this incident's AI cap", "kind": "incident",
+                "said": "this incident's AI cap (unreadable)", "usd": 0.0,
+                "spent": lambda: {"state": "unreadable", "error": why},
+                "scope": f"incident:{incident.id}"}
 
     def spent():
         got = F.calls_of(incident)
@@ -2593,8 +2599,10 @@ def stopped_words(stopped: dict, answer) -> str:
         return ""
     found = "; ".join(" ".join(str(h.claim or "").split())
                       for h in (answer.hypotheses or [])[:MAX_HYPOTHESES] if h.claim)
-    return _cut(f"{stopped_lead(stopped)}; what it found so far: "
-                + (found or "no hypothesis yet") + ".")
+    found = found or "no hypothesis yet"
+    # A claim's own full stop is kept once, never doubled (C4087).
+    return _cut(f"{stopped_lead(stopped)}; what it found so far: {found}"
+                + ("" if found.endswith((".", "!", "?")) else "."))
 
 
 # ── The preview (C3406: scripts/nmas-fixit-cases --preview) ─────────────────────────────────

@@ -73,6 +73,8 @@ def net(monkeypatch, tmp_path):
     """A network folder in a temporary place, an inventory the test sets, and no name cut."""
     from modules.nsot import vlan_capability
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / name))
+    # The path named without creating it (C3519: what `measured` reads through).
+    monkeypatch.setattr("modules.config.list_data_path", lambda name: str(tmp_path / name))
     monkeypatch.setattr("modules.nsot.retire.name_cuts", lambda name: {})
     devices = []
     monkeypatch.setattr(vlan_capability, "_inventory", lambda name: [dict(d) for d in devices])
@@ -129,7 +131,7 @@ class TestTheCheck:
         refused = intent_patch.apply(_committed("r2"), {"hostname": "r2", "operations": [ADD]},
                                      got)
         assert (refused["ok"], refused["stage"]) == (False, "capability"), refused
-        assert "run `show vlan id 1` on r2" in refused["error"]
+        assert "run \"show vlan id 1\" on r2" in refused["error"]
 
     @pytest.mark.parametrize("answer", REFUSALS, ids=["ios-xe", "ios"])
     def test_a_device_refusing_the_command_has_none(self, answer):
@@ -179,6 +181,20 @@ class TestTheDeclaration:
 # ── of: declared, else measured, else unknown ────────────────────────────────
 
 class TestWhereTheAnswerComesFrom:
+    def test_c3519_measuring_a_network_with_no_folder_creates_none(self, net, tmp_path,
+                                                                   monkeypatch):
+        """C3519: the measured read names the network's folder and never creates it (it was
+        made through `get_list_data_dir`, which creates, as the real one does here)."""
+        from modules.nsot import vlan_capability
+
+        def creating(name):
+            (tmp_path / name).mkdir(parents=True, exist_ok=True)
+            return str(tmp_path / name)
+        monkeypatch.setattr("modules.config.get_list_data_dir", creating)
+        assert not (tmp_path / "Elsewhere").exists()
+        assert vlan_capability.measured("Elsewhere", "core-switch-1") is None
+        assert not (tmp_path / "Elsewhere").exists()
+
     def test_declared_no_for_a_device_named_and_roled_like_a_switch(self, net):
         from modules.nsot import vlan_capability
         net.append(ROUTER_NAMED_LIKE_A_SWITCH)
@@ -194,7 +210,7 @@ class TestWhereTheAnswerComesFrom:
         net.append(PLAIN_SWITCH)
         got = vlan_capability.of("Lab", "core-switch-1")
         assert (got["has"], got["source"]) == (None, "unknown")
-        assert got["words"] == ("not declared and not measured: run `show vlan id 1` on "
+        assert got["words"] == ("not declared and not measured: run \"show vlan id 1\" on "
                                 "core-switch-1 (Show commands, or Ask the device on its page) "
                                 "to measure it, or name its device type in NetBox, by which "
                                 "Mercury's platform table declares a VLAN database (none is "
@@ -220,7 +236,7 @@ class TestWhereTheAnswerComesFrom:
         assert (got["has"], got["source"]) == (True, "measured"), got
         assert f"Show commands run {run['id']}: it lists VLAN 1" in got["words"]
         assert got["words"].startswith("measured: a VLAN database (core-switch-1's answer to "
-                                       "`show vlan id 1` at ")
+                                       "\"show vlan id 1\" at ")
         assert got["at"] and got["at"] in got["words"]
 
     def test_measured_no_from_a_refusal(self, net):
@@ -385,7 +401,7 @@ class TestTheModelMercuryReads:
         net.append(PLAIN_SWITCH)
         got = vlan_capability.of("Lab", "core-switch-1")
         assert (got["has"], got["source"], got["device_type"]) == (None, "unknown", "")
-        assert got["words"].startswith("not declared and not measured: run `show vlan id 1`")
+        assert got["words"].startswith("not declared and not measured: run \"show vlan id 1\"")
 
     def test_the_model_is_the_device_page_s(self, monkeypatch):
         """One home for a device's model (`device_page.hardware`): the seam asks it, with the
@@ -457,7 +473,7 @@ class TestThePatchRefuses:
         assert got["stage"] == "capability"
         assert got["error"] == (
             "operations[0] adds VLAN 40, and whether s1 (cisco_ios, device type not named) "
-            "has a VLAN database is not declared and not measured: run `show vlan id 1` on s1 "
+            "has a VLAN database is not declared and not measured: run \"show vlan id 1\" on s1 "
             "(Show commands, or Ask the device on its page) to measure it, or name its device "
             "type in NetBox, by which Mercury's platform table declares a VLAN database (none "
             "is named). A VLAN is added only where a VLAN database is declared or measured")
@@ -465,7 +481,7 @@ class TestThePatchRefuses:
     def test_none_given_is_unknown_and_refused(self):
         from modules.nsot import intent_patch
         got = intent_patch.apply(_committed("s1"), {"hostname": "s1", "operations": [ADD]})
-        assert got["stage"] == "capability" and "run `show vlan id 1` on s1" in got["error"]
+        assert got["stage"] == "capability" and "run \"show vlan id 1\" on s1" in got["error"]
 
     @pytest.mark.parametrize("answer, ok", [(SWITCH_ANSWERS[0], True), (REFUSALS[0], False)],
                              ids=["measured-yes", "measured-no"])
@@ -478,7 +494,7 @@ class TestThePatchRefuses:
         assert got["ok"] is ok, got
         if not ok:
             assert "has no VLAN database: measured: no VLAN database (s1's answer to " \
-                   "`show vlan id 1` at " in got["error"]
+                   "\"show vlan id 1\" at " in got["error"]
 
     def test_already_held_is_still_asked(self):
         """An add the intent already holds sends nothing new, and is still refused without a

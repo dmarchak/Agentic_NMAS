@@ -8,6 +8,53 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### claude-md-c-rows-worked
+
+- **Asked (2026-12-23 ~21:1x UTC):** your message of 2026-12-23 ("Go back to closing every
+  finding you can work without him") is being read as covering C rows. CLAUDE.md's register
+  rule says a C row is "recorded, not worked, until it is relevant (the operator,
+  2026-10-25)". That line is why 1,351 C rows sat while the session ran hourly checks. A
+  standing change given in a prompt amends the rule's document in the same commit, and a
+  CLAUDE.md change needs your approval of its exact lines first. The one change, in "Search
+  the register first" (CLAUDE.md lines 105 and 106):
+  Old: `in the commit it belongs to; no register-only commit but at a session's end; a C row is`
+  / `recorded, not worked, until it is relevant (the operator, 2026-10-25).**`
+  New: `in the commit it belongs to; no register-only commit but at a session's end; a C row is`
+  / `worked whenever it needs nothing from the operator, A and B first (the operator,`
+  / `2026-12-23: "closing every finding you can work without him"; until then a C row waited`
+  / `until it was relevant, 2026-10-25). Cost: gates spent on rows that harm nothing today.`
+  / `Prevents: sessions idling while rows they could close wait.**`
+- **Options:** (a) approve these lines, and the edit is made with the file tools, your words
+  quoted; (b) keep C rows unworked, and the session goes back to A, B and UNKNOWN only;
+  (c) word it otherwise. **Recommendation:** (a).
+- **Until answered:** C rows workable without you are being worked, on your message's words.
+
+### c4064-back-online-words
+
+- **Asked (2026-12-23):** your words for a fixed err-disabled port are "Fixed: <host> is back
+  online" (2026-11-16; board R5's "<affected> is back online"). The verify, though, reads
+  only that the port is connected again. It doesn't check that the host answers. C4064 says
+  the words claim more than was measured.
+- **Options:** (a) keep "is back online" as your words; (b) say what was measured, e.g.
+  "<host>'s port is connected again", in both places (`bluf.RESTORED`, `heal/errdisable.py`)
+  and the manual; (c) word it otherwise. **Recommendation:** (b).
+- **Done meanwhile:** C4064's other half (the card named the wrong fix when a later heal act
+  closed the incident) is fixed. The row stays open for this half.
+- **BLOCKED** on your answer; nothing else waits on it.
+
+### c2359-guard-test-fix
+
+- **Asked (2026-12-23):** C2359's fix is a change to a guard file,
+  `tests/test_test_weakening_check.py`. Its `_git` helper would strip the hook's `GIT_DIR`
+  and `GIT_INDEX_FILE` from its environment, as `tests/source_index.py` already does, so a
+  run from inside a hook can't reach the real repository. The 4-line patch is in
+  `~/Documents/nmas-reports/c2359-guard-fix.patch`. The guard check refuses it without your
+  words.
+- **Options:** (a) approve it: reply with words to quote in `Approved-By:`, e.g. "Approve
+  the C2359 change to test_test_weakening_check.py"; (b) leave the row open.
+  **Recommendation:** (a).
+- **BLOCKED** on your answer; nothing else waits on it.
+
 ### c1980-move-ai-calls
 
 - **Asked (2026-12-22 ~02:3x UTC):** please press Move on "AI calls" (Settings › Installation,

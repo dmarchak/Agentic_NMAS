@@ -1,6 +1,6 @@
 # Turn on self-healing and fix all, and the control strip
 
-When several devices of a network depart from their intent at once, self-healing holds them
+When several devices of a network differ from their intent at once, self-healing holds them
 all (guard 6, many devices at once): a fleet-wide departure is escalated, never healed by
 itself. Each hold keeps what its fix would send. Needs attention then shows one card for the
 network: **"N devices have faults. Mercury can fix M."**, with guard 6's words and the exact

@@ -21,10 +21,10 @@ incident already tagged.
 **What the tag changes (the operator's decision, 2026-11-11, word for word):** "declared fault
 drills are exempt from guard 11 (same change healed twice in 24 h) and from the per-device
 rate holds. Nothing else: every other guard, the verify, the rollback and the neighbour hold
-apply to a drill exactly as to a real fault." So `heal.guards.g9_device_rate` and
-`g11_repeat` do not apply to a drill's incident and count real heals only for a real one
-("Drill heals are recorded and counted as drills, never in the real figures"); guard 10 (per
-network) counts every heal, a drill's included, because it bounds the network's load.
+apply to a drill exactly as to a real fault." Guards 9 and 10 are deleted and
+`heal.guards.g11_repeat` holds nothing (C3879; the operator, 2026-11-16 and 2026-11-17), so
+the exemption is declared (`guards.GUARDS_A_DRILL_PASSES`) and has nothing left to exempt;
+drill heals are still "recorded and counted as drills, never in the real figures".
 
 **Refused:** a declaration with no person, no device of the network, a bound outside 1 to
 `MAX_MINUTES` minutes, or an expected fault under `EXPECTS_WORDS` words; a second open drill

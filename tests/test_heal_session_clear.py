@@ -202,9 +202,9 @@ class TestThePlan:
             assert key not in rec["unmeasured"]["cisco_iosxe"], key
             assert rec["unmeasured"]["cisco_ios"][key], key
         ios = self.plan("clear-bgp-soft", sessions=[session(ESTABLISHED)], dialect="cisco_ios")
-        assert not ios["ok"] and "is not measured on cisco_ios" in ios["refused"]
+        assert not ios["ok"] and "is not measured on IOS (" in ios["refused"]
         hard = self.plan(dialect="cisco_ios")
-        assert not hard["ok"] and "is not measured on cisco_ios" in hard["refused"]
+        assert not hard["ok"] and "is not measured on IOS (" in hard["refused"]
         assert "bgp-hard" in hard["refused"] and "clear-bgp-peer" in hard["refused"]
         assert hard["command"] == f"clear ip bgp {PEER}", "the refusal still names the command"
 
@@ -602,7 +602,7 @@ class TestTheDecision:
         monkeypatch.setattr(P(), "RESET_MEASURED_FILE", str(path))
         d = consider(Src())[1][-1]
         assert d["outcome"] == "cant_fix" and d["tier"] == 3, d
-        assert d["guard"]["guard"] == "clear" and "is not measured on cisco_iosxe" in d["words"]
+        assert d["guard"]["guard"] == "clear" and "is not measured on IOS-XE" in d["words"]
 
     def test_an_ipv6_neighbour(self, stores, measured):
         src = Src(manager=(MANAGER6, ""))

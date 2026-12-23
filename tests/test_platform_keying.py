@@ -223,3 +223,38 @@ def test_a_platform_is_named_in_words_by_one_table():
                          monitoring_coverage._PLATFORM_WORDS)):
         assert table is platform.FACT_WORDS, name
     assert platform.FACT_WORDS == {"cisco_ios": "IOS", "cisco_iosxe": "IOS-XE"}
+
+
+def test_c4248_a_platform_in_a_sentence_is_said_in_words():
+    from modules.nsot import platform
+    assert platform.platform_words("cisco_ios") == "IOS"
+    assert platform.platform_words("cisco_iosxe") == "IOS-XE"
+    assert platform.platform_words("arista_eos") == "arista_eos"      # no words held: its key
+    assert platform.platform_words("") == "an unknown platform"
+    assert platform.platform_words("", "this platform") == "this platform"
+
+
+#: A sentence saying what was measured on a platform, with the platform's key put in whole
+#: (C4248: eleven such sentences said "cisco_iosxe" where Mercury holds "IOS-XE").
+MEASURED_ON_A_KEY = (r'measured on \{(dialect|platform|p\[.dialect.\])(\s+or\s+[^}]*)?\}'
+                     r'|measured on cisco_ios')
+
+
+def test_c4248_no_measurement_sentence_names_a_platform_by_its_key():
+    import os
+    import re
+
+    from tests.source_index import tracked
+    hand = re.compile(MEASURED_ON_A_KEY)
+    read, found = 0, []
+    for path in tracked("modules", "routes", suffix=".py"):
+        read += 1
+        with open(path, encoding="utf-8") as fh:
+            found += [f"{os.path.basename(path)}:{i}" for i, line in enumerate(fh, 1)
+                      if hand.search(line)]
+    assert read > 300, f"the scan read {read} files"
+    assert found == [], f"a platform named by its key; use platform.platform_words: {found}"
+    assert hand.search("the revert timer is not measured on {dialect or 'an unknown platform'}")
+    assert hand.search('"measured on cisco_ios (s4, 2026-09-29): `no logging buffered <n>`')
+    assert hand.search("f\"; the removal measured on {p['dialect']}\")")
+    assert not hand.search("not measured on {platform_words(dialect)}")

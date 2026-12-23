@@ -146,11 +146,38 @@ def key_creation_refusal(path: str) -> str:
     return ""
 
 
+class KeyNotHeld(RuntimeError):
+    """No application key, inside a read that never makes one (`key_never_made`)."""
+
+
+import threading as _key_threading  # noqa: E402
+
+_KEY_READ_ONLY = _key_threading.local()
+
+
+class key_never_made:
+    """Inside it, on this thread, a missing application key is refused, never made (C4218: a
+    masked read on a store with no key wrote one). A read that finds nothing sealed needs no
+    key; one that finds a sealed value with no key fails as an unreadable store does."""
+
+    def __enter__(self):
+        self._was = getattr(_KEY_READ_ONLY, "on", False)
+        _KEY_READ_ONLY.on = True
+        return self
+
+    def __exit__(self, *exc):
+        _KEY_READ_ONLY.on = self._was
+        return False
+
+
 def read_or_create_fernet_key() -> bytes:
-    """The application key, created only for a store nothing was sealed in (C729). The one
-    producer for `device.load_key()` and `secrets_store._get_fernet()`."""
+    """The application key, created only for a store nothing was sealed in (C729), and never
+    inside `key_never_made` (C4218). The one producer for `device.load_key()` and
+    `secrets_store._get_fernet()`."""
     from cryptography.fernet import Fernet
 
+    if getattr(_KEY_READ_ONLY, "on", False) and not os.path.exists(KEY_FILE):
+        raise KeyNotHeld(f"there is no key at {KEY_FILE}, and a read never makes one")
     return read_or_create_key(KEY_FILE, Fernet.generate_key, refuse=key_creation_refusal)
 
 

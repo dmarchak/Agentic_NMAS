@@ -268,6 +268,33 @@ def _keep_late(now: float) -> None:
             _keep(name, page)
 
 
+def forget(network: str) -> None:
+    """A deleted network's page forgotten, held and kept (C4065): a new network of the same
+    name draws "Reading" until its own first value, never the deleted one's rows. Logged,
+    never raised: the delete has happened."""
+    with _lock:
+        _drop(network)
+    _unkeep(network)
+
+
+def _drop(network: str) -> None:
+    """*network*'s held state gone; the caller holds `_lock`."""
+    _nets.pop(network, None)
+    _kept_at.pop(network, None)
+    _unkept.discard(network)
+    _kept[network] = None
+
+
+def _unkeep(network: str) -> None:
+    """*network*'s kept page removed from disk. Logged, never raised."""
+    try:
+        os.remove(_kept_path(network))
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        log.warning("attention: %s's kept page was not removed: %s", network, exc)
+
+
 def kept(network: str):
     """The page this network last held before a restart (read once), its store marked
     ``restored`` and its ``checked_at`` its own; None when none was kept, and None once this
@@ -683,7 +710,12 @@ def _known(now: float) -> list:
         except Exception as exc:                      # noqa: BLE001 (kept: asked again next pass)
             log.warning("attention store: whether %s exists could not be read: %s", name, exc)
             gone = False
-        if gone or (idle and name in _nets):
+        if gone:
+            # A network deleted by another process: its kept page goes too (C4065).
+            _drop(name)
+            _unkeep(name)
+            names.discard(name)
+        elif idle and name in _nets:
             _nets.pop(name, None)
             names.discard(name)
     return sorted(names)

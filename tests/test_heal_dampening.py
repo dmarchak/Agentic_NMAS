@@ -411,7 +411,7 @@ class TestTheCard:
         assert "has not been measured on IOS-XE" in why
         assert v["steps"] == [w for _n, w in D().STEPS]
         assert any("gains `dampening: true` on GigabitEthernet2" in u for u in v["units"])
-        assert any(u.endswith("not measured on cisco_iosxe") for u in v["units"])
+        assert any(u.endswith("not measured on IOS-XE") for u in v["units"])
         with pytest.raises(propose.Refused) as e:
             propose.approve(NET, d["id"], confirmed_hash=v["hash"], reason=REASON,
                             now=T0 + 2, sources=src, **WHO)
@@ -426,8 +426,9 @@ class TestTheCard:
         v = propose.view(NET, d["id"], now=T0 + 1, sources=src)
         assert v["refusals"] == [] and v["confirmable"] is True, v["refusals"]
         assert v["hash"] == propose.proposal_hash(NET, d, "")
+        # C4248: the platform said in words, never by its key.
         assert (f"undone by removing `dampening` (interface.dampening): measured on "
-                f"cisco_iosxe, the rollback interface {GI2} / no dampening / exit") in v["units"]
+                f"IOS-XE, the rollback interface {GI2} / no dampening / exit") in v["units"]
 
     def test_the_rollback_is_the_measured_removal_the_pipeline_sends(self, measured):
         from modules.nsot import deploy

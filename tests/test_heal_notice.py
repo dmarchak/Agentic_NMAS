@@ -441,3 +441,13 @@ class TestNoCantFixOffersCapture:
     def test_the_default_names_both_answers(self):
         assert "put it back to intent" in N.TODO_DEFAULT
         assert "adding it to intent" in N.TODO_DEFAULT
+
+
+def test_c3795_the_held_outcomes_are_one_table():
+    """C3795: a held, halted or off decision is drawn held on every surface from one table,
+    the stepper's, so an outcome added there is held on the notice and the incident page too."""
+    from modules import heal_notice, incident_page
+    from modules.heal import run_card
+    assert heal_notice.HOLD_RESULTS is run_card.DECISION_HELD
+    assert incident_page.HOLD_OUTCOMES is run_card.DECISION_HELD
+    assert set(run_card.DECISION_HELD) >= {"held", "halted", "off"}

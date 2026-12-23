@@ -1454,8 +1454,8 @@ def incident_link(network: str, incident_id: str, device: str) -> str:
 
 #: A decision's step results that are a guard or hold stopping it, working as designed
 #: (`decide`'s stops; `run_card.DECISION_HELD`, which the stepper draws held), said as the
-#: hold's plain line in a message (`steps_said`).
-HOLD_RESULTS = ("held", "halted", "off")
+#: hold's plain line in a message (`steps_said`). One table, the stepper's (C3795).
+from modules.heal.run_card import DECISION_HELD as HOLD_RESULTS  # noqa: E402
 
 
 def _guard_of(network: str, entry: dict, step: dict) -> dict:

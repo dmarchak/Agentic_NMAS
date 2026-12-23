@@ -41,6 +41,7 @@ placed there, and its expected CPU cost: MEASURED on vIOS only (s3: about 12%
 for one probe every 10 s, C93), so a cost on IOS-XE says it is not measured.
 """
 
+from modules.nsot.platform import platform_words
 import ipaddress
 import re
 
@@ -404,7 +405,7 @@ def retunes(intents: dict, devices: dict, section: dict) -> list:
 def cost_words(platform: str, frequency: int, probes: int = 1) -> str:
     m = MEASURED.get(platform)
     if not m:
-        return (f"not measured on {platform or 'this platform'}: the one measurement is a vIOS "
+        return (f"not measured on {platform_words(platform, 'this platform')}: the one measurement is a vIOS "
                 "switch's (about 12% of its CPU for one probe every 10 s)")
     pct, at = m
     est = pct * at / frequency * probes

@@ -158,7 +158,7 @@ class TestTheEditor:
         assert got["stage"] == "capability"
         assert got["error"] == (
             "this edit adds VLAN 40, and whether r2 (cisco_iosxe, device type not named) has a "
-            "VLAN database is not declared and not measured: run `show vlan id 1` on r2 (Show "
+            "VLAN database is not declared and not measured: run \"show vlan id 1\" on r2 (Show "
             "commands, or Ask the device on its page) to measure it, or name its device type "
             "in NetBox, by which Mercury's platform table declares a VLAN database (none is "
             "named). A VLAN is added only where a VLAN database is declared or measured")
@@ -194,7 +194,7 @@ class TestTheEditor:
         got = intent_edit.commit("Lab", "s1", text, "add guests", base, "a.person")
         assert got["stage"] == "capability"
         assert "has no VLAN database: measured: no VLAN database (s1's answer to " \
-               "`show vlan id 1` at " in got["error"]
+               "\"show vlan id 1\" at " in got["error"]
 
     @pytest.mark.parametrize("change", [{"drop": "30"}, {"rename": ("20", "STAFF")}],
                              ids=["removed", "unchanged-ids"])
@@ -294,7 +294,7 @@ class TestTheEditorsCheck:
         assert p["ok"] and p["vlan_database"]["ok"] is False
         assert p["vlan_database"]["words"] == (
             "this edit adds VLAN 40, and whether r2 (cisco_iosxe, device type not named) has a "
-            "VLAN database is not declared and not measured: run `show vlan id 1` on r2 (Show "
+            "VLAN database is not declared and not measured: run \"show vlan id 1\" on r2 (Show "
             "commands, or Ask the device on its page) to measure it, or name its device type "
             "in NetBox, by which Mercury's platform table declares a VLAN database (none is "
             "named). A VLAN is added only where a VLAN database is declared or measured")
@@ -308,7 +308,7 @@ class TestTheEditorsCheck:
         assert p["ok"] and p["vlan_database"]["ok"] is True, p.get("vlan_database")
         assert p["vlan_database"]["added"] == ["40"]
         assert p["vlan_database"]["words"].startswith(
-            "measured: a VLAN database (s1's answer to `show vlan id 1` at ")
+            "measured: a VLAN database (s1's answer to \"show vlan id 1\" at ")
 
     @pytest.mark.parametrize("change", [{"drop": "30"}, {"rename": ("20", "STAFF")}, {}],
                              ids=["removed", "unchanged-ids", "as-committed"])
@@ -424,7 +424,7 @@ class TestBulkIntent:
         assert r["refused"][0]["reason"] == (
             "the result would be refused: the change adds VLAN 40, and whether s2 (cisco_ios, "
             "device type not named) has a VLAN database is not declared and not measured: run "
-            "`show vlan id 1` on s2 (Show commands, or Ask the device on its page) to measure "
+            "\"show vlan id 1\" on s2 (Show commands, or Ask the device on its page) to measure "
             "it, or name its device type in NetBox, by which Mercury's platform table declares "
             "a VLAN database (none is named). A VLAN is added only where a VLAN database is "
             "declared or measured")
@@ -708,8 +708,8 @@ class TestTheRevert:
         entry, out = _revert("r2", removal)
         assert entry["error"] == (
             f"reverting {removal[:12]} adds VLAN 40, and whether r2 (cisco_iosxe, device type "
-            "not named) has a VLAN database is not declared and not measured: run `show vlan "
-            "id 1` on r2 (Show commands, or Ask the device on its page) to measure it, or name "
+            "not named) has a VLAN database is not declared and not measured: run \"show vlan "
+            "id 1\" on r2 (Show commands, or Ask the device on its page) to measure it, or name "
             "its device type in NetBox, by which Mercury's platform table declares a VLAN "
             "database (none is named). A VLAN is added only where a VLAN database is declared "
             "or measured")
@@ -721,7 +721,7 @@ class TestTheRevert:
         entry, out = _revert("s1", removal)
         assert entry.get("stage") == "capability" and out["outcome"] == "refused"
         assert "has no VLAN database: measured: no VLAN database (s1's answer to " \
-               "`show vlan id 1` at " in entry["error"]
+               "\"show vlan id 1\" at " in entry["error"]
 
     def test_a_measured_switch_takes_it_back(self, host):  # noqa: F811
         from modules.nsot import hostvars
@@ -730,7 +730,7 @@ class TestTheRevert:
         entry, out = _revert("s1", removal)
         assert entry["selectable"] and entry["vlan_database"]["ok"] is True, entry
         assert entry["vlan_database"]["words"].startswith(
-            "measured: a VLAN database (s1's answer to `show vlan id 1` at ")
+            "measured: a VLAN database (s1's answer to \"show vlan id 1\" at ")
         assert out["outcome"] == "reverted", out
         assert BARE in hostvars.read_committed(host["repo"], "s1")["vlans"]
 

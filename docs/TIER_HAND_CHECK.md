@@ -6875,3 +6875,37 @@ test_provider_redaction.py and test_unmodeled_secrets.py (1,210 tests).
 | 10 the table never compared | killed (2) | `test_an_answer_kept_under_another_table_is_never_served`, `test_a_broken_pattern_is_caught_by_shape` |
 
 **The result: 10 mutants with the canary, all killed.**
+
+## 2026-12-23: a masked read never makes the application key (C4218), by hand
+
+`redact.known_secret_values` (the masking table every outbound payload and log record is
+masked by) read the device credentials through `modules.credentials`, whose decryption makes
+the application key when there is none, so a masked read on a store with no key wrote one.
+`config.key_never_made` is a thread-local guard: while it holds, `read_or_create_fernet_key`
+raises `KeyNotHeld` where it would have written key.key, and opens a key that is there as
+before. The masked read holds it only around its read of the device credentials, which skip a
+value they cannot open, as they skipped any failure; the template read was already refused by
+`key_creation_refusal`. The changed lines: the guard's set and restore, the producer's check,
+the masked read's wrap, the guard's thread-local home. Each mutant alone in a throwaway worktree
+of a snapshot of the working tree, run ~21:5x UTC, against tests/test_provider_redaction.py,
+test_sealed_values_masked.py, test_unmodeled_secrets.py, test_reveal_and_log_redaction.py,
+test_redact_typed.py, test_secret_file_modes.py, test_key_created_once.py,
+test_secret_store_discovery.py and test_breakglass.py.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the masked read raises | killed (49, and 8 errors) | every masking test of the provider boundary and the log |
+| 1 the guard never set | killed (2) | `test_c4218_a_masked_read_on_a_store_with_no_key_writes_none`, `test_the_guard_holds_its_own_thread_only` |
+| 2 the producer never checks the guard | killed (2) | the same two |
+| 3 the producer refuses even with a key | survived the first run; killed (1) by a test added for it | `test_a_masked_read_opens_a_key_an_earlier_process_made` |
+| 4 the guard left on after the read | killed (4) | `test_a_write_after_a_masked_read_still_makes_the_key`, `test_the_guard_holds_its_own_thread_only`, two of `TestTheKeyIsTheFloor` |
+| 5 the device read outside the guard | killed (1) | `test_c4218_a_masked_read_on_a_store_with_no_key_writes_none` |
+| 6 the guard on every thread | killed (1) | `test_the_guard_holds_its_own_thread_only` |
+
+Mutant 3's survival was a missing test, not an equivalent: a guard that refused a key that is
+there would have left every profile password and device override out of the masking table, and
+said nothing (the record's failures 0, a template secret still masked). The added test seals a
+template secret and a profile's password in one process and reads both in a fresh one, the key's
+bytes unchanged.
+
+**The result: 6 mutants with the canary, all killed (one after its test was added).**

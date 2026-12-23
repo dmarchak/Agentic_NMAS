@@ -61,6 +61,9 @@ def lab(tmp_path, monkeypatch):
     list_dir.mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir",
                         lambda name: str(list_dir))
+    # The path named without creating it, the same folder (the product derives the one from
+    # the other; C3519's measured read uses it).
+    monkeypatch.setattr("modules.config.list_data_path", lambda name: str(list_dir))
     monkeypatch.setattr("modules.nsot.hooks.run_post_commit", lambda c: None)
     repo = str(list_dir / "config_repo")
     R.init_repo(repo)

@@ -118,8 +118,8 @@ class TestTheActsOwnHold:
         try:
             assert guards.g3_planned("Default", "edge-b", T0 + 5), \
                 "the hold guard 3 counts by default: the premise of the test"
-            assert A._stops(src, "Default", DS.find("Default", d["id"]), T0 + 5,
-                            held=True) == ""
+            # C4045: `_stops` judges guard 3 with no holder always (its `held` was dead).
+            assert A._stops(src, "Default", DS.find("Default", d["id"]), T0 + 5) == ""
         finally:
             device_ops.release("Default", "edge-b")
 

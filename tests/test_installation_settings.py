@@ -1185,6 +1185,15 @@ class TestTheCards:
         assert I.settings_place("grafana", "Grafana") == (
             "Settings › Default, the Grafana card (or the network's own)")
 
+    def test_c2156_a_card_on_another_tab_is_named_on_its_tab(self, monkeypatch):
+        """C2156: the place names the card's own tab, never Connections for every card."""
+        from modules import installation_settings as I
+        card = dict(next(c for c in I.CARDS.values() if c["integration"] == "proxmox"),
+                    tab="notifications")
+        monkeypatch.setitem(I.CARDS, "proxmox", card)
+        assert I.settings_place("proxmox", "Proxmox VE") == (
+            f"Settings › Installation › {dict(I.TABS)['notifications']}, Proxmox")
+
     def test_an_unknown_card_is_a_404_naming_the_cards(self, networks):
         r, html = _get(networks, "/v2/settings/installation/card/tftp")
         assert r.status_code == 404 and "netbox, proxmox, author, server" in html

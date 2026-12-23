@@ -225,12 +225,11 @@ class TestNothingElse:
 
     def test_only_guards_9_and_11_are_exempt(self):
         """The drill exemption is still declared for guards 9 and 11, and both guards are
-        retired (C3879): neither holds, drill or not."""
+        retired (C3879): neither holds, drill or not; guard 9 itself is deleted."""
         assert GD.GUARDS_A_DRILL_PASSES == (9, 11)
         tag = {"id": "fd-1"}
         rows = [{"outcome": "heal", "device": DEV, "departure": "x", "epoch": T0}]
         for drill in ({"drill": tag}, {}):
-            assert GD.g9_device_rate(rows, DEV, "heal", T0, 1, **drill) is None
             assert GD.g11_repeat(rows, DEV, "x", "heal", T0, 24, **drill) is None
 
 

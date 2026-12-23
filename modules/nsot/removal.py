@@ -98,7 +98,7 @@ UNREMOVABLE = (
     # MEASURED, and retired from the probe so no run dirties a device to learn
     # it again (the operator, 2026-09-28).
     (re.compile(LOGGING_BUFFERED),
-     "measured on cisco_ios (s4, 2026-09-29): `no logging buffered <n>` turns buffered "
+     "measured on IOS (s4, 2026-09-29): `no logging buffered <n>` turns buffered "
      "logging OFF and leaves `no logging buffered` behind, a state neither the device had "
      "nor intent names. Its absence means the platform default, and restoring a default is "
      "`default <command>`, which is not built"),
@@ -710,7 +710,7 @@ def _refusal(unit: dict, running: list, mgmt_ifaces: set, mgmt_routes: dict = No
                     "removing the tool's own account locks it out")
         if NUMBERED_ACL.search(text):
             return ("IOS deletes the WHOLE numbered access-list for `no access-list <n> "
-                    "...`, not this entry (measured on cisco_ios, s4, 2026-09-29: removing "
+                    "...`, not this entry (measured on IOS, s4, 2026-09-29: removing "
                     "`access-list 97 permit 192.0.2.1` also removed `access-list 97 permit "
                     "192.0.2.2`)")
         for pattern, why in MANAGEMENT_GLOBAL:

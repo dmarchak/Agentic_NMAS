@@ -350,6 +350,30 @@ class TestNeverWrongLookingRight:
         S.step()
         assert "approvals:q8" not in _ids(S.read()) and not S.read()["store"].get("restored")
 
+    def test_c4065_a_deleted_networks_kept_page_is_never_drawn_for_a_new_one(self, world):
+        """C4065: deleting a network forgets its page, held and kept, so a new network of the
+        same name draws "Reading" until its own first value, never the deleted one's rows."""
+        world.rows["approvals_source"] = [_row("q8")]
+        world.now += S.SLOW_S
+        S.step()
+        assert os.path.exists(S._kept_path("Lab"))  # noqa: SLF001 (floor: it was kept)
+        S.forget("Lab")
+        assert not os.path.exists(S._kept_path("Lab"))  # noqa: SLF001
+        page = S.read("Lab")
+        assert page["store"]["state"] == "reading" and "approvals:q8" not in _ids(page), page
+
+    def test_c4065_a_network_deleted_by_another_process_loses_its_kept_page(self, world,
+                                                                             monkeypatch):
+        world.rows["approvals_source"] = [_row("q8")]
+        world.now += S.SLOW_S
+        S.step()
+        assert os.path.exists(S._kept_path("Lab"))  # noqa: SLF001 (floor: it was kept)
+        monkeypatch.setattr(S, "_exists", lambda name: name != "Lab")
+        with S._lock:                                # noqa: SLF001 (the worker's own pass)
+            S._known(world.now)                      # noqa: SLF001
+        assert not os.path.exists(S._kept_path("Lab"))  # noqa: SLF001
+        assert S.kept("Lab") is None
+
     def test_the_page_kept_for_the_next_start_is_masked_at_rest(self, world):
         """3902b7ef's kept page (FAST_LANE_DEBT.md, "Needs attention survives a restart": "the
         mask at rest" owed): a row's words holding a secret in config syntax are written to

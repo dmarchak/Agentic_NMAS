@@ -496,7 +496,7 @@ asks for those lines over the last hour and raises one critical row per duplicat
 and edge2 both claim OSPF router-id …" when both routers logged it (each sees the other's
 hello carrying its own id), or the one device that logged it, beside the neighbour address it
 saw (by its device where committed intent gives the address). The row names each interface,
-and which router departed from its committed intent where intent gives the id to one of them;
+and which router differs from its committed intent where intent gives the id to one of them;
 its action opens that router's Intent tab. A planned restart never explains it. The device
 repeats the line about every 66 seconds while the duplicate holds, so the row clears once no
 line has come for 165 seconds, at the reader's next read. Self-healing reads the same lines

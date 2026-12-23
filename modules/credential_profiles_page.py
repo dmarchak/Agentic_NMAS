@@ -246,11 +246,14 @@ def save(kind: str, value: str, username: str, password: str, secret: str, *, ac
 
 # ---------------------------------------------------------------- the read-only account (H28)
 
-#: What the read-only account may run, as the card says it (board H, artboard N). Its
-#: device-side shape is not measured yet (an IOS and an IOS-XE device), so the card says that.
-READ_RUNS = ("the AI read set's show commands and bounded ping and traceroute, at a low "
-             "privilege level; its device-side shape (a privilege level or a CLI view) is "
-             "measured on an IOS and an IOS-XE device before any device holds it")
+#: What the read-only account may run, as the card says it (board H, artboard N), from the
+#: level's own lines (C3513: `privilege_exec.read_account_lines`, `READ_ACCOUNT_LEVEL`,
+#: `MEASURED`): measured on IOS-XE only, ping and traceroute only when the installation allows
+#: them (off by default).
+READ_RUNS = ("the AI read set's show commands at privilege level 3, its lines measured on "
+             "IOS-XE (none are added on another platform); bounded ping and traceroute only "
+             "when Settings › Installation › AI, the Read-only account card, allows them, off by "
+             "default")
 #: Used by (the operator's change of approach, 2026-11-14, C3661: "Remove the requirement that
 #: AI device reads use the read-only account"): the AI's reads only under the hardened choice.
 READ_USED_BY = ("the AI's device reads, only when Settings › Installation › AI's \"AI device "

@@ -271,7 +271,7 @@ def test_the_record_says_the_decision_once(app_client, measured):
 def test_an_unmeasured_reset_draws_approve_disabled_saying_why(app_client, unmeasured):
     d = proposed()
     _r, html = _card(app_client, d)
-    assert "Not confirmable:</strong>" in html and "is not measured on cisco_iosxe" in html
+    assert "Not confirmable:</strong>" in html and "is not measured on IOS-XE" in html
     approve = html.split("Approve and run on edge-b")[0].rsplit("<button", 1)[1]
     assert " disabled " in approve and "is not measured" in approve
     assert "<span class=\"mono\">clear ip ospf 1 process</span>, not measured." in html

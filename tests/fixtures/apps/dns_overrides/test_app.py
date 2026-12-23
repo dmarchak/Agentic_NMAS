@@ -1,4 +1,5 @@
-"""The worked app's tests: pytest's format, run by `mercury app check` and by pytest alike."""
+"""The worked app's tests: pytest's format, run by Publish's plain test run and by pytest alike
+(`mercury app check` runs no app code)."""
 
 from dns_overrides import decide, matches
 from mercury_app.testing import covers

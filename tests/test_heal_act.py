@@ -278,6 +278,13 @@ class TestTheHeal:
         assert names[-3:] == ["golden", "symptom", "record"], names
         assert {"intent", "saved"} <= set(names)
 
+    def test_c3171_every_step_has_its_time_the_take_step_too(self, lab):
+        """C3171: the act's first step, Take decision, records its time as every later step
+        does, so its line under Fixing is drawn with one."""
+        got, _src, _d = act(GOLDEN + ROUTE4)
+        untimed = [s["step"] for s in got["steps"] if not s.get("at")]
+        assert got["steps"][0]["step"] == "take" and untimed == [], untimed
+
     def test_the_golden_step_says_the_documentation_was_updated_and_tested(self, lab):
         """Lab 10 (3): the step a person reads names what was updated (the golden, by its
         commit) and how it was tested (the config check before the commit, the configuration

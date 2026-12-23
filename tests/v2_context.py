@@ -6128,7 +6128,7 @@ def _heal_proposal(client, _lab, _mp):
              "diagnosis": dict(diag, incident="hi-0123456780")}
     refused = dict(view, confirmable=False, reset=dict(reset, measured={}, bound_s=None,
                                                        refused="not measured"),
-                   refusals=["`clear ip ospf 1 process` is not measured on cisco_iosxe"])
+                   refusals=["`clear ip ospf 1 process` is not measured on IOS-XE"])
     mp = pytest.MonkeyPatch()
     try:
         mp.setattr(HD, "decisions", lambda n, **kw: [d, would] if n == net else [])

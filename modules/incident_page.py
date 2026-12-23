@@ -1989,8 +1989,8 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
 
 #: A decision's outcomes that are a guard or hold working as designed (`decide`'s stops: held,
 #: halted, self-healing off), drawn neutral on What Mercury has done, never as a failure (R2,
-#: C3728).
-HOLD_OUTCOMES = ("held", "halted", "off")
+#: C3728). One table, the stepper's (C3795).
+from modules.heal.run_card import DECISION_HELD as HOLD_OUTCOMES  # noqa: E402
 
 
 def _hold_words(entry: dict, decisions: list, device: str) -> str:

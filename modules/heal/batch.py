@@ -406,28 +406,10 @@ def moved(seen: str, now: dict) -> str:
             f"{(now.get('hash') or 'none')[:12]}): read the card again; nothing was started")
 
 
-def default_hours(network: str) -> int:
-    """The network's default duration of a one-press Auto, in hours (`heal_auto_default_hours`,
-    C3749; 1 hour by default, or when the setting holds no whole number): the one read, the
-    press's and the control strip's."""
-    from modules.list_settings import value
-
-    try:
-        return int(value(network, "heal_auto_default_hours", 1) or 1)
-    except (TypeError, ValueError):
-        return 1
-
-
-def default_until(network: str, now: float) -> str:
-    """AUTO's expiry the press and the control strip's toggle use: now plus the network's
-    default duration (`default_hours`)."""
-    return _iso(now + default_hours(network) * 3600)
-
-
 def turn_on_auto(network: str, *, actor: str, verified: str, person: bool, reason: str,
                  now: float = None, retry_skip=()) -> dict:
     """Self-healing in Auto for *network* until someone turns it off (the operator, 2026-11-16;
-    `default_hours` is the strip's other reads', not this write's), through THE policy write
+    the one-press duration setting it once read is retiring, C4089), through THE policy write
     (planned, then applied with that plan's own fingerprint as a verified person with
     *reason*): ``{"ok", "nothing", "until", "words"}``. Already in Auto: nothing written, said.
     A refused plan raises `policy.PolicyRefused`, naming the gate. *retry_skip* (C3823): the
@@ -947,19 +929,17 @@ def _as_previewed(network: str, inc: dict, item: dict, approval: dict, now: floa
     decided as in AUTO, with its units masked and its verify) or the dry-run would-heal itself
     (C3844), its program and hash the ones previewed, judged again by THE tier rule as
     self-healing is now (`decide._outcome`: Auto, every unit's kind one Auto fixes, none a
-    security kind), and guards 4 (the golden still the approved state, `decide.guard_holds`),
-    11 (a fight, where the network stops on one), 12 (the program's
-    size, on its masked units, each non-stanza unit counted its own section: never looser than
-    the decision's count) and 14 (a heal of the device rolled back since the newest halt)
-    judged again now, from the stores, as `decide._decide_one` judges them; the batch named as
+    security kind), and guard 4 alone judged again now (an observe-only device or a host,
+    `decide.guard_holds`, from the stores; guards 11, 12 and 14 hold nothing since round 2, the
+    operator, 2026-11-17, C4045); the batch named as
     `decide._decide_one` names it, its words `decide.said_of`'s. The policy recorded is the
     one in force now (Auto, just turned on by the batch), so the act's stops compare with it.
     No device read: the act reads the device at apply and refuses unless the program it
     recomputes from that read is this hash (what is confirmed is what is sent), with its own
     stops judged again there (the kill switch, Auto, the policy, a halt, planned work, the
     kinds). None when it cannot be made so (a hold decided before its units were kept, a
-    program not the one previewed, an outcome that is not a heal now, any of guards 4, 11, 12 or
-    14 hit, a store that cannot be read): `_one` then decides it again in full, reading the
+    program not the one previewed, an outcome that is not a heal now, guard 4 hit, a store that
+    cannot be read): `_one` then decides it again in full, reading the
     device, as before."""
     from modules import fault_drills
     from modules.heal import decide, decisions, policy

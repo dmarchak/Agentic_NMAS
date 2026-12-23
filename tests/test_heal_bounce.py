@@ -448,7 +448,7 @@ class TestTheDecision:
         d = decide(Src())[1][-1]
         assert (d["outcome"], d["tier"], d["guard"]["guard"]) == ("cant_fix", 3, "13f")
         assert d["guard"]["needs"] == "", "no configuration cures an unmeasured platform"
-        assert "the revert timer is not measured on cisco_iosxe (r3)" in d["words"]
+        assert "the revert timer is not measured on IOS-XE (r3)" in d["words"]
         other = intents()
         other["r3"]["platform"] = "cisco_nxos"
         d = decide(Src(intents_=other))[1][-1]

@@ -1054,6 +1054,22 @@ class TestTheCost:
         cap = AIT.incident_cap(inc(), lambda: {CALL_A: 0.30, CALL_B: 0.05})
         assert cap["spent"]()["usd"] == pytest.approx(0.35)
 
+    def test_c4062_a_cap_unreadable_after_the_start_check_refuses_every_call(self, lab,
+                                                                             monkeypatch):
+        """The cap unreadable when the investigation builds its live cap (after the start's
+        check passed): the gateway is still handed a cap, and its spend answers unreadable, so
+        every call is refused naming why (C4062: it was None, so calls went with no cap)."""
+        from modules.ai import fixit_troubleshoot as AIT
+        from modules.ai import gateway
+        from modules.fixit import policy as P
+        monkeypatch.setattr(P, "cap_usd", lambda network=None: {
+            "state": "unreadable", "usd": None, "error": "the settings file is unreadable"})
+        cap = AIT.incident_cap(inc(), lambda: {})
+        assert cap is not None and cap["kind"] == "incident"
+        got = cap["spent"]()
+        assert got["state"] == "unreadable" and "the settings file is unreadable" in got["error"]
+        assert gateway._spent_plus(cap, 0.05)["spent"]()["state"] == "unreadable"
+
     def test_the_record_of_calls_is_read_from_the_incidents_start_never_whole(self, lab,
                                                                              monkeypatch):
         import datetime

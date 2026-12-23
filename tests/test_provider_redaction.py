@@ -444,3 +444,100 @@ class TestDeviceCredentialsAreDecryptedNotCiphertext:
 
         values = credentials.device_credential_values()
         assert not any("gAAAAA" in v for v in values)
+
+
+#: A child on its own data folder: seal a template secret (a write path, which makes the key)
+#: when asked, then take the masked read's table; prints what the folder holds after.
+_CHILD = r"""
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+from modules import redact
+if sys.argv[2] == "read-seal":
+    redact.known_secret_values()
+if sys.argv[2] in ("seal", "read-seal", "seal-profile"):
+    from modules import credentials
+    credentials.set_template_secret("campus:r1:snmp_community_ro", "Str0ngC0mmunityValue",
+                                    list_name="campus")
+    if sys.argv[2] == "seal-profile":
+        # A profile's password: the device credentials, read inside the guard (C4218).
+        credentials.save_profile("role:router", "netops", "Pr0filePassw0rdValue")
+    redact.invalidate_cache()
+values = redact.known_secret_values()
+print(json.dumps({"files": sorted(os.listdir(os.environ["NMAS_DATA_DIR"])),
+                  "values": len(values), "failures": redact._failures["count"]}))
+"""
+
+
+def _child(data, mode):
+    import subprocess
+    import sys
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    env["NMAS_DATA_DIR"] = str(data)
+    got = subprocess.run([sys.executable, "-c", _CHILD, root, mode], env=env,
+                         capture_output=True, text=True, timeout=120)
+    assert got.returncode == 0, got.stderr[-800:]
+    return json.loads(got.stdout.strip().splitlines()[-1])
+
+
+class TestTheMaskedReadMakesNoKey:
+    """C4218: a masked read on a store with no key wrote one (`modules/device.py` makes its
+    cipher at import, through the one key producer); it now opens the key and never makes it."""
+
+    def test_c4218_a_masked_read_on_a_store_with_no_key_writes_none(self, tmp_path):
+        got = _child(tmp_path, "read")
+        assert "key.key" not in got["files"], got
+        assert got["values"] == 0 and got["failures"] == 0, got
+
+    def test_the_guard_holds_its_own_thread_only(self, tmp_path, monkeypatch):
+        """A read in one thread never stops a write in another making the key, and inside the
+        guard a missing key is refused by name."""
+        import threading
+
+        from modules import config
+        monkeypatch.setattr(config, "KEY_FILE", str(tmp_path / "key.key"))
+        inside, done = threading.Event(), threading.Event()
+
+        def reader():
+            with config.key_never_made():
+                inside.set()
+                done.wait(10)
+
+        t = threading.Thread(target=reader)
+        t.start()
+        assert inside.wait(10)
+        try:
+            assert config.read_or_create_fernet_key()
+            assert os.path.exists(tmp_path / "key.key")
+        finally:
+            done.set()
+            t.join(10)
+        os.remove(tmp_path / "key.key")
+        with config.key_never_made(), pytest.raises(config.KeyNotHeld, match="never makes one"):
+            config.read_or_create_fernet_key()
+        assert not os.path.exists(tmp_path / "key.key")
+
+    def test_a_masked_read_opens_a_key_an_earlier_process_made(self, tmp_path):
+        """The guard refuses only a key that is not there: a fresh process's masked read of
+        values sealed by an earlier one (a template secret, and a profile's password, which
+        the guard's own read decrypts) opens its key, masks both, and leaves the key's bytes
+        as they were."""
+        sealed = _child(tmp_path, "seal-profile")
+        assert "key.key" in sealed["files"] and sealed["values"] == 2, sealed
+        before = (tmp_path / "key.key").read_bytes()
+        got = _child(tmp_path, "read")
+        assert got["values"] == 2 and got["failures"] == 0, got
+        assert (tmp_path / "key.key").read_bytes() == before
+
+    def test_a_write_after_a_masked_read_still_makes_the_key(self, tmp_path):
+        got = _child(tmp_path, "read-seal")
+        assert "key.key" in got["files"] and got["values"] == 1 and got["failures"] == 0, got
+
+    def test_a_sealed_value_with_no_key_is_a_failure_never_a_quiet_empty_table(self, tmp_path):
+        sealed = _child(tmp_path, "seal")
+        assert "key.key" in sealed["files"] and sealed["values"] == 1, sealed
+        os.remove(tmp_path / "key.key")
+        got = _child(tmp_path, "read")
+        assert "key.key" not in got["files"], got
+        assert got["values"] == 0 and got["failures"] >= 1, got

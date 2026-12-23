@@ -210,7 +210,10 @@ class TestNotMeasured:
             assert key not in rec["by_dialect"].get(dialect, {}), (dialect, key)
             assert rec["unmeasured"][dialect][key], "each unmeasured reset says why"
             plan = priv().reset_plan(key, "1", dialect=dialect)
-            assert not plan["ok"] and f"is not measured on {dialect}" in plan["refused"]
+            # C4248: the platform said in words, never by its key.
+            from modules.nsot.platform import FACT_WORDS
+            assert not plan["ok"] and (
+                f"is not measured on {FACT_WORDS[dialect]} (" in plan["refused"]), plan["refused"]
             assert "nmas-tier2-probe" in plan["refused"], plan["refused"]
             assert plan["refused"].endswith("Nothing was sent")
             assert plan["command"], "the preview still names what would be sent"
@@ -394,7 +397,7 @@ class TestTheProposal:
         assert v["lines"] == v["program"] + ["clear ip ospf 1 process"]
         assert "cannot be undone" in v["reset"]["rollback"]
         assert "every OSPF adjacency of process 1 on edge-b" in v["reset"]["affects"]
-        assert not v["confirmable"] and "is not measured on cisco_iosxe" in v["refusals"][0]
+        assert not v["confirmable"] and "is not measured on IOS-XE" in v["refusals"][0]
 
     def test_measured_it_is_confirmable_and_its_hash_binds_the_reset(self, lab, measured):
         d = proposed()
@@ -465,7 +468,7 @@ class TestApproveRefuses:
     def test_an_unmeasured_reset_is_refused_with_nothing_taken(self, lab, unmeasured):
         d = proposed()
         src = FakeApproved(R8)
-        with pytest.raises(P.Refused, match="is not measured on cisco_iosxe"):
+        with pytest.raises(P.Refused, match="is not measured on IOS-XE"):
             approve(d, src, confirmed_hash=P.view("Default", d["id"], sources=src)["hash"])
         assert DS.proposals("Default") and src.resets == [] and src.apply_kw is None
 
@@ -544,6 +547,23 @@ class TestTheApprovedAct:
         want = [s["step"] for s in got["steps"] if s["step"] in act.VERIFY_STEPS]
         assert want, "floor: the approved act recorded verify steps"
         assert [s["step"] for s in fixed["verify"]] == want, fixed["verify"]
+
+    def test_c4079_an_apply_that_records_no_save_is_never_told_saved(self, lab, measured):
+        """C4079: a deploy whose pipeline skipped its save stage carries no `saved_startup`;
+        the approved proposal's end says not saved, as the act's tail does, never "saved"."""
+
+        class NoSave(FakeApproved):
+            def apply(self, device, **kw):
+                got = super().apply(device, **kw)
+                for r in got.get("results") or []:
+                    r.pop("saved_startup", None)
+                return got
+
+        got, _approval, _v = run_approved(proposed(), NoSave(R8))
+        assert got["outcome"] == "partial", got["words"]
+        assert "NOT saved to startup (the save stage did not run)" in got["words"], got["words"]
+        saved = [s for s in got["steps"] if s["step"] == "saved"]
+        assert saved and saved[-1]["result"] == "partial", saved
 
     def test_the_reset_is_a_tier_2_record_as_the_person(self, lab, measured):
         from modules.nsot import privileged

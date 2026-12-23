@@ -857,14 +857,13 @@ def _incident(network: str, incident_id: str) -> dict:
     return next((i for i in got.get("incidents") or [] if i.get("id") == incident_id), {})
 
 
-def _stops(src, network: str, decision: dict, now: float, held: bool = False) -> str:
-    """Why nothing may be sent now, or ``""``: section 6's stops judged again at apply.
-    *held*: judged again once this act holds the device, so the hold guard 3 would find is
-    this act's own and is not counted (the 18:42 Denver run of 2026-11-17: every restore
-    refused itself, "edge1 is held by deploy of ..."); planned windows still hold. C3909 (the
-    operator, 2026-11-17: one operation per device is "a wait, never a refusal or hold"): the
-    call before the hold passes *held* too, since `hold_device` waits for another holder;
-    planned-restart and no-change windows are judged at both.
+def _stops(src, network: str, decision: dict, now: float) -> str:
+    """Why nothing may be sent now, or ``""``: section 6's stops judged again at apply, before
+    the act holds the device and again once it does. Guard 3 is judged with no holder at both
+    (the 18:42 Denver run of 2026-11-17: every restore refused itself, "edge1 is held by deploy
+    of ..."; C3909, the operator, 2026-11-17: one operation per device is "a wait, never a
+    refusal or hold", so `hold_device` waits for another holder); planned-restart and no-change
+    windows are judged at both.
 
     Round 2 of the speed pass (the operator, 2026-11-17): only Stop everywhere, Off (the mode
     not Auto) and a planned window a person set stop it here; the lab-stage gate and a halt
@@ -917,7 +916,8 @@ def act_one(network: str, decision_id: str, *, now: float = None, sources=None,
 
     def refused(words):
         return {"decision": decision_id, "outcome": "", "words": words, "steps": [
-            {"step": "take", "result": "refused", "words": words}], "sent": False}
+            {"step": "take", "result": "refused", "words": words, "at": _iso(time.time())}],
+            "sent": False}
 
     try:
         mark = interrupted.Mark(network, decision_id, by=by).acquire()
@@ -1064,7 +1064,9 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
     via = steplog.policy_words("heal to intent", setter)
     setter_shown = identity.display_name(setter) if setter else ""
     by_field = {"policy_by": setter} if setter else {}
-    steps = [dict({"step": "take", "result": "ok", "words": f"taken by {via}"}, **by_field)]
+    # Its time, as every later step has one (C3171).
+    steps = [dict({"step": "take", "result": "ok", "words": f"taken by {via}",
+                   "at": _iso(time.time())}, **by_field)]
     # What the records need once the act ends (H6: the change record, the journal entry), as
     # each becomes known.
     held = {"dev": {}, "prog": None, "read": "", "entry": {}, "authorise": [], "platform": "",
@@ -1177,7 +1179,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
 
     # C3909: another operation holding the device is waited for below (`hold_device`), never
     # refused here.
-    why = _stops(src, network, decision, now, held=True)
+    why = _stops(src, network, decision, now)
     if why:
         return refuse("stops", why, waits=True)
     step("stops", "ok", "AUTO, not stopped everywhere, no planned work a person declared")
@@ -1198,7 +1200,7 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
     # The stops judged again once held (the review, finding 1): the wait for the hold may have
     # lasted up to HOLD_WAIT_S, and a Stop everywhere, a mode change or a planned-restart
     # window declared meanwhile refuses here, nothing sent.
-    why = _stops(src, network, decision, getattr(src, "clock", time.time)(), held=True)
+    why = _stops(src, network, decision, getattr(src, "clock", time.time)())
     if why:
         return refuse("stops", f"{why} (judged again once {device} was held)", waits=True)
     begin("read", f"reading {device} again")
@@ -2615,10 +2617,12 @@ def _judge(device, r, report, src, via, step, finish, symptom, begin=None, more=
         return finish("partial", (f"healed, its verify did not pass ({why}), and its save to "
                                   "startup is held for a person: a reload returns the device "
                                   "to before the heal"), sent=True, report=report)
-    if saved and not saved.get("ok"):
-        step("saved", "partial", f"verified, NOT saved to startup: {saved.get('error')}")
+    if not saved.get("ok"):
+        # C4079: no save recorded is never "saved": the save stage did not run (as `_judge_tail`).
+        why = saved.get("error") or "the save stage did not run"
+        step("saved", "partial", f"verified, NOT saved to startup: {why}")
         return finish("partial", (f"healed and verified, and NOT saved to startup "
-                                  f"({saved.get('error') or 'not saved'}): a reload loses it"),
+                                  f"({why}): a reload loses it"),
                       sent=True, report=report)
     step("saved", "ok", "sent, verified by the pipeline, and saved to startup")
     golden = report.get("golden") or {}

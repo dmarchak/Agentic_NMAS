@@ -6,9 +6,10 @@ Acts as the bridge that keeps NetBox in sync with the application's device lists
 
   - Each device list becomes a NetBox *region* (grouping container) and a same-named
     *site* beneath it (since devices in NetBox must be attached to a site).
-  - Every device in a list is scanned via SSH (show version / show inventory) to
-    extract model, serial number, platform, and software version, then POSTed to
-    NetBox as a device record under its list's region/site.
+  - Every device in a list is read from its committed golden config
+    (`_scan_device_from_golden`: the facts the config records, `_parse_facts_from_config`,
+    its platform the inventory's; no device is contacted, so an offline device imports too),
+    then POSTed to NetBox as a device record under its list's region/site.
   - Manufacturers, device-types, and device-roles are created on demand.
 
 NetBox URL and API token are stored in user_settings.json (`netbox_url`,
@@ -1884,75 +1885,6 @@ def _parse_ip_brief(output: str) -> dict:
     return result
 
 
-# show version parsing — Cisco IOS / IOS-XE / NX-OS friendly patterns.
-_RE_HOSTNAME_CMD  = re.compile(r"^\s*([A-Za-z0-9][\w\-.]*)[#>]", re.MULTILINE)
-_RE_IOS_VERSION   = re.compile(r"(?:IOS(?:-XE)?\s+Software.*?Version\s+([\w\.\(\)-]+))", re.IGNORECASE | re.DOTALL)
-_RE_NXOS_VERSION  = re.compile(r"^\s*system:\s*version\s+(\S+)", re.IGNORECASE | re.MULTILINE)
-_RE_IOS_MODEL     = re.compile(
-    r"^\s*[Cc]isco\s+(\S+)\s+.*?(?:processor|with|\(revision)",
-    re.MULTILINE,
-)
-_RE_PROCESSOR_SN  = re.compile(r"[Pp]rocessor (?:board )?ID\s+(\S+)")
-_RE_CHASSIS_SN    = re.compile(r"Chassis Serial Number\s*:\s*(\S+)", re.IGNORECASE)
-_RE_INV_PID       = re.compile(r'^\s*NAME:\s*"Chassis".*?PID:\s*(\S+)', re.MULTILINE | re.DOTALL)
-_RE_INV_SN        = re.compile(r'^\s*NAME:\s*"Chassis".*?SN:\s*(\S+)', re.MULTILINE | re.DOTALL)
-_RE_ANY_PID       = re.compile(r'^\s*PID:\s*(\S+)', re.MULTILINE)
-_RE_ANY_SN        = re.compile(r'\bSN:\s*(\S+)')
-
-
-def _parse_device_facts(show_version: str, show_inventory: str) -> dict:
-    """Extract vendor/model/serial/version fields from CLI output."""
-    facts = {
-        "manufacturer": "Cisco",   # all supported device_types are Cisco-flavored
-        "model":        "",
-        "serial":       "",
-        "version":      "",
-        "platform":     "",
-    }
-
-    if show_version:
-        m = _RE_IOS_VERSION.search(show_version)
-        if m:
-            facts["version"] = m.group(1).strip(",")
-            facts["platform"] = "IOS-XE" if "IOS-XE" in show_version or "IOS XE" in show_version else "IOS"
-        else:
-            m = _RE_NXOS_VERSION.search(show_version)
-            if m:
-                facts["version"]  = m.group(1)
-                facts["platform"] = "NX-OS"
-
-        m = _RE_IOS_MODEL.search(show_version)
-        if m:
-            facts["model"] = m.group(1)
-
-        m = _RE_PROCESSOR_SN.search(show_version) or _RE_CHASSIS_SN.search(show_version)
-        if m:
-            facts["serial"] = m.group(1)
-
-    if show_inventory:
-        # Prefer the Chassis entry when present.
-        m = _RE_INV_PID.search(show_inventory)
-        if m:
-            facts["model"] = facts["model"] or m.group(1)
-        m = _RE_INV_SN.search(show_inventory)
-        if m:
-            facts["serial"] = facts["serial"] or m.group(1)
-        # Fall back to first PID/SN lines in the inventory output.
-        if not facts["model"]:
-            m = _RE_ANY_PID.search(show_inventory)
-            if m:
-                facts["model"] = m.group(1)
-        if not facts["serial"]:
-            m = _RE_ANY_SN.search(show_inventory)
-            if m:
-                facts["serial"] = m.group(1)
-
-    # Sensible fallback so the device-type entry in NetBox still has a name.
-    if not facts["model"]:
-        facts["model"] = "Unknown"
-    return facts
-
-
 # `_scan_device()` lived here: 140 lines that opened an SSH session, ran
 # `show version` / `show inventory` / `show ip interface brief` and returned
 # facts for the NetBox sync. **Nothing called it.** The sync is driven by
@@ -1961,7 +1893,8 @@ def _parse_device_facts(show_version: str, show_inventory: str) -> dict:
 # of truth is the wrong direction. Refreshing a golden and re-importing is one
 # store and one direction.
 #
-# Removed in Stage 3.3. Its absence is pinned by
+# Removed in Stage 3.3; its show-version parser (`_parse_device_facts` and its
+# patterns), which nothing called either, was removed with C2561. Its absence is pinned by
 # `tests/test_tab_descriptions_are_true.py`; restoring it means answering why
 # NetBox import should depend on device reachability.
 

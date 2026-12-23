@@ -119,12 +119,7 @@ SCOPES: dict = {
         "ai_amounts_admins_only",
         # C1999: how long an SDN incident awaits a person before Needs attention escalates it.
         # A group of one on the generic card, so it is set in Mercury, never by a host edit.
-        "sdn_escalate_after_minutes",
-        # C3749: how long the control strip's Self-healing toggle (and G6's Turn on
-        # self-healing and fix all) turns Auto on for. A group of one on the generic card,
-        # NOT in the heal policy's group: it is no part of the confirmed policy, only the
-        # duration a one-press Auto asks the policy's own write for (N8 still bounds it).
-        "heal_auto_default_hours")},
+        "sdn_escalate_after_minutes")},
     # ── Host-wide ─────────────────────────────────────────────────────────────────────────
     **_group(HOST, "netbox_connection", "netbox_url", "netbox_token", "netbox_auth_scheme",
              "netbox_verify_tls", "netbox_allow_writes"),
@@ -236,6 +231,10 @@ SCOPES: dict = {
     # (NMAS_AUTO_OPEN_BROWSER, NMAS_HEADLESS; modules/config.py); the key had no control on any
     # page once today's Settings modal left; declared for one release, as the TFTP keys are.
     **_group(RETIRING, "browser_at_startup", "auto_open_browser"),
+    # C4089 (2026-12-23): how long a one-press Auto lasted (C3749). Read by nothing since Auto
+    # became "until someone turns it off" (cd0aa4cc); no longer drawn, declared for one
+    # release, as the browser's key is.
+    **_group(RETIRING, "heal_auto_duration", "heal_auto_default_hours"),
     # The AI family, removed (D15, 2026-10-14): the assistant's switch, the background agent's
     # and the workflow switches that only changed the assistant's prompt; declared for one
     # release, as Oxidized's keys are.
@@ -258,7 +257,6 @@ GROUP_LABELS: dict = {
     "monitoring_profile": "Monitoring profile", "s3_archive": "S3 archive",
     "verify_settle_windows": "Verify settle windows", "deploy_max_workers": "Deploy workers",
     "deploy_verify_failure_limit": "Deploy failure limit",
-    "heal_auto_default_hours": "Self-healing: Auto lasts (hours)",
     "nsot_device_tag_retention": "Saved config tags kept", "nsot_config_read_timeout":
     "Configuration read timeout", "netbox_excluded_vrfs": "NetBox excluded VRFs",
     "reads_answer_cap_kib": "Show commands: answer cap (KiB)",

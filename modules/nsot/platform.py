@@ -193,6 +193,12 @@ def profile_slug(device: dict) -> str:
 FACT_WORDS = {"cisco_ios": "IOS", "cisco_iosxe": "IOS-XE"}
 
 
+def platform_words(dialect: str, unknown: str = "an unknown platform") -> str:
+    """*dialect* as a sentence names it ("IOS", "IOS-XE"): its key only where no words are
+    held, and *unknown* where there is no dialect (C4248)."""
+    return FACT_WORDS.get(dialect, dialect) if dialect else unknown
+
+
 def platform_for_device(device: dict) -> str:
     """Config dialect for *device*, in order of decreasing authority.
 

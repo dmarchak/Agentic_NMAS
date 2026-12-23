@@ -37,11 +37,13 @@ def test_a_credential_inherits_with_its_connection():
 @pytest.mark.parametrize("key,scope", [
     ("grafana_fleet_dashboard_uid", S.NETWORK), ("grafana_device_dashboard_uid", S.NETWORK),
     ("netbox_url", S.HOST), ("netbox_token", S.HOST), ("platform_map", S.HOST),
-    ("yang_push_script", S.HOST), ("promql_cpu", S.RETIRING), ("nsot_git_token", S.DEAD)])
+    ("yang_push_script", S.HOST), ("promql_cpu", S.RETIRING), ("nsot_git_token", S.DEAD),
+    ("heal_auto_default_hours", S.RETIRING)])
 def test_the_operators_decisions_are_the_table(key, scope):
     """2026-09-28 (the NetBox connection is global, its scope per list; the maps are global),
     2026-09-30 (the Grafana roles per network) and 2026-10-04 (yang_push_script global; the
-    form-only keys to retire)."""
+    form-only keys to retire), and 2026-12-23 (C4089: a one-press Auto's duration retiring,
+    read by nothing since Auto lasts until someone turns it off)."""
     assert S.scope_of(key)[0] == scope
 
 

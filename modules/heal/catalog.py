@@ -31,8 +31,8 @@ is the confirm route's work: the previewed hash, sent back by a verified person.
 
 **Who calls it:** the one door an AI answer comes through (`modules/ai/fix_proposal.py`), which
 records each refusal with the call that made the answer, and the fix-it path's check of a
-proposal in an incident (`modules/fixit/proposals.py`: whoever proposed it, held to what the
-incident names and to the heal guards before this module's preview). This module knows nothing
+proposal in an incident (`modules/fixit/validate.py`, `check` and `propose`: whoever proposed
+it, held to what the incident names and to the heal guards before this module's preview). This module knows nothing
 of where a proposal came from, and holds no reference to the AI modules or to the fix-it path's
 records (section 12's scan of `modules/heal/`, tests/test_heal_analysis_never_read.py).
 

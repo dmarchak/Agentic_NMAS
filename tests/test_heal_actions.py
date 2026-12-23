@@ -307,6 +307,15 @@ class TestG13dOnce:
         return A().g13d_once(kind, rows, target or self.TARGET, now, per_hour=per_hour,
                              repeat_hours=24)
 
+    def test_c2764_a_dry_runs_record_is_said_to_have_sent_nothing(self):
+        """C2764: the earlier record a dry run's would-heal: its words never say the port was
+        bounced; an AUTO heal's still does."""
+        dry = self.g("port_bounce", [dict(row(), outcome="would_heal")])
+        assert "would have been bounced (a dry run's would-heal, nothing sent)" in dry["words"]
+        assert " was bounced" not in dry["words"]
+        real = self.g("port_bounce", [dict(row(), outcome="heal")])
+        assert "core-b GigabitEthernet2 was bounced at earlier" in real["words"]
+
     def test_a_second_need_within_24_h_is_the_dampening_proposal(self):
         got = self.g("port_bounce", [row(epoch=T0 - 20 * 3600)])
         assert (got["outcome"], got["instead"]) == ("instead", "dampening_proposal")

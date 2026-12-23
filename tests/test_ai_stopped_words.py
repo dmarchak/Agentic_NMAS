@@ -7,7 +7,8 @@ Each test holds one purpose:
 - the words name the rounds, the reason and the hypotheses' claims, never the answer's own
   rationale, one round said in the singular;
 - with no hypothesis it says none yet, with no reason recorded it says so, and with nothing
-  stopped it says nothing.
+  stopped it says nothing;
+- a claim ending in its own full stop keeps one, never two (C4087).
 """
 import types
 
@@ -37,3 +38,10 @@ def test_none_found_no_reason_and_nothing_stopped():
         "no hypothesis yet.")
     assert FT.stopped_words({}, answer("A claim.")) == ""
     assert FT.stopped_words(None, answer("A claim.")) == ""
+
+
+def test_c4087_a_claim_ending_in_its_own_full_stop_keeps_one():
+    got = FT.stopped_words({"rounds": 1, "why": "the pass was refused"},
+                           answer("The stream restarted at 04:53."))
+    assert got.endswith("what it found so far: The stream restarted at 04:53."), got
+    assert ".." not in got

@@ -58,5 +58,3 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Result groups | failed first, open: each row its words and the difference, a Retry or Retry when free per device, "4 more · show all 6"; running, done by site, waiting | one group per outcome, the failed open with each device linked and its words; no Retry per row and no link to the difference; the saved group's names on one line | **deviation** (log: Save: a failed device's row has no Retry of its own and no link to the difference (a defect, register C650 follow-up)) |
 | Retry the failed | "Retry the 6 failed" | "Retry the N not saved", opening Save for them planned again; not reached in the shots (r3's refusal is not retried), compared by `tests/test_save_v2.py`'s read-back test, which renders it | **same** |
 | Phone width | no board | at 390 the counts wrap, every group and the footer stay inside the column; nothing runs past the screen (`TestInARealBrowser`'s phone test holds it) | **same** |
-</content>
-</invoke>

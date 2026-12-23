@@ -1533,6 +1533,13 @@ def card_of(out: dict, found: dict) -> dict:
         passed = [a for a in out.get("attempts") or [] if a.get("state") == "passed"]
         a = passed[-1] if passed else None
         record = found.get("incident") or {}
+        closed_by = record.get("fixed") or {}
+        if a and (closed_by.get("act") or (closed_by.get("run")
+                                           and closed_by["run"] != a.get("run"))):
+            # The close names another fix (a heal act's verify, or another run) that ran after
+            # the newest passed attempt: the card names the fix the close names, its time and
+            # its proof (C4064).
+            a = None
         at = ((a or {}).get("finished") or ((record.get("fixed") or {}).get("at")) or
               record.get("closed_at") or "")
         try:

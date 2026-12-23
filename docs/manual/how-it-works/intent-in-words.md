@@ -193,7 +193,7 @@ the draft at `preview`, with nothing previewed, saying where the answer came fro
    readable answer counts, and an answer from before the device's name was last retired or
    onboarded belongs to an earlier device, so it does not count.
 3. **Else unknown**, and the VLAN is refused: "whether *device* (*platform*, device type
-   *type*) has a VLAN database is not declared and not measured: run `show vlan id 1` on
+   *type*) has a VLAN database is not declared and not measured: run "show vlan id 1" on
    *device* (Show commands, or Ask the device on its page) to measure it", followed by what
    the device type would answer: with none named, "or name its device type in NetBox, by
    which Mercury's platform table declares a VLAN database (none is named)"; with one named,

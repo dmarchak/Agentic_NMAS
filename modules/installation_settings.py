@@ -608,7 +608,10 @@ def settings_place(name: str, label: str) -> str:
     network's own. One answer for every text that sends a person there."""
     card = next((s for s in CARDS.values() if s["integration"] == name), None)
     if card:
-        return f"Settings › Installation › Connections, {card['title']}"
+        # The card's own tab (C2156): every integration card is on Connections today, and a
+        # card on another tab is named on it.
+        tab = dict(TABS).get(card.get("tab") or "connections", "Connections")
+        return f"Settings › Installation › {tab}, {card['title']}"
     return f"Settings › Default, the {label} card (or the network's own)"
 
 

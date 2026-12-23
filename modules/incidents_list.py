@@ -93,7 +93,7 @@ WORKING = ("healing", "attempt_running", "attempt_passed", "mercury_working")
 #: What an open row waits for, one short line per `incident_page.WHYS` an open incident can
 #: have (its page says it in full under What to do).
 WAITS = {"healing": "Mercury is fixing it now",
-         "mercury_working": "Mercury is fixing it now",
+         "mercury_working": "Mercury is working on it now: a fix, or an investigation that reads",
          "attempt_running": "a fix a person approved is running",
          "attempt_passed": "its fix passed; it closes when its symptom clears",
          "watching": "Mercury is reading it, before it decides",

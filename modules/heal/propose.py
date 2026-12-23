@@ -67,6 +67,7 @@ with **Approve…** and **Decline…**); the routes are `routes/heal_proposal_v2
 with that screen.
 """
 
+from modules.nsot.platform import platform_words
 import hashlib
 import json
 import logging
@@ -664,7 +665,7 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
     reset["plan"] = r["plan"]
     step("plan", "ok", (f"the program recomputed from the read: {len(prog['commands'])} line(s), "
                         f"hash {prog['hash']}, the proposal's"
-                        + (f"; then {r['plan']['command']} (measured on {platform})"
+                        + (f"; then {r['plan']['command']} (measured on {platform_words(platform)})"
                            if r["plan"] else "")))
     held.update(prog=prog, platform=platform)
 

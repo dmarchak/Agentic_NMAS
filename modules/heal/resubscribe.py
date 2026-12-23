@@ -129,6 +129,7 @@ writes) first closes that one session:
   a new session, which the verify reads.
 """
 
+from modules.nsot.platform import platform_words
 import logging
 from modules import words as W
 import time
@@ -1093,7 +1094,7 @@ def apply(network: str, device: str, subs, *, actor: str, actor_verified: str, p
     close = p.get("close") or None
     run.step("plan", "ok", f"{p['words']}: each receiver from {device}'s committed intent"
                            + ("" if readd or close_only else
-                              f"; the removal measured on {p['dialect']}")
+                              f"; the removal measured on {platform_words(p['dialect'])}")
                            + (f"; the collector's one idle session from {close['remote']} to "
                               f"{close['local']}, named by the close helper's dry run "
                               f"({close['dry_run']['words']})" if close else ""))

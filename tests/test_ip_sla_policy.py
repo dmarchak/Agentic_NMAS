@@ -196,7 +196,7 @@ class TestTheSuggestions:
         from modules.nsot import ip_sla_policy as P
         assert P.cost_words("cisco_ios", 60).startswith("about 2.0% of its CPU for 1 probe(s) every 60 s")
         assert P.cost_words("cisco_ios", 10, 2).startswith("about 24.0%")
-        assert P.cost_words("cisco_iosxe", 60).startswith("not measured on cisco_iosxe")
+        assert P.cost_words("cisco_iosxe", 60).startswith("not measured on IOS-XE")
 
     def test_the_suggestions_are_deterministic(self, fleet):
         assert _suggest(fleet, ["s4", "r5"]) == _suggest(fleet, ["s4", "r5"])
@@ -339,7 +339,7 @@ class TestTheSuggestionsPage:
         assert "<strong>ip sla 2</strong> on r2 probes <code>10.255.1.24</code> every 60 s" in text
         assert "measures r2 ↔ s4" in text
         assert "the same path is measured from r2, sparing the switch's CPU" in text
-        assert "On r2: expected cost not measured on cisco_iosxe" in text
+        assert "On r2: expected cost not measured on IOS-XE" in text
         assert "ip sla schedule 2 life forever start-time now" in text
         assert "Nothing is sent from here" in text
         assert _commit_body(page) == {"list": "Lab", "devices": ["s4"],

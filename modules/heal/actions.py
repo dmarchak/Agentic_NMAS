@@ -457,7 +457,7 @@ def history_of(rows: list, outcome: str) -> list:
         out.append({"id": d.get("id"), "kind": a.get("kind"), "device": a.get("device"),
                     "interface": a.get("interface") or "", "peer": a.get("peer") or "",
                     "incident": d.get("incident") or "", "epoch": float(d.get("epoch") or 0),
-                    "at": d.get("at") or ""})
+                    "at": d.get("at") or "", "outcome": d.get("outcome") or ""})
     return out
 
 
@@ -475,7 +475,10 @@ def g13d_once(kind: str, rows: list, target: dict, now: float, *, per_hour: int,
                "heal_repeat_halts_hours": int(repeat_hours)}
         if prior:
             last = max(prior, key=lambda r: r["epoch"])
-            return hit("13d", "instead", (f"{dev} {target.get('interface')} was bounced at "
+            # A dry run's record is a would-heal that sent nothing (C2764): said so.
+            done = ("was bounced" if last.get("outcome") != "would_heal" else
+                    "would have been bounced (a dry run's would-heal, nothing sent)")
+            return hit("13d", "instead", (f"{dev} {target.get('interface')} {done} at "
                                           f"{last['at'] or _iso(last['epoch'])}, within "
                                           f"{int(repeat_hours)} h: a second need is the "
                                           "dampening proposal, never a second bounce"),

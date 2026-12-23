@@ -88,6 +88,7 @@ timer reverted it, ended at BEFORE); ``repaired``; ``failed`` (NOT RESTORED); ``
 bounce is.
 """
 
+from modules.nsot.platform import platform_words
 import datetime
 import ipaddress
 import logging
@@ -139,7 +140,7 @@ DECIDE_STEPS = (("choose", "Choose the action from the diagnosis's first hypothe
                 ("record", "Record the decision"))
 #: The act's steps, in order (`apply`).
 STEPS = (("take", "Take the decision, once"),
-         ("stops", "Check the kill switch, AUTO, the stage, the policy and planned work"),
+         ("stops", "Check the kill switch, Auto, the policy and its fix kinds, and planned work"),
          ("hash", "Recompute the program and compare its hash"),
          ("hold", "Hold the device for every session of the bounce"),
          ("pre-read", "Read the device before: its configuration, the port, the route to "
@@ -508,7 +509,7 @@ def measured_refusal(device: str, dialect: str) -> str:
     """13f: the revert timer measured on the device's dialect (`MEASURED`)."""
     if dialect in MEASURED:
         return ""
-    return (f"the revert timer is not measured on {dialect or 'an unknown platform'} ({device}): "
+    return (f"the revert timer is not measured on {platform_words(dialect)} ({device}): "
             f"the operator's trial measured {', '.join(sorted(MEASURED))} only, and a bounce "
             "runs only inside a timer measured on its platform")
 
@@ -1059,7 +1060,7 @@ def decide(network: str, incident_id: str, pick: dict, *, now: float, sources) -
                         words=f"guard 13f, a device-side repair route: Not bounced: {why}",
                         phase="guards")
     passed("guards", "13a to 13e passed; 13f: the archive in intent, the revert timer measured "
-                     f"on {dialect}", "decide")
+                     f"on {platform_words(dialect)}", "decide")
     reason = policy_reason(network, kind, base["policy"])
     prog = program(interface, TIMER_MINUTES)
     base.update(program=prog, program_hash=program_hash(prog, reason),
@@ -1182,7 +1183,7 @@ def apply(network: str, decision: dict, *, now: float = None, sources=None) -> d
     why = heal_act._stops(_ActSources(src), network, decision, now)
     if why:
         return run.refuse("stops", why)
-    run.note("stops", "ok", "the kill switch, AUTO, the stage, the policy and planned work: "
+    run.note("stops", "ok", "the kill switch, Auto, the policy and its fix kinds, and planned work: "
                             "clear")
     timer = int(b.get("timer") or TIMER_MINUTES)
     prog = program(interface, timer)

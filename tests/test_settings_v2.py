@@ -40,6 +40,8 @@ def networks(tmp_path, monkeypatch):
         "Default": "default", "Branch": "branch", "Lab-3": "lab_3", "Remote": "remote"}}),
         encoding="utf-8")
     monkeypatch.setattr(device, "DEVICE_LISTS_CONFIG", str(registry))
+    # Both homes of the registry's path (C2571): `listref.active()` reads config's.
+    monkeypatch.setattr(config, "DEVICE_LISTS_CONFIG", str(registry))
     for slug in ("default", "branch", "lab_3", "remote"):
         (tmp_path / "lists" / slug).mkdir(parents=True, exist_ok=True)
     assert L.write("Branch", {"grafana_url": "http://192.0.2.60:3000",

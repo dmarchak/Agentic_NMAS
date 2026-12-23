@@ -48,5 +48,3 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Onboard it again… | a link | a button with How does this work?, opening Add device in place with the name filled (board E's card) | **deviation** (log: Board E as built) |
 | Not an undo | said on the Retire card's What survives, not on this one | "To manage r5 again is onboarding or adopt, not an undo: its credential survives only in the break-glass record." under the actions | **deviation** (log: Retired: the record says again that onboarding it again is not an undo) |
 | Phone width | no phone board | at 390 the record wraps and the two actions stack; nothing past the screen | **same** |
-</content>
-</invoke>

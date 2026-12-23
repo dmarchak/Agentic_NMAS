@@ -199,6 +199,18 @@ class TestDelete:
         assert "survives at lists_removed/branch-" in html
         assert _record(networks)[-1]["kind"] == "network_delete"
 
+    def test_c4065_delete_forgets_its_needs_attention_page(self, networks, monkeypatch):
+        """C4065: the delete forgets the network's kept Needs attention page, so a new network
+        of the same name never draws the deleted one's rows."""
+        from modules import attention_store
+        forgot = []
+        monkeypatch.setattr(attention_store, "forget", forgot.append)
+        _r, pv = _post(networks, "/v2/settings/network/Branch/delete/preview")
+        r, html = _post(networks, "/v2/settings/network/Branch/delete",
+                        {"typed": "Branch", "fingerprint": _fp(pv)})
+        assert r.status_code == 200 and "Branch is deleted:" in html, html
+        assert forgot == ["Branch"], forgot
+
     def test_a_running_operation_refuses_it(self, networks, monkeypatch):
         from modules import device
         monkeypatch.setattr(device, "_list_busy", lambda name: (

@@ -6366,12 +6366,9 @@ def pushed_source(cached=None) -> dict:
 
 def _ready_now():
     """This process's readiness, as its /health says it (C2465's warm-up: ``{"ready",
-    "warming", "not_ready"}``), read in-process; None from a release without the warm-up,
-    which cannot say ready, so a row about it stands."""
-    try:
-        from modules import warmup
-    except ImportError:
-        return None
+    "warming", "not_ready"}``), read in-process."""
+    from modules import warmup
+
     return warmup.status()
 
 
@@ -10093,6 +10090,11 @@ def _ai_approval_rows(due, now=None) -> list:
     return rows
 
 
+#: The rows a background feature raises on the AI spend source (its cap reached, its cap
+#: neared, its spend over its estimate): what its checked line counts as features (C2231).
+AI_FEATURE_ROW_KINDS = ("stopped", "warning", "over_estimate")
+
+
 def ai_spend_source(now=None) -> dict:
     """AI spend where someone should act (PHASE8_PLAN 18.3 rules 4 and 10c; one standing spend
     row only, the day cap unset):
@@ -10218,8 +10220,9 @@ def ai_spend_source(now=None) -> dict:
             action={"label": (f"Read {name}'s spend on {net}; leave it, turn it off, or "
                               f"change its {w} cap in Settings › AI"),
                     "open": "ai_spend_panel", "href": AI_SETTINGS_HREF}))
-    features = len([r for r in rows if not r["kind"].startswith("day_")
-                    and r["kind"] not in ("workspace_limit", "approval", "uncapped")])
+    # The feature rows by their own kinds (C2231: counted by exclusion, the unrecorded calls'
+    # rows were counted as features near a cap).
+    features = len([r for r in rows if r["kind"] in AI_FEATURE_ROW_KINDS])
     return source_result("ai_spend", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=rows,
                          checked=(f"{len(on)} background feature switch(es) on, against their "

@@ -505,6 +505,21 @@ def test_under_half_its_caps_a_feature_raises_no_row(bg):
     assert got["rows"] == [] and "1 background feature switch(es) on" in got["checked"]
 
 
+def test_c2231_an_unrecorded_call_is_not_counted_as_a_feature_near_its_cap(bg, monkeypatch):
+    """C2231: the checked line counts the features' own rows (stopped, warning, over its
+    estimate), never a call whose row the record refused."""
+    _on(day=0.50, month=100.0)
+    _plant(0.10)
+    unrecorded = attention.row(
+        source="ai_spend", kind="unrecorded", key="unrecorded:call-1", level="danger",
+        what="AI call call-1's cost could not be recorded", cause="the record refused it",
+        action={"label": "Read the record of AI calls", "href": attention.AI_SETTINGS_HREF})
+    monkeypatch.setattr(attention, "_ai_unrecorded_rows", lambda: [unrecorded])
+    got = attention.ai_spend_source()
+    assert [r["kind"] for r in got["rows"]] == ["unrecorded"]
+    assert "against their day and month caps and estimates: 0 near or at a cap" in got["checked"]
+
+
 def test_an_unreadable_record_is_a_row_of_its_own(bg, monkeypatch):
     _on()
     monkeypatch.setattr(calls, "rows_since", lambda start: {"state": "unreadable", "rows": [],
