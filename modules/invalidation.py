@@ -133,6 +133,9 @@ VOCABULARY = {
     "history_newest": "each network's newest records over the last 7 days, History's "
                       "timeline as it opens, as the history-newest reader last stored them "
                       "(C3166)",
+    "history_index": "each network's History sources, every row of all time, as History's "
+                     "index last read them (C3166, modules/history_index.py): a filtered "
+                     "view's rows",
     "activity_days": "how many records each network's timeline holds for each hour of the "
                      "last 14 days, as the activity-days reader last stored them (Activity's "
                      "bars)",
@@ -201,6 +204,8 @@ VOCABULARY = {
 ANNOUNCERS = {
     # modules/attention_store.py (C3166): a recompute that changed what the list draws.
     "needs-attention": ("attention",),
+    # modules/history_index.py (C3166): a read of History's sources that moved its rows.
+    "history-index": ("history_index",),
     "capture-preview": ("capture_preview",),   # modules/nsot/capture_job.py
     # modules/device_actions.py (C3082): a confirmed capture recorded (or refused), as a job;
     # its card's key, and what a golden commit moves (the capture confirm's own, before).
@@ -968,6 +973,13 @@ def _changed(keys, by: str) -> None:
         attention_store.mark(keys, by)
     except Exception as exc:                            # noqa: BLE001 (the change still stands)
         log.error("invalidation: Needs attention's store did not take %s from %s: %s",
+                  list(keys), by, exc)
+    # And History's held reads (C3166, the timeline index): the sources the keys touch.
+    try:
+        from modules import history_index
+        history_index.mark(keys, by)
+    except Exception as exc:                            # noqa: BLE001 (its cadence reads it)
+        log.error("invalidation: History's index did not take %s from %s: %s",
                   list(keys), by, exc)
 
 

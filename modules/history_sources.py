@@ -4213,6 +4213,23 @@ def _read(name, source, ctx) -> dict:
             "more": more, "floor": floor, "last": last[0]}
 
 
+def full_reads(ref, members, names=None) -> dict:
+    """Each source's read as the timeline index holds it (C3166, `modules.history_index`):
+    the network's own view (no device, call or commit), every row of all time to `MAX_READ`,
+    no place, with *members* as `timeline` is then given them. *names*: those sources only
+    (every one by default). Each is `_read`'s, so `timeline(held=...)` takes it as a first
+    read. Measured on the NMAS host (2026-12-23, read-only): the larger network's 49 sources
+    held 9,549 rows of all time, 8.8 MB as JSON, read in 1.6 s warm and 13.8 s cold; only the
+    record of AI calls reached `MAX_READ`."""
+    inventory, _error = _inventory(ref, members, "")
+    ctx = {"ref": ref, "device": "", "limit": MAX_READ, "since": None,
+           "members": set(members) if members is not None else None, "inventory": inventory,
+           "until": None, "call": "", "commit": ""}
+    repo_dir = getattr(ref, "repo_dir", None)
+    ctx["refs"] = _refs(repo_dir) if repo_dir else ""
+    return {n: _read(n, SOURCES[n], dict(ctx)) for n in (names or SOURCES)}
+
+
 def _short(r: dict, horizon: float, page_last: str) -> bool:
     """Whether read *r* stopped short of the page: its store holds rows it did not return, and
     those can sort inside the page, above its *horizon* (the last row's time). At the horizon's
@@ -4225,7 +4242,7 @@ def _short(r: dict, horizon: float, page_last: str) -> bool:
 
 def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: str = "",
              limit: int = DEFAULT_LIMIT, members=None, unverified: bool = False,
-             before=None, call: str = "", commit: str = "") -> dict:
+             before=None, call: str = "", commit: str = "", held=None) -> dict:
     """THE reader (C369): ``{"events", "errors", "unreached", "unborn", "limit", "total",
     "more", "next", "people", "counts", "identity"}``, newest first. Both the History page and a
     device's History tab call it; the tab with *device* set. *kinds*: KIND_FILTERS keys to keep
@@ -4246,7 +4263,20 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     is read again with `GROWTH` times as many (at most `ROUNDS` reads a load, `MAX_READ` rows
     a read), and one still short after that is named in *unreached*: older rows of it are not
     on this page or the next, said, never drawn as none. *call*: one AI call by its id (a
-    feature's link to its row), whatever its age."""
+    feature's link to its row), whatever its age.
+
+    **Held reads (C3166, the timeline index):** *held* maps each source's name to its read as
+    `modules.history_index` holds it (`full_reads`: the network's own view, no device, every
+    row of all time to `MAX_READ`, no place), and stands in for that source's first read. A
+    read with more rows and no place is a read like any other here: `_kept` applies the window
+    and the place to its rows, and `_short` sends a source whose held rows stop above the page
+    back to its own store in the next round, as any short read is. So a page drawn from held
+    reads is the page read now, rows and paging alike; only *total*, *people* and *counts*,
+    which are of the rows a load kept, count more. Refused with a device, a call or a commit:
+    a device's rows are not the fleet's filtered (6 of 49 sources, measured on the host
+    2026-12-23: the rows' device lists, the AI calls' depth, the saved configs' marks)."""
+    if held is not None and (device or call or commit):
+        raise ValueError("held reads are the network's own view: no device, call or commit")
     limit = max(1, min(int(limit or DEFAULT_LIMIT), MAX_LIMIT))
     since = (time.time() - int(since_days) * 86400) if str(since_days or "").isdigit() else None
     if call or commit:
@@ -4259,7 +4289,8 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     # The repository's refs, read once for the load (each source reads a copy of *ctx*): every
     # git source's kept answer is keyed by them (`_git`). No network, no read.
     repo_dir = getattr(ref, "repo_dir", None)
-    ctx["refs"] = _refs(repo_dir) if repo_dir else ""
+    # With held reads, only a source sent back to its store reads git: the refs then.
+    ctx["refs"] = (_refs(repo_dir) if repo_dir else "") if held is None else None
     # The kind filter keeps its rows BEFORE the newest-*limit* cut below: each source read its
     # own newest *limit*, so a golden older than the page's other rows is still found under
     # "Goldens" (the operator's walk, 2026-10-18, B; tests/test_history_kind_filter.py).
@@ -4277,6 +4308,11 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     asked, reads, pending = {n: first for n in names}, {}, list(names)
     for n_round in range(1, ROUNDS + 1):
         for name in pending:
+            if n_round == 1 and held is not None and name in held:
+                reads[name] = held[name]
+                continue
+            if ctx["refs"] is None:
+                ctx["refs"] = _refs(repo_dir) if repo_dir else ""
             reads[name] = _read(name, SOURCES[name], dict(ctx, limit=asked[name]))
         events, people, counts = _kept(reads, ctx, device, person, wanted, unverified, call,
                                        before, reused)

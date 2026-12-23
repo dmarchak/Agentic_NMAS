@@ -62,6 +62,9 @@
               // History's timeline as it opens: the history-newest reader stored its rows
               // (C3166).
               'history_newest',
+              // Any other view of History: History's index re-read its sources and the rows
+              // moved (C3166, modules/history_index.py).
+              'history_index',
               // Heartbeat windows' plan: the heartbeat-plan reader stored a new one (C3166).
               'heartbeat_plan',
               // A device page's Overview: the device-overview reader stored new parts (C3166).
@@ -1943,6 +1946,7 @@
   function relayFleetCharts() { relay('fleet_charts'); }
   function relayActivityDays() { relay('activity_days'); }
   function relayHistoryNewest() { relay('history_newest'); }
+  function relayHistoryIndex() { relay('history_index'); }
   function relayHeartbeatPlan() { relay('heartbeat_plan'); }
   function relayDeviceOverview() { relay('device_overview'); }
   function relayAlerts() { relay('alerts'); }
@@ -2274,6 +2278,7 @@
     NMAS.subscribe('fleet_charts', 'v2FleetCharts', relayFleetCharts);
     NMAS.subscribe('activity_days', 'v2ActivityDays', relayActivityDays);
     NMAS.subscribe('history_newest', 'v2HistoryNewest', relayHistoryNewest);
+    NMAS.subscribe('history_index', 'v2HistoryIndex', relayHistoryIndex);
     NMAS.subscribe('heartbeat_plan', 'v2HeartbeatPlan', relayHeartbeatPlan);
     NMAS.subscribe('device_overview', 'v2DeviceOverview', relayDeviceOverview);
     NMAS.subscribe('alerts', 'v2Alerts', relayAlerts);

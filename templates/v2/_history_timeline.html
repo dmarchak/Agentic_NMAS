@@ -11,7 +11,9 @@
     is one read, 2 s after the last (`attention_store.DEBOUNCE_S`, a heal's steps measured
     within a second of each other; htmx keeps one delay per element). C3166: History opened
     as it opens draws the history-newest reader's rows (`h.held_at`), and redraws when it
-    stores new ones (`history_newest`); a newest read that failed is said over the rows kept. -#}
+    stores new ones (`history_newest`); a newest read that failed is said over the rows kept.
+    Any other view of the network draws History's held reads (`history_index`), and redraws
+    when a read moves them (`history_index`), after the write's own `history`. -#}
 {#- Every filter its addresses keep, the route's one list (`_history_filters`' `keep`). -#}
 {%- set keep = dict(f.keep or []) -%}
 {%- set more_url = url_for('v2.history_timeline_more', before=h.next, **keep) if h.next else '' -%}
@@ -21,7 +23,7 @@
 {%- else %}
 <section class="card hist-timeline" id="hist-timeline"
          hx-get="{{ url_for('v2.history_timeline', before=f.before or None, call=f.call or None, **keep) }}"
-         hx-trigger="nmas:history from:body delay:2s, nmas:history_newest from:body" hx-swap="outerHTML">
+         hx-trigger="nmas:history from:body delay:2s, nmas:history_newest from:body, nmas:history_index from:body" hx-swap="outerHTML">
   {%- if h.held_why %}
   <div class="notice notice-muted">{{ icon('info', 16) }}<div>The records as read {{ stamp(h.held_at) }}: the newest read failed, {{ h.held_why }}.</div></div>
   {%- endif %}

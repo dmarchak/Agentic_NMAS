@@ -361,6 +361,11 @@ WAITS = {
     "modules/attention_store.py::run": _w(
         "the next source due, or a wake, at least 0.2 s apart so a clock step cannot spin",
         "the soonest source's own cadence", "cadence", True),
+    "modules/history_index.py::run": _w(
+        "History's next source due, a debounce's end or a viewed network's refs check, or a "
+        "wake, at least 0.5 s apart so a failing network cannot spin",
+        "the soonest of SLOW_S, DEBOUNCE_S and HEAD_S, each the index's own cadence",
+        "cadence", True),
     "modules/drift_check.py::DriftChecker._loop": _w(
         "the soonest network's drift check, or a trigger, at least once a minute",
         "each network's own schedule; a minute so a network added is noticed",

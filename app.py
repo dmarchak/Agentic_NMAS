@@ -686,6 +686,14 @@ def _start_background_daemons():
     except Exception as _e:
         app.logger.error("Needs attention's background store did not start: %s", _e)
 
+    # History's sources held in the background (C3166, modules/history_index.py): a filtered
+    # view or Load more reads no store on the request.
+    try:
+        from modules import history_index as _history_index
+        _history_index.start(spawn=socketio.start_background_task)
+    except Exception as _e:
+        app.logger.error("History's index did not start: %s", _e)
+
     # The scheduled credential rotation's timer (C724): a run only when a policy is on.
     try:
         from modules.nsot import scheduled_rotation as _scheduled_rotation

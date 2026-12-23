@@ -1149,16 +1149,31 @@ def _history_view(ref, f) -> tuple:
                    or f["since"] != history_newest.SINCE)
     got = history_newest.held(ref) if default else {"h": None}
     if got["h"] is None:
-        members = _history_members(ref)
-        return _history_timeline(ref, f, members), members
+        return _history_asked(ref, f)
     return dict(got["h"], held_at=got["at"], held_why=got["why"]), got["members"]
 
 
-def _history_timeline(ref, f, members) -> dict:
+def _history_asked(ref, f) -> tuple:
+    """``(h, members)``: a view the person asked for. The network's own (no device, one call
+    or one commit) from History's held reads (C3166, `history_index`: the timeline applies the
+    address to them, and reads a store only for a page its held rows stop above), drawn with
+    their age; a device's view, one call, one commit, or any view before the index holds the
+    network (a process's first seconds), read now."""
+    from modules import history_index
+    idx = None if (f["device"] or f["call"] or f["commit"]) else history_index.held(ref)
+    if idx is None:
+        members = _history_members(ref)
+        return _history_timeline(ref, f, members), members
+    h = _history_timeline(ref, f, idx["members"], held=idx["reads"])
+    return dict(h, held_at=idx["at"], held_why=idx["why"]), idx["members"]
+
+
+def _history_timeline(ref, f, members, held=None) -> dict:
     """THE timeline (C369), filtered as the address says. *members* as `_history_members`
     read them, passed AS READ: an empty network's ``[]`` keeps none of another network's rows
     (C1028: ``members or None`` made it "every network's"), and None (unreadable) lets the
-    timeline read it again and say why it cannot."""
+    timeline read it again and say why it cannot. *held*: History's held reads
+    (`_history_asked`), with the members they were read with."""
     from modules import history_sources as HS
     h = HS.timeline(ref, device=f["device"], person=f["person"], kinds=f["kinds"],
                     since_days=f["since"],
@@ -1166,7 +1181,7 @@ def _history_timeline(ref, f, members) -> dict:
                     members=members, unverified=f.get("identity") == "unverified",
                     before=HS.place(HS.parse_cursor(f.get("before"))[0],
                                     HS.parse_day(f.get("on"), viewer_zone())[0]),
-                    call=f.get("call", ""), commit=f.get("commit", ""))
+                    call=f.get("call", ""), commit=f.get("commit", ""), held=held)
     # A filter not applied (`f["error"]`) is drawn by the timeline card as itself, "Not
     # applied: ...", never among the stores that could not be read: the rows are all there.
     return h
@@ -1848,7 +1863,7 @@ def history_timeline_more():
     ref = listref.active()
     f = _history_filters(request)
     return _strict(render_template("v2/_history_timeline.html", page_only=True,
-                                   h=_history_timeline(ref, f, _history_members(ref)), f=f))
+                                   h=_history_asked(ref, f)[0], f=f))
 
 
 @bp.route("/history/ai-spend", methods=["GET"])

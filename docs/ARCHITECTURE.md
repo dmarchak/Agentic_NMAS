@@ -501,6 +501,21 @@ and others have left since too.
   record and its name cuts once, and is what Needs attention's record sights. Counted over 10
   idle minutes through the real readers (tests/test_attention_store_idle_work.py): 204 full
   assemblies and 5,130 source computations before, 18 and 392 after.
+- **[modules/history_index.py](modules/history_index.py)** — C3166 slice 3's timeline index
+  (2026-12-23): History's 49 sources held in the background, per network, in this process. Each
+  source's read is `history_sources.full_reads`'s (the network's own view, every row of all
+  time to `MAX_READ`, no place), handed to THE timeline (`timeline(held=...)`) as that source's
+  first read, so a filtered view, another window, Load more or a day jumped to is the page the
+  timeline reads now, by the same code; a source whose held rows stop above the page is read
+  from its store for that page, as any short read is. A device's view, one call and one commit
+  still read on the request (a device's rows are not the fleet's filtered: 6 of 49 sources
+  differ, measured on the host). A write's keys (`history_sources.ANNOUNCED`, from
+  `invalidation._changed`) re-read only the sources they touch, 2 s after the first mark; a
+  reader's announcement marks nothing; every source at least every 300 s; the git sources when
+  the refs move while History is viewed (compared every 20 s); every source when the network's
+  devices move. A read that moved the rows announces `history_index`, which History's card
+  redraws on. Held for Default on the host: 9,549 rows, 8.8 MB as JSON, read in 1.6 s warm.
+  tests/test_history_index.py, tests/test_history_index_sources.py.
 - **[modules/attention.py](modules/attention.py)** — Stage 7.2: Needs
   attention. One row constructor (what, devices, since, cause, operands,
   the one action, a level, an empty triage slot for Stage 8) that refuses a

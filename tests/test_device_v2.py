@@ -945,7 +945,9 @@ class TestTheShippedScripts:
         # device-overview reader stores moved records or Intent row; heard above, on it).
         # +1 2026-12-21: history_newest (C3166: History's timeline card redraws when the
         # history-newest reader stores moved rows; heard on History's timeline).
-        assert len(keys) == 68
+        # +1 2026-12-23: history_index (C3166: History's filtered views redraw when the
+        # timeline index re-reads a source whose rows moved; heard on History's timeline).
+        assert len(keys) == 69
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {

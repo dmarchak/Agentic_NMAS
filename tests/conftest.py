@@ -174,11 +174,21 @@ def _shipped_history_is_read_in_the_copied_checkout():
 
 @pytest.fixture(autouse=True)
 def _needs_attention_shared_value_cleared():
-    """No test is served another test's held Needs attention value (C1262, C3166)."""
+    """No test is served another test's held Needs attention value (C1262, C3166), nor its
+    History's held reads (the timeline index, `history_index`: a process that never imported
+    it holds none, so it is cleared only once imported)."""
     from modules import attention_store
     attention_store.clear()
+    _clear_imported("modules.history_index")
     yield
     attention_store.clear()
+    _clear_imported("modules.history_index")
+
+
+def _clear_imported(name: str) -> None:
+    module = sys.modules.get(name)
+    if module is not None:
+        module.clear()
 
 
 @pytest.fixture(autouse=True)

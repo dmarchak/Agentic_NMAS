@@ -45,11 +45,11 @@ NOT_YET_CONVERTED = {
     # Slice 3: the rest. The device page's header reads the drained reader (slice 3's first
     # piece), and the page opened at a tab that reads outside draws that tab's slot; the
     # tabs' own routes below still wait until each is converted.
-    "device_v2.history": "git log and about 50 stores: slice 3, a timeline index",
-    "device_v2.history_more": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.history_page": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.history_timeline": "git log and about 50 stores: slice 3, a timeline index",
-    "v2.history_timeline_more": "git log and about 50 stores: slice 3, a timeline index",
+    # A device's rows are not the network's held rows filtered: 6 of the 49 sources differ
+    # (measured on the host 2026-12-23: the rows' device lists, the AI calls' depth, the saved
+    # configs' marks), so the index holds the network's view only (`INDEX_CONVERTED`).
+    "device_v2.history": "git log and about 50 stores: a device's rows, not yet held",
+    "device_v2.history_more": "git log and about 50 stores: a device's rows, not yet held",
 }
 
 #: `NOT_YET_CONVERTED` as slice 1 left it: the list may lose a route, never gain one (the
@@ -131,6 +131,12 @@ CONVERTED = ("v2.landing", "v2.attention_list", "device_v2.attention_count",
 #: by its links, and the other three as `UNLINKED` asks them.
 LOGS_CONVERTED = ("device_v2.logs", "device_v2.drift", "v2.history_query_syslog",
                   "logs_v2.region")
+#: Slice 3's timeline index (C3166, modules/history_index.py): History's page, its card and
+#: Load more draw a network's view from its held reads. This walk runs no background worker,
+#: so it cannot see them: tests/test_history_index.py counts that, the network held, each reads
+#: no source on a request, and that a device's view (the device filter, and the tab's two
+#: routes, still `NOT_YET_CONVERTED`) still does.
+INDEX_CONVERTED = ("v2.history_page", "v2.history_timeline", "v2.history_timeline_more")
 #: The parts the walk's lab draws no link to (C3202): the drift row's part (the lab keeps no
 #: drift run, so the Overview draws no Drift row), and Syslog by device with a device opened,
 #: its region and the part asking Loki for the lines before the logs-tail reader's buffer (its
@@ -438,3 +444,5 @@ class TestNoPageWaits:
         assert set(LOGS_CONVERTED) <= gets
         assert not set(HELD_CONVERTED) & (set(NOT_YET_CONVERTED) | set(PRESSES))
         assert set(HELD_CONVERTED) <= gets
+        assert not set(INDEX_CONVERTED) & (set(NOT_YET_CONVERTED) | set(PRESSES))
+        assert set(INDEX_CONVERTED) <= gets

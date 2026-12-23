@@ -117,7 +117,8 @@ class TestTheTimelineListensForHistoryAlone:
         text = TEMPLATE.read_text(encoding="utf-8")
         triggers = re.findall(r'<section class="card hist-timeline"[^>]*?hx-trigger="([^"]*)"',
                               text, re.S)
-        assert triggers == ["nmas:history from:body delay:2s, nmas:history_newest from:body"]
+        assert triggers == ["nmas:history from:body delay:2s, nmas:history_newest from:body, "
+                            "nmas:history_index from:body"]
         # C3166: the second is the rows the card draws, sent by their one reader only when they
         # move (`history_newest._moved`), never another reader's timer.
         from modules import reader_job
@@ -125,3 +126,7 @@ class TestTheTimelineListensForHistoryAlone:
         senders = [r for r in reader_job.readers() if "history_newest" in r.invalidates]
         assert [r.name for r in senders] == [history_newest.NAME]
         assert senders[0].announce_if is history_newest._moved
+        # And the third: History's index, only when a read moved the rows any other view
+        # draws (tests/test_history_index.py), declared as its announcer.
+        from modules import invalidation
+        assert invalidation.ANNOUNCERS["history-index"] == ("history_index",)
