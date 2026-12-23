@@ -111,6 +111,55 @@ class TestOnlyTheProblemsFields:
         assert tuple(f.name for f in dataclasses.fields(P.Problem)) == P.FIELDS
 
 
+class TestTheProblemAsADict:
+    """C4638: `Problem.as_dict` is `dataclasses.asdict`'s answer exactly, without its deep
+    copy for a problem whose every field is text (the Incidents list asks it about 3.5 times a
+    row at every computation)."""
+
+    def _texts(self):
+        return P.Problem(device="edge1", object="an interface", condition="link_down",
+                         cause="admin", port_role="uplink", affected="the site",
+                         cause_cleared="link_up", cleared="unknown",
+                         cleared_at="2026-01-01T00:00:00Z")
+
+    def test_a_text_problem_s_dict_is_asdict_s_exactly(self):
+        import dataclasses
+        p = self._texts()
+        got = p.as_dict()
+        assert got == dataclasses.asdict(p)
+        assert list(got) == list(P.FIELDS)
+        q = P.Problem(device="", object="", condition="")
+        assert q.as_dict() == dataclasses.asdict(q)
+
+    def test_a_text_problem_is_never_deep_copied(self, monkeypatch):
+        import dataclasses
+        asked = []
+        real = dataclasses.fields
+
+        def counted(obj):
+            asked.append(obj)
+            return real(obj)
+
+        # `asdict` asks `fields` of each dataclass it copies; the fast path asks nothing.
+        monkeypatch.setattr(dataclasses, "fields", counted)
+        self._texts().as_dict()
+        assert asked == []
+
+    def test_each_answer_is_its_own(self):
+        p = self._texts()
+        a = p.as_dict()
+        a["device"] = "changed"
+        assert p.as_dict()["device"] == "edge1"
+
+    def test_a_value_not_text_is_copied_as_asdict_copies_it(self):
+        import dataclasses
+        held = ["a", "b"]
+        p = P.Problem(device="edge1", object=held, condition="link_down")
+        got = p.as_dict()
+        assert got == dataclasses.asdict(p)
+        assert got["object"] is not held
+
+
 class TestTheLines:
     def found(self):
         """A planted lost-stream incident record (a fixture): r7's subscriptions 101 and 102."""

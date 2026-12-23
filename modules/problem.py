@@ -26,7 +26,7 @@ classified is ``alert_unclassified`` (the AI names its problem in these same fie
 what it is handed.
 """
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 
 #: The problem's fields, exactly (`Problem`). G7 (C3712; the operator's walk item 3,
 #: 2026-11-15) appends ``cleared`` (whether the cause has cleared: ``true``, ``false`` or
@@ -132,7 +132,18 @@ class Problem:
     cleared_at: str = ""
 
     def as_dict(self) -> dict:
+        """The fields as a new dict, exactly `dataclasses.asdict`'s. Every field is declared
+        text, and a text value needs no copy, so the common case skips `asdict`'s deep copy.
+        That copy cost 49 ms of the Incidents list's computation (2,081 calls; C4638). A
+        value of any other type still goes through `asdict`."""
+        out = {n: getattr(self, n) for n in _NAMES}
+        if all(type(v) is str for v in out.values()):
+            return out
         return asdict(self)
+
+
+#: `Problem`'s field names in their declared order, read once (`as_dict`).
+_NAMES = tuple(f.name for f in fields(Problem))
 
 
 def declared_signals() -> tuple:
