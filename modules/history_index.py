@@ -151,11 +151,15 @@ def refresh(name: str, names=None, device: str = "") -> None:
 
 
 def _drawn(read) -> tuple:
-    """What a page draws of one source's read: its rows' ids and times, and its errors."""
+    """What a page draws of one source's read: its rows whole, and its errors. A mark, a
+    verdict, an outcome or a person changes a row in place, its time the same and most rows
+    carrying no id (C4651: a Right pressed on History's dry-run record was read here and
+    never told, so the page that redrew before it landed kept the record unmarked). Two
+    reads with nothing changed are equal whole (every source on both of the host's
+    networks, 2026-12-23), so a read tells open pages only when a row moved."""
     if not read:
         return ()
-    return (tuple((e.get("id"), e.get("at")) for e in read["events"]),
-            tuple(read["errors"]), tuple(read["unborn"]))
+    return (read["events"], tuple(read["errors"]), tuple(read["unborn"]))
 
 
 def held(ref, device: str = ""):

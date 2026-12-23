@@ -395,6 +395,23 @@ class TestWhenItReads:
         HI.step()
         assert net.told == [(["history_index"], "reader:history-index")]
 
+    @pytest.mark.parametrize("change", ["who", "verified"])
+    def test_a_row_changed_in_place_tells_open_pages(self, net, change):
+        """C4651: a mark, a verdict, an outcome or a person changes a row without changing its
+        time (and most rows carry no id): a Right pressed on History's dry-run record is
+        drawn by the page's next read of the held rows, so the index tells open pages when
+        any part of a row moved, and the held read carries it."""
+        HI.step()
+        net.told.clear()
+        setattr(net.a, change, "op@example.com" if change == "who" else "access")
+        HI.mark(["goldens"], by="route:x")
+        net.clock.t += HI.DEBOUNCE_S
+        HI.step()
+        assert net.told == [(["history_index"], "reader:history-index")]
+        held = HI.held(net.ref)["reads"]["a"]["events"]
+        assert all(e.get(change) == ("op@example.com" if change == "who" else "access")
+                   for e in held)
+
     def test_a_failed_read_keeps_the_last_reads_and_says_so(self, net, monkeypatch):
         HI.step()
         before = HI.held(net.ref)
