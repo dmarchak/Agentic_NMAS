@@ -302,6 +302,17 @@ def run_git(repo: str, *args, env=None, timeout=GIT_TIMEOUT, text=True, input=No
     return proc
 
 
+def head(repo: str) -> str:
+    """*repo*'s HEAD commit, one `git rev-parse`; "" when it has none or git cannot say, and
+    a reader holding what it derived from committed history then holds nothing (C4643)."""
+    try:
+        proc = run_git(repo, "rev-parse", "--verify", "-q", "HEAD", timeout=10)
+    except Exception:                                  # noqa: BLE001 (then read, never held)
+        return ""
+    out = (proc.stdout or "").strip()
+    return out if proc.returncode == 0 else ""
+
+
 def git(repo: str, *args) -> tuple:
     """Run a git command in *repo*. Returns ``(rc, stdout, stderr)``."""
     if "commit" in args and "-m" in args:

@@ -167,7 +167,7 @@ def records(ref, dev: dict) -> dict:
     # ITS INTENT STATE is the Devices list's, by the one function (C532): the list drew a
     # stale departure while this page's live comparison said it matched. The Intent check
     # below is the live comparison; this is the recorded one, and the page says which.
-    got = device_list.reads(ref.repo_dir, only=host or "")
+    got = device_list.held_reads(ref.repo_dir, only=host or "")
     m = device_list.newest_measurement(host, got)
     err = got["error"]
     # The profile its intent takes, logged where it was read: Default's repository for an

@@ -45,6 +45,7 @@ live comparison and says which is which.
 
 import logging
 import re
+import threading
 import time
 
 from modules.words import series
@@ -351,6 +352,49 @@ def reads(repo: str, only: str = None) -> dict:
     return out
 
 
+#: `reads` as last read, by ``(repository, device or None)``: ``(head, answer)`` (C4643).
+_HELD_READS = {}
+_HELD_READS_LOCK = threading.Lock()
+#: The most answers held at once (a network's list and each device page opened), cleared whole
+#: past it: each is a few kilobytes and its order map at most `ORDER_BOUND` entries.
+_HELD_READS_MOST = 256
+
+
+def held_reads(repo: str, only: str = None) -> dict:
+    """`reads`, held while *repo*'s HEAD is the commit it was read at, a copy for each caller:
+    what the Devices list and a device page draw from (C4643). Every read `reads` makes is of
+    committed history (`git log` and `git rev-list` from HEAD, `git ls-tree HEAD`), so at an
+    unchanged head the held answer is the one a read now would give. On the NMAS host,
+    2026-12-23, the five reads were 0.33 of a warm Devices page's 0.36 s; the head is one
+    `git rev-parse`. An answer with an error is never held, a head that cannot be read holds
+    nothing, and a test session reads every time (`attention_store.COMPUTE_ON_READ`, as the
+    Incidents list holds). Display only: the heal's decision reads `reads` itself."""
+    import copy
+
+    from modules import attention_store
+    from modules.nsot import repo as R
+
+    if attention_store.COMPUTE_ON_READ:
+        return reads(repo, only)
+    at = R.head(repo)
+    key = (repo, only)
+    if at:
+        with _HELD_READS_LOCK:
+            kept = _HELD_READS.get(key)
+        if kept is not None and kept[0] == at:
+            return copy.deepcopy(kept[1])
+    got = reads(repo, only)
+    if at and not (got["error"] or got["intent_error"] or got["moves_error"]):
+        with _HELD_READS_LOCK:
+            if len(_HELD_READS) >= _HELD_READS_MOST:
+                _HELD_READS.clear()
+            _HELD_READS[key] = (at, copy.deepcopy(got))
+    else:
+        with _HELD_READS_LOCK:
+            _HELD_READS.pop(key, None)
+    return got
+
+
 def newest_measurement(host: str, got: dict):
     """*host*'s newest MEASUREMENT in *got* (`reads`), or None: a save that read it, whether
     or not its golden moved. A golden commit the measurement log does not reach (before C89
@@ -571,7 +615,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
     except Exception as exc:                      # noqa: BLE001
         return {"list": ref.name, "error": f"the inventory could not be read: {exc}",
                 "rows": [], "total": 0, "platforms": [], "counts": {}}
-    got = reads(ref.repo_dir)
+    got = held_reads(ref.repo_dir)
     history, hist_err = got["history"], got["error"]
     if hist_err:
         errors.append(f"the saved config history could not be read ({hist_err}): intent states and "

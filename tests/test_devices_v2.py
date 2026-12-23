@@ -1069,3 +1069,86 @@ class TestSettingsNothingHasSentAreARow:
         assert "; and 292 more. " in r["cause"] and "edge008" not in r["cause"]
         assert r["action"]["href"].count("device=") == 100
         assert "(the first 100)" in r["action"]["label"]
+
+
+class TestTheReadsAreHeldAtOneHead:
+    """C4643: on the NMAS host the five git reads were 0.33 of a warm Devices page's 0.36 s,
+    every request, though each reads only committed history. They are held while the
+    network's HEAD is unchanged (one `git rev-parse`), and read again once a commit lands."""
+
+    @pytest.fixture
+    def held(self, inv, monkeypatch):
+        from modules import attention_store, device_list
+        from modules.nsot import repo as R
+        monkeypatch.setattr(attention_store, "COMPUTE_ON_READ", False)
+        getattr(device_list, "_HELD_READS", {}).clear()
+        real, calls = R.git, []
+
+        def counting(*a, **k):
+            calls.append(a[1] if len(a) > 1 else "")
+            return real(*a, **k)
+        monkeypatch.setattr(R, "git", counting)
+        inv["calls"] = calls
+        yield inv
+        getattr(device_list, "_HELD_READS", {}).clear()
+
+    def test_a_second_listing_at_one_head_reads_nothing_again(self, held):
+        from modules import device_list
+        first = device_list.listing(_ref())
+        assert held["calls"] == ["log", "log", "ls-tree", "log", "rev-list"], held["calls"]
+        held["calls"].clear()
+        again = device_list.listing(_ref())
+        assert held["calls"] == []
+        assert again["rows"] == first["rows"]
+
+    def test_a_commit_moves_the_head_and_the_list_reads_it(self, held):
+        from modules import device_list
+        before = {r["name"]: r for r in device_list.listing(_ref())["rows"]}
+        r6 = held["r6"].replace("\nend", "\nlogging buffered 8192\nend")
+        _capture("r6", r6)
+        sha = _git(held["repo"], "log", "-1", "--format=%h", "--", "golden/r6.cfg").strip()
+        held["calls"].clear()
+        rows = {r["name"]: r for r in device_list.listing(_ref())["rows"]}
+        assert held["calls"] == ["log", "log", "ls-tree", "log", "rev-list"], held["calls"]
+        assert rows["r6"]["measured"]["sha"] == sha
+        assert (before["r6"]["measured"] or {}).get("sha") != sha
+
+    def test_an_answer_with_an_error_is_read_again(self, held, monkeypatch):
+        from modules import device_list
+        from modules.nsot import repo as R
+        counting, broken = R.git, [True]
+        monkeypatch.setattr(R, "git", lambda *a, **k: (128, "", "fatal: bad object")
+                            if broken[0] and len(a) > 1 and a[1] == "log"
+                            else counting(*a, **k))
+        assert "could not be read (fatal: bad object)" in device_list.listing(_ref())["error"]
+        broken[0] = False
+        assert not device_list.listing(_ref())["error"]
+
+    def test_each_caller_gets_its_own_copy(self, held):
+        from modules import device_list
+        repo = _ref().repo_dir
+        first = device_list.held_reads(repo)
+        assert first["history"]
+        first["history"].clear()
+        first["measured"].clear()
+        again = device_list.held_reads(repo)
+        assert again["history"] and again["measured"]
+        again["history"].clear()
+        assert device_list.held_reads(repo)["history"]
+
+    def test_a_head_that_cannot_be_read_holds_nothing(self, held, monkeypatch):
+        from modules import device_list
+        from modules.nsot import repo as R
+        monkeypatch.setattr(R, "head", lambda repo: "")
+        device_list.listing(_ref())
+        held["calls"].clear()
+        device_list.listing(_ref())
+        assert held["calls"] == ["log", "log", "ls-tree", "log", "rev-list"], held["calls"]
+
+    def test_a_test_session_reads_every_time(self, held, monkeypatch):
+        from modules import attention_store, device_list
+        monkeypatch.setattr(attention_store, "COMPUTE_ON_READ", True)
+        device_list.listing(_ref())
+        held["calls"].clear()
+        device_list.listing(_ref())
+        assert held["calls"] == ["log", "log", "ls-tree", "log", "rev-list"], held["calls"]
