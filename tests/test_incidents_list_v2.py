@@ -1017,3 +1017,59 @@ class TestTheAutoChipInARealBrowser:
         assert max(r for _l, r in boxes) <= width, bar_with
 
 
+
+
+class TestThePageReadsTheHeldListUncopied:
+    """C4644: on the NMAS host `held`'s deep copy of 583 rows was 0.24 of a warm Incidents
+    page's 0.44 s. The page and Home's tile read the held list uncopied (`held_shared`); the
+    page copies each row of its tab before marking it acknowledged, so no mark reaches the
+    held list."""
+
+    @pytest.fixture
+    def shared(self, planted, monkeypatch):
+        import copy
+
+        import modules.attention_store as AS
+        from modules import invalidation
+
+        monkeypatch.setattr(AS, "COMPUTE_ON_READ", False)
+        monkeypatch.setattr(L, "_held", {})
+        value = L.rows(NET)
+        assert value["rows"], "the fixture's floor: rows to draw"
+        L.hold(NET, value, invalidation.generation())
+        copied, real = [], copy.deepcopy
+        monkeypatch.setattr(copy, "deepcopy",
+                            lambda x, *a, **k: copied.append(id(x)) or real(x, *a, **k))
+        return {"value": value, "copied": copied, "before": real(value)}
+
+    def test_the_page_draws_the_held_list_without_a_deep_copy(self, shared):
+        p = L.page(NET)
+        assert listed(p)
+        assert id(shared["value"]) not in shared["copied"]
+        assert shared["value"] == shared["before"]
+
+    def test_home_s_tile_counts_the_held_list_without_a_deep_copy(self, shared):
+        from modules import home_tiles as HT
+        tile = HT.open_incidents(NET)
+        assert id(shared["value"]) not in shared["copied"]
+        assert tile["value"] == sum(1 for r in shared["value"]["rows"] if not r["resolved"])
+
+    def test_an_acknowledgement_marks_the_page_s_row_never_the_held_one(self, shared,
+                                                                       monkeypatch):
+        from modules import acknowledgements as ACK
+        row = next(r for r in shared["value"]["rows"] if not r["resolved"] and r["ack_ids"])
+        ack = {"row": row["ack_ids"][0], "by": "service:test", "why": "known and watched"}
+        monkeypatch.setattr(ACK, "read", lambda *a, **k: {"state": "ok", "rows": [ack]})
+        monkeypatch.setattr(ACK, "current", lambda rows, *a, **k: list(rows))
+        p = L.page(NET)
+        assert "known and watched" in listed(p)[row["id"]]["acknowledged"]
+        assert shared["value"] == shared["before"]
+
+    def test_the_page_is_the_page_a_fresh_computation_draws(self, shared, monkeypatch):
+        import modules.attention_store as AS
+        drawn_held = L.page(NET)
+        monkeypatch.setattr(AS, "COMPUTE_ON_READ", True)
+        drawn_now = L.page(NET)
+        drawn_held.pop("read_at")
+        drawn_now.pop("read_at")
+        assert drawn_held == drawn_now

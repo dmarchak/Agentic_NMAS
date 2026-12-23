@@ -503,13 +503,29 @@ def held(network: str) -> dict:
     computed now and held. Needs attention's background recompute computes it too
     (`attention._incidents_listed`), so the page usually finds it held. A copy for the caller,
     with ``held_at`` (epoch seconds) when it was computed."""
+    value, at = _held_now(network)
+    return dict(copy.deepcopy(value), held_at=at)
+
+
+def held_shared(network: str) -> dict:
+    """`held` without its copy (C4644): the held list itself, under a dict of its own with
+    ``held_at``. For a reader that changes nothing in it: the Incidents page (`_page`, which
+    copies each row of its tab before `_acknowledged` marks it) and Home's tile
+    (`home_tiles.open_incidents`). Measured on the NMAS host, 2026-12-23 (a fresh read-only
+    process, cProfile): `held`'s deep copy of 583 rows was 0.24 of a warm Incidents page's
+    0.44 s. A new reader that changes anything takes `held`."""
+    value, at = _held_now(network)
+    return dict(value, held_at=at)
+
+
+def _held_now(network: str) -> tuple:
+    """``(value, held_at)``: `rows` for *network* as `held` describes it, uncopied."""
     from modules import attention_store, invalidation
 
     # A test session computes on every read, as Needs attention's store does
     # (`attention_store.COMPUTE_ON_READ`: a test writes a store and reads the page again).
     if attention_store.COMPUTE_ON_READ:
-        got = rows(network)
-        return dict(copy.deepcopy(got), held_at=time.time())
+        return rows(network), time.time()
     with _held_lock:
         flight = _flights.setdefault(network, threading.Lock())
     with flight:
@@ -518,11 +534,12 @@ def held(network: str) -> dict:
         with _held_lock:
             h = _held.get(network)
         if h is not None and h[0] == gen and now - h[1] < HOLD_S:
-            return dict(copy.deepcopy(h[3]), held_at=h[2])
+            return h[3], h[2]
         got = rows(network)
+        at = time.time()
         with _held_lock:
-            _held[network] = (gen, now, time.time(), got)
-        return dict(copy.deepcopy(got), held_at=time.time())
+            _held[network] = (gen, now, at, got)
+        return got, at
 
 
 def hold(network: str, value: dict, generation: int) -> None:
@@ -531,7 +548,8 @@ def hold(network: str, value: dict, generation: int) -> None:
     Incidents page reads it rather than computing it again.
 
     Held as given, not copied (C4639: the copy was the live process's largest leaf at rest, 18
-    of about 300 samples). `held` hands each caller its own copy. The one caller,
+    of about 300 samples). `held` hands each caller its own copy; `held_shared` hands it out
+    uncopied to the readers that change nothing in it (C4644). The one caller,
     `attention._incidents_listed`, and every reader of its answer only read it; an independent
     audit of each use (`_incidents_agree`, `_fold_signals_into_problems`,
     `_fold_device_rows_into_incidents`, `_batch_cards`, the store after `assemble`) found no
@@ -660,10 +678,11 @@ def _page(network: str, tab: str, q: str, device: str, batched, laps: list) -> d
     tab = tab if tab in TABS else "open"
     q = " ".join(str(q or "").split())[:QUERY_CHARS]
     device = str(device or "").strip()[:128]
-    got = held(network)
+    got = held_shared(network)
     from modules.pipeline import lap
     lap(laps, "held rows")
-    on_tab = [r for r in got["rows"] if r["resolved"] == (tab == "closed")]
+    # Each row of the tab its own (C4644): `_acknowledged` marks them, and the list is held.
+    on_tab = [dict(r) for r in got["rows"] if r["resolved"] == (tab == "closed")]
     if tab == "open":
         _acknowledged(on_tab)
     matched = [r for r in on_tab if _matches(r, q, device)]

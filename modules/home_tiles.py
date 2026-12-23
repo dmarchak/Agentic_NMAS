@@ -109,7 +109,7 @@ def open_incidents(network: str) -> dict:
     from modules import incidents_list
 
     try:
-        got = incidents_list.held(network)
+        got = incidents_list.held_shared(network)
     except Exception as exc:                          # noqa: BLE001
         log.warning("home tiles: the incidents of %s could not be read: %s", network, exc)
         return _tile("incidents", "Open incidents", "not read", unread=True,

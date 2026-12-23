@@ -125,7 +125,7 @@ class TestConfigInSync:
 
 class TestOpenIncidents:
     def test_it_counts_the_open_and_those_needing_a_person(self, monkeypatch):
-        monkeypatch.setattr("modules.incidents_list.held", lambda network: {
+        monkeypatch.setattr("modules.incidents_list.held_shared", lambda network: {
             "held_at": NOW - 5, "unreadable": [], "rows": [
                 {"resolved": False, "state": "needs_person"},
                 {"resolved": False, "state": "open"},
@@ -134,13 +134,13 @@ class TestOpenIncidents:
         assert (t["value"], t["level"], t["sub"]) == (2, "danger", "1 needs a person")
 
     def test_none_open_is_neutral(self, monkeypatch):
-        monkeypatch.setattr("modules.incidents_list.held", lambda network: {
+        monkeypatch.setattr("modules.incidents_list.held_shared", lambda network: {
             "held_at": NOW, "unreadable": [], "rows": [{"resolved": True, "state": "fixed"}]})
         t = HT.open_incidents(NET)
         assert (t["value"], t["level"], t["sub"]) == (0, "", "none open")
 
     def test_a_store_not_read_is_said_beside_the_count(self, monkeypatch):
-        monkeypatch.setattr("modules.incidents_list.held", lambda network: {
+        monkeypatch.setattr("modules.incidents_list.held_shared", lambda network: {
             "held_at": NOW, "unreadable": ["the heal step log cannot be read"],
             "rows": [{"resolved": False, "state": "open"}]})
         t = HT.open_incidents(NET)
@@ -149,7 +149,7 @@ class TestOpenIncidents:
     def test_incidents_not_read_say_so(self, monkeypatch):
         def boom(network):
             raise OSError("the incidents file is gone")
-        monkeypatch.setattr("modules.incidents_list.held", boom)
+        monkeypatch.setattr("modules.incidents_list.held_shared", boom)
         t = HT.open_incidents(NET)
         assert t["unread"] and t["value"] == "not read"
 
