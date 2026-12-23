@@ -2219,14 +2219,23 @@
   /* The count pushed over the page's live connection when it moves (C3166, the operator's
      addition 3: pushed, never polled): drawn in place, for this page's network only, never
      over a newer one. The last push is kept: the page's one load of the count may answer
-     after it, older, and is drawn over again (`redrawPushedOver`). */
+     after it, older, and is drawn over again (`redrawPushedOver`, *again*). Each push heard is
+     a line of the live client's record (C4648): its count and time, and why it was not drawn
+     when it was not, so a count that missed a push names the stage that lost it. */
   var lastPush = null;
-  function drawPushedBadge(msg) {
+  function drawPushedBadge(msg, again) {
     var el = root.document.getElementById('attention-count');
-    if (!el || !msg || !msg.badge) return;
-    var mine = el.getAttribute('data-network') || '';
-    if (mine && msg.network && msg.network !== mine) return;
-    if (pushIsOlder(msg.at, el.getAttribute('data-at'))) return;
+    if (!msg || !msg.badge) return;
+    var heard = {event: 'badge', n: msg.badge.n || 0, pushed_at: msg.at || ''};
+    if (again) heard.again = true;
+    var dropped = !el ? 'the page has no count'
+      : (el.getAttribute('data-network') || '') && msg.network &&
+        msg.network !== el.getAttribute('data-network') ? 'another network\'s'
+      : pushIsOlder(msg.at, el.getAttribute('data-at'))
+        ? 'older than the count drawn, ' + el.getAttribute('data-at') : '';
+    if (dropped) heard.dropped = dropped;
+    if (root.NMAS && root.NMAS.record) root.NMAS.record(heard);
+    if (dropped) return;
     lastPush = msg;
     if (msg.at) el.setAttribute('data-at', msg.at);
     var p = badgeParts(msg.badge);
@@ -2251,7 +2260,7 @@
     var el = root.document.getElementById('attention-count');
     if (!el || !lastPush) return;
     var drawn = el.getAttribute('data-at');
-    if (!drawn || pushIsOlder(drawn, lastPush.at)) drawPushedBadge(lastPush);
+    if (!drawn || pushIsOlder(drawn, lastPush.at)) drawPushedBadge(lastPush, true);
   }
 
   function wireAnnouncements() {

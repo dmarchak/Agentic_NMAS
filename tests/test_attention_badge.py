@@ -407,6 +407,59 @@ class TestThePushedBadge:
         assert self._js('pushIsOlder("2026-11-12T04:00:00Z", null)') is False
 
 
+class TestEachPushHeardIsRecorded:
+    """C4648: a count that never drew a push says which stage lost it. Each push the page hears
+    is a line of the live client's record (`NMAS.record`): its count and time, and why it was
+    not drawn when it was not (an older push than the count drawn, another network's)."""
+
+    def _heard(self, attrs, *pushes):
+        """The shipped `drawPushedBadge` given *pushes* on a page whose count carries *attrs*:
+        ``[the record's lines, the count's text after]``."""
+        import json
+
+        import dukpy
+        src = open(os.path.join(ROOT, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
+        page = (
+            "var rec = [], attrs = " + json.dumps(attrs) + ";\n"
+            "var el = {textContent: '0', className: 'count count-zero',\n"
+            "  getAttribute: function (k) { return attrs.hasOwnProperty(k) ? attrs[k] : null; },\n"
+            "  setAttribute: function (k, v) { attrs[k] = String(v); },\n"
+            "  removeAttribute: function (k) { delete attrs[k]; },\n"
+            "  hasAttribute: function (k) { return attrs.hasOwnProperty(k); },\n"
+            "  classList: {add: function () {}, remove: function () {},\n"
+            "              contains: function () { return false; }}};\n"
+            "window.document = {getElementById: function (id) {\n"
+            "  return id === 'attention-count' ? el : null; }};\n"
+            "window.NMAS = {record: function (e) { rec.push(e); },\n"
+            "               live: function () { return {state: 'connected'}; }};\n")
+        calls = "".join(f"window.NMAS_V2.drawPushedBadge({json.dumps(p)});\n" for p in pushes)
+        return dukpy.evaljs("var window = {};\n" + src + "\n" + page + calls
+                            + "[rec, el.textContent];")
+
+    def test_a_push_drawn_is_recorded_with_its_count_and_time(self):
+        rec, text = self._heard({"data-network": "Lab", "data-at": "2026-12-23T05:59:20Z"},
+                                {"network": "Lab", "at": "2026-12-23T05:59:22Z",
+                                 "badge": {"n": 1, "level": "warning"}})
+        assert text == "1"
+        assert [(r["event"], r["n"], r["pushed_at"], r.get("dropped")) for r in rec] == [
+            ("badge", 1, "2026-12-23T05:59:22Z", None)], rec
+
+    def test_a_push_older_than_the_count_drawn_is_recorded_as_dropped_and_why(self):
+        rec, text = self._heard({"data-network": "Lab", "data-at": "2026-12-23T05:59:25Z"},
+                                {"network": "Lab", "at": "2026-12-23T05:59:22Z",
+                                 "badge": {"n": 1, "level": "warning"}})
+        assert text == "0"
+        assert [r.get("dropped") for r in rec] == [
+            "older than the count drawn, 2026-12-23T05:59:25Z"], rec
+
+    def test_another_networks_push_is_recorded_as_dropped(self):
+        rec, text = self._heard({"data-network": "Lab"},
+                                {"network": "Branch", "at": "2026-12-23T05:59:22Z",
+                                 "badge": {"n": 2, "level": "danger"}})
+        assert text == "0"
+        assert [(r["n"], r.get("dropped")) for r in rec] == [(2, "another network's")], rec
+
+
 # ── a real browser ─────────────────────────────────────────────────────────────
 
 def _browser_or_skip():
@@ -482,6 +535,24 @@ class TestInARealBrowser:
         invalidation.announce(["app_version", "job_health"], "test", True)
         _wait(b, f"return {COUNT}.textContent.trim() === '0'")
         assert b.js("return window.__notReloaded") == 1      # no reload happened
+
+    def test_each_push_the_page_hears_is_a_line_of_its_live_record(self, served):
+        """C4648: the push that moved the count is in the live client's own record (the
+        page's two scripts joined by `NMAS.record`), so a count that missed one says so."""
+        import json
+
+        b, st = served["b"], served["state"]
+        b.go(served["srv"].url("/v2/help/about"))
+        b.wait_for(f"return {COUNT} && {COUNT}.textContent.trim() === '0'")
+        b.wait_for("return window.NMAS && NMAS.live().state === 'connected'")
+        st["steps"] = [STEP]
+        invalidation.announce(["app_version"], "test", True)
+        _wait(b, f"return {COUNT}.textContent.trim() === '1'")
+        heard = json.loads(b.js("return JSON.stringify(NMAS.log().filter("
+                                "function (e) { return e.event === 'badge'; }))"))
+        from modules import attention_store
+        assert attention_store.badge()["n"] == 1             # the store's held count ...
+        assert [h for h in heard if h["n"] == 1 and not h.get("dropped")], heard  # ... heard
 
     def test_a_row_that_clears_by_time_leaves_the_count_with_nothing_announced(
             self, served, monkeypatch):

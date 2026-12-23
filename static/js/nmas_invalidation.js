@@ -417,5 +417,7 @@
     liveDetail: liveDetail, pageNetwork: pageNetwork,
     keysFrom: keysFrom, staleMarkerHtml: staleMarkerHtml, _subs: subs,
     log: function () { return log.slice(); },
+    // Another script's line of this record (nmas_v2.js's badge pushes heard, C4648).
+    record: record,
   };
 })(typeof window !== 'undefined' ? window : this);
