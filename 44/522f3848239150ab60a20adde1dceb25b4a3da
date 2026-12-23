@@ -1,0 +1,85 @@
+{
+ "at": "2026-12-23T02:09:01Z",
+ "base": "161d01f4b7ecab088391b5694193bcdafb42a688",
+ "gate": "161d01f4b7ecab088391b5694193bcdafb42a688",
+ "host": "workstation",
+ "python": "3.12.3",
+ "schema": 1,
+ "scope": "full",
+ "sha": "44522f3848239150ab60a20adde1dceb25b4a3da",
+ "state": "passed",
+ "steps": [
+  {
+   "name": "the staged tree, as staged",
+   "number": "1",
+   "result": "staged; nothing staged by the gate"
+  },
+  {
+   "name": "the stage guard",
+   "number": "2",
+   "result": "passed"
+  },
+  {
+   "name": "the snapshot",
+   "number": "2b",
+   "result": "tree 82bbe7a33ab2ab251b4b2a8d46a7fc37b1704b45 of 161d01f4b7ecab088391b5694193bcdafb42a688"
+  },
+  {
+   "name": "CI's interpreter holds what CI installs",
+   "number": "3",
+   "result": "it does"
+  },
+  {
+   "name": "the suite",
+   "number": "4",
+   "result": "browser1: 4327 passed, 91 skipped in 369.76s (0:06:09); browser2: 3248 passed in 323.95s (0:05:23); browser3: 3693 passed in 381.70s (0:06:21); a: 3349 passed in 287.92s (0:04:47); b: 3289 passed in 334.18s (0:05:34); c: 3939 passed in 334.28s (0:05:34); d: 3573 passed in 332.64s (0:05:32); e: 3674 passed in 268.53s (0:04:28); f: 4075 passed in 321.24s (0:05:21); g: 4487 passed in 298.19s (0:04:58)"
+  },
+  {
+   "name": "the tests of root's real files",
+   "number": "4c",
+   "result": "3 passed, 164 deselected in 2.12s"
+  },
+  {
+   "name": "every skip declared",
+   "number": "4d",
+   "result": "nmas-skip-check: 91 skip(s) in 11 file(s), 0 undeclared for gate"
+  },
+  {
+   "name": "the coverage ratchet",
+   "number": "4b",
+   "result": "holds"
+  },
+  {
+   "name": "the browser tests, unconfined",
+   "number": "5",
+   "result": "not run, --browser not given"
+  },
+  {
+   "name": "the container harness on Python 3.5",
+   "number": "4e",
+   "result": "passed in 56 s: nmas-harness: Ryu checks: a copy of switch_quirks holding the 1.0.0 fault failed its boot check (pytest exited 1: 1 failed, 0 errors, 0 passed) and Mercury's start step (its 14 tests passed, and it did not start as ryu-manager starts it: TypeError: 'dict' object is not callable)"
+  },
+  {
+   "name": "the container harness on Python 3.9",
+   "number": "4e",
+   "result": "passed in 57 s: nmas-harness: Ryu checks: a copy of switch_quirks holding the 1.0.0 fault failed its boot check (pytest exited 1: 1 failed, 0 errors, 0 passed) and Mercury's start step (its 14 tests passed, and it did not start as ryu-manager starts it: TypeError: 'dict' object is not callable)"
+  },
+  {
+   "name": "the message",
+   "number": "6",
+   "result": "its first line starts with --expect"
+  },
+  {
+   "name": "commit, judged by the parent commit's hooks",
+   "number": "7",
+   "result": "committed 44522f3848239150ab60a20adde1dceb25b4a3da"
+  },
+  {
+   "name": "push",
+   "number": "8",
+   "result": "pushed 44522f3848239150ab60a20adde1dceb25b4a3da"
+  }
+ ],
+ "tree": "82bbe7a33ab2ab251b4b2a8d46a7fc37b1704b45",
+ "workers": 2
+}
