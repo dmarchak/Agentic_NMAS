@@ -87,40 +87,6 @@ and the next session unblocks the item and moves the entry to Answered.
      with the new password (PASS).
 - **Then:** I read each device's History and the coverage, and close C3427.
 
-### claude-md-0330-resume
-
-- **Asked (2026-12-20 ~20:3x UTC):** your message of 2026-12-20 (a daily message at 03:30 Denver
-  resumes the work after the 02:30 backup) is a standing change to CLAUDE.md's "Sessions run
-  until 02:30 Denver" rule, which says only to stop. The exact words to add after its "then end
-  the turn.":
-
-  ```
-  A daily message at 03:30 Denver, after the backup, resumes the work from that handoff (the
-  operator, 2026-12-20).
-  ```
-
-- **Options:** (a) "use it", and the edit is made with the file tools, your words quoted; (b) word
-  it otherwise. **Recommendation:** (a). Until then the routine is followed as you asked; only
-  the rule's text lags.
-- **DONE 2026-12-22, overtaken by your own line:** "Work should always resume after the backup
-  window unless there is an issue completely preventing progress without my intervention." It
-  is in CLAUDE.md (298dfd16) as a rule of its own after "Sessions run until 02:30 Denver",
-  your sentence quoted whole. The framing added around it, for you to check:
-
-  ```
-  - **Work resumes after the backup window without a message (the operator, 2026-12-22: "Work
-    should always resume after the backup window unless there is an issue completely preventing
-    progress without my intervention."): the session arms its own resume at 03:30 Denver, and
-    anything that truly needs the operator goes in docs/handoff/OPERATOR.md. Cost: one scheduled
-    resume per session. Prevents: a night's work stopping at the backup because the morning
-    nudge cannot reach the session.** [not mechanised]
-  ```
-
-  How the session resumes by itself: a daily job inside the session at 03:33 Denver (it can
-  fire up to 30 minutes late, and it lasts 30 days or until the session ends), and at each
-  02:30 handoff a background wait that ends at 03:32 and wakes the session. Neither survives
-  the session being closed: a new session starts them again at its start.
-
 ### c1496-name-the-tokens
 
 - **Asked (2026-12-20 ~08:1x UTC, 01:1x Denver):** once this release is deployed, Settings ›
@@ -149,46 +115,6 @@ and the next session unblocks the item and moves the entry to Answered.
   readable without you.
 - **2026-12-19 18:44 UTC, 11:44 Denver:** "We still have 11 days, we'll renew it closer to time". Open until it is
   renewed.
-
-### c3006-gate-local-files
-
-- **Asked (2026-12-11 ~01:0x UTC, 18:0x Denver on the 10th):** C3006's fix, your design of
-  2026-11-10, is built and uncommitted in the working tree: `scripts/nmas-worktree` (new: makes
-  a worktree outside the checkout and links the local files in), `scripts/nmas-gate`
-  (`local_files_lacking`, which refuses before the stage guard, naming each local file the main
-  checkout holds and this one lacks; +28 lines, nothing removed) and tests/test_nmas_gate.py
-  (`TestAWorktreeLackingTheLocalFiles`, +51). nmas-gate and its test are protected guards.
-  **Options:** (a) your words, for example: "c3006-gate-local-files: (a). I authorise adding
-  local_files_lacking and its refusal to scripts/nmas-gate, its tests, and scripts/nmas-worktree.
-  No other change to nmas-gate."; (b) change the design. **Recommendation:** (a).
-- **Answered 2026-12-21 19:03 UTC, through your other session: "Approve both"** (this and
-  c2516-local-ci-refs). Not yet committable: the guard check (`scripts/nmas-guard-check`,
-  itself a guard) needs the quoted approval to hold at least three words (`QUOTE_MIN_WORDS`),
-  and two cannot carry the trailer; adding words you did not write would not be your approval.
-  **Wanted:** the same approval in three words or more, for example "Approve c3006 and c2516".
-  Both commits are ready and go in as soon as it comes. BLOCKED until then.
-- **DONE 2026-12-22:** your words, "C3006 and C2516 are approved. Commit and deploy them
-  through your normal gate.", are its Approved-By. Committed as 298dfd16, gated, pushed and
-  deployed (SMOKE OK); C3006 closed. The gate's first run refused because the new script did
-  not take the app's interpreter first; that was fixed in the same commit.
-
-### c2516-local-ci-refs
-
-- **Asked (2026-12-11 ~03:00 UTC, 20:00 Denver on the 10th):** C2516's fix is built and held
-  out of the commits, uncommitted in the working tree: local CI's run clone held every ref
-  packed, so act's files-only copy left `.git/refs` empty and git in every job said "not a git
-  repository" (a false red on every code commit). `scripts/nmas-local-ci` (+22 lines, nothing
-  removed) writes the push's branch as a loose ref after the clone and refuses, before act, a
-  clone whose refs hold no file (`refs_without_a_file`); tests/test_local_ci.py (+54). The file
-  is guarded (scripts/nmas-guard-check), so the commit needs your words in its Approved-By.
-  **Answered 2026-12-21: "Approve both"; see c3006-gate-local-files for the three words the
-  trailer still needs.**
-  **Options:** (a) your words, for example: "c2516-local-ci-refs: (a). I authorise the loose
-  ref and the refs_without_a_file refusal in scripts/nmas-local-ci, and its tests. No other
-  change to nmas-local-ci."; (b) change the design. **Recommendation:** (a). BLOCKED until
-  then; nothing else waits on it.
-- **DONE 2026-12-22:** committed with c3006-gate-local-files in 298dfd16, on your words of
-  that day; C2516 closed. Local CI's timer stays off until the clean capped run you asked for.
 
 ### repo-history-read
 
@@ -397,6 +323,31 @@ and the next session unblocks the item and moves the entry to Answered.
   may send, Device state, **Turn on…** with a reason. Nothing else waits on it.
 
 ## Answered
+
+### claude-md-0330-resume
+
+- **Asked (2026-12-20):** the CLAUDE.md words for the 03:30 Denver resume after the backup.
+- **Answered (2026-12-22, overtaken by your own line):** "Work should always resume after the
+  backup window unless there is an issue completely preventing progress without my
+  intervention." It is in CLAUDE.md (298dfd16) as its own rule after "Sessions run until
+  02:30 Denver", your sentence quoted whole. The session resumes itself: a daily job inside
+  the session at 03:33 Denver, and at each 02:30 handoff a background wait that ends at 03:32.
+  Neither survives the session being closed; a new session starts them again.
+
+### c3006-gate-local-files
+
+- **Asked (2026-12-11):** your words for C3006's fix in scripts/nmas-gate
+  (`local_files_lacking`), its tests, and the new scripts/nmas-worktree.
+- **Answered (2026-12-22):** "C3006 and C2516 are approved. Commit and deploy them through
+  your normal gate." Committed as 298dfd16 with those words as its Approved-By, gated,
+  pushed and deployed (SMOKE OK); C3006 closed.
+
+### c2516-local-ci-refs
+
+- **Asked (2026-12-11):** your words for C2516's fix in scripts/nmas-local-ci (the loose ref
+  and the `refs_without_a_file` refusal) and its tests.
+- **Answered (2026-12-22):** the same words; committed with C3006 in 298dfd16; C2516 closed.
+  Local CI's timer stays off until the clean capped run you asked for.
 
 ### c3097-auto-sentence
 
