@@ -81,6 +81,31 @@ _lock = threading.Lock()
 _run = None
 
 
+def keep_compiled_templates(env, directory=None) -> bool:
+    """Keep *env*'s compiled templates on disk across restarts (C4642), in Jinja's own file
+    bytecode cache: *directory*, or by default Jinja's folder for this user in the system's
+    temporary folder, which Jinja makes owner-only and refuses when another user owns it or it
+    is open to others. Each template is compiled again whenever its source differs from what
+    was compiled (Jinja keys the kept code by the template's name and checks its source's
+    hash), and never across Jinja or Python versions. False, logged, when no folder can be
+    used: templates are then compiled in memory as before.
+
+    Measured on the NMAS host, 2026-12-23 (read-only, in a fresh process): the first `/v2/`
+    after a restart spent 1.72 of its 3.50 s compiling 15 templates, and all 351 under
+    templates/v2 took 15.3 s; on the laptop the 351 took 2.72 s compiled and 0.06 s loaded
+    from the kept code. Every deploy restarts the app, so each page's first request after
+    one paid its own compile."""
+    from jinja2 import FileSystemBytecodeCache
+
+    try:
+        env.bytecode_cache = FileSystemBytecodeCache(directory)
+    except (OSError, RuntimeError) as exc:
+        log.warning("compiled templates are not kept across restarts (%s): each page's "
+                    "first request after a start compiles its templates", type(exc).__name__)
+        return False
+    return True
+
+
 def _iso(epoch: float) -> str:
     return (datetime.datetime.fromtimestamp(epoch, tz=datetime.timezone.utc)
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))

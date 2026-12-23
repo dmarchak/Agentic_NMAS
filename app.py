@@ -673,6 +673,8 @@ def _start_background_daemons():
     # background task, and /health's `ready` false until every step has finished.
     try:
         from modules import warmup as _warmup
+        # C4642: each page's first request after a restart loads its templates' kept code.
+        _warmup.keep_compiled_templates(app.jinja_env)
         _warmup.start(spawn=socketio.start_background_task)
     except Exception as _e:
         app.logger.error("The warm-up did not start: %s", _e)

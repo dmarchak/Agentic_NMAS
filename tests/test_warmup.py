@@ -174,3 +174,61 @@ class TestTheDeclaredSteps:
         top = [ast.unparse(n.value.func) for n in tree.body
                if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)]
         assert not any("warmup" in c for c in top), top
+
+
+class TestCompiledTemplatesAreKeptAcrossRestarts:
+    """C4642: on the NMAS host the first `/v2/` after a restart spent 1.72 of its 3.50 s
+    compiling its templates (all 351 under templates/v2: 15.3 s), and every deploy restarts the
+    app. Jinja's file bytecode cache keeps the compiled code across restarts; a template whose
+    source changed is compiled again, never drawn from its old code."""
+
+    @staticmethod
+    def _env(folder, templates):
+        from jinja2 import DictLoader, Environment
+        env = Environment(loader=DictLoader(templates))
+        assert warmup.keep_compiled_templates(env, str(folder)) is True
+        compiled = []
+        real = env.compile
+        env.compile = lambda *a, **k: compiled.append(a[1]) or real(*a, **k)
+        return env, compiled
+
+    def test_a_restarted_process_loads_the_kept_code_without_compiling(self, tmp_path):
+        first, compiled = self._env(tmp_path, {"page.html": "Hello {{ who }}"})
+        assert first.get_template("page.html").render(who="there") == "Hello there"
+        assert compiled == ["page.html"]
+        # A new environment over the same folder is the next process after a restart.
+        again, compiled = self._env(tmp_path, {"page.html": "Hello {{ who }}"})
+        assert again.get_template("page.html").render(who="again") == "Hello again"
+        assert compiled == []
+
+    def test_a_changed_template_is_compiled_again_never_drawn_stale(self, tmp_path):
+        first, _ = self._env(tmp_path, {"page.html": "Old {{ who }}"})
+        first.get_template("page.html")
+        changed, compiled = self._env(tmp_path, {"page.html": "New {{ who }}"})
+        assert changed.get_template("page.html").render(who="x") == "New x"
+        assert compiled == ["page.html"]
+
+    def test_no_usable_folder_keeps_compiling_in_memory(self, monkeypatch, caplog):
+        from jinja2 import Environment, FileSystemBytecodeCache
+
+        def unsafe(self):
+            raise RuntimeError("Cannot determine safe temp directory.")
+        monkeypatch.setattr(FileSystemBytecodeCache, "_get_default_cache_dir", unsafe)
+        env = Environment()
+        assert warmup.keep_compiled_templates(env) is False
+        assert env.bytecode_cache is None
+        assert "not kept across restarts" in caplog.text
+
+    def test_the_app_keeps_them_when_served_never_at_import(self):
+        """Structurally, as C36 keeps the warm-up: inside `_start_background_daemons`, given the
+        app's own environment; importing the app leaves Jinja's default (none kept), so a test
+        run writes no kept code."""
+        with open(os.path.join(ROOT, "app.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                  and n.name == "_start_background_daemons")
+        calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)
+                 and ast.unparse(n.func).endswith("warmup.keep_compiled_templates")]
+        assert [ast.unparse(c.args[0]) for c in calls] == ["app.jinja_env"], calls
+        from app import app
+        assert app.jinja_env.bytecode_cache is None
