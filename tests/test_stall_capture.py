@@ -230,3 +230,66 @@ class TestTheScript:
         assert got["last_announce_keys"] == "sdn,flows"
         # The SAME fields the app keeps.
         assert set(got) == set(SC.LIVE_FIELDS)
+
+
+class TestAPageBeingLeftIsNotAStall:
+    """C4649: every stall captured on the NMAS host (16, 2026-11-03 to 11-10) was a page being
+    left: Firefox cancels the live channel's long poll when a navigation starts, and the page
+    being left showed its note and posted the stall before the next page arrived. Through the
+    shipped `drawStale`, on a page whose channel has dropped, its clock the test's."""
+
+    def _drawn(self, steps):
+        """The shipped `drawStale` run at each of *steps* (``("leave", ms)`` fires
+        `beforeunload` at that time, ``("tick", ms)`` draws): ``[posts, note hidden after
+        each tick]``."""
+        import dukpy
+        src = open(os.path.join(ROOT, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
+        run = "".join(
+            f"T = {ms}; " + ("fire('beforeunload');\n" if what == "leave"
+                             else "window.NMAS_V2.drawStale(); hidden.push(note.hidden);\n")
+            for what, ms in steps)
+        return dukpy.evaljs(
+            "var T = 0, heard = {}, posts = [], hidden = [];\n"
+            "Date.now = function () { return T; };\n"
+            "var window = {addEventListener: function (t, f) {\n"
+            "  (heard[t] = heard[t] || []).push(f); }};\n"
+            "function fire(t) { (heard[t] || []).forEach(function (f) { f({}); }); }\n"
+            + src + "\n"
+            "var attrs = {'data-stale-at': '2026-12-23T12:00:00Z', 'data-promise': '90'};\n"
+            "var note = {hidden: true, parentNode: null, querySelector: function () {\n"
+            "  return null; },\n"
+            "  getAttribute: function (k) { return attrs.hasOwnProperty(k) ? attrs[k] : null; },\n"
+            "  setAttribute: function (k, v) { attrs[k] = String(v); }};\n"
+            "window.document = {querySelectorAll: function () { return [note]; }};\n"
+            "window.location = {pathname: '/v2/sdn/responses', search: ''};\n"
+            "window.NMAS = {live: function () { return {state: 'disconnected'}; },\n"
+            "  liveDetail: function () { return {state: 'disconnected'}; },\n"
+            "  log: function () { return []; }};\n"
+            "window.fetch = function (url) { posts.push(url);\n"
+            "  return {then: function () {}}; };\n"
+            + run + "[posts, hidden];")
+
+    def test_a_dropped_channel_shows_its_note_and_records_once(self):
+        """The control: no page being left, the drop is a stall."""
+        posts, hidden = self._drawn([("tick", 1000), ("tick", 2000)])
+        assert posts == ["/v2/diagnostics/stall"] and hidden == [False, False]
+
+    def test_a_drop_while_the_page_is_being_left_draws_nothing_and_records_nothing(self):
+        posts, hidden = self._drawn([("leave", 1000), ("tick", 1100), ("tick", 4500)])
+        assert posts == [] and hidden == [True, True]
+
+    def test_a_page_still_here_after_the_grace_draws_and_records_then(self):
+        posts, hidden = self._drawn([("leave", 1000), ("tick", 2000),
+                                     ("tick", 1000 + 12000), ("tick", 1000 + 13000)])
+        assert posts == ["/v2/diagnostics/stall"] and hidden == [True, False, False]
+
+    def test_the_grace_is_its_measured_bound(self):
+        """About 2.5 x the slowest next connection measured on the host (4.5 s), never so long
+        that a page left open hides a real drop for long."""
+        import dukpy
+        src = open(os.path.join(ROOT, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
+        grace, inside, after, never = dukpy.evaljs(
+            "var window = {};\n" + src + "\nvar V = window.NMAS_V2;\n"
+            "[V.LEAVE_GRACE_MS, V.leaving(1000, 12999), V.leaving(1000, 13000), "
+            "V.leaving(null, 5)];")
+        assert 4500 * 2 <= grace <= 4500 * 3 and (inside, after, never) == (True, False, False)

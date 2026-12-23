@@ -2148,12 +2148,31 @@
     });
   }
 
+  /* A PAGE BEING LEFT IS NOT A STALL (C4649). Firefox cancels a page's requests the moment a
+     navigation starts, the live channel's long poll among them, so the channel drops
+     ("transport error") while the page being left still runs its tick until the next one
+     arrives: every stall captured on the NMAS host (16, 2026-11-03 to 11-10) was a drop 0.1 to
+     0.6 s before its note, on a tab whose next page connected 0.5 to 4.5 s after the drop.
+     For LEAVE_GRACE_MS after `beforeunload` no note changes and no stall is recorded; a page
+     still here after it (a download, a leave that did not happen) draws and records then. */
+  var LEAVE_GRACE_MS = 12000;      // about 2.5 x the slowest next connection measured, 4.5 s
+  var leftAt = null;
+  if (root.addEventListener) {
+    root.addEventListener('beforeunload', function () { leftAt = Date.now(); });
+  }
+
+  /* PURE: whether a page told it is being left at *leftAtMs* is still within the grace. */
+  function leaving(leftAtMs, nowMs) {
+    return leftAtMs !== null && nowMs >= leftAtMs && nowMs - leftAtMs < LEAVE_GRACE_MS;
+  }
+
   /* Each live region's stale note, drawn from `staleNote`; the DOM is touched only when what
      it says changes. Run on the frame's one-second tick. */
   function drawStale() {
     var notes = root.document.querySelectorAll('.stale-note[data-stale-at]');
     if (!notes.length) return;
     var now = Date.now();
+    if (leaving(leftAt, now)) return;
     var live = root.NMAS && root.NMAS.live ? (root.NMAS.live().state || '') : '';
     for (var i = 0; i < notes.length; i++) {
       var note = notes[i];
@@ -3719,7 +3738,8 @@
                   pushIsOlder: pushIsOlder,
                   staleNote: staleNote, missedKeys: missedKeys,
                   inFlightKeys: inFlightKeys,
-                  stallBody: stallBody,
+                  stallBody: stallBody, drawStale: drawStale, leaving: leaving,
+                  LEAVE_GRACE_MS: LEAVE_GRACE_MS,
                   isFragment: isFragment,
                   failWords: failWords, couldntWords: couldntWords, injectedScripts: injectedScripts,
                   rewrittenWords: rewrittenWords, openKeys: openKeys, submitterOf: submitterOf,
