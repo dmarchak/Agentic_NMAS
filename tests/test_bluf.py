@@ -137,12 +137,16 @@ class TestTheProblemAsADict:
         real = dataclasses.fields
 
         def counted(obj):
-            asked.append(obj)
+            # Its type's name, never the object: a failing assertion's pretty-print asks
+            # `fields` of each dataclass it draws, and a list of them would grow while drawn
+            # (CI #2865 hung on the parent until its bound).
+            asked.append(type(obj).__name__)
             return real(obj)
 
         # `asdict` asks `fields` of each dataclass it copies; the fast path asks nothing.
         monkeypatch.setattr(dataclasses, "fields", counted)
         self._texts().as_dict()
+        monkeypatch.undo()
         assert asked == []
 
     def test_each_answer_is_its_own(self):
