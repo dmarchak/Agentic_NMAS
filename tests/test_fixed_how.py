@@ -93,3 +93,47 @@ def test_a_close_with_no_run_is_none_of_them(world):  # noqa: F811
     assert IP.fixed_how(NET, IP.resolve(NET, iid)["incident"]) == {}
     row = row_of(iid)
     assert row["group"] not in ("fixed_ai", "fixed_script") and not row["fixed_words"], row
+
+
+def _store(text: str) -> None:
+    import os
+    os.makedirs(os.path.dirname(saved_plans._path()), exist_ok=True)
+    with open(saved_plans._path(), "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def _scripts_asked(monkeypatch, entry):
+    asked = []
+    monkeypatch.setattr(saved_plans, "scripts",
+                        lambda network: asked.append(network) or {"bpdu-recover": entry})
+    return asked
+
+
+def test_the_saved_scripts_are_asked_once_while_their_store_is_unchanged(
+        world, monkeypatch):  # noqa: F811
+    """C4637: the Incidents list asked the saved scripts again for each row a script fixed."""
+    import os
+    entry = {"key": "bpdu-recover", "name": "BPDU recover", "promoted_by": PERSON}
+    _store('{"plans": {}}')
+    asked = _scripts_asked(monkeypatch, entry)
+    iid = closed_on_run({"script": "bpdu-recover"})
+    inc = IP.resolve(NET, iid)["incident"]
+    first = IP.fixed_how(NET, inc)
+    assert IP.fixed_how(NET, inc) == first and first["words"].startswith("BPDU recover")
+    assert asked == [NET], asked
+    _store('{"plans": {} }')                              # a write: the store's identity moves
+    st = os.stat(saved_plans._path())
+    os.utime(saved_plans._path(), ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    IP.fixed_how(NET, inc)
+    assert asked == [NET, NET]
+
+
+def test_an_unreadable_store_s_scripts_are_never_held(world, monkeypatch):  # noqa: F811
+    entry = {"key": "bpdu-recover", "name": "BPDU recover", "promoted_by": PERSON}
+    _store("{not json")
+    asked = _scripts_asked(monkeypatch, entry)
+    iid = closed_on_run({"script": "bpdu-recover"})
+    inc = IP.resolve(NET, iid)["incident"]
+    IP.fixed_how(NET, inc)
+    IP.fixed_how(NET, inc)
+    assert asked == [NET, NET]

@@ -474,6 +474,7 @@ def _found(got: dict, entries: list, decided: list) -> tuple:
         by_decision.setdefault(d.get("incident") or "", []).append(d)
     held = got.get("incidents") or []
     out, folded, seen = [], 0, set()
+    index = IP.past_index(got)            # C4637: the store read once, not per entry
     for inc in held:
         iid = str(inc.get("id") or "")
         if not IP.HI.match(iid):
@@ -488,12 +489,12 @@ def _found(got: dict, entries: list, decided: list) -> tuple:
         if iid not in seen and IP.HI.match(str(iid)):
             # Pruned with its tombstone: read as its record, a folded one not listed, as kept
             # (C4524); pruned before tombstones: `with_past_kept`'s rule (C4519).
-            tomb = IP.pruned_record(got, iid)
+            tomb = IP.pruned_record(got, iid, index)
             if tomb and tomb.get("folded_into"):
                 folded += 1
                 continue
             out.append({"id": iid, "incident": tomb,
-                        "entry": IP.with_past_kept(entry, got, iid),
+                        "entry": IP.with_past_kept(entry, got, iid, index),
                         "decisions": by_decision.get(iid) or [], "advisories": []})
     return out, folded
 

@@ -604,7 +604,7 @@ def fixed_how(network: str, incident) -> dict:
         rec = {}
     out = {"began": rec.get("started_at"), "verified": rec.get("finished_at")}
     if fixed.get("script"):
-        e = saved_plans.scripts(network).get(fixed["script"]) or {}
+        e = _scripts_of(network).get(fixed["script"]) or {}
         src = (e.get("from_run") or {}).get("run") or ""
         try:
             learned = (privileged.get(network, src) or {}).get("device") if src else ""
@@ -625,6 +625,31 @@ def fixed_how(network: str, incident) -> dict:
     return dict(out, kind=kind, group=group, label=label, words=words)
 
 
+def _scripts_of(network: str) -> dict:
+    """*network*'s saved scripts (`saved_plans.scripts`) for `fixed_how`'s lookup, which only
+    reads them, held while the store's identity (`saved_plans.stamp`) is unchanged (C4637:
+    the Incidents list parsed the store and read every fix again for each row a script fixed,
+    93 ms of a profiled computation on the NMAS host, 2026-12-23). An unreadable store is
+    never held: it is asked again."""
+    from modules.nsot import saved_plans
+
+    try:
+        ident = saved_plans.stamp()
+    except OSError:
+        ident = None
+    held = _SCRIPTS.get(network)
+    if ident is not None and held is not None and held[0] == ident:
+        return held[1]
+    got = saved_plans.scripts(network)
+    if ident is not None and "unreadable" not in saved_plans.read():
+        _SCRIPTS[network] = (ident, got)
+    return got
+
+
+#: `_scripts_of`'s answers by network: (the store's stamp, its scripts).
+_SCRIPTS: dict = {}
+
+
 def _declined(decisions: list) -> dict:
     """The decision a person declined, or ``{}``."""
     return next((d for d in reversed(decisions) if _taken_by(d).endswith(DECLINED)), {})
@@ -639,32 +664,47 @@ LATER_DONE = "later_done"
 PAST_KEPT = "past_kept"
 
 
-def with_past_kept(entry: dict, got: dict, iid: str) -> dict:
+def with_past_kept(entry: dict, got: dict, iid: str, index: dict = None) -> dict:
     """*entry* (a step-log entry of incident *iid*), with `PAST_KEPT` when its store (*got*,
     `incidents.read`'s answer) was read, holds no record *iid*, and holds as many closed
     incidents as it keeps (`incidents.CLOSED_KEPT`): its record was pruned as a closed one
     (open incidents are never pruned), so it closed (C4519: fifteen incidents closed on
     2026-11-08 came back as Needs attention rows once 200 newer ones had closed). An
-    unreadable store, or one below its cap, marks nothing: the absence is not explained."""
+    unreadable store, or one below its cap, marks nothing: the absence is not explained.
+    *index*: `past_index(got)`, for a caller asking of many entries (the Incidents list)."""
     from modules.heal import incidents
 
     if not entry or got.get("state") == "unreadable":
         return entry
-    held = got.get("incidents") or []
-    if any(i.get("id") == iid for i in held) or pruned_record(got, iid):
+    ix = index if index is not None else past_index(got)
+    if iid in ix["ids"] or pruned_record(got, iid, ix):
         # Held, or pruned with its tombstone, which is read as its record (C4524).
         return entry
-    if sum(1 for i in held if i.get("state") == "closed") < incidents.CLOSED_KEPT:
+    if ix["closed"] < incidents.CLOSED_KEPT:
         return entry
     return dict(entry, **{PAST_KEPT: True})
 
 
-def pruned_record(got: dict, iid: str):
+def past_index(got: dict) -> dict:
+    """What `with_past_kept` and `pruned_record` ask of one store's answer (*got*), read once:
+    the ids it holds, each id's first tombstone, and how many closed incidents it holds. Asked
+    per step-log entry, the scans were the Incidents list's largest own cost (77,000 records
+    visited for 383 entries, on the NMAS host, 2026-12-23; C4637)."""
+    held = got.get("incidents") or []
+    tombs = {}
+    for t in got.get("pruned") or []:
+        tombs.setdefault(t.get("id"), t)
+    return {"ids": {i.get("id") for i in held}, "tombs": tombs,
+            "closed": sum(1 for i in held if i.get("state") == "closed")}
+
+
+def pruned_record(got: dict, iid: str, index: dict = None):
     """Incident *iid*'s tombstone in its store's answer (*got*, `incidents.read`'s ``pruned``):
     the closed record's own facts (its state, closes, ``fixed`` and ``folded_into``,
     `incidents.TOMBSTONE_KEYS`), read as its record so its page and Incidents say what the
-    kept record said (C4524); None when it left none."""
-    tomb = next((t for t in got.get("pruned") or [] if t.get("id") == iid), None)
+    kept record said (C4524); None when it left none. *index*: `past_index(got)`'s."""
+    tomb = (index["tombs"].get(iid) if index is not None
+            else next((t for t in got.get("pruned") or [] if t.get("id") == iid), None))
     return dict(tomb, pruned=True) if tomb else None
 
 
@@ -1128,10 +1168,9 @@ def timeline(incident, entry: dict, decisions: list, network: str = "",
                        hover=(f"From Detected, when {detected['basis']}, to Verified, when "
                               f"the fix's last check passed: {seconds:,} seconds. A device's "
                               "clock is never used."))
-    elif state == "fixed" and network and fixed_how(network, inc):
+    elif state == "fixed" and network and (how := fixed_how(network, inc)):
         # Closed on a run verified on the device (an AI plan, a saved script): how long the
         # problem lasted, and how long its fix took (the operator, 2026-11-15).
-        how = fixed_how(network, inc)
         began, ver = how.get("began"), how.get("verified")
         fixed = _cell("at", time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(began)))) \
             if began else _cell("none", words="not recorded")

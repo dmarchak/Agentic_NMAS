@@ -1612,3 +1612,55 @@ class TestARecordTimeIsParsedOnce:
             IP._epoch(f"2026-11-11T18:05:0{s}Z")
         assert len(IP._EPOCHS) <= 3
         assert IP._epoch("2026-11-11T18:05:04Z") == self._whole("2026-11-11T18:05:04Z")
+
+
+class TestThePastIndex:
+    """C4637: `with_past_kept` and `pruned_record` answer from one index of the store's
+    answer as they answer scanning it."""
+
+    @staticmethod
+    def _got(closed=3):
+        held = ([{"id": f"hi-{i:012x}", "state": "closed"} for i in range(closed)]
+                + [{"id": "hi-00000000aaaa", "state": "watching"}])
+        pruned = [{"id": "hi-00000000bbbb", "state": "closed", "n": 1},
+                  {"id": "hi-00000000bbbb", "state": "closed", "n": 2},
+                  {"id": "hi-00000000cccc", "state": "closed", "folded_into": "hi-x"}]
+        return {"state": "ok", "incidents": held, "pruned": pruned}
+
+    IDS = ("hi-000000000000", "hi-00000000aaaa", "hi-00000000bbbb", "hi-00000000cccc",
+           "hi-00000000dddd", "", None)
+
+    @staticmethod
+    def _scanned(entry, got, iid, cap):
+        """The rule as the scans read it before the index (C4519, C4524), written here."""
+        held, pruned = got["incidents"], got["pruned"]
+        if any(i.get("id") == iid for i in held) or any(t.get("id") == iid for t in pruned):
+            return entry
+        if sum(1 for i in held if i.get("state") == "closed") < cap:
+            return entry
+        return dict(entry, **{IP.PAST_KEPT: True})
+
+    def test_each_answer_is_the_scan_s(self, monkeypatch):
+        from modules.heal import incidents
+        for closed, cap in ((3, 3), (3, 4), (0, 1)):
+            monkeypatch.setattr(incidents, "CLOSED_KEPT", cap)
+            got = self._got(closed)
+            ix = IP.past_index(got)
+            for iid in self.IDS:
+                entry = {"incident": iid, "device": "edge-b"}
+                want = self._scanned(entry, got, iid, cap)
+                assert IP.with_past_kept(entry, got, iid, ix) == want, (closed, cap, iid)
+                assert IP.with_past_kept(entry, got, iid) == want, (closed, cap, iid)
+                assert IP.pruned_record(got, iid, ix) == IP.pruned_record(got, iid), iid
+        assert IP.pruned_record(self._got(), "hi-00000000bbbb", IP.past_index(
+            self._got()))["n"] == 1, "the first tombstone of an id, as the scan finds it"
+
+    def test_a_store_past_its_cap_marks_an_entry_it_holds_no_record_of(self, monkeypatch):
+        from modules.heal import incidents
+        monkeypatch.setattr(incidents, "CLOSED_KEPT", 3)
+        got = self._got(3)
+        entry = {"incident": "hi-00000000dddd"}
+        assert IP.with_past_kept(entry, got, "hi-00000000dddd",
+                                 IP.past_index(got))[IP.PAST_KEPT] is True
+        assert IP.PAST_KEPT not in IP.with_past_kept(entry, got, "hi-00000000aaaa",
+                                                     IP.past_index(got))
