@@ -37,9 +37,9 @@ network's devices moving re-reads every source, since each keeps only its device
 **Cost** (measured on the NMAS host, 2026-12-23): the larger network's every source 1.6 s
 warm (13.8 s for a process's first), the other's 0.8 s; so about 2.4 s of a CPU every
 SLOW_S, under 1%, and about 12 MB of rows as JSON held in this process. A device held adds
-its every source, 0.5 to 0.9 s warm, every SLOW_S while it is kept: all twelve of the larger
-network's at once about 11 s every SLOW_S, under 4%, and only while each was asked for within
-KEEP_S.
+its every source, 1.0 to 1.5 s warm (four devices after 4203511d, 1,355 to 2,089 rows each),
+every SLOW_S while it is kept: all twelve of the larger network's at once about 15 s every
+SLOW_S, about 5% of a CPU, and only while each was asked for within KEEP_S.
 
 **Display only:** the held reads draw History's pages; nothing in the heal pipeline or a
 deploy reads them. Process memory: a restart starts empty, the first pass fills every network,

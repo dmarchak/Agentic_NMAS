@@ -4222,7 +4222,7 @@ def full_reads(ref, members, names=None, device: str = "") -> dict:
     held read only for that view. Measured on the NMAS host (2026-12-23, read-only): the
     larger network's 49 sources held 9,549 rows of all time, 8.8 MB as JSON, read in 1.6 s
     warm and 13.8 s cold; only the record of AI calls reached `MAX_READ`. A device's every
-    source: 0.5 to 0.9 s warm (three devices)."""
+    source: 1.0 to 1.5 s warm (four devices, 1,355 to 2,089 rows each)."""
     inventory, _error = _inventory(ref, members, device or "")
     ctx = {"ref": ref, "device": device or "", "limit": MAX_READ, "since": None,
            "members": set(members) if members is not None else None, "inventory": inventory,
