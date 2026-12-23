@@ -408,3 +408,37 @@ class TestASightingTimesEachRecordOnce:
             assert len(AR._EPOCHS) == 1
         finally:
             AR._EPOCHS.clear()
+
+
+class TestTheRecordIsWrittenCompact:
+    """C4646: every sighting (about every 7.5 s at rest on the NMAS host) wrote the record with
+    `indent=1`, which CPython encodes in pure Python: 29 ms and 669,532 bytes on the host's
+    record, against 8.2 ms and 548,187 bytes compact by the C encoder."""
+
+    def test_a_sighting_never_takes_the_pure_python_encoder(self, data, monkeypatch):
+        import json.encoder as E
+
+        def slow(*a, **k):
+            raise AssertionError("the record was encoded in pure Python")
+        monkeypatch.setattr(E, "_make_iterencode", slow)
+        AR.observe(_result([_row()]), now=T0)
+        AR.observe(_result([]), now=T0 + 60)
+        assert _stored(data)["cleared"][0]["how"] == "resolved"
+
+    def test_what_is_written_is_one_compact_line_read_back_whole(self, data):
+        AR.observe(_result([_row()]), now=T0)
+        with open(data / AR.FILE, encoding="utf-8") as fh:
+            text = fh.read()
+        assert "\n" not in text
+        doc = json.loads(text)
+        assert text == AR.encode(doc)
+        assert list(doc["open"]) == ["remote:Lab"]
+
+    def test_a_record_written_indented_before_is_read_and_carried_on(self, data):
+        AR.observe(_result([_row()]), now=T0)
+        indented = json.dumps(_stored(data), indent=1, sort_keys=True)
+        with open(data / AR.FILE, "w", encoding="utf-8") as fh:
+            fh.write(indented)
+        AR.observe(_result([]), now=T0 + 60)
+        (life,) = _stored(data)["cleared"]
+        assert (life["first_seen"], life["cleared_at"]) == (AR._iso(T0), AR._iso(T0 + 60))
