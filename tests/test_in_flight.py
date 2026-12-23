@@ -369,6 +369,25 @@ class TestTheChipHearsEveryChange:
         assert len([m for m in heard if m["keys"] == ["in_progress"]]) == 3
 
 
+    def test_c3094_a_hold_taken_with_no_job_is_announced_at_its_start(self, tmp_path,
+                                                                      monkeypatch):
+        """C3094: a hold taken outside a job (a capture's apply, an SDN configure) tells open
+        pages at its start as at its end, so an open Actions menu greys at once."""
+        from modules import config
+        from modules import invalidation as I
+        from modules.nsot import device_ops as D
+        monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+        heard = []
+        monkeypatch.setattr(I, "_emitter", lambda event, msg: heard.append(msg))
+        D.acquire("Lab", "r2", "capture", "a@example.invalid")
+        try:
+            held = [m for m in heard if m["keys"] == ["device_holds"]]
+            assert len(held) == 1 and held[0]["by"] == "device-ops", heard
+        finally:
+            D.release("Lab", "r2")
+        assert len([m for m in heard if m["keys"] == ["device_holds"]]) == 2, heard
+
+
 class TestTheDevicePageReopens:
     def test_a_running_rotation_reopens_its_running_card_never_a_second_rotation(self, chip):
         _start(chip)

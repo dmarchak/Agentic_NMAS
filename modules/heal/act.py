@@ -481,21 +481,26 @@ def device_addresses(trigger: dict, device: str):
     """*device*'s own polled addresses, each in its compressed form (`attribution.address_of`),
     for an alert symptom judged on it (`alert_firing`): the address the trigger was placed by
     (``address``, which `triggers.from_alerts` records when it placed the device by its polled
-    address), else every address the inventory holds for *device* (`attention._inventory`, the
-    read the trigger's own placing makes: an incident opened before the trigger carried its
-    address). None when the inventory cannot be read."""
+    address), with every address the inventory holds for *device* (`attention._inventory`, the
+    read the trigger's own placing makes): a device polled at two addresses, an IPv4 and an
+    IPv6 target, is down at either (C4048), and an incident opened before the trigger carried
+    its address is judged by the inventory's alone. None when no address is known: the
+    inventory cannot be read and the trigger names none, or the inventory holds one for
+    *device* that is not an address (a DNS name, ``a.b.c.d/nn``), which could be any
+    instance's, so none is read as gone by it (C4073)."""
     from modules.heal.attribution import address_of
 
     given = str(trigger.get("address") or "")
-    own = address_of(given) or given
-    if own:
-        return {own}
+    own = {address_of(given) or given} if given else set()
     from modules import attention as A
 
     inv, _why = A._inventory()
     if inv is None:
+        return own or None
+    held = [str(ip or "") for ip, names in (inv[1] or {}).items() if device in names]
+    if any(not address_of(ip) for ip in held):
         return None
-    return {address_of(ip) or ip for ip, names in (inv[1] or {}).items() if device in names}
+    return own | {address_of(ip) for ip in held}
 
 
 def duplicate_logged(value: dict, network: str, protocol: str, router_id: str, at: float,
@@ -1582,6 +1587,24 @@ def outcome_on_incident(network: str, decision: dict, outcome: str, words: str, 
                   "closed" if outcome in closes else "left standing", decision.get("id"),
                   outcome, exc)
         return f"{type(exc).__name__}: {exc}"
+
+
+def refusal_logged(network: str, decision: dict, words: str, *, step: str, by: str,
+                   now: float = None) -> None:
+    """THE step log's act row for a heal refused before its job ran, nothing sent: one step,
+    *step*, refused with *words*, so History holds it and `fixit.auto.failures` reads it, as
+    every act's refusal writes one (ruling 17, the operator, 2026-11-18; C4102's batch restore,
+    C4107's untaken batch heal and a job that could not start). Logged, never raised: the
+    refusal stands on its decision and incident already."""
+    from modules.heal import steplog
+
+    try:
+        steplog.record_act(network, decision, {
+            "outcome": "refused", "words": words, "sent": False,
+            "steps": [{"step": step, "result": "refused", "words": words}]}, by=by, now=now)
+    except Exception as exc:                          # noqa: BLE001 (said; the refusal stands)
+        log.error("heal: %s's refused heal %s is not in the step log: %s", network,
+                  (decision or {}).get("id"), exc)
 
 
 def tail_failed_step(tail: dict) -> str:
@@ -2749,11 +2772,12 @@ def run(network: str, *, now: float = None, starter=None, by: str = "heal to int
             words = (f"its batch's job ended before it took it (decided {d.get('at')}, more "
                      f"than {B.UNTAKEN_S} s ago). Nothing was sent")
             try:
-                decisions.take(network, d["id"], by=f"{by}: refusing an untaken batch heal",
-                               now=now)
+                taken = decisions.take(network, d["id"],
+                                       by=f"{by}: refusing an untaken batch heal", now=now)
                 decisions.applied(network, d["id"], "refused", by=by, words=words, now=now)
                 # Refused is no fix: its incident stands on it (C3870).
                 outcome_on_incident(network, d, "refused", words)
+                refusal_logged(network, taken, words, step="take", by=by, now=now)
             except Exception as exc:                  # noqa: BLE001 (said; read again next)
                 out["failed"].append(f"{d.get('device')}: {type(exc).__name__}: {exc}")
             out["refused"].append(f"{d.get('device')}: {words}")
@@ -2795,6 +2819,7 @@ def start_decided(network: str, d: dict, *, now: float = None, starter=None,
         words = f"its job could not start ({type(exc).__name__}: {exc}). Nothing was sent"
         decisions.applied(network, d["id"], "refused", by=by, words=words, now=now)
         outcome_on_incident(network, d, "refused", words)
+        refusal_logged(network, taken, words, step="start", by=by, now=now)
         interrupted.release(network, d["id"])
         return {"failed": f"{d['device']}: {type(exc).__name__}: {exc}"}
     return {"started": {"decision": d["id"], "job": job}}

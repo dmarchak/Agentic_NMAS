@@ -99,6 +99,10 @@ def _fixes(incidents: list, decisions: list) -> list:
         # undid kept as ``reopened``): no verified fix (the correctness review's G4-D9).
         if inc and (inc.get("reopened") or {}).get("decision") == d.get("id"):
             continue
+        # Its tail's failure attached to another open incident instead (ruling 17,
+        # `incidents.reopen`'s ``tail_attached``): no verified fix either (C4114).
+        if inc and (inc.get("tail_attached") or {}).get("decision") == d.get("id"):
+            continue
         if a.get("outcome") == "healed" and inc:
             out.append((_epoch(a.get("at")), d.get("device") or "", d.get("kind") or "heal",
                         inc))

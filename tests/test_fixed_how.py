@@ -87,6 +87,24 @@ def test_a_saved_scripts_verified_run_says_where_it_was_learned_and_who_approved
     assert (row["group"], row["fixed_words"]) == ("fixed_script", words), row
 
 
+def test_c4051_a_persons_run_of_a_saved_script_is_credited_to_them(world, monkeypatch):  # noqa: F811
+    """C4051: a person's Run… on a saved fix (its run's actor verified) is theirs, never the
+    saver's: "run by <person> at <instant>"."""
+    other = "saver@example.com"
+    entry = {"key": "bpdu-recover", "name": "BPDU recover", "saved_by": other}
+    monkeypatch.setattr(saved_plans, "scripts", lambda network: {"bpdu-recover": entry})
+    iid = planted()["cant_fix"]
+    privileged.record(NET, {"id": RUN, "device": "r3", "started_at": DETECTED + 100,
+                            "finished_at": DETECTED + 160, "actor": PERSON,
+                            "actor_verified": "access-proxy"})
+    incidents.close(NET, iid, "its fix verified", now=DETECTED + 170,
+                    fixed={"run": RUN, "script": "bpdu-recover"})
+    at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(DETECTED + 100))
+    how = IP.fixed_how(NET, IP.resolve(NET, iid)["incident"])
+    assert how["words"] == f"BPDU recover, run by {display_names.people(PERSON)} at {at}", how
+    assert display_names.people(other) not in how["words"]
+
+
 def test_a_close_with_no_run_is_none_of_them(world):  # noqa: F811
     iid = planted()["cant_fix"]
     incidents.close(NET, iid, "its symptom cleared", now=DETECTED + 170)

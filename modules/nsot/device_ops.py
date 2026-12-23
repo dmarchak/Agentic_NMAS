@@ -769,6 +769,9 @@ def acquire(list_name: str, hostname: str, operation: str, actor: str,
         _held[key] = {"fd": fd, "count": 1, "thread": me, "holder": info}
     log.info("device_ops: %s held for %s by %s%s", hostname, operation, actor,
              f" ({detail})" if detail else "")
+    # C3094: a hold taken with no job (a capture's apply, an SDN configure) is told at its
+    # start too, so an open Actions menu or Needs attention row greys at once.
+    _announce_holds("held")
 
 
 def release(list_name: str, hostname: str) -> None:
@@ -796,7 +799,7 @@ def release(list_name: str, hostname: str) -> None:
         finally:
             os.close(fd)
     log.info("device_ops: %s released after %s", hostname, mine["holder"]["operation"])
-    _announce_released()
+    _announce_holds("released")
 
 
 def hand_over(list_name: str, hostname: str, to_thread: int) -> None:
@@ -849,19 +852,20 @@ def lent(list_name: str, hostname: str, owner: int):
                     mine["thread"] = owner
 
 
-def _announce_released() -> None:
-    """Tell open pages a device's hold ended (`device_holds`), so a card refused because
-    another operation held its device reads again (the device-actions mockup, signed off
-    2026-10-02: "this preview reads again when it finishes"). Only the app's own process can
-    announce: a hold released by a host script is not heard, and the card says so and offers
-    Preview it again."""
+def _announce_holds(moved: str = "released") -> None:
+    """Tell open pages a device's hold began or ended (`device_holds`, *moved* naming which):
+    a card refused because another operation held its device reads again when it ends (the
+    device-actions mockup, signed off 2026-10-02: "this preview reads again when it
+    finishes"), and an action greys when it begins (C3094). Only the app's own process can
+    announce: a hold taken or released by a host script is not heard, and the card says so
+    and offers Preview it again."""
     try:
         from modules import invalidation
         invalidation.announce(["device_holds"], "device-ops", True)
     except RuntimeError:
         pass                              # no emitter: a script's process; nobody to tell
-    except Exception:                     # noqa: BLE001 - a release never fails on telling
-        log.warning("device_ops: the release could not be announced", exc_info=True)
+    except Exception:                     # noqa: BLE001 - a hold never fails on telling
+        log.warning("device_ops: the hold's %s could not be announced", moved, exc_info=True)
 
 
 #: The most steps a hold's trail keeps (a rotation notes about twenty).

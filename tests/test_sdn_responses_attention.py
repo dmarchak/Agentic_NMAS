@@ -362,6 +362,20 @@ def test_an_unreadable_reader_store_is_its_network_s_row_and_hides_no_other_netw
     assert got["checked"].endswith("; unreadable for Branch"), got["checked"]
 
 
+def test_c2130_one_unreadable_store_is_one_row_naming_both_consequences():
+    """C2130: an unreadable SDN reader store is one row, the controllers', its cause naming
+    the responses' consequence too; the responses' row about the same store attaches to it."""
+    bad = {"Branch": {"state": "unreadable", "why": "bad json"}}
+    rows = (A.sdn_controllers_source(found=bad, now=T0)["rows"]
+            + A.sdn_mitigation_source(found=bad, now=T0)["rows"])
+    assert len(rows) == 2, "the floor: each source still reads the store"
+    (one,) = A._attach(rows)                          # noqa: SLF001 (the page's own fold)
+    assert one["id"] == "sdn_controllers:Branch:store", one["id"]
+    assert "a response on Branch has lost its flows or meter" in one["cause"], one["cause"]
+    assert [a["id"] for a in one["attached"]] == ["sdn_mitigation:Branch:store"]
+    assert one["action"]["label"].startswith("Find why the SDN reader's store for Branch")
+
+
 def test_the_controllers_source_is_read_by_the_page_and_moved_by_sdn():
     assert A.sdn_controllers_source in A.SOURCES
     assert A.SOURCE_KEYS["sdn_controllers_source"] == ("sdn",)

@@ -1015,7 +1015,7 @@ def _one(network: str, item: dict, approval: dict, *, act_start=None, wait=None,
          sources=None) -> dict:
     """One device of the batch: ``{"device", "outcome", "words", "decision", "job"}``, its
     *outcome* the heal act's (`act.OUTCOMES`), else ``refused`` or the decision's outcome."""
-    from modules.heal import act, decide, decisions, incidents, interrupted, steplog
+    from modules.heal import act, decide, decisions, incidents, interrupted
 
     device, by = item["device"], f"{approval.get('named') or BUTTON} ({approval['id']})"
     now = time.time()
@@ -1051,14 +1051,7 @@ def _one(network: str, item: dict, approval: dict, *, act_start=None, wait=None,
         # Ruling 17 (the operator, 2026-11-18: "A program-moved batch-restore refusal is a
         # failure R1 may start on"; G4-D8): its step log's act row, as every act's refusal
         # writes one, so History holds it and `fixit.auto.failures` reads it.
-        try:
-            steplog.record_act(network, taken, {
-                "outcome": "refused", "words": words, "sent": False,
-                "steps": [{"step": "approve", "result": "refused", "words": words}]},
-                by=by, now=now)
-        except Exception as exc:                      # noqa: BLE001 (said; the refusal stands)
-            log.error("heal: %s's refused restore %s is not in the step log: %s", network,
-                      d["id"], exc)
+        act.refusal_logged(network, taken, words, step="approve", by=by, now=now)
         return {"device": device, "outcome": "refused", "decision": d["id"], "words": words}
     try:
         interrupted.hold(network, d["id"], device, by)

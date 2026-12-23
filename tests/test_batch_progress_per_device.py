@@ -23,7 +23,7 @@ LIST = "Default"
 def held(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
     monkeypatch.setattr(D, "_announce_progress", lambda: None)
-    monkeypatch.setattr(D, "_announce_released", lambda: None)
+    monkeypatch.setattr(D, "_announce_holds", lambda moved="released": None)
     got, busy = D.acquire_many(LIST, ["s4", "s3"], "deploy", "op@example.invalid")
     assert got == ["s4", "s3"] and busy == []
     yield

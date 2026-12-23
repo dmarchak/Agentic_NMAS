@@ -99,6 +99,18 @@ class TestTheRunnerLeavesABatchToItsJob:
         assert got["applied"]["outcome"] == "refused" and "Nothing was sent" in got[
             "applied"]["words"]
 
+    def test_c4107_one_its_job_left_is_an_act_row_in_the_step_log(self, lab):  # noqa: F811
+        """C4107: the untaken batch heal's refusal is the step log's act row, its one step
+        "take" refused and nothing sent, so History holds it and R1's failures read it."""
+        from modules.heal import act, steplog
+        d = self._decision("Default", T0)
+        act.run("Default", now=T0 + B.UNTAKEN_S + 1, starter=lambda n, x: "j")
+        (row,) = [r for r in steplog.read("Default")["rows"]
+                  if r["row"] == "act" and r.get("decision") == d["id"]]
+        assert row["outcome"] == "refused" and row["sent"] is False, row
+        assert [(s["step"], s["result"]) for s in row["steps"]] == [("take", "refused")]
+        assert "its batch's job ended before it took it" in row["words"]
+
 
 class TestEachUntilFailure:
     def test_none_is_started_after_the_first_failure(self):

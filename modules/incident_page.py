@@ -585,7 +585,8 @@ def fixed_how(network: str, incident) -> dict:
     from that run's record (the operator, 2026-11-15, one label on the row, the page and
     History): ``{"kind", "group", "label", "words", "began", "verified"}``, *kind* ``ai`` (an
     AI plan a person approved: "AI plan approved by <person> at <instant>") or ``script`` ("<name>,
-    learned from an AI fix on <device>, approved by <person> when saved"); *began* and
+    learned from an AI fix on <device>, approved by <person> when saved", or for a person's
+    own press "<name>, …, run by <person> at <instant>", C4051); *began* and
     *verified* the run's own epochs. ``{}`` for any other close. A read of the records."""
     from modules import display_names
     from modules.nsot import privileged, saved_plans
@@ -606,9 +607,17 @@ def fixed_how(network: str, incident) -> dict:
         except (OSError, ValueError):
             learned = ""
         by = e.get("promoted_by") or e.get("saved_by") or ""
+        # C4051: a person's press (Run… on a Manual fix, approved by that person's hash) is
+        # theirs, its run's actor verified; an Automatic fire runs as its promoter, unverified.
+        pressed = rec.get("actor") if rec.get("actor_verified") not in (None, "", "none") \
+            else ""
+        at = rec.get("started_at")
+        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(at))) if at else ""
         words = (f"{fixed.get('name') or e.get('name') or 'a saved script'}"
                  + (f", learned from an AI fix on {learned}" if learned else "")
-                 + (f", approved by {display_names.people(by)} when saved" if by else ""))
+                 + (f", run by {display_names.people(pressed)}" + (f" at {when}" if when else "")
+                    if pressed else
+                    f", approved by {display_names.people(by)} when saved" if by else ""))
         kind = "script"
     else:
         at = rec.get("started_at")

@@ -94,6 +94,18 @@ def test_a_heal_whose_tail_reopened_its_incident_is_no_later_fix():
     assert [f for f in findings.verified_fixes(incs, decs) if f[3]["id"] == "hi-d9"] == []
 
 
+def test_c4114_a_heal_whose_tail_attached_elsewhere_is_no_later_fix():
+    """C4114: a healed act whose tail failed and attached to another open incident (its own
+    stays closed, ``tail_attached`` naming where it went, ruling 17) is no verified fix
+    either."""
+    from modules.heal import findings
+
+    dry, incs, decs = _healed_then(reopened=False)
+    incs[0]["tail_attached"] = {"to": "hi-other", "decision": "d-heal", "epoch": T0 + 60}
+    assert findings.later_fix(dry, incs, decisions=decs) == ()
+    assert [f for f in findings.verified_fixes(incs, decs) if f[3]["id"] == "hi-d9"] == []
+
+
 def test_a_heal_whose_tail_held_is_a_later_fix():
     from modules.heal import findings
 

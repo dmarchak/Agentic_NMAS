@@ -252,7 +252,8 @@ def analysis_lines(block: dict) -> list:
         n = f" {i}" if len(hyps) > 1 else ""
         lines.append(f"  Hypothesis{n}: {h['claim']}")
         if h.get("next"):
-            lines.append(f"  Next step: {h['next']}")
+            # C3507: where in Mercury it runs, as the incident page says it.
+            lines.append(f"  Next step: {h['next']}, a read to run in Mercury's Show commands")
     return lines
 
 

@@ -135,6 +135,26 @@ def test_an_attached_tail_keeps_its_step_its_time_and_where_it_went(lab):  # noq
         R1.TAIL_STEP_WORDS["saved"], "edge-b", kept["epoch"], kept["at"]), got
 
 
+def test_c4113_an_attached_tail_names_its_own_device(lab):  # noqa: F811
+    """C4113: the tail's entry keeps its own device, so where its device is an attached
+    member of an incident about another device, R1's failure names the tail's device, never
+    the incident's main one."""
+    from modules.fixit import auto as R1
+    from modules.heal import act
+    from tests.test_incident_page import CFG
+
+    inc_id, d = _healed_at_fixed()
+    other_id = I.sight(NET, "edge-b", dict(CFG, key="cfg:2", epoch=T0 + 30),
+                       now=T0 + 30)["incident"]
+    assert act.reopen_on_tail(NET, d, {"state": "flagged", "flag": "again"}) == \
+        f"attached to {other_id}"
+    (kept,) = _of(other_id)["tails"]
+    assert kept["device"] == "edge-b", kept
+    # The same entry on an incident whose main device is another (edge-b its member).
+    (got,) = R1.attached_tail_failures(dict(_of(other_id), device="edge-a"))
+    assert got["device"] == "edge-b", got
+
+
 def _attached(monkeypatch):
     """`_healed_at_fixed`'s tail reaped while a second incident stands open on edge-b, so the
     failure is attached to it; its page and troubleshooting record stood in (this lab's

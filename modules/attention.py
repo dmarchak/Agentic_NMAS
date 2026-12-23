@@ -5486,7 +5486,10 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
             # Its own row, never the whole source's error (C2961: one network's unreadable
             # store hid every other network's lost responses).
             unreadable.append(network)
-            rows.append(row(
+            # C2130: one store, one cause: the controllers' row about the same store is the
+            # one drawn (its cause names this consequence too); this one attaches to it and
+            # stands alone only when that row is absent.
+            r = row(
                 source="sdn_mitigation", kind="unreadable", key=f"{network}:store",
                 level="unknown",
                 what=f"{network}'s last SDN read cannot be read",
@@ -5495,7 +5498,9 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
                        "known"),
                 action={"label": (f"Find why the SDN reader's store for {network} cannot be "
                                   "read: the cause above names what failed"), "known": False},
-                operands={"network": network}))
+                operands={"network": network}, attach_to=f"sdn_controllers:{network}:store")
+            r["attach_action"] = False
+            rows.append(r)
             continue
         good = (((cached or {}).get("doc") or {}).get("last_good") or {})
         if not good:
@@ -5982,7 +5987,8 @@ def sdn_controllers_source(found=None, now: float = None, running=None,
                 level="unknown",
                 what=f"{network}'s last SDN read cannot be read",
                 cause=(f"{cached.get('why') or 'no reason given'}; whether {network}'s SDN "
-                       "controller answers is not known"),
+                       "controller answers is not known, nor whether a response on "
+                       f"{network} has lost its flows or meter before its hard timeout"),
                 action={"label": (f"Find why the SDN reader's store for {network} cannot be "
                                   "read: the cause above names what failed"), "known": False},
                 operands={"network": network}))

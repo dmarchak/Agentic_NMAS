@@ -987,6 +987,22 @@ class TestTheRunner:
         assert applied(d["id"])["outcome"] == "refused"
         assert I.read("Default")["incidents"][0]["state"] == "standing"
 
+    def test_c4107_a_job_that_cannot_start_is_an_act_row_in_the_step_log(self, lab):
+        """C4107: the refusal is the step log's act row, its one step "start" refused and
+        nothing sent, so History holds it and R1's failures read it."""
+        from modules.heal import steplog
+        d = decided(GOLDEN + ROUTE4)
+
+        def broken(n, t):
+            raise RuntimeError("no thread")
+
+        A.run("Default", now=T0 + 1, starter=broken)
+        (row,) = [r for r in steplog.read("Default")["rows"]
+                  if r["row"] == "act" and r.get("decision") == d["id"]]
+        assert row["outcome"] == "refused" and row["sent"] is False, row
+        assert [(s["step"], s["result"]) for s in row["steps"]] == [("start", "refused")]
+        assert "could not start" in row["words"] and "Nothing was sent" in row["words"]
+
 
 class TestOneApplyPath:
     def test_the_act_reaches_a_device_only_through_the_plan_and_the_apply(self):

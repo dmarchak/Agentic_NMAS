@@ -109,7 +109,7 @@ def delegated_len(lease: dict):
         return None
 
 
-def _net(value):
+def prefix_net(value):
     """A prefix parsed (IPv6 has many spellings), or None when *value* is not one."""
     try:
         return ipaddress.ip_network(str(value or "").strip(), strict=False)
@@ -467,9 +467,9 @@ def plan(list_name: str, values, kea=None) -> dict:
             config = D.kea_config(kea, s["family"])
             # C2090: a delegated prefix is reserved by Kea's `prefixes`, an address by its
             # addresses; each compared parsed.
-            net = _net(shown(lease)) if lease.get("prefix_len") is not None else None
+            net = prefix_net(shown(lease)) if lease.get("prefix_len") is not None else None
             reserved = [r for r in D.every_reservation(config, s["family"])
-                        if (net in {_net(x) for x in r.get("prefixes") or []} if net else
+                        if (net in {prefix_net(x) for x in r.get("prefixes") or []} if net else
                             ip.compressed in {addr(a) for a in r.get("addresses") or []})]
         except D.Refused as exc:
             raise Refused(f"Kea's configuration could not be read, so whether the address is "

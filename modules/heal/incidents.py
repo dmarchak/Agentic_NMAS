@@ -932,7 +932,10 @@ def reopen(network: str, incident_id: str, decision_id: str, words: str, now: fl
         if other is not None:
             tails = other.setdefault("tails", [])
             if not any(t.get("decision") == decision_id for t in tails):
+                # Its own device kept (C4113): an attached member's device is not the
+                # incident's main device.
                 tails.append({"incident": incident_id, "decision": decision_id,
+                              "device": inc.get("device") or "",
                               "words": (words or "")[:300], "step": step or "",
                               "at": _iso(now), "epoch": now})
                 other["updated_at"] = _iso(now)

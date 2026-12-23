@@ -198,6 +198,29 @@ class TestTheAddressOnlyMatch:
         assert self.judge(bare, ifdown(world["family"]["s2"])) == "gone"
         assert self.judge(bare, ifdown(world["family"]["s1"])) == "present"
 
+    def test_c4048_a_device_polled_at_two_addresses_is_down_at_either(self, world, monkeypatch):
+        """C4048: s1 polled at an IPv4 and an IPv6 address; its trigger placed by one, an
+        Interface down at the other is still s1's."""
+        from modules import attention as A
+        other = "192.0.2.111" if ":" in world["family"]["s1"] else "2001:db8::111"
+        monkeypatch.setattr(A, "_inventory", lambda: (({"s1", "s2"}, {
+            world["family"]["s1"]: {"s1"}, other: {"s1"},
+            world["family"]["s2"]: {"s2"}}), ""))
+        assert self.judge(self.trigger(world), ifdown(other)) == "present"
+        assert self.judge(self.trigger(world), ifdown(world["family"]["s2"])) == "gone"
+
+    @pytest.mark.parametrize("held", ["s1.example.net", "192.0.2.11/24", "2001:db8::11/64"])
+    def test_c4073_an_inventory_entry_not_an_address_reads_nothing_as_gone(
+            self, world, monkeypatch, held):
+        """C4073: s1's inventory `ip` is a name or a prefix, not an address: which instance is
+        s1's cannot be told, so an instance naming no device counts, as an inventory not read
+        does, never "gone"."""
+        from modules import attention as A
+        monkeypatch.setattr(A, "_inventory", lambda: (({"s1", "s2"}, {
+            held: {"s1"}, world["family"]["s2"]: {"s2"}}), ""))
+        for trigger in (self.trigger(world, address=False), self.trigger(world)):
+            assert self.judge(trigger, ifdown(world["family"]["s2"])) == "present"
+
     def test_an_inventory_not_read_keeps_the_old_answer(self, world, monkeypatch):
         from modules import attention as A
         monkeypatch.setattr(A, "_inventory", lambda: (None, "the inventory could not be read"))

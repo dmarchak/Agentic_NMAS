@@ -286,7 +286,9 @@ def attached_tail_failures(record: dict) -> list:
         epoch = float(t.get("epoch") or 0)
         failed = t.get("step") or ""
         out.append({"key": key_of("tail", t["decision"]), "kind": "tail", "id": t["decision"],
-                    "incident": record.get("id") or "", "device": record.get("device") or "",
+                    "incident": record.get("id") or "",
+                    # The tail's own device (C4113), the incident's for an entry before it.
+                    "device": t.get("device") or record.get("device") or "",
                     "outcome": TAIL_FAILED, "epoch": epoch,
                     "at": t.get("at") or (_iso(epoch) if epoch else ""), "fix_kind": "",
                     "step": TAIL_STEP_WORDS.get(failed, failed or "a step after it"),

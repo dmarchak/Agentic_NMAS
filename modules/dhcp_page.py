@@ -18,6 +18,8 @@ import logging
 import time
 from urllib.parse import urlencode
 
+from modules.dhcp_leases import prefix_net, shown as drawn
+
 log = logging.getLogger(__name__)
 
 READER = "dhcp"
@@ -247,6 +249,11 @@ def view(list_name: str, values, now: float = None) -> dict:
         for r in sub["reservations"]:
             for a in r["addresses"]:
                 reserved[(sub["svc"], a)] = r
+            # C2094: a delegated prefix is reserved by Kea's `prefixes`, keyed parsed (IPv6
+            # has many spellings), never by an address reservation of its first address.
+            for p in r.get("prefixes") or []:
+                if prefix_net(p):
+                    reserved[(sub["svc"], prefix_net(p))] = r
     active = [l for l in leases if l["state"] == "active"]
     # An identity holding more than one lease in a subnet (board A: "3 share one DUID").
     holding = {}
@@ -256,7 +263,7 @@ def view(list_name: str, values, now: float = None) -> dict:
     day = 86400
     rows = []
     for l in leases:
-        r = reserved.get((l["svc"], l["address"]))
+        r = reserved.get((l["svc"], _reserved_key(l)))
         hostname = l["hostname"]
         device = hostname if hostname in mine else ""
         ends_ts = _ts(l["ends"])
@@ -269,7 +276,6 @@ def view(list_name: str, values, now: float = None) -> dict:
             expiring=bool(ends_ts) and ends_ts - now < day and l["state"] == "active",
             from_pool_beside_reservation=_beside_reservation(l, by_subnet, globals_)))
     needle = s["q"].lower()
-    from modules.dhcp_leases import shown as drawn
 
     def keep(l):
         if s["show"] == "shared" and not l["shared"]:
@@ -480,6 +486,14 @@ def _beside_reservation(lease: dict, by_subnet: dict, globals_=()) -> bool:
                for r in mine)
 
 
+def _reserved_key(lease: dict):
+    """What a reservation names a lease by: a delegated prefix its prefix, parsed (Kea's
+    `prefixes`), any other lease its address (C2094; `dhcp_leases.delegated_len`'s rule)."""
+    if lease.get("prefix_len") is None:
+        return lease["address"]
+    return prefix_net(drawn(lease))
+
+
 def _reservation_now(r: dict, sub: dict, active: list, subnets=()) -> dict:
     """What a reservation does now (board A's "Now"): not used (Kea's reservations-in-subnet or
     reservations-global is off where it would apply); in use by it; held by another client;
@@ -498,8 +512,9 @@ def _reservation_now(r: dict, sub: dict, active: list, subnets=()) -> dict:
         where = [sub["id"]]
     here = [l for l in active if l["svc"] == sub["svc"] and l["subnet_id"] in where]
     ident = (r["identity"] or "").lower()
-    for a in r["addresses"]:
-        lease = next((l for l in here if l["address"] == a), None)
+    # C2094: its delegated prefixes are looked for as its addresses are, each parsed.
+    for a in list(r["addresses"]) + [n for n in map(prefix_net, r.get("prefixes") or []) if n]:
+        lease = next((l for l in here if _reserved_key(l) == a), None)
         if lease and (lease["identity"] or "").lower() == ident:
             return {"state": "in_use", "words": "in use by it"}
         if lease:

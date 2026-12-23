@@ -156,6 +156,38 @@ def test_find_matches_a_delegated_prefix_by_its_drawn_form(web, q):  # noqa: F81
     assert re.findall(r'<td class="mono dh-addr"[^>]*>([^<]+)</td>', html) == [SHOWN]
 
 
+def _reserving(reservation):
+    """Subnet 20's pd-pool, and a reservation planted there."""
+    def plant(svc, result):
+        result = _pd_pool(svc, result)
+        if svc == "dhcp6":
+            for s in result[0]["arguments"]["Dhcp6"]["subnet6"]:
+                if s["id"] == 20:
+                    s["reservations"] = [reservation]
+        return result
+    return plant
+
+
+@pytest.mark.parametrize("reservation, badge, now", [
+    ({"duid": "00:03:00:01:aa:c1:ab:12:c6:03", "prefixes": ["2001:DB8:8000:100:0::/56"]},
+     True, "in_use"),
+    ({"duid": "00:03:00:01:aa:c1:ab:12:c6:03", "ip-addresses": [PREFIX]}, False, "waiting")],
+    ids=["by-its-prefixes", "an-address-reserves-no-prefix"])
+def test_c2094_a_reserved_prefix_is_badged_and_in_use(web, reservation, badge, now):  # noqa: F811
+    """C2094: a delegated prefix Kea's `prefixes` reserves for its client (written in another
+    spelling) is badged reserved on Leases and its reservation is "in use by it"; an address
+    reservation of the prefix's first address reserves no prefix."""
+    from modules import dhcp_page as P
+    kea = DelegatingKea()
+    kea.plant = _reserving(reservation)
+    _store(_value(kea=kea))
+    got = P.view("Lab", {"tab": "lea"})
+    (lease,) = [r for g in got["groups"] for r in g["rows"] if r.get("prefix_len")]
+    assert lease["reserved"] is badge and not lease["reserved_for_other"], lease
+    (res,) = [r for r in got["reservations"] if r["sub"]["id"] == 20]
+    assert res["now"]["state"] == now, res["now"]
+
+
 def test_find_still_matches_an_address(web):  # noqa: F811
     html = _leases_tab(web, "&q=2001:db8:10::103")
     assert "Showing 1 of 10 leases matching 2001:db8:10::103." in html

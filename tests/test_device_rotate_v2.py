@@ -241,10 +241,13 @@ class TestTheHoldsRelease:
         device_ops.acquire("Lab", "r7", "deploy", "a@example.invalid")
         device_ops.acquire("Lab", "r7", "deploy", "a@example.invalid")   # re-entrant
         device_ops.release("Lab", "r7")
-        assert sent == [], "still held by the outer hold: nothing to say yet"
+        # Premise corrected (C3094, measured: an open Actions menu greyed only at its next
+        # redraw): the hold's start is announced too, once, by the outer hold alone.
+        assert [m["keys"] for m in sent] == [["device_holds"]], \
+            "still held by the outer hold: only its start said"
         device_ops.release("Lab", "r7")
-        assert [m["keys"] for m in sent] == [["device_holds"]]
-        assert sent[0]["by"] == "device-ops"
+        assert [m["keys"] for m in sent] == [["device_holds"], ["device_holds"]]
+        assert {m["by"] for m in sent} == {"device-ops"}
 
     def test_a_process_with_no_emitter_releases_quietly(self, monkeypatch):
         from modules import invalidation

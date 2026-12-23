@@ -60,6 +60,9 @@ class TestTheWait:
         # then Mercury's facts, then the analysis (section 12's order of the two kept).
         assert link < facts < analysis, "the link first, then Mercury's facts, then the analysis"
         assert "Next step: show ip interface GigabitEthernet2" in text
+        # C3507: it says where in Mercury the read runs, as the incident page does.
+        assert ("Next step: show ip interface GigabitEthernet2, a read to run in Mercury's "
+                "Show commands") in text
 
     def test_not_back_it_says_pending_then_follows_up(self, ai):
         turn_on()
