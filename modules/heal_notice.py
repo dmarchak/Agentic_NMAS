@@ -283,7 +283,7 @@ def _holds_due(network: str, now: float, told: set) -> list:
     from modules.heal import decisions
 
     try:
-        rows = decisions.decisions(network)
+        rows = decisions.decisions(network, kept=True)  # C4636: only read
     except Exception as exc:                          # said; the next pass reads it again
         log.error("heal notice: %s's decisions cannot be read: %s", network, exc)
         return []
@@ -372,7 +372,7 @@ def _proposals_due(network: str, now: float, told: set) -> list:
     from modules.heal.propose import security_choice
 
     try:
-        waiting = decisions.proposals(network)
+        waiting = decisions.proposals(network, kept=True)  # C4636: only read
     except Exception as exc:                          # said; the next pass reads it again
         log.error("heal notice: %s's proposals cannot be read: %s", network, exc)
         return []
@@ -385,7 +385,7 @@ def _proposals_due(network: str, now: float, told: set) -> list:
             continue
         act = {"row": "proposal", "decision": key, "incident": d["incident"],
                "device": d.get("device") or "", "kind": d.get("kind") or "",
-               "action": d.get("action") or {}, "outcome": "propose", "steps": [],
+               "action": dict(d.get("action") or {}), "outcome": "propose", "steps": [],
                "words": d.get("outcome_words") or d.get("words") or "",
                "security": bool(security_choice(d))}
         out.append({"act": act, "decision": d, "event": "proposal",

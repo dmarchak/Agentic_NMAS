@@ -197,9 +197,11 @@ def to_apply(network: str) -> list:
     return [d for d in decisions(network) if d["outcome"] == "heal" and not d.get("taken")]
 
 
-def proposals(network: str) -> list:
-    """**H5's seam:** the ``propose`` decisions not yet taken."""
-    return [d for d in decisions(network) if d["outcome"] == "propose" and not d.get("taken")]
+def proposals(network: str, kept: bool = False) -> list:
+    """**H5's seam:** the ``propose`` decisions not yet taken. *kept*: `decisions`' (the heal
+    loop's notices, C4636)."""
+    return [d for d in decisions(network, kept=kept)
+            if d["outcome"] == "propose" and not d.get("taken")]
 
 
 def withdraw(network: str, decision_id: str, *, how: str, by: str, words: str, read: dict,

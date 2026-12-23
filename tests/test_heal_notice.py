@@ -237,6 +237,30 @@ class TestWhichIncidents:
         act.tail_holds("Default", entry["device"], T0, now=T0 + 30)
         assert whole == []
 
+    def test_the_heal_loop_never_parses_the_decisions_whole(self, ai, monkeypatch):
+        """C4636: the notices' proposals and holds and the fight notices parsed the network's
+        whole heal decisions at every pass of the heal loop (about 22 of 339 active samples
+        at rest, on the host). Each reads the kept decisions, audited to read only."""
+        import json as _json
+        from types import SimpleNamespace
+
+        from modules.heal import decisions as HD
+        from modules.heal import findings
+        cant_fix(now=T0)
+        HD.record("Default", {"outcome": "propose", "device": "edge-b", "incident": "hi-p",
+                              "kind": "k", "action": {"kind": "k", "port": "Gi0/1"}},
+                  now=T0 + 10)
+        assert HD.decisions("Default", kept=True), "the kept rows read once, before"
+        parsed = []
+        monkeypatch.setattr(HD, "json", SimpleNamespace(
+            loads=lambda text: parsed.append(text) or _json.loads(text), dumps=_json.dumps))
+        due = N.actions_due("Default", now=T0 + 30)
+        findings.notify_fights("Default", now=T0 + 30, deliver=lambda event, teams: {})
+        assert parsed == [], "the decisions were parsed whole"
+        (p,) = [d for d in due if d["event"] == "proposal"]
+        p["act"]["action"]["planted"] = True
+        assert "planted" not in HD.decisions("Default", kept=True)[-1]["action"]
+
     def test_a_can_t_fix_the_notifier_passed_by_is_missed_and_one_taken_never(self, ai):
         """C2490: one never taken and past the window will never be told, and says so; within
         the window it is still due, and once taken it was told (or tried), never missed."""
