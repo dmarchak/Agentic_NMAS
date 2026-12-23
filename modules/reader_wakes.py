@@ -51,14 +51,27 @@ import time
 
 log = logging.getLogger(__name__)
 
+#: Every key a History source's writers announce (`invalidation.history_keys()`, written out
+#: here so this table imports nothing): the timeline's readers wake on each, so a record of
+#: any source reaches History's default page and Activity's bars on its write, never on the
+#: 300 s timer (C4653: 25 of these 39 were missing, among them settings, reads, privileged
+#: and alerts). Measured on the host, 2026-12-23: a run of history-newest took 3.4 s and of
+#: activity-days 2.3 s; the keys added carried about 30 records a week, each a person's write.
+HISTORY_RECORDS = (
+    "acknowledgements", "ai_calls", "alerts", "app_version", "approvals", "baselines",
+    "breakglass", "console_ztp", "controller_deploy", "credentials", "deploy_job",
+    "device_state", "diagnosis", "fault_drills", "goldens", "heal_decisions", "host_keys",
+    "intent", "inventory", "netbox", "notifications", "nsot_export", "pending", "privileged",
+    "read_account_probe", "reads", "reload", "remote", "restarts", "restore_intent", "reveals",
+    "rolled_back", "rotation", "saved_plans", "saved_views", "sdn", "settings", "templates",
+    "topology")
+
 #: reader -> the invalidation keys of the operations that change its answer, each because it
 #: reads a store those operations write (its `endpoints` name the store).
 WOKEN_BY = {
     # Activity's bars (the UX fork's step 12b): each network's timeline, which every record
-    # Mercury writes joins: the keys History's own timeline card redraws on, and intent.
-    "activity-days": ("goldens", "intent", "heal_decisions", "deploy_job", "restarts",
-                      "fault_drills", "acknowledgements", "rotation", "device_state",
-                      "inventory", "reveals", "netbox", "ai_calls", "notifications"),
+    # Mercury writes joins.
+    "activity-days": HISTORY_RECORDS,
     # committed host_vars at HEAD: an intent commit moves the adjacencies intent implies; a
     # settings change can move the Prometheus it reads.
     "adjacencies": ("intent", "settings"),
@@ -147,9 +160,7 @@ WOKEN_BY = {
     "device-folds": ("goldens", "intent", "inventory", "settings"),
     # C3166: History's timeline as it opens, the same timeline Activity's bars count: every
     # operation's record joins it.
-    "history-newest": ("goldens", "intent", "heal_decisions", "deploy_job", "restarts",
-                       "fault_drills", "acknowledgements", "rotation", "device_state",
-                       "inventory", "reveals", "netbox", "ai_calls", "notifications"),
+    "history-newest": HISTORY_RECORDS,
     # the planned-restart windows a person declares; Prometheus by settings.
     "restarts": ("restarts", "settings"),
     # C906: the planned windows that expect new host keys; TIME closes a window, but a window

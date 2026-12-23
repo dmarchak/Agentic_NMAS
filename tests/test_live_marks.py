@@ -189,6 +189,111 @@ def test_a_right_mark_is_recorded_and_kept_through_a_live_refresh(served, marks,
     assert b.js(f"return /Marked right by /.test({_card(did)}.textContent)"), url
 
 
+@pytest.fixture
+def held_index(marks):
+    """C4652: the timeline index's worker running in the served app, as on the host, so both
+    pages draw History's held reads (`history_index.held`; the network's page falls back to
+    them while the newest-rows reader holds nothing, as here) and a write reaches them through
+    the index's own mark, debounce, re-read and announcement. A test session starts no worker
+    and clears the index, so every other History test draws what it reads now."""
+    import threading
+    from modules import history_index as HI
+    from modules.nsot import listref
+    HI.clear()
+    stop = threading.Event()
+    worker = threading.Thread(target=HI.run, args=(stop,), name="test-history-index",
+                              daemon=True)
+    worker.start()
+    ref = listref.resolve(NET)
+    # The lab's first pass reads in well under a second here; 20 s is a bound, not a pace.
+    deadline = time.monotonic() + 20
+    while HI.held(ref) is None or HI.held(ref, device=HOST) is None:
+        assert time.monotonic() < deadline, "the timeline index held nothing for 20 s"
+        time.sleep(0.1)
+    yield HI
+    stop.set()
+    HI._wake.set()
+    worker.join(10)
+    HI.clear()
+
+
+#: Each redraw of a region hearing History's keys, by the event that asked for it, and each
+#: change of the page while the record is drawn unmarked after it was drawn marked.
+_WATCH = (
+    "window.__heard = []; window.__unmarked = 0; window.__wasMarked = false;"
+    " document.addEventListener('htmx:afterSettle', function (e) {"
+    "   var c = e.detail && e.detail.requestConfig, t = c && c.triggeringEvent;"
+    "   if (t && /^nmas:history/.test(t.type)) window.__heard.push(t.type); });"
+    " new MutationObserver(function () {"
+    "   var c = document.getElementById('heal-mark-' + arguments_did);"
+    "   var marked = !!c && /Marked right by/.test(c.textContent);"
+    "   if (marked) window.__wasMarked = true;"
+    "   else if (window.__wasMarked) window.__unmarked++;"
+    " }).observe(document.body, {childList: true, subtree: true, characterData: true});"
+    " return 1")
+
+
+#: The index's re-read of the heal source after a mark, as measured on the host on
+#: 2026-12-23 (median 467 ms, at most 903 ms over 5 runs of the network's view): here it
+#: takes a few ms, so the race C4654 names is run at the host's pace too.
+HOST_REREAD_S = 0.6
+
+
+@pytest.mark.parametrize("reread_s", [0.0, HOST_REREAD_S], ids=["here", "at-the-host-s-pace"])
+@pytest.mark.parametrize("url", PAGES)
+def test_c4652_a_mark_on_the_held_reads_is_never_drawn_unmarked_again(served, marks,  # noqa: F811
+                                                                     held_index, url,
+                                                                     reread_s, monkeypatch):
+    """The same press on the path the host's pages take: the page drawn from the index's held
+    reads; Right pressed; the index's announcement after its re-read lands, and the write's
+    own `history` redraw is past, with no key fired by the test; the record is drawn marked at
+    the end, and never drawn unmarked after its own answer drew it marked (C4651's stale mark,
+    C4654's measurement)."""
+    from modules import history_sources as HS
+    if reread_s:
+        full_reads = HS.full_reads
+
+        def at_the_host_s_pace(ref, members, names=None, **kw):
+            if names:                    # a re-read of the sources a write touched
+                time.sleep(reread_s)
+            return full_reads(ref, members, names, **kw)
+        monkeypatch.setattr(HS, "full_reads", at_the_host_s_pace)
+    srv, b = served
+    did = marks["decision"]
+    b.go(srv.url(url))
+    b.wait_for(READY + f" && !!{_card(did)}", 20)
+    # The held reads' time, on hover: the count's on the network's page, the summary's on
+    # the device's tab (`_history_timeline.html`, `_history.html`).
+    assert b.js("return !!document.querySelector("
+                "'.hist-count[title^=\"Read \"], .hist-said[title^=\"Read \"]')"), \
+        f"{url}: the page was not drawn from the index's held reads"
+    _open(b, did)
+    b.js(_WATCH.replace("arguments_did", json.dumps(did)))
+    b.js("window.__pressedAt = performance.now(); return 1")
+    b.click(f"#heal-mark-{did} {RIGHT}")
+    b.wait_for(f"return /Marked right by you/.test({_card(did)}.textContent) && {SETTLED}", 15)
+    assert marks["posts"] == [did], f"{url}: the press sent {marks['posts']}"
+    # The index's redraw once it has read again (DEBOUNCE_S after the write, then the read:
+    # about 2.2 s here), and past the write's own `history` redraw (2 s after its push), which
+    # the index's swap may already have replaced (measured: 1 run in 13 heard the index twice
+    # and `history` never, drawn marked): 3 s after the press, bound at 20.
+    try:
+        b.wait_for("return window.__heard.indexOf('nmas:history_index') >= 0"
+                   " && performance.now() - window.__pressedAt > 3000 && " + SETTLED, 20)
+    except AssertionError:
+        said = b.js(f"var c = {_card(did)}; return {{heard: window.__heard, marked: !!c &&"
+                    " /Marked right by/.test(c.textContent), unmarked: window.__unmarked}")
+        raise AssertionError(f"{url}: the index's redraw not heard within 20 s: {said}") \
+            from None
+    got = b.js(f"var c = {_card(did)}; return {{marked: !!c && /Marked right by/.test("
+               "c.textContent), unmarked: window.__unmarked, heard: window.__heard}")
+    assert got["marked"] and got["unmarked"] == 0, f"{url}: {got}"
+    if reread_s:
+        # The race ran: the write's own redraw drew the held rows from before the re-read
+        # landed (measured: first in every run at this pace), and the person's answer stood.
+        assert got["heard"][:2] == ["nmas:history", "nmas:history_index"], f"{url}: {got}"
+
+
 def _later_held(marks, same_incident):
     """A later decision on r3, held (guard 4: its golden departs from intent): in the same
     incident (C2813's standing incident sent back to watching by another change), or in a later

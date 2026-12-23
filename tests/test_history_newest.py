@@ -146,3 +146,14 @@ class TestTheReader:
         moves one moves the other."""
         from modules import reader_wakes
         assert reader_wakes.WOKEN_BY[HN.NAME] == reader_wakes.WOKEN_BY["activity-days"]
+
+    @pytest.mark.parametrize("reader", [HN.NAME, "activity-days"])
+    def test_it_wakes_on_every_key_a_history_source_is_announced_under(self, reader):
+        """C4653: the two woke on 14 of History's 39 keys, so a setting saved, a Show commands
+        run or a privileged plan reached the page History opens on, and Activity's bars, only
+        at the 300 s timer, while the open page's own re-read drew the stale held rows."""
+        from modules import invalidation, reader_wakes
+        woken = reader_wakes.WOKEN_BY[reader]
+        assert len(invalidation.history_keys()) >= 39
+        assert sorted(set(woken)) == sorted(invalidation.history_keys())
+        assert len(woken) == len(set(woken))
