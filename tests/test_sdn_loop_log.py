@@ -141,3 +141,62 @@ def test_a_pass_that_read_no_declared_owners_says_so_in_its_log(networks, monkey
     out = LP.run_pass(NET, collect=collected, observe=observed(detections=[]),
                       now=lambda: T0 + 10, driver=lambda n, c: {"ok": False, "error": "unused"})
     assert not [x for x in out["lines"] if "declared external flow owners" in x["words"]]
+
+
+class TestTheLogIsParsedOnce:
+    """C4640: the loop's files are read as kept rows (`records_migrate.file_rows_kept`): a
+    read of an unchanged file parses no line, an appended line is in the next answer, each
+    answer is the caller's own, and the answer is what a parse of the whole file gives."""
+
+    def _parses(self, monkeypatch):
+        import json
+
+        asked = []
+        real = json.loads
+        monkeypatch.setattr(json, "loads", lambda s, *a, **k: asked.append(1) or real(s, *a, **k))
+        return asked
+
+    def _parsed_whole(self, network, name):
+        import json
+
+        with open(LP._path(network, name), encoding="utf-8") as fh:
+            return [json.loads(line) for line in fh if line.strip()]
+
+    def test_an_unchanged_log_is_parsed_once(self, networks, monkeypatch):  # noqa: F811
+        a_run(passes=40)
+        first = LP._read("Default", LP.LOG_FILE)
+        asked = self._parses(monkeypatch)
+        again = LP._read("Default", LP.LOG_FILE)
+        n = len(asked)
+        assert n == 0
+        assert again == first and len(again["rows"]) == 82
+
+    def test_an_appended_line_is_in_the_next_answer_parsed_alone(self, networks,  # noqa: F811
+                                                                monkeypatch):
+        a_run(passes=5)
+        LP._read("Default", LP.LOG_FILE)
+        LP.say("Default", "read", "a line appended since", now=T0 + 999)
+        asked = self._parses(monkeypatch)
+        got = LP._read("Default", LP.LOG_FILE)
+        n = len(asked)
+        assert n == 1
+        assert got["rows"] == self._parsed_whole("Default", LP.LOG_FILE)
+        assert got["rows"][-1]["words"] == "a line appended since"
+
+    def test_each_answer_is_the_caller_s_own(self, networks):  # noqa: F811
+        a_run(passes=2)
+        got = LP._read("Default", LP.LOG_FILE)
+        got["rows"][0]["words"] = "changed"
+        got["rows"].pop()
+        assert LP._read("Default", LP.LOG_FILE)["rows"] == self._parsed_whole("Default",
+                                                                              LP.LOG_FILE)
+
+    def test_absent_and_unreadable_stay_apart(self, networks):  # noqa: F811
+        assert LP._read("Default", LP.PENDING_FILE) == {"state": "absent", "rows": [],
+                                                        "error": ""}
+        a_run(passes=1)
+        with open(LP._path("Default", LP.LOG_FILE), "a", encoding="utf-8") as fh:
+            fh.write("{torn\n")
+        got = LP._read("Default", LP.LOG_FILE)
+        assert got["state"] == "unreadable" and got["rows"] == []
+        assert got["error"].startswith(LP.LOG_FILE)

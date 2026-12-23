@@ -221,13 +221,20 @@ def _append(network: str, name: str, row: dict) -> None:
 
 
 def _read(network: str, name: str) -> dict:
+    """Every row of the network's file *name*, oldest first: ``{"state": "ok"|"absent"|
+    "unreadable", "rows", "error"}``. The rows are kept in this process, and a read parses
+    only the lines appended since the last one (`records_migrate.file_rows_kept`, each row a
+    shallow copy). Needs attention's three SDN sources read the log and the pending responses
+    four times a pass, and the SDN lab's log held 5,021 rows: 66 ms of every pass on the NMAS
+    host (2026-12-23, C4640). An audit of every reader of these rows found none that changes a
+    value nested in a row."""
+    from modules import records_migrate
+
     path = _path(network, name)
     if not os.path.exists(path):
         return {"state": "absent", "rows": [], "error": ""}
     try:
-        with open(path, encoding="utf-8") as fh:
-            return {"state": "ok", "error": "",
-                    "rows": [json.loads(line) for line in fh if line.strip()]}
+        return {"state": "ok", "error": "", "rows": records_migrate.file_rows_kept(path)}
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "rows": [], "error": f"{name}: {exc}"}
 
