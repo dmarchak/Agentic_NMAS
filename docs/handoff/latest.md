@@ -11,11 +11,15 @@
 - **Deployed, each gated and SMOKE OK:** 298dfd16 (C3006, C2516 and the CLAUDE.md resume
   line), 5267b370, 3ca07c38, c05356a0, 663cb036, 06d43a3c, 88601014, a11b69d2, d6f8bfe7,
   a9d90f40, 161d01f4, 44522f38, 06c9b949, 70857959, 5edf41ed, 5a2a98ce, d21a93d7, 43296312,
-  0f826b5b, 3a4540d1, 16e1d18a, 825dd947. The host runs 825dd947 (C4648), deployed 06:57 UTC.
+  0f826b5b, 3a4540d1, 16e1d18a, 825dd947, 264ebbc1. The host runs 264ebbc1 (C4648's test
+  diagnosis), deployed ~07:5x UTC; GitHub's CI green on it (#2877) and on 825dd947 (#2875).
+  b933d2b2 was docs only.
 - **CI:** #2874 on 16e1d18a went red on a known flaky browser test (the badge's
   clear-by-time test, fixed twice before: C4365, C4377, C4556); the failed job was re-run and
-  passed. C4648 records each badge push the page hears, so its next failure names the stage
-  that lost the count's 1.
+  passed. C4648 records each badge push the page hears (825dd947), and the test's failure
+  lists each badge message the store made (264ebbc1), so its next failure names the stage
+  that lost the count's 1. Not reproduced on the laptop: the browser1 shard under load, and
+  the class 8 times pinned to 4 starved cores, all passed.
 - **The register:** 1,619 open (A 5, B 172, UNKNOWN 92, C 1,350), the same total as at the
   session's start: C2323, C2516, C3006 and C4616 closed; C4632, C4645, C4647 (each C) and
   C4648 (UNKNOWN) new; 20 found and fixed the same session (C4625 to C4631, C4633 to C4644,
