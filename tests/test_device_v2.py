@@ -62,6 +62,7 @@ class FakeGrafana:
         # (the operator's import of nmas-device), and Grafana unreachable.
         self.extra = {}
         self.dashboards_down = False
+        self.unanswered = set()             # UIDs whose own read fails (the listing answers)
         # Dashboards imported after the search capture (2026-09-29): nmas-device.
         self.more_search = []
 
@@ -71,7 +72,7 @@ class FakeGrafana:
             return {"ok": True, "response": _Resp(_fixture("dashboards", "search.json") + self.more_search)}
         if path.startswith("api/dashboards/uid/"):
             uid = path.rsplit("/", 1)[-1]
-            if self.dashboards_down:
+            if self.dashboards_down or uid in self.unanswered:
                 return {"ok": False, "error": "Could not connect to the Grafana URL"}
             titles = {d["uid"]: d["title"] for d in _fixture("dashboards", "search.json")}
             if uid in self.extra:
@@ -249,6 +250,19 @@ def _with_nmas_device(lab):
     lab["fake"].more_search = [{"type": "dash-db", "uid": "nmas-device", "title": "NMAS device"}]
     _store("grafana-dashboards", grafana_dashboards.read(lab["fake"]))
     lab["settings"]["grafana_device_dashboard_uid"] = "nmas-device"
+
+
+def _reread_dashboards(lab):
+    """The dashboards reader's run after a setting changed (its "settings" wake): what it
+    stores is what the Monitoring pages draw (C3166)."""
+    from modules.readers import grafana_dashboards
+
+    _store("grafana-dashboards", grafana_dashboards.read(lab["fake"]))
+
+
+def _dashboard_gets(lab):
+    """The dashboard reads Grafana was sent since the fake's log was last cleared."""
+    return [p for p, _q in lab["fake"].gets if p.startswith("api/dashboards/")]
 
 
 class TestTheLabsDeviceDashboard:
@@ -516,32 +530,70 @@ class TestMonitoringStates:
         assert "Device dashboard UID" in html
 
     def test_a_uid_grafana_does_not_hold_is_named_on_its_live_answer(self, lab):
+        """Grafana's own 404, asked by the dashboards reader; the page asks nothing (C3166)."""
         lab["settings"]["grafana_device_dashboard_uid"] = "gone-uid"
+        _reread_dashboards(lab)
+        assert ("api/dashboards/uid/gone-uid", {}) in lab["fake"].gets          # it was ASKED
+        del lab["fake"].gets[:]
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Grafana holds no dashboard with UID" in html and "gone-uid" in html
-        assert "asked now" in html
-        assert ("api/dashboards/uid/gone-uid", {}) in lab["fake"].gets          # it was ASKED
+        assert "by Mercury's dashboards reader" in html
+        assert _dashboard_gets(lab) == []
 
     def test_a_uid_the_stored_list_predates_is_drawn_never_called_gone(self, lab):
         """The operator's case (2026-09-30): nmas-device imported after the
-        stored list was read. Grafana is asked, and the dashboard is drawn."""
+        stored list was read. The dashboards reader asks Grafana for it by UID,
+        and the page draws that answer, asking Grafana nothing itself (C3166)."""
         model = dict(_fixture("dashboards", "rcn-lab1-snmp.json"), title="NMAS device", uid="nmas-device")
         lab["fake"].extra["nmas-device"] = model
         lab["settings"]["grafana_device_dashboard_uid"] = "nmas-device"
+        _reread_dashboards(lab)
+        del lab["fake"].gets[:]
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Grafana holds no dashboard" not in html
-        assert "data-panel-src" in html and "Read from Grafana now" in html and "predates" in html
+        assert "data-panel-src" in html and "Read from Grafana by its UID" in html and "does not name nmas-device" in _text(html)
         code, body = _get_json(lab, "/v2/device/r3/panel/nmas-device/2")
         assert code == 200 and body.get("ok"), body
+        assert _dashboard_gets(lab) == []
 
     def test_grafana_unreachable_is_not_confirmed_never_gone(self, lab):
-        lab["fake"].dashboards_down = True
+        # The listing answered and the UID's own read did not: the reader holds "unknown".
+        lab["fake"].unanswered = {"maybe-uid"}
         lab["settings"]["grafana_device_dashboard_uid"] = "maybe-uid"
+        _reread_dashboards(lab)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Grafana holds no dashboard" not in html
-        assert "could not be asked now" in html and "Whether it exists is not known" in html
+        assert "could not be asked about it" in html and "Whether it exists is not known" in html
         code, body = _get_json(lab, "/v2/device/r3/panel/maybe-uid/2")
-        assert code == 503 and "could not be asked now" in body["error"]
+        assert code == 503 and "could not be asked about it" in body["error"]
+
+    def test_a_found_answer_the_release_before_held_is_unchecked_never_unreachable(self, lab):
+        """The release before kept a found UID's state and not its model: until the reader
+        runs again it is unchecked, never "could not be asked" (expand, then contract)."""
+        model = dict(_fixture("dashboards", "rcn-lab1-snmp.json"), title="NMAS device", uid="nmas-device")
+        lab["fake"].extra["nmas-device"] = model
+        lab["settings"]["grafana_device_dashboard_uid"] = "nmas-device"
+        from modules.readers import grafana_dashboards
+
+        value = grafana_dashboards.read(lab["fake"])
+        found = [r for r in value["roles"] if r["uid"] == "nmas-device"]
+        assert found and all(r["state"] == "found" and r.pop("dashboard") for r in found)
+        _store("grafana-dashboards", value)
+        del lab["fake"].gets[:]
+        _, html = _get(lab, "/v2/device/r3/monitoring")
+        assert "Grafana has not been asked about it" in html and "could not be asked" not in html
+        assert _dashboard_gets(lab) == []                  # nor asked by the page
+
+    def test_a_uid_no_answer_is_held_for_is_unchecked_never_gone(self, lab):
+        """A UID the dashboards reader has not asked about (chosen on the page, or set since
+        its last run) is drawn as unchecked; the page asks Grafana nothing (C3166)."""
+        del lab["fake"].gets[:]
+        _, html = _get(lab, "/v2/device/r3/monitoring?dashboard=never-asked")
+        assert "Grafana holds no dashboard" not in html
+        assert "Grafana has not been asked about it" in html
+        code, body = _get_json(lab, "/v2/device/r3/panel/never-asked/2")
+        assert code == 503 and "no answer from Grafana for it is held" in body["error"]
+        assert _dashboard_gets(lab) == []
 
     def test_dashboards_not_read_yet_is_its_own_state(self, lab):
         _unstore("grafana-dashboards")

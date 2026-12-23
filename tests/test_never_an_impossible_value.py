@@ -119,6 +119,8 @@ class TestThePanelRouteSaysWhenItRestarted:
             "rate(sysUpTime": _answer([restart_at + 60], [-24.75]),
         })
         fake.extra["nmas-device"] = _model()
+        # Listed, as Grafana lists it (C3166: a page draws only what the reader stored).
+        fake.more_search = [{"type": "dash-db", "uid": "nmas-device", "title": "NMAS device"}]
         from modules.readers import grafana_dashboards
         _store("grafana-dashboards", grafana_dashboards.read(fake))
         monkeypatch.setattr(device_page, "device_dashboard_settings", lambda *_l: {

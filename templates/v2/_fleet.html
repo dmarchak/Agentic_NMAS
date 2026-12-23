@@ -57,10 +57,13 @@
   Name one by UID (the Grafana card's Fleet dashboard UID, on {{ integrations_link(net) }}), or choose one above for this view.</div></div>
 {%- elif m.state == 'uid_gone' %}
 <div class="notice notice-danger">{{ icon('warn', 16) }}<div><strong>Grafana holds no dashboard with UID <span class="mono">{{ m.uid }}</span>.</strong>
-  Grafana's own answer, asked now {{ stamp(m.live.asked_at) }}: the setting names a dashboard that was deleted or never existed. Choose one above, or correct the setting.</div></div>
+  Grafana's own answer, asked {{ stamp(m.live.asked_at) }} by Mercury's dashboards reader: the setting names a dashboard that was deleted or never existed. Choose one above, or correct the setting.</div></div>
+{%- elif m.state == 'uid_unconfirmed' and m.live.state == 'unchecked' %}
+<div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Dashboard <span class="mono">{{ m.uid }}</span> is not in the stored list, and Grafana has not been asked about it.</strong>
+  Mercury's dashboards reader asks Grafana about each dashboard a network's settings name, at once when a setting changes; one chosen only for this view is not asked.</div></div>
 {%- elif m.state == 'uid_unconfirmed' %}
-<div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Dashboard <span class="mono">{{ m.uid }}</span> is not in the stored list, and Grafana could not be asked now.</strong>
-  {{ m.live.error }}.</div></div>
+<div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Dashboard <span class="mono">{{ m.uid }}</span> is not in the stored list, and Grafana could not be asked about it.</strong>
+  {{ m.live.error }} (asked {{ stamp(m.live.asked_at) }} by Mercury's dashboards reader).</div></div>
 {%- elif m.state == 'range_refused' %}
 {#- Said at the range control (range_controls), where it was typed. -#}
 {%- else %}

@@ -59,10 +59,13 @@
   Name one by UID (the Grafana card's Device dashboard UID, on {{ integrations_link(m.network) }}), or choose one above for this view.</div></div>
 {%- elif m.state == 'uid_gone' %}
 <div class="notice notice-danger">{{ icon('warn', 16) }}<div><strong>Grafana holds no dashboard with UID <span class="mono">{{ m.uid }}</span>.</strong>
-  Grafana's own answer, asked now {{ stamp(m.live.asked_at) }}: the setting names a dashboard that was deleted or never existed. Choose one above, or correct the setting.</div></div>
+  Grafana's own answer, asked {{ stamp(m.live.asked_at) }} by Mercury's dashboards reader: the setting names a dashboard that was deleted or never existed. Choose one above, or correct the setting.</div></div>
+{%- elif m.state == 'uid_unconfirmed' and m.live.state == 'unchecked' %}
+<div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Dashboard <span class="mono">{{ m.uid }}</span> is not in the stored list, and Grafana has not been asked about it.</strong>
+  Mercury's dashboards reader asks Grafana about each dashboard a network's settings name, at once when a setting changes; one chosen only for this view is not asked. Whether it exists is not known: the stored list {% if m.value_at %}was read {{ stamp(m.value_at) }} and {% endif %}may predate it.</div></div>
 {%- elif m.state == 'uid_unconfirmed' %}
-<div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Dashboard <span class="mono">{{ m.uid }}</span> is not in the stored list, and Grafana could not be asked now.</strong>
-  {{ m.live.error }}. Whether it exists is not known: the stored list {% if m.value_at %}was read {{ stamp(m.value_at) }} and {% endif %}may predate it.</div></div>
+<div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>Dashboard <span class="mono">{{ m.uid }}</span> is not in the stored list, and Grafana could not be asked about it.</strong>
+  {{ m.live.error }} (asked {{ stamp(m.live.asked_at) }} by Mercury's dashboards reader). Whether it exists is not known: the stored list {% if m.value_at %}was read {{ stamp(m.value_at) }} and {% endif %}may predate it.</div></div>
 {%- elif m.state == 'no_variable' %}
 <div class="notice notice-warn">{{ icon('warn', 16) }}<div><strong>No panels for {{ dev_name }}: {{ m.dashboard.title }} cannot be filtered to one device.</strong>
   It has no variable named <span class="mono">{{ m.settings.variable }}</span> (its variables: {{ m.variables|join(', ') or 'none' }}), so its panels would show the whole fleet under {{ dev_name }}'s name. None are drawn.</div></div>
@@ -70,7 +73,7 @@
 {#- Said at the range control (range_controls), where it was typed. -#}
 {%- else %}
   {%- if m.live and m.live.state == 'found' %}
-  <p class="limits">Read from Grafana now: the stored dashboard list {% if m.value_at %}(read {{ stamp(m.value_at) }}) {% endif %}predates <span class="mono">{{ m.dashboard.uid }}</span>, and picks it up at its next read.</p>
+  <p class="limits">Read from Grafana by its UID {{ stamp(m.live.asked_at) }}, by Mercury's dashboards reader: the stored dashboard list {% if m.value_at %}(read {{ stamp(m.value_at) }}) {% endif %}does not name <span class="mono">{{ m.dashboard.uid }}</span>.</p>
   {%- endif %}
   {%- set vs = m.variable_state or {} %}
   {%- if vs.state == 'none' %}

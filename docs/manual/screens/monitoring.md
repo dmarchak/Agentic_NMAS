@@ -74,6 +74,14 @@ can be configured or chosen to inherit Default's (see [Inherit or stand alone](s
 A device's Monitoring tab works the same way for the device's own network, and has no network
 menu, because a device belongs to one network.
 
+The dashboards, their panels and whether a configured UID exists are drawn from what
+{{product}}'s dashboards reader last read from Grafana (every five minutes, and at once after a
+setting changes): opening the page asks Grafana for the panels' data only. A UID missing from
+the reader's list is asked of Grafana by that UID in the same run, so a dashboard imported
+since is drawn, and "Grafana holds no dashboard" is said only on Grafana's own answer, with when
+it was asked. A UID the reader has not asked about yet (one set a moment ago, or chosen in the
+address) says so, and is asked on its next run.
+
 Coverage and Profile have no network menu of their own: each shows the network chosen in the
 top bar's Network picker, which its title names, and what they deploy or commit is that
 network's.

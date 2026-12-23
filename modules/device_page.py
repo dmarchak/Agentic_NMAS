@@ -986,18 +986,40 @@ def streams_telemetry(ref, dev: dict) -> tuple:
     return False, f"{host} doesn't stream model-driven telemetry (its configuration has no subscription)"
 
 
-def _dashboard(stored: dict, uid: str, client=None) -> tuple:
-    """``(dashboard | None, live)``: from the stored list, or, on a miss, from
-    Grafana asked now (`grafana_dashboards.read_one`). *live* is ``{}`` when
-    the stored list held it."""
+def _dashboard(value: dict, uid: str) -> tuple:
+    """``(dashboard | None, live)``: from the stored list, or, on a miss, from Grafana's own
+    answer for that UID as the grafana-dashboards reader holds it (`roles`: it asks Grafana
+    about every dashboard a network's settings name that its listing lacks, rule 11, at once
+    when a setting changes). *live* is ``{}`` when the stored list held it; else the held
+    answer, ``{"state": "found" | "absent" | "unknown", "asked_at", "error"}``, or
+    ``{"state": "unchecked"}`` when no answer for *uid* is held (a dashboard chosen only for
+    the view, or a setting the reader has not read yet). C3166: a page asks Grafana nothing;
+    rule 11 still holds, "gone" said only on Grafana's own answer."""
+    stored = value.get("dashboards") or {}
     if uid in stored:
         return stored[uid], {}
-    from modules.readers import grafana_dashboards
-    try:
-        live = grafana_dashboards.read_one(uid, client=client)
-    except Exception as exc:                            # noqa: BLE001
-        live = {"state": "unknown", "error": f"{type(exc).__name__}: {exc}"}
-    return (live.get("dashboard") if live.get("state") == "found" else None), live
+    for r in value.get("roles") or ():
+        if r.get("uid") == uid:
+            live = {"state": r.get("state") or "unknown", "asked_at": r.get("asked_at"),
+                    "error": r.get("error") or ""}
+            if live["state"] == "found" and not r.get("dashboard"):
+                # Held by the release before, which kept the state and not the model: not
+                # drawable, and never "could not be asked" (expand, then contract).
+                return None, {"state": "unchecked"}
+            return (r.get("dashboard") if live["state"] == "found" else None), live
+    return None, {"state": "unchecked"}
+
+
+def _dashboard_refused(uid: str, live: dict) -> tuple:
+    """A panel's answer when *uid*'s dashboard cannot be drawn, by the held answer."""
+    if live.get("state") == "absent":
+        return {"ok": False, "error": (f"Grafana answered (asked {live.get('asked_at')} by the "
+                                       f"dashboards reader): no dashboard with UID {uid}")}, 404
+    if live.get("state") == "unchecked":
+        return {"ok": False, "error": (f"{uid} is not in the stored dashboard list, and no "
+                                       "answer from Grafana for it is held")}, 503
+    return {"ok": False, "error": (f"{uid} is not in the stored dashboard list, and Grafana "
+                                   f"could not be asked about it: {live.get('error')}")}, 503
 
 
 def monitoring(dev: dict, list_name: str, chosen_uid: str = "", range_text: str = "1h",
@@ -1041,10 +1063,10 @@ def monitoring(dev: dict, list_name: str, chosen_uid: str = "", range_text: str 
     if not uid:
         out.update(state="not_set")
         return out
-    dash, live = _dashboard(dashboards, uid, client)
+    dash, live = _dashboard(value, uid)
     if dash is None:
-        # Said only on Grafana's LIVE answer (rule 11): "gone" when it
-        # answered 404, "not confirmed" when it could not be asked.
+        # Said only on Grafana's own answer (rule 11), as the reader holds it: "gone" when it
+        # answered 404, "not confirmed" when it could not be asked or no answer is held.
         out.update(state="uid_gone" if live.get("state") == "absent" else "uid_unconfirmed",
                    uid=uid, live=live)
         return out
@@ -1295,12 +1317,9 @@ def panel_data(dev: dict, list_name: str, uid: str, panel_id: int, range_text: s
     value, _at, why = _cached("grafana-dashboards", list_name)
     if value is None:
         return {"ok": False, "error": f"the dashboards are not read yet: {why}"}, 503
-    dash, live = _dashboard(value.get("dashboards") or {}, uid, client)
+    dash, live = _dashboard(value, uid)
     if dash is None:
-        if live.get("state") == "absent":
-            return {"ok": False, "error": f"Grafana answered, asked now: no dashboard with UID {uid}"}, 404
-        return {"ok": False, "error": (f"{uid} is not in the stored dashboard list, and Grafana could "
-                                       f"not be asked now: {live.get('error')}")}, 503
+        return _dashboard_refused(uid, live)
     drawn, _ = panels.split_device_panels(dash, cfg["variable"])
     panel = next((p for p in drawn if p.get("id") == panel_id), None)
     if panel is None:
@@ -1405,7 +1424,7 @@ def fleet_monitoring(list_name: str, chosen_uid: str = "", range_text: str = "1h
     if not uid:
         out.update(state="not_set")
         return out
-    dash, live = _dashboard(dashboards, uid, client)
+    dash, live = _dashboard(value, uid)
     if dash is None:
         out.update(state="uid_gone" if live.get("state") == "absent" else "uid_unconfirmed",
                    uid=uid, live=live)
@@ -1437,12 +1456,9 @@ def fleet_panel_data(list_name: str, uid: str, panel_id: int, range_text: str,
     value, _at, why = _cached("grafana-dashboards", list_name)
     if value is None:
         return {"ok": False, "error": f"the dashboards are not read yet: {why}"}, 503
-    dash, live = _dashboard(value.get("dashboards") or {}, uid, client)
+    dash, live = _dashboard(value, uid)
     if dash is None:
-        if live.get("state") == "absent":
-            return {"ok": False, "error": f"Grafana answered, asked now: no dashboard with UID {uid}"}, 404
-        return {"ok": False, "error": (f"{uid} is not in the stored dashboard list, and Grafana could "
-                                       f"not be asked now: {live.get('error')}")}, 503
+        return _dashboard_refused(uid, live)
     panel = next((p for p in _fleet_panels(dash) if p.get("id") == panel_id), None)
     if panel is None:
         return {"ok": False, "error": f"{uid} holds no panel {panel_id}"}, 404

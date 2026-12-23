@@ -22,7 +22,7 @@ import pytest
 from modules import device
 
 from tests.test_device_v2 import (FILTERING_FIXTURE, _fixture, _get, _get_json,  # noqa: F401
-                                  _text, lab, own_fleet)
+                                  _dashboard_gets, _reread_dashboards, _text, lab, own_fleet)
 
 FLEET = "rcn-lab-overview"
 NOT_DRAWN_HERE = {2: "alertlist", 20: "text", 17: "logs", 18: "logs"}
@@ -89,11 +89,17 @@ class TestTheFleetPage:
 
     def test_a_uid_grafana_says_is_gone_is_said_as_its_answer(self, lab):
         own_fleet(lab, "no-such-dashboard")
+        del lab["fake"].gets[:]
         _r, html = _get(lab, "/v2/monitoring")
         text = _text(html)
-        assert ("Grafana holds no dashboard with UID no-such-dashboard" in text
-                or "is not in the stored list, and Grafana could not be asked now" in text)
-        assert _panels(html) == []
+        # Until the dashboards reader has asked, the page says so and asks nothing (C3166).
+        assert "is not in the stored list, and Grafana has not been asked about it" in text
+        assert _panels(html) == [] and _dashboard_gets(lab) == []
+        _reread_dashboards(lab)
+        _r, html = _get(lab, "/v2/monitoring")
+        text = _text(html)
+        assert "Grafana holds no dashboard with UID no-such-dashboard" in text
+        assert "by Mercury's dashboards reader" in text and _panels(html) == []
 
     def test_a_panel_is_the_dashboards_own_query(self, lab):
         own_fleet(lab, FLEET)

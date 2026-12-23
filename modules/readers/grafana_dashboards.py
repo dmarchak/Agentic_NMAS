@@ -165,8 +165,10 @@ def roles(dashboards: dict, g, list_name: str = "") -> tuple:
     whose layer supplies it, and whether this Grafana holds it: ``present`` (in the list just
     read), else Grafana's LIVE answer for that UID (`read_one`: ``found``, ``absent``,
     ``unknown``). A missing UID is a CHECK, so the listing alone never says it is gone
-    (rule 11), and the page that draws the row asks nothing (P.8 step 8c). An unreadable list
-    store leaves the roles unknown, with why."""
+    (rule 11), and the page that draws the row asks nothing (P.8 step 8c); nor do the
+    Monitoring page and a device's Performance tab, which draw a found dashboard's model from
+    here (C3166, `device_page._dashboard`). An unreadable list store leaves the roles unknown,
+    with why."""
     from modules import integration_groups as IG
     from modules import list_settings as L
 
@@ -188,9 +190,12 @@ def roles(dashboards: dict, g, list_name: str = "") -> tuple:
                     live = asked[uid]
                     state = live.get("state") or "unknown"
                 own = origin == L.SET_HERE and not L.is_default(name)
+                # A dashboard Grafana holds that the listing lacks keeps its model, which the
+                # pages draw from (C3166: they ask Grafana nothing, `device_page._dashboard`).
                 out.append({"list": name, "setting": key, "role": role, "uid": uid,
                             "from": name if own else L.DEFAULT_LIST, "state": state,
-                            "asked_at": live.get("asked_at"), "error": live.get("error", "")})
+                            "asked_at": live.get("asked_at"), "error": live.get("error", ""),
+                            "dashboard": live.get("dashboard") if state == "found" else None})
         return out, ""
     except L.ListSettingsUnreadable as exc:
         return [], f"a list's settings could not be read: {exc}"
@@ -253,7 +258,7 @@ def changed(previous: dict, value: dict) -> bool:
     the read time, which moves every cycle."""
     def key(v):
         # The roles too: Needs attention's missing-dashboard rows move with them.
-        roles_ = [{k: r.get(k) for k in ("list", "setting", "uid", "from", "state")}
+        roles_ = [{k: r.get(k) for k in ("list", "setting", "uid", "from", "state", "dashboard")}
                   for r in (v or {}).get("roles") or []]
         return ((v or {}).get("dashboards"), (v or {}).get("datasources"), roles_)
     return key(previous) != key(value)
