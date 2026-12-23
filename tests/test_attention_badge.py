@@ -206,7 +206,7 @@ class TestARowThatClearsByTime:
         incs = [{"id": f"hi-{n}", "device": "edge1",
                  "triggers": [{"epoch": now - 3600 * (5 - n)}]} for n in range(4)]
         key = ("edge1", "Gi0/1", "err_disabled", "bpdu_guard")
-        monkeypatch.setattr(INC, "read", lambda lst: {"state": "ok", "incidents": incs})
+        monkeypatch.setattr(INC, "read", lambda lst, **kw: {"state": "ok", "incidents": incs})
         monkeypatch.setattr(ACK, "read", lambda: {"state": "ok", "rows": []})
         monkeypatch.setattr(findings, "recurrences", lambda *a, **k: [
             {"key": key, "incidents": list(incs), "since": now - 5 * 3600}])
@@ -237,7 +237,7 @@ class TestARowThatClearsByTime:
         keys = [("edge2", "its OSPF neighbour core1", "neighbour_dropped", ""),
                 ("core1", "an alert", "alert_unclassified", ""),
                 ("edge1", "Gi0/1", "err_disabled", "bpdu_guard")]
-        monkeypatch.setattr(INC, "read", lambda lst: {"state": "ok", "incidents": incs})
+        monkeypatch.setattr(INC, "read", lambda lst, **kw: {"state": "ok", "incidents": incs})
         monkeypatch.setattr(ACK, "read", lambda: {"state": "ok", "rows": []})
         monkeypatch.setattr(findings, "recurrences", lambda *a, **k: [
             {"key": k, "incidents": list(incs), "since": now - 5 * 3600} for k in keys])
@@ -297,7 +297,7 @@ class TestARowThatClearsByTime:
         now = 1_790_000_000.0
         incs = [{"id": f"hi-{n}", "device": "edge1",
                  "triggers": [{"epoch": now - 3600 * (5 - n)}]} for n in range(4)]
-        monkeypatch.setattr(INC, "read", lambda lst: {"state": "ok", "incidents": incs})
+        monkeypatch.setattr(INC, "read", lambda lst, **kw: {"state": "ok", "incidents": incs})
         monkeypatch.setattr(ACK, "read", lambda: {"state": "ok", "rows": []})
         monkeypatch.setattr(findings, "recurrences", lambda *a, **k: [])
         ats = [now - 4000, now - 3000, now - 2000, now - 1000]

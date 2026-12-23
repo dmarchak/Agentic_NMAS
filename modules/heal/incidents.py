@@ -66,6 +66,7 @@ reader's thread is never refused by a pass in progress.
 import json
 import logging
 import os
+import threading
 import time
 import uuid
 
@@ -229,21 +230,47 @@ def tombstone(inc: dict) -> dict:
     return {k: inc[k] for k in TOMBSTONE_KEYS if k in inc}
 
 
-def read(network: str) -> dict:
+def read(network: str, kept: bool = False) -> dict:
     """*network*'s incidents: ``{"state": "ok"|"absent"|"unreadable", "incidents", "pruned",
     "error"}``, oldest first; ``pruned`` the tombstones of closed records pruned past
-    `CLOSED_KEPT` (C4524). A read creates nothing; absent and unreadable are different facts."""
+    `CLOSED_KEPT` (C4524). A read creates nothing; absent and unreadable are different facts.
+
+    *kept* (C4633): the store as last parsed in this process, while the file's identity is
+    unchanged (`filestore.file_ident`; every write replaces the file): the heal loop and Needs
+    attention read it some 25 times in 45 s at rest, 14.5 ms a parse of Default's 0.68 MB (on
+    the host, 2026-12-22). The lists are the caller's own, the incident records in them
+    shared, so only a reader that changes no record it is given asks for it."""
+    from modules import filestore
+
     p = path(network)
     if not os.path.exists(p):
         return {"state": "absent", "incidents": [], "pruned": [], "error": ""}
+    ident = filestore.file_ident(p) if kept else None
+    if ident is not None:
+        with _held_lock:
+            held = _held.get(p)
+        if held is not None and held[0] == ident:
+            return {"state": "ok", "incidents": list(held[1]), "pruned": list(held[2]),
+                    "error": ""}
     try:
         with open(p, encoding="utf-8") as fh:
             doc = json.load(fh)
-        return {"state": "ok", "incidents": list(doc.get("incidents") or []),
-                "pruned": list(doc.get("pruned") or []), "error": ""}
+        got = {"state": "ok", "incidents": list(doc.get("incidents") or []),
+               "pruned": list(doc.get("pruned") or []), "error": ""}
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "incidents": [], "pruned": [],
                 "error": f"{network}'s heal incidents cannot be read ({type(exc).__name__})"}
+    if ident is not None:
+        with _held_lock:
+            _held[p] = (ident, tuple(got["incidents"]), tuple(got["pruned"]))
+        got = dict(got, incidents=list(got["incidents"]), pruned=list(got["pruned"]))
+    return got
+
+
+#: Each store file as a kept read last parsed it: its path, then (identity, incidents,
+#: tombstones), C4633.
+_held: dict = {}
+_held_lock = threading.Lock()
 
 
 def _mutate(network: str, fn):

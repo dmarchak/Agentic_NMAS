@@ -7651,7 +7651,7 @@ def _heal_triggers(lst: str) -> dict:
     each line is drawn from its decision alone)."""
     from modules.heal import incidents as INC
 
-    return {i.get("id"): i.get("triggers") or [] for i in INC.read(lst)["incidents"]}
+    return {i.get("id"): i.get("triggers") or [] for i in INC.read(lst, kept=True)["incidents"]}
 
 
 def _verified_fixes_of(lst: str, rows: list) -> dict:
@@ -8743,7 +8743,7 @@ def _heal_alert_after_fix_rows(lst: str, now: float, said: list, incidents_now=N
     from modules.heal import incidents as INC
 
     bound = float(waits.HEAL_BOUNDS["alert-after-fix"]["seconds"])
-    held = INC.read(lst) if incidents_now is None else incidents_now
+    held = INC.read(lst, kept=True) if incidents_now is None else incidents_now
     stores, unread, out = {}, [], []
     for inc in held.get("incidents") or []:
         fix = inc.get("fixed") or {}
@@ -9122,7 +9122,7 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list, logged=Non
     # row's Diagnose… opens the dialog on its first choice.
     from modules.heal import incidents as INC
     from modules.heal import said as SAID
-    every = INC.read(lst)["incidents"]
+    every = INC.read(lst, kept=True)["incidents"]
     triggers = {i.get("id"): i.get("triggers") or [] for i in every}
     by_id = {i.get("id"): i for i in every}
     out = []

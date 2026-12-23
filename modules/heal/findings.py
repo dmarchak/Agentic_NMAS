@@ -226,7 +226,7 @@ def notify_fights(network: str, now: float = None, *, deliver=None) -> list:
         if mode.get("mode") == "off":
             return []
         s = settings(mode)
-        got = fights(incidents.read(network).get("incidents") or [],
+        got = fights(incidents.read(network, kept=True).get("incidents") or [],
                      decisions.decisions(network), now, s["heal_fight_count"],
                      s["heal_fight_minutes"], s["heal_recurrence_hours"])
         live = {f"{f['device']}|{f['object']}|{f['operation']}|{int(f['first'])}": f

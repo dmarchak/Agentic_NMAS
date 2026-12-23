@@ -360,7 +360,7 @@ class TestARestartWhileANoticeWaits:
         assert [e["incident"] for e in N.interrupted("Default", now=T0 + 60)] == [inc]
         real = incidents.read
 
-        def closed(network):
+        def closed(network, **kw):
             doc = real(network)
             for i in doc.get("incidents") or []:
                 i["state"] = "closed"

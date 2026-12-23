@@ -875,7 +875,7 @@ class TestADepartureIsANeedsAttentionRow:
                             lambda: {"lists": {"Lab": "lab"}})
         world = {"drift": {}, "incidents": []}
         monkeypatch.setattr("modules.device_page._drift_last", lambda ref: world["drift"])
-        monkeypatch.setattr(INC, "read", lambda name: {"incidents": world["incidents"]})
+        monkeypatch.setattr(INC, "read", lambda name, **kw: {"incidents": world["incidents"]})
 
         def judge(drift=None, incidents=None):
             world["drift"], world["incidents"] = drift or {}, incidents or []

@@ -417,7 +417,7 @@ def daily(network: str, now: float = None) -> dict:
     from modules.heal import incidents
 
     now = time.time() if now is None else float(now)
-    got = incidents.read(network)
+    got = incidents.read(network, kept=True)  # C4633: only read
     if got["state"] != "ok" or not any(
             i.get("state") == "standing" and due_daily(i, now)
             and ((i.get("standing") or {}).get("outcome") == "cant_fix"

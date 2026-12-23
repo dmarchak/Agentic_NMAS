@@ -142,6 +142,17 @@ class PathLock:
         return False
 
 
+def file_ident(path: str):
+    """*path*'s identity, (device, inode, size, mtime), for a reader holding what it parsed or
+    derived from the file between reads (`write_atomic` replaces the inode, an append grows the
+    size), or None when the file cannot be stated (absent: nothing to hold)."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
+
+
 def write_atomic(path: str, text: str, *, newline: str = None, tmp_dir: str = None) -> None:
     """Replace *path* with *text*: a temp file per write, 0600, fsynced.
 

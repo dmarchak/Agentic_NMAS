@@ -728,7 +728,7 @@ class TestWhatIsNotAPage:
     def test_an_id_out_of_shape_is_unknown_and_reads_no_store(self, client, monkeypatch):
         import modules.heal.incidents as INC
 
-        monkeypatch.setattr(INC, "read", lambda network: pytest.fail("a store was read"))
+        monkeypatch.setattr(INC, "read", lambda network, **kw: pytest.fail("a store was read"))
         body = text_of(page(client, "hi-not-an-id", 404))
         assert "No incident hi-not-an-id is recorded." in body
 

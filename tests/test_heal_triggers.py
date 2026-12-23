@@ -799,6 +799,93 @@ class TestTheLock:
             pass
 
 
+# ── C4633: the kept read, held by the store file's identity ────────────────────────────────
+
+class TestTheKeptRead:
+    @staticmethod
+    def _parses(monkeypatch):
+        """Each parse of a heal incidents store, counted at the parser."""
+        import json as _json
+
+        real, seen = _json.load, []
+
+        def counted(fh, *a, **kw):
+            if os.path.basename(getattr(fh, "name", "")) == os.path.basename(
+                    I.path("Default")):
+                seen.append(fh.name)
+            return real(fh, *a, **kw)
+
+        monkeypatch.setattr(_json, "load", counted)
+        return seen
+
+    def _two(self):
+        I.sight("Default", "core-b", {"kind": "drift", "key": "k1", "epoch": T0}, now=T0)
+        I.sight("Default", "leaf-c", {"kind": "drift", "key": "k2", "epoch": T0}, now=T0)
+
+    def test_an_unchanged_store_is_parsed_once_and_answers_as_a_whole_read(self, world,
+                                                                           monkeypatch):
+        self._two()
+        seen = self._parses(monkeypatch)
+        first = I.read("Default", kept=True)
+        assert first["state"] == "ok" and len(first["incidents"]) == 2 and len(seen) == 1
+        assert I.read("Default", kept=True) == first == I.read("Default")
+        assert len(seen) == 2, "the kept read parsed an unchanged store again"
+
+    def test_a_write_is_in_the_next_kept_answer(self, world):
+        self._two()
+        before = I.read("Default", kept=True)
+        I.sight("Default", "edge-a", {"kind": "drift", "key": "k3", "epoch": T0}, now=T0)
+        after = I.read("Default", kept=True)
+        assert after == I.read("Default") and len(after["incidents"]) == len(
+            before["incidents"]) + 1
+
+    def test_the_lists_are_the_caller_s_own(self, world):
+        self._two()
+        got = I.read("Default", kept=True)
+        got["incidents"].clear()
+        got["pruned"].append({"planted": True})
+        again = I.read("Default", kept=True)
+        assert again == I.read("Default") and len(again["incidents"]) == 2
+        assert {"planted": True} not in again["pruned"]
+
+    def test_an_unreadable_or_absent_store_is_never_held(self, world, monkeypatch):
+        assert I.read("Default", kept=True)["state"] == "absent"
+        self._two()
+        good = I.read("Default", kept=True)
+        p = I.path("Default")
+        text = open(p, encoding="utf-8").read()
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(text[: len(text) // 2])
+        assert I.read("Default", kept=True)["state"] == "unreadable"
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        os.utime(p, ns=(time.time_ns(), time.time_ns() + 1_000_000))
+        assert I.read("Default", kept=True) == good
+
+    def test_a_change_of_the_same_size_in_place_is_in_the_next_kept_answer(self, world):
+        """The file's inode and size kept, only its modification time moves: still read."""
+        self._two()
+        I.read("Default", kept=True)
+        p = I.path("Default")
+        text = open(p, encoding="utf-8").read()
+        assert text.count('"core-b"') == 1
+        with open(p, "w", encoding="utf-8") as fh:           # in place: the inode kept
+            fh.write(text.replace('"core-b"', '"core-x"'))
+        st = os.stat(p)
+        os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+        got = I.read("Default", kept=True)
+        assert got == I.read("Default")
+        assert "core-x" in {i["device"] for i in got["incidents"]}
+
+    def test_a_whole_read_still_parses_every_time(self, world, monkeypatch):
+        self._two()
+        I.read("Default", kept=True)
+        seen = self._parses(monkeypatch)
+        I.read("Default")
+        I.read("Default")
+        assert len(seen) == 2
+
+
 # ── Installed where the readers start; never stops a reader ────────────────────────────────
 
 class TestInstalled:

@@ -327,7 +327,7 @@ def _cleared_due(network: str, now: float, told: set, kept_rows: list) -> list:
     if not asked:
         return []
     try:
-        doc = incidents.read(network)
+        doc = incidents.read(network, kept=True)  # C4633: only read
     except Exception as exc:                          # said; the next pass reads it again
         log.error("heal notice: %s's incidents cannot be read: %s", network, exc)
         return []
@@ -600,7 +600,7 @@ def run_graces(network: str, *, deliver=None) -> dict:
 
     out = {"told": [], "failed": []}
     try:
-        doc = incidents.read(network)
+        doc = incidents.read(network, kept=True)  # C4633: only read
     except Exception as exc:                          # said; the next pass reads it again
         out["failed"].append(f"graces: {type(exc).__name__}: {exc}")
         return out

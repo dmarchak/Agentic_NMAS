@@ -140,7 +140,7 @@ class TestNeverDecidedTwice:
 
     def test_incidents_that_cannot_be_read_leave_it_held(self, world, monkeypatch):  # noqa: F811
         self._held()
-        monkeypatch.setattr("modules.heal.incidents.read", lambda n: {
+        monkeypatch.setattr("modules.heal.incidents.read", lambda n, **kw: {
             "state": "unreadable", "incidents": [], "error": "incidents.json: bad"})
         assert T.retry_held(now=T0 + 20)["sighted"] == 0 and len(H.triggers()) == 1
 

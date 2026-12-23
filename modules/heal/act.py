@@ -2197,7 +2197,7 @@ def confirm_closed_soon(network: str) -> bool:
 
     from modules.heal import incidents
 
-    got = incidents.read(network)
+    got = incidents.read(network, kept=True)  # C4633: only read
     if got["state"] != "ok" or not any(_closed_unproven(i) or _standing_wanted(i)
                                        for i in got["incidents"]):
         return False

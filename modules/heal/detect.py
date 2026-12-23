@@ -858,7 +858,7 @@ def watching_networks() -> list:
 
     out = []
     for name in network_names():
-        got = incidents.read(name)
+        got = incidents.read(name, kept=True)  # C4633: only read
         if got["state"] == "unreadable":
             log.error("heal: %s", got["error"])
             continue

@@ -387,7 +387,7 @@ def rows(network: str) -> dict:
     from modules.heal import incidents, steplog
 
     unreadable = []
-    got = incidents.read(network)
+    got = incidents.read(network, kept=True)  # C4633: only read
     if got["state"] == "unreadable":
         unreadable.append(got["error"])
     entries = steplog.incidents(network, kept=True)
