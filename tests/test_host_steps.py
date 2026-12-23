@@ -233,6 +233,76 @@ class TestWhatTheRunningReleaseOwes:
         assert bad["state"] == "unreadable" and "git said no" in json.dumps(bad)
 
 
+class TestTheRunningHistoryIsReadOnce:
+    """C4634: a commit's history never changes, so the running release's log is asked of git
+    once, and parsed once, not at every Needs attention pass."""
+
+    @staticmethod
+    def _repo(tmp_path):
+        root = tmp_path / "repo"
+        root.mkdir()
+        git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run(git[:3] + ["init", "-q"], check=True)
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "before\n"], check=True)
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", BODY], check=True)
+        sha = subprocess.run(git[:3] + ["rev-parse", "HEAD"], capture_output=True, text=True,
+                             check=True).stdout.strip()
+        return str(root), sha
+
+    @staticmethod
+    def _logs_asked(monkeypatch):
+        real, asked = subprocess.run, []
+
+        def counted(argv, *a, **kw):
+            if "log" in argv:
+                asked.append(argv[-1])
+            return real(argv, *a, **kw)
+
+        monkeypatch.setattr(subprocess, "run", counted)
+        return asked
+
+    def test_a_full_sha_s_log_is_asked_once(self, tmp_path, monkeypatch):
+        from modules import host_steps
+        root, sha = self._repo(tmp_path)
+        asked = self._logs_asked(monkeypatch)
+        first = host_steps._log(root, sha, host_steps.HISTORY)
+        assert sha in first and host_steps._log(root, sha, host_steps.HISTORY) == first
+        assert asked == [sha]
+        # Its newest commit alone is another text, held apart (the limit is part of the key).
+        one = host_steps._log(root, sha, 1)
+        assert one != first and one.count("\x1e") == 1 and first.count("\x1e") == 2
+        assert asked == [sha, sha]
+
+    def test_a_ref_that_moves_or_a_failed_log_is_asked_every_time(self, tmp_path, monkeypatch):
+        from modules import host_steps
+        root, sha = self._repo(tmp_path)
+        asked = self._logs_asked(monkeypatch)
+        host_steps._log(root, "HEAD", host_steps.HISTORY)
+        host_steps._log(root, "HEAD", host_steps.HISTORY)
+        for _ in range(2):
+            with pytest.raises(RuntimeError):
+                host_steps._log(root, "f" * 40, host_steps.HISTORY)
+        assert asked == ["HEAD", "HEAD", "f" * 40, "f" * 40]
+
+    def test_what_is_owed_reads_as_from_the_text_and_each_answer_is_its_own(
+            self, store, tmp_path, monkeypatch):
+        from modules import host_steps
+        monkeypatch.setitem(host_steps.CHECKS, "topology-renderer",
+                            lambda root: {"state": "not_done", "detail": "absent"})
+        root, sha = self._repo(tmp_path)
+        text = host_steps._log(root, sha, host_steps.HISTORY)
+        first = host_steps.owed(sha, root=root)
+        assert first == host_steps.owed(sha, root=root, log_text=text)
+        assert [s["step"] for s in first["steps"]] == [
+            "install the renderer as a symlink and restart it", "tell the team"]
+        first["steps"][0]["step"] = "planted"
+        assert host_steps.owed(sha, root=root)["steps"][0]["step"] != "planted"
+        assert host_steps._after_steps(text) == host_steps.steps_in(text, when="after")
+        mine = host_steps._after_steps(text)
+        mine[0]["step"] = "planted"
+        assert host_steps._after_steps(text)[0]["step"] != "planted"
+
+
 class TestSayingItIsDone:
     def test_the_route_records_only_an_owed_uncheckable_step(self, store, monkeypatch):
         import app as A

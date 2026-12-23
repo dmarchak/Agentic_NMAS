@@ -426,12 +426,35 @@ def record_decline(sha: str, step: str, actor: str, why: str, verified: str = ""
 # What the running release still owes
 # ---------------------------------------------------------------------------
 
-def _log(root: str, rng: str, limit: int, run=subprocess.run) -> str:
+def _log(root: str, rng: str, limit: int, run=None) -> str:
+    """`git log` of *rng*'s newest *limit* commits. A commit's history never changes, so for a
+    full sha the text is held (C4634): Needs attention's pass asked git for the running
+    release's 200 commits every time, 56 to 89 ms of its host steps source's 94 (621,399
+    characters, on the NMAS host, 2026-12-23). A failed log is never held."""
+    key = (root, rng, limit) if run is None and _FULL_SHA.fullmatch(rng or "") else None
+    run = run or subprocess.run
+    if key is not None:
+        with _logs_lock:
+            if key in _logs:
+                return _logs[key]
     p = run(["git", "-C", root, "log", f"--max-count={limit}", "--format=%H%x1f%B%x1e", rng],
             capture_output=True, text=True, timeout=15)
     if p.returncode != 0:
         raise RuntimeError(f"git log {rng} exited {p.returncode}: {p.stderr.strip()[:200]}")
+    if key is not None:
+        with _logs_lock:
+            if len(_logs) >= _LOGS_KEPT:
+                _logs.clear()
+            _logs[key] = p.stdout
     return p.stdout
+
+
+_FULL_SHA = re.compile(r"[0-9a-f]{40}")
+#: The logs held, by (root, sha, limit): the running release's, and a release before it the
+#: Update page names; cleared whole past `_LOGS_KEPT` (each about 0.6 MB).
+_logs: dict = {}
+_logs_lock = threading.Lock()
+_LOGS_KEPT = 4
 
 
 #: A check a PUSHED commit named that does not test what its step did, corrected by commit:
@@ -462,6 +485,23 @@ def steps_in(text: str, when: str = None) -> list:
     return out
 
 
+def _after_steps(text: str) -> list:
+    """`steps_in(text, when="after")`, each a copy, held for the text last parsed (C4634: the
+    held log's 621,399 characters took 13 to 15 ms to parse on each pass, 2026-12-23). The
+    text itself is held with it, so a match by identity is the same text."""
+    with _logs_lock:
+        held = _parsed.get("after")
+    if held is None or held[0] is not text:
+        held = (text, steps_in(text, when="after"))
+        with _logs_lock:
+            _parsed["after"] = held
+    return [dict(s) for s in held[1]]
+
+
+#: The after-steps of the log text last parsed: ``{"after": (text, steps)}``.
+_parsed: dict = {}
+
+
 def owed(running: str, root: str = ROOT, log_text: str = None) -> dict:
     """The AFTER steps of the running history that are not done:
     ``{"ok": bool, "steps": [...], "error"}``, each step with its check's
@@ -486,7 +526,7 @@ def owed(running: str, root: str = ROOT, log_text: str = None) -> dict:
     # pass (each loads the installed updater and asks systemd; on the NMAS host, 2026-12-22,
     # 113 ms of the source's 160 ms).
     answers = {}
-    for s in steps_in(text, when="after"):
+    for s in _after_steps(text):
         name = s.get("check") or ""
         if name not in answers:
             answers[name] = check(s, root)
