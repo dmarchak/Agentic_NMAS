@@ -258,6 +258,17 @@ def test_c4652_a_mark_on_the_held_reads_is_never_drawn_unmarked_again(served, ma
                 time.sleep(reread_s)
             return full_reads(ref, members, names, **kw)
         monkeypatch.setattr(HS, "full_reads", at_the_host_s_pace)
+    got = _pressed_on_held(served, marks, url, "history_index")
+    if reread_s:
+        # The race ran: the write's own redraw drew the held rows from before the re-read
+        # landed (measured: first in every run at this pace), and the person's answer stood.
+        assert got["heard"][:2] == ["nmas:history", "nmas:history_index"], f"{url}: {got}"
+
+
+def _pressed_on_held(served, marks, url, key):  # noqa: F811
+    """Right pressed on *url* drawn from a held store whose own redraw is heard as *key*; the
+    page's redraws after it watched with no key fired by the test. Returns what was heard and
+    drawn once that store's redraw has landed and the write's own `history` one is past."""
     srv, b = served
     did = marks["decision"]
     b.go(srv.url(url))
@@ -266,32 +277,71 @@ def test_c4652_a_mark_on_the_held_reads_is_never_drawn_unmarked_again(served, ma
     # the device's tab (`_history_timeline.html`, `_history.html`).
     assert b.js("return !!document.querySelector("
                 "'.hist-count[title^=\"Read \"], .hist-said[title^=\"Read \"]')"), \
-        f"{url}: the page was not drawn from the index's held reads"
+        f"{url}: the page was not drawn from the held reads"
     _open(b, did)
     b.js(_WATCH.replace("arguments_did", json.dumps(did)))
     b.js("window.__pressedAt = performance.now(); return 1")
     b.click(f"#heal-mark-{did} {RIGHT}")
     b.wait_for(f"return /Marked right by you/.test({_card(did)}.textContent) && {SETTLED}", 15)
     assert marks["posts"] == [did], f"{url}: the press sent {marks['posts']}"
-    # The index's redraw once it has read again (DEBOUNCE_S after the write, then the read:
-    # about 2.2 s here), and past the write's own `history` redraw (2 s after its push), which
-    # the index's swap may already have replaced (measured: 1 run in 13 heard the index twice
-    # and `history` never, drawn marked): 3 s after the press, bound at 20.
+    # The store's redraw once it has read again (its debounce, 2 s after the write, then its
+    # read: about 2.2 s here), and past the write's own `history` redraw (2 s after its push),
+    # which the store's swap may already have replaced (measured: 1 run in 13 heard the index
+    # twice and `history` never, drawn marked): 3 s after the press, bound at 20.
     try:
-        b.wait_for("return window.__heard.indexOf('nmas:history_index') >= 0"
+        b.wait_for(f"return window.__heard.indexOf('nmas:{key}') >= 0"
                    " && performance.now() - window.__pressedAt > 3000 && " + SETTLED, 20)
     except AssertionError:
         said = b.js(f"var c = {_card(did)}; return {{heard: window.__heard, marked: !!c &&"
                     " /Marked right by/.test(c.textContent), unmarked: window.__unmarked}")
-        raise AssertionError(f"{url}: the index's redraw not heard within 20 s: {said}") \
+        raise AssertionError(f"{url}: the {key} redraw not heard within 20 s: {said}") \
             from None
     got = b.js(f"var c = {_card(did)}; return {{marked: !!c && /Marked right by/.test("
                "c.textContent), unmarked: window.__unmarked, heard: window.__heard}")
     assert got["marked"] and got["unmarked"] == 0, f"{url}: {got}"
-    if reread_s:
-        # The race ran: the write's own redraw drew the held rows from before the re-read
-        # landed (measured: first in every run at this pace), and the person's answer stood.
-        assert got["heard"][:2] == ["nmas:history", "nmas:history_index"], f"{url}: {got}"
+    return got
+
+
+@pytest.fixture
+def held_newest(marks, monkeypatch):
+    """C4655: the history-newest reader's rows held for Lab, and the reader woken in the served
+    app by a write as on the host (`reader_wakes.wake` asks only a reader running in the
+    process, and a test session runs none), so History as it opens draws its rows
+    (`routes.v2._history_view`) and a write reaches the page through the reader's debounce,
+    re-read and announcement."""
+    from modules import reader_job
+    from modules.nsot import listref
+    from modules.readers import history_newest as HN
+    reader = next(r for r in reader_job.readers() if r.name == HN.NAME)
+    reader_job.run_once(reader)
+    assert HN.held(listref.resolve(NET))["h"] is not None, "the reader held nothing for Lab"
+    monkeypatch.setattr(reader_job, "running", lambda name: name == HN.NAME)
+    return HN
+
+
+#: The history-newest reader's run on the host, 2026-12-23 (took_ms 3,379): its re-read after
+#: a write, against a few ms here.
+HOST_NEWEST_S = 3.4
+
+
+@pytest.mark.parametrize("read_s", [0.0, HOST_NEWEST_S], ids=["here", "at-the-host-s-pace"])
+def test_c4655_a_mark_on_history_as_it_opens_is_drawn_from_the_newest_rows_held(  # noqa: F811
+        served, marks, held_newest, read_s, monkeypatch):
+    """History as it opens, on the path the host's page takes: drawn from the history-newest
+    reader's held rows; Right pressed; the reader woken by the mark's write, its re-read and
+    its announcement (`history_newest`) landing with no key fired by the test; the record
+    drawn marked at the end, and never unmarked after its answer drew it so."""
+    HN = held_newest
+    if read_s:
+        newest = HN.newest
+
+        def at_the_host_s_pace(ref, devices):
+            time.sleep(read_s)
+            return newest(ref, devices)
+        monkeypatch.setattr(HN, "newest", at_the_host_s_pace)
+    got = _pressed_on_held(served, marks, "/v2/history", "history_newest")
+    if read_s:
+        assert got["heard"][:2] == ["nmas:history", "nmas:history_newest"], got
 
 
 def _later_held(marks, same_incident):
