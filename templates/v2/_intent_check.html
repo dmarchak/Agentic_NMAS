@@ -63,7 +63,7 @@
     </ul>
     <p class="muted small">Where each came from is read from {{ host }}'s saved config history: a line its saved configs never held was committed and not yet deployed; a line an earlier saved config held and a later one lacks was changed on the device. When the history cannot say, the line reads "already pending" alone.</p>
     {%- endif %}
-    <p class="muted small">Against {{ golden_words() }}, merge-only, {{ d.sent }} line{{ '' if d.sent == 1 else 's' }} in all.{% if p.masked_not_compared %} {{ p.masked_not_compared }} secret-bearing line{{ "" if p.masked_not_compared == 1 else "s" }} could not be compared.{% endif %}</p>
+    <p class="muted small">Against {{ golden_words() }}, merge-only, {{ d.sent }} line{{ '' if d.sent == 1 else 's' }} in all.{% if p.masked_not_compared %} {{ p.masked_not_compared }} secret-bearing line{{ "" if p.masked_not_compared == 1 else "s" }} could not be compared: a hand change to {{ "it" if p.masked_not_compared == 1 else "one" }} on the device would not show here; the drift check compares the device's real values with its saved config.{% endif %}</p>
     {%- elif p.rendered is defined and p.rendered %}<p class="muted">Nothing: {{ host }} already holds what this document renders.</p>
     {%- else %}<p class="muted">{{ p.message or 'Not rendered.' }}</p>{% endif %}</div>
   {%- endif %}

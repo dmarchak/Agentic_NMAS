@@ -1498,3 +1498,26 @@ def test_no_link_is_drawn_across_a_device_or_label_it_does_not_join(web, case):
         crossings, n_nodes, n_paths = b.js(CROSSINGS_JS)
     assert n_nodes == len(MANAGED) + 2 and n_paths >= 12, (n_nodes, n_paths)
     assert not crossings, "\n".join(sorted(set(crossings)))
+
+
+@pytest.mark.parametrize("path, data", [
+    ("/v2/topology/positions", {"moved": "r1", "positions": "{}"}),
+    ("/v2/topology/positions/reset", {}),
+    ("/v2/topology/expected", {"device": "r1", "reason": "a reason"}),
+    ("/v2/topology/expected/withdraw", {"device": "r1"}),
+    ("/v2/topology/path", {"a": "r1", "b": "192.0.2.1"}),
+], ids=["move", "reset", "expected", "withdraw", "path"])
+def test_c1947_a_write_naming_no_network_is_refused_in_the_result_slot(web, path, data):
+    """C1947: a Topology write whose form names a network nobody has raised
+    `listref.UnknownList` into app.py's handler; it is refused by the one check v2's writes
+    use (`submitted_list`), in the result slot, the map region kept, nothing written."""
+    r = web["client"].post(path, data=dict(data, list="Nowhere"),
+                           headers={"HX-Request": "true"})
+    body = r.get_data(as_text=True)
+    assert r.status_code == 404, body
+    assert r.headers.get("HX-Reswap") == "none"
+    assert 'id="topo-result"' in body and 'hx-swap-oob="true"' in body
+    assert "Not done:" in body and "there is no network named &#39;Nowhere&#39;" in body, body
+    assert "Couldn&#39;t load" not in body and "UnknownList" not in body
+    assert not (web["dir"] / "topology_layout.json").exists()
+    assert not (web["dir"] / "topology_expected.json").exists()

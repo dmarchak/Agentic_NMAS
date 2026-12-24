@@ -200,6 +200,19 @@ class TestRevoke:
             f"template: revoke approval for {REL}"
         assert re.search(r"revoked <strong>1</strong>", html)
 
+    def test_c1061_the_revoked_row_says_when(self, tl):
+        """C1061: the revoked row drew the reason and who, never when; its time is the
+        record's own `revoked_at`, as the approved row draws `approved_at`."""
+        self._approved(tl)
+        tl["client"].post("/v2/templates/revoke", data={"list": "Lab", "path": REL,
+                                                        "reason": "a reason"})
+        when = approval.approval_status(tl["repo"], REL).get("revoked_at")
+        assert when
+        _r, html = _get(tl, "/v2/templates?list=Lab")
+        row = re.search(r'revoked</span> <span class="muted small">(.*?)</span></td>', html, re.S)
+        assert row, html
+        assert f'datetime="{when}"' in row.group(1), row.group(1)
+
 
 def test_a_real_browser_approves_after_the_acknowledgement_then_revokes(tl):
     """The path a person takes, in a real browser: the row's Approve…, the refusal naming the

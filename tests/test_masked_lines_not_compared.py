@@ -138,6 +138,17 @@ class TestThePanelSaysTheComparisonWasIncomplete:
         assert "p.masked_not_compared" in source
         assert "could not be compared" in source
 
+    def test_c1142_it_says_a_hand_change_would_not_show_and_where_it_would(self):
+        """C1142: the count alone left a person believing a masked line was checked; the
+        panel says a hand change to one would not show here, and that the drift check (which
+        diffs the running config with the saved one, unmasked: `drift_check`) compares it."""
+        source = self._partial()
+        start = source.index("could not be compared")
+        said = source[start:source.index("{% endif %}", start)]
+        assert "would not show here" in said, said
+        assert "the drift check compares the device's real values with its saved config" \
+            in said, said
+
     def test_it_is_silent_when_nothing_was_masked(self):
         source = self._partial()
         note = source[source.index("could not be compared") - 400:

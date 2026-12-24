@@ -105,6 +105,22 @@ class TestRefusedFirst:
         assert reads.warnings(["sh tech"])[0]["why"].startswith("runs for minutes")
         assert reads.warnings(["show ip route"]) == []
 
+    @pytest.mark.parametrize("command, whole", [
+        ("show ip bgp", True), ("sh ip bgp", True), ("show ip bgp | include 10.", True),
+        ("show ip bgp ipv4 unicast", True), ("show ip bgp all", True),
+        ("show ip bgp summary", False), ("sh ip bgp sum", False),
+        ("show ip bgp 192.0.2.0/24", False), ("show ip bgp neighbors 192.0.2.1", False),
+        ("show ip bgp ipv6 unicast 2001:db8::/32", False),
+    ], ids=["whole", "short", "piped", "ipv4-unicast", "all", "summary", "sum", "prefix",
+            "neighbors", "ipv6-prefix"])
+    def test_c1204_bgp_is_warned_of_only_as_its_whole_table(self, lab, command, whole):
+        """C1204: `show ip bgp summary` was warned of as "the whole BGP table"."""
+        from modules.nsot import reads
+        got = reads.warnings([command])
+        assert bool(got) is whole, got
+        if whole:
+            assert got[0]["why"].startswith("the whole BGP table")
+
     def test_no_command_and_too_many(self, lab):
         from modules.nsot import reads
         assert reads.refusal([], 1).startswith("Refused: no command")

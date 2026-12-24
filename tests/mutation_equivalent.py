@@ -317,13 +317,6 @@ EQUIVALENT = [
            "a key's spelling, and the stand-in for a row with no driver (which the plan "
            "refuses anyway), are constants of the hashed text: every hash moves alike"),
     *_each("modules.nsot.reload_op.judge",
-           '"departs": departs}, sort_keys=True)',
-           ('"departs": departs}, sort_keys=None)', '"departs": departs}, )',
-            '"departs": departs}, sort_keys=False)', '"XXdepartsXX": departs}, sort_keys=True)',
-            '"DEPARTS": departs}, sort_keys=True)'),
-           "the fingerprinted dict is a literal whose keys are written in one fixed order, and "
-           "a key's spelling is a constant of its text: preview and run compute it alike"),
-    *_each("modules.nsot.reload_op.judge",
            'shown = json.dumps({"running": _h(running), "startup": _h(startup),',
            ('shown = json.dumps({"XXrunningXX": _h(running), "startup": _h(startup),',
             'shown = json.dumps({"RUNNING": _h(running), "startup": _h(startup),',
@@ -364,10 +357,6 @@ EQUIVALENT = [
            ('step("window", None, got.get("error", "not recorded") + ": nothing was sent")',),
            "`step` stores `bool(ok)`, and bool(None) is False"),
     *_each("modules.nsot.reload_op.run",
-           'step("verify", False, f"it answers on SSH\'s port and could not be read: {exc}")',
-           ('step("verify", None, f"it answers on SSH\'s port and could not be read: {exc}")',),
-           "`step` stores `bool(ok)`, and bool(None) is False"),
-    *_each("modules.nsot.reload_op.run",
            'step("verify", False, f"it runs something else: {len(same.get(\'only_left\') or [])} "',
            ('step("verify", None, f"it runs something else: '
             '{len(same.get(\'only_left\') or [])} "',),
@@ -383,14 +372,6 @@ EQUIVALENT = [
            "(literal alternatives can both match at one position only then), and reverse "
            "lexicographic order puts every extension before its prefix, as longest-first "
            "does; shown on the planted `!` extension, which kills the shortest-first mutants"),
-    *_each("modules.redact.redact_text",
-           'lambda m: PLACEHOLDER.format(label=table.get(m.group(1), "secret")), text)',
-           ('lambda m: PLACEHOLDER.format(label=table.get(m.group(1), None)), text)',
-            'lambda m: PLACEHOLDER.format(label=table.get(m.group(1), )), text)',
-            'lambda m: PLACEHOLDER.format(label=table.get(m.group(1), "XXsecretXX")), text)',
-            'lambda m: PLACEHOLDER.format(label=table.get(m.group(1), "SECRET")), text)'),
-           "the pattern is the alternation of the table's own keys, escaped, so what it "
-           "matched is always a key and the default label is never used"),
     # ── Lab 7 (b), the second sample (2026-10-18): the deploy gates and the credential reads.
     # Its real survivors are killed by the tests whose docstrings or comments name "Lab 7 (b),
     # the second sample" (docs/TESTING.md, each file's row).
@@ -438,12 +419,6 @@ EQUIVALENT = [
            "a caller that names no role or site (adoption, onboarding) gets the step skipped by "
            "'' and, by the stand-in, a lookup of `role:XXXX` or `site:XXXX`, which finds a "
            "profile only if a person named one after the stand-in itself; no store does"),
-    *_each("modules.credentials.resolve",
-           'credential_list: str = "") -> dict:',
-           ('credential_list: str = "XXXX") -> dict:',),
-           "a caller that names no designated list gets the step skipped by '' and, by the "
-           "stand-in, a read of the folder of a network named XXXX, which holds a devices.csv "
-           "only if a network was named after the stand-in itself"),
     *_each("modules.credentials.resolve",
            '"password": decrypt_value(override.get("password", "")),',
            ('"password": decrypt_value(override.get("password", None)),',
@@ -920,10 +895,6 @@ EQUIVALENT = [
             "open_session=None,",),
            "the one caller, adopt.apply, always passes convert_supplied, so the default is "
            "never read"),
-    *_each("modules.nsot.adopt._apply",
-           'promote=None, record_adoption=None, role="", send_profile=None) -> dict:',
-           ('promote=None, record_adoption=None, role="XXXX", send_profile=None) -> dict:',),
-           "the one caller, adopt.apply, always passes role, so the default is never read"),
     *_each("modules.nsot.adopt._apply",
            'def _step(name, ok, detail=""):', ('def _step(name, ok, detail="XXXX"):',),
            "every _step call in _apply passes its detail, so the default is never read"),

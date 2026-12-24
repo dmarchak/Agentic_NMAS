@@ -280,6 +280,29 @@ def test_a_case_wrong_in_every_run_is_consistent_and_never_reliable():
     assert not mod.summary(case, [])["reliable"], "no runs is never reliable"
 
 
+def test_c1934_a_two_device_answer_s_operations_are_recorded_with_their_device():
+    """C1934: the recorder flattened a two-device answer's operations without their device, so
+    the same description on r3 and on r4 swapped read as one shape; each is recorded with its
+    patch's hostname, and the swap is no longer consistent with the original."""
+    mod = _script()
+
+    def answer(on_r3, on_r4):
+        return {"patches": [
+            {"hostname": "r3", "operations": [_op("set_description", interface="Gi4",
+                                                  description=on_r3)]},
+            {"hostname": "r4", "operations": [_op("set_description", interface="Gi4",
+                                                  description=on_r4)]}]}
+    ops = mod.device_ops(answer("to r4", "to r3"))
+    assert [(o["device"], o["description"]) for o in ops] == [("r3", "to r4"), ("r4", "to r3")]
+    assert [dict(o) for o in ops] == [dict(o, device=d) for o, d in zip(
+        cases.intent_ops(answer("to r4", "to r3")), ("r3", "r4"))], "the judge's shape, tagged"
+    case = {"n": 33, "expect": {"outcome": ["answer"]}}
+    run = {"outcome": "answer", "misses": [], "cost_usd": 0.0, "latency_s": 1.0}
+    swapped = mod.summary(case, [dict(run, ops=mod.device_ops(answer("to r4", "to r3"))),
+                                 dict(run, ops=mod.device_ops(answer("to r3", "to r4")))])
+    assert not swapped["consistent"], swapped
+
+
 def test_a_recording_is_never_a_person_and_can_ask_another_model(monkeypatch, tmp_path, capsys):
     """C1846: an address, or any actor not evaluation:<run>, is refused before anything is
     asked; none given is evaluation:intent-cases-<time>; --model replaces this process's pin

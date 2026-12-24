@@ -2,8 +2,8 @@
 {%- from "v2/_macros.html" import icon, badge, stamp, info, how -%}
 {#- History (NSOT_GUI_BRIEF 3.4; board D, History as one timeline, signed off 2026-10-03, C369):
     the remote's state, then ONE timeline of everything recorded about the network and its
-    devices (modules/history_sources.timeline, each store read once per request), its
-    baselines, and the Oxidized divergences people authorised. -#}
+    devices (modules/history_sources.timeline, each store read once per request) and its
+    baselines. (Its Oxidized divergences left with Oxidized, Phase 3 step 2b, 2026-10-08: C586.) -#}
 {% block title %}Activity · {{ brand.short }}{% endblock %}
 {% block main %}
 {% include "v2/_history_body.html" %}

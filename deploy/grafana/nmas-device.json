@@ -544,7 +544,11 @@
       "fieldConfig": {
         "defaults": {
           "unit": "dtdurations",
-          "noValue": "Not shown: this device's own clock runs slow, so its uptime count under-reads. Reboots are counted beside it, and the clock's rate is its own panel."
+          "noValue": "Not shown: this device's own clock runs slow, so its uptime count under-reads. Reboots are counted beside it, and the clock's rate is its own panel.",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
         },
         "overrides": []
       },
@@ -790,7 +794,11 @@
       "fieldConfig": {
         "defaults": {
           "unit": "none",
-          "noValue": "None reported over LLDP."
+          "noValue": "None reported over LLDP.",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
         },
         "overrides": []
       },

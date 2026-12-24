@@ -201,3 +201,35 @@ class TestAnInterfaceSharingAConsoleCablesIdIsCabled:
         assert len(fake.objects("dcim/cables")) == 2
         assert NC._ensure_cable(fake, "http://nb.invalid", "interface", 12, "interface",
                                 11)["id"] == got["id"], "the reciprocal pass finds it"
+
+
+def _lldp(name):
+    with open(os.path.join(OPS, f"{name}__show_lldp_neighbors_detail.txt"),
+              encoding="utf-8") as fh:
+        return fh.read()
+
+
+class TestOneLinkByBothProtocols:
+    """C1242: `_fetch_neighbors_live` reads CDP and LLDP and keeps both, so one link both
+    protocols report (LLDP naming its ports short, `Gi0/3`) reaches the cable pass four times
+    from two devices; its docstring says `_ensure_cable` makes it one cable. The real s1 LLDP
+    capture names s2 on the port its CDP capture does; s2's side is the same capture naming s1
+    (a minimal edit, as `_seen_from` makes CDP's)."""
+
+    def test_a_link_both_protocols_report_plans_and_makes_one_cable(self, importer,
+                                                                    monkeypatch):
+        import modules.netbox_client as nbc
+
+        lldp = {"s1": _lldp("s1")}
+        assert "System Name: s2.rcn.lab" in lldp["s1"], "floor: the capture names s2"
+        lldp["s2"] = lldp["s1"].replace("System Name: s2.rcn.lab", "System Name: s1.rcn.lab")
+
+        def both(dev):
+            host = dev["hostname"]
+            return nbc._parse_cdp_neighbors(CDP[host]) + nbc._parse_lldp_neighbors(lldp[host])
+        monkeypatch.setattr(nbc, "_fetch_neighbors_live", both)
+        assert len(both({"hostname": "s1"})) == 2, "floor: CDP and LLDP each report the link"
+        planned, _fake, dry = importer(["s1", "s2"], dry=True)
+        made, fake, _out = importer(["s1", "s2"], dry=False)
+        assert made == 1 and len(fake.objects("dcim/cables")) == 1, made
+        assert planned == made, dry["plan"]["creates_by_type"]

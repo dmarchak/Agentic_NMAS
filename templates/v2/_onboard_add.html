@@ -17,7 +17,7 @@
   {#- What Create wrote (on no device) and its record: today's wizard drew both through the
       result component until it left at 7.8 (2026-10-17, P7-25). -#}
   {{ result_sent(done.result, 'What was created', 'data-onboard-created') }}
-  {%- if (done.result or {}).record and done.result.record.statement %}<p class="small">{{ done.result.record.statement }}</p>{% endif %}
+  {%- if (done.result or {}).record and done.result.record.statement and done.result.record.written is not sameas false %}<p class="small">{{ done.result.record.statement }}</p>{% endif %}
   {%- if kick %}{{ kick_offer(kick) }}{% endif %}
   <div class="set-foot">{% if done.ok %}<a class="btn btn-primary btn-small" href="{{ url_for('device_v2.device', name=f.hostname, list=f.list_name) }}">Open {{ f.hostname }}'s page</a> {% endif %}<a class="btn btn-small" href="{{ url_for('onboard_v2.new', list=f.list_name) }}" hx-get="{{ url_for('onboard_v2.new', list=f.list_name) }}" hx-target="#onboard-add" hx-swap="outerHTML">Add another</a></div>
   {%- elif oob %}

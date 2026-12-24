@@ -42,6 +42,16 @@ and the next session unblocks the item and moves the entry to Answered.
   be done either way.
 - **BLOCKED** on your answer; nothing else waits on it.
 
+### c1014-dashboard-reimport
+
+- **Asked (2026-12-24):** C1014 is fixed in the builder: the device dashboard's "Up for" and
+  "LLDP neighbours" stats now carry one neutral colour, so an uptime is no longer drawn red.
+  You asked to re-import `nmas-device` once with the next dashboard change, and this is that
+  change: `deploy/grafana/nmas-device.json`, imported in Grafana over the current one (same
+  UID).
+- **Options:** (a) re-import it when convenient; (b) leave Grafana as it is.
+  **Recommendation:** (a). Nothing else waits on it.
+
 ### c862-golden-census
 
 - **Asked (2026-12-24):** C862 is open on one measurement: whether Mercury's MinIO key can

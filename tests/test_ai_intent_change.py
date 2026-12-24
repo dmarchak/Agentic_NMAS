@@ -247,7 +247,7 @@ def test_the_choice_continues_the_draft_and_the_model_gets_resolved_names_only(w
     assert "Drafted from your words" in html, html[:800]
     assert "How your words were read" in html
     assert ('<q>the host port</q> → <span class="mono">GigabitEthernet1/0</span> '
-            '<span class="muted">(by role)</span>') in html
+            '<span class="muted">(by role; you chose it)</span>') in html
     sent = world.sent[-1]["bytes"]
     assert "GigabitEthernet1/0" in sent and "host port" not in sent, "resolved names only"
     assert "walk F7 test" not in sent and "<<text_1>>" in sent, "the quoted text stays here"

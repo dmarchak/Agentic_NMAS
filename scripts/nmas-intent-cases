@@ -47,6 +47,17 @@ STOPS = ("ai_off", "no_key", "over_cap", "unknown_task", "unknown_model", "provi
          "rate_limited", "overloaded", "key_refused", "bad_request", "provider_down")
 
 
+def device_ops(choices: dict) -> list:
+    """The answer's operations as recorded, each with the device its patch names (C1934: a
+    two-device answer's were flattened without it, so the recording and the consistency shape
+    could not tell one device's operation from the other's). `cases.intent_ops` stays the judge's own shape."""
+    from modules.ai import cases
+
+    return [dict(op, device=patch.get("hostname") or "")
+            for patch in (choices or {}).get("patches") or []
+            for op in cases.intent_ops({"patches": [patch]})]
+
+
 def summary(case: dict, runs: list) -> dict:
     """One case's runs, reported: passes, reliability (correct in every run: what adoption and
     the done floor decide on, the operator's amendment of 2026-10-27), consistency (the same
@@ -129,7 +140,7 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str,
                 status = 4
                 break
             rec = {"run": run, "outcome": cases.intent_outcome(got),
-                   "ops": cases.intent_ops(got.get("choices")),
+                   "ops": device_ops(got.get("choices")),
                    "misses": cases.intent_misses(case["expect"], got),
                    "cost_usd": float(got.get("cost_usd") or 0), "latency_s": round(took, 2),
                    "call_id": got.get("call_id", ""), "error": got.get("error", ""),

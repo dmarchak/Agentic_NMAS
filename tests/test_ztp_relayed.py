@@ -489,6 +489,17 @@ class TestTheSubnetIsDeclaredAtAdd:
         assert p["after"].get("relay") == {"ip-addresses": ["198.51.100.5"]}
         assert "option-data" not in p["after"], "a gateway offered on a ZTP subnet (D4)"
 
+    def test_c1378_for_ztp_no_gateway_is_drawn_as_a_difference_from_intent(self, kea_files,
+                                                                           monkeypatch):
+        """C1378: no gateway is the only right answer on a ZTP subnet (D4), so the preview
+        draws no gateway comparison; the same Add not for ZTP still compares it."""
+        p = self._plan(kea_files, monkeypatch, self._intent())
+        assert p["ok"], p["refused"]
+        said = [t for _s, t in p["checks"] if "gateway" in t and "VRRP" in t]
+        assert said == [], said
+        q = self._plan(kea_files, monkeypatch, self._intent(), ztp="")
+        assert ("pass", "the gateway equals intent's VRRP address (198.51.100.5)") in q["checks"]
+
     def test_without_it_the_gateway_comes_from_intent_and_nothing_is_declared(self, kea_files,
                                                                               monkeypatch):
         """Control: the same Add, not for ZTP, is board C's as before."""

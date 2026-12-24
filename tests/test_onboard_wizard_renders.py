@@ -536,3 +536,34 @@ class TestCreateDrawsItsResult:
         assert status == 500
         assert "git refused: no identity" in html
         assert "Abandon removes it" in html      # credentials were written first
+
+
+class TestTheRecordSaidOnce:
+    """C1241: `result_parts` draws a record's statement when it was NOT written (C1221), and
+    the card drew it again below; the card now leaves that case to the macro."""
+
+    @staticmethod
+    def _done(written):
+        from flask import render_template
+
+        import app as nmas
+        from modules import planned_page
+
+        from modules.preview_confirm import build_result
+
+        f = {"list_name": "probe", "hostname": "r6"}
+        result = build_result(
+            action="onboard", level="success", summary="r6 is onboarded.", targets=[],
+            did_not=[], nothing_left_out="Nothing was left out.",
+            record={"written": written,
+                    "statement": "The record of this change is held at x1."},
+            not_watched="Nothing is watched after an onboarding.")
+        done = {"ok": True, "result": result}
+        with nmas.app.test_request_context("/v2/onboard/create", method="POST"):
+            return render_template("v2/_onboard_add.html", f=f, pv=None, platforms=[],
+                                   done=done, p=planned_page.view("probe"))
+
+    @pytest.mark.parametrize("written", [False, True], ids=["not-written", "written"])
+    def test_the_statement_is_drawn_once(self, written):
+        html = self._done(written)
+        assert html.count("The record of this change is held at x1.") == 1, html

@@ -189,6 +189,13 @@ class TestTheOperatorsRules:
             d = p["fieldConfig"]["defaults"]
             assert d.get("thresholds") or d.get("mappings"), p["title"]
         assert set(NO_COLOUR) <= {p["title"] for p in _content()}
+        # C1014: a stat with no thresholds of its own took Grafana's default (red from 80) and
+        # drew an uptime red; each exception is one fixed neutral colour.
+        for p in _content():
+            if p["title"] in NO_COLOUR:
+                d = p["fieldConfig"]["defaults"]
+                assert d.get("color") == {"mode": "fixed", "fixedColor": "text"}, p["title"]
+                assert not d.get("thresholds"), p["title"]
 
     def test_every_series_names_its_source(self):
         for p in _content():

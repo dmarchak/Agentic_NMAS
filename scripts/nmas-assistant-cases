@@ -372,7 +372,7 @@ def press_case(case: dict, *, actor: str, trigger: dict, network: str, card_html
                 html = f"the card could not be drawn: {type(exc).__name__}: {exc}"[:300]
     keep = ("state", "error", "detail", "answer", "cites", "sources", "reads", "plan",
             "plan_dropped", "handoff", "handoff_dropped", "no_tool", "note", "passages", "model",
-            "model_words")
+            "model_words", "confidence")
     rows = _rows_of(got.get("calls") or [got.get("call_id")])
     # What a recorded case's scorer reads (`cases.assistant_misses`): the answer as drawn, the
     # answering call's request as sent and its answer as the model gave it (its record's).
@@ -386,6 +386,15 @@ def press_case(case: dict, *, actor: str, trigger: dict, network: str, card_html
             "looking_at": place.get("label") or "", "took_s": round(took, 2),
             "got": {k: got.get(k) for k in keep if k in got}, "card": card, "card_html": html,
             "calls": rows, "cost_usd": round(sum(r["cost_usd"] for r in rows), 6)}
+
+
+def stated_words(done: list) -> str:
+    """How many of the answers pressed carry the model's own confidence (C4396: the press
+    dropped it, so a run could not say how often a model states a score), and their range."""
+    scores = [c["score"] for r in done for c in [(r.get("got") or {}).get("confidence")]
+              if isinstance(c, dict) and isinstance(c.get("score"), int)]
+    said = f"the model stated its confidence on {len(scores)} of {len(done)} answer(s)"
+    return said + (f", {min(scores)} to {max(scores)}" if scores else "")
 
 
 def stop_kind(got: dict) -> str:
@@ -484,6 +493,7 @@ def press_cases(data: dict, actor: str, out: str, stop_usd: float, network: str 
         print(f"{name}: {_share(ok, n)} passed")
     print(f"{len(done)} of {len(picked)} case(s) asked, ${spent:.4f}"
           + (f"; {stopped}" if stopped else "") + f"; written {out}")
+    print(stated_words(done))
     # Each missed case kept in the record of the network it was asked on (C2954).
     from modules.sdn import evaluations
 

@@ -94,9 +94,12 @@ def test_the_person_s_choice_continues_the_same_draft(pick, names):
     assert got["sentence"] == ("Set the description on " + " and ".join(names)
                                + " to 'walk F7 test'")
     assert intent_words.touched(got["sentence"])["interfaces"] == names
+    # C1781: the resolution says the person chose it, beside how the candidates were found.
+    (r,) = got["resolutions"]
+    assert r["by"] == ["by role; you chose it"], r
 
 
-@pytest.mark.parametrize("sentence", ["shut the host ports", "shut all host ports",
+@pytest.mark.parametrize("sentence",["shut the host ports", "shut all host ports",
                                       "shut both host ports"])
 def test_a_plural_reference_is_every_match(sentence):
     got = _resolve(sentence)

@@ -560,7 +560,9 @@ def _plan_add(list_name, s, p, kea, file_text, intent, D) -> None:
                             f"{where} relay to no DHCP server in intent"))
     p["checks"].append(("pass", f"no Kea subnet overlaps {prefix}; Kea id {sid}"
                         + (f" (its VLAN, {vlan})" if vlan == sid else " (one more than the highest in use)")))
-    if family == "IPv4":
+    if family == "IPv4" and not for_ztp:
+        # A ZTP subnet offers no gateway by D4 (C1378): comparing the absent gateway with
+        # intent's VRRP address drew a right state as a warning.
         _gateway_check(p, after, prefix, intent)
     p["checks"].append(("pending", f"kea-{'dhcp4' if family == 'IPv4' else 'dhcp6'} -t on the "
                                    "candidate, at confirm; the live file untouched until then"))

@@ -20,6 +20,27 @@ log = logging.getLogger(__name__)
 bp = Blueprint("topology_v2", __name__, url_prefix="/v2/topology")
 
 
+@bp.before_request
+def _refuse_a_write_on_no_network():
+    """C1947: a write whose form names a network nobody has (or a different one from the
+    page's address) is refused by the one check every v2 write uses (C838's `submitted_list`),
+    in the result slot, before its view reads anything; it raised `listref.UnknownList` into
+    app.py's handler. The map region is kept as it is: it is the page's network's, not this."""
+    if request.method != "POST":
+        return None
+    from routes.list_param import submitted_list
+
+    _name, refused = submitted_list(request)
+    if not refused:
+        return None
+    note = render_template("v2/_topology_result.html",
+                           op={"state": "refused", "refused": refused})
+    resp = _strict(f'<div id="topo-result" aria-live="polite" hx-swap-oob="true">{note}</div>',
+                   404)
+    resp.headers["HX-Reswap"] = "none"
+    return resp
+
+
 def _list_name() -> str:
     from modules.nsot import listref
     from routes.list_param import named_list

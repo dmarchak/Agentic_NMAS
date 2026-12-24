@@ -775,6 +775,28 @@ class TestAnEvaluationPressesAsAPersonDoes:
         assert assistant.gaps()["count"] == before + 1
         assert assistant.gaps()["rows"][0]["actor"] == EVAL_ACTOR
 
+    def test_c4396_the_model_s_confidence_is_kept_and_counted(self, lab):
+        """C4396: the press's `keep` dropped `confidence`, so a run could not say how often a
+        model states its score; it is kept as the answer carried it, and counted."""
+        import app as APP
+
+        from modules.ai import triggers
+
+        mod = _cases_script()
+        lab["state"]["answer"] = dict(words("The manual doesn't cover this.", cites=[],
+                                            covered=False), no_tool=None, confidence={
+            "score": 85, "basis": "the manual's Reload page says so"})
+        with APP.app.test_request_context("/"):
+            r = mod.press_case({"n": "k1", "q": "How do I reload r2?",
+                                "path": "/v2/device/r2?tab=overview&list=Lab"},
+                               actor=EVAL_ACTOR, trigger=triggers.evaluation(EVAL_ACTOR),
+                               network="Lab")
+        assert (r["got"].get("confidence") or {}).get("score") == 85, r["got"]
+        none = {"got": {"state": "answered"}}
+        assert mod.stated_words([r, none]) == \
+            "the model stated its confidence on 1 of 2 answer(s), 85 to 85"
+        assert mod.stated_words([none]) == "the model stated its confidence on 0 of 1 answer(s)"
+
     def test_what_mercury_has_no_tool_for_is_recorded_as_a_press_records_it(self, lab):
         import app as APP
 

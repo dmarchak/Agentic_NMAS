@@ -75,8 +75,10 @@ REDESIGN = ("/v2/", "/update/")
 _SPEC_FIELD = re.compile(r"\{\s*key:\s*'([a-z0-9_]+)'")
 _FORM_FIELD = re.compile(r"<(?:input|select|textarea)\b")
 
-_FN = re.compile(r"^\s*(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\(|^\s*root\.\w+\s*=\s*function",
-                 re.M)
+#: A function by its declaration, or assigned to `root.` or `window.` (C1139: the `window.`
+#: form, which three of today's functions took, was not counted).
+_FN = re.compile(r"^\s*(?:async\s+)?function\s+[A-Za-z_$][\w$]*\s*\("
+                 r"|^\s*(?:root|window)\.\w+\s*=\s*(?:async\s+)?function", re.M)
 
 
 def v1_templates() -> list:
@@ -238,6 +240,10 @@ class TestTodaysInterfaceOnlyShrinks:
         assert [os.path.relpath(p, root / "static" / "js") for p in v1_scripts()] == [
             os.path.join("gen", "index.1.js"), "nmas_old.js"]
         assert counts()["functions"] == 2
+        # C1139: a function assigned to `window.` is one more.
+        (root / "static" / "js" / "nmas_old.js").write_text(
+            "function f() {}\nwindow.saveAll = function () {};\n")
+        assert counts()["functions"] == 3
 
     def test_a_planted_route_outside_the_redesign_is_found(self):
         rules = list(NON_GUI) + ["/v2/", "/v2/devices", "/update/apply", "/attention"]

@@ -1343,6 +1343,50 @@ class TestTheEquivalentList:
         keys = [(e["function"], e["was"], e["now"]) for e in EQ.EQUIVALENT]
         assert len(keys) == len(set(keys))
 
+    @staticmethod
+    def _stale(entries) -> list:
+        """The entries whose `was` line their function no longer holds (C1266), compared with
+        every space removed: mutmut writes a statement continued over lines as one."""
+        import importlib
+        import inspect
+
+        def source(dotted):
+            parts = dotted.split(".")
+            for i in range(len(parts) - 1, 0, -1):
+                try:
+                    obj = importlib.import_module(".".join(parts[:i]))
+                except ImportError:
+                    continue
+                for attr in parts[i:]:
+                    obj = getattr(obj, attr)
+                return inspect.getsource(obj)
+            raise ImportError(dotted)
+
+        out = []
+        for e in entries:
+            try:
+                flat = "".join(source(e["function"]).split())
+            except (ImportError, AttributeError, TypeError, OSError) as exc:
+                out.append(f"{e['function']}: does not resolve ({exc})")
+                continue
+            if "".join(e["was"].split()) not in flat:
+                out.append(f"{e['function']}: no longer holds {e['was']!r}")
+        return out
+
+    def test_c1266_every_entry_s_line_is_still_in_its_function(self):
+        """C1266: a rewrite left entries naming lines that no longer exist, which match no
+        mutant and still read as judged; each is refused by name (five were, 2026-12-24)."""
+        assert self._stale(EQ.EQUIVALENT) == []
+
+    def test_c1266_a_planted_stale_entry_is_found(self):
+        real = EQ.EQUIVALENT[0]
+        planted = [dict(real, was=real["was"] + "  # a line no function holds"),
+                   dict(real, function="modules.dhcp_subnets.no_such_function")]
+        got = self._stale([real] + planted)
+        assert len(got) == 2, got
+        assert got[0].startswith(f"{real['function']}: no longer holds"), got
+        assert got[1].startswith("modules.dhcp_subnets.no_such_function: does not resolve"), got
+
 
 class TestTheCanary:
     def test_it_is_planned_beside_the_night_and_its_tests_selected(self):

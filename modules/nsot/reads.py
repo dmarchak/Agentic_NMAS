@@ -99,6 +99,11 @@ HEAVY = {
     ("show", "mac", "address-table"): "every learned address on a busy switch",
 }
 FLEET_REFUSED = (("show", "tech-support"),)
+#: A heavy command warned of only as its whole table (C1204): a further word other than an
+#: address family's names a narrower read (`show ip bgp summary`, a prefix, a neighbor), as
+#: the AI's reads judge the same command (`router_reads.HEAVY_WHOLE`).
+WHOLE_ONLY = {("show", "ip", "bgp"): ("all", "ipv4", "ipv6", "unicast", "multicast",
+                                      "vpnv4", "vpnv6")}
 
 #: The words a device's outcome is drawn with.
 ANSWERED, FAILED, SKIPPED, UNKNOWN = "answered", "failed", "skipped", "unknown"
@@ -287,6 +292,14 @@ def device_refusal(driver: str, commands: list, by: str = "person", reason: str 
     return ""
 
 
+def _narrowed(command: str, words: tuple) -> bool:
+    """True when *command* names less than *words*' whole table (`WHOLE_ONLY`)."""
+    families = WHOLE_ONLY.get(words)
+    if families is None:
+        return False
+    return any(w.lower() not in families for w in _words(command)[len(words):])
+
+
 def warnings(commands: list, weak: dict = None) -> list:
     """The heavy-command warning (R1): ``[{"command"|"device", "why"}]`` to name at the confirm.
     *weak* is ``{device: why}`` for devices a measurement shows are loaded; no reader measures
@@ -294,7 +307,7 @@ def warnings(commands: list, weak: dict = None) -> list:
     out = []
     for c in commands or []:
         for words, why in HEAVY.items():
-            if matches(c, words):
+            if matches(c, words) and not _narrowed(c, words):
                 out.append({"command": c, "why": why})
                 break
     for device, why in sorted((weak or {}).items()):

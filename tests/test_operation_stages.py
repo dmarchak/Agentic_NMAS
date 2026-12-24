@@ -57,10 +57,12 @@ def problems(stages, app, gated):
                 if f'"{field}"' not in src and f"'{field}'" not in src:
                     out.append(f"{ep}.hash: {field!r} is not read by {where or 'the view'}")
             else:
-                try:
-                    _resolve(value)
-                except (ImportError, AttributeError, ValueError) as exc:
-                    out.append(f"{ep}.{name}: {value} does not resolve ({exc})")
+                # A stage done by more than one function names each, joined by ", " (C1002).
+                for one in value.split(", "):
+                    try:
+                        _resolve(one)
+                    except (ImportError, AttributeError, ValueError) as exc:
+                        out.append(f"{ep}.{name}: {one} does not resolve ({exc})")
     return out
 
 
@@ -149,6 +151,20 @@ class TestTheControls:
         assert any("device_v2.persist_confirm.preview" in p for p in got)
         assert any("device_v2.persist_confirm.hash" in p for p in got)
         assert any("device_v2.persist_confirm.record" in p for p in got)
+
+    def test_c1002_each_of_two_named_records_is_resolved(self, app):
+        """C1002: a route whose stage two functions do names both; each must resolve, so one
+        to nothing beside a real one is found."""
+        assert S.STAGES["netbox_v2.confirm"].record == (
+            "modules.netbox_guard.record_modified, modules.netbox_guard.record_removal")
+        stages = dict(S.STAGES)
+        stages["netbox_v2.confirm"] = S.STAGES["netbox_v2.confirm"]._replace(
+            record="modules.netbox_guard.record_modified, modules.netbox_guard.no_such_record")
+        got = [p for p in problems(stages, app, population())
+               if p.startswith("netbox_v2.confirm.record")]
+        assert len(got) == 1, got
+        assert got[0].startswith("netbox_v2.confirm.record: modules.netbox_guard.no_such_record "
+                                 "does not resolve"), got
 
     def test_a_stage_with_no_reason_is_found(self, app):
         stages = dict(S.STAGES)

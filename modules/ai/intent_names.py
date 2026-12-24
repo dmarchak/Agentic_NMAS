@@ -318,7 +318,11 @@ def resolve(network: str, device: str, doc: dict, sentence: str, picks: dict = N
                 pool = {n for n, _b in got} if got else set(names)
                 use = sorted(pool) if chosen == "*" else [n for n in chosen if n in pool]
                 if use:
-                    got = [(n, dict(got).get(n, "chosen")) for n in use]
+                    # C1781: a pick among several candidates is the person's choice, said
+                    # beside how the candidates were found ("by role; you chose it").
+                    found = dict(got)
+                    got = [(n, f"{found[n]}; you chose it" if n in found and len(found) > 1
+                            else found.get(n, "chosen")) for n in use]
             if not got:
                 return _unknown(phrase, ifaces, nb, resolutions,
                                 f"nothing on {device} is {_what(kind, m)}")

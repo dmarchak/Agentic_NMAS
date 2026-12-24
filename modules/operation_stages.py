@@ -557,7 +557,9 @@ STAGES = {
         "netbox_v2.preview", "token in modules.netbox_ops.authorize",
         "MISSING: NetBox is not read back after an import; write failures are counted (C8)",
         "n/a: NetBox writes are not transactional; recovery is the tested backup (P.2)",
-        "modules.netbox_guard.record_modified"),
+        # C1002: an import's update is recorded by `record_modified`, a removal and a Stop
+        # tracking by `record_removal` (`netbox_jobs`); the route's record names both.
+        "modules.netbox_guard.record_modified, modules.netbox_guard.record_removal"),
 }
 
 #: The gaps, counted: the test pins this number, so it can only go down.

@@ -182,6 +182,32 @@ class TestStop:
         assert re.search(r'href="/v2/history\?call=ai-[0-9a-f]{16}', body), "its call's link"
         assert len(calls.read()["rows"]) == 1, "the one call made is recorded"
 
+    def test_c4323_a_stop_read_after_a_whole_answer_draws_the_answer_saying_so(
+            self, lab, monkeypatch):
+        """C4323: Stop read just after the last call returned whole threw the paid answer away
+        and drew "Stopped by you"; the answer is drawn, saying the Stop came after it."""
+        from modules.ai import read_loop
+        lab["state"]["answer"] = words("Open r2's page, then its Reload action.",
+                                       cites=[_chosen()[0]["link"]])
+        real_run = read_loop.run
+
+        def run(*a, **k):
+            got = real_run(*a, **k)
+            # The person presses Stop after the answer came back, before it is drawn.
+            assistant_threads.stop(TEST_PERSON, next(iter(assistant_threads._turns(
+                TEST_PERSON))))
+            return got
+        monkeypatch.setattr(read_loop, "run", run)
+        r = assistant_ask.ask(lab["client"], {"question": Q, "screen": "", "path": DEVICE_PATH},
+                              query_string={"list": "Lab"})
+        body = unescape(r.get_data(as_text=True))
+        assert "Open r2's page, then its Reload action." in body, body[:800]
+        assert "Stopped by you." not in body
+        assert "Your Stop arrived after the answer was complete" in body, body[:1200]
+        (row,) = assistant_threads.read(TEST_PERSON)["rows"]
+        assert row["got"]["state"] != "stopped", row["got"]
+        assert len(lab["sent"]) == 1
+
     def test_stop_marks_the_turn_and_draws_it_stopping(self, lab):
         got = assistant_threads.begin(TEST_PERSON, Q, "Devices · Lab", "/v2/devices")
         r = lab["client"].post("/v2/assistant/stop")

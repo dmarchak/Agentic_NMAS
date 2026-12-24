@@ -94,7 +94,8 @@ Compared again 2026-12-19 (C4579): branches no route ever reached are removed, b
 Compared again 2026-12-20 (C1953, the AI spend history (board AI4): History with only AI calls chosen gains a closed fold above its list, What it cost, by feature, by who asked and by day, read when opened (`_history_ai_spend.html`, new), shot at 1280 and 500 px and read; the spend panel's foot link takes the board's own words, its amount and bar macros moved to `_ai_parts.html` unchanged. Every other kind, tab and view draws as before)
 Compared again 2026-12-20 ((C1953, the same day): the networks' first button says "This network", its name on hover, so the manual can name it; no region's verdict moved)
 Compared again 2026-12-20 ((C3698, the same day): the hover of Open the card on a row whose card is a page of its own says "This run on its own card, step by step, drawn from its record", since an approved plan's run now opens its plan's page beside an incident's; an attribute's words, and no region's verdict moved)
-Templates sha256: `2adbfef8ea903daa7acfc5ad9b47cccadff56a2cf9bba4350d2e624a2565f4d1`
+Compared again 2026-12-24 (C586): `history.html`'s opening comment no longer names the Oxidized divergences people authorised (they left with Oxidized, Phase 3 step 2b, 2026-10-08); a Jinja comment, so nothing drawn moves; no deviation. Compared by the template's diff. Templates sha256 before: `2adbfef8ea903daa7acfc5ad9b47cccadff56a2cf9bba4350d2e624a2565f4d1`.
+Templates sha256: `57d302677967eba7bb75b945dd73b7fd7607c0c9b6825e8d84585eee8a901096`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_timeline.html` and `_history_remote.html`, each place

@@ -990,6 +990,9 @@ STOPPED = ("Stopped by you. No call was made after Stop; a round of reads alread
            "you pressed it finished first. What was already spent is recorded in History")
 #: The use recorded on each call a Stop ended (`stopped_result`).
 STOPPED_USE = "stopped by the person"
+#: Said beside an answer whose last call had returned whole when Stop was read (C4323).
+STOP_AFTER_ANSWER = ("Your Stop arrived after the answer was complete, so the answer already "
+                     "paid for is shown; nothing more was asked")
 
 
 #: C4330: the verbs a person asks a change with. A question that starts with one (after "please"
@@ -1306,11 +1309,17 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
     except Stopped as stopped:
         return stopped_result(stopped.calls, stopped.cost_usd, prep["drawn"], actor,
                               model=chosen)
-    if stop_if is not None and stop_if():
+    late = stop_if is not None and stop_if()
+    if late and not (got.get("ok") and got.get("state") == "answered"):
         # Stopped during the last call: its stream was closed, so its answer is not drawn.
         return stopped_result(seen["calls"], seen["cost"], prep["drawn"], actor, model=chosen)
-    return settle(got, dict(prep, model=chosen), actor=actor,
-                  typed_masked=seen.get("typed_masked") or "")
+    out = settle(got, dict(prep, model=chosen), actor=actor,
+                 typed_masked=seen.get("typed_masked") or "")
+    if late:
+        # C4323: the last call returned whole before the Stop was read, so the answer already
+        # paid for is drawn, saying the Stop came after it; nothing more was asked.
+        out["note"] = "; ".join(n for n in (out.get("note"), STOP_AFTER_ANSWER) if n)
+    return out
 
 
 def stopped_result(calls_, cost_usd, passages, actor: str = "", model: str = None) -> dict:

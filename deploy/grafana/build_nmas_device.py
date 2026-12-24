@@ -134,7 +134,7 @@ def row(title, y):
 
 
 def panel(ptype, title, pos, targets, *, unit, description, no_value="", th=None, maps=None,
-          overrides=None, organize=None, legend=True, valid=None):
+          overrides=None, organize=None, legend=True, valid=None, neutral=False):
     x, y, w, h = pos
     defaults = {"unit": unit, "noValue": no_value}
     if valid:
@@ -147,6 +147,10 @@ def panel(ptype, title, pos, targets, *, unit, description, no_value="", th=None
         defaults["color"] = {"mode": "thresholds"}
     if maps:
         defaults["mappings"] = maps
+    if neutral:
+        # A value with no good or bad reading (C1014): one fixed text colour, or Grafana
+        # applies its default thresholds (red from 80) and draws an uptime in red.
+        defaults["color"] = {"mode": "fixed", "fixedColor": "text"}
     p = {"id": _next_id(), "type": ptype, "title": title, "description": description,
          "datasource": targets[0].get("datasource", PROM),
          "gridPos": {"h": h, "w": w, "x": x, "y": y},
@@ -238,7 +242,7 @@ def build() -> dict:
     panel("stat", "Up for", (0, 5, 5, 4),
           [{"expr": f"sysUpTime{{{D}}} / 100 and on(device) (rate(sysUpTime{{{D}}}[1h]) / 100 > 0.9)",
             "legendFormat": "via SNMP (sysUpTime)"}],
-          unit="dtdurations",
+          unit="dtdurations", neutral=True,
           no_value="Not shown: this device's own clock runs slow, so its uptime count under-reads. "
                    "Reboots are counted beside it, and the clock's rate is its own panel.",
           description="Time since the device's SNMP agent started, shown only where the device's "
@@ -271,7 +275,7 @@ def build() -> dict:
                       "the panel says no stream, never fresh.")
     panel("stat", "LLDP neighbours", (20, 5, 4, 4),
           [{"expr": via(f"count by (device) (lldpRemEntry{{{D}}})", "SNMP"), "legendFormat": "via {{via}}"}],
-          unit="none", no_value="None reported over LLDP.",
+          unit="none", no_value="None reported over LLDP.", neutral=True,
           description="Physical neighbours this device reports over LLDP. No colour: the right "
                       "number depends on how it is cabled.")
 
