@@ -1531,6 +1531,15 @@ def sheet_csv(network: str, *, by: str, now: float = None) -> str:
     for r in rows:
         w.writerow([r["name"], r["found"], " ".join(r["evidence"]), " | ".join(r["by"]),
                     {True: "yes", False: "no", None: "not read"}[r["in_collection"]], r["why"]])
+    # The sheet's changes, as the Markdown lists them (C2957): a removal or a correction is in
+    # either download, never in one of two.
+    history = planted(network)["history"]
+    if history:
+        w.writerow([])
+        w.writerow(["# changes to the sheet"])
+        w.writerow(["when", "who", "what"])
+        for c in changes(history):
+            w.writerow([c["at"], c["by"], c["words"]])
     return buf.getvalue()
 
 

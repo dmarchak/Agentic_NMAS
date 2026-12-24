@@ -441,22 +441,54 @@ def test_a_recording_keeps_each_missed_run_in_its_network_s_record(networks, mon
     kept = evaluations.read("Default")
     assert kept["state"] == "ok"
     rows = kept["rows"]
-    assert [(r["case_n"], r["n"]) for r in rows] == [(1, 2), (8, 1), (8, 2)]
+    # Kept as each run is judged (C2964): run 1's miss, then run 2's two.
+    assert [(r["case_n"], r["n"]) for r in rows] == [(8, 1), (1, 2), (8, 2)]
     assert {r["run_id"] for r in rows} == {rows[0]["run_id"]} and \
         rows[0]["run_id"].startswith("sc-")
     assert {(r["script"], r["kind"], r["actor"], r["run"], r["network"]) for r in rows} == {
         ("nmas-sdn-cases", "case_missed", "evaluation:keep-1", "keep-1", "Default")}
-    one = rows[0]
+    one = rows[1]
     assert one["case"] == "scan-1-s1" and one["expect"] == by_n[1]["expect"]
     # The report's own misses, kept as the judge said them; the IPv6 source whole.
     assert one["misses"] == rec["recordings"]["1"][1]["misses"] == [
         "source '2001:db8::66', expected 192.0.2.1"]
     assert one["params"] == {"source": "2001:db8::66"} and one["call_id"] == "ai-00000000000000a1"
-    assert rows[1]["expect"] == by_n[8]["expect"] and rows[1]["answer"]["threat_detected"] is True
+    assert rows[0]["expect"] == by_n[8]["expect"] and rows[0]["answer"]["threat_detected"] is True
     said = capsys.readouterr().out
     assert f"3 missed run(s) kept in Default's record of evaluation runs as {one['run_id']}" \
         in said
     assert evaluations.read("Branch")["state"] == "absent"
+
+
+def test_c2964_a_recording_interrupted_keeps_each_miss_judged_with_its_own_time(
+        networks, monkeypatch, tmp_path):  # noqa: F811
+    """A run killed before its report keeps every miss judged so far, each written (and
+    stamped) when it was judged, under the recording's one run id."""
+    from modules.sdn import evaluations
+
+    monkeypatch.chdir(ROOT)
+    mod = _script()
+    data = load("recorded")
+    by_n = {c["n"]: c for c in data["cases"]}
+    misses = _one_v6_miss(by_n)
+    writes, real_keep = [], evaluations.keep
+    monkeypatch.setattr(evaluations, "keep",
+                        lambda net, rows: writes.append(len(rows)) or real_keep(net, rows))
+
+    def answer(n, asked):
+        if asked > len(by_n) + 1:
+            raise KeyboardInterrupt
+        return misses(n, asked)
+    _planted(monkeypatch, answer)
+    out = tmp_path / "rec.json"
+    with pytest.raises(KeyboardInterrupt):
+        mod.main(["--network", "Default", "--cases", _for_default(tmp_path), "--runs", "2",
+                  "--actor", "evaluation:keep-2", "--out", str(out)])
+    assert not out.exists(), "killed before its report"
+    rows = evaluations.read("Default")["rows"]
+    assert [(r["case_n"], r["n"]) for r in rows] == [(8, 1), (1, 2)]
+    assert len({r["run_id"] for r in rows}) == 1
+    assert writes == [1, 1], "each miss written when it was judged, with its own time"
 
 
 @pytest.mark.parametrize("argv,network", [

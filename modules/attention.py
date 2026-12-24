@@ -5643,7 +5643,7 @@ SDN_LINK_STATES = {None: "its reroute not verified yet",
                    "no_pairs": "no host pair to verify its reroute by"}
 
 
-def sdn_links_source(found=None, now: float = None) -> dict:
+def sdn_links_source(found=None, now: float = None, running=None) -> dict:
     """Each network's open link-failure card (Lab 9 B3, board F; `link_failure.open_rows`,
     C2935) whose reroute is not verified: one row per link, naming the network, both ends (each
     switch by its DPID and the port, as the card's title does), since when it is down, the
@@ -5654,9 +5654,15 @@ def sdn_links_source(found=None, now: float = None) -> dict:
     listed and up again (`link_failure.step` closes the card as restored), or when a person
     dismisses the card. A network whose store cannot be read is a row of its own, never
     silence. One small file read per network (the store the loop writes), never a controller.
-    *found* is ``{network: open_rows answer}`` (tests)."""
+    *found* is ``{network: open_rows answer}`` (tests). Only the loop's pass closes a card as
+    restored, so a network whose loop is stopped says so on its row (C2963): nothing judges the
+    card until the loop runs again or a person dismisses it. *running* whether a network's
+    loop runs (`loop.status`, as the SDN controllers source reads it)."""
     from modules.nsot import listref
     from modules.sdn import link_failure as LF
+    from modules.sdn import loop
+
+    running = running or (lambda n: bool(loop.status(n).get("running")))
 
     started = time.time() if now is None else now
     label = "SDN link failures"
@@ -5666,7 +5672,7 @@ def sdn_links_source(found=None, now: float = None) -> dict:
         return source_result("sdn_links", label, read_at=started, took_ms=0,
                              error=f"the link-failure cards could not be read: "
                                    f"{type(exc).__name__}")
-    rows, unread, rerouted, cards, named = [], [], 0, 0, {}
+    rows, unread, rerouted, cards, named, loop_runs = [], [], 0, 0, {}, {}
     for network, got in sorted(reads.items()):
         if (got or {}).get("state") == "unreadable":
             unread.append(network)
@@ -5683,6 +5689,8 @@ def sdn_links_source(found=None, now: float = None) -> dict:
             continue
         for r in (got or {}).get("rows") or []:
             cards += 1
+            if network not in loop_runs:
+                loop_runs[network] = running(network)
             v = r.get("verify") or {}
             outcome = v.get("outcome")
             if outcome == "rerouted":
@@ -5715,7 +5723,11 @@ def sdn_links_source(found=None, now: float = None) -> dict:
                        f"{last}. The hosts the link carried reach each other only if the "
                        "forwarding app rerouted them; Mercury sends nothing for a link down. "
                        "The card closes when the loop's next pass finds the link listed and "
-                       "both its ports up (while the loop is stopped nothing judges it)"),
+                       "both its ports up"
+                       + ("" if loop_runs[network] else
+                          f"; the SDN loop is stopped on {network}, so nothing judges the card "
+                          "until the loop is started again on SDN › Responses or a person "
+                          "dismisses it")),
                 operands={"network": network, "card": r.get("id") or "",
                           "connection": d.get("connection") or "",
                           "link": link.get("key") or "", "how": link.get("how") or "",

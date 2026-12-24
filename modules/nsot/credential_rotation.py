@@ -516,14 +516,15 @@ def stage_plaintext(repo: str, hostname: str, password: str) -> str:
     """
     import os
 
+    from modules.config import open_secure
     from modules.secrets_store import encrypt_value
 
     directory = os.path.join(repo, STAGING_REL)
     os.makedirs(directory, mode=0o700, exist_ok=True)
     path = os.path.join(directory, f"{hostname}.enc")
-    with open(path, "w", encoding="utf-8") as fh:
+    # Owner-only from creation, never created loose and chmod-ed after (C333, C211).
+    with open_secure(path, "w", encoding="utf-8") as fh:
         fh.write(encrypt_value(password))
-    os.chmod(path, 0o600)
     return path
 
 

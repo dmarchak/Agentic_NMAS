@@ -6981,3 +6981,22 @@ b, c and d first failed on the test's own key lookup (`KeyError`); its two looku
 `.get` and the three were run again, each failing its assertion.
 
 **The result: 5 mutants with the canary, all killed.**
+
+## 2026-12-24: a rotation's staged password written owner-only from creation (C333, C211), by hand
+
+`credential_rotation.stage_plaintext` parks a rotation's new password, encrypted, before
+anything is pushed. It created the file under the process umask and chmod-ed it 0600 after
+the write, so the encrypted value sat on disk loose for that moment. It now writes through
+`config.open_secure`, which creates the file 0600 before any byte is written. The changed
+lines: the open and the dropped chmod. Each mutant alone in a throwaway worktree of a
+snapshot of the working tree, run ~16:3x UTC, against tests/test_credential_rotation.py
+(`test_c333_the_stage_file_is_owner_only_before_its_value_is_written`, which reads the file's
+mode at the moment its value is encrypted, under a umask of 0, and the existing
+`test_the_stage_file_is_owner_only` and `test_a_staged_password_round_trips`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the stage file opened as any file, no chmod | killed (2) | the C333 test (mode 0666 at the write) and `test_the_stage_file_is_owner_only` (0664 after) |
+| a created loose and chmod-ed after the write, the old shape | killed (1) | the C333 test (mode 0666 at the write) |
+
+**The result: 1 mutant with the canary, all killed.**

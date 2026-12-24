@@ -75,15 +75,21 @@ def keep(network: str, rows: list) -> None:
             fh.write(text)
 
 
+def new_run_id(script: str) -> str:
+    """A recording's run id for *script*'s record rows (`keep_missed`)."""
+    return RUN_PREFIX[script] + uuid.uuid4().hex[:16]
+
+
 def keep_missed(network: str, script: str, actor: str, missed: list, *, now: float = None,
-                **about) -> dict:
+                run_id: str = "", **about) -> dict:
     """A case recording's missed runs kept in *network*'s record, in one write (C2954): one
     ``case_missed`` row for each entry of *missed* (each naming its ``case``, its run ``n`` and
     its ``misses``, with what else the script keeps of it), every row carrying the recording's
     run id, who ran it, when, and *about* (its case file, model, prompt, batch). Nothing is
-    written when *missed* is empty. ``{"run_id", "missed"}``."""
+    written when *missed* is empty. *run_id* a recording that keeps each miss as it is judged
+    gives on every call (`new_run_id`, C2964), else a new one. ``{"run_id", "missed"}``."""
     now = time.time() if now is None else now
-    run_id = RUN_PREFIX[script] + uuid.uuid4().hex[:16]
+    run_id = run_id or new_run_id(script)
     base = {"script": script, "kind": "case_missed", "run_id": run_id,
             "run": actor.split(":", 1)[1] if ":" in actor else actor, "actor": actor,
             "network": network, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),

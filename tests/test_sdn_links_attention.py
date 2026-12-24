@@ -87,6 +87,19 @@ def test_a_link_down_not_verified_is_one_row_naming_both_ends_and_its_card(
     assert r["clears"] == {"ways": ["resolves"], "when": A.CLEARS[("sdn_links", "down")][1]}
 
 
+def test_c2963_a_stopped_loop_is_said_on_the_row_and_a_running_one_is_not(
+        networks, monkeypatch):  # noqa: F811
+    d = _real_down(monkeypatch)
+    _opened(d)
+    (stopped,) = A.sdn_links_source(running=lambda n: False)["rows"]
+    assert stopped["cause"].endswith(
+        f"; the SDN loop is stopped on {NET}, so nothing judges the card until the loop is "
+        "started again on SDN › Responses or a person dismisses it"), stopped["cause"]
+    (runs,) = A.sdn_links_source(running=lambda n: n == NET)["rows"]
+    assert runs["cause"].endswith("finds the link listed and both its ports up"), runs["cause"]
+    assert "stopped" not in runs["cause"]
+
+
 def test_c2962_each_end_s_switch_is_said_by_its_name_beside_its_datapath_id(
         networks, monkeypatch):  # noqa: F811
     """The row says each end's switch as SDN › Responses' card heading does, by the one namer

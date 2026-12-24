@@ -37,9 +37,12 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "met
 def _neutral(src):
     """The template as markup: comments and statements gone, every expression one word (an
     expression's quotes would otherwise end the attribute holding it)."""
-    src = re.sub(r"\{#.*?#\}", "", src, flags=re.S)
-    src = re.sub(r"\{%.*?%\}", "", src, flags=re.S)
-    return re.sub(r"\{\{.*?\}\}", "X", src, flags=re.S)
+    def kept(word):
+        # Each removed piece leaves its newlines, so a parser's line is the template's (C4251).
+        return lambda m: word + "\n" * m.group(0).count("\n")
+    src = re.sub(r"\{#.*?#\}", kept(""), src, flags=re.S)
+    src = re.sub(r"\{%.*?%\}", kept(""), src, flags=re.S)
+    return re.sub(r"\{\{.*?\}\}", kept("X"), src, flags=re.S)
 
 
 def _get(attrs, name):

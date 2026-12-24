@@ -419,6 +419,12 @@ def test_the_sheet_downloads_as_markdown_and_csv(world):
 
 # ── planted issues corrected, removed, and planted after (C2913, C2956) ────────────────────────
 
+def _csv_issues(rows):
+    """The CSV's issue rows: after its header row, up to the blank row before its changes."""
+    rest = rows[4:]
+    return rest[:rest.index([])] if [] in rest else rest
+
+
 def _press(path, **data):
     import app as APP
 
@@ -567,7 +573,13 @@ def test_a_removed_issue_leaves_the_sheet_and_its_counts_and_is_kept_with_its_hi
                    "why": "mistyped"}}
     assert [r["name"] for r in AN.sheets(NET)["sheets"][0]["rows"]] == ["OVS 3's port 3 pulled"]
     rows = list(csv.reader(io.StringIO(AN.sheet_csv(NET, by=PERSON))))
-    assert [x[0] for x in rows[4:]] == ["OVS 3's port 3 pulled"]
+    assert [x[0] for x in _csv_issues(rows)] == ["OVS 3's port 3 pulled"]
+    # C2957: the CSV lists the sheet's changes too, the removal with what it was.
+    assert ["# changes to the sheet"] in rows, rows
+    changed = rows[rows.index(["# changes to the sheet"]) + 1:]
+    assert changed[0] == ["when", "who", "what"]
+    assert any(c[1] == TEST_PERSON and c[2].startswith("removed “A wrong port” (it was evidence ")
+               and f"port:ctl-1:{OVS3}:9;" in c[2] for c in changed[1:]), changed
     md = AN.sheet_markdown(NET, by=PERSON)
     assert "## Changes to the sheet" in md and f"removed “A wrong port” (it was evidence " \
         f"port:ctl-1:{OVS3}:9;" in md and "- Planted: 1 found · 0 missed" in md
@@ -614,7 +626,7 @@ def test_an_issue_planted_after_the_analysis_reads_so_on_the_page_and_both_downl
     assert [p["found"] for p in v["planted"]] == ["found", AN.PLANTED_AFTER]
     assert (v["found"], v["missed"], v["after"]) == (1, 0, 1)
     rows = list(csv.reader(io.StringIO(AN.sheet_csv(NET, by=PERSON))))
-    assert [x[:2] for x in rows[4:]] == [["OVS 3's port 3 pulled", "found"],
+    assert [x[:2] for x in _csv_issues(rows)] == [["OVS 3's port 3 pulled", "found"],
                                         ["A stale drop", AN.PLANTED_AFTER]]
     md = AN.sheet_markdown(NET, by=PERSON)
     assert "| A stale drop | planted after this analysis |" in md

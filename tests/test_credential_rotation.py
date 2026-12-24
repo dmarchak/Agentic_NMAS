@@ -826,6 +826,29 @@ class TestTheStagingAndTheCacheOrdering:
         path = cr.stage_plaintext(str(tmp_path), "r2", "RecoverMe123")
         assert os.stat(path).st_mode & 0o777 == 0o600
 
+    def test_c333_the_stage_file_is_owner_only_before_its_value_is_written(self, tmp_path,
+                                                                           monkeypatch):
+        """Created owner-only (`config.open_secure`), never created loose and chmod-ed after:
+        when the value is written the file is already 0600, even under a umask of 0."""
+        import os
+
+        from modules import secrets_store
+
+        real, seen = secrets_store.encrypt_value, []
+        path = os.path.join(str(tmp_path), cr.STAGING_REL, "r2.enc")
+
+        def encrypt(value):
+            seen.append(os.stat(path).st_mode & 0o777 if os.path.exists(path) else None)
+            return real(value)
+        monkeypatch.setattr(secrets_store, "encrypt_value", encrypt)
+        old = os.umask(0)
+        try:
+            cr.stage_plaintext(str(tmp_path), "r2", "RecoverMe123")
+        finally:
+            os.umask(old)
+        assert seen == [0o600], "the file existed loose while its value was written"
+        assert cr.staged_plaintext(str(tmp_path), "r2") == "RecoverMe123"
+
     def test_the_device_must_store_a_type_9(self, wired):
         """A device that stored type 5 is not what was asked for."""
         wired["router"].stores = "5"
