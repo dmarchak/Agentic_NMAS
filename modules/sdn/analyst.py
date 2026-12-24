@@ -1642,7 +1642,12 @@ def view(network: str, now: float = None) -> dict:
     result = analysis(network, latest.get("analysis") or "")
     snap_sum = latest.get("snapshot") or {}
     issues = planted(network)
-    rows = [dict(r, rev=rev(r)) for r in marks(issues["issues"], as_checked(result))]
+    # C2917: the page says a missed issue's evidence is not in the snapshot, as the sheet does,
+    # so it reads the analysed snapshot's ids (a kept file) when there is an issue to mark.
+    snap = (snapshot(network, result.get("snapshot_id") or "").get("snapshot")
+            if result and issues["issues"] else None)
+    rows = [dict(r, rev=rev(r)) for r in marks(issues["issues"], as_checked(result),
+                                                evidence_ids(snap) if snap else None)]
     tools = sdn_analyst_tools.view_part(network, latest, snap_sum, result)
     tool_rows = marks(issues["issues"], as_checked(tools["result"]))
     counts = tally(rows)

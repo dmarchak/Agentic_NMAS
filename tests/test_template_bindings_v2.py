@@ -64,6 +64,25 @@ class TestTheView:
         assert "None: every device renders through its platform's template." in html
         assert 'name="add_device"' in html and '<option value="s2">' in html
 
+    def test_c938_bindings_link_opens_the_card_without_javascript(self, alt):
+        _r, page = _get(alt, "/v2/templates?list=Lab")
+        link = re.search(r'<a [^>]*data-op="edit-template"[^>]*>', page).group(0)
+        href = re.search(r'href="([^"]+)"', link).group(1).replace("&amp;", "&")
+        assert "bindings=1" in href, link
+        r, opened = _get(alt, href)
+        slot = opened.split('id="tpl-op"', 1)[1]
+        assert r.status_code == 200 and 'name="platform::cisco_ios"' in slot, slot[:800]
+        assert f'<option value="{REL}" selected>' in slot
+        _r, plain = _get(alt, "/v2/templates?list=Lab")
+        assert 'name="platform::cisco_ios"' not in plain.split('id="tpl-op"', 1)[1]
+        # The card opened this way is the working one: its form previews, and writes nothing.
+        assert 'hx-post="/v2/templates/bindings/preview' in slot, slot[:800]
+        before = _git(alt["repo"], "rev-parse", "HEAD")
+        r = _preview(alt, add_device="s2", add_template=ALT)
+        assert r.status_code == 200 and "1 device will render through another template" in \
+            r.get_data(as_text=True)
+        assert _git(alt["repo"], "rev-parse", "HEAD") == before
+
 
 class TestThePreview:
     def test_a_moved_device_is_named_from_and_to_with_its_approval(self, alt):

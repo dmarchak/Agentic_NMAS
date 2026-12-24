@@ -64,6 +64,19 @@ class TestTheInstallationCards:
         assert _stored("netbox_url") == "https://192.0.2.30"     # this person's change saved
         assert _stored("netbox_verify_tls") is False             # their decision stands
 
+    def test_c938_a_stale_save_that_changes_nothing_never_says_the_store_held_it(self, networks):
+        stale = _install_card(networks, "netbox")
+        drawn = {k: v for k, v in json.loads(stale).items() if k in NB}
+        # Another person sets the URL; this tab, opened before, saves its card untouched.
+        assert _install_save(networks, "netbox", dict(NB, netbox_url="https://192.0.2.7"),
+                             _install_card(networks, "netbox"))[0].status_code == 200
+        r, html = _install_save(networks, "netbox", drawn, stale)
+        assert r.status_code == 200, html
+        assert ("Nothing changed: each field was as this card drew it, or already held what "
+                "you typed.") in re.sub(r"<[^>]+>", "", html), html
+        assert "every field already held what was sent" not in html
+        assert _stored("netbox_url") == "https://192.0.2.7"
+
     def test_a_changed_field_another_person_moved_is_refused_naming_both(self, networks):
         stale = _install_card(networks, "netbox")
         assert _install_save(networks, "netbox", dict(NB, netbox_url="https://192.0.2.7"),

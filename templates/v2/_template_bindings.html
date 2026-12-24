@@ -47,7 +47,7 @@
     <div class="op-part"><h3>Each platform's template</h3><div>
       <table class="table"><thead><tr><th scope="col">Platform</th><th scope="col">Template</th></tr></thead><tbody>
       {%- for p in b.platforms %}
-      <tr><td><label for="tb-p-{{ loop.index }}">{{ p.platform or '(none)' }}</label></td>
+      <tr data-key="{{ p.platform }}"><td><label for="tb-p-{{ loop.index }}">{{ p.platform or '(none)' }}</label></td>
         <td><select id="tb-p-{{ loop.index }}" name="platform::{{ p.platform }}">
           {%- if not p.template %}<option value="">its default ({{ p.platform }}/base.j2)</option>{% endif %}
           {%- for t in p.choices %}<option value="{{ t }}"{% if t == p.template %} selected{% endif %}>{{ t }}</option>{% endfor %}
@@ -59,7 +59,7 @@
       {%- if b.overrides %}
       <table class="table"><thead><tr><th scope="col">Device</th><th scope="col">Template</th></tr></thead><tbody>
       {%- for o in b.overrides %}
-      <tr><td><label for="tb-o-{{ loop.index }}">{{ o.device }}</label></td>
+      <tr data-key="{{ o.device }}"><td><label for="tb-o-{{ loop.index }}">{{ o.device }}</label></td>
         <td><select id="tb-o-{{ loop.index }}" name="override::{{ o.device }}">
           <option value="">its platform's (remove this override)</option>
           {%- for t in o.choices %}<option value="{{ t }}"{% if t == o.template %} selected{% endif %}>{{ t }}</option>{% endfor %}

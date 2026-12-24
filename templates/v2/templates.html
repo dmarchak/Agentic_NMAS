@@ -13,7 +13,7 @@
   </div>
   {%- if known %}
   <div class="page-actions">
-    <a class="btn" data-op="edit-template" href="{{ url_for('templates_v2.page', list=list_name) }}" hx-get="{{ url_for('templates_v2.bindings_form', list=list_name) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Bindings…</span><span class="op-busy">Opening…</span></a>{{ how('edit-template', 'bindings', op='bindings') }}
+    <a class="btn" data-op="edit-template" href="{{ url_for('templates_v2.page', list=list_name, bindings=1) }}" hx-get="{{ url_for('templates_v2.bindings_form', list=list_name) }}" hx-target="#tpl-op" hx-swap="innerHTML"><span class="op-idle">Bindings…</span><span class="op-busy">Opening…</span></a>{{ how('edit-template', 'bindings', op='bindings') }}
   </div>
   {%- endif %}
 </div>

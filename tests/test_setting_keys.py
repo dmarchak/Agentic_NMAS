@@ -199,6 +199,21 @@ class TestASharedKeyIsNamedNotHidden:
         assert "cannot tell the two apart, so this line will NOT be removed" in item["text"]
         assert item["lines"] == ["ipv6 cef   (shares a setting key with `ipv6 unicast-routing`)"]
 
+    def test_c1359_the_device_card_names_the_line_and_sends_nobody_outside_mercury(self):
+        from modules import device_actions
+        from modules.preview_confirm import deploy_preview
+
+        # The preview names a device by its plan's ``device`` (`deploy_preview`).
+        d = {"device": "s1", "deployable": True, "commands": [], "dangerous": [],
+             "shares_key": classify_diff(self._intent_without_cef(), S1)["shares_key"]}
+        t = device_actions._one_target(deploy_preview([d], request=None), "s1",
+                                       {"may": True, "actor": "a@example.test"})
+        said = [w for w in t["what_not"] if "cannot tell the two apart" in w]
+        assert len(said) == 1, t["what_not"]
+        assert said[0].endswith(
+            ": ipv6 cef   (shares a setting key with `ipv6 unicast-routing`)"), said[0]
+        assert "by hand" not in said[0] and "no operation that removes it" in said[0]
+
 
 class TestTheFleet:
     CONFIGS = tracked(FLEET, suffix=".cfg", recursive=False)

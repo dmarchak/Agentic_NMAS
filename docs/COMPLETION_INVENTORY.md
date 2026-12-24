@@ -269,8 +269,9 @@ measured state. Runs are named from the records that hold them.
    Default, its devices are refused. M.
 3. **C563:** the reply address, a host measurement (S). C618 (udp/69) matters only if revert
    by reload runs beside ZTP.
-4. **Stated not proven, and not needed by the lab** (P6_ZTP.md l.334-340): a relayed path,
-   physical hardware, PnP option 43, Python ZTP, the bulk job. C1245: ZTP is IPv4-only.
+4. **Stated not proven** (P6_ZTP.md l.334-340): physical hardware, PnP option 43, Python ZTP,
+   the bulk job. A relayed path is needed by Labs 8 and 9's handout, and ran in Lab 8's
+   chained ZTP (C1346, 2026-10-21; its firewall half is C1567). C1245: ZTP is IPv4-only.
 
 ## 6. Core 1.0, signed off (the operator's triage, 2026-10-18)
 

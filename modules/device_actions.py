@@ -238,6 +238,16 @@ def capture_result_card(ref, host: str, got: dict, confirmed: str, actor: str,
                                            for l in intent.get("lines") or [])}}
 
 
+def _named(item: dict) -> str:
+    """One What will not happen item as the card's words. An item about lines kept because
+    they share a setting key names each line with the line it collides with, since the card
+    draws the words alone (C1359: it said such a line existed and never which)."""
+    text = item.get("text", "")
+    if item.get("kind") == "shares_key" and item.get("lines"):
+        return text.rstrip(".") + ": " + "; ".join(item["lines"])
+    return text
+
+
 def _one_target(preview: dict, host: str, viewer: dict) -> dict:
     """The parts of a one-device preview (`preview_confirm.build`) a card draws: part 1's
     state and the data the confirm carries, the target's program, operands and gates, what
@@ -252,7 +262,7 @@ def _one_target(preview: dict, host: str, viewer: dict) -> dict:
                              and viewer.get("actor") else viewer.get("statement", ""))})
     failing = [g for g in gates if g.get("state") == "fail"]
     return {"target": target, "chosen": chosen, "gates": gates, "failing": failing,
-            "what_not": [i.get("text", "") for i in (preview.get("what_not") or {}).get("items")
+            "what_not": [_named(i) for i in (preview.get("what_not") or {}).get("items")
                          or [] if i.get("target") == host],
             "may": bool(chosen.get("selectable")) and not failing}
 

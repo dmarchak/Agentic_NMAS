@@ -390,6 +390,16 @@ def test_found_and_missed_come_from_the_evidence_the_kept_findings_cite(world):
     assert drop.startswith(f"drop:ctl-1:{OVS3}:")
     v = AN.view(NET)
     assert (v["found"], v["missed"]) == (1, 2)
+    # C2917: the page's rows say what the sheet's say, the issue outside the snapshot named.
+    assert [(x["name"], x["in_collection"]) for x in v["planted"]] == [
+        (x["name"], x["in_collection"]) for x in rows]
+    outside = next(x for x in v["planted"] if x["name"] == "Not in the collection")
+    drawn = _press(f"/v2/sdn/analyse/planted/{outside['id']}/why", why="planted outside")
+    html = drawn.get_data(as_text=True)
+    row = re.search(r'<tr id="sdn-pl-' + outside["id"] + r'".*?</tr>', html, re.S)
+    assert drawn.status_code == 200 and row, html[:600]
+    assert "its evidence is not in the snapshot" in row.group(0), row.group(0)
+    assert html.count("its evidence is not in the snapshot") == 1
 
 
 def test_planted_evidence_must_name_an_evidence_kind_and_why_is_saved(world):

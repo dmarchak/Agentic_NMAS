@@ -127,7 +127,8 @@ def bring():
 @bp.route("", methods=["GET"])
 def page():
     """A: the network's configuration templates and their approvals; ``approve=<path>`` or
-    ``revoke=<path>`` opens that card in place (each row's link, and a deep link)."""
+    ``revoke=<path>`` opens that card in place (each row's link, and a deep link), and
+    ``bindings=1`` opens Bindings… (its link without JavaScript, C938)."""
     from routes.v2 import _page
 
     name = _list_name()
@@ -147,7 +148,9 @@ def page():
     op = _starting(name, "check", approve_path) if approve_path else \
         _revoke_op(name, revoke_path) if revoke_path else \
         _starting(name, "bring_form", bring_path) if bring_path else \
-        dict(_editor(name, edit_path), editor=True) if edit_path else None
+        dict(_editor(name, edit_path), editor=True) if edit_path else \
+        {"bindings": _bindings_view(name, state="form")} if request.args.get("bindings") \
+        else None
     return _page("v2/templates.html", active_nav="templates", known=True,
                  **_lib_ctx(name, op))
 

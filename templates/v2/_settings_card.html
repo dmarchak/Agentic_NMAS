@@ -47,7 +47,7 @@
       drawn back, and a value holding a credential is not shown. -#}
   {%- if saved %}
   <div class="notice notice-{{ 'muted' if saved.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<div>
-    {%- if saved.nothing %}<strong>Nothing changed:</strong> every field already held what was sent.
+    {%- if saved.nothing %}<strong>Nothing changed:</strong> each field was as this card drew it, or already held what you typed.
     {%- else %}<strong>{{ saved.label }} saved</strong> by {{ saved.actor_label | people }} {{ stamp(saved.at) }}: {{ saved.written | length }} field{{ '' if saved.written | length == 1 else 's' }} (<span title="{{ saved.written | join(', ') }}">{{ saved.written | map('setting_label') | join(', ') }}</span>){% if is_default %}; every network that inherits {{ saved.label }} reads the new values{% endif %}.
     {%- if not saved.recorded %} <strong>Saved, and its record could not be written:</strong> {{ saved.record_error }}.{% endif %}{% endif %}</div></div>
   {%- endif %}

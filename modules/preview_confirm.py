@@ -563,8 +563,8 @@ def deploy_preview(devices: list, request, scope: str = "") -> dict:
                 "text": ("On the device and not in intent, but sharing a setting key with a "
                          "line intent keeps, which the device already holds: the tool cannot "
                          "tell the two apart, so this line will NOT be removed and is "
-                         "not offered for removal. Remove it by hand if intent is what the "
-                         "device should be."),
+                         "not offered for removal. Mercury has no operation that removes "
+                         "it yet."),
                 "lines": [" > ".join(list(s.get("chain") or []) + [s["line"].strip()])
                           + f"   (shares a setting key with `{s['with'].strip()}`)"
                           for s in d["shares_key"]]})

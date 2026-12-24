@@ -140,6 +140,18 @@ SECTION_WORDS = {"alert": "The alert",
                  "tried": "What Mercury tried, each step and its result",
                  "diagnosis": "Mercury's diagnosis: its own read-only runbook's ranked "
                               "hypotheses, by kind"}
+#: A section's heading on the card where its words in `SECTION_WORDS` run past the title rule's
+#: 70 characters (C4565). Explain's prompt names each section by `SECTION_WORDS` (its
+#: "Sections:" line, measured with them), so a heading is shortened here, never there.
+HEADINGS = {"diagnosis": "Mercury's diagnosis: its runbook's ranked hypotheses, by kind"}
+
+
+def heading(section: dict) -> str:
+    """A stored section's heading on the card: its `HEADINGS` entry by name, else the words
+    the pack stored with it (a pack built before a heading was shortened reads the same)."""
+    section = section or {}
+    return HEADINGS.get(section.get("ref") or section.get("name") or "",
+                        section.get("words") or "")
 #: The section only an SDN detection's pack holds (`build_detection`, PHASE8_PLAN 17.1 S6), kept
 #: out of `SECTIONS` so a Grafana alert's pack, and Explain's pack format (the cached prefix,
 #: `explain.vocabulary`), are unchanged: the section rides as pack data, naming itself in its

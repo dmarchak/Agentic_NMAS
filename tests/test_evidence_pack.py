@@ -706,3 +706,37 @@ def test_c1881_the_device_piece_names_a_netbox_row_s_platform(monkeypatch, row, 
     pack = EP.build_incident("Lab", {"id": "hi-1", "device": "r2"}, {}, skip=skip)
     (section,) = [s for s in pack["sections"] if s["name"] == "device"]
     assert section["pieces"][0]["platform"] == dialect, section
+
+
+class TestEachHeadingFitsTheTitleRule:
+    """C4565: a section's heading on the card is at most 70 characters (the title rule), while
+    Explain's prompt keeps naming each section by its words as measured."""
+
+    def test_c4565_every_section_heads_its_card_in_at_most_70(self):
+        long = {k: len(EP.heading({"ref": k, "words": w})) for k, w in EP.SECTION_WORDS.items()}
+        assert max(long.values()) <= 70, long
+        assert EP.heading({"ref": "diagnosis", "words": EP.SECTION_WORDS["diagnosis"]}) \
+            != EP.SECTION_WORDS["diagnosis"]
+
+    def test_c4565_the_prompt_keeps_the_measured_words(self):
+        from modules.ai import explain
+
+        assert f"diagnosis = {EP.SECTION_WORDS['diagnosis']}" in explain.vocabulary(
+            ["diagnosis"])
+        assert len(EP.SECTION_WORDS["diagnosis"]) > 70
+
+    def test_c4565_the_card_draws_the_heading_by_its_filter(self):
+        import os
+        import app as app_module
+
+        env = app_module.app.jinja_env
+        drawn = env.from_string("{{ s | pack_heading }}").render(
+            s={"ref": "diagnosis", "words": EP.SECTION_WORDS["diagnosis"]})
+        assert drawn == EP.HEADINGS["diagnosis"].replace("'", "&#39;"), drawn
+        assert env.from_string("{{ s | pack_heading }}").render(
+            s={"ref": "logs", "words": "Log lines around the onset"}) == "Log lines around the onset"
+        here = os.path.dirname(os.path.abspath(__file__))
+        text = open(os.path.join(here, "..", "templates", "v2", "_evidence_pack.html"),
+                    encoding="utf-8").read()
+        assert re.search(r'<h3><span class="pack-sec-words">\{\{ s \| pack_heading \}\}</span>',
+                         text)

@@ -147,6 +147,14 @@ def capital(text) -> str:
     return words.capital(text)
 
 
+@bp.app_template_filter("pack_heading")
+def pack_heading(section) -> str:
+    """An evidence pack section's heading (`evidence_pack.heading`, C4565)."""
+    from modules import evidence_pack
+
+    return evidence_pack.heading(section)
+
+
 #: A check row's state → what its count is called in a Details summary (C4452, the fork's
 #: step 4). Waiting states are left for a later moment; a state that asks something of the
 #: person, or says a value differs, opens the fold the way a failure does.

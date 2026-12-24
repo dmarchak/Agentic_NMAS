@@ -20,7 +20,7 @@
   {%- endif %}
   {%- if saved %}
   <div class="notice notice-{{ 'muted' if saved.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p>
-    {%- if saved.nothing %}<strong>Nothing changed:</strong> every field already held what was sent.
+    {%- if saved.nothing %}<strong>Nothing changed:</strong> each field was as this card drew it, or already held what you typed.
     {%- else %}<strong>Saved</strong> by {{ saved.actor_label | people }} {{ stamp(saved.at_iso) }}: {{ saved.change_words | join('; ') }}. Recorded in the installation's settings record, old and new, and drawn on History.{% if not saved.recorded %} <strong>Saved, and its record could not be written:</strong> {{ saved.record_error }}.{% endif %}{% endif %}</p></div>
   {%- endif %}
   {%- if replaced %}

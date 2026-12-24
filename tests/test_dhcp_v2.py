@@ -401,6 +401,60 @@ def test_a_relayed_ztp_subnet_s_leases_are_said_by_what_they_are(relayed):
     assert "asking: onboarding's Discovered list" in direct, direct
 
 
+class _ReservedOnZtpKea(FakeKea):
+    """The captured Kea with onboarding's reservation planted on the directly attached ZTP
+    subnet (255), and that device's lease on its reserved address: a copy of a captured lease,
+    its client and address edited."""
+
+    MAC, ADDRESS = "aa:bb:cc:00:04:09", "10.255.0.59"
+
+    @staticmethod
+    def _plant(svc, result):
+        if svc == "dhcp4":
+            conf = result[0]["arguments"]["Dhcp4"]
+            sub = next(s for s in conf["subnet4"] if s["id"] == 255)
+            sub["reservations"] = list(sub.get("reservations") or []) + [
+                {"hw-address": _ReservedOnZtpKea.MAC, "ip-address": _ReservedOnZtpKea.ADDRESS,
+                 "hostname": "edge1"}]
+        return result
+
+    def __init__(self):
+        super().__init__(plant=self._plant)
+
+    def command(self, cmd, svc):
+        got = super().command(cmd, svc)
+        if cmd == "lease4-get-all":
+            got = copy.deepcopy(got)
+            entry = got["result"][0] if isinstance(got["result"], list) else got["result"]
+            lease = copy.deepcopy(entry["arguments"]["leases"][0])
+            lease.update({"hw-address": self.MAC, "client-id": "01:" + self.MAC,
+                          "ip-address": self.ADDRESS, "subnet-id": 255, "state": 0})
+            entry["arguments"]["leases"].append(lease)
+        return got
+
+
+def test_c1381_a_reserved_onboarding_device_on_the_ztp_subnet_is_never_counted_asking(web):
+    """C1381: the directly attached ZTP subnet's count and its Leases group say a lease a
+    reservation names for its client as reserved; only the others are asking (Discovered lists
+    no reserved client)."""
+    _store(_value())
+    before = re.search(r'<span class="dh-used">(\d+) asking</span>',
+                       _row(_get(web), "10.255.0.0/24"))
+    assert before, _row(_get(web), "10.255.0.0/24")[:600]
+    _store(_value(kea=_ReservedOnZtpKea()))
+    row = _row(_get(web), "10.255.0.0/24")
+    assert (f'<span class="dh-used">1 reserved, {before.group(1)} asking</span>') in row, row
+    lea = _get(web, "&tab=lea")
+    summary = re.search(r'data-keep="dh-dhcp4-255".*?</summary>', lea, re.S).group(0)
+    assert re.search(r"1 reserved, \d+ asking: onboarding's Discovered list", summary), summary
+    # The page model the words are drawn from: subnet 255 holds one reserved active lease,
+    # and its asking count is every other active lease there.
+    from modules import dhcp_page
+    model = dhcp_page.view("Lab", {})
+    (ztp,) = [x for x in model["subnets"] if x["id"] == 255 and x["svc"] == "dhcp4"]
+    assert ztp["used_reserved"] == 1 and ztp["used"] - 1 == int(before.group(1)), ztp
+
+
 def test_an_ipv6_subnet_carrying_the_mark_is_not_drawn_as_ztp(relayed):
     """IPv6's twin: ZTP is IPv4 only (C1245), so the same mark on a DHCPv6 subnet is a plain
     subnet of Mercury's."""

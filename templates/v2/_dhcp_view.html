@@ -62,7 +62,7 @@
   <div class="dh-subs" role="list">
     {%- for x in g.subnets %}
     {%- set full = x.size and x.used >= x.size %}
-    {%- set used_words %}{% if x.ztp_relayed %}{{ x.used_reserved }} reserved{% if x.used > x.used_reserved %}, {{ x.used - x.used_reserved }} other{% endif %}{% elif x.ztp %}{{ x.used }} asking{% elif x.size %}{{ x.used }} of {{ x.size }}{% if full %}: full{% else %} in use{% endif %}{% else %}{{ x.used }} lease{{ 's' if x.used != 1 }}{% endif %}{% endset %}
+    {%- set used_words %}{% if x.ztp_relayed %}{{ x.used_reserved }} reserved{% if x.used > x.used_reserved %}, {{ x.used - x.used_reserved }} other{% endif %}{% elif x.ztp %}{% if x.used_reserved %}{{ x.used_reserved }} reserved, {% endif %}{{ x.used - x.used_reserved }} asking{% elif x.size %}{{ x.used }} of {{ x.size }}{% if full %}: full{% else %} in use{% endif %}{% else %}{{ x.used }} lease{{ 's' if x.used != 1 }}{% endif %}{% endset %}
     <details class="dh-subrow" role="listitem" data-subnet="{{ x.prefix }}" data-keep="dh-sub-{{ x.family }}-{{ x.id }}">
       <summary class="dh-subsum">
         <span class="mono dh-subpfx">{{ x.prefix }}{% if x.ztp %} {{ badge('ZTP') }}{% endif %}{% if x.shared_network %} <span class="faint">in {{ x.shared_network }}</span>{% endif %}</span>
@@ -127,7 +127,7 @@
   {%- for grp in g.groups %}
   {%- set x = grp.sub %}
   <details class="dh-grp" data-keep="dh-{{ x.svc }}-{{ x.id }}"{% if grp.open %} open{% endif %}>
-    <summary><span class="mono">{{ x.prefix }}</span>{% if x.ztp_relayed %}, ZTP behind a relay{% elif x.ztp %}, ZTP{% endif %} <span class="muted small">· {% if x.ztp and not x.ztp_relayed %}{{ grp.total }} asking: onboarding's Discovered list{% else %}{{ grp.total }} lease{{ 's' if grp.total != 1 }}{% if x.ztp_relayed %}, {{ grp.reserved }} reserved{% endif %}{% endif %}</span>{% for f in grp.flags %} {{ badge(f, 'warn') }}{% endfor %}</summary>
+    <summary><span class="mono">{{ x.prefix }}</span>{% if x.ztp_relayed %}, ZTP behind a relay{% elif x.ztp %}, ZTP{% endif %} <span class="muted small">· {% if x.ztp and not x.ztp_relayed %}{% if grp.reserved %}{{ grp.reserved }} reserved, {% endif %}{{ grp.total - grp.reserved }} asking: onboarding's Discovered list{% else %}{{ grp.total }} lease{{ 's' if grp.total != 1 }}{% if x.ztp_relayed %}, {{ grp.reserved }} reserved{% endif %}{% endif %}</span>{% for f in grp.flags %} {{ badge(f, 'warn') }}{% endfor %}</summary>
     {%- if grp.rows %}
     <div class="dh-scroll"><table class="table">
       <thead><tr><th scope="col">Address</th><th scope="col">Identity</th><th scope="col">Hostname</th><th scope="col">Device</th><th scope="col">Kea's lease</th><th scope="col">As the host holds it</th>{% if g.writable %}<th scope="col"><span class="sr-only">Change</span></th>{% endif %}</tr></thead>
