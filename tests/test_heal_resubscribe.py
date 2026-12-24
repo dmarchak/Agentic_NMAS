@@ -958,6 +958,22 @@ class TestTheVerify:
         assert step["basis"] == "direct" and ", on the direct checks: " in step["words"]
         assert "on the direct checks" in rec["why"]
 
+    def test_c3747_a_passed_collector_check_stays_passed_between_pushes(self, lab):
+        """The new session receives (the collector check passes) and its bytes grow once, so
+        the collector is read again for its bytes; at the next read it is between pushes,
+        nothing received inside the window. The check it passed stays passed, and once the
+        series arrives the verify ends on today's three checks."""
+        new = ("192.0.2.6", 60999, "ESTABLISHED", 287, 1200)
+        between = ("192.0.2.6", 60999, "ESTABLISHED", 900000, 1200)
+        src = Src(series=seq([ABSENT, PRESENT]), intent_edit=self.alone, collector=seq([
+            self.with_bytes(OLD + (828,)), self.with_bytes(OLD + (828,), new),
+            self.with_bytes(OLD + (828,), between)]))
+        rec = run(src, subs=("101",))
+        assert rec["outcome"] == "resubscribed", rec["why"]
+        v = stored(rec)["subscriptions"][0]["verify"]
+        assert v["collector"]["state"] == "pass", v["collector"]
+        assert "receiving (287 ms since its last segment)" in v["collector"]["words"]
+
     def test_one_growth_is_the_connections_opening_never_the_stream(self, lab):
         """The first read lands before the connection's own opening bytes (gRPC's preface,
         SETTINGS, a PING): one growth, then nothing. Not a stream: without the series it fails

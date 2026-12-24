@@ -161,9 +161,30 @@ def test_a_meter_in_use_is_not_removed(ctl):
 def test_a_moved_hash_sends_nothing_naming_both_hashes(ctl):
     a = ask(drop())
     p = O.plan(NET, a, driver=ctl.driver)
-    out = O.apply(NET, a, "0" * 64, actor="op@example.com", driver=ctl.driver)
+    out = O.apply(NET, a, "0" * 64, actor="op@example.com", actor_verified="access",
+                  driver=ctl.driver)
     assert out["outcome"] == "refused" and out["at"] == "hash"
     assert "000000000000" in out["error"] and p["hash"][:12] in out["error"]
+    assert ctl.writes == []
+
+
+def test_c3099_every_caller_says_how_its_actor_was_established(ctl):
+    """C3099: `actor_verified` has no default on the apply or a policy's confirm, so a caller
+    that leaves it unsaid fails at the call and nothing is sent. Refusing an unverified one
+    waits on the kit's identity exception (C3024)."""
+    import inspect
+
+    from modules.sdn import policy_intent as PI
+    for fn in (O.apply, PI.confirm):
+        param = inspect.signature(fn).parameters["actor_verified"]
+        assert param.kind is inspect.Parameter.KEYWORD_ONLY, fn.__name__
+        assert param.default is inspect.Parameter.empty, fn.__name__
+    a = ask(drop())
+    p = O.plan(NET, a, driver=ctl.driver)
+    with pytest.raises(TypeError, match="actor_verified"):
+        O.apply(NET, a, p["hash"], actor="op@example.com", driver=ctl.driver)
+    with pytest.raises(TypeError, match="actor_verified"):
+        PI.confirm(NET, {}, a, p["hash"], actor="op@example.com", driver=ctl.driver)
     assert ctl.writes == []
 
 
@@ -214,7 +235,8 @@ def test_a_held_switch_is_refused_by_name(ctl):
         import threading
         got = {}
         t = threading.Thread(target=lambda: got.update(O.apply(
-            NET, a, p["hash"], actor="op@example.com", driver=ctl.driver)))
+            NET, a, p["hash"], actor="op@example.com", actor_verified="access",
+            driver=ctl.driver)))
         t.start()
         t.join(10)
     assert got["at"] == "hold" and "other@example.com" in got["error"]
@@ -241,9 +263,11 @@ def test_the_table_miss_flow_needs_its_typed_words(ctl):
     assert p["needs_typed"] == "remove table-miss"
     assert any("table-miss flow" in w for w in p["warnings"])
     assert any("reactive application may install it again" in w for w in p["warnings"])
-    out = O.apply(NET, a, p["hash"], actor="op@example.com", driver=ctl.driver, typed="yes")
+    out = O.apply(NET, a, p["hash"], actor="op@example.com", actor_verified="access",
+                  driver=ctl.driver, typed="yes")
     assert out["outcome"] == "refused" and ctl.writes == []
-    out = O.apply(NET, a, p["hash"], actor="op@example.com", driver=ctl.driver,
+    out = O.apply(NET, a, p["hash"], actor="op@example.com", actor_verified="access",
+                  driver=ctl.driver,
                   typed="remove table-miss", sleep=lambda s: None)
     assert out["outcome"] == "verified"
 

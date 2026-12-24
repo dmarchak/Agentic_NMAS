@@ -445,7 +445,7 @@ def test_edit_and_remove_are_a_person_s_and_refused_without_one(world, monkeypat
     else:
         ident = identity.Identity(actor="service:ci", kind="service", service_id="ci",
                                   verified=True, outcome="ok", peer="127.0.0.1",
-                                  peer_trusted=True)
+                                  peer_trusted=True, verification="access")
     monkeypatch.setattr(identity, "identify", lambda _request: ident)
     r = _press(f"/v2/sdn/analyse/planted/{pid}/{verb}", name="Renamed",
                evidence=f"port:ctl-1:{OVS3}:3")

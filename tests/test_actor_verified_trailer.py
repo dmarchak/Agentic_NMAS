@@ -37,7 +37,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 def _person(actor="ops@example.com"):
     return Identity(actor=actor, email=actor, kind="person", verified=True,
-                    peer_trusted=True)
+                    peer_trusted=True, verification="access")
 
 
 @pytest.fixture
@@ -67,7 +67,7 @@ class TestTheVerdict:
         with Flask(__name__).test_request_context("/"):
             assert identity.actor_verification("unauthenticated") == "none"
             g.nmas_identity = Identity(actor=identity.UNVERIFIED, email="",
-                                       kind="", verified=True)
+                                       kind="", verified=True, verification="access")
             assert identity.actor_verification(identity.UNVERIFIED) == "none"
 
     def test_a_cli_is_host_shell(self, cli):

@@ -559,7 +559,7 @@ def flow_classes(devices: list, prefixes: list, services: list) -> list:
                     "source": f"NetBox: the Service {svc.get('name')} on {parent}, tagged {TAG}",
                     "reason": f"{svc.get('name')} ({proto_word} "
                               f"{', '.join(map(str, ports))} to {', '.join(addrs) or 'none'})"})
-    seen = {}
+    seen, carriers = {}, {}
     for d in devices or []:
         ctx = (d.get("config_context") or {})
         entries = (ctx.get(CONTEXT_KEY[0]) or {}).get(CONTEXT_KEY[1]) if isinstance(
@@ -575,6 +575,19 @@ def flow_classes(devices: list, prefixes: list, services: list) -> list:
             if key not in seen:
                 seen[key] = c
                 out.append(c)
+            if _name(d) not in carriers.setdefault(key, []):
+                carriers[key].append(_name(d))
+    # A class more than one device's context carries (a context NetBox applies to many, or to
+    # all) is cited by every device carrying it, never by the first one read (C4148).
+    for key, c in seen.items():
+        names = carriers[key]
+        if len(names) > 1:
+            ctx = ".".join(CONTEXT_KEY)
+            c["source"] = (f"NetBox: the config context {ctx} every device carries "
+                           f"({len(names)}: {', '.join(names)})"
+                           if len(names) == len(devices) else
+                           f"NetBox: the config context {ctx} of {', '.join(names)} "
+                           f"({len(names)} of {len(devices)} devices)")
     return sorted(out, key=lambda c: (c["name"], c["source"]))
 
 

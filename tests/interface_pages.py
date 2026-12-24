@@ -154,7 +154,7 @@ def as_a_verified_person(mp) -> None:
 
     person = identity.Identity(actor=TEST_PERSON, email=TEST_PERSON, kind="person",
                                verified=True, outcome="ok", peer="198.51.100.7",
-                               peer_trusted=True, header_present=True)
+                               peer_trusted=True, header_present=True, verification="access")
     mp.setattr(identity, "identify", lambda _request: person)
 
 

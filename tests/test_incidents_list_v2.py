@@ -387,7 +387,7 @@ class TestPageSpeedAndReads:
         assert {p: open(p, "rb").read() for p in _stores().values()} == before
         other = identity.Identity(actor="second@example.invalid", email="second@example.invalid",
                                   kind="person", verified=True, outcome="ok",
-                                  peer="198.51.100.7", peer_trusted=True, header_present=True)
+                                  peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access")
         monkeypatch.setattr(identity, "viewer", lambda: other)
         body = client.get(f"/v2/incidents?list={NET}").get_data(as_text=True)
         assert ">second<" in body and "second@example.invalid" not in body

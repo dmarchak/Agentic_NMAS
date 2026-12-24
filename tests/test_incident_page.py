@@ -880,7 +880,7 @@ class TestThePage:
         assert 'data-identified="yes"' in body and TEST_PERSON.split("@")[0] in body
         other = identity.Identity(actor="second@example.invalid", email="second@example.invalid",
                                   kind="person", verified=True, outcome="ok",
-                                  peer="198.51.100.7", peer_trusted=True, header_present=True)
+                                  peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access")
         monkeypatch.setattr(identity, "viewer", lambda: other)
         again = page(client, "hi-000000000000", 404)
         assert ">second<" in again and "second@example.invalid" not in again

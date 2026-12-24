@@ -521,6 +521,35 @@ class TestRefusedOrQuestioned:
         assert got["kind"] == "conflict" and "lifts Mercury's flow" in got["words"]
         assert "so Mercury's drop is undone" in got["words"]
 
+    def test_c4144_a_declared_external_flow_is_named_by_its_owner_never_unauthorised(
+            self, lab, monkeypatch):
+        """The team's declared external base flow on every switch, under the policy: the
+        conflicts row names it as its owner's, as SDN › Flows does, never "another unauthorised
+        flow"."""
+        from modules import protected
+        cookie = 0x00E1000000000001
+        owner = {"name": "base-forwarding", "owner": "the team's app", "reason": "base flows",
+                 "cookie": cookie, "mask": (1 << 64) - 1, "cookie_hex": f"{cookie:#x}",
+                 "mask_hex": "0xffffffffffffffff", "source": "a config context",
+                 "switches": None}
+        real = protected.for_network
+
+        def with_owner(network):
+            got = real(network)
+            got["external"] = {"owners": [owner], "refused": []}
+            return got
+        monkeypatch.setattr(protected, "for_network", with_owner)
+        for d, table in lab.fake.table.items():
+            table.append(dict(table[0], priority=100, cookie=cookie,
+                              actions=[{"type": "OUTPUT", "port": 1}]))
+        lab.answer = answer(rule("block", "h1", "web-1", "tcp", 80))
+        got = draft(lab, "block h1 from web-1 on tcp 80")
+        assert got["state"] == "checked", got["words"]
+        row = next(r["words"] for r in got["rows"]
+                   if r["check"] == "Conflicts with installed flows")
+        assert "the team's app's declared flow (base-forwarding)" in row, row
+        assert "another unauthorised flow" not in row, row
+
     def test_the_model_s_question_back_is_said_and_nothing_checked(self, lab):
         lab.answer = answer(outcome="ask", question="Should h1 reach web-1, or web-1 reach h1?")
         got = draft(lab, "only h1 and web-1 on tcp 80")
@@ -577,7 +606,7 @@ class TestTheModelIsNeverTrusted:
         got = P.preview(NET, carried, driver=lab.driver)
         assert not got["ok"] and got["check"]["kind"] == "protected" and got["plan"] is None
         done = P.confirm(NET, carried, {"connection": CONN, "dpid": OVS1, "changes": []}, "0" * 64,
-                         actor=ACTOR, driver=lab.driver)
+                         actor=ACTOR, actor_verified="access", driver=lab.driver)
         assert done["outcome"] == "refused" and "protected" in done["error"]
 
     def test_a_confirm_whose_requests_moved_sends_nothing(self, lab):
@@ -587,7 +616,7 @@ class TestTheModelIsNeverTrusted:
         ask = copy.deepcopy(pv["check"]["ask"])
         ask["changes"][0]["flow"]["hard_timeout"] = 60000
         done = P.confirm(NET, got["policy"], ask, pv["plan"]["hash"], actor=ACTOR,
-                         driver=lab.driver, sleep=lambda s: None)
+                         actor_verified="access", driver=lab.driver, sleep=lambda s: None)
         assert done["outcome"] == "refused" and "not what this policy compiles" in done["error"]
         assert lab.fake.writes == []
 

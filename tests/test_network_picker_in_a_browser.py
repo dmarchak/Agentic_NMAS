@@ -32,7 +32,7 @@ def test_the_picker_opens_lists_and_chooses(served, tmp_path, monkeypatch):
     (tmp_path / "lists" / "branch").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(identity, "identify", lambda _r=None: identity.Identity(
         actor="ana@example.invalid", email="ana@example.invalid", kind="person", verified=True,
-        outcome="ok", peer="198.51.100.7", peer_trusted=True, header_present=True))
+        outcome="ok", peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access"))
     srv, b = served
     b.go(srv.url("/v2/devices"))
     _wait(b, "document.querySelector('.net-pick summary strong')")

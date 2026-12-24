@@ -181,3 +181,24 @@ def test_c4055_the_ai_s_step_checks_ask_the_incident_s_network(store):  # noqa: 
     assert NOT_LISTED in fix_proposal.step_held(step, AWAY)
     with pytest.raises(catalog.Refused, match=NOT_LISTED):
         fix_proposal._attempt_form(step, AWAY)
+
+
+def test_c4056_a_name_another_network_holds_is_taken_never_named_as_its_fix(
+        store):  # noqa: F811
+    """Fix keys are one namespace: a name another network's own fix holds is refused as taken,
+    never "a plan fix-... is saved already" (which names that network's fix and says it
+    exists). Shared, the fix is every network's, and the refusal says it is saved."""
+    from tests.test_fix_manual_controls import with_pair_check
+
+    key = script(store)["key"]                   # saved first, then read
+    template = with_pair_check(stored(key)["template"])
+    mine = S.new_fix(NET, name="BPDU guard by hand", words="", match=dict(MATCH),
+                     fills=FILLS, template=template, **WHO)
+    with pytest.raises(S.Refused) as got:
+        S.new_fix(AWAY, name="BPDU guard by hand", words="", match=dict(MATCH), fills=FILLS,
+                  template=template, **WHO)
+    assert str(got.value) == "the name BPDU guard by hand is taken; choose another name"
+    S.share(mine["key"], network=NET, to=True, **WHO)
+    with pytest.raises(S.Refused, match=f"a plan {mine['key']} is saved already"):
+        S.new_fix(AWAY, name="BPDU guard by hand", words="", match=dict(MATCH), fills=FILLS,
+                  template=template, **WHO)

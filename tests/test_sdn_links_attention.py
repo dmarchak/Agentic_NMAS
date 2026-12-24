@@ -87,6 +87,23 @@ def test_a_link_down_not_verified_is_one_row_naming_both_ends_and_its_card(
     assert r["clears"] == {"ways": ["resolves"], "when": A.CLEARS[("sdn_links", "down")][1]}
 
 
+def test_c2962_each_end_s_switch_is_said_by_its_name_beside_its_datapath_id(
+        networks, monkeypatch):  # noqa: F811
+    """The row says each end's switch as SDN › Responses' card heading does, by the one namer
+    (`sdn_ops_page.switch_namer`), its datapath id kept beside it; a switch the namer cannot
+    name is said by its id alone."""
+    from modules import sdn_ops_page
+
+    d = _real_down(monkeypatch)
+    _opened(d)
+    names = {OVS3: "ovs-a"}
+    monkeypatch.setattr(sdn_ops_page, "switch_namer",
+                        lambda network: lambda x: names.get(x.get("dpid_hex"), ""))
+    (r,) = _links_rows()
+    assert r["what"].startswith(f"SDN link ovs-a ({OVS3}) port 2 (eno3) to {OVS4} port 2 "
+                                f"(eno3) on {NET} is down since "), r["what"]
+
+
 @pytest.mark.parametrize("ipv6_only,pair", [(False, "192.0.2.1 to 192.0.2.3"),
                                             (True, "2001:db8:8::1 to 2001:db8:8::3")])
 def test_a_verify_that_found_it_not_rerouted_is_danger_naming_the_pair(

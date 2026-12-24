@@ -72,7 +72,7 @@ def _as(monkeypatch, actor, kind="person"):
     who = identity.Identity(
         actor=actor, email=actor if kind == "person" else "", kind=kind,
         service_id=actor.split(":", 1)[1] if kind == "service" else "", verified=True,
-        outcome="ok", peer="198.51.100.7", peer_trusted=True, header_present=True)
+        outcome="ok", peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access")
     monkeypatch.setattr(identity, "identify", lambda _request: who)
 
 

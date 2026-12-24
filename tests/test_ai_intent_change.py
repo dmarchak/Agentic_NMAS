@@ -380,7 +380,7 @@ def test_a_service_cannot_commit_a_draft(world, host, monkeypatch):  # noqa: F81
     fields = _drafted(world, host)
     svc = identity.Identity(actor="service:abc.access", kind="service", service_id="abc.access",
                             verified=True, outcome="ok", peer="198.51.100.7", peer_trusted=True,
-                            header_present=True)
+                            header_present=True, verification="access")
     before = _committed("s1")
     monkeypatch.setattr(identity, "identify", lambda _r: svc)
     r = host["client"].post("/v2/device/s1/intent/words/commit?list=Lab", json={})

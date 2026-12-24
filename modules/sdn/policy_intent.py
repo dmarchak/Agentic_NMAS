@@ -1109,8 +1109,10 @@ def check(network: str, policy: dict, *, w: dict = None, driver=None, draws: dic
         changes.append({"do": "add_meter", "meter": {
             "meter_id": meter_id, "flags": ["KBPS", "STATS"],
             "bands": [{"type": "DROP", "rate": rate}]}})
-    classified = flow_intent.classify(flows, made.get("connection") or {"name": conn},
-                                      intent)["flows"]
+    # The network's declared external owners, so a flow of theirs is theirs in the conflict
+    # words, never "another unauthorised flow" (C4144).
+    classified = flow_intent.classify(flows, made.get("connection") or {"name": conn}, intent,
+                                      external=(pset.get("external") or {}).get("owners"))["flows"]
     for i, f in enumerate(classified):
         f.setdefault("id", f"t{f.get('table_id', 0)}/p{f.get('priority', 0)}#{i + 1}")
     k = 0
@@ -1265,7 +1267,7 @@ def keep_refusal(network: str, got: dict, *, stage: str, actor: str, actor_verif
 
 
 def confirm(network: str, policy: dict, ask: dict, confirmed_hash: str, *, actor: str,
-            actor_verified: str = "", driver=None, sleep=time.sleep) -> dict:
+            actor_verified: str, driver=None, sleep=time.sleep) -> dict:
     """Apply a previewed policy as *actor*: every check again on the carried policy, compiled
     with the preview's own cookies, meter and priorities (read from the carried *ask*), the
     operation refused unless it is exactly what the policy compiles to now; then
@@ -1277,6 +1279,7 @@ def confirm(network: str, policy: dict, ask: dict, confirmed_hash: str, *, actor
                "record": {"ok": False, "error": ""}}
     if not actor:
         return dict(refused, error="a policy is applied by someone, and no actor was given")
+    # `actor_verified` has no default (C3099); an unverified one is the kit's exception (C3024).
     adds = [c.get("flow") or {} for c in (ask or {}).get("changes") or []
             if isinstance(c, dict) and c.get("do") == "add_flow"]
     meter = next((c.get("meter") or {} for c in (ask or {}).get("changes") or []

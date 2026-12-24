@@ -193,14 +193,18 @@ def discovered(links: list) -> dict:
     return out
 
 
-def end_words(end: dict) -> str:
+def end_words(end: dict, named=None) -> str:
+    """One end in words: its switch, then its port and the port's name. A switch *named*
+    (``named(end)``, the page's one namer) gives a name is said "name (datapath id)", any other
+    by its datapath id alone (C2962)."""
     port = f"port {end['port_no']}" + (f" ({end['name']})" if end.get("name") and
                                         str(end["name"]) != str(end["port_no"]) else "")
-    return f"{end['dpid_hex']} {port}"
+    name = (named(end) if named else "") or ""
+    return f"{name} ({end['dpid_hex']}) {port}" if name else f"{end['dpid_hex']} {port}"
 
 
-def link_words(ends: list) -> str:
-    return " to ".join(end_words(e) for e in ends)
+def link_words(ends: list, named=None) -> str:
+    return " to ".join(end_words(e, named) for e in ends)
 
 
 def link_title(ends: list, named=None) -> str:

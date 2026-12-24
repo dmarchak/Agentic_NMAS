@@ -232,7 +232,10 @@ class TestTheHostsRowsAreCorrected:
             assert "corrected" in line(item) and "rotat" not in line(item).lower()
             assert "rotated_and_persisted" in item and "C362" in item
             assert "rotated nothing" in item, "the reason is drawn"
-        assert "Rotation: rotated persistence not attempted" in html
+        # C896: the rotation's own row, before its persistence runs, reads as a step under
+        # way, never "persistence not attempted", which read as a failure.
+        assert "Rotation: rotated, its persistence the next step (its own row follows)" in html
+        assert "persistence not attempted" not in html
         assert "Rotation&#39;s persistence: rotated and persisted" in html or \
             "Rotation's persistence: rotated and persisted" in html
 

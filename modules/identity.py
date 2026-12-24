@@ -92,8 +92,9 @@ class Identity:
     #: ``access``, the proxy's verified assertion, or ``local-account``, the one local account
     #: of an installation listening on loopback only (`modules/local_account.py`). The code
     #: that establishes an identity states it (`_identify_access`, `local_account.identity`);
-    #: `verification_of` reads it and fails closed.
-    verification: str = ACCESS
+    #: `verification_of` reads it and fails closed. Empty by default (C3000, the operator's
+    #: decision of 2026-11-10): one built without saying how was established by nothing.
+    verification: str = ""
 
     @property
     def is_identified(self) -> bool:

@@ -58,7 +58,7 @@ def _ask(world, app, key=None, actor=ACTOR):
         # The request's verified person, as the gate leaves it: a person trigger inside a
         # request must name the request's own verified actor (C1843).
         g.nmas_identity = identity.Identity(actor=actor, email=actor, kind="person",
-                                            verified=True, outcome="ok", peer_trusted=True)
+                                            verified=True, outcome="ok", peer_trusted=True, verification="access")
         return gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": "w"},
                            actor=actor, trigger=triggers.person(actor), send=world.send,
                            today="2026-10-25")
@@ -147,7 +147,7 @@ def _verified(actor=ACTOR):
 
     from modules import identity
     g.nmas_identity = identity.Identity(actor=actor, email=actor, kind="person", verified=True,
-                                        outcome="ok", peer_trusted=True)
+                                        outcome="ok", peer_trusted=True, verification="access")
 
 
 def _ask_word(world, word):
@@ -407,7 +407,7 @@ def test_a_different_request_in_flight_is_not_joined(slow, app):
         from modules import identity
         with app.test_request_context("/x", method="POST"):
             g.nmas_identity = identity.Identity(actor=ACTOR, email=ACTOR, kind="person",
-                                                verified=True, outcome="ok", peer_trusted=True)
+                                                verified=True, outcome="ok", peer_trusted=True, verification="access")
             return gateway.ask("connection_check", ("ping", 1), connection.Ping,
                                {"word": "another"}, actor=ACTOR, trigger=triggers.person(ACTOR),
                                send=slow.send, today="2026-10-25")
@@ -700,7 +700,7 @@ def test_a_job_s_scope_is_the_person_it_carries(world):
     from modules import identity
     person = identity.Identity(actor=ACTOR, email=ACTOR, kind="person", verified=True,
                                outcome="ok", peer="198.51.100.7", peer_trusted=True,
-                               header_present=True)
+                               header_present=True, verification="access")
     with identity.carried(person):
         assert identity.access_scope() == f"person; may {ALL}"
 

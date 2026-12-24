@@ -124,7 +124,7 @@ def main() -> int:
     if not secrets_set:
         print("  (none)")
     print("\n  Values are never printed. Re-entering a secret means going back")
-    print("  to NetBox / Grafana / Kea / Oxidized / the git host, not copying")
+    print("  to NetBox / Grafana / Kea / the git host, not copying")
     print("  it out of a terminal.")
 
     if unknown:

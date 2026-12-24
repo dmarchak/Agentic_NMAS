@@ -1322,7 +1322,7 @@ def _inverse(step: dict) -> dict:
     return {"expect": {}, "words": step["words"], "role": "undo"}
 
 
-def apply(network: str, ask: dict, confirmed_hash: str, *, actor: str, actor_verified: str = "",
+def apply(network: str, ask: dict, confirmed_hash: str, *, actor: str, actor_verified: str,
           typed: str = "", mode: str = "hitl", autonomous: dict = None, response: dict = None,
           driver=None, sleep=time.sleep, now=time.time, counter_interval: float = None,
           writer: str = None) -> dict:
@@ -1342,6 +1342,9 @@ def apply(network: str, ask: dict, confirmed_hash: str, *, actor: str, actor_ver
     if not actor:
         out["error"] = "an operation is applied by someone, and no actor was given"
         return out
+    # Every caller says how its actor was established (C3099: keyword-only, no default). An
+    # unverified one ("" or "none") is not refused here: that is the laptop kit's identity
+    # exception, the operator's decision (C3024); its refusal keeps an unverified record.
     if mode not in ("hitl", "auto"):
         out["error"] = f"the mode is hitl or auto, not {mode!r}"
         return out

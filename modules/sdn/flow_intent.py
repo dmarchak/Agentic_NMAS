@@ -826,6 +826,15 @@ _OWNER_WORDS = {"controller_own": "the controller's own flow", "mercury": "Mercu
                 "unauthorised": "another unauthorised flow"}
 
 
+def _owner_words(f: dict) -> str:
+    """Who owns flow *f*, in words: a declared external owner's flow by that owner and its
+    declaration's name, as SDN › Flows says it (C4144), never "another unauthorised flow"."""
+    if f.get("owner") == "external":
+        ext = f.get("external") or {}
+        return f"{ext.get('owner') or 'an external owner'}'s declared flow ({ext.get('name')})"
+    return _OWNER_WORDS.get(f.get("owner"), "a flow")
+
+
 class _CannotTell(ValueError):
     """A match whose overlap with another cannot be computed, in words."""
 
@@ -1099,7 +1108,7 @@ def effect(flow: dict, table: list, displaced_flows: list = (), bindings: dict =
     for f, m in others:
         if (f.get("priority") or 0) > prio and _match_covers(m, mine):
             return unknown(f"it takes no traffic while {ref(f)} "
-                           f"({_OWNER_WORDS.get(f.get('owner'), 'a flow')}, priority "
+                           f"({_owner_words(f)}, priority "
                            f"{f.get('priority')}) above it matches all of it first",
                            [ref(f)] + moved)
     if does["onward"]:
@@ -1126,7 +1135,7 @@ def effect(flow: dict, table: list, displaced_flows: list = (), bindings: dict =
             mercury.append((f, whole, "installed"))
             decided.append(f)
         elif f.get("owner") != "controller_own":
-            cannot.append((f, _OWNER_WORDS.get(f.get("owner"), "a flow")))
+            cannot.append((f, _owner_words(f)))
         elif d["onward"]:
             cannot.append((f, f"the controller's own flow, which {'; '.join(d['onward'])}"))
         elif d["out"] == {"CONTROLLER"}:
@@ -1184,7 +1193,7 @@ def effect(flow: dict, table: list, displaced_flows: list = (), bindings: dict =
         return answer("shadows", f"shadows {said}", [ref(x[0]) for x in shown])
 
     def their(f):
-        return f"{_OWNER_WORDS[f.get('owner')]} {ref(f)} {_send_words(_does(f.get('actions')))}"
+        return f"{_owner_words(f)} {ref(f)} {_send_words(_does(f.get('actions')))}"
 
     if not does["out"]:
         if decided:

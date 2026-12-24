@@ -16,7 +16,7 @@ def identity_of(actor: str):
     """The identity the gate verified for *actor*, a person."""
     from modules import identity
     return identity.Identity(actor=actor, email=actor, kind="person", verified=True,
-                             outcome="ok", peer_trusted=True)
+                             outcome="ok", peer_trusted=True, verification="access")
 
 
 @contextlib.contextmanager

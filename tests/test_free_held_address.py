@@ -331,7 +331,7 @@ class TestTheConfirm:
         _r, job, _card = _free_card(networks, retired)
         svc = identity.Identity(actor="service:abc.access", kind="service",
                                 service_id="abc.access", verified=True, outcome="ok",
-                                peer="198.51.100.7", peer_trusted=True, header_present=True)
+                                peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access")
         monkeypatch.setattr(identity, "identify", lambda _r: svc)
         r = networks["client"].post(f"/v2/netbox/job/{job}/confirm",
                                     data={"permit_writes": "on"},

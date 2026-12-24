@@ -479,6 +479,17 @@ class TestTheDryRunRecord:
 
 
 class TestTheCantFix:
+    @pytest.mark.parametrize("kind", ["physical", "unknown_cause"])
+    def test_c3999_a_tier_3_cant_fix_never_says_its_saved_config_matches_intent(self, kind):
+        """C3999: the device is known to be at its saved config; whether that config matches
+        intent is not read, so the words never say it does."""
+        from modules.heal import said
+        got = said.outcome_words("cant_fix", units=[], kind=kind, tier=3, device="edge-b",
+                                 why="configuration cannot fix a cable")
+        assert got.startswith("edge-b is at its saved config, so putting its saved config "
+                              "back cannot cure this (configuration cannot fix a cable)"), got
+        assert "intent" not in got and got.endswith("(Tier 3)")
+
     def test_another_device_s_change_leads_labelled_as_a_hypothesis(self, app_client,
                                                                    monkeypatch):
         from modules import attention

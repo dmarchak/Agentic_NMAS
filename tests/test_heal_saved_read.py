@@ -121,6 +121,22 @@ def test_a_certificate_in_nvram_asks_dir_nvram_as_a_second_engine_read(engine):
     assert [a["commands"] for a in engine["asked"]] == [list(act.SAVED_READS), ["dir nvram:"]]
 
 
+def test_c4242_a_certificate_nvram_lacks_is_said_never_zero_lines(engine):
+    """r1's real pair with an empty `dir nvram:`: no line differs, and startup points to
+    certificate files nvram: does not list, so the save did not hold, said by those files,
+    never "0 running line(s) not in startup"."""
+    running = re.sub(r"\n\S+#\s*\Z", "\n",
+                     open(os.path.join(T, "r1", "show_running-config.txt"),
+                          encoding="utf-8").read())
+    engine["answers"].update({"show running-config": running,
+                              "show startup-config": R1_STARTUP, "dir nvram:": ""})
+    got = act._saved_read("Lab", {}, "r1")
+    assert got["state"] == "fail", got
+    assert "0 running line(s)" not in got["words"], got
+    assert "certificate file(s) startup points to that `dir nvram:` does not list (nvram:" \
+        in got["words"], got
+
+
 def test_a_cut_answer_names_its_size_and_the_cap(engine):
     engine["answers"].update({"show running-config": CONFIG, "show startup-config": CONFIG,
                               ("meta", "show running-config"): {"cut": True, "bytes": 48000}})

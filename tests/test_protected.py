@@ -271,6 +271,18 @@ class TestTheClasses:
             {"eth_type": 2048, "ip_proto": 17, "udp_dst": 67, "ipv4_dst": "255.255.255.255/32"}]
         assert dhcp["source"] == "NetBox: r1's config context mercury.protected_flows[0]"
 
+    def test_c4148_a_class_many_devices_carry_names_them_all_not_the_first(self):
+        entry = {"name": "dns-up", "reason": "names", "invariant": "untouchable",
+                 "match": {"eth_type": 0x0800, "ip_proto": 17, "udp_dst": 53}}
+        ctx = {"mercury": {"protected_flows": [entry]}}
+        devices = [{"name": n, "config_context": ctx} for n in ("sw1", "sw2", "sw3")]
+        (got,) = P.flow_classes(devices, [], [])
+        assert got["source"] == ("NetBox: the config context mercury.protected_flows every "
+                                 "device carries (3: sw1, sw2, sw3)")
+        (got,) = P.flow_classes(devices + [{"name": "sw4"}], [], [])
+        assert got["source"] == ("NetBox: the config context mercury.protected_flows of sw1, "
+                                 "sw2, sw3 (3 of 4 devices)")
+
     @pytest.mark.parametrize("entry,said", [
         ({"name": "x", "reason": "r", "match": {"vlan_vid": 5}, "invariant": "untouchable"},
          "x's match names vlan_vid"),

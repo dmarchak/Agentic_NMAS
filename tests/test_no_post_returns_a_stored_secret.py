@@ -472,7 +472,7 @@ def _drive(v, person, writes=None):
     if person:
         who = identity.Identity(actor=PERSON, email=PERSON, kind="person", verified=True,
                                 outcome="ok", peer="198.51.100.7", peer_trusted=True,
-                                header_present=True)
+                                header_present=True, verification="access")
         mp.setattr(identity, "identify", lambda _r: who)
     else:
         mp.setattr(identity, "identify", lambda _r: identity.Identity(peer="198.51.100.7"))
@@ -533,7 +533,7 @@ def swept():
     mp.setattr(drift_check, "_checker", None)
     who = identity.Identity(actor=PERSON, email=PERSON, kind="person", verified=True,
                             outcome="ok", peer="198.51.100.7", peer_trusted=True,
-                            header_present=True)
+                            header_present=True, verification="access")
     try:
         with planted_stores() as values:
             with pytest.MonkeyPatch.context() as setup_mp:

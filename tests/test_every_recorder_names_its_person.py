@@ -96,7 +96,7 @@ class TestTheRouteTable:
     def test_as_a_verified_service_an_ungated_route_records_the_service(self, monkeypatch):
         service = identity.Identity(actor="service:abc.access", kind="service",
                                     service_id="abc.access", verified=True, outcome="ok",
-                                    peer_trusted=True, header_present=True)
+                                    peer_trusted=True, header_present=True, verification="access")
         monkeypatch.setattr(identity, "identify", lambda _r: service)
         rules = {r.endpoint: r for r in _app().url_map.iter_rules()}
         for endpoint in UNGATED_RECORDERS:

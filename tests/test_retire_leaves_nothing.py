@@ -679,6 +679,26 @@ class TestDriftRows:
         assert self._rows(old) == []
         assert self._rows(time.time() + 5), "the new device's own drift is a row"
 
+    def _skipped(self, ran_at):
+        from modules import attention as A
+        last = {"ok": True, "checked": 0, "inventory": 1, "no_golden": [], "errors": [],
+                "drifted_devices": [], "skipped": [{"hostname": HOST,
+                                                    "reason": "no saved config yet"}]}
+        st = {"list": "Lab", "state": "idle", "disabled": False, "last_run": last,
+              "last_ts": ran_at}
+        got = A.drift_source(status=lambda: st, now=time.time())
+        return [r for r in got["rows"] if f"{HOST} was not checked for drift" in r["what"]]
+
+    def test_c3063_a_retired_devices_skip_is_no_row_of_a_new_device(self, lab):
+        """C3063: a stored run's skipped device is judged again against its name's cut, as a
+        drifted one is: retired since, its skip is no row, until the next run."""
+        old = time.time() - 600
+        assert self._skipped(old), "the control: before retirement, its skip is a row"
+        _retire()
+        _new_device(lab)
+        assert self._skipped(old) == []
+        assert self._skipped(time.time() + 5), "a run after the new device's Create skips it"
+
 
 # ----------------------------------------------------------------------------- C1337
 

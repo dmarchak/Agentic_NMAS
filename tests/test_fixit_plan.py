@@ -55,6 +55,19 @@ class TestPreflight:
             {"operation": "telemetry-resubscribe", "params": {"subs": ["101"]}}]))
         assert other["hash"] and other["hash"] != got["hash"]
 
+    def test_c4067_a_step_whose_lines_the_card_cannot_say_is_not_approvable(
+            self, web, monkeypatch):
+        """A step `sent_of` cannot say the lines of refuses the plan's Approve, naming it."""
+        iid = plant()
+        line = proposed(iid, ONE)
+        monkeypatch.setattr(FP, "sent_of", lambda op, drawn, device: {
+            "device": device, "lines": [], "save": "", "diff": "", "host": "", "binds": "",
+            "refused": f"{op} is not an operation whose device lines the plan card can say"})
+        got = FP.preflight(incident(iid), line)
+        assert got["approvable"] is False and got["hash"] == ""
+        assert got["why_refused"] == ("Step 1 would be refused: telemetry-resubscribe is not "
+                                      "an operation whose device lines the plan card can say")
+
     def test_a_step_a_guard_refuses_is_drawn_refused_before_approval(self, web, monkeypatch):
         iid = plant()
         line = proposed(iid, ONE)

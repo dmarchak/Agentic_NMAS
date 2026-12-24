@@ -304,7 +304,7 @@ class TestAServiceIsNotAPerson:
         svc = identity.Identity(actor="service:abc.access", kind="service",
                                 service_id="abc.access", verified=True,
                                 outcome="ok", peer="198.51.100.7",
-                                peer_trusted=True, header_present=True)
+                                peer_trusted=True, header_present=True, verification="access")
         monkeypatch.setattr(identity, "identify", lambda _r: svc)
         resp = _app().test_client().post(path, json={})
         body = resp.get_json(silent=True) or {}
@@ -390,7 +390,7 @@ class TestTheActorIsTheVerifiedOne:
         from modules import identity
         person = identity.Identity(actor="p@example.invalid", kind="person",
                                    verified=True, outcome="ok",
-                                   peer_trusted=True)
+                                   peer_trusted=True, verification="access")
         with _app().test_request_context("/"):
             # No gate ran: the request's own verification (B2), the harness's person.
             from tests.conftest import TEST_PERSON

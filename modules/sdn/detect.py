@@ -1571,7 +1571,7 @@ def _path() -> str:
 
 def _empty_network() -> dict:
     return {"collected_at": "", "updated_at": "", "baseline": {}, "over": {}, "seen": {},
-            "firing": {}, "unrecorded": []}
+            "firing": {}, "unrecorded": [], "over_run": ""}
 
 
 def state_key(networks: dict, network: str) -> str:
@@ -1761,7 +1761,7 @@ def _stored_topology(network: str) -> dict:
 
 
 def observe(network: str, collected: dict, *, values: dict = None, intent: dict = None,
-            topo: dict = None, clock=time.monotonic, waiting=()) -> dict:
+            topo: dict = None, clock=time.monotonic, waiting=(), run: str = "") -> dict:
     """Run the three rules over *collected* (`collect_threat_data(network)`'s answer) and
     make each detection an alert: fired when first seen (a transition in the alert history and
     its evidence pack), resolved when a collection that judged its subject no longer shows it.
@@ -1773,7 +1773,9 @@ def observe(network: str, collected: dict, *, values: dict = None, intent: dict 
     key, so the loop classifies the pack in hand rather than reading every kept pack to find
     it again (C1970); *took* the seconds each fired detection's pack took to build and keep,
     by its key, by *clock* (the loop's timing line, C1970). *waiting* the flood incidents
-    awaiting a person, `mark_replies`' (C4195)."""
+    awaiting a person, `mark_replies`' (C4195). *run* the loop's job id: a port's hold over its
+    flood threshold counts only within the run that saw it begin (C4192), so the gap between
+    one run's stop and the next's start is never counted as held."""
     from modules import alert_history, evidence_pack
     from modules.filestore import PathLock, StoreUnreadable, read_json_for_write, write_atomic
     from modules.nsot import listref
@@ -1851,7 +1853,8 @@ def observe(network: str, collected: dict, *, values: dict = None, intent: dict 
                 raise Refused(f"this collection ({collected['collected_at']}) is older than the "
                               f"one last judged ({net['collected_at']}): nothing was judged")
             scanned = scan(collected, values, net.get("seen"), topo=topo)
-            flooded = flood(collected, net.get("baseline"), values, net.get("over"), topo=topo)
+            held_over = net.get("over") if (net.get("over_run") or "") == run else {}
+            flooded = flood(collected, net.get("baseline"), values, held_over, topo=topo)
             unauth = unauthorised(collected, intent, now=at, topo=topo,
                                   external=external["owners"])
             # The link-down rule (Lab 9 B3): the links the topology held, judged on the
@@ -1922,7 +1925,8 @@ def observe(network: str, collected: dict, *, values: dict = None, intent: dict 
             exclude = set(flooded["over"])
             net.update(collected_at=collected["collected_at"], updated_at=_iso(time.time()),
                        baseline=update_baseline(net.get("baseline"), collected, exclude),
-                       over=flooded["over"], seen=scanned["seen"], firing=firing_now)
+                       over=flooded["over"], over_run=run, seen=scanned["seen"],
+                       firing=firing_now)
             if linked["held"]:
                 net["links"] = linked["held"]
             write_atomic(_path(), json.dumps(doc, sort_keys=True, default=str))

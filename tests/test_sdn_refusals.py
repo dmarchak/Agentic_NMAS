@@ -262,7 +262,8 @@ def test_the_plan_writes_nothing_whoever_asks(ops, planted):  # noqa: F811
     assert not p["ok"] and p["refused_by"][0]["name"] == "management"
     assert F.read("Default")["rows"] == [], "nothing was written"
     # AUTO's confirm refused is the response's own record (`auto_failed`), never a second one.
-    auto = O.apply("Default", ask, "0" * 64, actor="Mercury: sdn-loop", mode="auto",
+    auto = O.apply("Default", ask, "0" * 64, actor="Mercury: sdn-loop", actor_verified="system",
+                   mode="auto",
                    autonomous={"reason": "AUTO is on", "by": "op@example.com"})
     assert auto["outcome"] == "refused" and "refusal" not in auto
     assert F.read("Default")["rows"] == []

@@ -202,7 +202,8 @@ def test_a_flow_a_person_added_is_drawn_on_flows_and_is_not_a_response_s_row(lab
         "hard_timeout": 600, "match": {"eth_type": 0x0800, "ipv4_src": "198.51.100.9"},
         "actions": []}}]}
     p = FO.plan(NET, ask)
-    assert FO.apply(NET, ask, p["hash"], actor="op@example.com", sleep=lambda s: None,
+    assert FO.apply(NET, ask, p["hash"], actor="op@example.com", actor_verified="access",
+                    sleep=lambda s: None,
                     now=lambda: T)["outcome"] == "verified"
     lab.restart()
     found = read(T + 100)

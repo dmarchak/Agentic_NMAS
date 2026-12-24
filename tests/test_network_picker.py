@@ -25,7 +25,7 @@ def as_person(monkeypatch):
     def identify(_request=None):
         return identity.Identity(actor=who["actor"], email=who["actor"], kind="person",
                                  verified=True, outcome="ok", peer="198.51.100.7",
-                                 peer_trusted=True, header_present=True)
+                                 peer_trusted=True, header_present=True, verification="access")
     monkeypatch.setattr(identity, "identify", identify)
     return who
 

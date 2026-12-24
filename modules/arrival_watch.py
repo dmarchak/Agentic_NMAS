@@ -81,7 +81,11 @@ def arrival(column: str, host: str, value, since: float) -> tuple:
     if down:
         return None, f"its source could not be read ({down})"
     at = (value.get(column) or {}).get(host)
-    return (at, "") if at is not None and at >= since else (None, "")
+    # Loki's columns are counted a minute at a time and stamped at the minute's END
+    # (`coverage_reporting._loki_last`), so a minute counts only when it lies wholly after the
+    # batch's end, as the heal's read counts it (`act.heartbeat_seen`, C3180).
+    floor = since + (CR.STEP_SECONDS if column in ("syslog", "heartbeat") else 0)
+    return (at, "") if at is not None and at >= floor else (None, "")
 
 
 def start(job_id: str, sent: dict, *, started: float = None, thread: bool = True) -> None:

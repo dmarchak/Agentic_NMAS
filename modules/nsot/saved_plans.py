@@ -655,6 +655,11 @@ def _store(entry: dict) -> dict:
                                   "which is deleted; Restore… on its page brings it back")
                 return _again(old, entry)
         if entry["key"] in doc["plans"]:
+            held = as_fix(doc["plans"][entry["key"]] or {})
+            if held["network"] not in ("", network) and not held["shared"]:
+                # Another network's own fix (keys are one namespace): the name is taken, and
+                # that network's fix is neither named nor said to exist (C4056).
+                raise Refused(f"the name {entry['name']} is taken; choose another name")
             if (doc["plans"][entry["key"]] or {}).get("retired"):
                 raise Refused(f"a fix named {entry['name']} is saved already and deleted; "
                               "Restore… on its page brings it back, or choose another name")

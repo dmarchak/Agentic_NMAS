@@ -356,6 +356,20 @@ class TestFlood:
         observe(T0 + 60, second=rx(500))
         assert observe(T0 + 80, second=rx(10000))["pending"][0]["measurement"]["held_s"] == 0
 
+    def test_c4192_a_hold_never_spans_two_loop_runs(self):
+        """A port over its threshold when one run stops and again when the next starts: the
+        next run counts its hold from its own first collection, never across the gap."""
+        baseline_runs(5)
+
+        def run_obs(at, run):
+            return D.observe("Default", collect(at, second=rx(10000)), values=VALUES, run=run)
+
+        assert run_obs(T0 + 50, "job-a")["pending"][0]["measurement"]["held_s"] == 0
+        assert run_obs(T0 + 60, "job-a")["pending"][0]["measurement"]["held_s"] == 10
+        nxt = run_obs(T0 + 200, "job-b")
+        assert nxt["fired"] == [] and nxt["pending"][0]["measurement"]["held_s"] == 0, \
+            "the 140 s between the runs is not a hold"
+
 
 # ───────────────────────────────────────────────────────────────────────────── unauthorised
 

@@ -12,7 +12,7 @@ Per step kind, on the step's own preview as it is handed in (``drawn``):
   (each removal, then each re-add), in the order run; a Re-add the receiver its re-adds alone.
 - **An intent deploy:** entry, program, exit; saved once its verify passes.
 - **An intent edit:** its diff, nothing to the device.
-- **Any other operation:** what its hash binds instead of lines.
+- **Any other operation:** refused by name (C4067), never drawn as sending nothing.
 No device, no store.
 """
 import pytest
@@ -86,7 +86,12 @@ def test_an_intent_deploy_is_saved_once_its_verify_passes_and_an_edit_sends_noth
     assert edit["binds"].startswith("sends nothing to the device")
 
 
-def test_any_other_operation_says_what_its_hash_binds():
+def test_c4067_any_other_operation_is_refused_naming_it_never_drawn_as_sending_nothing():
+    """An operation the card cannot say the lines of (none today: every one a plan can name is
+    above) is refused by name, never drawn as "its hash binds <op>'s parameters" as though it
+    sent nothing (C4067)."""
     got = PL.sent_of("bgp-soft-clear", {}, "r2")
-    assert got["lines"] == [] and got["binds"] == (
-        "its hash binds bgp-soft-clear's parameters, not lines it sends")
+    assert got["lines"] == [] and got["binds"] == ""
+    assert got["refused"].startswith("bgp-soft-clear is not an operation whose device lines "
+                                     "the plan card can say"), got["refused"]
+    assert "sending nothing" not in got["refused"] and "binds" not in got["refused"]

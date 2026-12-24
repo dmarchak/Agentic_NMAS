@@ -286,6 +286,10 @@ def test_remove_flow_names_the_flow_the_detection_names(world):
                           affected_devices=["192.0.2.3"],
                           parameters=dict(PARAMS, source="", flow=flow), evidence_refs=[flow])
     assert classify_as_person(world, c=REDIRECT)["action"] == "remove_flow"
+    world.answer["parameters"]["hard_timeout"] = 600
+    got = classify_as_person(world, c=REDIRECT)
+    assert got["ok"] and "hard_timeout" not in got["params"], \
+        "C4146: a removal has no hard timeout, so its preview never says 'for 600 s'"
     world.answer["parameters"]["flow"] = "flow:lab:0000000000000002:t0:p1:0000000000"
     got = classify_as_person(world, c=REDIRECT)
     assert got["error"] == "couldnt_classify" and "is not the one the detection names" in \

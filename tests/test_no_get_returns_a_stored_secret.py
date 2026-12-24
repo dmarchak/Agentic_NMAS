@@ -249,7 +249,7 @@ def _sweep(values, person):
         who = identity.Identity(actor="test-person@example.invalid",
                                 email="test-person@example.invalid", kind="person",
                                 verified=True, outcome="ok", peer="198.51.100.7",
-                                peer_trusted=True, header_present=True)
+                                peer_trusted=True, header_present=True, verification="access")
         mp.setattr(identity, "identify", lambda _r: who)
     else:
         mp.setattr(identity, "identify", lambda _r: identity.Identity(

@@ -302,7 +302,12 @@ def sent_of(operation: str, drawn, device: str) -> dict:
         # The hash binds the intent before and after (`base`, `changes`, `text`): no device line.
         return dict(out, diff=str(d.get("diff") or ""),
                     binds="sends nothing to the device: a deploy step sends its lines")
-    return dict(out, binds=f"its hash binds {operation}'s parameters, not lines it sends")
+    # An operation not named above may send lines this card cannot say: refused, naming it,
+    # never drawn as sending nothing (C4067).
+    return dict(out, refused=(
+        f"{operation} is not an operation whose device lines the plan card can say (a command "
+        "plan, a re-subscribe or re-add, the collector's close, an intent edit or deploy), so "
+        "what it would send cannot be shown before Approve"))
 
 
 def lines_of(drawn) -> dict:
@@ -426,6 +431,8 @@ def preflight(incident, line: dict, *, resolved: float = None, now: float = None
                                       str(s["params"].get("device") or incident.device))})
         if not got["ok"] and not refused:
             refused = f"Step {n} would be refused: {got['refused']}"
+        if drawn[-1]["sent"].get("refused") and not refused:
+            refused = f"Step {n} would be refused: {drawn[-1]['sent']['refused']}"
     # Each collector step's session, as read when the plan was proposed (PE.read_sessions):
     # drawn from the line, never read here (a page draw waits on nothing). A step whose read
     # named no session makes the plan unapprovable, saying why.

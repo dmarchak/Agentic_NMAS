@@ -1758,6 +1758,12 @@ def drift_source(status=None, now=None, presence=None) -> dict:
         # device (`_drift_broke_unseen`), which takes it off the row.
         rows[-1]["_drift_case"] = dict(case)
     for d in last.get("skipped") or []:
+        # C3063: as a drifted device's (C1476), a device the stored run skipped and that left
+        # the network since (retired, or an abandoned onboarding) is no row: the run is judged
+        # again against the devices' cuts, never drawn as stored until the next run.
+        from modules.nsot import retire
+        if retire.of_an_earlier_device(d["hostname"], last_ts or "", lst, cuts):
+            continue
         no_golden = d.get("reason") in ("no saved config yet", "no golden saved")
         add(f"skipped:{d['hostname']}", f"{d['hostname']} was not checked for drift",
             d.get("reason") or "no reason recorded",
@@ -5638,7 +5644,7 @@ def sdn_links_source(found=None, now: float = None) -> dict:
         return source_result("sdn_links", label, read_at=started, took_ms=0,
                              error=f"the link-failure cards could not be read: "
                                    f"{type(exc).__name__}")
-    rows, unread, rerouted, cards = [], [], 0, 0
+    rows, unread, rerouted, cards, named = [], [], 0, 0, {}
     for network, got in sorted(reads.items()):
         if (got or {}).get("state") == "unreadable":
             unread.append(network)
@@ -5663,7 +5669,12 @@ def sdn_links_source(found=None, now: float = None) -> dict:
             d = r.get("detection") or {}
             link = d.get("link") or {}
             ends = link.get("ends") or []
-            words = LF.link_words(ends) if ends else (d.get("dpid_hex") or "a link")
+            def end_named(e, network=network, d=d):
+                # Each end's switch by the one namer SDN › Responses' card heading uses (C2962).
+                said = _sdn_switch_said(network, dict(d, dpid=None, dpid_hex=e.get("dpid_hex")),
+                                        named)
+                return "" if said.startswith("switch ") else said
+            words = LF.link_words(ends, end_named) if ends else (d.get("dpid_hex") or "a link")
             down_at = link.get("since") or d.get("at") or r.get("at")
             since = _ts(down_at) or _ts(r.get("at"))
             state = SDN_LINK_STATES.get(outcome, f"its reroute's verify answered {outcome!r}")

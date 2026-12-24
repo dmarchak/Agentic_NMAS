@@ -173,7 +173,7 @@ class TestItReadsThroughTheGateItDescribes:
 #: verified person.
 NOBODY = Identity()
 PERSON = Identity(actor="op@example.com", email="op@example.com", kind="person", verified=True,
-                  outcome="ok", peer_trusted=True, header_present=True)
+                  outcome="ok", peer_trusted=True, header_present=True, verification="access")
 
 
 class TestAccessValuesAreNotHandedToAnyone:

@@ -547,6 +547,19 @@ class TestHowAnIdentityWasVerifiedFailsClosed:
             g.nmas_identity = who
             assert identity.actor_verification(NAME) == "none"
 
+    def test_c3000_an_identity_built_without_saying_how_is_none(self):
+        """The class's default says nothing (C3000, the operator, 2026-11-10: "make it empty
+        (fail closed) with the test doubles stating their kind"): an identified `Identity`
+        built with no ``verification=`` is recorded as none, never access."""
+        from modules import identity
+
+        who = identity.Identity(actor=NAME, kind="person", verified=True, outcome="ok",
+                                peer_trusted=True)
+        assert who.is_identified and who.verification == ""
+        assert identity.verification_of(who) == "none"
+        with identity.carried(who):
+            assert identity.actor_verification(NAME) == "none"
+
     @pytest.mark.parametrize("stated", ["access", "local-account"])
     def test_one_that_says_is_recorded_as_it_says(self, stated):
         import types

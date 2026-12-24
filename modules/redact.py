@@ -372,6 +372,12 @@ _POSITIONAL = (
     # string, DMVPN over IPv4 or IPv6).
     ("nhrp_authentication", re.compile(
         r"(?i)\b(ip(?:v6)?[ \t]+nhrp[ \t]+authentication[ \t]+)" + _VALUE + r"()")),
+    # C2201: VTP's domain password, `vtp password <p> [hidden | secret]` (Catalyst switch
+    # command references; `secret` takes the encrypted form), which passed in clear here and
+    # only the egress mask caught. A one-digit word before another value is read as a type,
+    # as the other carriers' are, so no value is left after it.
+    ("vtp_password", re.compile(
+        r"(?i)\b(vtp[ \t]+password[ \t]+(?:[0-9][ \t]+)?)" + _VALUE + r"()")),
     # An IKEv2 profile's `authentication {local|remote} pre-share key [0|6] <k>` (its keyring's
     # `pre-shared-key` lines are `pre_shared_key`'s; `pre-share` with no `key` names none).
     ("ikev2_pre_share_key", re.compile(

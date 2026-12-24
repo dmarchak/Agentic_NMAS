@@ -1119,6 +1119,11 @@ SAVE_WORDS = {"persisted": "Persisted: the startup config carries the running cr
 #: A rotation's rows, by phase: the rotation itself, its persistence chain, a recovery.
 ROTATION_WORDS = {"rotate": "Rotation", "persist": "Rotation's persistence",
                   "recover": "Rotation recovery"}
+#: A rotation state worded as what it is, where its own name reads as something else (C896:
+#: "rotated persistence not attempted", the rotation's own row before its persistence runs,
+#: read as a failure; the persistence's row follows it).
+ROTATION_STATE_WORDS = {"rotated_persistence_not_attempted":
+                        "rotated, its persistence the next step (its own row follows)"}
 
 
 def rotation(ctx):
@@ -1152,7 +1157,8 @@ def rotation(ctx):
         save = state in cr.SAVE_STATES
         what = (SAVE_WORDS[state] if save else
                 f"{ROTATION_WORDS.get(phase, phase or 'Rotation')}: "
-                f"{state.replace('_', ' ') or 'no state recorded'}")
+                + (ROTATION_STATE_WORDS.get(state) or state.replace('_', ' ')
+                   or 'no state recorded'))
         # C724: a scheduled rotation's rows say so, and whose policy ran it (its `via`).
         if not save and str(r.get("via") or "").startswith("scheduled rotation"):
             what = f"{r['via'][0].upper()}{r['via'][1:]}: {what[0].lower()}{what[1:]}"

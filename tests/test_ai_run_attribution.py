@@ -278,7 +278,7 @@ class TestItsStepsRecordsSayItToo:
         p = PE.preview("Lab", PE.CHANGE, params)
         assert p["ok"], p["refused"]
         person = identity.Identity(actor=B, email=B, kind="person", verified=True, outcome="ok",
-                                   peer_trusted=True)
+                                   peer_trusted=True, verification="access")
         with identity.carried(person if verified else None):
             rec = PE.run("Lab", PE.CHANGE, params, p["hash"], actor=B, actor_verified="access",
                          person=True, reason="the port carries the new core link",

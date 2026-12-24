@@ -381,6 +381,19 @@ class TestAnEditIsRecordedAsOne:
         assert source == "intent-edit", source
         assert SOURCE_WORDS[source] == "an intent edit"
 
+    def test_c895_history_draws_the_edit_as_one_with_its_stated_reason(self, world):
+        """C895: History's row for a person's edit says "Intent committed (intent-edit)", and
+        its detail is the commit's subject, which holds the reason the person typed."""
+        from modules import history_sources as HS
+
+        text = open(os.path.join(world["repo"], "host_vars", "s4.yml")).read()
+        out = _commit(world, text.replace("uplink", "uplink to core"), "retitle for c895")
+        assert out.get_json()["ok"]
+        from modules.nsot import listref
+        got = HS.timeline(listref.resolve("lab"), device="s4", kinds=["intent"])
+        (row,) = [e for e in got["events"] if "retitle for c895" in (e.get("detail") or "")]
+        assert row["what"] == "Intent committed (intent-edit)", row
+
 
 class TestTextPreservesWhatAModelWouldDrop:
     """The decisive reason for text over fields."""

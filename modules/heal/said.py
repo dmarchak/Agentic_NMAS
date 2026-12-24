@@ -391,9 +391,11 @@ def outcome_words(outcome: str, *, units: list, kind: str, tier: int, device: st
     fixes = fixes_words(units)
     proc = process_of(units)
     if outcome == "cant_fix" and tier >= 3 and kind in ("physical", "unknown_cause"):
-        return (f"{host} is at its saved config, which matches its intent, so no configuration fix "
-                f"on {host} can cure this ({why}): Mercury fixes nothing by itself, and a "
-                f"person decides (Tier {tier})")
+        # C3999: what is known here is that the device is at its saved config; whether that
+        # config matches intent is not read, so it is not said.
+        return (f"{host} is at its saved config, so putting its saved config back cannot cure "
+                f"this ({why}): Mercury fixes nothing by itself, and a person decides "
+                f"(Tier {tier})")
     if outcome == "cant_fix" and tier >= 3:
         return (f"Mercury does not fix {KIND_WORDS.get(kind, kind)} by itself: {why}; nothing "
                 f"was sent, and a person decides (Tier {tier})")

@@ -81,6 +81,20 @@ class TestArrival:
             hb["words"], hb["words"]
         assert " UTC" not in hb["words"], hb["words"]
 
+    @pytest.mark.parametrize("column", ["syslog", "heartbeat"])
+    def test_c3180_a_loki_minute_counts_only_when_wholly_after_the_batch(
+            self, read, column):  # noqa: F811
+        """Coverage stamps a Loki column's minute at its end: a stamp 30 s after the batch's
+        end may count a line from before it, so it waits; one a whole minute after arrives."""
+        value, _p, _l = read()
+        at = value[column]["r2"]
+        AW.start("in", {"r2": [column]}, started=at - 30, thread=False)
+        AW.observe("in", value=value, now=value["read_at"])
+        assert _cells("in")[("r2", column)]["state"] == "waiting"
+        AW.start("whole", {"r2": [column]}, started=at - 60, thread=False)
+        AW.observe("whole", value=value, now=value["read_at"])
+        assert _cells("whole")[("r2", column)]["state"] == "arrived"
+
     def test_the_first_sighting_is_kept(self, read):  # noqa: F811
         value, _p, _l = read()
         AW.start("j", {"r2": ["syslog"]}, started=value["read_at"] - 600, thread=False)

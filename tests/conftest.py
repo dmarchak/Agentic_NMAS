@@ -640,7 +640,7 @@ def _a_verified_person_by_default(request, monkeypatch):
     person = identity.Identity(actor=TEST_PERSON, email=TEST_PERSON,
                                kind="person", verified=True, outcome="ok",
                                peer="198.51.100.7", peer_trusted=True,
-                               header_present=True)
+                               header_present=True, verification="access")
     monkeypatch.setattr(identity, "identify", lambda _request: person)
     yield
 

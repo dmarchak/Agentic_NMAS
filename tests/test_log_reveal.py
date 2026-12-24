@@ -228,7 +228,7 @@ class TestRefused:
         from modules import identity
         svc = identity.Identity(actor="service:abc.access", kind="service",
                                 service_id="abc.access", verified=True, outcome="ok",
-                                peer="198.51.100.7", peer_trusted=True, header_present=True)
+                                peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access")
         form = _form(_lines(lab), lab.ns)
         monkeypatch.setattr(identity, "identify", lambda _r: svc)
         monkeypatch.setattr(identity, "service_may", lambda op: op == "log_line")

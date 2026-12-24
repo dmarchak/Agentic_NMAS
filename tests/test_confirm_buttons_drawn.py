@@ -142,7 +142,7 @@ def family(source):
 
 SERVICE = dict(actor="service:abc.access", kind="service", service_id="abc.access",
                verified=True, outcome="ok", peer="198.51.100.7", peer_trusted=True,
-               header_present=True)
+               header_present=True, verification="access")
 
 
 def as_service(monkeypatch):

@@ -736,10 +736,10 @@ class TestToARun:
         nobody = identity.Identity()
         service = identity.Identity(actor="service:ci", kind="service", service_id="ci",
                                     verified=True, outcome="ok", peer="192.0.2.7",
-                                    peer_trusted=True, header_present=True)
+                                    peer_trusted=True, header_present=True, verification="access")
         person = identity.Identity(actor=ACTOR, email=ACTOR, kind="person", verified=True,
                                    outcome="ok", peer="192.0.2.7", peer_trusted=True,
-                                   header_present=True)
+                                   header_present=True, verification="access")
         assert identity.may(nobody, gate.kind, gate.operation)[0] is False
         assert identity.may(service, gate.kind, gate.operation)[0] is False
         assert identity.may(person, gate.kind, gate.operation) == (True, "")

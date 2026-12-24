@@ -6927,3 +6927,22 @@ tests/test_alert_history.py.
 | 1 the retention read per row (the hold never used) | killed (1) | `test_c4559_each_networks_retention_is_read_once_a_pass` |
 
 **The result: 1 mutant with the canary, both killed.**
+
+## 2026-12-24: VTP's password masked by position (C2201), by hand
+
+`redact._POSITIONAL` gains `vtp_password`: VTP's domain password, `vtp password <p> [hidden |
+secret]` in any case, a one-digit word before another value read as its type as the other
+carriers' are, is masked by position as `<redacted:vtp_password>`, every other byte kept; a
+`vtp` line holding no password is left whole. `redact_text` (the masking on the way out,
+egress included) reads the same table, and the AI gateway's `MASK_WORDS` names the label. The
+changed lines: the rule's label, its pattern and its case flag. Each mutant alone in a
+throwaway worktree of a snapshot of the working tree, run ~04:1x UTC, against
+tests/test_redact_ios_shapes.py.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: no vtp rule (the pattern matches nothing) | killed (3) | the three cases of `test_c2201_a_vtp_password_is_masked_by_position_and_every_other_byte_kept` |
+| 1 another label (`user_password`) | killed (3) | the same three |
+| 2 the case flag dropped | killed (1) | its `VTP` case |
+
+**The result: 2 mutants with the canary, all killed.**

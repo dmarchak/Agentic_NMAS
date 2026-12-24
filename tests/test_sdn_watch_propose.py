@@ -156,7 +156,7 @@ def test_the_press_makes_one_response_awaiting_a_person_and_sends_nothing(lab, n
 @pytest.mark.parametrize("who", [
     identity.Identity(outcome="no_header", reason="no access assertion"),
     identity.Identity(actor="service:ci", kind="service", service_id="ci", verified=True,
-                      outcome="ok", peer="127.0.0.1", peer_trusted=True),
+                      outcome="ok", peer="127.0.0.1", peer_trusted=True, verification="access"),
 ], ids=["unverified", "service"])
 def test_anyone_but_a_verified_person_is_refused_and_nothing_is_made(lab, monkeypatch, no_ai,  # noqa: F811,E501
                                                                      who):

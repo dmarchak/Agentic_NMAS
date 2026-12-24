@@ -650,6 +650,38 @@ def test_each_c2074_label_has_forms_here():
     assert set(C2074_LABELS) <= {label for label, _p in redact._POSITIONAL}
 
 
+#: C2201: VTP's domain password, `vtp password <p> [hidden | secret]` (Catalyst command
+#: references), in clear through `redact_text` before, the egress mask alone hiding it.
+C2201_FORMS = [
+    ("vtp password PlantedVtpPw", [("vtp_password", "PlantedVtpPw")]),
+    (" vtp password PlantedVtpPw hidden", [("vtp_password", "PlantedVtpPw")]),
+    ("vtp password 0822455D0A16544541 secret", [("vtp_password", "0822455D0A16544541")]),
+    # Typed by a person (an intent edit, a pasted line), in any case, as IOS takes it.
+    ("VTP Password PlantedVtpPw", [("vtp_password", "PlantedVtpPw")]),
+]
+C2201_NO_SECRET = ["vtp domain LAB", "vtp mode transparent", "vtp version 3", "vtp password",
+                   "vtp pruning"]
+
+
+@pytest.mark.parametrize("line,planted", C2201_FORMS)
+def test_c2201_a_vtp_password_is_masked_by_position_and_every_other_byte_kept(line, planted):
+    want = _expected(line, planted)
+    assert redact.redact_positional(line) == want
+    assert redact.redact_text(line, values={}) == want
+    assert redact.redact_egress(line, values={}) == want
+    assert redact.redact_positional(want) == want
+    found = []
+    redact.replace_positional_values(
+        line, lambda label, value, _prefix: (found.append((label, value)), value)[1])
+    assert found == planted
+
+
+@pytest.mark.parametrize("line", C2201_NO_SECRET)
+def test_c2201_a_vtp_line_holding_no_password_is_left_whole(line):
+    assert redact.redact_positional(line) == line
+    assert redact.redact_positional(line + "\nhostname s1") == line + "\nhostname s1"
+
+
 @pytest.mark.parametrize("line", C2074_NO_SECRET)
 def test_a_c2074_neighbour_holding_no_secret_is_left_whole(line):
     assert redact.redact_positional(line) == line

@@ -52,9 +52,11 @@ log = logging.getLogger(__name__)
 #: password starting with ``[`` would not be positionally masked in a log. A
 #: defensive measure added elsewhere constrains the generator here, which is
 #: the kind of interaction that stays invisible until it is in a log file.
-#: ``:`` is EXCLUDED because it is Oxidized's router.db field delimiter.
-#: The helper refuses a colon rather than corrupting the file, so the failure
-#: is safe — but it lands AFTER the device has been rotated and committed,
+#: ``:`` is EXCLUDED because it was Oxidized's router.db field delimiter
+#: (Oxidized and its router.db left in Phase 3 step 2b, 2026-10-08, and
+#: nothing reads that file now; the set was left as it stood; C586).
+#: The helper refused a colon rather than corrupting the file, so the failure
+#: was safe — but it landed AFTER the device had been rotated and committed,
 #: leaving the credential live and the boot copy behind. With 32 characters
 #: drawn from this set, P(at least one colon) was 1 - (78/79)**32 = 0.335:
 #: roughly one rotation in three would have stranded a device that way. r2's

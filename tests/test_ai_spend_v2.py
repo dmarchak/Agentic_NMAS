@@ -430,7 +430,7 @@ def test_turn_off_in_the_panel_is_settings_turn_off_answered_in_the_panel(spend)
 def test_a_service_is_refused_in_the_panel_and_nothing_is_written(spend, monkeypatch):
     _turn_on(spend)
     svc = identity.Identity(actor="service:ci", kind="service", service_id="ci", verified=True,
-                            outcome="ok", peer="127.0.0.1", peer_trusted=True)
+                            outcome="ok", peer="127.0.0.1", peer_trusted=True, verification="access")
     from modules.settings_schema import write_settings
     assert write_settings({"require_person_for_configure": False})["ok"]
     monkeypatch.setattr(identity, "identify", lambda _request: svc)

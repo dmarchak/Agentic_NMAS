@@ -1792,7 +1792,11 @@ def _verifying(run: _Run, p: dict, u: dict, before: dict, addresses: list, actor
             run.read(step, _stream_asked(sub), None, checks["stream"], check="stream")
         if checks["collector"]["state"] != "pass" or bytes_read:
             last = src.collector(u["address"], u["port"], addresses)
-            checks["collector"], stale = _collector_check(device, u, before["collector"], last)
+            seen, stale = _collector_check(device, u, before["collector"], last)
+            # Read again only for its bytes, a passed check stays passed: a session between
+            # pushes is not "receiving now" (C3747).
+            checks["collector"] = (checks["collector"] if checks["collector"]["state"] == "pass"
+                                   else seen)
             if alone:
                 direct, bytes_read = _bytes_check(device, u, before["collector"], last, first)
             run.read(step, _collector_asked(u), None,

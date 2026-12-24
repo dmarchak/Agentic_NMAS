@@ -725,7 +725,9 @@ def check_classification(answer, detection: dict, sent: dict, limits: dict, *, p
         if p.flow != subject:
             return f"its flow {p.flow!r} is not the one the detection names ({subject})", {}
     ceiling = limits["sdn_response_max_seconds"]
-    if p.hard_timeout:
+    # Only an action that adds a flow carries a hard timeout (C4146: a removal's preview said
+    # "for 600 s", the timeout its answer carried, which the removal never has).
+    if p.hard_timeout and action in ("drop_source", "rate_limit_source"):
         if not 1 <= p.hard_timeout <= ceiling:
             return (f"its hard timeout {p.hard_timeout} s is outside 1 to {ceiling} s (the "
                     "network's sdn_response_max_seconds)"), {}

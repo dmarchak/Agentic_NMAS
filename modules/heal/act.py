@@ -1800,9 +1800,18 @@ def _saved_read(network: str, dev: dict, device: str) -> dict:
     same = roundtrip.startup_is_running(startup, running, nvram)
     if same.get("equal"):
         return {"state": "pass", "words": "startup holds what it runs, so the save held"}
+    # What differs, each part said only when it does (C4242: a certificate startup points to
+    # in nvram: that `dir nvram:` does not list read as "0 running line(s) not in startup").
+    right, left = same.get("only_right") or [], same.get("only_left") or []
+    missing = [p.get("file") or "?" for p in same.get("missing") or []]
+    parts = ([f"{len(right)} running line(s) not in startup"] if right else []) + (
+        [f"{len(left)} startup line(s) not running"] if left else []) + (
+        [f"{len(missing)} certificate file(s) startup points to that `dir nvram:` does not "
+         f"list ({', '.join(missing[:3])}{', and more' if len(missing) > 3 else ''})"]
+        if missing else [])
     return {"state": "fail", "words": (
-        f"startup does not hold what it runs ({len(same.get('only_right') or [])} running "
-        "line(s) not in startup), so the save did not hold")}
+        f"startup does not hold what it runs ({'; '.join(parts) or 'they differ'}), so the "
+        "save did not hold")}
 
 
 def golden_not_proof(device: str, golden: dict) -> str:

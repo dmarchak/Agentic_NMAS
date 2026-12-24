@@ -594,3 +594,46 @@ class TestEveryPlainDeclarationGuardsItsEnable:
         assert elevations_unguarded(planted) == [("f", 3)]
         guarded = planted.replace("    conn.enable()\n", "    if not plain:\n        conn.enable()\n")
         assert elevations_unguarded(guarded) == []
+
+
+class TestTheLegacyOffersStay:
+    """C2591: older switches (an IOS 12.2(58)SE2 and a K.16.02, their `show ip ssh` captured
+    2026-11-05) negotiate only with SHA-1 key exchange, `ssh-rsa` host keys, CBC ciphers and
+    `hmac-sha1`, which Mercury offers only because paramiko's defaults still do and nothing
+    Mercury builds disables them. A lock upgrade, or a `disabled_algorithms` added to the one
+    place sessions are assembled, that drops one would fail those switches at connect; this
+    says so at the change, before any switch does."""
+
+    #: Each kind's legacy names the captured switches need (one of each is enough to connect).
+    NEEDED = {"kex": ("diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"),
+              "keys": ("ssh-rsa",),
+              "ciphers": ("aes128-cbc", "aes256-cbc", "3des-cbc"),
+              "macs": ("hmac-sha1",)}
+
+    def offered(self) -> dict:
+        import paramiko
+        params = C.connection_params({"device_type": "cisco_ios", "ip": "192.0.2.1",
+                                      "username": "u"}, password="p")
+        off = params.get("disabled_algorithms") or {}
+        t = paramiko.Transport
+        return {kind: [a for a in getattr(t, f"_preferred_{kind}")
+                       if a not in off.get("pubkeys" if kind == "keys" else kind, ())]
+                for kind in self.NEEDED}
+
+    @pytest.mark.parametrize("kind", sorted(NEEDED))
+    def test_c2591_every_legacy_algorithm_the_older_switches_need_is_offered(self, kind):
+        got = self.offered()[kind]
+        missing = [a for a in self.NEEDED[kind] if a not in got]
+        assert missing == [], (
+            f"Mercury's sessions no longer offer {missing} ({kind}); the older switches "
+            f"negotiate only with them. Offered: {got}. Declare them per device before "
+            "dropping them (C2591)")
+
+    def test_c2591_a_disabled_legacy_algorithm_is_seen(self, monkeypatch):
+        real = C.connection_params
+
+        def dropping(*a, **k):
+            return dict(real(*a, **k),
+                        disabled_algorithms={"kex": ["diffie-hellman-group14-sha1"]})
+        monkeypatch.setattr(C, "connection_params", dropping)
+        assert "diffie-hellman-group14-sha1" not in self.offered()["kex"]

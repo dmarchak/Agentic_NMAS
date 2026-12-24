@@ -116,7 +116,9 @@ class TestCarriedGenerically:
     def test_a_kind_planted_into_the_admitted_kinds_is_carried_with_no_branch(self, lab,
                                                                               monkeypatch):
         """The fix-it record reads the step kind's own declaration: a new kind added to
-        `FIX_ADMITTED` is kept, read back, preflighted and drawn as the two are."""
+        `FIX_ADMITTED` is kept, read back, preflighted and drawn as the two are. Its Approve is
+        refused, naming it, until the plan card can say the lines it sends (C4067: a step whose
+        lines the card cannot say is never drawn as sending nothing)."""
         seen = []
 
         def preview(network, p, *, candidate=None):
@@ -129,9 +131,11 @@ class TestCarriedGenerically:
         monkeypatch.setattr(E, "FIX_ADMITTED", E.FIX_ADMITTED + ("planted-step",))
         line = line_of(("planted-step", {"device": "r2", "remove": []}))
         plan = FP.preflight(incident(), line)
-        assert plan["approvable"], plan["why_refused"]
         assert plan["steps"][0]["words"] == "A planted step: changes nothing"
         assert seen == [{"device": "r2", "remove": [], "incident": INCIDENT, "proposal": "p1"}]
+        assert not plan["approvable"]
+        assert "planted-step is not an operation whose device lines the plan card can say" in \
+            plan["why_refused"], plan["why_refused"]
 
     def test_an_attempts_words_are_the_engines_never_a_key(self):
         from modules.fixit.section import short_words
@@ -281,7 +285,7 @@ class TestTheAIsRole:
         ok, why = identity.may(AI, action)
         assert not ok and "the engineer role" in why and identity.AI_NEVER[action] in why
         assert identity.may(identity.Identity(actor=PERSON, kind="person", verified=True,
-                                              peer_trusted=True, outcome="ok"), action)[0]
+                                              peer_trusted=True, outcome="ok", verification="access"), action)[0]
 
     def test_its_identity_is_never_a_verified_persons(self):
         assert AI.actor == "ai:fixit" and identity.is_ai(AI) and identity.is_ai("ai:fixit")
@@ -427,7 +431,7 @@ class TestEveryAIEntryPointActsAsTheAI:
         person as it is: what it records names them, beside the AI's own identity."""
         import app as A
         person = identity.Identity(actor=PERSON, email=PERSON, kind="person", verified=True,
-                                   outcome="ok", peer_trusted=True)
+                                   outcome="ok", peer_trusted=True, verification="access")
         monkeypatch.setattr(identity, "request_identity", lambda: person)
         seen = {}
         monkeypatch.setattr("modules.ai.assistant.prepare", _probe(seen))

@@ -36,7 +36,7 @@ Counted from the rows below (the first survey had 86; three Installation rows, N
 |---|---|---|---|---|
 | **Is anything wrong** | | | | |
 | Needs attention panel | partials/needs_attention.html | 1 | `/v2/` | NSOT_STAGE7_PLAN §11: 7.2 done, the landing page since 2026-09-28 |
-| Approved vs Oxidized (freshness) | partials/freshness_signal.html | 1 | Needs attention rows | read on v2 2026-10-05 (C489) |
+| Approved vs Oxidized (freshness) | partials/freshness_signal.html | 1 | Needs attention rows | read on v2 2026-10-05 (C489); the signal itself left with Oxidized in Phase 3 step 2b, 2026-10-08, so no such row is drawn now (C586) |
 | Drift results | index.html, drift panel | 1 | Needs attention rows | read on v2 2026-10-05 (C487) |
 | Drift schedule and Check now | index.html, drift panel | 5 | Settings, the Installation/Diagnostics board (decided 2026-10-05, to draw) | |
 | Integrations stack panel | partials/monitoring_stack.html | 6 REMOVE | the status bar | CUTOVER |

@@ -1835,7 +1835,7 @@ def run_pass(network: str, *, interval: float = SAMPLE_INTERVAL, driver=None, no
         detected_at = began                       # the timing line's start (C1970)
         seen = (observe(network, collected) if observe else
                 detect.observe(network, collected, clock=clock,
-                               waiting=_waiting_floods(rows_waiting)))
+                               waiting=_waiting_floods(rows_waiting), run=job))
         judged_s = clock() - began
         if not seen.get("ok"):
             line("detect", f"nothing judged: {seen.get('error')}")

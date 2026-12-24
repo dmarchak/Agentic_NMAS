@@ -320,6 +320,7 @@ def _observing(monkeypatch, dets, fired, at):
 
     def observe(network, collected, **kw):
         kw.pop("clock", None)
+        kw.pop("run", None)
         return {"ok": True, "fired": [d["key"] for d in fired], "resolved": [],
                 "detections": D.mark_replies(dets, _collected(54), **kw),
                 "thresholds": dict(WINDOWS), "collected_at": LP._iso(at)}

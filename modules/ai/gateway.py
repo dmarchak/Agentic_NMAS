@@ -169,6 +169,7 @@ MASK_WORDS = {
     "key_wrap_mac_key": "a RADIUS key-wrap message authentication code key",
     "config_key": "the password-encryption master key",
     "nhrp_authentication": "an NHRP authentication string",
+    "vtp_password": "a VTP domain password",
     "ikev2_pre_share_key": "an IKEv2 pre-shared key",
     "ospf_virtual_link_key": "an OSPF virtual link's key",
     "ospfv3_ipsec_encryption_key": "an OSPFv3 IPsec encryption key",

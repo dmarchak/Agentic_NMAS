@@ -227,7 +227,7 @@ def test_a_service_is_refused_even_where_configure_lets_a_service_through(ai, mo
     from modules.settings_schema import write_settings
     assert write_settings({"require_person_for_configure": False})["ok"]
     svc = identity.Identity(actor="service:ci", kind="service", service_id="ci", verified=True,
-                            outcome="ok", peer="127.0.0.1", peer_trusted=True)
+                            outcome="ok", peer="127.0.0.1", peer_trusted=True, verification="access")
     monkeypatch.setattr(identity, "identify", lambda _request: svc)
     _r, form = _get(ai, f"{BASE}/{NET}/fake_loop/on")
     r, html = _post(ai, f"{BASE}/{NET}/fake_loop/on",

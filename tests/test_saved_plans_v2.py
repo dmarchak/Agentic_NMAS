@@ -44,7 +44,7 @@ def card(store, monkeypatch):  # noqa: F811
     who = {"actor": PERSON}
     monkeypatch.setattr(identity, "identify", lambda _r=None: identity.Identity(
         actor=who["actor"], email=who["actor"], kind="person", verified=True, outcome="ok",
-        peer="198.51.100.7", peer_trusted=True, header_present=True))
+        peer="198.51.100.7", peer_trusted=True, header_present=True, verification="access"))
     A.app.config["TESTING"] = True
     return dict(store, client=A.app.test_client(), who=who)
 

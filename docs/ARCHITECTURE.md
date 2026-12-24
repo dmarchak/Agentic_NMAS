@@ -38,7 +38,7 @@ app.py import                  starts NO thread (C36): importing app is side-eff
 
 python app.py (__main__ only)
   └─ _start_background_daemons()
-        ├─ the reader jobs      modules/readers/: job health, Grafana alerts, freshness,
+        ├─ the reader jobs      modules/readers/: job health, Grafana alerts,
         │                       integration health, reachability (C92, replaced ping_worker),
         │                       and the rest in reader_job.DECLARED_MODULES
         ├─ the session reaper, the Prometheus targets keeper, the drift scheduler
@@ -410,8 +410,8 @@ and others have left since too.
   merge-only diff, transport, circuit breaker, batch orchestration
 - **[modules/nsot/convergence.py](modules/nsot/convergence.py)** — per-protocol
   settle windows
-- **[modules/nsot/freshness.py](modules/nsot/freshness.py)** — is Oxidized's
-  copy of a device the approved one; the gate, the signal, and the
+- **modules/nsot/freshness.py** (removed with Oxidized, Phase 3 step 2b, 2026-10-08; C586) —
+  was: is Oxidized's copy of a device the approved one; the gate, the signal, and the
   authorisation path
 - **[modules/nsot/ztp.py](modules/nsot/ztp.py)** — P.6: the Kea reservation
   writer (a candidate tested with `kea-dhcp4 -t` before the live fragment is
@@ -730,9 +730,8 @@ and others have left since too.
   on the onset, a stalled evaluator, and completeness from Grafana's own
   counts. Since 2026-09-30 it also reads the silence list: a silenced alert
   stays a row at its level, saying who silenced it in Grafana and until when.
-  `readers/freshness_reader.py` stores the Oxidized freshness
-  signal per list every 300 s (it ran per device on every page load);
-  the sanitiser's gate stays live on purpose. `readers/integration_health.py`
+  (`readers/freshness_reader.py`, the Oxidized freshness signal, left with
+  Oxidized in Phase 3 step 2b, 2026-10-08; C586.) `readers/integration_health.py`
   probes every integration in parallel every 60 s for every v2 page's strip
   (`device_v2.strip`, STALE past its promise; today's status bar until it left
   at 7.8) and Needs attention alike; a card's Test stays a live check (rule 11).
@@ -944,7 +943,8 @@ and others have left since too.
   banners, users) is QUICK: no wait for BGP's hold time, each new line read back; anything else or
   unnamed is FULL. One classifier for the deploy and restore previews (`program.verify`) and the
   pipeline's verify stage
-- **[modules/oxidized_fetch.py](modules/oxidized_fetch.py)** — C314 (2026-10-01): a commit that
+- **modules/oxidized_fetch.py** (removed with Oxidized, Phase 3 step 2b, 2026-10-08; C586;
+  what follows is what it did) — C314 (2026-10-01): a commit that
   changed a golden asks Oxidized to fetch those devices NOW (`GET /node/next/<node>`, the node
   named by `oxidized_node_identity`), as a post-commit hook, so every deploy, restore, Mode B,
   profile or IP SLA apply, adopt, onboarding and rotation reaches it; each request recorded per

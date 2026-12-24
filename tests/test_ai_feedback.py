@@ -121,7 +121,7 @@ def test_a_service_is_refused_and_its_buttons_are_disabled(fb, monkeypatch):
     from modules.settings_schema import write_settings
     assert write_settings({"require_person_for_configure": False})["ok"]
     svc = identity.Identity(actor="service:ci", kind="service", service_id="ci", verified=True,
-                            outcome="ok", peer="127.0.0.1", peer_trusted=True)
+                            outcome="ok", peer="127.0.0.1", peer_trusted=True, verification="access")
     monkeypatch.setattr(identity, "identify", lambda _request: svc)
     r, html = _post(fb, "/v2/ai/feedback/answer/ai-0000000000000001", {"verdict": "yes"})
     assert r.status_code == 409 and "recorded only as a verified person" in html

@@ -239,7 +239,7 @@ def test_a_service_is_refused_and_nothing_is_written(client, monkeypatch):
     from modules.settings_schema import write_settings
     assert write_settings({"require_person_for_configure": False})["ok"]
     svc = identity.Identity(actor="service:ci", kind="service", service_id="ci", verified=True,
-                            outcome="ok", peer="127.0.0.1", peer_trusted=True)
+                            outcome="ok", peer="127.0.0.1", peer_trusted=True, verification="access")
     monkeypatch.setattr(identity, "identify", lambda _request: svc)
     r = client.post(f"{BASE}/device-state/on", data={"reason": REASON})
     assert r.status_code == 403 and "Not changed:" in r.get_data(as_text=True)

@@ -242,7 +242,7 @@ def test_a_request_that_may_not_press_is_refused_before_anything_starts(world, m
     ident = (identity.Identity() if who == "unverified" else
              identity.Identity(actor="service:abc.access", kind="service", verified=True,
                                outcome="ok", peer="198.51.100.7", peer_trusted=True,
-                               header_present=True))
+                               header_present=True, verification="access"))
     monkeypatch.setattr(identity, "identify", lambda _request: ident)
     code, body = press(world, action, on, shown)
     assert code in (401, 403), (code, body)
