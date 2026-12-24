@@ -341,6 +341,9 @@ class TestTheCantFixEmail:
             as_text=True)
         assert 'data-outcome="cant_fix"' in card and 'data-stage="decided"' in card
         assert 'data-stage="fixing"' not in card, "a can't-fix ran nothing: no act is drawn"
+        # C3192: Recorded names no program it never sent.
+        assert "The decision and every step are kept (it sent nothing) on" in card
+        assert "the program it sent" not in card
 
     def test_a_heal_the_act_rolled_back_names_the_setter_by_display_name(self, told, client,
                                                                           ai):

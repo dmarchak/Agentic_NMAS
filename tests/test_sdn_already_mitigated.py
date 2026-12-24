@@ -314,16 +314,20 @@ def test_auto_applies_once_and_leaves_the_same_source_to_a_person_once_the_hold_
                until=T + 3600, allowed_risk="low", now=T)
     asked = planted_classify(monkeypatch)
     d = detection()
+    switch_time = [T]
+    lab.clock = lambda: switch_time[0]            # the switch ages its flows (C2073)
     first = a_pass(T, d)
     assert [a["outcome"] for a in first["applied"]] == ["verified"] and asked == [d["key"]]
     writes = len(lab.writes)
+    switch_time[0] = T + 30
     second = a_pass(T + 30, d)
     assert second["applied"] == [] and len(second["mitigated"]) == 1
     assert asked == [d["key"]] and len(lab.writes) == writes, "no call, nothing sent"
-    # Its hard timeout passes: the switch removes the drop, as asked (the fake does not).
-    dropped = {r["cookie"] for r in F.intent(NET)["flows"]}
-    lab.table[1] = [f for f in lab.table[1] if f["cookie"] not in dropped]
+    # Its hard timeout passes: the switch removes the drop, as asked.
+    switch_time[0] = T + 601
     third = a_pass(T + 601, d, fired=False)
+    dropped = {r["cookie"] for r in F.intent(NET)["flows"]}
+    assert not dropped & {f["cookie"] for f in lab.table[1]}, "the switch removed the drop"
     assert third["released"] == [d["key"]] and asked == [d["key"], d["key"]]
     assert third["applied"] == [] and len(third["proposed"]) == 1, third["lines"]
     assert MD.current(NET, T + 602)["tripped"]["why"].startswith("192.0.2.1 fired again after")

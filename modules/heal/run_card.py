@@ -526,7 +526,7 @@ def heal_card(network: str, host: str, job_id: str, got="unread") -> dict:
                  waited=waited(steps))
     # Its run (C3080): its decision's id, which its record's row under Finished also answers
     # to (`finished_records`), so opening either marks both seen.
-    return dict(card, state="result", level=level, outcome=outcome,
+    return dict(card, state="result", level=level, outcome=outcome, acted=True,
                 run=result.get("decision") or "",
                 words=steplog.mark(outcome, result.get("kind") or ""),
                 steps=heal_stages(
@@ -606,6 +606,8 @@ def record_heal_card(network: str, host: str, entry: dict) -> dict:
     run = entry.get("incident") or did
     return {"op": HEAL_CARD, "host": host, "list": network, "job": "", "run": run,
             "state": "result", "level": level, "outcome": outcome, "words": words,
+            # C3192: a can't-fix that ran nothing kept no program, so Recorded names none.
+            "acted": bool(acted),
             "by": by_words(actor, kind), "started": started,
             "finished": entry.get("at") or "",
             "steps": heal_stages(

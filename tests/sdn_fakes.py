@@ -103,12 +103,16 @@ class FakeRyu(Session):
 
     *ignore* is a set of write paths answered 200 and NOT applied (a switch that refused what
     the controller sent, which Ryu never reports); *fail* maps a write path to the HTTP status
-    it answers instead; *count* is called before each read of meters to move their counters."""
+    it answers instead; *count* is called before each read of meters to move their counters.
+    *clock* (a callable answering seconds; settable later as ``clock``) ages each flow from
+    when it was added: a read of the flows past a flow's hard timeout no longer holds it, as
+    the switch removed it (C2073); with none, a flow stays until it is deleted."""
 
     def __init__(self, base, flows=None, meters=None, features=None, ignore=(), fail=None,
-                 count=None, dpids=(1,), topology=None, tables=None):
+                 count=None, dpids=(1,), topology=None, tables=None, clock=None):
         super().__init__()
         self.base = base
+        self.clock = clock
         #: `/stats/tablefeatures`' own list for every switch (as recorded); None answers 404, a
         #: controller whose application has no such call.
         self.tables = tables
@@ -116,7 +120,7 @@ class FakeRyu(Session):
         #: None answers each topology read as Ryu does without the application, HTML 404.
         self.topology = topology
         self.dpids = list(dpids)
-        self.table = {d: [dict(f) for f in (flows or {}).get(d, [])] for d in self.dpids}
+        self.table = {d: [self._aged(f) for f in (flows or {}).get(d, [])] for d in self.dpids}
         self.meter = {d: {m["meter_id"]: dict(m) for m in (meters or {}).get(d, [])}
                       for d in self.dpids}
         self.features = features if features is not None else {
@@ -141,6 +145,19 @@ class FakeRyu(Session):
                 "flags": 0, "actions": [ryu_action(a) for a in f.get("actions") or []],
                 "match": match, "table_id": f.get("table_id", 0)}
 
+    def _aged(self, f):
+        """A copy of flow *f* holding when it was added by the fake's clock, if it has one."""
+        return dict(f, **({"_added_at": self.clock()} if self.clock is not None else {}))
+
+    def _expire(self, dpid):
+        """The flows past their hard timeout leave *dpid*'s table, as the switch removes them."""
+        if self.clock is None:
+            return
+        now = self.clock()
+        self.table[dpid][:] = [f for f in self.table[dpid] if not (
+            f.get("hard_timeout") and f.get("_added_at") is not None
+            and now - f["_added_at"] >= f["hard_timeout"])]
+
     @staticmethod
     def _key(f):
         from modules.sdn.flow_intent import normal_match
@@ -163,6 +180,7 @@ class FakeRyu(Session):
             if dpid not in self.dpids:
                 return Response(404, "", "text/html")
             if parts[1] == "flow":
+                self._expire(dpid)
                 return Response(200, json.dumps({str(dpid): [self._ryu_flow(f)
                                                              for f in self.table[dpid]]}))
             if parts[1] == "meterfeatures":
@@ -191,7 +209,7 @@ class FakeRyu(Session):
         table = self.table[dpid]
         if path == "/stats/flowentry/add":
             table[:] = [f for f in table if self._key(f) != self._key(req)]
-            table.append(dict(req, packet_count=0, byte_count=0, duration_sec=0))
+            table.append(self._aged(dict(req, packet_count=0, byte_count=0, duration_sec=0)))
         elif path == "/stats/flowentry/modify_strict":
             for f in table:
                 if self._key(f) == self._key(req):

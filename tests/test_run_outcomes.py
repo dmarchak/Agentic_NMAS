@@ -611,6 +611,8 @@ class TestAHealsOutcome:
         # Fixing → Checking → Done ... Each stage expands to its detailed steps"): the steps
         # taken are each stage's, every one of the five done.
         assert 'data-outcome="healed"' in body
+        assert "The decision, the program it sent and every step are kept on" in body, \
+            "a heal that ran says its program is kept (C3192)"
         assert stage_states(body) == {k: "done" for k in (
             "detected", "decided", "fixing", "checking", "done")}, stage_states(body)
         got = drawn_steps(body)
@@ -702,6 +704,8 @@ class TestAHealsOutcome:
         assert opened == f"/v2/device/edge-b?list=Default&result={entry['run']}", opened
         body = heal.get(opened).get_data(as_text=True)
         assert "Self-healing on edge-b" in body and 'data-outcome="healed"' in body
+        assert "The decision, the program it sent and every step are kept on" in body, \
+            "drawn from its record, a heal that ran says its program is kept (C3192)"
         assert "ip-chip" not in bar(heal), "opened, it leaves the list"
         restarted(monkeypatch)
         assert "ip-chip" not in bar(heal), "and stays off after another restart"

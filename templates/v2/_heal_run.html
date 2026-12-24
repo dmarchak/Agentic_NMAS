@@ -37,7 +37,7 @@
   <div class="op-part"><h3>What happened</h3><div data-outcome="{{ c.outcome }}"{% if c.run %} data-run="{{ c.run }}"{% endif %}>
     <p class="small muted heal-by">By {{ c.by | people }} · started {{ clock(c.started) }}, ended {{ clock(c.finished) }}. Written by Mercury from its own record: no AI.</p>
     {{ run_stepper(c.steps, c.list) }}</div></div>
-  <div class="op-part"><h3>Recorded</h3><div><p>The decision, the program it sent and every step are kept on <a href="{{ url_for('device_v2.device', name=c.host, list=c.list, tab='history') }}">{{ c.host }}'s History</a>.</p></div></div>
+  <div class="op-part"><h3>Recorded</h3><div><p>{% if c.acted %}The decision, the program it sent and every step are kept{% else %}The decision and every step are kept (it sent nothing){% endif %} on <a href="{{ url_for('device_v2.device', name=c.host, list=c.list, tab='history') }}">{{ c.host }}'s History</a>.</p></div></div>
 </section>
 {%- else %}
 <section class="op-card op-warn" id="device-op" aria-labelledby="op-title">

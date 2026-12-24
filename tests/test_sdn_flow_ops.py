@@ -345,6 +345,8 @@ def test_a_rate_limit_s_meter_counts_and_expires(ctl):
             m["dropped"] = m.get("dropped", 0) + 150
 
     ctl.count = count
+    switch_time = [1000.0]
+    ctl.clock = lambda: switch_time[0]            # the switch ages the flow (C2073)
     _p, out = run(ctl, ask(meter, flow, response=True), now=lambda: 1000.0)
     assert out["outcome"] == "verified"
     (said,) = [c for c in out["counters"] if c["name"] == "meter counters"]
@@ -355,9 +357,12 @@ def test_a_rate_limit_s_meter_counts_and_expires(ctl):
     assert O.expire_meters(NET, driver=ctl.driver, now=lambda: 1001.0)["removed"] == []
     kept = O.expire_meters(NET, driver=ctl.driver, now=lambda: 2000.0)
     assert kept["removed"] == [] and "still point at meter 2" in kept["kept"][0]["why"]
-    # The flow expired at its hard timeout (the switch removed it): the meter goes.
-    ctl.table[1] = [f for f in ctl.table[1] if f["cookie"] != flow["flow"]["cookie"]]
+    # The flow expired at its hard timeout (the switch removed it, 60 s after its add, by its
+    # own clock): the meter goes.
+    switch_time[0] = 1060.0
     gone = O.expire_meters(NET, driver=ctl.driver, now=lambda: 2000.0)
+    assert flow["flow"]["cookie"] not in {f["cookie"] for f in ctl.table[1]}, \
+        "the switch removed it at its hard timeout"
     assert gone["removed"] == [2] and ctl.meter[1] == {}, gone
     assert F.meters(NET)["meters"] == []
 
