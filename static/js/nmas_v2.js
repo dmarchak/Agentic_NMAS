@@ -2938,6 +2938,58 @@
     return why ? why + ' (' + code + ')' : 'the server answered ' + code;
   }
 
+  /* C2204: whether an answer swapped onto a live region would take the region away for good:
+     the region listens for announcements (its hx-trigger names `from:body`), the swap replaces
+     it whole (outerHTML), and the answer holds no element of its id, so the region and its
+     listener are gone and the page never redraws it again (C2203's shape, met on SDN ›
+     Responses, where the server puts its refusals beside the control). *ids* the ids the
+     answer holds. */
+  function losesLiveRegion(regionId, trigger, style, ids) {
+    return !!regionId && /\bfrom:body\b/.test(trigger || '') &&
+      /^outerHTML$/i.test(style || '') && (ids || []).indexOf(regionId) < 0;
+  }
+
+  /* The swap's style for a request: the answer's HX-Reswap (htmx gives it as the override),
+     else the asking element's own or inherited hx-swap, else htmx's default. */
+  function swapStyleOf(d, elt) {
+    var spec = d.swapOverride;
+    if (!spec && elt && elt.closest) {
+      var holder = elt.closest('[hx-swap],[data-hx-swap]');
+      spec = holder ? (holder.getAttribute('hx-swap') || holder.getAttribute('data-hx-swap')) : '';
+    }
+    return String(spec || (root.htmx && root.htmx.config && root.htmx.config.defaultSwapStyle) ||
+                  'innerHTML').split(/\s+/)[0];
+  }
+
+  /* A person's refusal (an error status, its fragment drawn: `neverSilent`) that would take a
+     live region away (`losesLiveRegion`) is drawn after the control that asked instead, as SDN
+     › Responses' refusals are (C2203), so the region keeps its listener and what it showed. An
+     answer that succeeded is the route's to shape (a Close may end a card on purpose); a live
+     redraw, and an answer an hx-select picks from, are left to their own handlers. */
+  function keepLiveRegion(e) {
+    var d = e.detail || {}, t = d.target, body = d.serverResponse;
+    if (!d.isError || !d.shouldSwap || !t || !t.id || isLiveUpdate(d) ||
+        typeof body !== 'string' || !root.DOMParser) return;
+    var elt = d.requestConfig ? d.requestConfig.elt : d.elt;
+    if (!elt || !elt.parentNode || selectFor(elt) || xhrSelects(d)) return;
+    if (!losesLiveRegion(t.id, t.getAttribute('hx-trigger') || t.getAttribute('data-hx-trigger'),
+                         swapStyleOf(d, elt), answerIds(body))) return;
+    d.target = elt;
+    d.swapOverride = 'afterend';
+  }
+
+  function xhrSelects(d) {
+    return !!((d.xhr && d.xhr.getResponseHeader && d.xhr.getResponseHeader('HX-Reselect')) ||
+              d.select || d.selectOverride);
+  }
+
+  function answerIds(body) {
+    var doc = new root.DOMParser().parseFromString(body, 'text/html'), out = [];
+    var found = doc.querySelectorAll('[id]');
+    for (var i = 0; i < found.length; i++) out.push(found[i].id);
+    return out;
+  }
+
   /* hx-select as htmx 2 resolves it for the element that asked: its own only, since the v2
      pages turn inheritance off (C409; "unset" is none). */
   function selectFor(el) {
@@ -3677,6 +3729,7 @@
     root.document.addEventListener('htmx:beforeSend', holdSubmitter);
     root.document.addEventListener('htmx:afterRequest', releaseSubmitter);
     root.document.addEventListener('htmx:beforeSwap', neverSilent);
+    root.document.addEventListener('htmx:beforeSwap', keepLiveRegion);   // C2204: never take a live region away
     root.document.addEventListener('htmx:beforeSwap', holdWhileEditing);  // after: the last word on a swap
     // Step 7d: a person's operation card goes to the layer over the page once the holds and
     // an error's answer have had their say (a live redraw is never moved).
@@ -3767,7 +3820,7 @@
                   inFlightKeys: inFlightKeys,
                   stallBody: stallBody, drawStale: drawStale, leaving: leaving,
                   LEAVE_GRACE_MS: LEAVE_GRACE_MS,
-                  isFragment: isFragment,
+                  isFragment: isFragment, losesLiveRegion: losesLiveRegion,
                   failWords: failWords, couldntWords: couldntWords, injectedScripts: injectedScripts,
                   rewrittenWords: rewrittenWords, openKeys: openKeys, submitterOf: submitterOf,
                   navigatingControl: navigatingControl,

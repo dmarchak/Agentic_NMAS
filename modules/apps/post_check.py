@@ -148,7 +148,7 @@ PROBLEMS_KEPT = 20
 
 def health_entry(answer) -> dict:
     """The driver's `app_health` *answer* in the post-check's shape: ``{"ok", "state", "error",
-    "path", "elapsed_s"}``. *ok* is true only for an answer whose own ``ok`` is true (healthy);
+    "path", "elapsed_s"}``, and ``status``, the HTTP status, where an unanswered read had one. *ok* is true only for an answer whose own ``ok`` is true (healthy);
     an answer whose ``ok`` is false is "answered" with the app's ``problems`` as its error
     (unhealthy); no answer and an unreadable answer keep the driver's words naming why. An
     answer not of the driver's shape is unreadable, said."""
@@ -156,7 +156,11 @@ def health_entry(answer) -> dict:
     base = {"path": got.get("path", ""), "elapsed_s": got.get("elapsed_s")}
     state = got.get("state")
     if state in (NO_ANSWER, UNREADABLE):
-        return dict(base, ok=False, state=state, error=got.get("error") or state)
+        # C2803: the HTTP status kept, so a 404 (no such route: the app not loaded) is told
+        # from a read that timed out or was refused.
+        status = got.get("status")
+        return dict(base, ok=False, state=state, error=got.get("error") or state,
+                    **({"status": status} if isinstance(status, int) else {}))
     if state != ANSWERED or not isinstance((got.get("answer") or {}).get("ok"), bool):
         return dict(base, ok=False, state=UNREADABLE,
                     error=got.get("error") or f"the driver's answer is not a /health read "

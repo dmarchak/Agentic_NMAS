@@ -2245,16 +2245,34 @@ def port_actions(network: str = None) -> dict:
     out = {}
     for key, e in actions(network).items():
         t = every.get(key)
-        if t is None:
-            continue
-        kinds = {n: s.get("type") for n, s in t.parameters.items()}
-        if kinds.get("device") != "device" or kinds.get("interface") != "interface":
-            continue
-        rest = {n: k for n, k in kinds.items() if n not in ("device", "interface")}
-        if all(k == "choice" for k in rest.values()):
-            out[key] = {"fix": e, "choices": {n: list(t.parameters[n].get("of") or [])
-                                              for n in rest}}
+        form = port_form(t) if t is not None else None
+        if (form and form["iface"] and not form["subs"]
+                and (t.parameters.get("device") or {}).get("type") == "device"):
+            out[key] = {"fix": e, "choices": form["choices"]}
     return out
+
+
+def port_form(t) -> dict:
+    """How Run… on a chosen device fills command plan *t*: ``{"iface", "choices", "subs"}``,
+    *iface* whether it takes an ``interface`` (chosen from committed intent), *choices* each
+    choice it declares with its own values, *subs* each subscription parameter (chosen from
+    the device's committed intent); ``None`` when a parameter is of a type Run… cannot choose
+    from what Mercury holds. Never typed free. The one reader of a plan's port parameters, for
+    a saved fix (`port_actions`) and a built-in (`fix_page.builtin_port`; C3904). PURE."""
+    iface, choices, subs = False, {}, []
+    for name, spec in t.parameters.items():
+        kind = spec.get("type")
+        if kind == "device" and name == "device":
+            continue
+        if kind == "interface" and name == "interface":
+            iface = True
+        elif kind == "choice":
+            choices[name] = list(spec.get("of") or [])
+        elif kind == "subscription" and not subs:
+            subs.append(name)
+        else:
+            return None
+    return {"iface": iface, "choices": choices, "subs": subs}
 
 
 def device_offer(network: str, device: str, *, actor: str, actor_verified: str,

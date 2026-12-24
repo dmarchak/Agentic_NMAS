@@ -331,6 +331,17 @@ def _entry():
         return made, c
 
 
+def _held(pool) -> str:
+    """What the pool held when a wait for a connection expired, from its own counts (C4657:
+    "all 4 in use" was said of a fresh pool whose first connection had not opened in time)."""
+    stats = pool.get_stats()
+    size, free = stats.get("pool_size", 0), stats.get("pool_available", 0)
+    if size - free >= POOL_MAX:
+        return f"all {POOL_MAX} of this process's are in use"
+    return (f"this process's pool held {size} connection(s), opened or opening (at most "
+            f"{POOL_MAX}), {free} of them free, and opened no other within it")
+
+
 def _checkout(psycopg_pool):
     """A pooled connection that answers, or `Unavailable`. One that does not (the server
     restarted under the pool) retires the pool and is tried once more on a new one."""
@@ -347,8 +358,8 @@ def _checkout(psycopg_pool):
                         _retire(entry)
                 raise _refused(c, entry.last_error) from None
             raise Unavailable(f"no connection to {c['user']}@{c['host']}:{c['port']}/"
-                              f"{c['name']} came free within {POOL_WAIT_S} s: all "
-                              f"{POOL_MAX} of this process's are in use") from None
+                              f"{c['name']} came free within {POOL_WAIT_S} s: "
+                              f"{_held(entry.pool)}") from None
         try:
             psycopg_pool.ConnectionPool.check_connection(conn)
         except Exception as exc:                      # noqa: BLE001 (a broken connection)

@@ -144,6 +144,23 @@ class TestThePropertyIsTheRulesOwn:
         assert G._kind("NoData", "Alerting") == "no_data"
         assert G._kind("Alerting (Error)", "Alerting") == "error"
 
+    #: C2252: every state the NMAS host's Grafana gave over the alert history's 21,573 rows
+    #: (2026-10-27 to 2026-12-24, read 2026-12-24, counts only), with its count and the kind
+    #: it is read as. No Alertmanager-only instance (DatasourceNoData, DatasourceError) was
+    #: held in that time; Grafana raises one only for a rule whose no-data state is NoData or
+    #: Error, never a rule whose no data is its fault, so `no_data` and `error` are its kinds.
+    MEASURED_STATES = [
+        ("Pending", 8563, "pending"), ("Normal", 5711, "normal"),
+        ("Normal (NoData)", 3788, "normal"), ("Alerting", 2922, "condition"),
+        ("Alerting (NoData)", 162, "condition"), ("Normal (MissingSeries)", 140, "normal"),
+        ("NoData", 24, "no_data"), ("Pending (NoData)", 18, "pending"),
+        ("Pending (Error)", 11, "pending"), ("Normal (Updated)", 5, "normal"),
+        ("Error", 1, "error")]
+
+    @pytest.mark.parametrize("state, count, kind", MEASURED_STATES)
+    def test_c2252_every_state_the_host_gave_is_read_as_its_kind(self, state, count, kind):
+        assert G._kind(state) == kind, (state, count)
+
 
 # ------------------------------------------------------------------------- the reader
 

@@ -756,17 +756,26 @@ def already_wrong(expected: dict, observed, switches) -> dict:
     """What of *expected* (the post-check's) is already missing or failing in *observed*, the
     controller read at plan time (the board's K6), so the plan draws it beside what the
     post-check waits for and the confirm names it. ``{"read", "missing_switches",
-    "missing_links", "unhealthy", "unreadable", "expecting", "words"}``; *observed* None is
-    "not read", said, never "nothing missing"."""
+    "missing_links", "unhealthy", "unreadable", "unserved", "expecting", "words"}``; *observed*
+    None is "not read", said, never "nothing missing"."""
     from modules.apps import post_check
 
     empty = {"missing_switches": [], "missing_links": [], "unhealthy": [], "unreadable": [],
-             "expecting": []}
+             "expecting": [], "unserved": []}
     if not isinstance(observed, dict):
         return dict(empty, read=False, words=(
             "the controller was not read at plan time, so what is already missing or failing "
             "is not known"))
-    got = post_check.evaluate(expected, observed)
+    # C2803: an app whose /health route is not served now (HTTP 404: not loaded, as every app
+    # of a first deploy is, or under another prefix) is not judged already failing: the
+    # post-check reads it after the restart loads the set.
+    health = observed.get("health") or {}
+    unserved = [a for a in expected.get("apps") or []
+                if (health.get(a) or {}).get("state") == post_check.NO_ANSWER
+                and (health.get(a) or {}).get("status") == 404]
+    got = post_check.evaluate(
+        dict(expected, apps=[a for a in expected.get("apps") or [] if a not in unserved]),
+        observed)
     named = {sw.get("dpid"): sw.get("name") for sw in switches}
     gone = [f"{named.get(d) or '?'} ({d})" for d in got["missing_switches"]]
     links = [post_check._link_words(link) for link in got["missing_links"]]  # noqa: SLF001
@@ -779,11 +788,15 @@ def already_wrong(expected: dict, observed, switches) -> dict:
         + ([f"apps failing /health now: {', '.join(sick)}"] if sick else []) \
         + ([f"unreadable now: {', '.join(got['unreadable'])}"] if got["unreadable"] else [])
     words = "; ".join(parts) or "every expected switch, link and app's /health answers now"
+    if unserved:
+        words += (f"; not served now, so first read after the restart (HTTP 404 for its "
+                  f"/health: not loaded yet, or under another prefix): {', '.join(unserved)}")
     if expecting:
         words += (". The post-check expects each of them back, so unless it recovers this "
                   "deploy will miss and roll back")
     return {"read": True, "missing_switches": gone, "missing_links": links, "unhealthy": sick,
-            "unreadable": list(got["unreadable"]), "expecting": expecting, "words": words}
+            "unreadable": list(got["unreadable"]), "unserved": unserved, "expecting": expecting,
+            "words": words}
 
 
 def plan(*, network: str, controller: str, unit: str, enabled, host: dict, listen: dict,

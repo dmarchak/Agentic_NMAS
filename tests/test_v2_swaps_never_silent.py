@@ -282,3 +282,65 @@ def test_a_real_browser_says_couldnt_load_in_place(page):
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
+
+
+# ------------------------------------------- a refusal never takes a live region away (C2204)
+
+class TestALiveRegionIsKept:
+    """C2204: C2203 found SDN › Responses' refusals replacing the live region they targeted (the
+    region and its listener gone, the page never redrawn); the survey of 2026-12-24 found 115
+    v2 controls swapping outerHTML onto a region that listens for announcements, across 35
+    regions, so the shape is guarded once, in the page's script, not per route."""
+
+    @pytest.mark.parametrize("trigger, style, ids, loses", [
+        ("nmas:sdn from:body", "outerHTML", ["note"], True),
+        ("load, nmas:alerts from:body", "outerHTML", [], True),
+        ("nmas:sdn from:body", "outerHTML", ["sdn", "note"], False),   # the region answered
+        ("nmas:sdn from:body", "innerHTML", [], False),               # the region stays
+        ("nmas:sdn from:body", "afterend", [], False),                # put beside already
+        ("click", "outerHTML", [], False),                            # no live listener
+        ("", "outerHTML", [], False),
+    ])
+    def test_the_check(self, trigger, style, ids, loses):
+        got = _eval(f"losesLiveRegion('sdn', {json.dumps(trigger)}, {json.dumps(style)}, "
+                    f"{json.dumps(ids)})")
+        assert got is loses
+
+    def test_no_region_id_is_never_a_loss(self):
+        assert _eval("losesLiveRegion('', 'x from:body', 'outerHTML', [])") is False
+
+
+LIVE_PROBE = ('<div id="probe"><div id="probe-live" hx-get="/v2/help/credentials/panel" '
+              'hx-trigger="nmas:probe from:body" hx-swap="outerHTML">'
+              '<p id="probe-kept">what it showed</p>'
+              '<a id="probe-refused" hx-get="/v2/help/no-such-page/panel" '
+              'hx-target="#probe-live" hx-swap="outerHTML">refused</a></div></div>')
+
+
+def test_c2204_a_real_browser_draws_a_refusal_beside_a_live_region(page):
+    """A refusal (a drawn 404 fragment) aimed outerHTML at a region that listens for an
+    announcement is drawn after the control that asked; the region, its listener and what it
+    showed stay."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why})")
+    import app as A
+    from tests.test_credentials_v2 import LIST
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b.go(srv.url(f"/v2/credentials?list={LIST}"))
+            b.wait_for("return window.htmx && window.Alpine && document.querySelector('#bg-record')")
+            b.js("document.querySelector('main').insertAdjacentHTML('afterbegin', arguments[0]);"
+                 "htmx.process(document.getElementById('probe'));", LIVE_PROBE)
+            b.js("document.getElementById('probe-refused').click();")
+            b.wait_for("var a = document.getElementById('probe-refused');"
+                       "return a && a.nextSibling && a.parentNode.textContent.length > "
+                       "'what it showedrefused'.length", 10)
+            assert b.js("return !!document.getElementById('probe-live') && "
+                        "!!document.getElementById('probe-kept')"), "the region is kept"
+            assert b.js("return document.getElementById('probe-live')"
+                        ".getAttribute('hx-trigger')") == "nmas:probe from:body"
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()

@@ -396,3 +396,17 @@ def test_a_flood_over_mac_only_flows_is_held_by_its_own_port(monkeypatch, port, 
     if held:
         assert "SDN flood on port 2 on 0000000000000001 fired again while mitigated by " \
                f"response {done['id']}" in respond_lines(out)[0]
+
+
+def test_c2351_a_rate_limit_of_a_large_packet_stream_holds_the_source_s_later_flood(lab):  # noqa: F811
+    """C2351: a person's rate limit of a watched large-packet stream answers the flood rule
+    (`closed_loop.answered_rule`), so a flood from its source while it is in force is
+    mitigated by it, never proposed again; a scan from that source is not its to hold."""
+    stream = dict(detection(), rule="high_rate", basis="large_packets", key="k-stream")
+    done, _flows = rate_limit(stream)
+    read(T + 30)
+    out = a_pass(T + 60, dict(detection(), rule="flood", key="k-flood"))
+    (m,) = out["mitigated"]
+    assert m["by"] == done["id"] and out["proposed"] == []
+    out = a_pass(T + 90, detection())
+    assert out["mitigated"] == [] and len(out["proposed"]) == 1

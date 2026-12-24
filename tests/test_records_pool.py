@@ -194,6 +194,19 @@ class TestUnavailable:
                 cm.__exit__(None, None, None)
         assert _backend()
 
+    def test_c4657_a_fresh_pool_that_opened_none_in_time_says_so_never_all_in_use(
+            self, pool, monkeypatch):
+        """C4657: CI's runner once waited out a fresh pool's first connection and was told
+        "all 4 of this process's are in use", though none was out: the refusal reads the
+        pool's own counts. A wait far shorter than a sign-in plays the slow runner."""
+        monkeypatch.setattr(records_db, "POOL_WAIT_S", 0.0005)
+        with pytest.raises(records_db.Unavailable) as got:
+            _backend()
+        said = str(got.value)
+        assert "are in use" not in said, said
+        assert f"held 1 connection(s), opened or opening (at most {records_db.POOL_MAX}), " \
+               "0 of them free, and opened no other within it" in said, said
+
     def test_an_absent_pool_package_is_its_own_reason(self, pool, monkeypatch):
         monkeypatch.setitem(sys.modules, "psycopg_pool", None)
         with pytest.raises(records_db.Unavailable, match="psycopg_pool could not be loaded on "

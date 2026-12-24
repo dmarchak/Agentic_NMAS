@@ -595,3 +595,26 @@ def test_a_transit_incident_beside_two_floods_stays_its_own(calls, monkeypatch):
     out = a_pass([dict(s1, at=LP._iso(at + 10)), h1], at=at + 10, still=[s1, s2, h1])
     assert out["ok"], out
     assert transit["id"] in [r["id"] for r in _rows()] and out["joined_into"] == []
+
+
+def test_c2351_a_rate_limit_of_a_large_packet_stream_covers_the_source_s_later_flood():
+    # C2351: a person's rate limit of a watched large-packet stream answers the flood rule, so
+    # its hold covers a later flood from the same source; a watched High packet rate's covers
+    # a later scan, not a flood.
+    stream = dict(det(1, rule="high_rate"), basis="large_packets")
+    hold = {"key": "sdnop-2", "id": "resp-2", "action": "rate_limit_source", "rule": "high_rate",
+            "answers": "flood", "detection_key": stream["key"], "ingress": False,
+            "sources": ["192.0.2.1"], "connection": CONN, "dpid": 1,
+            "dpid_hex": "0000000000000001", "cookies": ["c"], "until": T0 + 600,
+            "state": "active", "words": "its 1 flow(s) on the switch"}
+    assert LP.covering(det(1, rule="flood"), [hold])[0] is hold
+    assert LP.covering(det(1, rule="scan"), [hold])[0] is None
+    assert LP.covering(stream, [hold])[0] is hold, "the stream itself, as before"
+    rate = dict(hold, answers="scan")
+    assert LP.covering(det(1, rule="scan"), [rate])[0] is rate
+    assert LP.covering(det(1, rule="flood"), [rate])[0] is None
+    # A hold kept before C2351 carries no answered rule: its own rule is compared.
+    old = {k: v for k, v in hold.items() if k != "answers"}
+    assert LP.covering(det(1, rule="flood"), [old])[0] is None
+    assert LP.covering(dict(det(1, rule="high_rate"), basis="rate"), [dict(old, rule="scan")])[0] \
+        is not None

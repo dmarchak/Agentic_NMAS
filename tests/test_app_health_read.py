@@ -367,3 +367,37 @@ def test_the_confirms_post_check_reads_the_set_last_sent_and_the_rollbacks_after
     assert got["outcome"] == "rolled back", got
     assert src.asked[:len(misses)] == [{"of_versions": "/of_versions_two"}] * len(misses)
     assert src.asked[len(misses):] == [{"of_versions": "/of_versions"}]
+
+
+def test_c2803_an_app_not_loaded_yet_is_not_already_failing_at_the_preview():
+    """C2803: a first deploy's preview read each new app's /health, which Ryu answers 404 (no
+    such route: the app is not loaded), and drew it as "unreadable now" beside what is
+    already wrong. A 404 is said as not served yet, first read after the restart; a /health
+    that timed out is still unreadable, and the post-check after the restart still judges
+    both."""
+    from modules.apps import channel
+
+    gone = post_check.health_entry(ryu(Session(answer("<html>404 Not Found</html>", 404,
+                                                      "text/html")))
+                                   .app_health(PREFIX))
+    assert gone["state"] == post_check.NO_ANSWER and gone["status"] == 404, gone
+    stuck = post_check.health_entry(ryu(Session(requests.exceptions.Timeout("read timed out")))
+                                    .app_health(PREFIX))
+    assert stuck["state"] == post_check.NO_ANSWER and "status" not in stuck, stuck
+    expected = dict(EXPECTED, apps=["of_versions", "fabric_forwarding"])
+    already = channel.already_wrong(
+        expected, dict(ALL_BACK, health={"of_versions": {"ok": True}, "fabric_forwarding": gone}),
+        [])
+    assert already["unserved"] == ["fabric_forwarding"] and already["unreadable"] == []
+    assert already["expecting"] == [], "nothing already failing"
+    assert already["words"] == (
+        "every expected switch, link and app's /health answers now; not served now, so first "
+        "read after the restart (HTTP 404 for its /health: not loaded yet, or under another "
+        "prefix): fabric_forwarding")
+    timed_out = channel.already_wrong(
+        expected, dict(ALL_BACK, health={"of_versions": {"ok": True}, "fabric_forwarding": stuck}),
+        [])
+    assert timed_out["unserved"] == [] and len(timed_out["unreadable"]) == 1, timed_out
+    after = post_check.evaluate(expected, dict(ALL_BACK, health={"of_versions": {"ok": True},
+                                                                 "fabric_forwarding": gone}))
+    assert after["ok"] is False and after["unreadable"], "the post-check still waits for it"

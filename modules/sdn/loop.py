@@ -873,7 +873,7 @@ def holds(network: str, collected: dict, now: float, *, cached: dict = None) -> 
     meter not read missing), ``expired``, ``lost`` (C2018: something missing while it has time
     left; *words* say what), or ``not_judged`` (the switch's flows were not read in this
     collection, or a flow has no hard timeout recorded)."""
-    from modules.sdn import flow_intent, reapply
+    from modules.sdn import closed_loop, flow_intent, reapply
 
     intent = flow_intent.intent(network)
     if intent["state"] != "ok":
@@ -904,6 +904,10 @@ def holds(network: str, collected: dict, now: float, *, cached: dict = None) -> 
         cookies = [f.get("cookie_hex") or flow_intent.cookie_hex(f.get("cookie")) for f in rows]
         hold = {"key": key, "id": answered.get(key) or key, "action": resp.get("action"),
                 "rule": det.get("rule") or "", "detection_key": det.get("key") or "",
+                # C2351: the rule its response answered (`closed_loop.answered_rule`): a person's
+                # rate limit of a large-packet stream answers the flood rule, a High packet
+                # rate's the scan rule, so a later flood or scan from its source is covered.
+                "answers": closed_loop.answered_rule(det),
                 # C1999: applied at its incident's known ingress switch, so it holds the
                 # source off on every switch of its connection (`covering`'s *across*).
                 "ingress": bool((det.get("incident") or {}).get("ingress")),
@@ -945,7 +949,9 @@ def holds(network: str, collected: dict, now: float, *, cached: dict = None) -> 
 def covering(d: dict, judged: list, *, across: bool = False) -> tuple:
     """The response holding detection *d* off among `holds`' *judged*, and the others that
     would have held it but are not in force: ``(active hold or None, [the others])``. A hold
-    covers *d* when it is for the same rule on the same connection and switch, and its
+    covers *d* when it answers the same rule (`closed_loop.answered_rule`, C2351: a
+    watched High packet rate is answered as the flood or the scan rule) on the same connection
+    and switch, and its
     detection was *d*'s own (the same key; never a scan shared among sources, C4589) or every
     source *d* names is one it holds off.
     With *across* (the loop's own judgement, C1999), a hold applied at its incident's known
@@ -965,7 +971,8 @@ def covering(d: dict, judged: list, *, across: bool = False) -> tuple:
     # is its detection's own and holds off that source alone: the rest still probe.
     shared = d.get("basis") == "target"
     match = [h for h in judged
-             if h["rule"] == d.get("rule") and h["connection"] == d.get("connection")
+             if (h.get("answers") or h["rule"]) == closed_loop.answered_rule(d)
+             and h["connection"] == d.get("connection")
              and ((h["dpid"] == dpid
                    and ((h["detection_key"] and h["detection_key"] == d.get("key")
                          and not shared)

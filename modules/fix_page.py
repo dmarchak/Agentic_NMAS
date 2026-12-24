@@ -1171,25 +1171,11 @@ def _intent_subs(intent: dict) -> list:
 
 
 def builtin_port(t) -> dict:
-    """How Run… on a chosen device fills built-in command plan *t*: ``{"iface", "choices",
-    "subs"}``, *iface* whether it takes an ``interface`` (chosen from committed intent),
-    *choices* each choice it declares with its own values, *subs* each subscription parameter
-    (chosen from the device's committed intent); ``None`` when a parameter is of a type Run…
-    cannot choose from what Mercury holds. Never typed free."""
-    iface, choices, subs = False, {}, []
-    for name, spec in t.parameters.items():
-        kind = spec.get("type")
-        if kind == "device" and name == "device":
-            continue
-        if kind == "interface" and name == "interface":
-            iface = True
-        elif kind == "choice":
-            choices[name] = list(spec.get("of") or [])
-        elif kind == "subscription" and not subs:
-            subs.append(name)
-        else:
-            return None
-    return {"iface": iface, "choices": choices, "subs": subs}
+    """How Run… on a chosen device fills built-in command plan *t*: `saved_plans.port_form`,
+    the one reader a saved fix's port is offered by too (C3904)."""
+    from modules.nsot import saved_plans
+
+    return saved_plans.port_form(t)
 
 
 def builtin_values(t, found: dict) -> tuple:

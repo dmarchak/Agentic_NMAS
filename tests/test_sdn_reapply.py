@@ -104,9 +104,9 @@ def drop(source="192.0.2.1", at=None):
     return done
 
 
-def rate_limit():
+def rate_limit(det=None):
     """A rate-limit: meter 5 and the source's flows to two hosts through it, applied at T with
-    the response record `respond_to_threat` passes."""
+    the response record `respond_to_threat` passes (its detection *det*, the scan by default)."""
     flows = [{"table_id": 0, "priority": 300, "cookie": F.new_cookie(), "idle_timeout": 0,
               "hard_timeout": 600, "match": {"eth_type": 0x0800, "ipv4_src": "192.0.2.1",
                                              "ipv4_dst": dst},
@@ -121,7 +121,7 @@ def rate_limit():
     assert p["ok"], p["error"]
     done = FO.apply(NET, ask, p["hash"], actor="op@example.com", actor_verified="access",
                     response={"kind": "response", "action": "rate_limit_source", "risk": "low",
-                              "detection": detection(), "classified_by": CL.DEFAULT_WORDS},
+                              "detection": det or detection(), "classified_by": CL.DEFAULT_WORDS},
                     sleep=lambda s: None, now=lambda: T, counter_interval=0)
     assert done["outcome"] == "verified", done["error"]
     return done, flows

@@ -841,6 +841,26 @@ class TestTheBuiltInOffer:
             CP.builtin()[KEY].parameters, note={"type": "text"}))
         assert fix_page.builtin_port(free) is None
 
+    def test_c3904_a_built_in_and_a_saved_fix_read_a_port_by_one_reader(self, monkeypatch):
+        """C3904: a built-in's port form and the saved fixes a chosen port runs were two
+        readers of one plan's parameters; both are `saved_plans.port_form` now."""
+        from modules import fix_page
+        from modules.nsot import saved_plans as S
+        seen = []
+
+        def form(t):
+            seen.append(t)
+            return {"iface": True, "choices": {"planted": ["c4-planted"]}, "subs": []}
+
+        plan = CP.builtin()[KEY]
+        monkeypatch.setattr(S, "port_form", form)
+        assert fix_page.builtin_port(plan)["choices"] == {"planted": ["c4-planted"]}
+        monkeypatch.setattr(S, "templates", lambda: {"k": plan})
+        monkeypatch.setattr(S, "actions", lambda network=None: {"k": {"key": "k"}})
+        assert S.port_actions("Lab") == {"k": {"fix": {"key": "k"},
+                                               "choices": {"planted": ["c4-planted"]}}}
+        assert seen == [plan, plan]
+
 
 # ── The scoped net-zero and the pooled session (7b300f39, C3847) ───────────────────────────
 
