@@ -737,3 +737,23 @@ def test_another_platforms_form_is_named_by_one_function(lab):
     unknown = scope(dialects={"r3": "", "s1": "cisco_ios"})
     assert R.other_platform("ipv6_ospf_neighbor", "r3", unknown) == ""
     assert "not known" in match("show ipv6 ospf neighbor", dialects={"r3": ""})["reason"]
+
+
+def test_c4523_spanning_tree_of_a_loopback_and_ios_telemetry_are_never_asked(lab):
+    """C4523: s1 (IOSvL2 15.2) refused `show spanning-tree interface Loopback0` and `show
+    telemetry ietf subscription all` for every account (2026-12-12), and the read set still
+    offered both, so the AI spent a read on each refusal. Spanning tree is refused of a
+    loopback by name before it is asked, a port still asked; the IETF telemetry brief is
+    IOS-XE's form (`other_platform`, what the probe leaves out and the fix-it reads refuse),
+    never offered on IOS, still offered on IOS-XE."""
+    _ready()
+    switch = {"r3": (True, "measured")}
+    got = match("show spanning-tree interface Loopback0", capabilities=switch)
+    assert got["verdict"] == "refused" and got["command"] == "", got
+    assert ("Loopback0 is a loopback, and spanning tree runs on a switch's ports: this read "
+            "is of a port") in got["reason"], got
+    port = match("show spanning-tree interface GigabitEthernet4", capabilities=switch)
+    assert port["verdict"] == "allowed", port["reason"]
+    sc = scope()
+    assert "this form is cisco_iosxe's" in R.other_platform("telemetry_brief", "s1", sc)
+    assert R.other_platform("telemetry_brief", "r3", sc) == ""

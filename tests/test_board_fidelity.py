@@ -128,6 +128,11 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # History › Export (Lab 9 B5; board lab9-sdn H, self-signed under the Phase 7
               # mode 2026-11-10): History's Export tab, its two logs and their downloads.
               "_history_export.html": "history-export.md",
+              # History › Query's library (board A, AskLibrary) and a question's answer (board
+              # B, AskMetric), signed off on canvas v31; one record since C1766 (2026-12-24),
+              # which had no hash line the check could read.
+              "_history_query.html": "history-query.md",
+              "_history_metric.html": "history-query.md",
               # Credentials › Profiles' Read-only account on the devices (board R, provisional,
               # operator review pending; the operator, 2026-11-13): coverage, Add, the rollout.
               "_read_account_fleet.html": "read-account.md",

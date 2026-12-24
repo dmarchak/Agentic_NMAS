@@ -257,6 +257,8 @@ def _deploy_gates(d: dict, failed: str) -> list:
     """One gate per reason a deploy can be refused, by name: the same
     conditions `blocking_reasons` states as sentences, plus the two checked
     at apply. A device whose artifact could not be built reached none."""
+    from modules.redact import redact_text
+
     if "template" not in d:
         why = "; ".join(d.get("blocking_reasons") or []) or "not built"
         return [gate("artifact built", "fail", why)] + [
@@ -294,7 +296,12 @@ def _deploy_gates(d: dict, failed: str) -> list:
         gate("every line modelled or acknowledged", "fail" if (unacked or stale) else "pass",
              "; ".join(filter(None, [
                  f"{len(unacked)} unmodelled line(s) not acknowledged" if unacked else "",
-                 f"{len(stale)} stale acknowledgement(s)" if stale else "",
+                 # C1520: each stale line named, masked, and where it is dropped.
+                 (f"{len(stale)} stale acknowledgement(s), no longer unmodelled: "
+                  + ", ".join(repr(redact_text(l)) for l in stale[:3])
+                  + ("…" if len(stale) > 3 else "")
+                  + "; Edit on the device's Intent tab draws each unticked, and writing the "
+                  "ticked lines drops it") if stale else "",
                  f"{len(unmodeled)} unmodelled line(s), all acknowledged"
                  if unmodeled and not unacked else ""]))),
         gate("printable ASCII", "fail" if unsendable else "pass",

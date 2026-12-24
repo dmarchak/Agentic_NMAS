@@ -311,12 +311,18 @@ def path_dropped(list_name: str, hostname: str, committed_render, edited_render:
 
 
 def unmodelled(parsed: dict) -> list:
-    """``[{"line", "acknowledged"}]``: every line the parser did not model in *parsed*, and
-    whether its ``unmodeled_ack`` names it (the deploy gate's own reading)."""
-    from modules.nsot.render_artifact import ack_form, acknowledged_lines, unmodeled_lines
+    """``[{"line", "acknowledged", "stale"}]``: every line the parser did not model in
+    *parsed*, and whether its ``unmodeled_ack`` names it (the deploy gate's own reading); then
+    each acknowledgement no unmodelled line needs any more (C1520: stale, which fails the
+    deploy gate), unticked, so writing the ticked lines drops it."""
+    from modules.nsot.render_artifact import (ack_form, acknowledged_lines,
+                                              acknowledgement_gap, unmodeled_lines)
 
     acked = {ack_form(l) for l in acknowledged_lines(parsed)}
-    return [{"line": l, "acknowledged": ack_form(l) in acked} for l in unmodeled_lines(parsed)]
+    return ([{"line": l, "acknowledged": ack_form(l) in acked, "stale": False}
+             for l in unmodeled_lines(parsed)]
+            + [{"line": l, "acknowledged": False, "stale": True}
+               for l in acknowledgement_gap(parsed)["stale"]])
 
 
 def render_context(list_name: str, hostname: str) -> dict:

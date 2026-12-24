@@ -147,7 +147,8 @@ def test_a_confirmed_change_is_in_force_and_recorded_with_who_and_why(networks):
     out = confirm("Default", heal_mode="dry_run", heal_max_per_network_hour=4)
     got = H.current("Default", T0)
     assert got["mode"] == "dry_run" and got["guards"]["heal_max_per_network_hour"] == \
-        {"value": 4, "source": "set", "words": "heals per network an hour: 4"}
+        {"value": 4, "source": "set",
+         "words": "retired: changes nothing (the findings replace the rates): 4"}
     assert got["confirmed"]["by"] == "admin@example.com"
     assert got["confirmed"]["fingerprint"] == out["policy_fingerprint"] == got["fingerprint"]
     [row] = record()
@@ -473,8 +474,8 @@ def test_the_grace_and_topology_hold_read_their_lab_defaults_on_a_lab(networks):
     lab = H.current("Default", T0)["guards"]
     assert lab["heal_grace_seconds"] == {
         "value": 120, "source": "lab default",
-        "words": ("a deviation must persist for (seconds): 120 (lab default; 900 on a "
-                  "network not marked lab)")}
+        "words": ("retired: changes nothing since round 2 (self-healing fixes on the first "
+                  "read): 120 (lab default; 900 on a network not marked lab)")}
     assert lab["heal_topology_hold_minutes"]["value"] == 60
     confirm("Default", heal_grace_seconds=300)
     assert H.current("Default", T0)["guards"]["heal_grace_seconds"]["source"] == "set"
@@ -542,3 +543,22 @@ def test_the_confirm_route_refuses_an_unverified_caller(client):
                     data={"heal_mode": "dry_run", "fingerprint": "x", "reason": "r"})
     assert r.status_code in (401, 403), r.status_code
     assert H.current("Default", T0)["set"] == "off" and record() == []
+
+
+def test_c4213_the_seven_keys_that_change_nothing_are_drawn_retired():
+    """C4213: seven hard stops are read by nothing that acts (guard 6 holds nothing, round 2
+    removed the grace and the rates, no limit reads the units, a fight stops nothing), yet five
+    of the guard words and one schema description said they acted ("a deviation must persist
+    for (seconds)", "heals per network an hour"): a setting that looks like a working stop. Each
+    is drawn retired wherever it is described, and stays declared so a confirmed policy reads."""
+    from modules.settings_schema import DEFAULTS, DESCRIPTIONS
+    retired = ("heal_max_devices_drifting", "heal_grace_seconds", "heal_max_per_device_hour",
+               "heal_max_per_network_hour", "heal_max_removed_units", "heal_max_units",
+               "heal_fight_stop")
+    assert {k: H.GUARD_WORDS[k].split(":")[0] for k in retired} == dict.fromkeys(
+        retired, "retired")
+    assert {k: DESCRIPTIONS[k].split(":")[0] for k in retired} == dict.fromkeys(
+        retired, "Not used today")
+    assert set(retired) <= set(H.GUARD_KEYS) and set(retired) <= set(DEFAULTS)
+    others = [k for k in H.GUARD_KEYS if k not in retired]
+    assert others and not any(H.GUARD_WORDS[k].startswith("retired") for k in others), others

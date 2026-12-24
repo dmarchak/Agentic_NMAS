@@ -89,12 +89,14 @@
     </ul></div>
   {%- endif %}
   {%- if p.unmodelled and not keeping %}
-  {%- set pending = p.unmodelled | rejectattr('acknowledged') | list %}
-  <div class="ie-unmodelled"><h3 class="ie-k">Lines intent does not model {{ badge(pending | length ~ ' not acknowledged', 'warn') if pending else badge('all acknowledged', 'ok') }}</h3>
+  {%- set pending = p.unmodelled | rejectattr('acknowledged') | rejectattr('stale') | list %}
+  {%- set stale = p.unmodelled | selectattr('stale') | list %}
+  <div class="ie-unmodelled"><h3 class="ie-k">Lines intent does not model {{ badge(pending | length ~ ' not acknowledged', 'warn') if pending else (badge('all acknowledged', 'ok') if not stale) }}{% if stale %} {{ badge(stale | length ~ ' stale', 'warn') }}{% endif %}</h3>
     <p class="muted small">A template cannot render these, so a deploy and a template's approval wait until each is acknowledged: a person saying the device keeps it as it is. Ticked lines are written into this document's <span class="mono">unmodeled_ack</span> and committed with your reason.</p>
+    {%- if stale %}<p class="muted small">{{ 'An acknowledgement names a line' if stale | length == 1 else 'Acknowledgements name lines' }} intent now models or the device no longer holds, so a deploy waits until {{ 'it is' if stale | length == 1 else 'they are' }} dropped: {{ 'it is' if stale | length == 1 else 'they are' }} unticked, and writing the ticked lines drops {{ 'it' if stale | length == 1 else 'them' }}.</p>{% endif %}
     <div class="ie-acks">
       {%- for u in p.unmodelled %}
-      <label class="ie-ack" data-key="ack-{{ u.line }}"><input type="checkbox" name="ack" value="{{ u.line }}" form="ie-ack-form"{% if u.acknowledged %} checked{% endif %}> <span class="mono">{{ u.line }}</span>{% if u.acknowledged %} {{ badge('acknowledged', 'ok') }}{% endif %}</label>
+      <label class="ie-ack" data-key="ack-{{ u.line }}"><input type="checkbox" name="ack" value="{{ u.line }}" form="ie-ack-form"{% if u.acknowledged %} checked{% endif %}> <span class="mono">{{ u.line }}</span>{% if u.acknowledged %} {{ badge('acknowledged', 'ok') }}{% elif u.stale %} {{ badge('stale', 'warn') }}{% endif %}</label>
       {%- endfor %}
     </div>
     <button type="submit" class="btn btn-small" form="ie-ack-form" hx-disabled-elt="this"><span class="op-idle">Write the ticked lines into the document</span><span class="op-busy">Writing them in…</span></button>

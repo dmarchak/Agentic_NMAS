@@ -1823,8 +1823,8 @@ DESCRIPTIONS: dict = {
     "heal_person_working_changes": "Outside changes on the far-end device that hold a port "
                                    "bounce or OSPF reset: someone seems to be working.",
     "heal_person_working_minutes": "Minutes within which those far-end changes are counted.",
-    "heal_grace_seconds": "How often, in seconds, a device with a fix proposal waiting is "
-                          "read again.",
+    "heal_grace_seconds": "Not used today: no grace holds a fix; self-healing fixes on the "
+                          "first read.",
     "heal_max_per_device_hour": "Not used today: there is no limit on heals per device per "
                                 "hour.",
     "heal_max_per_network_hour": "Not used today: there is no limit on heals per network per "

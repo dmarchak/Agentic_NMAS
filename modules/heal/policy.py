@@ -117,15 +117,21 @@ FINDING_KEYS = ("heal_recurrence_count", "heal_recurrence_hours", "heal_fight_co
 ACTION_GUARD_KEYS = ("heal_flap_transitions", "heal_flap_minutes", "heal_bounce_per_port_hour")
 GUARD_WORDS = {
     "heal_topology_hold_minutes": "a recent change holds healing for (minutes)",
-    "heal_max_devices_drifting": "more devices than this drifting at once escalates",
+    # C4213: six more read by nothing that acts, drawn as retired as heal_fight_stop is, each
+    # kept so a policy confirmed with it still reads (expand, then contract).
+    "heal_max_devices_drifting": ("retired: changes nothing since guard 6 holds nothing "
+                                  "(C3909)"),
     "heal_person_working_changes": "a person working: changes outside intent",
     "heal_person_working_minutes": "a person working: within (minutes)",
-    "heal_grace_seconds": "a deviation must persist for (seconds)",
-    "heal_max_per_device_hour": "heals per device an hour",
-    "heal_max_per_network_hour": "heals per network an hour",
+    "heal_grace_seconds": ("retired: changes nothing since round 2 (self-healing fixes on "
+                           "the first read)"),
+    "heal_max_per_device_hour": "retired: changes nothing (the findings replace the rates)",
+    "heal_max_per_network_hour": "retired: changes nothing (the findings replace the rates)",
     "heal_repeat_halts_hours": "the same deviation healed twice within (hours) halts",
-    "heal_max_removed_units": "removals one heal may send at most",
-    "heal_max_units": "sections one heal may change at most",
+    "heal_max_removed_units": "retired: changes nothing (the removals one fix sends are not "
+                              "limited by it)",
+    "heal_max_units": "retired: changes nothing (the sections one fix changes are not limited "
+                      "by it)",
     "heal_flap_transitions": "a flap: times one interface went down or up",
     "heal_flap_minutes": "a flap: within (minutes), also how long a port must stay steady",
     "heal_bounce_per_port_hour": "bounces per port an hour",

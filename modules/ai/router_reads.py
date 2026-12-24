@@ -285,6 +285,27 @@ def _switch_form(args, scope) -> str:
 _switch_form.other_platform = _switch_form
 
 
+def _stp_form(args, scope) -> str:
+    """Spanning tree's read: a switch's (`_switch_form`), and of a port, never a loopback: a
+    lab switch (IOSvL2 15.2) refused ``show spanning-tree interface Loopback0`` for the
+    read-only and the deploy account alike (C4523, measured 2026-12-12). Refused here, by
+    name, before it is asked, so no read is spent on it; which devices it is offered on is the
+    switch's rule."""
+    from modules.nsot.ifnames import canonical
+
+    why = _switch_form(args, scope)
+    if why:
+        return why
+    name = args["interface"]
+    if canonical(name).lower().startswith("loopback"):
+        return (f"{name} is a loopback, and spanning tree runs on a switch's ports: this read "
+                "is of a port")
+    return ""
+
+
+_stp_form.other_platform = _switch_form
+
+
 def _cabled_interface(args, scope) -> str:
     """CDP and LLDP name who is cabled to an interface, and nothing is cabled to a loopback:
     an IOS-XE router refuses ``show cdp neighbors Loopback0 detail`` and its LLDP form with
@@ -413,7 +434,7 @@ SHAPES = (
      "a neighbour resolved (IPv6 neighbour discovery)"),
     ("mac", "show mac address-table address {mac}", (("mac", MAC),), None, None,
      "where a MAC address is learned"),
-    ("stp", "show spanning-tree interface {interface}", _IF, _switch_form, None,
+    ("stp", "show spanning-tree interface {interface}", _IF, _stp_form, None,
      "spanning tree on the interface"),
     # The plain ping: 5 echoes, a 2 second timeout, the device's defaults (`_PING`'s numbers).
     ("ping", "ping {address}", _ADDR4, _target_of, None,
@@ -435,8 +456,10 @@ SHAPES = (
     # AI troubleshooting's S6 (the fix-it plan): a lost stream's two device reads, each the
     # stream runbook's own command (`diagnose.COMMANDS`), measured on captures read through
     # Mercury's reads engine (tests/fixtures/diagnose/: one brief, two devices' receivers).
-    ("telemetry_brief", "show telemetry ietf subscription all", (), None, None,
-     "every telemetry subscription the device holds, and its state"),
+    # IOS-XE's form (C4523: an IOS 15.2 switch refused it for every account, 2026-12-12):
+    # another platform's on IOS, never offered there.
+    ("telemetry_brief", "show telemetry ietf subscription all", (), _dialect("cisco_iosxe"),
+     None, "every telemetry subscription the device holds, and its state (IOS-XE)"),
     ("telemetry_receiver", "show telemetry ietf subscription {subscription} receiver",
      (("subscription", SUBSCRIPTION),), _subscription_named, None,
      "one subscription's receiver: its address, port, connection and state"),

@@ -866,6 +866,30 @@ class TestTheRolloutOnTheStepper:
         assert "data-ra-departs" not in clean and "not at its intent" not in clean
 
 
+    def test_c3532_each_device_the_run_reached_opens_its_history(self, lab, planned):
+        """C3532 (board R drew a receipt link per device; the card said only "Each device's
+        receipt is on its History"): each device the run reached is a link to its History,
+        where its receipt is; a device the run has not reached has no receipt, and no link."""
+        from html import unescape
+
+        from modules.nsot import capture_job
+
+        p = RA.rollout_plan("Lab", ["a", "b", "c"], "b", 4,
+                            options={"pause_after_canary": "1"})
+        r = lab["client"].post("/v2/credentials/profiles/read-account/rollout", data={
+            "network": "Lab", "device": ["a", "b", "c"], "canary": "b", "size": "4",
+            "pause_after_canary": "1", "hash": p["hash"]})
+        assert r.status_code == 202, r.status_code
+        job = r.get_data(as_text=True).split("/rollout/run/", 1)[1].split("?", 1)[0]
+        assert capture_job.wait(job, 10)
+        assert capture_job.get(job)["payload"]["state"] == "paused" and planned["calls"] == [["b"]]
+        html = unescape(lab["client"].get(self.CARD.format(job=job)).get_data(as_text=True))
+        links = re.findall(r'<a class="mono" data-ra-receipt href="([^"]+)"[^>]*>([^<]+)</a>',
+                           html)
+        assert [n for _h, n in links] == ["b"], links
+        assert links[0][0].startswith("/v2/device/b?") and "tab=history" in links[0][0], links
+        assert '<span class="mono">a</span>' in html and '<span class="mono">c</span>' in html
+
 # ── C3427, its first part: Replace its password… refused while a device holds it ──────────────
 
 class TestReplaceWhileADeviceHoldsIt:

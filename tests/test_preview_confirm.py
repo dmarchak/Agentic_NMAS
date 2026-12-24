@@ -477,3 +477,23 @@ class TestTheResultHalf:
 # with `text-body`, the NetBox sync card's unreadable code blocks, 2026-09-28) left with today's
 # renderer and Bootstrap at 7.8 (2026-10-17, P7-27). v2 colours by tokens with dark values
 # (tests/test_v2_theme.py).
+
+
+def test_c1520_the_gate_names_each_stale_acknowledgement_masked():
+    """C1520: "every line modelled or acknowledged" failed on "1 stale acknowledgement(s)"
+    naming no line, so a person could not tell which to drop. It names each, masked as a
+    preview's every line is, and where it is dropped; at most three, then an ellipsis."""
+    stale = ["snmp-server community s3cr3t-value RO", "ip something now modelled"]
+    gates = {g["name"]: g for g in pc._deploy_gates(
+        {"template": "t", "template_approved": True, "stale_acknowledgements": stale}, "")}
+    g = gates["every line modelled or acknowledged"]
+    assert g["state"] == "fail"
+    assert g["detail"].startswith("2 stale acknowledgement(s), no longer unmodelled: ")
+    assert "'ip something now modelled'" in g["detail"] and "s3cr3t-value" not in g["detail"]
+    assert "snmp-server community" in g["detail"], "the line named, its value masked"
+    assert g["detail"].endswith("Edit on the device's Intent tab draws each unticked, and "
+                                "writing the ticked lines drops it")
+    many = pc._deploy_gates({"template": "t", "stale_acknowledgements": [f"line {i}"
+                                                                         for i in range(5)]}, "")
+    (m,) = [x for x in many if x["name"] == "every line modelled or acknowledged"]
+    assert "'line 2'…" in m["detail"] and "line 3" not in m["detail"]

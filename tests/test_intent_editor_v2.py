@@ -110,6 +110,29 @@ class TestAcknowledging:
         _r, check = _post(ed, "/v2/device/s4/intent/check", yaml=text)
         assert "all acknowledged" in check
 
+    def test_c1520_a_stale_acknowledgement_is_drawn_unticked_and_writing_drops_it(self, ed):
+        """C1520: an acknowledgement naming a line that is no longer unmodelled failed the
+        deploy gate and was drawn nowhere: clearing it meant deleting the block by hand. The
+        editor draws it unticked, marked stale, and writing the ticked lines drops it."""
+        opened = intent_edit.open_doc("lab", "s4")
+        text = intent_edit.acknowledge(opened["yaml"], ["some-construct nobody modelled",
+                                                        "ip something now modelled"])
+        from modules import yaml_load
+        rows = intent_edit.unmodelled(yaml_load.safe_load(text))
+        assert [(r["line"], r["acknowledged"], r["stale"]) for r in rows] == [
+            ("some-construct nobody modelled", True, False),
+            ("ip something now modelled", False, True)]
+        _r, check = _post(ed, "/v2/device/s4/intent/check", yaml=text)
+        assert "1 stale" in check and "all acknowledged" not in check
+        assert re.search(r'value="ip something now modelled" form="ie-ack-form">', check), check
+        _r, html = _post(ed, "/v2/device/s4/intent/acknowledge", yaml=text, base=opened["base"],
+                         summary="drop the stale one", ack="some-construct nobody modelled")
+        written = _text(html)
+        assert "ip something now modelled" not in written
+        assert "some-construct nobody modelled" in written.split("unmodeled_ack:")[1]
+        _r, again = _post(ed, "/v2/device/s4/intent/check", yaml=written)
+        assert "all acknowledged" in again and "stale" not in again
+
     def test_the_block_is_replaced_never_doubled_and_removed_when_empty(self):
         doc = "hostname: s4\ninterfaces: []\n"
         once = intent_edit.acknowledge(doc, ["b line", "a line"])
