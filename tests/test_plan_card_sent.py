@@ -95,3 +95,17 @@ def test_c4067_any_other_operation_is_refused_naming_it_never_drawn_as_sending_n
     assert got["refused"].startswith("bgp-soft-clear is not an operation whose device lines "
                                      "the plan card can say"), got["refused"]
     assert "sending nothing" not in got["refused"] and "binds" not in got["refused"]
+
+
+def test_c3899_a_command_plan_step_its_preview_refused_says_so_not_entry_and_exit():
+    """C3899 (the operator, 2026-11-17, a router's plan): a command plan step its own preview
+    refused drew no program, and the card drew config mode's entry and exit around nothing, as
+    if it sent nothing, beside its refusal. Its refusal is said in place of its lines; a step
+    whose preview drew its program is drawn as before, refusal or not."""
+    why = "its line shapes are held PROVISIONAL until an admin approves adding them"
+    got = PL.sent_of("errdisable-recover", {}, "edge1", refused=why)
+    assert got["lines"] == [] and got["save"] == "", got
+    assert got["refused"] == ("its own preview was refused, so what it would send is not "
+                              f"shown: {why}"), got["refused"]
+    drawn = PL.sent_of("errdisable-recover", {"program": PROGRAM}, "edge1", refused=why)
+    assert drawn["lines"] == [PL.CONFIG_IN, *PROGRAM, PL.CONFIG_OUT] and "refused" not in drawn

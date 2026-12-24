@@ -316,7 +316,9 @@ schedule, and the page draws what was last read, at once. So every value says ho
   row of its own ("… has not been read within its promise").
 
 There is no refresh button: a page left open updates itself as the reads land. One item's own
-check can be run again from the opened item, below.
+check can be run again from the opened item, below. How the schedules, the runs after an
+operation and a service that is not answering work, in one place:
+[Background checks](background-checks).
 
 ## Run the check again {#run-the-check-again}
 
@@ -348,18 +350,23 @@ scan) has no **Run the check again**: it would do nothing to the item.
   the answer: **Checked just now (HH:MM): still found**, or **no longer found** (the item then
   leaves the list), or **the check failed** with its error. It is as fresh as a new read would
   be.
-- **When it is not run**, it says why below the button, naming both sides of the comparison:
+- **When its service is not answering** (NetBox still starting, say) and the check is waiting
+  on its backoff, 15 seconds doubling to 5 minutes, a press does not jump the backoff: it says
+  **Checked HH:MM: nothing answering**, with when its next try is.
+- **When it is not run**, it says **Not run again** and why below the button, naming both
+  sides of the comparison:
   - your own press is still running (from another tab), and since when; the item is drawn
     again when that run ends;
   - your own press began a read within the minimum spacing, and from when it can be asked
     again;
-  - its last read found its service not answering (NetBox still starting, say), and its next
-    try is on its backoff, 15 seconds doubling to 5 minutes, at the time it names: a press
-    does not jump the backoff.
+  - your own press found the service not answering, and its next try on the backoff is at
+    the time it names.
 - **Where it is offered:** on an item whose reading is a background check's. An item
   {{product}} reads for every page (drift, approvals, deploys) is read again every 20 seconds
   while the page is open, so it has none; nor has a job-health item about a check that has
   stopped or keeps failing: its row is job health's judgement, read again on its own.
+
+How a press fits the check's schedule and its backoff: [Background checks](background-checks#run-the-check-again).
 
 ## The count in the sidebar {#count}
 

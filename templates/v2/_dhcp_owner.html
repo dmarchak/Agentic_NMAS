@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import integrations_link, not_read_yet -%}
+{%- from "v2/_macros.html" import not_set_up, not_read_yet -%}
 {#- The page's sentence under its title (Stage 5 step 6, the survey's DHCP line: "two banners,
     no sentence"): whose Kea this network uses (C1181: one owning network per Kea, the one where
     it is set; on a network that inherits Kea the page is read-only: every Add, Edit and Remove
@@ -9,7 +9,7 @@
 {%- endset -%}
 {%- set state_said -%}
 {%- if g.state == 'never' %}{{ not_read_yet('The DHCP server', '5 minutes', g.failed, form='words') }}
-{%- elif g.state in ('not_configured', 'not_applicable') %}The DHCP server can't be shown: {{ g.why }}.{% if g.state == 'not_configured' %} Set its Kea in {{ integrations_link(g.list) }}.{% endif %}
+{%- elif g.state in ('not_configured', 'not_applicable') %}{{ not_set_up('The DHCP server', g.why, g.state == 'not_configured', g.list, 'Kea', form='words') }}
 {%- endif -%}
 {%- endset -%}
 {%- if owner_said or state_said %}

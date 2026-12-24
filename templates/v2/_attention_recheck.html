@@ -4,8 +4,9 @@
     its one action. Busy on itself while the reader runs (its own run, or one in progress the
     person did not start, C3361), and until the held list has taken its value (`recheck.state`);
     the list's redraw draws it idle with the new reading's age. A read within the spacing the
-    person did not start is the answer, "Checked just now", in the row's words (C3361). A
-    refusal (the person's own repeat, a backoff) names both operands, in place.
+    person did not start is the answer, "Checked just now", in the row's words (C3361), and so
+    is a backoff the person did not start, "Checked HH:MM: nothing answering" (C3391). A
+    refusal (the person's own repeat, their own read's backoff) names both operands, in place.
     C3360: the press's answer replaces the control (`hx-target` its own span, kept by its row's
     id), and the span is a `data-live-part`, so the list's next live redraw merges into the
     answer instead of drawing a second control beside it (static/js/nmas_v2.js).
@@ -27,7 +28,8 @@
     {%- elif c.unnamed %} this item is drawn again with that reading.
     {%- else %} still found.{% endif %}</span>
   {%- endif %}
-  {%- if refused %} <span class="refusal" role="alert">Not run again:
+  {%- if refused and refused.refused == 'backoff' and not (refused.operands or {}).own %}{% set o = refused.operands %} <span class="att-checked" role="status" title="{{ refused.reader }}'s read of {{ o.last[:19] | replace('T', ' ') }} UTC, which a press would only have repeated">Checked {{ stamp(o.last) }}: nothing answering; its next try, every {{ o.retry_seconds }} s on its backoff, is at {{ clock(o.next) }}, and a press does not jump it.</span>
+  {%- elif refused %} <span class="refusal" role="alert">Not run again:
     {%- set o = refused.operands or {} %}
     {%- if refused.refused == 'running' %} {{ refused.reader }} is already running ({{ o.cause | people }}), since {{ stamp(o.since) }}; this item is drawn again when it ends.
     {%- elif refused.refused == 'spacing' %} {{ refused.reader }} began a read {{ stamp(o.last) }} on your request, within its minimum spacing of {{ o.spacing }} s; it can be asked again from {{ clock(o.next) }}.

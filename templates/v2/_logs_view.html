@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import integrations_link, read_unreadable, icon, badge, stamp, info, clock -%}
+{%- from "v2/_macros.html" import not_set_up, read_unreadable, icon, badge, stamp, info, clock -%}
 {%- from "v2/_log_run.html" import log_run -%}
 {#- History › Query › Syslog by device (C652; moved under History by C667, its board's home),
     drawn to AskLogs: the question (range, severity), what the range can hold, the devices by
@@ -24,7 +24,7 @@
 {%- elif g.state == 'unreadable' %}
 {{ read_unreadable('the log counts', g.why, 'Nothing is drawn rather than counts that may be wrong.') }}
 {%- elif g.state in ('not_configured', 'not_applicable') %}
-<p class="doc-summary" data-said>Syslog by device can't be shown: {{ g.why }}.{% if g.state == 'not_configured' %} Set its log store in {{ integrations_link(g.list) }}.{% endif %}</p>
+{{ not_set_up('Syslog by device', g.why, g.state == 'not_configured', g.list, 'log store') }}
 {%- else %}
 {%- if g.failed %}<div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>The reader's last attempt failed ({{ g.failed }}); these are its last good counts, {{ stamp(g.value_at) }}.</p></div>{% endif %}
 {%- set c = g.coverage %}

@@ -1709,6 +1709,31 @@ def _stands(row: dict, incident: str, mode: str, retry: str = "") -> bool:
     return mode == "dry_run" or bool(row.get("sent"))
 
 
+#: What a claimed row says once the process that claimed it is gone (C3820).
+ORPHAN_WORDS = ("interrupted: the process that fired it stopped before it finished, so its "
+                "claim was let go")
+
+
+def _release_orphans(entry: dict) -> list:
+    """Every ``firing`` row of *entry*'s track whose claiming process runs no longer, let go
+    (C3820): a fire, or a batch, that died after `_claim` left its row standing, so the script
+    never fired on that incident again and nothing said why. Judged by the claimer's identity
+    (`process_claim.claimer_alive`: its pid and start), never a timer, so a slow run is never
+    let go; a row naming no process (written before this) is taken as alive. Finished with
+    nothing verified and said (`ORPHAN_WORDS`), so it stands for nothing (`_stands`) and the
+    next fire runs; a device the dead process held is the device's own interrupted operation
+    (`device_ops.interrupted`). Called under the store's lock; the rows let go."""
+    from modules.process_claim import claimer_alive
+
+    gone = []
+    for row in entry.get("track") or []:
+        if (row.get("state") == "firing" and row.get("proc")
+                and not claimer_alive(row["proc"])):
+            row.update(state="done", ok=False, sent=False, words=ORPHAN_WORDS)
+            gone.append(dict(row))
+    return gone
+
+
 def _claim(key: str, incident: str, mode: str, retry: str = ""):
     """``(row, None)``: a ``firing`` row of *key* on *incident* in *mode*, written under the
     store's lock before anything runs, its ``id`` the one `_settle` finishes; or ``(None,
@@ -1717,16 +1742,19 @@ def _claim(key: str, incident: str, mode: str, retry: str = ""):
     *retry*: the retry pass's key, kept on the row (`_stands`)."""
     import uuid
 
+    from modules.process_claim import process_id
+
     def change(doc):
         e = doc["plans"].get(key)
         if e is None:
             raise Refused(f"{key} is no saved script")
+        _release_orphans(e)
         for row in reversed(e.get("track") or []):
             if _stands(row, incident, mode, retry):
                 return None, dict(row)
         row = {"id": uuid.uuid4().hex, "at": _iso(), "incident": incident, "mode": mode,
                "state": "firing", "sent": False, "ok": False, "hash": "", "run": "",
-               "words": "firing", **({"retry": retry} if retry else {})}
+               "words": "firing", "proc": process_id(), **({"retry": retry} if retry else {})}
         e["track"] = (list(e.get("track") or []) + [row])[-TRACK_KEPT:]
         return dict(row), None
     return _update(change)

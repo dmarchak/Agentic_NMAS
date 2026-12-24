@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import integrations_link, not_read_yet, read_unreadable, icon, badge, stamp, info, how, clock -%}
+{%- from "v2/_macros.html" import not_set_up, not_read_yet, read_unreadable, icon, badge, stamp, info, how, clock -%}
 {#- Onboard devices › Discovered (board L): the summary and the range, the vendor filter and the
     search, then the three groups (asking now open; picked, gone quiet collapsed). Everything from
     the discovery reader's stored value; never a Kea call per view. -#}
@@ -26,7 +26,7 @@
 {%- elif g.state == 'unreadable' %}
 {{ read_unreadable("the DHCP server's requests", g.why, 'Nothing is drawn rather than a list that may be wrong.') }}
 {%- elif g.state in ('not_configured', 'not_applicable') %}
-<p class="doc-summary" data-said>Unknown devices can't be listed: {{ g.why }}.{% if g.state == 'not_configured' %} Set its Kea in {{ integrations_link(g.list) }}.{% endif %}</p>
+{{ not_set_up('Unknown devices', g.why, g.state == 'not_configured', g.list, 'Kea', verb='listed') }}
 {%- else %}
 {%- set r = g.range %}
 <section class="card dv-sum" aria-label="Summary">

@@ -2763,6 +2763,40 @@ def heal_batch():
     ])
 
 
+def background_checks():
+    return svg(430, (
+        "Background checks: each source has a reader on its own schedule, about every 20 seconds "
+        "while a page of its network is open or it has a row and about every 2 minutes "
+        "otherwise; it reads the service and keeps the value with its age; an operation that can "
+        "move a row has the readers its change touches read again about 2 seconds after it, once "
+        "however many steps it announces; a service not answering is tried again after 15 "
+        "seconds, doubling to 5 minutes, and within its start grace is drawn as waiting; pages "
+        "draw the held value at once and update themselves as reads land; Run the check again "
+        "runs one check now, as its schedule runs it; the heal, deploys and checks before acting "
+        "read live."), [
+        lanes(20, 300, right="THE SOURCES"),
+        doc("box", 14, 36, 186, 36, "Each source's reader", "20 s viewed · 2 min idle"),
+        num(14, 36, 1),
+        clock(214, 54),
+        svc(250, 36, 130, 36, "NetBox, Grafana, Loki", "and the rest, each read"),
+        arrow("read", 248, 62, 202, 62),
+        store(14, 96, 186, 36, "The held value", "with when it was read"),
+        num(14, 96, 2),
+        doc("box", 14, 156, 186, 36, "An operation's change", "its checks again in ~2 s"),
+        num(14, 156, 3),
+        svc(250, 156, 130, 36, "Not answering", "15 s doubling to 5 min"),
+        arrow("read", 248, 176, 202, 116),
+        t(250, 210, "Starting: waiting, within", "sm"),
+        t(250, 222, "its start grace", "sm"),
+        doc("box", 14, 216, 186, 36, "Pages", "drawn at once, with its age"),
+        num(14, 216, 4),
+        t(14, 276, "Run the check again: one run, now.", "sm"),
+        t(14, 330, "The heal, deploys and checks before", "sm"),
+        t(14, 344, "acting read live, never the held value.", "sm"),
+        t(14, 400, "No device or setting is changed.", "sm"),
+    ])
+
+
 #: name -> function drawing it. The file is ``docs/manual/diagrams/<name>.svg``.
 DIAGRAMS = {
     "read-account-rollout": read_account_rollout,
@@ -2853,6 +2887,7 @@ DIAGRAMS = {
     "onboard-static": onboard_static,
     "onboard-dhcp": onboard_dhcp,
     "onboard-ztp-iosxe": onboard_ztp_iosxe,
+    "background-checks": background_checks,
 }
 
 

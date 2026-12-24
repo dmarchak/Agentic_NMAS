@@ -583,6 +583,9 @@
 <p class="small muted" data-step-save="{{ st.n }}">{{ 'Not saved: its startup configuration is unchanged' if SB.save == 'not saved' else 'Then saved: ' ~ SB.save }}.</p>{% endif %}
 {%- if SB.host %}<p class="small" data-step-host="{{ st.n }}">On Mercury's host, not sent to {{ SB.device }}: {{ SB.host }}.</p>{% endif %}
 {%- if SB.binds %}<p class="small muted" data-step-binds="{{ st.n }}">No device lines: {{ SB.binds }}.</p>{% endif %}
+{#- C3899: a step its own preview refused says so in place of its lines, never entry and exit
+    around nothing. -#}
+{%- if SB.refused %}<p class="small refusal" data-step-refused="{{ st.n }}">Not shown: {{ SB.refused }}{{ '' if SB.refused.endswith('.') else '.' }}</p>{% endif %}
 {%- endmacro -%}
 {#- One system's step of a combined operation (the operator, 2026-11-16: "show a combined
     operation's actions as separate numbered steps, each with its own system and exact actions,

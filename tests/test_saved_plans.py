@@ -965,3 +965,40 @@ class TestTheRights:
         assert POL.approve_as(NET, "cisco_ios", shape, actor=OTHER, actor_verified="access",
                               person=True)["ok"]
         assert POL.provisional(NET) == []
+
+
+class TestAnOrphanedClaim:
+    """C3820: a fire (or a batch) that died after `_claim` wrote its ``firing`` row left the
+    script never firing on that incident again, and nothing said why. A claim names its
+    process (`process_claim.process_id`); one whose process runs no longer is let go at the
+    next claim and said, judged by identity, never a timer."""
+
+    def test_a_live_claim_stands_and_a_dead_one_is_let_go_and_said(self, store, monkeypatch):
+        from modules import process_claim
+        e = script(store, dry_run=True)
+        S.promote(e["key"], **WHO)
+        row, before = S.claim_for_batch(e["key"], "hi-aaaaaa")
+        assert before is None and row["proc"] == process_claim.process_id()
+        # Its process still runs: a second path finds it in flight and runs nothing.
+        again, standing = S.claim_for_batch(e["key"], "hi-aaaaaa")
+        assert again is None and standing["id"] == row["id"]
+        assert standing["state"] == "firing"
+        # Its process is gone: the next claim lets it go, says so, and takes its own.
+        monkeypatch.setattr(process_claim, "claimer_alive",
+                            lambda proc: proc != row["proc"])
+        new, standing = S.claim_for_batch(e["key"], "hi-aaaaaa")
+        assert standing is None and new["id"] != row["id"]
+        old = next(r for r in S.scripts(NET)[e["key"]]["track"] if r["id"] == row["id"])
+        assert old["state"] == "done" and old["words"] == S.ORPHAN_WORDS
+        assert not old["sent"] and not old["ok"]
+
+    def test_a_claim_naming_no_process_is_taken_as_alive(self, store, monkeypatch):
+        """A row written before C3820 names no process: never let go by this."""
+        from modules import process_claim
+        e = script(store, dry_run=True)
+        S.promote(e["key"], **WHO)
+        monkeypatch.setattr(process_claim, "process_id", lambda: "")
+        row, _ = S.claim_for_batch(e["key"], "hi-aaaaaa")
+        monkeypatch.setattr(process_claim, "claimer_alive", lambda proc: False)
+        again, standing = S.claim_for_batch(e["key"], "hi-aaaaaa")
+        assert again is None and standing["id"] == row["id"]

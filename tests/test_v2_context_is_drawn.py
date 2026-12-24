@@ -199,10 +199,7 @@ UNDRAWN = {
         ("code", "the DNS option's number (6 or 23), which the DNS column's heading names for "
                  "both families"),
         ("expiring", "a lease row's flag for the \"Expiring within a day\" filter, which keeps "
-                     "only these rows; each row draws its end date"),
-        ("from_pool_beside_reservation", "GAP (minor): counted into the subnet's \"N from the "
-                                         "pool where a reservation exists\" flag (drawn); the "
-                                         "row that is one is not marked (C2091)")],
+                     "only these rows; each row draws its end date")],
     "GET /v2/help/<slug>": [
         ("anchors diagrams sections", "the page's parts, already inside its HTML (drawn); "
                                       "`sections` feeds the side panel's own route"),
@@ -415,7 +412,9 @@ UNDRAWN = {
 #: keys; its slot asks the tab's own route, whose entry keeps them.
 #: -7 2026-12-21: C3166, the metrics builder's page carries none of the builder's keys; its
 #: slot asks the builder's region, whose entry keeps them.
-UNDRAWN_CEILING = 315
+#: -1 2026-12-24: C2091, a lease that came from the pool beside its host's reservation is
+#: marked on its own row (`from_pool_beside_reservation`).
+UNDRAWN_CEILING = 314
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

@@ -17,8 +17,12 @@ waits for it up to `WAIT_S` (60 s, the operator's bound). Back in time, the mess
 Not back, the message goes without it, saying "AI analysis: pending", and when it arrives (or
 `FOLLOW_UP_WAIT_S` passes, said) a follow-up goes on the same thread: the event ``analysis``,
 an email's ``In-Reply-To`` under the first message, a webhook's second event with the
-incident's id. A failure or refusal is stated in place (off, capped, couldn't analyse, the
-provider not answering), never a silent absence. With no team told about can't fix, nothing is
+incident's id. With the read loop on (19.5), an analysis whose first pass asked for reads is
+not waited for whole (C2691; N22's timing): its first pass's answer, once it stands Mercury's
+check, is what the message carries, said as the first pass with the reads it asked for
+(`heal_analysis.provisional`), and the answer with the reads is the follow-up on the same
+thread. A failure or refusal is stated in place (off, capped, couldn't analyse, the provider
+not answering), never a silent absence. With no team told about can't fix, nothing is
 sent, and the analysis is still made and kept for Needs attention's row.
 
 **Mercury's diagnosis first, on an Alert incident** (H17; 19.3, N14): an incident the decision
@@ -1686,11 +1690,18 @@ def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAI
     if why:
         return {"incident": incident_id, "first": {"withheld": why}, "follow_up": None,
                 "analysis": None, "diagnosis": dheld.get("got")}
-    held, done = {}, threading.Event()
+    # *woke*: the analysis's end, or its pass 1's answer while its reads run (C2691, N22:
+    # pass 1's notice within the wait, the reads' answer as the follow-up on its thread).
+    held, done, woke = {}, threading.Event(), threading.Event()
+
+    def first(got1):
+        held.setdefault("first", got1)
+        woke.set()
 
     def work():
         try:
-            held["got"] = HA.analyse(network, incident_id, job=job, send=send, now=now)
+            held["got"] = HA.analyse(network, incident_id, job=job, send=send, now=now,
+                                     on_first=first)
         except Exception as exc:                      # said in the follow-up, never raised
             log.error("heal notice: the analysis of %s raised: %s", incident_id, exc)
             held["got"] = {"state": "couldnt_analyse", "incident": incident_id,
@@ -1698,6 +1709,7 @@ def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAI
                                                 f"{type(exc).__name__}: {exc}")}
         finally:
             done.set()
+            woke.set()
 
     if retaken:
         # The analysis the stopped process kept, when it kept one; else none is asked, and
@@ -1717,10 +1729,12 @@ def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAI
                 log.error("heal notice: %s's retaken analysis of %s was not kept: %s",
                           network, incident_id, exc)
         done.set()
+        woke.set()
     else:
         threading.Thread(target=work, daemon=True,
                          name=f"heal-analysis-{incident_id}").start()
-    back = done.wait(max(0.0, float(wait_s)))
+    woke.wait(max(0.0, float(wait_s)))
+    back = done.is_set()
     try:
         entry = steplog.incident(network, incident_id)
         found = incidents.read(network).get("incidents") or []
@@ -1732,7 +1746,9 @@ def notice(network: str, incident_id: str, *, job: str = "", wait_s: float = WAI
     incident = next((i for i in found if i.get("id") == incident_id), {})
     lines = lines_of(network, entry)
     event = facts(network, entry, incident)
-    got = held.get("got") if back else None
+    # Not back, but its pass 1 answered: the first message carries pass 1's answer, said as
+    # such, and the follow-up the final (C2691).
+    got = held.get("got") if back else held.get("first")
     event["analysis"] = analysis_block(got, lines)
     if alert:
         event["diagnosis"] = diagnosis_block(dheld.get("got") if diagnosed else None, lines,

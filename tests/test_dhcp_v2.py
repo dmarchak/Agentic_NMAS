@@ -498,7 +498,12 @@ def test_reservations_say_what_each_does_now(web):
             f"{leases['10.10.20.101']['mac']} and was given 10.10.20.101 from the pool") in html
     head = _get(web)
     assert "1 reservation unmatched" in head
-    assert "1 from the pool where a reservation exists" in _get(web, "&tab=lea")
+    leases_tab = _get(web, "&tab=lea")
+    assert "1 from the pool where a reservation exists" in leases_tab
+    # C2091: the row that is one is marked too, and only it.
+    row = next(r for r in leases_tab.split("<tr") if "10.10.20.101" in r and "<td" in r)
+    assert "from the pool where a reservation exists" in row, row
+    assert leases_tab.count("from the pool where a reservation exists") == 2
 
 
 def test_reservations_kea_holds_outside_a_subnet_are_drawn(web):

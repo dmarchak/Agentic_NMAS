@@ -324,11 +324,17 @@ def commit(name):
                                 refused=refused), got.get("status", 400))
     p = intent_edit.preview(ref.name, host, text)
     offer = deploy_offer_ctx(ref, dev)
+    # C2202: the subject as committed (`repo.mask_message`, the commit's own mask), so a line
+    # that held a secret shape is drawn masked and said, never as typed.
+    from modules.nsot import repo as _repo
+    typed = f"host_vars: {host} {summary}"
+    subject = _repo.mask_message(typed)
     # C2331 (the operator's walk, 2026-11-03): the offer's Set value… opens the Secret
     # references card's form, and the commit's result replaced the section that held the card,
     # so its press had no target. The result draws the card while a reference has no value.
     return _card({"state": "done", "host": host, "list": ref.name, "r": got, "p": p,
-                  "summary": summary, "actor": identity.request_actor(), "offer": offer,
+                  "subject": subject, "masked": subject != typed,
+                  "actor": identity.request_actor(), "offer": offer,
                   "secrets": secrets_ctx(ref, dev) if offer.get("missing") else None})
 
 

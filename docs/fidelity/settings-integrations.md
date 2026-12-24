@@ -32,4 +32,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 
 Templates compared: templates/v2/_settings_card.html, templates/v2/settings.html
 Compared again 2026-12-05 (C4452 step 11c): an opened card's choice is no longer a row at the top of its body; its values say where they come from with Override, and its other choices are links at its foot (board settings-inherited, its own record docs/fidelity/settings-inherited.md). The line, the answer and the button are unchanged. Compared by that record's shots (Lab-3's Loki and Branch's Grafana opened). Templates sha256 before: `c4d44667c2af8da7953dd556cf3a58dc2dc267491d0ac77780f47606a98225e8`.
-Templates sha256: `05c2ae4ecffeb90e9e54142e918e7952b2a828814a04dabc1f3b64689d49db4c`
+Compared again 2026-12-24 (C4398): `_macros.html` gains `not_set_up`, the one macro saying an integration is not set up; the live device logs, Syslog by device, DHCP owner line and Discovered pages draw it with their words unchanged, so the drawn text and markup are as before and every verdict stands. Compared by the templates' diff. Templates sha256 before: `05c2ae4ecffeb90e9e54142e918e7952b2a828814a04dabc1f3b64689d49db4c`.
+Templates sha256: `ed13437a3786a7de8edd1639e0ff3f6102ec7ecc288cd7780567f064b1975c3f`

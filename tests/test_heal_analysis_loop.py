@@ -281,6 +281,82 @@ class TestTheLoop:
         assert got["state"] == "answered" and b["reads"] == "" and b["reads_call"] == ""
 
 
+class TestPassOneIsToldFirst:
+    """C2691 (HEAL_TO_INTENT 19.5's Timing, N22): with the read loop on, the can't-fix notice
+    waited for both passes as one answer, so its 60 s covered the reads too; pass 1's answer,
+    once it stands Mercury's check, is handed on before its reads run, the notice's message
+    carries it, said as the first pass, and the answer with the reads is the follow-up on its
+    thread."""
+
+    def _world(self, monkeypatch):
+        monkeypatch.setattr("modules.nsot.reads.ai_reads_as", lambda: "read_only")
+        turn_on()
+        _class_on()
+        _account()
+        inc = cant_fix()
+        _inventory(monkeypatch)
+        return inc
+
+    def test_pass_1s_answer_is_handed_on_before_its_reads_run(self, ai, device, monkeypatch):
+        inc = self._world(monkeypatch)
+        send = _answers(ai, _first(_ask("interfaces", interface="GigabitEthernet4")),
+                        _second())
+        seen = []
+        got = HA.analyse("Default", inc, job="heal-notice-test", send=send,
+                         on_first=lambda r: seen.append((dict(r), list(device.signed))))
+        ((early, signed),) = seen
+        assert signed == [], "handed on before any read ran"
+        assert early["state"] == "answered" and early["passes"] == 1 and early["provisional"]
+        assert early["answer"]["hypotheses"][0]["cites"] == ["tried:7"], "pass 1's answer"
+        assert "first pass: Mercury is running the 1 read it asked for;" in early["words"]
+        assert got["passes"] == 2 and got["answer"]["hypotheses"][0]["cites"] == [
+            "tried:7", "read:1"]
+        assert HA.latest("Default", inc)["passes"] == 2, "only the final answer is kept"
+
+    def test_an_answer_that_asked_no_read_hands_nothing_on(self, ai, device, monkeypatch):
+        inc = self._world(monkeypatch)
+        seen = []
+        got = HA.analyse("Default", inc, job="heal-notice-test",
+                         send=_answers(ai, _first()), on_first=seen.append)
+        assert got["state"] == "answered" and got["passes"] == 1 and seen == []
+
+    def test_the_notice_sends_pass_1_then_the_reads_answer_on_its_thread(self, ai, device,
+                                                                        monkeypatch):
+        import threading
+
+        from modules import heal_notice
+        inc = self._world(monkeypatch)
+        answers = [_first(_ask("interfaces", interface="GigabitEthernet4")), _second()]
+        release, asked = threading.Event(), []
+        real = ai.send
+
+        def send(body, key, **_kw):
+            asked.append(1)
+            if len(asked) == 2:
+                # Pass 2 answers only once the first message is out.
+                assert release.wait(10), "the first message was sent"
+            ai.answer = answers[len(asked) - 1]
+            return real(body, key)
+        events = []
+
+        def deliver(network, event):
+            events.append(event)
+            if event["event"] == "cant_fix":
+                release.set()
+            return {"ok": True, "sent": 1, "failed": 0, "error": ""}
+        got = heal_notice.notice("Default", inc, send=send, deliver=deliver, wait_s=10,
+                                 follow_s=10)
+        first, follow = events
+        assert first["analysis"]["state"] == "answered"
+        assert ("first pass: Mercury is running the 1 read it asked for;"
+                in first["analysis"]["words"])
+        assert follow["event"] == "analysis" and follow["analysis"]["state"] == "answered"
+        assert "first pass" not in follow["analysis"]["words"]
+        assert follow["analysis"]["hypotheses"][0]["claim"] == (
+            "The port resets on its own, the configuration aside.")
+        assert got["analysis"]["passes"] == 2
+
+
 class TestAnUnbuiltScope:
     def test_c2693_every_read_is_refused_naming_why_never_as_an_unnamed_device(
             self, monkeypatch):

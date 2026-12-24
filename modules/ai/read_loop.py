@@ -1467,7 +1467,8 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
         actor: str, trigger: dict, context: dict = None, subject: dict = None,
         scope: dict = None, actable=(), send=None, today: str = None,
         reads_context: dict = None, pregather=(), reuse: dict = None,
-        pregathered: list = None, lap: Callable = None, reads_off: str = "") -> dict:
+        pregathered: list = None, lap: Callable = None, reads_off: str = "",
+        on_first: Callable = None) -> dict:
     """The loop for one finding (the module's docstring has the steps): at most two calls of
     *feature*'s task through *ask* (the gateway's `ask`, given by the feature), each with
     *trigger*, *actor*, *subject* and *network*; *data* the call's own parts, *context* its
@@ -1497,7 +1498,14 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
 
     *reads_off* is the caller's own reason no read may be asked this time, said as the plain
     pass's (the toolbar assistant's: no device or incident in view, `assistant.answer`); "" by
-    default, when only the egress classes decide (`_all_off`)."""
+    default, when only the egress classes decide (`_all_off`).
+
+    *on_first* (C2691; HEAL_TO_INTENT 19.5's Timing, N22: pass 1's notice within its wait, the
+    reads' answer as a follow-up): when pass 1's answer stood Mercury's check and asked for
+    reads a second pass will carry, ``on_first(result)`` is called with that answer as this
+    function's result at that moment (``state`` ``answered``, ``pass`` 1, *wanted* the reads
+    asked), before any of its reads runs, so a caller can use it while the reads and the second
+    pass run. A caller's error is logged and never stops the loop."""
     if not isinstance(family, ReadFamily) or not isinstance(feature, LoopFeature):
         raise TypeError("read_loop.run takes a declared ReadFamily and LoopFeature")
     common = {"actor": actor, "trigger": trigger, "subject": subject, "network": network,
@@ -1622,6 +1630,14 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
                             common=common, data=data, ctx=ctx, network=network, scope=scope,
                             actable=actable, subject=subject, trigger=trigger, asked=asked,
                             records=pre, room=room, lap=lap)
+    if on_first is not None:
+        # C2691: pass 1's answer handed on before its reads run (the notice sends it, and the
+        # second pass's answer follows on its thread).
+        try:
+            on_first(dict(out, wanted=len(wanted)))
+        except Exception as exc:                        # noqa: BLE001 (the loop goes on)
+            log.error("read loop %s: pass 1's answer was not handed on: %s: %s", family.name,
+                      type(exc).__name__, exc)
     # The reads asked for, numbered after the standard reads pass 1 carried (a one-shape
     # feature's, above), which pass 2 carries again beside them.
     new = run_reads(family, check(family, wanted, network=network, scope=scope,

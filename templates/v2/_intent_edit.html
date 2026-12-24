@@ -78,7 +78,11 @@
   <div class="ie-split">
     <div>
       {%- if c.r.changed %}
-      <p>Commit <span class="mono">{{ (c.r.commit or '')[:10] }}</span> "host_vars: {{ host }} {{ c.summary }}", as {{ c.actor | people }}.</p>
+      <p>Commit <span class="mono">{{ (c.r.commit or '')[:10] }}</span> "{{ c.subject }}", as {{ c.actor | people }}.</p>
+      {%- if c.masked %}
+      {#- C2202: the line held a secret's shape, so it was committed masked (`repo.masked_message`). -#}
+      <p class="small warn-text" data-said>{{ icon('warn', 14) }} Your line held what reads as a secret, so it was committed masked, as above: the repository is pushed, and its history is never rewritten.</p>
+      {%- endif %}
       {%- if c.r.formatting_only %}
       <div class="notice notice-ok ie-normalised-done">{{ icon('check', 16) }}<p>{{ host }}'s intent: formatting normalised, proved before it was written. The render is unchanged. Change it in words is available now.</p></div>
       {%- elif c.r.reformatted %}

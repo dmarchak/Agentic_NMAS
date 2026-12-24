@@ -172,6 +172,9 @@ ENTRY_POINTS = {
     # A commit message in a list's repository, masked before git sees it (C2059).
     "modules/nsot/repo.py:masked_message": lambda: (
         __import__("modules.nsot.repo", fromlist=["masked_message"]).masked_message(PLANTED)),
+    # The same mask without its log line, which the Intent tab draws the subject by (C2202).
+    "modules/nsot/repo.py:mask_message": lambda: (
+        __import__("modules.nsot.repo", fromlist=["mask_message"]).mask_message(PLANTED)),
     # The config check's every printed line (C725): positional without the store, both with.
     "modules/nsot/config_check.py:mask": lambda: (
         __import__("modules.nsot.config_check", fromlist=["_Run"])._Run(".", False).mask(PLANTED)),

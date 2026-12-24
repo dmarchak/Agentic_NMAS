@@ -153,6 +153,8 @@ PAGES = (
      "how-it-works/change-record.md"),
     ("assistant", "The assistant: how to do something, from the manual", H,
      "how-it-works/assistant.md"),
+    ("background-checks", "Background checks: how the pages stay current", H,
+     "how-it-works/background-checks.md"),
     ("drift", "Drift", "Concepts", "concepts/drift.md"),
     ("baselines", "How a fleet snapshot is earned", "Concepts", "concepts/baselines.md"),
     ("merge-and-mode-b", "Merge-only, and removing lines", "Concepts", "concepts/merge-and-mode-b.md"),

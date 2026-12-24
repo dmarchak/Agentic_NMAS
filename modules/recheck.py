@@ -226,7 +226,11 @@ def ask(name: str, by: str, now: float = None) -> dict:
                 "reason": (f"{name}'s last read found nothing answering, and its next try is "
                            "on its backoff (reader_job rule 14), which a press does not jump"),
                 "operands": {"last": _iso(last), "next": _iso(last + retry),
-                             "retry_seconds": int(retry)}}
+                             "retry_seconds": int(retry),
+                             # C3391: "Not run again" is for a person's own repeat press
+                             # (C3361); a backoff read the person did not start is drawn as
+                             # that read, with its next try.
+                             "own": _own(attempt.get("trigger") or {}, by)}}
     gap = spacing_s(reader)
     if last is not None and now - last < gap:
         trigger = attempt.get("trigger") or {}

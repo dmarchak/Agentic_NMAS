@@ -42,3 +42,6 @@
 {%- with fb=ai_feedback(a.call_id) %}{% include "v2/_ai_feedback.html" %}{% endwith %}
 {%- endif %}
 </div>
+{#- C4145: a new answer empties the slot the previous one's Preview the flows… drew into, so a
+    confirmed policy's "Done, verified" is never read as this draft's result. -#}
+<div id="pol-op" hx-swap-oob="true"></div>

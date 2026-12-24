@@ -60,7 +60,7 @@ class TestPreflight:
         """A step `sent_of` cannot say the lines of refuses the plan's Approve, naming it."""
         iid = plant()
         line = proposed(iid, ONE)
-        monkeypatch.setattr(FP, "sent_of", lambda op, drawn, device: {
+        monkeypatch.setattr(FP, "sent_of", lambda op, drawn, device, refused="": {
             "device": device, "lines": [], "save": "", "diff": "", "host": "", "binds": "",
             "refused": f"{op} is not an operation whose device lines the plan card can say"})
         got = FP.preflight(incident(iid), line)

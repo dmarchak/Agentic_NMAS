@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, stamp, how, badge, clock, heal_cause, run_href -%}
+{%- from "v2/_macros.html" import icon, stamp, how, info, badge, clock, heal_cause, run_href -%}
 {%- from "v2/_attention_recheck.html" import recheck -%}
 {%- from "v2/_modal.html" import modal -%}
 {#- Needs attention's list: attention.needs_attention(), masked (routes/v2._attention).
@@ -625,7 +625,9 @@
   {%- if view == 'system' %}
   {#- What was checked, open: every source, what it found, its value's age and its read's
       (Home drew it closed under the list before the fork's step 5). -#}
+  {#- C3242: how each source is kept current, the How it works page beside its heading. -#}
   <h2 class="doc-h2">What was checked</h2>
+  <p class="small faint">{{ info('background-checks', label='Background checks: how the pages stay current', words='How each source is kept current') }}</p>
   <table class="table" data-checked-sources>
     <thead><tr><th>Source</th><th>What it found</th><th>Value from</th><th>Checked</th><th>Rows</th></tr></thead>
     <tbody>

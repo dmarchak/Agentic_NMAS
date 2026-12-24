@@ -788,6 +788,9 @@ class BaseParser:
         # into `unmodeled` as orphaned lines.
         base_indent = min((len(c) - len(c.lstrip()) for c in block.children
                            if c.strip()), default=1)
+        # A nested line goes to its handler stripped, and to `unmodeled` with its depth below
+        # its group's line kept (C2718): the renderer draws each unmodelled line one space in,
+        # so a line kept flat would render at the interface's first depth, out of its group.
         groups = []
         for child in block.children:
             if not child.strip():
@@ -796,13 +799,14 @@ class BaseParser:
             text = ifnames.canonicalise_line(child.strip())
             if indent > base_indent and groups:
                 groups[-1][1].append(text)
+                groups[-1][2].append(" " * (indent - base_indent) + text)
             else:
-                groups.append((text, []))
+                groups.append((text, [], []))
 
-        for text, nested in groups:
+        for text, nested, kept in groups:
             if self._interface_child(entry, text, nested) is False:
                 entry["unmodeled"].append(text)
-                entry["unmodeled"].extend(nested)
+                entry["unmodeled"].extend(kept)
         out["interfaces"].append(entry)
 
     def _interface_child(self, entry, text: str, nested: list = None):

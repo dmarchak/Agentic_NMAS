@@ -136,6 +136,22 @@ class TestCommitting:
         last = hostvars.last_intent_commit(ed["repo"], "s4")
         assert last["subject"] == "host_vars: s4 the uplink's real description"
         assert "Nothing was sent to s4" in html
+        assert "committed masked" not in html, "a plain line is said as it was typed"
+
+    def test_a_line_committed_masked_is_drawn_masked_and_said(self, ed):
+        """C2202: the result drew the line as typed, so a person whose line held a secret's
+        shape (C2059 commits it masked) never learned it; the subject drawn is the commit's."""
+        opened, text = self._edited()
+        r, html = _post(ed, "/v2/device/s4/intent/commit", yaml=text, base=opened["base"],
+                        summary="rotated enable secret 0 Pl4ntedEnableTyped")
+        assert r.status_code == 200 and "Committed to s4's intent" in html, html
+        from modules.nsot import hostvars
+        last = hostvars.last_intent_commit(ed["repo"], "s4")
+        assert "Pl4ntedEnableTyped" not in last["subject"] and "<redacted:" in last["subject"]
+        assert "Pl4ntedEnableTyped" not in html
+        assert "committed masked" in html
+        import html as _h
+        assert f'"{last["subject"]}"' in _h.unescape(html)
 
     def test_a_reference_with_no_value_greys_the_deploy_and_offers_set_value(
             self, ed, tmp_path, monkeypatch):

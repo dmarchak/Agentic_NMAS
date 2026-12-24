@@ -897,3 +897,40 @@ def test_the_button_never_moves_when_its_own_answer_appears(planted, monkeypatch
              if any(abs(a - z) > BOX_SAME_PX for a, z in zip(v, first))}
     assert not moved, f"the button moved from {first} (summary {boxes['before'][4]}): {moved}"
     assert said[0] >= 0, f"the refusal is drawn below the button, not beside it: {said}"
+
+
+class TestABackoffThePersonDidNotStart:
+    """C3391: "Not run again" is for a person's own repeat press (the operator, C3361); a first
+    press while the check waits on a backoff the schedule's read started is drawn as that read
+    and its next try, never as a refusal. The person's own read's backoff still says "Not run
+    again". Counted, never timed: the clock is passed in."""
+
+    def _press(self, monkeypatch):
+        client = _client(monkeypatch)
+        r = client.post("/v2/attention/recheck", data={"reader": NAME, "row": ROW})
+        return r.get_data(as_text=True)
+
+    def test_the_schedule_s_backoff_is_drawn_as_its_read(self, planted, monkeypatch):
+        import time
+        reader_job.run_once(RC._reader(NAME))             # the schedule's read
+        now = time.time()
+        _attempt_at(20, now, retry={"in_seconds": 60, "why": "nothing answered"})
+        got = RC.ask(NAME, "operator@example.com", now=now)
+        assert got["refused"] == "backoff" and got["operands"]["own"] is False, got
+        body = self._press(monkeypatch)
+        assert "Checked " in body and "nothing answering" in body, body
+        assert "Not run again" not in body and planted["reads"] == 1
+
+    def test_the_person_s_own_backoff_is_not_run_again(self, planted, monkeypatch):
+        import time
+        reader_job.run_once(RC._reader(NAME))
+        now = time.time()
+        _attempt_at(20, now, retry={"in_seconds": 60, "why": "nothing answered"})
+        # The person the page's press is (tests/conftest.py), whose own read it was.
+        from tests.conftest import TEST_PERSON
+        _attempt_by("request", TEST_PERSON)
+        got = RC.ask(NAME, TEST_PERSON, now=now)
+        assert got["refused"] == "backoff" and got["operands"]["own"] is True, got
+        body = self._press(monkeypatch)
+        assert "Not run again:" in body and "a press does not jump it" in body, body
+        assert planted["reads"] == 1, "the press read nothing again"

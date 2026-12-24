@@ -279,3 +279,40 @@ class TestTheProgramIsDrawnNested:
         for depth in (1, 2, 3, 4):
             assert f'.op-diff .op-nest[data-depth="{depth}"]::before' in css, depth
             assert f'.apply-program .op-nest[data-depth="{depth}"]::before' in css, depth
+
+
+class TestAnInterfacesNestedGroup:
+    """C2718: an interface's unmodelled line with a group nested under it (IOS-XE's `cts
+    manual` and its `policy static sgt`, a shape no handler claims) keeps the group's depth
+    in intent, so it renders inside its group and the round trip finds nothing moved. The
+    capture is r4's (tests/fixtures/configs/fleet/r4.cfg) with the two lines spliced into
+    GigabitEthernet3: the only edit."""
+
+    GROUP = " cts manual\n  policy static sgt 2 trusted\n"
+    AFTER = "interface GigabitEthernet3\n description s4 Gi0/2 - VLAN 100 CORE\n"
+
+    def _capture(self) -> str:
+        with open(os.path.join(FLEET, "r4.cfg"), encoding="utf-8") as fh:
+            text = fh.read()
+        assert text.count(self.AFTER) == 1, "the splice point is not unique"
+        return text.replace(self.AFTER, self.AFTER + self.GROUP)
+
+    def _iface(self, hv: dict) -> dict:
+        return next(i for i in hv["interfaces"] if i["name"] == "GigabitEthernet3")
+
+    def test_intent_keeps_the_nested_line_s_depth(self):
+        hv = get_parser("cisco_iosxe").parse(self._capture())
+        held = self._iface(hv)["unmodeled"]
+        assert held[held.index("cts manual") + 1] == " policy static sgt 2 trusted", held
+
+    def test_it_renders_inside_its_group_and_reads_back_unmoved(self):
+        capture = self._capture()
+        hv = get_parser("cisco_iosxe").parse(capture)
+        stored = hostvars.from_yaml(hostvars.to_yaml(hv))
+        stored["secrets"] = hv["secrets"]
+        rendered = _render(stored)
+        assert self.GROUP in rendered, "the group is rendered at its depths"
+        report = roundtrip.compare(capture, rendered, stored)
+        moved = [str(x) for k in ("missing", "extra", "reordered")
+                 for x in report["details"][k]]
+        assert not [m for m in moved if "cts" in m or "sgt" in m], moved

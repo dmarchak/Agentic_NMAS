@@ -77,6 +77,8 @@ from enum import Enum
 from modules import display_names
 from modules.ai import calls, gateway
 from modules.cut import cut
+# C2844's claim identity, one home (C3820): `modules/process_claim.py`.
+from modules.process_claim import claimer_alive, process_id  # noqa: F401 (its callers' name)
 from modules.ai import read_loop as RL
 from modules.ai import router_reads as RR
 from modules.ai.explain import Hypothesis
@@ -301,41 +303,6 @@ def claim(network: str, incident_id: str, *, job: str, device: str = "",
                                  "job": job, "network": network, "at": _iso(now),
                                  "epoch": now, "proc": process_id()}, sort_keys=True) + "\n")
     return True
-
-
-def process_id() -> str:
-    """This process as a claim names it (C2844): ``"<pid>:<start>"``, its start in clock ticks
-    since boot (`/proc/<pid>/stat`'s field 22), so a later process given the same pid is not
-    taken for the one that claimed. ``""`` where that cannot be read."""
-    pid = os.getpid()
-    start = _start_ticks(pid)
-    return f"{pid}:{start}" if start else ""
-
-
-def _start_ticks(pid: int) -> str:
-    """*pid*'s start in clock ticks since boot, or ``""`` when it runs no longer or cannot be
-    read. The command's name (field 2) may hold spaces and parentheses, so the fields are read
-    after its last ``)``."""
-    try:
-        with open(f"/proc/{int(pid)}/stat", encoding="ascii", errors="replace") as fh:
-            stat = fh.read()
-    except (OSError, ValueError):
-        return ""
-    rest = stat[stat.rfind(")") + 2:].split()
-    return rest[19] if len(rest) > 19 else ""       # field 22, the 20th after the name
-
-
-def claimer_alive(proc: str) -> bool:
-    """Whether the process a claim names (*proc*, `process_id`'s) still runs (C2844). A claim
-    naming none (written before C2844, or where `/proc` could not be read) is taken as alive,
-    as is one this process cannot check: a notice is never told twice for want of a read. Only
-    a pid that runs no longer, or runs as a process started at another time, is gone."""
-    pid, _sep, start = str(proc or "").partition(":")
-    if not pid.isdigit() or not start:
-        return True
-    if not os.path.isdir("/proc/self"):
-        return True
-    return _start_ticks(int(pid)) == start
 
 
 def retake(network: str, incident_id: str, *, job: str, device: str = "",
@@ -686,13 +653,15 @@ def shown(answer: Analysis, added: list) -> dict:
 
 @acts_as_ai("heal-analysis")
 def analyse(network: str, incident_id: str, *, job: str, send=None, today: str = None,
-            now: float = None, keep: bool = True, loki=None, prometheus=None) -> dict:
+            now: float = None, keep: bool = True, loki=None, prometheus=None,
+            on_first=None) -> dict:
     """One analysis of a can't-fix incident: ``{"ok", "state", "words", "label", "answer",
     "call_id", "cost_usd", "pack_id", "incident", "device", ...}``, kept with the incident
     (*keep*) whatever its state. Asked only of an incident that stopped at can't fix; one
     background call through the gateway (its trigger named, `trigger_for`), its answer checked
     (`check`) before anything of it is drawn. Never raises: a step log that cannot be read is
-    said, and nothing is sent."""
+    said, and nothing is sent. *on_first* (C2691): pass 1's answer, as a result of this shape
+    (`provisional`), handed on before its reads run when the read loop asks a second pass."""
     label = beta()
     base = {"incident": incident_id, "label": label, "job": job, "ok": False, "answer": None,
             "call_id": "", "cost_usd": 0.0, "pack_id": "", "device": ""}
@@ -716,12 +685,12 @@ def analyse(network: str, incident_id: str, *, job: str, send=None, today: str =
                                f"{exc}); nothing was sent"))
         return _stepped(network, _kept(network, out, keep), keep)
     out = ask_prepared(prep, trigger=trigger_for(network, incident_id, job), send=send,
-                       today=today, base=base, network=network)
+                       today=today, base=base, network=network, on_first=on_first)
     return _stepped(network, _kept(network, out, keep), keep)
 
 
 def ask_prepared(prep: dict, *, trigger: dict, send=None, today: str = None,
-                 base: dict = None, network: str = "") -> dict:
+                 base: dict = None, network: str = "", on_first=None) -> dict:
     """One analysis of a prepared request (`prepare`, or `request_of` of a recorded pack), its
     answer checked: the result `analyse` keeps. With *network* (the list's name: the incident's
     own network, whose devices may be read), it is asked through the read loop
@@ -741,7 +710,7 @@ def ask_prepared(prep: dict, *, trigger: dict, send=None, today: str = None,
     actor = triggers.actor_of(trigger)
     if network:
         return _ask_looped(prep, trigger=trigger, network=network, send=send, today=today,
-                           base=base, actor=actor)
+                           base=base, actor=actor, on_first=on_first)
     got = gateway.ask(FEATURE, PROMPT, SCHEMA_OF[PROMPT[1]], prep["data"], actor=actor,
                       trigger=trigger, context=prep["ctx"], send=send, today=today,
                       subject=prep["subject"], network=trigger.get("network") or
@@ -908,7 +877,7 @@ def _steps(got: dict) -> list:
 
 
 def _ask_looped(prep: dict, *, trigger: dict, network: str, send, today, base: dict,
-                actor: str) -> dict:
+                actor: str, on_first=None) -> dict:
     """The analysis through the read loop (`read_loop.run` over `router_reads.AI_READS`): the
     module's docstring has its states. The result `analyse` keeps, with *calls*, *loop*,
     *passes*, *reads_said* and the step's *steps*."""
@@ -931,9 +900,19 @@ def _ask_looped(prep: dict, *, trigger: dict, network: str, send, today, base: d
                              second=(PROMPT_SECOND, Analysis), plain=(PROMPT, Analysis),
                              check=check_, cites=cites)
     scope = None if RL.reads_off(RR.AI_READS, net_id) else _scope(network, net_id, prep)
+
+    def first_(got1):
+        # C2691: pass 1's answer, checked, handed on while its reads run (`provisional`).
+        if on_first is None:
+            return
+        held = provisional(base, got1, memo.get(id(got1.get("answer"))))
+        if held:
+            on_first(held)
+
     got = RL.run(RR.AI_READS, feature, ask=gateway.ask, network=net_id, data=prep["data"],
                  actor=actor, trigger=trigger, context=prep["ctx"], subject=prep["subject"],
-                 scope=scope, send=send, today=today, reads_context={"read_set": read_set()})
+                 scope=scope, send=send, today=today, reads_context={"read_set": read_set()},
+                 on_first=first_ if on_first is not None else None)
     said = _reads_said(got)
     shown_call = said["second_call"] if got["pass"] == 2 else said["first_call"]
     base.update(call_id=shown_call, cost_usd=float(got.get("cost_usd") or 0.0),
@@ -971,6 +950,29 @@ def _ask_looped(prep: dict, *, trigger: dict, network: str, send, today, base: d
     calls.record_use(shown_call, "shown: advisory analysis", actor=actor, links=links,
                      **({"detail": note[:800]} if note else {}))
     return dict(base, ok=True, state="answered", words=words_of("answered"),
+                answer=shown(answer, checked["added"]))
+
+
+#: What pass 1's answer says when it is told before its reads' answer (C2691).
+FIRST_PASS_WORDS = ("first pass: Mercury is running the {n} read{s} it asked for; the answer "
+                    "with them follows on this thread")
+
+
+def provisional(base: dict, got: dict, checked: dict) -> dict:
+    """Pass 1's answer as an analysis result (C2691), for the notice to send while the reads
+    and the second pass run (`read_loop.run`'s *on_first*): *got* the loop's result at that
+    moment, *checked* `check`'s answer of it. ``{}`` for one with nothing to show (an answer
+    the evidence cannot give, or none checked). Kept nowhere: the analysis kept is the final
+    one, which the follow-up carries."""
+    if not checked or checked.get("why") or not checked.get("answer"):
+        return {}
+    answer = checked["answer"]
+    if answer.outcome.value == "refuse":
+        return {}
+    n = int(got.get("wanted") or 0)
+    return dict(base, ok=True, state="answered", passes=1, provisional=True,
+                words=f"{words_of('answered')}: " + FIRST_PASS_WORDS.format(
+                    n=n, s="" if n == 1 else "s"),
                 answer=shown(answer, checked["added"]))
 
 

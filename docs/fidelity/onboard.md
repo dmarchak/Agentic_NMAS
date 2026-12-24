@@ -21,7 +21,9 @@ Compared again 2026-11-30 (Stage 5 step 6, one set of words for a read not done 
 `090b1e79a985e3e18cc46db923586d224faadcf9aca273a31bd9e61aedfa4c48`.
 Compared again 2026-12-16 (C4234, words only): the Discovered tab's measured note reads "Measured on 2026-10-05:" in place of a plan section's name; the note's facts, its place and every verdict are unchanged. Compared by the template's diff, not a new shot. Templates sha256 before:
 `958850083901b327180a484c5a7b764acac8aad93282927e2a794d37617cbcb9`.
-Templates sha256: `7b1ae4d0fde73fbc9ce1114fd0df1ef6f59165cdd392e1278ee54c26a12a8c60`
+Compared again 2026-12-24 (C4398): `_macros.html` gains `not_set_up`, the one macro saying an integration is not set up; the live device logs, Syslog by device, DHCP owner line and Discovered pages draw it with their words unchanged, so the drawn text and markup are as before and every verdict stands. Compared by the templates' diff. Templates sha256 before: `7b1ae4d0fde73fbc9ce1114fd0df1ef6f59165cdd392e1278ee54c26a12a8c60`.
+Compared again 2026-12-24 (C4398): `not_set_up`'s parameters are renamed apart from the pages' carried keys (nsu_why, nsu_unset, nsu_list, nsu_setting), so the context walk no longer counts a page's 'list' or 'integration' as drawn; the drawn text and markup are unchanged and every verdict stands. Compared by the templates' diff. Templates sha256 before: `be95dd5bada5de2809af3876c57650b6d1213f6d50a4b40fc89e15dea423c02a`.
+Templates sha256: `7049b85fffa180c03b8e620012f0d81f2a2af84a2e97dee1a5754386a249dc7f`
 
 **Compared again 2026-11-12 (local times, docs/UI_RULES.md "One time zone per screen"):** in `_onboard_discovered.html`, board L's clock times are `_macros.clock`'s: the viewer's own time, the zone named once on the screen, the UTC instant on hover, in the same element and position; nothing else moves. Compared by the template's diff, not a new shot; logged once (docs/STANDING_APPROVAL_LOG.md, "Local times"). Templates sha256 before: `7920d4c90e218fe88103424f1ac91e784f9b71d1a0653bfcafa95e2eabda776b`.
 Hashed again 2026-11-08 ~20:5x UTC for C2810, for one attribute: each device row of Discovered

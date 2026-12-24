@@ -27,4 +27,5 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Phone (D) | the value, its origin and Override wrapping under it | the same; the full-page phone shot leaves the monospace values' glyphs unpainted, a capture artifact: measured in the same Firefox at 390 (twice the pixels), each value is laid out at its row's start, 28 to 35 px wide, in the ink colour, visible | **same** |
 
 Templates compared: templates/v2/_settings_card.html, templates/v2/_settings_switch.html
-Templates sha256: `48185488685bb9f7f631b5c06fc7d3d40cdd705c732c568df80665c029efa518`
+Compared again 2026-12-24 (C4398): `_macros.html` gains `not_set_up`, the one macro saying an integration is not set up; the live device logs, Syslog by device, DHCP owner line and Discovered pages draw it with their words unchanged, so the drawn text and markup are as before and every verdict stands. Compared by the templates' diff. Templates sha256 before: `48185488685bb9f7f631b5c06fc7d3d40cdd705c732c568df80665c029efa518`.
+Templates sha256: `f7e22bdb89153d65471fe6d3a279d6b5e7dfd79c2ebf16feb4a238dfa4973ea5`

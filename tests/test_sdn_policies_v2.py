@@ -260,3 +260,23 @@ def test_the_allow_on_ovs_lands_ipv4_and_ipv6_through_the_routes(ui):
     assert {a["dpid"] for a in adds} == {OVS1}
     assert sorted(a["match"].get("ipv4_dst") or a["match"].get("ipv6_dst") for a in adds) == [
         "198.51.100.21", "2001:db8:c8::21"]
+
+
+def test_c4145_a_new_draft_clears_the_previous_result(ui):
+    """C4145 (the operator, 2026-11-20, the Lab 9 hardware): a confirmed policy's "Done,
+    verified" stayed drawn under the next draft, in the slot its Preview the flows… targets
+    (`#pol-op`), read as that draft's result. Every answer drawn in the answer's slot now
+    empties that slot too (an out-of-band swap of the same id), so a new draft's card stands
+    alone; a refusal's answer empties it the same way."""
+    ui.answer = answer(rule("block", "h2", "tag:web", "tcp", 443, duration=3600))
+    html = _text(_draft(ui, "Block h2 from reaching the web servers on TCP 443 for an hour"))
+    assert 'hx-target="#pol-op"' in html, "its Preview the flows… draws into #pol-op"
+    card = _text(ui.client.post("/v2/sdn/policies/preview", data=fields(html)))
+    assert "Done, verified" in _text(ui.client.post("/v2/sdn/policies/confirm",
+                                                    data=fields(card)))
+    again = _text(_draft(ui, "Block h2 from reaching the web servers on TCP 443 for an hour"))
+    cleared = re.findall(r'<div id="pol-op"([^>]*)>(.*?)</div>', again, re.S)
+    assert cleared == [(' hx-swap-oob="true"', "")], cleared
+    refused = _text(_draft(ui, ""))
+    assert re.findall(r'<div id="pol-op"([^>]*)>(.*?)</div>', refused, re.S) == [
+        (' hx-swap-oob="true"', "")], refused[:600]

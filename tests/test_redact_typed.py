@@ -134,7 +134,10 @@ def test_the_typed_paths_use_it():
     from modules.nsot import repo
     from routes import intent_v2, v2
     assert "redact.redact_typed(" in inspect.getsource(gateway.mask_typed)
-    assert "redact.redact_typed(" in inspect.getsource(repo.masked_message)
+    # The commit's mask is `mask_message` (C2202: split out so the Intent tab draws the
+    # subject as committed), and the commit path masks through it.
+    assert "redact.redact_typed(" in inspect.getsource(repo.mask_message)
+    assert "mask_message(" in inspect.getsource(repo.masked_message)
     assert inspect.getsource(assistant).count("redact.redact_typed(") == 4
     assert "redact.redact_typed(" in inspect.getsource(assistant.named_devices)
     assert "redact.redact_typed(" in inspect.getsource(assistant.interfaces_named)

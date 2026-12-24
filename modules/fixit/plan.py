@@ -252,12 +252,13 @@ CLOSE_UNNAMED = ("close the collector's stale session, as the close helper's dry
                  "at Approve")
 
 
-def sent_of(operation: str, drawn, device: str) -> dict:
+def sent_of(operation: str, drawn, device: str, refused: str = "") -> dict:
     """What a step sends to *device*, as the operator's rule (2026-11-16) asks the plan card to
     show before Approve, from what the step's hash binds (*drawn*, its own preview's): ``{"device",
     "lines", "save", "diff", "host", "binds"}``. *lines* in the order sent, config mode's entry
     and exit included; *diff* an intent change's before/after; *host* what it does on Mercury's
-    host (no device line); *binds* what the hash binds instead, for a step that names no lines."""
+    host (no device line); *binds* what the hash binds instead, for a step that names no lines.
+    *refused*: the step's own preview's refusal, said in place of lines it drew none of (C3899)."""
     import os
 
     from modules.heal import catalog
@@ -267,6 +268,11 @@ def sent_of(operation: str, drawn, device: str) -> dict:
     d = drawn if isinstance(drawn, dict) else {}
     out = {"device": device, "lines": [], "save": "", "diff": "", "host": "", "binds": ""}
     if catalog.is_command_plan(operation):
+        if refused and not d.get("program"):
+            # C3899: a step its own preview refused drew no program; entry and exit around
+            # nothing read as a step that sends nothing. Its refusal is said instead.
+            return dict(out, refused=("its own preview was refused, so what it would send is "
+                                      f"not shown: {refused}"))
         # The hash binds the program between entry and exit (`command_plan.bound_fields`).
         return dict(out, lines=[CONFIG_IN, *[str(x) for x in d.get("program") or []], CONFIG_OUT],
                     save=NOT_SAVED)
@@ -428,7 +434,8 @@ def preflight(incident, line: dict, *, resolved: float = None, now: float = None
                       "checked": checked_of(line, n),
                       # What it sends, per device, from what its hash binds (2026-11-16).
                       "sent": sent_of(s["operation"], own,
-                                      str(s["params"].get("device") or incident.device))})
+                                      str(s["params"].get("device") or incident.device),
+                                      refused="" if got["ok"] else str(got["refused"] or ""))})
         if not got["ok"] and not refused:
             refused = f"Step {n} would be refused: {got['refused']}"
         if drawn[-1]["sent"].get("refused") and not refused:

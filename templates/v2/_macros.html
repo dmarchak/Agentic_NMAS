@@ -246,6 +246,18 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
 <a href="{{ url_for('settings_v2.network', list_name=network, tab='integrations') }}" data-set-integration>Settings › {{ network }} › Integrations</a>
 {%- endmacro %}
 
+{#- One home for "not set up" (C4398): a page whose integration is not set, or does not apply,
+    says so in these words, and where it is set. *nsu_why* is the page's read's why,
+    *nsu_unset* whether it is not configured (else it does not apply), *nsu_list* the network
+    it is set on, *nsu_setting* what is set there ("log store", "Kea"); *verb* "shown" or
+    "listed"; *form* ``words`` for the sentence alone, inside a line of the page's own. Its
+    parameters are named apart from every page's keys: tests/test_v2_context_is_drawn.py's
+    walk counts a name a reachable macro reads as drawn on every page that imports it. -#}
+{% macro not_set_up(subject, nsu_why, nsu_unset, nsu_list, nsu_setting, verb='shown', form='sentence') -%}
+{%- set said -%}{{ subject }} can't be {{ verb }}: {{ nsu_why }}.{% if nsu_unset %} Set its {{ nsu_setting }} in {{ integrations_link(nsu_list) }}.{% endif %}{%- endset -%}
+{%- if form == 'words' %}{{ said }}{% else %}<p class="doc-summary" data-said>{{ said }}</p>{% endif -%}
+{%- endmacro %}
+
 {% macro stamp(iso, words='', note='') -%}
 {%- if iso %}<time class="stamp" datetime="{{ iso }}" title="{{ (iso | utc_words) or iso }}{{ ' · ' ~ note if note }}" data-age="{{ iso }}">{{ words or (iso | age_words) }}</time>{% else %}<span class="stamp">not recorded</span>{% endif -%}
 {%- endmacro %}

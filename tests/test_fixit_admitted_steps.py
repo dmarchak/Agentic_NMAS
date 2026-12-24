@@ -534,3 +534,19 @@ class TestTheAssistantsPlans:
             kind, by_hand="dhcp_v2.reservation_confirm"))
         plan, why = assistant.plan_of(ask)
         assert plan and plan["plan"] == "dhcp-reservation" and not why, why
+
+
+def test_c3899_a_command_plan_step_its_preview_refused_is_not_drawn_as_sending_nothing(
+        lab, monkeypatch):
+    """C3899: the plan card's step for a command plan its own preview refused carries the
+    refusal in place of its lines (`plan.sent_of`), so `_fixit_section.html` says it where
+    config mode's entry and exit stood around nothing; the plan is not approvable."""
+    why = "its line shapes are held PROVISIONAL until an admin approves adding them"
+    monkeypatch.setattr(FP, "_check_one", lambda *a, **k: {
+        "ok": False, "hash": "", "drawn": {}, "refused": why, "code": "shape", "repeat": {}})
+    line = line_of(("errdisable-recover", {"device": "r2", "interface": "GigabitEthernet1/0",
+                                            "cause": "bpduguard"}))
+    plan = FP.preflight(incident(), line)
+    sent = plan["steps"][0]["sent"]
+    assert sent["lines"] == [] and sent["refused"].endswith(why), sent
+    assert not plan["approvable"] and why in plan["why_refused"], plan["why_refused"]

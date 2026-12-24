@@ -1782,6 +1782,16 @@ def publish(repo: str, sha: str, *, list_name: str = "", source: str = "",
     run_post_commit(context)
 
 
+def mask_message(message: str) -> str:
+    """*message* masked as :func:`masked_message` commits it, and nothing logged: what a screen
+    draws as the subject committed (C2202: the Intent tab's result drew the line as typed, so a
+    person whose line held a secret shape never learned it was committed masked)."""
+    from modules import redact
+
+    values = redact.known_secret_values()
+    return "\n".join(redact.redact_typed(line, values) for line in (message or "").split("\n"))
+
+
 def masked_message(message: str) -> str:
     """*message* as a commit in a list's repository carries it (C2059, 2026-10-29): masked as
     typed text leaving the host is (C1845's mask, `redact.redact_egress`): by position, by
@@ -1798,11 +1808,7 @@ def masked_message(message: str) -> str:
     Masked a line at a time: the egress shapes read `\\s+` after `secret` or `password`, so
     over the whole message a subject ending in either word ("… a device-generated type-9
     secret") took the next line's first word, the `Source:` trailer's key, for its value."""
-    from modules import redact
-
-    values = redact.known_secret_values()
-    masked = "\n".join(redact.redact_typed(line, values)
-                       for line in (message or "").split("\n"))
+    masked = mask_message(message)
     if masked != (message or ""):
         log.warning("repo: a commit message held a secret (by its position or a stored value); "
                     "it is committed masked")
