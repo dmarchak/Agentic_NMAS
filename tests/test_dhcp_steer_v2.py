@@ -302,3 +302,23 @@ def test_held_cards_on_apps_draw_every_row_and_the_note_as_one_thin_bar(ui, monk
     assert kinds == {"rows": 7, "last": True}, kinds
     # The confirm pressed in the browser steered: nine flows recorded.
     assert len(F.intent(NET, CONN)["flows"]) == 9
+
+
+def test_c3039_a_preview_the_protected_set_refuses_is_recorded_naming_what_refused_it(
+        ui, monkeypatch):
+    """A switch's plan the protected set refuses at steering's preview is kept as the record
+    of the person's press, naming what refused it (`flow_ops.keep_refusal`), as a flow's
+    preview's is; the refused card says it is recorded. Nothing is sent."""
+    from modules import protected as P
+
+    by = [P.refused_by("class", "dhcp", invariant="DHCP reaches its server")]
+    monkeypatch.setattr(P, "flow_refusal_detail", lambda *a, **k: {
+        "words": "the protected class dhcp refuses it", "by": by, "notes": []})
+    r = ui.client.post("/v2/sdn/dhcp/preview", data={"list": NET, "scope": "all"})
+    html = _text(r)
+    assert r.status_code == 409 and "the protected class dhcp refuses it" in html
+    assert "This refusal is recorded in <a href=" in html
+    (row,) = F.refusals(NET)["rows"]
+    assert (row["what"], row["stage"]) == ("dhcp-steering", "preview")
+    assert [b["name"] for b in row["refused_by"]] == ["dhcp"]
+    assert ui.writes == []

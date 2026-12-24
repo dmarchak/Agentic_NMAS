@@ -768,3 +768,16 @@ class TestTheIntentOfAKeasNetworks:
         got = R.read("Default", kea=types.SimpleNamespace(is_configured=lambda: True),
                      previous={})
         assert set(got["intent"]["IPv4"]) == {"192.0.2.0/24", "198.51.100.0/30"}
+
+
+def test_c1441_create_s_result_names_the_address_the_reserve_step_reserved():
+    """A ZTP plan has no management address until the device answers: Create's result names
+    the reservation by the address its reserve step wrote, never "-> ?"."""
+    from modules.preview_confirm import onboard_create_result
+
+    plan = types.SimpleNamespace(hostname="edge-9", address_source="ztp", mgmt_ip="",
+                                 mgmt_mac="aa:bb:cc:00:04:06", reservation_address="192.0.2.42")
+    run = {"ok": True, "completed": ["credentials", "commit", "reserve"], "commit": "c0ffee"}
+    lines = onboard_create_result(run, plan)["targets"][0]["sent"]["lines"]
+    assert "reserve: the Kea reservation that gives the device its address " \
+           "(aa:bb:cc:00:04:06 -> 192.0.2.42)" in lines, lines

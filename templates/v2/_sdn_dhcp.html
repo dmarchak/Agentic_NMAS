@@ -126,6 +126,7 @@
 <section class="card sdn-op sdn-dhcp" id="dhcp-steering" data-holds-live="review" aria-labelledby="h-dhcp-steering">
   <div class="sdn-ctl-hd"><h2 id="h-dhcp-steering">Can't steer DHCP on {{ net or 'the network' }}</h2>{{ badge('Refused', 'danger') }}</div>
   <p class="apps-refusal" role="alert">{{ icon('warn', 15) }}<span>{{ s.error }}.</span></p>
+  {%- if s.refusal %}{% from "v2/_sdn_refusal_kept.html" import refusal_kept %}{{ refusal_kept(s.refusal, net) }}{% endif %}
   <div class="apps-acts">{% if net %}{{ close() }}{% endif %}{{ how('dhcp-steering', 'refusals') }}</div>
 </section>
 

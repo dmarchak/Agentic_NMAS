@@ -2580,8 +2580,11 @@ def onboard_create_result(run: dict, plan) -> dict:
         if step == "commit" and commit:
             words += f" ({commit[:12]})"
         if step == "reserve":
-            words += (f" ({getattr(plan, 'mgmt_mac', '') or '?'} -> "
-                      f"{getattr(plan, 'mgmt_ip', '') or '?'})")
+            # The address the step reserved (C1441: a ZTP plan has no management address until
+            # the device answers, so `mgmt_ip` drew "?" beside a row naming the address).
+            where = (getattr(plan, "reservation_address", "") or getattr(plan, "mgmt_ip", "")
+                     or "?")
+            words += f" ({getattr(plan, 'mgmt_mac', '') or '?'} -> {where})"
             if (kept or {}).get("commit"):
                 words += f", recorded in {kea_owner}'s repository ({kept['commit'][:12]})"
         lines.append(f"{step}: {words}")

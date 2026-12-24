@@ -59,8 +59,23 @@ def _cookies() -> dict:
     return out
 
 
-def _refused(network: str, words: str, status: int):
-    return _card({"state_card": "refused", "network": network, "error": words}, status)
+def _refused(network: str, words: str, status: int, refusal: dict = None):
+    return _card({"state_card": "refused", "network": network, "error": words,
+                  "refusal": refusal or {}}, status)
+
+
+def _preview_refused(network: str, p: dict):
+    """A preview refused: a refusal by the protected set kept as the record of a verified
+    person's press (C3039, as the flow form's is: `flow_ops.keep_refusal`, ``{}`` for any other
+    refusal), and the refused card naming whether it was."""
+    from modules import identity
+    from modules.sdn import flow_ops
+
+    actor = identity.request_actor()
+    kept = flow_ops.keep_refusal(network, p.get("refused_plan") or {}, what="dhcp-steering",
+                                 stage="preview", actor=actor,
+                                 actor_verified=identity.actor_verification(actor))
+    return _refused(network, p["error"], 409, kept)
 
 
 @bp.route("/card", methods=["GET"])
@@ -92,7 +107,7 @@ def preview():
         return _refused(network, refused, 400)
     p = dhcp_steer.preview(network, edge_switches=_chosen())
     if not p["ok"]:
-        return _refused(network, p["error"], 409)
+        return _preview_refused(network, p)
     return _card(dict(p, state_card="preview", scope=request.form.get("scope") or "all"))
 
 
@@ -124,7 +139,7 @@ def remove_preview():
         return _refused(network, refused, 400)
     p = dhcp_steer.remove_preview(network)
     if not p["ok"]:
-        return _refused(network, p["error"], 409)
+        return _preview_refused(network, p)
     return _card(dict(p, state_card="preview"))
 
 

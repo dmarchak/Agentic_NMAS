@@ -123,14 +123,22 @@ def recent(list_name: str, host: str, limit: int = 10) -> dict:
     return {"rows": rows, "unreadable": got["unreadable"]}
 
 
+#: Why a keyed run's answer is compared with nothing (C4241), as the comparison says it.
+KEYED_NO_COMPARE = ("This run keyed its secrets' fingerprints to itself (the save check a "
+                    "heal's confirm runs), so every secret line would read as changed against "
+                    "any other run: it is compared with none.")
+
+
 def answers(record: dict, host: str) -> list:
     """Every answer *host* gave in *record*, in the run's command order, with what the card
     needs to draw it (and to offer the comparison)."""
     out = []
     for c in record.get("commands") or []:
         a = reads.answer_of(record, host, c) or {}
+        # A keyed run (the heal confirm's save check) compares with no other: its secrets'
+        # fingerprints are its own, so every secret line would read as changed (C4241).
         prev = reads.previous(record["list"], host, c, record["id"]) \
-            if a.get("state") == reads.ANSWERED else None
+            if a.get("state") == reads.ANSWERED and not record.get("keyed") else None
         out.append({"command": c, "state": a.get("state", ""), "answer": a.get("answer", ""),
                     "archived": a.get("state") == reads.ANSWERED and "answer" not in a,
                     "why": a.get("why", ""), "cut": a.get("cut", False),
@@ -200,7 +208,8 @@ def ask(list_name: str, host: str, *, command: str = "", job: str = "", run_id: 
             old = (reads.answer_of(prev, host, compare) or {}).get("answer", "") if prev else ""
             c["compare"] = ({"command": compare, "lines": reads.compare(old, a["answer"]),
                              "previous": a["previous"]} if prev else
-                            {"command": compare, "lines": [], "previous": None})
+                            {"command": compare, "lines": [], "previous": None,
+                             "why": KEYED_NO_COMPARE if record.get("keyed") else ""})
     return c
 
 

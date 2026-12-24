@@ -91,7 +91,13 @@ TOP_PRIORITY = 0xFFFF
 
 
 class Refused(ValueError):
-    """Steering refused before anything is sent, in words."""
+    """Steering refused before anything is sent, in words; *plan* the switch's refused
+    `flow_ops.plan` answer when its plan refused it, so what of the protected set refused it
+    reaches the record (`refused_plan`, kept by the preview's route; C3039)."""
+
+    def __init__(self, words: str, plan: dict = None):
+        super().__init__(words)
+        self.plan = dict(plan or {})
 
 
 # ───────────────────────────────────────────────────────────────────────────── the export
@@ -569,10 +575,10 @@ def preview(network: str, *, edge_switches=None, cookies=None, driver=None, conn
                 else:
                     stale.append(dict(r))
             changes = removes + changes
-            # A recorded flow no longer on its switch is closed with that switch's plan; on a
-            # switch steering leaves as it is, Remove steering… closes it.
-            if changes:
-                out["closing"] += stale
+            # A recorded flow no longer on its switch is named and its record closed at the
+            # confirm, whether or not its switch has anything to send (C2929: on a switch
+            # steering left as it was, the record stayed until Remove steering…).
+            out["closing"] += stale
             entry = {"dpid": dpid, "name": name, "flows": sw_flows, "kept": len(kept),
                      "removed": len(removes)}
             out["switches"].append(entry)
@@ -582,7 +588,8 @@ def preview(network: str, *, edge_switches=None, cookies=None, driver=None, conn
             ask = {"connection": conn, "dpid": dpid, "changes": changes}
             p = flow_ops.plan(network, ask, driver=driver, writer=OWNER)
             if not p["ok"]:
-                raise Refused(f"switch {dpid} ({name or 'not in the export'}): {p['error']}")
+                raise Refused(f"switch {dpid} ({name or 'not in the export'}): {p['error']}",
+                              dict(p, connection=conn, dpid=dpid))
             out["warnings"] += [w for w in p["warnings"] if w not in out["warnings"]]
             out["plans"].append({"dpid": dpid, "name": name, "ask": ask, "hash": p["hash"],
                                  "steps": p["steps"], "words": p["words"],
@@ -596,7 +603,7 @@ def preview(network: str, *, edge_switches=None, cookies=None, driver=None, conn
                                out["closing"])
         out["ok"] = True
     except Refused as exc:
-        out["error"] = str(exc)
+        out["error"], out["refused_plan"] = str(exc), exc.plan
     except Exception as exc:                          # noqa: BLE001 (said, never raised)
         log.error("dhcp_steer: the preview for %s failed (%s)", network, type(exc).__name__)
         out["error"] = f"the preview could not be made: {type(exc).__name__}: {exc}"
@@ -651,7 +658,7 @@ def remove_preview(network: str, *, driver=None, connection=None) -> dict:
             ask = {"connection": conn, "dpid": dpid, "changes": changes}
             p = flow_ops.plan(network, ask, driver=driver, writer=OWNER)
             if not p["ok"]:
-                raise Refused(f"switch {dpid}: {p['error']}")
+                raise Refused(f"switch {dpid}: {p['error']}", dict(p, connection=conn, dpid=dpid))
             out["plans"].append({"dpid": dpid, "name": "", "ask": ask, "hash": p["hash"],
                                  "steps": p["steps"], "words": p["words"],
                                  "dpid_hex": p.get("dpid_hex", "")})
@@ -660,7 +667,7 @@ def remove_preview(network: str, *, driver=None, connection=None) -> dict:
         out["hash"] = _overall(network, conn, "remove", "", out["plans"], out["closing"])
         out["ok"] = True
     except Refused as exc:
-        out["error"] = str(exc)
+        out["error"], out["refused_plan"] = str(exc), exc.plan
     except Exception as exc:                          # noqa: BLE001 (said, never raised)
         log.error("dhcp_steer: the removal's preview for %s failed (%s)", network,
                   type(exc).__name__)
@@ -862,6 +869,10 @@ def view(s: dict) -> dict:
         out["rollback"] = [_pick(r, ("dpid", "name", "outcome", "error"))
                            for r in s.get("rollback") or []]
         out["closed"] = list(s.get("closed") or [])
+    if s.get("refusal"):
+        # Whether a refused preview's press was recorded (C3039): the three states the card
+        # draws, and nothing of the record itself.
+        out["refusal"] = _pick(s["refusal"], ("kept", "unverified", "error"))
     return out
 
 

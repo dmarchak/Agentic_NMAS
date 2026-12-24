@@ -465,6 +465,21 @@ class TestThePreviewAndConfirm:
         assert confirm(lab, p, edge_switches=["arista-sw2"])["outcome"] == "verified"
         assert ours_on(lab, 3) == [] and len(ours_on(lab, 2)) == 3
 
+    def test_c2929_a_stale_record_on_a_switch_with_no_change_is_closed_at_the_confirm(self, lab):
+        """ovs1's three steering flows gone from its table, and ovs1 no longer chosen: its
+        switch has nothing to send, and its three records, whose flows it no longer holds,
+        are named and closed at the confirm, never left until Remove steering."""
+        confirm(lab, steer(lab))
+        gone = sorted(f["cookie"] for f in ours_on(lab, 3))
+        assert len(gone) == 3
+        lab.table[3] = [f for f in lab.table[3] if f["cookie"] not in gone]
+        p = steer(lab, edge_switches=["arista-sw2"])
+        assert not any(pl["dpid"] == 3 for pl in p["plans"]), "ovs1 has nothing to send"
+        assert sorted(r["cookie"] for r in p["closing"]) == gone
+        done = confirm(lab, p, edge_switches=["arista-sw2"])
+        assert done["outcome"] == "verified" and sorted(done["closed"]) == gone
+        assert not {r["cookie"] for r in F.intent(NET, "lab")["flows"]} & set(gone)
+
 
 # ───────────────────────────────────────────────────────────────────────────── remove
 

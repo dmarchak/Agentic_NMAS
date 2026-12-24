@@ -591,3 +591,20 @@ class TestAnInvestigationsPool:
 def _text_of(path):
     with open(path, encoding="utf-8") as fh:
         return fh.read()
+
+
+def test_c4241_a_keyed_run_offers_no_comparison_and_says_why_when_one_is_asked(lab):
+    """A keyed run (the heal confirm's save check) compares with no plain run: its answers
+    offer no earlier answer to compare with, and a comparison asked of it all the same says
+    why, never that no earlier answer is kept. A plain run still compares with the plain one
+    before it."""
+    from modules import reads_page as RP
+    from modules.nsot import reads
+
+    plain, _ = _run(["r2"], ["show running-config"])
+    keyed, _ = _run(["r2"], ["show running-config"], keyed=True)
+    later, _ = _run(["r2"], ["show running-config"])
+    assert RP.answers(reads.get("Lab", keyed["id"]), "r2")[0]["previous"] is None
+    assert RP.answers(reads.get("Lab", later["id"]), "r2")[0]["previous"]["id"] == plain["id"]
+    c = RP.ask("Lab", "r2", run_id=keyed["id"], compare="show running-config")
+    assert c["compare"]["previous"] is None and c["compare"]["why"] == RP.KEYED_NO_COMPARE

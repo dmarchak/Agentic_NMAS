@@ -9,18 +9,10 @@
     away. A press the protected set refused keeps a record of its own (C2944,
     `flow_ops.keep_refusal`), for a verified person: the card says it is recorded, linking
     History's SDN rows; that it is not recorded, for a press nobody verified, with what to
-    do; or that it could not be and why (`refusal_kept`). -#}
+    do; or that it could not be and why (`refusal_kept`, `_sdn_refusal_kept.html`). -#}
+{%- from "v2/_sdn_refusal_kept.html" import refusal_kept -%}
 {#- Every instant its builders wrote into its words is drawn by the clock (C3290). -#}
 {%- filter times %}
-{%- macro refusal_kept(r, network) -%}
-{%- if r.kept %}
-<p class="small faint sdn-op-refusal">This refusal is recorded in <a href="{{ url_for('v2.history_page', list=network, kind='sdn') }}">History</a>, as you: what was asked and what of the protected set refused it.</p>
-{%- elif r.unverified %}
-<p class="small faint sdn-op-refusal">This refusal is not recorded: {{ r.error }}. Sign in, and a refusal like this one is recorded in History.</p>
-{%- else %}
-<p class="small notice notice-warn sdn-op-refusal" role="alert">This refusal could not be recorded: {{ r.error }}.</p>
-{%- endif %}
-{%- endmacro %}
 {#- A result verified holds nothing (the operator, 2026-11-20): the person's own Send is done
     and the list redraws to show it; a preview, a refusal and a result not verified hold. -#}
 <div class="card sdn-op sdn-op-{{ d.state }}"{% if not (d.state == 'result' and d.outcome == 'verified') %} data-holds-live="review"{% endif %}>

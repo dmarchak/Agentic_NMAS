@@ -63,7 +63,7 @@
   {%- if c.compare %}
   <div class="ask-compare" id="ask-compare">
     <h3><span class="mono">{{ c.compare.command }}</span>: now against {% if c.compare.previous %}{{ stamp(c.compare.previous.at, '', ('read by ' ~ c.compare.previous.who) | people) }}{% else %}nothing earlier{% endif %}</h3>
-    {%- if not c.compare.previous %}<p class="muted">No earlier answer to this command from {{ c.host }} is kept.</p>
+    {%- if not c.compare.previous %}<p class="muted">{% if c.compare.why %}{{ c.compare.why }}{% else %}No earlier answer to this command from {{ c.host }} is kept.{% endif %}</p>
     {%- elif not c.compare.lines %}<p>No line changed.</p>
     {%- else %}
     <pre class="ask-pre op-diff">{% for kind, line in c.compare.lines %}<span class="{{ 'op-add' if kind == 'add' else 'op-del' if kind == 'del' else 'op-ctx' }}">{{ '+ ' if kind == 'add' else '- ' if kind == 'del' else '  ' }}{{ line }}</span>

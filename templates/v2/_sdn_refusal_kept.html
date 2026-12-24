@@ -1,0 +1,14 @@
+{#- Whether a press the protected set refused was recorded (C2944, `flow_ops.keep_refusal`'s
+    answer *r*): recorded, linking History's SDN rows; not recorded, for a press nobody
+    verified, with what to do; or that it could not be and why. One drawing for every SDN card
+    that answers such a press (an operation's card, `_sdn_op.html`; DHCP steering's refused
+    preview, `_sdn_dhcp.html`, C3039). -#}
+{%- macro refusal_kept(r, network) -%}
+{%- if r.kept %}
+<p class="small faint sdn-op-refusal">This refusal is recorded in <a href="{{ url_for('v2.history_page', list=network, kind='sdn') }}">History</a>, as you: what was asked and what of the protected set refused it.</p>
+{%- elif r.unverified %}
+<p class="small faint sdn-op-refusal">This refusal is not recorded: {{ r.error }}. Sign in, and a refusal like this one is recorded in History.</p>
+{%- else %}
+<p class="small notice notice-warn sdn-op-refusal" role="alert">This refusal could not be recorded: {{ r.error }}.</p>
+{%- endif %}
+{%- endmacro %}
