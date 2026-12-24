@@ -173,6 +173,10 @@ class TestRun:
         assert "password 0 admin" not in html and "community public" not in html   # masked
         assert ask["device"].sent == ["show running-config"]
         assert "Recent reads on r3 (1)" in html
+        # C4555: the answer's time says, on hover, what it measures.
+        assert re.search(r'<div class="ask-meta"><span title="[^"]*, [0-9.]+ s: the command\'s '
+                         r'own time on a session already open, sign-in not counted">', html), \
+            html[html.find("ask-meta"):][:400]
 
     def test_a_write_is_refused_in_place_and_nothing_is_sent(self, ask):
         html, _ = _run(ask, "reload")

@@ -4458,6 +4458,7 @@ def credential_health_source(cached=None) -> dict:
     counts = {}
     for c in v.get("credentials") or []:
         counts[c.get("state")] = counts.get(c.get("state"), 0) + 1
+    listed = [c for c in v.get("credentials") or [] if c.get("state") == "listed"]
     return source_result(
         "credential-health", "Credential expiry and age", read_at=started, took_ms=took,
         rows=rows, value_at=_ts(good.get("value_at")),
@@ -4465,7 +4466,17 @@ def credential_health_source(cached=None) -> dict:
         waiting=waits,
         checked=(f"{len(v.get('credentials') or [])} credential(s): "
                  + ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
+                 # C1314: each listed one by name and why, since "listed" alone names none.
+                 + (f"; listed: {'; '.join(_listed_words(c) for c in listed)}" if listed else "")
                  + (f"; not read: {'; '.join(v.get('errors'))}" if v.get("errors") else "")))
+
+
+def _listed_words(c: dict) -> str:
+    """A credential credential health lists but does not judge, by name and why: no expiry
+    declared, declared never to expire, or more than a year from its expiry (C1314)."""
+    why = c.get("why") or (f"it expires {c.get('expires_at')}, more than a year away"
+                           if c.get("expires_at") else "no record says when it was set")
+    return f"{c.get('label') or c.get('id') or '?'} ({why})"
 
 
 #: P.21's signed age (days): a credential with no expiry older than this is a row.
@@ -6583,6 +6594,12 @@ def remote_source(cached=None) -> dict:
                  f"published: {', '.join(fine) or 'none'}"))
 
 
+#: A host step's check state (`host_steps.check`) as its row's record says it (C917).
+HOST_STEP_STATE_WORDS = {"done": "done", "not_done": "not done yet",
+                         "unknown": "its check could not be read",
+                         "not_checkable": "nothing can check it"}
+
+
 def host_steps_source(owed=None) -> dict:
     """AFTER host steps a release that runs now still owes (modules/host_steps.py:
     the operator, 2026-09-30, a step that can only be done once the release has
@@ -6615,7 +6632,11 @@ def host_steps_source(owed=None) -> dict:
                           f"{', '.join(x[:10] for x in s['superseded'])}: one check, one "
                           "artifact, so doing this one does each" if s.get("superseded")
                           else "")),
-                operands={"check": s.get("check") or "", "state": s["check_state"]},
+                # In words, a step that names no check drawing none (C917: "check:" with
+                # nothing after it, and "state: not_checkable").
+                operands={**({"check": s["check"]} if s.get("check") else {}),
+                          "state": HOST_STEP_STATE_WORDS.get(s["check_state"],
+                                                             s["check_state"])},
                 # One action, Open the Update page (the operator, 2026-11-11: the rows drew none
                 # on their line); its words name both ways a person closes the step there.
                 action={"label": ("Open the Update page: say it is done, or decline it with a "

@@ -44,7 +44,7 @@
   <div class="op-hd"><h2 id="op-title">Save {{ c.host }}'s running config</h2>
     <div class="op-hd-actions">{{ how('capture') }}{{ close_button('Cancel') }}</div></div>
   <div class="op-part"><h3>What</h3><div>
-    <p>Reads {{ c.host }}'s running configuration now and records it as {{ c.host }}'s saved config: one commit, <span class="mono">Source: capture</span>, as you. It writes nothing to {{ c.host }} (Persist is what saves to its startup configuration). {{ stamp(c.read_at, 'Read just now', 'read in ' ~ c.read_in) }}</p></div></div>
+    <p>Reads {{ c.host }}'s running configuration now and records it as {{ c.host }}'s saved config: one commit, <span class="mono">Source: capture</span>, as you. It writes nothing to {{ c.host }} (Persist is what saves to its startup configuration). Read {{ stamp(c.read_at, 'just now', 'read in ' ~ c.read_in) }}</p></div></div>
   <div class="op-part"><h3>What will not happen</h3><div>
     <p>Nothing is sent to {{ c.host }}.</p>
     <p>{% if c.intent.departs %}Intent is not changed: {{ c.host }} still differs from its committed intent, as below, until intent or the device moves.{% else %}Intent is not changed.{% endif %}</p>

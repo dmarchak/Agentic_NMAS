@@ -54,7 +54,7 @@
     {%- elif a.state %}
     <p class="ask-cut">{{ badge('failed', 'danger') }} {{ a.why }}</p>
     {%- endif %}
-    <div class="ask-meta"><span title="{{ c.who | people }} at {{ c.at }}{% if a.took_s is not none %}, {{ a.took_s }} s{% endif %}">{{ stamp(c.at, '', ('read by ' ~ c.who) | people) }}{% if a.took_s is not none %} · {{ a.took_s }} s{% endif %}</span>
+    <div class="ask-meta"><span title="{{ c.who | people }} at {{ c.at }}{% if a.took_s is not none %}, {{ a.took_s }} s: the command's own time on a session already open, sign-in not counted{% endif %}">{{ stamp(c.at, '', ('read by ' ~ c.who) | people) }}{% if a.took_s is not none %} · {{ a.took_s }} s{% endif %}</span>
       {%- if a.state == 'answered' %}{{ badge('answered', 'ok') }}{% endif %}
       {%- if c.reason_recorded %}<span class="muted small">Why: {{ c.reason_recorded }}</span>{% endif %}
       {%- if a.previous and not a.archived %}<button type="button" class="btn btn-small" hx-get="{{ url_for('device_v2.ask', name=c.host, run=c.run, compare=a.command) }}" hx-target="#ask" hx-swap="outerHTML">Compare with the last answer</button>{% endif %}</div>

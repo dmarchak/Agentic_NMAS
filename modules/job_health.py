@@ -1398,7 +1398,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
             sinces = sorted(s for s in ((rotated_at or {}).get(r["device"]) for r in stale
                                         if r["state"] == "differs") if s)
             missing = sorted(r["device"] for r in stale if r["state"] != "differs")
-            older = ", ".join(r["device"] for r in stale if r["state"] == "differs") or "none"
+            older = [r["device"] for r in stale if r["state"] == "differs"]
             # C2032: behind (a warning) until BREAKGLASS_BEHIND_HOURS after the first rotation
             # it misses, out of date (danger) past it. A device with no entry has no rotation
             # to start the clock, so a record missing one is out of date at once, as before.
@@ -1436,8 +1436,11 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                              "export, never where the file went",
                                     "open": "breakglass_export", "list": list_name,
                                     "command": export_cmd.replace("<list>", list_name)},
-                         "detail": (f"the record {made} holds an older credential for {older}"
-                                    + (f" and no entry for {', '.join(missing)}" if missing else "")
+                         # Each part only when it names a device (C1205: "an older
+                         # credential for none and no entry for <a device>").
+                         "detail": (f"the record {made} holds " + " and ".join(
+                             ([f"an older credential for {', '.join(older)}"] if older else [])
+                             + ([f"no entry for {', '.join(missing)}"] if missing else []))
                                     + f" (written to {last.get('path', '?')})")})
         if not stale:
             rows.append({"unit": f"breakglass:{list_name}", "what": what, "state": "ok",

@@ -382,6 +382,20 @@ class TestTheRows:
         # C381: an expiry not read is UNKNOWN, never a Warning, which claims a danger seen.
         assert rows["e"]["kind"] == "unread" and rows["e"]["level"] == "unknown"
 
+    def test_c1314_each_listed_one_is_named_with_why(self):
+        """The host's two, as measured on 2026-10-18: a token with no expiry declared and a
+        certificate more than a year from its expiry; one judged ok is counted, not named."""
+        creds = [
+            {"id": "t", "label": "Proxmox API token", "kind": "expiry", "state": "listed",
+             "why": "no expiry declared yet (its card)"},
+            {"id": "c", "label": "Proxmox's TLS certificate", "kind": "expiry",
+             "state": "listed", "why": "", "expires_at": "2028-01-01T00:00:00Z"},
+            {"id": "f", "label": "ok one", "kind": "expiry", "state": "ok"}]
+        checked = _source(creds)["checked"]
+        assert checked == ("3 credential(s): 2 listed, 1 ok; listed: Proxmox API token (no "
+                           "expiry declared yet (its card)); Proxmox's TLS certificate (it "
+                           "expires 2028-01-01T00:00:00Z, more than a year away)"), checked
+
     def test_nothing_stored_is_unreadable(self):
         res = A.credential_health_source(cached={"state": "absent", "doc": None, "why": "never"})
         assert res["state"] == "unreadable" and "not read yet" in res["rows"][0]["cause"]

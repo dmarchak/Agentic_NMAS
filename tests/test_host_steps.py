@@ -229,6 +229,12 @@ class TestWhatTheRunningReleaseOwes:
         (r,) = attention.host_steps_source(owed=owed)["rows"]
         assert r["level"] == "warning" and "tell the team" in r["what"]
         assert r["action"]["open"] == "app_update"
+        # C917: its record in words, a step naming no check drawing none.
+        assert r["operands"] == {"state": "nothing can check it"}
+        named = dict(owed["steps"][0], check="updater", check_state="not_done",
+                     check_detail="the unit is not installed")
+        (r,) = attention.host_steps_source(owed={"ok": True, "steps": [named]})["rows"]
+        assert r["operands"] == {"check": "updater", "state": "not done yet"}, r["operands"]
         bad = attention.host_steps_source(owed={"ok": False, "steps": [], "error": "git said no"})
         assert bad["state"] == "unreadable" and "git said no" in json.dumps(bad)
 

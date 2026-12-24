@@ -635,6 +635,9 @@ class TestTheBreakGlassRowNamesTheNewDevice:
             current={LIST: {"r1": "d1", HOST: "d2"}})
         stale, = [r for r in rows if r["state"] == "breakglass_stale"]
         assert stale["devices"] == [HOST] and f"no entry for {HOST}" in stale["detail"]
+        # C1205: no device holds an older credential, so the detail names none.
+        assert stale["detail"].startswith("the record") and " holds no entry for " in \
+            stale["detail"] and "older credential" not in stale["detail"], stale["detail"]
         assert stale["action"]["open"] == "breakglass_export"
 
 

@@ -178,6 +178,11 @@ class TestThePreview:
         assert "<span class=\"mono\">Source: capture</span>, as you" in html
         # The read timings on hover (the faked read records no connect phase).
         assert re.search(r'<time class="stamp" datetime="[^"]+" title="[^"]+ · read in [0-9.]+ s', html)
+        # C915: "Read" stands outside the stamp, whose words the age ticker rewrites
+        # (nmas_v2.js, `time[data-age]`), so the sentence keeps it as the read ages.
+        assert re.search(r'\(Persist is what saves to its startup configuration\)\. Read '
+                         r'<time class="stamp" [^>]*data-age="[^"]+">just now</time>', html), \
+            html[html.find("Persist is what"):][:400]
         assert "Nothing is sent to r2." in html and "No fleet snapshot is taken" in html
         assert "still differs from its committed intent" in html
         diff = html[html.index("The difference"):html.index("<h3>Details</h3>")]
