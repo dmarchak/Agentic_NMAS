@@ -240,6 +240,38 @@ class TestTheStrip:
         html = strip_html(client, ago=30, registry={"prometheus": REG["prometheus"]})
         assert 'class="strip-item ok"' in html and "stale" not in html
 
+    def test_c812_a_page_left_open_reads_the_strip_again_once_at_its_promise_and_turns_stale(
+            self, client, monkeypatch):
+        """C812: the item redrew only on an announcement, so a page open across a stopped
+        reader kept its last word. A fresh value now carries one read at the promise's deadline;
+        following it after the reader stopped draws stale, and a stale item schedules nothing."""
+        import re
+        html = strip_html(client, ago=30, registry={"prometheus": REG["prometheus"]})
+        got = re.search(r'hx-get="([^"]+)" hx-trigger="load delay:(\d+)s" hx-target="#nmas-strip"',
+                        html)
+        assert got, html
+        url, wait = got.group(1), int(got.group(2))
+        # The deadline is the stored value's promise, read from the store, less its 30 s age.
+        promise = R.read_cached("integrations")["doc"]["stale_after_seconds"]
+        assert promise == IH.READER.interval_seconds * 3 == 180
+        assert url.split("?")[0] == "/v2/strip" and promise - 31 <= wait <= promise - 29, \
+            (url, wait, promise)
+        # The reader stops, and `wait` seconds pass: the value it stored is that much older when
+        # the drawn read is followed (the store keeps its newest value, so its age is moved).
+        from modules import device_page
+        real = device_page._cached
+
+        def aged(name):
+            value, at, why = real(name)
+            if name == "integrations" and at:
+                at = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                   time.gmtime(R._parse_iso(at) - wait))
+            return value, at, why
+        monkeypatch.setattr(device_page, "_cached", aged)
+        later = client.get(url).get_data(as_text=True)
+        assert 'data-strip="stale"' in later and "Integrations: stale" in later, later
+        assert "load delay" not in later, "a stale item has nothing left to wait for"
+
     def test_a_failed_read_is_never_drawn_as_all_up(self, client):
         html = client.get("/v2/strip").get_data(as_text=True)
         assert "Integrations not probed yet" in html and 'class="strip-item ok"' not in html

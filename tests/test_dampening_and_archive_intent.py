@@ -267,3 +267,45 @@ class TestTheArchiveHeldTwice:
         assert not hostvars.unknown_keys({"archive": {"path": "bootflash:a"}})
         assert hostvars.unknown_keys({"archive": {"pth": "bootflash:a"}}) == \
             [(("archive",), "pth", [])]
+
+
+class TestC2747EveryWritePathRefusesTheArchiveHeldTwice:
+    """C2747: the check ran in the editor alone (and, unreached by any aimed test, in bulk
+    intent and fleet change); restore, adopt and seed write through `write_committed_text`
+    without it. Each path now refuses a document holding the archive twice, naming both."""
+
+    DOC = TestTheArchiveHeldTwice.DOC
+
+    def test_c2747_the_write_path_refuses_it_and_writes_nothing(self, tmp_path):
+        with pytest.raises(hostvars.ArchiveHeldTwice) as exc:
+            hostvars.write_committed_text(str(tmp_path), "r4", hostvars.to_yaml(self.DOC))
+        assert "the configuration archive is held twice" in str(exc.value)
+        assert not os.path.exists(hostvars.committed_path(str(tmp_path), "r4"))
+        # The control: either one alone is written.
+        path = hostvars.write_committed_text(str(tmp_path), "r4",
+                                             hostvars.to_yaml(dict(self.DOC, unmodeled=[])))
+        assert os.path.exists(path)
+
+    def test_c2747_bulk_intent_refuses_the_device_whose_block_would_be_doubled(self, tmp_path):
+        from modules.nsot import bulk_intent as BI
+        from modules.nsot import repo as R
+        repo = str(tmp_path / "config_repo")
+        R.init_repo(repo)
+        held = {"hostname": "r4", "platform": "cisco_xe",
+                "unmodeled": [{"line": "archive", "children": [" path bootflash:a"]}]}
+        hostvars.write_committed(repo, held)
+        hostvars.write_committed(repo, {"hostname": "r5", "platform": "cisco_xe"})
+        subprocess_git(repo, "add", "-A")
+        subprocess_git(repo, "commit", "-qm", "seed")
+        got = BI.plan(repo, ["r4", "r5"], [{"path": ["archive"], "before": BI.ABSENT,
+                                            "after": {"path": "bootflash:a"}}],
+                      render=lambda host, hv: ("", True, []), summary="archive")
+        refused = {x["device"]: x for x in got["refused"]}
+        assert list(refused) == ["r4"], got
+        assert "the configuration archive is held twice" in str(refused["r4"]), refused["r4"]
+
+
+def subprocess_git(repo, *args):
+    import subprocess
+    subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com",
+                    *args], check=True, capture_output=True)

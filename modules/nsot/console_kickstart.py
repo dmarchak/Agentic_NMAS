@@ -427,25 +427,21 @@ def onboarding_target(list_name: str, hostname: str, *, device_id=None, session=
 def _uplink(address: str, device_id, session, base: str) -> tuple:
     """``(port, why)``: the device's one interface NetBox cables to the relay's device (the
     relay read from committed intent, `ztp_relayed.link_for_address`), or ``("", why not)``.
-    LLDP is not read: the device is blank and unreachable until the kick-start ends."""
+    LLDP is not read: the device is blank and unreachable until the kick-start ends.
+
+    The cable is read by `oob_onboard._uplink`, the one derivation of a device's uplink from
+    NetBox's cabling (C1615: this read the interfaces' ``link_peers``, a shape the fake
+    NetBox says is written, not measured, beside Add device's read of each cable by id); its
+    words, either way, are the ones Add device's review says."""
     if session is None or not isinstance(device_id, int) or isinstance(device_id, bool):
         return "", "NetBox was not read for the uplink"
-    from modules.nsot import console_path, ztp_relayed
+    from modules.nsot import oob_onboard, ztp_relayed
 
     try:
         relay = ztp_relayed.link_for_address(address, ztp_relayed.intent_everywhere())["relay"]
     except ztp_relayed.Refused as exc:
         return "", f"the relay is not known from committed intent: {exc}"
-    rows, error = console_path._list(session, base, "dcim/interfaces",  # noqa: SLF001
-                                     device_id=device_id)
-    if error:
-        return "", error
-    hits = sorted({str(r.get("name") or "") for r in rows or []
-                   for peer in r.get("link_peers") or []
-                   if isinstance(peer, dict)
-                   and ((peer.get("device") or {}).get("name") or "") == relay["device"]})
-    if len(hits) != 1:
-        return "", (f"NetBox cables {len(hits)} of the device's interfaces to the relay "
-                     f"{relay['device']}" + (f" ({', '.join(hits)})" if hits else "")
-                     + ": give the uplink")
-    return hits[0], f"NetBox's cable to the relay {relay['device']}"
+    port, said, why = oob_onboard._uplink(session, base,  # noqa: SLF001 (the one derivation)
+                                          {"id": device_id, "name": "the device"},
+                                          relay["device"])
+    return (port, said) if port else ("", why)

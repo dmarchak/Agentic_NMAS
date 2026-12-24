@@ -226,9 +226,9 @@ redistribute {{ r.protocol }}{% if r.process %} {{ r.process }}{% endif %}{% if 
 
 {%- macro vlans(v) -%}
 {% for vl in v.vlans %}vlan {{ vl.id }}
-{% if vl.name %} name {{ vl.name }}
+{% if vl.get('name') %} name {{ vl.name }}
 {% endif %}
-{%- for e in vl.extra or [] %} {{ e }}
+{%- for e in vl.get('extra') or [] %} {{ e }}
 {% endfor %}
 {%- endfor %}
 {%- endmacro -%}

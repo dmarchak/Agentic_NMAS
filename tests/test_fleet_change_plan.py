@@ -121,6 +121,33 @@ class TestRefusedBeforeAnyDevice:
         assert not got["ok"]
         assert 'ntp_servers holds nothing, the change expected ["192.0.2.1"]' in got["error"]
 
+    def test_c2747_a_layers_archive_over_a_devices_own_block_is_refused_naming_both(self, r2):
+        """C2747: a layer cannot hold the unmodelled block (its own refusal), so the archive is
+        held twice only once merged: the layer's `archive.path` over r2's own unmodelled
+        `archive` block. The merged render refuses r2, naming both, and plans nothing for it."""
+        from modules.nsot import hostvars
+        from modules.nsot.repo import save_host_vars
+        got = F.plan_layer("Lab", "tag-blind-lab", [
+            {"path": ["unmodeled"], "before": B.ABSENT,
+             "after": [{"line": "archive", "children": [" path bootflash:a"]}]}])
+        assert not got["ok"] and "unmodeled is a list of entries no key names" in got["error"]
+        layer = [{"path": ["archive"], "before": B.ABSENT, "after": {"path": "bootflash:a"}}]
+        # The control: r2 holding no archive of its own takes the layer's.
+        got = F.plan_layer("Lab", "tag-blind-lab", layer)
+        assert got["ok"], got["error"]
+        intent = hostvars.read_committed(r2["repo"], "r2")
+        intent["unmodeled"] = list(intent.get("unmodeled") or []) + [
+            {"line": "archive", "children": [" path bootflash:a"]}]
+        hostvars.write_committed(r2["repo"], intent)
+        assert save_host_vars("Lab", ["r2"], actor="t", source="extraction")["ok"]
+        got = F.plan_layer("Lab", "tag-blind-lab", layer)
+        assert got["devices"] == [] and [r["device"] for r in got["refused"]] == ["r2"], got
+        why = got["refused"][0]["reasons"][0]
+        # C4660: said as the shared settings' refusal, never the monitoring profile's.
+        assert why.startswith("the shared settings cannot be merged: the configuration archive "
+                              "is held twice"), why
+        assert "'bootflash:a'" in why and "path bootflash:a" in why
+
     def test_a_per_device_section_is_refused(self, r2):
         got = F.plan_layer("Lab", "tag-blind-lab", [
             {"path": ["interfaces"], "before": B.ABSENT, "after": [{"name": "Gi2"}]}])

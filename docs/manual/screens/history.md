@@ -57,7 +57,8 @@ profile or the templates, a Save all configs' fleet snapshot decision (earned, d
 taken: a deploy that did not cover the network, or a heal's commit, which decides nothing for
 the network; its Details for the record say the same cause first, then the reasons its commit
 recorded, a count recorded as "of an unstated number" said as "N captured; the save was given
-no inventory size"), an update of the app, and each
+no inventory size"), an update of the app (by the Update button or by nmas-deploy on the
+host, each row saying which), and each
 [import into NetBox, Remove from NetBox and Stop tracking](netbox-import) of this network (kind
 **NetBox**: who confirmed it, when it started and ended, and its counts in the NetBox page's
 own words; an import of every network is on each network's timeline it names). A device's

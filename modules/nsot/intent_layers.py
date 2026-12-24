@@ -303,6 +303,11 @@ def for_device(repo: str, row_of, intent: dict, ref: str = "HEAD") -> dict:
     why = got["problems"] + [
         f"{c['path']}: " + " and ".join(f"{name} says {value!r}" for name, value in c["layers"])
         for c in got["conflicts"]]
+    # A layer's `archive.path` over a device whose own intent holds the unmodelled `archive`
+    # block (C2747): neither document holds both, the merge does, and both would render. A
+    # layer cannot hold the unmodelled block, so this is where the doubled archive can arise.
+    from modules.nsot import hostvars
+    why += hostvars.archive_problems(got["doc"])
     if why:
         raise LayersRefused("the shared settings cannot be merged: " + "; ".join(why))
     return got["doc"]

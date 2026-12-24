@@ -691,3 +691,21 @@ class TestMercuryAsksItself:
         entry = self._read(self.Conn(""), before={"vlan_check_at": "2027-01-01T00:00:00Z"})
         assert world == [] and entry["vlan_check_at"] == "2027-01-01T00:00:00Z"
         assert "could not be read (ValueError)" in caplog.text
+
+
+# ── C2080: a VLAN typed without extra or a name renders ──────────────────────
+
+class TestC2080AVlanWithoutOptionalKeysRenders:
+    """`extra:` and `name:` look optional in the VLAN macro, and are: a VLAN typed with only
+    its id renders under the strict-undefined render instead of being refused for a key the
+    person never knew was needed."""
+
+    def test_c2080_a_vlan_with_only_its_id_renders_and_one_with_a_name_names_it(self):
+        from modules.nsot import roundtrip
+        doc = _committed("s1")
+        doc["vlans"] = list(doc.get("vlans") or []) + [{"id": "40"}, {"id": "41", "name": "GUESTS"}]
+        out = roundtrip.render(doc, doc["platform"]).splitlines()
+        at = out.index("vlan 40")
+        assert not out[at + 1].startswith(" name"), out[at:at + 3]
+        at = out.index("vlan 41")
+        assert out[at + 1] == " name GUESTS", out[at:at + 3]

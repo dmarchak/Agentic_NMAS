@@ -204,6 +204,11 @@ def _artifact_for(list_name: str, hostname: str):
                      _profile.effective_for(repo, list_name, hostname, committed, platform,
                                             role=(device.get("role") or "").strip()))
     except _profile.ProfileRefused as exc:
+        # A layer that cannot merge is the shared settings' refusal, in its own words (C4660:
+        # it was said as the monitoring profile's); the profile's own keeps the profile's.
+        from modules.nsot.intent_layers import LayersRefused
+        if isinstance(exc, LayersRefused):
+            return None, str(exc)
         return None, f"the network's monitoring profile cannot be used: {exc}"
     # Names become values here and only here, in memory, as late as possible.
     intent = (None if bootstrap else

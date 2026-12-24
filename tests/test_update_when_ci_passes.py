@@ -466,6 +466,39 @@ class TestTheLastUpdateByEitherRoute:
         assert "1954ce7" in last and "a terminal deploy (nmas-deploy) by op" in last
         assert "updated: " not in last and ": wait" not in last
 
+    def test_c1664_history_draws_both_paths_each_saying_which_made_it(self, tmp_path,
+                                                                     monkeypatch):
+        """C1664: History drew the Update button's updates alone; `nmas-deploy`'s runs never
+        appeared. A run that issued a restart is now a row beside the updater's, and each row
+        says which path made it; a run that restarted nothing (refused) is no update."""
+        from modules import history_sources as HS
+        from modules import update_op
+        state = tmp_path / "state"
+        state.mkdir()
+        (state / "history.jsonl").write_text(json.dumps(
+            {"from": "a" * 40, "to": "b" * 40, "outcome": "updated", "requested_by": "op",
+             "ended_at": "2026-09-30T19:00:00Z"}) + "\n")
+        monkeypatch.setattr(update_op, "STATE_DIR", str(state))
+        monkeypatch.setattr(update_op, "DEPLOY_AUDIT", self._audit(
+            tmp_path,
+            {"user": "op", "exit": 0, "from": "b" * 40, "to": "c" * 40,
+             "restart_issued_at": "2026-09-30T21:00:00.000Z",
+             "ended_at": "2026-09-30T21:00:05.123Z"},
+            {"user": "op", "exit": 1, "verdict": "FAILED", "from": "c" * 40, "to": "d" * 40,
+             "ended_at": "2026-09-30T22:00:00.000Z"}))
+        got = HS.updates({"device": "", "limit": 50, "since": None, "until": None})
+        assert got["errors"] == []
+        rows = {e["what"]: e for e in got["events"]}
+        assert sorted(rows) == ["The app updated to bbbbbbbbbb: updated",
+                                "The app updated to cccccccccc: updated"], rows
+        assert rows["The app updated to bbbbbbbbbb: updated"]["detail"] == \
+            "from aaaaaaaaaa, by the Update button"
+        term = rows["The app updated to cccccccccc: updated"]
+        assert term["detail"] == "from bbbbbbbbbb, by nmas-deploy on the host"
+        assert ("Made", "by nmas-deploy on the host") in term["record"] and term["who"] == "op"
+        assert HS.updates({"device": "r1", "limit": 50, "since": None,
+                           "until": None})["events"] == [], "never a device's"
+
 
 class TestARedrawAfterTheReleaseKeepsTheStepper:
     """The wait no longer holds the panel (2026-10-01), so a redraw can land

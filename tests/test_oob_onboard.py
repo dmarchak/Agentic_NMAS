@@ -332,6 +332,29 @@ class TestEligibility:
         assert got["state"] == "unreadable" and "not configured" in got["why"]
 
 
+class TestC1615TheKickStartReadsTheOneUplink:
+    """C1615: the console kick-start derived the uplink its own way (the interfaces'
+    `link_peers`) beside Add device's (each cable by id). It now reads Add device's, so the
+    two answer one cable with one set of words."""
+
+    def kick(self, w, monkeypatch):
+        from modules.nsot import console_kickstart as K, ztp_relayed
+        monkeypatch.setattr(ztp_relayed, "intent_everywhere", lambda: w.facts)
+        return K._uplink(ADDRESS, w.dev["id"], w.fake, "http://nb.invalid")
+
+    def test_c1615_the_cabled_port_and_add_devices_words_for_it(self, world, monkeypatch):
+        port, why = self.kick(world, monkeypatch)
+        d = TestDerive().derive(world)
+        assert (port, why) == (d["uplink"], d["from"]["uplink"]) == (
+            "GigabitEthernet0/1", f"NetBox: cable {world.link['id']} to relay1 GigabitEthernet3")
+
+    def test_c1615_no_cable_is_said_as_add_device_says_it(self, world, monkeypatch):
+        world.uncable()
+        assert self.kick(world, monkeypatch) == ("", (
+            "NetBox shows no cable from the device to relay1, and Mercury keeps no LLDP table "
+            "to read it from: name the port it reaches the relay on"))
+
+
 # ── derive ────────────────────────────────────────────────────────────────────────────────
 
 class TestDerive:

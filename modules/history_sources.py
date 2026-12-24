@@ -1488,23 +1488,34 @@ def approvals(ctx):
                  for r in rows[-ctx["limit"]:] for w in (withdrawn(r),)])
 
 
+#: Which path made an update, in words (C1664): the updater's record and `nmas-deploy`'s.
+UPDATE_ROUTE_WORDS = {"updater": "by the Update button", "terminal": "by nmas-deploy on the host"}
+
+
 def updates(ctx):
-    """Each update of the app by its updater (deploy/update): the fleet's, never a device's."""
+    """Each update of the app, by either path (C1664: History drew the Update button's alone,
+    while `nmas-deploy`'s runs never appeared): the updater's records (deploy/update) and
+    `nmas-deploy`'s runs that issued a restart (`update_op.terminal_moves`), each saying which
+    path made it. The fleet's, never a device's."""
     from modules import update_op
     if ctx["device"]:
         return _out()
     got = update_op.history(limit=ctx["limit"])
-    if got["state"] == "unreadable":
-        return _out(errors=[f"the updater's record could not be read: {got.get('error', '')}"])
+    errors = ([f"the updater's record could not be read: {got.get('error', '')}"]
+              if got["state"] == "unreadable" else [])
+    rows = [dict(o, route="updater") for o in got.get("rows") or [] if isinstance(o, dict)]
+    rows += update_op.terminal_moves()[-ctx["limit"]:]
     return _out([_event(o.get("ended_at") or o.get("at"), "update",
                         f"The app updated to {(o.get('to') or '')[:10] or '?'}: "
                         f"{str(o.get('outcome', '?')).replace('_', ' ')}", [],
                         who=o.get("requested_by", ""),
-                        detail=f"from {(o.get('from') or '')[:10] or '?'}",
+                        detail=f"from {(o.get('from') or '')[:10] or '?'}, "
+                               f"{UPDATE_ROUTE_WORDS[o['route']]}",
                         outcome=o.get("outcome", ""),
                         record=[("From", o.get("from")), ("To", o.get("to")),
-                                ("Outcome", o.get("outcome"))])
-                 for o in got.get("rows") or []])
+                                ("Outcome", o.get("outcome")),
+                                ("Made", UPDATE_ROUTE_WORDS[o["route"]])])
+                 for o in rows], errors=errors)
 
 
 def host_steps(ctx):

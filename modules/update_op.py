@@ -562,6 +562,17 @@ def epoch_of(text) -> float:
         return 0.0
 
 
+def terminal_moves(audit_rows: list = None) -> list:
+    """`nmas-deploy`'s runs that issued a restart (a release put running, or tried), oldest
+    first, each in the updater's record's shape with ``route`` "terminal": what History draws
+    beside the updater's records (C1664) and what `last_deployed` reads. The updater writes no
+    row here (deploy/update/nmas-update loads the gate's functions and keeps its own history),
+    so the two records never name one update twice."""
+    rows = _audit_tail(DEPLOY_AUDIT) if audit_rows is None else audit_rows
+    return [_terminal_shape(r) for r in rows
+            if isinstance(r, dict) and r.get("to") and r.get("restart_issued_at")]
+
+
 def last_deployed(updater_rows: list = None, audit_rows: list = None) -> dict:
     """The newest record of a release put running, by EITHER route (C2514): the updater's
     newest record that restarted the app (`MOVED`, from its history), or `nmas-deploy`'s
@@ -571,12 +582,9 @@ def last_deployed(updater_rows: list = None, audit_rows: list = None) -> dict:
     (a rollback among them) supersedes it."""
     if updater_rows is None:
         updater_rows = history(limit=50).get("rows") or []
-    if audit_rows is None:
-        audit_rows = _audit_tail(DEPLOY_AUDIT)
     upd = next((dict(r, route="updater") for r in updater_rows
                 if isinstance(r, dict) and r.get("outcome") in MOVED), {})
-    term = next((_terminal_shape(r) for r in reversed(audit_rows)
-                 if r.get("to") and r.get("restart_issued_at")), {})
+    term = next(iter(reversed(terminal_moves(audit_rows))), {})
     if not upd or not term:
         return upd or term
     return term if epoch_of(term.get("ended_at")) > epoch_of(upd.get("ended_at")) else upd

@@ -1037,6 +1037,11 @@ def privilege_exec_problems(host_vars: dict) -> list:
     return privilege_exec.problems(host_vars)
 
 
+class ArchiveHeldTwice(ValueError):
+    """A document holding the configuration archive as `archive.path` and as an unmodelled
+    block (`archive_problems`, both named)."""
+
+
 class PrivilegeExecRefused(ValueError):
     """Authored intent whose ``privilege_exec`` holds an entry it may not (the entry named)."""
 
@@ -1125,6 +1130,13 @@ def write_committed_text(repo: str, hostname: str, text: str, *,
     problems = privilege_exec_problems(parsed)
     if problems:
         raise PrivilegeExecRefused(f"{hostname}: " + "; ".join(problems))
+    # The archive is held once (H22, C2747), whatever the path that wrote it: restore, adopt
+    # and seed write here without the editor's check, and a document holding both would render
+    # two archive stanzas. No authored document can hold both (every authoring gate refuses
+    # it), so a restore's record never meets this.
+    problems = archive_problems(parsed)
+    if problems:
+        raise ArchiveHeldTwice(f"{hostname}: " + "; ".join(problems))
     # The leak check on the text as given, so its refusal names that text's line; the canonical
     # text written holds the same values (the same document), checked again all the same.
     assert_no_secret_values(text, hostname)

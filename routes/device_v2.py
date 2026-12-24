@@ -962,11 +962,18 @@ def strip():
     promise = ((reader_job.read_cached("integrations").get("doc") or {})
                .get("stale_after_seconds"))
     read_at = reader_job._parse_iso(at) if at else None
+    now = time.time()
     stale = bool(value is not None and promise and
-                 (read_at is None or time.time() - read_at > promise))
+                 (read_at is None or now - read_at > promise))
+    # C812: a page left open reads the item again once, just past the promise's deadline, so a
+    # reader that stops announcing turns its word stale where it stands (one read at a known
+    # instant, as the Auto chip's expiry is, never a poll).
+    reread_s = (int(promise - (now - read_at)) + 1
+                if value is not None and promise and read_at is not None and not stale else 0)
     return _strict(render_template("v2/_strip.html", rows=configured, down=down, refused=refused,
                                    unset=unset, value_at=at, why=why, stale=stale,
-                                   promise=promise, read=value is not None))
+                                   promise=promise, read=value is not None,
+                                   reread_s=reread_s))
 
 
 @bp.route("/update-available", methods=["GET"])
