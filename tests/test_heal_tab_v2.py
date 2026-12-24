@@ -1103,3 +1103,33 @@ def test_a_kinds_toggle_in_dry_run_previews_the_kinds_it_changes():
                                              after=dict(after, heal_mode="auto")), "kinds")
     row = next(r for r in auto["rows"] if r["where"] == "Kinds that heal without a person")
     assert row["after"] == "Missing line; Changed line", "in Auto, the kinds alone"
+
+
+def test_c3557_a_viewer_who_may_not_configure_sees_every_opener_disabled_with_its_reason(
+        networks, monkeypatch):
+    """The Mode dropdown, each kind's toggle, Change fix kinds…, each hard stop's Edit… and
+    Stop self-healing everywhere… are gated as their confirms are: a viewer who may not
+    configure sees each disabled with its reason, never a modal it can only preview."""
+    from modules import identity
+
+    real = identity.may
+    monkeypatch.setattr(identity, "may", lambda ident, kind, operation="": (
+        (False, "requires an admin") if kind == "configure" else real(ident, kind, operation)))
+    _mark_lab()
+    r = networks["client"].get("/v2/self-healing?tab=guards&list=Default")
+    tab = outside_modals(r.get_data(as_text=True).split('id="heal-tab"', 1)[1])
+    openers = re.findall(r"<button[^>]*data-modal-open=[^>]*>", tab)
+    assert len(openers) >= 8, openers
+    refused = 'disabled aria-disabled="true" data-refused="Not available to you: requires an admin"'
+    assert all(refused in tag for tag in openers), [t for t in openers if refused not in t]
+    select = re.search(r'<select id="heal-mode-pick"[^>]*>', tab).group(0)
+    assert refused in select
+    assert '<span class="small muted" data-refused-words>(Not available to you: requires an ' \
+           'admin)</span>' in tab
+    # Pressed all the same (a hand-made request), the change is refused by its route's gate
+    # and the mode stays as it was.
+    r, said = _post(networks, BASE.format(n="Default"), {"heal_mode": "dry_run",
+                                                         "reason": "a viewer's try"})
+    assert r.status_code == 403, said
+    _r, html = _get(networks, BASE.format(n="Default") + "/tab")
+    assert '<option value="off" selected>Off</option>' in html

@@ -16,9 +16,9 @@ examples:
     given: {ask: "Given what state (the data it starts from)?"}
     when: {ask: "When what happens (the run, with which inputs)?"}
     then: {ask: "Then what is the right result, exactly?"}
-    fixture: {ask: "ryu_recorded (the recorded controller) or netbox_export (the masked NetBox export)?"}
+    fixture: {ask: "ryu_recorded (the recorded controller), netbox_export (the masked NetBox export) or none (pure logic)?"}
   - name: the second example
     given: {ask: "Given what state?"}
     when: {ask: "When what happens?"}
     then: {ask: "Then what is the right result?"}
-    fixture: {ask: "ryu_recorded or netbox_export?"}
+    fixture: {ask: "ryu_recorded, netbox_export or none?"}

@@ -235,7 +235,10 @@ def test_an_apps_tests_in_a_tests_subfolder_are_listed_and_read(tmp_path):
 def test_a_job_card_in_an_app_folder_is_refused(tmp_path):
     folder = copy(tmp_path, os.path.join(APPS, APP))
     path = os.path.join(folder, "spec.yml")
-    rewrite(path, "kind: app", "kind: job")
+    # A whole job's card: since C2638 an app's card holds no permission or scope, so the job's
+    # are written in, or the card is refused for them before its kind is compared.
+    rewrite(path, "kind: app", "kind: job\npermission: read\nscope:\n  object_types: "
+                               "[dcim.device]\n  roles: [openflow-switch]")
     rewrite(path, "name: dns_overrides", "name: dns-overrides")
     details = app_gate.check(folder).check("manifest").details
     assert "spec.yml's kind is 'job', and an app's card says kind: app" in details
@@ -377,10 +380,12 @@ def test_a_blank_cards_every_open_field_is_refused_by_name(tmp_path, capsys, kin
     spec = verdict.check("spec")
     assert not spec.passed
     asked = [d.split(":")[0] for d in spec.details]
-    assert asked == ["summary", "permission", "scope.object_types", "scope.roles", "inputs",
-                     "outputs", "examples[0].given", "examples[0].when", "examples[0].then",
-                     "examples[0].fixture", "examples[1].given", "examples[1].when",
-                     "examples[1].then", "examples[1].fixture"]
+    # C2638: an app's card is not asked a job's permission and scope, which no app check reads.
+    jobs_only = ["permission", "scope.object_types", "scope.roles"] if kind == "job" else []
+    assert asked == ["summary"] + jobs_only + [
+        "inputs", "outputs", "examples[0].given", "examples[0].when", "examples[0].then",
+        "examples[0].fixture", "examples[1].given", "examples[1].when", "examples[1].then",
+        "examples[1].fixture"]
     assert all("an open question" in d for d in spec.details)
     tests = verdict.check("tests")
     # A job's stub tests run and fail; an app's run in the container harness, not here (C2635).
@@ -421,6 +426,11 @@ def test_a_stub_takes_the_fixture_its_example_names(given, param):
     """C2629: an example on NetBox's records is given them, as one on the controller is."""
     text = S.stub_tests("job", [("one", "a", "b", "c", given)], "doubler")
     assert f"({param}):" in text and "not in the repository" not in text
+
+
+def test_c2638_a_pure_logic_example_names_no_fixture_and_its_stub_takes_none():
+    text = S.stub_tests("app", [("one", "a", "b", "c", "none")], "doubler")
+    assert "def test_one():" in text
 
 
 def test_a_stub_tests_name_is_an_identifier_and_unique():

@@ -139,9 +139,15 @@ def target(network: str) -> versions.Target:
         return versions.Target(None, f"can't tell: the controller's Python for {network or '?'} "
                                      f"cannot be read ({got['error']})")
     p = got["python"]
-    return versions.Target(_version(p["version"]),
+    version = _version(p["version"])
+    # C2655: the patch release from the interpreter's own answer the record keeps, only when
+    # that answer is the recorded minor's; otherwise not known.
+    said = versions.parse_answer(p.get("answer"))
+    patch = said[2] if said and version and tuple(said[:2]) == tuple(version) else None
+    return versions.Target(version,
                            f"Python {p['version']} on {network}'s controller, "
-                           f"{source_words(p)}", provisional=bool(p.get("provisional")))
+                           f"{source_words(p)}", provisional=bool(p.get("provisional")),
+                           patch=patch)
 
 
 def _text(name: str, value, limit: int = LIMIT) -> str:

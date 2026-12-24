@@ -98,6 +98,18 @@ def control_gate(kind: str):
         def __html__(self):
             return str(self)
 
+    words = gate_words(kind)
+    if not words:
+        return Markup("")
+    # The reason is DRAWN, on the control itself (`button[data-refused]::after` in
+    # nmas-v2.css), never only on hover; no `title`, which a control may already carry.
+    return Markup(f' disabled aria-disabled="true" data-refused="{escape(words)}"')
+
+
+def gate_words(kind: str) -> str:
+    """"" when the viewer may perform *kind*, else "Not available to you: <why>": the words
+    `control_gate` draws on a button, for a control that cannot draw them on itself (a
+    `<select>`, whose `::after` is never drawn; C3557), drawn beside it."""
     try:
         from flask import g, request
         cache = g.setdefault("nmas_gate", {})
@@ -109,12 +121,7 @@ def control_gate(kind: str):
         allowed, reason = cache[kind]
     except RuntimeError:                          # outside a request: nobody to ask
         allowed, reason = False, "no request, so no verified person"
-    if allowed:
-        return Markup("")
-    # The reason is DRAWN, on the control itself (`button[data-refused]::after` in
-    # nmas-v2.css), never only on hover; no `title`, which a control may already carry.
-    words = f"Not available to you: {reason}"
-    return Markup(f' disabled aria-disabled="true" data-refused="{escape(words)}"')
+    return "" if allowed else f"Not available to you: {reason}"
 
 
 def _why_not(target: dict, what_not: list) -> str:

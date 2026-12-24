@@ -51,15 +51,16 @@
       {#- The mode IS the control (C3158; the operator's rule of 2026-11-12): a dropdown whose
           choice opens that mode's modal anchored to it, previewed there and confirmed with a
           reason; Cancel or Escape puts the dropdown back. -#}
+      {%- set mode_refused = gate_words('configure') %}
       <span class="op-act heal-mode-pick"><label for="heal-mode-pick">Mode</label>
-        <select id="heal-mode-pick" data-modal-select aria-haspopup="dialog" title="Choosing a mode opens its change: nothing changes until you confirm it">
+        <select id="heal-mode-pick" data-modal-select aria-haspopup="dialog" title="Choosing a mode opens its change: nothing changes until you confirm it"{{ gate('configure') }}>
           {%- for m, words in (('off', 'Off'), ('dry_run', 'Dry run'), ('auto', 'Auto')) %}
           {%- set refused_auto = m == 'auto' and M.auto_refused and m != cur.mode %}
           <option value="{{ m }}"{% if m == cur.mode %} selected{% elif not refused_auto %} data-modal-choice="heal-mode-{{ m }}"{% endif %}{% if refused_auto %} disabled title="{{ M.auto_refused }}"{% endif %}>{{ words }}{% if refused_auto %} (not offered){% endif %}</option>
           {%- endfor %}
-        </select>{{ how('settings', 'self-healing', compact=True, op='changing the mode') }}</span>
+        </select>{% if mode_refused %}<span class="small muted" data-refused-words>({{ mode_refused }})</span>{% endif %}{{ how('settings', 'self-healing', compact=True, op='changing the mode') }}</span>
       {%- if cur.mode == 'auto' %}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-mode-auto" aria-haspopup="dialog" aria-controls="heal-mode-auto" title="Opens Auto's change with its expiry: nothing changes until you confirm it">Change Auto's expiry…</button>{{ how('settings', 'self-healing', compact=True, op="changing Auto's expiry") }}</span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-mode-auto" aria-haspopup="dialog" aria-controls="heal-mode-auto" title="Opens Auto's change with its expiry: nothing changes until you confirm it"{{ gate('configure') }}>Change Auto's expiry…</button>{{ how('settings', 'self-healing', compact=True, op="changing Auto's expiry") }}</span>
       {%- endif %}
       {%- if cur.set and cur.set != 'off' %}
       <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('heal_v2.turn_off', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML" hx-disabled-elt="this" title="One press, no confirm: nothing new starts, and a heal already applying finishes its own verify and rollback"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button>{{ how('settings', 'self-healing', compact=True, op='Turn off') }}</span>
@@ -96,7 +97,7 @@
           <td><span class="seg heal-seg" role="group" aria-label="{{ k.label.split(':')[0] }}: {{ k.on_words if k.on else k.off_words }}">
             {%- for words, on in ((k.on_words, true), (k.off_words, false)) %}
             {%- if k.on == on %}<button type="button" class="seg-btn on" aria-pressed="true" disabled title="In force now">{{ words }}</button>
-            {%- else %}<button type="button" class="seg-btn" aria-pressed="false" data-modal-open="heal-kind-{{ k.kind }}" aria-haspopup="dialog" aria-controls="heal-kind-{{ k.kind }}" title="Opens this change: nothing changes until you confirm it">{{ words }}</button>{% endif %}
+            {%- else %}<button type="button" class="seg-btn" aria-pressed="false" data-modal-open="heal-kind-{{ k.kind }}" aria-haspopup="dialog" aria-controls="heal-kind-{{ k.kind }}" title="Opens this change: nothing changes until you confirm it"{{ gate('configure') }}>{{ words }}</button>{% endif %}
             {%- endfor %}</span></td></tr>
         {%- endfor %}
         {%- for label, tier, words, why in h.fixed %}
@@ -105,7 +106,7 @@
         {%- endfor %}
       </tbody>
     </table></div>
-    <div class="set-foot"><span class="op-act"><button type="button" class="btn" data-op="settings" data-modal-open="heal-kinds" aria-haspopup="dialog" aria-controls="heal-kinds" title="Opens the change over the page: nothing changes until you confirm it">Change fix kinds…</button>{{ how('settings', 'self-healing', compact=True, op='changing the fix kinds') }}</span></div>
+    <div class="set-foot"><span class="op-act"><button type="button" class="btn" data-op="settings" data-modal-open="heal-kinds" aria-haspopup="dialog" aria-controls="heal-kinds" title="Opens the change over the page: nothing changes until you confirm it"{{ gate('configure') }}>Change fix kinds…</button>{{ how('settings', 'self-healing', compact=True, op='changing the fix kinds') }}</span></div>
   </section>
 </div>
 
@@ -117,7 +118,7 @@
       <tbody>
         {%- for g in h.guards %}
         <tr><td>{{ g.label }}{% for key in g['keys'] %}{{ setting_desc(key) }}{% endfor %}</td><td>{{ g.value }} <span class="set-origin">{{ g.source }}</span></td><td>{{ g.default }}</td>
-          <td class="set-row-acts"><span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-guard-{{ g.part }}" aria-haspopup="dialog" aria-controls="heal-guard-{{ g.part }}" title="Opens the change over the page: nothing changes until you confirm it">Edit…</button>{{ how('settings', 'self-healing', compact=True, op='changing a hard stop') }}</span></td></tr>
+          <td class="set-row-acts"><span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-guard-{{ g.part }}" aria-haspopup="dialog" aria-controls="heal-guard-{{ g.part }}" title="Opens the change over the page: nothing changes until you confirm it"{{ gate('configure') }}>Edit…</button>{{ how('settings', 'self-healing', compact=True, op='changing a hard stop') }}</span></td></tr>
         {%- endfor %}
         {%- for label, words in h.always %}
         <tr><td>{{ label }}</td><td colspan="2"><span class="muted">{{ words }}</span></td><td></td></tr>
@@ -174,7 +175,7 @@
     <div class="notice notice-{{ 'muted' if stopped_now.recorded or stopped_now.nothing else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p>{% if stopped_now.nothing %}<strong>{{ stopped_now.words | people }}.</strong>{% else %}<strong>Stopped everywhere</strong> {{ stamp(stopped_now.at) }}: {{ stopped_now.words | people }}.{% if not stopped_now.recorded %} <strong>Stopped, and its record could not be written.</strong>{% endif %}{% endif %}</p></div>
     {%- endif %}
     {%- if not h.stopped.stopped %}
-    <div class="heal-kill-btn"><span class="op-act"><button type="button" class="btn btn-danger btn-small" data-op="settings" data-modal-open="heal-stop" aria-haspopup="dialog" aria-controls="heal-stop" title="Opens what stopping does first: nothing stops until you press Stop">Stop self-healing everywhere…</button>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span></div>
+    <div class="heal-kill-btn"><span class="op-act"><button type="button" class="btn btn-danger btn-small" data-op="settings" data-modal-open="heal-stop" aria-haspopup="dialog" aria-controls="heal-stop" title="Opens what stopping does first: nothing stops until you press Stop"{{ gate('configure') }}>Stop self-healing everywhere…</button>{{ how('settings', 'self-healing', compact=True, op='stopping self-healing everywhere') }}</span></div>
     {%- endif %}
   </div>
 </div>

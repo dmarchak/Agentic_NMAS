@@ -232,9 +232,12 @@ path, and every other node. Use the single-node path above for anything less.
    it; the lab folder is root-owned from earlier `sudo` runs, so if this refuses on permissions,
    the same command with `sudo` is the fallback, and say so in the report.
 
-3. **Within the window (by `<until>` plus 15 minutes), once all eight answer** (the Devices page;
-   expect about 24 minutes): Settings › Installation › Diagnostics › Drift checks › **Check now**
-   for Default. Its session to each device meets the device's new key and keeps it under the
+3. **Within the window (by `<until>` plus 15 minutes), once all eight answer** (the Devices page
+   draws each Reachable; expect about 24 minutes): Settings › Installation › Diagnostics › Drift
+   checks › **Check now** for Default. Reachable is a ping or a TCP connection to port 22, not a
+   sign-in (`modules/readers/reachability.py`, C1001): a device can be Reachable before its SSH
+   service signs anyone in, so if Check now could not sign in to a device, press it again a minute
+   later. Its session to each device meets the device's new key and keeps it under the
    window. (The restarts reader's one read of each restarted device's reload reason may meet
    some keys first; Check now makes sure every device is met inside the window.)
 

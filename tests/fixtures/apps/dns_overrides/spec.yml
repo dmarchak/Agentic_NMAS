@@ -1,10 +1,6 @@
 kind: app
 name: dns_overrides
 summary: Decides a DNS query by the app's overrides, before any verdict is asked.
-permission: read
-scope:
-  object_types: [dcim.device]
-  roles: [openflow-switch]
 inputs:
   name: str
 outputs:

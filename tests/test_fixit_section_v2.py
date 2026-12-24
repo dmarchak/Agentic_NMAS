@@ -1263,3 +1263,26 @@ class TestAPersonsFixIsInTheTimings:
         assert IP.operation_attempts(NET, found, resolved=FIRST - 60) == []
         p = IP.page(NET, iid)
         assert p["attempts"] == [] and not any("run by" in e["words"] for e in p["events"])
+
+
+@pytest.mark.parametrize("planned", [False, True])
+def test_c4063_a_standing_hold_is_said_after_the_ai_has_planned_too(monkeypatch, planned):
+    """A guard's hold still standing leads the status line whether or not the AI has proposed
+    a plan; a failed fix's lead is left out once it has (item 5, the operator, 2026-11-15)."""
+    from types import SimpleNamespace
+
+    from modules.fixit import auto as A
+
+    hold = {"kind": "held", "guard": {"guard": 4, "name": "saved config matches intent"}}
+    monkeypatch.setattr(A, "failures", lambda network, open_ids: {"failures": [hold]})
+    plan = {"steps": ["a", "b"], "approvable": True, "source": "the AI"}
+    line = S._status("proposed", SimpleNamespace(id="i1"), "Lab", plan, [], None, {}, False,
+                     "", 0.0, planned=planned)
+    assert line.startswith("Self-healing is held by guard 4 (saved config matches intent)"), line
+    assert line.endswith("The AI proposes a plan of 2 steps. Nothing runs until you approve it.")
+    monkeypatch.setattr(A, "failures", lambda network, open_ids: {
+        "failures": [hold, {"kind": "failed"}]})
+    line = S._status("proposed", SimpleNamespace(id="i1"), "Lab", plan, [], None, {}, False,
+                     "", 0.0, planned=planned)
+    assert line.startswith("Self-healing is held" if planned else "Mercury's fix failed once."), \
+        line

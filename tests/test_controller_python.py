@@ -252,6 +252,26 @@ def test_a_name_added_in_a_patch_release_counts_from_the_next_minor(docs, first)
     assert V.available_from(docs) == first
 
 
+@pytest.mark.parametrize("python, refused", [((3, 5, 2), True), ((3, 5, 3), False),
+                                             ((3, 5, 4), False), ((3, 5), True)])
+def test_c2655_a_patch_release_name_is_had_from_its_patch_when_the_patch_is_known(python,
+                                                                                 refused):
+    got = problems("from typing import ClassVar\n", python)
+    assert bool(got) is refused, got
+    if refused:
+        assert ("the controller's Python is 3.5.2" if len(python) > 2
+                else "3.5, its patch release not known") in got[0]
+
+
+def test_c2655_the_recorded_answers_patch_reaches_the_target(networks):
+    networks("lab9", "Python 3.5.3")
+    got = CR.target("lab9")
+    assert got.version == (3, 5) and got.patch == 3
+    assert problems("from typing import ClassVar\n", got) == []
+    networks("lab9", "Python 3.5")
+    assert CR.target("lab9").patch is None
+
+
 def test_the_tables_reach_what_an_app_would_use():
     """A floor on the population, and every allowed standard-library module with a name in
     the tables is one the allowlist allows (a typo would check nothing)."""

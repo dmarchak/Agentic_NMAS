@@ -332,7 +332,7 @@ def stub_tests(kind: str, examples, subject: str) -> str:
         lines.append("from modules.jobs.testing import plan_run  # noqa: F401 - the same")
     taken = set()
     for name, given, when, then, fixture in examples:
-        param = "ryu" if fixture == "ryu_recorded" else "netbox"
+        param = {"ryu_recorded": "ryu", "netbox_export": "netbox"}.get(fixture, "")
         lines += ["", "", f"@covers({_literal(name)})",
                   f"def {stub_test_name(name, taken)}({param}):"]
         lines += _comment("Given", given) + _comment("When", when) + _comment("Then", then)
@@ -341,8 +341,16 @@ def stub_tests(kind: str, examples, subject: str) -> str:
     return "\n".join(lines)
 
 
+#: The blank card's lines only a job's card holds (C2638: no check of an app reads them).
+_JOB_ONLY = ("permission:", "scope:", "  object_types:", "  roles:")
+
+
 def _blank_card(kind: str, name: str) -> str:
-    return (template("blank_spec.yml").replace("@@KIND@@", kind).replace("@@NAME@@", name))
+    text = template("blank_spec.yml").replace("@@KIND@@", kind).replace("@@NAME@@", name)
+    if kind == "app":
+        text = "".join(line for line in text.splitlines(keepends=True)
+                       if not line.startswith(_JOB_ONLY))
+    return text
 
 
 def manifest_text(name: str, summary: str) -> str:

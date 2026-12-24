@@ -20,8 +20,10 @@ it: the parser's refusal comes first when it has one.
 **What the standard library lacks** (`MODULES`, `NAMES`, `BUILTINS`): each entry is a module or
 name with the version that introduced it, as the Python documentation's "New in version" note
 gives it, written from the documentation as known, not re-read at writing (2026-11-07). A name
-added in a patch release (`typing.ClassVar`, 3.5.3) counts from the next minor, since a
-network's record holds the minor alone: refusing by resemblance is safe, allowing by it is not.
+added in a patch release (`typing.ClassVar`, 3.5.3) is allowed on that line from that patch
+when the controller's patch is known (`Target.patch`, read from the interpreter's own answer
+the network's record keeps, C2655), and otherwise counts from the next minor: refusing by
+resemblance is safe, allowing by it is not.
 
 **What no check here can see:** a method of a value (`str.removeprefix`, 3.9), an operator on
 a type (`dict | dict`, 3.9), a keyword argument newer than the call (`zip(strict=...)`, 3.10),
@@ -49,11 +51,13 @@ class Target:
     """The version an app is checked against, and where it came from (`words`). `version` is
     `(major, minor)`, or None when it is not known; `provisional` when the network's record
     holds a provisional value, not yet measured by the interpreter read (checked against, and
-    said so)."""
+    said so). `patch` is the patch release when the interpreter's answer gave one, else None
+    (a name added in a patch release then counts from the next minor)."""
 
     version: tuple = None
     words: str = ""
     provisional: bool = False
+    patch: int = None
 
     def problem(self) -> str:
         """"" when the version can be checked against, else the "can't tell" words."""
@@ -82,8 +86,22 @@ def as_target(python) -> Target:
         return not_measured("")
     if isinstance(python, str):
         python = tuple(int(p) for p in python.split("."))
-    version = tuple(python)[:2]
-    return Target(version, f"Python {shown(version)}, as given to the check")
+    given = tuple(python)
+    return Target(given[:2], f"Python {shown(given)}, as given to the check",
+                  patch=given[2] if len(given) > 2 else None)
+
+
+def _has_by_patch(docs: str, target: Target) -> bool:
+    """Whether *target*'s known patch release is at or past the one *docs* names for its own
+    line (`3.5.3` is had by 3.5.3 and 3.5.4, not by 3.5.2 or a 3.5 whose patch is unknown)."""
+    if target.patch is None:
+        return False
+    here = tuple(target.version) + (target.patch,)
+    for v in docs.split(","):
+        added = tuple(int(p) for p in v.strip().split("."))
+        if len(added) > 2 and added[:2] == here[:2] and here >= added:
+            return True
+    return False
 
 
 def available_from(docs: str) -> tuple:
@@ -393,12 +411,14 @@ def name_problem(dotted: str, target: Target) -> str:
     if docs is None or target.problem():
         return ""
     first = available_from(docs)
-    if tuple(target.version) >= first:
+    if tuple(target.version) >= first or _has_by_patch(docs, target):
         return ""
     what = "module" if dotted in MODULES else "builtin" if dotted in BUILTINS else "name"
+    theirs = (shown(tuple(target.version) + (target.patch,)) if target.patch is not None
+              else f"{shown(target.version)}, its patch release not known")
     return (f"`{dotted}` is refused for this controller: the {what} is new in Python "
             f"{shown(first)} (the docs' \"New in version {docs}\"), and the controller's "
-            f"Python is {shown(target.version)}")
+            f"Python is {theirs}")
 
 
 def missing_at(version) -> list:

@@ -33,11 +33,11 @@ code and the tests.
 | `kind` | `job` (the default) or `app` |
 | `name` | a job's: lower case with hyphens (`switch-links`); an app's: lower case with underscores (`dns_overrides`) |
 | `summary` | one sentence, at most 200 characters |
-| `permission` | `read` or `write` (a write job plans changes) |
-| `scope` | `object_types` (NetBox object types, such as `dcim.device`) and `roles` (device role slugs): what it may reach. There is no wildcard: an empty list reaches nothing |
+| `permission` | a job's: `read` or `write` (a write job plans changes). An app's card leaves it out: no check of an app reads it, since an app's reach is its manifest's egress and its controller |
+| `scope` | a job's: `object_types` (NetBox object types, such as `dcim.device`) and `roles` (device role slugs): what it may reach. There is no wildcard: an empty list reaches nothing. An app's card leaves it out, as it does `permission` |
 | `inputs` | each a name and a type: `str`, `int`, `float`, `bool`, `HostRef`, `DeviceRef`, `dpid`, or `list[<one of them>]`; written `busy: int` or `busy: {type: int, description: ...}` |
 | `outputs` | each a name and a type: `table`, `log`, `file`, `plan`, `str`, `int`, `float` or `bool` |
-| `examples` | two or more, each a unique `name`, `given`, `when`, `then`, and the `fixture` its data comes from: `ryu_recorded` (the recorded controller) or `netbox_export` (the masked NetBox export) |
+| `examples` | two or more, each a unique `name`, `given`, `when`, `then`, and the `fixture` its data comes from: `ryu_recorded` (the recorded controller), `netbox_export` (the masked NetBox export), or `none` (pure logic: the test is given no fixture, only the example's own values) |
 
 ## The contract
 
@@ -485,10 +485,6 @@ An app's folder holds `spec.yml` (with `kind: app`), `manifest.yml`, its module 
 kind: app
 name: dns_overrides
 summary: Decides a DNS query by the app's overrides, before any verdict is asked.
-permission: read
-scope:
-  object_types: [dcim.device]
-  roles: [openflow-switch]
 inputs:
   name: str
 outputs:

@@ -8,16 +8,19 @@ The fields:
 - `kind`: `job` (the default) or `app`; a job's `name` follows `JOB_NAME` (hyphens), an app's
   `APP_NAME` (underscores), as the lifecycle names them;
 - `summary`: one sentence, at most `SUMMARY_MAX` characters;
-- `permission`: `read` or `write`;
-- `scope`: `object_types` and `roles`, the job contract's own `Scope` (no wildcard);
+- `permission`: `read` or `write`; a job's only (C2638): an app's card leaves it out, since no
+  check of an app reads it (an app's reach is its manifest's egress and its controller);
+- `scope`: `object_types` and `roles`, the job contract's own `Scope` (no wildcard); a job's
+  only, as `permission` is;
 - `inputs` and `outputs`: each a mapping of a field's name (`FIELD_NAME`) to its type, written
   `src: HostRef` or `src: {type: HostRef, description: ...}`. An input's type is one of
   `INPUT_TYPES` or `list[<one of them>]`; an output's one of `OUTPUT_TYPES` (a table, a log,
   a file, the change plan, or a value);
 - `examples`: two or more acceptance examples, each a `name` (unique), `given`, `when`, `then`
   in plain words, and the `fixture` its data comes from: `ryu_recorded` (the recorded Ryu,
-  `tests/fixtures/sdn/ryu_recorded.py`) or `netbox_export` (NetBox's
-  masked records of the same network, `tests/fixtures/nsot_export/lab9_records.json`).
+  `tests/fixtures/sdn/ryu_recorded.py`), `netbox_export` (NetBox's
+  masked records of the same network, `tests/fixtures/nsot_export/lab9_records.json`), or
+  `none` (pure logic, given only the example's own values).
 
 **An open question refuses the card by name.** The assistant drafting a card never guesses: a
 field it cannot fill holds `ask:`, written `permission: {ask: "read or write?"}` or
@@ -31,9 +34,9 @@ key given twice refused (the manifest's reader, `modules/apps/manifest.load_yaml
 
 import os
 import re
-from typing import Dict, Literal, Tuple
+from typing import Dict, Literal, Optional, Tuple
 
-from pydantic import field_validator, model_validator
+from pydantic import Field as Given, field_validator, model_validator
 
 from modules.jobs.base import APP_NAME, JOB_NAME, SUMMARY_MAX, Contract, ContractError, \
     Scope, matches, no_duplicates, quoted
@@ -46,7 +49,7 @@ INPUT_TYPES = ("str", "int", "float", "bool", "HostRef", "DeviceRef", "dpid")
 _LIST = re.compile(r"^list\[([A-Za-z]+)\]$")
 #: What a run gives: `ctx.output`'s three, the change plan, or a value.
 OUTPUT_TYPES = ("table", "log", "file", "plan", "str", "int", "float", "bool")
-FIXTURES = ("ryu_recorded", "netbox_export")
+FIXTURES = ("ryu_recorded", "netbox_export", "none")
 MIN_EXAMPLES = 2
 EXAMPLE_NAME_MAX = 120
 TEXT_MAX = 1000
@@ -101,7 +104,7 @@ class Example(Contract):
     given: str
     when: str
     then: str
-    fixture: Literal["ryu_recorded", "netbox_export"]
+    fixture: Literal["ryu_recorded", "netbox_export", "none"]
 
     @field_validator("name")
     @classmethod
@@ -120,8 +123,9 @@ class SpecCard(Contract):
     kind: Literal["job", "app"] = "job"
     name: str
     summary: str
-    permission: Literal["read", "write"]
-    scope: Scope
+    #: A job's only: no check of an app reads them (an app's reach is its manifest's egress).
+    permission: Optional[Literal["read", "write"]] = Given(default=None, validate_default=True)
+    scope: Scope = Scope()
     inputs: Dict[str, Field] = {}
     outputs: Dict[str, Field] = {}
     examples: Tuple[Example, ...]
@@ -130,6 +134,13 @@ class SpecCard(Contract):
     @classmethod
     def _summary(cls, v):
         return _text(v, "a summary", SUMMARY_MAX)
+
+    @field_validator("permission")
+    @classmethod
+    def _permission(cls, v, info):
+        if v is None and info.data.get("kind", "job") == "job":
+            raise ValueError("a job's card says its permission, read or write; it is missing")
+        return v
 
     @field_validator("inputs", mode="before")
     @classmethod
@@ -157,7 +168,7 @@ class SpecCard(Contract):
             whose = "a job's" if self.kind == "job" else "an app's"
             raise ValueError(f"name {quoted(self.name)} is not {whose} name: it matches "
                              f"{rule.pattern}")
-        if not self.scope.object_types:
+        if self.kind == "job" and not self.scope.object_types:
             raise ValueError("scope.object_types names at least one NetBox object type: a "
                              "job that reaches nothing is not a job")
         return self

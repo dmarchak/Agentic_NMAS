@@ -125,6 +125,20 @@ def test_an_app_card_takes_an_apps_name():
     assert got.kind == "app"
 
 
+def test_c2638_an_app_card_leaves_out_a_jobs_permission_and_scope_and_a_job_card_does_not():
+    got = S.parse_spec(yaml.safe_dump(card(kind="app", name="dns_blacklist", permission=None,
+                                           scope=None)))
+    assert got.permission is None and got.scope.object_types == ()
+    problems = refusal(card(scope=None))
+    assert any("names at least one NetBox object type" in p for p in problems), problems
+
+
+def test_c2638_a_pure_logic_example_names_the_none_fixture():
+    data = card()
+    data["examples"][1]["fixture"] = "none"
+    assert S.parse_spec(yaml.safe_dump(data)).examples[1].fixture == "none"
+
+
 def test_an_input_may_be_a_list_of_an_input_type():
     got = S.parse_spec(yaml.safe_dump(card(inputs={"hosts": {"type": "list[HostRef]",
                                                              "description": "the hosts"}})))

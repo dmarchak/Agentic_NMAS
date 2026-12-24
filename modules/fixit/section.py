@@ -1389,7 +1389,9 @@ def _status(state: str, inc, network: str, plan, failed: list, last_start, legac
     times = {0: "", 1: " once", 2: " twice"}.get(n, f" {n} times")
     lead = f"Mercury's fix failed{times}." if n and not planned else ""
     if planned:
-        held, legacy = [], dict(legacy, failure=None, offered=False)
+        # A guard's hold still standing is said after a plan too (C4063): it is a fact a person
+        # resolves, not Mercury's fix failing (item 5 leaves only that out).
+        legacy = dict(legacy, failure=None, offered=False)
     if not lead and held:
         g = held[-1].get("guard") or {}
         lead = (f"Self-healing is held by guard {g.get('guard')} ({g.get('name') or 'a guard'}): "

@@ -74,6 +74,8 @@ def register_blueprints(app) -> list:
     # `{{ gate('<kind>') }}` in the control's tag, its route's own gate kind.
     from modules import preview_confirm
     app.jinja_env.globals["gate"] = preview_confirm.control_gate
+    # A control that cannot draw the reason on itself (a select) draws these words beside it.
+    app.jinja_env.globals["gate_words"] = preview_confirm.gate_words
 
     # Every AI control draws its mark and whether hosted AI could answer now (PHASE8_PLAN
     # 15.13): `{% set c = ai_control('<name>') %}`, a name in modules/ai/controls.CONTROLS.
