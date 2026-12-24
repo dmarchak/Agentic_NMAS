@@ -203,7 +203,9 @@ def network_create():
     except NA.Refused as exc:
         return _net_card("v2/_network_create.html", 409, refused=str(exc),
                          pv=NA.create_preview(request.form.get("name", "")))
-    return _net_card("v2/_network_create.html", done=done)
+    # C2333: the card draws the network and its folder; the record is in the settings record.
+    return _net_card("v2/_network_create.html",
+                     done={"name": done["name"], "folder": done["folder"]})
 
 
 @bp.route("/scope", methods=["GET"])
@@ -235,7 +237,9 @@ def network_delete_preview(list_name):
         pv = NA.delete_preview(list_name)
     except NA.Refused as exc:
         return _net_card("v2/_network_delete.html", 404, name=list_name, refused=str(exc))
-    return _net_card("v2/_network_delete.html", name=list_name, pv=pv)
+    # C2333: `busy` is said through `refused`, which the card draws; the rest is drawn.
+    return _net_card("v2/_network_delete.html", name=list_name,
+                     pv={k: v for k, v in pv.items() if k != "busy"})
 
 
 @bp.route("/network/<list_name>/delete", methods=["POST"])
@@ -250,7 +254,9 @@ def network_delete(list_name):
                          _verified())
     except NA.Refused as exc:
         return _net_card("v2/_network_delete.html", 409, name=list_name, refused=str(exc))
-    return _net_card("v2/_network_delete.html", name=list_name, done=done)
+    # C2333: the card draws what it says; the record itself is in the settings record.
+    return _net_card("v2/_network_delete.html", name=list_name,
+                     done={"name": done["name"], "said": done["said"]})
 
 
 # ── A network's inventory source ────────────────────────────────────────────────────────────
@@ -371,6 +377,12 @@ def records_store_apply(direction):
     return _stores(done=dict(out, direction=direction, store=store, words=words))
 
 
+#: What an Installation card's saved notice draws (`_install_card.html`, `_notify_relay.html`):
+#: the record a Save writes carries more, kept in the installation's settings record.
+SAVED_DRAWN = ("actor_label", "at_iso", "change_words", "nothing", "reason", "recorded",
+               "record_error", "restart")
+
+
 def _install(name: str, status: int = 200, typed: dict = None, **ctx):
     """One F3 card drawn, with an action's answer in place; an unknown card is a 404 saying
     which cards there are. *typed*: a refused Save's form, its fields drawn as typed so the
@@ -422,7 +434,8 @@ def install_save(name):
 
     if reader_job.OUTSIDE_SETTING in saved["written"]:
         reader_job.ask_outside_again(identity.request_actor())
-    return _install(name, saved=saved)
+    # C2232: the saved notice draws these; the record itself is in the settings record.
+    return _install(name, saved={k: saved[k] for k in SAVED_DRAWN if k in saved})
 
 
 @bp.route("/installation/card/<name>/test", methods=["POST"])

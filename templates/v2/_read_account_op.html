@@ -201,6 +201,10 @@
     <p class="small">Nothing was sent to a device. Recorded on History (each network's commit, Source <code>{{ op.source or 'read-account-add' }}</code>, with your reason).</p>
   </div></div>
   {%- if op.roll %}{{ roll_form(op.roll) }}{% endif %}
+  {#- C3531: each further network committed opens its own rollout, its devices named. -#}
+  {%- for m in op.more or [] %}
+  <p class="small" data-ra-roll-more="{{ m.network }}">{{ m.network }} was committed too: <span class="op-act"><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=m.network, device=m.devices) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=m.network, device=m.devices) }}" hx-target="#ra-op" hx-swap="outerHTML">Roll out {{ m.network }}…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }}</span></p>
+  {%- endfor %}
 </section>
 {%- elif op.state == 'roll_form' %}
 <section class="op-card" aria-labelledby="ra-roll-h">

@@ -13,7 +13,10 @@ and the run stopped, the team told. Board R, provisional, operator review pendin
 ## Where it is {#where}
 
 On **Credentials › Profiles**, the card **Read-only account on the devices**: **Roll it out…**
-beside **Add the read-only account…**, and the same form under an Add's result. A new device's
+beside **Add the read-only account…**, and the same form under an Add's result. When the Add
+committed more than one network, the form is the first network's, and each further network has
+its own **Roll out <network>…** under it, which opens this form on that network with the devices
+just committed. A new device's
 [first intent](seed) holds the account already, and its result opens this form on that one
 device (**Deploy it and check the account…**). Choose the
 **Network**; the devices it offers, each ticked, are those whose committed intent names the

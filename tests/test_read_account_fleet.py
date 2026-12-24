@@ -941,6 +941,37 @@ class TestTheRoutes:
         assert 'data-ra-device="r2" data-state="pending"' in again
         assert RA.held()["value"]["devices"][0]["state"] == "pending"
 
+    def test_c3531_each_network_committed_is_offered_its_own_rollout(self, lab, monkeypatch):
+        """C3531: Add's result offered the rollout for the first network it committed only. The
+        real job's result, a second network's commit added to it, draws a Roll out link for
+        that network; pressing it opens the rollout on that network with its devices named."""
+        from modules.nsot import capture_job
+
+        c = lab["client"]
+        form = through_job(c, "/v2/credentials/profiles/read-account/add/preview",
+                           data={"device": ["Lab/r2"], "reason": "why"}).get_data(as_text=True)
+        h = form.split('name="hash" value="', 1)[1].split('"', 1)[0]
+        r = c.post("/v2/credentials/profiles/read-account/add",
+                   data={"device": ["Lab/r2"], "reason": "every AI read", "hash": h})
+        job = r.get_data(as_text=True).split('data-ra-job="', 1)[1].split('"', 1)[0]
+        assert capture_job.wait(job, 20)
+        got = capture_job.get(job)
+        (first,) = got["payload"]["commits"]
+        assert first["commit"] and first["network"] == "Lab"
+        second = dict(first, network="Branch", devices=["edge9"])
+        two = dict(got, payload=dict(got["payload"], commits=[first, second]))
+        monkeypatch.setattr(capture_job, "get", lambda j: two if j == job else None)
+        added = c.get(f"/v2/credentials/profiles/read-account/added/{job}").get_data(
+            as_text=True)
+        assert 'name="device" value="r2" checked' in added, "the first network's form, as before"
+        more = added.split('data-ra-roll-more="Branch"', 1)[1].split("</p>", 1)[0]
+        assert "Roll out Branch…" in more
+        link = more.split('hx-get="', 1)[1].split('"', 1)[0].replace("&amp;", "&")
+        opened = c.get(link).get_data(as_text=True)
+        assert 'value="Branch" selected' in opened
+        assert 'name="device" value="edge9" checked' in opened
+        assert 'name="device" value="r2"' not in opened
+
     def test_nothing_held_says_so_and_why(self, lab, monkeypatch):
         why = "no reader has written it"
         monkeypatch.setattr(RA, "held", lambda: {"value": None, "at": "", "why": why})

@@ -198,8 +198,10 @@
     {%- set group = rows|selectattr('level', 'equalto', level)|rejectattr('batch')|list %}
     {%- if group and (not show or show == level) %}
     <details class="att-grp att-grp-{{ level }}" data-keep="att-grp-{{ level }}"{% if level != 'danger' %} data-remember="att-grp-{{ level }}"{% endif %} open>
-      {%- set inlevel = namespace(n=0) %}{% for top in group %}{% set inlevel.n = inlevel.n + (top.alike.count if top.alike else 1) %}{% endfor %}
-      <summary class="att-grp-sum">{{ LEVEL_WORDS[level] }} · {{ inlevel.n }}{% if inlevel.n != group|length %} <span class="att-grp-rows">in {{ group|length }} row{{ '' if group|length == 1 else 's' }}</span>{% endif %}</summary>
+      {#- C3560: a group is drawn under its worst member's level, so its less severe members
+          are named here by their own level, as the summary above counts them. -#}
+      {%- set inlevel = namespace(n=0, warning=0, unknown=0) %}{% for top in group %}{% set inlevel.n = inlevel.n + (top.alike.count if top.alike else 1) %}{% for m in (top.folded if top.alike else []) %}{% if m.level == 'warning' and level != 'warning' %}{% set inlevel.warning = inlevel.warning + 1 %}{% elif m.level not in ('danger', 'warning') and level != 'unknown' %}{% set inlevel.unknown = inlevel.unknown + 1 %}{% endif %}{% endfor %}{% endfor %}
+      <summary class="att-grp-sum">{{ LEVEL_WORDS[level] }} · {{ inlevel.n }}{% if inlevel.n != group|length %} <span class="att-grp-rows">in {{ group|length }} row{{ '' if group|length == 1 else 's' }}{% if inlevel.warning or inlevel.unknown %} ({{ [(inlevel.warning ~ ' warning') if inlevel.warning else '', (inlevel.unknown ~ ' unknown') if inlevel.unknown else ''] | select | join(', ') }} among them, grouped with alike items){% endif %}</span>{% endif %}</summary>
     {%- for r in group recursive %}
     {%- set nets = r.networks or {} %}
     {#- R5 (board R5, approved 2026-11-15): a row is a card whose own line is its one Details

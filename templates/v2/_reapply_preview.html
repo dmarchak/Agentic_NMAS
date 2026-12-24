@@ -19,7 +19,7 @@
   {%- for r in group %}
   <details class="apply-dev" data-keep="reapply-{{ r.name }}" id="apply-{{ r.name }}">
     <summary><strong>{{ r.name }}</strong>{% if r.program %} <span class="muted">· {{ r.program | length }} line(s) sent</span>{% endif %}{% if r.intent.action == 'restore' %} <span class="muted">· its intent set back</span>{% endif %}</summary>
-    {%- if r.error or r.blocking %}<p class="apply-refused">{{ (r.blocking + ([r.error] if r.error else [])) | join('; ') }}</p>{% endif %}
+    {%- if r.error or r.blocking %}<p class="apply-refused">{% if s != 'ready' %}Not in this re-apply: {% endif %}{{ (r.blocking + ([r.error] if r.error else [])) | join('; ') }}</p>{% endif %}
     {%- if s == 'needs_reason' %}<p><a data-op="restore" href="{{ url_for('device_v2.device', name=r.name, op='restore', moment=tag, list=list_name) }}">Restore {{ r.name }} to {{ tag }} on its own page…</a>{{ how('restore', compact=True, op='restore') }} <span class="muted">where each line needing a reason is given one</span></p>{% endif %}
     {%- if r.program %}<pre class="op-diff">{% for l in r.program %}{{ l }}
 {% endfor %}</pre>{% endif %}

@@ -410,3 +410,16 @@ def test_c2351_a_rate_limit_of_a_large_packet_stream_holds_the_source_s_later_fl
     assert m["by"] == done["id"] and out["proposed"] == []
     out = a_pass(T + 90, detection())
     assert out["mitigated"] == [] and len(out["proposed"]) == 1
+
+
+@pytest.mark.usefixtures("lab8_net")
+@pytest.mark.parametrize("after, said", [(600, True), (601, False)])
+def test_c2253_a_hold_expired_longer_ago_than_it_held_is_not_said_again(world, after, said):
+    """C2253: the loop's log named every expired hold of a source on every new detection of it,
+    weeks on. A hold is said within its own length (600 s) after its hard timeout ended; past
+    that the detection is answered as new with no word of it, and still proposed."""
+    _feature_on()
+    plant_walk()
+    out = walk_pass(world, WALK_AT + 600 + after)
+    assert out["mitigated"] == [] and len(out["proposed"]) == 1
+    assert any(WALK_OP in w for w in respond_lines(out)) is said, respond_lines(out)

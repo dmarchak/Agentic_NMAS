@@ -16,7 +16,8 @@ Compared again 2026-12-19 (C3600): a stopped run's sentence says what became of 
 Compared again 2026-12-20 (the card Accounts on the devices (C3861) follows the read-only account's on the Profiles tab; it is compared in read-account.md)
 Compared again 2026-12-20 ((C3575): the card opens on the rollout for the one device a seed's result names. Nothing it draws moved.)
 Compared again 2026-12-20 (C3427): the op card gains Carry it to the devices…'s states (previewing, the preview with each device's masked line and one fingerprint, carrying, the result per device with Carry it to the rest…, and no record), in the card's place as Add's and the rollout's are. No board draws them; logged in docs/STANDING_APPROVAL_LOG.md as a deviation from the interim modal rule. Board R's regions do not move.
-Templates sha256: `3584dcebddcb34a566d67a4bd9d6f147c6fad1aa9418b309910cda4420ae4f50`
+Compared again 2026-12-24 (C3531): Add's result, when it committed more than one network, draws one line under the first network's rollout form for each further network, "<network> was committed too: Roll out <network>…", the button drawn as the coverage bar's Roll it out… is (a small button and its How does this work? link), which opens that network's rollout in place with the devices just committed. Board R drew one network's result; the added line follows its rollout link's own words and is one line in STANDING_APPROVAL_LOG.md, 2026-12-24. Every other verdict stands. Compared by the templates' diff and tests/test_read_account_fleet.py, not by new shots. Templates sha256 before: `3584dcebddcb34a566d67a4bd9d6f147c6fad1aa9418b309910cda4420ae4f50`.
+Templates sha256: `c0fcdf7322096279563df3f50654c27b76e41ce0e3507209fbfcce0a93c7bf4e`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

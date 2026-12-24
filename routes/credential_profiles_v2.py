@@ -387,8 +387,11 @@ def read_account_added(job):
         # devices just committed are offered with those it held as waiting already.
         net = done[0]["network"]
         roll = _rollout_form(net, sorted(set(RA.pending_of(net)) | set(done[0]["devices"])))
+    # C3531: each further network committed is offered its own rollout, with the devices just
+    # committed named, as the first's form is (the coverage has not read them yet).
+    more = [{"network": c["network"], "devices": list(c["devices"])} for c in done[1:]]
     return _op(op={"state": "added", "commits": out["commits"], "error": out["error"],
-                   "actor": got["actor"], "roll": roll, "updated": update,
+                   "actor": got["actor"], "roll": roll, "more": more, "updated": update,
                    "source": RA.UPDATE_SOURCE if update else RA.SOURCE})
 
 

@@ -2934,7 +2934,10 @@ def _read_account_fleet(client, _lab, _mp):
             "ok": False, "error": "Other: not committed", "preview": preview,
             "commits": [{"network": "Lab", "devices": ["r6"], "commit": "d" * 40, "error": ""},
                         {"network": "Other", "devices": ["x"], "commit": "",
-                         "error": "not committed"}]})
+                         "error": "not committed"},
+                        # C3531: a further network committed, offered its own rollout.
+                        {"network": "Branch", "devices": ["y"], "commit": "e" * 40,
+                         "error": ""}]})
         mp.setattr(RA, "rollout_plan", lambda network, devices, canary="", size=4, named=(),
                    options=None: dict(
             plan, named=list(named), carries_why="" if named else "no Topology read",
@@ -3739,6 +3742,94 @@ def _day_cap_confirm(client, _lab, _mp):
                         headers={"HX-Request": "true", "Accept": "text/html"})
         assert r.status_code == code and words in r.get_data(as_text=True), r.status_code
     assert gateway.day_cap() == before, "a confirmation writes nothing"
+
+
+def _no_cap_set(client, _lab, _mp):
+    """C2232: No cap set through the AI card's own confirmation (its words typed and its
+    reason), so the card's notice with who, when and why, and Needs attention's uncapped row
+    (`attention.ai_spend_source` alone), draw; then the day cap put back through the same Save."""
+    from html import unescape
+
+    import pytest
+
+    from modules import attention, settings_schema
+    from modules.ai import gateway
+
+    before = gateway.day_cap()
+
+    def save(data):
+        card = client.get("/v2/settings/installation/card/ai").get_data(as_text=True)
+        loaded = unescape(re.search(r'name="loaded" value=\'([^\']*)\'', card).group(1))
+        return client.post("/v2/settings/installation/card/ai/save",
+                           data=dict(data, ai_cap_day_boundary="UTC", loaded=loaded),
+                           headers={"HX-Request": "true", "Accept": "text/html"})
+
+    asked = re.sub(r"\s+", " ", unescape(save({"ai_cap_usd_per_day": "", "no_cap": "on"})
+                                          .get_data(as_text=True)))
+    form = re.search(r'class="notice notice-warn set-result set-confirm".*?</form>', asked)
+    assert form, "No cap's confirmation is not drawn"
+    sent = dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"',
+                           form.group(0)))
+    sent["loaded"] = re.search(r'name="loaded" value=\'([^\']*)\'', form.group(0)).group(1)
+    r = client.post("/v2/settings/installation/card/ai/save",
+                    data=dict(sent, no_cap_typed="no cap",
+                              no_cap_reason="the walk's planted no-cap state"),
+                    headers={"HX-Request": "true", "Accept": "text/html"})
+    try:
+        said = unescape(r.get_data(as_text=True))
+        assert r.status_code == 200 and "→ no cap" in said, (r.status_code, said[:600])
+        # The notice and the row are drawn where hosted AI is allowed, with a key: planted for
+        # these reads alone, as the other AI providers plant them; the cap read as stored.
+        real_get = settings_schema.get_setting
+        allowed = {"ai_hosted": {"by": "operator@example.com", "at": "2026-10-25T05:00:00Z",
+                                 "reason": "the walk's planted no-cap state"},
+                   "ai_cap_usd_per_day": None}
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(settings_schema, "get_setting",
+                       lambda k, d=None: allowed[k] if k in allowed else real_get(k, d))
+            mp.setattr(gateway, "_api_key", lambda: "sk-planted-walk-key-0123456789")
+            mp.setattr("modules.ai.controls._key_set", lambda: True)
+            mp.setattr("modules.secrets_store.is_set", lambda key: key == "anthropic_api_key")
+            card = client.get("/v2/settings/installation/card/ai").get_data(as_text=True)
+            assert "No cap is set" in unescape(card), "the card's notice is not drawn"
+            mp.setattr(attention, "SOURCES", [attention.ai_spend_source])
+            html = unescape(client.get("/v2/attention").get_data(as_text=True))
+        assert "AI spend uncapped: the installation's day cap is unset" in html, \
+            "the uncapped row is not drawn"
+    finally:
+        r = save({"ai_cap_usd_per_day": str(before)})
+        assert r.status_code == 200 and gateway.day_cap() == before, (
+            r.status_code, gateway.day_cap(), before)
+
+
+def _network_made_and_deleted(client, _lab, _mp):
+    """C2333: a network made through New network… (its preview, then Create) and deleted
+    through its Delete card (its preview, then its name typed), each answer drawn; the walk's
+    networks are as they were after it."""
+    from html import unescape
+
+    from modules.nsot import listref
+
+    name, before = "Walk Scratch", sorted(listref.names())
+    hx = {"HX-Request": "true", "Accept": "text/html"}
+
+    def fingerprint(r):
+        return re.search(r'name="fingerprint" value="([0-9a-f]+)"',
+                         r.get_data(as_text=True)).group(1)
+
+    pv = client.post("/v2/settings/networks/new/preview", data={"name": name}, headers=hx)
+    r = client.post("/v2/settings/networks/new", data={"name": name,
+                                                       "fingerprint": fingerprint(pv)}, headers=hx)
+    assert r.status_code == 200 and f"Created {name}" in unescape(r.get_data(as_text=True))
+    try:
+        base = f"/v2/settings/network/{name}/delete"
+        pv = client.post(base + "/preview", headers=hx)
+        assert pv.status_code == 200, pv.status_code
+        r = client.post(base, data={"typed": name, "fingerprint": fingerprint(pv)}, headers=hx)
+        assert r.status_code == 200 and f"{name} is deleted" in unescape(
+            r.get_data(as_text=True)), r.status_code
+    finally:
+        assert sorted(listref.names()) == before, (listref.names(), before)
 
 
 def _settings_last_changed(client, _lab, _mp):
@@ -7354,7 +7445,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _lab9_sitting_findings,
                    _display_names, _approval_rights,
                    _update_owed, _update_return, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
-                   _console_ztp, _console_servers, _day_cap_confirm, _settings_find,
+                   _console_ztp, _console_servers, _day_cap_confirm, _no_cap_set, _network_made_and_deleted, _settings_find,
                    _settings_last_changed, _credential_list, _settings_ai,
                    _settings_ai_catch_up, _ai_feedback,
                    _ai_spend, _assistant, _plans, _oob_onboard, _onboard_planned, _sdn,

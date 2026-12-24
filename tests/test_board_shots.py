@@ -352,21 +352,29 @@ from tests.test_settings_ai_v2 import ai as settings_ai  # noqa: E402,F401 (its 
 from tests.test_settings_v2 import networks  # noqa: E402,F401 (the world's store)
 
 
-def test_settings_ai(settings_ai):
+def test_settings_ai(settings_ai, monkeypatch):
     """Board AI3 (SettingsAi, 1440) beside Settings › Installation › AI on Branch, with the fake
     feature on (turned on through the real route) and `sdn_classify` off; then Turn on… pressed
     on `sdn_classify` (its frequency unknown: no detection in the test's alert history) beside
     board AI3b (SettingsAiOn, 1440), and its refusal for a day cap over the installation's.
-    tests/test_settings_ai_v2.py's world: hosted AI allowed, a $1.50 day cap."""
+    tests/test_settings_ai_v2.py's world: hosted AI allowed, a $1.50 day cap, and its key
+    stored, as the board draws it (C2155: the card reads `secrets_store`, which the world's
+    `gateway._api_key` patch did not reach, so the shot drew "not set")."""
+    from modules import secrets_store
     from tests import browser
     from tests.browser import Browser
     from tests.test_settings_ai_v2 import _turn_on
 
     if not browser.available()[0]:
         pytest.skip(browser.available()[1])
+    monkeypatch.setattr(secrets_store, "is_set", lambda key: key == "anthropic_api_key")
     _turn_on(settings_ai)
     page = "/v2/settings/installation?tab=ai&network=Branch"
     import app as A
+    card = settings_ai.client.get(page).get_data(as_text=True)
+    card = card[card.index('id="card-ai"'):]
+    assert '<span class="badge badge-neutral">set</span>' in card[:card.index("</section>")], \
+        "the shot's world stores the key, as the board draws it"
     with browser.Served(A.app) as served:
         _shoot("settings-ai", "SettingsAi.dc.html", lambda w: page, served,
                widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
@@ -2461,7 +2469,12 @@ def test_tab_overview(tmp_path, monkeypatch):
         a: {"answering": True, "since": iso(86400 * 2), "checked_at": iso(4),
             "last_result": "answered"} for a in (L.R2["ip"], L.R6["ip"])}}, at=iso(4))
     O._give_r6(lab_, "cdp run\n")
+    # C4036: the world registers its list, as every network a page serves is registered, so the
+    # Overview's saved actions slot draws its card, not "Couldn't load this view".
+    monkeypatch.setattr("modules.nsot.listref._registry", lambda: {"Lab": "lab"})
     import app as A
+    slot = lab_["client"].get("/v2/saved-plans/device/r2/actions?list=Lab")
+    assert slot.status_code == 200, slot.get_data(as_text=True)[:300]
     with browser.Served(A.app) as served:
         _shoot("tab-overview", "redesign/Device.dc.html", lambda w: "/v2/device/r2", served,
                widths=((1440, 1.0), (1280, 1.0)))

@@ -343,6 +343,41 @@ def test_a_group_s_level_action_and_clearing():
     assert g["what"] == "2 devices have drifted from r10" and g["devices"] == []
 
 
+def test_c3560_a_mixed_group_s_heading_names_its_less_severe_items_as_the_summary_counts():
+    """C3560: a group is drawn under its worst member's level, its heading counting all its
+    items, while the summary counts each by its own level, so "Critical · 3" stood over a
+    summary of 1 critical and 2 warning with nothing to say why. The heading names its less
+    severe items by their level, the same counts as the summary's."""
+    import app as A
+    from flask import render_template
+    from modules import attention
+
+    def jrow(unit, level):
+        r = attention.row(source="job_health", kind="job", key=unit, what=f"{unit} is failing",
+                          cause="its last run failed",
+                          action={"label": "Read the job's own output on the host"}, level=level)
+        return dict(r, networks={})
+
+    rows = [jrow("nmas-a", "warning"), jrow("nmas-b", "danger"), jrow("nmas-c", "warning")]
+    grouped = attention.group_alike(rows)
+    assert len(grouped) == 1 and grouped[0]["level"] == "danger"
+    with A.app.test_request_context("/v2/"):
+        html = render_template("v2/_attention.html", attention_trigger="",
+                               a={"rows": grouped, "sources": [], "badge": {"n": len(rows)}})
+    page = drawn(html)
+    assert page.summary.startswith("3 items · 1 critical · 2 warning · in 1 row"), page.summary
+    (head,) = re.findall(r'<summary class="att-grp-sum">(.*?)</summary>', html)
+    assert unescape(re.sub(r"<[^>]+>", "", head)) == (
+        "Critical · 3 in 1 row (2 warning among them, grouped with alike items)"), head
+    # A group of one level says nothing more.
+    same = attention.group_alike([jrow("nmas-a", "warning"), jrow("nmas-c", "warning")])
+    with A.app.test_request_context("/v2/"):
+        html = render_template("v2/_attention.html", attention_trigger="",
+                               a={"rows": same, "sources": [], "badge": {"n": 2}})
+    (head,) = re.findall(r'<summary class="att-grp-sum">(.*?)</summary>', html)
+    assert unescape(re.sub(r"<[^>]+>", "", head)) == "Warning · 2 in 1 row", head
+
+
 def test_900_alike_devices_are_one_closed_row_and_a_summary_first():
     import app as A
     from flask import render_template

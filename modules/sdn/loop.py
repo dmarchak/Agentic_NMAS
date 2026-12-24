@@ -913,7 +913,10 @@ def holds(network: str, collected: dict, now: float, *, cached: dict = None) -> 
                 "ingress": bool((det.get("incident") or {}).get("ingress")),
                 "sources": sorted(s for s in sources if s), "connection": conn, "dpid": dpid,
                 "dpid_hex": rows[0].get("dpid_hex") or det.get("dpid_hex") or "",
-                "cookies": cookies, "until": min(ends) if len(ends) == len(rows) else None}
+                "cookies": cookies, "until": min(ends) if len(ends) == len(rows) else None,
+                # C2253: how long it held its source off, so a long-expired hold is not said
+                # again on every new detection of that source (`_judge_holds`).
+                "span": min(f["hard_timeout"] for f in rows) if len(ends) == len(rows) else 0}
         sw = switches.get((conn, dpid))
         if hold["until"] is None:
             hold.update(state="not_judged", words="a flow of it has no hard timeout recorded")
@@ -1095,6 +1098,11 @@ def _judge_holds(network: str, collected: dict, seen: dict, candidates: list,
             holding[key] = active
             continue
         for h in others:
+            # C2253: an expired hold is said only within its own length after it ended (the
+            # source came back as the hold ran out); one that ended longer ago than it held is
+            # history, not news, and is not repeated on every new detection of its source.
+            if h["state"] == "expired" and now - h["until"] > h.get("span", 0):
+                continue
             named = f"response {h['id']} ({h['action']}, operation {h['key']})"
             notes.setdefault(key, []).append(
                 f"{named} would hold {_source_words(d)} off and is not in force: {h['words']}; "

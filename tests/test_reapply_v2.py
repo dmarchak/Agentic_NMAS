@@ -99,6 +99,12 @@ def test_each_device_falls_in_one_state_the_counts_first(planned):
     assert "already as the fleet snapshot holds it <strong>1</strong>" in counts  # r4
     assert "left as they are <strong>1</strong>" in counts and "the fleet snapshot predates it" in html
     assert "r5 is held by a deploy" in html
+    # C1859: a device the batch leaves out says so before its reason, so its failing check
+    # never reads as the batch's beside the enabled confirm.
+    r5 = html[html.index('id="apply-r5"'):]
+    r5 = r5[:r5.index("</details>")]
+    assert '<p class="apply-refused">Not in this re-apply: r5 is held by a deploy' in r5, r5
+    assert html.count("Not in this re-apply:") == len(re.findall(r'class="apply-refused"', html))
     assert 'href="/v2/device/r2?op=restore&amp;moment=' in html, "r2 is sent to its own Restore"
 
 
