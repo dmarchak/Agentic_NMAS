@@ -38,6 +38,10 @@ MANAGEMENT = (
     # Where TFTP and the SSH client leave from (the management profile, P1): what the device
     # sends from, never what it routes or how Mercury reaches it.
     ("management sources", re.compile(r"^(no )?ip (tftp|ssh) source-interface ")),
+    # C3514 (decided 2026-12-24 under the standing approval): which commands a privilege level
+    # may run (the read-only account's `privilege exec level 3 show ...`): who may type what at
+    # the device's own prompt, never what it routes or forwards.
+    ("command privileges", re.compile(r"^(no )?privilege exec ")),
 )
 
 QUICK, FULL = "quick", "full"

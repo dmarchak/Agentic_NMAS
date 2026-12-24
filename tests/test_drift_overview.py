@@ -404,6 +404,8 @@ class TestTheChoices:
             if op == "removal":
                 assert 'id="device-op"' not in body and 'aria-disabled="true"' in body
                 assert "Nothing to remove: r3 holds no line its committed intent lacks" in body
+                # C985: pressed on the Drift row, no menu item outside a menu.
+                assert 'role="menuitem"' not in body, body
             else:
                 assert 'id="device-op"' in body, op
         # C503: "How does this work?" in words once in the card, the others the (i) alone.

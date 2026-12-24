@@ -311,7 +311,11 @@ def start_import(job_id: str, data: dict, actor: str) -> dict:
                 shown = [(list_name, listref.keyed(lists, list_name))]
             except listref.UnknownList:
                 shown = []
-        results = {n: s.get("result") for n, s in shown if s}
+        # Only a summary this import wrote (C1099): the store keeps each network's LAST
+        # summary, so an import that failed before writing one would otherwise draw an earlier
+        # import's result under its own failure. Both stamps are `%Y-%m-%dT%H:%M:%SZ`, UTC.
+        results = {n: s.get("result") for n, s in shown
+                   if s and str(s.get("timestamp") or "") >= job["started_at"]}
         _write(job_id, dict(job, state="imported" if outcome == "done" else "failed",
                             outcome=outcome, results=results, token=""))
         # Its `netbox` announcement wakes the NetBox-behind-the-golden reader (reader_wakes,

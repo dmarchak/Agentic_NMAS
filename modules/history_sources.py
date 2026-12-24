@@ -1972,6 +1972,126 @@ def installation_settings(ctx):
                  for r in got["rows"] if _recent(ctx, r.get("at"))])
 
 
+def network_settings(ctx):
+    """Each change in the network's own settings record (`list_settings.changes`, C2404): a
+    group's fields saved or switched, the network's mode, self-healing's policy confirmed,
+    turned off or its Auto expired, Who is told, the network's stage and its code repository:
+    who, when and what moved. The network's own row, about no one device, so a device's
+    History tab draws none; the Self-healing tab's History of this policy draws the same
+    record's policy rows. A kind not worded here is said by its own name, never dropped."""
+    if ctx["device"]:
+        return _out()
+    from modules import list_settings as L
+    from modules.heal import steplog
+    from modules.redact import redact_text
+    from modules.settings_scope import group_label
+
+    got = L.changes(ctx["ref"].name)
+    if got["state"] == "unreadable":
+        return _out(errors=["the network's settings record could not be read: "
+                            f"{got.get('error', '')}"])
+
+    def said(value) -> str:
+        if isinstance(value, dict):
+            value = ", ".join(f"{k} {v}" for k, v in value.items())
+        return redact_text(str(value)) if value not in (None, "") else "none"
+
+    def what(r) -> str:
+        kind = r.get("kind") or ""
+        if kind == "values":
+            return (f"Settings › {group_label(r.get('group') or '')}: saved "
+                    f"{', '.join(r.get('written') or []) or 'no fields named'}")
+        if kind == "group":
+            return (f"Settings › {r.get('label') or group_label(r.get('group') or '')}: "
+                    f"{L.CHOICE_WORDS.get(r.get('from'), r.get('from') or '?')} → "
+                    f"{L.CHOICE_WORDS.get(r.get('to'), r.get('to') or '?')}")
+        if kind == "mode":
+            return (f"The network's settings: {L.MODE_WORDS.get(r.get('from'), r.get('from'))}"
+                    f" → {L.MODE_WORDS.get(r.get('to'), r.get('to'))}")
+        if kind == "heal_policy":
+            mode = steplog.MODE_WORDS.get(r.get("mode") or "", r.get("mode") or "?")
+            return (f"Self-healing's policy confirmed: {mode}"
+                    + (f" until {r['until']}" if r.get("until") else ""))
+        if kind == "heal_off":
+            return "Self-healing turned off"
+        if kind == "heal_auto_expired":
+            return "Self-healing's Auto reached its expiry: the mode is dry run"
+        if kind == "heal_notify":
+            return "Self-healing's Who is told saved"
+        if kind == "network_stage":
+            return f"The network's stage: {said(r.get('before'))} → {said(r.get('after'))}"
+        if kind == "code_repository":
+            return "The network's code repository set"
+        if kind == "code_review":
+            return (f"The code repository's review policy: {said(r.get('before'))} → "
+                    f"{said(r.get('after'))}")
+        return f"The network's settings: {kind.replace('_', ' ') or 'a change'}"
+
+    events = []
+    for r in got["rows"]:
+        if not _recent(ctx, r.get("at")):
+            continue
+        events.append(_event(
+            r.get("at"), "network_setting", what(r), [],
+            who=_who(r.get("actor", ""), r.get("actor_verified", "")),
+            detail=redact_text(str(r.get("reason") or r.get("why") or "")),
+            record=[("Recorded as", r.get("kind")),
+                    ("Fields", ", ".join(r.get("written") or [])),
+                    ("Before", said(r["before"]) if "before" in r else ""),
+                    ("After", said(r["after"]) if "after" in r else ""),
+                    ("Policy fingerprint", r.get("policy_fingerprint")),
+                    ("Reason", redact_text(str(r.get("reason") or r.get("why") or "")))]))
+        # Rule 2 (the charter's "Human-facing means human-readable"): its kind key and the
+        # policy's fingerprint under a collapsed "Details for the record".
+        events[-1]["record_closed"] = True
+        if len(events) >= ctx["limit"]:
+            break
+    return _out(events)
+
+
+def heal_halts(ctx):
+    """Each halt of self-healing on the network and each lift of one (`heal.decisions`' halt
+    and lift rows, C2498): the guard that halted it and why, and the person who lifted it with
+    their reason. The network's own row, about no one device, so a device's History tab draws
+    none. Every text masked again on the way out."""
+    if ctx["device"]:
+        return _out()
+    from modules.heal import decisions
+    from modules.redact import redact_text
+
+    got = decisions.read(ctx["ref"].name, kept=True)
+    if got["state"] == "unreadable":
+        return _out(errors=[f"the self-healing halts could not be read: {got['error']}"])
+    halts = {r.get("id"): r for r in got["rows"] if r.get("row") == "halt"}
+    events = []
+    for r in reversed(got["rows"]):
+        kind = r.get("row")
+        if kind not in ("halt", "lift") or not _recent(ctx, r.get("at")):
+            continue
+        if kind == "halt":
+            events.append(_event(
+                r.get("at"), "heal_halt",
+                f"Self-healing halted by guard {r.get('guard')} ({r.get('name') or 'a guard'})",
+                [], who="Mercury", detail=redact_text(str(r.get("words") or "")),
+                outcome="halted", record=[("Halt", r.get("id")), ("Guard", r.get("guard")),
+                                          ("Why", redact_text(str(r.get("words") or "")))]))
+        else:
+            h = halts.get(r.get("halt")) or {}
+            events.append(_event(
+                r.get("at"), "heal_halt",
+                f"Self-healing's halt lifted (guard {h.get('guard', '?')}"
+                f"{', ' + h['name'] if h.get('name') else ''})",
+                [], who=_who(r.get("by", ""), r.get("actor_verified", "")),
+                detail=redact_text(str(r.get("reason") or "")), outcome="lifted",
+                record=[("Halt", r.get("halt")), ("Halted at", h.get("at")),
+                        ("Reason", redact_text(str(r.get("reason") or "")))]))
+        # Rule 2: the halt's id under a collapsed "Details for the record".
+        events[-1]["record_closed"] = True
+        if len(events) >= ctx["limit"]:
+            break
+    return _out(events)
+
+
 #: A Grafana write's action, as a row says it.
 _GRAFANA_VERBS = {"silence_set": "set", "silence_moved": "moved", "silence_expired": "expired"}
 
@@ -3865,6 +3985,7 @@ SOURCES = {
     "saved_views": saved_views, "saved_fixes": saved_fixes, "reveals": reveals,
     "host_keys": host_keys, "netbox": netbox, "grafana_writes": grafana_writes, "heartbeat_windows": heartbeat_windows,
     "ai_calls": ai_calls, "installation_settings": installation_settings,
+    "network_settings": network_settings, "heal_halts": heal_halts,
     "sdn_operations": sdn_operations, "sdn_collections": sdn_collections,
     "sdn_modes": sdn_modes,
     "controller_deploys": controller_deploys,
@@ -3894,7 +4015,10 @@ ANNOUNCED = {
     "topology_layout": ("topology",), "saved_views": ("saved_views",),
     "saved_fixes": ("saved_plans",), "reveals": ("reveals",), "host_keys": ("host_keys",),
     "netbox": ("netbox",), "grafana_writes": ("restarts", "alerts"), "ai_calls": ("ai_calls",),
-    "installation_settings": ("settings",), "sdn_operations": ("sdn",),
+    "installation_settings": ("settings",), "network_settings": ("settings",),
+    # A halt is recorded by the heal's decision (`heal-decide`), a lift by its route.
+    "heal_halts": ("heal_decisions",),
+    "sdn_operations": ("sdn",),
     "sdn_collections": ("sdn",), "sdn_modes": ("sdn",),
     "controller_deploys": ("controller_deploy",),
     "alert_rule_changes": ("alerts",), "secret_values": ("credentials",),
@@ -3940,6 +4064,10 @@ KIND_GROUPS = (
                                ("breakglass", "Break-glass exports", ("breakglass",)),
                                ("credentials", "Credential profiles", ("credential",)),
                                ("settings", "Installation settings", ("setting",)),
+                               ("network_settings", "Network settings",
+                                ("network_setting",)),
+                               ("heal_halts", "Self-healing halts and lifts",
+                                ("heal_halt",)),
                                ("expected", "Expected islands", ("expected",)),
                                ("layout", "Topology layouts", ("layout",)),
                                ("views", "Saved views", ("view",)),
@@ -4146,7 +4274,9 @@ SOURCE_KINDS = {
     "saved_fixes": ("fix",), "reveals": ("reveal",), "host_keys": ("hostkey",), "netbox": ("netbox",),
     "grafana_writes": ("grafana",), "heartbeat_windows": ("heartbeat",),
     "ai_calls": ("ai_call", EVALUATION_KIND),
-    "installation_settings": ("setting",), "sdn_operations": ("sdn",),
+    "installation_settings": ("setting",), "network_settings": ("network_setting",),
+    "heal_halts": ("heal_halt",),
+    "sdn_operations": ("sdn",),
     "sdn_collections": ("sdn",), "sdn_modes": ("sdn",),
     "controller_deploys": ("controller_deploy",),
     "alert_rule_changes": ("alert_rule",), "secret_values": ("secret_value",),

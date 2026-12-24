@@ -8,6 +8,7 @@ real code. A job's thread runs inline here, so each answer is there when the tes
 import json
 import os
 import re
+import time
 
 import pytest
 
@@ -56,13 +57,18 @@ def nb(networks, monkeypatch, tmp_path):
         return {"plan": plan["value"]}
     monkeypatch.setattr(nbc, "sync_list_to_netbox", sync)
     monkeypatch.setattr(nbc, "set_sync_running", lambda *a, **k: None)
+    # The import's summary is stamped when it is written, at the import's end (C1099: the
+    # premise corrected from a fixed 2026-10-10, before any job's start, which the card now
+    # reads as an earlier import's); `stamp` set holds an earlier one.
+    stamp = {"value": None}
     monkeypatch.setattr(nbc, "sync_status_with_results", lambda: {"lists": {"Branch": {
-        "timestamp": "2026-10-10T05:00:00Z", "result": {
+        "timestamp": stamp["value"] or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "result": {
             "level": "success", "happened": {"summary": "1 object created in NetBox for Branch."},
             "did_not": {"items": []}}}}})
     monkeypatch.setattr("modules.netbox_jobs.threading.Thread", _Inline)
     monkeypatch.setattr("modules.netbox_ops.threading.Thread", _Inline)
-    return {"switch": switch, "plan": plan, "sent": sent}
+    return {"switch": switch, "plan": plan, "sent": sent, "stamp": stamp}
 
 
 def _post(n, path, data=None):
@@ -155,6 +161,26 @@ class TestImport:
         assert nb["sent"] == ["Branch"] and nb["switch"]["on"] is True
         done = re.sub(r"\s+", " ", networks["client"].get(f"/v2/netbox/job/{job}").get_data(as_text=True))
         assert "1 object created in NetBox for Branch." in done
+
+    def test_c1099_a_failed_import_never_draws_an_earlier_import_s_result(self, networks, nb,
+                                                                          monkeypatch):
+        """C1099: the store keeps each network's last summary; an import that fails before
+        writing its own leaves an earlier one there, which the card drew under the failure
+        as this import's result. Now it says the import failed before it recorded one."""
+        import modules.netbox_client as nbc
+        _r, card = _post(networks, "/v2/netbox/preview", {"operation": "import", "list": "Branch"})
+        job = _job(card)
+
+        def fails(name, devs, dry_run=False, **k):
+            if dry_run:   # the confirm recomputes the plan by a dry run first
+                return {"plan": nb["plan"]["value"]}
+            raise RuntimeError("NetBox went away")
+        monkeypatch.setattr(nbc, "sync_list_to_netbox", fails)
+        nb["stamp"]["value"] = "2026-10-10T05:00:00Z"   # an earlier import's summary
+        _post(networks, f"/v2/netbox/job/{job}/confirm", {"permit_writes": "on"})
+        done = re.sub(r"\s+", " ", networks["client"].get(f"/v2/netbox/job/{job}").get_data(as_text=True))
+        assert "The import failed before it recorded a result" in done, done[:3000]
+        assert "1 object created in NetBox for Branch." not in done
 
     def test_writes_off_and_not_permitted_is_refused_and_nothing_written(self, networks, nb):
         _r, card = _post(networks, "/v2/netbox/preview", {"operation": "import", "list": "Branch"})

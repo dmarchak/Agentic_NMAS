@@ -373,8 +373,24 @@ def clock_words(value, mode="", named=False) -> dict:
             words = f"{words} {zone}"
     kept = isinstance(value, str) and "T" in value and value.endswith("Z")
     return {"iso": value if kept else _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime(at)),
-            "utc": _time.strftime("%Y-%m-%d %H:%M:%S UTC", _time.gmtime(at)),
-            "words": words}
+            "utc": _utc_said(at), "words": words}
+
+
+def _utc_said(at: float) -> str:
+    """An instant's hover words, "2026-11-08 19:41:07 UTC": the one form `clock` and `stamp`
+    both say it in (C4540)."""
+    import time as _time
+
+    return _time.strftime("%Y-%m-%d %H:%M:%S UTC", _time.gmtime(at))
+
+
+@bp.app_template_filter("utc_words")
+def utc_words(value) -> str:
+    """A recorded instant's hover words (`_utc_said`), for `_macros.stamp` (C4540: its hover
+    said the raw ISO instant where `clock`'s says these); "" for an empty or unreadable
+    one."""
+    at = instant(value)
+    return "" if at is None else _utc_said(at)
 
 
 @bp.app_template_filter("day_heading")

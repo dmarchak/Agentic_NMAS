@@ -58,7 +58,7 @@
       {#- Mode B lives in the deploy card (C403): the row opens it at what is left on the device;
           with nothing removable the server answers the row itself, and the menu stays open. -#}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal') }}" hx-target="this" hx-swap="outerHTML">Remove lines…</a>{{ how('removal', compact=True, op='removal') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal', menu='1') }}" hx-target="this" hx-swap="outerHTML">Remove lines…</a>{{ how('removal', compact=True, op='removal') }}</div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Remove lines…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}

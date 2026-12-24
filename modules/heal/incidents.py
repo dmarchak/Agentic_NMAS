@@ -76,7 +76,10 @@ STORE_DIR = "heal"
 FILE = "incidents.json"
 LOCK_FILE = "heal.lock"
 VERSION = 1
-#: The closed incidents kept in the working store (the step log, H6, is the record).
+#: The closed incidents kept in the working store (the step log, H6, is the record). Past it,
+#: the oldest of the most repeated (`pruned_first`, C4582) goes first: 200 closed from
+#: 2026-11-17 to 2026-12-12 at the fleet's mixed rate, but 5.7 days when one alert repeated
+#: about 30 times a day held 196 of them; repeats now crowd out only each other.
 CLOSED_KEPT = 200
 #: Each closed incident pruned past `CLOSED_KEPT` leaves its tombstone in the store's
 #: ``pruned`` (`TOMBSTONE_KEYS` of its record), the newest `PRUNED_KEPT`, so its page and
@@ -294,13 +297,41 @@ def _mutate(network: str, fn):
         out = fn(doc)
         closed = [i for i in doc["incidents"] if i.get("state") == "closed"]
         if len(closed) > CLOSED_KEPT:
-            gone = closed[:len(closed) - CLOSED_KEPT]
+            gone = pruned_first(closed, len(closed) - CLOSED_KEPT)
             drop = {i["id"] for i in gone}
             doc["incidents"] = [i for i in doc["incidents"] if i["id"] not in drop]
             doc["pruned"] = (list(doc.get("pruned") or [])
                              + [tombstone(i) for i in gone])[-PRUNED_KEPT:]
         filestore.write_atomic(p, json.dumps(doc, indent=1, sort_keys=True))
     return out
+
+
+def repeat_of(inc: dict) -> tuple:
+    """What makes closed incidents repeats of each other for pruning: its device, and its first
+    trigger's kind and alert rule (``""`` for a trigger that is no alert's)."""
+    first = (inc.get("triggers") or [{}])[0] or {}
+    return (inc.get("device") or "", first.get("kind") or "", first.get("rule") or "")
+
+
+def pruned_first(closed: list, n: int) -> list:
+    """The *n* closed incidents to prune from *closed* (oldest first, as the store holds them):
+    each the oldest of the repeats (`repeat_of`) that hold the most kept, so one noisy alert
+    crowds out only itself (C4582: 196 of Default's 200 were the two switches' "Critical syslog
+    received", and the history reached back 5.7 days). Repeats of equal count give up the
+    oldest record among them, so a store with no repeats prunes its oldest, as before."""
+    groups, order = {}, {}
+    for pos, inc in enumerate(closed):
+        groups.setdefault(repeat_of(inc), []).append(inc)
+        order[id(inc)] = pos
+    gone = []
+    for _ in range(max(0, n)):
+        if not groups:
+            break
+        key = max(groups, key=lambda k: (len(groups[k]), -order[id(groups[k][0])]))
+        gone.append(groups[key].pop(0))
+        if not groups[key]:
+            del groups[key]
+    return sorted(gone, key=lambda i: order[id(i)])
 
 
 def _open(doc: dict) -> list:

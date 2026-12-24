@@ -532,7 +532,13 @@ def record_refusal(network: str, *, what: str, stage: str, actor: str, refused_b
     if policy:
         row["policy"] = {"id": str(policy.get("id") or ""),
                          "words": redact_text(str(policy.get("words") or ""))}
-    return _append(network, row, lambda rows: None)
+    kept = _append(network, row, lambda rows: None)
+    # Told though the press's answer is a refusal (C3040): History hears it, the SDN page not.
+    # Here, the one writer, so a flow preview's, a policy's check again and a put back's alike.
+    from modules.invalidation import recorded_while_refused
+
+    recorded_while_refused("sdn")
+    return kept
 
 
 def refusals(network: str) -> dict:

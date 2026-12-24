@@ -530,7 +530,7 @@ DECLARED = {
     "heal_proposal_v2.approve": ("drift",),
     "heal_proposal_v2.decline": ("drift",),
     # Lift the halt (C2471): the halted row (`attention.heal_source`, riding on drift) leaves.
-    "heal_proposal_v2.lift": ("drift",),
+    "heal_proposal_v2.lift": ("drift", "heal_decisions"),   # C2498: the lift, a History row
     # Right / Wrong (C2399): the dry-run record's row (`attention.heal_source`, riding on
     # drift) leaves; the History row it was pressed on draws the mark in place, and every
     # History open elsewhere draws it (C2851, `heal_decisions`); the pressing tab's redraw
@@ -1085,6 +1085,49 @@ def announce_history(by: str) -> bool:
         return False
 
 
+#: The request's `flask.g` attribute holding what a refused press still recorded (C3040).
+_RECORDED_ATTR = "nmas_recorded_while_refused"
+#: Of those, the keys an open page hears from a refusal: the AI chip, its spend panel and
+#: History hear `ai_calls`; History alone hears `HISTORY_KEY`. No region that draws a
+#: refusal's reason hears either (C656).
+_HEARD_FROM_A_REFUSAL = ("ai_calls", HISTORY_KEY)
+
+
+def recorded_while_refused(*keys) -> None:
+    """A record this request wrote under *keys* (an AI call's row, `ai_calls`; a protected-flow
+    refusal kept as its person's press, `sdn`), told even when its answer is a refusal (C3040:
+    a 4xx announces nothing, on purpose, so History › Export and the AI chip showed it only at
+    their next load). Outside a request it does nothing: a job's own records are announced by
+    the job."""
+    from flask import g, has_request_context
+
+    if has_request_context():
+        got = list(getattr(g, _RECORDED_ATTR, []))
+        setattr(g, _RECORDED_ATTR, got + [k for k in keys if k in VOCABULARY and k not in got])
+
+
+def _refused_but_recorded(response, endpoint: str):
+    """A refusal's answer, telling what it recorded and nothing else: History's index marks the
+    sources *keys* touch, and the page that posted and every open History page hear only
+    `_HEARD_FROM_A_REFUSAL`, never the route's own keys (C656: they redraw the region showing
+    the refusal's reason, wiping it). A refusal that recorded nothing is answered as ever."""
+    from flask import g
+
+    keys = list(getattr(g, _RECORDED_ATTR, []))
+    if not keys:
+        return response
+    try:
+        from modules import history_index
+        history_index.mark(keys, endpoint)
+    except Exception as exc:                            # noqa: BLE001 (the record stands)
+        log.error("invalidation: History's index did not take %s from %s: %s", keys,
+                  endpoint, exc)
+    heard = [k for k in keys if k in _HEARD_FROM_A_REFUSAL] + [HISTORY_KEY]
+    response.headers[HEADER] = ",".join(dict.fromkeys(heard))
+    announce_history(endpoint)
+    return response
+
+
 def install(app) -> None:
     """Attach the declaration to every response of a declared route."""
 
@@ -1106,7 +1149,7 @@ def install(app) -> None:
         # C656: nor does any other refusal (4xx, 5xx): it wrote nothing, and its keys made the
         # page redraw the region that was showing the refusal's reason, wiping it.
         if response.status_code >= 400:
-            return response
+            return _refused_but_recorded(response, request.endpoint or "")
         keys = keys_for(request.endpoint or "")
         if not keys:
             return response

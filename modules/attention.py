@@ -3010,9 +3010,19 @@ def stream_fix(action: dict, onset, value: dict, value_at, promise, now: float) 
                  "range": seen.get("range") or "all"}
     elif seen.get("state") != "none":
         drawn = {"state": "unreadable", "why": seen.get("why") or why}
+    needs = (f"Yes: the fix changes {device}'s configuration, so a person approves it. If "
+             f"you don't, {device}'s telemetry stays lost.")
+    # C3071: a read diagnosis whose cause a re-subscribe does not reach (the collector down, a
+    # neighbour's change still standing) names its own next step; the sentence follows it.
+    cause = diag.get("cause") or ""
+    if (diag.get("state") == "read" and cause and cause not in SB.RESUBSCRIBE_FIXES
+            and diag.get("next")):
+        found = SB.CAUSE_WORDS.get(cause, "").format(host=device) or "another cause"
+        needs = (f"Yes: Mercury's diagnosis finds {found}, so its next step comes first: "
+                 f"{diag['next']}. Re-subscribing alone would not bring the stream back; if "
+                 f"nobody acts, {device}'s telemetry stays lost.")
     fix = {"device": device, "lead": lead,
-           "needs": (f"Yes: the fix changes {device}'s configuration, so a person approves "
-                     f"it. If you don't, {device}'s telemetry stays lost."),
+           "needs": needs,
            "seen": drawn,
            "diagnosis": {k: diag.get(k) or ("" if k != "more" else 0)
                          for k in ("state", "words", "at", "by", "next", "more", "list",

@@ -45,6 +45,16 @@ class TestTheClassification:
         assert v["scope"] == "quick"
         assert "SNMP" in v["why"] and "NTP" in v["why"] and "users" in v["why"]
 
+    def test_c3514_command_privileges_are_quick(self):
+        """C3514: `privilege exec` lines touch no routing, so they wait out no hold time; one
+        beside a routing line still makes the program FULL, naming only that line."""
+        v = V.classify(["privilege exec level 3 show running-config",
+                        "no privilege exec level 3 show ip bgp"])
+        assert v["scope"] == "quick" and "command privileges" in v["why"], v
+        v = V.classify(["privilege exec level 3 show ip route",
+                        "router ospf 1", " passive-interface Gi2", "exit"])
+        assert v["scope"] == "full" and v["forwarding"] == ["router ospf 1"], v
+
     def test_a_mode_b_removal_of_a_logging_line_is_quick(self):
         assert V.classify(["no logging buffered"])["scope"] == "quick"
 

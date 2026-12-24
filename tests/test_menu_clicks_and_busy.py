@@ -357,6 +357,10 @@ class TestC403:
         assert "HX-Retarget" not in r.headers and 'id="device-op"' not in row
         assert 'aria-disabled="true"' in row
         assert "Nothing to remove: r2 holds no line its committed intent lacks." in row
+        # C985: a menu item only where the menu pressed it (its link says `menu=1`).
+        assert 'role="menuitem"' not in row, row
+        _r, in_menu = _hx_get(matched, self.URL + "&menu=1")
+        assert '<span role="menuitem" class="menu-item" aria-disabled="true"' in in_menu
 
     def test_the_page_without_script_draws_the_focused_card(self, deploy):  # noqa: F811
         from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)

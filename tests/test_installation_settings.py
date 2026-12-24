@@ -325,7 +325,8 @@ class TestDiagnostics:
             row = re.search(r"<td>[^<]*<time class=\"stamp\".*?</td>",
                             card[card.index('id="diag-drift"'):], re.S).group(0)
             assert words not in re.sub(r'title="[^"]*"', "", row), row
-            assert f"2026-10-11T01:00:00Z · {words}" in row
+            # Premise corrected (C4540): an age's hover says the instant as a clock's does.
+            assert f'title="2026-10-11 01:00:00 UTC · {words}"' in row, row
             assert ("failed" in row) is (not ok)
 
     def test_redaction_healthy_and_not_and_its_needs_attention_row(self, networks, monkeypatch):

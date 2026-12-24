@@ -387,7 +387,9 @@ def failed_act(fx, iid: str = R6_ACT) -> None:
 def pruned_by_the_store(fx, monkeypatch, iid: str = R6_ACT, fixed=None, before=()) -> dict:
     """*iid* pruned by the store's own pruning (`incidents._mutate`), its record the oldest
     closed and carrying *fixed*, with `CLOSED_KEPT` one fewer than the closed records; the
-    store holding the tombstones *before* already."""
+    store holding the tombstones *before* already. Which record goes is pinned to *iid*
+    (premise corrected, C4582: the store now prunes the oldest of the most repeated, which
+    `TestTheMostRepeatedArePrunedFirst` holds; these tests are about the tombstone)."""
     from modules.heal import incidents
 
     held = [dict(i) for i in fx["incidents"]]
@@ -400,10 +402,53 @@ def pruned_by_the_store(fx, monkeypatch, iid: str = R6_ACT, fixed=None, before=(
                    "pruned": list(before)}, fh)
     monkeypatch.setattr(incidents, "CLOSED_KEPT",
                         sum(1 for i in held if i.get("state") == "closed") - 1)
+    monkeypatch.setattr(incidents, "pruned_first",
+                        lambda closed, n: [i for i in closed if i["id"] == iid][:n])
     incidents._mutate(NET, lambda doc: None)
     got = incidents.read(NET)
     assert iid not in {i["id"] for i in got["incidents"]}, "pruned"
     return got
+
+
+class TestTheMostRepeatedArePrunedFirst:
+    """C4582: past `CLOSED_KEPT` the store pruned the oldest closed incident of all, so one
+    noisy alert (196 of Default's 200, two switches' "Critical syslog received") pushed every
+    other incident out within 5.7 days. Now the oldest of the most repeated goes first."""
+
+    @staticmethod
+    def _inc(n, device, rule, kind="alert"):
+        return {"id": f"hi-{n:012x}", "state": "closed", "device": device, "network": NET,
+                "opened_at": "2026-12-13T15:22:00Z", "closed_at": "2026-12-13T15:30:00Z",
+                "triggers": [{"kind": kind, "rule": rule}]}
+
+    def _closed(self):
+        return ([self._inc(0, "r1", "BGP session down")]
+                + [self._inc(n, "s1", "Critical syslog received") for n in range(1, 6)]
+                + [self._inc(6, "r2", "", kind="drift")])
+
+    def test_a_repeating_alert_crowds_out_only_itself(self):
+        from modules.heal import incidents
+        gone = incidents.pruned_first(self._closed(), 2)
+        assert [i["id"] for i in gone] == ["hi-000000000001", "hi-000000000002"]
+
+    def test_with_no_repeats_the_oldest_go_as_before(self):
+        from modules.heal import incidents
+        closed = [self._inc(n, f"r{n}", "BGP session down") for n in range(4)]
+        assert [i["id"] for i in incidents.pruned_first(closed, 2)] == [
+            "hi-000000000000", "hi-000000000001"]
+
+    def test_the_store_prunes_by_it(self, stores, monkeypatch):
+        from modules.heal import incidents
+        with open(incidents.path(NET), "w", encoding="utf-8") as fh:
+            json.dump({"version": incidents.VERSION, "incidents": self._closed(),
+                       "pruned": []}, fh)
+        monkeypatch.setattr(incidents, "CLOSED_KEPT", 5)
+        incidents._mutate(NET, lambda doc: None)
+        got = incidents.read(NET)
+        assert [i["id"] for i in got["incidents"]] == [
+            "hi-000000000000", "hi-000000000003", "hi-000000000004", "hi-000000000005",
+            "hi-000000000006"]
+        assert [t["id"] for t in got["pruned"]] == ["hi-000000000001", "hi-000000000002"]
 
 
 class TestAPrunedIncidentReadsAsItsRecordRead:

@@ -265,6 +265,25 @@ class TestTheServersWords:
                        '<span class="clock">at an unrecorded time</span>|'
                        '<span class="clock">—</span>|<span class="clock">soon</span>')
 
+    def test_c4540_an_age_s_hover_says_the_instant_as_a_clock_s_does(self):
+        """C4540: `stamp`'s hover said the raw ISO instant ("2026-12-14T13:01:00Z") where
+        `clock`'s says "2026-12-14 13:01:00 UTC"; one form for both, and a value that is no
+        instant is said as recorded."""
+        from flask import render_template_string
+        import app as A
+        with zone("America/Denver"), A.app.test_request_context("/v2/"):
+            got = render_template_string(
+                '{% from "v2/_macros.html" import clock, stamp %}'
+                '{{ stamp("2026-12-14T13:01:00Z", "3 min ago", note="read") }}|'
+                '{{ clock("2026-12-14T13:01:00Z") }}|{{ stamp("soon", "x") }}')
+        age, at, odd = got.split("|")
+        hover = re.search(r'title="([^"]*)"', age).group(1)
+        assert hover == "2026-12-14 13:01:00 UTC · read", age
+        assert hover.split(" · ")[0] == re.search(r'title="([^"]*)"', at).group(1), at
+        assert 'datetime="2026-12-14T13:01:00Z"' in age and 'data-age="2026-12-14T13:01:00Z"' \
+            in age
+        assert 'title="soon"' in odd, odd
+
 
 class TestMomentsSaidInUtc:
     """Words kept elsewhere too (the AI gateway's usage-limit refusal: its record, the model's

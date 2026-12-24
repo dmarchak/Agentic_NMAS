@@ -54,6 +54,48 @@ class TestTheServerSide:
         assert msg["keys"] == ["drift", "approvals"] and msg["ok"] is False
 
 
+class TestARefusalThatRecorded:
+    """C3040: a refused press that still recorded something (an AI call's row) told nothing
+    (C656 skips every 4xx), so the AI chip and History showed it only at their next load. It
+    now tells exactly what it recorded and History, never its route's own keys; a refusal
+    that recorded nothing still tells nothing."""
+
+    @pytest.fixture
+    def app(self, monkeypatch):
+        from flask import Flask
+
+        from modules.ai import calls
+        app = Flask("c3040")
+        monkeypatch.setattr(I, "keys_for", lambda endpoint: ("sdn",))
+        sent = []
+        monkeypatch.setattr(I, "_emitter", lambda ev, msg: sent.append(msg["keys"]))
+        monkeypatch.setattr("modules.records_migrate.store_append", lambda *a, **k: None)
+
+        @app.route("/ask", methods=["POST"])
+        def ask():
+            calls.record({"id": "c1", "feature": "test"})
+            return "refused: the answer did not validate", 409
+
+        @app.route("/plain", methods=["POST"])
+        def plain():
+            return "refused", 409
+
+        I.install(app)
+        return app, sent
+
+    def test_the_chip_and_history_hear_the_call_the_route_s_keys_never(self, app):
+        app, sent = app
+        r = app.test_client().post("/ask")
+        assert r.status_code == 409
+        assert r.headers.get("X-NMAS-Invalidates") == "ai_calls,history"
+        assert sent == [["history"]], "every open History page is told"
+
+    def test_a_refusal_that_recorded_nothing_tells_nothing(self, app):
+        app, sent = app
+        r = app.test_client().post("/plain")
+        assert r.status_code == 409 and "X-NMAS-Invalidates" not in r.headers and sent == []
+
+
 class TestThroughTheAppsSocket:
     """The seam: the app hands its socket's emit to the invalidation module,
     and a reader's run reaches a CONNECTED client."""

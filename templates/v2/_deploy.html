@@ -67,6 +67,7 @@
     <ul class="op-gates">{% for e in c.expected.derived %}<li>{{ badge('derived', 'info') }}<span>{{ e }}</span></li>{% endfor %}</ul>
     {%- else %}<p>None derived: the program shuts no interface and brings none up, so every interface and adjacency on {{ c.host }} is expected to stay as it is.</p>{% endif %}
     {%- if c.expected.unread %}<p class="op-note">{{ c.expected.unread }}</p>{% endif %}
+    {%- if c.expected.window %}<p class="op-note">{{ c.expected.window }}</p>{% endif %}
     {#- C506 phase 3: what the program cannot show, declared with a reason. Each declaration is
         carried as the form's own value and checked again on every plan; it is in the hash. -#}
     {%- set dx = c.declare %}

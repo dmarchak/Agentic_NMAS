@@ -306,6 +306,37 @@ def test_change_mode_previews_in_place_then_confirms_and_records(networks):
     assert 'confirmed <span title="dry_run">dry run</span>' in tab.split('id="heal-history"', 1)[1]
 
 
+def test_history_draws_the_policy_change_and_turn_off_as_the_tab_does(networks):
+    """C2404: the network's settings record is a History source, so a policy confirmed and
+    then turned off are rows on History's Timeline, under its own kind filter, with who and
+    why, as History of this policy lists them on the tab; a device's History draws none."""
+    from types import SimpleNamespace
+
+    from modules import history_sources as HS
+
+    base = BASE.format(n="Default")
+    _r, pv = _post(networks, base + "/preview", {"part": "mode", "heal_mode": "dry_run"})
+    r, _tab = _post(networks, base, {"part": "mode", "heal_mode": "dry_run",
+                                     "fingerprint": _hidden(pv, "fingerprint"),
+                                     "seen": _hidden(pv, "seen"),
+                                     "reason": "dry run every kind first"})
+    assert r.status_code == 200
+    H.turn_off("Default", actor="alex@example.com", actor_verified="access")
+    page = networks["client"].get("/v2/history?list=Default&since=all&kind=network_settings")
+    html = unescape(page.get_data(as_text=True))
+    assert page.status_code == 200
+    assert "Self-healing's policy confirmed: dry run" in html, html
+    assert "Self-healing turned off" in html and "dry run every kind first" in html
+    assert HS.KIND_FILTERS["network_settings"] == ("network_setting",)
+    ctx = {"ref": SimpleNamespace(name="Default"), "device": "", "limit": 50, "since": None,
+           "until": None}
+    got = HS.network_settings(ctx)
+    assert [e["what"] for e in got["events"]][:2] == [
+        "Self-healing turned off", "Self-healing's policy confirmed: dry run"], got
+    assert all(e["kind"] == "network_setting" for e in got["events"])
+    assert HS.network_settings(dict(ctx, device="r1"))["events"] == []
+
+
 def test_a_confirm_after_the_policy_moved_is_refused_in_the_card_keeping_what_was_typed(
         networks):
     base = BASE.format(n="Default")

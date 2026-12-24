@@ -127,6 +127,21 @@ class TestTheGrouping:
         assert before[0]["key"] == after[0]["key"]
         assert re.fullmatch(r"[A-Za-z0-9_.-]+", after[0]["key"]), after[0]["key"]
 
+    def test_c3524_a_run_keeps_its_key_when_its_oldest_line_leaves_the_window(self):
+        """C3524: an opened run closed when its oldest line aged out of the tail's 15 minutes,
+        since the key was that line's time. Keyed by its words' sameness, it keeps its key, for
+        identical lines and for lines alike but for their numbers."""
+        line = _unalike()[0]
+        rest = _unalike()[1:]
+        whole = device_logs.line_runs([_repeat(line, 2), _repeat(line, 1), line] + rest)
+        aged = device_logs.line_runs([_repeat(line, 2), _repeat(line, 1)] + rest)
+        assert whole[0]["n"] == 3 and aged[0]["n"] == 2
+        assert whole[0]["key"] == aged[0]["key"]
+        alike = dict(line, text="Delayed batch 7 of 12 sent to 192.0.2.1")
+        later = _repeat(dict(alike, text="Delayed batch 9 of 120 sent to 192.0.2.10"), 2)
+        assert device_logs.line_runs([later, _repeat(alike, 1), alike])[0]["key"] == \
+            device_logs.line_runs([later])[0]["key"]
+
     def test_keys_are_unique_on_the_table(self):
         line, other = _unalike()[0], _unalike()[1]
         runs = device_logs.line_runs([line, line, other, line, line])
@@ -139,12 +154,17 @@ class TestTheGrouping:
         held = {"ns": 10, "at_iso": "2026-10-10T21:19:18Z", "devts": "*Oct 10 21:19:18.1",
                 "unsync": True, "mnemonic": "%LINK-3-UPDOWN", "sev": 3, "sev_word": "error",
                 "kind": "danger", "text": "Interface Gi0/1, changed state to down"}
-        runs = device_logs.line_runs([dict(held, ns=12, devts="*Oct 10 21:19:20.1"), held])
-        assert [r["n"] for r in runs] == [2] and runs[0]["key"].startswith("10-")
+        newer = dict(held, ns=12, devts="*Oct 10 21:19:20.1")
+        runs = device_logs.line_runs([newer, held])
+        # C3524: keyed by its words' sameness, never a time, so its oldest line leaving the
+        # window leaves the key as it was (premise corrected: it was the oldest line's `ns`).
+        assert [r["n"] for r in runs] == [2]
+        assert runs[0]["key"] == device_logs.line_runs([newer])[0]["key"]
         older = [{"at": "2026-10-10 21:19:20", "mnemonic": "%LINK-3-UPDOWN", "text": "x"},
                  {"at": "2026-10-10 21:19:18", "mnemonic": "%LINK-3-UPDOWN", "text": "x"}]
         runs = device_logs.line_runs(older)
-        assert [r["n"] for r in runs] == [2] and "2026-10-10-21-19-18" in runs[0]["key"]
+        assert [r["n"] for r in runs] == [2] and "21-19" not in runs[0]["key"]
+        assert runs[0]["key"] == device_logs.line_runs(older[:1])[0]["key"]
 
     def test_history_s_rows_still_group_by_their_own_fields(self):
         """One grouping, two samenesses: History's rows by `RUN_FIELDS`, unchanged."""

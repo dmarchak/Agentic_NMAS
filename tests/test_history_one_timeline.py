@@ -115,6 +115,10 @@ def planted(lab, tmp_path, monkeypatch):  # noqa: F811
         cr.record_outcome("rotate", {"device": d, "actor": "alex@example.com",
                                      "state": cr.ROTATED_PERSISTED, "via": "device page",
                                      "steps": [{"name": "push", "ok": True}]}, list_name="Lab")
+    # In this lab's own folder (C1873): appended to the session's DATA_DIR, it stayed there
+    # for every later test of the process, as the break-glass export below did.
+    monkeypatch.setattr(acknowledgements, "_path",
+                        lambda: str(tmp_path / "acknowledgements.jsonl"))
     acknowledgements.record("authorisations:Lab:r4:shutdown", _now(), why="planned work",
                             by="alex@example.com", verified="person",
                             kind="repeated_authorisation", what="shutdown authorised 3 times")
@@ -226,6 +230,19 @@ class TestANameOnboardedAgainStartsAtItsRetirement:
         after = device_page.history(planted, {"hostname": "r4"})["events"]
         assert len(before) >= 2, "the floor: r4 has records before the retirement"
         assert [e["sha"] for e in after] == [sha], [(e["kind"], e["what"]) for e in after]
+
+
+def test_c1873_the_planted_lab_leaves_the_session_s_acknowledgements_alone(planted, tmp_path):
+    """C1873: the fixture's acknowledgement went into the session's DATA_DIR, where every
+    later test of the process read it. It is kept in the lab's own folder, and the session's
+    store holds none of it."""
+    from modules import acknowledgements
+    from modules.config import DATA_DIR
+    assert acknowledgements._path() == str(tmp_path / "acknowledgements.jsonl")
+    assert "authorisations:Lab:r4:shutdown" in open(acknowledgements._path()).read()
+    shared = os.path.join(DATA_DIR, "acknowledgements.jsonl")
+    held = open(shared).read() if os.path.exists(shared) else ""
+    assert "authorisations:Lab:r4:shutdown" not in held
 
 
 class TestOneReaderTheSameRows:

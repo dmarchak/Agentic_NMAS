@@ -115,7 +115,11 @@ def todo_of(body: str) -> str:
 
 def primaries(html: str) -> list:
     """Every primary button in *html*: ``(its tag, its attributes, its words)``; a button is
-    whatever carries the class token ``btn-primary`` (a link, a button, a summary)."""
+    whatever carries the class token ``btn-primary`` (a link, a button, a summary). A modal's
+    own (inside its ``<dialog>``) is left out: the dialog is drawn only once its opener is
+    pressed, a surface of its own (premise corrected, C3495: Acknowledge…'s modal, the row's
+    own form, now sits on the page beside its one primary)."""
+    html = re.sub(r"<dialog\b.*?</dialog>", "", html, flags=re.S)
     found = re.findall(r'<(a|button|summary)\b([^>]*\bclass="[^"]*\bbtn-primary\b[^"]*"[^>]*)>'
                        r'(.*?)</\1>', html, re.S)
     return [(tag, unescape(attrs), T.text_of(inner)) for tag, attrs, inner in found]
@@ -544,3 +548,46 @@ class TestWhatTheItemKeptIsOnThePage:
                                      + record.get("Program hash, as decided", ""))
         drawn = T.page(client, d["incident"]).split('class="card tl-record-d inc-record"', 1)[1]
         assert d["program_hash"] in drawn and "<dt>Fix kind</dt>" in drawn
+
+
+class TestAcknowledgeOnThePage:
+    """C3495: the incident's Needs attention item's Acknowledge…, drawn on the page by the row's
+    own form (`_attention_ack.html`): as its one action where it is the item's, and beside
+    another action where the item has one, never a second primary outside its modal."""
+    ROW = {"id": "heal:ack-1", "incident_page": {"id": "hi-000000000001"}, "acknowledge": True,
+           "event": "e-1", "dispositions": [["noise", "Known noise"]],
+           "ack_placeholder": "Why this is noise", "operands": {"events": 3, "other": "x"},
+           "action": {"href": "/v2/history"}, "devices": ["edge-b"]}
+
+    def test_item_of_keeps_what_the_form_reads_and_nothing_else(self):
+        got = IP.item_of({"rows": [dict(self.ROW)], "store": {"state": "ok"}},
+                         "hi-000000000001", [], NET, "edge-b")
+        r = got["row"]
+        # An item with its own incident page never offers Acknowledge… as its one action
+        # (`attention.acknowledge_is_its_action`): its first is its device's, the form beside.
+        assert got["state"] == "stands" and got["first"] == "device", got
+        assert (r["acknowledge"], r["event"], r["ack_placeholder"]) == (
+            True, "e-1", "Why this is noise"), r
+        assert r["dispositions"] == [["noise", "Known noise"]] and r["operands"] == {
+            "events": True}, r
+        plain = IP.item_of({"rows": [dict(self.ROW, acknowledge=False)],
+                            "store": {"state": "ok"}}, "hi-000000000001", [], NET, "edge-b")
+        assert "acknowledge" not in plain["row"] and "event" not in plain["row"]
+
+    def test_the_page_draws_the_row_s_own_form(self, client, monkeypatch):  # noqa: F811
+        row = IP.item_of({"rows": [dict(self.ROW)], "store": {"state": "ok"}},
+                         "hi-000000000001", [], NET, "edge-b")["row"]
+        monkeypatch.setattr(IP, "item_of", lambda *a, **k: {
+            "state": "stands", "first": "device", "level": "warn", "row": dict(row)})
+        body = T.page(client, T.cant_fix())
+        form = body.split('<div class="att-ack" x-data="acknowledge"', 1)
+        assert len(form) == 2 and body.count('x-data="acknowledge"') == 1, "one form drawn"
+        tag = form[1].split(">", 1)[0]
+        assert 'data-row="heal:ack-1"' in tag and 'data-event="e-1"' in tag, tag
+        modal = form[1].split("</dialog>", 1)[0]
+        assert "Known noise" in modal and "How long it covers" in modal
+        assert 'placeholder="Why this is noise"' in modal
+        outside = body.replace(modal, "")
+        assert [p for p in primaries(outside) if p[2] == "Acknowledge"] == [], \
+            "its Acknowledge is the modal's, never a primary on the page"
+        assert any(p[2] == "Open edge-b" for p in primaries(todo_of(body)))

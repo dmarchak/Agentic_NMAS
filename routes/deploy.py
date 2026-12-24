@@ -688,6 +688,13 @@ def plan_devices(list_name: str, hostnames: list, *, authorise: dict = None,
                 list_name, hostname, commands, (declare or {}).get(hostname),
                 intents=intents_once)
             entry["declared"] = declared
+            # C2800: the planned window the apply declares before its push (C2751), derived as
+            # the apply derives it (`pipeline.link_window`) from the same committed intent, so
+            # the preview names its far ends. Said, not hashed: the apply derives it again.
+            from modules.pipeline import link_window as _link_window
+            lw = _link_window(list_name, hostname, commands, intents_once)
+            entry["expected_effects"]["window"] = {
+                k: lw.get(k) for k in ("interfaces", "far_ends", "error")} if lw else {}
             _lap(laps, "plan: expected effects")
             # What verify will check, each check naming its object (C506 phase 4, the board's
             # "What verify checks"), from the same effects, windows and captured config.

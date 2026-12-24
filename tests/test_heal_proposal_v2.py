@@ -627,6 +627,34 @@ def test_lift_pressed_is_recorded_as_the_person_and_the_row_clears(app_client):
     assert DS.halt_row("Default", h["id"])["lifted"]["by"] == TEST_PERSON
 
 
+def test_c2498_the_halt_and_its_lift_are_rows_on_history(app_client):
+    """C2498: a halt and its lift are readable later on History's Timeline, under their own
+    kind filter: the guard that halted and why, the person who lifted it and their reason; a
+    device's History draws none."""
+    from html import unescape
+    from types import SimpleNamespace
+
+    from modules import history_sources as HS
+
+    h = _halt()
+    r = app_client.post(_lift_url(h), data={"reason": "the statement is now in intent"},
+                        headers=HX)
+    assert r.status_code == 200
+    ctx = {"ref": SimpleNamespace(name="Default"), "device": "", "limit": 50, "since": None,
+           "until": None}
+    got = HS.heal_halts(ctx)
+    assert [e["kind"] for e in got["events"]] == ["heal_halt", "heal_halt"], got
+    lifted, halted = got["events"]
+    assert halted["what"].startswith(f"Self-healing halted by guard {h['guard']}"), halted
+    assert lifted["what"].startswith(f"Self-healing's halt lifted (guard {h['guard']}"), lifted
+    assert lifted["detail"] == "the statement is now in intent" and lifted["who"]
+    assert HS.heal_halts(dict(ctx, device="edge-b"))["events"] == []
+    page = app_client.get("/v2/history?list=Default&since=all&kind=heal_halts")
+    html = unescape(page.get_data(as_text=True))
+    assert page.status_code == 200
+    assert "Self-healing's halt lifted" in html and "the statement is now in intent" in html
+
+
 def test_lift_without_a_reason_is_refused_in_place_keeping_what_was_typed(app_client):
     h = _halt()
     r = app_client.post(_lift_url(h), data={"reason": "ok then"}, headers=HX)

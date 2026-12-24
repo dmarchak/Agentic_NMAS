@@ -264,6 +264,44 @@ class TestThePlanSaysIt:
         assert "BGP to 198.51.100.1 drops: it is sourced from Loopback1" in part
         assert "Anything else is unexpected" in part
 
+    def test_c2800_the_window_s_far_ends_are_said_as_the_apply_derives_them(self):
+        """The planned window the apply declares before its push (`pipeline.link_window`),
+        said at the preview with its far ends; unreadable intent said as the refusal it is."""
+        from modules.pipeline import link_window
+        from modules.preview_confirm import expected_part
+        from tests.test_link_windows import ROUTED
+
+        w = link_window("Lab", "core1", ["router ospf 1", " passive-interface Gi2",
+                                         "router bgp 65000", " neighbor 192.0.2.6 shutdown"],
+                        (ROUTED, ""))
+        part = expected_part({"window": w})
+        assert part["window"] == (
+            "A planned window is declared before the push for GigabitEthernet2, "
+            "GigabitEthernet3, covering the far end of each in committed intent: edge1 "
+            "GigabitEthernet1, edge2 Gi1."), part
+        bad = expected_part({"window": link_window(
+            "Lab", "core1", ["router ospf 1", " passive-interface Gi2"],
+            ({}, "host_vars/core1.yml did not parse"))})
+        assert "cannot be told" in bad["window"] and "did not parse" in bad["window"]
+        assert expected_part({"window": {}})["window"] == ""
+
+    def test_c2800_the_device_deploy_card_names_the_window_s_far_ends(self, deploy,  # noqa: F811
+                                                                       monkeypatch):
+        import modules.pipeline as P
+        asked = []
+
+        def window(list_name, host, commands, intents):
+            asked.append((host, list(commands)))
+            return {"device": host, "interfaces": ["GigabitEthernet2"],
+                    "far_ends": [("edge1", "GigabitEthernet1")], "by": "", "error": "",
+                    "why": "w"}
+        monkeypatch.setattr(P, "link_window", window)
+        _r, card = _get(deploy, "/v2/device/r2/deploy")
+        part = card.split('id="expected"')[1].split("</div></div>")[0]
+        assert asked and asked[0][0] == "r2", asked
+        assert ("A planned window is declared before the push for GigabitEthernet2, covering "
+                "the far end of each in committed intent: edge1 GigabitEthernet1.") in part, part
+
 
 class TestVerifyHonoursThem:
     """r3's real BGP table: its IPv4 session to 198.51.100.1 Idle after the change."""

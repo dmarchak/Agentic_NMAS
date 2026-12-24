@@ -563,9 +563,13 @@ def _unverified_then_verified(press, network, monkeypatch, *, what, stage):
     assert "could not be recorded" not in said and 'role="alert">This refusal' not in said
     assert _store() == before and before, "an unverified press writes nothing"
     assert F.refusals(network)["rows"] == []
+    # C3040: a refusal that recorded nothing tells nothing (C656); one that kept its record
+    # tells History alone, never the SDN page's own keys, which would wipe the reason.
+    assert "X-NMAS-Invalidates" not in theirs.headers
     mine = press(me)
     card = unescape(mine.get_data(as_text=True))
     assert mine.status_code == 409 and RECORDED in card and "not recorded" not in card
+    assert mine.headers.get("X-NMAS-Invalidates") == "history"
     # The one write a preview makes (C3046): the record (with its store's lock file beside it,
     # made by the lock taken to append), and nothing else in the data folder.
     record = os.path.realpath(F._path(network))

@@ -1,0 +1,29 @@
+{%- from "v2/_macros.html" import how -%}
+{%- from "v2/_modal.html" import modal -%}
+{#- Acknowledge… (C3495): its own file, so Needs attention's row and the incident page
+    draw one form, the one component (static/js/nmas_v2.js `acknowledge`). -#}
+{#- C3545: the reason is asked in a modal anchored to Acknowledge… (`_modal.html`, the
+    operator's rule of 2026-11-12); a refusal is said inside it, the reason kept; once recorded
+    the modal closes and "Acknowledged." is said in the button's place, so the held redraw that
+    removes the row happens (the component, static/js/nmas_v2.js `acknowledge`). -#}
+{%- macro ack_form(r) -%}
+      <div class="att-ack" x-data="acknowledge" data-url="{{ url_for('attention.acknowledge') }}" data-row="{{ r.id }}" data-event="{{ r.event }}" x-bind:data-editing="editing">
+        <button type="button" class="btn btn-small btn-outline" id="att-ack-{{ r.id }}" data-modal-open="att-ackm-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-ackm-{{ r.id }}" x-show="offered">Acknowledge…</button>
+        <span class="att-ack-note" x-show="note" x-text="note" role="status" x-cloak></span>
+        {%- call modal('att-ackm-' ~ r.id, 'Acknowledge') %}
+        <span class="att-ack-form">
+          {%- if r.dispositions %}
+          <label class="heal-field" for="ackd-{{ r.id }}">What it was<select id="ackd-{{ r.id }}" name="disposition">{% for value, words in r.dispositions %}<option value="{{ value }}">{{ words }}</option>{% endfor %}</select></label>
+          {%- endif %}
+          {#- C2316: a band row's acknowledgement covers what came before it and the cycle then
+              under way; a planned quiet period names its hours, its expiry drawn. -#}
+          {%- if 'events' in (r.operands or {}) %}
+          <label class="heal-field" for="ackh-{{ r.id }}">How long it covers<select id="ackh-{{ r.id }}" name="hours"><option value="">Until something new happens</option>{% for h in (1, 2, 4, 8, 24) %}<option value="{{ h }}">A planned quiet period: {{ h }} hour{{ '' if h == 1 else 's' }}</option>{% endfor %}</select></label>
+          {%- endif %}
+          <label class="heal-field" for="ack-{{ r.id }}">Why this needs nothing more<input id="ack-{{ r.id }}" name="why" type="text" autocomplete="off" placeholder="{{ r.ack_placeholder or 'Why this needs nothing more (recorded with your name)' }}" data-modal-focus></label>
+          <span class="refusal" x-show="said" x-text="said" x-cloak></span>
+          <span class="modal-actions"><button type="button" class="btn btn-small btn-primary" data-op="needs-attention" x-on:click="send" x-bind:disabled="busy" x-text="label">Acknowledge</button>{{ how('needs-attention', 'acknowledging', op='acknowledging') }} <button type="button" class="btn btn-small" data-modal-close x-show="cancellable">Cancel</button></span>
+        </span>
+        {%- endcall %}
+      </div>
+{%- endmacro -%}

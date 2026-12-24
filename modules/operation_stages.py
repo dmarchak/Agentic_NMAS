@@ -732,10 +732,8 @@ HISTORY = {
     "heal_proposal_v2.approve": ("heal", "receipts", "golden", "privileged"),
     "heal_proposal_v2.decline": ("heal",),
     # Lift the halt (board H artboard E, C2471): kept in the network's heal decisions with who,
-    # when and why; a network's halt, never one device's record.
-    "heal_proposal_v2.lift": ("n/a: a halt lifted is kept in the network's heal decisions "
-                              "(modules/heal/decisions.py) with who, when and why, a "
-                              "network's record, never one device's"),
+    # when and why; a network's halt, never one device's record, drawn on History (C2498).
+    "heal_proposal_v2.lift": ("heal_halts",),
     # Right / Wrong on a dry-run record (board H artboard C, C2399): kept in the network's heal
     # decisions, and drawn on the dry-run record's own History row.
     "heal_proposal_v2.mark": ("n/a: a mark is kept in the network's heal decisions "
@@ -811,9 +809,11 @@ HISTORY = {
                                         "store, never one device's record; the key's user, "
                                         "fingerprint and time are drawn on the Console "
                                         "servers tab"),
-    "settings_v2.group_switch": NOT_A_DEVICE,
-    "settings_v2.mode_switch": NOT_A_DEVICE,
-    "settings_v2.group_save": NOT_A_DEVICE,
+    # C2404: each kept in the network's settings record (`list_settings.changes`), which
+    # History draws as a network's row with who, why and what moved; never one device's.
+    "settings_v2.group_switch": ("network_settings",),
+    "settings_v2.mode_switch": ("network_settings",),
+    "settings_v2.group_save": ("network_settings",),
     "settings_v2.group_test": NOT_A_DEVICE,
     # SDN's controller connections (PHASE8_PLAN 17.1 S2, S11): a network's settings and a
     # Test that reads a controller, no device's.
@@ -823,13 +823,13 @@ HISTORY = {
     "ai_feedback_v2.say": NOT_A_DEVICE,
     "ai_feedback_v2.review": NOT_A_DEVICE,
     # C2009: a network's stage, kept in its settings record with who, before, after and why.
-    "settings_v2.sdn_stage": NOT_A_DEVICE,
+    "settings_v2.sdn_stage": ("network_settings",),
     # A network's code repository (board code-repository): its setting and a fetch, each kept
     # in the network's records (the settings record, the copy's record of fetches), never one
     # device's.
-    "settings_v2.code_repo_save": NOT_A_DEVICE,
+    "settings_v2.code_repo_save": ("network_settings",),
     "settings_v2.code_repo_fetch": NOT_A_DEVICE,
-    "settings_v2.code_review_save": NOT_A_DEVICE,
+    "settings_v2.code_review_save": ("network_settings",),
     # Board E2a: a person's display name, kept in the installation's display names store with
     # who set it and when (its card on Settings › Installation draws that), never a device's.
     "settings_v2.display_name": NOT_A_DEVICE,
@@ -850,16 +850,16 @@ HISTORY = {
     # Heal to intent's policy (board H, H1 and H9): each kept in a settings record with who,
     # when and why (the network's, or the installation's for the kill switch); none is one
     # device's record.
-    "heal_v2.policy_confirm": NOT_A_DEVICE,
-    "heal_v2.turn_off": NOT_A_DEVICE,
+    "heal_v2.policy_confirm": ("network_settings",),
+    "heal_v2.turn_off": ("network_settings",),
     # The control strip's Self-healing toggle (C3748): the network's settings record; turned
     # on with its line's hash (C3823), G6's batch: each device's heal, as an approved heal.
-    "control_v2.heal": ("heal", "receipts", "golden"),
+    "control_v2.heal": ("heal", "receipts", "golden", "network_settings"),
     "ai_classes_v2.device_state_on": NOT_A_DEVICE,
     "ai_classes_v2.device_state_off": NOT_A_DEVICE,
     "ai_classes_v2.configuration_on": NOT_A_DEVICE,
     "ai_classes_v2.configuration_off": NOT_A_DEVICE,
-    "heal_v2.notify_save": NOT_A_DEVICE,
+    "heal_v2.notify_save": ("network_settings",),
     "heal_v2.stop_everywhere": NOT_A_DEVICE,
     "heal_v2.resume": NOT_A_DEVICE,
     # Notifications (board H, artboard B; H9): the installation's teams store and delivery log,

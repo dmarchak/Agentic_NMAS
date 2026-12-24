@@ -419,3 +419,47 @@ class TestTheMapLinksFocus:
                for g in ("--surface", "--ground")
                if contrast(_over(t["--accent"].strip(), t[g].strip(), alpha), t[g].strip()) < 3.0]
         assert low == [], low
+
+
+def _button_classes_used(paths) -> dict:
+    """``{class: [template]}``: each ``btn-<variant>`` class token the class attributes of the
+    templates at *paths* name (the v2 templates git tracks, `source_index.tracked`)."""
+    found = {}
+    for path in paths:
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        for attr in re.findall(r'class="([^"]*)"', text):
+            for token in re.findall(r"(?<![\w-])btn(?:-[a-z]+)+(?![\w-])", attr):
+                found.setdefault(token, []).append(os.path.relpath(path, ROOT))
+    return found
+
+
+def test_every_button_variant_a_template_names_is_styled():
+    """C3141: Update's "It is done" named `btn-sm`, which the stylesheet does not define, so it
+    drew at the default size. Every `btn-<variant>` a v2 template names is a selector in
+    nmas-v2.css."""
+    with open(CSS, encoding="utf-8") as fh:
+        styled = set(re.findall(r"\.(btn(?:-[a-z]+)+)(?![\w-])", fh.read()))
+    from tests import source_index
+    used = _button_classes_used(source_index.tracked("templates/v2", suffix=".html"))
+    assert len(used) >= 4 and "btn-small" in used, used          # the population's floor
+    assert {k: v for k, v in used.items() if k not in styled} == {}
+
+
+def test_the_scan_finds_a_planted_unstyled_variant(tmp_path):
+    (tmp_path / "x.html").write_text('<button class="btn btn-sm">It is done</button>')
+    assert _button_classes_used([str(tmp_path / "x.html")]) == {"btn-sm": [os.path.relpath(
+        str(tmp_path / "x.html"), ROOT)]}
+
+
+def test_c1299_the_retired_record_s_heading_sits_in_the_card_head():
+    """C1299: "Its record" was a bare h2 in its card, drawn at the browser's own size and
+    margins (1.5em, 0.83em above and below), in disproportionate empty space. It sits in the
+    `.card-head` every card uses, whose rule sets its size and no margin."""
+    with open(CSS, encoding="utf-8") as fh:
+        rule = re.search(r"^\.card-head h2 \{([^}]*)\}", fh.read(), re.M)
+    assert rule and "margin: 0" in rule.group(1) and "font-size: 15px" in rule.group(1)
+    with open(os.path.join(ROOT, "templates", "v2", "retired.html"), encoding="utf-8") as fh:
+        card = re.search(r'<section class="card retired-card">(.*?)</section>', fh.read(), re.S)
+    first = re.sub(r"\{#.*?#\}", "", card.group(1), flags=re.S).strip()
+    assert first.startswith('<div class="card-head"><h2>Its record</h2></div>'), first[:200]

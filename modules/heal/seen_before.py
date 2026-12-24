@@ -113,6 +113,10 @@ CAUSE_WORDS = {
     "device_unread": "Mercury could not read {host} either",
     "stream_config_changed": "{host}'s configuration was changed in the hour before",
 }
+#: The causes whose next step is a re-subscribe (`diagnose_stream`'s `RECOVERY` and
+#: `COLLECTOR_RECOVERY`); every other cause's next step is something else first, which a lost
+#: stream's "Does it need you?" names in place of Re-subscribe (C3071).
+RESUBSCRIBE_FIXES = ("half_open", "stale_session", "no_session", "outlived_cause")
 #: A telemetry operation's outcomes whose own verify read the stream back
 #: (`resubscribe.OUTCOME_WORDS`).
 VERIFIED_BACK = ("resubscribed", "readded")

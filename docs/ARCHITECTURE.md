@@ -940,7 +940,7 @@ and others have left since too.
   recorded before is passed over by its readers (`repo.network_decision`)
 - **[modules/nsot/verify_scope.py](modules/nsot/verify_scope.py)** — C316 (2026-10-01): which
   verify a program gets. Every top-level section management (terminal lines, logging, SNMP, NTP,
-  banners, users) is QUICK: no wait for BGP's hold time, each new line read back; anything else or
+  banners, users, the management sources, command privileges) is QUICK: no wait for BGP's hold time, each new line read back; anything else or
   unnamed is FULL. One classifier for the deploy and restore previews (`program.verify`) and the
   pipeline's verify stage
 - **modules/oxidized_fetch.py** (removed with Oxidized, Phase 3 step 2b, 2026-10-08; C586;

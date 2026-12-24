@@ -399,10 +399,11 @@ def line_runs(lines: list, across: bool = False) -> list:
     History's one grouping (`history_sources.runs`, with `same_line`): each ``{"lines", "n",
     "key"}``, every line in exactly one run and in order, so the table's counts stay counts
     of lines. A run of one is drawn as its line; a longer one as one row, "×N" with its first
-    and last times, opening to each line. ``key`` is the run's OLDEST line's (its device, its
-    time and a digest of its words), which a newer repeat joining the run leaves the same, so
-    the live merge keeps an opened run open; unique on the table (a second run of the same
-    key takes ``-2``).
+    and last times, opening to each line. ``key`` is the run's device and a digest of its
+    words' sameness, never a time, so neither a newer repeat joining the run nor its oldest line leaving
+    the tail's window changes it (C3524: keyed by the oldest line's time, an opened run closed
+    when that line aged out), and the live merge keeps an opened run open; unique on the table
+    (an older run of the same words takes ``-2``, counted from the newest).
 
     *across* (Monitoring › Logs, the UX fork's step 10c, board monitoring-logs): every copy of
     a line in *lines* is one run, wherever the copies fall, at its newest copy's place; the
@@ -421,9 +422,10 @@ def line_runs(lines: list, across: bool = False) -> list:
     out, seen = [], {}
     for run in found:
         old = run[-1]
-        when = old.get("ns") or old.get("ts") or old.get("at") or old.get("at_iso") or ""
-        words = f"{old.get('mn') or old.get('mnemonic') or ''}\n{old.get('text') or ''}"
-        key = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{old.get('dev') or ''}-{when}"
+        # Its sameness (`_line_key`: digits masked), so the run keeps its key whichever of
+        # its alike lines is the oldest still in the window.
+        words = "\n".join(str(v) for v in _line_key(old))
+        key = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{old.get('dev') or ''}"
                      f"-{zlib.crc32(words.encode('utf-8')):08x}").strip("-")
         seen[key] = seen.get(key, 0) + 1
         # ``alike``: its lines' words differ in their numbers (C3522), so the row says so.

@@ -1007,6 +1007,33 @@ class TestTheRow:
                                "carry is missing from monitoring until they do.")
         assert record["silence_measured"].startswith("the alert records no onset")
 
+    @pytest.mark.parametrize("cause, next_step, resubscribe", [
+        ("collector_down", "Start the collector on Mercury's host", False),
+        ("cause_stands", "Put r3 back to intent first: the stream follows", False),
+        ("half_open", "Re-subscribe r2's streams from its incident's page", True),
+        ("", "", True)])
+    def test_c3071_does_it_need_you_follows_the_diagnosis_s_next_step(self, world, cause,
+                                                                     next_step, resubscribe):
+        """C3071: "Does it need you?" named the re-subscribe as the fix whatever Mercury's
+        diagnosis found; a read diagnosis whose cause a re-subscribe does not reach now
+        names its next step there, and one it does reach (or none read) keeps the fix."""
+        from modules import attention
+        diag = {"state": "read", "words": "w", "at": "", "by": "", "cause": cause,
+                "next": next_step, "more": 0, "list": NET, "why": "", "record": ""}
+        fix, _record = attention.stream_fix(
+            {"device": "r2", "subs": ["101"]}, NOW - 60,
+            {"rules": [], "streams": {"state": "read", "devices": {"r2": {"diagnosis": diag}}}},
+            NOW, None, NOW)
+        if resubscribe:
+            assert fix["needs"] == ("Yes: the fix changes r2's configuration, so a person "
+                                    "approves it. If you don't, r2's telemetry stays lost.")
+        else:
+            from modules.heal.seen_before import CAUSE_WORDS
+            assert fix["needs"] == (
+                f"Yes: Mercury's diagnosis finds {CAUSE_WORDS[cause].format(host='r2')}, so "
+                f"its next step comes first: {next_step}. Re-subscribing alone would not "
+                "bring the stream back; if nobody acts, r2's telemetry stays lost.")
+
     def test_a_device_two_networks_hold_is_offered_nothing_and_says_so(self, world):
         (row,) = rows_of(lost())
         said = text_of(drawn([row], nets={"r2": [NET, "Branch"]}))

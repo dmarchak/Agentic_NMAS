@@ -162,6 +162,9 @@ def record(entry: dict) -> dict:
     except Exception as exc:                  # noqa: BLE001
         log.error("ai_calls: COULD NOT RECORD the call %s (%s)", row.get("id"), exc)
     else:
+        # Told even when the press is refused (C3040): the chip and History hear it.
+        from modules.invalidation import recorded_while_refused
+        recorded_while_refused("ai_calls")
         if at and row.get("id") and "use_of" not in row:
             _index_add(str(row["id"]), *at)
     return dict(row, recorded=recorded)

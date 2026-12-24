@@ -174,7 +174,7 @@
           trailer, drawn verbatim). -#}
       <form class="update-step-done" hx-post="{{ url_for('update.step_done') }}" hx-target="#update-panel" hx-swap="outerHTML">
         <input type="hidden" name="sha" value="{{ s.sha }}"><input type="hidden" name="step" value="{{ s.step }}">
-        <span class="op-act"><button type="submit" class="btn btn-sm" data-op="update" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">It is done</span><span class="op-busy">Recording…</span></button>{{ how('update', 'the-preview', compact=True, op='a host step') }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-small" data-op="update" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">It is done</span><span class="op-busy">Recording…</span></button>{{ how('update', 'the-preview', compact=True, op='a host step') }}</span>
       </form>
       {%- endif %}
       {#- The operator, 2026-11-11: a step a person decides is not to be done is DECLINED with a

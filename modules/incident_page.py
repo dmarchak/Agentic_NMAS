@@ -1457,6 +1457,13 @@ def item_of(attention, incident_id: str, decisions: list, network: str, device: 
             "clears": (r.get("clears") or {}).get("when") or "",
             "clears_at": r.get("clears_at") or "",
             "fix": {k: fix.get(k) for k in _FIX_KEYS} if fix else None}
+    if r.get("acknowledge"):
+        # C3495: the item's Acknowledge…, drawn on the page by the row's own form
+        # (`_attention_ack.html`): what that form reads of the row, and nothing else.
+        kept.update(acknowledge=True, event=r.get("event") or "",
+                    dispositions=list(r.get("dispositions") or []),
+                    ack_placeholder=r.get("ack_placeholder") or "",
+                    operands={"events": True} if "events" in (r.get("operands") or {}) else {})
     return {"state": "stands", "first": A.first_action(r), "level": r.get("level") or "",
             "row": kept}
 

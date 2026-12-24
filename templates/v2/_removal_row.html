@@ -1,3 +1,4 @@
-{#- The Actions menu's "Remove lines…" when the device holds nothing removable (C403):
-    in place of the row, never a card opened for nothing. -#}
-<span role="menuitem" class="menu-item" aria-disabled="true" title="Nothing to remove: {{ why }}">Remove lines…<span class="menu-why">Nothing to remove: {{ why }}.</span></span>
+{#- "Remove lines…" when the device holds nothing removable (C403): in place of the control
+    pressed, never a card opened for nothing; a menu item only where it was pressed in the
+    Actions menu (*in_menu*, C985), so a screen reader names no menu item outside a menu. -#}
+<span{% if in_menu %} role="menuitem"{% endif %} class="menu-item" aria-disabled="true" title="Nothing to remove: {{ why }}">Remove lines…<span class="menu-why">Nothing to remove: {{ why }}.</span></span>

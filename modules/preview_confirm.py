@@ -452,7 +452,20 @@ def expected_part(effects) -> dict:
                 or []]
     derived += [f"An OSPF adjacency may form on {m.get('via')}: OSPF is enabled on it. Not "
                 "required." for m in fx.get("may_form") or []]
-    return {"derived": derived,
+    # C2800: the planned window the apply declares before its push (`pipeline.link_window`),
+    # its far ends from committed intent, as the apply derives them again.
+    w = fx.get("window") or {}
+    window = ""
+    if w.get("error"):
+        window = (f"The planned window's far ends cannot be told: committed intent could not be "
+                  f"read ({w['error']}), so the apply refuses before it sends anything.")
+    elif w.get("interfaces"):
+        ends = ", ".join(f"{f[0]} {f[1]}" for f in w.get("far_ends") or [])
+        window = (f"A planned window is declared before the push for "
+                  f"{', '.join(w['interfaces'])}"
+                  + (f", covering the far end of each in committed intent: {ends}." if ends
+                     else "; committed intent names no far end of them."))
+    return {"derived": derived, "window": window,
             # C506 phase 4: what verify will check, each naming its object (`verify_checks`).
             "checks": list(fx.get("checks") or []),
             "unexpected": ("Anything else is unexpected and still fails verify: an interface "

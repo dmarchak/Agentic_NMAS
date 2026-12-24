@@ -345,8 +345,10 @@
   {%- if x.unreadable %}
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<div><strong>This incident's troubleshooting record couldn't be read:</strong> {{ x.unreadable }}. Nothing is written to it until it can be; what else could be read is drawn below.</div></div>
   {%- endif %}
-  {%- if C.kind == 'ok' or (C.status and C.status != x.status) %}<p class="small fixit-said-record" data-record-status>{{ switch_linked(x.status) if x.status else legacy_status() | times }}</p>{% endif %}
-  {%- if x.composed and S not in ('none', 'resolved') and not (S == 'proposed' and OLD and OLD.operation) %}<p class="fixit-said" data-said="{{ S }}">{{ legacy_status() | times }}</p>{% endif %}
+  {#- C3806: one status line: the record's own where it is drawn, else a composed section's. -#}
+  {%- set record_line = C.kind == 'ok' or (C.status and C.status != x.status) %}
+  {%- if record_line %}<p class="small fixit-said-record" data-record-status>{{ switch_linked(x.status) if x.status else legacy_status() | times }}</p>{% endif %}
+  {%- if not record_line and x.composed and S not in ('none', 'resolved') and not (S == 'proposed' and OLD and OLD.operation) %}<p class="fixit-said" data-said="{{ S }}">{{ legacy_status() | times }}</p>{% endif %}
   {%- if S in ('none', 'resolved') and x.status %}<p class="small muted fixit-ai-said">{{ ai_said() }}</p>{% endif %}
   {%- if F.kind == 'item' and item_more is defined and item_more | trim %}{{ item_more }}{% endif %}
   {%- if x.cap and x.cap.state in ('reached', 'unreadable') %}

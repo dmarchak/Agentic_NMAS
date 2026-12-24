@@ -234,6 +234,17 @@ class TestTheThreeLines:
             m = re.search(rf'<details class="fixit-more"[^>]*data-more="{more}"[^>]*>', c)
             assert m and " open" not in m.group(0), more
 
+    @pytest.mark.parametrize("composed", [False, True])
+    def test_c3806_fixing_it_draws_one_status_line(self, web, monkeypatch,  # noqa: F811
+                                                   composed):
+        """C3806: a composed section drew its record's own status line and, under it, a
+        second line from the same state; Fixing it draws one, composed or not."""
+        iid = legacy(web)
+        planted(monkeypatch, iid, **({"composed": True} if composed else {}))
+        c = card(body_of(web, iid))
+        drawn = re.findall(r'<p class="(?:small )?fixit-said(?:-record)?"', c)
+        assert len(drawn) == 1, drawn
+
     def test_the_legacy_incident_s_one_button_is_start_ai_troubleshooting(self, web,  # noqa: F811
                                                                          monkeypatch):
         iid = legacy(web)

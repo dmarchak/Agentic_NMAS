@@ -87,8 +87,10 @@ NOT_AN_OPERATION = {
     ("_attention.html", "Open (likely cause)"): ("opens the device a can't-fix names as its "
                                                   "likeliest cause, labelled a hypothesis, a "
                                                   "read (C2817)"),
-    ("_attention.html", "Acknowledge…"): "opens the reason field; the Acknowledge beside it carries the link",
-    ("_attention.html", "Cancel"): "closes the reason field, recording nothing",
+    # C3495: the row's Acknowledge… form, moved unchanged into its own file (the incident page
+    # draws it too); its two controls' entries moved with it.
+    ("_attention_ack.html", "Acknowledge…"): "opens the reason field; the Acknowledge beside it carries the link",
+    ("_attention_ack.html", "Cancel"): "closes the reason field, recording nothing",
     # C3545: a proposal's and a re-subscribe's card, each in its modal.
     ("_attention.html", "Close"): "closes the card's modal; whatever its card answered stays "
                                   "recorded, and nothing else is sent",

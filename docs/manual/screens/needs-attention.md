@@ -983,7 +983,10 @@ the row's **Details**. Each is written by Mercury's code from its own records, w
   A store that could not be read (the alert history, the operations' record, the receipts) is
   named in the line with why; it is never read as "never seen".
 - **Does it need you?** "Yes: the fix changes edge1's configuration, so a person approves it.
-  If you don't, edge1's telemetry stays lost."
+  If you don't, edge1's telemetry stays lost." When Mercury's diagnosis (below) finds a cause
+  a re-subscribe does not reach, such as nothing listening on the collector or another
+  device's change still standing, the line names the diagnosis's next step instead, and says
+  re-subscribing alone would not bring the stream back.
 - **Mercury's diagnosis:** the newest "a telemetry stream lost" diagnosis recorded since this
   loss began ([A telemetry stream lost](diagnose#stream)), in plain words, with when it was
   read and what it says to do next: "a session that carries nothing (half-open). edge1 reads

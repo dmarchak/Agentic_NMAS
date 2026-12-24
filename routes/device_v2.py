@@ -2585,7 +2585,8 @@ def deploy(name):
                if not residue else
                f"of the {len(residue)} line(s) {dev.get('hostname', '')} holds and its intent "
                f"lacks, none can be removed here ({residue[0].get('why_not')})")
-        return _strict(render_template("v2/_removal_row.html", why=why))
+        return _strict(render_template("v2/_removal_row.html", why=why,
+                                       in_menu=request.args.get("menu") == "1"))
     resp = _strict(render_template("v2/_deploy.html", c=c))
     resp.headers["HX-Retarget"] = "#tab-body"
     resp.headers["HX-Reswap"] = "innerHTML show:#removal:top"
