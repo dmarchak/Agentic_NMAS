@@ -223,7 +223,7 @@ ANNOUNCERS = {
     "display-names": ("people",),
     # modules/recheck.py (the overnight item 9): a Run the check again's run ended, so the list
     # draws its control again (idle with the new reading, or the failure) for every viewer.
-    "recheck": ("attention",),
+    "recheck": ("attention", "job_health"),
     # modules/apps/deploy_op.py (P6): each step of a controller app deploy, and at its end the
     # receipt, the SDN region and the planned-restart window it declared and ended.
     "controller-deploy": ("controller_deploy", "sdn", "restarts"),

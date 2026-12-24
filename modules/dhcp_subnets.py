@@ -732,11 +732,15 @@ def _plan_edit(list_name, s, p, kea, file_text, intent, D) -> None:
     p["subject"] = f"dhcp: {family} subnet {sid} ({prefix}) changed"
     p["change"] = _change_lines(before, after, sid, prefix)
     # Leases now: who the new pool leaves out, and what a new lifetime touches.
+    from modules.dhcp_leases import delegated_len
+
     reserved = {a for r in D.every_reservation(config, family) for a in r["addresses"]}
     pools = _pools_of(after)
     for lease in D.kea_leases(kea, family):
         if lease.get("subnet-id") != sid or lease.get("state", 0) != 0:
             continue
+        if delegated_len(lease) is not None:
+            continue    # C2095: a delegated prefix is the pd-pool's, which this form leaves
         addr = lease.get("ip-address", "")
         try:
             ip = ipaddress.ip_address(addr)

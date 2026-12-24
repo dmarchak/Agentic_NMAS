@@ -146,7 +146,7 @@ intent attached at Add device.**
 - **Before Thursday, it competes with tomorrow's redeploy, R6's redo and R7** for gates and
   deploy slots. A deploy may not fall in the D/E window, and the operator's attention goes to
   the walk.
-- **My call: (a′) is not something to put into Saturday's recording untried.** Its first real
+- **The recommendation: (a′) is not something to put into Saturday's recording untried.** Its first real
   run would be R6's redo tomorrow, with no rehearsal of the automatic path before Friday.
 
 **Recommended for Lab 8: Day 0 automatic, Day 1 through the safe deploy path,** from the stored

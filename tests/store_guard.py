@@ -226,3 +226,41 @@ def judge(changed, writes, checkout_data, find_apps):
                 "process a test started, or another process on this machine.")
             fail = True
     return fail, "\n".join(lines)
+
+
+# ── the checkout itself (C162) ───────────────────────────────────────────────────────────
+#: Set by the outermost session, inherited by every pytest a test starts: only that session
+#: judges the checkout, so a child run never reads another worker's write as its own.
+OUTER_ENV = "NMAS_CHECKOUT_GUARD_OUTER"
+
+
+def untracked(root):
+    """The checkout's untracked files git does not ignore (``git ls-files --others
+    --exclude-standard``), as a set of paths relative to *root*; None when git cannot say
+    (not a repository, git missing), so the guard says it could not look, never "nothing"."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "-C", root, "ls-files", "--others", "--exclude-standard",
+                              "-z"], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    return {p for p in out.stdout.decode("utf-8", "replace").split("\0") if p}
+
+
+def judge_checkout(before, after, root):
+    """``(fail, message)``: a file the run left in the checkout that git would see (untracked,
+    not ignored) fails it, naming the first ten (C162: a fixture's relative path put
+    `lab.csv.lock` in the checkout root on every run, and no guard spoke, because the session
+    guard read data/ alone, which git ignores). A side git could not read is said, never
+    judged."""
+    if before is None or after is None:
+        return False, (f"note: the checkout ({root}) was not judged for files a test left: git "
+                       "could not list its untracked files")
+    new = sorted(after - before)
+    if not new:
+        return False, ""
+    return True, (f"TESTS LEFT FILES IN THE CHECKOUT ({root}): {len(new)} untracked path(s) git "
+                  f"would see, first {new[:10]}. A test writes under its own tmp_path; on the "
+                  "deployment host an untracked file in the checkout aborts the update's pull.")

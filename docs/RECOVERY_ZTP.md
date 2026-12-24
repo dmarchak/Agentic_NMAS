@@ -145,10 +145,11 @@ Day 0 device" step; build that step once.
 
 Run it as the first part of R7's rehearsal reset, before R7's Retire, so it costs no extra
 redeploy:
-1. **[YOU]** Declare a planned-restart window for R7 (the standing rule).
-2. **[YOU]** On R7's console: `write erase`, confirm, `reload`, confirm, do not save. This is
+1. **[OPERATOR]** Declare a planned-restart window for R7 (the standing rule). No v2 control
+   declares one but a device's own Reload, which this step does not use (C1361, the gap).
+2. **[OPERATOR]** On R7's console: `write erase`, confirm, `reload`, confirm, do not save. This is
    LAB labour; Mercury has no `write erase` operation.
-3. **[ME] read, expected today:**
+3. **[AGENT] read, expected today:**
    - R7 boots configless and gets 10.255.4.6 through R6's relay (its reservation stands).
    - It asks for `r7.cfg`; the responder refuses ("no pending ZTP device holds the reservation …
      (promoted …)"), and the audit row carries target `?`.
@@ -156,7 +157,7 @@ redeploy:
      not be checked", and R6 loses R7's RIP routes.
    - Nothing names the blank boot or offers recovery.
    - The capture shows how often R7 asks, and whether AutoInstall gives up.
-4. **[YOU]** Then the reset as planned: Retire R7 (it needs no SSH; the break-glass record holds
+4. **[OPERATOR]** Then the reset as planned: Retire R7 (it needs no SSH; the break-glass record holds
    the current credential), Add device › ZTP again. R7 then fetches its Day 0 and the rehearsal
    continues.
 

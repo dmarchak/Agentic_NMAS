@@ -510,6 +510,46 @@ def bind_words(rest: dict) -> str:
                     f", Ryu's own port ({script().REST_DEFAULT_PORT})")
 
 
+def rest_refusal(rest: dict, url: str, unit: str, connection: str) -> str:
+    """Why the deploy cannot run when the controller connection *connection* reads Ryu's REST
+    at *url* and *unit* binds it elsewhere (C3037), or "": the post-check reads through the
+    connection, so a deploy planned past a mismatch would read nothing and roll back. The port
+    is compared always (Ryu's own port when the unit names none, the scheme's when the URL
+    does); the address only when both are addresses and the unit binds one (a name in the
+    URL is not resolved here, and a bind to every address serves any)."""
+    from urllib.parse import urlsplit
+
+    from modules.redact import redact_text
+
+    if not url:
+        return ""
+    try:
+        parts = urlsplit(url)
+        url_port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError:
+        return ""
+    host = (rest or {}).get("host")
+    try:
+        bound_port = int((rest or {}).get("port") or script().REST_DEFAULT_PORT)
+    except ValueError:
+        return ""
+    differ = url_port != bound_port
+    if host and not _is_wildcard(host):
+        try:
+            differ = differ or (ipaddress.ip_address(parts.hostname or "")
+                                != ipaddress.ip_address(str(host)))
+        except ValueError:
+            pass
+    if not differ:
+        return ""
+    return (f"the controller connection {connection or '?'} reads Ryu's REST at "
+            f"{parts.hostname}, port {url_port} ({redact_text(url)}), and {unit} binds it to "
+            f"{bind_words(rest)}: the post-check reads through the connection, so it would "
+            "read nothing and roll back. Correct the connection's URL on the SDN "
+            "controllers card of the network's Integrations tab (Edit connection on SDN › "
+            "Controllers), or the unit's --wsapi-host and --wsapi-port. Nothing is staged")
+
+
 def _managed(word: str) -> bool:
     """Whether *word* of a command line is one of Mercury's managed app files:
     ``/opt/ryu-apps/<name>/<version>/<name>.py``."""
@@ -800,8 +840,12 @@ def already_wrong(expected: dict, observed, switches) -> dict:
 
 
 def plan(*, network: str, controller: str, unit: str, enabled, host: dict, listen: dict,
-         switches, links, previous, observed=None, account: str = "", sdk=None) -> dict:
+         switches, links, previous, observed=None, account: str = "", sdk=None,
+         rest_url: str = "", connection: str = "") -> dict:
     """The deploy's plan, or its refusals (see the module's docstring).
+
+    *rest_url*: the URL the controller connection *connection* reads Ryu's REST at; a unit
+    that binds REST elsewhere refuses the plan naming both (`rest_refusal`, C3037).
 
     *sdk*: the app SDK staged for the set (`stage_sdk`'s answer; C2852, option A), or None for
     a request without it. Its hash rides in the request, so it is in the plan's hash, and the
@@ -874,6 +918,10 @@ def plan(*, network: str, controller: str, unit: str, enabled, host: dict, liste
     # What of the unit's own command line is carried (C2675, C2985), from its own files.
     carried = kept(host.get("cat"), unit, {m.name: m.version for m in ordered}, listen)
     refusals += carried.pop("refusals")
+    if carried["read"]:
+        why = rest_refusal(carried["rest"], rest_url, unit, connection)
+        if why:
+            refusals.append(why)
     out = {"ok": False, "network": network, "controller": controller, "unit": unit,
            "refusals": refusals, "conformance": conf, "user_now": shown["user"],
            "folder": folder, "kept": carried}

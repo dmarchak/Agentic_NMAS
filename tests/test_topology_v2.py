@@ -1521,3 +1521,38 @@ def test_c1947_a_write_naming_no_network_is_refused_in_the_result_slot(web, path
     assert "Couldn&#39;t load" not in body and "UnknownList" not in body
     assert not (web["dir"] / "topology_layout.json").exists()
     assert not (web["dir"] / "topology_expected.json").exists()
+
+
+def test_c2624_a_device_with_no_login_is_tagged_on_the_map_with_its_words(web, monkeypatch):
+    """C2624: a device the inventory holds in its "no login" state (C2607) was drawn on the map
+    as any other: its answering icon read as a device Mercury reads. It is tagged "no login",
+    the inventory's own words on hover, with weak points shown or not, as the Devices page
+    says it; a device with a login is not tagged; an inventory that cannot be read is said."""
+    from modules import topology_page as TP
+
+    def tags(values):
+        v = TP.view("Lab", values)
+        return v, {n["name"]: [t["cls"] for t in n["tags"]] for n in v["svg"]["nodes"]}
+
+    _v, before = tags({})
+    assert "r1" in before and not any("nologin" in c for c in before.values()), \
+        "floor: r1 is drawn and no device is in its no-login state"
+    words = "no credential covers role router at site lab"
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda path: [{"hostname": "r1", "_login": words},
+                                      {"hostname": "r2", "_login": ""}])
+    for values in ({}, {"weak": "0"}):
+        v, got = tags(values)
+        assert got["r1"][0] == "nologin", (values, got["r1"])
+        (r1,) = [n for n in v["svg"]["nodes"] if n["name"] == "r1"]
+        assert r1["tags"][0] == {"text": "no login", "cls": "nologin",
+                                 "words": f"No login: {words}"}
+        assert [n for n, c in got.items() if "nologin" in c] == ["r1"], "r2 has a login"
+
+    def unreadable(path):
+        raise OSError("permission denied")
+    monkeypatch.setattr("modules.device.load_saved_devices", unreadable)
+    v, got = tags({})
+    assert ("which devices have no login is unknown: the inventory could not be read: "
+            "permission denied") in v["errors"]
+    assert not any("nologin" in c for c in got.values())

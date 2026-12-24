@@ -275,8 +275,12 @@ def _plan(list_name, s, p, kea, intent, record, D, S) -> None:
         ("+", f"pool {x}") for x in shaped]
     # Leases now: a client holding an excluded address keeps it until its lease ends.
     if s["op"] == "add":
+        from modules.dhcp_leases import delegated_len
+
         a, b = span(s["range"])
         for lease in D.kea_leases(kea, family):
+            if delegated_len(lease) is not None:
+                continue    # C2095: a delegated prefix is no address an exclusion takes out
             addr = lease.get("ip-address", "")
             try:
                 ip = ipaddress.ip_address(addr)

@@ -263,6 +263,20 @@ def _version_entry(registered: dict, name: str, version: str):
     return entry, ""
 
 
+def _connection_url(network: str, name: str) -> tuple:
+    """``(name, url)`` of the controller connection the plan-time read went through (*name*,
+    `sources.observe`'s ``connection``, the one the post-check reads through too), for the
+    plan's REST bind comparison (C3037); ``(name, "")`` when none was read or its URL cannot
+    be, which leaves the comparison to the post-check's own read."""
+    from modules.sdn import connections
+
+    if not name:
+        return "", ""
+    got = connections.connections(network)
+    return name, next((c.get("url") or "" for c in got.get("connections") or []
+                       if c.get("name") == name), "")
+
+
 def health_prefixes(manifests) -> dict:
     """``{name: rest prefix}`` for *manifests*: where each app's ``/health`` is read (its
     manifest's ``rest.prefix``, the one place it is declared, C2677)."""
@@ -400,11 +414,12 @@ def build(network: str, controller_name: str, chosen: dict, *, root: str,
                     config_notes=config_notes)
     observed = src.observe(network, ctl, apps=health_prefixes(
         i["manifest"] for i in items)) if observe else None
+    conn, rest_url = _connection_url(network, (observed or {}).get("connection") or "")
     got = channel.plan(network=network, controller=controller_name, unit=ctl["unit"],
                        enabled=items, host=host, listen=ctl.get("listen") or {},
                        switches=exp.get("switches") or [], links=exp.get("links") or [],
                        previous=rec["request"] if rec["state"] == "ok" else None,
-                       observed=observed, sdk=sdk)
+                       observed=observed, sdk=sdk, rest_url=rest_url, connection=conn)
     out = dict(base, **got)
     out["read_at"] = host.get("at")
     out["commits"] = {i["manifest"].name: i.get("commit", "") for i in items}

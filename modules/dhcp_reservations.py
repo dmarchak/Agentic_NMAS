@@ -538,8 +538,13 @@ def _plan(list_name, s, p, kea, main_text) -> None:
         if not p.pop("_old_lease", False):
             p["checks"].append(("pass", f"{address} is leased only to this client now" if holder
                                 else f"{address} is leased to no one now"))
+        # C2095: an address reservation moves the client's address, never a prefix delegated
+        # to it, so a delegated prefix it holds is not said to be given up.
+        from modules.dhcp_leases import delegated_len
+
         mine_leases = [l for l in leases if norm(l.get(key, "")) == ident and
-                       l.get("subnet-id") == sid and l.get("ip-address") != address]
+                       l.get("subnet-id") == sid and l.get("ip-address") != address
+                       and delegated_len(l) is None]
         for l in mine_leases:
             p["not_done"].append(
                 f"{name} keeps {l.get('ip-address')} until it asks again (its lease ends "

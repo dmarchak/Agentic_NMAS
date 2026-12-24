@@ -212,6 +212,24 @@ class TestTheSecurityTiers:
         assert "remove it (back to intent)" in r["action"]["label"]
         assert "keep it: add it to intent" in r["action"]["label"]
 
+    def test_c2585_a_proposal_and_a_halt_naming_a_device_carry_diagnose(self, lab):
+        """C2585 (HEAL_TO_INTENT 19.3: Diagnose… on every heal row): a proposal row carried
+        none, only a can't-fix row did. It carries Diagnose… on its device; so does a halt
+        naming its device; the kill switch's row, naming none, carries none."""
+        from modules import attention
+        from modules.heal import decisions
+        d = decisions.record("Default", one(W6), T0)
+        (r,) = attention._heal_proposal_rows("Default", [d])
+        assert (r["diagnose"]["device"], r["diagnose"]["list"]) == (d["device"], "Default"), r
+        halt = {"id": "h-1", "guard": 10, "name": "a repeat", "words": "healed twice",
+                "operands": {"device": d["device"], "decision": d["id"]}}
+        rows = attention._heal_halted_rows("Default", halt=halt,
+                                           stopped={"stopped": True, "words": "stopped"})
+        (named,) = [x for x in rows if x["devices"]]
+        assert (named["diagnose"]["device"], named["diagnose"]["list"]) == (d["device"],
+                                                                            "Default")
+        assert [x.get("diagnose") for x in rows if not x["devices"]] == [None]
+
 
 class TestThePerNetworkQuestion:
     def test_it_defaults_to_no_and_a_confirmed_policy_keeps_its_fingerprint(self):

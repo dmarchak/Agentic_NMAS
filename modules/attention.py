@@ -7254,17 +7254,12 @@ def _peer_names(list_name: str, cache: dict) -> dict:
     if list_name in cache:
         return cache[list_name]
     from modules.network_model import _addresses
-    from modules.neighbours import committed_intents, router_id
-    from modules.nsot import listref
+    from modules.neighbours import committed_intents_of, router_id
 
     out = {}
-    try:
-        # A read creates no list (`listref.exists` first: `resolve` makes its folders).
-        name = list_name or "Default"
-        intents = (committed_intents(listref.resolve(name).repo_dir)[0]
-                   if listref.exists(name) else {})
-    except Exception:                             # noqa: BLE001 (no peer named, said by absence)
-        intents = {}
+    # The one read of a network's committed intent (C2799), which creates no list; one that
+    # fails names no peer, said by absence.
+    intents = committed_intents_of(list_name or "Default")[0]
     for host, hv in (intents or {}).items():
         rid = router_id(hv)
         if rid:
@@ -9024,6 +9019,12 @@ def _heal_halted_rows(lst: str, halt: dict = None, stopped: dict = None) -> list
                     "open": "heal_halt", "list": lst, "halt": halt["id"], "device": host},
             operands={"list": lst, "halt": halt["id"], "guard": halt.get("guard"),
                       **{k: v for k, v in ops.items() if k in ("decision", "device")}}))
+        if host:
+            # C2585 (HEAL_TO_INTENT 19.3: Diagnose… on every heal row): a halt naming its
+            # device carries Diagnose… on it, the dialog on its first choice (a halt keeps no
+            # trigger); one naming none, the kill switch's included, carries none.
+            from modules.heal import diagnose_page
+            out[-1]["diagnose"] = diagnose_page.entry(lst, host)
     if stopped.get("stopped"):
         out.append(row(
             source="heal", kind="halted", key="stopped", level="danger",
@@ -9079,6 +9080,10 @@ def _heal_proposal_rows(lst: str, rows: list) -> list:
                       "kind": d.get("kind"), "tier": d.get("tier"), "mode": d.get("mode"),
                       "program_hash": d.get("program_hash") or ""}))
         out[-1]["heal_cause"] = SAID.drawn(d.get("cause"))
+        # C2585 (HEAL_TO_INTENT 19.3: Diagnose… on every heal row, not only can't fix): its
+        # runbook and target from the incident's triggers, read once above.
+        from modules.heal import diagnose_page
+        out[-1]["diagnose"] = diagnose_page.from_incident(lst, d, trig.get(d.get("incident")))
     return out
 
 
@@ -11339,6 +11344,12 @@ def keep_first_since(page: dict, first_seen: dict) -> int:
     return moved
 
 
+#: A job-health row about a reader's own liveness: its id is this and the reader's name
+#: (`reader_job.health_rows`' unit ``reader:<name>``), and its Run the check again runs
+#: that reader (C3241).
+LIVENESS_PREFIX = "job_health:reader:"
+
+
 def assemble(results: list) -> dict:
     """The page from each source's result (`run_source`), in order: attached, folded, the
     acknowledged taken out, worst first, with the badge and What was checked. *results* is
@@ -11353,14 +11364,17 @@ def assemble(results: list) -> dict:
                 r["read_at"] = res.get("value_at") or res.get("read_at")
             # The overnight item 9 (2026-11-12): the reader whose reading the row stands on,
             # for its Run the check again (modules/recheck.py). A job-health row about a
-            # reader's own liveness stands on job health's judgement of that reader, which
-            # its source reads again on its own cadence, so it names none (C3241). Nor does a
-            # row whose condition never resolves by a reading (C4309: it clears by time or by
-            # a person's word, so reading its source again does nothing to it).
-            if not r.get("reader") and res.get("reader") and not r["id"].startswith(
-                    "job_health:reader:") and "resolves" in (r.get("clears") or {}).get(
-                        "ways", ("resolves",)):
-                r["reader"] = res["reader"]
+            # reader's own liveness stands on job health's judgement of that reader, so its
+            # run is the failing reader's own, and that run's end tells job health to judge
+            # it again (`recheck.ANNOUNCE_KEYS`, C3241). No row whose condition never
+            # resolves by a reading names one (C4309: it clears by time or by a person's
+            # word, so reading its source again does nothing to it).
+            resolves = "resolves" in (r.get("clears") or {}).get("ways", ("resolves",))
+            if not r.get("reader") and resolves:
+                if r["id"].startswith(LIVENESS_PREFIX):
+                    r["reader"] = r["id"][len(LIVENESS_PREFIX):]
+                elif res.get("reader"):
+                    r["reader"] = res["reader"]
     rows = _with_networks(_attach(_fold_drift_into_heal(_drift_broke_unseen(
         _fold_known_unmonitored(_fold_one_cause(
             [r for res in results for r in res["rows"]]

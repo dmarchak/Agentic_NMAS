@@ -548,7 +548,7 @@ def hashes_for(cat: str) -> dict:
 
 
 def plan(tmp_path, line, cat=None, items=None, show_line=None, hashes=None, said=None,
-         previous=None):
+         previous=None, rest_url=""):
     cat = cat_text(line) if cat is None else cat
     return channel.plan(
         network="lab9", controller="ctl", unit=UNIT,
@@ -556,7 +556,35 @@ def plan(tmp_path, line, cat=None, items=None, show_line=None, hashes=None, said
         host={"show": show_text(show_line or line), "ls": ls("mercury"), "cat": cat,
               "hashes": hashes_for(cat) if hashes is None else hashes,
               "hash_answers": said or {}},
-        listen=LISTEN, switches=[eos()], links=[], previous=previous)
+        listen=LISTEN, switches=[eos()], links=[], previous=previous, rest_url=rest_url,
+        connection="ctl-1")
+
+
+@pytest.mark.parametrize("rest_host,url", [("192.0.2.1", "http://192.0.2.1:8080"),
+                                           ("2001:db8::1", "http://[2001:db8::1]:8080")])
+def test_c3037_a_connection_reading_rest_elsewhere_than_the_unit_binds_it_is_refused(
+        tmp_path, rest_host, url):
+    """C3037: the plan never compared the controller connection's URL with the unit's
+    --wsapi-host, so a connection saved for another address planned a deploy whose post-check
+    then read nothing and rolled back. The plan refuses, naming both."""
+    assert plan(tmp_path / "same", unit_line(rest_host), rest_url=url)["ok"] is True
+    other = url.replace("1]:", "9]:") if "[" in url else url.replace(".1:", ".9:")
+    got = plan(tmp_path / "addr", unit_line(rest_host), rest_url=other)
+    assert got["ok"] is False
+    why = [r for r in got["refusals"] if "reads Ryu's REST at" in r]
+    host9 = rest_host[:-1] + "9"
+    assert why == [f"the controller connection ctl-1 reads Ryu's REST at {host9}, port 8080 "
+                   f"({other}), and {UNIT} binds it to {rest_host}, port 8080: the post-check "
+                   "reads through the connection, so it would read nothing and roll back. "
+                   "Correct the connection's URL on the SDN controllers card of the network's "
+                   "Integrations tab (Edit connection on SDN › Controllers), or the unit's "
+                   "--wsapi-host and --wsapi-port. Nothing is staged"], got["refusals"]
+    port = plan(tmp_path / "port", unit_line(rest_host), rest_url=url.replace("8080", "8081"))
+    assert any("port 8081" in r and "port 8080" in r for r in port["refusals"]), port
+    named = plan(tmp_path / "name", unit_line(rest_host), rest_url="http://ctl.example:8080")
+    assert named["ok"] is True, "a name is not resolved here: only the port is compared"
+    wide = plan(tmp_path / "wide", unit_line("0.0.0.0"), rest_url=other)
+    assert wide["ok"] is True, "a bind to every address serves any"
 
 
 @pytest.mark.parametrize("rest_host", REST_HOSTS)

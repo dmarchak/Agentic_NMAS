@@ -478,6 +478,28 @@ class TestAlerts:
                                       "shutdown": True}]}}
         assert T.far_ends(shut, "a", "G1") == [] and T.far_ends(shut, "a", "G9") == []
 
+    def test_c2799_far_ends_are_the_window_s_own_less_a_shut_far_end(self, monkeypatch):
+        """C2799: the heal's correlation found a link's far end its own way (names matched
+        lowercase, /32 and /128 kept), beside `neighbours.far_ends`, the one home a window's
+        far ends come from. It is that home's answer now, less a far end intent shuts."""
+        from modules import attention as A
+        from modules import neighbours as N
+
+        lan = {"a": {"interfaces": [{"name": "GigabitEthernet1", "ipv4": f"192.0.2.1 {MASK}"},
+                                    {"name": "Loopback0", "ipv4": "192.0.2.77 255.255.255.255"}]},
+               "b": {"interfaces": [{"name": "GigabitEthernet2", "ipv4": f"192.0.2.2 {MASK}"}]},
+               "c": {"interfaces": [{"name": "Loopback0",
+                                     "ipv4": "192.0.2.77 255.255.255.255"}]}}
+        assert T.far_ends(lan, "a", "Gi1") == ["b"], "an interface named as the device writes it"
+        assert T.far_ends(lan, "a", "Loopback0") == [], "a /32 names no link"
+        window = sorted({d for d, _ in N.far_ends(lan, "a", "Gi1")})
+        assert T.far_ends(lan, "a", "Gi1") == window
+        seen = []
+        monkeypatch.setattr(N, "committed_intents_of",
+                            lambda network: seen.append(network) or (lan, ""))
+        peers = A._peer_names("", {})
+        assert seen == ["Default"] and peers["192.0.2.2"] == "b", peers
+
 
 # ── Adjacencies, the adjacency log, the topology, the drift record ─────────────────────────
 

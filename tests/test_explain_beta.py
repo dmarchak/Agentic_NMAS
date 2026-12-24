@@ -180,6 +180,31 @@ def test_the_record_is_the_rulings_and_of_the_pin_now():
     assert explain.beta()["state"] == "measured" and explain.beta()["words"] == FIGURE
 
 
+def test_c2171_the_manuals_restated_figures_are_the_records():
+    """C2171: the manual's beta section restates the measurement in its own words, so an
+    adoption that writes a new `explain.MEASURED` and leaves the manual says the old round as
+    today's. Each figure the section restates is the record's, or this names the manual."""
+    from modules.ai import profiles
+    m = explain.MEASURED
+    page = os.path.join(ROOT, "docs", "manual", "how-it-works", "alert-evidence.md")
+    text = open(page, encoding="utf-8").read()
+    section = text[text.index("{#beta}"):]
+    section = " ".join(section[:section.index("\n#")].split())
+    total = m["cases"] * m["runs"]
+    pct = round(100 * m["reliable"] / m["cases"])
+    said = [f"What the round measured ({m['at']})",
+            f"The {m['cases']} recorded cases",
+            f"asked about each pack {m['runs']} times",
+            f"prompt version {m['prompt'][1]} on {profiles.profile(m['model'])['words']}",
+            f"{m['reliable']} of the {m['cases']} cases reliable ({pct}%), "
+            f"{m['passed_runs']} of the {total} runs passing",
+            f"({m['wrong_shown']} of {total} runs",
+            f"{m['wrong_raw']} of {total} as the model answered"]
+    missing = [s for s in said if s not in section]
+    assert not missing, (f"docs/manual/how-it-works/alert-evidence.md#beta does not say the "
+                         f"record's figures: {missing}")
+
+
 def figures_typed(texts: dict) -> list:
     """Templates holding a reliability figure of their own: a percentage beside "reliable", or
     "N of M cases", in the text a template draws (comments removed)."""

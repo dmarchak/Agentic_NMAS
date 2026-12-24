@@ -1,5 +1,11 @@
 # Labs 8 and 9: the plan
 
+**Kept as written, for its history (C1501):** Lab 8 ran on 2026-10-20 and 21 (its record:
+docs/LAB8_DOCUMENTATION.md, the measured times in docs/PITCH_METRICS.md), and Lab 9 has its own
+plan (docs/LAB9_PLAN.md). The Built? columns, the NetBox states and the routing design below are
+as of 2026-10-19, not today's: R7's IPv4 default, for one, was built as the bootstrap's static
+route, not RIP's (docs/LAB8_MORNING_WALK.md, section 8).
+
 **Written 2026-10-19 (UTC) for the operator's sign-off.** Nothing here has run on the lab's
 devices, and nothing will until the operator signs it off. The handout's objectives are quoted in
 docs/LAB_REQUIREMENTS.md. The surveys behind this plan were read-only. Their findings are rows

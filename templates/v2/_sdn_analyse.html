@@ -200,7 +200,8 @@
       <tr data-action="{{ c.action }}"><td data-l="When">{{ stamp(c.at) }}</td><td data-l="Who">{{ c.by | people }}</td><td data-l="What">{{ c.words }}</td></tr>
     {%- endfor %}
     </tbody></table></div>
-    {%- if an.changes | length > 20 %}<p class="small muted">{{ an.changes | length - 20 }} earlier: every change is in the downloaded sheet.</p>{% endif %}
+    {%- if an.changes | length > 20 %}<p class="small muted">{{ an.changes | length - 20 }} earlier: every change kept is in the downloaded sheet.</p>{% endif %}
+    {%- if an.dropped_words %}<p class="small muted" data-dropped>{{ an.dropped_words }}.</p>{% endif %}
   </details>
   {%- endif %}
 </section>

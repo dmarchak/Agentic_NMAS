@@ -288,15 +288,17 @@ def ipv6_links(iface: dict) -> set:
     return out
 
 
-def far_ends(intents: dict, host: str, interface: str) -> list:
+def far_ends(intents: dict, host: str, interface: str, *, up_only: bool = False) -> list:
     """``[(device, interface)]``: the far end of *host*'s *interface* in committed intent, every
     other device's interface on one of its IPv4 or global IPv6 networks, sorted. A link to a
     device with no committed intent, or an interface holding no address, names none: the
-    caller says so (C2749: a planned window covers both ends of a link it takes down)."""
-    return sorted(_far_ends(_all_lines(intents), host, interface))
+    caller says so (C2749: a planned window covers both ends of a link it takes down).
+    *up_only* leaves out a far-end interface intent shuts (the heal's alert correlation,
+    C2799); a window keeps it, since taking the link down reaches it all the same."""
+    return sorted(_far_ends(_all_lines(intents), host, interface, up_only))
 
 
-def _far_ends(lined: dict, host: str, interface: str) -> set:
+def _far_ends(lined: dict, host: str, interface: str, up_only: bool = False) -> set:
     """`far_ends` over intents already through `_all_lines` (one render for many questions)."""
     from modules.nsot.ifnames import same_interface
 
@@ -308,6 +310,8 @@ def _far_ends(lined: dict, host: str, interface: str) -> set:
         if other == host or not nets:
             continue
         for iface in (hv or {}).get("interfaces") or []:
+            if up_only and iface.get("shutdown"):
+                continue
             if _subnets(iface) & nets:
                 out.add((other, iface.get("name", "")))
     return out

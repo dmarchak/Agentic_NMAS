@@ -48,7 +48,6 @@ value (the alerts, the adjacencies) that fails has its cursors put back, and run
 
 import calendar
 import hashlib
-import ipaddress
 import json
 import logging
 import os
@@ -418,42 +417,17 @@ def _one_network(ctx: _Context, device: str, allowed=None) -> tuple:
                   "decided")
 
 
-def _subnets(iface: dict) -> set:
-    out = set()
-    raw = (iface.get("ipv4") or "").strip()
-    if raw:
-        try:
-            out.add(ipaddress.ip_interface(raw.replace(" ", "/")).network)
-        except ValueError:
-            pass
-    for addr in iface.get("ipv6") or []:
-        try:
-            net = ipaddress.ip_interface(str(addr).split()[0]).network
-        except ValueError:
-            continue
-        if not net.is_link_local:
-            out.add(net)
-    return out
-
-
 def far_ends(intents: dict, device: str, interface: str) -> list:
-    """The devices committed intent puts at the far end of *device*'s *interface*: those with an
-    interface in one of its subnets, IPv4 or IPv6 (a link-local one is no subnet). [] when
-    intent does not hold the interface."""
-    want = (interface or "").strip().lower()
-    mine = next((i for i in ((intents.get(device) or {}).get("interfaces") or [])
-                 if (i.get("name") or "").strip().lower() == want), None)
-    if not want or mine is None:
-        return []
-    nets = _subnets(mine)
-    out = set()
-    for host, hv in intents.items():
-        if host == device:
-            continue
-        for iface in (hv or {}).get("interfaces") or []:
-            if not iface.get("shutdown") and _subnets(iface) & nets:
-                out.add(host)
-    return sorted(out)
+    """The devices committed intent puts at the far end of *device*'s *interface*, for alert
+    correlation: `neighbours.far_ends`, the one home a planned window's far ends are found by
+    too (C2749, C2799), each far end's interface named and the same interface rules (a name as
+    `ifnames.same_interface` reads it; link-local, /32 and /128 name no link), less a far-end
+    interface intent shuts, which carries no link to correlate. [] when intent does not hold
+    the interface."""
+    from modules import neighbours
+
+    return sorted({d for d, _ in neighbours.far_ends(intents, device, interface,
+                                                      up_only=True)})
 
 
 # ── The steps ───────────────────────────────────────────────────────────────────────────────

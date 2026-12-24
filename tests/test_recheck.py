@@ -418,8 +418,9 @@ class TestWhereItSits:
         page = A.needs_attention(sources=[src])
         rows = {r["id"]: r for r in page["rows"] + page["mercury"]}
         assert rows["job_health:x.service"]["reader"] == "job-health"
-        assert "reader" not in rows["job_health:reader:netbox-secrets"], (
-            "a reader's liveness row is job health's judgement (C3241)")
+        # C3241: a reader's liveness row runs that reader itself, its run's end telling job
+        # health to judge it again (below), where it offered no Run the check again.
+        assert rows["job_health:reader:netbox-secrets"]["reader"] == "netbox-secrets"
 
     def test_an_unreadable_source_s_row_carries_the_reader_it_could_not_read(self):
         """C3068: the fix-it board's step 1 failure state, "Couldn't read Grafana's alerts:
@@ -594,7 +595,9 @@ class TestWhereItSits:
         from modules import route_gates
         assert route_gates.GATES["v2.attention_recheck"].kind == route_gates.NOT_DEVICE
         assert isinstance(I.DECLARED["v2.attention_recheck"], I.Nothing)
-        assert I.ANNOUNCERS[RC.ANNOUNCER] == RC.ANNOUNCE_KEYS == ("attention",)
+        assert I.ANNOUNCERS[RC.ANNOUNCER] == RC.ANNOUNCE_KEYS == ("attention", "job_health")
+        # C3241: the job-health source is the one a liveness row's run must move.
+        assert "job_health" in A.SOURCE_KEYS["job_health_source"]
 
 
 # ---------------------------------------------------------------------------

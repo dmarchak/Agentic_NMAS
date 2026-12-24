@@ -1142,6 +1142,20 @@ class TestTheHealthyPageIsOneLine:
         monkeypatch.setattr(A, "SOURCES", (live,) + extra)
         return A.needs_attention()
 
+    def test_c3420_the_oldest_is_said_even_when_every_source_was_read_together(
+            self, monkeypatch):
+        """C3420: the summary dropped "the oldest <age>" when a press freshened the oldest
+        source, so at phone width it lost a line and every row below it rose. It is said
+        whenever the list was assembled, the assembly's own time when nothing is older."""
+        page = self._page(monkeypatch)
+        for oldest in (A._iso(NOW - 900), A._iso(NOW)):
+            html = _panel(dict(page, store={"checked_at": A._iso(NOW), "oldest_at": oldest}))
+            at = html.index('<p class="att-summary">')
+            summary = html[at:html.index("</p>", at)]
+            assert ", the oldest " in summary, summary
+            tail = summary[summary.index(", the oldest "):]
+            assert f'datetime="{oldest}"' in tail, tail
+
     def test_collapsed_names_the_count_the_read_and_the_oldest_value(self, monkeypatch):
         old = lambda: A.source_result("drift", "Drift", read_at=NOW, took_ms=0,  # noqa: E731
                                       value_at=NOW - 900, checked="checked 9 of 9")

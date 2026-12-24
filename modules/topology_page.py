@@ -940,16 +940,37 @@ def view(list_name: str, values) -> dict:
         out["what_if"] = what_if(phys, nodes, s["out"])
     out["matches"] = _search(nodes, phys, s["q"]) if s["q"] else []
     out["selected"] = next((l for l in links if l["id"] == s["sel"]), None)
+    out["no_login"] = _no_login(list_name, errors)
     if not out["collapsed"]:
         out["svg"] = _svg(nodes, phys, links, weak, s, out, layers.get("bgp") or [])
     return out
+
+
+def _no_login(list_name: str, errors: list) -> dict:
+    """C2624: each device the network's inventory holds in its "no login" state (listed by
+    NetBox, no credential covers it; C2607), with the inventory's own words, ``{name:
+    words}``: the map tags it as the Devices page does, never as a device Mercury reads. The
+    inventory is the same held read the Devices page makes (`device_list.listing`); one that
+    cannot be read is said among the page's errors, never drawn as every device having a
+    login."""
+    from modules.device import load_saved_devices
+    from modules.nsot import listref
+
+    try:
+        rows = load_saved_devices(listref.resolve(list_name).csv_path)
+    except Exception as exc:                      # noqa: BLE001
+        errors.append(f"which devices have no login is unknown: the inventory could not be "
+                      f"read: {exc}")
+        return {}
+    return {d["hostname"]: d["_login"] for d in rows
+            if d.get("hostname") and d.get("_login")}
 
 
 #: What `view` computes for its own drawing (the map's SVG, the path's lit links) and the
 #: template never reads: handed to `_svg` and `trace_view`, never to the template (CLAUDE.md,
 #: "Every carried field is drawn"; tests/test_v2_context_is_drawn.py). Found when the context
 #: walk first reached a drawn Topology (the SDN trace's provider, 2026-11-09).
-_PYTHON_ONLY_TOP = ("nodes", "layout", "critical")
+_PYTHON_ONLY_TOP = ("nodes", "layout", "critical", "no_login")
 _PYTHON_ONLY_LINK = ("chips", "sources", "whats")
 
 
@@ -1345,6 +1366,12 @@ def _svg(nodes, phys, links, weak, s, view_, bgp=()) -> dict:
     for l in links:
         pairs.setdefault(tuple(sorted((l["a"], l["b"]))), []).append(l["id"])
     tags = _tags(weak) if s["weak"] == "1" else {}
+    # C2624: a device with no login is tagged whether weak points are shown or not: it is the
+    # device's state (the Devices page's "No login"), never a weak point of the topology.
+    for name, words in (view_.get("no_login") or {}).items():
+        if name in nodes:
+            tags[name] = [{"text": "no login", "cls": "nologin",
+                           "words": f"No login: {words}"}] + list(tags.get(name, []))
     names = _node_labels(nodes, pos, bgp)
     # A device under a planned operation (board PS): amber, dashed, its state under its name,
     # never the red cross inside the window. ONE read of the network's holds and windows. Past

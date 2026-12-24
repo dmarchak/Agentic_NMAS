@@ -35,6 +35,7 @@ from modules.readers import dhcp as D
 from tests.test_dhcp_leases import LeaseKea, _as_person, _recorder
 from tests.test_dhcp_reader import FakeKea as ReaderKea
 from tests.test_dhcp_reservations import kea_dir  # noqa: F401 (the fixture)
+from tests.test_dhcp_subnets import moved  # noqa: F401 (the fixture)
 from tests.test_dhcp_v2 import _store, _value, web  # noqa: F401 (the fixture)
 
 #: C1522: its tests write reader stores; each test keeps them in its own folder.
@@ -356,3 +357,52 @@ def test_c2093_an_address_and_a_delegated_prefix_of_one_client_are_not_shared(
         rows30 = [r["address"] for g in got["groups"] for r in g["rows"]
                   if r["subnet_id"] == 30]
         assert rows30 == ["2001:db8:30::103", "2001:db8:30::1ff", "2001:db8:8000:100::"], rows30
+
+
+# ── C2095: a pool change, an exclusion and a reservation leave a delegated prefix alone ───────
+
+@pytest.fixture
+def delegating(moved):  # noqa: F811 (the fixture imported below)
+    """Kea after the subnet move (tests/test_dhcp_subnets.py `moved`), delegating the planted
+    prefix in subnet 20 beside the captured leases."""
+    moved["kea"].leases["dhcp6"] = _with_pd(moved["kea"].leases["dhcp6"])
+    return moved
+
+
+class TestC2095TheCardsLeaveADelegatedPrefixAlone:
+    """C2095: the subnet Edit, exclusion and reservation cards treat a delegated prefix as an
+    address: a pool change listed it as outside the new pool, an exclusion tested its first
+    address against the range, and a reservation said the client "keeps <prefix address>
+    until it asks again". Each card changes addresses only, so a delegation is not named."""
+
+    def test_a_pool_change_names_the_address_it_strands_and_not_the_prefix(self, delegating):
+        from modules import dhcp_subnets as S
+        from tests.test_dhcp_subnets import _intent
+        p = S.plan("Lab", {"op": "edit", "family": "IPv6", "id": "20",
+                           "pool": "2001:db8:20::150 - 2001:db8:20::1ff"},
+                   kea=delegating["kea"], intent=_intent())
+        assert p["ok"], p["refused"]
+        assert any(n.startswith("2001:db8:20::101 ") for n in p["leases"]), p["leases"]
+        assert not any(PREFIX in n for n in p["leases"]), p["leases"]
+
+    def test_an_exclusion_over_a_delegation_s_first_address_names_no_lease(self, delegating):
+        from modules import dhcp_exclusions as E
+        leases = delegating["kea"].leases["dhcp6"][0]["arguments"]["leases"]
+        leases[-1]["ip-address"] = "2001:db8:20::104"     # the planted prefix, inside the range
+        p = E.plan("Lab", {"op": "add", "family": "IPv6", "id": "20",
+                           "range": "2001:db8:20::100 - 2001:db8:20::10f",
+                           "reason": "lab test rig, fixed addresses",
+                           "source": "manual"},
+                   kea=delegating["kea"], record={"exclusions": [], "pools": {}})
+        assert p["ok"], p["refused"]
+        assert any(n.startswith("2001:db8:20::101 is held") for n in p["leases"]), p["leases"]
+        assert not any("2001:db8:20::104" in n for n in p["leases"]), p["leases"]
+
+    def test_a_reservation_does_not_say_the_client_gives_up_its_prefix(self, delegating):
+        from modules import dhcp_reservations as D
+        duid = _pd_lease()["duid"]
+        p = D.plan("Lab", {"op": "add", "family": "IPv6", "subnet": "20", "key": "duid",
+                           "identity": duid, "address": "2001:db8:20::150", "hostname": "h1"},
+                   kea=delegating["kea"])
+        assert p["ok"], p["refused"]
+        assert not any(PREFIX in n for n in p["not_done"]), p["not_done"]

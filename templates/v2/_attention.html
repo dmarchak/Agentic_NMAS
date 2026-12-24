@@ -156,7 +156,10 @@
     {%- if a.acknowledged %} · {{ a.acknowledged|length }} acknowledged{% endif %}
     · {{ sources|length }} source{{ '' if sources|length == 1 else 's' }} checked
     {%- if store.restored %} · <span class="muted" data-restored>as last checked before Mercury restarted; refreshing now</span>{% endif %}
-    {%- if store.checked_at %} {{ stamp(store.checked_at, note='when the background last assembled this list') }}{% if store.oldest_at and store.oldest_at != store.checked_at %}, the oldest {{ stamp(store.oldest_at, note='the oldest read among its sources; each source has its own under What was checked') }}{% endif %}{% endif %}
+    {#- C3420: "the oldest" is drawn whenever the list was assembled, the same time when every
+        source was read then, so a press that freshens the oldest source never shortens the
+        line and moves every row below it. -#}
+    {%- if store.checked_at %} {{ stamp(store.checked_at, note='when the background last assembled this list') }}, the oldest {{ stamp(store.oldest_at or store.checked_at, note='the oldest read among its sources; each source has its own under What was checked') }}{% endif %}
     {%- if a.unreadable %} · <span class="warn-text">{{ a.unreadable|length }} could not be read: {{ a.unreadable|join(', ') }}</span>{% endif -%}
     {%- if store.failed %} · <span class="warn-text">{{ store.failed|length }} refresh{{ '' if store.failed|length == 1 else 'es' }} failed, the last value kept: {{ store.failed|join(', ') }}</span>{% endif -%}
     {#- Board NA-R's decision 4: an operation's expected effects are one quiet link to its
@@ -366,7 +369,8 @@
         {#- A CI run the row is about (C418), on GitHub: only a run's own address is drawn. -#}
         {%- if r.action.run_url and r.action.run_url.startswith('https://github.com/') %}<a class="btn btn-small btn-outline" href="{{ r.action.run_url }}" target="_blank" rel="noopener noreferrer">Open {{ ('run #' ~ r.action.run) if r.action.run else 'the run' }} on GitHub</a>{% endif %}
         {#- Board H's amendment, artboard I (H16): a can't-fix row of any tier, Never's
-            included, carries Diagnose…, the device's dialog with its runbook and target
+            included, and a proposal or a halt naming its device (C2585, 19.3's every heal
+            row), carries Diagnose…, the device's dialog with its runbook and target
             taken from the incident's trigger (`diagnose_page.from_incident`); it reads
             nothing until a person runs it there. -#}
         {%- if r.diagnose and r.diagnose.device %} <span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=r.diagnose.device, list=r.diagnose.list) if r.diagnose.unreachable else url_for('device_v2.device', name=r.diagnose.device, list=r.diagnose.list, op='diagnose', **r.diagnose.args) }}" title="{{ r.diagnose.title }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span> <span class="muted">{{ r.diagnose.words }}</span>

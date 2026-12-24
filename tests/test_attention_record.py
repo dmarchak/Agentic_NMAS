@@ -87,6 +87,13 @@ def _stored(data):
         return json.load(fh)
 
 
+def _counted(data):
+    """The record with every sighting counted: a sighting that changes no life is held in the
+    sighting process until `FLUSH_S` passes (C4647), so a count is read after `flush`."""
+    AR.flush()
+    return _stored(data)
+
+
 # ---------------------------------------------------------------- the appear-and-clear case
 
 class TestARowSeenOnlyBetweenTwoPageReadsIsRecorded:
@@ -155,12 +162,12 @@ class TestARowSeenOnlyBetweenTwoPageReadsIsRecorded:
         state["pushed"] = True                  # no row: the source is not read fast
         S.step()                                            # the first value, sighted
         _finish(fast, store)                                # first value: moved
-        assert _stored(data)["observed"]["count"] == 2
+        assert _counted(data)["observed"]["count"] == 2
         _finish(fast, store)                                # the same value: no sighting
-        assert _stored(data)["observed"]["count"] == 2
+        assert _counted(data)["observed"]["count"] == 2
         state["pushed"] = False
         _finish(fast, store)                                # moved: sighted, and it opened
-        doc = _stored(data)
+        doc = _counted(data)
         assert doc["observed"]["count"] == 3 and list(doc["open"]) == ["remote:Lab"]
 
     def test_nothing_is_sighted_unless_installed(self, world, data, store, monkeypatch):
@@ -293,6 +300,31 @@ class TestWhatIsKept:
         assert got["ok"] is False and "could not be read" in got["error"]
         assert (data / AR.FILE).read_text(encoding="utf-8") == "{not json"
         assert any(p.name.startswith(AR.FILE + ".corrupt-") for p in data.iterdir())
+
+    def test_c4647_only_a_life_that_moves_is_written_at_once(self, data):
+        """C4647: the record was replaced whole at every sighting to move its open rows'
+        last-seen times (over half the host's 13 GB a day at rest). A sighting that opens,
+        clears or changes a life is written at once; one that only moves last-seen times and
+        counts is held and written when the last write is `FLUSH_S` old, the counts kept."""
+        assert AR.observe(_result([_row()]), now=T0)["written"] is True, "a life opened"
+        quiet = AR.observe(_result([_row()]), now=T0 + 60)
+        assert quiet["ok"] and quiet["written"] is False
+        life = _stored(data)["open"]["remote:Lab"]
+        assert (life["last_seen"], life["seen"]) == (AR._iso(T0), 1), "held, not written"
+        assert AR.observe(_result([_row()]), now=T0 + AR.FLUSH_S)["written"] is True
+        life = _stored(data)["open"]["remote:Lab"]
+        assert (life["last_seen"], life["seen"]) == (AR._iso(T0 + AR.FLUSH_S), 3), \
+            "the held sighting's count kept"
+        said = AR.observe(_result([_row(what="2 commit(s) on Lab not pushed to origin")]),
+                          now=T0 + AR.FLUSH_S + 10)
+        assert said["written"] is True, "what a row says is written at once"
+        # A file another process replaced is read again, never overwritten from the copy.
+        doc = _stored(data)
+        doc["open"]["remote:Other"] = dict(doc["open"]["remote:Lab"], id="remote:Other")
+        (data / AR.FILE).write_text(AR.encode(doc), encoding="utf-8")
+        AR.observe(_result([_row()]), now=T0 + AR.FLUSH_S + 20)
+        assert "remote:Other" not in _stored(data)["open"], "read again, then cleared"
+        assert [c["id"] for c in _stored(data)["cleared"]] == ["remote:Other"]
 
     def test_read_says_absent_read_or_unreadable(self, data):
         assert AR.read()["state"] == "absent"

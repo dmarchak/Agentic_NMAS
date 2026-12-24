@@ -73,7 +73,9 @@ SETTLE_S = 7.5
 
 #: Who the list's redraw at a run's end is announced by (`invalidation.ANNOUNCERS`).
 ANNOUNCER = "recheck"
-ANNOUNCE_KEYS = ("attention",)
+#: ``job_health`` too (C3241): a press on a reader's own liveness row runs that reader, and
+#: job health judges it again only when told, so its row is drawn on the fresh read.
+ANNOUNCE_KEYS = ("attention", "job_health")
 
 #: reader name -> what the run a press waited for ended with, in this process: ``{"run",
 #: "ok", "error", "at"}`` (`_done` for its own run, `_joined_end` for one it joined). Memory

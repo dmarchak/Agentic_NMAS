@@ -391,9 +391,9 @@ def from_pack(pack: dict) -> dict:
 
 
 def from_incident(network: str, e: dict, triggers=None) -> dict:
-    """Diagnose… on a can't-fix row (Needs attention, of any tier, Never's included), on its
-    step log entry's device (*e*), from its incident's first trigger that names a target
-    (*triggers*: the incident's own, `incidents.read`'s, each with its kind; the step log keeps
+    """Diagnose… on a can't-fix or a proposal row (Needs attention, of any tier, Never's
+    included; C2585), on its step log entry's or decision's device (*e*), from its incident's
+    first trigger that names a target (*triggers*: the incident's own, `incidents.read`'s, each with its kind; the step log keeps
     only their words): an alert's rule and interface, or an adjacency's other end. No
     trigger read: the dialog on its first choice."""
     rule, interface, neighbour = "", "", ""

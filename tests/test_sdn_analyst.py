@@ -616,6 +616,40 @@ def test_c2959_a_removal_keeps_the_reason_the_person_gave(world):
     assert said in AN.sheet_markdown(NET, by=PERSON)
 
 
+def test_c2958_the_store_keeps_the_newest_removed_and_history_and_says_what_it_dropped(
+        world, monkeypatch):
+    """C2958: MAX_PLANTED capped the issues on the sheet, not the removed ones kept or the
+    history, each appended for ever. Past `MAX_REMOVED_KEPT` and `MAX_HISTORY` (made small
+    here) the oldest go, the store counts them, and the page and both downloads say so."""
+    import time
+
+    monkeypatch.setattr(AN, "MAX_REMOVED_KEPT", 2)
+    monkeypatch.setattr(AN, "MAX_HISTORY", 5)
+    t0 = time.time() - 600
+    ids = [AN.add_planted(NET, f"issue {n}", f"port:ctl-1:{OVS3}:{n}", actor=PERSON,
+                          now=t0 + n)["issue"]["id"] for n in range(4)]
+    for n in range(2):
+        assert AN.remove_planted(NET, ids[n], actor=PERSON, now=t0 + 100 + n)["ok"]
+    assert "dropped" not in _store() or _store()["dropped"]["removed"] == 0
+    third = next(i for i in AN.planted(NET)["issues"] if i["id"] == ids[2])
+    r = _press(f"/v2/sdn/analyse/planted/{ids[2]}/remove", rev=AN.rev(third))
+    assert r.status_code == 200
+    kept = _store()
+    assert kept["dropped"] == {"removed": 1, "history": 2}, kept.get("dropped")
+    assert [i["id"] for i in kept["issues"]] == ids[1:], "the oldest removal goes, the sheet stays"
+    assert len(kept["history"]) == 5 and kept["history"][-1]["id"] == ids[2]
+    assert [h["action"] for h in kept["history"]] == ["add", "add", "remove", "remove", "remove"]
+    got = AN.planted(NET)
+    assert [i["id"] for i in got["issues"]] == [ids[3]] and len(got["removed"]) == 2
+    words = ("No longer kept: 1 older removed issue (past the newest 2 kept) and 2 older "
+             "history entries (past the newest 5 kept)")
+    assert got["dropped_words"] == words
+    assert f"<p class=\"small muted\" data-dropped>{words}.</p>" in _html(r)
+    rows = list(csv.reader(io.StringIO(AN.sheet_csv(NET, by=PERSON))))
+    assert ["# " + words] in rows
+    assert words + "." in AN.sheet_markdown(NET, by=PERSON)
+
+
 def test_an_issue_planted_after_the_analysis_reads_so_on_the_page_and_both_downloads(world):
     """C2956: pressed Add a planted issue after the analysis; neither found nor missed, outside
     both counts, on the page, the CSV and the Markdown, as History › Export reads it."""

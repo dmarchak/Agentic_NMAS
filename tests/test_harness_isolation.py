@@ -516,3 +516,55 @@ class TestNoRecordOutlivesItsTest:
             for path in (kept_path, gone_path, restart, listed):
                 if os.path.exists(path):
                     os.remove(path)
+
+
+class TestC162TheCheckoutIsWatched:
+    """C162: the session guard read data/ alone (gitignored), so a fixture's relative path that
+    put `lab.csv.lock` in the checkout root on every run passed unseen. The outermost session
+    now lists the checkout's untracked files git would see, before and after, and fails on a
+    new one, naming it; on a temporary repository here."""
+
+    @staticmethod
+    def _repo(tmp_path):
+        root = tmp_path / "checkout"
+        root.mkdir()
+        subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
+        (root / ".gitignore").write_text("data/\n*.pyc\n")
+        (root / "kept.txt").write_text("a person's own untracked file\n")
+        return str(root)
+
+    def test_c162_a_file_left_in_the_root_fails_naming_it(self, tmp_path):
+        from tests import store_guard
+        root = self._repo(tmp_path)
+        before = store_guard.untracked(root)
+        assert before == {".gitignore", "kept.txt"}, before
+        # The planted case: C162's own, a lock beside a relative path, and one in a folder.
+        (tmp_path / "checkout" / "lab.csv.lock").write_text("")
+        (tmp_path / "checkout" / "sub").mkdir()
+        (tmp_path / "checkout" / "sub" / "left.json").write_text("{}")
+        fail, words = store_guard.judge_checkout(before, store_guard.untracked(root), root)
+        assert fail and "2 untracked path(s)" in words
+        assert "'lab.csv.lock'" in words and "'sub/left.json'" in words, words
+
+    def test_c162_what_was_there_and_what_git_ignores_are_not_the_runs(self, tmp_path):
+        from tests import store_guard
+        root = self._repo(tmp_path)
+        before = store_guard.untracked(root)
+        (tmp_path / "checkout" / "data").mkdir()
+        (tmp_path / "checkout" / "data" / "store.json").write_text("{}")
+        (tmp_path / "checkout" / "x.pyc").write_text("")
+        assert store_guard.judge_checkout(before, store_guard.untracked(root), root) == (
+            False, "")
+
+    def test_c162_a_folder_git_cannot_read_is_said_never_judged(self, tmp_path):
+        from tests import store_guard
+        assert store_guard.untracked(str(tmp_path / "no-repo")) is None
+        fail, words = store_guard.judge_checkout(None, set(), str(tmp_path))
+        assert not fail and "was not judged" in words
+
+    def test_c162_this_session_marks_itself_so_a_child_run_does_not_judge(self, request):
+        from tests import store_guard
+        assert os.environ.get(store_guard.OUTER_ENV) == "1"
+        mark = request.session.nmas_checkout_untracked
+        worker = hasattr(request.config, "workerinput")
+        assert mark is False if worker else isinstance(mark, (set, type(None))), mark

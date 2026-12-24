@@ -43,10 +43,10 @@ more redeploy after Lab 9's 0a. The plan and its reasons are docs/LAB_ONE_TOPOLO
 Steps 4b to 6 ran on 2026-10-20 under the old model and are kept in section 1a; R6 is redone
 here from its kept intent.
 
-**Who does what.** **[YOU]** is the operator: every Mercury screen action (it is the walk, and
-the recording), every console step, and every "go". **[ME]** is the agent: host and lab-host
+**Who does what.** **[OPERATOR]** is the operator: every Mercury screen action (it is the walk, and
+the recording), every console step, and every "go". **[AGENT]** is the agent: host and lab-host
 commands (sudo included, Phase 7 mode), reads, and the gate; never a Mercury action, never a
-device console. A step marked **[ME, on your go]** waits for your word. Every step ends with
+device console. A step marked **[AGENT, on the operator's go]** waits for the operator's word. Every step ends with
 its **Expected** output; anything else is a stop, and the step's owner says so.
 
 Times are UTC (yours, UTC−6, beside them). Nothing runs from 08:30 to 09:10 UTC, nor within
@@ -89,25 +89,25 @@ not try it untried.
 
 **Next, in this order (the operator, 2026-10-20 ~20:55 UTC), each with its expected output:**
 
-1. **[YOU] Add device › ZTP for R7** (section 2.2's values, subnet 257 exists): `r7`, IOS-XE,
+1. **[OPERATOR] Add device › ZTP for R7** (section 2.2's values, subnet 257 exists): `r7`, IOS-XE,
    router, 10.255.4.6/30, MAC `aa:bb:cc:00:04:07`, management `GigabitEthernet2`, route option
    (3) the relay's own address, no DNS.
    - **Expected:** reservation `aa:bb:cc:00:04:07 -> 10.255.4.6` (C1441 may print `-> ?`);
      pending row "r7: reserved, not leased"; the stop notice after 15 minutes is C1467's false
      alarm.
-   - **[ME, read]:** Default's repository: `git status` empty; the commit "onboarding: r7"
+   - **[AGENT, read]:** Default's repository: `git status` empty; the commit "onboarding: r7"
      holds BOTH `host_vars/r7.yml` and `.nsot/manifest.json`.
-2. **[YOU] Add device › ZTP for R6** (section 2.1's values, subnet 256 stayed): `r6`,
+2. **[OPERATOR] Add device › ZTP for R6** (section 2.1's values, subnet 256 stayed): `r6`,
    `aa:bb:cc:00:04:06`, 10.255.4.2/30, route option (3) the relay's own address.
-   - **Expected and [ME, read]:** as for R7: reservation `-> 10.255.4.2`, a pending row, the
+   - **Expected and [AGENT, read]:** as for R7: reservation `-> 10.255.4.2`, a pending row, the
      repository clean, "onboarding: r6" holding both files.
-3. **B.** [YOU] B1 Save All; [ME] B2 to B4 as written below.
+3. **B.** [OPERATOR] B1 Save All; [AGENT] B2 to B4 as written below.
    - **Expected:** `Baseline: earned`, a new `baseline/<ts>`; the sync "committed";
      `nmas-startup-source --check --list Default` printing `0 newer` and `ok` for each of the
      eight, last line `8 of 8 pass` (C1454's refusal names any device a redeploy would undo).
    - **B4 runs the C1453 script** (`lab/clab-sync/c1453-startup-files-owner-only.sh`), which
      makes the files and backups owner-only and ignores the backups in the lab repository.
-4. **[YOU] Lab repository commit 2**, on the lab host in `~/labs/lab`:
+4. **[OPERATOR] Lab repository commit 2**, on the lab host in `~/labs/lab`:
    `mv rcn-lab1.clab.yml.next rcn-lab1.clab.yml`, then commit `rcn-lab1.clab.yml`,
    `configs/host-net-lab89.sh` and `patches/c8000v-launch-configless.py`.
    - **Expected:** the commit's sha; `git status` shows no tracked change; `sha256sum
@@ -115,7 +115,7 @@ not try it untried.
      (2026-10-21, the cpu-set pinning, docs/HOST_TUNING.md change 2) changed the file, whose
      sha256 now begins `c23c5d4014d5`. The record above is that step's.
 5. **D** then **E** as written below (D2's and D3's reads, VMs 201 and 202 stopped; D4's before
-   counts; D5's window and the redeploy on your go), **B3 run again at D** (anything newer then
+   counts; D5's window and the redeploy on the operator's go), **B3 run again at D** (anything newer then
    is a stop).
 6. **R6's redo** (R1 to R3 below; **Add device r7 falls inside R2, after R6's intent commit
    and before its deploy**), then steps 7 and 8.
@@ -124,10 +124,10 @@ not try it untried.
 UTC is A, C and B; D and E in a later block):**
 1. A1 the release, A2 R6's intent kept.
 2. A3 R7's subnet, A4 the firewall step, A5 Add device R7.
-3. **The break-glass export [YOU]**, before Retire: r6's credential was rotated at onboarding
+3. **The break-glass export [OPERATOR]**, before Retire: r6's credential was rotated at onboarding
    (18:29) after the last export (10-19 23:15), and Retire's inventory-row step refuses
    against a record that does not hold the current credential. Passphrase, `/dev/shm`, scp,
-   `rm`. **[ME]** confirms afterwards that the record covers r6 and r2.
+   `rm`. **[AGENT]** confirms afterwards that the record covers r6 and r2.
 4. A6 Retire r6, A7 the C1419 install step (removal path).
 5. **C3 then C4 right after Retire, before A8:** the old R6, with the same MAC and its 7-day
    lease, is gone before the new reservation exists.
@@ -138,35 +138,35 @@ UTC is A, C and B; D and E in a later block):**
 
 ### A. Before anything restarts
 
-**A1 [ME, on your go]. The release.** `nmas-deploy --wait` on the NMAS host: 3d26c7a2 (C1421,
+**A1 [AGENT, on the operator's go]. The release.** `nmas-deploy --wait` on the NMAS host: 3d26c7a2 (C1421,
 C1436), C1454's pre-flight refusal and the docs since. Then job health.
 - **Expected:** "deployed <sha>" with CI's pass named; job health's not-ok rows the same as
   before (67 jobs, 3 not ok: break-glass out of date, `nmas-heartbeat-check`, and none new).
 
-**A2 [ME]. R6's intent kept.** `nmas-config-read host_vars/r6.yml` (masked; it holds secret
+**A2 [AGENT]. R6's intent kept.** `nmas-config-read host_vars/r6.yml` (masked; it holds secret
 references, never values) to `lab/lab8/r6-intent.yml`, committed through the gate. The file
 says: Gi2's `ip dhcp client client-id ascii <serial>` is the boot's serial, new each boot, so at
 re-use the NEW seed's Gi2 entry stays and everything else comes from this file.
 - **Expected:** the commit's sha; the file's Gi2 holds `ipv4: dhcp`, Gi3 10.255.4.5/30 with its
   helper, Loopback0 10.255.1.16/32.
 
-**A3 [YOU]. R7's subnet, while r6's intent still holds its relay** (this order is forced:
+**A3 [OPERATOR]. R7's subnet, while r6's intent still holds its relay** (this order is forced:
 Add a subnet reads the relay from committed intent, LAB_ONE_TOPOLOGY_PLAN A5).
 DHCP › Add a subnet with section 2.2's values (10.255.4.4/30, pool 10.255.4.6 - 10.255.4.6,
 For ZTP onboarding ticked, no DNS). Preview, confirm.
 - **Expected:** the relay line "relayed to <Kea> by r6 GigabitEthernet3 (intent)", relay
   `10.255.4.5`; D4's check: no DNS, no subnet-level route option; Kea's `-t` passes.
 
-**A4 [ME]. The firewall host step** for the new relayed subnet:
+**A4 [AGENT]. The firewall host step** for the new relayed subnet:
 `bash ~/python/Agentic_NMAS/scripts/host-steps/c1346-ztp-relayed-firewall.sh`.
 - **Expected:** PASS, udp/69 admitted from 10.255.4.4/30 (and still from 10.255.4.0/30).
 
-**A5 [YOU]. Add device › ZTP for R7** (section 2.2): `r7`, IOS-XE, router, 10.255.4.6/30, MAC
+**A5 [OPERATOR]. Add device › ZTP for R7** (section 2.2): `r7`, IOS-XE, router, 10.255.4.6/30, MAC
 `aa:bb:cc:00:04:07`, management `GigabitEthernet2`, route option (3) the relay's own address.
 - **Expected:** the result names the reservation `aa:bb:cc:00:04:07 -> 10.255.4.6` (C1441's
   wording may still say `-> ?`); a pending row "r7: reserved, not leased".
 
-**A6 [YOU]. Retire r6** (R6's page › Retire…). Read the preview: every step, including
+**A6 [OPERATOR]. Retire r6** (R6's page › Retire…). Read the preview: every step, including
 reservations (ZTP's for `aa:bb:cc:00:04:06`), leases, heartbeat and telemetry (their delete
 files). No step touches a Kea subnet. Confirm with the reason "one lab file: R6 rebuilt
 configless by ZTP (LAB_ONE_TOPOLOGY_PLAN)".
@@ -174,13 +174,13 @@ configless by ZTP (LAB_ONE_TOPOLOGY_PLAN)".
   Decommissioning. Between here and R6's step 6, a row about 10.255.4.4/30's relay being in no
   intent may appear: expected, it clears at R6's step 6.
 
-**A7 [ME]. The C1419 install step, removal path:**
+**A7 [AGENT]. The C1419 install step, removal path:**
 `bash ~/python/Agentic_NMAS/scripts/host-steps/c1419-install-alert-rules.sh heartbeat` then
 the same with `telemetry` (the retire result prints each one's values).
 - **Expected:** PASS for each (8 of 8); Grafana shows no rule naming r6. The first real run of
   the install step.
 
-**A8 [YOU]. Add device › ZTP for R6** (section 2.1's values; the subnet 10.255.4.0/30 stayed):
+**A8 [OPERATOR]. Add device › ZTP for R6** (section 2.1's values; the subnet 10.255.4.0/30 stayed):
 `r6`, `aa:bb:cc:00:04:06`, 10.255.4.2/30, route option (3) the relay's own address.
 - **Expected:** the reservation `aa:bb:cc:00:04:06 -> 10.255.4.2`; a pending row "r6:
   reserved, not leased". **R6 must not boot before this exists** (without it R6 takes the pool
@@ -188,66 +188,66 @@ the same with `telemetry` (the retire result prints each one's values).
 
 ### B. The startup files: today's goldens
 
-**B1 [YOU]. Save All** for Default (Actions › Save All).
+**B1 [OPERATOR]. Save All** for Default (Actions › Save All).
 - **Expected:** 8 of 8 captured (r1 to r4, s1 to s4), and `Baseline: earned` with a new
   `baseline/<ts>`. Denied means a device is not at its intent: the record names it and the
   lines; stop and resolve that first.
 
-**B2 [ME]. The sync,** started by the baseline event (`clab-sync.path`): its journal for the run.
+**B2 [AGENT]. The sync,** started by the baseline event (`clab-sync.path`): its journal for the run.
 - **Expected:** "committed" for the lab's `configs/`; per device, the `REMOVED` counts as in its
-  last run (the sanitiser's rules, never the lines). I read result lines only, never a file.
+  last run (the sanitiser's rules, never the lines). The agent reads result lines only, never a file.
 
-**B3 [ME]. The pre-flight:** `nmas-startup-source --check --list Default`.
+**B3 [AGENT]. The pre-flight:** `nmas-startup-source --check --list Default`.
 - **Expected:** `baseline <B1's tag>`, and for each of the eight `ok | ... 0 newer |
   credentials current: True ... | golden after last rotation: True | read by drift: True`;
   last line `8 of 8 pass`. Any "a redeploy would undo" line is a stop (C1454's refusal).
 
-**B4 [ME]. The files' mode on the lab host:** `chmod 600` on `configs/*.cfg` and the
+**B4 [AGENT]. The files' mode on the lab host:** `chmod 600` on `configs/*.cfg` and the
 `configs.bak-*` copies (C1453), then `ls -l --time-style=+%FT%T configs/`.
 - **Expected:** r1 to r4 and s1 to s4 `-rw-------`, each dated after B1; r5's unchanged (the lab
   repository's own, DECLARED-UNMAPPED).
 
 ### C. The lab host
 
-**C1 [ME]. The new file and its pieces** (LAB_ONE_TOPOLOGY_PLAN section 3, option 1: r6, r7,
+**C1 [AGENT]. The new file and its pieces** (LAB_ONE_TOPOLOGY_PLAN section 3, option 1: r6, r7,
 r8, h5): the configless patch copied to `~/labs/lab/patches/` (sha256 equal to lab8's), and
 `configs/host-net-lab89.sh`; the lab repository's own uncommitted changes committed first,
 then the new file and the script in a second commit.
 - **Expected:** both commits' shas; `git status` clean in `~/labs/lab`.
 
-**C2 [ME]. A dry run** of a renamed copy (`name: rcn-lab1-check`, in `/tmp/check/`):
+**C2 [AGENT]. A dry run** of a renamed copy (`name: rcn-lab1-check`, in `/tmp/check/`):
 `containerlab deploy -t /tmp/check/rcn-lab1.clab.yml --dry-run`.
 - **Expected:** a dry-run result and no container created (`docker ps` count unchanged, 16).
   A parse error names the line: fix it in C1 and run again.
 
-**C3 [ME, on your go]. R6's old lab out:** `containerlab destroy -t ~/labs/lab8/lab8-r6.clab.yml
+**C3 [AGENT, on the operator's go]. R6's old lab out:** `containerlab destroy -t ~/labs/lab8/lab8-r6.clab.yml
 --cleanup`, then `docker network rm clab-lab8-r6` if it is left.
 - **Expected:** `clab-lab8-r6-r6` gone (`docker ps` 15); the network gone.
 
-**C4 [ME]. Its two bridges:** `ip -br link show master br-r6r7` and `master br-r7h5` each
+**C4 [AGENT]. Its two bridges:** `ip -br link show master br-r6r7` and `master br-r7h5` each
 empty, then `sudo ip link del` each.
 - **Expected:** `ip -br link show type bridge` lists `br-mgmt`, `br-r4r6`, `br-r2r8` and
   docker's own; not `br-r6r7` or `br-r7h5`.
 
 ### D. The redeploy
 
-**D1 [ME]. Time:** start only if 08:30 UTC is more than 75 minutes away, or after 09:10.
+**D1 [AGENT]. Time:** start only if 08:30 UTC is more than 75 minutes away, or after 09:10.
 
-**D2 [ME]. The lab host:** `free -g`; `vmstat 5 5`; `uptime`.
+**D2 [AGENT]. The lab host:** `free -g`; `vmstat 5 5`; `uptime`.
 - **Expected:** at least 20 GiB available; `si` and `so` 0 in every row; `st` 0 (`gu` is the
   routers' nested VMs).
 
-**D3 [ME]. The hypervisor** (read-only): `free -g`; `uptime`; `qm list`.
+**D3 [AGENT]. The hypervisor** (read-only): `free -g`; `uptime`; `qm list`.
 - **Expected:** at least 20 GiB available; VMs 201 and 202 stopped (yours).
 
-**D4 [YOU, I read]. Before:** Settings › **Installation** (the scope bar at the top of
+**D4 [OPERATOR; the agent reads]. Before:** Settings › **Installation** (the scope bar at the top of
 Settings) › **Diagnostics** tab › the **Drift checks** card › Default's row › **Check now**
-(`/v2/settings/installation?tab=diagnostics`) for Default; Needs attention's rows. I read the
+(`/v2/settings/installation?tab=diagnostics`) for Default; Needs attention's rows. The agent reads the
 adjacency reader's per-device neighbour counts.
 - **Expected:** 8 of 8 read, none drifted; the counts recorded (as at 10-20: r1 2/2, r2 2/2,
   r3 6/4, r4 7/5 with R6 retired, so its R6 neighbour gone, s3 2, s4 2).
 
-**D5 [ME, on your go]. The window, then at once the redeploy:**
+**D5 [AGENT, on the operator's go]. The window, then at once the redeploy:**
 `scripts/nmas-planned-restart Default r1 r2 r3 r4 s1 s2 s3 s4 --minutes 60 --new-host-keys
 --why "lab redeploy: rcn-lab1 one file, Labs 8 and 9 nodes added configless" --by <operator>`,
 then on the lab host in tmux `cd ~/labs/lab && containerlab deploy -t rcn-lab1.clab.yml
@@ -259,7 +259,7 @@ then on the lab host in tmux `cd ~/labs/lab && containerlab deploy -t rcn-lab1.c
 
 ### E. After
 
-**E1 [YOU, I read]. The fleet:** Devices page; Settings › Installation › Diagnostics › Drift
+**E1 [OPERATOR; the agent reads]. The fleet:** Devices page; Settings › Installation › Diagnostics › Drift
 checks › Default › Check now, inside the window; History's
 host keys; Needs attention.
 - **Expected:** all eight Answering (about 24 minutes); 8 of 8 read, none drifted; eight "SSH
@@ -267,11 +267,11 @@ host keys; Needs attention.
   neighbour counts equal D4's (r4 and r2 each have one more port up, no new neighbour); no
   "restarted unexpectedly" row.
 
-**E2 [ME]. The old bridges:** `master br-r4r6` and `master br-r2r8` empty, then `sudo ip link
+**E2 [AGENT]. The old bridges:** `master br-r4r6` and `master br-r2r8` empty, then `sudo ip link
 del` each.
 - **Expected:** only `br-mgmt` and docker's bridges remain.
 
-**E3 [ME]. The new nodes and the captures:** each of r6, r7, r8 `healthy` (docker's health
+**E3 [AGENT]. The new nodes and the captures:** each of r6, r7, r8 `healthy` (docker's health
 state, read only); the two captures started (LAB_ONE_TOPOLOGY_PLAN section 4) on r7's and r8's
 uplinks, and a short one on r6's.
 - **Expected:** R6's DISCOVERs leave Gi2, Kea's offer of 10.255.4.2 with options 66, 67 and 3
@@ -280,7 +280,7 @@ uplinks, and a short one on r6's.
 
 ### R6, again (steps 5.5 to 6)
 
-**R1 [YOU]. Onboarding** runs from the pending row: Verify waits out the key settle (C1400) and
+**R1 [OPERATOR]. Onboarding** runs from the pending row: Verify waits out the key settle (C1400) and
 promotes R6.
 - **Expected:** about 10 to 15 minutes after R6's container was created: answered, captured,
   credential rotated and persisted, NetBox records written; the pending row gone.
@@ -288,49 +288,49 @@ promotes R6.
 **R2. R6's Day 1, with R7 added between its COMMIT and its DEPLOY** (the operator, 2026-10-21:
 Add device r7 was refused at 01:3x UTC, "relay not in any committed intent" (C48), because r6
 Gi3 left intent at the Retire):
-1. **[YOU]** Seed intent… on R6, confirm.
-2. **[ME]** The complete Day 1 document. The new seed is read masked; its own Gi2 entry, its
+1. **[OPERATOR]** Seed intent… on R6, confirm.
+2. **[AGENT]** The complete Day 1 document. The new seed is read masked; its own Gi2 entry, its
    `unmodeled_ack`, `call_home` and the image's default lines are kept, and
    `lab/lab8/r6-intent.yml` supplies everything else.
-3. **[YOU]** Paste it whole on the Intent tab and commit. r6 Gi3 (10.255.4.5, with its helper)
+3. **[OPERATOR]** Paste it whole on the Intent tab and commit. r6 Gi3 (10.255.4.5, with its helper)
    is now in committed intent, so subnet 257's relay can be read.
-4. **[YOU] Add device › ZTP for r7 HERE, before R6's deploy** (section 2.2's values).
+4. **[OPERATOR] Add device › ZTP for r7 HERE, before R6's deploy** (section 2.2's values).
    - **Why here:** once R6's deploy puts the helper on Gi3, R6 relays R7's DISCOVERs. Without
      the reservation, R7 takes the pool's address with no boot file, asks for default files the
      responder refuses, and AutoInstall gives up (M4).
    - **Expected:** reservation `aa:bb:cc:00:04:07 -> 10.255.4.6`; the pending row "r7:
-     reserved, not leased". **[ME]** the repository clean, "onboarding: r7" holding both files.
+     reserved, not leased". **[AGENT]** the repository clean, "onboarding: r7" holding both files.
    - The `d4_violated` row for 10.255.4.4/30 clears here too: its relay is back in intent.
-5. **[YOU]** Plan R6's deploy, confirm, Verify.
+5. **[OPERATOR]** Plan R6's deploy, confirm, Verify.
    - **Expected:** the plan as section 1a's step 6 (Loopback0 created; Gi3 with its helper, RIP
      and RIPng; router ospf with two networks in area 10).
    - Verify amber, with RIP and RIPng unmet until R7 forms (C1450).
-   - After, **[I read]**: R6 and R4 OSPF Full; s3's route to 10.255.1.16 O IA.
+   - After, **[the agent reads]**: R6 and R4 OSPF Full; s3's route to 10.255.1.16 O IA.
 
-**R3 [YOU, then ME]. R6's monitoring:** Monitoring › Heartbeat › re-measure [YOU]; the install
-step `heartbeat` [ME]; `nmas-telemetry-rules` and the install step `telemetry` [ME].
+**R3 [OPERATOR, then AGENT]. R6's monitoring:** Monitoring › Heartbeat › re-measure [OPERATOR]; the install
+step `heartbeat` [AGENT]; `nmas-telemetry-rules` and the install step `telemetry` [AGENT].
 - **Expected:** PASS for each; Grafana shows R6's heartbeat rule and its two telemetry rules.
   With A7's removal run, this closes C1419.
 
 ### Step 7: R7 (no lab step)
 
-**7.1 [I read].** R7 has been asking since the redeploy. It was reserved at R2.4, before R6's
+**7.1 [the agent reads].** R7 has been asking since the redeploy. It was reserved at R2.4, before R6's
 deploy, so once R6's Gi3 helper is deployed (R2.5) its next DISCOVER is relayed and answered
 with its own reservation. The capture shows the first answered one.
 - **Expected:** Kea's offer of 10.255.4.6; R7's fetch of `r7.cfg`; the pending row advancing.
-  **If the capture shows R7 stopped asking** (AutoInstall gave up): **[YOU]** R7's console,
+  **If the capture shows R7 stopped asking** (AutoInstall gave up): **[OPERATOR]** R7's console,
   answer `no` to the dialog, `reload`, confirm. R7 asks again within its boot time.
 
-**7.2 [YOU]. R7's onboarding, then its intent** (section 5): seed, edit, commit, plan, confirm,
+**7.2 [OPERATOR]. R7's onboarding, then its intent** (section 5): seed, edit, commit, plan, confirm,
 Verify.
 - **Expected:** as section 1a's step 7.5: Loopback0, Gi3 up, Gi3.10 10.70.10.1/24 and
-  2001:db8:70:10::1/64 with its helper, router rip, ipv6 rip RCN. After [I read]: on R6,
+  2001:db8:70:10::1/64 with its helper, router rip, ipv6 rip RCN. After [the agent reads]: on R6,
   `show ip rip database` holds 10.70.10.0/24; on R4, `show ip route 10.70.10.0` is O E2 via R6.
 
 ### Step 8: H5 (no lab step)
 
-**8.1 [YOU]. DHCP › Add a subnet** 10.70.10.0/24 (section 2.3).
-**8.2 [I read].** H5 has been retrying since the redeploy (`host-net-lab89.sh`, no give-up).
+**8.1 [OPERATOR]. DHCP › Add a subnet** 10.70.10.0/24 (section 2.3).
+**8.2 [the agent reads].** H5 has been retrying since the redeploy (`host-net-lab89.sh`, no give-up).
 - **Expected:** the DHCP page shows H5's lease in .100 to .200; on R7, `show ipv6 interface
   GigabitEthernet3.10` holds the /64; H5's own log line "done after N tries" (read on the lab
   host).
@@ -340,7 +340,7 @@ Verify.
 - Steps 9 and 10 as section 1a's.
 - **The break-glass export** after R6 and R7 are verified, before Friday.
 - **Friday's rehearsal reset, no containerlab** (LAB_ONE_TOPOLOGY_PLAN section 6), R7 then R6:
-  [YOU] Retire; [YOU] Add device › ZTP again with the same MAC; [YOU] the device's console:
+  [OPERATOR] Retire; [OPERATOR] Add device › ZTP again with the same MAC; [OPERATOR] the device's console:
   `write erase`, confirm, `reload`, confirm, do not save. It boots configless and asks again.
   C1432's measurement (section 1a's 5b) runs on R6 just before its Retire.
 
@@ -1043,8 +1043,7 @@ log "done: $(ip -4 addr show dev "$IF" | grep -o 'inet [0-9.]*') $(ip -6 addr sh
 
 ## 8. Lab 8's checks
 
-Each is read through Mercury (a Show commands run, or Verify's own reads):
-1. R4 an ABR for areas 0 and 10 (done 10-20: `show ip ospf`).
+Each is read through Mercury (a Show commands run, or Verify's own reads).
 **Results, 2026-10-21** (through Mercury's read path at 03:17:53 UTC, after R7's Day 1 deploy 2
 at 03:12:47; H5's by the operator on the lab host; the figures in docs/PITCH_METRICS.md
 section 2b):

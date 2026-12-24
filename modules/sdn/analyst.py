@@ -113,6 +113,12 @@ MAX_WHY_CHARS = 800
 MAX_EVIDENCE = 12
 #: Planted issues' bounds (`add_planted`, `set_why`).
 MAX_PLANTED = 50
+#: What the planted store keeps besides the sheet (C2958): the newest removed issues and the
+#: newest history entries. Past either, the oldest go and the store counts them
+#: (``dropped``), which `planted` returns and says in words: a lab's sheet is a few dozen
+#: presses, so these are reached only past a lab's use.
+MAX_REMOVED_KEPT = 200
+MAX_HISTORY = 1000
 MAX_NAME_CHARS = 120
 MAX_PATTERNS = 10
 MAX_PATTERN_CHARS = 200
@@ -1188,24 +1194,56 @@ def _planted_doc_at(path: str) -> tuple:
     return list(got.get("issues") or []), list(got.get("history") or []), ""
 
 
+def _dropped_at(path: str) -> dict:
+    """How many removed issues and history entries the store at *path* no longer keeps
+    (`MAX_REMOVED_KEPT`, `MAX_HISTORY`, C2958): ``{"removed": n, "history": n}``, zeros when it
+    is absent, unreadable or written before the bound."""
+    got, err = _read_json(path)
+    held = (got or {}).get("dropped") if not err and isinstance(got, dict) else None
+    held = held if isinstance(held, dict) else {}
+    return {k: int(held.get(k) or 0) if str(held.get(k) or 0).isdigit() else 0
+            for k in ("removed", "history")}
+
+
+def dropped_words(dropped: dict) -> str:
+    """The store's bound in words when it was reached (C2958), or ""."""
+    parts = []
+    if dropped.get("removed"):
+        n = dropped["removed"]
+        parts.append(f"{n} older removed issue{'s' if n != 1 else ''} (past the newest "
+                     f"{MAX_REMOVED_KEPT} kept)")
+    if dropped.get("history"):
+        n = dropped["history"]
+        parts.append(f"{n} older history entr{'ies' if n != 1 else 'y'} (past the newest "
+                     f"{MAX_HISTORY} kept)")
+    return ("No longer kept: " + " and ".join(parts)) if parts else ""
+
+
 def planted(network: str) -> dict:
     """``{"state": "ok"|"absent"|"unreadable", "issues", "removed", "history", "error"}``:
     *issues* the planted issues on the sheet now, *removed* those a person removed (kept, with
-    who and when), *history* every change to the sheet, oldest first (C2913)."""
+    who and when), *history* every change to the sheet, oldest first (C2913), the newest
+    `MAX_REMOVED_KEPT` removed and `MAX_HISTORY` changes kept, *dropped* counting what went
+    and *dropped_words* saying it (C2958)."""
     return planted_in(_dir(network))
 
 
 def planted_in(folder: str) -> dict:
     """`planted`'s read from *folder*'s ``planted.json``: the network's own analyst folder, or a
     copy of one (B4's ``--snapshots``, read and never written)."""
-    every, history, err = _planted_doc_at(os.path.join(folder, "planted.json"))
+    path = os.path.join(folder, "planted.json")
+    every, history, err = _planted_doc_at(path)
+    none = {"removed": 0, "history": 0}
     if err:
-        return {"state": "unreadable", "issues": [], "removed": [], "history": [], "error": err}
+        return {"state": "unreadable", "issues": [], "removed": [], "history": [], "error": err,
+                "dropped": none, "dropped_words": ""}
     if every is None:
-        return {"state": "absent", "issues": [], "removed": [], "history": [], "error": ""}
+        return {"state": "absent", "issues": [], "removed": [], "history": [], "error": "",
+                "dropped": none, "dropped_words": ""}
+    dropped = _dropped_at(path)
     return {"state": "ok", "issues": [i for i in every if not i.get("removed_at")],
             "removed": [i for i in every if i.get("removed_at")], "history": history,
-            "error": ""}
+            "error": "", "dropped": dropped, "dropped_words": dropped_words(dropped)}
 
 
 def _changed(network: str, every: list, history: list, action: str, issue: dict, actor: str,
@@ -1218,7 +1256,18 @@ def _changed(network: str, every: list, history: list, action: str, issue: dict,
              "id": issue.get("id"), "name": issue.get("name"), "before": before, "after": after}
     if reason:
         entry["reason"] = reason
-    _write_json(_planted_path(network), {"issues": every, "history": history + [entry]})
+    history = history + [entry]
+    removed = [i for i in every if i.get("removed_at")]
+    # C2958: the newest removed issues and history entries are kept, the oldest counted.
+    gone = {id(i) for i in sorted(removed, key=lambda i: str(i.get("removed_at")))[
+        :max(0, len(removed) - MAX_REMOVED_KEPT)]}
+    dropped = _dropped_at(_planted_path(network))
+    dropped["removed"] += len(gone)
+    dropped["history"] += max(0, len(history) - MAX_HISTORY)
+    doc = {"issues": [i for i in every if id(i) not in gone], "history": history[-MAX_HISTORY:]}
+    if dropped["removed"] or dropped["history"]:
+        doc["dropped"] = dropped
+    _write_json(_planted_path(network), doc)
 
 
 def rev(issue: dict) -> str:
@@ -1533,10 +1582,13 @@ def sheet_csv(network: str, *, by: str, now: float = None) -> str:
                     {True: "yes", False: "no", None: "not read"}[r["in_collection"]], r["why"]])
     # The sheet's changes, as the Markdown lists them (C2957): a removal or a correction is in
     # either download, never in one of two.
-    history = planted(network)["history"]
+    got = planted(network)
+    history = got["history"]
     if history:
         w.writerow([])
         w.writerow(["# changes to the sheet"])
+        if got.get("dropped_words"):
+            w.writerow(["# " + got["dropped_words"]])
         w.writerow(["when", "who", "what"])
         for c in changes(history):
             w.writerow([c["at"], c["by"], c["words"]])
@@ -1569,9 +1621,13 @@ def sheet_markdown(network: str, *, by: str, now: float = None) -> str:
             r["name"], r["found"], " ".join(r["evidence"]), "; ".join(r["by"]) or "-",
             {True: "yes", False: "no", None: "not read"}[r["in_collection"]],
             r["why"] or "-")) + " |")
-    history = planted(network)["history"]
+    got = planted(network)
+    history = got["history"]
     if history:
-        lines += ["", "## Changes to the sheet", "", "| When | Who | What |", "|---|---|---|"]
+        lines += ["", "## Changes to the sheet", ""]
+        if got.get("dropped_words"):
+            lines += [_md(got["dropped_words"]) + ".", ""]
+        lines += ["| When | Who | What |", "|---|---|---|"]
         lines += [f"| {_md(c['at'])} | {_md(c['by'])} | {_md(c['words'])} |"
                   for c in changes(history)]
     return "\n".join(lines) + "\n"
@@ -1664,6 +1720,7 @@ def view(network: str, now: float = None) -> dict:
             "planted_error": issues["error"],
             "found": counts["found"], "missed": counts["missed"], "after": counts["after"],
             "changes": changes(issues["history"]), "removed": len(issues["removed"]),
+            "dropped_words": issues.get("dropped_words") or "",
             "model_words": profiles.profile(profiles.task(FEATURE)["model"])["words"],
             "stale": bool(result and snap_sum and result.get("snapshot_id") != snap_sum.get("id")),
             "tools": dict(tools, found=sum(r["found"] == "found" for r in tool_rows),

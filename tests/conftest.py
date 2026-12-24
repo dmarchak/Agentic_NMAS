@@ -405,6 +405,13 @@ def pytest_sessionstart(session):
         pytest.exit(f"{network_guard.REQUIRE_ENV}=1 and this run is not confined: "
                     f"{network_guard.report_line(_NETWORK_STATE)}", returncode=2)
     session.nmas_checkout_data_before = data_tree(_CHECKOUT_DATA_DIR)
+    # C162: the whole checkout, judged by the outermost session alone (its xdist workers and any
+    # pytest a test starts inherit the mark), so a child run never reads another's write.
+    outer = (os.environ.get(store_guard.OUTER_ENV) != "1"
+             and not hasattr(session.config, "workerinput"))
+    os.environ[store_guard.OUTER_ENV] = "1"
+    session.nmas_checkout_untracked = (store_guard.untracked(os.path.dirname(_CHECKOUT_DATA_DIR))
+                                       if outer else False)
     session.nmas_home_before = home_guard.snapshot()
     _register_stack_dump(session)
     session.config._nmas_t0 = __import__("time").time()
@@ -444,6 +451,16 @@ def pytest_sessionfinish(session, exitstatus):
             _ci_annotate("error", "the session guard failed the run", message)
     if fail:
         session.exitstatus = 1
+    # C162: a file the run left in the checkout that git would see fails it, naming it.
+    before = getattr(session, "nmas_checkout_untracked", False)
+    if before is not False:
+        root = os.path.dirname(_CHECKOUT_DATA_DIR)
+        fail, message = store_guard.judge_checkout(before, store_guard.untracked(root), root)
+        if message:
+            sys.stderr.write("\n" + message + "\n")
+        if fail:
+            _ci_annotate("error", "the session guard failed the run", message)
+            session.exitstatus = 1
     # C1763: the checkout's log, opened for writing by this process outside any test (the
     # app's import, a session fixture): the run fails, naming it.
     outside = [p for t, _e, p in store_guard._logs_watch.writes if not t]
