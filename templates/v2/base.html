@@ -109,7 +109,7 @@
         panel in place, read when it opens and again on `ai_calls` while open (nmas_v2.js,
         `aiSpendPanel`); Esc or the chip closes it. -#}
     <details class="ai-spend menu-wrap" id="ai-spend" data-keep="ai-spend">
-      <summary id="nmas-ai" aria-haspopup="dialog" hx-get="{{ url_for('v2.ai_chip') }}" hx-trigger="load, nmas:ai_calls from:body, nmas:settings from:body" hx-swap="innerHTML"><span class="ai-chip ai-neutral"><span class="ai-chip-mark" aria-hidden="true">AI</span><span class="ai-text">reading spend…</span><span class="ai-short" aria-hidden="true">…</span></span></summary>
+      <summary id="nmas-ai" aria-haspopup="dialog" title="AI chip: what AI is spending; opens its spend panel" hx-get="{{ url_for('v2.ai_chip') }}" hx-trigger="load, nmas:ai_calls from:body, nmas:settings from:body" hx-swap="innerHTML"><span class="ai-chip ai-neutral"><span class="ai-chip-mark" aria-hidden="true">AI</span><span class="ai-text">reading spend…</span><span class="ai-short" aria-hidden="true">…</span></span></summary>
       <div class="menu ai-menu card" role="dialog" aria-label="AI spend" id="nmas-ai-panel" hx-get="{{ url_for('v2.ai_spend') }}" hx-trigger="nmas-ai-open, nmas:ai_spend" hx-swap="innerHTML"><p class="menu-note">Reading AI spend…</p></div>
     </details>
     {#- Board P7 (card P7, stage 1): the Assistant after the AI chip and before Live, one button

@@ -375,6 +375,13 @@ class TestTheTwoWayCheckCanFail:
         assert not names.enter("Open its card in the device page")
         assert names.enter("Move <x> line<x>") and names.enter("Deploy <x> line(s) to <x>")
 
+    def test_busy_words_under_any_class_list_are_no_part_of_the_label(self):
+        """C2219: busy words under `op-busy` among other classes (`op-busy grow`) were read as
+        part of the control's label; they are the control's pressed state, never its name."""
+        (c,) = MC.controls("x.html", '<button type="submit"><span class="op-idle">Save</span>'
+                                     '<span class="op-busy grow">Saving…</span></button>')
+        assert c["labels"] == ["Save"], c
+
     def test_a_new_gap_and_a_stale_entry_are_found(self):
         known = {"x.html": ["Frobnicate <x>", "Named since"]}
         found = {"x.html": ["Frobnicate <x>"], "y.html": ["New control"]}

@@ -244,7 +244,7 @@ def data_labelled(label: str) -> bool:
 _ATTRS = r"((?:\"[^\"]*\"|'[^']*'|\{\{.*?\}\}|\{%.*?%\}|[^>\"'{]|\{(?![{%]))*)"
 _OPEN = re.compile(r"<(button|a|summary)\b" + _ATTRS + ">", re.S)
 _COMMENT = re.compile(r"\{#.*?#\}|<!--.*?-->", re.S)
-_BUSY = re.compile(r'<span class="op-busy">.*?</span>', re.S)
+_BUSY = re.compile(r'<span class="(?:[^"]* )?op-busy(?: [^"]*)?">.*?</span>', re.S)
 #: A control's description beside its name: a ``<small>``, or an element whose class carries
 #: ``menu-sub``, ``muted`` or ``faint`` (a menu row's "to startup (write memory) and as golden").
 _DESCRIPTION = re.compile(r"<small\b[^>]*>.*?</small>|<(span|em|div|p)\b[^>]*\bclass=\"[^\"]*"
@@ -662,6 +662,4 @@ DATA_LABELLED_CEILING = 9
 #: naming one in the manual (in bold, on the page for its screen or operation) fails the same
 #: test until its line here is removed.
 KNOWN_UNENTERED = {
-    '_network_picker_items.html': ['<x> Opening <x>…'],
-    'base.html': ['AI reading spend… …'],
 }

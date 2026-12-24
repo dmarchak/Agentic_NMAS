@@ -423,6 +423,8 @@ def test_a_policy_that_cannot_be_read_proposes_nothing_in_the_loop_and_says_so(
     html = unescape(A.app.test_client().get(f"/v2/sdn/responses?list={NET}")
                     .get_data(as_text=True))
     assert "The response policy cannot be read" in html and "No action is proposed" in html
+    # C1984: no button offers to preview an action nobody proposed ("Preview the …").
+    assert "Preview the …" not in html and "Preview the  " not in html, html
     assert out["ok"]
 
 

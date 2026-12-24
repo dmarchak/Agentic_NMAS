@@ -154,6 +154,9 @@
       {{ ai.reason(aic) }}
     </form>
     {%- if pk.state not in ('none', 'no_address', 'link') %}
+    {#- C1984: with no action proposed there is nothing for this button to preview (it read
+        "Preview the …"); the notice above says why, and the rule's choices below stay. -#}
+    {%- if r.action %}
     <form class="op-act" hx-post="{{ url_for('sdn_v2.response_preview', rid=r.id) }}" hx-target="#sdn-rp-{{ r.id }}" hx-swap="innerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
       <input type="hidden" name="action" value="{{ r.action }}">
@@ -168,6 +171,7 @@
       {%- endif %}
       <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ r.label | lower }}…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn-flows', compact=True, op='Preview a response') }}
     </form>
+    {%- endif %}
     {#- The policy's other actions for the rule (the operator, 2026-11-20: a scan's card offered
         only its proposal), each its own Preview naming it; a source drop only where the
         protected set allows it, checked when the response was proposed. -#}

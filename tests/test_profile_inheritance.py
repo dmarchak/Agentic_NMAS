@@ -11,6 +11,7 @@ Default's, as a setting would.
 - the Monitoring › Profile page says the profile is inherited, and from where.
 """
 
+import pathlib
 import re
 
 import pytest
@@ -215,3 +216,32 @@ class TestItsCommitIsDefaultS:
             html = render_template("v2/_coverage.html", c=c)
         line = re.search(r'<p class="muted cov-profile">.*?</p>', html, re.S).group(0)
         assert said.format(sha=shas.get(name, shas["Default"])) in line, line
+
+STATES = ("ok", "gap", "gap_open", "excluded", "unused", "not_applicable", "unknown",
+          "not_reporting", "declined", "not_rendered", "not_monitored", "not_read", "unjudged")
+
+
+def test_every_cell_state_the_coverage_reader_writes_draws_an_icon():
+    """C870: a Monitored by cell whose state the card's ICON map lacked (not reporting,
+    declined, not rendered) drew an empty icon beside its words. Every state
+    modules/monitoring_coverage.py writes is drawn with a mark, and one it adds later
+    draws the info mark rather than nothing."""
+    from flask import render_template
+
+    from app import app
+    src = (pathlib.Path(__file__).resolve().parent.parent / "modules" / "monitoring_coverage.py").read_text()
+    written = set(re.findall(r'"state": "([a-z_]+)"', src))
+    assert len(written) >= 10 and written <= set(STATES), written - set(STATES)
+    states = STATES + ("a_state_added_later",)
+    mb = {"list": "Lab9", "profile": {}, "inherited_from": "",
+          "columns": [{"key": s, "words": s, "connector": ""} for s in states],
+          "row": {"supplies": False, "selectable": False, "gaps": [],
+                  "cells": {s: {"state": s, "words": "w"} for s in states}},
+          "held": {"at": "2026-12-17T04:00:00Z", "error": ""}}
+    with app.test_request_context("/v2/device/r6/monitored-by"):
+        html = render_template("v2/_monitored_by.html", device={"hostname": "r6"}, mb=mb)
+    for s in states:
+        li = re.search(r'<li class="cov cov-%s">(.*?)</li>' % s, html, re.S)
+        assert li, s
+        drawn = re.search(r"<svg[^>]*>(.*?)</svg>", li.group(1), re.S)
+        assert drawn and re.search(r"<(path|circle|rect|line|polyline)\b", drawn.group(1)), (s, li.group(1))

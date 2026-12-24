@@ -5,8 +5,12 @@
     "excluded, because ..." where its intent excludes a section; and "Apply
     monitoring profile…" when the profile supplies something it lacks. The row is the
     coverage-fleet reader's held grid's (C3166), never computed while the page waits. -#}
+{#- C870: every state a cell can hold has its icon (not reporting, declined and not rendered
+    drew an empty one); a state added later draws the info mark until it is given its own. -#}
 {%- set ICON = {'ok': 'check', 'gap': 'warn', 'gap_open': 'warn', 'excluded': 'info',
-                'unused': 'dot', 'not_applicable': 'dot', 'unknown': 'info'} -%}
+                'unused': 'dot', 'not_applicable': 'dot', 'unknown': 'info',
+                'not_reporting': 'warn', 'declined': 'info', 'not_rendered': 'warn',
+                'not_monitored': 'warn', 'not_read': 'info', 'unjudged': 'info'} -%}
 {%- set dev_name = device.hostname -%}
 <section class="card monitored-by" id="monitored-by" hx-get="{{ url_for('device_v2.monitored_by', name=dev_name) }}"
          hx-trigger="nmas:goldens from:body, nmas:job_health from:body, nmas:coverage from:body" hx-swap="outerHTML">
@@ -29,7 +33,7 @@
   {%- endif %}
   <ul class="mb-list">
     {%- for col in mb.columns %}{% set cell = r.cells[col.key] %}
-    <li class="cov cov-{{ cell.state }}">{{ icon(ICON[cell.state], 14) }} <strong>{{ col.words }}</strong>{% if col.connector %}<span class="muted"> through {{ col.connector }}</span>{% endif %}: {{ cell.words }}</li>
+    <li class="cov cov-{{ cell.state }}">{{ icon(ICON.get(cell.state, 'info'), 14) }} <strong>{{ col.words }}</strong>{% if col.connector %}<span class="muted"> through {{ col.connector }}</span>{% endif %}: {{ cell.words }}</li>
     {%- endfor %}
   </ul>
   <p class="faint small" id="mb-held">Read {{ stamp(mb.held.at) }} by Mercury's coverage reader, at once after a commit and every 5 minutes.</p>
