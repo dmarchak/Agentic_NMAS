@@ -2018,6 +2018,10 @@ def rollback_source(notes=None) -> dict:
                    + ("; whether the note still applies could not be computed"
                       if unknown else "")),
             action=_rollback_action(lst, host), devices=[host], since=_ts(note.get("at")),
+            # C909: the block is ABOUT the rolled-back deploy, so it folds into that deploy's
+            # row (`deploys_source`'s `failed`, keyed alike) and gives it its way out, Revert
+            # or Retry; it stands alone when no such row is drawn.
+            attach_to=f"deploys:{lst}:{host}",
             operands={"list": lst, "failed_lines": len(note.get("commands") or []),
                       "intent_commit": (note.get("intent_commit") or "")[:10]}))
     n_stale = len(got.get("stale") or {})

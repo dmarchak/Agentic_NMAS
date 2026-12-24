@@ -1293,6 +1293,10 @@ def save_golden(list_name: str, items: list, source: str = "manual",
         # whose platform is unknown is refused here, alone, before its manifest entry
         # or its file is touched.
         dialects, unknown_platform = _platforms(repo, list_name, items)
+        # A device with no manifest identity is refused ALONE, as an unknown platform is
+        # (C597): one such device refused the whole batch, and a capture drew its reason on
+        # every row.
+        no_identity = {}
         for item in items:
             if item.hostname in unknown_platform:
                 continue
@@ -1306,9 +1310,8 @@ def save_golden(list_name: str, items: list, source: str = "manual",
                         f"an identity is created, and an existing device waits "
                         f"for adopt (7.10).")
                     log.error("repo: %s", error)
-                    return {"ok": False, "error": error, "changed": [],
-                            "unchanged": unchanged, "tags": [],
-                            "renamed": rename_result["renamed"]}
+                    no_identity[item.hostname] = error
+                    continue
                 identity = adopt_identity(item.netbox_id, item.device_uid,
                                           hostname=item.hostname, mgmt_ip=item.mgmt_ip)
             rel = f"golden/{_safe_name(item.hostname)}.cfg"
@@ -1352,6 +1355,9 @@ def save_golden(list_name: str, items: list, source: str = "manual",
         refused = [{"device": host, "kind": "platform", "lost": {},
                     "reason": why + ". Nothing was recorded for it"}
                    for host, why in unknown_platform.items()]
+        refused += [{"device": host, "kind": "identity", "lost": {},
+                     "reason": why + " Nothing was recorded for it"}
+                    for host, why in no_identity.items()]
         structural, kept = [], []
         for entry in pending:
             _item, _identity, _rel, abs_path, content = entry

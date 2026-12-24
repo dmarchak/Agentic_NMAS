@@ -160,6 +160,41 @@ class TestIntentExplainsIt:
                 in _last_message(two["repo"]))
 
 
+class TestADeviceTheManifestLacks:
+    def test_c597_is_refused_alone_and_the_rest_are_recorded(self, two):
+        """One device with no manifest identity refused the whole save, and a capture drew
+        its reason on every row; now it is refused by name and the others are committed."""
+        from modules.nsot.repo import GoldenItem, save_golden
+
+        r2 = two["captured"].replace(
+            "hostname r2\n", "hostname r2\nip domain lookup source-interface Loopback0\n")
+        x9 = two["captured"].replace("hostname r2", "hostname x9")
+        got = save_golden("Lab", [GoldenItem("r2", r2, "203.0.113.12", platform="cisco_iosxe"),
+                                  GoldenItem("x9", x9, "192.0.2.29", platform="cisco_iosxe")],
+                          source="capture", actor="t", allow_new=False, baseline=False)
+        assert got["ok"] is True, got
+        assert len(got["refused"]) == 1, got
+        refused = got["refused"][0]
+        assert (refused["device"], refused["kind"]) == ("x9", "identity"), refused
+        assert refused["reason"].startswith("x9 (192.0.2.29) is not in the manifest")
+        assert refused["reason"].endswith("Nothing was recorded for it")
+        show = subprocess.run(["git", "-C", two["repo"], "show", "HEAD:golden/r2.cfg"],
+                              capture_output=True, text=True)
+        assert "ip domain lookup source-interface Loopback0" in show.stdout
+        tree = subprocess.run(["git", "-C", two["repo"], "ls-tree", "--name-only", "HEAD",
+                               "golden/"], capture_output=True, text=True).stdout.split()
+        assert "golden/x9.cfg" not in tree, tree
+
+    def test_c597_alone_it_is_still_a_refusal(self, two):
+        from modules.nsot.repo import GoldenItem, save_golden
+
+        x9 = two["captured"].replace("hostname r2", "hostname x9")
+        got = save_golden("Lab", [GoldenItem("x9", x9, "192.0.2.29", platform="cisco_iosxe")],
+                          source="capture", actor="t", allow_new=False, baseline=False)
+        assert got["ok"] is False and "x9 (192.0.2.29) is not in the manifest" in got["error"]
+        assert [r["device"] for r in got["refused"]] == ["x9"]
+
+
 class TestADeployWhoseGoldenWasNotRecorded:
     ROW = {"device": "r1", "outcome": "deployed", "sent": True, "matches_confirmed": True,
            "program": ["line vty 0 4", " length 0", "exit"], "program_hash": "a",

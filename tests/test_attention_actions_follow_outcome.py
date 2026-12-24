@@ -293,6 +293,24 @@ class TestTheRollbackBlockOffersRevertAndRetry:
         assert 'data-next-acts="revert"' in drawn and 'data-next-acts="retry"' in drawn
         assert "is not on these pages yet" not in drawn
 
+    def test_c909_the_block_folds_into_its_rolled_back_deploy_s_row(self, planted):
+        """One rolled-back deploy raised two rows, its failed deploy and its block; the block
+        is about that deploy, so it folds into it and gives it Revert and Retry."""
+        (blocked,) = A.rollback_source()["rows"]
+        assert blocked["attach_to"] == "deploys:Lab:r2"
+        failed = A.row(source="deploys", kind="failed", key="Lab:r2", level="danger",
+                       what="The last deploy to r2: rolled back", cause="verify failed",
+                       action={"label": "Read its receipt on the device's History tab",
+                               "href": "/v2/device/r2?tab=history"}, devices=["r2"],
+                       event="receipt-1")
+        (kept,) = A._attach([failed, blocked])
+        assert kept["id"] == "deploys:Lab:r2", kept
+        assert [a["id"] for a in kept["attached"]] == [blocked["id"]]
+        assert kept["action"] == blocked["action"], "the folded row offers the way out"
+        # With no failed deploy drawn, the block stands alone.
+        (alone,) = A._attach([dict(blocked, attached=[])])
+        assert alone["id"] == blocked["id"]
+
 
 class TestEachWayOutOpensItsCard:
     """C544's two links, loaded as a browser without script loads them, on
