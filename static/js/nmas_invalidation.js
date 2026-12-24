@@ -35,8 +35,19 @@
     entry.at = new Date(now()).toISOString();
     log.push(entry);
     if (log.length > 100) log.shift();
-    if (root.console && root.console.info) {
+    // Printed only when asked (C1311: every refresh at info level was noise for a person and
+    // a support read): `localStorage['nmas.log'] = '1'` in the console turns it on; the record
+    // itself is always kept, read with NMAS.log().
+    if (root.console && root.console.info && printing()) {
       root.console.info('NMAS: ' + JSON.stringify(entry));
+    }
+  }
+
+  function printing() {
+    try {
+      return !!(root.localStorage && root.localStorage.getItem('nmas.log') === '1');
+    } catch (e) {
+      return false;
     }
   }
 

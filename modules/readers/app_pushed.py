@@ -33,6 +33,7 @@ been ahead of this running commit. The page reads it; no page load asks
 GitHub.
 """
 
+import calendar
 import os
 import re
 import time
@@ -91,8 +92,24 @@ HOST_STEP = re.compile(r"^Host-Step:\s*(.+?)\s*$", re.M)
 FINAL_CI = ("verified", "failed", "cancelled")
 
 
+#: How long a red tip's verdict stands before it is asked again (C1686): a failed job re-run
+#: takes about one CI run (13 to 19 minutes, measured for C3593), so three of this
+#: reader's intervals see a passing re-run within one more read and ask about four times an
+#: hour while the tip stays red.
+RED_TIP_ASK_AGAIN_S = 3 * INTERVAL_SECONDS
+
+
 def _iso(epoch: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
+def _epoch(iso) -> float:
+    """*iso* (`_iso`'s form) as seconds, or 0.0 when it cannot be read: a verdict with no
+    readable time is old enough to ask again."""
+    try:
+        return float(calendar.timegm(time.strptime(str(iso), "%Y-%m-%dT%H:%M:%SZ")))
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def enrich(root: str, v: dict, previous: dict = None, verdict=None, git=_git,
@@ -214,7 +231,14 @@ def _target(root, chain: list, previous: dict, now, verdict=None, jobs=None,
     def get(sha):
         nonlocal asked
         e = known.get(sha)
-        if e and e.get("state") in FINAL_CI:
+        # A red TIP is asked again once RED_TIP_ASK_AGAIN_S has passed (C1686): a failed job
+        # re-run that passed is a new attempt of the same run, and a verdict kept as final went
+        # on saying "Do not deploy this commit". Within the spacing it is final, as every
+        # final verdict is (one ask, and one jobs read, per failed tip a read). An older red
+        # stays final: it is never the target and draws no row.
+        if e and e.get("state") in FINAL_CI and not (
+                chain and sha == chain[0] and e.get("state") in ("failed", "cancelled")
+                and now - _epoch(e.get("asked_at")) >= RED_TIP_ASK_AGAIN_S):
             return e
         asked += 1
         return _verdict(root, sha, now, verdict=verdict, jobs=jobs)

@@ -673,11 +673,6 @@ EQUIVALENT = [
            "switchport access vlan, ip address, no ip address, exec-timeout, hostname, ip "
            "default-gateway), so every found tuple, count and difference is the same"),
     *_each("modules.nsot.console_kickstart.readback_plan",
-           'section, read = "", ""', ('section, read = "", "XXXX"',),
-           "the starting read is never used: `read` is taken only under a section an interface "
-           "or `line con 0` header set, and that same statement sets `read`; a global or `vlan` "
-           "line continues before `reads.append(read)`, and anything else raises"),
-    *_each("modules.nsot.console_kickstart.readback_plan",
            'key = next((k for k in GLOBAL_KEYS if text.startswith(k + " ")), "")',
            ('key = next((k for k in GLOBAL_KEYS if text.startswith(k + " ")), None)',),
            "the default is only tested by `if not key:`, which raises the same refusal for None "
@@ -706,14 +701,6 @@ EQUIVALENT = [
            "the read only if it equals that line, and none of these can: None equals no line, "
            "and the second line ('hostname ...'), the one before the last (' exec-timeout N "
            "0', which render_kickstart puts before `end`), 'e' and 'en' never end in '#'"),
-    *_each("modules.nsot.console_ztp._kickstart_phases",
-           "if not _readback(console, profile, program, rec) or not _copy(console, profile, "
-           "program, rec):",
-           ("if not _readback(console, None, program, rec) or not _copy(console, profile, "
-            "program, rec):",),
-           "_readback never reads its profile: it reads the console, the program and the "
-           "record, and console_kickstart's readback_plan and readback_verdict, which take "
-           "none"),
     *_each("modules.nsot.console_ztp._kickstart_phases",
            '_finish(rec, console, outcome="done", reason="")',
            ('_finish(rec, console, outcome="done", reason=None)',

@@ -599,6 +599,15 @@ class TestRetention:
         assert H.transitions(_rows()) == []
         assert _backfill(rows)["added"] == 0, "a moved transition is never recorded again"
 
+    def test_c4559_each_networks_retention_is_read_once_a_pass(self, store, monkeypatch):
+        """93 transitions of one network ask its retention once, not 93 times (work
+        counted); the rows still move by it."""
+        _backfill(load("annotations_firing"))
+        asked = []
+        monkeypatch.setattr(H, "retention_days", lambda network: asked.append(network) or 1)
+        got = H.expire(now=H.epoch("2026-10-23T00:00:00Z"), archive=lambda k, b: None)
+        assert got["moved"] == 93 and len(asked) == len(set(asked)) >= 1, asked
+
     def test_only_rows_older_than_the_longest_retention_move(self, store, monkeypatch):
         _backfill(load("annotations_firing"))
         monkeypatch.setattr(H, "retention_days", lambda network: 90)

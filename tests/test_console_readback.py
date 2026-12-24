@@ -586,7 +586,7 @@ def test_a_read_back_read_that_ends_any_way_but_done_stops_the_run():
     from modules.nsot import console_ztp as Z
     program = Z.build_kickstart(SWITCH, PARAMS, TARGET)["program"]
     rec = {}
-    assert Z._readback(_Bound(), SWITCH, program, rec) is False          # noqa: SLF001
+    assert Z._readback(_Bound(), program, rec) is False          # noqa: SLF001
     assert rec["outcome"] == "bound" and rec["reason"] == "read-back: the run's bound passed"
     assert "readback_differs" not in rec
 
@@ -617,7 +617,7 @@ def test_a_missing_section_s_differences_reach_the_record_by_typed_read_and_why(
     del config["sections"]["interface Vlan1"]
     program = Z.build_kickstart(SWITCH, PARAMS, TARGET)["program"]
     rec = {}
-    assert Z._readback(_Answers(config), SWITCH, program, rec) is False   # noqa: SLF001
+    assert Z._readback(_Answers(config), program, rec) is False   # noqa: SLF001
     why = f"{READ_SVI!r} shows 'interface Vlan1' 0 times (it must show it once)"
     assert rec["readback_differs"] == [
         {"typed": "ip address 192.0.2.14 255.255.255.252", "read": READ_SVI,

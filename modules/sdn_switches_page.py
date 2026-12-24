@@ -538,6 +538,9 @@ def template_preview(network: str, name: str, capture_name: str) -> dict:
         return {"state_card": "refused", "network": network, "template": name,
                 "error": (f"the capture {capture_name} was read with {cap['driver']}, and the "
                           f"{name} template is for {', '.join(t.get('drivers') or [])}")}
+    wrong = T.capture_command_refusal(network, name, cap)     # C3054: one rule, the confirm's
+    if wrong:
+        return {"state_card": "refused", "network": network, "template": name, "error": wrong}
     return {"state_card": "preview", "network": network, "template": name,
             "family": t.get("family", ""),
             "lines": [{k: line.get(k) for k in ("text", "cite", "why", "when")}

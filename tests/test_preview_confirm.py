@@ -146,6 +146,23 @@ class TestTheDeployScreen:
                 "every line modelled or acknowledged", "printable ASCII",
                 "lines needing a reason", "blocked change"} <= names
 
+    def test_c1788_no_line_needing_a_reason_is_a_pass_said_never_not_applicable(
+            self, monkeypatch):
+        """The real plan's device with no dangerous, re-added secret or removed line: the check
+        ran on every line and found none, so it passes and says so. The fixture's own program
+        holds one (`shutdown`), with no reason given: a fail, as before."""
+        plan = P.deploy_plan(monkeypatch)
+        d = plan["devices"][0]
+        assert pc.needs_reason(d), "the fixture's dangerous line, the control"
+
+        def reason_gate(entry):
+            gates = pc.deploy_preview([entry], None)["targets"][0]["gates"]
+            return next((g["state"], g["detail"]) for g in gates if g["name"] == pc.REASON_GATE)
+
+        assert reason_gate(d)[0] == "fail"
+        clean = dict(d, dangerous=[], secret_readded=[], removals={})
+        assert reason_gate(clean) == ("pass", "none in this program")
+
     def test_a_device_that_could_not_be_built_reached_no_gate(self):
         """A check that did not run is `not_reached`: neither a pass nor
         "not applicable"."""

@@ -1427,3 +1427,18 @@ def test_the_metrics_count_is_asked_with_the_presss_own_prompt(world, monkeypatc
         assert made == [(nl_query.FEATURE, f"{prompt[0]}.v{prompt[1]}")], (prompt, made)
         # The request sent is that prompt's: the counter and the call name one builder.
         assert world.sent[-1]["body"]["system"][0]["text"] == prompts.load(*prompt)["text"]
+
+
+@pytest.mark.parametrize("half", ["metrics", "logs"])
+def test_c1767_a_use_rows_page_is_encoded_so_history_draws_its_link(half):
+    """A network named with a space and `&`: the page History's "Open what it produced" reads
+    is one it keeps (`history_sources.produced`), and it names that network, not a cut."""
+    from urllib.parse import parse_qs, urlsplit
+
+    from modules import history_sources
+    from modules.ai import nl_query
+
+    page = nl_query.ask_page(half, "Branch & Lab 2")
+    assert history_sources.produced({"page": page}) == page
+    assert urlsplit(page).path == f"/v2/history/query/ask/{half}"
+    assert parse_qs(urlsplit(page).query) == {"list": ["Branch & Lab 2"]}

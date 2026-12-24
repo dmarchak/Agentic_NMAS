@@ -124,10 +124,17 @@ class TestEveryV2Template:
 ATTENTION_WORDS = ("modules/attention.py", "modules/job_health.py")
 
 
+def _drawn_text(text: str) -> str:
+    """A template's text with its Jinja and HTML comments taken out (C1286): a label quoted in
+    a comment is drawn by no page."""
+    return re.sub(r"\{#.*?#\}|<!--.*?-->", " ", text, flags=re.S)
+
+
 def _todays_only_labels() -> set:
     """Every multi-word button or link label today's templates draw and v2's templates do not
-    contain anywhere, with the listed names of today's-only controls (C1153)."""
-    v2 = " ".join(open(f, encoding="utf-8").read()
+    contain anywhere outside a comment, with the listed names of today's-only controls
+    (C1153)."""
+    v2 = " ".join(_drawn_text(open(f, encoding="utf-8").read())
                   for f in tracked("templates/v2", suffix=".html")).lower()
     out = {w.lower() for w in T.TODAYS_ONLY_CONTROLS}
     for f in tracked("templates", suffix=".html"):
@@ -179,6 +186,13 @@ class TestNeedsAttentionWordsNameNoTodaysControl:
         # tests/test_no_new_v1_capability.py holds that there is none.
         assert len(labels) >= len(T.TODAYS_ONLY_CONTROLS), sorted(labels)
         assert not problems, "\n".join(problems)
+
+    def test_c1286_a_label_quoted_only_in_a_comment_is_drawn_by_no_page(self):
+        text = ('{# was "Refresh Hostnames" on today\'s page #}<!-- Save All Configs -->'
+                '<button>Check drift now</button>')
+        drawn = _drawn_text(text)
+        assert "Refresh Hostnames" not in drawn and "Save All Configs" not in drawn
+        assert "Check drift now" in drawn
 
     def test_the_scan_names_a_planted_case(self):
         """The control: a planted label naming the no-golden scope is found; v2's words pass."""

@@ -1218,13 +1218,15 @@ def read_chain(role: str = "", site: str = "", platform: str = "") -> list:
 
 
 def resolve_read(role: str = "", site: str = "", platform: str = "", *, network: str = "",
-                 device: str = "") -> dict:
+                 device: str = "", reveal: bool = True) -> dict:
     """The read-only account for a device of *platform*, *role* (Mercury's kind) and *site*:
     ``{"ok", "username", "password", "source", "error"}`` with the password in plaintext, for
     the one session that signs in with it. Not ok, naming every profile it looked under, when
     none carries one; never the deploy account. *network* and *device*, when the caller knows
     them: a device that already took its profile's pending password (C3427,
-    `note_read_pending_taken`) gets that one, since it no longer holds the current one."""
+    `note_read_pending_taken`) gets that one, since it no longer holds the current one.
+    *reveal* False: whether one resolves only, its password "" and never decrypted (C2684:
+    a check that only asks whether an account exists has no use for the value)."""
     data = _load()
     store = data.get(READ_ACCOUNTS) or {}
     chain = read_chain(role, site, platform)
@@ -1235,7 +1237,7 @@ def resolve_read(role: str = "", site: str = "", platform: str = "", *, network:
             took = bool(device) and [network, device] in [list(t) for t in p.get("taken") or []]
             return {"ok": True, "username": e["username"],
                     "password": decrypt_value(p["password"] if took and p.get("password")
-                                              else e["password"]),
+                                              else e["password"]) if reveal else "",
                     "source": f"read-account:profile:{name}", "error": ""}
     return {"ok": False, "username": "", "password": "", "source": "",
             "error": (f"no read-only account: none of the profiles it is looked for under "

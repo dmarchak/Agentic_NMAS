@@ -97,7 +97,10 @@ def _build_session(token: str, verify_tls: bool,
         total=3,
         backoff_factor=0.5,
         status_forcelist=(500, 502, 503, 504),
-        allowed_methods=("GET", "POST", "PATCH", "PUT", "DELETE"),
+        # Idempotent methods only (C1224): a 5xx or a read timeout after a POST may follow a
+        # create that landed, and a retry would make a second, tagged and never recorded.
+        # A connection never made is retried for any method (nothing was sent).
+        allowed_methods=("GET", "PUT", "DELETE"),
     )
     s.mount("http://",  HTTPAdapter(max_retries=retry))
     s.mount("https://", HTTPAdapter(max_retries=retry))
@@ -2523,7 +2526,10 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
 
             # Untagged VLAN (access vlan or dot1q tag)
             untagged_vlan_id: Optional[int] = None
-            vlan_vid = None if parent_name else (intf.get("dot1q_tag") or intf.get("access_vlan"))
+            # C1505: never on an interface with no 802.1Q mode, whatever its name (an EFP's
+            # `encapsulation dot1Q` on a dotless name drew the same 400 as C1492).
+            vlan_vid = (None if parent_name or not nb_mode
+                        else (intf.get("dot1q_tag") or intf.get("access_vlan")))
             if vlan_vid:
                 try:
                     nb_vlan = _ensure_vlan(session, base, vlan_vid,

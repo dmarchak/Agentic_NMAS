@@ -482,6 +482,24 @@ def test_a_local_inventorys_device_reads_as_the_default_profiles_read_only_accou
     assert RO_PW not in json.dumps(rec)
 
 
+def test_c2684_whether_an_account_resolves_is_asked_without_decrypting_it(local, monkeypatch):
+    """C2684: the AI's check asks whether each device has a read-only account, never what it
+    is: no password is decrypted for it; a read's own resolve still decrypts (the control)."""
+    from modules import credentials
+    from modules.ai import router_reads
+    from modules.nsot import reads
+    _read_only_choice(monkeypatch)
+    _set()
+    opened = []
+    real = credentials.decrypt_value
+    monkeypatch.setattr(credentials, "decrypt_value", lambda v: opened.append(1) or real(v))
+    assert router_reads.read_accounts("Default", ["r2", "s1"]) == {"r2": (True, ""),
+                                                                    "s1": (True, "")}
+    assert opened == []
+    got = reads.read_account_for({"hostname": "r2", "role": "router", "platform": "cisco_xe"})
+    assert got["ok"] and got["password"] == RO_PW and opened == [1]
+
+
 def test_a_local_inventorys_device_without_one_is_refused_never_read_as_its_file_login(
         local, monkeypatch):
     from modules.nsot import reads

@@ -151,7 +151,7 @@ def readback_plan(lines) -> dict:
     "not_read": ((line, why), ...)}``. The reads in the order their sections were typed, the
     global read last. ValueError for a line with no read-back defined."""
     reads, expect, not_read, globals_ = [], [], [], []
-    section, read = "", ""
+    section = ""          # C1619: `read` is set by the header that opens each section
     for raw in lines:
         text = raw.strip()
         if text in CONTROL:

@@ -256,9 +256,12 @@ def view(list_name: str, values, now: float = None) -> dict:
                     reserved[(sub["svc"], prefix_net(p))] = r
     active = [l for l in leases if l["state"] == "active"]
     # An identity holding more than one lease in a subnet (board A: "3 share one DUID").
+    # Keyed by the lease's kind too (C2093): a router holding an address and a delegated
+    # prefix from one DUID holds one of each, never two addresses.
     holding = {}
     for l in active:
-        holding.setdefault((l["svc"], l["subnet_id"], l["identity"]), []).append(l)
+        holding.setdefault((l["svc"], l["subnet_id"], l["identity"], _ia_kind(l)),
+                           []).append(l)
     shared = {k: v for k, v in holding.items() if len(v) > 1 and k[2]}
     day = 86400
     rows = []
@@ -272,7 +275,7 @@ def view(list_name: str, values, now: float = None) -> dict:
             reserved_for_other=bool(r) and r["identity"].lower() != (l["identity"] or "").lower(),
             device=device,
             holds=("pending" if device else "not_readable"),
-            shared=(l["svc"], l["subnet_id"], l["identity"]) in shared,
+            shared=(l["svc"], l["subnet_id"], l["identity"], _ia_kind(l)) in shared,
             expiring=bool(ends_ts) and ends_ts - now < day and l["state"] == "active",
             from_pool_beside_reservation=_beside_reservation(l, by_subnet, globals_)))
     needle = s["q"].lower()
@@ -434,7 +437,7 @@ def _together(rows: list) -> list:
     next client), each set's first row carrying how many it spans and the rest "the same"."""
     order, sets = [], {}
     for r in sorted(rows, key=lambda r: _addr_key(r["address"])):
-        key = (r["identity"] or "").lower() or id(r)
+        key = ((r["identity"] or "").lower(), _ia_kind(r)) if r["identity"] else id(r)
         if key not in sets:
             sets[key] = []
             order.append(key)
@@ -484,6 +487,11 @@ def _beside_reservation(lease: dict, by_subnet: dict, globals_=()) -> bool:
         mine += [r for g in globals_ if g["svc"] == lease["svc"] for r in g["reservations"]]
     return any(r["hostname"] == lease["hostname"] and lease["address"] not in r["addresses"]
                for r in mine)
+
+
+def _ia_kind(lease: dict) -> str:
+    """"pd" for a delegated prefix (IA_PD), "na" for any other lease (C2093)."""
+    return "na" if lease.get("prefix_len") is None else "pd"
 
 
 def _reserved_key(lease: dict):

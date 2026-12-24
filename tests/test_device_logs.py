@@ -436,3 +436,29 @@ class TestAMixedCaseFacility:
                     r"%?([A-Z][A-Z0-9_]*(?:-[A-Z0-9_]+)*-[0-7]-[A-Z0-9_]+)"):
             assert _UPPER_ONLY.search(old), old
         assert not _UPPER_ONLY.search(r"[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*-[0-7]-")
+
+
+def _selected(query: str, labels: dict) -> bool:
+    """Whether *query*'s stream selector keeps a stream of *labels*: its matchers read by
+    LogQL's four operators, independently of the code that wrote them."""
+    import re as _re
+    body = _re.search(r"\{([^{}]*)\}", query).group(1)
+    for name, op, value in _re.findall(r'(\w+)\s*(=~|!~|!=|=)\s*"((?:[^"\\]|\\.)*)"', body):
+        got = labels.get(name, "")
+        ok = {"=": got == value, "!=": got != value,
+              "=~": bool(_re.fullmatch(value, got)), "!~": not _re.fullmatch(value, got)}[op]
+        if not ok:
+            return False
+    return True
+
+
+@pytest.mark.parametrize("which", ["job_query", "heartbeat_query"])
+def test_c2124_mercurys_own_journal_is_never_read_as_a_devices_log(which):
+    """C2124: the jobs read and the heartbeat count leave out Mercury's own journal (job
+    mercury), where an app line may quote a device's syslog line; every other job is kept."""
+    from modules import device_logs, evidence_health
+    query = (device_logs.job_query() if which == "job_query"
+             else evidence_health.heartbeat_query(["edge1"]))
+    assert device_logs.OWN_JOB == "mercury"
+    assert {j: _selected(query, {"job": j}) for j in ("syslog", "mercury", "netbox")} == {
+        "syslog": True, "mercury": False, "netbox": True}

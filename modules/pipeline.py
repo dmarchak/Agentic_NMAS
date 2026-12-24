@@ -1462,6 +1462,14 @@ def _push_via_netconf(dev: dict, cmds: list[str]) -> str:
     # before authentication; NETCONF never keeps a key of its own (`host_keys.netconf_args`,
     # which also carries the IOS-XE device handler, kept from waving any key through).
     verify, seen = host_keys.netconf_args(dev["ip"], "iosxe")
+    # C939: the row holds the password sealed; it is opened here (`device.open_stored`, the one
+    # opener of a row's credential), as the SSH sessions open it. Sent sealed, NETCONF never
+    # signed in and every push fell back to SSH.
+    from modules.device import open_stored
+
+    password, unopened = open_stored(dev, "password")
+    if unopened:
+        raise RuntimeError(unopened)
     config_xml = (
         "<config>"
         "<native xmlns=\"http://cisco.com/ns/yang/Cisco-IOS-XE-native\">"
@@ -1473,7 +1481,7 @@ def _push_via_netconf(dev: dict, cmds: list[str]) -> str:
         session = nc_mgr.connect(
             host            = dev["ip"],
             username        = dev.get("username", ""),
-            password        = dev.get("password", ""),
+            password        = password,
             port            = host_keys.NETCONF_PORT,
             timeout         = 60,
             **verify,
@@ -3475,9 +3483,12 @@ def _stage_save_golden(ctx: PipelineContext) -> None:
 
     # allow_new=False: a pipeline deploy targets a device the inventory
     # already knows. Reaching here with no identity is a bug, not a new device.
+    # baseline=False (C1459): a direct save measured only its own devices and knows no
+    # inventory size, so it makes no network decision, as a one-device capture makes none; a
+    # batch decides one, at its end, with its coverage.
     result = save_golden(_list_of(ctx), items, source="pipeline",
                          actor="pipeline", pipeline_id=ctx.config_id,
-                         allow_new=False)
+                         allow_new=False, baseline=False)
     ctx.golden_result = result
 
     if not result.get("ok"):

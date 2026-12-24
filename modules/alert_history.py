@@ -533,10 +533,18 @@ def expire(now: float = None, archive=None) -> dict:
     if got["state"] == "unreadable":
         return {"moved": 0, "kept": 0, "why": f"the alert history cannot be read "
                                                f"({got['error']})", "objects": []}
-    due = {}
+    due, held = {}, {}
+
+    def kept_for(network):
+        # Each network's retention read once a pass (C4559: once per row parsed the settings
+        # file for every transition, about 4.5 s of CPU in a process's first minute).
+        if network not in held:
+            held[network] = retention_days(network)
+        return held[network]
+
     for r in transitions(got["rows"]):
         nets = r.get("networks") or [""]
-        days = max(retention_days(n) for n in nets)
+        days = max(kept_for(n) for n in nets)
         at = epoch(r.get("at"))
         if at is not None and now - at > days * 86400:
             due.setdefault(nets[0], []).append((r, days))

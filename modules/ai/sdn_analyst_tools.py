@@ -896,11 +896,14 @@ def compare(network: str, b1: dict, tools: dict, kept: dict = None) -> dict:
             return {}
         abnormal = abnormal_ids(snap)
     issues = AN.planted(network)["issues"]
-    rows = []
+    rows, seen = [], [True] * len(issues)
     for name, first, calls_n in (("Without tools (B1)", b1, 1),
                                  ("With the trace tool", tools, len(tools.get("calls") or []))):
         r = AN.as_checked(first)
         marked = AN.marks(issues, r)
+        # The caption counts the issues both analyses could find (C2960): one planted after
+        # either is in neither row's found nor missed.
+        seen = [s and m["found"] in ("found", "missed") for s, m in zip(seen, marked)]
         judged = [judge(f, issues, abnormal) for f in r.get("findings") or []]
         rows.append({"name": name, "findings": len(judged), "rechecked": r is not first,
                      "found": sum(m["found"] == "found" for m in marked),
@@ -909,7 +912,7 @@ def compare(network: str, b1: dict, tools: dict, kept: dict = None) -> dict:
                      "real": judged.count("real"), "notes": judged.count("note"),
                      "calls": calls_n, "reads": len(r.get("reads") or []),
                      "cost_usd": float(r.get("cost_usd") or 0.0)})
-    return {"snapshot_id": sid, "planted": len(issues), "rows": rows}
+    return {"snapshot_id": sid, "planted": sum(seen), "rows": rows}
 
 
 def view_part(network: str, latest: dict, snap_sum: dict, b1: dict) -> dict:

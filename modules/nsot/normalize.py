@@ -230,9 +230,11 @@ def strip_comments(text) -> list:
 def comment_note(before, after) -> str:
     """One line saying the comment lines differ between *before* and *after*, naming up to
     three of each side, or ``""`` when they do not. A diff built over
-    :func:`strip_comments` carries this line in place of them."""
-    old = [l.strip() for l in _comment_lines(before)]
-    new = [l.strip() for l in _comment_lines(after)]
+    :func:`strip_comments` carries this line in place of them. Only the configuration's own
+    comments are compared (C1411): the lines `DIFF_PREFIXES` sets aside, Mercury's golden
+    header and the device's timestamps, differ between a golden and a capture every time."""
+    old = [l.strip() for l in _comment_lines(before) if not l.strip().startswith(DIFF_PREFIXES)]
+    new = [l.strip() for l in _comment_lines(after) if not l.strip().startswith(DIFF_PREFIXES)]
     if old == new:
         return ""
     gone = [l for l in old if l not in new]

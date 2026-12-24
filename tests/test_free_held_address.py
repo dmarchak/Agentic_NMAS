@@ -65,12 +65,17 @@ def _retired(family, nb, monkeypatch):  # noqa: F811
     gi2 = fake.seed("dcim/interfaces", {"name": "GigabitEthernet2", "device": {"id": old["id"]}})
     x1_gi1 = fake.seed("dcim/interfaces", {"name": "GigabitEthernet1",
                                            "device": {"id": other["id"]}})
+    # C1511: seeded as NetBox answers them, the nested interface with its device.
     theirs = fake.seed("ipam/ip-addresses", {"address": held,
                                              "assigned_object_type": "dcim.interface",
-                                             "assigned_object_id": gi2["id"]})
+                                             "assigned_object_id": gi2["id"],
+                                             "assigned_object": {
+                                                 "id": gi2["id"], "name": "GigabitEthernet2",
+                                                 "device": {"id": old["id"]}}})
     mine = fake.seed("ipam/ip-addresses", {
         "address": mine_addr, "assigned_object_type": "dcim.interface",
         "assigned_object_id": loop["id"],
+        "assigned_object": {"id": loop["id"], "name": "Loopback0", "device": {"id": old["id"]}},
         "tags": [{"id": 900, "slug": guard.MANAGED_TAG_SLUG, "name": guard.MANAGED_TAG}]})
     guard.record_created("Branch", "ipam/ip-addresses", mine["id"], mine_addr)
     old["primary_ip4" if family == "ipv4" else "primary_ip6"] = {"id": theirs["id"]}
@@ -147,10 +152,10 @@ class TestThePreview:
         assert f"Free {retired['ip']} in NetBox from r9-retired-21" in card
         assert (f"<li>update dcim/devices #{old['id']} r9-retired-21: clears primary_ip4, "
                 "primary_ip6</li>") in card, card[:4000]
-        assert (f"<li>delete ipam/ip-addresses #{mine['id']} {mine['address']}: tagged "
-                "nmas-managed and recorded as created by Mercury</li>") in card
-        assert (f"<li>unassign ipam/ip-addresses #{theirs['id']} {theirs['address']}: kept in "
-                "NetBox, assigned to nothing</li>") in card
+        assert (f"<li>delete ipam/ip-addresses #{mine['id']} {mine['address']} (on Loopback0): "
+                "tagged nmas-managed and recorded as created by Mercury</li>") in card
+        assert (f"<li>unassign ipam/ip-addresses #{theirs['id']} {theirs['address']} (on "
+                "GigabitEthernet2): kept in NetBox, assigned to nothing</li>") in card
         assert f'<span class="op-idle">Free {retired["ip"]}</span>' in card
         assert "turn NetBox writes on with this confirm" in card
         assert _wrote_nothing(retired["fake"])
@@ -236,6 +241,21 @@ class TestTheConfirm:
         again = _flat(networks["client"].get(f"/v2/netbox/job/{job}").get_data(as_text=True))
         assert f"{retired['ip']} is free" in again
 
+    def test_c1511_the_record_names_each_address_interface_and_the_unassign_clears_it(
+            self, networks, retired):
+        """Seeded as NetBox answers (the nested interface), the freed addresses name their
+        interfaces, and the unassigned one is left with no nested object, as NetBox leaves it."""
+        fake, theirs = retired["fake"], retired["theirs"]
+        _r, job, _card = _free_card(networks, retired)
+        r, html = self._confirm(networks, job, permit_writes="on")
+        assert r.status_code == 200 and f"{retired['ip']} is free" in html, html[:3000]
+        from modules import netbox_jobs
+        record = netbox_jobs.read(job)["free_record"]
+        assert ([a["interface"] for a in record["deleted"]],
+                [a["interface"] for a in record["unassigned"]]) == (["Loopback0"],
+                                                                    ["GigabitEthernet2"])
+        assert _addr(fake, theirs["id"])["assigned_object"] is None
+
     def test_an_unassign_netbox_did_not_keep_is_drawn_as_not_freed(self, networks, retired):
         """NetBox answered the unassign but kept the address on the record: the read-back
         finds it, and the card says it was not freed, naming it, never green."""
@@ -270,7 +290,10 @@ class TestTheConfirm:
         fake, theirs = retired["fake"], retired["theirs"]
         _r, job, _card = _free_card(networks, retired)
         moved = _addr(fake, theirs["id"])
-        moved["assigned_object_id"] = retired["x1_gi1"]["id"]       # a person moved it
+        # A person moved it: NetBox answers the new interface by id and nested, with its device.
+        x1 = retired["x1_gi1"]
+        moved["assigned_object_id"] = x1["id"]
+        moved["assigned_object"] = {"id": x1["id"], "name": x1["name"], "device": x1["device"]}
         r, html = self._confirm(networks, job, permit_writes="on")
         assert r.status_code == 409, html[:3000]
         assert (f"{retired['ip']} is no longer held by r9-retired-21 (NetBox device "

@@ -768,3 +768,39 @@ def test_every_argument_is_optional_in_the_schema_and_required_by_the_check():
     answer = First.model_validate_json(json.dumps(_first(_ask("port_stats"))))
     (got,) = _check(answer.model_dump(mode="json")["reads"][0])
     assert got["reason"].startswith("port_stats needs its argument dpid")
+
+
+@pytest.mark.parametrize("limit, want", [(None, 16), (3, 3)])
+def test_c4442_an_unbounded_familys_reads_run_sixteen_at_once(monkeypatch, limit, want):
+    """Reads that reach no device run at once: an unbounded family's at most 16
+    (`UNBOUNDED_AT_ONCE`), a bounded one's at most its limit. Counted, never timed: each read
+    stays in flight until as many as could be are in flight together (or a bound passes), and
+    the most seen in flight at once is the count."""
+    import threading
+
+    from modules import redact
+
+    monkeypatch.setattr(redact, "known_secret_values", lambda: {})
+    n = 20
+    mu, flying, peak = threading.Lock(), [0], [0]
+    full = threading.Condition(mu)
+
+    def run(op, args, requests, scope):
+        with full:
+            flying[0] += 1
+            peak[0] = max(peak[0], flying[0])
+            full.notify_all()
+            # Waits for the rest to arrive, never longer than its bound (a serial run passes
+            # each read after it, and reads 1 at a time).
+            full.wait_for(lambda: flying[0] >= want, timeout=2.5)
+            flying[0] -= 1
+        return "answered"
+
+    # Only a family `UNBOUNDED` names may declare no limit (the assistant's).
+    family = _family(run=run, limit=limit, **({"name": "assistant"} if limit is None else {}))
+    verdicts = [{"id": f"read:{i}", "verdict": "allowed", "op": "topology", "args": {},
+                 "why": "", "hypothesis": "", "reason": "",
+                 "requests": [("GET", "/v1.0/topology/switches")]} for i in range(1, n + 1)]
+    out = RL.run_reads(family, verdicts, {})
+    assert [r["verdict"] for r in out] == ["run"] * n
+    assert peak[0] == want, f"at most {peak[0]} reads were in flight at once, not {want}"

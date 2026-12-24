@@ -134,12 +134,14 @@ def heartbeat_query(names: list) -> str:
     """Every heartbeat line from *names*: the heartbeat rules' own filters
     (`scripts/nmas-heartbeat-rules` `query_for`), the device matched by its own name before its
     timestamp, every job (a selector needs one label; the line's form is the match)."""
-    from modules.device_logs import MARKER
+    from modules.device_logs import MARKER, OWN_JOB
     from modules.history_ask import alternation, literal, string
 
     beat = r"%HA_EM-\d-LOG: " + literal(MARKER) + ": " + literal(MARKER)
     who = r"\s(?:" + alternation(names) + r"):\s"
-    return (f"{{job=~{string('.+')}}} |= {string(MARKER)} |~ {string(beat)} "
+    # Mercury's own journal left out (C2124): an app line quoting a heartbeat is not one.
+    return (f"{{job=~{string('.+')}, job!={string(OWN_JOB)}}} |= {string(MARKER)} "
+            f"|~ {string(beat)} "
             f"|~ {string(who)}")
 
 

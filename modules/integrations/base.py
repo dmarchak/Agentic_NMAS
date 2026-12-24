@@ -159,7 +159,8 @@ class IntegrationClient:
                 total=2,
                 backoff_factor=0.3,
                 status_forcelist=(500, 502, 503, 504),
-                allowed_methods=("GET", "POST"),
+                # GET only (C1247): Kea's control-agent commands are POSTs and not idempotent.
+                allowed_methods=("GET",),
             )
             s.mount("http://", HTTPAdapter(max_retries=retry))
             s.mount("https://", HTTPAdapter(max_retries=retry))

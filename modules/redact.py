@@ -1189,6 +1189,8 @@ def health() -> dict:
         "log_handlers_total": handlers["total"],
         "log_handlers_unprotected": handlers["unprotected"],
         "unprotected_handler_types": handlers["types"],
+        # C1493: handlers that discard every record, not counted above.
+        "log_handlers_silent": handlers["silent"],
     }
 
 
@@ -1218,12 +1220,33 @@ def _all_handlers() -> list:
     return out
 
 
-def _handler_coverage() -> dict:
+def _emits_nothing(handler) -> bool:
+    """C1493: a handler that discards every record cannot leak one.
+
+    The HTTP libraries attach a `logging.NullHandler` on import; counting it
+    as unprotected drew a false danger row after any late import. Only a
+    handler whose `handle` and `emit` are NullHandler's own counts: a subclass
+    that overrides either may write somewhere.
+    """
+    cls = type(handler)
+    return (cls.handle is logging.NullHandler.handle
+            and cls.emit is logging.NullHandler.emit)
+
+
+def _emitting_handlers() -> tuple:
+    """The handlers that can write a record, and how many were skipped."""
     handlers = _all_handlers()
+    emitting = [h for h in handlers if not _emits_nothing(h)]
+    return emitting, len(handlers) - len(emitting)
+
+
+def _handler_coverage() -> dict:
+    handlers, silent = _emitting_handlers()
     unprotected = [h for h in handlers
                    if not any(isinstance(f, RedactingFilter) for f in h.filters)]
     return {"total": len(handlers), "unprotected": len(unprotected),
-            "types": sorted({type(h).__name__ for h in unprotected})}
+            "types": sorted({type(h).__name__ for h in unprotected}),
+            "silent": silent}
 
 
 #: A line shaped exactly like a secret-bearing config line, with a value that
@@ -1306,7 +1329,7 @@ def _handler_target(handler) -> str:
 
 def canary_report() -> dict:
     """Run the canary through every handler. This replaces grepping the log."""
-    results = [canary(h) for h in _all_handlers()]
+    results = [canary(h) for h in _emitting_handlers()[0]]
     leaking = [r for r in results if not r["ok"]]
     return {"handlers": len(results), "leaking": len(leaking),
             "leaking_detail": leaking, "results": results}

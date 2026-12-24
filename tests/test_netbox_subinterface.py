@@ -216,3 +216,23 @@ class TestTheFakeRefusesWhatNetBoxRefused:
         r = nb.post("http://nb.invalid/api/dcim/interfaces/",
                     json={"device": 1, "name": SUB, "type": "virtual", "untagged_vlan": 5})
         assert r.status_code == 400 and "untagged vlan" in r.text
+
+
+def test_c1505_a_dotless_interface_carrying_a_dot1q_tag_gets_no_untagged_vlan():
+    """An interface whose NAME has no dot but whose body carries `encapsulation dot1Q` (an
+    EFP's, say) has no 802.1Q mode either: it is written with no untagged VLAN, never the 400."""
+    efp = ("interface GigabitEthernet9\n"
+           " description EFP\n"
+           " encapsulation dot1Q 20\n"
+           " ip address 192.0.2.65 255.255.255.192\n"
+           "!\n")
+    golden = _golden()
+    at = golden.index(f"interface {PARENT}\n")
+    golden = golden[:at] + efp + golden[at:]
+    assert {i["name"]: i for i in nc._parse_all_interfaces_from_config(golden)}[
+        "GigabitEthernet9"]["dot1q_tag"] == 20
+    nb, site, _core, role, _v = _box()
+    _out, failures = _upsert(nb, site, role, golden=golden)
+    efp_iface = _iface(nb, "GigabitEthernet9")
+    assert not efp_iface.get("untagged_vlan") and not efp_iface.get("mode")
+    assert not [f for f in failures if "GigabitEthernet9" in str(f)], failures

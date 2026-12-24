@@ -79,14 +79,20 @@ JOB_WINDOW_HOURS = 24
 _JOBS = {}
 
 
+#: The job Mercury's own journal reaches Loki under (scripts/host-steps/c1836-flask-app-journal.sh):
+#: never a device's log, so the device reads leave it out (C2124).
+OWN_JOB = "mercury"
+
+
 class NoSyslogJob(RuntimeError):
     """Loki holds no device's syslog line in the window, or could not be asked which job does:
     its words say which, for the page that could not draw the lines."""
 
 
 def job_query(hours: int = JOB_WINDOW_HOURS) -> str:
-    """The count by job of every line carrying a device's syslog form."""
-    return (f'sum by (job) (count_over_time({{job=~".+"}} |~ `{LOGQL_FIELDS}` '
+    """The count by job of every line carrying a device's syslog form, Mercury's own journal
+    left out (C2124: an app line quoting a device's line is not that device's log)."""
+    return (f'sum by (job) (count_over_time({{job=~".+", job!="{OWN_JOB}"}} |~ `{LOGQL_FIELDS}` '
             f"[{int(hours)}h]))")
 
 

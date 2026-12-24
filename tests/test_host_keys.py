@@ -290,9 +290,12 @@ class TestNetconfUsesTheRecord:
         monkeypatch.setenv("HOME", str(tmp_path))
 
     def _push(self, monkeypatch, server):
-        from modules import pipeline
+        from modules import device, pipeline
         monkeypatch.setattr(HK, "NETCONF_PORT", server.port)
-        dev = {"ip": IP, "username": "admin", "password": PW, "hostname": "r9"}
+        # Sealed, as an inventory row holds it (C939: the push sent the sealed text, so the
+        # server was offered it and never `PW`).
+        dev = {"ip": IP, "username": "admin", "hostname": "r9",
+               "password": device.fernet.encrypt(PW.encode()).decode()}
         return pipeline._push_via_netconf(dev, ["logging buffered 64000"])
 
     def test_a_matching_key_reaches_authentication(self, servers, monkeypatch):

@@ -176,3 +176,32 @@ class TestTheDiffIsMaskedAtRest:
         Q.add_approval("update_golden_config", "drift on r3", "192.0.2.13",
                        device_hostname="r3", diff=self._diff())
         assert self.KEY not in open(path, encoding="utf-8").read()
+
+
+class TestTheTimesAreUTC:
+    """C1797: the queue's times never depend on the host's zone."""
+
+    def test_c1797_an_entry_written_under_another_zone_reads_back_at_its_true_instant(
+            self, queue, monkeypatch):
+        from modules import history_sources as H
+        Q, path = queue
+        was = os.environ.get("TZ")
+        os.environ["TZ"] = "America/Denver"
+        time.tzset()
+        try:
+            _add(Q, "r1")
+            entry = json.load(open(path, encoding="utf-8"))[0]
+            Q.withdraw(entry["id"], "superseded", "test")
+            entry = json.load(open(path, encoding="utf-8"))[0]
+        finally:
+            if was is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = was
+            time.tzset()
+        # Read back in the reader's zone, whatever it is: the same instant.
+        want = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(entry["created_ts"]))
+        assert H.iso(entry["created_at"]) == want
+        assert entry["created_at"].endswith("Z") and entry["resolved_at"].endswith("Z")
+        assert abs(H.epoch(entry["expires_at"]) - entry["created_ts"]
+                   - Q.EXPIRY_HOURS * 3600) < 2

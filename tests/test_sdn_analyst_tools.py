@@ -389,6 +389,31 @@ def test_the_comparison_counts_found_missed_and_false_positives_by_the_code_s_ru
         x["cost_usd"] for x in calls.read()["rows"] if x["id"] in r["calls"]))
 
 
+def test_c2960_the_caption_counts_only_the_issues_both_analyses_could_find(tw, monkeypatch):
+    """An issue planted between B1's analysis and the trace tool's is in neither of B1's
+    found and missed, so the caption counts it nowhere: 1 issue both could find, not 2."""
+    from datetime import datetime, timedelta, timezone
+    snap, _s = collected_snapshot()
+    assert AN.add_planted(NET, "A stale drop on OVS 3", f"drop:ctl-1:{OVS3}:*",
+                          actor=PERSON)["ok"]
+    tw.script = [{"findings": []}, {"findings": []}, {"findings": []}]
+    with pressed_by(PERSON):
+        b1 = AN.analyse(NET, snap["id"], actor=PERSON, trigger=triggers.person(PERSON),
+                        send=tw.send)
+    r = tools(tw, snap)
+    later = datetime.now(timezone.utc) + timedelta(days=1)
+
+    def iso(t):
+        return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    stored = AN.planted(NET)
+    between = dict(stored["issues"][0], id="between", at=iso(later))
+    monkeypatch.setattr(AN, "planted", lambda network: dict(
+        stored, issues=stored["issues"] + [between]))
+    cmp = AT.compare(NET, b1, dict(r, at=iso(later + timedelta(hours=1))))
+    assert cmp["planted"] == 1
+    assert [(row["found"] + row["missed"]) for row in cmp["rows"]] == [1, 2]
+
+
 # ── who may ask, and what may go ──────────────────────────────────────────────────────────────
 
 def test_only_a_person_s_press_asks_and_nothing_is_sent_otherwise(tw):

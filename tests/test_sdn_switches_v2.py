@@ -790,6 +790,24 @@ class TestTheTemplatesCard:
         _rc, message, _ = git(str(net / "config_repo"), "log", "-1", "--format=%B")
         assert "OpenFlow template confirmed: arista_eos" in message and "Actor:" in message
 
+    def test_c3054_a_capture_of_another_command_posted_by_hand_is_refused_naming_both(
+            self, tab, monkeypatch):
+        """C3054: the picker offers only the configuration read's captures; the preview and
+        the confirm refuse a capture of another command posted by hand, naming both, and
+        nothing is committed. The configuration read's capture still confirms (the control)."""
+        c = tab["client"]
+        version = self._capture(monkeypatch, "show version")
+        r = c.post(f"{BASE}/template/preview", data={"list": LIST, "template": "arista_eos",
+                                                     "capture": version})
+        said = ("is of 'show version', and the arista_eos template is confirmed against "
+                "'show running-config'")
+        assert r.status_code == 409 and said in unescape(r.get_data(as_text=True))
+        got = T.confirm(LIST, "arista_eos", version, ACTOR, "access")
+        assert got["ok"] is False and said in got["error"], got
+        assert T.status(LIST, "arista_eos")["status"] == T.DRAFT
+        good = T.confirm(LIST, "arista_eos", self._capture(monkeypatch), ACTOR, "access")
+        assert good["ok"], good
+
     def test_a_template_changed_since_the_preview_commits_nothing(self, tab, monkeypatch):
         name = self._capture(monkeypatch)
         c = tab["client"]
@@ -849,14 +867,15 @@ class TestTheTemplatesCard:
                 "Arista EOS devices is not known and none is offered") in said
         assert "no capture of" not in said and "<select" not in row
         # Nothing here committed a confirmation: the template is a draft still, and a
-        # preview asked by hand with the other read's capture draws its card and commits
-        # nothing either (the person judges; the picker only stops offering it).
+        # preview asked by hand with the other read's capture is refused (C3054, naming both
+        # commands; the picker stops offering it and the server refuses it) and commits
+        # nothing either.
         monkeypatch.setattr("modules.discovery.captures", real)
         version = next(x["name"] for x in discovery.captures(LIST)["captures"]
                        if x["command"] == "show version")
         r = c.post(f"{BASE}/template/preview", data={"list": LIST, "template": "arista_eos",
                                                      "capture": version})
-        assert r.status_code == 200 and T.status(LIST, "arista_eos")["status"] == T.DRAFT
+        assert r.status_code == 409 and T.status(LIST, "arista_eos")["status"] == T.DRAFT
         assert T.confirmation(LIST, "arista_eos") is None
 
     def test_a_changed_template_is_confirmed_again_from_the_picker_s_default(

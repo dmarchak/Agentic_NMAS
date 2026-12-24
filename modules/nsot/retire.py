@@ -684,15 +684,14 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
         "which runs outside the app; the app's idle reaper closes it within "
         "two minutes of its last use",
     ]
-    golden_path = os.path.join(repo, rel_golden)
-    if os.path.exists(golden_path):
-        with open(golden_path, encoding="utf-8", errors="replace") as fh:
-            if "event manager applet NMAS-HEARTBEAT" in fh.read():
-                out["advisories"].append(
-                    "its saved config shows the NMAS-HEARTBEAT applet: the device "
-                    "still carries Mercury's configuration after it leaves "
-                    "management. The deploy path cannot remove it; take "
-                    "it off by hand and save the saved config first")
+    # The golden as COMMITTED (C186 b): the working file may hold another writer's edit.
+    from modules.nsot.repo import golden_at
+    if "event manager applet NMAS-HEARTBEAT" in (golden_at(repo, hostname, "HEAD") or ""):
+        out["advisories"].append(
+            "its saved config shows the NMAS-HEARTBEAT applet: the device "
+            "still carries Mercury's configuration after it leaves "
+            "management. The deploy path cannot remove it; take "
+            "it off by hand and save the saved config first")
 
     out["ok"] = not out["refusals"]
     if mask.get("advisory"):

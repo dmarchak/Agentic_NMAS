@@ -443,6 +443,21 @@ class TestTheClientExecutes:
         refreshed = {e["panel"]: e["ok"] for e in entries if e["event"] == "refreshed"}
         assert refreshed == {"driftBadge": True, "remoteCard": False}
 
+    def test_c1311_the_console_prints_the_record_only_when_asked(self):
+        """Every refresh printed at info level was noise; the record is kept either way, and
+        printed only with `localStorage['nmas.log'] = '1'`."""
+        out = _run("""
+          var said = [];
+          window.console.info = function (m) { said.push(m); };
+          NMAS.subscribe('drift', 'x', function () { return true; });
+          NMAS.invalidate(['drift']);
+          var quiet = said.length, kept = NMAS.log().length;
+          window.localStorage = {getItem: function (k) { return k === 'nmas.log' ? '1' : null; }};
+          NMAS.invalidate(['drift']);
+          [quiet, kept > 0, said.length > 0, said[0].indexOf('NMAS: ') === 0];
+        """)
+        assert out == [0, True, True, True]
+
     def test_nothing_fired_is_an_empty_log(self):
         """The other half: a response with no header leaves no entry, so an
         empty log after an action means the mechanism did not fire."""

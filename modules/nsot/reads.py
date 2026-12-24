@@ -192,17 +192,19 @@ def signs_in_as(by: str) -> str:
     return ai_reads_as() if by in READ_ACCOUNT_KINDS else "mercury"
 
 
-def read_account_for(dev: dict, network: str = "") -> dict:
+def read_account_for(dev: dict, network: str = "", *, reveal: bool = True) -> dict:
     """The read-only account *dev* signs in with for a `READ_ACCOUNT_KINDS` read:
     `credentials.resolve_read` on its platform (`platform.profile_slug`, a local device's
     too: C2717), kind and site. *network*, when the caller knows it: a device that already took
-    its profile's new password, pending the rest (C3427), signs in with that one."""
+    its profile's new password, pending the rest (C3427), signs in with that one. *reveal*
+    False: whether one resolves, its password never decrypted (C2684)."""
     from modules import credentials
     from modules.nsot.platform import profile_slug
 
     return credentials.resolve_read(role=dev.get("role", ""), site=dev.get("_site", ""),
                                     platform=profile_slug(dev), network=network,
-                                    device=dev.get("hostname", "") if network else "")
+                                    device=dev.get("hostname", "") if network else "",
+                                    reveal=reveal)
 
 
 def as_read_account(dev: dict, account: dict) -> dict:

@@ -20,6 +20,13 @@ log = logging.getLogger(__name__)
 
 EXPIRY_HOURS = 48   # auto-expire unreviewed approvals after 48 hours
 
+
+def _utc(at: float = None) -> str:
+    """A stored time as ISO UTC (C1797): the host's zone never enters it. Entries written
+    before carry the local naive "%Y-%m-%d %H:%M:%S", which `history_sources.iso` still reads
+    as before (expand, then contract)."""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if at is None else at))
+
 # ---------------------------------------------------------------------------
 # Storage helpers
 # ---------------------------------------------------------------------------
@@ -129,7 +136,7 @@ def _expire_old(entries: list) -> list:
             ts = e.get("created_ts", 0)
             if ts and ts < cutoff:
                 e["status"]      = "expired"
-                e["resolved_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                e["resolved_at"] = _utc()
     return entries
 
 
@@ -198,12 +205,9 @@ def _add_locked(action_type, description, device_ip, device_hostname, diff, acti
         "id":              entry_id,
         "action_type":     action_type,
         "status":          "pending",        # pending | approved | rejected | expired | withdrawn
-        "created_at":      time.strftime("%Y-%m-%d %H:%M:%S"),
+        "created_at":      _utc(),
         "created_ts":      time.time(),
-        "expires_at":      time.strftime(
-            "%Y-%m-%d %H:%M:%S",
-            time.localtime(time.time() + EXPIRY_HOURS * 3600),
-        ),
+        "expires_at":      _utc(time.time() + EXPIRY_HOURS * 3600),
         "device_ip":       device_ip,
         "device_hostname": device_hostname or device_ip,
         "description":     description,
@@ -292,7 +296,7 @@ def _mark_done_unguarded(entry_id: str, note: str = "", actor: str = "",
             return {"ok": False, "error": f"Approval is already {entry['status']}"}
 
         entry["status"] = "approved"
-        entry["resolved_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        entry["resolved_at"] = _utc()
         # WHO confirmed the operation that finished it (C326: an item closed here
         # once recorded nobody).
         entry["resolved_by"] = actor
@@ -332,7 +336,7 @@ def _withdraw_unguarded(entry_id: str, reason: str, by: str, list_name: str = ""
             return {"ok": False, "error": f"Approval {entry_id!r} not found"}
         if entry["status"] != "pending":
             return {"ok": False, "error": f"Approval is already {entry['status']}"}
-        entry.update(status="withdrawn", resolved_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+        entry.update(status="withdrawn", resolved_at=_utc(),
                      withdrawn_reason=reason, withdrawn_by=by)
         _save_queue(entries, list_name)
     log.info("approval_queue: [%s] withdrawn by %s -- %s", entry_id, by, reason)

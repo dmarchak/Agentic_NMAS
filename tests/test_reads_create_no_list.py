@@ -158,13 +158,37 @@ def client():
     return c
 
 
+def _resolves(path: str) -> bool:
+    """Whether a GET of *path* reaches a route (C1163): the list hook answers before routing,
+    so a refusal alone passes for a route that no longer exists."""
+    import app as A
+    from werkzeug.exceptions import HTTPException
+
+    try:
+        A.app.url_map.bind("localhost").match(path, method="GET")
+        return True
+    except HTTPException:
+        return False
+
+
 class TestTheRefusal:
+    def test_c1163_each_refusal_test_s_route_check_tells_a_gone_route_from_a_live_one(self):
+        """The list hook answers a path no route serves with the same refusal (measured
+        2026-12-24: GET /inventory/no-such-route-c1163?list_name=<unknown> answered 404 with
+        ``unknown_list``), so each refusal test first asks `_resolves`; its planted cases: a
+        path no route serves, and a route that stays."""
+        assert _resolves("/inventory/no-such-route-c1163") is False
+        assert _resolves("/v2/onboard/planned") is True
+        assert _resolves("/remote/status") is False, "a route gone since 7.8"
+
     def test_an_unknown_list_is_refused_by_name(self, client):
         """Not an empty listing: "none pending" for a mistyped list is a claim
         about a list nobody has, in the words of one about a list they do."""
-        # A read that stays (today's /onboard/pending, the first example, left at 7.8 on
-        # 2026-10-17, P7-25).
-        r = client.get(f"/inventory/source/x?list_name={UNKNOWN}")
+        # A read that stays: a pending device's actions on v2's onboarding (C1163: this test
+        # and the list-parameter one asked /inventory/source/x and /remote/status, neither a
+        # route since 7.8, and passed on the hook's refusal alone).
+        assert _resolves("/v2/onboard/r9/actions")                # C1163: a route that exists
+        r = client.get(f"/v2/onboard/r9/actions?list_name={UNKNOWN}")
         body = r.get_json()
         assert r.status_code == 404
         assert body["ok"] is False and body["unknown_list"] == UNKNOWN
@@ -173,11 +197,13 @@ class TestTheRefusal:
     def test_the_path_converter_form_is_refused_too(self, client):
         # A v2 settings path names its network by the converter (today's /inventory/source/<list>
         # until it left with today's index at 7.8, P7-27).
+        assert _resolves(f"/v2/settings/network/{UNKNOWN}")
         r = client.get(f"/v2/settings/network/{UNKNOWN}")
         assert r.status_code == 404 and r.get_json()["unknown_list"] == UNKNOWN
 
     def test_the_list_parameter_form_is_refused_too(self, client):
-        r = client.get(f"/remote/status?list={UNKNOWN}")
+        assert _resolves("/v2/onboard/planned")
+        r = client.get(f"/v2/onboard/planned?list={UNKNOWN}")
         assert r.status_code == 404 and r.get_json()["unknown_list"] == UNKNOWN
 
     def test_a_real_list_still_reads(self, client):

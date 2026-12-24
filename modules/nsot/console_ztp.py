@@ -1220,7 +1220,7 @@ def _kickstart_phases(console, profile, program, params, rec) -> None:
     if not v["ok"]:
         _finish(rec, console, outcome="unverified", reason=v["why"])
         return
-    if not _readback(console, profile, program, rec) or not _copy(console, profile, program, rec):
+    if not _readback(console, program, rec) or not _copy(console, profile, program, rec):
         return
     _finish(rec, console, outcome="done", reason="")
     device_ops.note("kick-start: record")        # as the survey's: only a run that verified
@@ -1238,7 +1238,7 @@ def _stopped(rec: dict, console, phase: str, got) -> None:
     _finish(rec, console, outcome=got.outcome, reason=f"{phase}: {got.reason}")
 
 
-def _readback(console, profile, program, rec) -> bool:
+def _readback(console, program, rec) -> bool:
     """The read-back (C1593): each read on its own, then every difference between what was
     typed and what the running configuration shows (`console_kickstart.compare_readback`).
     False, the record finished, when a read did not end or anything differs."""

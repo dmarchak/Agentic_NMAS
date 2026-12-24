@@ -6909,3 +6909,21 @@ template secret and a profile's password in one process and reads both in a fres
 bytes unchanged.
 
 **The result: 6 mutants with the canary, all killed (one after its test was added).**
+
+## 2026-12-24: the alert history's retention read once a pass (C4559), by hand
+
+`alert_history.expire` moves each alert transition older than its network's retention into
+that network's archive (data off the host). It read the retention (`retention_days`, a parse
+of the settings file) once for every transition; it now reads each network's once a pass and
+holds it for the pass's rows (`kept_for`, a dict local to the pass, so a setting changed
+between passes is read at the next). Which rows move, and to which archive, is unchanged. The
+changed lines: the held lookup's miss test and its read. Each mutant alone in a throwaway
+worktree of a snapshot of the working tree, run ~03:3x UTC, against
+tests/test_alert_history.py.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the retention read as no days | killed (2) | `test_c4559_each_networks_retention_is_read_once_a_pass`, `test_only_rows_older_than_the_longest_retention_move` |
+| 1 the retention read per row (the hold never used) | killed (1) | `test_c4559_each_networks_retention_is_read_once_a_pass` |
+
+**The result: 1 mutant with the canary, both killed.**

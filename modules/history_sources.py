@@ -38,7 +38,8 @@ log = logging.getLogger(__name__)
 
 def iso(value) -> str:
     """Any stored time as ISO UTC: epoch floats (the break-glass log, interrupted holds), ISO
-    with an offset, and the approval queue's local naive "%Y-%m-%d %H:%M:%S"."""
+    with an offset (the approval queue's since C1797), and the queue's older local naive
+    "%Y-%m-%d %H:%M:%S", read in the host's zone as it was written."""
     if value in (None, ""):
         return ""
     if isinstance(value, (int, float)):

@@ -93,6 +93,18 @@ def test_the_plan_names_every_step_and_everything_it_will_not_do(world):
     assert any("NMAS-HEARTBEAT" in a for a in p["advisories"])
 
 
+def test_c186_the_heartbeat_advisory_reads_the_golden_as_committed(world):
+    """An uncommitted edit to the working golden decides nothing: r4's committed golden has
+    no applet, its working file now does; r5's is the other way round."""
+    for h, text in (("r4", "hostname r4\nevent manager applet NMAS-HEARTBEAT\n"),
+                    ("r5", "hostname r5\n")):
+        with open(os.path.join(world["repo"], "golden", f"{h}.cfg"), "w") as fh:
+            fh.write(text)
+    said = {h: any("NMAS-HEARTBEAT" in a for a in RT.plan("Lab", h, "x")["advisories"])
+            for h in ("r4", "r5")}
+    assert said == {"r4": False, "r5": True}
+
+
 def test_no_breakglass_is_a_refusal_and_nothing_happens(world):
     p = RT.plan("Lab", "r5", "retired")
     out = RT.apply("Lab", "r5", reason="retired", actor="op",

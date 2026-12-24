@@ -561,6 +561,27 @@ def push_refusal(network: str, name: str) -> str:
             "of one of its devices first. Nothing was sent.")
 
 
+def capture_command_refusal(network: str, name: str, cap: dict) -> str:
+    """``""`` when *cap* is of a command template *name* is confirmed against: its device's
+    configuration read (`discovery.config_command`), or the command of *network*'s earlier
+    confirmation of it, the two its picker offers (`sdn_switches_page`'s capture fit); else the
+    refusal, naming the capture's command and the ones accepted (C3054: a capture of another
+    command posted by hand was previewed and confirmed)."""
+    from modules import discovery
+
+    accepted = [c for c in [discovery.config_command(cap.get("driver"))] if c]
+    slugs = {discovery.command_slug(c) for c in accepted}
+    earlier = str((confirmation(network, name) or {}).get("capture") or "").split("/")
+    if len(earlier) == 3 and earlier[1]:
+        slugs.add(earlier[1])                   # a capture name holds its command's slug
+        accepted.append(earlier[1].replace("_", " "))
+    if discovery.command_slug(cap.get("command")) in slugs:
+        return ""
+    return (f"the capture {cap.get('name')!r} is of {cap.get('command')!r}, and the {name} "
+            f"template is confirmed against "
+            f"{' or '.join(repr(c) for c in accepted) or 'no command this driver has'}")
+
+
 def confirm(network: str, name: str, capture_name: str, actor: str, actor_verified: str,
             template_sha256: str = None, capture_sha256: str = None) -> dict:
     """A verified person confirms template *name* on *network* against *capture_name* (one of
@@ -585,6 +606,9 @@ def confirm(network: str, name: str, capture_name: str, actor: str, actor_verifi
                                        f"{', '.join(t.get('drivers') or [])}")}
     if cap.get("archived"):
         return {"ok": False, "error": f"the capture {capture_name!r} is archived: read it again"}
+    wrong = capture_command_refusal(network, name, cap)
+    if wrong:
+        return {"ok": False, "error": wrong}
     for what, given, now in (("template", template_sha256, sha256(name)),
                              ("capture", capture_sha256, cap.get("sha256", ""))):
         if given is not None and given != now:

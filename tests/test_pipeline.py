@@ -1063,6 +1063,28 @@ class TestGoldenIsNeverSavedForARolledBackChange:
         assert "save to startup is held" in ctx.golden_skipped[0]["reason"]
         assert [p["hostname"] for p in ctx.golden_pending] == ["R2"]
 
+    def test_c1459_a_direct_save_of_two_devices_makes_no_baseline_decision(self):
+        """A direct (unbatched) save knows no inventory size, so a baseline it decided would
+        always be denied "not every inventory device was captured": it asks for none."""
+        from unittest import mock
+
+        from modules.pipeline import _stage_save_golden
+
+        ctx = _ctx()
+        ctx.selected_devices = [{"ip": "192.0.2.1", "hostname": "R1"},
+                                {"ip": "2001:db8::2", "hostname": "R2"}]
+        ctx.saved_startup = {"192.0.2.1": {"ok": True}, "2001:db8::2": {"ok": True}}
+        ctx.post_snapshots = {"192.0.2.1": {"running_config": "hostname R1\n"},
+                              "2001:db8::2": {"running_config": "hostname R2\n"}}
+        with mock.patch("modules.nsot.repo.stage_post_deploy"), \
+                mock.patch("modules.config.get_list_data_dir", return_value="/nonexistent"), \
+                mock.patch("modules.nsot.manifest.identity_for", return_value=True), \
+                mock.patch("modules.nsot.repo.save_golden",
+                           return_value={"ok": True, "commit": "c", "changed": []}) as save:
+            _stage_save_golden(ctx)
+        assert [i.hostname for i in save.call_args.args[1]] == ["R1", "R2"]
+        assert save.call_args.kwargs["baseline"] is False
+
     def test_save_golden_refuses_without_a_post_deploy_capture(self):
         """Never commit the pre-deploy config and claim it is what is there."""
         from modules.pipeline import _stage_save_golden

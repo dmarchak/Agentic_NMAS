@@ -1219,3 +1219,24 @@ def test_a_commit_subject_never_claims_a_baseline(tmp_path, monkeypatch):
         subjects = [t for t in texts if t.startswith("golden: ")]
         assert subjects, f"{rel}: the subject producer was not found (floor)"
         assert not [t for t in subjects if "baseline" in t], (rel, subjects)
+
+
+class TestANamedPathCommitSaysWhatItCommitted:
+    """C238: `changed` and the empty check come from what the commit staged, never from the
+    working tree's status, which also lists untracked paths."""
+
+    def test_c238_an_untracked_path_is_neither_changed_nor_a_reason_to_commit(self, lab):
+        R.init_repo(lab)
+        os.makedirs(os.path.join(lab, "notes"), exist_ok=True)
+        os.makedirs(os.path.join(lab, "templates", "stray"), exist_ok=True)
+        with open(os.path.join(lab, "templates", "stray", "x.j2"), "w", encoding="utf-8") as fh:
+            fh.write("untracked\n")
+        with open(os.path.join(lab, "notes", "c238.txt"), "w", encoding="utf-8") as fh:
+            fh.write("a: 1\n")
+        out = R._commit_paths("Lab", ["notes/c238.txt"], "profile", [], "test")
+        assert out["ok"] and out["commit"] and out["changed"] == ["notes/c238.txt"], out
+        head = R.git(lab, "rev-parse", "HEAD")[1].strip()
+        again = R._commit_paths("Lab", ["notes/c238.txt"], "profile", [], "test")
+        assert again == {"ok": True, "commit": "", "changed": [],
+                         "message": "No changes to commit."}, again
+        assert R.git(lab, "rev-parse", "HEAD")[1].strip() == head

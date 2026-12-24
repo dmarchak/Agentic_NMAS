@@ -48,6 +48,22 @@ class TestTheRule:
         assert "recorded verbatim, not drift" in note
         assert comment_note(_r2(), _r2()) == ""
 
+    def test_c1411_a_golden_against_its_capture_differs_only_by_its_own_comments(self):
+        """A golden (Mercury's header, no timestamp) against the device's capture (its
+        timestamp, no header) with no comment changed: no note; the Call-home line gone: one."""
+        import os
+        from modules.nsot.repo import golden_body
+        with open(os.path.join(os.path.dirname(R2), "..", "..", "transcripts", "s1",
+                               "show_running-config.txt"), encoding="utf-8") as fh:
+            capture = fh.read()                        # s1's real capture, its timestamps in it
+        assert "! Last configuration change" in capture and "\nhostname s1\n" in capture
+        golden = golden_body("s1", "192.0.2.21", capture)
+        assert golden.startswith("! Golden config") and "! Last configuration" not in golden
+        assert comment_note(golden, capture) == ""
+        planted = capture.replace("\nhostname s1\n", f"\nhostname s1\n{CALL_HOME}\n")
+        assert comment_note(golden, planted) == (
+            f"~ {COMMENTS_DIFFER}: now {CALL_HOME!r}; recorded verbatim, not drift")
+
     def test_a_bang_line_inside_a_banner_is_banner_text_not_a_comment(self):
         cfg = "hostname s\nbanner motd ^C\n! Authorised use only\n^C\n!\nend\n"
         assert "! Authorised use only" in strip_comments(cfg)

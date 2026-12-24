@@ -1877,15 +1877,17 @@ def _commit_paths(list_name: str, paths: list, subject: str, trailers: list,
             log.error("repo: %s", exc)
             return {"ok": False, "error": str(exc)}
 
-        rc, out, _ = git(repo, "status", "--porcelain")
-        if not out.strip():
+        # What this commit carries is what it staged (C238): the working tree's status also
+        # listed untracked paths, so a commit reported them changed, and an untracked path
+        # with nothing staged attempted a commit.
+        changed = _staged_among(repo, paths)
+        if not changed:
             return {"ok": True, "commit": "", "changed": [],
                     "message": "No changes to commit."}
 
         message = f"{subject}\n\n" + "\n".join(
             trailers + [f"Source: {source}"]) + "\n"
-        rc, _, err = commit(repo, message, publish_now=False,
-                            paths=_staged_among(repo, paths))
+        rc, _, err = commit(repo, message, publish_now=False, paths=changed)
         if rc != 0:
             # Unstaged, never left for another commit to carry. The file stays
             # on disk: it is the person's edit, and the status bar names it.
@@ -1894,7 +1896,6 @@ def _commit_paths(list_name: str, paths: list, subject: str, trailers: list,
         _, sha, _ = git(repo, "rev-parse", "HEAD")
         git(repo, "gc", "--auto")
 
-    changed = [l.split()[-1] for l in out.splitlines() if l.strip()]
     log.info("repo: %s commit %s in '%s' (%d path(s))",
              source, sha[:8], list_name, len(changed))
 

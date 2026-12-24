@@ -504,7 +504,7 @@ def read_accounts(network: str, hosts) -> dict:
             out[host] = (False, f"{host} is not a device of {network}")
             continue
         try:
-            got = reads.read_account_for(dev)
+            got = reads.read_account_for(dev, reveal=False)    # C2684: whether, never what
         except Exception as exc:                        # noqa: BLE001 (closed, and said)
             log.warning("router reads: %s's read-only account could not be resolved: %s",
                         host, exc)

@@ -303,3 +303,56 @@ def test_an_address_s_card_is_as_before(page, monkeypatch):
     assert '<h2 id="dh-op-h">Release 2001:db8:10::103</h2>' in html
     assert '<span class="op-idle">Release 2001:db8:10::103</span>' in html
     assert "/56" not in html and "IA_PD" not in html
+
+
+class _OneClientsTwoLeases(DelegatingKea):
+    """Subnet 30's client given a second lease in subnet 30: the delegation (moved from 20 to
+    30), or, the control, a second address of the same kind."""
+
+    def __init__(self, second):
+        super().__init__()
+        self.second = second
+
+    def command(self, cmd, svc):
+        got = super().command(cmd, svc)
+        if got.get("ok") and cmd == "lease6-get-all":
+            entry = got["result"][0] if isinstance(got["result"], list) else got["result"]
+            pd = next(x for x in entry["arguments"]["leases"] if x.get("type") == "IA_PD")
+            if self.second == "pd":
+                pd["subnet-id"] = 30
+                # Another client's address between the two by address order, so a set that
+                # wrongly held both of the first client's leases would pull them together.
+                other = _pd_lease()
+                other.update({"type": "IA_NA", "ip-address": "2001:db8:30::1ff",
+                              "prefix-len": 128, "subnet-id": 30,
+                              "duid": "00:03:00:01:aa:c1:ab:12:c6:ff"})
+                entry["arguments"]["leases"].append(other)
+            else:
+                entry["arguments"]["leases"].remove(pd)
+                na = _pd_lease()
+                na.update({"type": "IA_NA", "ip-address": "2001:db8:30::1ff",
+                           "prefix-len": 128, "subnet-id": 30})
+                entry["arguments"]["leases"].append(na)
+        return got
+
+
+@pytest.mark.parametrize("second, shared", [("pd", False), ("na", True)])
+def test_c2093_an_address_and_a_delegated_prefix_of_one_client_are_not_shared(
+        web, second, shared):  # noqa: F811
+    """C2093: a router holding an address and a delegated prefix from one DUID in one subnet
+    holds one of each, never "2 addresses for one client"; two addresses still are."""
+    from modules import dhcp_page as P
+    _store(_value(kea=_OneClientsTwoLeases(second)))
+    got = P.view("Lab", {"tab": "lea"})
+    duid = _pd_lease()["duid"].lower()
+    mine = [r for g in got["groups"] for r in g["rows"]
+            if r["subnet_id"] == 30 and (r["identity"] or "").lower() == duid]
+    assert len(mine) == 2, mine
+    assert [r["shared"] for r in mine] == [shared, shared], mine
+    assert [r["span"] for r in mine] == ([2, 0] if shared else [0, 0]), mine
+    if not shared:
+        # Not one client's set either: the delegation keeps its own place in the subnet's
+        # address order, after the other client's address, never pulled beside its own.
+        rows30 = [r["address"] for g in got["groups"] for r in g["rows"]
+                  if r["subnet_id"] == 30]
+        assert rows30 == ["2001:db8:30::103", "2001:db8:30::1ff", "2001:db8:8000:100::"], rows30

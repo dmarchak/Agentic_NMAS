@@ -1137,7 +1137,7 @@ def metrics(list_name: str, question: str, *, actor: str, trigger: dict, send=No
             # The answer as recorded cases keep it (from v10, in its canonical form).
             "choices": c.model_dump(mode="json"),
             **{k: got[k] for k in CARRIED if got.get(k)}, **kept}
-    links = {"page": f"/v2/history/query/ask/metrics?list={list_name}"}
+    links = {"page": ask_page("metrics", list_name)}
     if c.outcome is Outcome.ask:
         # One question back, never a guess (the operator's cases, 2026-10-25): the person
         # answers it in their words and asks again.
@@ -1188,6 +1188,14 @@ def metrics(list_name: str, question: str, *, actor: str, trigger: dict, send=No
                      detail="; ".join(out["errors"])[:200],
                      links=_filled_links(links, "/v2/history/query/ask/metrics", view))
     return out
+
+
+def ask_page(half: str, list_name: str) -> str:
+    """Ask in words' page for *half* ("metrics" or "logs") on network *list_name*, the name
+    encoded (C1767: a space or `&` in it left History's "Open what it produced" no link)."""
+    from urllib.parse import urlencode
+
+    return f"/v2/history/query/ask/{half}?" + urlencode({"list": list_name or ""})
 
 
 def _filled_links(links: dict, page: str, view: dict) -> dict:
@@ -1559,7 +1567,7 @@ def logs(list_name: str, question: str, *, actor: str, trigger: dict, send=None,
             # The answer as recorded cases keep it (from v4, in its canonical form).
             "choices": c.model_dump(mode="json"),
             **{k: got[k] for k in CARRIED if got.get(k)}, **kept}
-    links = {"page": f"/v2/history/query/ask/logs?list={list_name}"}
+    links = {"page": ask_page("logs", list_name)}
     if c.outcome is Outcome.ask:
         calls.record_use(got["call_id"], "asked a question back", actor=actor,
                          detail=c.question[:200], links=links)

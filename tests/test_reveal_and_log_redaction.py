@@ -355,6 +355,30 @@ class TestEveryHandlerIsCovered:
         redact.redact_all_handlers()
         assert redact.health()["log_handlers_unprotected"] == 0
 
+    def test_c1493_a_handler_that_discards_every_record_is_no_leak(self, monkeypatch):
+        """A NullHandler a library attaches on import emits nothing, so it is
+        neither unprotected nor a canary leak; a subclass that writes still is."""
+        root = logging.getLogger()
+        late = logging.getLogger("c1493.library")
+        monkeypatch.setattr(root, "handlers", [])
+        monkeypatch.setattr(late, "handlers", [])
+        redact.redact_all_handlers()
+        silent = redact.health()["log_handlers_silent"]
+        late.handlers = [logging.NullHandler()]           # attached after start-up
+
+        health = redact.health()
+        assert (health["log_handlers_unprotected"], health["canary_leaking"],
+                health["log_handlers_silent"], health["healthy"]) == (0, 0, silent + 1, True)
+
+        class _Writes(logging.NullHandler):
+            def emit(self, record):
+                print(record.getMessage())
+
+        late.handlers = [logging.NullHandler(), _Writes()]
+        health = redact.health()
+        assert (health["log_handlers_unprotected"], health["canary_leaking"],
+                health["log_handlers_silent"], health["healthy"]) == (1, 1, silent + 1, False)
+
 
 class TestRedactionFailureIsVisible:
     """Failing open is only defensible while the failure is visible.

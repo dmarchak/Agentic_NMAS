@@ -679,6 +679,10 @@ class FakeNetBox:
         for obj in self.store.get(endpoint, []):
             if obj["id"] == obj_id:
                 obj.update(payload)
+                if (endpoint == "ipam/ip-addresses" and "assigned_object_id" in payload
+                        and payload["assigned_object_id"] is None):
+                    # C1511: NetBox answers an unassign with the nested object cleared too.
+                    obj["assigned_object"] = None
                 self._as_stored(endpoint, obj)
                 return FakeResponse(obj)
         return FakeResponse({"detail": "Not found."}, 404)

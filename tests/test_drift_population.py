@@ -233,12 +233,23 @@ class TestDevicesOutsideConfigDrift:
         r = mixed["module"].run_drift_check("test")
         skipped = {s["hostname"]: s for s in r["skipped"]}
         assert sorted(skipped) == ["box", "r1", "sw2960"], "each can be given a saved config or a name"
-        assert all(s["reason"] == "no saved config yet" for s in skipped.values())
+        assert all(skipped[h]["reason"] == "no saved config yet" for h in ("r1", "sw2960"))
+        assert skipped["box"]["reason"] == mixed["module"].PLATFORM_UNKNOWN
         assert skipped["sw2960"].get("observe") is True and "observe" not in skipped["r1"]
         assert r["inventory"] == 3 and r["checked"] == 0
         assert r["checked"] + len(r["skipped"]) + len(r["errors"]) == r["inventory"]
         assert mixed["asked"] == [], "no session is opened to a device with nothing to compare"
         assert "Not in config drift: " in r["summary"] and "sw-a (Arista EOS" in r["summary"]
+
+    def test_c3059_a_device_of_no_known_platform_is_told_to_name_it_never_to_capture(
+            self, mixed):
+        """`repo.save_golden` refuses a golden for a platform that is no dialect (C452), so
+        the row for a device whose platform nothing names says to name it, and Needs
+        attention's row for it offers no Save (its reason is not "no saved config yet")."""
+        r = mixed["module"].run_drift_check("test")
+        (box,) = [s for s in r["skipped"] if s["hostname"] == "box"]
+        assert "its platform is not known: name its platform" in box["reason"]
+        assert box["reason"] not in ("no saved config yet", "no golden saved")
 
     def test_a_dialect_named_for_a_discovery_driver_is_in_the_population(self):
         from modules import drift_check as D

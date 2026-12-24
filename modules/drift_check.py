@@ -602,6 +602,11 @@ AFTER_WINDOW = "Mercury, after a planned operation"
 #: The kinds of device outside config drift's population (`not_in_config_drift`).
 OUTSIDE_HOST, OUTSIDE_NO_LOGIN, OUTSIDE_NO_GOLDEN = "host", "no_login", "no_golden_platform"
 
+#: A device with no saved config whose platform is not known (C3059): its first saved config
+#: waits on its platform, so its row says that, never Capture (`repo.save_golden` refuses it).
+PLATFORM_UNKNOWN = ("no saved config, and its platform is not known: name its platform in its "
+                    "inventory record (IOS or IOS-XE), then save its running config")
+
 
 def not_in_config_drift(dev: dict) -> dict:
     """``{"kind", "reason"}`` when *dev* is outside config drift's population, else ``{}``.
@@ -743,6 +748,12 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
             # A golden this tool will not use is not "no golden": saying so
             # would send the reader to save one that is already there.
             skip_list.append((hostname, f"saved config refused: {record['refused']}"))
+            return
+        from modules.nsot.platform import is_dialect, platform_for_device
+        if golden_text is None and not is_dialect(platform_for_device(dev)):
+            # C3059: Capture would be refused (`repo.save_golden`, C452), so the row names
+            # what is to do first: the device's platform.
+            skip_list.append((hostname, PLATFORM_UNKNOWN))
             return
         if golden_text is None:
             # Previously a bare `return` — the device left no trace at all.

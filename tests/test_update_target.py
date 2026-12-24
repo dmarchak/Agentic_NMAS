@@ -47,13 +47,13 @@ def _verdicts(states: dict, asked: list):
     return verdict
 
 
-def _read(repos, states, previous=None, wanted=""):
+def _read(repos, states, previous=None, wanted="", now=None):
     from modules.readers import app_pushed as P
 
     asked = []
     v = P.judge(str(repos["work"]), repos["shas"][0])
     out = P.enrich(str(repos["work"]), v, previous or {}, verdict=_verdicts(states, asked),
-                   jobs=lambda run: {"steps": []}, wanted=wanted)
+                   jobs=lambda run: {"steps": []}, wanted=wanted, now=now)
     return out, asked
 
 
@@ -181,6 +181,25 @@ class TestTheAsks:
         assert asked == [c2, c1]
         again, asked = _read(repos, {c2: "pending", c1: "passed"}, previous=first)
         assert asked == [c2] and again["target"] == c1
+
+    @pytest.mark.parametrize("red", ["failed", "cancelled"])
+    def test_c1686_a_red_tip_is_asked_again_so_a_passing_rerun_is_seen(self, repos, red):
+        """The tip's failed job re-run and passed (a new attempt of the same run): a read
+        once `RED_TIP_ASK_AGAIN_S` has passed asks again and offers it; a read within it keeps
+        the verdict, asking nothing. An older red is not asked again."""
+        from modules.readers import app_pushed as P
+
+        c0, c1, c2 = repos["shas"]
+        at = 1_900_000_000.0
+        first, asked = _read(repos, {c2: red, c1: red}, now=at)
+        assert asked == [c2, c1] and first["ci"]["state"] == red and first["target"] == ""
+        soon, asked = _read(repos, {c2: "passed", c1: "passed"}, previous=first,
+                            now=at + P.RED_TIP_ASK_AGAIN_S - 1)
+        assert asked == [] and soon["ci"]["state"] == red
+        again, asked = _read(repos, {c2: "passed", c1: "passed"}, previous=first,
+                             now=at + P.RED_TIP_ASK_AGAIN_S)
+        assert asked == [c2], "the red tip kept as final, or an older red asked again"
+        assert again["ci"]["state"] == "verified" and again["target"] == c2
 
     def test_the_commit_a_wait_is_for_is_asked_past_the_target(self, repos):
         c0, c1, c2 = repos["shas"]

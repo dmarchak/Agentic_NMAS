@@ -610,11 +610,25 @@ def net(tmp_path, monkeypatch):
     return list_dir
 
 
-def _capture(monkeypatch, host="srv1", command="ovs-vsctl --version"):
-    """A real reads run on *host*, its session faked at the engine's seam; the capture's name."""
+def _show_answer() -> str:
+    """A real `ovs-vsctl show` answer: the Lab 9 capture's ovs block (2026-11-06, masked)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
+                        "lab9_captures", "2026-11-06", "ovs1.txt")
+    with open(path, encoding="utf-8") as fh:
+        block = fh.read().split("### ovs\n", 1)[1]
+    return block[:block.index('ovs_version: "3.3.4"') + len('ovs_version: "3.3.4"')] + "\n"
+
+
+def _capture(monkeypatch, host="srv1", command=None):
+    """A real reads run on *host*, its session faked at the engine's seam; the capture's name.
+    By default the read the ovs template is confirmed against, its configuration read
+    (`discovery.config_command`, C3054: a capture of another command is refused)."""
     from modules.nsot import reads
+    command = command or discovery.config_command("ovs_linux")
+    answer = (_show_answer() if command == discovery.config_command("ovs_linux")
+              else "ovs-vsctl (Open vSwitch) 2.17.12")
     monkeypatch.setattr("modules.commands.run_device_command",
-                        lambda conn, c, **kw: "ovs-vsctl (Open vSwitch) 2.17.12")
+                        lambda conn, c, **kw: answer)
     r = reads.run(LIST, [host], [command], "op@example.invalid",
                   session=lambda dev, fn: fn(None))
     assert r["results"][host]["state"] == "answered", r["results"][host]

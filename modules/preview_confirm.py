@@ -292,11 +292,13 @@ def _deploy_gates(d: dict, failed: str) -> list:
                  if unmodeled and not unacked else ""]))),
         gate("printable ASCII", "fail" if unsendable else "pass",
              "; ".join(unsendable[:2])),
+        # None found is a pass, said (C1788): "not applicable" is for a check this platform
+        # cannot make, and the program was checked line by line.
         gate(REASON_GATE,
-             "not_applicable" if not needing
-             else "pass" if d.get("authorisation_ok") else "fail",
-             "" if not needing else (d.get("authorisation_error")
-                                     or f"{len(needing)} given, each with a stated reason")),
+             "pass" if not needing or d.get("authorisation_ok") else "fail",
+             "none in this program" if not needing else (
+                 d.get("authorisation_error")
+                 or f"{len(needing)} given, each with a stated reason")),
         # Named for what it blocks (C118): a CHANGE, never a device. It was
         # "rollback block", and the operator read it as a device block.
         gate(BLOCKED_CHANGE, "fail" if rolled else "pass",
