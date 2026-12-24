@@ -478,3 +478,52 @@ def test_the_switch_s_own_estimate_names_where_its_figures_came_from(ai, clock):
     on = S.auto_model(NET)["estimate"]
     assert on["frequency_basis"] == est["frequency"]["basis"]
     assert on["cost_basis"] == est["cost"]["basis"] and on["digest"] == est["digest"]
+
+
+def test_c3889_a_day_cap_refusal_s_basis_moves_when_its_calls_in_flight_settle(monkeypatch):
+    """C3889: the automatic pass's refusal basis (`heal_notice._refusal_basis`) recorded only
+    whether the reservations could be read, so a day-cap refusal the calls in flight caused
+    stayed suppressed as the same refusal until the UTC day ended. It carries the amount in
+    flight, so their settling is a new basis and the pass asks again."""
+    from modules import heal_notice
+    from modules.ai import calls, reservations
+    from modules.fixit import auto as A
+
+    held = {"held": {"r-1": {"usd": 0.12, "at": "2026-12-24T10:00:00Z"}}}
+    monkeypatch.setattr(reservations, "open_reservations",
+                        lambda now=None: dict({"state": "ok", "error": ""}, **held))
+    monkeypatch.setattr(calls, "spent_usd", lambda day: {"usd": 1.5})
+    monkeypatch.setattr(A, "switch", lambda network: {"entry": {"on": True}})
+
+    def basis():
+        return heal_notice._refusal_basis(NET, None, "capped", "day", "the day cap is reached")
+
+    in_flight = basis()
+    assert "in_flight=0.12" in in_flight, in_flight
+    assert basis() == in_flight, "the same calls in flight are the same refusal"
+    held["held"] = {}
+    assert basis() != in_flight and "in_flight=0:" in basis(), basis()
+
+
+def test_c3877_a_start_the_cap_refuses_still_has_its_confirm_read_once(ai, clock, monkeypatch):
+    """C3877: confirm-first (`heal.act.confirm_before_ai`, C3870) ran only when an
+    investigation started, so a start the cap refused never read the device, though the read
+    costs no AI. A refused start's new refusal line has it read, once (the same refusal is not
+    written, nor read, again); a confirm read that closes it is said. The read itself is
+    `confirm_before_ai`'s own tests' (tests/test_heal_act.py); here it is stood in, recording
+    what it was asked."""
+    from modules.heal import act as HA
+    from modules.settings_schema import write_settings
+
+    asked = []
+    monkeypatch.setattr(HA, "confirm_before_ai", lambda network, key, *, sources=None, on="": (
+        asked.append((network, key, on)) or {"state": "closed", "words": "at intent"}))
+    assert write_settings({"ai_cap_usd_per_incident": 0.0001})["ok"]
+    turn_on(DETECTED - 600)
+    iid = plant()
+    got, started = run()
+    assert got["capped"] == [f"decision:{iid}"] and started == [] and ai.sent == []
+    assert asked == [(NET, f"decision:{iid}", iid)], asked
+    assert got.get("confirmed") == [f"decision:{iid}"], got
+    again, _ = run(NOW + 60)
+    assert again["capped"] == [] and len(asked) == 1, (again, asked)

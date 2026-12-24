@@ -124,6 +124,29 @@ def _firing(network: str, incident_id: str) -> bool:
                for e in saved_plans.scripts(network).values() for r in e.get("track") or [])
 
 
+def _plans_running(network: str) -> set:
+    """The incidents an approved plan still runs on (C3826): each plan engine run among the
+    newest run records (`nsot.run_links.RUNS_READ`, the runners' records' one home, never the
+    fix-it path: C4203) that names its incident and runs, read as the detect pass reads it
+    (`detect._plan_word`: a record its ended process left running is stopped). Records that
+    cannot be read name none: said, and the device's own hold still refuses a second
+    operation on it."""
+    from modules import plan_engine as PE
+    from modules.config import list_data_path
+    from modules.heal import detect
+    from modules.nsot import privileged, run_links
+
+    try:
+        got = privileged.runs(network, limit=run_links.RUNS_READ,
+                              data_dir=list_data_path(network))
+    except Exception as exc:                          # noqa: BLE001 (said; read as none)
+        log.warning("heal: %s's plan runs could not be read for the retry: %s", network, exc)
+        return set()
+    return {str(p["incident"]) for p in got.get("runs") or []
+            if isinstance(p, dict) and p.get("key") == PE.KEY and p.get("incident")
+            and detect._plan_word(p, network) == "running"}
+
+
 def _last_epoch(inc: dict) -> float:
     """When the incident was last tried: its newest recorded retry, else its standing
     decision (its ``standing.epoch``)."""
@@ -212,6 +235,7 @@ def _selected(network: str, trigger: str, key: str, match: dict, incs: list, now
 
     plans, skip = {}, set(skip or ())
     dry = _dry_run_decisions(network, incs)
+    running = _plans_running(network) if incs else set()
     for inc in incs:
         if inc.get("id") in skip or B.claimed_by_batch(inc, now):
             continue
@@ -222,8 +246,8 @@ def _selected(network: str, trigger: str, key: str, match: dict, incs: list, now
         kind, hold = _in_population(network, inc, now, dry)
         if trigger == "now_auto" and (inc.get("standing") or {}).get("outcome") != "would_heal":
             continue                                  # the catch-up is the would-heals' alone
-        if not kind or _firing(network, inc["id"]):
-            continue
+        if not kind or _firing(network, inc["id"]) or inc["id"] in running:
+            continue                                  # its fix runs now: never re-decided under it
         if trigger == "script_saved":
             try:
                 found = incident_page.resolve(network, inc["id"])

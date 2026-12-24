@@ -477,6 +477,10 @@ def view(network: str, found: dict, *, resolved: float = None, ended: str = "",
             # The investigation's job failed or was refused before anything was sent: drawn in
             # place, never silent (`troubleshoot_job.record_failure`).
             out["ai_failed"] = newest[3].get("words") or "the investigation gave no reason"
+            if str(newest[3].get("start") or "").startswith("approve:"):
+                # C3985: Approve's run that did not start (`fixit_v2._start_approved`) is no
+                # failed investigation: its status says so in its own words.
+                out["approve_failed"] = out["ai_failed"]
         elif newest[3].get("state") == "started" and state == "ready":
             # Started, and nothing came of it within its bound: its job was lost (a restart, a
             # worker gone). Said as a failure, with Ask the AI again, never a dead end.
@@ -965,6 +969,11 @@ def _contract(out: dict, network: str, found: dict, inc, rec: dict, tried: dict,
         # An approval whose run never started (`approve_lost`): said, with Approve its action.
         out["status"] = (f"Approved at {out['approve_lost']['at'] or 'a time not recorded'}, "
                          "but its run did not start (Mercury restarted?): approve again")
+    if not done and out.get("approve_failed"):
+        # C3985: never "Couldn't troubleshoot:" nor "Mercury has no fix of its own", an AI
+        # investigation's failure words, over an approval whose run was refused at its start.
+        said = out["approve_failed"]
+        out["status"] = f"{said[:1].upper()}{said[1:]}. Ask the AI again, or hand over."
     out["status_source"] = "AI" if out["status"] in ai_lines else ""
     # While Mercury works on it, said so with what it is doing now, a spinner beside it
     # (`working`): a saved script's run, or an AI investigation's live step.

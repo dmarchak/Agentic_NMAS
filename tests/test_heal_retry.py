@@ -363,3 +363,27 @@ class TestTheThread:
         assert ran == [(NET, "switched_on", {"instance": "i1", "by": "a@example.com"},
                         f"heal-retry-{NET}")], ran
         assert "the pass failed" in caplog.text and "switched_on" in caplog.text
+
+
+class TestAnApprovedPlanRunning:
+    """C3826: the retry pass skipped an incident a saved script was firing on, but not one
+    whose plan a person approved was still running, so a retry could re-decide an incident
+    under its own approved fix. The plan run's record names its incident, as the plan engine
+    writes it; the runs read (`privileged.runs`) are stood in, the run running, then ended."""
+
+    def test_an_incident_whose_approved_plan_runs_is_not_sent_back_until_it_ends(
+            self, world, monkeypatch):
+        from modules import plan_engine as PE
+        from modules.nsot import privileged
+
+        iid = standing()
+        plan = {"id": "run-1", "key": PE.KEY, "incident": iid, "state": "running",
+                "outcome": "running"}
+        monkeypatch.setattr(privileged, "runs", lambda network, limit=None, data_dir=None: {
+            "runs": [plan], "unreadable": [], "truncated": False})
+        held = retry.run(NET, "switched_on", instance="on-1", now=T0, decide_now=False)
+        assert held["retried"] == [] and not record_of(iid).get("retries"), held
+        assert record_of(iid)["state"] == "standing"
+        plan.update(state="failed", outcome="failed")
+        ended = retry.run(NET, "switched_on", instance="on-2", now=T0 + 10, decide_now=False)
+        assert ended["retried"] == [iid], ended

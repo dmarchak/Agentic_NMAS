@@ -805,10 +805,15 @@ def _refusal_basis(network: str, inc, state: str, which: str, words: str) -> str
             entry = A.switch(network).get("entry") or {}
             # Whether the calls in flight and today's spend could be read: their clearing
             # lets the automatic pass ask again (the review, finding 9).
-            held = reservations.open_reservations().get("state")
+            # The amount in flight too (C3889): a refusal its calls in flight caused is asked
+            # again once they settle, never kept until the UTC day ends.
+            got = reservations.open_reservations()
+            held = got.get("state")
+            flight = round(sum(float((r or {}).get("usd") or 0)
+                               for r in (got.get("held") or {}).values()), 6)
             spent = "read" if calls.spent_usd(day).get("usd") is not None else "unread"
             return (f"{which}:{day if which == 'day' else str(day)[:7]}:{gateway.day_cap()}:"
-                    f"reservations={held}:spend={spent}:"
+                    f"reservations={held}:in_flight={flight}:spend={spent}:"
                     + json.dumps(entry, sort_keys=True, default=str))
     except Exception as exc:                          # noqa: BLE001 (said: its words stand in)
         log.info("fixit auto: what refused %s could not be read: %s", network, exc)
@@ -876,6 +881,15 @@ def run_fixit(network: str, *, now: float = None, starter=None) -> dict:
         if line is None:
             continue
         out[state if state in ("started", "capped", "off") else "failed"].append(f["key"])
+        if state in ("capped", "off"):
+            # C3877: the confirm read costs no AI, so a start a cap or the mode refused still
+            # has its device read by Mercury (an act's or a tail's failure; any other kind is
+            # skipped at once) and closes on that proof when at intent. Once per refusal line:
+            # the same refusal is not written again, so not read again.
+            from modules.heal import act as HA
+            got = HA.confirm_before_ai(network, f["key"], on=iid)
+            if got.get("state") == "closed":
+                out.setdefault("confirmed", []).append(f["key"])
         if state != "started":
             continue
         if starter is not None:

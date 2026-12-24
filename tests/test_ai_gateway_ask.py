@@ -874,3 +874,29 @@ def test_the_count_is_skipped_only_for_a_body_mostly_ascii():
     assert not gateway._ascii_enough(body(n - size - most - 1, most + 1)), "over it: counted"
     assert gateway.COUNTED_ONLY_OVER == ("fixit_troubleshoot",), \
         "the one task whose count is skipped is the investigation's"
+
+
+def test_c4061_a_fixed_bound_the_cap_cannot_pay_whole_is_refused_never_sent(world, monkeypatch):
+    """C4061: a thinking call with a fixed bound (connection_check's 64) is never shrunk to
+    what a cap's remaining pays, and its start was judged by the prompt plus its TYPICAL
+    answer; so with a typical answer of 8 measured, a remaining between the prompt plus 8 and
+    the prompt plus 64 sent it, and the cap could be passed by up to 56 tokens. Its whole hold
+    is judged too: refused, naming the bound, nothing sent."""
+    from modules.ai import background
+
+    body = _request(world)
+    tokens = _counted(body)
+    rates = profiles.prices_for(MODEL, tokens)
+    prompt_usd = tokens * rates["cache_write"] / 1_000_000
+    bound = profiles.TASKS["connection_check"]["max_tokens"]
+    monkeypatch.setattr(background, "typical_output", lambda task, now=None: {
+        "tokens": 8, "measured": True, "calls": 5, "basis": "the median of 5 calls"})
+    # Remaining: the prompt plus 30 tokens of output, over the typical 8, under the bound.
+    remaining = prompt_usd + 30 * rates["output"] / 1_000_000
+    _spent(monkeypatch, 1.5 - remaining)
+    got = _ask(world)
+    assert got["ok"] is False and got["error"] == "over_cap", got
+    assert world.sent == [], "nothing was sent"
+    assert f"plus its fixed bound ({FIXED}) ({bound:,} tokens" in got["detail"], got["detail"]
+    assert "which is never cut; " in got["detail"] and got["detail"].endswith(
+        "; nothing was sent"), got["detail"]

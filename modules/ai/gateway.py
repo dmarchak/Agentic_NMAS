@@ -1294,6 +1294,22 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
         top, kind, by = asked_tokens(model, size["tokens"], bound, feature=feature)
         tight = None
         cap_words = ""
+        if kind == "fixed_bound":
+            # C4061: a fixed bound is never shrunk, so its whole hold (the prompt plus the
+            # bound, not the typical answer the start rule judged) must fit every cap's
+            # remaining, or the call is refused: never a cap passed by up to its bound.
+            whole = prompt_usd + top * rate
+            for c in caps_left:
+                if whole > c["remaining"]:
+                    return {"kind": c["kind"], "cap_kind": c["cap_kind"], "hold_usd": whole,
+                            "why": (
+                        f"{c['name']} {_usd(c['cap'])}: spent {_usd(c['spent'])} plus "
+                        f"{_usd(c['held'])} held by {c['calls']} call(s) in flight leaves "
+                        f"{_usd(max(0.0, c['remaining']))}, under this call's counted prompt "
+                        f"({_usd(prompt_usd)}) plus {by} ({top:,} tokens, "
+                        f"{_usd(top * rate)}), {_usd(whole)}, which is never cut"
+                        + (f"; {c['clears']}" if c.get("clears") else "")
+                        + "; nothing was sent")}
         if caps_left and kind != "fixed_bound":
             # A fixed bound is never shrunk by a cap: its start rule already holds it.
             c = caps_left[0]

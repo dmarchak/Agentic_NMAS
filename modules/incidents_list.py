@@ -286,7 +286,7 @@ def _row(network: str, found: dict, fixit_ids: set) -> dict:
                 # C3977: an AI start that failed is the incident's newest news, whatever its
                 # state, never "Mercury is reading it, before it decides" over it.
                 or (fx.get("status") if str(fx.get("status") or "").startswith(
-                    "Couldn't troubleshoot:") else "")
+                    ("Couldn't troubleshoot:", "The approved plan did not start")) else "")
                 or grace_words(inc, st["why"])
                 or status_words(st["state"], st.get("reason") or WAITS.get(st["why"], ""))),
             "since": tl["detected"]["at"] or (inc or {}).get("opened_at")

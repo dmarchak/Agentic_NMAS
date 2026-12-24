@@ -439,13 +439,19 @@ class TestTheIncidentsPlan:
         assert job["state"] == "failed", job
         _r, after = FX.page(web, iid)
         assert "and nothing ran" in job["error"], job["error"]
-        for said in (job["error"], words_of(after)):
-            # C3986: "nothing ran" leads, where the card's cut never reaches it.
-            assert "the approved plan did not start, and nothing ran: step 1 is refused by " \
-                "its own preview: " \
+        for said, lead in ((job["error"], "the"), (words_of(after), "The")):
+            # C3986: "nothing ran" leads, where the card's cut never reaches it; the card's
+            # status starts its sentence with it (C3985).
+            assert f"{lead} approved plan did not start, and nothing ran: step 1 is refused " \
+                "by its own preview: " \
                 "the collector's session moved since the plan was approved" in said, said[:1200]
             assert f"the approval bound the session from {remote}" in said, said[:1200]
             assert f"the collector holds one from {moved} now" in said, said[:1200]
+        # C3985: the card says it as Approve's, never as a failed AI investigation's.
+        card = words_of(after)
+        assert "The approved plan did not start, and nothing ran: " in card, card[:1200]
+        assert "Couldn't troubleshoot" not in card, card[:1200]
+        assert "no fix of its own" not in card, card[:1200]
         assert engine_runs == [] and jobs_of(kept_jobs, PE.JOB_KIND) == [], "nothing ran"
 
     def test_a_read_that_named_no_session_is_not_approvable_and_says_why(self, web,  # noqa: F811
