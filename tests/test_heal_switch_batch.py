@@ -18,7 +18,8 @@ What is held here, each rule with its decision:
 - a request that may not press is refused before anything starts (`batch.may_press`);
 - Auto not confirmable: refused, nothing turned on, nothing started (Gate 2's review);
 - Off is Dry run, recorded as the person's change;
-- On is Auto until someone turns it off, with no expiry (C3750, N8 as changed 2026-11-16).
+- On is Auto until someone turns it off, with no expiry (C3750, N8 as changed 2026-11-16);
+- a saved fix whose preview is refused is named as left out, never dropped silently (C4100).
 """
 
 import re
@@ -385,3 +386,31 @@ def test_a_moved_line_s_person_was_shown_only_what_it_listed(batch, incident, sh
     from modules.heal import batch as B
 
     assert B.shown_to_its_approver(batch, incident) is shown
+
+
+def test_a_saved_fix_whose_preview_is_refused_is_said_left_out(world, monkeypatch):
+    """C4100: an open incident an Automatic saved fix matches, whose preview is refused (a
+    PROVISIONAL shape under an Automatic fire, ruling 4), was left out of the switch's line
+    without a word: the line drew a subset as the whole. It is named now, with its device and
+    the preview's refusal, and is no fix the line counts."""
+    from modules import problem as P
+    from modules.nsot import command_plan as CP
+    from modules.nsot import saved_plans as S
+
+    iid = would_heal()
+    fix = {"key": "shut-port", "name": "Shut the port", "mode": "auto", "network": NET,
+           "match": {"condition": "added_line"}, "fills": {}}
+    monkeypatch.setattr(S, "scripts", lambda network: {fix["key"]: fix})
+    monkeypatch.setattr(S, "script_for", lambda network, found: (
+        fix, P.Problem(device="edge-b", object="route", condition="added_line")))
+    monkeypatch.setattr(S, "fill", lambda e, prob: {"device": "edge-b"})
+    monkeypatch.setattr(CP, "preview", lambda *a, **kw: {
+        "ok": False, "refusals": ["its line shape is PROVISIONAL on this network"]})
+    body = unescape(world.client.get(f"/v2/control/strip?list={NET}").get_data(as_text=True))
+    line = re.search(r"<p [^>]*data-ctl-also[^>]*>(.*?)</p>", body, re.S)
+    assert line, "the strip drew no line beside the switch"
+    words = " ".join(line.group(1).split())
+    assert words.startswith("Also fixes the 1 open problem (1 restore). "), words
+    assert ("Leaves out 1 saved fix whose preview is refused: Shut the port on edge-b (its "
+            "line shape is PROVISIONAL on this network).") in words, words
+    assert iid

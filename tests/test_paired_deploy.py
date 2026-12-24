@@ -36,6 +36,7 @@ import pytest
 
 from modules import pipeline as _P
 from modules.nsot import paired_deploy as PD
+from tests.test_sdn_connections import networks  # noqa: F401 (a temporary store, for C1960)
 
 #: The pipeline's own stages and the link's own read, kept before any fixture replaces them.
 _REAL = {name: getattr(_P, f"_stage_{name}") for name in ("pre_snapshot", "post_snapshot",
@@ -596,6 +597,12 @@ class TestTheSecondEndsLinkVerifyFails:
             assert row["pair"]["verify"] == "failed"
             assert "r4 GigabitEthernet4 has no FULL adjacency to r3" in row["pair"]["verify_words"]
             assert "the link's verify failed" in row["pair"]["rolled_back_for"]
+            # C1960: History's record of the receipt says it, from the receipt's own block.
+            from modules.history_sources import _pair_words
+            said = _pair_words(row["pair"])
+            assert said.startswith("the link r3 GigabitEthernet4 ↔ r4 GigabitEthernet4; its "
+                                   "verify failed: "), said
+            assert "has no FULL adjacency to r3" in said and "; rolled back for " in said
         assert report["result"]["level"] == "failed"
 
     def test_both_devices_intent_is_marked_rolled_back_on_the_pairs_commit(self, pair):
@@ -1231,3 +1238,29 @@ class TestTheOrderAtApply:
         report = pair["apply"](order=("r4", "r3"))
         assert pair["pushed"] == ["r4", "r3"]
         assert all(r["outcome"] == "deployed" for r in report["results"]), report["results"]
+
+
+def test_history_s_record_of_a_paired_receipt_draws_its_pair(networks):  # noqa: F811
+    """C1960: a paired deploy's receipt, written by the receipts store and read back by
+    History's receipts source, draws its pair block as the record's "Paired deploy" line: the
+    link, its verify and why it rolled back, masked as the receipt holds them."""
+    from types import SimpleNamespace
+
+    from modules import history_sources as HS
+    from modules.nsot import receipts
+
+    pair = {"link": "r3 GigabitEthernet4 ↔ r4 GigabitEthernet4", "end": "near",
+            "verify": "failed", "verify_words": "r4 GigabitEthernet4 has no FULL adjacency",
+            "rolled_back_for": "the link's verify failed", "checks": []}
+    rows = receipts.rows_for({"results": [{"device": "r3", "outcome": "failed", "sent": True,
+                                           "commands": ["interface GigabitEthernet4"],
+                                           "pair": pair}]},
+                             list_name="Default", action="deploy", actor="p@example.com",
+                             actor_kind="person")
+    receipts.write("Default", rows)
+    (e,) = HS.receipts({"ref": SimpleNamespace(name="Default", repo_dir="", data_dir=""),
+                        "device": "r3", "limit": 5, "since": None, "until": None,
+                        "members": {"r3"}})["events"]
+    assert ("Paired deploy", "the link r3 GigabitEthernet4 ↔ r4 GigabitEthernet4; its verify "
+            "failed: r4 GigabitEthernet4 has no FULL adjacency; rolled back for the link's "
+            "verify failed") in e["record"], e["record"]

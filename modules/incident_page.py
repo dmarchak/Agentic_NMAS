@@ -1077,6 +1077,24 @@ def _events(incident, entry: dict, decisions: list, ran: list, device: str,
     if len(members) > TRIGGERS_SHOWN:
         add(members[-1].get("attached_at"),
             f"{len(members) - TRIGGERS_SHOWN} more device(s) attached by this time")
+    # C4108: a tail failure attached to this open incident (ruling 17), as R1 reads it
+    # (`fixit.auto.attached_tail_failures`), so the page says what its Needs attention item
+    # and the AI's start already know; the count kept beside the newest (``tails_seen``).
+    from modules.fixit.auto import attached_tail_failures
+    from modules.heal.act import STANDING_WORDS, TAIL_FAILED
+    tails = attached_tail_failures(inc)
+    for t in tails:
+        # Its words lead with the standing outcome ("fixed, and a step after it failed: …"),
+        # which this line already says: only what follows.
+        flag = t["flag"]
+        if flag.startswith(STANDING_WORDS[TAIL_FAILED]):
+            flag = flag[len(STANDING_WORDS[TAIL_FAILED]):].lstrip(": ")
+        add(t["at"], f"{t['device'] or 'a device'}: {t['step']} failed after its heal, "
+                     f"attached here" + (f" ({flag})" if flag else ""))
+    seen = int(inc.get("tails_seen") or 0)
+    if tails and seen > len(tails):
+        add(tails[0]["at"], f"{seen - len(tails)} earlier tail failure(s) attached; the newest "
+                            f"{len(tails)} are kept")
     kind = entry.get("kind") or ""
     for d in decisions:
         mode = steplog.MODE_WORDS.get(d.get("mode"), d.get("mode") or "no mode recorded")

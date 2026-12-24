@@ -160,6 +160,23 @@ class TestAPortRecord:
         assert "a console-server port&#39;s NetBox id is a positive number, not &#39;x&#39;" \
             in _text(r)
 
+    def test_empty_fields_are_named_by_the_server_never_a_browser_bubble(self, lab, client,
+                                                                         person):
+        """C1588: no field of the port's form is `required` (the browser's bubble vanished
+        and Save read as dead); the store's own validation names what is empty, in place."""
+        from modules.nsot import console_servers
+        form = _text(client.get(f"{TAB}/port/form"))
+        assert not re.search(r'id="f-cs-(port|driver|host)"[^>]*required', form), form
+        pid = lab.ports[1]["id"]
+        r = client.post(f"{TAB}/port", data={"port_id": str(pid), "driver": "", "host": ""})
+        html = _text(r)
+        assert r.status_code == 409 and "Not saved: " in html, html
+        assert "Nothing was changed" in html
+        assert console_servers.get_port(pid)["state"] == "absent"
+        r = client.post(f"{TAB}/port", data={"port_id": "", "driver": "raw_tcp"})
+        assert "a console-server port&#39;s NetBox id is a positive number, not &#39;&#39;" \
+            in _text(r)
+
     def test_remove_says_what_stays_and_forgets_the_record(self, lab, client, person):
         from modules.nsot import console_servers
         pid = lab.ports[0]["id"]
@@ -201,6 +218,23 @@ class TestAKey:
         tab = _text(client.get(TAB))
         assert "console-bridge" in tab.split('id="h-cs-keys"')[1]
         assert "no port uses it yet" in tab
+
+    def test_an_empty_name_or_user_is_named_in_place_and_nothing_is_stored(self, lab, client,
+                                                                          person):
+        """C1588: the form has no browser `required` (its bubble vanished and the button read
+        as dead); the server names each empty field in the card, and nothing is stored."""
+        from modules import credentials
+        form = _text(client.get(f"{TAB}/key/form"))
+        assert not re.search(r'<input id="f-ck-(ref|user|wrapper|allow)"[^>]*required', form)
+        r = self._generate(client, ref="", username=" ")
+        html = _text(r)
+        assert r.status_code == 409, html
+        assert ("Not generated: Name and User on the console host are empty; fill each in"
+                in html), html
+        assert "Nothing was stored" in html and 'id="f-ck-ref"' in html
+        r = self._generate(client, username="")
+        assert "Not generated: User on the console host is empty; fill it in" in _text(r)
+        assert credentials.get_ssh_key("console-bridge") is None, "nothing was stored"
 
     def test_an_existing_name_is_refused_unless_replace_is_ticked(self, lab, client, person):
         from modules import credentials

@@ -407,6 +407,15 @@ class TestTheResult:
         assert differs.words(classes, "server") == (
             "By rule: 2 lines: VLANs a VTP server switch keeps in vlan.dat, never in its "
             "configuration; 1 line: not explained by a rule")
+        # C1832: each line's own explanation, for the Intent check's one line a row.
+        assert differs.line_words(" vlan 99 ", classes, "server") == (
+            "By rule: VLANs a VTP server switch keeps in vlan.dat, never in its configuration")
+        assert differs.line_words("ipv6 unicast-routing", classes, "server") == \
+            "not explained by a rule"
+        # A line on the device only is a "+" line of its class; in intent only, "-".
+        assert differs.line_words("vlan 100", classes, "server", "+").startswith("By rule: ")
+        assert differs.line_words("vlan 100", classes, "server", "-") == \
+            "not explained by a rule"
 
     def test_no_rule_says_so_and_no_classes_no_words(self):
         """C1821 (the operator, Walk 3, 2026-10-26): a departure no rule explains said nothing,

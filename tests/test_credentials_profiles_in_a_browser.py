@@ -12,6 +12,10 @@ password typed into the visible name field"), at 1280 and at a phone's column:
 
 **Credential profiles' table:** its "Gives its login to" column holds its words a few to a
 line at 1280, never one word a line (C2610's class: a words column squeezed by its neighbours).
+
+**The read-only account table at a phone's width** (C2716: "mercur y-ro" at 390 px): each
+profile is a block, its cells under their columns' names, the account's name on one line, and
+nothing past the card's right edge.
 """
 
 import pytest
@@ -185,3 +189,37 @@ def test_gives_its_login_to_holds_its_words_a_few_to_a_line_at_1280(page):
     for cell in got["cells"]:
         assert cell["words"] >= 4, ("a cell of a few words, so one word a line would show", cell)
         assert cell["lines"] * 3 <= cell["words"] + 2, ("three words or so a line", got)
+
+
+def test_the_read_only_accounts_at_a_phone_width_are_a_block_per_profile(page):
+    from tests import browser
+    with browser.Browser() as b:
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 500, "height": 1000})
+        b.go(page.url("/v2/credentials/profiles?list=Default"))
+        b.wait_for("return !!document.querySelector('#cred-read tbody tr')", 15)
+        b.js("document.documentElement.style.maxWidth = '390px'; return 1")
+        # Pressed as a credential change announces it (`credentials`): the card draws itself
+        # again, and the redrawn card is the one measured.
+        from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
+        b.js(MARK_REDRAW, "cred-read")
+        b.js("document.body.dispatchEvent(new CustomEvent('nmas:credentials')); return 1")
+        b.wait_for("return " + redrawn("cred-read"), 20)
+        got = b.js("var c = document.querySelector('#cred-read');"
+                   "var rows = c.querySelectorAll('tbody tr');"
+                   "var right = c.getBoundingClientRect().right;"
+                   "var name = c.querySelector('[data-read-account=\\'role:router\\'] strong');"
+                   "var range = document.createRange(); range.selectNodeContents(name);"
+                   "var tops = {}; Array.prototype.forEach.call(range.getClientRects(),"
+                   " function (r) { if (r.width > 0) { tops[Math.round(r.top)] = 1; } });"
+                   "return {inner: window.innerWidth, rows: rows.length,"
+                   " blocks: Array.prototype.filter.call(rows, function (r) {"
+                   "   return getComputedStyle(r).display === 'block'; }).length,"
+                   " labelled: c.querySelectorAll('tbody td[data-l=\"Read-only account\"]').length,"
+                   " name: name.textContent, name_lines: Object.keys(tops).length,"
+                   " wide: Array.prototype.filter.call(c.querySelectorAll('*'), function (e) {"
+                   "   var r = e.getBoundingClientRect(); return r.width > 0 && r.right > right + 1;"
+                   " }).slice(0, 3).map(function (e) { return e.tagName + '.' + e.className; })}")
+    assert got["inner"] < 700 and got["rows"] == 2, got
+    assert got["blocks"] == got["rows"] == got["labelled"], got
+    assert got["name"] == "mercury-ro" and got["name_lines"] == 1, got
+    assert got["wide"] == [], got

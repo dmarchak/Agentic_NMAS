@@ -1851,7 +1851,8 @@ DESCRIPTIONS: dict = {
     "heal_auto_default_hours": ("No longer used: how long one press of Self-healing's Auto "
                                 "lasted, in hours; Auto now lasts until someone turns it off."),
     "heal_notify_team": "Team told about this network's self-healing.",
-    "heal_notify_events": "Which self-healing events tell that team.",
+    "heal_notify_events": ("Which self-healing events tell that team. Every automatic heal "
+                           "includes a bounce or clear that worked and each SDN AUTO answer."),
     # ── Retired ───────────────────────────────────────────────────────────────────────────
     "jenkins_step_shell": "No longer used: the shell for the removed Jenkins step.",
     "collector_trap_enabled": "No longer used: the old trap receiver switch.",

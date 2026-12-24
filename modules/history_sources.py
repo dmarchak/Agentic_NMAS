@@ -846,6 +846,20 @@ def decisions(ctx):
 
 # ---------------------------------------------------------------------------- the stores
 
+def _pair_words(pair) -> str:
+    """A paired deploy's facts on one end's receipt (`receipts._pair_record`, masked there), in
+    words for its History record (C1960): the link, its verify and why it rolled back; "" for a
+    receipt of no paired deploy."""
+    if not pair:
+        return ""
+    verify = pair.get("verify") or "not recorded"
+    out = (f"the link {pair.get('link') or 'not recorded'}; its verify {verify}"
+           + (f": {pair['verify_words']}" if pair.get("verify_words") else ""))
+    if pair.get("rolled_back_for"):
+        out += f"; rolled back for {pair['rolled_back_for']}"
+    return out
+
+
 def _intent_words(r: dict) -> str:
     """A receipt's intent commit in words (C1775): the commit; "not recorded" for a receipt
     written before the receipt recorded it (2026-10-26), never a blank; "not read" when it
@@ -949,6 +963,8 @@ def receipts(ctx):
                            ("AI call", ((r.get("plan") or {}).get("proposed") or {}).get("call")),
                            ("Commit", (r.get("golden_commit") or "")[:12]),
                            ("Intent deployed", _intent_words(r)),
+                           # C1960: a paired deploy's link, its verify and its rollback.
+                           ("Paired deploy", _pair_words(r.get("pair"))),
                            ("Source ref", m(r.get("source_ref"))),
                            # A heal's receipt (board H, H6): the decision its step log keeps.
                            ("Heal decision", m((r.get("heal") or {}).get("decision")))])

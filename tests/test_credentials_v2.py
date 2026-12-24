@@ -623,6 +623,10 @@ class TestTheOfflineDrill:
                 in card)
         assert "Never: nothing has shown the record opens without the tool" in card
         assert 'name="receipt"' in card
+        # C914: it is drawn again on an export, a check or a drill anywhere (`breakglass`).
+        head = card[:card.index(">")]
+        assert 'hx-trigger="nmas:breakglass from:body"' in head and 'hx-select="#bg-drill"' in head
+        assert f'hx-get="/v2/credentials?list={LIST}"' in head, head
 
     def test_an_export_whose_name_was_not_recorded_is_never_given_a_guessed_one(self, page):
         """C387, the host's case: an export logged before the name was recorded (the

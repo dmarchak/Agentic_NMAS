@@ -68,15 +68,15 @@
   </form>
   {%- else %}
   <div class="table-wrap">
-  <table class="table set-table">
+  <table class="table set-table stack-table">
     <thead><tr><th>Store</th><th>Where</th><th>Last check</th><th></th></tr></thead>
     <tbody>
     {%- for s in st %}
     <tr>
       <td>{{ s.words }}{{ setting_desc('records_store_' ~ s.store) }}</td>
-      <td>{{ badge('the records database', 'ok') if s.backend == 'postgres' else badge('its files', 'neutral') }}
+      <td data-l="Where">{{ badge('the records database', 'ok') if s.backend == 'postgres' else badge('its files', 'neutral') }}
         {%- if s.files %}<br><span class="muted small">{% for n, c in s.files.items() %}{{ n }}: {{ c }} {{ s.unit }}{{ '' if c == 1 else 's' }}{% if not loop.last %}, {% endif %}{% endfor %} in the files</span>{% endif %}</td>
-      <td>
+      <td data-l="Last check">
         {%- if s.backend != 'postgres' %}<span class="muted small">on its files: nothing to compare</span>
         {%- elif s.check_error %}{{ badge('does not answer', 'danger') }} <span class="small">{{ s.check_error }}</span>
         {%- elif s.check %}{{ badge('matches' if s.check.ok else 'DOES NOT MATCH', 'ok' if s.check.ok else 'danger') }} <span class="small">{{ s.check.words }}</span> <span class="muted small">{{ stamp(s.check_at) }}</span>

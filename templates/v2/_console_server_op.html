@@ -17,18 +17,18 @@
       {%- if c.editing or (c.port_id and c.netbox.state != 'read') %}
       <input type="hidden" name="port_id" value="{{ c.port_id }}"><span class="mono">{{ c.port_id }}</span>{% set p = c.netbox.ports.get(c.port_id) %}{% if p %} · {{ p.server }} <span class="mono">{{ p.name }}</span>{% endif %}
       {%- elif c.netbox.state == 'read' %}
-      <select id="f-cs-port" name="port_id" required><option value="">Choose…</option>
+      <select id="f-cs-port" name="port_id"><option value="">Choose…</option>
         {%- for pid, p in c.netbox.ports | dictsort %}<option value="{{ pid }}"{% if pid == c.port_id %} selected{% endif %}>{{ p.server }} {{ p.name }} (id {{ pid }})</option>{% endfor %}
       </select><span class="set-origin">a console server's port, as NetBox holds it; a record for it replaces any there</span>
       {%- else %}
-      <input id="f-cs-port" name="port_id" type="text" inputmode="numeric" value="{{ c.port_id }}" autocomplete="off" required><span class="set-origin">NetBox could not be read ({{ c.netbox.error }}): the console-server port's NetBox id</span>
+      <input id="f-cs-port" name="port_id" type="text" inputmode="numeric" value="{{ c.port_id }}" autocomplete="off"><span class="set-origin">NetBox could not be read ({{ c.netbox.error }}): the console-server port's NetBox id</span>
       {%- endif %}</div>
     <label for="f-cs-driver">Driver</label>
-    <div><select id="f-cs-driver" name="driver" required><option value="">Choose…</option>
+    <div><select id="f-cs-driver" name="driver"><option value="">Choose…</option>
       {%- for d in c.drivers %}<option value="{{ d }}"{% if d == v.driver %} selected{% endif %}>{{ {'command_bridge': 'Command bridge (an SSH console server whose forced command bridges one console)', 'raw_tcp': 'Raw TCP (a console port, directly or through an SSH jump host)'}.get(d, d) }}</option>{% endfor %}
     </select></div>
     <label for="f-cs-host">Host</label>
-    <div><input id="f-cs-host" name="host" type="text" value="{{ v.host }}" autocomplete="off" placeholder="192.0.2.20 or 2001:db8::20" required><span class="set-origin">the console server: an IPv4 or IPv6 address, or a hostname</span></div>
+    <div><input id="f-cs-host" name="host" type="text" value="{{ v.host }}" autocomplete="off" placeholder="192.0.2.20 or 2001:db8::20"><span class="set-origin">the console server: an IPv4 or IPv6 address, or a hostname</span></div>
     <label for="f-cs-container">Container</label>
     <div><input id="f-cs-container" name="container" type="text" value="{{ v.container }}" autocomplete="off"><span class="set-origin">command bridge only: the console's name on the bridge's allowlist; never a command</span></div>
     <label for="f-cs-tcp">TCP port</label>
@@ -68,13 +68,13 @@
   {%- if c.refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>{{ c.refused }}</strong>. Nothing was stored.</div></div>{% endif %}
   <form class="set-form" method="post" action="{{ url_for('console_servers_v2.key_generate') }}" hx-post="{{ url_for('console_servers_v2.key_generate') }}" hx-target="#cs-op" hx-swap="innerHTML">
     <label for="f-ck-ref">Name</label>
-    <div><input id="f-ck-ref" name="ref" type="text" value="{{ v.ref }}" autocomplete="off" required><span class="set-origin">the reference a port's record names; the key is stored under it, encrypted</span></div>
+    <div><input id="f-ck-ref" name="ref" type="text" value="{{ v.ref }}" autocomplete="off"><span class="set-origin">the reference a port's record names; the key is stored under it, encrypted</span></div>
     <label for="f-ck-user">User on the console host</label>
-    <div><input id="f-ck-user" name="username" type="text" value="{{ v.username }}" autocomplete="off" required><span class="set-origin">the account whose authorized_keys gets the line</span></div>
+    <div><input id="f-ck-user" name="username" type="text" value="{{ v.username }}" autocomplete="off"><span class="set-origin">the account whose authorized_keys gets the line</span></div>
     <label for="f-ck-wrapper">Bridge wrapper</label>
-    <div><input id="f-ck-wrapper" name="wrapper_path" type="text" value="{{ v.wrapper_path }}" autocomplete="off" required><span class="set-origin">where the console host's host step installs it; the line forces it</span></div>
+    <div><input id="f-ck-wrapper" name="wrapper_path" type="text" value="{{ v.wrapper_path }}" autocomplete="off"><span class="set-origin">where the console host's host step installs it; the line forces it</span></div>
     <label for="f-ck-allow">Allowlist</label>
-    <div><input id="f-ck-allow" name="allowlist_path" type="text" value="{{ v.allowlist_path }}" autocomplete="off" required><span class="set-origin">the containers the bridge may open, one a line</span></div>
+    <div><input id="f-ck-allow" name="allowlist_path" type="text" value="{{ v.allowlist_path }}" autocomplete="off"><span class="set-origin">the containers the bridge may open, one a line</span></div>
     {%- if c.exists %}
     <span class="set-label">Replace</span>
     <div><label><input type="checkbox" name="replace" value="1"> Replace the key stored under {{ v.ref }}</label><span class="set-origin">the console host refuses the old key once the new line is installed there, and Mercury signs in only with the new one</span></div>

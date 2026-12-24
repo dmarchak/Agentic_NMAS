@@ -867,9 +867,16 @@ def _intent_check(ref, dev: dict) -> tuple:
     # it is masked on the way out as the lines beside it are.
     from modules.nsot import differs
     by_rule = differs.words(r.get("classes") or [], r.get("vtp_mode") or "")
+    # Each line's own explanation beside it (C1832), aligned with its list.
+    classes, mode = r.get("classes") or [], r.get("vtp_mode") or ""
     return {"name": "Intent", "state": {"match": "ok", "differs": "warn"}.get(r["state"], "unknown"),
             "text": redact.redact_text(explain(r) + (f". {by_rule}" if by_rule else "")),
             "on_device": on_device, "in_intent": in_intent,
+            # From the lines unmasked, as the classes hold them; the words name no line.
+            "on_device_why": [differs.line_words(l[2:], classes, mode, "+")
+                              for l in r["lines"] if l.startswith("- ")],
+            "in_intent_why": [differs.line_words(l[2:], classes, mode, "-")
+                              for l in r["lines"] if l.startswith("+ ")],
             "commit": (golden.get("commit") or "")[:7]}, r
 
 

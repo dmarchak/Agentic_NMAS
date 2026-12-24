@@ -346,7 +346,8 @@ def view(list_name: str, values, now: float = None) -> dict:
             inside = bool(as_set) and not (b < lo or a > hi)
         except E.Refused:
             inside = False
-        exclusions.append(dict(e, prefix=sub.get("prefix", ""), as_set=as_set, inside=inside))
+        exclusions.append(dict(e, prefix=sub.get("prefix", ""), as_set=as_set, inside=inside,
+                               source_words=E.SOURCE_WORDS.get(e.get("source"), e.get("source"))))
     shaped = [{"key": k, "as_set": v, "excluded": [e["range"] for e in rec["exclusions"]
                                                    if f"{e.get('family')}:{e.get('subnet')}" == k],
                "kea": (by_key.get(tuple([k.split(":")[0], int(k.split(":")[1])])) or {})

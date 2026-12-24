@@ -162,6 +162,20 @@ def switch_words(restores: int, scripts: int, verb: str = "Also fixes",
             + (f"; {decided} more decided again in Auto, {again}" if decided else ""))
 
 
+def left_words(left: list) -> str:
+    """C4100: the saved fixes a batch leaves out because their previews are refused (a
+    PROVISIONAL shape under an Automatic fire, ruling 4), each named with its device and why,
+    so the line never draws a subset as the whole; "" when none is left out."""
+    if not left:
+        return ""
+    n = len(left)
+    named = "; ".join(f"{x.get('name') or x.get('key')} on {x.get('device') or 'its device'} "
+                      f"({x.get('why') or 'its preview was refused'})" for x in left[:3])
+    return (f"Leaves out {n} saved fix{'' if n == 1 else 'es'} whose preview "
+            f"{'is' if n == 1 else 'are'} refused: {named}"
+            + (f" and {n - 3} more" if n > 3 else ""))
+
+
 #: The standing outcomes that hold nothing since round 2 (the operator, 2026-11-17): an
 #: incident standing on one is decided again in Auto at the switch-on (`retry._in_population`).
 DECIDED_AGAIN = ("propose", "held", "halted", "would_heal")
@@ -326,8 +340,11 @@ def preview(network: str, rows: list = None, *, ai_items: list = None,
     # Not handed in: never read here (the module's docstring). Said, so a card drawn without
     # a list never reads as "none". The switch's batch has no AI part (C3823).
     ai_items, ai_err = _handed([] if switch else ai_items, "the open incidents with no fix")
+    left = left_words(list(script_items.get("left_out") or [])
+                      if isinstance(script_items, dict) else [])
     script_items, script_err = _handed(script_items, "the saved scripts' matches")
     out["error"] = "; ".join(e for e in (ai_err, script_err) if e)
+    out["left"] = left
     restored = {i["incident"] for i in out["items"]}
     out["scripts"] = [{"key": s["key"], "name": s.get("name") or s["key"],
                        "incident": s["incident"], "device": s.get("device") or "",
@@ -353,15 +370,18 @@ def preview(network: str, rows: list = None, *, ai_items: list = None,
         # C3823: nothing to fix, no line, and the switch turns on as before; a list that could
         # not be read is said (``error``), never drawn as none.
         if not fixable:
-            return dict(base, error=out["error"], decided=decided,
-                        also=switch_words(0, 0, decided=len(decided)) if decided else "")
+            return dict(base, error=out["error"], decided=decided, left=left,
+                        also=". ".join(w for w in (
+                            switch_words(0, 0, decided=len(decided)) if decided else "", left)
+                            if w))
         out["decided"] = decided
-        out["also"] = switch_words(len(out["items"]), len(out["scripts"]),
-                                   decided=len(decided))
+        out["also"] = ". ".join(w for w in (switch_words(len(out["items"]), len(out["scripts"]),
+                                                         decided=len(decided)), left) if w)
     out.update(on=True, n=len(devices), fixable=fixable, fix=fix_word(fixable),
                hash=batch_hash(out["items"], out["ai"], out["scripts"]),
                lead=lead_words(len(devices), fixable, len(out["items"]),
-                               len(out["scripts"]), [a["device"] for a in out["ai"]]),
+                               len(out["scripts"]), [a["device"] for a in out["ai"]])
+               + (f" {left}." if left else ""),
                hold=dry_run_words(len(out["items"])))
     return out
 

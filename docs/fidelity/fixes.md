@@ -37,7 +37,8 @@ Compared again 2026-12-14 (C3291): `_macros.html`'s `clock` comment names its ne
 Compared again 2026-12-14 (C3562): `_macros.html`'s `icon` says its stroke (no fill, the text's colour, 2 wide, round ends and joins) once in the stylesheet's `.ico` rule rather than on every icon's tag; every icon draws as before and nothing moves. Compared by the template's and the stylesheet's diff, not a new shot. Templates sha256 before: `4a6366a1eb0768e8cdd2aceffd2dfd258271a89a6025fce4f61db657295d9c5a`.
 Compared again 2026-12-19 (C3777): screen 1b, the command shapes waiting on an admin, above the list and only while one waits (`_fixes_shapes.html`, `_line_shapes.html`), shot in Firefox at 1280 and 390 beside the board; the first shot showed the rows running off the card (C4576, fixed in the same commit). Every other region is unchanged; its row below is new. Templates sha256 before: `38950f9059fb4cd3215ad33e436a61ad80abd8f71080eb2bb49f083f6ea0f448`.
 Compared again 2026-12-19 (Only `check_again` in `_macros.html` changed (C2512: one sentence in place of the button while GitHub is turned off), a macro Update and About draw and this page does not; nothing this page draws moved.)
-Templates sha256: `82e18a11e0974ac098a8edff51582e327bd7d04af05cf05712458a5c4bfddfb6`
+Compared again 2026-12-24 (C4577): below 700 px each fix is a block, every cell but its name under its column's name (`data-l`, the stylesheet's shared `.stack-table`, which Record stores uses too, C1703), where the table wrapped its names and sources a few letters to a line; the Phone row below says so. The board draws no phone width. Compared in Firefox at 488 px by tests/test_fixes_page.py `test_at_phone_width_each_fix_is_a_block_that_fits_its_card`, not by new shots. Templates sha256 before: `82e18a11e0974ac098a8edff51582e327bd7d04af05cf05712458a5c4bfddfb6`.
+Templates sha256: `43f576bc7b61eb146398f9c744e6a5826a2508f7faf3f871a130029166eb272c`
 
 `_macros.html` is folded in here (a61bb071 changed it for this page; it was in no record); every
 page draws it, so a change to it asks for this page to be compared again.
@@ -66,7 +67,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | Large fleets | the groups collapse, each its first 20 rows, the rest counted | the table's first rows and the rest counted under it (`fix_page.LIST_SHOWN`) | **same** |
 | Sorting | not drawn | a header pressed sorts by its column, ▲ or ▼ beside it (shot `debt-fixes-sorted`: by Name, ascending) | **deviation** (log: Troubleshooting › Fixes: one sortable table, not the Saved and Built-in groups) |
 | New fix…'s form (fix-manual-controls screen 2) | the form in place under the head: Name, Description, What it fixes, Sends (a shape per line, Add a line…), Checks before, Verifies after, the preview on an example, Save as Manual only and Cancel; New fix… busy on itself while the form is open | the same sections in the same order, above the summary line; Save as Manual only disabled until a name and a line are given, saying so; New fix… not drawn busy while the form is open | **deviation** (log: Fixes: New fix… is not drawn busy while its form is open) |
-| Phone | not drawn | the table scrolls inside its card; the head, the summary and the link stack | **same** |
+| Phone | not drawn | below 700 px each fix a block, its cells under their columns' names (C4577, 2026-12-24); the head, the summary and the link stack | **same** |
 
 **Compared again 2026-11-25 (C3859, the operator, 2026-11-16: "Delete on every row of the Fixes
 list, not only on the fix page"):** by the template diff, not by new shots. In `fixes.html`, a

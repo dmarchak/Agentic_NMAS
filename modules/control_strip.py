@@ -226,30 +226,36 @@ def batch_script_items(network: str) -> dict:
     re-decide classify it, read here because `heal.batch` never reads an incident's page. An
     incident whose script already stands on it in Auto (in flight, or sent) is left out: a fire
     would run nothing. No Automatic script on the network reads no incident. *error* says why
-    they could not be listed, never read as none."""
+    they could not be listed, never read as none. *left_out* (C4100): each incident a script
+    matched whose preview is refused, ``{"key", "name", "incident", "device", "why"}``, so the
+    batch says what it leaves out rather than drawing a subset as the whole."""
     from modules import incident_page
     from modules.heal import incidents as INC
     from modules.nsot import saved_plans as S
 
     try:
         if not any(e.get("mode") == "auto" for e in S.scripts(network).values()):
-            return {"items": [], "error": ""}
-        out = []
+            return {"items": [], "error": "", "left_out": []}
+        out, left = [], []
         for rec in INC.read(network).get("incidents") or []:
             if not isinstance(rec, dict) or rec.get("state") not in INC.OPEN_STATES:
                 continue
             found = incident_page.resolve(network, rec.get("id") or "")
             if found.get("found") != "page":
                 found = {"incident": rec, "entry": {}}
-            got = S.script_preview(network, found)
+            refused = []
+            got = S.script_preview(network, found, refused=refused)
+            left += [dict(r, incident=rec["id"], device=rec.get("device") or "")
+                     for r in refused]
             if not got or S.standing_fire(network, got["key"], rec["id"]):
                 continue
             out.append(dict(got, incident=rec["id"],
                             device=rec.get("device") or got["values"].get("device") or ""))
-        return {"items": out, "error": ""}
+        return {"items": out, "error": "", "left_out": left}
     except Exception as exc:                          # noqa: BLE001 (said, never read as none)
-        return {"items": [], "error": (f"the saved scripts' matches cannot be listed "
-                                       f"({type(exc).__name__}: {exc})")}
+        return {"items": [], "left_out": [],
+                "error": (f"the saved scripts' matches cannot be listed "
+                          f"({type(exc).__name__}: {exc})")}
 
 
 def batch_preview(network: str, rows: list = None) -> dict:

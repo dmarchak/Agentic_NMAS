@@ -752,6 +752,49 @@ def test_add_brings_the_preview_into_view_in_a_real_browser(networks, netbox_bra
     assert after["scrolled"] > 0, after
 
 
+def test_record_stores_at_phone_width_is_a_block_per_store_inside_its_card(networks):  # noqa: F811
+    """C1703 (a 390 px shot: each store's name and last check wrapped a few letters to a line,
+    and "How does moving a store work?" ran past the card's right edge): in a real browser at
+    Firefox's narrowest window (488 px, under the 700 px breakpoint) each store's row is a
+    block, Where and Last check each under its column's name, and nothing in the card is wider
+    than the card."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as A
+
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 488, "height": 900})
+            b.go(srv.url("/v2/settings/installation?tab=connections"))
+            b.wait_for("return !!document.querySelector('#records-stores tbody tr')", 20)
+            # Pressed as a store's move announces it (`records`): the card draws itself
+            # again, and the redrawn card is the one measured.
+            from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
+            b.js(MARK_REDRAW, "records-stores")
+            b.js("document.body.dispatchEvent(new CustomEvent('nmas:records')); return 1")
+            b.wait_for("return " + redrawn("records-stores"), 20)
+            got = b.js("var c = document.querySelector('#records-stores');"
+                       "var rows = c.querySelectorAll('tbody tr');"
+                       "var wide = Array.prototype.filter.call(c.querySelectorAll('*'),"
+                       " function (e) { var r = e.getBoundingClientRect();"
+                       "   return r.width > 0 && r.right > c.getBoundingClientRect().right + 1; });"
+                       "return {inner: window.innerWidth, rows: rows.length,"
+                       " blocks: Array.prototype.filter.call(rows, function (r) {"
+                       "   return getComputedStyle(r).display === 'block'; }).length,"
+                       " where: c.querySelectorAll('tbody td[data-l=Where]').length,"
+                       " checked: c.querySelectorAll('tbody td[data-l=\"Last check\"]').length,"
+                       " wide: wide.slice(0, 3).map(function (e) {"
+                       "   return e.tagName + '.' + e.className; })}")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert got["inner"] < 700 and got["rows"] >= 1, got
+    assert got["blocks"] == got["rows"] == got["where"] == got["checked"], got
+    assert got["wide"] == [], got
+
+
 class TestNoTextSendsAPersonToTodaysSettings:
     """C617 (2026-10-09): nine texts sent a person to today's Settings > Integrations for
     NetBox, Proxmox and Grafana; each now names its v2 place (installation_settings.

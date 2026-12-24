@@ -29,6 +29,8 @@ log = logging.getLogger(__name__)
 RECORD = "dhcp/exclusions.yml"
 ASKS = ("op", "family", "id", "range", "reason", "source", "detail", "was")
 SOURCES = ("manual", "intent", "netbox")
+#: Each source in words, for a person's screen; the key on hover (C3467).
+SOURCE_WORDS = {"manual": "added by a person", "intent": "from intent", "netbox": "from NetBox"}
 #: The apply's steps (board C's one write path for subnets), the record its own.
 STEPS = (
     ("plan", "Plan again", "the subnet file's lock taken; Kea, Mercury's subnet file and the "

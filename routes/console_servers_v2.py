@@ -258,6 +258,10 @@ def key_form():
     return _op("v2/_console_server_op.html", c=_key_ctx())
 
 
+#: Generate a key…'s fields a person must fill, with their labels on the form.
+KEY_FIELDS = (("ref", "Name"), ("username", "User on the console host"))
+
+
 @bp.route("/key", methods=["POST"])
 def key_generate():
     """A new key pair: the private half encrypted under its reference, and ONLY the public key,
@@ -268,6 +272,14 @@ def key_generate():
     form = request.form
     c = _key_ctx(form)
     v = c["typed"]
+    # C1588: an empty field is named here, in place, where the browser's own `required`
+    # refused the press with a bubble that vanished, so the button read as dead. The two
+    # paths fill in their defaults (`_key_ctx`), so only these two can be empty.
+    empty = [label for key, label in KEY_FIELDS if not v[key]]
+    if empty:
+        return _op("v2/_console_server_op.html", 409, c=dict(c, refused=(
+            f"Not generated: {' and '.join(empty)} {'is' if len(empty) == 1 else 'are'} empty;"
+            f" fill {'it' if len(empty) == 1 else 'each'} in")))
     try:
         got = K.generate(v["ref"], username=v["username"], wrapper_path=v["wrapper_path"],
                          allowlist_path=v["allowlist_path"], replace=form.get("replace") == "1")

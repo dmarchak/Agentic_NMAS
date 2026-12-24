@@ -74,7 +74,7 @@
       {%- else %}
       <ul class="set-list small">
         {%- for r in h.history.rows %}
-        <li>{{ stamp(r.at) }} {{ r.who | people }}: {% if r.kind == 'heal_off' %}turned off (was {{ r.before }}){% elif r.kind == 'heal_auto_expired' %}Auto reached its expiry {{ r.until }}: dry run{% elif r.kind == 'heal_notify' %}Who is told saved{% else %}confirmed {{ r.mode }}{% if r.until %} until {{ r.until }}{% endif %} (policy <span class="mono">{{ r.policy_fingerprint }}</span>), “{{ r.reason }}”{% endif %}</li>
+        <li>{{ stamp(r.at) }} {{ r.who | people }}: {% set MODE_WORDS = {'off': 'off', 'dry_run': 'dry run', 'auto': 'Auto'} %}{% if r.kind == 'heal_off' %}turned off (was <span title="{{ r.before }}">{{ MODE_WORDS.get(r.before, r.before) }}</span>){% elif r.kind == 'heal_auto_expired' %}Auto reached its expiry {{ r.until }}: dry run{% elif r.kind == 'heal_notify' %}Who is told saved{% else %}confirmed <span title="{{ r.mode }}">{{ MODE_WORDS.get(r.mode, r.mode) }}</span>{% if r.until %} until {{ r.until }}{% endif %} (policy <span class="mono">{{ r.policy_fingerprint }}</span>), “{{ r.reason }}”{% endif %}</li>
         {%- endfor %}
       </ul>
       {%- endif %}

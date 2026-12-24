@@ -1222,13 +1222,8 @@ def restore_job_card(ref, host: str, job_id: str, got, moment: str = "") -> dict
     moment = moment or payload.get("ref", "")
     c.update(op="restore", moment=moment,
              moment_words="saved config now" if moment == "HEAD" else moment)
-    if c.get("state") == "result":
-        # `_restore.html` draws no `saved` line: a save not made or held (C2701) is said among
-        # what did not happen, with its decision, so a restore's held save is never silent.
-        result = payload.get("result") or {}
-        c["did_not"] = [i.get("text", "") for i in (result.get("did_not") or {}).get("items")
-                        or [] if i.get("target") == host
-                        and i.get("kind") in SAID_AS_SAVED] + list(c.get("did_not") or [])
+    # Its save to startup is the deploy card's `saved` line, drawn by the same include
+    # (`v2/_op_saved.html`, C2740), so a saved restore says so and a held one is never silent.
     if c.get("state") == "deploying":
         c["state"] = "restoring"
     return c

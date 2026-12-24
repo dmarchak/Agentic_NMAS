@@ -22,6 +22,7 @@ import json
 import re
 import time
 from datetime import datetime
+from html import unescape
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -301,7 +302,8 @@ def test_change_mode_previews_in_place_then_confirms_and_records(networks):
     assert cur["mode"] == "dry_run" and cur["confirmed"]["reason"] == "dry run every kind first"
     assert ">Turn off<" in tab and "“dry run every kind first”" in tab
     # History of this policy lists the record just written.
-    assert "confirmed dry_run" in tab.split('id="heal-history"', 1)[1]
+    # C3467: the mode in words, its key on hover.
+    assert 'confirmed <span title="dry_run">dry run</span>' in tab.split('id="heal-history"', 1)[1]
 
 
 def test_a_confirm_after_the_policy_moved_is_refused_in_the_card_keeping_what_was_typed(
@@ -412,7 +414,7 @@ def test_autos_expiry_is_drawn_in_the_viewers_zone_never_as_the_stored_instant(n
         words = _words(tab)
         assert f"self-healing is Auto {said}" in words, words
         assert f"at the expiry ( {said[len('until '):]}" in words, words
-        assert f"confirmed auto {said}" in words, words
+        assert f"confirmed Auto {said}" in words, words
         assert not RAW_INSTANT.search(words), RAW_INSTANT.findall(words)
 
 
@@ -501,6 +503,9 @@ def test_who_is_told_names_a_team_and_its_events_and_refuses_a_stale_card(networ
     _r, tab = _get(networks, BASE.format(n="Default") + "/tab")
     loaded = _hidden(tab, "loaded")
     assert f'<option value="{team}">Default on-call</option>' in tab
+    # C2775: the card says what "every automatic heal" covers, not only the manual.
+    assert ("Every automatic heal includes a bounce or clear that worked and each SDN AUTO "
+            "answer.") in unescape(tab), tab
     r, tab = _post(networks, BASE.format(n="Default") + "/notify",
                    {"team": team, "events": ["cant_fix", "halted"], "loaded": loaded})
     assert r.status_code == 200 and "Saved:" in tab and "1 address, 0 webhooks" in tab

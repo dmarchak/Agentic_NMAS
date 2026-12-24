@@ -288,6 +288,25 @@ def words(classes: list, mode: str = "") -> str:
     return "By rule: " + "; ".join(parts)
 
 
+def line_words(line: str, classes: list, mode: str = "", sign: str = "") -> str:
+    """One departing line's own explanation (C1832: the Intent check gave the group one, so
+    each line's was read off a list below it): "By rule: <the class's few words>" for a line a
+    rule classified, else "not explained by a rule". A class keeps its lines signed as
+    `classify` signs them ("+ " on the device only, "- " in intent only); *line* is unsigned,
+    compared by its text, stripped, against the lines of that *sign* (either, given none)."""
+    want = (line or "").strip()
+
+    def text(x: str) -> tuple:
+        x = x or ""
+        return (x[0], x[2:].strip()) if x[:2] in ("+ ", "- ") else ("", x.strip())
+    for c in classes or []:
+        if c["class"] == UNEXPLAINED:
+            continue
+        if any(t == want and (not sign or s == sign) for s, t in map(text, c["lines"])):
+            return "By rule: " + _short(c, mode)
+    return "not explained by a rule"
+
+
 def _short(c: dict, mode: str) -> str:
     """A class's few words; a not-modelled class's name where its lines are carried (C1812)."""
     if c["class"] == UNMODELLED:

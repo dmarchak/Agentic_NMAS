@@ -12,7 +12,9 @@ Each test holds one purpose:
   filter and counts it, and a search keeps the fixes it names;
 - a check says what its module declares for the fix's own cause, every cause labelled for a fix
   that takes more than one, and a check its module declares nothing of says its own read;
-- the count line says whether any fix has run, "none has run yet" before any run record.
+- the count line says whether any fix has run, "none has run yet" before any run record;
+- at phone width each fix is a block that fits its card, never a table wrapping its names a
+  few letters to a line (C4577), in a real browser.
 """
 from modules import fix_page as FP
 from modules.heal import errdisable as ED
@@ -165,3 +167,42 @@ def test_every_built_in_plan_s_run_card_is_drawn(store):  # noqa: F811
         assert 'id="fix-run-title">Run this fix</h2>' in card, (t.key, card)
         drawn += 1
     assert drawn >= 3, drawn
+
+
+def test_at_phone_width_each_fix_is_a_block_that_fits_its_card(store):  # noqa: F811
+    """C4577 (C3777's shot at 390 px: "Adde d line", "Mercu ry built- in"): in a real browser
+    at Firefox's narrowest window (488 px, under the 700 px breakpoint) each fix's row is a
+    block, the table fits its card with nothing scrolled sideways, and each cell but the name
+    carries its column's name."""
+    import pytest
+
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as A
+
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 488, "height": 900})
+            b.go(srv.url(f"/v2/fixes?list={NET}"))
+            b.wait_for("return !!document.querySelector('.fix-table tbody tr')", 20)
+            # Pressed as a saved fix's change presses it (`saved_plans`): the live region
+            # draws itself again, and the redrawn table is the one measured.
+            from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
+            b.js(MARK_REDRAW, "fixes-live")
+            b.js("document.body.dispatchEvent(new CustomEvent('nmas:saved_plans')); return 1")
+            b.wait_for("return " + redrawn("fixes-live"), 20)
+            got = b.js("var w = document.querySelector('.fix-table').closest('.table-wrap');"
+                       "var rows = w.querySelectorAll('.fix-table tbody tr');"
+                       "return {inner: window.innerWidth, scroll: w.scrollWidth,"
+                       " client: w.clientWidth, rows: rows.length,"
+                       " blocks: Array.prototype.filter.call(rows, function (r) {"
+                       "   return getComputedStyle(r).display === 'block'; }).length,"
+                       " labelled: w.querySelectorAll('.fix-table tbody td[data-l=Source]').length}")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert got["inner"] < 700 and got["rows"] >= 1, got
+    assert got["blocks"] == got["rows"] == got["labelled"], got
+    assert got["scroll"] <= got["client"] + 1, got

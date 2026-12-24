@@ -220,7 +220,7 @@
     <thead><tr><th scope="col">Range</th><th scope="col">Subnet</th><th scope="col">Reason</th><th scope="col">Source</th><th scope="col">In a pool?</th><th scope="col"><span class="sr-only">Change</span></th></tr></thead>
     <tbody>{% for e in g.exclusions %}<tr>
       <td class="mono">{{ e.range }}</td><td class="mono">{{ e.prefix }}</td><td>{{ e.reason }}</td>
-      <td class="small">{{ e.source }}{% if e.detail %} <span class="faint">{{ e.detail }}</span>{% endif %}<br><span class="faint">{{ e.by | people }}, {{ clock(e.at, 'day') }}</span></td>
+      <td class="small"><span title="{{ e.source }}">{{ e.source_words or e.source }}</span>{% if e.detail %} <span class="faint">{{ e.detail }}</span>{% endif %}<br><span class="faint">{{ e.by | people }}, {{ clock(e.at, 'day') }}</span></td>
       <td class="small">{{ 'yes: the pool is split around it' if e.inside else 'outside the pool today; kept out if it grows' }}</td>
       <td>{% if g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='remove', family=e.family, id=e.subnet, was=e.range) }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='remove', family=e.family, id=e.subnet, was=e.range) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion" aria-label="Remove the exclusion {{ e.range }}">Remove…</a>{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}{% endif %}</td>
     </tr>{% endfor %}</tbody>

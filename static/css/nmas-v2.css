@@ -706,6 +706,7 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spa
 .check:last-child { border-bottom: none; }
 .check-body { flex-grow: 1; min-width: 0; }
 .check-lines { display: block; margin-top: 2px; font-size: 0.9em; overflow-wrap: anywhere; }
+.check-line { display: block; padding-left: 1em; }
 .check-at { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 .check-ok .check-ico { color: var(--ok); }
 .check-warn .check-ico { color: var(--warn-mark); }
@@ -3860,6 +3861,21 @@ summary.lq-chip::-webkit-details-marker { display: none; }
     [data-l="Last configured"], [data-l="State"])::before { content: attr(data-l);
     display: inline-block; min-width: 96px; color: var(--ink-3); font-family: var(--sans);
     font-size: 12px; }
+}
+/* .stack-table: below 700 px each row is a block, every cell carrying data-l under its
+   column's name, as the switches table above is. C4577 (C3777's shot at 390 px):
+   Self-healing › Fixes wrapped its names and sources four letters to a line; C1703: Record
+   stores and the read-only account table (C2716) did the same; a row's own header (a tbody
+   th) is its first line. One class for every table drawn this way; the older copies (.of-table,
+   .sdn-ft, .apps-table, .sdn-an-tbl) are C4658's. */
+@media (max-width: 700px) {
+  .stack-table thead { display: none; }
+  .stack-table tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .stack-table td, .stack-table tbody th { display: block; border-bottom: none; padding: 2px 0;
+    overflow-wrap: normal; }
+  .stack-table td[data-l]::before { content: attr(data-l); display: inline-block; min-width: 80px;
+    margin-right: 6px;
+    color: var(--ink-3); font-family: var(--sans); font-size: 12px; }
 }
 .sdn-chip { font-size: 12px; padding: 1px 8px; margin: 0 2px 2px 0; }
 .sdn-answer:empty { display: none; }

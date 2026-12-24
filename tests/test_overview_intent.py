@@ -59,6 +59,8 @@ class TestTheIntentRow:
         assert row["state"] == "warn", row
         assert row["on_device"] == ["cdp run"] and row["in_intent"] == []
         assert "on the device that intent does not have" in row["text"]
+        # C1832: each line carries its own explanation, aligned with its list.
+        assert row["on_device_why"] == ["not explained by a rule"] and row["in_intent_why"] == []
 
     def test_drift_clean_and_intent_differing_are_both_drawn(self, lab, monkeypatch):  # noqa: F811
         _give_r6(lab, "cdp run\n")
@@ -82,6 +84,9 @@ class TestTheIntentRow:
         assert "<summary>The 1 line, both directions, masked</summary>" in fold.group(2)
         assert "on the device, not in intent:" in fold.group(2)
         assert "<code>cdp run</code>" in fold.group(2)
+        # C1832: one line a row, its explanation beside it, never run together on one line.
+        assert ('<span class="check-line"><code>cdp run</code> <span class="muted small">not '
+                'explained by a rule</span></span>') in fold.group(2), fold.group(2)
 
     def test_no_golden_is_unknown_never_ok(self, lab):  # noqa: F811
         from modules import device_page

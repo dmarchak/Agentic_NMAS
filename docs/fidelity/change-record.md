@@ -14,7 +14,7 @@ form), `change-record-stale` (the residue line then ticked for removal, so the c
 again with another program). The states the shots do not reach (hosted AI off, each refusal)
 are compared by the template and tests/test_ai_change_record.py, and the AI control's states by
 `ai_controls_check.check_screen`; the draft is reached by tests/v2_context.py's `_change_record`.
-Templates compared: templates/v2/_change_record.html, templates/v2/_deploy.html
+Templates compared: templates/v2/_change_record.html, templates/v2/_deploy.html, templates/v2/_op_saved.html
 Compared again 2026-11-07 (C2700), by the template: `_deploy.html` draws The program through
 `_macros.html`'s `program_lines` (a guide per level before a nested line, docs/fidelity/device.md
 says it); the Change record part, its place and its foot are unchanged, so no region below moved.
@@ -33,7 +33,8 @@ Compared again 2026-12-20 (C3177: a deploy, restore or reload opened from Histor
 Compared again 2026-12-20 (Compared again 2026-12-20 (C60): on a run's result card, the Recorded part gains one muted line under its words, saying the device and its neighbours are watched for ten minutes after (log: C60: a run is watched for ten minutes, and its record says by what.). The preview and every other region are untouched; compared by the template's diff, the line in the same element and style as the card's other muted lines.)
 Compared again 2026-12-20 ((C2739: the way back from a held save): the Actions menu offers Revert intent… with no rollback behind it (Retry still says why it is not), a held save's result draws "What next" with Persist… and Revert intent…, and a revert that followed no rollback draws it with Restore intent…, each in the shape board device-actions 11 gives a rolled-back result's two ways out; logged 2026-12-20. Compared by the templates' diff and the rendered cards; every other verdict stands.)
 Compared again 2026-12-21 (C3166): `_deploy.html` gains a starting state, drawn only by the device page opened with `?op=deploy` until the card's own request answers; the change record's region, its offer and its stale state are unchanged. Nothing else moved.
-Templates sha256: `61ef4bc8c2ffc7eb9e9644fae5804ca78707903021bb961ef092145c3dadb4af`
+Compared again 2026-12-24 (C2740): the deploy result's save-to-startup line is drawn by an include, `v2/_op_saved.html` (now among the templates compared), which Restore's result draws too; its words and place are unchanged, and it carries `data-saved` with its state. No region moves. Templates sha256 before: `61ef4bc8c2ffc7eb9e9644fae5804ca78707903021bb961ef092145c3dadb4af`.
+Templates sha256: `0c8ea78c3bd1d2831ddee3c707d9504bf6ba5a0036dae9536acf5ef16fe85bd1`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `_change_record.html`, the draft's "trigger person

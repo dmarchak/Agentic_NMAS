@@ -8,7 +8,10 @@
                 'due_soon': (d.due.short or 'due soon', 'warn'),
                 'overdue': (d.due.short or 'overdue', 'danger'), 'none': ('nothing to drill', 'muted')} -%}
 {%- set chip = CHIP.get(d.state, (d.state, 'muted')) -%}
-<section class="op-card op-muted bg-drill" id="bg-drill" aria-labelledby="bg-drill-title">
+{#- C914: drawn again when a person exports, checks or drills on any tab (`breakglass`), as
+    the record card above is, so its newest export is never two exports old. -#}
+<section class="op-card op-muted bg-drill" id="bg-drill" aria-labelledby="bg-drill-title" hx-disinherit="*" hx-get="{{ url_for('v2.credentials', list=list_name) }}" hx-select="#bg-drill"
+         hx-trigger="nmas:breakglass from:body" hx-swap="outerHTML">
   <div class="op-hd"><h2 id="bg-drill-title">The offline drill {{ badge(chip[0], chip[1]) }}</h2>
     <div class="op-hd-actions">{{ how('breakglass-export', 'drill') }}</div></div>
   {%- for e in d.errors %}<div class="notice notice-warn">{{ icon('warn') }}<p>{{ e }}: not the same as no drill.</p></div>{% endfor %}

@@ -44,7 +44,7 @@
     the page, kept in this browser only (`nmas_v2.js`, sortable tables); each cell's data-v
     its sort value. -#}
 {%- if p.rows %}
-<div class="table-wrap card"><table class="table fix-table" data-sortable="fixes">
+<div class="table-wrap card"><table class="table fix-table stack-table" data-sortable="fixes">
 <thead><tr>
   {%- for col, label, kind, first in (('name', 'Name', 'text', 'asc'), ('mode', 'Mode', 'num', 'asc'), ('source', 'Source', 'text', 'asc'), ('fixes', 'Fixes', 'text', 'asc'), ('runs', 'Runs', 'num', 'desc'), ('last', 'Last run', 'text', 'desc')) %}
   <th scope="col" data-col="{{ loop.index0 }}" data-type="{{ kind }}" data-first="{{ first }}"><button type="button" class="th-sort" title="Sort by {{ label | lower }}">{{ label }}</button></th>
@@ -54,11 +54,11 @@
 {%- for r in p.rows %}
   <tr data-fix="{{ r.key }}">
     <td data-v="{{ r.name | lower }}"><a href="{{ url_for('fixes_v2.fix', key=r.key, list=p.network) }}">{{ r.name }}</a>{% if r.saved %} <a class="small fix-row-delete" data-op="plans" href="{{ url_for('fixes_v2.fix', key=r.key, list=p.network, delete='1') }}#fix-delete" title="{{ 'Restore' if r.deleted else 'Delete' }} {{ r.name }}: its page opens with the reasoned confirm">{{ 'Restore…' if r.deleted else 'Delete…' }}</a>{% endif %}{% if r.shared %} {{ badge('Shared', 'muted', title='Saved on another network and shared with every network') }}{% endif %}</td>
-    <td data-v="{{ p.mode_rank | length if r.deleted else p.mode_rank.get(r.how, p.mode_rank | length) }}">{{ badge(r.words, r.badge, title=r.hover) }}</td>
-    <td data-v="{{ p.source_words[r.source] | lower }}">{{ p.source_words[r.source] }}</td>
-    <td data-v="{{ r.fixes | lower }}" class="small">{{ r.fixes }}</td>
-    <td data-v="{{ r.record.runs }}" class="small" title="{{ r.record.summary }}">{% if r.group == 'kind' %}{{ r.record.runs }} healed{% if r.record.dry %} · {{ r.record.dry }} dry run{% endif %}{% else %}{{ r.record.runs }} · {{ r.record.verified }} verified{% endif %}</td>
-    <td data-v="{{ r.record.last or '' }}" class="small muted">{% if r.record.last %}{{ clock(r.record.last, 'date') }}{% else %}never{% endif %}</td>
+    <td data-l="Mode" data-v="{{ p.mode_rank | length if r.deleted else p.mode_rank.get(r.how, p.mode_rank | length) }}">{{ badge(r.words, r.badge, title=r.hover) }}</td>
+    <td data-l="Source" data-v="{{ p.source_words[r.source] | lower }}">{{ p.source_words[r.source] }}</td>
+    <td data-l="Fixes" data-v="{{ r.fixes | lower }}" class="small">{{ r.fixes }}</td>
+    <td data-l="Runs" data-v="{{ r.record.runs }}" class="small" title="{{ r.record.summary }}">{% if r.group == 'kind' %}{{ r.record.runs }} healed{% if r.record.dry %} · {{ r.record.dry }} dry run{% endif %}{% else %}{{ r.record.runs }} · {{ r.record.verified }} verified{% endif %}</td>
+    <td data-l="Last run" data-v="{{ r.record.last or '' }}" class="small muted">{% if r.record.last %}{{ clock(r.record.last, 'date') }}{% else %}never{% endif %}</td>
   </tr>
 {%- endfor %}
 </tbody></table></div>

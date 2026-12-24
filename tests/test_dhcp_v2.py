@@ -126,6 +126,13 @@ def test_subnets_as_kea_runs_them(web):
     assert "2 of 101 in use" in _summary(html, "10.10.10.0/24")  # .100 to .200 inclusive
     assert re.search(r"10\.255\.0\.0/24 <span[^>]*>ZTP</span>", html)
     assert "no pool: ZTP answers only its reservations" in html and "0 asking" in html
+    # C3467: an exclusion's source in words, its stored key on hover only.
+    web["monkeypatch"].setattr("modules.dhcp_exclusions.read_committed", lambda name: {
+        "exclusions": [{"family": "IPv4", "subnet": 10, "range": "192.0.2.150 - 192.0.2.160",
+                        "reason": "a test rig", "source": "manual", "by": "p",
+                        "at": "2026-10-07T00:00:00Z"}], "pools": {}})
+    html = _get(web, "&tab=exc")
+    assert '<span title="manual">added by a person</span>' in html, html
 
 
 def test_a_subnet_is_a_line_with_a_bar_of_its_pool_in_use(web):

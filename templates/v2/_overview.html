@@ -10,8 +10,9 @@
           {%- if c.on_device or c.in_intent %}
           {%- set n_lines = (c.on_device or []) | length + (c.in_intent or []) | length %}
           <details class="drift-open" data-keep="intent-lines" data-intent-lines><summary>The {{ n_lines }} line{{ '' if n_lines == 1 else 's' }}, both directions, masked</summary>
-          {%- if c.on_device %}<span class="check-lines"><span class="muted">on the device, not in intent:</span>{% for l in c.on_device %} <code>{{ l }}</code>{% endfor %}</span>{% endif %}
-          {%- if c.in_intent %}<span class="check-lines"><span class="muted">in intent, not on the device:</span>{% for l in c.in_intent %} <code>{{ l }}</code>{% endfor %}</span>{% endif %}
+          {#- One line a row, each with its own explanation (C1832: they ran together on one). -#}
+          {%- if c.on_device %}<span class="check-lines"><span class="muted">on the device, not in intent:</span>{% for l in c.on_device %}<span class="check-line"><code>{{ l }}</code>{% if c.on_device_why %} <span class="muted small">{{ c.on_device_why[loop.index0] }}</span>{% endif %}</span>{% endfor %}</span>{% endif %}
+          {%- if c.in_intent %}<span class="check-lines"><span class="muted">in intent, not on the device:</span>{% for l in c.in_intent %}<span class="check-line"><code>{{ l }}</code>{% if c.in_intent_why %} <span class="muted small">{{ c.in_intent_why[loop.index0] }}</span>{% endif %}</span>{% endfor %}</span>{% endif %}
           </details>
           {%- endif %}
           {#- C342 (board C342Drift): a drifted row opens, in place, onto the lines the drift run

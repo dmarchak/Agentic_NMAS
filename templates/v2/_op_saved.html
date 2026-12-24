@@ -1,0 +1,4 @@
+{#- A deploy's or restore's result: its save to startup after verify, said once (C511, C2701,
+    C2740), from the card's `saved` (`preview_confirm.saved_startup_words` over the receipt). A
+    held save's words name the decision it waits on; a save not made names Persist. -#}
+{%- if c.saved.words %}<p data-saved="{{ c.saved.state }}">{% if c.saved.state == 'not_saved' %}<strong>{{ c.saved.words }}.</strong> Save it with Persist, from the More menu.{% else %}{{ c.saved.words }}.{% endif %}</p>{% endif %}

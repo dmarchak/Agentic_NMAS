@@ -1893,34 +1893,44 @@ def script_for(network: str, found: dict) -> tuple:
     return (hit[0], prob) if hit else (None, None)
 
 
-def script_preview(network: str, found: dict) -> dict:
+def script_preview(network: str, found: dict, refused: list = None) -> dict:
     """The incident *found*'s matching Automatic script (`script_for`) and its plan as `fire`
     would preview it (`fill`, then the runner's own preview, `command_plan.preview`, asking no
     device), without claiming or firing anything: ``{"key", "name", "hash", "values",
     "program", "title", "problem"}``, *program* and *title* masked (the preview's ``drawn``),
     *problem* the classified problem as `fire` takes it; ``{}`` when none matches or its
-    preview is refused. A read (G6's batch, C3819; the incident's offer, `script_offer`)."""
+    preview is refused. A read (G6's batch, C3819; the incident's offer, `script_offer`).
+    *refused*, a list, gains ``{"key", "name", "why"}`` when a script matched and its preview
+    was refused (C4100: the batch says what it leaves out)."""
     e, prob = script_for(network, found)
-    return _previewed(network, e, prob) if e else {}
+    return _previewed(network, e, prob, refused=refused) if e else {}
 
 
-def _previewed(network: str, e: dict, prob, person: bool = False) -> dict:
+def _previewed(network: str, e: dict, prob, person: bool = False,
+               refused: list = None) -> dict:
     """The fix *e* filled from the classified problem *prob* (`fill`) and previewed by the
     runner's own preview (`command_plan.preview`, asking no device): `script_preview`'s
     answer, with ``mode`` and ``how``; ``{}`` when its map does not name a value or its
-    preview is refused. A read."""
+    preview is refused, said in *refused* when it is a list (masked, `redact_text`)."""
     from modules.nsot import command_plan as CP
+    from modules.redact import redact_text
+
+    def said(why: str) -> dict:
+        if refused is not None:
+            refused.append({"key": e["key"], "name": e.get("name") or e["key"],
+                            "why": redact_text(why or "its preview was refused")})
+        return {}
 
     try:
         values = fill(e, prob)
-    except Refused:
-        return {}
+    except Refused as exc:
+        return said(str(exc))
     # *person*: a person's press offers it (`fix_offers`), so a provisional shape refuses
     # nothing (the operator, 2026-11-17); an Automatic fire (`script_preview`) stays strict
     # (the operator's ruling 4, 2026-11-18, C4043).
     p = CP.preview(network, e["key"], values, person_plan=person)
     if not p["ok"]:
-        return {}
+        return said("; ".join(p.get("refusals") or []))
     d = p.get("drawn") or {}
     return {"key": e["key"], "name": e.get("name") or e["key"], "hash": p["hash"],
             "values": p["values"], "program": list(d.get("program") or []),

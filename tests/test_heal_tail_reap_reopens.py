@@ -133,6 +133,11 @@ def test_an_attached_tail_keeps_its_step_its_time_and_where_it_went(lab):  # noq
     (got,) = R1.attached_tail_failures(_of(other_id))
     assert (got["step"], got["device"], got["epoch"], got["at"]) == (
         R1.TAIL_STEP_WORDS["saved"], "edge-b", kept["epoch"], kept["at"]), got
+    # C4108: the open incident's own page says it, among what happened, as R1 reads it.
+    from modules import incident_page
+    said = [e["words"] for e in incident_page._events(_of(other_id), {}, [], [], "edge-b")]
+    assert "edge-b: the save to startup failed after its heal, attached here (the save " \
+           "failed)" in said, said
 
 
 def test_c4115_an_open_incident_keeps_its_newest_tails_and_counts_them_all(lab):  # noqa: F811
@@ -158,6 +163,11 @@ def test_c4115_an_open_incident_keeps_its_newest_tails_and_counts_them_all(lab):
     assert len(got["tails"]) == I.TAILS_KEPT, len(got["tails"])
     assert got["tails"][0]["decision"] == "d-old1" and got["tails"][-1]["decision"] == d["id"]
     assert got["tails_seen"] == I.TAILS_KEPT + 1
+    # C4108: the page says the kept ones, and counts the one no longer kept.
+    from modules import incident_page
+    said = [e["words"] for e in incident_page._events(got, {}, [], [], "edge-b")]
+    assert sum("failed after its heal, attached here" in w for w in said) == I.TAILS_KEPT
+    assert f"1 earlier tail failure(s) attached; the newest {I.TAILS_KEPT} are kept" in said
 
 
 def test_c4113_an_attached_tail_names_its_own_device(lab):  # noqa: F811

@@ -219,7 +219,32 @@ class TestTheCards:
         assert deploy["saved"]["words"] == words and words not in deploy["did_not"], \
             "the deploy card says it once, as its saved line"
         restore = D.restore_job_card(ref, "s4", "j1", got)
-        assert restore["did_not"][:1] == [words], "the restore card draws no saved line"
+        # C2740: the restore card says it as the deploy card does, its saved line, once.
+        assert restore["saved"]["words"] == words and words not in restore["did_not"], restore
+        import app as APP
+        from flask import render_template
+        with APP.app.test_request_context("/v2/"):
+            drawn = {name: render_template(f"v2/_{name}.html", c=card)
+                     for name, card in (("deploy", deploy), ("restore", restore))}
+        for name, html in drawn.items():
+            assert html.count('<p data-saved="held">Held, NOT saved to startup') == 1, name
+
+    def test_a_saved_restore_says_so(self):
+        """C2740: a restore saved after verify said nothing of the save; it says it now."""
+        from modules import device_actions as D
+        ref = type("Ref", (), {"name": "Lab"})()
+        got = {"state": "done", "payload": {"ref": "HEAD", "result": {
+            "level": "success",
+            "happened": {"targets": [{"name": "s4", "outcome": "deployed", "words": "done"}]},
+            "targets": [{"name": "s4", "saved": {"state": "saved",
+                                                 "words": "Saved to startup after verify"}}],
+            "did_not": {"items": []}}}}
+        import app as APP
+        from flask import render_template
+        with APP.app.test_request_context("/v2/"):
+            html = render_template("v2/_restore.html",
+                                   c=D.restore_job_card(ref, "s4", "j1", got))
+        assert '<p data-saved="saved">Saved to startup after verify.</p>' in html, html
 
     def test_the_confirm_says_the_save_waits_on_verify(self):
         from modules import preview_confirm as PC
