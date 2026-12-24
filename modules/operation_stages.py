@@ -286,7 +286,7 @@ STAGES = {
     "v2.history_reapply_confirm": Stages(
         "v2.history_reapply", "command_hashes", "modules.pipeline._stage_verify",
         "modules.pipeline._stage_rollback", "routes.deploy._write_receipts"),
-    # Reload (P.14, cutover blocker 6): the preview reads the device and judges six gates; the
+    # Reload (P.14, cutover blocker 6): the preview reads the device and judges its gates (P.14 six, the host key); the
     # run reads again and compares the fingerprint, declares the window, reloads, waits, and
     # verifies that it runs what it ran. A reload cannot be undone.
     "device_v2.reload_confirm": Stages(

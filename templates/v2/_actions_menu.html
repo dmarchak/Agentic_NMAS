@@ -89,7 +89,7 @@
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Run a privileged command…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
-      {#- Reload (P.14, cutover blocker 6): its card reads the device and judges six gates. -#}
+      {#- Reload (P.14, cutover blocker 6): its card reads the device and judges its gates, each by name. -#}
       {%- if held %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ held.short }}">Reload…<span class="sr-only"> (not offered: {{ held.short | times }})</span></span></div>
       {%- else %}

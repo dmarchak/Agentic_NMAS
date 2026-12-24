@@ -35,6 +35,7 @@ import time
 
 from modules.list_settings import DEFAULT_LIST
 from modules import yaml_load
+from modules.settings_page import field_label
 
 log = logging.getLogger(__name__)
 
@@ -738,9 +739,11 @@ def start_keeper() -> None:
 # ------------------------------------------------------- the job-health row
 
 _WHAT = "Prometheus scrapes the inventory's devices, each labelled device and role"
+# The card's field is named by the settings page's own label (C1364: it said "Targets
+# directory" where the card draws "Targets dir").
 _SETTINGS_ACTION = {"label": "Name the targets directory in Settings › Default, the "
-                             "Prometheus card (Targets directory), so Mercury regenerates the "
-                             "files when the inventory changes",
+                             f"Prometheus card ({field_label('prometheus_targets_dir')}), so "
+                             "Mercury regenerates the files when the inventory changes",
                     "reference": "docs/PROMETHEUS_TARGETS.md"}
 
 

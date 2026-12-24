@@ -46,9 +46,11 @@ def commit(list_name: str, repo: str, rel_path: str, content: str, *, actor: str
     for stored_path in approvals_over(repo, rel_path):
         done = approval.revoke(
             repo, stored_path,
-            reason=(f"'{rel_path}' {why or 'was edited'}, and this template imports it; "
-                    "re-approval must validate the new content against every bound "
-                    "device"),
+            # C938: a template's own edit is its own, never one "this template imports".
+            reason=(f"'{rel_path}' {why or 'was edited'}"
+                    + ("" if stored_path == rel_path else ", and this template imports it")
+                    + "; re-approval must validate the new content against every bound "
+                      "device"),
             actor=actor)
         (revoked if done.get("ok") else not_revoked).append(stored_path)
 

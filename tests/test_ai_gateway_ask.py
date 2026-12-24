@@ -112,7 +112,7 @@ def _sized(body) -> dict:
             "typical_output": TYPICAL,
             # Premise corrected (C4562): the basis names the model as people do, its words in
             # profiles.MODELS, not its id.
-            "typical_basis": (f"not measured yet: no connection_check call on "
+            "typical_basis": (f"not measured yet: no “Test connection” call on "
                               f"{profiles.MODELS[MODEL]['words']} in the last 30 days; the "
                               f"pin's max_tokens ({TYPICAL}) stands in"),
             "bound_basis": FIXED,
@@ -140,7 +140,7 @@ def _hold_words(body, cap_name, cap, spent, held=0.0, calls_=0, uncapped=""):
             f"call(s) in flight leaves {money.usd(remaining, exact=True)}, under this call's counted prompt "
             f"({money.usd(prompt_usd, exact=True)}, {tokens:,} tokens, each priced as a cache write) plus its "
             f"typical answer ({typ:,} tokens, {money.usd(answer_usd, exact=True)}; not measured yet: no "
-            f"connection_check call on {profiles.MODELS[MODEL]['words']} in the last 30 days; the "
+            f"“Test connection” call on {profiles.MODELS[MODEL]['words']} in the last 30 days; the "
             f"pin's max_tokens ({typ:,}) stands in), {money.usd(need, exact=True)}{uncapped}{clears}; nothing was sent"), need
 
 
@@ -262,7 +262,7 @@ def _too_long_words(est, window):
     # Premise corrected (C4562): the basis names the model as people do; the context-window
     # clause keeps the id, the gateway's own words (the irreversible tier, left as it is).
     return (f"this prompt is {est:,} tokens (counted by the provider); with the task's typical "
-            f"answer of {TYPICAL:,} tokens (not measured yet: no connection_check call on "
+            f"answer of {TYPICAL:,} tokens (not measured yet: no “Test connection” call on "
             f"{profiles.MODELS[MODEL]['words']} in the last 30 days; the pin's max_tokens ({TYPICAL:,}) stands in) it is "
             f"over {MODEL}'s context window of {window:,} tokens ({profiles.LIMITS_SOURCE}): "
             f"the prompt may be at most {window - TYPICAL:,}; nothing was sent")

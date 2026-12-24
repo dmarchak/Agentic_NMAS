@@ -79,7 +79,7 @@
   {%- if not keeping %}
   <div><h3 class="ie-k">Checks</h3>
     <ul class="op-gates">
-      <li>{{ badge('pass', 'ok') }}<span>The document parses, and names {{ host }}; every interface key is one intent reads; no secret value in the text; every character a device accepts</span></li>
+      <li>{{ badge('pass', 'ok') }}<span>The document parses, and names {{ host }}; every key is one intent reads where it sits; no secret value in the text; every character a device accepts</span></li>
       {%- if p.template is defined %}<li>{{ badge('pass' if p.deployable else 'not yet', 'ok' if p.deployable else 'warn') }}<span>{{ host }}'s template renders it: <span class="mono">{{ p.template }}</span>{% if not p.deployable and p.blocking_reasons %}; a deploy is blocked: {{ p.blocking_reasons | join('; ') }}{% endif %}</span></li>{% endif %}
       {#- C2061: the commit's VLAN check, drawn only for an edit that adds a VLAN; a failure
           is the commit's own refusal, word for word, and the Commit below waits on it. -#}

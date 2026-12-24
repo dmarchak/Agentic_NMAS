@@ -17,8 +17,8 @@ operator's (2026-10-09):
 The card is drawn from :func:`records_card`; the last Test's answer is kept (who, when, each
 check) so it is readable later, and a Save or Replace after it says the Test is out of date.
 
-Board F3 (signed off 2026-10-09) adds the NetBox connection, Proxmox and Commit author cards on
-Connections and the Server card on its own tab, every setting a control: :data:`CARDS`, drawn
+Board F3 (signed off 2026-10-09) adds the NetBox connection, Proxmox, Commit author and Server
+cards on Connections (the Server card drew its own tab on the board; C1364), every setting a control: :data:`CARDS`, drawn
 by :func:`card`, saved by :func:`save_card`, tested by :func:`test_card`, their tokens replaced
 by :func:`replace_secret`, and NetBox's master switch turned off by :func:`netbox_writes_off`.
 """
@@ -302,8 +302,8 @@ def test(actor: str, verified: str, tester=None) -> dict:
 
 # ── The other cards (board F3, signed off 2026-10-09) ─────────────────────────────────────────
 #
-# Board F's NetBox connection, Proxmox and Commit author cards on Connections, and the Server
-# card on its own tab, with every setting a control (the operator, 2026-10-09: nothing on
+# Board F's NetBox connection, Proxmox, Commit author and Server cards, on Connections (the
+# board drew the Server card on its own tab; C1364), with every setting a control (the operator, 2026-10-09: nothing on
 # Installation sends a person to today's page). The TFTP root is not drawn: it retires with the
 # device file routes at 7.8, its only readers (C616). Each card is declared once here; one set
 # of routes and one template draw them all.

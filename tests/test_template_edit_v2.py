@@ -141,6 +141,10 @@ class TestTheCommit:
         assert "Actor: test-person@example.invalid" in msg
         assert "committed" in out and "Approve cisco_ios/base.j2…" in out
         assert templates_repo.read_template(tl["repo"], REL).endswith("! edited on v2\n")
+        # C938: its own edit is said as its own, never as a file "this template imports".
+        assert approval.approval_status(tl["repo"], REL)["reason"] == (
+            f"REVOKED: '{REL}' was edited; re-approval must validate the new content against "
+            "every bound device")
 
     def test_editing_a_revoked_template_keeps_its_revocation_as_recorded(self, tl):  # noqa: F811
         """C936: `revokes` counted a revocation's tombstone, so the editor said the edit

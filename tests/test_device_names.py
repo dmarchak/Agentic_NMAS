@@ -155,7 +155,6 @@ INVENTORY = {
     "modules/nsot/golden_state.py": (3, PROVENANCE, "a measurement names the device it was taken on: r1, s1, s3"),
     "modules/nsot/hooks.py": (2, HISTORY, "a dated incident or finding names the device it happened on: r5, s3"),
     "modules/nsot/hostvars.py": (2, EXAMPLE, "an example, usage line or placeholder uses a lab device's name: probe-r1a, r2"),
-    "modules/nsot/intent_edit.py": (1, EXAMPLE, "an example, usage line or placeholder uses a lab device's name: s4"),
     "modules/nsot/intent_match.py": (4, PROVENANCE, "a measurement names the device it was taken on: r2"),
     "modules/nsot/ip_sla_policy.py": (10, PROVENANCE, "a measurement names the device it was taken on: r1, r2, s2, s3, s4"),
     "modules/nsot/logging_path.py": (1, PROVENANCE, "a measurement names the device it was taken on: r1"),
@@ -239,7 +238,6 @@ INVENTORY = {
     "templates/v2/_credential_profiles.html": (1, EXAMPLE, "an example, usage line or placeholder uses a lab device's name: r2, s1"),
     "templates/v2/_history_ask_logs.html": (1, NOT_A_DEVICE, "the severity CSS classes s3 and s4, not devices: s3, s4"),
     "templates/v2/_restore.html": (1, EXAMPLE, "an example, usage line or placeholder uses a lab device's name: r2"),
-    "templates/v2/_sc_pick.html": (1, EXAMPLE, "an example, usage line or placeholder uses a lab device's name: s1"),
     "templates/v2/_sc_result.html": (1, EXAMPLE, "an example, usage line or placeholder uses a lab device's name: s2"),
     "templates/v2/ip_sla.html": (1, PROVENANCE, "a measurement names the device it was taken on: s3"),
 }

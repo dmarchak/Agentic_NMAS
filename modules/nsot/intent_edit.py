@@ -910,7 +910,7 @@ def commit_many(list_name: str, edits: list, summary: str, actor: str, *,
     if not summary:
         return {"status": 400, "ok": False, "error": (
             "A one-line summary is required — it becomes the commit subject, "
-            "and 'host_vars: s4' on its own says nothing in a log.")}
+            f"and 'host_vars: {edits[0][0]}' on its own says nothing in a log.")}
     for hostname, text, base in edits:
         if not (base or "").strip():
             return {"status": 400, "ok": False, "stage": "base", "error": (

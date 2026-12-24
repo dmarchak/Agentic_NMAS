@@ -432,7 +432,7 @@ CHECKS = (
                 "reference intent names in its place, compared in memory; none is shown"),
     ("clear", "No secret value in clear in the kept intent"),
     ("validator", "The kept document passes the Intent editor's check: it parses, names {host}, "
-                  "and every interface key is one intent reads"),
+                  "and every key is one intent reads where it sits"),
 )
 #: The checks `commit` makes besides `plan`'s, each where it makes it: the version and the
 #: hold before the plan runs again, the hash after it.

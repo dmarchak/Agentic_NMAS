@@ -372,7 +372,9 @@ class TestTheJobHealthRow:
                                now=_at(RELOADED) + 3600)
         assert row["state"] == "mismatch" and "r7" in row["detail"]
         assert "no targets directory is set" in row["detail"]
-        assert "Targets directory" in row["action"]["label"] and "command" not in row["action"]
+        # C1364: the field is named as the Prometheus card draws it.
+        assert "the Prometheus card (Targets dir)," in row["action"]["label"], row["action"]
+        assert "command" not in row["action"]
 
     def test_no_row_names_a_console_command(self):
         """Every action this row can carry, from its source: none is a command."""

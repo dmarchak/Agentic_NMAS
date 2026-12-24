@@ -1450,12 +1450,12 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                          # host (the operator's first export today, deleted before it
                          # reached the laptop) reads exactly the same, so the row never
                          # claims the record exists anywhere.
-                         "action": {"label": "Verify the copy you keep: this host cannot see "
-                                             "where the export went",
-                                    "command": ("on the host: nmas-breakglass digests --list "
-                                                f"{list_name} > digests.json; beside the record: "
-                                                "nmas-breakglass verify <file> --against "
-                                                "digests.json")},
+                         # C1364: v2 checks the copy (Credentials, Check a break-glass
+                         # file…), so the row names it, never a host command.
+                         "action": {"label": "Verify the copy you keep: on Credentials, Check a "
+                                             "break-glass file…; this host cannot see where the "
+                                             "export went",
+                                    "list": list_name},
                          "detail": (f"{len(now_digests)} of {len(now_digests)} device(s) current "
                                     f"in the record {made}. The host logs the export, never "
                                     "where it went or whether it survived: verify the copy "

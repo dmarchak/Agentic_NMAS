@@ -283,9 +283,11 @@ class TestTheVerifyView:
             "why": (f"SDN controllers is not configured for {network}: nothing is set for it "
                     "there, and it takes nothing from Default, so there is nothing to read")})
         html = unescape(tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True))
+        # C4399: the state is the sentence under the tabs, as Policies draws it, never a box.
         notes = re.findall(r'<div class="notice[^"]*"[^>]*>.*?</div>', html, re.S)
-        about = [n for n in notes if "NSOT export" in n or "controller" in n]
-        assert len(about) == 1 and "data-sdn-unset" in about[0], about
+        assert not [n for n in notes if "NSOT export" in n or "controller" in n], notes
+        about = re.findall(r'<p class="doc-summary" data-said data-sdn-unset>.*?</p>', html, re.S)
+        assert len(about) == 1, about
         text = re.sub(r"<[^>]+>", "", about[0])
         # Where a controller is added: Settings › Integrations (the Controllers tab's own link).
         assert "No switch is listed:" in text and "add one in Settings › Integrations" in text, \

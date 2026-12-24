@@ -152,7 +152,7 @@ def test_the_cards_table_is_each_task_s_pin_its_model_and_its_cap_whole():
         # Premise corrected (C4031): the pin's figures price the estimate only; the words say
         # they bound nothing, since the spending limits govern a call (7b0bb884). The model is named
         # as people name it, not by its id (C4562).
-        "cap_basis": ("not measured yet: no connection_check call on Claude Haiku 5.5 in the "
+        "cap_basis": ("not measured yet: no “Test connection” call on Claude Haiku 5.5 in the "
                       "last 30 days; its pin's 2,000 prompt tokens and 64 answer tokens stand "
                       "in for the estimate (they bound nothing: the spending limits govern a "
                       "call)")}

@@ -123,6 +123,9 @@ class TestTheConfirm:
         html = r.get_data(as_text=True)
         assert r.status_code == 200, html
         assert "is the shipped version" in html
+        # C938: the link names which Coverage it opens (Templates has a Coverage tab too).
+        assert ('<a href="/v2/monitoring/coverage?list=') in html and \
+            "Open Monitoring › Coverage</a>" in html, html
         shipped = open(os.path.join(templates_repo.BUILTIN_ROOT, "_common.j2"),
                        encoding="utf-8").read()
         copy = open(os.path.join(stale["repo"], "templates", "_common.j2"),

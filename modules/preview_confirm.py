@@ -1865,6 +1865,20 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
                                                 "alone, named below with why."}]})
 
 
+def _kept_in(store: str, file_name: str) -> str:
+    """Where a records *store* keeps its records now, in words (C1364: after a move to the
+    records database the preview still named the file): its file, or the database's table.
+    An unreadable switch reads as the file, as `records_db.backend` does."""
+    from modules import records_db
+
+    try:
+        on_db = records_db.backend(store) == records_db.POSTGRES
+    except Exception:   # noqa: BLE001 - the words fall back to the file, as the store does
+        log.warning("records store %s: its backend could not be read", store, exc_info=True)
+        on_db = False
+    return "on the records database" if on_db else file_name
+
+
 def netbox_forget_preview(d: dict, confirm: dict) -> dict:
     """v2's Stop tracking (C954), drawn by the component (7.1): it deletes nothing in NetBox,
     and Mercury forgets every object its created record holds for the network
@@ -1894,8 +1908,10 @@ def netbox_forget_preview(d: dict, confirm: dict) -> dict:
                  "nmas-managed tag, and NetBox's changelog records nothing."},
         {"target": name, "kind": "survives", "lines": [],
          "text": f"Where the data survives: NetBox keeps every object. Mercury's created-object "
-                 f"record (netbox_created_ids.json) drops these {n} entries, and the removal "
-                 "record (netbox_removals.jsonl) keeps who forgot them, when, and each entry, "
+                 f"record ({_kept_in('netbox_created', 'netbox_created_ids.json')}) drops these "
+                 f"{n} entries, and the removal record "
+                 f"({_kept_in('netbox_removals', 'netbox_removals.jsonl')}) keeps who forgot them, "
+                 "when, and each entry, "
                  "read again under this network's Removals on this page."},
         {"target": name, "kind": "never_again", "lines": [],
          "text": "Mercury cannot take this back: an import afterwards finds these objects in "
@@ -1904,8 +1920,9 @@ def netbox_forget_preview(d: dict, confirm: dict) -> dict:
         {"target": name, "kind": "last_import", "lines": [],
          "text": f"{name}'s last import result is cleared from this page."},
         {"target": name, "kind": "other_records", "lines": [],
-         "text": "What Mercury updated (netbox_modified.json) and adopted (netbox_adopted.json) "
-                 "is not changed: neither was ever removable."},
+         "text": (f"What Mercury updated ({_kept_in('netbox_modified', 'netbox_modified.json')}) "
+                  f"and adopted ({_kept_in('netbox_adopted', 'netbox_adopted.json')}) is not "
+                  "changed: neither was ever removable.")},
         {"target": name, "kind": "no_device", "lines": [],
          "text": "No device is reached and nothing in git changes."},
         {"target": name, "kind": "remove", "lines": [],
@@ -1985,7 +2002,9 @@ def netbox_free_preview(d: dict, confirm: dict) -> dict:
         {"target": name, "kind": "survives", "lines": [],
          "text": "Where the data survives: each unassigned address stays in NetBox's IPAM, "
                  "assigned to nothing, and its before (the interface it was on) is in Mercury's "
-                 "modification record (netbox_modified.json). Only an address Mercury created "
+                 "modification record "
+                 f"({_kept_in('netbox_modified', 'netbox_modified.json')}). Only an "
+                 "address Mercury created "
                  "(tagged nmas-managed AND in its created-object record) is deleted; this "
                  "card's record keeps each one and the interface it was on."},
         {"target": name, "kind": "not_import", "lines": [],
@@ -2116,7 +2135,9 @@ def netbox_status_preview(d: dict, confirm: dict) -> dict:
                  "every other field are left as NetBox holds them."},
         {"target": device, "kind": "survives", "lines": [],
          "text": f"Where the data survives: the status before ({was}) is in Mercury's "
-                 "modification record (netbox_modified.json) and NetBox's changelog."},
+                 "modification record "
+                 f"({_kept_in('netbox_modified', 'netbox_modified.json')}) and NetBox's "
+                 "changelog."},
         {"target": device, "kind": "no_device", "lines": [],
          "text": "No device is reached, nothing in git changes, and Mercury's own view of the "
                  "device (its inventory, intent and monitoring) is unchanged."},
@@ -2224,7 +2245,9 @@ def netbox_management_preview(d: dict, confirm: dict) -> dict:
                  + ", and every other field is left as NetBox holds it."},
         {"target": device, "kind": "survives", "lines": [],
          "text": "Where the data survives: the local config context data before is in Mercury's "
-                 "modification record (netbox_modified.json) and NetBox's changelog."},
+                 "modification record "
+                 f"({_kept_in('netbox_modified', 'netbox_modified.json')}) and NetBox's "
+                 "changelog."},
         {"target": device, "kind": "no_device", "lines": [],
          "text": "No device is reached and nothing in git changes."},
     ]

@@ -1701,7 +1701,7 @@ def ai_missing(ctx):
     read family does not hold, or a gap no catalog operation fills; what was wanted, why,
     Mercury's reason and the incident or question it was for. Never acted on. The network's own
     rows; a device's tab shows those naming it."""
-    from modules.ai import missing
+    from modules.ai import missing, spend_view
     from modules.redact import redact_text
 
     got = missing.rows()
@@ -1720,7 +1720,7 @@ def ai_missing(ctx):
                 f"{about.get('kind') or '?'} {about.get('id') or '?'}")
         events.append(_event(
             r.get("at"), "ai_missing", what, [dev] if dev else [],
-            who=f"the AI, for {r.get('feature') or '?'}",
+            who=f"the AI, for {spend_view.feature_words(str(r.get('feature') or '?'))}",
             detail=redact_text(str(r.get("reason") or "")), outcome="for review",
             record=[("Kind", kind_words), ("Wanted", redact_text(str(r.get("what") or ""))),
                     ("Why", redact_text(str(r.get("why") or ""))),

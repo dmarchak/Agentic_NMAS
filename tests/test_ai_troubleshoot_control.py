@@ -227,6 +227,11 @@ class TestTheAuditFormIsReadOnly:
         assert r.status_code == 200 and all(got[k] in audit for k in LISTED)
         assert "<form" not in audit and 'type="checkbox"' not in audit
         assert "Turn on" not in audit
+        # C4563: the task by its words, the key on hover only.
+        from modules.ai import profiles
+        task = re.search(r'the task <span title="(\w+)">([^<]+)</span>', html)
+        assert task and task.group(1) in profiles.TASKS, html
+        assert task.group(2) == profiles.task_words(task.group(1)) != task.group(1), task.groups()
         # Posted anyway (as the old form did), it is refused and nothing changes.
         r = world.client.post(f"/v2/settings/installation/ai/background/{NET}/fixit_auto/on",
                               headers=HX, data={

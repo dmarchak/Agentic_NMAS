@@ -451,7 +451,7 @@
 
 <section class="card topo-panel topo-pane topo-pane-dev{{ ' topo-dev-always' if t.collapsed }}" aria-labelledby="topo-dev-h">
   <details class="topo-devs" data-keep="topo-devs"{% if t.s.tab == 'dev' %} open{% endif %}>
-  <summary><h2 id="topo-dev-h">Devices by band</h2></summary>
+  <summary><h2 id="topo-dev-h">Devices by class</h2></summary>
   {%- for grp in t.list_groups %}
   {#- A controller's hosts come as one group per switch (C1991, the large-fleet rule): the
       first carries the heading for them all, and each is closed until opened. -#}

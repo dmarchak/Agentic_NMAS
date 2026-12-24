@@ -18,14 +18,15 @@
 <div class="notice notice-warn stale-note" role="status" data-stale-at="{{ fresh.stale_at }}" data-promise="{{ fresh.seconds }}" hidden>{{ icon('warn', 16) }}<p>Last updated {{ stamp(fresh.drawn_at) }}<span class="stale-why"></span> <a class="btn btn-small stale-reload" href="{{ url_for('sdn_switches_v2.page', **region_args) }}" title="Loads this page again as it is now">Reload</a></p></div>
 
 {#- Stage 5 step 6 (the survey's Switches line: "merge the banners"): with no export and no
-    controller set, one sentence says both, each with where to make it; the controller's own
+    controller set, one sentence says both, each with where to make it, drawn as Policies draws
+    its state, the sentence under the tabs and no box (C4399); the controller's own
     state in short words, never the shared reader's "is not configured for … nothing is set for
     it there, and it takes nothing from Default". -#}
 {%- set no_controller = g.listed.state == 'not_configured' %}
 {%- if g.export.state == 'none' and no_controller %}
-<div class="notice notice-warn" role="status" data-sdn-unset>{{ icon('info', 16) }}<p>No switch is listed: {{ net }} has no committed NSOT export, which a switch's OpenFlow values are read from (<a href="{{ url_for('sdn_v2.apps', list=net) }}#nsot-export">export it from NetBox on SDN › Apps</a>), and no SDN controller is connected to it (<a href="{{ url_for('settings_v2.network', list_name=net, tab='integrations') }}#sdn-card">add one in Settings › Integrations</a>).</p></div>
+<p class="doc-summary" data-said data-sdn-unset>No switch is listed: {{ net }} has no committed NSOT export, which a switch's OpenFlow values are read from (<a href="{{ url_for('sdn_v2.apps', list=net) }}#nsot-export">export it from NetBox on SDN › Apps</a>), and no SDN controller is connected to it (<a href="{{ url_for('settings_v2.network', list_name=net, tab='integrations') }}#sdn-card">add one in Settings › Integrations</a>).</p>
 {%- elif g.export.state == 'none' %}
-<div class="notice notice-warn" role="status">{{ icon('info', 16) }}<p>{{ net }} has no committed NSOT export, and a switch's OpenFlow values are read from it, so no switch is listed. <a href="{{ url_for('sdn_v2.apps', list=net) }}#nsot-export">Export it from NetBox on SDN › Apps</a>.</p></div>
+<p class="doc-summary" data-said>No switch is listed: {{ net }} has no committed NSOT export, which a switch's OpenFlow values are read from. <a href="{{ url_for('sdn_v2.apps', list=net) }}#nsot-export">Export it from NetBox on SDN › Apps</a>.</p>
 {%- elif g.export.state == 'unreadable' %}
 <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ net }}'s committed NSOT export can't be read: {{ g.export.error }}. No switch is drawn rather than one that may be wrong. <a href="{{ url_for('sdn_v2.apps', list=net) }}#nsot-export">Export again on SDN › Apps</a>.</p></div>
 {%- endif %}

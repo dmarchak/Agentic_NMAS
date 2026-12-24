@@ -328,6 +328,10 @@ class TestTheResultScreenSaysWhatWasChecked:
         assert "Nothing was verified: refused before anything was sent" in s3
         assert "Receipt: 2 device row(s) recorded" in html
         assert "matches the program you confirmed" in s4
+        # C861: a batch planned from Devices, an intent change or Coverage alike: the card
+        # names Coverage as where the new saved configs show, never as the way back.
+        assert '<a href="/v2/monitoring/coverage">Coverage</a> redraws from the new saved ' \
+               'configs.' in html and "Back to Coverage" not in html, html[-600:]
         # Today's renderer also drew each program's hash ("line(s) sent, program <hash>");
         # v2's card does not (the register row named in the P7-27 commit).
 

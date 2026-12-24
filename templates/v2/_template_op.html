@@ -171,7 +171,7 @@
     <div class="op-hd-actions">{{ how('bring-template') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>Next</h3><div>
     <p>Commit <span class="mono">{{ (r.commit or '')[:10] }}</span>, as {{ op.actor | people }}.{% if r.revoked %} Approval revoked over {% for t in r.revoked %}<span class="mono">{{ t }}</span>{{ ', ' if not loop.last }}{% endfor %}: approve each again with Approve… on its row before a deploy renders through it.{% endif %}</p>
-    <p class="muted">Then Coverage shows what each device lacks: <a href="{{ url_for('v2.coverage', list=op.list) }}">Open Coverage</a>. Nothing was sent to any device.</p></div></div>
+    <p class="muted">Then Monitoring › Coverage shows what each device lacks, and its Deploy missing templates… sends it: <a href="{{ url_for('v2.coverage', list=op.list) }}">Open Monitoring › Coverage</a>. Nothing was sent to any device.</p></div></div>
 </section>
 {%- elif op.state == 'edited' %}
 {#- The template editor's commit (cutover blocker 5): what was committed, what it revoked, and

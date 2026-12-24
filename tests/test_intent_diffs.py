@@ -253,6 +253,10 @@ class TestTheCard:
         assert "some-construct nobody modelled" in html and "not yet deployed" in html
         first = html.split('class="ie-diff')[1].split("</div></div>")[0]
         assert re.findall(r'class="dr dr-(\w+)"', first) == ["head", "del", "add"]
+        # C1228: the passing check says what C1183's check covers, every key, not only an
+        # interface's.
+        assert "every key is one intent reads where it sits" in html
+        assert "every interface key" not in html
 
     def test_equal_diffs_draw_one(self, ed, monkeypatch):  # noqa: F811
         monkeypatch.setattr(intent_edit, "diffs", lambda *a, **_kw: {

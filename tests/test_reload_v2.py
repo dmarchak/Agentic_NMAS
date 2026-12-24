@@ -747,6 +747,8 @@ class TestVerifyAgain:
         assert c["chip"] == "Back with a new SSH host key"
         card = run_lab["client"].get("/v2/device/r2/reload/job/j?list=Lab").get_data(as_text=True)
         assert "Review the new key" in card and 'hx-get="/v2/device/r2/rekey' in card
+        # C938: What happened names the step as the stepper does, never by its key.
+        assert "<span>Verify: offered X</span>" in card and "verify: offered X" not in card
 
     def test_a_running_reload_is_drawn_as_its_stages_its_steps_under_each(self, run_lab,
                                                                          monkeypatch):

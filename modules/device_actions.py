@@ -469,7 +469,12 @@ def reload_job_card(ref, host: str, job_id: str, got, may: dict = None) -> dict:
                                                                   "silenced: ") else
                      words or "no reason was recorded"))
         level = "warn" if level == "ok" else level
+    # What happened names each step in the stepper's words (C938: it drew the keys, "wait:").
+    from modules.nsot import reload_op
+    steps = reload_op.VERIFY_STEPS if verify else reload_op.STEPS
+    step_words = {key: words for key, words, *_rest in steps}
     return dict(card, state="result", r=p, chip=chip, level=level, alerts=alerts,
+                step_words=step_words,
                 effects=(_effects(ref, host, since=window.get("from", ""))
                          if window and not verify else None))
 

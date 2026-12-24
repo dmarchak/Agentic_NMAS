@@ -160,6 +160,9 @@ class TestImport:
         _r, card = _post(networks, "/v2/netbox/preview", {"operation": "import", "list": "Branch"})
         r, html = _post(networks, f"/v2/netbox/job/{_job(card)}/confirm")
         assert r.status_code == 403 and "NetBox writes are off for every network" in html
+        # C938: a refusal that ends with its own full stop is not given a second one.
+        said = re.sub(r"\s+", " ", html)
+        assert "both pass. Nothing was written to NetBox." in said and "pass.." not in said, said
         assert nb["sent"] == [] and nb["switch"]["on"] is False
 
     def test_a_moved_plan_is_refused_and_the_switch_stays_off(self, networks, nb):
@@ -315,7 +318,8 @@ class TestStopTracking:
     record, confirmed by a verified person by the hash of exactly those entries, done through
     the one path (`netbox_ops.remove`'s `forget_only`), recorded in the removal record."""
 
-    def test_the_preview_says_what_it_does_with_its_counts(self, networks, nb, tracked):
+    def test_the_preview_says_what_it_does_with_its_counts(self, networks, nb, tracked,
+                                                          monkeypatch):
         before = _held("Branch")
         job, card = _forget_card(networks)
         assert "Stop tracking in NetBox: Branch" in card
@@ -336,6 +340,18 @@ class TestStopTracking:
         assert f'hx-post="/v2/netbox/job/{job}/confirm?list=Default"' in card
         # A preview changes nothing anywhere.
         assert _held("Branch") == before and _sent_nothing(tracked["fake"])
+        # C1364: a store moved to the records database is named there, never by its old file.
+        # The created-object store switched to the database; the plan still reads the fixture's
+        # file (`records_docs.on_database` kept on files), so only the words follow the switch.
+        from modules import records_db, records_docs
+        monkeypatch.setattr(records_db, "backend", lambda store: records_db.POSTGRES
+                            if store == "netbox_created" else records_db.FILE)
+        monkeypatch.setattr(records_docs, "on_database", lambda name: False)
+        _job2, card = _forget_card(networks)
+        assert ("Mercury's created-object record (on the records database) drops these 3 "
+                "entries, and the removal record (netbox_removals.jsonl) keeps") in card, card
+        assert "netbox_created_ids.json" not in card
+        assert "updated (netbox_modified.json) and adopted (netbox_adopted.json)" in card
 
     def test_a_long_list_leads_with_its_count_and_collapses(self, networks, nb, tracked):
         """CLAUDE.md, large fleets: 3 lines are drawn open; 30 collapse under their count."""

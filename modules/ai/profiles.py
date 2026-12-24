@@ -137,6 +137,14 @@ def words_of(model) -> str:
     return (MODELS.get(str(model or "")) or {}).get("words") or str(model or "")
 
 
+def task_words(name) -> str:
+    """A task as its words name it, "Test connection" (its pin's ``words`` up to their
+    parenthesised place), for a person's screen or record; the key itself where Mercury holds
+    no task of that name (C4563: a task key drawn as the text where its words are known)."""
+    words = str((TASKS.get(str(name or "")) or {}).get("words") or "")
+    return words.split(" (", 1)[0].strip() or str(name or "")
+
+
 def profile(model: str) -> dict:
     """The profile of *model*, or KeyError naming the models Mercury knows."""
     try:

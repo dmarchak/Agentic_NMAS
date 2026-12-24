@@ -2676,13 +2676,13 @@ def _denial_remedy(reasons: str, unusable: bool = False) -> str:
         if unusable:
             return ("Resolve each difference from intent the denial names, one of two ways "
                     "that mean opposite things: change the DEVICE if intent is right (a line only the "
-                    "device has is removed by hand: the tool never removes one), or Edit "
+                    "device has is removed in its Deploy plan, Remove lines, each with a reason), or Edit "
                     "INTENT if the device is right. Then Save all configs. Save all configs alone will be "
                     "refused again while it differs")
         return ("Resolve each difference from intent the reasons name, one of two ways "
                 "that mean opposite things: change the DEVICE (a line intent "
-                "has is deployed; a line only the device has is removed by hand, "
-                "since the tool never removes one) if intent is right, or Edit "
+                "has is deployed; a line only the device has is removed in its Deploy plan, "
+                "Remove lines, each with a reason) if intent is right, or Edit "
                 "INTENT if the device is right. Then Save all configs")
     capture = ("Save the missing devices' running configs: "
                + (f"that save could not read {', '.join(got['skipped'])} (its result says why "
@@ -2692,8 +2692,9 @@ def _denial_remedy(reasons: str, unusable: bool = False) -> str:
     if got["only"]:
         return capture
     return (capture + ". The reasons also name a difference from intent: resolve each first, "
-            "by changing the DEVICE if intent is right (a line only the device has is removed by hand: "
-            "the tool never removes one) or by Edit INTENT if the device is right")
+            "by changing the DEVICE if intent is right (a line only the device has is removed in its "
+            "Deploy plan, Remove lines, each with a reason) or by Edit INTENT if the device is "
+            "right")
 
 
 def _operation_words(source: str, body: str) -> str:

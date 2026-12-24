@@ -15,7 +15,7 @@
     <div class="sc-part sc-col"><h3><span class="sc-n">1</span>Devices</h3><div>
       {%- if not p.picked %}
       <div class="sc-filters">
-        <label class="sc-f">Name<input type="search" name="q" value="{{ p.q }}" placeholder="r*, s1"
+        <label class="sc-f">Name<input type="search" name="q" value="{{ p.q }}" placeholder="edge*, core1"
           hx-get="{{ url_for('reads_v2.show_commands_devices') }}" hx-trigger="input changed delay:400ms, search" hx-include="#sc-form" hx-target="#sc-devices" hx-swap="outerHTML"></label>
         <label class="sc-f">Role<select name="role" hx-get="{{ url_for('reads_v2.show_commands_devices') }}" hx-include="#sc-form" hx-target="#sc-devices" hx-swap="outerHTML"><option value="">any</option>{% for x in p.roles %}<option{% if x == p.role %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
         <label class="sc-f">Platform<select name="platform" hx-get="{{ url_for('reads_v2.show_commands_devices') }}" hx-include="#sc-form" hx-target="#sc-devices" hx-swap="outerHTML"><option value="">any</option>{% for x in p.platforms %}<option{% if x == p.platform %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>

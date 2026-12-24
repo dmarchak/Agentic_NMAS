@@ -241,6 +241,12 @@ class TestThePreview:
         r, frag = _get(ready, "/v2/monitoring/apply/preview?list=Lab&device=r6")
         assert frag.lstrip().startswith('<section class="card apply" id="apply-preview">')
         assert 'hx-trigger="change"' in frag
+        # C1364: the page's lead says the devices come from the address, not from Coverage's
+        # ticks (Coverage sends the templates scope).
+        _r, page = _get(ready, "/v2/monitoring/apply?list=Lab&device=r6")
+        assert '<p class="sub">To the devices chosen, one at a time in the order below.' in \
+            page, page[:3000]
+        assert "ticked on Coverage" not in page
 
     def test_a_device_that_cannot_receive_it_says_why_and_is_not_confirmed(self, ready, monkeypatch):
         from modules.nsot import device_ops

@@ -613,6 +613,10 @@ def test_a_read_mercury_lacks_and_a_gap_are_recorded_for_review_and_listed(lab):
     assert len(events) == 4 and {e["kind"] for e in events} == {"ai_missing"}
     assert events[0]["what"].startswith("AI wanted an operation Mercury lacks: close the "
                                         "collector's half-open session, for incident inc-1")
+    # C4563: who is the AI for the feature in its words, never the task key.
+    from modules.ai import spend_view
+    assert events[0]["who"] == f"the AI, for {spend_view.feature_words('fixit_troubleshoot')}"
+    assert "fixit_troubleshoot" not in events[0]["who"], events[0]["who"]
     assert HS.SOURCE_KINDS["ai_missing"] == ("ai_missing",)
     assert "ai_missing" in HS.KIND_FILTERS["ai_missing"]
 

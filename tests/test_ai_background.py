@@ -375,7 +375,8 @@ def test_with_no_measured_call_the_estimate_uses_the_worst_case_and_says_so(bg):
     assert est["cost"]["measured"] is False and est["cost"]["usd_per_call"] == worst
     # No call has a cap of its own (7b0bb884): the stand-in is the pin's old bounds, said as
     # not measured.
-    assert est["cost"]["basis"].startswith(f"not measured yet: no {TASK} call on ")
+    # C4563: the task by its words, never its key.
+    assert est["cost"]["basis"].startswith("not measured yet: no “Test connection” call on ")
     assert "its pin's 2,000 prompt tokens and 64 answer tokens stand in" in est["cost"]["basis"]
     assert est["calls_per_day"] == 4.0
     assert est["usd_per_day"] == pytest.approx(4.0 * worst)

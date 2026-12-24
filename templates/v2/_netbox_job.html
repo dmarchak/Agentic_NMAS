@@ -25,7 +25,7 @@
   <div class="card-head"><h2 id="h-netbox-job">{% if op == 'status' %}Set {{ job.device or 'a device' }}'s NetBox status{% elif op == 'management' %}Set what {{ brand.short }} may do with {{ job.device or 'a device' }}{% elif op in ('plan_device', 'device') %}Plan {{ job.device or 'a device' }} in NetBox{% elif op == 'address' %}Plan {{ job.device or 'a device' }}'s address in NetBox{% elif op == 'free' %}Free {{ job.address or 'an address' }} in NetBox{% if job.holder_name %} from {{ job.holder_name }}{% endif %}{% else %}{{ {'remove': 'Remove from NetBox', 'forget': 'Stop tracking in NetBox'}.get(op, 'Import into NetBox') }}{% if label %}: {{ label }}{% endif %}{% endif %}</h2>
     <a class="btn btn-small" href="{{ url_for('netbox_v2.page') }}">Close</a></div>
   {%- if refused %}
-  <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not done:</strong> {{ refused }}. {{ "Nothing was forgotten, and nothing was sent to NetBox." if op == 'forget' else "Nothing was written to NetBox." }}</div></div>
+  <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not done:</strong> {{ (refused | string).rstrip('.') }}. {{ "Nothing was forgotten, and nothing was sent to NetBox." if op == 'forget' else "Nothing was written to NetBox." }}</div></div>
   {%- endif %}
   {%- if job.state == 'previewing' %}
   {{ run_stepper(run) }}

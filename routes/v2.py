@@ -214,6 +214,15 @@ def ai_feature(key) -> str:
     return spend_view.feature_words(str(key or ""))
 
 
+@bp.app_template_filter("task_words")
+def task_words(key) -> str:
+    """An AI task as its words name it, "Troubleshoot an incident with AI" (`profiles.TASKS`'
+    ``words``), the key on hover where a screen draws it, never the key as the text (C4563)."""
+    from modules.ai import profiles
+
+    return profiles.task_words(key)
+
+
 @bp.app_template_filter("model_words")
 def model_words(model) -> str:
     """An AI model as people name it, "Claude Haiku 5.5" (`profiles.MODELS`' ``words``, the
@@ -2828,7 +2837,7 @@ def monitoring_alert_pack_rebuild(pack_id):
 #: the devices' intent (P.9 d4's add path, from the IP SLA page).
 SCOPE_WORDS = {
     "profile": {"title": "Apply the monitoring profile",
-                "sub": ("To the devices ticked on Coverage, one at a time in the order below. Each "
+                "sub": ("To the devices chosen, one at a time in the order below. Each "
                         "receives exactly the program shown, and only the profile's lines."),
                 "has_all": "it already has every line the profile supplies",
                 "only": ("No line outside the profile's is sent, and nothing on a device is removed "
@@ -3178,7 +3187,7 @@ def _pair_ctx(list_name: str, scope: str, args: dict, devices: list, ready: list
 
 @bp.route("/monitoring/apply", methods=["GET"])
 def profile_apply():
-    """Apply the monitoring profile to the devices ticked on Coverage: one
+    """Apply the monitoring profile to the devices chosen: one
     batch preview, the rollout order drawn and settable, then one confirm."""
     from flask import request
     try:

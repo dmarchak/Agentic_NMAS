@@ -518,6 +518,8 @@ class TestTheRowMatchesItsCause:
         r = _the_row()
         assert r["action"]["label"].startswith("Resolve each difference from intent the reasons name")
         assert "Capture the missing devices" not in r["action"]["label"]
+        assert "removed in its Deploy plan, Remove lines, each with a reason" in \
+            r["action"]["label"] and "by hand" not in r["action"]["label"]   # C1364
 
     def test_the_row_says_what_leaves_it_standing_and_what_replaces_it(self, nine):
         _repo, captured = nine

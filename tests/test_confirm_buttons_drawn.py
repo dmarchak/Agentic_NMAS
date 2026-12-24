@@ -1806,8 +1806,9 @@ class TestRecordsStoreCards(_Cards):   # network's file where receipts keep it, 
 
     CASES = {
         "records_stores": ("_records_stores.html", "{% if back %}Move back{% elif total %}Move "
-                           "{{ total }} line{{ '' if total == 1 else 's' }}{% else %}Switch to the "
-                           "database (no lines to copy){% endif %}", r"Move 6 lines", "viewer"),
+                           "{{ total }} {{ pv.unit or 'line' }}{{ '' if total == 1 else 's' }}"
+                           "{% else %}Switch to the database (no {{ pv.unit or 'line' }}s to "
+                           "copy){% endif %}", r"Move 6 lines", "viewer"),
     }
 
     def _preview(self, request):

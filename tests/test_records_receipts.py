@@ -11,6 +11,7 @@ commit states existed.
 
 import json
 import os
+import re
 import stat
 
 import pytest
@@ -358,6 +359,13 @@ class TestTheCard:
         _r, pv = _post(app_db, "/v2/settings/installation/records/stores/move/preview",
                        {"store": "receipts"})
         assert 'name="store" value="receipts"' in _stores(pv)
+        # C1364: a document store's button counts its own unit, items, never lines.
+        _r, pv = _post(app_db, "/v2/settings/installation/records/stores/move/preview",
+                       {"store": "approval_queue"})
+        s = _stores(pv)
+        assert 'name="store" value="approval_queue"' in s, s
+        assert "(no items to copy)" in s or re.search(r"Move \d+ items?<", s), s
+        assert "lines to copy" not in s and not re.search(r"Move \d+ lines?<", s), s
 
     def test_an_unknown_store_is_refused_naming_the_stores(self, app_db):
         from html import unescape

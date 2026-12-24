@@ -130,6 +130,9 @@ class TestTheResultAndTheRecord:
         assert "the last Save all configs was denied" in r["cause"] and "load-interval 30" in r["cause"]
         assert r["action"]["label"].startswith("Resolve each difference from intent")
         assert "Take a current fleet snapshot" not in r["action"]["label"]
+        # C1364: a line only the device has is removed by Mode B, never "by hand".
+        assert "removed in its Deploy plan, Remove lines, each with a reason" in \
+            r["action"]["label"] and "by hand" not in r["action"]["label"], r["action"]["label"]
 
 
 class TestTheWorkIsNamedAsWellAsTheOutcome:

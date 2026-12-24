@@ -110,7 +110,7 @@
     <div class="op-hd-actions">{{ how('reload') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div>
     {%- if c.alerts %}<p class="notice notice-warn" id="reload-not-silenced">{{ icon('warn', 16) }} {{ c.alerts }}. Its alerts fired as for an outage: tell whoever they page that this was the planned reload.</p>{% endif %}
-    <ol class="set-steps">{% for s in r.steps %}<li>{{ badge('done' if s.ok else 'stopped', 'ok' if s.ok else 'danger') }} <span>{{ s.step }}: {{ s.detail }}</span></li>{% endfor %}
+    <ol class="set-steps">{% for s in r.steps %}<li>{{ badge('done' if s.ok else 'stopped', 'ok' if s.ok else 'danger') }} <span>{{ c.step_words.get(s.step, s.step) if c.step_words else s.step }}: {{ s.detail }}</span></li>{% endfor %}
       {#- The record, the stepper's sixth step (C1067), with its commit or why it has none
           (C1105: a record written and not committed was not said). -#}
       {%- if r.record %}{% set rc = r.record %}<li>
