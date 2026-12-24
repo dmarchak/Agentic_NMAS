@@ -12,7 +12,7 @@
       {%- else %}unknown <span class="muted">· the loaded commit could not be read</span>{% endif -%}
     </dd></div>
     <div><dt>CI verdict</dt><dd>
-      {{ badge(inst.ci.state or 'unknown', CI_KIND.get(inst.ci.state, 'muted')) }} {{ inst.ci.sentence or '' }}
+      {{ badge(inst.ci_badge, CI_KIND.get(inst.ci.state, 'muted')) }} {{ inst.ci.sentence or '' }}
       {%- if inst.ci.value_at %}<span class="muted"> · judged {{ stamp(inst.ci.value_at) }}</span>{% endif -%}
     </dd></div>
     <div><dt>Pushed</dt><dd>

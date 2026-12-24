@@ -1,7 +1,7 @@
 {%- from "v2/_macros.html" import icon, badge, how, stamp -%}
 {%- from "v2/_permit_writes.html" import permit_writes -%}
 {%- from "v2/_oob_outcome.html" import oob_level, oob_chip -%}
-{%- from "v2/_preview_parts.html" import preview_parts, result_parts -%}
+{%- from "v2/_preview_parts.html" import preview_parts, result_parts, result_sent -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {%- from "v2/_console_kick.html" import kick_offer -%}
 {#- A pending device's actions (cutover blocker 3, drawn under the Phase 7 mode,
@@ -49,6 +49,7 @@
   {%- elif mode in ('verified', 'abandoned') and done %}
   {%- if done.run %}{{ run_stepper(done.run) }}{% endif %}
   {{ result_parts(done.result) }}
+  {%- if mode == 'abandoned' %}{{ result_sent(done.result, 'What abandon did', 'data-abandon-did') }}{% endif %}
   {#- Board M (canvas v113): first boot was the management plane only; its intent follows as
       an ordinary deploy, previewed, confirmed, verified and rolled back on failure. -#}
   {%- if mode == 'verified' and nxt and nxt.state == 'seed' %}

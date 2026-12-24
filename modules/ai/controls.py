@@ -219,6 +219,8 @@ ALSO_REACHES = {
 
 #: Where a viewer who may configure fixes it: the AI (hosted) card.
 CARD_ANCHOR = "card-ai"
+#: That card's template, where its own Test is drawn (`ai_card_test`).
+AI_CARD_TEMPLATE = "v2/_install_card.html"
 
 
 def _hosted() -> dict:
@@ -347,6 +349,10 @@ def control(name: str) -> dict:
     out["settings_url"] = (url_for("settings_v2.installation", tab="ai")
                            + "#" + (pressed.CARD_ANCHOR if out["kind"] == "feature_off"
                                     else CARD_ANCHOR)) if in_request else ""
+    # A control drawn in the AI card itself (its Test) is in the card that link opens, so its
+    # reason draws no link to itself (C2154).
+    out["in_its_card"] = (entry.get("template") == AI_CARD_TEMPLATE
+                          and out["kind"] != "feature_off")
     if in_request:
         cache[name] = out
     return out

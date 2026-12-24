@@ -464,12 +464,27 @@ def job_card(network: str, host: str, job_id: str, back: str = "overview") -> di
     if j is None or j.get("list") != network or j.get("kind") != "diagnosis":
         c.update(state="unknown")
     elif j["state"] == "running":
-        c.update(state="running")
+        c.update(state="running", run=running_steps(host, job_id))
     elif j["state"] == "failed" or not isinstance(j.get("payload"), dict):
         c.update(state="failed", error=j.get("error") or "the job answered nothing")
     else:
         c.update(_drawn(j["payload"]))
     return c
+
+
+def running_steps(host: str, job_id: str):
+    """A running diagnosis's steps on the stepper, from the job's own list as the run writes it
+    (`op_progress.run_of`, attached by `diagnose.run`; C3128): the step it is in, each one
+    before it done; None until the run has attached them."""
+    from modules import op_progress
+    from modules import run_stepper as RS
+
+    live = op_progress.run_of(job_id) or {}
+    if not live.get("declared"):
+        return None
+    rec = RS.from_record(live["declared"], live.get("steps") or [], ended=False)
+    return RS.card([RS.row(host, "running", rec["steps"])], label="Diagnosis progress",
+                   key="diagnosis")
 
 
 def _drawn(payload: dict) -> dict:

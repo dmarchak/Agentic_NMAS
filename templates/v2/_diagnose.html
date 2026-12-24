@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, stamp, how, clock -%}
+{%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- Diagnose… on the device page (board H's amendment, artboards I and J; H16 of
     docs/HEAL_TO_INTENT.md 19.7): the card in place of the tab, opened by the Actions menu's row.
     The dialog picks a runbook and its target from intent (never a typed command), lists every
@@ -88,10 +89,10 @@
 {%- elif c.state == 'running' %}
 <section class="op-card" id="device-op" aria-labelledby="op-title" aria-busy="true"
          hx-get="{{ url_for('device_v2.diagnose_job_card', name=c.host, job=c.job, back=c.back) }}"
-         hx-trigger="nmas:diagnosis from:body" hx-swap="outerHTML">
+         hx-trigger="nmas:diagnosis from:body, nmas:device_progress from:body" hx-swap="outerHTML">
   <div class="op-hd"><h2 id="op-title">Diagnose {{ c.host }}</h2>
     <div class="op-hd-actions">{{ how('diagnose') }}{{ close_button('Close') }}</div></div>
-  <div class="op-part"><h3>Running</h3><div><p class="op-wait">Diagnosing on {{ c.list }}: reading, then comparing what was read with intent. Its reads are this diagnosis's own, each opened from the step that made it, never runs of their own on History; the diagnosis is drawn here when it ends.</p></div></div>
+  <div class="op-part"><h3>Running</h3><div>{% if c.run %}{{ run_stepper(c.run) }}{% endif %}<p class="op-wait">Diagnosing on {{ c.list }}: reading, then comparing what was read with intent. Its reads are this diagnosis's own, each opened from the step that made it, never runs of their own on History; the diagnosis is drawn here when it ends.</p></div></div>
 </section>
 {%- elif c.state == 'done' %}
 {%- set d = c.d %}

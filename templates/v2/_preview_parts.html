@@ -49,3 +49,13 @@
   {%- if r.record and r.record.written is sameas false %}<p class="small" data-record-not-written>{{ r.record.statement }}</p>{% endif %}
   {%- if r.did_not['items'] %}<ul class="small">{% for d in r.did_not['items'] %}<li>{{ d.text if d.text is defined else d }}{% if d.lines is defined and d.lines %}<ul class="mono">{% for l in d.lines %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}</ul>{% endif %}</div></div>
 {%- endmacro -%}
+
+{#- What a run did, line by line, under its own title (the result's `titles.sent`, else
+    *title*): each target's `sent.lines`, which the run record holds. Onboarding's Create and
+    Abandon draw it under their result (C959: Abandon's card drew its summary alone). -#}
+{%- macro result_sent(r, title, mark) -%}
+{%- for t in (r or {}).targets or [] if t.sent and t.sent.lines %}
+<h3 class="set-label">{{ ((r.titles or {}).get('sent')) or title }}</h3>
+<ul class="mono small" {{ mark }}>{% for l in t.sent.lines %}<li>{{ l }}</li>{% endfor %}</ul>
+{%- endfor %}
+{%- endmacro -%}

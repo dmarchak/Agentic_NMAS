@@ -482,7 +482,7 @@ CI_SOURCE_WORDS = {"gate": "the commit gate's recorded verdict",
 
 #: A CI verdict's badge, in words (the operator: "could_not_ask" leaked as text).
 CI_BADGE = {"verified": "passed", "failed": "failed", "cancelled": "cancelled",
-            "pending": "checking", "could_not_ask": "not asked"}
+            "pending": "checking", "could_not_ask": "not asked", "not_judged": "not judged"}
 
 #: The updater's step keys, in words, for a record that names one.
 STEP_WORDS = dict(STEPS)

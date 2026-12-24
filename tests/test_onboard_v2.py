@@ -436,6 +436,34 @@ class TestAbandon:
         assert "is abandoned" in html and "Back to Devices" in html
         assert not manifest.find_by_name(repo, "bp1")[0]
 
+    def test_c959_a_successful_abandon_draws_what_each_step_did(self, client, repo, person,
+                                                                monkeypatch):
+        """C959: the success card draws each step's own line under "What abandon did", the
+        run record's, not the summary alone; and the steps it names ran (the intent gone)."""
+        from modules.nsot import manifest
+
+        _onboard(repo)
+        monkeypatch.setattr("modules.netbox_client.remove_device_from_netbox",
+                            lambda *a, **k: {"ok": True, "deleted": [], "skipped": [],
+                                             "message": "none"})
+        pv = client.post("/v2/onboard/bp1/abandon/preview",
+                         data={"list_name": "probe"}).get_data(as_text=True)
+        steps = re.findall(r"<span>([a-z ]+): ", pv)
+        assert "intent" in steps, pv
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]{64})"', pv).group(1)
+        html = client.post("/v2/onboard/bp1/abandon", data={"list_name": "probe",
+                                                            "fingerprint": fp}).get_data(
+                                                                as_text=True)
+        assert "What abandon did" in html, html
+        did = re.search(r"<ul class=\"mono small\" data-abandon-did>(.*?)</ul>", html, re.S)
+        assert did, html
+        lines = re.findall(r"<li>(.*?)</li>", did.group(1), re.S)
+        assert {ln.split(":")[0] for ln in lines} == set(steps), (lines, steps)
+        assert all(": done" in ln for ln in lines), lines
+        assert any(ln.startswith("intent: done (") for ln in lines), lines
+        assert not os.path.exists(os.path.join(repo, "host_vars", "bp1.yml"))
+        assert not manifest.find_by_name(repo, "bp1")[0]
+
     def test_a_dry_run_that_moved_is_refused_and_removes_nothing(self, client, repo, person,
                                                                  monkeypatch):
         """Shown with NetBox holding nothing; at the confirm NetBox holds an object. The plan

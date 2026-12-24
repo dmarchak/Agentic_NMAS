@@ -1209,12 +1209,15 @@ def planted_in(folder: str) -> dict:
 
 
 def _changed(network: str, every: list, history: list, action: str, issue: dict, actor: str,
-             now: float, before, after, actor_verified: str = "none") -> None:
+             now: float, before, after, actor_verified: str = "none", *,
+             reason: str = "") -> None:
     """Keep *every* issue and the history with one entry more, appended, never rewritten: who
-    and how they were verified (C3023), when, what, the issue's id and name, and its fields
-    before and after (None: none)."""
+    and how they were verified (C3023), when, what, the issue's id and name, its fields
+    before and after (None: none), and the person's *reason* when they gave one (C2959)."""
     entry = {"at": _iso(now), "by": actor, "by_verified": actor_verified, "action": action,
              "id": issue.get("id"), "name": issue.get("name"), "before": before, "after": after}
+    if reason:
+        entry["reason"] = reason
     _write_json(_planted_path(network), {"issues": every, "history": history + [entry]})
 
 
@@ -1359,13 +1362,18 @@ def edit_planted(network: str, pid: str, name: str, evidence: str, *, actor: str
 
 
 def remove_planted(network: str, pid: str, *, actor: str, drawn: str = None,
-                   now: float = None, actor_verified: str = "none") -> dict:
+                   now: float = None, actor_verified: str = "none", reason: str = "") -> dict:
     """Take a planted issue off the sheet (C2913): ``{"ok", "error", "issue"}``. Nothing is
     deleted: the issue stays in the store marked removed (``removed_by``, ``removed_at``) and
-    the sheet's history keeps what it was; it leaves the page's counts, both downloads' rows
-    and History › Export's failure log (`planted` lists it under *removed*). Refused when the
-    issue changed since the form drew it (*drawn*, its `rev`)."""
+    the sheet's history keeps what it was, with the person's *reason* when they gave one
+    (C2959); it leaves the page's counts, both downloads' rows and History › Export's failure
+    log (`planted` lists it under *removed*). Refused when the issue changed since the form
+    drew it (*drawn*, its `rev`)."""
     now = time.time() if now is None else now
+    try:
+        reason = _text(reason, 300, "the reason", required=False)
+    except PlantedRefused as exc:
+        return {"ok": False, "error": str(exc), "issue": None}
     with _lock(network):
         every, history, hit, refused = _held(network, pid, "removed")
         refused = refused or _moved(hit, drawn)
@@ -1374,7 +1382,7 @@ def remove_planted(network: str, pid: str, *, actor: str, drawn: str = None,
         before = {k: hit.get(k) for k in ("name", "evidence", "why")}
         hit.update(removed_by=actor, removed_at=_iso(now))
         _changed(network, every, history, "remove", hit, actor, now, before, None,
-                 actor_verified)
+                 actor_verified, reason=reason)
     return {"ok": True, "error": "", "issue": hit}
 
 
@@ -1592,8 +1600,10 @@ def change_words(entry: dict) -> str:
                          f"{' '.join(after.get('evidence') or [])}")
         return f"edited {name}: " + "; ".join(parts)
     if action == "remove":
-        return (f"removed {name} (it was evidence {' '.join(before.get('evidence') or [])}; "
-                "kept in the network's planted-issue record)")
+        why = f", because {_quoted(entry['reason'])}" if entry.get("reason") else ""
+        return (f"removed {name}{why} (it was evidence "
+                f"{' '.join(before.get('evidence') or [])}; kept in the network's "
+                "planted-issue record)")
     return f"{action} {name}"
 
 

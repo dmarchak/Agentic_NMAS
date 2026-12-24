@@ -848,6 +848,7 @@ def run(network: str, runbook: str, target: dict, actor: str, *, incident: str =
            "finished_at": "", "state": "done", "words": "", "steps": [], "hypotheses": [],
            "more": 0, "ruled_out": [], "not_checked": [], "commands": 0,
            "cap": MAX_COMMANDS, "runs": [], "stopped": "", "devices": []}
+    out["steps"] = _live_steps(runbook, did)
     try:
         p = plan(network, runbook, target, model=model, intents=intents)
     except Refused as exc:
@@ -899,6 +900,45 @@ def run(network: str, runbook: str, target: dict, actor: str, *, incident: str =
     _judge(ctx, out)
     out["finished_at"] = _iso(time.time())
     return _recorded(network, out, record)
+
+
+class _LiveSteps(list):
+    """A diagnosis's steps as it writes them (C3128): inside a job, each step appended is the
+    job's progress (`op_progress.moved`), so its running card draws the step it is in, as
+    a heal's act does with `act.live_steps`; outside a job, a list. Its steps are appended
+    directly by three modules (this one, `diagnose_reach`, `diagnose_stream`) and from the
+    reads' worker threads, so the job is named here, never taken from the appending thread."""
+
+    def __init__(self, op_id: str = ""):
+        super().__init__()
+        self.op_id = op_id
+
+    def append(self, item):
+        super().append(item)
+        if self.op_id:
+            from modules import op_progress
+            op_progress.moved(self.op_id)
+
+
+def declared_steps(runbook: str) -> tuple:
+    """*runbook*'s steps in order, as the manual names them (each runbook module's STEPS)."""
+    if runbook == "cant_reach":
+        from modules.heal import diagnose_reach
+        return diagnose_reach.STEPS
+    if runbook == "stream_lost":
+        from modules.heal import diagnose_stream
+        return diagnose_stream.STEPS
+    return STEPS
+
+
+def _live_steps(runbook: str, did: str) -> list:
+    """The diagnosis's step list, attached to the job running it, if any (`op_progress`)."""
+    from modules import op_progress
+    steps = _LiveSteps(op_progress.current())
+    declared = tuple((s, s) for s in declared_steps(runbook))
+    if not op_progress.attach(declared, steps, run=did):
+        steps.op_id = ""
+    return steps
 
 
 def _read_all(network, p, actor, did, session, sleep, out) -> dict:

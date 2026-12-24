@@ -589,6 +589,33 @@ class TestARun:
         assert f.sent == []
 
 
+def test_c3128_a_diagnosis_s_steps_are_its_job_s_own_each_announced(monkeypatch):
+    """C3128: inside a job, the diagnosis's step list is the job's (`op_progress.attach`), its
+    runbook's steps declared, and each step written is announced, from whichever module or
+    thread writes it; outside a job it is a list as before."""
+    from modules import op_progress
+    from modules.heal import diagnose as D
+    said = []
+    monkeypatch.setattr("modules.invalidation.announce",
+                        lambda keys, by, ok=True: said.append(tuple(keys)))
+    op = "diagnose-progress-test-0001"
+    assert op_progress.start(op, "diagnosis", "diagnosing r2", actor="p", counts="")
+    try:
+        with op_progress.running_as(op):
+            out = D.run("Lab", "no_such_runbook", {"device": "r2"}, "p", record=False)
+        got = op_progress.run_of(op)
+        assert out["state"] == "refused" and got["run"] == out["id"]
+        assert [s["step"] for s in got["steps"]] == ["plan"], got
+        assert [k for k, _w in got["declared"]] == list(D.STEPS)
+        assert said == [("device_progress",)] * 2, "the attach, and the step written"
+    finally:
+        op_progress.finish(op)
+    assert list(D.declared_steps("cant_reach"))[:3] == ["plan", "hold", "reach"]
+    said.clear()
+    alone = D.run("Lab", "no_such_runbook", {"device": "r2"}, "p", record=False)
+    assert [s["step"] for s in alone["steps"]] == ["plan"] and said == [], "no job, no news"
+
+
 class TestOneDiagnosisPerDevice:
     def test_a_second_diagnosis_on_a_device_is_refused_by_name_never_queued(self, world):
         from modules.heal import diagnose as D

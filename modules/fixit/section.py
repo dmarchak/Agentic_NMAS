@@ -1323,6 +1323,11 @@ def auto_model(network: str, sw: dict = None) -> dict:
     est = (sw.get("entry") or {}).get("estimate") or {} if sw["on"] else {}
     estimate = {"label": ("the estimate shown when it was turned on" if sw["on"] else
                           "its estimate, shown in Settings › AI when it is turned on"),
+                # The line with no figures (C4068): off, where the estimate is shown, never
+                # "not measured yet" (it is measurable, only not computed on a page draw).
+                "unfigured": ("the estimate shown when it was turned on: not recorded with the "
+                              "switch" if sw["on"] else
+                              "its estimate is shown in Settings › AI before it is turned on"),
                 "calls_per_day": est.get("calls_per_day"),
                 "usd_per_day": est.get("usd_per_day"),
                 "usd_per_month": est.get("usd_per_month"), "error": "",

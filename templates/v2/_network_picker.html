@@ -5,5 +5,7 @@
   <input type="search" name="q" class="net-pick-search" aria-label="Find a network" placeholder="Find a network" autocomplete="off"
          hx-get="{{ url_for('network_v2.picker_items', next=next, shown=current) }}" hx-trigger="input changed delay:200ms, search" hx-target="#net-pick-items" hx-swap="outerHTML">
   {% include "v2/_network_picker_items.html" %}
-  <p class="menu-note">Your choice is yours alone: it changes no one else's pages.</p>
+  {#- C2570: with no verified person, a choice makes the installation's current network
+      (`network_choice.choice_is_own`), so the note says that, not "yours alone". -#}
+  <p class="menu-note">{% if own %}Your choice is yours alone: it changes no one else's pages.{% else %}No one here is a verified person, so your choice makes this installation's current network, the one a page opens on when its address names none.{% endif %}</p>
 </div>

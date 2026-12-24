@@ -446,6 +446,23 @@ class TestTheStepLogIsReadKept:
         assert A.failures(NET)["failures"][0]["guard"]["words"] == ["waits for a person"]
 
 
+def test_c4068_off_the_line_says_where_the_estimate_is_shown_never_not_measured(ai, clock):
+    """C4068: with automatic troubleshooting off, the card said "Its estimate, shown in
+    Settings › AI when it is turned on: not measured yet", though the estimate is measurable
+    (only not computed on a page draw). Off, the line says where it is shown; on, its figures."""
+    from modules.ai import background as B
+
+    off = S.auto_model(NET)["estimate"]
+    assert off["calls_per_day"] is None
+    assert off["unfigured"] == "its estimate is shown in Settings › AI before it is turned on"
+    assert "not measured" not in off["unfigured"]
+    est = B.estimate(NET, "fixit_auto")
+    B.turn_on(NET, "fixit_auto", day_cap_usd=0.5, month_cap_usd=5.0, shown=est["digest"],
+              actor=ADMIN, verified="access")
+    on = S.auto_model(NET)["estimate"]
+    assert on["calls_per_day"] is not None, "on, the figures it was turned on with are drawn"
+
+
 def test_the_switch_s_own_estimate_names_where_its_figures_came_from(ai, clock):
     """C4579: on, the Costs line's figures carry the frequency's and the cost's basis and the
     estimate's digest, as it was turned on with; its hover had drawn nothing since the estimate

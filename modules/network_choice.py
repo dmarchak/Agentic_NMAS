@@ -78,6 +78,15 @@ def choose(actor: str, name: str) -> dict:
     return table[actor]
 
 
+def choice_is_own() -> bool:
+    """Whether this request's choice of network is kept as the viewer's own (a verified person
+    or service), or makes the installation's current network (no one verified, C2559): the one
+    test `choose_for_request` keeps by and the picker's note says (C2570)."""
+    from modules import identity
+
+    return bool(getattr(identity.viewer(), "is_identified", False))
+
+
 def choose_for_request(name: str) -> dict:
     """Record this request's choice of the network *name* (registered and resolved by the
     caller). ``{"how": "person", ...}`` or ``{"how": "installation", ...}``.
@@ -94,8 +103,7 @@ def choose_for_request(name: str) -> dict:
     ``ValueError``) naming the network when it cannot be made current."""
     from modules import identity, network_admin
 
-    ident = identity.viewer()
-    if getattr(ident, "is_identified", False):
+    if choice_is_own():
         return dict(choose(identity.request_actor(), name), how="person")
     actor = identity.request_actor()
     got = network_admin.make_current(name, actor, identity.actor_verification(actor))

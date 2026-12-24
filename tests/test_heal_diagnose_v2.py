@@ -287,7 +287,8 @@ class TestThroughTheRoutes:
             "adjacency": "link|r1|Gi2", "fingerprint": fp})
         running = r.get_data(as_text=True)
         assert r.status_code == 200, running[:400]
-        assert 'hx-trigger="nmas:diagnosis from:body"' in running
+        assert 'hx-trigger="nmas:diagnosis from:body, nmas:device_progress from:body"' \
+            in running, "redrawn when it ends and on each step it writes (C3128)"
         job = re.search(r"/v2/device/r2/diagnose/job/([0-9a-f]+)", running).group(1)
         assert capture_job.wait(job, 10)
         assert ran == [("Lab", "adjacency_down",
@@ -298,6 +299,48 @@ class TestThroughTheRoutes:
             "decisive" in done
         assert f'href="/v2/show-commands/run/{RUN}?list=Lab"' in done, \
             "the evidence opens its read's run on History › Reads"
+
+    def test_c3128_the_running_card_draws_the_step_the_diagnosis_is_in(self, page, sources,
+                                                                       monkeypatch):
+        """C3128: a diagnosis's steps were drawn only when it ended, so its running card was a
+        sentence. Its list is the job's own (`diagnose._live_steps`): each step written is
+        announced, and the running card draws the steps as they stand, redrawn on each."""
+        import re
+        import threading
+
+        from modules.heal import diagnose as D
+        from modules.nsot import capture_job
+        c = page["client"]
+        body = c.get("/v2/device/r2/diagnose?back=overview").get_data(as_text=True)
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]{16})"', body).group(1)
+        said, wrote, go = [], threading.Event(), threading.Event()
+        monkeypatch.setattr("modules.invalidation.announce",
+                            lambda keys, by, ok=True: said.append(tuple(keys)))
+
+        def run(network, runbook, target, actor):
+            steps = D._live_steps(runbook, "dg-test")
+            steps.append({"step": "plan", "result": "ok", "words": "planned"})
+            steps.append({"step": "hold", "result": "ok", "words": "held"})
+            wrote.set()
+            go.wait(10)
+            return dict(FAKE)
+        monkeypatch.setattr(D, "run", run)
+        r = c.post("/v2/device/r2/diagnose/run", data={
+            "list": "Lab", "back": "overview", "runbook": "adjacency_down",
+            "adjacency": "link|r1|Gi2", "fingerprint": fp})
+        job = re.search(r"/v2/device/r2/diagnose/job/([0-9a-f]+)", r.get_data(as_text=True))
+        try:
+            assert wrote.wait(10)
+            assert said.count(("device_progress",)) >= 3, "the attach and each step written"
+            card = c.get(f"/v2/device/r2/diagnose/job/{job.group(1)}?back=overview") \
+                .get_data(as_text=True)
+            assert "nmas:device_progress from:body" in card, "redrawn on each step"
+            assert "Diagnosis progress" in card, card[:1500]
+            assert ">plan<" in card and ">hold<" in card and ">rank<" in card, \
+                "every declared step drawn, as it stands"
+        finally:
+            go.set()
+        assert capture_job.wait(job.group(1), 10)
 
     def test_a_lost_stream_drawn_and_pressed_runs_its_runbook(self, page, sources,
                                                                monkeypatch):

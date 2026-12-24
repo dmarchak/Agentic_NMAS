@@ -577,6 +577,23 @@ def test_a_removed_issue_leaves_the_sheet_and_its_counts_and_is_kept_with_its_hi
     assert not AN.set_why(NET, pid, "w", actor=PERSON)["ok"]
 
 
+def test_c2959_a_removal_keeps_the_reason_the_person_gave(world):
+    """C2959: Remove… took no reason, so the sheet's history kept who removed an issue and
+    what it was, never why. A reason typed is kept with the removal, drawn under Changes to the
+    sheet and in the download; one past its bound is refused and removes nothing."""
+    pid = AN.add_planted(NET, "A wrong port", f"port:ctl-1:{OVS3}:9", actor=PERSON)["issue"]["id"]
+    rev = AN.rev(AN.planted(NET)["issues"][0])
+    long = _press(f"/v2/sdn/analyse/planted/{pid}/remove", rev=rev, reason="x" * 301)
+    assert long.status_code == 422 and "the reason is 301 characters, over 300" in _html(long)
+    assert [i["id"] for i in AN.planted(NET)["issues"]] == [pid], "a refusal removes nothing"
+    r = _press(f"/v2/sdn/analyse/planted/{pid}/remove", rev=rev, reason="planted on port 3")
+    assert r.status_code == 200
+    assert _store()["history"][-1]["reason"] == "planted on port 3"
+    said = "removed “A wrong port”, because “planted on port 3” (it was evidence"
+    assert said in _html(r)
+    assert said in AN.sheet_markdown(NET, by=PERSON)
+
+
 def test_an_issue_planted_after_the_analysis_reads_so_on_the_page_and_both_downloads(world):
     """C2956: pressed Add a planted issue after the analysis; neither found nor missed, outside
     both counts, on the page, the CSV and the Markdown, as History › Export reads it."""

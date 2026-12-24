@@ -218,6 +218,29 @@ class TestNoVerifiedPerson:
         _choose(nobody_verified, "Remote")
         assert len(_current_records(nobody_verified)) == 1, "the same network again records none"
 
+    def test_c2570_the_note_says_what_a_choice_here_does(self, nobody_verified):
+        """C2570: the picker's note said "Your choice is yours alone" where nobody is verified,
+        though a choice there makes the installation's current network. It says so, and the
+        choice does what it says."""
+        from modules.nsot import listref
+
+        _r, html = _get(nobody_verified, "/v2/network/picker")
+        note = re.search(r'<p class="menu-note">(.*?)</p>', html).group(1)
+        assert "yours alone" not in note, note
+        assert "makes this installation's current network" in note, note
+        assert _choose(nobody_verified, "Remote").status_code == 204
+        assert listref.active().name == "Remote", "the choice did what the note says"
+
+    def test_c2570_a_verified_person_s_note_says_the_choice_is_theirs(self, gate_open,
+                                                                      as_person):
+        from modules.nsot import listref
+
+        _r, html = _get(gate_open, "/v2/network/picker")
+        note = re.search(r'<p class="menu-note">(.*?)</p>', html).group(1)
+        assert note == "Your choice is yours alone: it changes no one else's pages.", note
+        assert _choose(gate_open, "Remote").status_code == 204
+        assert listref.active().name == "Default", "no one else's page moved"
+
     def test_an_unknown_network_changes_nothing(self, nobody_verified):
         assert _choose(nobody_verified, "Nowhere").status_code == 404
         assert _current_records(nobody_verified) == []

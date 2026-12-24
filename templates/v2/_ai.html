@@ -28,7 +28,7 @@
 {%- endmacro %}
 
 {%- macro reason(c) -%}
-{%- if not c.ready %}<p class="ai-off" role="note" data-ai-off-reason="{{ c.name }}">{{ icon('info', 14) }} <span>{% if c.unavailable %}{{ unavailable(c.unavailable) }}{% else %}Not available now: {{ c.reason }}{% if c.resets %}; the day's spend {{ resets(c.resets) }}{% endif %}{% endif %}.{% if c.may_configure %} <a href="{{ c.settings_url }}">Open Settings › Installation, AI (hosted)</a>{% endif %}</span></p>{% endif -%}
+{%- if not c.ready %}<p class="ai-off" role="note" data-ai-off-reason="{{ c.name }}">{{ icon('info', 14) }} <span>{% if c.unavailable %}{{ unavailable(c.unavailable) }}{% else %}Not available now: {{ c.reason }}{% if c.resets %}; the day's spend {{ resets(c.resets) }}{% endif %}{% endif %}.{% if c.may_configure and not c.in_its_card %} <a href="{{ c.settings_url }}">Open Settings › Installation, AI (hosted)</a>{% endif %}</span></p>{% endif -%}
 {%- endmacro %}
 
 {#- typed_masked: what of the person's own words was masked before they were sent (C1845;

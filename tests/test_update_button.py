@@ -1327,6 +1327,31 @@ class TestThePage:
         assert f"more than {attention.BEHIND_TOO_LONG_S // 3600} hours" in foot, foot
         assert "Update available" in foot and "Needs attention" in foot, foot
 
+    def test_c814_about_s_ci_badge_says_its_state_in_words(self, monkeypatch):
+        """C814: About's CI badge drew the verdict's key ("could_not_ask", "not_judged"); it
+        says Update's words for it, and a state Update's table lacks in words too."""
+        from routes import health
+        from routes import v2 as V2
+
+        for state, words in (("could_not_ask", "not asked"), ("verified", "passed"),
+                             ("not_judged", "not judged"), ("pending", "checking"),
+                             ("failed", "failed"), (None, "unknown"),
+                             ("some_new_state", "some new state")):
+            monkeypatch.setattr(health, "version_facts", lambda s=state: {
+                "running": "a" * 40, "ci": {"state": s} if s else {}})
+            got = V2.installation()
+            assert got["ci_badge"] == words, (state, got["ci_badge"])
+            assert "_" not in got["ci_badge"]
+        # The card draws the words, never the key.
+        import app as A
+        from flask import render_template
+        monkeypatch.setattr(health, "version_facts", lambda: {
+            "running": "a" * 40, "ci": {"state": "could_not_ask"}})
+        with A.app.test_request_context("/v2/about"):
+            html = render_template("v2/_installation.html", inst=V2.installation(),
+                                   who=V2._who())
+        assert "not asked" in html and "could_not_ask" not in html, html[:1500]
+
     def test_apply_writes_the_request_as_the_verified_person(self, tmp_path, monkeypatch):
         import app as A
         from modules import update_op

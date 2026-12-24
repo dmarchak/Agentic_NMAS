@@ -194,7 +194,8 @@ def planted_remove(pid):
     network = _network()
     actor = identity.request_actor()
     got = analyst.remove_planted(network, pid, drawn=request.form.get("rev"), actor=actor,
-                                 actor_verified=identity.actor_verification(actor))
+                                 actor_verified=identity.actor_verification(actor),
+                                 reason=request.form.get("reason", ""))
     return _region(network, {"remove": dict(got, pid=pid)}, 200 if got["ok"] else 422)
 
 

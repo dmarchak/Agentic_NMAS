@@ -19,7 +19,8 @@ Shots: the operator's screenshot (`<home>/Documents/nmas-reports/P7-27-2026-10-1
 full page at 1280); the boards at 1440; the page at 390 from 2026-10-15.
 Compared 2026-10-18.
 Templates compared: templates/v2/about.html, templates/v2/_installation.html, templates/v2/_helpnav.html
-Templates sha256: `10d73045f9fb1a805c1b99aadbd11c04ece1e82d986b6304f3139c097455ffd8`
+Compared again 2026-12-24 (C814): the installation card's CI verdict badge says its state in Update's words (`update_op.CI_BADGE`: "not asked", "passed", "checking", "not judged"), where it drew the state's key ("could_not_ask"); a state that table lacks in words, never its key. Words only, the same badge and colour, no deviation. Compared by the template's diff and tests/test_update_button.py, not by new shots. Templates sha256 before: `10d73045f9fb1a805c1b99aadbd11c04ece1e82d986b6304f3139c097455ffd8`.
+Templates sha256: `f49eb7f357f92cc42c68081a174439ef93d4bdad9ae53f6604338d7af402b72c`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

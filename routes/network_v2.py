@@ -3,7 +3,8 @@
 
 "Network <name>" opens a searchable list, the person's recent networks first, each with its mode
 (Default the base, standalone, inheriting, differing from Default, or its settings unreadable).
-Choosing one records it for that verified person only (`modules/network_choice.py`) and opens
+Choosing one records it for that verified person only (`modules/network_choice.py`; with no
+verified person it makes the installation's current network, C2559, and the note says so) and opens
 the same kind of page for that network, its address carrying ``?list=``; a device page opens
 that network's Devices. The list is read when the picker is opened, never on every page.
 """
@@ -111,10 +112,12 @@ def _viewer_actor() -> str:
 @bp.route("/picker", methods=["GET"])
 def picker():
     """The picker's body: a search box and the list, read now."""
+    from modules import network_choice
+
     return _strict(render_template("v2/_network_picker.html",
                                    rows=rows(_viewer_actor(), request.args.get("q", "")),
                                    next=request.args.get("next", "/v2/"),
-                                   current=_current()))
+                                   current=_current(), own=network_choice.choice_is_own()))
 
 
 @bp.route("/picker/items", methods=["GET"])

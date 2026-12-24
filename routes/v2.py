@@ -923,6 +923,16 @@ def check_state(name: str = "app-pushed") -> dict:
             "hover": _run_words(good, me) if good else "", "failed": failed}
 
 
+def _ci_badge(state) -> str:
+    """A CI verdict's state in words for its badge (`update_op.CI_BADGE`, Update's own), a
+    state that table does not hold said as its words, never its key (C814)."""
+    from modules import update_op
+
+    if not state:
+        return "unknown"
+    return update_op.CI_BADGE.get(state) or str(state).replace("_", " ")
+
+
 def installation() -> dict:
     """About this installation: the running commit, its CI verdict, whether it
     is what is pushed, and who is looking. Each from its one source."""
@@ -954,6 +964,8 @@ def installation() -> dict:
     return {"running": facts.get("running") or "", "subject": _subject(facts.get("running")),
             "started_at": facts.get("started_at"), "pid": os.getpid(),
             "version": facts.get("version") or {}, "ci": facts.get("ci") or {}, "pushed": pushed,
+            # The CI badge in words, as Update's (C814: About drew the state's key).
+            "ci_badge": _ci_badge((facts.get("ci") or {}).get("state")),
             "last_update": last, "check": check_state(),
             # When a host behind becomes a Needs attention row (the footer says it; the
             # operator's walk, 2026-10-18: the words said it always was).

@@ -161,6 +161,7 @@
         <form class="op-act sdn-an-form" hx-post="{{ url_for('sdn_analyse_v2.planted_remove', pid=p.id) }}" hx-target="#sdn-analyse" hx-swap="outerHTML" hx-disabled-elt="find button">
           <input type="hidden" name="list" value="{{ an.network }}"><input type="hidden" name="rev" value="{{ p.rev }}">
           <p class="small sdn-an-survives">Remove “{{ p.name }}” from the sheet? It leaves the found and missed counts and History › Export's failure log. Its name, evidence and why are kept in this network's planted-issue record, listed under Changes to the sheet, and in the downloaded sheet.</p>
+          <label>Why remove it <input name="reason" type="text" maxlength="300" placeholder="optional: kept with the removal under Changes to the sheet"></label>
           <span><button class="btn btn-small btn-danger" type="submit" data-op="sdn-analyse" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Remove from the sheet</span><span class="op-busy">Removing…</span></button>{{ how('sdn-analyse', 'correct', compact=True, op='Remove a planted issue') }}</span>
           {%- if remove_failed %}<p class="small notice notice-warn" role="alert">Couldn't remove: {{ said.remove.error }}.</p>{% endif %}
         </form>

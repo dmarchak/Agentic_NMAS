@@ -203,7 +203,13 @@ def assert_not_ready(html: str, name: str, kind: str, admin: bool) -> None:
     want = NOT_READY[kind]
     held = want.search(said) if isinstance(want, re.Pattern) else want in said
     assert said.count(lead) == 1 and held, (kind, said)
-    assert (LINKS.get(kind, SETTINGS_LINK) in said) is admin, (admin, said)
+    # A control in the card the link opens (the AI card's own Test) draws no link to itself
+    # (C2154); every other one links an admin to where it is fixed.
+    from modules.ai import controls
+    in_its_card = (controls.CONTROLS[name].get("template") == controls.AI_CARD_TEMPLATE
+                   and kind != "feature_off")
+    assert (LINKS.get(kind, SETTINGS_LINK) in said) is (admin and not in_its_card), \
+        (admin, in_its_card, said)
 
 
 #: A control a person could press or fill: the tags whose disabled state is compared.
