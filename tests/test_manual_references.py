@@ -414,6 +414,16 @@ class TestTheTwoWayCheckCanFail:
         assert MC.tab_names(texts) == [("p", "Intent"), ("p", "Nowhere")]
         assert MC.dead_tabs(MC.tab_names(texts), {"INTENT"}) == [("p", "Nowhere")]
 
+    def test_a_path_wrapped_across_a_line_is_read_whole(self):
+        """C2221: a paragraph's lines are one block to the renderer, so a path whose line
+        ends in its separator is read with its tail, and a dead tail there is found."""
+        texts = {"p": "Open Settings ›\nNowhere › Thing to see it."}
+        found = MC.paths(texts)
+        assert [(lead, middle, tail) for _s, lead, middle, tail in found] == [
+            (("Open", "Settings"), ("Nowhere",), ("Thing", "to", "see", "it"))]
+        assert MC.dead_paths(found, {"Settings"}, "<b>Thing</b>") == [
+            ("p", "Open Settings › Nowhere › Thing to see it", "'Nowhere' is drawn nowhere")]
+
     def test_a_path_naming_nothing_is_found(self):
         texts = {"p": "Open Settings › Installation › Connections. See Settings › Nowhere › "
                       "Thing, then Elsewhere › Foo; and [History › Gone](history)."}

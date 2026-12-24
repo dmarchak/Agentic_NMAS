@@ -168,6 +168,26 @@ class TestImport:
         r, html = _post(networks, f"/v2/netbox/job/{_job(card)}/confirm", {"permit_writes": "on"})
         assert r.status_code == 409 and nb["sent"] == [] and nb["switch"]["on"] is False
 
+    @pytest.mark.parametrize("body", [{"operation": "import", "list": "Branch"},
+                                      {"operation": "import_all"}])
+    def test_c1510_what_the_sync_skips_reaches_the_preview_through_the_route(
+            self, networks, nb, monkeypatch, body):
+        """The dry run's `skipped` (what the import does not model, on purpose) is carried by
+        `netbox_ops.dry_run` to the preview card on the real route, never dropped: one
+        network's import and every network's."""
+        import modules.netbox_client as nbc
+        skipped = [{"what": "static routes in VRF clab-mgmt", "devices": ["r9"], "count": 2,
+                    "why": "the VRF is excluded from the import"}]
+        monkeypatch.setattr(nbc, "sync_list_to_netbox", lambda name, devs, dry_run=False, **k:
+                            {"plan": nb["plan"]["value"], "skipped": skipped})
+        monkeypatch.setattr(nbc, "sync_all_lists_to_netbox", lambda payload, dry_run=False, **k:
+                            {"plan": nb["plan"]["value"], "skipped": skipped})
+        _r, card = _post(networks, "/v2/netbox/preview", body)
+        card = re.sub(r"\s+", " ", networks["client"].get(
+            f"/v2/netbox/job/{_job(card)}").get_data(as_text=True)).replace("&#39;", "'")
+        assert ("Not imported, on purpose: static routes in VRF clab-mgmt on r9 (2), because "
+                "the VRF is excluded from the import.") in card, card[-3000:]
+
     def test_a_token_is_used_once(self, networks, nb):
         nb["switch"]["on"] = True
         _r, card = _post(networks, "/v2/netbox/preview", {"operation": "import", "list": "Branch"})

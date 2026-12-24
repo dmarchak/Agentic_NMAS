@@ -90,6 +90,9 @@ class TestTheRoute:
         assert d["ok"] and [r["device"] for r in d["running"]] == ["s1"]
         assert [r["device"] for r in d["recent"]] == ["r2"], "only the last 30 min"
         assert d["recent_state"] == "ok" and "not_recorded" in d
+        # C1234: the words name where a capture's record is now, never the removed Git tab.
+        assert d["not_recorded"].endswith("its record, in the network's History.")
+        assert "Git tab" not in d["not_recorded"]
 
     def test_a_failed_read_is_an_error_not_an_empty_list(self, client, monkeypatch):
         c, _r = client

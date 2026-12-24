@@ -340,6 +340,32 @@ class TestThePlansCard:
         # The card keeps its answer for Approve's own redraw, never its parameters' source.
         assert f'<input type="hidden" name="answer" value="{call_id}">' in card
 
+    def test_c4380_with_ai_off_ask_another_model_is_disabled_with_its_reason(self, lab, planted,
+                                                                              monkeypatch):
+        """The card drawn after hosted AI is turned off: Ask another model… is disabled and
+        its reason drawn under it, the card's Approve untouched (C4380: only the macros'
+        use was checked, never this card drawn)."""
+        from modules.ai import controls
+        _plan_answer(lab, {"score": 71, "basis": BASIS})
+        _r, html = _post(lab, {"question": Q})
+        call_id = _call_of(html)
+        on = re.search(r'<form class="plan-again".*?</form>', _card(lab, call_id), re.S)
+        assert on and not re.search(r"<button[^>]*\sdisabled[\s>]", on.group(0)), \
+            "the premise: with AI on the button is live"
+        monkeypatch.setattr(controls, "_hosted", lambda: {"allowed": False})
+        # The controls' state is asked once per request (`controls.control`), and this file's
+        # person holds one context open across the client's requests: the next card asks anew.
+        from flask import g
+        g.pop("nmas_ai_controls", None)
+        card = _card(lab, call_id)
+        form = re.search(r'<form class="plan-again".*?</form>', card, re.S)
+        assert form, card[-1500:]
+        button = re.search(r"<button[^>]*>", form.group(0)).group(0)
+        assert 'disabled aria-disabled="true" data-ai-off="ai_off"' in button, button
+        assert 'data-ai-off-reason="assistant"' in form.group(0)
+        assert "Not available now: hosted AI is off" in form.group(0)
+        assert "Approve the plan on Lab" in card
+
     def test_a_card_not_asked_from_the_chat_draws_neither(self, lab, planted):
         _plan_answer(lab, {"score": 71, "basis": BASIS})
         _r, html = _post(lab, {"question": Q})
@@ -460,6 +486,21 @@ class TestAskAnotherModel:
         r, again = _post(lab, {"again": call_id, "model": OPUS})
         assert "asking another model is a person's press" in again, again[-600:]
         assert len(lab["sent"]) == sent
+
+    def test_c4374_a_question_that_is_not_a_persons_press_is_refused(self, lab, planted,
+                                                                      monkeypatch):
+        """The ordinary Send checks the press too: a verified service actor's question is
+        refused at once, never asked or kept as a person's call."""
+        from modules import identity
+        real = identity.pressing
+        monkeypatch.setattr(identity, "pressing", lambda: dict(real(), person=False))
+        _plan_answer(lab, {"score": 71, "basis": BASIS})
+        _r, html = _post(lab, {"question": Q})
+        assert "a question to the assistant is a person's press" in html, html[-600:]
+        assert lab["sent"] == [] and _all_rows(lab) == [], "nothing asked, nothing kept"
+        monkeypatch.setattr(identity, "pressing", real)
+        _r, html = _post(lab, {"question": Q})
+        assert len(lab["sent"]) >= 1, "control: a person's press is asked"
 
 
 def _all_rows(lab) -> list:

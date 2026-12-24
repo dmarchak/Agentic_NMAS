@@ -247,7 +247,9 @@ def refresh_list(list_name: str, block: bool = True) -> dict:
                 # Keep serving the last good inventory, flagged stale.
                 entry["stale"] = True
                 entry["error"] = result["error"]
-                entry["stale_reason"] = f"NetBox unreachable: {result['error']}"
+                # C1254: NetBox's own answer, never a guessed cause ("unreachable" was said
+                # of a 400 naming a site slug that no longer exists).
+                entry["stale_reason"] = f"the refresh from NetBox failed: {result['error']}"
         log.warning("inventory: refresh failed for '%s': %s", list_name, result["error"])
         _record_attempt(list_name, False, result["error"], cfg.get("filters"))
         return {"ok": False, "error": result["error"]}

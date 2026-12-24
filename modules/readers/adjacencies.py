@@ -127,7 +127,8 @@ def read(previous=None, clock=None, source=None, population=None, rip=None) -> d
     # P.8 step 5: every network's Prometheus, once per configuration, merged by device.
     from modules import integration_groups as IG
 
-    configured, results, up = (source or (lambda: IG.merged("prometheus", prometheus_all)))()
+    configured, results, up = (source or (lambda: IG.merged("prometheus", prometheus_all,
+                                                            width=3)))()
     # RIP and RIPng, which Prometheus does not measure, from the RIP reader's stored answer
     # through the Neighbours tab's own code (C735's item 4, the operator's overnight list): read
     # whether or not Prometheus is configured.

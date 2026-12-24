@@ -116,6 +116,36 @@ class TestTheStore:
         # Masked on its way to the log (modules/redact.py moves it to exc_text): kept as text.
         assert "Traceback" in (rec.exc_text or "") and "KeyError: 'subnet'" in rec.exc_text
 
+    def test_c4343_a_failure_is_logged_once_and_its_clearing_said(self, caplog):
+        """A 5-second reader failing the same way for hours logged an ERROR at every try (C4343:
+        25,272 lines in ten days). The failure is an ERROR when it starts and when its reason
+        changes; its clearing is said once, with when it began."""
+        import logging
+        caplog.set_level(logging.DEBUG, logger="modules.reader_job")
+        clock, why = Clock(), ["no syslog job"]
+
+        def read():
+            if why[0]:
+                raise LookupError(why[0])
+            return {"firing": 0}
+        for _ in range(3):
+            R.run_once(make(read), clock=clock)
+            clock.t += 5
+        why[0] = "Loki refused"
+        R.run_once(make(read), clock=clock)
+        clock.t += 5
+        why[0] = ""
+        R.run_once(make(read), clock=clock)
+        errors = [r.getMessage() for r in caplog.records
+                  if r.levelno == logging.ERROR and "the read failed" in r.getMessage()]
+        assert len(errors) == 2, errors
+        assert "no syslog job" in errors[0] and "Loki refused" in errors[1], errors
+        repeats = [r for r in caplog.records if r.levelno == logging.DEBUG
+                   and "the read failed" in r.getMessage()]
+        assert len(repeats) == 2, "the same failure's later tries are kept at debug"
+        (back,) = [r.getMessage() for r in caplog.records if "answers again" in r.getMessage()]
+        assert f"failed since {R._iso(clock.t - 20)}" in back and "Loki refused" in back, back
+
     def test_the_failing_streak_keeps_its_start_and_a_success_ends_it(self):
         clock = Clock()
 

@@ -411,6 +411,23 @@ class TestThePage:
 # --------------------------------------------------------------- Overview
 
 class TestOverview:
+    def test_c877_the_page_reads_the_hardware_once(self, lab, monkeypatch):
+        """The header and the Overview draw one hardware read (a manifest pass and a committed
+        golden read each); the Overview's own route still reads it for itself."""
+        from modules import device_page
+        real, calls = device_page.hardware, []
+
+        def counted(ref, dev):
+            calls.append(dev.get("hostname"))
+            return real(ref, dev)
+        monkeypatch.setattr(device_page, "hardware", counted)
+        r, html = _get(lab, "/v2/device/r3")
+        assert r.status_code == 200 and "<strong>Reboot-safe</strong>" in html, "floor"
+        assert calls == ["r3"], calls
+        calls.clear()
+        _get(lab, "/v2/device/r3/overview")
+        assert calls == ["r3"], calls
+
     def test_the_golden_is_its_commit_and_absent_intent_is_said(self, lab):
         from modules.nsot import repo as R
 

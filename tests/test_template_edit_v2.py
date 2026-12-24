@@ -228,8 +228,8 @@ def test_a_shared_file_is_checked_through_each_template_importing_it(tl):  # noq
 
     shared = next((t["path"] for t in templates_repo.list_templates(tl["repo"])
                    if t["path"].split("/")[-1].startswith("_")), None)
-    if not shared:
-        pytest.skip("the seeded library has no shared file")
+    # C1172: the floor, asserted: a seeded library with no shared file is a broken fixture.
+    assert shared, "the seeded library has a shared file (the case this test checks)"
     html = _check(tl, templates_repo.read_template(tl["repo"], shared), path=shared)
     assert f"Through <span class=\"mono\">{REL}</span>" in html
 

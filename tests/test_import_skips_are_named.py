@@ -116,6 +116,17 @@ class TestTheySayWhy:
         assert any("Not imported, on purpose: static routes in VRF clab-mgmt on r1, r2 (2)"
                    in t for t in texts), texts
 
+    def test_c1017_the_whole_import_s_summary_says_every_network(self):
+        """The card is headed "Import every network": its summary says the same, never
+        "every device list"."""
+        from modules.preview_confirm import netbox_import_preview
+
+        p = netbox_import_preview({"list": "*", "device_count": 9, "plan": {}},
+                                  {"may": True, "kind": "person",
+                                   "statement": "You are confirming as p."}, all_lists=True)
+        assert p["what"]["summary"].startswith("Import every network (9 device(s))"), p["what"]
+        assert "device list" not in p["what"]["summary"]
+
     def test_the_stored_result_names_each_skip_and_stays_complete(self):
         from modules.preview_confirm import netbox_sync_result
 

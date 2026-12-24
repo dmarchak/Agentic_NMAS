@@ -521,6 +521,26 @@ class TestTheRead:
         assert got["read_at"] == "1970-01-01T00:00:00Z"
         assert got["networks"]["lab"]["nodes"]["r1"]["role"] == "router"
 
+    def test_c4419_each_network_s_errors_are_kept_apart(self):
+        """Two networks with no repository: each one's error is kept under its own id beside
+        the whole list, so a network's page can draw its own and never the other's."""
+        from modules.nsot.listref import ListRef
+        res, up = _capture()
+        refs = []
+        for name in ("Lab", "Default"):
+            nowhere = os.path.join(ROOT, f"no-such-repo-{name}")
+            refs.append((name, ListRef(name=name, slug=name.lower(), data_dir=nowhere,
+                                       repo_dir=nowhere,
+                                       csv_path=os.path.join(nowhere, "devices.csv")), MANAGED))
+        got = T.read(source=lambda: (True, res, up), population=lambda: refs,
+                     clock=lambda: 0, at_here=[],
+                     expected=lambda name: {"state": "absent", "islands": {}, "error": ""})
+        own = got["network_errors"]
+        assert set(own) == {"lab", "default"}
+        assert own["lab"] and all(e.startswith("Lab: ") for e in own["lab"]), own
+        assert own["default"] and all(e.startswith("Default: ") for e in own["default"]), own
+        assert set(own["lab"]) | set(own["default"]) <= set(got["errors"])
+
     def test_the_change_test_ignores_the_read_time(self):
         a = {"configured": True, "networks": {"x": 1}, "read_at": "t1"}
         assert not T.changed(a, dict(a, read_at="t2"))

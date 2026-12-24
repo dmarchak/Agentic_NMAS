@@ -422,7 +422,7 @@ class FakeNetBox:
                 # through the assigned interface to its device.
                 assigned = obj.get("assigned_object") or {}
                 device = (assigned.get("device") or {})
-                if str(device.get("id")) != str(value):
+                if str(device.get("id")) not in {str(m) for m in _members(value)}:  # C1250
                     return False
                 continue
             if key == "device_id" and endpoint == "ipam/ip-addresses" \
@@ -444,7 +444,7 @@ class FakeNetBox:
                 # device-level join below it.
                 if (obj.get("assigned_object_type") or "") != "dcim.interface":
                     return False
-                if str(obj.get("assigned_object_id")) != str(value):
+                if str(obj.get("assigned_object_id")) not in {str(m) for m in _members(value)}:
                     return False
                 continue
             if key == "address":

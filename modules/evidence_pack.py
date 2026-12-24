@@ -347,6 +347,15 @@ def _iso(ts) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(ts)))
 
 
+def _platform_of(dev: dict) -> str:
+    """The device piece's platform: its dialect by the one resolver
+    (`platform.platform_for_device`: its ``platform`` column, a NetBox row's ``_platform``
+    slug, or its driver), so a NetBox row's piece is not empty (C1881); ``""`` when unknown."""
+    from modules.nsot.platform import platform_for_device
+
+    return platform_for_device(dev or {})
+
+
 def _section(name: str, source: str, read_at, state: str, why: str = "", pieces=(),
              **extra) -> dict:
     assert state in STATES, state
@@ -418,7 +427,7 @@ def _device_section(inst: dict, onset, basis: str):
         return _section("device", source, now, "unreadable",
                         f"{name}'s row in {held[0]} could not be read ({_failed(exc)})"), None, None
     piece = {"device": dev.get("hostname") or name, "network": ref.name,
-             "address": dev.get("ip") or "", "platform": dev.get("platform") or "",
+             "address": dev.get("ip") or "", "platform": _platform_of(dev),
              "device_from": member.get("device_from") or "", "note": note}
     return _section("device", source, now, "ok", pieces=[piece]), ref, dev
 
@@ -1990,7 +1999,7 @@ def build_incident(network: str, incident: dict, entry: dict, units=(), *, now: 
     elif ref is not None:
         sections.append(_section("device", source, clock, "ok", pieces=[{
             "device": dev.get("hostname") or host, "network": ref.name,
-            "address": dev.get("ip") or "", "platform": dev.get("platform") or "",
+            "address": dev.get("ip") or "", "platform": _platform_of(dev),
             "device_from": "the heal incident", "note": ""}]))
     if ref is None:
         why = f"no device to read for: {sections[-1]['why']}"

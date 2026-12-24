@@ -248,14 +248,17 @@ def _passes_trigger(call, func) -> bool:
     return False
 
 
-#: What the routes and scripts call, each a way into the gateway that must carry the trigger.
-ENTRIES = {"ask", "check", "explain", "explain_pack", "press", "change", "metrics", "logs"}
-OWNERS = {"gateway", "connection", "explain", "explain_answers", "intent_words", "nl_query"}
+#: What the routes and scripts call, each a way into the gateway that must carry the trigger:
+#: each module with ITS entries (C2491: a name on any module matched before, so `explain.check`,
+#: the answer's citation check that calls no gateway, read as one).
+ENTRY_POINTS = {"gateway": {"ask"}, "connection": {"check"},
+                "explain": {"explain", "explain_pack"}, "explain_answers": {"press"},
+                "intent_words": {"change"}, "nl_query": {"metrics", "logs"}}
 
 
 def missing_triggers(texts: dict) -> list:
-    """``["<file>:<line> <call>"]``: each call of a gateway entry (`OWNERS`' `ENTRIES`) that
-    passes no trigger."""
+    """``["<file>:<line> <call>"]``: each call of a gateway entry (`ENTRY_POINTS`, a module and
+    one of its own entries) that passes no trigger."""
     out = []
     for rel, text in texts.items():
         tree = ast.parse(text)
@@ -266,8 +269,8 @@ def missing_triggers(texts: dict) -> list:
         for node in ast.walk(tree):
             f = getattr(node, "func", None)
             if not (isinstance(node, ast.Call) and isinstance(f, ast.Attribute)
-                    and f.attr in ENTRIES and isinstance(f.value, ast.Name)
-                    and f.value.id in OWNERS):
+                    and isinstance(f.value, ast.Name)
+                    and f.attr in ENTRY_POINTS.get(f.value.id, ())):
                 continue
             around = [func for func, held in scopes if node in held] or [tree]
             if not any(_passes_trigger(node, func) for func in around):
@@ -293,8 +296,12 @@ def test_the_scan_finds_a_planted_call_without_one():
                               "def b():\n    kw = {'actor': 'x'}\n"
                               "    return nl_query.metrics('L', 'q', **kw)\n"
                               "def c():\n    kw = {'actor': 'x', 'trigger': t}\n"
-                              "    return nl_query.logs('L', 'q', **kw)\n")}
-    assert missing_triggers(planted) == ["planted.py:3 gateway.ask",
+                              "    return nl_query.logs('L', 'q', **kw)\n"
+                              # C2491: another module's entry name is no entry here.
+                              "def d():\n    return explain.check(answer, pack)\n"
+                              "def e():\n    return explain.explain(pack, actor='x')\n")}
+    assert missing_triggers(planted) == ["planted.py:13 explain.explain",
+                                         "planted.py:3 gateway.ask",
                                          "planted.py:6 nl_query.metrics"]
 
 

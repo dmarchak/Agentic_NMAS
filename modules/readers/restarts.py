@@ -124,7 +124,8 @@ def read(previous=None, clock=time.time, source=None, devices=None, reason=None)
     from modules import integration_groups as IG
 
     got = tuple((source or (lambda w, n: IG.merged(
-        "prometheus", lambda list_name: prometheus_series(w, n, list_name))))(window, now))
+        "prometheus", lambda list_name: prometheus_series(w, n, list_name),
+        width=3)))(window, now))
     configured = bool(got and got[0])
     series = (got[1] if len(got) > 1 else None) or {}
     latest = (got[2] if len(got) > 2 else None) or {}

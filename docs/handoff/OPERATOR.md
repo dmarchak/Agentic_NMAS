@@ -71,6 +71,19 @@ and the next session unblocks the item and moves the entry to Answered.
   (c) leave both open. **Recommendation:** (a).
 - **BLOCKED** on your answer; nothing else waits on it.
 
+### c2235-c2348-nmas-control
+
+- **Asked (2026-12-24):** a third guard file. `scripts/nmas-control` cannot snapshot a working
+  tree holding an intent-to-add file (`git add -N`): `git stash create` stops, so a control
+  run fails before it starts (C2235, C2348). The fix snapshots through a temporary copy of the
+  index (`git add -u`, `write-tree`, `commit-tree` on HEAD) and leaves the checkout's index and
+  files untouched; with nothing changed it runs on HEAD. Its two tests pass, and the control
+  (the old stash snapshot restored) fails the new one. Patch:
+  `~/Documents/nmas-reports/parked-C2235-C2348-nmas-control.patch`.
+- **Options:** (a) approve: reply with words to quote in `Approved-By:`, e.g. "Approve the
+  C2235 change to nmas-control"; (b) leave it open. **Recommendation:** (a).
+- **BLOCKED** on your answer; nothing else waits on it.
+
 ### c1583-claude-md-stage-count
 
 - **Asked (2026-12-23):** CLAUDE.md's module map calls the deploy pipeline "the 9-stage

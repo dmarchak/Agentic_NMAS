@@ -700,7 +700,7 @@ class SessionPool:
         return hashlib.sha256(whole.encode("utf-8")).hexdigest()
 
     @staticmethod
-    def _plain(dev: dict, params: dict, by: str) -> bool:
+    def _plain(dev: dict, params: dict, by: str, network: str = "") -> bool:
         from modules.connection import is_plain
 
         if is_plain(dev.get("device_type")) or signs_in_as(by) == "read_only":
@@ -709,7 +709,7 @@ class SessionPool:
         # each read): a read signed in as the account it would resolve for this device (its
         # login AND its password, never the name alone) signs in plain.
         try:
-            acct = read_account_for(dev)
+            acct = read_account_for(dev, network)
         except Exception:                               # noqa: BLE001 (closed: plain)
             return True
         return (bool(acct.get("ok")) and acct.get("username") == params.get("username")
@@ -723,14 +723,15 @@ class SessionPool:
             except Exception as exc:                    # noqa: BLE001 (gone either way)
                 log.debug("reads: a pooled session's disconnect failed: %s", exc)
 
-    def session(self, by: str):
-        """`run`'s *session* for reads of kind *by*."""
+    def session(self, by: str, network: str = ""):
+        """`run`'s *session* for reads of kind *by* in *network* (its read-only account asked
+        with the network, so a device that took a waiting password is plain, C4598)."""
         def run_on(dev, fn):
             from modules.config_read import spent
             from modules.connection import open_ssh, stored_connection_params
 
             params = stored_connection_params(dev)
-            plain = self._plain(dev, params, by)
+            plain = self._plain(dev, params, by, network)
             key = (dev.get("ip"), dev.get("device_type"), plain, self._identity(params))
             with self._lock:
                 if self._closed:
@@ -835,8 +836,8 @@ def run(list_name: str, hosts: list, commands: list, actor: str, *, by: str = "p
         # the session the pool keys and signs in for, as the caller's own pool did (C3974).
         # Looked up at each device's session, so a read after the investigation's end fails
         # that device, recorded, as the caller's closed pool failed it.
-        def session(dev, fn, _key=pool, _by=by):
-            return _pooled(_key).session(_by)(dev, fn)
+        def session(dev, fn, _key=pool, _by=by, _net=list_name):
+            return _pooled(_key).session(_by, _net)(dev, fn)
     hosts = list(dict.fromkeys(h for h in (hosts or []) if h))
     commands = [c.strip() for c in (commands or []) if c and c.strip()]
     started = time.time()

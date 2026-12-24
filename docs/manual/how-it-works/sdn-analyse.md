@@ -96,7 +96,8 @@ the trace tool uses the prompts in use. The answer takes the place of the latest
 the snapshot it is about and say that a newer one is collected. The planted issues are marked
 against that answer. A row whose seal does not hold offers neither.
 
-Each collection is a row on History, under SDN flow operations: who started it and how they
+Each collection is a row on History, under SDN flow operations, collections and refusals: who
+started it and how they
 were verified, and how many switches and flows the snapshot holds, or why it kept nothing.
 The snapshot's id is under the row's Details for the record. A snapshot kept before Mercury
 recorded collections is in **Kept snapshots** and has no row on History.

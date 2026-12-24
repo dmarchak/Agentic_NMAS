@@ -3638,7 +3638,7 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
                  f"{c.get('normal_no_data', 0)} reading no data as healthy by decision"
                  + (f"; {len(held)} alert(s) on drained devices, not raised: "
                     + "; ".join(held) if held else "")
-                 + ("; restarting as planned, not raised: " + "; ".join(held_planned)
+                 + ("; held by a planned window, not raised: " + "; ".join(held_planned)
                     if held_planned else "")
                  + (f"; {len(held_noise)} alert(s) of known noise, not raised: "
                     + "; ".join(held_noise) if held_noise else "")
@@ -7652,16 +7652,11 @@ def _heal_triggers(lst: str) -> dict:
 def _verified_fixes_of(lst: str, rows: list) -> dict:
     """``{"incidents", "fixes", "closed", "error"}``: *lst*'s incidents and their verified
     fixes (`findings.verified_fixes`), read once for the dry-run records `heal_source` judges.
-    An unreadable store leaves *incidents* None: every record then stands, said."""
+    An unreadable store leaves *incidents* None: every record then stands, said. The one read
+    History's Right / Wrong shares (`findings.verified_fixes_of`, C3855)."""
     from modules.heal import findings as HF
-    from modules.heal import incidents as INC
 
-    got = INC.read(lst)
-    if got.get("state") == "unreadable":
-        return {"incidents": None, "fixes": [], "closed": 0, "error": str(got.get("error"))}
-    incs = got.get("incidents") or []
-    return {"incidents": incs, "fixes": HF.verified_fixes(incs, rows), "closed": 0,
-            "error": ""}
+    return dict(HF.verified_fixes_of(lst, rows), closed=0)
 
 
 def heal_source(got=None, now=None, found=None) -> dict:

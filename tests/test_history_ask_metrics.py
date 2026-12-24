@@ -984,6 +984,37 @@ def test_the_builder_in_a_browser(web):  # noqa: F811
     assert wide and narrow, (wide, narrow)
 
 
+def test_c1687_an_exporter_s_long_help_wraps_in_the_list_in_a_browser(web, monkeypatch):  # noqa: F811
+    """An exporter's help is the exporter's, its length and breaks too: a 1,000-character help
+    with no break wraps inside the metrics list, which never scrolls sideways, nor the page, at
+    1440 or at a phone's 390 (C1687: one such help drew a span 7,057 px wide)."""
+    from tests import browser
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    monkeypatch.setitem(META["data"], "ifHCInOctets",
+                        [dict(META["data"]["ifHCInOctets"][0], help="x" * 1000)])
+    url = "/v2/history/query/ask/metrics?list=Lab&mq=ifHCInOctets"
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        got = []
+        for width in (1440, 390):
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 900})
+            b.go(srv.url(url))
+            b.wait_for("return document.querySelector('.pq-pick .pq-item')", 15)
+            got.append((width, b.js("var p = document.querySelector('.pq-pick');"
+                                    "return [p.scrollWidth <= p.clientWidth + 1,"
+                                    " document.documentElement.scrollWidth"
+                                    " <= window.innerWidth + 1,"
+                                    " /x{1000}/.test(p.textContent)]")))
+        b.go("about:blank")
+    assert got == [(1440, [True, True, True]), (390, [True, True, True])], got
+    # The help the list draws is the exporter's whole 1,000 characters, none cut to fit.
+    from modules import history_promq
+    assert history_promq.help_of("ifHCInOctets", {
+        "ifHCInOctets": META["data"]["ifHCInOctets"][0]}) == "x" * 1000
+
+
 def test_changes_in_a_browser(web):  # noqa: F811
     """A count of changes' row in a real browser: its window select (a rate's four windows and
     the ranges' lengths) redraws the region in place and pushes its address; nothing scrolls

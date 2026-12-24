@@ -1279,6 +1279,9 @@ def answer(question: str, *, screen: str = "", place: dict = None, actor: str, t
             f"{'s' if rounds[0] != 1 else ''} (call {n})")
         # The gateway's own result, its typed part's mask kept to say what was removed.
         got = gateway.ask(*a, trigger=trigger, stop_if=stop_if, model=chosen, **k)
+        # C4325: a stream retried after an error event is two recorded calls, the first's id
+        # in `also_calls`; a stopped exchange links each.
+        seen["calls"].extend(c for c in (got.get("also_calls") or []) if c)
         seen["calls"].append(got.get("call_id") or "")
         seen["cost"] += float(got.get("cost_usd") or 0.0)
         if got.get("typed_masked") and "typed_masked" not in seen:

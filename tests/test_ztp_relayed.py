@@ -751,6 +751,23 @@ class TestTheChoiceInThePlan:
         got = ztp_relayed_choice(self.DIRECT_CHECK, "relay", "")
         assert got["router"] == "" and "offered only on a relayed ZTP subnet" in _said(got)
 
+    def test_c1589_with_the_mac_blank_option_3_is_not_checked_never_on_this_host_s_subnet(self):
+        """The MAC blank (an out-of-band onboarding's, until the survey), `plan_check` reads no
+        subnet; the choice says what it waits on, never that the subnet is this host's."""
+        from modules.nsot.onboard import ztp_relayed_choice
+        got_check = ztp.plan_check("", DEVICE, kea=object(), get=lambda k, d="": "frag.conf")
+        assert got_check["unchecked"] == "the MAC" and got_check["subnet_id"] is None
+        said = _said(ztp_relayed_choice(got_check, "relay", RELAY))
+        assert "not checked until the MAC is known" in said
+        assert "this host is on" not in said and "None" not in said
+        # Checked and no subnet holds the address: not known, its reason named.
+        none = dict(self.DIRECT_CHECK, subnet_id=None, reasons=["no Kea subnet holds it"])
+        said = _said(ztp_relayed_choice(none, "relay", RELAY))
+        assert "not known" in said and "no Kea subnet holds it" in said and "None" not in said
+        # Control: a read subnet this host is on is still refused as before.
+        assert "subnet 255 is one this host is on" in _said(
+            ztp_relayed_choice(self.DIRECT_CHECK, "relay", ""))
+
     def test_an_unknown_choice_is_refused(self):
         from modules.nsot.onboard import ztp_relayed_choice
         assert "not one of" in _said(ztp_relayed_choice(self.RELAYED_CHECK, "192.0.2.1", RELAY))

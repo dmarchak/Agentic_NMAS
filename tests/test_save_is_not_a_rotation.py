@@ -139,6 +139,47 @@ class TestJobHealthReadsASave:
                                     cr.SAVE_PERSISTED, SAVE_STAGES)])[0]["state"] == "ok"
 
 
+class TestEachNetworksSaveIsItsOwn:
+    """C910: one record file serves every network; a save of a same-named device in another
+    network clears nothing of this network's unsaved row."""
+
+    @staticmethod
+    def _in(network, *args):
+        return dict(_row(*args), list=network)
+
+    def test_another_networks_save_leaves_this_networks_unsaved_row(self):
+        from modules import job_health
+        unsaved = self._in("campus", "2026-10-03T06:00:00Z", "rotate", "device page", "r2",
+                           cr.ROTATED_PENDING_PERSIST, ROTATE_STAGES)
+        saved = self._in("branch", "2026-10-03T06:50:31Z", "persist", "device page", "r2",
+                         cr.SAVE_PERSISTED, SAVE_STAGES)
+        rows = {r["unit"]: r["state"] for r in job_health.rotation_rows(
+            records=[unsaved, saved], known=({"r2"}, ""))}
+        assert rows == {"rotation:r2 in campus": "not_safe_to_reboot",
+                        "rotation:r2 in branch": "ok"}
+
+    def test_a_row_naming_no_network_is_every_networks_until_each_says_otherwise(self):
+        from modules import job_health
+        old = _row("2026-10-03T05:00:00Z", "rotate", "device page", "r2",
+                   cr.ROTATED_PENDING_PERSIST, ROTATE_STAGES)
+        campus = self._in("campus", "2026-10-03T06:00:00Z", "persist", "device page", "r2",
+                          cr.SAVE_PERSISTED, SAVE_STAGES)
+        branch = self._in("branch", "2026-10-03T04:00:00Z", "persist", "device page", "r2",
+                          cr.SAVE_PERSISTED, SAVE_STAGES)
+        rows = {r["unit"]: r["state"] for r in job_health.rotation_rows(
+            records=[branch, old, campus], known=({"r2"}, ""))}
+        assert rows == {"rotation:r2 in campus": "ok",
+                        "rotation:r2 in branch": "not_safe_to_reboot"}
+
+    def test_one_networks_records_keep_one_row_and_its_unit(self):
+        unsaved = self._in("campus", "2026-10-03T06:00:00Z", "rotate", "device page", "r2",
+                           cr.ROTATED_PENDING_PERSIST, ROTATE_STAGES)
+        saved = self._in("campus", "2026-10-03T06:50:31Z", "persist", "device page", "r2",
+                         cr.SAVE_PERSISTED, SAVE_STAGES)
+        (row,) = _rows([unsaved, saved])
+        assert row["state"] == "ok"
+
+
 def _saves_alone(rows):
     """The host's saves recorded as rotations, by SHAPE (independent of the exceptions
     table): one stage, the device's own save, outside an onboarding (whose rotation ran in

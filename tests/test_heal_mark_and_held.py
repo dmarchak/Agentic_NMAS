@@ -220,6 +220,30 @@ class TestRightWrong:
         with pytest.raises(DS.NotAPerson, match="actor svc, verified token"):
             DS.mark("Default", d["id"], True, by="svc", actor_verified="token", person=False)
 
+    def test_a_dry_run_a_later_verified_fix_closed_is_no_longer_asked(self, lab, monkeypatch):
+        """C3855: History asks "Was that right?" only where Needs attention still does: a dry
+        run whose problem a later verified fix closed (`findings.later_fix`) is not offered."""
+        from modules.heal import findings
+        d = dry_run()
+        seen = []
+
+        def later(decision, incidents, fixes=None, decisions=None):
+            seen.append(decision.get("id"))
+            return (T0 + 60, "edge-b", "heal", {"id": "hi-later"}) \
+                if decision.get("id") == d["id"] else ()
+        monkeypatch.setattr(findings, "later_fix", later)
+        e = _event()
+        assert e["outcome"] == "would_heal" and "heal_mark" not in e, e
+        assert seen == [d["id"]]
+        assert not [r for r in _rows("would_heal") if r["operands"]["decision"] == d["id"]]
+
+    def test_with_the_incidents_unread_a_dry_run_keeps_its_question(self, lab, monkeypatch):
+        from modules.heal import findings
+        d = dry_run()
+        monkeypatch.setattr(findings, "verified_fixes_of", lambda network, decisions: {
+            "incidents": None, "fixes": [], "error": "the store is torn"})
+        assert _event()["heal_mark"]["decision"] == d["id"]
+
     def test_decisions_that_cannot_be_read_are_said_never_unmarked(self, lab, monkeypatch):
         dry_run()
 

@@ -60,7 +60,7 @@ def _preview_card(lab):
     assert reading.status_code == 200, reading.get_data(as_text=True)[:400]
     html = reading.get_data(as_text=True)
     assert 'id="device-op"' in html and 'hx-trigger="nmas:capture_preview from:body"' in html
-    if "Read the running configuration" in html:
+    if "Read running config" in html:
         # Still reading: THE stepper (2026-10-12), the read running, the preview waiting.
         assert "data-run-stepper" in html and 'data-step="read"' in html
         assert re.search(r'class="run-step run-step-running" data-step="read"', html), html
@@ -106,6 +106,10 @@ def test_the_reading_card_draws_the_one_stepper():
     steps = re.findall(r'class="run-step run-step-(\w+)" data-step="(\w+)"', html)
     assert steps == [("running", "read"), ("waiting", "preview"), ("waiting", "record")], steps
     assert ">7 s<" in html
+    # C3126: the column says each step in two to four words, and it is the label drawn.
+    for _key, words in device_actions.CAPTURE_STEPS:
+        assert 2 <= len(words.split()) <= 4, words
+        assert words in html, words
 
 
 class TestTheMenu:

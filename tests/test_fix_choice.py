@@ -599,11 +599,30 @@ class TestTheReviewsOtherFindings:
         S.close_fixed(NET, walk["iid"], {"id": rid, "device": "s1",
                                          "interface": "GigabitEthernet1/0"},
                       {"key": "errdisable-recover",
-                       "name": "Recover an err-disabled interface"}, PERSON)
+                       "name": "Recover an err-disabled interface", "builtin": True}, PERSON)
         html = card_html(walk)
         assert "is a saved fix already" not in html, text(html)[:400]
         assert "Save this fix so Mercury handles it automatically?" in html, text(html)[:400]
         assert S.offer(NET, walk["iid"], **WHO)["state"] == "ready"
+
+    def test_c3904_a_built_in_fix_s_close_is_the_person_s_never_a_saved_script(self, walk):
+        """C3904: a built-in fix is never saved and runs only on a person's press, so its
+        close names that run and is filed Fixed by a person, never "saved script"."""
+        from modules import incident_page
+        from modules.heal import incidents
+        rid = ran("errdisable-recover")
+        S.close_fixed(NET, walk["iid"], {"id": rid, "device": "s1",
+                                         "interface": "GigabitEthernet1/0"},
+                      {"key": "errdisable-recover",
+                       "name": "Recover an err-disabled interface", "builtin": True}, PERSON)
+        inc = next(i for i in incidents.read(NET)["incidents"] if i["id"] == walk["iid"])
+        assert inc["fixed"]["operation"] == "the built-in fix Recover an err-disabled interface"
+        how = incident_page.fixed_how(NET, inc)
+        assert (how["kind"], how["group"], how["label"]) == (
+            "builtin", "fixed_person", "Fixed by a person"), how
+        assert how["words"].startswith("Recover an err-disabled interface, a built-in fix, run "
+                                       "by "), how["words"]
+        assert "saved script" not in json.dumps(inc["fixed"]) + how["words"]
 
     def test_a_running_fix_no_row_offers_is_named_by_its_own_name(self, walk):
         """MEDIUM 4: the run's key is not among the offers (a built-in pressed on its page):

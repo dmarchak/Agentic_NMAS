@@ -135,6 +135,31 @@ def test_an_attached_tail_keeps_its_step_its_time_and_where_it_went(lab):  # noq
         R1.TAIL_STEP_WORDS["saved"], "edge-b", kept["epoch"], kept["at"]), got
 
 
+def test_c4115_an_open_incident_keeps_its_newest_tails_and_counts_them_all(lab):  # noqa: F811
+    """C4115: the tails an open incident keeps attached are bounded (`TAILS_KEPT`), the newest
+    kept and the count of every one beside them (``tails_seen``)."""
+    from modules.heal import act
+    from tests.test_incident_page import CFG
+
+    inc_id, d = _healed_at_fixed()
+    other_id = I.sight(NET, "edge-b", dict(CFG, key="cfg:2", epoch=T0 + 30),
+                       now=T0 + 30)["incident"]
+    old = [{"incident": f"hi-old{n}", "decision": f"d-old{n}", "device": "edge-b",
+            "words": "a save failed", "step": "saved", "at": "", "epoch": T0 + n}
+           for n in range(I.TAILS_KEPT)]
+
+    def plant(doc):
+        next(i for i in doc["incidents"] if i["id"] == other_id)["tails"] = list(old)
+    I._mutate(NET, plant)
+    tail = {"state": "flagged", "flag": "the save failed",
+            "steps": [{"step": "saved", "result": "failed"}]}
+    assert act.reopen_on_tail(NET, d, tail) == f"attached to {other_id}"
+    got = _of(other_id)
+    assert len(got["tails"]) == I.TAILS_KEPT, len(got["tails"])
+    assert got["tails"][0]["decision"] == "d-old1" and got["tails"][-1]["decision"] == d["id"]
+    assert got["tails_seen"] == I.TAILS_KEPT + 1
+
+
 def test_c4113_an_attached_tail_names_its_own_device(lab):  # noqa: F811
     """C4113: the tail's entry keeps its own device, so where its device is an attached
     member of an incident about another device, R1's failure names the tail's device, never

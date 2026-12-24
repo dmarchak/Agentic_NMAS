@@ -77,31 +77,8 @@ def _sanitise_hostname(hostname: str) -> str:
     return "".join(c if c.isalnum() or c in "-_." else "_" for c in hostname)
 
 
-def write_and_stage(list_name: str, hostname: str, config_text: str,
-                    device_ip: str = "") -> bool:
-    """Promote a golden config. Kept for compatibility; now commits immediately.
-
-    This used to write a file and merely ``git add`` it, leaving the commit to
-    whenever someone remembered to press Commit in the Git tab. The current
-    golden and the latest commit could therefore disagree indefinitely, and
-    history existed only by luck. It now routes through
-    :func:`modules.nsot.repo.save_golden`, which commits in the same call.
-
-    """
-    from modules.nsot.repo import GoldenItem, save_golden
-
-    # allow_new=False, stated rather than defaulted: a manual golden save is
-    # a save for a device that exists. Onboarding is the wizard and the Add
-    # Device form, and nothing else should acquire the ability by a default
-    # moving under it.
-    result = save_golden(list_name,
-                         [GoldenItem(hostname, config_text, device_ip)],
-                         source="manual", actor="user", allow_new=False)
-    if not result.get("ok"):
-        log.warning("config_git: saved config save failed for %s/%s: %s",
-                    list_name, hostname, result.get("error"))
-        return False
-    return True
+# `write_and_stage` (a manual golden save with `actor="user"` hard-coded) had no caller and
+# was removed (C1084); every golden save is `modules.nsot.repo.save_golden`, with its actor.
 
 
 # Today's Git tab's readers (`get_commit_log`, `get_commit_diff`, `get_repo_status` with what

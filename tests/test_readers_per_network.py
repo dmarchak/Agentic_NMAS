@@ -167,6 +167,15 @@ def test_a_per_device_read_asks_each_configuration_once_and_merges():
     assert asked == ["", "Branch"], "Branch's own configuration asked with Branch's client"
 
 
+def test_c1091_no_configuration_answers_in_the_shape_its_callers_unpack(monkeypatch):
+    """No configuration at all: the answer is not configured with each mapping empty, as wide
+    as the caller's own answers, never ``(False,)`` (which a three-way unpack raises on)."""
+    monkeypatch.setattr(IG, "groups", lambda groups_: [])
+    configured, results, up = IG.merged("prometheus", lambda n: (True, {}, {}), width=3)
+    assert (configured, results, up) == (False, {}, {})
+    assert IG.merged("prometheus", lambda n: (True, {})) == (False, {})
+
+
 @pytest.mark.usefixtures("networks")
 def test_another_networks_own_grafana_token_is_tracked():
     from modules import list_settings as L

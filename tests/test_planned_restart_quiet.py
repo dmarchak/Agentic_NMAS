@@ -310,7 +310,7 @@ class TestNeedsAttention:
         _declare(now - 30 * 60, minutes=20)          # ended 10 min ago, inside the margin
         res = self._r6(alerting)
         assert res["rows"] == [], res["rows"]
-        assert ("restarting as planned, not raised: 1 alert(s) (NMAS heartbeat missing: r6) "
+        assert ("held by a planned window, not raised: 1 alert(s) (NMAS heartbeat missing: r6) "
                 "on r6: r6 is restarting as planned") in res["checked"]
         assert f"its alerts held {R.SETTLE_SECONDS // 60} min after it to settle" in res["checked"]
 
@@ -391,7 +391,7 @@ class TestTheSettlePeriodIsQuiet:
         (row,) = res["rows"]
         assert "began together" not in row["what"] and "r2" not in row["cause"], row
         assert "silenced" not in row["what"], row
-        assert ("restarting as planned, not raised: 1 alert(s) (Device unreachable (SNMP)) "
+        assert ("held by a planned window, not raised: 1 alert(s) (Device unreachable (SNMP)) "
                 "on r2: r2 is restarting as planned") in res["checked"], res["checked"]
 
     def test_the_control_with_no_window_they_are_one_group(self, grafana, fire):

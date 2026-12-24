@@ -336,6 +336,17 @@ def measure_all(loki_url: str, job: str, hosts: list, restarts: dict, since: dic
                      hosts, name=name, max_workers=LOKI_DEVICES_AT_ONCE)
 
 
+def span_words(since, now=None) -> str:
+    """The span a device's gaps were measured over, as its rule says it (C1507): the whole
+    lookback ("7 days"), or, where its name's cut (`measured_since`) falls inside it, the
+    hours since that cut, the read `measure_device` made."""
+    now = time.time() if now is None else now
+    if since is None or now - since >= LOOKBACK_HOURS * 3600:
+        return f"{LOOKBACK_HOURS // 24} days"
+    hours = max(1, min(LOOKBACK_HOURS, math.ceil((now - since) / 3600)))
+    return f"the {hours} h since this device's own arrivals began"
+
+
 def restarts_since(windows, since=None) -> list:
     """A device's restart windows (:func:`restart_windows`) that end after *since*: one
     before its name's cut was an earlier device's."""
@@ -362,7 +373,8 @@ def rule_for(hostname: str, datasource_uid: str, heartbeat: int,
         t = info.get("tails")
         if t:
             how += (f"; the band is the {t['percent']}th to {100 - t['percent']}th "
-                    f"percentile over {LOOKBACK_HOURS // 24} days ({t['below']} gap(s) shorter, "
+                    f"percentile over {info.get('span') or span_words(None)} "
+                    f"({t['below']} gap(s) shorter, "
                     f"down to {t['min']} s, and {t['above']} longer, up to {t['max']} s): "
                     "one miss never fires even at the longest, and a double miss inside "
                     "a burst of the shortest may go unseen")
@@ -739,6 +751,8 @@ def main() -> int:
         if failed is not None:
             raise failed.error
         fresh = windows(dict(zip(hosts, got)), heartbeat)
+        for h, m in fresh.items():
+            m["span"] = span_words(since.get(h))      # C1507: the span each was read over
     except Exception as exc:                   # noqa: BLE001
         print(f"UNPROVEN: {type(exc).__name__}: {exc}")
         return EXIT_UNPROVEN

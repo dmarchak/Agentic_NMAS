@@ -103,7 +103,7 @@ SDN › Responses.
 7. `record`: the network's flow intent keeps each flow Mercury added (its expected match and
    actions), edited, or removed, each meter, and the whole run: who confirmed it (or AUTO, with
    its reason), the requests and their hash, each answer, Verify's checks and the outcome.
-   History shows it under SDN flow operations.
+   History shows it under SDN flow operations, collections and refusals.
 
 ## A response to a threat
 

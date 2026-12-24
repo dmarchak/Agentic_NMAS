@@ -683,3 +683,26 @@ def test_the_card_in_a_real_browser(pack_lab):
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
+
+
+@pytest.mark.parametrize("row, dialect", [
+    ({"_source": "netbox", "_platform": "cisco-ios-xe"}, "cisco_iosxe"),
+    ({"platform": "cisco_ios"}, "cisco_ios"),
+    ({"_source": "netbox", "_platform": ""}, ""),
+])
+def test_c1881_the_device_piece_names_a_netbox_row_s_platform(monkeypatch, row, dialect):
+    """C1881: a NetBox row carries its platform as ``_platform`` (a NetBox slug), never
+    ``platform``; the heal pack's device piece names its dialect by the one resolver
+    (`platform.platform_for_device`), never empty for a row that has one."""
+    import types
+    from modules import device_page
+    from modules.nsot import listref
+
+    ref = types.SimpleNamespace(name="Lab", repo_dir="/nonexistent")
+    dev = dict(row, hostname="r2", ip=V4)
+    monkeypatch.setattr(listref, "resolve", lambda name: ref)
+    monkeypatch.setattr(device_page, "find_device", lambda name, r=None: (ref, dev))
+    skip = {s: "not this test's" for s in EP.SECTIONS if s != "device"}
+    pack = EP.build_incident("Lab", {"id": "hi-1", "device": "r2"}, {}, skip=skip)
+    (section,) = [s for s in pack["sections"] if s["name"] == "device"]
+    assert section["pieces"][0]["platform"] == dialect, section

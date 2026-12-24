@@ -76,6 +76,27 @@ class TestErrorMessages:
         assert result["ok"] is False
         assert "exact name" in result["error"] and "IP address" in result["error"]
 
+    def test_c1249_an_address_lookup_netbox_did_not_answer_is_unreadable_not_absent(
+            self, nb, monkeypatch):
+        """The name missed and NetBox failed the address lookup: the answer names that
+        failure and says whether it holds the device is not known, never "not found"."""
+        from modules import netbox_client
+        real = nb.get
+
+        def get(url, params=None, timeout=None):
+            if "ipam/ip-addresses" in str(url):
+                raise ConnectionError("NetBox answered 503")
+            return real(url, params=params, timeout=timeout)
+        monkeypatch.setattr(nb, "get", get)
+        monkeypatch.setattr(netbox_client, "_nb_ready",
+                            lambda: (True, "", nb, "http://nb.invalid"))
+        for read in (netbox_client.netbox_get_device, netbox_client.netbox_get_interfaces):
+            result = read("203.0.113.7")
+            assert result["ok"] is False
+            assert "not found" not in result["error"], result
+            assert "NetBox answered 503" in result["error"] and "is not known" in result["error"]
+        assert netbox_client.netbox_get_device("R1")["ok"], "control: a name still resolves"
+
     def test_interfaces_lookup_uses_the_same_resolver(self, nb, monkeypatch):
         from modules import netbox_client
         monkeypatch.setattr(netbox_client, "_nb_ready",

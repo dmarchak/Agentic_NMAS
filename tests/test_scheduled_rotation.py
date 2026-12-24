@@ -668,6 +668,11 @@ def test_the_policy_cell_counts_its_scope_and_names_the_rest(data, monkeypatch):
                         lambda: [{"name": "role:router"}, {"name": "role:switch"}])
     p = SR.page_view(NOW)["profiles"]["role:router"]
     assert p["devices"] == 2 and p["outside"] == 1, p               # r1, r2 in; r3 outside
+    # C1676: the left-out device is named, never a parenthesis read as one of the scope's.
+    assert p["left_out"] == ["r3"] and p["left_out_words"] == "r3 left out by the policy", p
+    assert SR.left_out_words(["r9", "r8", "r7"]) == "r7, r8, r9 left out by the policy"
+    assert SR.left_out_words([f"r{n}" for n in range(5)]) == "5 devices left out by the policy"
+    assert SR.left_out_words([]) == ""
 
 
 def test_a_credential_s_age_reads_the_repository_s_rotation_commits(monkeypatch, tmp_path):
@@ -1005,6 +1010,25 @@ def test_the_forms_and_cards_draw(client, data):
     assert "no record of that run" in html
     html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
     assert "Scheduled rotation" in html and "Rotation policy…" in html
+
+
+def test_c1676_the_policy_cell_names_the_device_it_leaves_out(client, data, monkeypatch):
+    """The cell says "r3 left out by the policy" after the scope's count, the names on hover;
+    never "(1 outside its scope)", which read as one of the scope's devices."""
+    _profile()
+    pol = dict(_policy(days=1), devices=["r1", "r2"])
+    states = _states(pols={"role:router": pol})
+    monkeypatch.setattr(SR, "device_states", lambda now=None, **_k: states)
+    monkeypatch.setattr(SR, "policies", lambda: {"role:router": pol})
+    html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    cell = re.search(r'<td data-rotation-policy="role:router">.*?</td>', html, re.S)
+    assert cell, "floor: the policy cell is drawn"
+    assert "2 devices" in cell.group(0) and "outside its scope" not in cell.group(0)
+    assert ('<span data-left-out="1" title="r3">r3 left out by the policy</span>'
+            in cell.group(0)), cell.group(0)
+    # The name drawn is the one the device states hold outside the policy's scope.
+    outside = [s["device"] for s in states if s.get("outside")]
+    assert outside == ["r3"], outside
 
 
 def test_the_profiles_page_names_each_window_set(client, data):

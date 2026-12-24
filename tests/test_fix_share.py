@@ -159,3 +159,25 @@ class TestItsPress:
         assert "is neither every network nor its own only" in html
         # The refusal opens the fold (and its result), never Delete…'s confirm beside it.
         assert re.search(r'<details[^>]*id="fix-delete"[^>]*>', html).group().count(" open") == 0
+
+
+NOT_LISTED = "names an operation of the catalog"
+
+
+def test_c4055_the_ai_s_step_checks_ask_the_incident_s_network(store):  # noqa: F811
+    """C4055: an AI plan's step checks (`plan_engine._fix_steps_refusal`, `fix_proposal.held`,
+    `step_held` and `_attempt_form`) ask the catalog as the incident's network: another
+    network's unshared fix is not one of its operations, where at home it is."""
+    from modules import plan_engine as PE
+    from modules.ai import fix_proposal
+    from modules.heal import catalog
+
+    key = script(store)["key"]
+    step = {"operation": key, "params": {}}
+    assert NOT_LISTED not in PE._fix_steps_refusal([step], NET)
+    assert NOT_LISTED in PE._fix_steps_refusal([step], AWAY)
+    assert NOT_LISTED not in fix_proposal.held(step, NET)
+    assert NOT_LISTED in fix_proposal.held(step, AWAY)
+    assert NOT_LISTED in fix_proposal.step_held(step, AWAY)
+    with pytest.raises(catalog.Refused, match=NOT_LISTED):
+        fix_proposal._attempt_form(step, AWAY)

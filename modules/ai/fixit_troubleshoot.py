@@ -1524,12 +1524,14 @@ def check(answer, pack: dict, sections: list, topo: dict, unverified=()) -> str:
             return f"the {name} cites {ref[:40]!r}, which is not in what was sent"
     from modules.ai import fix_proposal
 
+    network = (pack or {}).get("network") or None   # the incident's network (C4055)
+
     if answer.fix is not None:
-        why = fix_proposal.held(as_door(answer.fix))
+        why = fix_proposal.held(as_door(answer.fix), network)
         if why:
             return f"the fix is not one catalog operation with its parameters: {why}"
     for name, part in parts[2:]:
-        why = fix_proposal.step_held(as_door(part))
+        why = fix_proposal.step_held(as_door(part), network)
         if why:
             return f"the {name} is not one of Mercury's steps with its parameters: {why}"
     if len(plan) > fix_proposal.most_steps():

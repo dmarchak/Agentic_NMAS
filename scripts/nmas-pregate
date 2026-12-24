@@ -136,6 +136,9 @@ CONVENTIONS = (
     "tests/test_doc_tests.py",
     "tests/test_register_hygiene.py",
     "tests/test_nothing_personal_is_published.py",
+    # Every file's platform literals (C4342: a pre-gate passed a new `cisco_iosxe` this scan
+    # refused in CI).
+    "tests/test_platform_keying.py",
 )
 #: When docs/manual/ or a template changes.
 MANUAL = ("tests/test_manual.py", "tests/test_manual_references.py",

@@ -167,7 +167,8 @@ class TestProvenance:
 
         result = netbox_client.remove_list_from_netbox("UntouchedList")
         assert result["ok"] is True
-        assert result["deleted_devices"] == 0
+        assert result["deleted"] == [] and result["counts"] == {}   # C1124: the counts read
+        assert "deleted_devices" not in result and "devices" not in result, "C1124: dead keys"
         assert "no record" in result["message"].lower()
 
     def test_forget_only_never_writes(self, tmp_path, monkeypatch):

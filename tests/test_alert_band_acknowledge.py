@@ -14,6 +14,7 @@ is a fake answering the two queries the band and the reading make.
 """
 
 import json
+import os
 import re
 import time
 from types import SimpleNamespace
@@ -306,6 +307,17 @@ def test_the_button_is_never_left_busy_with_nothing_said():
     assert late["said"].startswith(f"No answer within {bound // 1000} s"), late
     assert "whether it was recorded is not known" in late["said"], late
     assert "next redraw" in late["said"], late
+    # C1394: a send that failed before any answer may still have been recorded: the same
+    # not-known words with the failure's message, never "Not acknowledged".
+    failed = json.loads(_eval("nmas_v2.js", "NMAS_V2", "ackSendFailed('NetworkError')"))
+    assert failed["busy"] is False and failed["isOpen"] is False, failed
+    assert failed["said"].startswith("The send failed (NetworkError), so whether it was "
+                                     "recorded is not known"), failed
+    assert "Not acknowledged" not in failed["said"] and "next redraw" in failed["said"], failed
+    js = open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "js",
+                           "nmas_v2.js"), encoding="utf-8").read()
+    assert re.search(r"ACK_BOUND_MS\)\s*:\s*ackSendFailed\(e && e\.message\)\)", js), \
+        "the send's rejection (not its abort) is drawn by ackSendFailed"
     stays = answer(200, {"ok": True, "hides_now": False, "words": "Recorded. above it"})
     assert stays == {"busy": False, "isOpen": False, "said": "", "note": "Recorded. above it"}
     refused = answer(409, {"ok": False, "error": "a reason"})

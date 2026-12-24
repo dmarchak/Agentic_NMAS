@@ -783,7 +783,20 @@ def ztp_relayed_choice(check: dict, choice: str, gateway: str) -> dict:
         return out
     relay = (check or {}).get("relay") or {}
     if not (check or {}).get("relayed"):
-        if choice == "relay":
+        unchecked = (check or {}).get("unchecked")
+        if choice == "relay" and unchecked:
+            # C1589: the subnet was never read; its relay is not known either way.
+            out["reasons"].append(
+                f"option 3 (routers) is not checked until {unchecked} is known: whether the "
+                "device's subnet is relayed is read from it"
+                + (" (an out-of-band onboarding's console survey reads the MAC)"
+                   if unchecked == "the MAC" else ""))
+        elif choice == "relay" and (check or {}).get("subnet_id") is None:
+            out["reasons"].append(
+                "option 3 (routers) is offered only on a relayed ZTP subnet, and no Kea subnet "
+                "was found holding the address, so whether it is relayed is not known: "
+                + "; ".join((check or {}).get("reasons") or ["the check gave no reason"]))
+        elif choice == "relay":
             out["reasons"].append(
                 "option 3 (routers) is offered only on a relayed ZTP subnet, as the relay's own "
                 f"address; subnet {(check or {}).get('subnet_id')} is one this host is on, "

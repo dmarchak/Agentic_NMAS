@@ -101,13 +101,13 @@ class TestDetection:
         assert reason_from("")["reason"] == "" and reason_from("")["crash_file"] == ""
 
 
-def _read(previous=None, reason=R3_CRASH, now=None):
+def _read(previous=None, reason=R3_CRASH, now=None, network="Lab"):
     from modules.readers import restarts as reader
     from modules.restarts import reason_from
     dev = {"hostname": "s3", "ip": "192.0.2.13"}
     return reader.read(previous=previous or {}, clock=lambda: now or _series()[-1][0] + 60,
                        source=lambda window, at: (True, {"s3": [_series()]}),
-                       devices=lambda: {"s3": ("Lab", dev)},
+                       devices=lambda: {"s3": (network, dev)},
                        reason=lambda d: dict(reason_from(reason), error=""))
 
 

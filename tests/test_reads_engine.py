@@ -491,8 +491,30 @@ class TestAnInvestigationsPool:
             "host": dev["ip"], "device_type": dev["device_type"], "username": "mercury",
             "password": "stand-in", "secret": "stand-in"})
         monkeypatch.setattr("modules.nsot.reads.signs_in_as", lambda by: "mercury")
-        monkeypatch.setattr("modules.nsot.reads.read_account_for", lambda dev: {"ok": False})
+        monkeypatch.setattr("modules.nsot.reads.read_account_for",
+                            lambda dev, network="": {"ok": False})
         return got
+
+    def test_the_read_only_account_is_asked_with_the_run_s_network(self, opened, monkeypatch):
+        """C4598: a session signed in as the read-only account the device resolves to in the
+        run's network signs in plain: the account is asked with that network, so a device that
+        already took a waiting password (`credentials.resolve_read`'s *network*) is plain."""
+        from modules.nsot import reads
+        asked = []
+
+        def account(dev, network=""):
+            asked.append(network)
+            return ({"ok": True, "username": "mercury", "password": "stand-in"}
+                    if network == "Lab" else {"ok": False})
+        monkeypatch.setattr("modules.nsot.reads.read_account_for", account)
+        key = "ai-investigation-c4598-1"
+        r = reads.run("Lab", ["r1"], ["show ip interface"], "op@example.invalid",
+                      by="ai_analysis", pool=key)
+        reads.close_pool(key)
+        assert r["results"]["r1"]["answers"][0]["state"] == "answered"
+        assert asked == ["Lab"]
+        assert opened["opened"] == [("mercury", True, reads.SessionPool.OWNER)]
+        assert opened["enabled"] == 0
 
     def test_its_runs_ride_one_session_the_engine_opens_and_closes(self, opened):
         from modules.nsot import reads

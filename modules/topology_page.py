@@ -802,6 +802,20 @@ def what_if(phys: list, nodes: dict, out: str) -> dict:
 
 # ---------------------------------------------------------------------------- the view
 
+def _errors_of(value, list_name) -> list:
+    """The read's errors this network's page draws (C4419): its own, and those of the read as
+    a whole (RIP, Prometheus), never another network's. A value stored before the reader kept
+    each network's apart (no ``network_errors``) is drawn whole, as it always was."""
+    from modules.nsot import listref
+
+    errors = list(value.get("errors") or [])
+    by = value.get("network_errors")
+    if not isinstance(by, dict):
+        return errors
+    anyone = {e for es in by.values() for e in es or ()}
+    return list(listref.keyed(by, list_name) or []) + [e for e in errors if e not in anyone]
+
+
 def view(list_name: str, values) -> dict:
     """Everything the page draws for one network and question. The network is named as a
     person sees it, whichever spelling asked; a name no network answers to raises
@@ -874,7 +888,7 @@ def view(list_name: str, values) -> dict:
     arranged = topology_positions.read(list_name)
     # SAID ONCE (C3033's comparison): Prometheus's failure is the reader's error too, and
     # the routed-map notice already names it, so it is not drawn again beneath it.
-    errors = [e for e in value.get("errors") or [] if e != out.get("prometheus_unread")]
+    errors = [e for e in _errors_of(value, list_name) if e != out.get("prometheus_unread")]
     out.update(state="ok", errors=errors, present=present, on=on,
                layout=net.get("layout"), arranged=arranged,
                nodes=nodes,

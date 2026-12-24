@@ -658,6 +658,19 @@ class TestEndToEndDispatch:
         assert meta["stale"] is True
         assert "connection refused" in meta["stale_reason"]
 
+    def test_c1254_a_refusal_is_said_as_netbox_s_answer_never_as_unreachable(
+            self, netbox_list, monkeypatch):
+        from modules.inventory import load_netbox_devices, refresh_list
+
+        refresh_list("NetBoxList")
+        why = "NetBox answered 400: site: Select a valid choice. gone-site is not one"
+        monkeypatch.setattr(netbox_source, "fetch_netbox_devices",
+                            lambda f: {"ok": False, "error": why, "devices": []})
+        refresh_list("NetBoxList")
+        _d, _s, meta = load_netbox_devices("NetBoxList")
+        assert meta["stale_reason"] == f"the refresh from NetBox failed: {why}", meta
+        assert "unreachable" not in meta["stale_reason"]
+
     def test_restart_during_outage_rehydrates_from_disk(self, netbox_list, monkeypatch):
         from modules.inventory import invalidate, load_netbox_devices, refresh_list
 

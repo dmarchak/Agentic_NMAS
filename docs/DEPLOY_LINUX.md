@@ -258,6 +258,15 @@ reads `MIXED VERSION: checkout at X, service running Y -- run sudo systemctl
 restart flask-app.service`, and job health's `running-version` row says the
 same until it is done.
 
+**It also refuses, moving nothing, while** the Update button's updater is
+moving the checkout (**exit 9**: wait for it), or while an operation holds a
+device or the service answers that it cannot read the holds store (**exit
+10**: the restart would end that operation half-applied; it names each one).
+After the restart the app must answer ready: if it does not, that is **exit 11
+(FAILED, NOT READY)**, naming the step; the release is not rolled back, and
+Needs attention offers the rollback. Every exit, each meaning one thing, is in the table at the top of
+`scripts/nmas-deploy` (its docstring).
+
 ## Back up the Fernet key
 
 `data/key.key` encrypts stored device credentials **and** settings secrets.

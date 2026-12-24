@@ -1608,7 +1608,8 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
     creates and updates is now each object by name, and an update names the
     fields it sets (never their values, which carry configs)."""
     plan = d.get("plan") or {}
-    name = "every device list" if all_lists else (d.get("list") or "the list")
+    # C1017: "every network", as the card's heading says it (it said "every device list").
+    name = "every network" if all_lists else (d.get("list") or "the list")
     if d.get("device") and not all_lists:
         # Scoped to one device (C1344: its NetBox tab, or its Needs attention row).
         name = f"{d['device']} in {name}"

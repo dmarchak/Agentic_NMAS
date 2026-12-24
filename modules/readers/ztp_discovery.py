@@ -51,11 +51,14 @@ def pending_macs(list_name: str) -> dict:
     MAC (what a Pick makes), read from the committed manifest."""
     import os
 
-    from modules.nsot import listref, manifest
+    from modules import config
+    from modules.nsot import manifest
     out = {}
     try:
-        ref = listref.resolve(list_name)
-        for row in manifest.pending_devices(os.path.join(ref.data_dir, "config_repo")):
+        # C1215: the folder's path WITHOUT creating it (`listref.resolve` builds through
+        # `get_list_data_dir`, which makes the folder), so this read creates no network.
+        repo = os.path.join(config.list_data_path(list_name), "config_repo")
+        for row in manifest.pending_devices(repo):
             mac = _mac(row.get("mgmt_mac"))
             if mac:
                 out[mac] = (row.get("name") or row.get("identity") or "", row.get("onboarded_at"))

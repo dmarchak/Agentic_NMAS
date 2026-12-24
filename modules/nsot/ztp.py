@@ -1165,7 +1165,8 @@ def plan_check(mac: str, address: str, *, kea=None, dns=dns_posture, addrs=None,
     """Everything a `ztp` plan must know before anything is created:
     ``{"ok", "reasons", "server", "subnet_id", "dns", "relayed", "relay"}`` (*relayed*: the
     relayed check's seams, :func:`posture`; ``relay`` is the relay's device, interface and own
-    address when the subnet is declared relayed for ZTP, C1346).
+    address when the subnet is declared relayed for ZTP, C1346). With the MAC or the address
+    blank nothing is read, and ``unchecked`` names the value it waits on (C1589).
 
     The writer's own preconditions (configured, no conflict) plus D4's two
     conditions and D3's derived server. Found at PLAN time, so the review
@@ -1192,6 +1193,9 @@ def plan_check(mac: str, address: str, *, kea=None, dns=dns_posture, addrs=None,
             "else lives in Kea's memory until its next restart")
         return out
     if not mac or not address:
+        # Nothing about the subnet was read: say which value it waits on (C1589), so no reader
+        # takes the empty result for a subnet this host is on.
+        out["unchecked"] = "the MAC" if not mac else "the address"
         return out
     kea = kea or _kea(owner)
     # *hostname* given (Add device's plan, C1460): an address no Kea subnet holds is checked

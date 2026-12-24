@@ -959,16 +959,18 @@ def script_hold(network: str, incident: dict, *, now: float = None, sources=None
 
 
 def _g6(incident: dict, all_incidents: list, now: float, grace_s: float, most):
-    """Guard 6 for *incident* (`guards.g6_many`, anchored on its opening, `_opened`), or None
-    when *incident* is no configuration departure (C3819, the operator, 2026-11-16): guard 6
-    counts config departures only (``cause`` ``change``), so it holds only them; an event
+    """Guard 6 for *incident* (it counted the network's departures anchored on its opening,
+    `_opened`), or None when *incident* is no configuration departure (C3819, the operator,
+    2026-11-16): guard 6 counted config departures only (``cause`` ``change``), so it held only
+    them; an event
     problem (an err-disabled port, port security, a lost stream: any incident whose ``cause``
     is not ``change``, or a record that carries none) is never held by it. The one scope, both
     callers' (`_decide_one`, `script_hold`).
 
     C3909 (the operator, 2026-11-17: "remove guard 4 and guard 6 holds entirely (mass change,
     etc.)"): guard 6 holds nothing now, for either caller; the batch's hold card it fed is
-    unreachable until its removal after the recording."""
+    unreachable until its removal after the recording, and its count (`guards.g6_many`) is
+    deleted (C4039)."""
     del incident, all_incidents, now, grace_s, most
     return None
 

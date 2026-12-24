@@ -278,8 +278,8 @@ of cents ("$0.1251").
 
 ## The AI mark, and a control shown disabled {#ai-mark}
 
-Every control that needs AI carries the same small **AI** mark: **Ask in words** on History ›
-Query, **Explain** in an alert's evidence pack, and this card's **Test**. Hover it to see the
+Every control that needs AI carries the same small **AI** mark: **Ask in words** on History's
+Query tab, **Explain** in an alert's evidence pack, and this card's **Test**. Hover it to see the
 task it runs, the model that task is pinned to, and about what one call of it costs (its
 typical cost per call, measured, from the table above: no cap).
 

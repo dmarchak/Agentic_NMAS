@@ -268,6 +268,12 @@ def _chosen(repo):
 
 
 class TestTheSelection:
+    def test_c4342_the_convention_set_holds_the_platform_keying_scan(self):
+        """A scan of every file's platform literals refused in CI what the pre-gate passed
+        (C4342); every change now runs it."""
+        assert "tests/test_platform_keying.py" in _tool().CONVENTIONS
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_platform_keying.py"))
+
     def test_a_module_change_chooses_what_imports_the_changed_name(self, tmp_path):
         r = _repo(tmp_path)
         _edit(r, "modules/alpha.py", "    return 3", "    return 4")

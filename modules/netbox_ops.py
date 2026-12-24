@@ -1096,6 +1096,8 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
         plan = result.get("plan", {})
         return {"ok": True, "list": ALL_LISTS, "device_count": sum(len(d) for _, d in payload),
                 "plan": plan, "cables_by_list": result.get("cables") or {},
+                # C1510: what the import does not model reaches its preview.
+                "skipped": list(result.get("skipped") or []),
                 **authorization_for("import_all", ALL_LISTS, plan)}
     name, devices = list_devices(list_name)
     if name is None:
@@ -1115,6 +1117,7 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
     return {"ok": True, "list": name, "device": device, "device_count": len(devices),
             "plan": plan, "cables": result.get("cables"),
             "held": list(result.get("held_by_retired") or []),
+            "skipped": list(result.get("skipped") or []),        # C1510
             **authorization_for("import", name, plan)}
 
 

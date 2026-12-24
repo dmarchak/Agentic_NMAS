@@ -1912,7 +1912,7 @@ def _as(name: str, base: Param) -> Param:
     return Param(name, base.takes, base.refusal)
 
 
-def _steps_refusal(value, admitted: tuple, *, catalog_ops: bool) -> str:
+def _steps_refusal(value, admitted: tuple, *, catalog_ops: bool, network: str = None) -> str:
     """What a plan's ``steps`` is instead of a list of 1 to `MOST_STEPS` steps, each exactly
     ``{operation, params}``: a step kind of *admitted* held to its step kind's schema less the
     incident and proposal (an incident's fix gives them; a change has none), or, when
@@ -1948,16 +1948,16 @@ def _steps_refusal(value, admitted: tuple, *, catalog_ops: bool) -> str:
             return (f"a list whose step {n} names an operation that is not one a change "
                     f"admits ({listed(admitted)})")
         try:
-            catalog.checked(s["operation"], s["params"])
+            catalog.checked(s["operation"], s["params"], network=network)
         except catalog.Refused as exc:
             return f"a list whose step {n} the catalog refuses ({exc})"
     return ""
 
 
-def _fix_steps_refusal(value) -> str:
+def _fix_steps_refusal(value, network: str = None) -> str:
     """What an incident plan's ``steps`` is instead of its steps: a catalog operation, or an
     intent change or a deploy (`FIX_ADMITTED`, C3756) (`_steps_refusal`)."""
-    return _steps_refusal(value, FIX_ADMITTED, catalog_ops=True)
+    return _steps_refusal(value, FIX_ADMITTED, catalog_ops=True, network=network)
 
 
 def _change_steps_refusal(value) -> str:

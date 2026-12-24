@@ -213,6 +213,16 @@
                   'if it was, and stays with Acknowledge… if not).'};
   }
 
+  /* PURE: the send failed before any answer (C1394: a dropped connection or tunnel): the
+     request may still have reached the server and been recorded, so the words say that is not
+     known, never "Not acknowledged", and the form closes for the list's next redraw. */
+  function ackSendFailed(message) {
+    return {busy: false, isOpen: false, note: '',
+            said: 'The send failed' + (message ? ' (' + message + ')' : '') + ', so whether ' +
+                  'it was recorded is not known: the list\'s next redraw shows it (the row ' +
+                  'leaves if it was, and stays with Acknowledge… if not).'};
+  }
+
   /* PURE: an age in words, from two times in milliseconds. */
   function ageWords(thenMs, nowMs) {
     if (thenMs !== thenMs || thenMs === null) return '';
@@ -2893,7 +2903,7 @@
             drawn(ackAnswer(got[0], got[1]));
           }, function (e) {
             drawn((e && e.name === 'AbortError') ? ackNoAnswer(ACK_BOUND_MS)
-              : {busy: false, isOpen: true, said: 'Not acknowledged: ' + e.message, note: ''});
+              : ackSendFailed(e && e.message));
           });
         }
       };
@@ -3747,7 +3757,8 @@
 
   root.NMAS_V2 = {ageWords: ageWords, liveWords: liveWords, jumpTarget: jumpTarget, KEYS: KEYS,
                   reloadIfRestored: reloadIfRestored, ackLabel: ackLabel, ackRefusal: ackRefusal,
-                  ackAnswer: ackAnswer, ackNoAnswer: ackNoAnswer, ACK_BOUND_MS: ACK_BOUND_MS,
+                  ackAnswer: ackAnswer, ackNoAnswer: ackNoAnswer, ackSendFailed: ackSendFailed,
+                  ACK_BOUND_MS: ACK_BOUND_MS,
                   focusWhenShown: focusWhenShown, FOCUS_TRIES: FOCUS_TRIES,
                   badgeDoubt: badgeDoubt, badgeParts: badgeParts, drawPushedBadge: drawPushedBadge,
                   pushIsOlder: pushIsOlder, pushRedrawsOver: pushRedrawsOver,

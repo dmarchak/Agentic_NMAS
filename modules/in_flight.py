@@ -22,8 +22,9 @@ log = logging.getLogger(__name__)
 #: How far back "finished recently" reaches. Long enough to outlive a reload and a coffee;
 #: short enough that the panel is about now.
 RECENT_SECONDS = 1800
-NOT_RECORDED = ("A capture writes no receipt: its saved config commit is its record, on the Git "
-                "tab.")
+#: C1234: History holds a capture's commit (the Git tab these words named left at 7.8).
+NOT_RECORDED = ("A capture writes no receipt: its saved config commit is its record, in the "
+                "network's History.")
 
 
 def recent(list_name: str, now: float) -> tuple:

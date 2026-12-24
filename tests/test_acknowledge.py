@@ -439,7 +439,7 @@ class TestThePlannedWindowAPI:
         assert row["via"] == "api" and row["devices"] == ["*"] and row["list"] == "Default"
 
     def test_a_late_window_is_refused_and_a_correction_accepted(self, store):
-        _read(now=time.time())
+        _read(now=time.time(), network="Default")
         boot, _seen = _expected_boot()
         start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(boot - 600))
         late = self._post(list="Default", devices=["s3"], minutes=11, why="the redeploy",

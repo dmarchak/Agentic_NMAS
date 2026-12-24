@@ -221,7 +221,8 @@ def fix_with_script(incident_id):
         return answer(409, refused=(
             f"Not run: you pressed {offer['name']} at {sent or 'no hash'}, and its preview now "
             f"is {offer['hash']}: it moved since the page was drawn. Nothing ran"))
-    e = {"key": key, "name": offer["name"]} if builtin else S.scripts(network).get(key)
+    e = ({"key": key, "name": offer["name"], "builtin": True} if builtin
+         else S.scripts(network).get(key))
     if not e:
         return answer(409, refused=(
             f"Not run: {offer['name']} is no longer saved. Nothing ran"))

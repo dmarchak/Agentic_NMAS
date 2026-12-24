@@ -4309,7 +4309,7 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
         log.info("netbox: forgot %d created-object record entr(ies) for list '%s' (nothing "
                  "deleted)", len(forgotten), list_name)
         return {"ok": True, "list": list_name, "forget_only": True, "forgotten": forgotten,
-                "devices": 0, "deleted_devices": 0,
+                # C1124: no `devices`/`deleted_devices` counts: their one reader left at P7-20.
                 "message": "Mercury no longer tracks these objects. Nothing was deleted from NetBox."}
 
     cfg = get_netbox_config()
@@ -4327,7 +4327,7 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
 
     created = _guard.get_created(list_name)
     if not created:
-        return {"ok": True, "list": list_name, "devices": 0, "deleted_devices": 0,
+        return {"ok": True, "list": list_name,
                 "deleted": [], "skipped": [], "failed": [], "complete": True, "counts": {},
                 "message": "Mercury has no record of creating anything in NetBox for this "
                            "list, so there is nothing safe to remove. Objects created "
@@ -4418,9 +4418,6 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
         "gone": gone,
         "counts": counts,
         "cascade": cascade,
-        # Kept for the existing NetBox tab, which reads both of these.
-        "devices": device_count,
-        "deleted_devices": device_count,
     }
 
 
@@ -4663,6 +4660,7 @@ def _resolve_device(session, base: str, name_or_ip: str) -> Optional[dict]:
     if not candidate:
         return None
 
+    failed = []
     for query in ({"address": candidate}, {"address": candidate.split("/")[0]}):
         try:
             for ip_obj in _nb_get(session, base, "ipam/ip-addresses/", **query):
@@ -4672,9 +4670,15 @@ def _resolve_device(session, base: str, name_or_ip: str) -> Optional[dict]:
                     full = _nb_get(session, base, "dcim/devices/", id=device["id"])
                     if full:
                         return full[0]
-        except Exception as exc:               # noqa: BLE001
-            log.debug("netbox: IPAM lookup for '%s' failed: %s", candidate, exc)
-
+        except Exception as exc:               # noqa: BLE001 (said below, never as absent)
+            log.warning("netbox: IPAM lookup for '%s' failed: %s", candidate, exc)
+            failed.append(f"{query['address']}: {exc}")
+    if failed:
+        # C1249: absent and unreadable are two states; a lookup that failed is unreadable,
+        # naming NetBox's answer, and each caller reports a raise as its error.
+        raise RuntimeError(f"NetBox could not be read for '{candidate}' by assigned IP "
+                           f"address ({'; '.join(failed)}), so whether it holds the device "
+                           "is not known")
     return None
 
 

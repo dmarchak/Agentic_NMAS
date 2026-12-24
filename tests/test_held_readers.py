@@ -257,7 +257,7 @@ class TestTheAdjacencyViews:
         monkeypatch.setattr(ADJ, "lists", lambda: [
             ("Lab", SimpleNamespace(repo_dir="/nowhere", name="Lab"), hosts)])
         monkeypatch.setattr("modules.integration_groups.merged",
-                            lambda group, fetch: _source(fleet.cap, hosts, asked)())
+                            lambda group, fetch, width=2: _source(fleet.cap, hosts, asked)())
         monkeypatch.setattr(ADJ, "_rip_answer", lambda: ({}, ""))
         R.run_once(ADJ.READER, announce=None)
         before_q, before_c = len(asked), len(fleet.compared)

@@ -93,6 +93,10 @@ READS_KEPT = 20
 #: The newest closes an incident keeps of its alert still firing after them (``resighted``,
 #: `_reopen_firing`, C3702); the count is kept beside them (``resighted_seen``).
 RESIGHTS_KEPT = 20
+#: The newest tail failures an open incident keeps attached (``tails``, `reopen`, ruling 17;
+#: C4115: the list had no bound); the count is kept beside them (``tails_seen``). Each
+#: tail's own step log row and Needs attention item stay whatever this keeps.
+TAILS_KEPT = 20
 
 CAUSE_KINDS = ("config_change", "drift")
 SYMPTOM_KINDS = ("alert", "adjacency", "adjacency_log", "duplicate_router_id",
@@ -938,6 +942,8 @@ def reopen(network: str, incident_id: str, decision_id: str, words: str, now: fl
                               "device": inc.get("device") or "",
                               "words": (words or "")[:300], "step": step or "",
                               "at": _iso(now), "epoch": now})
+                other["tails"] = tails[-TAILS_KEPT:]
+                other["tails_seen"] = int(other.get("tails_seen") or len(tails) - 1) + 1
                 other["updated_at"] = _iso(now)
             inc["tail_attached"] = {"to": other["id"], "decision": decision_id,
                                     "at": _iso(now)}

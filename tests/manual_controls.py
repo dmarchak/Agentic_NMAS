@@ -588,10 +588,12 @@ def _link_text(text: str) -> str:
 def paths(texts: dict) -> list:
     """``(slug, [(lead words), seg, ..., (tail words)])`` for each path the manual writes: the
     words before the first separator (up to five, back to punctuation), each segment between
-    separators, the words after the last (up to five, up to punctuation)."""
+    separators, the words after the last (up to five, up to punctuation). Each line is a block
+    as the renderer joins it (`inline_text`), so a path wrapped across a line break is read
+    whole, its tail included (C2221)."""
     out = []
     for slug, text in sorted(texts.items()):
-        body = _link_text(prose(text))
+        body = _link_text(inline_text(text))
         body = re.sub(r"`[^`\n]*`", " ", body)
         for line in body.splitlines():
             if " › " not in line:

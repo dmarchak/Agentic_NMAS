@@ -349,7 +349,8 @@ DEFAULTS: dict = {
     #: Raw socket peers allowed to present an identity. The SECOND, independent
     #: condition: a valid JWT replayed from elsewhere on the LAN still fails.
     #: It is also the layer that survives a firewall rule being edited later.
-    "cf_access_trusted_peers": "",       # comma-separated; blank disables the check
+    "cf_access_trusted_peers": "",       # comma-separated; blank refuses each request that (C1012)
+    #: needs a verified person: the identity is not configured (`identity.is_configured`).
     "cf_access_jwks_ttl":    3600,       # key-cache seconds; survives a short outage
     #: The Host names a request may name, comma-separated; blank (the default) checks none
     #: (modules/request_origin.py, the operator 2026-11-05: DNS rebinding on an install with

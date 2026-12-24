@@ -3713,6 +3713,8 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 .pq-item:hover { background: var(--hover); }
 .pq-item[aria-pressed="true"] { background: var(--accent-soft); }
 .pq-item > .faint { white-space: nowrap; font-size: 12.5px; }
+/* An exporter writes the help, its length and breaks too: it wraps anywhere (C1687). */
+.pq-item > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .pq-filt { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 2px 2px 2px 10px;
   border-radius: 12px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent); }
 .pq-op { font-family: var(--mono); font-weight: 600; }

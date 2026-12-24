@@ -1247,7 +1247,7 @@ def read(source=None, population=None, clock=time.time, previous=None, expected=
 
     try:
         configured, results, up = (source or (lambda: IG.merged("prometheus",
-                                                                prometheus_series)))()
+                                                                prometheus_series, width=3)))()
     except RuntimeError as exc:
         # Prometheus configured and not answering (the Lab 9 kit behind a VPN client,
         # 2026-11-20): the controller's layer needs no Prometheus, so it is still read and
@@ -1268,8 +1268,9 @@ def read(source=None, population=None, clock=time.time, previous=None, expected=
         last = (got.get("doc") or {}).get("last_good")
         previous = (last or {}).get("value") if last else None
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(clock()))
-    networks, errors = {}, []
+    networks, errors, own = {}, [], {}
     for list_name, ref, hosts in (population or lists)():
+        first = len(errors)
         intents, err = committed_intents(ref.repo_dir)
         if err:
             errors.append(f"{list_name}: {err}")
@@ -1299,9 +1300,13 @@ def read(source=None, population=None, clock=time.time, previous=None, expected=
             before_links=before_links, rip=listref.keyed(rip_lists, ref) or {},
             sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors),
             cables=cables_of(list_name, errors))
+        own[listref.network_id(ref)] = errors[first:]
     if rip_error:
         errors.append(rip_error)
-    return {"configured": True, "networks": networks, "errors": errors, "read_at": now}
+    # C4419: each network's own errors beside the whole list (kept for its readers), so a
+    # network's page draws its own and the read's, never another network's.
+    return {"configured": True, "networks": networks, "errors": errors,
+            "network_errors": own, "read_at": now}
 
 
 def _controllers_only(population, sdn, clock, netbox=None) -> dict:
@@ -1314,8 +1319,9 @@ def _controllers_only(population, sdn, clock, netbox=None) -> dict:
     from modules.nsot import listref
 
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(clock()))
-    networks, errors = {}, []
+    networks, errors, own = {}, [], {}
     for list_name, ref, hosts in population():
+        first = len(errors)
         topo = _sdn_of(sdn, list_name, clock(), errors)
         if not topo or topo.get("state") == "none":
             continue
@@ -1323,9 +1329,11 @@ def _controllers_only(population, sdn, clock, netbox=None) -> dict:
             hosts, {}, {}, {}, {}, expected={}, previous=None, now=now, at_here=[],
             sdn=topo, netbox=_netbox_of(netbox, list_name, topo, errors), scraped=False,
             cables=cables_of(list_name, errors))
+        own[listref.network_id(ref)] = errors[first:]
     if not networks:
         return {"configured": False, "networks": {}, "errors": []}
-    return {"configured": False, "networks": networks, "errors": errors, "read_at": now}
+    return {"configured": False, "networks": networks, "errors": errors,
+            "network_errors": own, "read_at": now}
 
 
 def _netbox_of(fn, list_name: str, topo, errors: list):

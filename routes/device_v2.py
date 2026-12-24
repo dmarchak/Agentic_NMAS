@@ -146,14 +146,14 @@ def _device_or_404(name):
     return found, None
 
 
-def _overview_ctx(ref, dev):
+def _overview_ctx(ref, dev, hw=None):
     # C3166: the repository's part (records, the Intent comparison) as the device-overview
     # reader holds it, never read on the request; nothing held is said as not read yet.
     held = device_page.held_overview(ref, dev)
     parts = held["parts"] or device_page.unread_parts(dev, held["why"])
     ctx = {"device": dev, "list_name": ref.name, "answer": device_page.answering(dev, ref.name),
            "records": parts["records"], "checks": device_page.checks(ref, dev, held=parts),
-           "hw": device_page.hardware(ref, dev),
+           "hw": hw if hw is not None else device_page.hardware(ref, dev),
            "overview_held": {"at": held["at"], "why": held["why"], "read": bool(held["parts"])}}
     # C's one sentence (Stage 5 step 5), from the same answer, records and checks.
     ctx["said"] = device_page.sentence(dev, ctx["answer"], ctx["records"], ctx["checks"])
@@ -407,6 +407,11 @@ def _pending_answer(ref, p, stage: str = "") -> dict:
         # now; an answer the reader kept from before it is not this fetch's).
         return {"answer": {"state": "none"}}
     d, why = OP.stored(ref.name, name)
+    if d and p.get("onboarded_at") and d.get("onboarded_at") != p["onboarded_at"]:
+        # C1509: a read made for an earlier device of the name (its Create differs) is not
+        # this device's, as the Devices list's row (`OP.row_words`) already says.
+        d, why = None, ("its last read was made before its Create, for an earlier device of "
+                        f"the name; its next read is within {OP.INTERVAL_SECONDS} s")
     if d and d.get("answering") is not None:
         return {"answer": {"state": "answering" if d["answering"] else "silent",
                            "address": d.get("address", ""), "claim": d.get("claim", ""),
@@ -485,7 +490,7 @@ def device(name):
            "drill": _drill_open(ref, dev),
            # Drained by a person (modules/drained.py): the header's badge, the menu's row.
            "drained": _drained_now(ref, dev)}
-    ctx.update(_overview_ctx(ref, dev) if tab == "overview" else
+    ctx.update(_overview_ctx(ref, dev, hw=ctx["hw"]) if tab == "overview" else
                _ask_ctx(ref, dev) if tab == "ask" else
                _intent_ctx(ref, dev) if tab == "intent" else
                _history_ctx(ref, dev) if tab == "history" else

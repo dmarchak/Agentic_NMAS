@@ -1354,6 +1354,24 @@ def test_a_value_stored_before_the_layout_still_draws(web):
     assert len(_ports(_get(web))) == 24
 
 
+def test_c4419_a_network_s_page_draws_its_own_errors_and_never_another_s(web):
+    """The kit's Map led with "Default: the committed intent could not be listed": each
+    network's page draws its own errors and the read's (RIP), never another network's; a
+    value stored before the reader kept them apart is drawn whole, as before."""
+    mine, theirs, read = ("Lab: the cables from NetBox were not read: x",
+                          "Default: the committed intent could not be listed (y)", "RIP: z")
+    value = dict(_value(), errors=[mine, theirs, read],
+                 network_errors={"lab": [mine], "default": [theirs]})
+    _store(value)
+    html = _get(web)
+    assert mine in html and read in html
+    assert "Default: the committed intent" not in html
+    from modules import topology_page
+    assert topology_page._errors_of(value, "Lab") == [mine, read]
+    _store(dict(_value(), errors=[mine, theirs, read]))
+    assert "Default: the committed intent" in _get(web), "control: a value from before draws whole"
+
+
 @pytest.mark.parametrize("value,ok,words", [
     (None, True, "The topology (from the metrics store) has not been read yet"),
     ({"configured": False, "networks": {}, "errors": []}, True,

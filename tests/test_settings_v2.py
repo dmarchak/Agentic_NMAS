@@ -285,6 +285,27 @@ class TestTheDocument:
 
 
 class TestTheGroupSwitch:
+    def test_c859_every_switch_link_drawn_answers_its_preview_on_a_plain_get(self, networks):
+        """C859: a page crawl read 409 from these links. Every switch link each network's tabs
+        draw, followed as a person's plain GET (no htmx), answers its preview, never a
+        refusal; only a group or choice no card offers is refused, naming it."""
+        import html as H
+
+        before = {net: L.load(net) for net in ("Default", "Branch", "Lab-3", "Remote")}
+        links = set()
+        for net in ("Default", "Branch", "Lab-3", "Remote"):
+            for tab in ("network", "integrations"):
+                _r, page = _get(networks, f"/v2/settings/network/{net}?tab={tab}")
+                links |= {H.unescape(h) for h in re.findall(
+                    r'href="(/v2/settings/network/[^"]+/group/[^"/]+/switch\?[^"]*)"', page)}
+        assert len(links) >= 8, f"floor: the cards draw their switch links: {sorted(links)}"
+        answered = {link: networks["client"].get(link).status_code for link in sorted(links)}
+        assert set(answered.values()) == {200}, answered
+        r, refused = _get(networks, "/v2/settings/network/Branch/group/grafana/switch")
+        assert r.status_code == 409 and "'' is not a choice" in H.unescape(refused), refused
+        # A preview is a read: no network's settings moved under any of these GETs.
+        assert {net: L.load(net) for net in before} == before
+
     def test_back_to_inheriting_previews_confirms_and_records(self, networks):
         r, prev = _get(networks, "/v2/settings/network/Branch/group/grafana/switch?to=inherit")
         assert r.status_code == 200 and 'id="card-grafana"' in prev

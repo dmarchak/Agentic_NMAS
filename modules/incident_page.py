@@ -577,7 +577,9 @@ def waits_words(incident, entry: dict, decisions: list, why: str) -> str:
 
 #: The closed list's groups for a close on a verified run (`fixed_how`), the operator's labels.
 FIXED_GROUPS = {"ai": ("fixed_ai", "Fixed by AI"),
-                "script": ("fixed_script", "Fixed by Mercury: saved script")}
+                "script": ("fixed_script", "Fixed by Mercury: saved script"),
+                # C3904: a built-in fix runs only on a person's press, so it is theirs.
+                "builtin": ("fixed_person", "Fixed by a person")}
 
 
 def fixed_how(network: str, incident) -> dict:
@@ -586,7 +588,9 @@ def fixed_how(network: str, incident) -> dict:
     History): ``{"kind", "group", "label", "words", "began", "verified"}``, *kind* ``ai`` (an
     AI plan a person approved: "AI plan approved by <person> at <instant>") or ``script`` ("<name>,
     learned from an AI fix on <device>, approved by <person> when saved", or for a person's
-    own press "<name>, …, run by <person> at <instant>", C4051); *began* and
+    own press "<name>, …, run by <person> at <instant>", C4051) or ``builtin`` (a built-in
+    fix, never saved, run only on a person's press: "<name>, a built-in fix, run by <person>
+    at <instant>", filed Fixed by a person, C3904); *began* and
     *verified* the run's own epochs. ``{}`` for any other close. A read of the records."""
     from modules import display_names
     from modules.nsot import privileged, saved_plans
@@ -613,12 +617,16 @@ def fixed_how(network: str, incident) -> dict:
             else ""
         at = rec.get("started_at")
         when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(at))) if at else ""
+        builtin = bool(fixed.get("builtin"))
+        if builtin:
+            e, learned, by = {}, "", ""
         words = (f"{fixed.get('name') or e.get('name') or 'a saved script'}"
+                 + (", a built-in fix" if builtin else "")
                  + (f", learned from an AI fix on {learned}" if learned else "")
                  + (f", run by {display_names.people(pressed)}" + (f" at {when}" if when else "")
                     if pressed else
                     f", approved by {display_names.people(by)} when saved" if by else ""))
-        kind = "script"
+        kind = "builtin" if builtin else "script"
     else:
         at = rec.get("started_at")
         when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(at))) if at else ""

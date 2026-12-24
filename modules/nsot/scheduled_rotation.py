@@ -177,6 +177,21 @@ def policy_words(p) -> str:
     return f"every {days} day{'s' if days != 1 else ''}, {window}, {cap}{only}{attended}{why}"
 
 
+#: The most devices a policy cell names one by one; past it, a count with the names on hover.
+LEFT_OUT_NAMED = 3
+
+
+def left_out_words(names) -> str:
+    """The devices a profile covers that its policy's scope leaves out, as the cell says them
+    (C1676: "(1 outside its scope)" read as one of the scope's own): "edge1 left out by the
+    policy", or "5 devices left out by the policy" past `LEFT_OUT_NAMED`; "" for none."""
+    names = sorted(names or ())
+    if not names:
+        return ""
+    who = (", ".join(names) if len(names) <= LEFT_OUT_NAMED else f"{len(names)} devices")
+    return f"{who} left out by the policy"
+
+
 def attended_by(hostname: str, pols: dict = None, governing: str = ""):
     """``(profile, policy)`` of the policy that names *hostname* attended only (C1665: a
     device whose credential a person rotates, its console proven first, never the timer), or
@@ -1259,11 +1274,13 @@ def page_view(now=None, *, states=None) -> dict:
         if not s["profile"]:
             continue
         p = by_profile.setdefault(s["profile"], {"devices": 0, "due": 0, "never": 0,
-                                                 "next_due": "", "outside": 0})
+                                                 "next_due": "", "outside": 0,
+                                                 "left_out": []})
         # The policy's devices are its SCOPE (the operator, 2026-10-13: the cell said 9 where
-        # the scope named 8); a device the profile covers outside it is counted apart.
+        # the scope named 8); a device the profile covers outside it is counted apart, by name.
         if s.get("outside"):
             p["outside"] += 1
+            p["left_out"].append(s["device"])
             continue
         p["devices"] += 1
         p["due"] += 1 if s["due"] else 0
@@ -1285,7 +1302,9 @@ def page_view(now=None, *, states=None) -> dict:
     return {"profiles": {name: dict(by_profile.get(name, {"devices": 0, "due": 0, "never": 0,
                                                           "next_due": ""}),
                                     policy=pols.get(name) or {},
-                                    words=policy_words(pols.get(name)))
+                                    words=policy_words(pols.get(name)),
+                                    left_out_words=left_out_words(
+                                        (by_profile.get(name) or {}).get("left_out")))
                          for name in set(by_profile) | set(pols)},
             "groups": [{"key": k, "words": w, "rows": rows, "count": len(rows)}
                        for k, w, rows in groups],

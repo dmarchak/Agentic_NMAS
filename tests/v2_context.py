@@ -3276,7 +3276,7 @@ def _neighbours_held(client, _lab, _mp):
         mp.setattr(ADJ, "lists", lambda: [
             ("Lab", SimpleNamespace(name="Lab", repo_dir="/nowhere"), sorted(intents))])
         mp.setattr("modules.integration_groups.merged",
-                   lambda group, fetch: _source(_capture())())
+                   lambda group, fetch, width=2: _source(_capture())())
         mp.setattr(ADJ, "_rip_answer", lambda: ({"Lab": _rip()}, ""))
         doc = reader_job.run_once(ADJ.READER, announce=None)
         assert doc["last_attempt"]["ok"], doc["last_attempt"]

@@ -827,7 +827,10 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
 
     **A new device of a retired name inherits none of it** (C1476): a record made at or
     before its name's cut is an earlier device's and is left out
-    (`credential_rotation.without_earlier_devices`; *cuts* its own)."""
+    (`credential_rotation.without_earlier_devices`; *cuts* its own).
+
+    **Each network's device is its own** (C910): where two networks' records name one
+    device, each gets its row, `rotation:<device> in <network>`, from its own records."""
     from modules.nsot import credential_rotation as cr
 
     records = cr.rotation_records_as_known() if records is None else records
@@ -836,26 +839,46 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
     # The newest row per device, except that a save which could not be judged
     # (`SAVE_UNVERIFIED`) says nothing of the device and so keeps the last answer: a failed
     # read keeps the last good value. Alone, it is the row (unknown).
+    # C910: one record file serves every network, so where two networks' records name one
+    # device, its latest record is chosen within its own network, and a save there clears
+    # nothing here. A row naming no network (written before C361) is about every network's
+    # device of its name, as it always was; a name only one network's records hold keeps one
+    # row and its unit.
+    from modules.config import list_slug
+    nets = {}
+    for rec in records:
+        if rec.get("device") and rec.get("list"):
+            nets.setdefault(rec["device"], set()).add(list_slug(rec["list"]))
     latest, judged = {}, {}
     for rec in records:
-        if rec.get("device"):
-            latest[rec["device"]] = rec
+        device = rec.get("device")
+        if not device:
+            continue
+        if len(nets.get(device, ())) < 2:
+            keys = [("", device)]
+        elif rec.get("list"):
+            keys = [(list_slug(rec["list"]), device)]
+        else:
+            keys = [(net, device) for net in nets[device]]
+        for key in keys:
+            latest[key] = rec
             if rec.get("state") != cr.SAVE_UNVERIFIED:
-                judged[rec["device"]] = rec
+                judged[key] = rec
     latest.update(judged)
     # C542: a device an operation holds now is mid-rotation, and "persistence not attempted" is
     # the moment between rotate and persist under ONE hold, not a state left behind; that row
     # waits for the hold's release, whose announcement re-reads job health at once (C539).
     held = _held_devices() if held is None else {d.lower() for d in held}
     rows = []
-    for device, rec in sorted(latest.items()):
+    for (net, device), rec in sorted(latest.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        unit = f"rotation:{device}" + (f" in {net}" if net else "")
         state, stage, at = rec.get("state", ""), rec.get("failed_stage", ""), rec.get("at", "")
         if state == cr.ROTATED_PENDING_PERSIST and device.lower() in held:
             continue
         if not why_not and device.lower() not in names:
             unsafe = state not in (cr.ROTATED_PERSISTED, cr.SAVE_PERSISTED, cr.REVERTED,
                                    cr.NOT_STARTED)
-            rows.append({"unit": f"rotation:{device}", "what": _what_of(state),
+            rows.append({"unit": unit, "what": _what_of(state),
                          "device": device, "state": "departed", "max_age_minutes": 0,
                          "detail": (f"{device} is in no list's inventory or manifest: it has "
                                     f"left management. Its last rotation record ({state} at "
@@ -937,7 +960,7 @@ def rotation_rows(records: list = None, known: tuple = None, held: set = None,
             act = {"label": "Recover the device on its console, with the emergency access backup"}
         else:
             st, detail = "unknown", f"last recorded state {state or '(none)'} at {at}"
-        rows.append({"unit": f"rotation:{device}", "what": _what_of(state),
+        rows.append({"unit": unit, "what": _what_of(state),
                      "device": device, "state": st, "max_age_minutes": 0,
                      **({"action": act} if act else {}),
                      "detail": detail + (f" (whether it has left management is unknown: "

@@ -277,13 +277,14 @@ class TestTheSharedFakeAnswersAnUnknownIdAsNetBoxDoes:
 
     def test_a_real_id_of_each_kind_is_a_200(self):
         """The control: every planted filter answers 200 with the object when the id is real,
-        as an int and a string, and is not refused as a list (the fake does not match a list's
-        members, which no product path sends: only the refusal is this row's)."""
+        as an int and a string, and as a one-member list answers the same object (C1250: a
+        list is any of its members, as NetBox reads a repeated filter)."""
         fake, real, _unused = self._fake()
         cases = [("dcim/devices", "site_id", "site", "r1"),
                  ("dcim/devices", "role_id", "role", "r1"),
                  ("dcim/interfaces", "device_id", "device", "Gi1"),
                  ("ipam/ip-addresses", "interface_id", "interface", "192.0.2.1/24"),
+                 ("ipam/ip-addresses", "device_id", "device", "192.0.2.1/24"),
                  ("ipam/ip-addresses", "vrf_id", "vrf", "192.0.2.1/24")]
         for endpoint, key, kind, want in cases:
             ident = real[kind]["id"]
@@ -294,6 +295,8 @@ class TestTheSharedFakeAnswersAnUnknownIdAsNetBoxDoes:
                 assert held == [want], (endpoint, key, value, held)
             got = fake.get(self.URL.format(endpoint), params={key: [ident]})
             assert got.status_code == 200, (endpoint, key, [ident], got.json())
+            held = [o.get("name") or o.get("address") for o in got.json()["results"]]
+            assert held == [want], (endpoint, key, [ident], held)
 
     @pytest.mark.parametrize("endpoint,key", [
         ("dcim/devices", "id"),

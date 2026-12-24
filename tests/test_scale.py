@@ -116,6 +116,8 @@ TOLERANCE = 0.25
 #:   13 since C3166 (2026-12-17, measured 12.6): the Overview draws its Intent row as the
 #:   device-overview reader holds it, so `intent_check`'s pass left the page; the header's and
 #:   the Overview's `hardware` passes are the two left.
+#:   6 since C877 (2026-12-24, measured 6.3): the header's `hardware` read is handed to the
+#:   Overview, so the page makes one manifest pass, not two.
 V2_PAGES = {
     # Its fixed bytes are not pinned (None): its rows come from the reader stores every test
     # in a worker shares, 49,813 bytes alone and 88,687 mid-suite (measured 2026-10-15). What
@@ -124,7 +126,7 @@ V2_PAGES = {
     # C2810 (2026-11-08): each keyed row carries `data-key` for the live merge, measured
     # 28,145 fixed and 983 per device (were 22,610 and 960).
     "/v2/devices": (28_145, 983, 627),
-    "/v2/device/cor0000": (33_319, 0, 13),
+    "/v2/device/cor0000": (33_319, 0, 6),
 }
 
 

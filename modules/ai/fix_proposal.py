@@ -141,7 +141,7 @@ def proposal(answer, *, network: str, call_id: str, actor: str, actor_verified: 
             "recorded": _record(call_id, code, words, network, actor, actor_verified)}
 
 
-def held(answer) -> str:
+def held(answer, network: str = None) -> str:
     """Why *answer* is not one proposal's shape held to the catalog's schema (`_shape`, then
     `catalog.checked`: one operation the catalog holds, exactly its parameters, each of its
     shape), or ``""``. Reads nothing and records nothing: an answer's own check asks it before
@@ -153,7 +153,7 @@ def held(answer) -> str:
     if code:
         return words
     try:
-        catalog.checked(answer["operation"], answer["params"])
+        catalog.checked(answer["operation"], answer["params"], network=network)
     except catalog.Refused as exc:
         return str(exc)
     return ""
@@ -235,7 +235,7 @@ def most_steps() -> int:
     return PE.MOST_STEPS
 
 
-def step_held(step) -> str:
+def step_held(step, network: str = None) -> str:
     """Why *step* is not one of Mercury's plan steps held to its schema, or ``""``: one
     proposal's shape (`_shape`), then the plan engine's own check of an incident's plan's steps
     (`plan_engine._fix_steps_refusal`: a catalog operation or a built-in command plan held to
@@ -247,13 +247,13 @@ def step_held(step) -> str:
     code, words = _shape(step)
     if code:
         return words
-    why = PE._fix_steps_refusal([step])                    # noqa: SLF001 (the engine's own check)
+    why = PE._fix_steps_refusal([step], network)  # noqa: SLF001 (the engine's own check)
     if why:
         return why
     return PE.ai_step_refusal(step["operation"])
 
 
-def _attempt_form(step: dict) -> dict:
+def _attempt_form(step: dict, network: str = None) -> dict:
     """*step* as an incident's plan line keeps it (`fixit.incident.record_proposal`): a
     catalog operation's or command plan's parameters as an attempt's (`validate.as_attempt`),
     an intent change's or deploy's its own, the device (the incident's) left out."""
@@ -264,7 +264,7 @@ def _attempt_form(step: dict) -> dict:
     if step["operation"] in PE.FIX_ADMITTED:
         return {"operation": step["operation"],
                 "params": {k: v for k, v in step["params"].items() if k != "device"}}
-    _op, held_ = catalog.checked(step["operation"], step["params"])
+    _op, held_ = catalog.checked(step["operation"], step["params"], network=network)
     return {"operation": step["operation"],
             "params": validate.as_attempt(step["operation"], held_)}
 
@@ -405,7 +405,7 @@ def plan_for_incident(steps, incident, *, improvement=None, call_id: str, calls=
     for n, s in enumerate(steps, 1):
         if code:
             break
-        why = step_held(s)
+        why = step_held(s, incident.network)
         if why:
             code, words = "step_refused", f"step {n} ({s.get('operation')}): {why}"
         elif (s.get("params") or {}).get("device") != incident.device:
@@ -451,7 +451,8 @@ def plan_for_incident(steps, incident, *, improvement=None, call_id: str, calls=
         shown_["shapes"] = shapes
     if alternative_of:
         shown_["alternative_of"] = alternative_of
-    line = F.record_proposal(incident, "ai", steps=[_attempt_form(s) for s in steps],
+    line = F.record_proposal(incident, "ai",
+                             steps=[_attempt_form(s, incident.network) for s in steps],
                              calls=ids, prompt=prompt, now=now, sessions=sessions,
                              shown=shown_, took=took, **kept)
     alt = {}

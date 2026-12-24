@@ -1043,7 +1043,12 @@ def _run_once(reader: Reader, announce, clock, trigger) -> dict:
         if error:
             was_failing = before.get("failing_since")
             doc["failing_since"] = was_failing or _iso(started)
-            (log.debug if off else log.error)("reader %s: the read failed (%s); the last good value from %s is kept",
+            # C4343: an ERROR when the failure starts or its reason changes, never again at
+            # each try of the same failure (a 5-second reader logged ~700 an hour); the
+            # reader's state and Needs attention hold it, and its clearing is said below.
+            repeated = bool(was_failing) and (
+                (before.get("last_attempt") or {}).get("error") == doc["last_attempt"]["error"])
+            (log.debug if off or repeated else log.error)("reader %s: the read failed (%s); the last good value from %s is kept",
                       reader.name, doc["last_attempt"]["error"],
                       (doc["last_good"] or {}).get("value_at", "never"))
         elif ((before.get("last_good") or {}).get("read_started") or 0) > started:
@@ -1055,6 +1060,10 @@ def _run_once(reader: Reader, announce, clock, trigger) -> dict:
         else:
             doc["last_good"] = {"value": value, "value_at": _iso(started), "took_ms": took,
                                 "trigger": trigger, "read_started": started}
+        if not error and before.get("failing_since") and not off:
+            log.info("reader %s: the read answers again; it had failed since %s (%s)",
+                     reader.name, before["failing_since"],
+                     (before.get("last_attempt") or {}).get("error") or "no reason kept")
         if on_database:
             from modules import records_docs
 

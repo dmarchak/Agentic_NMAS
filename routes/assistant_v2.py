@@ -140,7 +140,8 @@ def ask():
                                       asked["again"])
     place_ = _place(path, nav)
     screen = place_.get("screen") or request.form.get("screen", "")
-    refused = assistant.refusal(question) or _model_refusal(model)
+    refused = (assistant.refusal(question) or _not_a_person()
+               or _model_refusal(model))
     if refused:
         # A question refused before any call (empty, too long) is said, never kept.
         got = assistant_turns.drawn_of(refused, question, place_)
@@ -196,6 +197,19 @@ def _asked_again(actor: str, call_id: str, model: str) -> dict:
     return {"question": row.get("question") or "", "page": row.get("page") or "",
             "nav": row.get("nav") or "",
             "again": {"of": call_id, "model": model, "words": words}}
+
+
+def _not_a_person():
+    """The question's refusal, said at once and never kept, when the press is not a verified
+    person's (C4374): a question's calls are recorded with the trigger ``person``, which a
+    service actor passing the configure gate must never be; None when it is a person's."""
+    from modules import identity
+
+    if identity.pressing()["person"]:
+        return None
+    return {"ok": False, "state": "refused", "error": "not_a_person",
+            "detail": ("Couldn't answer: a question to the assistant is a person's press, and "
+                       "this request's verified identity is not a person's."), "gap": False}
 
 
 def _model_refusal(model: str):

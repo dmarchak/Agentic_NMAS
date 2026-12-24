@@ -354,6 +354,31 @@ class TestTheReviewOf20261128:
         assert said and said[0]["actor"] == TEST_PERSON, calls.uses().get(call)
         assert "Stopped by the person who asked" in said[0]["detail"], said
 
+    def test_c4325_a_stopped_exchange_links_a_retried_stream_s_first_call(self, lab,
+                                                                          monkeypatch):
+        """A stream retried after an error event is two recorded calls, the first's id in the
+        gateway's `also_calls`: a Stop after it keeps and links both, never the second alone."""
+        reads_on(monkeypatch)
+        chosen = _chosen("What version is r2 running? reload")
+        lab["queue"].extend([words("Reading r2's version first.", covered=False, reads=[show()]),
+                             words("never asked", cites=[chosen[0]["link"]])])
+        from modules.ai import gateway
+        real_ask = gateway.ask
+        first = "ai-00000000000c4325"
+
+        def ask(*a, **k):
+            got = dict(real_ask(*a, **k), also_calls=[first])
+            assistant_threads.stop(TEST_PERSON, next(iter(assistant_threads._turns(
+                TEST_PERSON))))
+            return got
+        monkeypatch.setattr(gateway, "ask", ask)
+        assistant_ask.ask(lab["client"], {"question": "What version is r2 running? reload",
+                                          "screen": "", "path": DEVICE_PATH},
+                          query_string={"list": "Lab"})
+        (row,) = assistant_threads.read(TEST_PERSON)["rows"]
+        got = row["got"]["calls"]
+        assert len(got) == 2 and got[0] == first and got[1].startswith("ai-"), got
+
     def test_a_turn_stopping_is_still_busy(self, lab):
         got = assistant_threads.begin(TEST_PERSON, Q, "Devices · Lab", "/v2/devices")
         assistant_threads.keep(TEST_PERSON, "earlier", "Devices · Lab", {"state": "answered"})

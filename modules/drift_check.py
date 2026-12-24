@@ -857,7 +857,10 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
     if drifted_list:
         summary = (
             f"Drift detected on {len(drifted_list)} device(s): "
-            + ", ".join(f"{h} ({n} lines)" for h, n in drifted_list)
+            # C1384: the lines that differ, as the item and its row say, never the stored
+            # diff's length (its headers, hunk lines, context and notes; `diff_lines` keeps it).
+            + ", ".join(f"{h} ({(differing.get(h) or {}).get('changed_lines', n)} changed "
+                        f"lines)" for h, n in drifted_list)
             + f". Approval request(s) queued. ({coverage}.)"
         )
     elif checked == 0:

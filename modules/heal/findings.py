@@ -143,6 +143,20 @@ def verified_fixes(incidents: list, decisions: list) -> list:
     return _fixes(incidents, decisions)
 
 
+def verified_fixes_of(network: str, decisions: list) -> dict:
+    """``{"incidents", "fixes", "error"}``: *network*'s incidents and their verified fixes
+    (`verified_fixes`), read once for the dry-run records a reader judges with `later_fix`
+    (Needs attention's heal source and History's Right / Wrong, C3855). An unreadable store
+    leaves *incidents* None: every record then stands, said."""
+    from modules.heal import incidents as INC
+
+    got = INC.read(network)
+    if got.get("state") == "unreadable":
+        return {"incidents": None, "fixes": [], "error": str(got.get("error"))}
+    incs = got.get("incidents") or []
+    return {"incidents": incs, "fixes": verified_fixes(incs, decisions), "error": ""}
+
+
 def fights(incidents: list, decisions: list, now: float, count: int, minutes: float,
            hours: float, after: float = None) -> list:
     """Each fix verified and then undone *count* times or more since *hours* ago (the same

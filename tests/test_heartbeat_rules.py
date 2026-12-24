@@ -424,6 +424,14 @@ class TestOnlyTheHeartbeatLineCounts:
                           SYSLOG)
         assert H.HEARTBEAT_LINE in yaml.safe_dump(rule, width=10_000)
 
+    def test_c1174_the_rule_queries_the_datasource_it_was_given(self):
+        """The assert 03f69bf1 dropped: every query of the rule names the Loki datasource
+        passed in, so a rule built for one datasource never reads another (or none)."""
+        rule = H.rule_for("s4", "loki-uid", 300, {"basis": "measured", "window": 900,
+                                                  "lo": 390, "hi": 430, "n": 40,
+                                                  "rate": 0.75}, SYSLOG)
+        assert rule["data"][0]["datasourceUid"] == "loki-uid"
+
 
 class TestAConfigurationChangeIsNotAMeasurement:
     """Re-entering the applet restarts its timer, so the gap spanning the
@@ -615,6 +623,19 @@ class TestAWeekIsMeasuredByItsSpreadNotItsExtremes:
         assert "a double miss inside a burst of the shortest may go unseen" in text
         assert "one miss never fires even at the longest" in text
 
+    def test_c1507_a_device_measured_since_its_cut_names_that_span(self, week):
+        """A device whose name's cut falls inside the lookback was measured from its own
+        hours only: its rule says those hours, never "over 7 days"."""
+        now = 1_800_000_000
+        assert H.span_words(None, now) == "7 days"
+        assert H.span_words(now - 8 * 86400, now) == "7 days", "a cut before the lookback"
+        assert H.span_words(now - 30 * 3600 - 5, now) == \
+            "the 31 h since this device's own arrivals began"
+        info = dict(H.measure(week["s3"], INTERVAL), span=H.span_words(now - 50 * 3600, now))
+        text = str(yaml.safe_load(H.render(H.build({"s3": info}, "uid", INTERVAL, SYSLOG))))
+        assert "percentile over the 50 h since this device's own arrivals began" in text
+        assert "percentile over 7 days" not in text
+
     def test_fewer_gaps_keep_the_extremes_as_the_band(self, week):
         few = week["s1"][:H.MIN_GAPS_FOR_TAILS - 1]
         info = H.measure(few, INTERVAL)
@@ -714,6 +735,19 @@ class TestTheSyslogJobIsMeasured:
         monkeypatch.setattr("sys.argv", ["nmas-heartbeat-rules", "--datasource-uid", "u",
                                          "--out", str(out), *extra])
         return out, queries
+
+    def test_c1507_each_device_s_rule_is_built_with_the_span_it_was_read_over(
+            self, monkeypatch, tmp_path):
+        import time as _time
+        planted_loki(monkeypatch, ["site_syslog"])
+        _out, _queries = self._run(monkeypatch, tmp_path)
+        monkeypatch.setattr(H, "measured_since", lambda hosts: {"s1": _time.time() - 30 * 3600 + 60})
+        built, real = [], H.build
+        monkeypatch.setattr(H, "build", lambda fresh, *a: built.append(fresh) or real(fresh, *a))
+        assert H.main() == H.EXIT_OK
+        (fresh,) = built
+        assert fresh["s1"]["span"] == "the 30 h since this device's own arrivals began"
+        assert fresh["r2"]["span"] == "7 days"
 
     def test_another_networks_job_is_read_from_loki_and_written_into_every_rule(
             self, monkeypatch, tmp_path, capsys):

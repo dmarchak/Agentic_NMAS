@@ -3251,6 +3251,8 @@ def heal(ctx):
         if did is None and outcome == "would_heal" and e.get("decisions") and \
                 marks.get(":unreadable"):
             did = e["decisions"][-1]
+        if did and did in (marks.get(":later_fixed") or {}):
+            did = None
         if did:
             got_mark = marks.get(did)
             events[-1]["heal_mark"] = {
@@ -3381,8 +3383,9 @@ def _heal_marks(network: str, entries: list) -> dict:
     """``{decision id: its newest mark}`` for the dry-run incidents among *entries*, from ONE
     read of the network's heal decisions, and ``":would"``: ``{decision id: True}`` for every
     dry-run decision (would heal) they hold (C2841: an incident decided again after its dry run
-    is still that record's); ``{":unreadable": why}`` when they cannot be read (the Right /
-    Wrong control then says so, never "unmarked")."""
+    is still that record's); ``":later_fixed"``: ``{decision id: True}`` for each unmarked one a
+    later verified fix closed (C3855), offered no mark; ``{":unreadable": why}`` when they
+    cannot be read (the Right / Wrong control then says so, never "unmarked")."""
     from modules.heal import decisions as HD
 
     if not any(e.get("outcome") == "would_heal" or len(e.get("decisions") or []) > 1
@@ -3394,6 +3397,16 @@ def _heal_marks(network: str, entries: list) -> dict:
         return {":unreadable": f"{network}'s heal decisions could not be read ({exc})"}
     out = {d.get("id"): d.get("mark") for d in rows if d.get("mark")}
     out[":would"] = {d.get("id"): True for d in rows if d.get("outcome") == "would_heal"}
+    # C3855: an unmarked dry run whose problem a later verified fix closed is no longer asked
+    # "Was that right?", here as on Needs attention (`findings.later_fix`, one rule). With
+    # the incidents unread, every record keeps its question.
+    asked = [d for d in rows if d.get("outcome") == "would_heal" and not d.get("mark")]
+    if asked:
+        from modules.heal import findings as HF
+        fixed = HF.verified_fixes_of(network, rows)
+        if fixed["incidents"] is not None:
+            out[":later_fixed"] = {d.get("id"): True for d in asked
+                                   if HF.later_fix(d, fixed["incidents"], fixed["fixes"])}
     return out
 
 
@@ -3875,7 +3888,10 @@ KIND_GROUPS = (
                                ("ai_calls", "AI calls", ("ai_call", "ai_read")),
                                ("ai_evaluations", "AI evaluation calls", ("ai_evaluation",)),
                                ("ai_missing", "AI missing capabilities", ("ai_missing",)),
-                               ("sdn", "SDN flow operations", ("sdn",)),
+                               # C3044: its rows are flow operations, collections and
+                               # protected-flow refusals, each named.
+                               ("sdn", "SDN flow operations, collections and refusals",
+                                ("sdn",)),
                                ("controller_deploy", "Controller app deploys",
                                 ("controller_deploy",)),
                                ("netbox", "NetBox imports and removals", ("netbox",)),

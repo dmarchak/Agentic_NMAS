@@ -292,6 +292,9 @@ class TestTheCounts:
         assert d["changed_lines"] == 1 < d["diff_lines"], d
         (item,) = queued
         assert item["description"] == f"Config drift detected on {d['hostname']} — 1 changed lines"
+        # C1384: the run's summary says the same count, never the stored diff's length.
+        assert f"{d['hostname']} (1 changed lines)" in result["summary"], result["summary"]
+        assert f"({d['diff_lines']} lines)" not in result["summary"], result["summary"]
 
 
 def test_the_manual_says_the_rule():

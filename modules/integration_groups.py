@@ -144,18 +144,20 @@ def groups(groups_: tuple) -> list:
     return sorted(out.values(), key=lambda g: (g["id"] != DEFAULT_GROUP, g["id"]))
 
 
-def merged(group: str, fetch) -> tuple:
+def merged(group: str, fetch, width: int = 2) -> tuple:
     """A fleet-wide read over every configuration of *group*, for a reader whose value is keyed
     by DEVICE across every list (adjacencies, restarts, platform facts). ``fetch(list_name)``
     returns ``(configured, {device: …}, …)`` for one configuration, ``""`` meaning Default's
     exactly as before P.8; it runs once per distinct configuration, and the answers merge:
     configured if any is, each mapping the union, a device two configurations report keeping
-    the first (Default's). A configuration that raises fails the read, as one did before."""
+    the first (Default's). A configuration that raises fails the read, as one did before.
+    *width* is the length of *fetch*'s answer, so no configuration at all answers in the shape
+    every caller unpacks: not configured, each mapping empty (C1091: it was ``(False,)``)."""
     answers = []
     for g in groups((group,)):
         answers.append(fetch("" if g["id"] == DEFAULT_GROUP else g["list"]))
     if not answers:
-        return (False,)
+        return (False,) + tuple({} for _ in range(width - 1))
     width = len(answers[0])
     out = [any(a[0] for a in answers)] + [{} for _ in range(width - 1)]
     for a in answers:

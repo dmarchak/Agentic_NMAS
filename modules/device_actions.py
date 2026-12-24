@@ -65,9 +65,9 @@ def _operand(target: dict, name: str) -> str:
 
 #: Capture's steps, on the one stepper (`run_stepper.at_step`): the read is the job; the
 #: preview and the record follow it, the record only once a person confirms.
-CAPTURE_STEPS = (("read", "Read the running configuration"),
-                 ("preview", "Preview against the saved config"),
-                 ("record", "Record it, once you confirm"))
+CAPTURE_STEPS = (("read", "Read running config"),
+                 ("preview", "Compare with saved"),
+                 ("record", "Record once confirmed"))
 
 
 def capture_card(ref, host: str, job_id: str, got, viewer: dict = None) -> dict:
@@ -304,7 +304,7 @@ PERSIST_WORDS = {"persisted": ("Persisted", "ok"),
 
 def persist_result_card(ref, host: str, out: dict, result: dict) -> dict:
     """The result card from `persist_op.apply`'s answer *out* and `persist_result`'s
-    *result*, the same words today's page draws."""
+    *result* (C1155: its words were once today's page's, which left at P7-22)."""
     state = out.get("state") or "unknown"
     chip, level = PERSIST_WORDS.get(state, ("Could not be established", "danger"))
     return {"op": "persist", "state": "result", "host": host, "list": ref.name,
@@ -665,8 +665,8 @@ def job_stages(op: str) -> tuple:
 
 def rotate_job_card(ref, host: str, job_id: str, got) -> dict:
     """The rotate card for its job (`capture_job.get`, or None): rotating with its stepper,
-    its result, or why there is none. The result is `rotate_result`'s, the words today's page
-    draws."""
+    its result, or why there is none. The result is `rotate_result`'s words (C1155).
+    """
     card = {"op": "rotate", "host": host, "list": ref.name, "job": job_id}
     if got is None:
         return dict(card, state="unknown")

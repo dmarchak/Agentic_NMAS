@@ -187,6 +187,24 @@ class TestThePage:
         assert ("Reachable: ready" not in html and "Not reachable yet" not in html
                 and "Not probed yet" not in html)
 
+    def test_c1509_an_earlier_creates_answer_is_never_this_devices(  # noqa: F811
+            self, client, monkeypatch):
+        """A static device re-created under a name: the reader's last read, made for the
+        earlier device (its Create differs), answered; the page says it is not probed yet,
+        never "ready to Verify", as the Devices list's row does."""
+        mine = dict(ANSWERING, source="static", address=P.PENDING.get("mgmt_ip", ""),
+                    onboarded_at=P.PENDING["onboarded_at"])
+        html = _page(client, monkeypatch, P.PENDING, stored=mine)
+        assert "Reachable: ready to Verify." in html, "the premise: its own read answers"
+        html = _page(client, monkeypatch, P.PENDING,
+                     stored=dict(mine, onboarded_at="2026-01-01T00:00:00Z"))
+        assert "Reachable: ready" not in html, html
+        assert "Not probed yet:" in html and "made before its Create" in html, html
+        # The page and the Devices list's row say one thing of that read: not this device's.
+        words, _why = OP.row_words(dict(mine, onboarded_at="2026-01-01T00:00:00Z"),
+                                   P.PENDING["onboarded_at"])
+        assert words == "pending: not read yet", words
+
     def test_the_wait_counts_from_its_create(self, client, monkeypatch):  # noqa: F811
         html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched")
         waiting = html[html.index('data-step="waiting"'):]

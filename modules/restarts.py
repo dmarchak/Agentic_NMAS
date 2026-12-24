@@ -683,8 +683,16 @@ def _names(p: dict, device: str, list_name: str) -> bool:
     links, C2751) names none: its devices are only its links' near ends."""
     if p.get("restarts") is False:
         return False
-    return device in p.get("devices", []) or (
+    # C4496: a named device too, only on the window's own network (a same-named device on
+    # another network is not the one restarting), as the near and far ends already keep.
+    return (device in p.get("devices", []) and _same_network(p, list_name)) or (
         "*" in p.get("devices", []) and (not p.get("list") or p.get("list") == list_name))
+
+
+def _same_network(p: dict, list_name: str) -> bool:
+    """Whether window *p* is on *list_name*'s network: a window or an ask naming no network
+    matches any (a window recorded before windows named theirs, a caller with none)."""
+    return not p.get("list") or not list_name or p.get("list") == list_name
 
 
 def holding(device: str, list_name: str, now: float, *, margin: float = 0,
@@ -722,7 +730,7 @@ def explained_by(device: str, list_name: str, now: float, *, margin: float = SET
     ended = ends() if ended is None else ended
     for p in reversed(planned):
         own = _names(p, device, list_name)
-        same_list = not p.get("list") or not list_name or p.get("list") == list_name
+        same_list = _same_network(p, list_name)
         expected = device in ((p.get("expected") or {}).get("unreachable") or []) and same_list
         far = next((f for f in far_ends_of(p) if f["device"] == device), None) \
             if same_list else None
@@ -794,7 +802,7 @@ def near_end_of(p: dict, device: str, list_name: str) -> bool:
     # The window's own network only, a named device as much as ``"*"`` (as the far ends'
     # ``same_list`` in `explained_by`): a bounce on one network explains nothing of a
     # same-named device on another.
-    if p.get("list") and list_name and p.get("list") != list_name:
+    if not _same_network(p, list_name):
         return False
     return device in p.get("devices", []) or "*" in p.get("devices", [])
 

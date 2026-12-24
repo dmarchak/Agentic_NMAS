@@ -172,25 +172,6 @@ def platform_choices() -> list:
     return out
 
 
-def _driver_for(list_name: str, hostname: str, data) -> str:
-    """The Netmiko driver for a pending device.
-
-    Derived from the dialect the manifest stores, through the one
-    translator. A `device_type` default here would be one platform's driver
-    asserted as every platform's — `test_platform_keying` caught exactly
-    that, as an undeclared platform literal in this file.
-    """
-    given = (data.get("device_type") or "").strip()
-    if given:
-        return given
-
-    from modules.nsot import manifest as _m
-    from modules.nsot.platform import netmiko_type_for_dialect
-
-    _identity, entry = _m.find_by_name(_repo_for(list_name), hostname)
-    return netmiko_type_for_dialect((entry or {}).get("platform", ""))
-
-
 def _repo_for(list_name: str) -> str:
     import os
 

@@ -332,6 +332,22 @@ class TestAWindowThatRestartsNothing:
             "via": "reload", "recorded_at": restarts._iso(now)})
         assert restarts.holding("core1", "Lab", now + 10) is not None
 
+    def test_c4496_a_restart_window_holds_its_own_network_s_device_only(self, store):
+        """A reload's window names core1 on Lab: a same-named core1 on another network is
+        neither held nor explained by it, and a caller naming no network still is."""
+        from modules import restarts
+        from modules.restarts import _append
+        now = time.time()
+        _append("planned_restarts.jsonl", {
+            "devices": ["core1"], "list": "Lab", "from": restarts._iso(now),
+            "until": restarts._iso(now + 600), "by": "ana@example.invalid", "why": "a reload",
+            "via": "reload", "recorded_at": restarts._iso(now)})
+        assert restarts.holding("core1", "Lab", now + 10) is not None, "the premise"
+        assert restarts.explained_by("core1", "Lab", now + 10)["how"] == "restarting"
+        assert restarts.holding("core1", "Other", now + 10) is None
+        assert restarts.explained_by("core1", "Other", now + 10) is None
+        assert restarts.holding("core1", "", now + 10) is not None, "no network asked: any"
+
     def test_the_adjacency_log_reads_the_far_ends_drop_as_planned(self, store):
         from modules import attention as A
         from modules import restarts

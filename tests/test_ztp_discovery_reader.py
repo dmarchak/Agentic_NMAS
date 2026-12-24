@@ -120,3 +120,20 @@ def test_the_announcement_ignores_the_read_s_time_and_the_ages():
     assert not Z.changed(a, b)
     c = _shape([_lease("10.255.0.192", PNP, NOW + 20)], previous=a, now=NOW + 30)
     assert Z.changed(a, c)
+
+
+def test_c1215_the_pending_read_creates_no_network(tmp_path, monkeypatch):
+    """The reader asks a network's pending onboardings without creating its folder (C1215:
+    it read through `listref.resolve`, which makes it), and still reads a network's rows."""
+    from modules import config
+    from modules.nsot import manifest
+
+    monkeypatch.setattr(config, "LISTS_DIR", str(tmp_path / "lists"))
+    assert Z.pending_macs("zz-no-such-network") == {}
+    assert not (tmp_path / "lists").exists(), sorted(p.name for p in tmp_path.rglob("*"))
+    asked = []
+    monkeypatch.setattr(manifest, "pending_devices", lambda repo: asked.append(repo) or [
+        {"name": "r8", "mgmt_mac": PNP, "onboarded_at": "2026-10-11T23:19:00Z"}])
+    assert Z.pending_macs("Lab") == {PNP: ("r8", "2026-10-11T23:19:00Z")}
+    assert asked == [os.path.join(config.list_data_path("Lab"), "config_repo")], asked
+    assert not (tmp_path / "lists").exists(), "the read made nothing either way"
