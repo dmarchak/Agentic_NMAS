@@ -62,7 +62,7 @@
     <label for="f-ob-platform">Platform</label>
     <div><select id="f-ob-platform" name="platform" required>
       <option value="">Choose…</option>
-      {%- for p in platforms %}<option value="{{ p.platform }}"{% if p.blocked %} disabled{% endif %}{% if p.platform == f.platform %} selected{% endif %}>{{ p.platform }}{% if p.blocked %} (not yet: {{ p.reason }}){% endif %}</option>{% endfor %}
+      {%- for p in platforms %}<option value="{{ p.platform }}" title="Its configuration is read as {{ p.dialect or 'an unknown dialect' }}"{% if p.blocked %} disabled{% endif %}{% if p.platform == f.platform %} selected{% endif %}>{{ p.platform }}{% if p.blocked %} (not yet: {{ p.reason }}){% endif %}</option>{% endfor %}
     </select>{% if not platforms %}<span class="set-origin">no platform is mapped: Settings › Platforms and roles maps them</span>{% endif %}</div>
     <label for="f-ob-role">Role</label>
     <div><select id="f-ob-role" name="role" required>

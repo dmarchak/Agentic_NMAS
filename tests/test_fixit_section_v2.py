@@ -716,6 +716,22 @@ class TestTheCardFromTheProposal:
         assert "this repeats attempt 1" in out and "Nothing was sent" in out
         assert len(privileged.runs(NET)["runs"]) == before and web.started["job"] == 0
 
+    def test_the_card_says_same_parameters_with_the_hash_on_its_hover(self, web, tmp_path):
+        """C3544: the card's repeat line says it as the AI section does (C3455), "the same
+        parameters as then", the parameter hash on that phrase's hover; the refusal still names
+        it (a refusal names both operands)."""
+        import re
+
+        iid = plant()
+        pid = proposed(web, iid, tmp_path)
+        html = opened(web, iid, pid)
+        flag = re.search(r'<p class="fixit-flag"[^>]*>(.*?)</p>', html, re.S).group(1)
+        assert "both times)" not in re.sub(r'title="[^"]*"', "", flag), flag
+        assert re.search(r'<span title="Parameter hash \w+, the same both times">same parameters '
+                         r'as then</span>', flag), flag
+        out = confirm(web, html).get_data(as_text=True)
+        assert "parameter hash" in out and "both times" in out
+
     def test_with_it_the_run_names_the_incident_the_attempt_and_the_proposal(self, web,
                                                                            tmp_path):
         from modules.nsot import privileged

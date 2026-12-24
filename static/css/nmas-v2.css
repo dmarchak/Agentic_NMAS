@@ -619,7 +619,10 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spa
   scrollbar-width: none; }
 .tab { font-size: 14px; padding: 8px 0 10px; color: var(--ink-2); text-decoration: none; flex-shrink: 0;
   border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.tab.on { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+/* C3484: the chosen tab is marked without a change of width (a heavier weight widened it
+   0.6 to 3.3 px and moved every tab after it): its colour, its underline and a stroke of
+   its own colour, which draws it heavier and takes no room. */
+.tab.on { color: var(--ink); text-shadow: 0.45px 0 0 currentColor; border-bottom-color: var(--accent); }
 .tab.off { color: var(--ink-3); cursor: default; }
 .tab-body { display: flex; flex-direction: column; gap: 14px; transition: opacity 120ms ease; }
 .tab-body.htmx-request:not([data-nmas-live]) { opacity: 0.55; }
@@ -1023,8 +1026,11 @@ a.att-filt.on b { color: var(--accent-ink); }
 /* The GUI review's item 10 (C3457): an action with no control of its own, or how an action-less
    row clears, as words on the row's line, one line cut with an ellipsis (the whole on hover and
    under What to do); hidden in place while the row is open, so nothing on the line moves. */
+/* C3561: the words take a small button's height (`.btn-small`'s padding and border), so a line
+   showing them is as tall as a line showing a button. */
 .att-said { display: block; max-width: 36ch; overflow: hidden; text-overflow: ellipsis;
-  white-space: nowrap; font-size: 13px; color: var(--ink-2); }
+  white-space: nowrap; font-size: 13px; color: var(--ink-2); padding: 5px 0;
+  border: 1px solid transparent; }
 .att[open] > .att-line .att-said { visibility: hidden; }
 .att-grp-rows { font-weight: 400; font-size: 13px; color: var(--ink-2); }
 .att-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 14px 108px; }
@@ -3274,6 +3280,9 @@ a.topo-ent:hover { background: var(--hover); }
 .lt-head h1 { margin: 0; font-size: 24px; font-weight: 600; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .lt-acts { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .lt-live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+/* C3483: Pause and Resume one width, so the tail's control does not grow leftwards when it
+   turns from one to the other. */
+.lt-acts > a.btn { min-width: 6.5em; justify-content: center; }
 .lt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .lt-dot.lt-off { background: var(--ink-3); }
 .lt-card { display: flex; flex-direction: column; gap: 10px; }
@@ -3311,6 +3320,9 @@ a.topo-ent:hover { background: var(--hover); }
 .lg-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin: 0 0 10px; }
 .lg-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
 .lg-filters input[name="from"], .lg-filters input[name="to"] { width: 130px; }
+/* C3483: the Mnemonic select keeps one width whatever its longest choice, so From, To, the
+   text field and Show stay where they are when the range or the device changes. */
+.lg-filters select[name="mn"] { width: 24ch; text-overflow: ellipsis; }
 .lg-trend { margin: 6px 0 10px; }
 .lg-chartbox { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px; margin-top: 8px; }
 .lg-ycol { display: flex; flex-direction: column; justify-content: space-between; height: 130px;
@@ -3355,7 +3367,7 @@ a.topo-ent:hover { background: var(--hover); }
   .lg-lines tr { grid-template-columns: auto minmax(0, 1fr); }
   .lg-lines td.mono { min-width: 0; overflow-x: auto; }
   .lg-unit { display: inline; }
-  .lg-filters label, .lg-filters input, .lg-filters select { width: 100%; }
+  .lg-filters label, .lg-filters input, .lg-filters select, .lg-filters select[name="mn"] { width: 100%; }
 }
 /* DHCP (C529), drawn to board A, "Item 5, DHCP on v2" (DhcpNetwork; docs/fidelity/dhcp.md). */
 .dh { display: flex; flex-direction: column; gap: 14px; max-width: 1180px; }
@@ -4383,10 +4395,10 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
   gap: 10px 16px; border-top: 1px solid var(--line-2); padding-top: 10px; }
 .inc-time { min-width: 0; }
 .inc-time dt { font-size: 12px; color: var(--ink-3); }
-.inc-time dd { margin: 2px 0 0; font-size: 14px; font-family: var(--mono); overflow-wrap: anywhere; }
+/* C3541: the times in the body's face, as the attempts' lines under them; figures aligned. */
+.inc-time dd { margin: 2px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .inc-by { font-family: var(--sans); color: var(--ink-2); }
 .inc-failed { color: var(--danger); font-weight: 600; }
-.inc-ttr dd { font-family: var(--sans); }
 .inc-ttr-n { font-size: 20px; font-weight: 600; }
 .inc-ttr-repaired .inc-ttr-n { font-size: 32px; line-height: 1.1; color: var(--ok); }
 .inc-attempt { margin: 0; font-size: 13px; border-left: 3px solid var(--line); padding-left: 10px;

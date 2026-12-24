@@ -933,7 +933,7 @@ class TestTheRecords:
         out = S().apply(NET, taken(src), sources=src)
         assert out["outcome"] == "not_back", out["steps"]
         (e,) = history("r4")
-        assert e["what"] == (f"Self-healing (AUTO): r4's BGP neighbour {PEER} cleared, session "
+        assert e["what"] == (f"Self-healing (Auto): r4's BGP neighbour {PEER} cleared, session "
                              "not back"), e["what"]
         rec = dict(e["record"])
         assert rec["Far end"] == "r3" and rec["Privileged command run"] == \

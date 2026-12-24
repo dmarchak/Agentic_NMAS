@@ -310,7 +310,7 @@ class TestHistory:
         got, _src, d = act(GOLDEN + ROUTE6)
         (e,) = HS.heal(self._ctx())["events"]
         assert e["kind"] == "heal" and e["devices"] == ["edge-b"]
-        assert e["outcome"] == "healed" and "healed" in e["marks"] and "AUTO" in e["marks"]
+        assert e["outcome"] == "healed" and "healed" in e["marks"] and "Auto" in e["marks"]
         assert e["sha"] == "c" * 40, "the golden commit is linked by its sha"
         record = dict(e["record"])
         assert record["Incident"] == d["incident"] and d["id"] in record["Decisions"]

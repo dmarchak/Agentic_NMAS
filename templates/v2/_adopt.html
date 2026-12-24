@@ -80,7 +80,7 @@
     <label for="f-ad-ip">Management address</label>
     <div><input id="f-ad-ip" name="mgmt_ip" type="text" value="{{ f.mgmt_ip }}" required autocomplete="off" placeholder="192.0.2.20"></div>
     <label for="f-ad-pf">Platform</label>
-    <div><select id="f-ad-pf" name="platform" required><option value="">Choose…</option>{% for pl in platforms %}<option value="{{ pl.platform }}"{% if pl.platform == f.platform %} selected{% endif %}>{{ pl.platform }}</option>{% endfor %}</select></div>
+    <div><select id="f-ad-pf" name="platform" required><option value="">Choose…</option>{% for pl in platforms %}<option value="{{ pl.platform }}" title="Its configuration is read as {{ pl.dialect or 'an unknown dialect' }}"{% if pl.blocked %} disabled{% endif %}{% if pl.platform == f.platform %} selected{% endif %}>{{ pl.platform }}{% if pl.blocked %} (not yet: {{ pl.reason }}){% endif %}</option>{% endfor %}</select></div>
     <label for="f-ad-role">Role</label>
     <div><select id="f-ad-role" name="role" required><option value="">Choose…</option>{% for ro in ('router', 'switch', 'firewall') %}<option value="{{ ro }}"{% if ro == f.role %} selected{% endif %}>{{ ro }}</option>{% endfor %}</select></div>
     <label for="f-ad-user">Its login</label>

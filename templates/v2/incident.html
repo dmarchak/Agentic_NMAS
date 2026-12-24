@@ -220,7 +220,7 @@
     {%- for c in p.header %}
     <div class="inc-time inc-time-{{ c.state }}" data-cell="{{ c.name | lower }}"{% if c.hover %} title="{{ c.hover }}"{% endif %}><dt>{{ c.name }}</dt><dd>{{ cell(c) }}</dd></div>
     {%- endfor %}
-    <div class="inc-time inc-ttr{{ ' inc-ttr-repaired' if p.ttr.seconds is not none }}" data-cell="ttr"{% if p.ttr.hover %} title="{{ p.ttr.hover }}"{% endif %}><dt>TIME TO REPAIR {{ info('incident-timeline', 'time-to-repair', label='How time to repair is measured') }}</dt>
+    <div class="inc-time inc-ttr{{ ' inc-ttr-repaired' if p.ttr.seconds is not none }}" data-cell="ttr"{% if p.ttr.hover %} title="{{ p.ttr.hover }}"{% endif %}><dt>Time to repair {{ info('incident-timeline', 'time-to-repair', label='How time to repair is measured') }}</dt>
       <dd><strong class="inc-ttr-n">{{ p.ttr.words }}</strong>{% if p.ttr.span %} <span class="muted">({{ p.ttr.span }})</span>{% endif %}{% if p.ttr.who %} <span class="inc-by"{% if p.ttr.no_human %} title="{{ p.ttr.no_human }}"{% endif %}>· {{ p.ttr.who | people }}</span>{% endif %}</dd></div>
   </dl>
   {%- for a in p.attempts %}

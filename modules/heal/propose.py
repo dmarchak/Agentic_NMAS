@@ -348,6 +348,8 @@ def view(network: str, decision_id: str, *, now: float = None, sources=None) -> 
     reset = ({k: plan.get(k) for k in ("key", "label", "command", "read", "affects", "not_doing",
                                        "rollback", "measured", "bound_s", "settle_s", "refused")}
              if plan else None)
+    if reset and not reset.get("refused"):
+        reset["neighbours"] = _intent_neighbours(network, device, reset.get("key") or "")
     program = list(d.get("program") or [])
     said_ = _plain(d, device, reset, members=_members(network, d.get("incident") or ""))
     # H17 (19.3, N14; artboard E's insert): Mercury's diagnosis, run once the proposal was
@@ -367,6 +369,27 @@ def view(network: str, decision_id: str, *, now: float = None, sources=None) -> 
             "triggers": [t for t in d.get("triggers") or [] if t], "words": d.get("words") or "",
             "at": d.get("at"), "steps": [w for _n, w in _steps_of(d)],
             "withdrawn": dict(d["withdrawn"]) if d.get("withdrawn") else None, **said_}
+
+
+def _intent_neighbours(network: str, device: str, key: str) -> dict:
+    """The neighbours a process reset's adjacencies reach, as *network*'s committed intent
+    names them (C2875: mock 1's "What it affects" named them): ``{"protocol", "names",
+    "error"}``, *names* sorted, *error* why the intent could not be read. One read of the
+    committed intent (`neighbours.committed_intents_of`); the device is never asked."""
+    from modules import neighbours
+    from modules.nsot import privileged
+
+    protocol = (privileged.PROCESS_RESETS.get(key) or {}).get("protocol") or ""
+    out = {"protocol": protocol, "names": [], "error": ""}
+    if not protocol:
+        return out
+    intents, error = neighbours.committed_intents_of(network)
+    if error:
+        return dict(out, error=error)
+    proto = protocol.lower()
+    out["names"] = sorted({e["peer"] for e in neighbours.expected(intents, device)
+                           if e["proto"] == proto and e["peer"]})
+    return out
 
 
 def _members(network: str, incident_id: str):

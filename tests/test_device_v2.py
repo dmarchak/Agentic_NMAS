@@ -172,8 +172,13 @@ def lab_setup(tmp_path, monkeypatch):
         str(list_dir / list_settings.STORE) if name == "Lab" else real_path(name)))
     monkeypatch.setattr("modules.nsot.hooks.run_post_commit", lambda ctx: None)
     settings = dict(SETTINGS)
+    # As the product reads a setting: the stored value, else the schema's declared default,
+    # else the caller's (C1985: answering the caller's default for every unlisted key read
+    # "unset" where the product reads the declared default).
+    from modules.settings_schema import DEFAULTS
     monkeypatch.setattr("modules.settings_schema.get_setting",
-                        lambda key, default=None: settings.get(key, default))
+                        lambda key, default=None: settings[key] if key in settings
+                        else DEFAULTS.get(key, default))
     devices = [{"hostname": "r3", "ip": "10.255.1.13", "device_type": "cisco_xe", "username": "nmas"},
                {"hostname": "r9", "ip": "192.0.2.9", "device_type": "cisco_ios", "username": "nmas"}]
     monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [dict(d) for d in devices])
@@ -263,6 +268,18 @@ def _reread_dashboards(lab):
 def _dashboard_gets(lab):
     """The dashboard reads Grafana was sent since the fake's log was last cleared."""
     return [p for p, _q in lab["fake"].gets if p.startswith("api/dashboards/")]
+
+
+def test_the_lab_reads_an_unlisted_setting_as_the_product_does(lab):
+    """C1985: a setting the lab does not list reads as its schema default, as
+    `settings_schema.get_setting` reads it, never None; a listed one reads its value."""
+    from modules import settings_schema as S
+
+    key = next(k for k, v in S.DEFAULTS.items() if k not in SETTINGS and v not in (None, ""))
+    assert S.get_setting(key) == S.DEFAULTS[key]
+    assert S.get_setting(key, "caller's") == S.DEFAULTS[key]
+    assert S.get_setting("no_such_setting", "caller's") == "caller's"
+    assert S.get_setting("grafana_device_variable") == "device"
 
 
 class TestTheLabsDeviceDashboard:

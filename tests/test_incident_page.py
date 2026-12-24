@@ -330,6 +330,19 @@ class TestTheTimelineFromItsRecords:
         assert "inc-attempt-verified" in line and times_in(line) == [applied, verified]
         assert re.search(r"Attempt 1: applied .* · verified ", text_of(line))
 
+    def test_auto_is_spelled_as_settings_spells_it_and_the_times_share_one_face(self, client):
+        """C3541 (the GUI review's IN7): the done badge says "Self-healing (Auto)", as Settings
+        does; Timings' last label is in its neighbours' case; every time is drawn in the
+        body's face, the header's as the attempts' lines are."""
+        body = page(client, healed())
+        done = body.split('id="inc-done"', 1)[1].split("</summary>", 1)[0]
+        assert "Self-healing (Auto): " in text_of(done) and "AUTO" not in done, text_of(done)
+        assert "<dt>Time to repair " in timings(body) and "TIME TO REPAIR" not in body
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
+            rules = re.findall(r"^\.inc-(?:time|ttr)[^{]*\{[^}]*\}", fh.read(), re.M)
+        assert rules and not [r for r in rules if "--mono" in r], rules
+
     def test_what_mercury_has_done_is_the_one_stepper_s_five_stages(self, client):
         body = page(client, healed())
         done = body.split('id="inc-done"', 1)[1].split("</section>", 1)[0]

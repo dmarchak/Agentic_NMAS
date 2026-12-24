@@ -315,6 +315,37 @@ class TestTheProposalCard:
             from tests.test_heal_propose import INT
             INT.release("Default", d["id"])
 
+    def test_what_it_affects_names_the_neighbours_committed_intent_holds(self, app_client,
+                                                                         measured, monkeypatch):
+        """C2875: a reset's "What it affects" names its neighbours as committed intent holds
+        them (mock 1), from one read of that intent; an unreadable intent is said, never an
+        empty list. Two routers share edge-b's OSPF subnet, a third shares none."""
+        from modules import neighbours
+
+        def hv(*ifaces):
+            return {"interfaces": [{"name": f"GigabitEthernet{n}", "ipv4": f"{a} 255.255.255.252"}
+                                   for n, a in enumerate(ifaces, 2)],
+                    "routing": {"ospf": [{"process": 1, "networks": [
+                        "network 192.0.2.0 0.0.255.255 area 0"]}]}}
+
+        intents = {"edge-b": hv("192.0.2.1"), "r4": hv("192.0.2.2"),
+                   "r6": hv("192.0.2.5", "192.0.2.3"), "r9": hv("192.0.2.9")}
+        read = []
+        monkeypatch.setattr(neighbours, "committed_intents_of",
+                            lambda network: (read.append(network), (intents, ""))[1])
+        d = proposed()
+        base = f"/v2/network/Default/heal/proposal/{d['id']}"
+        html = app_client.get(base, headers=HX).get_data(as_text=True)
+        affects = re.sub(r"<[^>]+>", "", html.split("<strong>What it affects.</strong>")[1]
+                         .split("</p>")[0])
+        assert "In committed intent its OSPF neighbours are r4, r6." in affects, affects
+        assert "r9" not in affects and read == ["Default"]
+        monkeypatch.setattr(neighbours, "committed_intents_of",
+                            lambda network: ({}, "the committed intent could not be listed (128)"))
+        html = app_client.get(base, headers=HX).get_data(as_text=True)
+        assert ("Its neighbours in committed intent could not be read: the committed intent "
+                "could not be listed (128).") in html
+
     def test_a_check_not_built_is_can_t_tell_never_a_pass(self, app_client, measured):
         from modules.heal import propose
         d = proposed()

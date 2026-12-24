@@ -533,7 +533,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_adopt.html p.gates": _OP + " (Adopt a device…'s preview)",
     "v2/_adopt.html p.not_doing": _OP + " (Adopt a device…'s preview)",
     "v2/_adopt.html p.program": _OP + " (Adopt a device…'s preview)",
-    "v2/_adopt.html platforms": _OP + " (Adopt a device…'s form, never opened)",
     "v2/_adopt.html q.items()": _OP + " (Adopt a device…'s form, never opened)",
     "v2/_adopt.html r.remaining": _OP + " (Adopt a device…'s result)",
     "v2/_apply_preview.html held": _OP + " (the batch Apply's preview, devices ticked)",
@@ -684,7 +683,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_netbox.html nb.errors": _ERRORS,
     "v2/_network_source.html s.credential_choices": "the source card's credentials networks: the walk's one network has no other network with its own list",
     "v2/_onboard_add.html f.items()": _OP + " (Add device…'s review)",
-    "v2/_onboard_add.html platforms": _OP + " (Add device…'s form, never opened)",
     "v2/_onboard_discovered.html g.groups": "Onboard › Discovered: the lab stores no discovery reader value, so no device asking is drawn",
     "v2/_onboard_discovered.html g.vendors": "Onboard › Discovered: the lab stores no discovery reader value, so no device asking is drawn",
     "v2/_onboard_discovered.html grp.rows": "Onboard › Discovered: the lab stores no discovery reader value, so no device asking is drawn",
@@ -882,7 +880,9 @@ EMPTY_IN_FIXTURE = {
 #: captures standing in), measured.
 #: -1 2026-12-24: C2719, Restore's program draws through `program_lines`, so its own loop over
 #: `c.sent` is gone.
-EMPTY_IN_FIXTURE_CEILING = 309
+#: -2 2026-12-24: C1985, the lab reads `platform_map` as its schema default, so Add device's
+#: and Adopt's platform lists draw.
+EMPTY_IN_FIXTURE_CEILING = 307
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

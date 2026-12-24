@@ -135,7 +135,7 @@
   <input type="hidden" name="fixit" value="{{ fx.incident }}"><input type="hidden" name="proposal" value="{{ fx.proposal or '' }}">
   <p class="small fixit-attached">Proposed in this incident{% if fx.proposal %} (proposal {{ fx.proposal }}){% endif %}: the run is recorded as its next attempt.</p>
   {%- if fx.repeat and fx.repeat.kind == 'repeat' %}
-  <p class="fixit-flag" role="status">{{ icon('warn', 15) }} <strong>This repeats attempt {{ fx.repeat.attempt }}, which failed: {{ fx.repeat.words }}.</strong> The same operation with the same parameters (parameter hash {{ fx.repeat.params_hash }} both times).</p>
+  <p class="fixit-flag" role="status">{{ icon('warn', 15) }} <strong>This repeats attempt {{ fx.repeat.attempt }}, which failed: {{ fx.repeat.words }}.</strong> The same operation with the <span title="Parameter hash {{ fx.repeat.params_hash }}, the same both times">same parameters as then</span>.</p>
   <label class="heal-field" for="{{ cid }}-different">What is different now (required, at least three words)<input id="{{ cid }}-different" name="different" type="text" autocomplete="off" placeholder="what changed since attempt {{ fx.repeat.attempt }}"></label>
   {%- elif fx.repeat and fx.repeat.kind == 'variation' %}
   <p class="small"><em>A variation of attempt {{ fx.repeat.attempt }}: {% for ch in fx.repeat.changed %}{{ ch.name }} {{ ch.before }} → {{ ch.after }}{% if not loop.last %}; {% endif %}{% endfor %}.</em></p>

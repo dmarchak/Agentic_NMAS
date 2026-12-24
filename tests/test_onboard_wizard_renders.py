@@ -254,8 +254,10 @@ class TestTheCores:
 
         html = nmas.app.test_client().get("/v2/onboard/new?list=Default").get_data(
             as_text=True)
-        assert re.search(r'<option value="%s" disabled>[^<]*\(not yet: planted: a measurement'
-                         % re.escape(blocked[0]["platform"]), html), html[-2000:]
+        # Premise corrected (C1985): an option carries its dialect on its hover (`title`), so
+        # the option is matched by its value and `disabled`, whatever attributes sit between.
+        assert re.search(r'<option value="%s"[^>]* disabled[ >][^<]*\(not yet: planted: a '
+                         r'measurement' % re.escape(blocked[0]["platform"]), html), html[-2000:]
 
     def test_no_platform_is_blocked_now(self):
         """C712: a switch (cisco_ios) is offered like any other platform."""

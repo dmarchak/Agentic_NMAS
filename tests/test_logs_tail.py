@@ -192,6 +192,21 @@ class TestThePage:
         held_lines = sum(1 for l in v["lines"] if l["ts"] <= held)
         assert _drawn(html) == min(held_lines, 200)
 
+    def test_pause_and_resume_take_one_width_and_the_mnemonic_select_one_width(self, web):
+        """C3483: Pause and Resume are each the tail's control (`.lt-acts > a.btn`), which the
+        stylesheet gives one least width, so turning one into the other grows nothing leftwards;
+        an opened device's Mnemonic select keeps one width whatever its longest choice."""
+        live = _get(web, "")
+        paused = _get(web, f"&paused={_read()['lines'][5]['at']}")
+        for html, words in ((live, "Pause"), (paused, "Resume")):
+            acts = html.split('<span class="lt-acts">', 1)[1].split("\n  </span>", 1)[0]
+            assert re.search(rf'</span>\s*<a class="btn[^"]*" [^>]*>{words}</a>\s*$', acts), acts
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
+            css = fh.read()
+        assert re.search(r"^\.lt-acts > a\.btn \{[^}]*min-width: [\d.]+em", css, re.M)
+        assert re.search(r'^\.lg-filters select\[name="mn"\] \{[^}]*width: \d+ch', css, re.M)
+
     def test_from_history_query_it_arrives_filtered_and_says_so(self, web):
         html = _get(web, "&d=s3&sev=error&text=Gi0%2F3&from=query")
         assert "Filtered as you came from History › Query: device" in html

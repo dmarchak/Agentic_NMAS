@@ -86,7 +86,8 @@ MARKS = {"heal": "healing", "would_heal": "would heal", "propose": "proposed",
 NOT_HEALED = ("symptom_remains", "partial", "rolled_back", "failed", "interrupted",
               "still_flapping", "not_formed", "unverified", "reverted", "repaired",
               "not_back", "reset", "rejected")
-MODE_WORDS = {"auto": "AUTO", "dry_run": "dry run", "off": "off"}
+#: As Settings spells the mode (C3541: "Auto", never "AUTO", on the incident page and History).
+MODE_WORDS = {"auto": "Auto", "dry_run": "dry run", "off": "off"}
 #: Each action kind's family (19.4: an action is named as an action wherever it is drawn).
 ACTION_FAMILY = {"port_bounce": "bounce", "ospf_reset": "bounce", "session_clear": "clear",
                  "dampening_proposal": "dampening"}

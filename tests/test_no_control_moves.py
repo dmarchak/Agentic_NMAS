@@ -140,3 +140,65 @@ def test_a_row_that_opens_moves_nothing_sideways_when_the_page_begins_to_scroll(
     assert len(set(before["places"]) & set(after["places"])) >= 12, \
         (path, "the controls drawn before are not the ones read after")
     assert b.js(top, rows) == first_top, (path, "the first opened row's own summary moved")
+
+
+#: Each tab of the device page's strip: ``[x, width]`` and whether it is the chosen one.
+TABS = r"""
+return Array.prototype.map.call(document.querySelectorAll('.tabs[role=tablist] > .tab'),
+  function (t) { var r = t.getBoundingClientRect();
+    return [t.textContent.trim(), Math.round(r.left * 10) / 10, Math.round(r.width * 10) / 10,
+            t.classList.contains('on')]; });
+"""
+
+
+def test_choosing_another_tab_moves_no_tab(served, stores):  # noqa: F811
+    """C3484: the chosen tab is marked without a change of width, so choosing another moves no
+    tab of the strip (a heavier weight on the chosen one moved them 0.6 to 3.3 px)."""
+    srv, b = served
+    stores(c=_fleet(12))
+    b.go(srv.url("/v2/device/r3?tab=overview"))
+    b.wait_for(f"return {READY[len('return '):]} && "
+               "document.querySelectorAll('.tabs[role=tablist] > a.tab').length >= 3", 20)
+    before = b.js(TABS)
+    chosen = [t[0] for t in before if t[3]]
+    other = next(t[0] for t in before if not t[3])
+    assert len(before) >= 3 and len(chosen) == 1, before
+    b.js("var want = arguments[0];"
+         "Array.prototype.find.call(document.querySelectorAll('.tabs[role=tablist] > a.tab'),"
+         " function (t) { return t.textContent.trim() === want; }).click(); return 1", other)
+    b.wait_for("var t = document.querySelector('.tabs[role=tablist] > .tab.on');"
+               "return !!t && t.textContent.trim() === arguments[0]", 20, other)
+    _settled(b)
+    after = b.js(TABS)
+    assert [t[0] for t in after if t[3]] == [other], after
+    moved = [(a[0], a[1:3], z[1:3]) for a, z in zip(before, after)
+             if abs(a[1] - z[1]) > 0.25 or abs(a[2] - z[2]) > 0.25]
+    assert not moved, f"choosing {other} over {chosen[0]} moved {moved}"
+
+
+def test_a_line_showing_words_is_as_tall_as_one_showing_a_button(served, stores):  # noqa: F811
+    """C3561: a Needs attention line whose action is words (`.att-said`) is as tall as a line
+    whose action is a button (it was about 41 px against about 50)."""
+    srv, b = served
+    stores(c=_fleet(12))
+    b.go(srv.url("/v2/"))
+    b.wait_for(f"return {READY[len('return '):]} && "
+               "document.querySelectorAll('#attention details.att > summary').length >= 3", 20)
+    _settled(b)
+    lines = b.js("return Array.prototype.map.call(document.querySelectorAll("
+                 "'#attention details.att > summary.att-line'), function (s) {"
+                 "  return [s.querySelector('.att-said') ? 'words' : "
+                 "          (s.querySelector('.btn') ? 'button' : 'neither'),"
+                 "          Math.round(s.getBoundingClientRect().height * 10) / 10]; })")
+    words = [h for k, h in lines if k == "words"]
+    buttons = [h for k, h in lines if k == "button"]
+    assert words and buttons, ("the case is not reached: lines with words and with a button", lines)
+    assert max(words + buttons) - min(words + buttons) <= 1, lines
+    # Opened, a line showing words keeps its height: its row opens under it, the line unmoved.
+    find = ("var s = Array.prototype.find.call(document.querySelectorAll("
+            "'#attention details.att > summary.att-line'), function (x) {"
+            "  return x.querySelector('.att-said'); });")
+    b.js(find + "s.click();")
+    opened = b.js(find + "return [s.parentNode.open, "
+                         "        Math.round(s.getBoundingClientRect().height * 10) / 10];")
+    assert opened[0] is True and abs(opened[1] - words[0]) <= 1, (opened, lines)

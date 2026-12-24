@@ -935,7 +935,7 @@ class TestTheRecords:
         out = B().apply(NET, taken(src), sources=src)
         assert out["outcome"] == "still_flapping", out["steps"]
         (e,) = history("r3")
-        assert e["what"] == f"Self-healing (AUTO): r3 {GI4} bounced, still flapping", e["what"]
+        assert e["what"] == f"Self-healing (Auto): r3 {GI4} bounced, still flapping", e["what"]
         assert e["devices"] == ["r3", "r4"]
         rec = dict(e["record"])
         assert rec["Action"] == f"r3 {GI4}" and rec["Far end"] == f"r4 {GI4}"

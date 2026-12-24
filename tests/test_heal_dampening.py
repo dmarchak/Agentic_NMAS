@@ -578,7 +578,7 @@ class TestTheRecords:
                                                                      FakeSources):
         raised(FakeSources())
         (e,) = history("r2")
-        assert e["what"] == f"Self-healing (AUTO): r2 {GI2} dampening proposed", e["what"]
+        assert e["what"] == f"Self-healing (Auto): r2 {GI2} dampening proposed", e["what"]
         assert dict(e["record"])["Far end"] == "r3 GigabitEthernet2"
 
     def test_dampened_keeps_its_change_record_naming_the_person_and_its_undo(
@@ -593,7 +593,7 @@ class TestTheRecords:
         assert "interface GigabitEthernet2\n no dampening\nexit" in text, "the measured undo"
         assert "No planned window: a deploy of one intent line" in text
         (e,) = history("r2")
-        assert e["what"] == f"Self-healing (AUTO): r2 {GI2} dampened", e["what"]
+        assert e["what"] == f"Self-healing (Auto): r2 {GI2} dampened", e["what"]
         rec = dict(e["record"])
         assert rec["Intent commit"] == got["records"]["intent"]
         assert rec["Verify read"].startswith("show interfaces dampening: parsed")

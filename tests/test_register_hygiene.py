@@ -244,3 +244,66 @@ def test_the_planted_rows_are_found():
     # Stage work in an open section is named; Stage 9 (the deferral stage)
     # and a stage-placed row already in Scheduled are left alone.
     assert stage_work_in_open_sections(PLANTED) == ["C907", "C909", "C910"]
+
+
+#: The Count section's newest statement: its first bold line, "**<n> open at <when>, COUNTED
+#: from the rows (A <a>, B <b>, UNKNOWN <u>, C <c>; …".
+COUNT_LINE = re.compile(r"^\*\*(\d+) open at [^*]*?\(A (\d+), B (\d+), UNKNOWN (\d+), C (\d+);",
+                        re.M)
+
+
+def counted(text):
+    """``{"open", "A", "B", "UNKNOWN", "C"}`` of the live rows, one per id, by their tag."""
+    seen, out = set(), {"open": 0, "A": 0, "B": 0, "UNKNOWN": 0, "C": 0}
+    for rid, cells in live_rows(text):
+        if rid in seen:
+            continue
+        seen.add(rid)
+        m = TAG.match(cells[2] if len(cells) > 2 else "")
+        out["open"] += 1
+        if m:
+            out[m.group(1)] += 1
+    return out
+
+
+def stated(text):
+    """The Count section's newest totals, the same keys, or None when it states none."""
+    section = text.split("\n## Count", 1)[1] if "\n## Count" in text else ""
+    m = COUNT_LINE.search(section)
+    if not m:
+        return None
+    return dict(zip(("open", "A", "B", "UNKNOWN", "C"), (int(g) for g in m.groups())))
+
+
+def test_the_count_line_states_the_rows():
+    """C1755: the Count line is the one statement of what is open (CLAUDE.md), written by
+    hand; its newest totals are the rows', counted as `live_rows` reads them. A commit that
+    moves a row writes the count it leaves (two rows filed in Closed while open went
+    uncounted for a session, 2026-12-24)."""
+    text = open(REGISTER, encoding="utf-8").read()
+    rows = counted(text)
+    assert rows["open"] > 500, f"the scan saw {rows['open']} open rows: too few to be the register"
+    said = stated(text)
+    assert said is not None, "the Count section states no total in its newest line's shape"
+    assert said == rows, f"the Count line says {said}; the rows hold {rows}"
+
+
+def test_a_row_the_count_line_leaves_out_is_found():
+    """The control: one open row more than its line states, and one bucket moved, are each
+    a difference; the line restated is none."""
+    line = "**3 open at 2026-12-24 12:00 UTC, COUNTED from the rows (A 0, B 1, UNKNOWN 1, C 1; x):**"
+    planted = "\n".join([
+        "## C. Tooling", "| # | Finding | Status | Where |", "|---|---|---|---|",
+        "| C1 | a thing | **[B: blocks 7.4; sorted 2026-12-24]** build | here |",
+        "| C2 | a thing | **[UNKNOWN: one read; sorted 2026-12-24]** measure | here |",
+        "| C3 | a thing | **[C, F; sorted 2026-12-24]** later | here |",
+        "| C4 | a thing | **[C, F; sorted 2026-12-24]** later | here |",
+        "## Count", "", line, "",
+        "## Closed", "| # | Finding | Closed | Reason |", "|---|---|---|---|",
+        "| C5 | a thing | 2026-12-24 | **FIXED** |"])
+    assert counted(planted) == {"open": 4, "A": 0, "B": 1, "UNKNOWN": 1, "C": 2}
+    assert stated(planted) == {"open": 3, "A": 0, "B": 1, "UNKNOWN": 1, "C": 1}
+    fixed = planted.replace(line, line.replace("**3 open", "**4 open").replace("C 1;", "C 2;"))
+    assert stated(fixed) == counted(fixed)
+    moved = fixed.replace("| C4 | a thing | **[C, F;", "| C4 | a thing | **[A: wrong now;")
+    assert stated(moved) != counted(moved)
