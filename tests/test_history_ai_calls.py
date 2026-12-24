@@ -484,3 +484,30 @@ class TestTheWindowReadsBackOnlyToItsStart:
         got = HS._newest_within({"since": since, "until": None}, broken, self.SLACK)
         assert got[-1]["id"] == rows[-1]["id"]
         assert [r["id"] for r in got] == [r["id"] for r in rows if r["id"] not in ("c5", "c9")]
+
+
+def test_c1780_a_needs_round_s_two_calls_name_each_other_and_the_round_s_cost(monkeypatch):
+    """C1780: a needs round's follow-up (`needs.run` writes its subject's ``parent``) was drawn
+    as an unrelated call; each of the two now names the other, and the round's cost is the two
+    calls' together. A parent no longer in the record is said."""
+    first = {"id": "ai-00000000000000a1", "at": "2026-12-24T10:00:00Z", "feature": "nl_metrics",
+             "subject": {"kind": "question", "devices": []}, "verdict": "ok",
+             "cost_usd": 0.0125, "model": "claude-sonnet-5-5"}
+    follow = {"id": "ai-00000000000000a2", "at": "2026-12-24T10:00:05Z",
+              "feature": "nl_metrics", "verdict": "ok", "cost_usd": 0.0025,
+              "subject": {"kind": "question", "devices": [], "parent": first["id"]},
+              "model": "claude-sonnet-5-5"}
+    alone = dict(follow, id="ai-00000000000000a3", at="2026-12-24T10:01:00Z",
+                 subject={"kind": "question", "devices": [], "parent": "ai-00000000000000ff"})
+    monkeypatch.setattr(calls, "kept_all", lambda copies=True: {
+        "state": "read", "rows": [first, follow, alone]})
+    events = {e["call"]: dict(e["record"]) for e in
+              HS.ai_calls({"device": "", "limit": 50})["events"]}
+    assert events[first["id"]]["Its follow-up"] == follow["id"], events[first["id"]]
+    assert events[follow["id"]]["Follow-up of"] == first["id"]
+    assert events[first["id"]]["The round's cost"] == events[follow["id"]]["The round's cost"]
+    assert events[first["id"]]["The round's cost"].endswith(", 2 calls")
+    assert "0.015" in events[first["id"]]["The round's cost"], events[first["id"]]
+    assert events[alone["id"]]["Follow-up of"] == \
+        "ai-00000000000000ff (no longer in the record)"
+    assert "The round's cost" not in events[alone["id"]]

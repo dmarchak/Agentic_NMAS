@@ -7000,3 +7000,44 @@ mode at the moment its value is encrypted, under a umask of 0, and the existing
 | a created loose and chmod-ed after the write, the old shape | killed (1) | the C333 test (mode 0666 at the write) |
 
 **The result: 1 mutant with the canary, all killed.**
+
+## 2026-12-24: an SDN pack's alert source sent in today's words (C2140), by hand
+
+`explain.sent_sections` decides what of a stored pack leaves the host for Explain. An SDN
+detection's pack built before C1867 stored its alert section's source as a Grafana reader's
+(35 of the host's 1,006 packs, read 2026-12-24); the card drew today's words, Explain still
+sent the stored ones. It now sends `evidence_pack.SDN_ALERT_SOURCE` for an SDN pack's alert
+section, and nothing else of the section changes; a Grafana alert's pack keeps its stored
+source. The changed lines: the one condition and its replacement. Each mutant alone in a
+throwaway worktree of a snapshot of the working tree, run ~18:1x UTC, against
+tests/test_sdn_source_egress.py (`test_c2140_a_pack_from_before_c1867_sends_today_s_alert_source`,
+which plants an old-worded pack and a Grafana one).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the condition never true (the stored source sent) | killed (1) | the C2140 test (the old words sent) |
+| every pack's alert source replaced, a Grafana alert's too | killed (1) | the C2140 test (the Grafana pack's source changed) |
+
+**The result: 1 mutant with the canary, all killed.**
+
+## 2026-12-24: an OSPF virtual link's first key masked (C2200), by hand
+
+`redact._POSITIONAL`'s `ospf_virtual_link_key` read the LAST carrier on an `area N
+virtual-link` line, so a line carrying both `authentication-key` and `message-digest-key`
+(the syntax gives them as alternatives) kept the first key in clear through `redact_text`
+(probed with planted lines, either order). A second rule of the same label reads the first
+carrier, only where another carrier follows it, so a line's one key is still found once by
+the rule before (an identity callback names it once). Each mutant alone in a throwaway
+worktree of a snapshot of the working tree, run ~18:1x UTC, against
+tests/test_redact_ios_shapes.py's virtual-link forms (two new forms carrying both carriers,
+IPv4 and IPv6, beside the five single-carrier ones): masked with every other byte kept,
+`redact_text` and the egress mask agreeing, the parsers finding each value once.
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the last-carrier rule matches nothing | killed (4 tests) | every virtual-link form |
+| the first-carrier rule removed | killed (3 tests) | the two-carrier forms (the first key in clear) |
+| the first-carrier rule read with no carrier after it | killed (1) | the parsers' count (a line's one key named twice) |
+| the first-carrier rule's prefix greedy | **equivalent** | with two carriers the lookahead alone stops at the first; it differs only at three carriers on one line, which the syntax does not give |
+
+**The result: 3 mutants with the canary, 2 killed, 1 equivalent (its reason above).**

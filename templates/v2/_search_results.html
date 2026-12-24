@@ -1,16 +1,17 @@
 {#- The top bar's one search's answers (C4462, board top-search; `routes/v2.search`,
-    `modules/search.py`): devices, endpoints (C1783), where an endpoint was before (C1793), commands and
-    pages, each a link, the first marked as Enter's; drawn under the box as it is typed in, and emptied when nothing is typed. `data-q`
+    `modules/search.py`): devices, endpoints (C1783), where an endpoint was before (C1793), commands,
+    pages, settings and incidents (C3589), each a link, the first marked as Enter's; drawn under the box as it is typed in, and emptied when nothing is typed. `data-q`
     is the text these answer, so Enter never follows answers to an older text. -#}
 <div class="search-drop" id="search-results" data-q="{{ s.q }}"{% if not s.q %} hidden{% endif %}>
   {%- if s.q %}
   {%- if s.unreadable %}<p class="search-none">{{ s.list }}'s devices could not be read ({{ s.unreadable }}), so none is offered.</p>{% endif %}
   {%- if s.no_endpoints %}<p class="search-none">{{ s.list }}'s endpoints are not held ({{ s.no_endpoints }}), so none is offered.</p>{% endif %}
+  {%- if s.no_incidents %}<p class="search-none">{{ s.list }}'s incidents could not all be read ({{ s.no_incidents }}).</p>{% endif %}
   {%- if s.no_earlier %}<p class="search-none">Where {{ s.q }} was before could not be read ({{ s.no_earlier }}).</p>{% endif %}
   {%- if s.any %}
   <div role="listbox" aria-label="Answers for {{ s.q }}">
   {%- set ns = namespace(first=True) %}
-  {%- for title, rows in [('Devices', s.devices), ('Endpoints', s.endpoints), ('Where it was before', s.earlier), ('Commands', s.commands), ('Pages', s.pages)] if rows %}
+  {%- for title, rows in [('Devices', s.devices), ('Endpoints', s.endpoints), ('Where it was before', s.earlier), ('Commands', s.commands), ('Pages', s.pages), ('Settings', s.settings), ('Incidents', s.incidents)] if rows %}
     <div class="search-grp" role="presentation">{{ title }}</div>
     {%- for r in rows %}
     <a class="search-res{{ ' on' if ns.first }}" role="option" aria-selected="{{ 'true' if ns.first else 'false' }}" href="{{ r.href }}"><span class="search-words{{ ' mono' if title in ('Devices', 'Endpoints', 'Where it was before') }}">{{ r.words }}</span><span class="search-where">{{ r.where | platform_words if title == 'Devices' else r.where | times }}</span></a>

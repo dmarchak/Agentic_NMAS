@@ -15,6 +15,12 @@ in four groups.
   where it is done, never doing it (Save all configs… opens Save's plan, which still asks for
   its confirmation); and any text starting "show " offered to Run commands, filled in.
 - **Pages**: the sidebar's destinations and the pages they hold (`modules/nav.py`), by label.
+- **Settings** (C3589): the settings whose label, description, group or key holds every word
+  typed (`settings_index.find`, which reads declarations only), each opening the card it is set
+  on; a setting no screen sets is not offered (it has nowhere to open).
+- **Incidents** (C3589): the network's incidents as the Incidents list last held them
+  (`incidents_list.held_shared`, as Home's tile reads them), by title, device or id, the open
+  ones first, each opening its own page.
 
 Nothing here asks a device or a service. A group has at most its `LIMITS`; none matching is
 said, and Enter then opens a device of the name typed, as the device box always did.
@@ -26,7 +32,8 @@ import re
 from modules import nav
 
 #: The most a group draws.
-LIMITS = {"devices": 6, "endpoints": 5, "earlier": 3, "commands": 5, "pages": 5}
+LIMITS = {"devices": 6, "endpoints": 5, "earlier": 3, "commands": 5, "pages": 5,
+          "settings": 5, "incidents": 5}
 
 #: Part of an IPv4 address as a person types it: one to four groups of up to three digits, a dot
 #: among them. A MAC's dotted groups have four digits, so the two never read as each other.
@@ -170,9 +177,19 @@ def _earlier_answer(stay: dict, held: set) -> dict:
             "where": where}
 
 
+def _incident_rank(r: dict, low: str) -> int:
+    """How well incident row *r* answers *low*: its id whole 0, else its title's or its
+    device's `_rank`, else -1."""
+    if low == str(r.get("id") or "").lower():
+        return 0
+    got = [x for x in (_rank(r.get("title") or "", low), _rank(r.get("device") or "", low))
+           if x >= 0]
+    return min(got) if got else -1
+
+
 def find(list_name: str, typed: str, devices: list, unreadable: str = "",
          endpoints: dict = None, stale_hours: int = 24, now: float = None,
-         history=None) -> dict:
+         history=None, settings=None, incidents=None) -> dict:
     """The answers for *typed* in *list_name*, *devices* its inventory rows (``name``,
     ``platform``), *unreadable* why they could not be read (drawn: no device found is not the
     same as none read), *endpoints* the endpoint store's value (`endpoints.stored`): ``{"q",
@@ -181,14 +198,18 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "",
     device's ``where`` its platform). ``no_endpoints`` is why no endpoint is held, said when what was
     typed can only be one's address. *history* reads the endpoint history
     (`endpoint_history.read`), asked only when what was typed is an address or a MAC,
-    or is the hostname of an endpoint held; ``no_earlier`` is why it could not be read."""
+    or is the hostname of an endpoint held; ``no_earlier`` is why it could not be read.
+    *settings* answers what was typed with `settings_index.find`'s shape; *incidents* is
+    `incidents_list.held_shared`'s value (``no_incidents`` is why none could be read). A
+    setting's and an incident's answer carries its ``href`` already."""
     from modules import endpoint_history as EH
 
     q = " ".join((typed or "").split())
     low = q.lower()
     out = {"q": q, "list": list_name, "devices": [], "endpoints": [], "commands": [],
            "earlier": [], "pages": [], "any": False, "unreadable": unreadable,
-           "no_endpoints": "", "no_earlier": ""}
+           "settings": [], "incidents": [], "no_endpoints": "", "no_earlier": "",
+           "no_incidents": ""}
     if not low:
         return out
     ranked = sorted(((r, d["name"].lower(), d) for d in devices
@@ -228,6 +249,21 @@ def find(list_name: str, typed: str, devices: list, unreadable: str = "",
                     for r in [_rank(label, low)] if r >= 0), key=lambda t: t[0])
     out["pages"] = [{"words": label, "endpoint": e, "args": a, "where": wh}
                     for _r, label, e, a, wh in pages[:LIMITS["pages"]]]
+    if settings is not None:
+        out["settings"] = [{"words": m["label"], "href": m["href"], "where": m["where"]}
+                           for m in settings(q).get("matches") or []
+                           if m.get("href")][:LIMITS["settings"]]
+    if incidents is not None:
+        if incidents.get("unreadable"):
+            out["no_incidents"] = "; ".join(str(u) for u in incidents["unreadable"])
+        rows = sorted(((bool(r.get("resolved")), rank, i, r)
+                       for i, r in enumerate(incidents.get("rows") or [])
+                       for rank in [_incident_rank(r, low)] if rank >= 0 and r.get("href")),
+                      key=lambda t: t[:3])
+        out["incidents"] = [
+            {"words": r.get("title") or str(r.get("id")), "href": r["href"],
+             "where": " · ".join(w for w in (r.get("device") or "", r.get("state_words") or "")
+                                 if w)} for *_k, r in rows[:LIMITS["incidents"]]]
     out["any"] = bool(out["devices"] or out["endpoints"] or out["earlier"] or out["commands"]
-                      or out["pages"])
+                      or out["pages"] or out["settings"] or out["incidents"])
     return out

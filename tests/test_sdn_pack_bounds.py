@@ -75,3 +75,21 @@ def test_a_section_under_the_bounds_counts_nothing_not_sent(scan):
     assert "earlier_sightings_sent" not in got["counts"]
     assert "evidence_not_sent" not in got["pieces"][0]
     assert got["pieces"][0]["evidence"] == d["evidence"]
+
+
+def test_c4177_a_scan_s_request_offers_its_packets_a_second_default(scan):
+    # C4177: the prompt's rate-limit default is the rule's a response answers: a scan's is in
+    # packets a second (a kbit/s copy is refused at its preview), a flood's in kbit/s.
+    import json
+    from modules.sdn import flow_ops
+
+    d, collected, sw = scan
+    section = D.section(d, collected, sw)
+    sent = CL.sent_evidence(section)
+    assert sent["detection"]["rule"] == "scan", "premise"
+    limits = flow_ops.settings_of("Default")["values"]
+    offered = json.loads(CL.request_blocks(sent, section, limits)["limits"])
+    assert offered["rate_limit_default"] == CL.SCAN_RATE_LIMIT_DEFAULT
+    flood = dict(sent, detection=dict(sent["detection"], rule="flood"))
+    offered = json.loads(CL.request_blocks(flood, section, limits)["limits"])
+    assert offered["rate_limit_default"] == CL.RATE_LIMIT_DEFAULT

@@ -64,7 +64,11 @@ ALSO_COPY = ("modules/", "routes/", "app.py", "telnetlib.py", "tests/", "scripts
              "requirements-overrides.txt",
              # Phase 8's prompt files and committed AI schemas, read beside the program
              # (modules/ai/prompts.py, modules/ai/schemas.py; C1677).
-             "prompts/", "schemas/")
+             "prompts/", "schemas/",
+             # CI's workflows: the v2 walk's fixture world copies them from the program's own
+             # root (tests/v2_context.py `_attention_scheduled_ack`), so without them every v2
+             # page walk failed in the copy with no mutant active (C4603).
+             ".github/")
 STATS = os.path.join(M.ROOT, "mutants", "mutmut-stats.json")
 
 

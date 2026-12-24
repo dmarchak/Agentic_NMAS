@@ -136,6 +136,60 @@ def bare_utc_times(source: str) -> list:
     return out
 
 
+#: A recorded instant by its name (C4538): the record builders key one `at`, `iso` or `<x>_at`
+#: (`time.strftime("%Y-%m-%dT%H:%M:%SZ")`, `_iso(...)`), so such a name drawn whole is an ISO
+#: UTC time a person reads raw.
+INSTANT_NAME = re.compile(r"^(?:at|iso|\w+_at)$")
+
+#: The expressions whose last name reads as an instant and is not one, by template, each with
+#: what it is (read from the code that builds it, 2026-12-24). A classification, not an excuse:
+#: each names a place, a count, a page or the clock's own fallback, never a time.
+PLACES_AND_COUNTS = {
+    "_assistant_turn.html": {"row.looking_at": "the page the question was asked on"},
+    "_credential_list.html": {
+        "c.renew_at": "where the credential is renewed (attention's 'Renew it at …')",
+        "c.put_at": "where its new value is put"},
+    "_dhcp_view.html": {"at": "a lease's address (the dh-addr cell)"},
+    "_macros.html": {"iso": "clock's own fallback for a value it cannot read as an instant"},
+    "_save.html": {"s.scope.looked_at": "how many devices the scope looked at"},
+    "_sdn_hosts.html": {
+        "r.at": "the switch port a host is seen on", "r.netbox_at": "the port NetBox has",
+        "h.move.at": "the port a cable moves to", "p.at": "the port a cable runs to"},
+}
+
+
+def instants_drawn_whole(source: str, name: str = "") -> list:
+    """Each place *source* (the template *name*) draws a recorded instant whole for a person
+    (C4538): ``{{ l.at }}`` with no filter or call, or one cut to its date (``[:10]``, which a
+    commit's short hash shares, so it is found by the name it cuts); as ``(line, what)``."""
+    toks = list(jinja2.Environment().lex(source))
+    html, out, i = _Html(), [], 0
+    known = PLACES_AND_COUNTS.get(name, {})
+    while i < len(toks):
+        line, kind, val = toks[i]
+        if kind == "data":
+            html.feed(val)
+        elif kind in ("variable_begin", "block_begin"):
+            end = "variable_end" if kind == "variable_begin" else "block_end"
+            j, expr = i + 1, []
+            while j < len(toks) and toks[j][1] != end:
+                if toks[j][1] != "whitespace":
+                    expr.append((toks[j][1], toks[j][2]))
+                j += 1
+            if kind == "variable_begin" and html.where() == "text" and expr:
+                said = "".join(v for _k, v in expr)
+                dotted = all(k == "name" or (k, v) == ("operator", ".") for k, v in expr)
+                if dotted and INSTANT_NAME.match(expr[-1][1]) and said not in known:
+                    out.append((line, f"{said} drawn whole"))
+                for k in range(len(expr) - 1):
+                    if (expr[k][0] == "name" and INSTANT_NAME.match(expr[k][1])
+                            and expr[k + 1] == ("operator", "[")):
+                        out.append((line, f"{said}: an instant cut"))
+            i = j
+        i += 1
+    return out
+
+
 def templates():
     """Every v2 template git tracks (an untracked copy is no program)."""
     from tests import source_index
@@ -172,6 +226,28 @@ class TestTheScanFindsWhatItRefuses:
     def test_what_is_not_a_drawn_utc_time_is_left(self, src):
         assert bare_utc_times(src) == []
 
+    @pytest.mark.parametrize("src", [
+        "<p>Handed over {{ doc.at }} by</p>",
+        "<td>{{ n.disabled_at }}</td>",
+        "<p>{{ iso }}</p>",
+        "<p>on {{ r.committed_at[:10] }}</p>",
+        "<p>{{ x.collected_at[0:10] }}</p>",
+    ])
+    def test_c4538_an_instant_drawn_whole_or_cut_to_its_date_is_found(self, src):
+        assert len(instants_drawn_whole(src)) == 1, instants_drawn_whole(src)
+
+    @pytest.mark.parametrize("src, name", [
+        ("<p>{{ clock(doc.at) }}</p>", ""),
+        ("<p>{{ stamp(r.read_at) }}</p>", ""),
+        ('<span title="{{ r.at }}">x</span>', ""),
+        ("<p>{{ r.at | times }}</p>", ""),
+        ("<p>{{ sha[:10] }}</p>", ""),
+        ("{#- {{ r.at }} -#}", ""),
+        ("<td>{{ r.at }}</td>", "_sdn_hosts.html"),
+    ])
+    def test_c4538_an_instant_through_clock_a_hover_or_a_place_is_left(self, src, name):
+        assert instants_drawn_whole(src, name) == []
+
 
 class TestEveryTemplate:
     """Every v2 template, the whole population: none draws a bare UTC time."""
@@ -188,6 +264,20 @@ class TestEveryTemplate:
         assert not bare, ("a time drawn for a person goes through _macros.clock (local time, "
                           "the zone named once, UTC on hover):\n"
                           + "\n".join(f"{f}:{n}: {w}" for f, g in bare.items() for n, w in g))
+
+    def test_c4538_no_template_draws_a_recorded_instant_whole(self):
+        """Ten did (2026-12-24: a console server's refused key, a credential's due time, a
+        drift check's disabling, the redaction failure, a halt's lift, two SDN collections,
+        the heartbeat windows' writing and two hand-overs), each a raw ISO UTC time."""
+        whole = {str(p.relative_to(ROOT)): got for p in templates()
+                 if (got := instants_drawn_whole(p.read_text(), p.name))}
+        assert not whole, ("a recorded instant drawn for a person goes through _macros.clock:\n"
+                           + "\n".join(f"{f}:{n}: {w}" for f, g in whole.items() for n, w in g))
+        placed = {(f, e) for f, es in PLACES_AND_COUNTS.items() for e in es}
+        drawn = {(p.name, e) for p in templates() if p.name in PLACES_AND_COUNTS
+                 for e in PLACES_AND_COUNTS[p.name] if "{{ %s }}" % e in p.read_text()}
+        assert placed == drawn, ("each place or count named is still drawn there",
+                                 placed - drawn)
 
     def test_the_browser_written_time_is_built_in_its_one_place(self):
         """A template writes ``data-clock`` only in the macro that owns it: every other

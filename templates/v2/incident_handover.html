@@ -1,5 +1,5 @@
 {%- extends "v2/base.html" -%}
-{%- from "v2/_macros.html" import icon, badge, info -%}
+{%- from "v2/_macros.html" import icon, badge, info, clock -%}
 {#- An incident's hand-over write-up, one kept version on its own page (board recurring-fixes
     v2, step 8; the fix-it plan's S4: `/v2/incident/<id>/handover/<version>`), from
     routes/fixit_v2.handover_page: its nine sections as `modules/fixit/handover.build` kept
@@ -17,7 +17,7 @@
 <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<div><strong>No write-up {{ version }} is kept for this incident:</strong> {{ why }}. <a href="{{ url_for('incident_v2.incident', incident_id=incident_id, list=network) }}">Open the incident</a></div></div>
 {%- else %}
 <section class="card handover-doc" aria-label="The write-up">
-  <p class="inc-line">{{ badge('kept, never written over', 'muted') }} <span>Handed over {{ doc.at }} by {{ doc.by | people }}{% if doc.teams %} to {{ doc.teams | join(', ') }}{% else %}, sent to no team{% endif %}</span> <span class="muted">Built from Mercury's records, with no AI call.</span></p>
+  <p class="inc-line">{{ badge('kept, never written over', 'muted') }} <span>Handed over {{ clock(doc.at) }} by {{ doc.by | people }}{% if doc.teams %} to {{ doc.teams | join(', ') }}{% else %}, sent to no team{% endif %}</span> <span class="muted">Built from Mercury's records, with no AI call.</span></p>
   {%- for s in doc.sections %}
   <h2 class="handover-h">{{ loop.index }}. {{ s.title }}</h2>
   <ul class="set-list handover-lines">

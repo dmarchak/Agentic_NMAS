@@ -342,3 +342,78 @@ class TestTypedInARealBrowser:
         b.wait_for("var r = document.getElementById('ifa-at-GigabitEthernet28');"
                    " if (!r) return false; var q = r.getBoundingClientRect();"
                    " return q.height > 0 && q.top >= 0 && q.bottom <= window.innerHeight", 10)
+
+
+# ── settings and incidents (C3589) ─────────────────────────────────────────────
+
+HELD_INCIDENTS = {"rows": [
+    {"id": "inc-0001", "title": "Gi0/1 err-disabled on s1", "device": "s1",
+     "state_words": "fixed", "resolved": True, "href": "/v2/incident/inc-0001"},
+    {"id": "inc-0002", "title": "OSPF neighbour lost on r3", "device": "r3",
+     "state_words": "needs a person", "resolved": False, "href": "/v2/incident/inc-0002"},
+    {"id": "inc-0003", "title": "Gi0/2 err-disabled on s1", "device": "s1",
+     "state_words": "Mercury is fixing it now", "resolved": False,
+     "href": "/v2/incident/inc-0003"}], "unreadable": []}
+
+
+class TestSettingsAndIncidentsAreFound:
+    """C3589: the top bar's one search found devices, commands and pages, never a setting's
+    card or an incident."""
+
+    @staticmethod
+    def _settings(q):
+        from modules import settings_index
+        return settings_index.find(q, "Lab")
+
+    def test_a_setting_by_its_words_opens_its_card(self, lab):  # noqa: F811
+        from modules import settings_index
+        with lab["client"].application.test_request_context():
+            want = [m for m in settings_index.find("drift", "Lab")["matches"] if m.get("href")]
+            assert want, "floor: a setting about drift is declared and set on a card"
+            got = S.find("Lab", "drift", [], settings=self._settings)["settings"]
+        assert got and got[0] == {"words": want[0]["label"], "href": want[0]["href"],
+                                  "where": want[0]["where"]}, got
+        assert len(got) <= S.LIMITS["settings"]
+
+    def test_a_setting_no_screen_sets_is_not_offered(self):
+        planted = {"matches": [
+            {"label": "Hidden", "href": "", "where": "set by no screen"},
+            {"label": "Shown", "href": "/v2/settings/network/Lab#card-x", "where": "Lab › X"}]}
+        got = S.find("Lab", "x", [], settings=lambda q: planted)["settings"]
+        assert [g["words"] for g in got] == ["Shown"], got
+
+    def test_an_incident_by_title_device_or_id_the_open_ones_first(self):
+        got = S.find("Lab", "err-disabled", [], incidents=HELD_INCIDENTS)["incidents"]
+        assert [g["href"] for g in got] == ["/v2/incident/inc-0003", "/v2/incident/inc-0001"]
+        assert got[0]["where"] == "s1 · Mercury is fixing it now", got
+        by_device = S.find("Lab", "r3", [], incidents=HELD_INCIDENTS)["incidents"]
+        assert [g["words"] for g in by_device] == ["OSPF neighbour lost on r3"]
+        by_id = S.find("Lab", "inc-0001", [], incidents=HELD_INCIDENTS)["incidents"]
+        assert [g["href"] for g in by_id] == ["/v2/incident/inc-0001"]
+        assert S.find("Lab", "zz9", [], incidents=HELD_INCIDENTS)["incidents"] == []
+
+    def test_unreadable_incidents_are_said(self):
+        got = S.find("Lab", "r3", [], incidents={"rows": [], "unreadable": [
+            "Lab's heal step log cannot be read: denied"]})
+        assert got["no_incidents"] == "Lab's heal step log cannot be read: denied"
+
+    def test_both_groups_are_drawn_as_links_that_open(self, lab, monkeypatch):  # noqa: F811
+        monkeypatch.setattr("modules.incidents_list.held_shared",
+                            lambda network: dict(HELD_INCIDENTS, held_at=0))
+        _r, html = _drop(lab, "drift")
+        assert '<div class="search-grp" role="presentation">Settings</div>' in html, html[:900]
+        with lab["client"].application.test_request_context():
+            settings = [m["href"] for m in self._settings("drift")["matches"]
+                        if m.get("href")][:S.LIMITS["settings"]]
+        assert settings, "floor: a setting about drift is set on a card"
+        for href in settings:
+            assert 'href="%s"' % href in html, (href, html[:900])   # the drop is unescaped
+            assert lab["client"].get(href).status_code == 200, href
+        _r, html = _drop(lab, "err-disabled")
+        assert '<div class="search-grp" role="presentation">Incidents</div>' in html
+        assert 'href="/v2/incident/inc-0003?list=Lab"' in html     # opened in its network
+        monkeypatch.setattr("modules.incidents_list.held_shared", lambda network: {
+            "rows": [], "unreadable": ["the incidents store cannot be read: denied"]})
+        _r, html = _drop(lab, "r3")
+        assert ("Lab's incidents could not all be read (the incidents store cannot be read: "
+                "denied)") in html

@@ -188,6 +188,9 @@ READ_PROBES = (
     ("ipam/vrfs/", "IPAM › VRF"), ("ipam/vlans/", "IPAM › VLAN"), ("ipam/roles/", "IPAM › role"),
     ("extras/tags/", "Extras › tag"), ("extras/custom-fields/", "Extras › custom field"),
     ("extras/config-templates/", "Extras › config template"),
+    # A heal's journal entry (`modules/heal/journal.py`), read and appended under permission 5
+    # (`nmas-journal-append`); probed so the Test names a token that cannot read it (C2449).
+    ("extras/journal-entries/", "Extras › journal entry"),
     ("vpn/tunnels/", "VPN › tunnel"), ("vpn/tunnel-terminations/", "VPN › tunnel termination"),
     ("core/object-changes/", "Core › object change"), ("users/tokens/", "Users › token"),
 )

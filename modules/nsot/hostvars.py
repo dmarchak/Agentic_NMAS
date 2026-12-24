@@ -1471,10 +1471,6 @@ def put_back_committed(repo: str, paths: list) -> None:
                 pass
 
 
-class RevertConflict(ValueError):
-    """A later commit changed the same lines this revert would undo."""
-
-
 def _shown(value) -> str:
     """A flattened intent value for a preview line; absent is said, not blank."""
     if value is _MISSING:
@@ -1490,8 +1486,16 @@ def plan_revert(repo: str, hostname: str, sha: str = "") -> dict:
     document}`` where *document* is the whole intent after the revert and
     *changes* names each path with its value now and after the revert. A
     conflict is ``{ok: False, conflict: True, conflicts: [...], error}`` with
-    the paths named. :func:`revert_intent_change` writes what this computes,
-    so a preview and its apply are one computation (7.3)."""
+    the paths named. Revert intent's apply (`intent_ops.revert_apply`) writes what this
+    computes, so a preview and its apply are one computation (7.3).
+
+    Why a revert is not a snapshot restore: with ``A`` shutdown Gi0/1 (rolled back) then ``B``
+    describe Gi0/2 (unrelated), restoring "the previous committed intent" either restores
+    ``A``, which still holds the shutdown, or walks back past it and discards ``B``. This
+    applies the inverse of ``A``'s own diff onto current intent: every path ``A`` changed goes
+    back to what it was before ``A``, and nothing else is touched. A path a later commit also
+    changed is a conflict, refused with the paths named, because which edit wins is the
+    operator's call."""
     commits = intent_commits(repo, hostname, limit=50)
     if not commits:
         return {"ok": False, "error": f"'{hostname}' has no committed intent."}
@@ -1612,33 +1616,6 @@ def plan_revert(repo: str, hostname: str, sha: str = "") -> dict:
             "changes": changes, "kept_later_commits": [c["sha"] for c in commits[:position]],
             "kept_subjects": [c["subject"] for c in commits[:position]],
             "document": current}
-
-
-def revert_intent_change(repo: str, hostname: str, sha: str = "") -> dict:
-    """Undo one intent commit's change, keeping every later one.
-
-    Restoring the previous *snapshot* is the obvious implementation and it is
-    wrong as soon as the commit to undo is not at HEAD. With
-
-    ``A`` shutdown Gi0/1 (rolled back) then ``B`` describe Gi0/2 (unrelated),
-    restoring "the previous committed intent" either restores ``A`` — which
-    still contains the shutdown — or walks back past it and silently discards
-    ``B``. Neither is a revert of ``A``.
-
-    This applies the inverse of ``A``'s own diff onto current intent: every
-    path ``A`` changed goes back to what it was *before* ``A``, and nothing
-    else is touched. A path that a later commit also changed is a genuine
-    conflict and is **refused with the paths named**, because guessing which
-    edit wins is the operator's call. Computed by :func:`plan_revert`.
-    """
-    plan = plan_revert(repo, hostname, sha)
-    if plan.get("conflict"):
-        raise RevertConflict(plan["error"])
-    if not plan.get("ok"):
-        return {"ok": False, "error": plan["error"]}
-    write_committed(repo, plan["document"])
-    return {"ok": True, "target": plan["target"], "reverted_paths": plan["reverted_paths"],
-            "kept_later_commits": plan["kept_later_commits"]}
 
 
 RETRY_LOG_REL = os.path.join(".nsot", "retry_log.json")

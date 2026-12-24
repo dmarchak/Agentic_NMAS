@@ -258,6 +258,12 @@ opens History's **Endpoints seen and moved** for that device. An address or a MA
 no switch sees any more, and one whose switch was retired. {{product}} keeps these moves from the
 release that began recording them, for the network's `endpoint_history_retention_days`.
 
+Two more groups follow Pages. **Settings** finds a setting by the words of its label, its
+description or its group ("drift", "backup window") and opens the card it is set on; a setting
+no screen sets is not offered. **Incidents** finds the network's incidents by title, device or
+id, the open ones first, each opening its own page. Both come from what {{product}} already
+holds, as the Incidents list does; when the incidents cannot all be read, the answers say so.
+
 ## The rest of the top bar {#top-bar}
 
 - **Search**: the box that finds devices, endpoints, pages and commands ([Search](#search), above).

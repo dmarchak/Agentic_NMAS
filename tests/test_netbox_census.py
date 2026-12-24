@@ -150,7 +150,8 @@ class TestTheEdgeOfTheClaimIsStated:
         `nmas-view`) is either counted or read."""
         from modules.netbox_client import READ_PROBES
 
-        walked = {p for _n, p in census.ENDPOINTS} | {p for _n, p in census.READ_ONLY}
+        walked = {p for _n, p in census.ENDPOINTS} | {p for _n, p in census.READ_ONLY} \
+            | {census.JOURNAL[1]}
         missing = sorted(p for p, _label in READ_PROBES if p not in walked)
         assert missing == [], f"the tool reads these and the census does not: {missing}"
 

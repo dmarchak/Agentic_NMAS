@@ -412,3 +412,76 @@ def test_an_unreadable_devices_cant_fix_is_not_moved_by_a_read_before_it(fold, m
     assert (_clean_read(T0 + 3600).get("ended") or []) == []
     inc = the("core-b")
     assert inc["state"] == "standing" and inc["standing"]["on"] == "departure"
+
+
+def _unreadable_no_symptom(**extra):
+    """core-b's configuration-change incident (no symptom to read) standing on the host's
+    record (`UNREADABLE_STANDING`, with *extra*), decided at T0 + 100."""
+    change("core-b", T0)
+    iid = the("core-b")["id"]
+
+    def stand(doc):
+        inc = next(i for i in doc["incidents"] if i["id"] == iid)
+        inc.update(state="standing", standing=dict(UNREADABLE_STANDING, at=iso(T0 + 100),
+                                                   epoch=T0 + 100, **extra))
+    I._mutate("Default", stand)
+    return iid
+
+
+def test_c4293_taking_a_standing_compares_its_decision_under_the_lock(fold):  # noqa: F811
+    """C4293: `take_standing` compares the decision the read was judged against, inside the
+    store's lock, as the re-stand does (C4291): a record decided again since is refused."""
+    from modules.heal import incidents as INC
+    iid = _unreadable_cant_fix(fold, T0 + 100)
+    with pytest.raises(INC.Refused, match="decided again"):
+        INC.take_standing("Default", iid, by="a read", now=T0 + 200, decision="hd-not-this-one")
+    assert the("core-b")["state"] == "standing"
+    got = INC.take_standing("Default", iid, by="a read", now=T0 + 200,
+                            decision=UNREADABLE_STANDING["decision"])
+    assert got["state"] == "claimed", got
+
+
+def test_c4293_a_record_decided_again_during_the_read_is_not_ended(fold, monkeypatch):  # noqa: F811
+    """The review's window: a re-decision landing while `golden_ends_nothing` reads the
+    golden live. The clean read was judged against the old decision, so it ends nothing and
+    the new decision stands."""
+    from modules.heal import decide
+    iid = _unreadable_no_symptom()
+    golden_now(monkeypatch, "at_intent")
+    real = decide.golden_ends_nothing
+
+    def decided_again(network, device, sources=None):
+        def redecide(doc):
+            inc = next(i for i in doc["incidents"] if i["id"] == iid)
+            inc["standing"] = dict(inc["standing"], decision="hd-decided-again")
+        I._mutate("Default", redecide)
+        return real(network, device, sources)
+    monkeypatch.setattr("modules.heal.decide.golden_ends_nothing", decided_again)
+    assert (_clean_read(T0 + 3600).get("ended") or []) == []
+    inc = the("core-b")
+    assert inc["state"] == "standing" and inc["standing"]["decision"] == "hd-decided-again", inc
+
+
+def test_c4293_an_unreadable_record_whose_heal_was_unconfirmed_asks_for_proof(  # noqa: F811
+        fold, monkeypatch):
+    """`needs_proof` on the no-symptom branch: an unreadable record standing where a heal
+    could not be confirmed asks for Mercury's confirmation read, never closes at the read."""
+    asked = []
+    monkeypatch.setattr("modules.heal.act.request_confirm",
+                        lambda network, incident_id, why: asked.append(incident_id) or True)
+    iid = _unreadable_no_symptom(unconfirmed=True)
+    golden_now(monkeypatch, "at_intent")
+    assert (_clean_read(T0 + 3600).get("ended") or []) == []
+    assert asked == [iid]
+    assert the("core-b")["state"] == "standing"
+
+
+def test_c4293_an_unreadable_record_read_at_a_departing_golden_is_not_ended(  # noqa: F811
+        fold, monkeypatch):
+    """`golden_ends_nothing` on the no-symptom branch: a read at a golden departing from intent
+    proves nothing, so the unreadable record stands."""
+    _unreadable_no_symptom()
+    golden_now(monkeypatch, "departs")
+    assert (_clean_read(T0 + 3600).get("ended") or []) == []
+    inc = the("core-b")
+    assert inc["state"] == "standing" and inc["standing"]["on"] == "departure", inc

@@ -475,7 +475,7 @@ def _ztp_problems(pool: dict, path: tuple, raw: list) -> list:
 def reach_problems(doc: dict, committed=None, network_facts=None, hostname: str = "") -> list:
     """``[(path, key, message)]`` for each pool of *doc* (a router's intent) that would serve
     no client: its network is neither the subnet of one of the router's own interfaces nor the
-    subnet of an interface elsewhere in the network's committed intent whose ``ip
+    subnet of an interface elsewhere in any network's committed intent (C2577) whose ``ip
     helper-address`` names one of the router's addresses. Cisco's guide: a relayed request is
     served from "the DHCP pool that has the subnet that contains the IP address in the giaddr
     field", a direct one from "DHCP pools that contain the subnets configured on the receiving
@@ -535,14 +535,14 @@ def _unreached_words(net, own: dict, mine: list, on: list, facts: dict) -> str:
     if on:
         helpers = "; ".join(f"{e.get('device')} {e.get('iface')} relays to "
                             f"{list(e.get('relays') or []) or 'nothing'}" for e in on)
-        words += (f"; {net} is in the network's committed intent, where {helpers}, none of "
+        words += (f"; {net} is in committed intent, where {helpers}, none of "
                   f"them this router's addresses {mine}")
     else:
-        words += (f"; and no interface on {net} in the network's committed intent relays to "
+        words += (f"; and no interface on {net} in any network's committed intent relays to "
                   f"this router's addresses {mine}")
     error = facts.get("error") or "; ".join(facts.get("errors") or [])
     if error:
-        words += f" (the network's intent was not all read: {error})"
+        words += f" (the intent was not all read: {error})"
     return (words + ". A pool for a relay Mercury does not manage stays as its lines, "
             "verbatim, in `unmodeled`")
 

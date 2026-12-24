@@ -82,12 +82,11 @@ JOURNAL_DAYS = 14
 
 import re as _re
 
-#: ``BLOCKED:`` opening a line is a gate's verdict (a sync job's freshness
-#: gate, C306): case-sensitive and anchored, since "blocked" is English too.
-#: Without it the quote fell through to the gate's ADVICE two lines later
-#: ("A curl from the NMAS host is refused ..."), read as an identity lockout.
+#: A line that names a failure. (``BLOCKED:``, the freshness gate's verdict (C306), left with
+#: Oxidized: none of the 6,223 journal lines of these units since 2026-10-08 opens with it,
+#: measured 2026-12-24, C586.)
 _NAMES_A_FAILURE = _re.compile(
-    r"(?-i:^BLOCKED:)|(?-i:NOT BUILT -)|(?-i:^UNPROVEN:)|not found|REFUSED|FAILED|ERROR|Error"
+    r"(?-i:NOT BUILT -)|(?-i:^UNPROVEN:)|not found|REFUSED|FAILED|ERROR|Error"
     r"|Traceback|denied|No such", _re.I)
 
 #: systemd's own record of how the main process ended:

@@ -1613,6 +1613,14 @@ def ai_calls(ctx):
     # its outcome the call's, its detail opening the call's prompt and answer; the call names
     # who joined it.
     by_id = {r.get("id"): r for r in rows}
+    # A needs round's follow-up (C1780; `needs.run`, its subject's ``parent``): each call of the
+    # round names the other and the round's cost, the two calls' costs together.
+    follow_ups = {}
+    for r in rows:
+        parent = (r.get("subject") or {}).get("parent") if isinstance(r.get("subject"),
+                                                                     dict) else None
+        if parent:
+            follow_ups.setdefault(parent, []).append(r)
     joins = {}
     for r in reversed(rows):
         if r.get("verdict") == calls.JOINED:
@@ -1690,6 +1698,19 @@ def ai_calls(ctx):
                             or "nothing recorded"),
                            ("Joined by", "; ".join(f"{j.get('actor', '?')} at {j.get('at', '?')}"
                                                    for j in joins.get(r.get("id")) or []))])
+        subject = r.get("subject") if isinstance(r.get("subject"), dict) else {}
+        parent = by_id.get(subject.get("parent")) if subject.get("parent") else None
+        round_ = ([parent, r] if parent else [r] + follow_ups.get(r.get("id"), [])) \
+            if subject.get("parent") or follow_ups.get(r.get("id")) else []
+        if subject.get("parent"):
+            e["record"].append(("Follow-up of", subject["parent"]
+                                + ("" if parent else " (no longer in the record)")))
+        for child in follow_ups.get(r.get("id"), []):
+            e["record"].append(("Its follow-up", child.get("id")))
+        if len(round_) > 1:
+            e["record"].append(("The round's cost", _money.usd(
+                sum(float(c.get("cost_usd") or 0) for c in round_), exact=True)
+                + f", {len(round_)} calls"))
         # An evaluation run's call (C1784; `triggers.evaluation_run_of`, the one test of it):
         # filtered as one (`filter_kind`), so the Timeline with no kind chosen leaves it out.
         run = triggers.evaluation_run_of(r)

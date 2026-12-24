@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, stamp -%}
+{%- from "v2/_macros.html" import icon, badge, how, stamp, clock -%}
 {#- Board F4 (signed off 2026-10-10), Diagnostics: drift checks. One schedule for every network,
     and each network's on or off, last and next run, with Check now; results stay Needs
     attention rows. The card redraws when any drift run is recorded (the checker announces
@@ -31,7 +31,7 @@
     {%- for n in dr.rows %}
     <tr>
       <td>{{ n.name }}</td>
-      <td>{{ badge(STATE[n.state][0], STATE[n.state][1]) }}{% if n.state == 'disabled' and n.disabled_by %} <span class="muted small">by {{ n.disabled_by | people }}{% if n.disabled_at %} {{ n.disabled_at }}{% endif %}</span>{% endif %}{% if n.why %} <span class="muted small">{{ n.why }}</span>{% endif %}</td>
+      <td>{{ badge(STATE[n.state][0], STATE[n.state][1]) }}{% if n.state == 'disabled' and n.disabled_by %} <span class="muted small">by {{ n.disabled_by | people }}{% if n.disabled_at %} {{ clock(n.disabled_at) }}{% endif %}</span>{% endif %}{% if n.why %} <span class="muted small">{{ n.why }}</span>{% endif %}</td>
       {#- C666: how long ago, nothing more; what the run found is on hover (and a failed run says
           "failed", its words on hover). -#}
       {#- An unreadable state is not "never run" and its schedule is paused (R19): absent and

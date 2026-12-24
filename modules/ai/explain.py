@@ -541,6 +541,11 @@ def sent_sections(pack: dict, topo: dict = None) -> list:
     for s in pack.get("sections") or []:
         if s.get("name") in NOT_SENT:
             continue
+        if s.get("name") == "alert" and pack.get("store") == "sdn":
+            # Where an SDN detection's alert was read from, in today's words (C2140): a pack
+            # built before C1867 stored a Grafana reader's (35 of the host's packs, read
+            # 2026-12-24), which the card already corrects (`sdn_view`).
+            s = dict(s, source=EP.SDN_ALERT_SOURCE)
         if s.get("name") == EP.SDN_SECTION:
             gate = egress_classes.sdn_state_allowed(pack.get("network") or "")   # C2493
             if not gate["allowed"]:

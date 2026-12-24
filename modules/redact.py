@@ -385,11 +385,18 @@ _POSITIONAL = (
         r"(?:[0-9][ \t]+)?)" + _VALUE + r"()")),
     # An OSPF virtual link's keys: `area <id> virtual-link <router-id> [authentication …]
     # [hello-interval N] … {authentication-key [0|7] <k> | message-digest-key N md5 [0|7] <k>}`
-    # (an interface's are `ospf_key`'s, named by `ip ospf`). The last carrier on the line.
+    # (an interface's are `ospf_key`'s, named by `ip ospf`). The last carrier on the line, then
+    # the first (C2200: a line carrying both, which the documented syntax gives as
+    # alternatives, kept the first in clear). The first is read only where another carrier
+    # follows it, so a line's one key is found once, by the rule before.
     ("ospf_virtual_link_key", re.compile(
         r"(?i)\b(area[ \t]+\S+[ \t]+virtual-link[ \t]+\S+(?:[ \t]+\S+)*[ \t]+"
         r"(?:authentication-key|message-digest-key[ \t]+\d+[ \t]+md5)[ \t]+(?:[0-9][ \t]+)?)"
         + _VALUE + r"()")),
+    ("ospf_virtual_link_key", re.compile(
+        r"(?i)\b(area[ \t]+\S+[ \t]+virtual-link[ \t]+\S+(?:[ \t]+\S+)*?[ \t]+"
+        r"(?:authentication-key|message-digest-key[ \t]+\d+[ \t]+md5)[ \t]+(?:[0-9][ \t]+)?)"
+        + _VALUE + r"()(?=[^\r\n]*?[ \t](?:authentication-key|message-digest-key)[ \t])")),
     # OSPFv3's IPsec keys, named by `ipsec spi N` wherever it is configured (an interface's
     # `ipv6 ospf` or `ospfv3`, an area's, a virtual link's): `authentication ipsec spi N
     # {md5|sha1} [0|7] <key>`, and `encryption ipsec spi N esp {des|3des|aes-cbc

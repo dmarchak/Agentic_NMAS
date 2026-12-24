@@ -369,7 +369,7 @@
   {#- C3290: a record's value that is an instant, or words with instants in them ("… · <iso>"),
       is drawn by the clock (`times`); its identities stay as recorded, so no `people`. -#}
   <dl class="tl-record">{% for k, v in p.record %}<dt>{{ k }}</dt><dd>{{ v | times }}</dd>{% endfor %}
-    {%- for h in (p.fixit.handovers or []) %}<dt>Hand-over {{ h.version }}</dt><dd><a href="{{ url_for('fixit_v2.handover_page', incident_id=p.id, version=h.version, list=p.network) }}">Open the write-up</a> · {{ h.at }} · {{ h.by | people }} · {{ h.teams | join(', ') if h.teams else 'sent to no team' }}</dd>{% endfor %}
+    {%- for h in (p.fixit.handovers or []) %}<dt>Hand-over {{ h.version }}</dt><dd><a href="{{ url_for('fixit_v2.handover_page', incident_id=p.id, version=h.version, list=p.network) }}">Open the write-up</a> · {{ clock(h.at) }} · {{ h.by | people }} · {{ h.teams | join(', ') if h.teams else 'sent to no team' }}</dd>{% endfor %}
     {#- The proposed fix's parameter hash (the GUI review's AI3, C3455): the proposal's warning
         says only that it repeats; the hash it was compared by is here. -#}
     {%- set fxp = p.fixit.proposal or {} %}{% if fxp.flag and fxp.flag.params_hash %}<dt>Proposed fix's parameter hash</dt><dd><span class="mono">{{ fxp.flag.params_hash }}</span> · proposal {{ fxp.id }}{% if fxp.flag.kind == 'repeat' %} · the same as attempt {{ fxp.flag.attempt }}'s{% endif %}</dd>{% endif %}

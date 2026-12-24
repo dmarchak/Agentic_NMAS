@@ -261,9 +261,11 @@ class TestApplyIsOneShotAndOneCommit:
         assert BI.apply("Lab", repo, ["s1", "s2"], P1_MOVE, preview["hash"],
                         render=_render, summary="syslog block",
                         actor="t")["ok"]
-        out = hostvars.revert_intent_change(repo, "s1")
+        out = hostvars.plan_revert(repo, "s1")
         assert out["ok"], out
-        # The function writes; its route commits (intent is read from HEAD).
+        # Revert intent's apply writes the plan's document, then commits (C2196;
+        # `intent_ops.revert_apply`); intent is read from HEAD.
+        hostvars.write_committed(repo, out["document"])
         assert R.save_host_vars("Lab", ["s1"], message="host_vars: s1 revert", source="test")["ok"]
         assert hostvars.read_committed(repo, "s1")["logging"]["settings"] == OLD_SETTINGS
         assert hostvars.read_committed(repo, "s2")["logging"]["syslog"] == BLOCK

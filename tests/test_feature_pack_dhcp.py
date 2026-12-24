@@ -49,6 +49,7 @@ from modules.nsot import deploy, features, hostvars, roundtrip, verify_scope
 from modules.nsot.features import dhcp
 from modules.nsot.parsers import get_parser
 from modules.nsot.parsers.base import split_blocks
+from tests.test_settings_v2 import networks  # noqa: E402,F401 (the fixture: registered networks)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FLEET = os.path.join(ROOT, "tests", "fixtures", "configs", "fleet")
@@ -571,6 +572,29 @@ def test_the_editor_refuses_a_pool_that_serves_no_client_and_takes_one_that_does
     assert text.splitlines()[got["line"] - 1].strip().startswith("network: 192.0.2.0/25")
     hv["dhcp_server"]["pools"][0]["network"] = "192.0.2.64/26"
     assert intent_edit.validate("r1", hostvars.to_yaml(hv))["ok"] is True
+
+
+def test_c2577_a_relay_in_another_network_s_intent_serves_the_pool(networks):  # noqa: F811
+    """C2577: the reach check read relays only in the router's own network's intent. s1's
+    real Vlan10 relays 10.10.10.0/24 to 10.255.0.10; committed in Branch's intent, it serves
+    a pool for that subnet on Default's r1 once r1 holds 10.255.0.10, and with r1 not holding
+    it the refusal names Branch's relay."""
+    from modules.nsot import intent_edit
+    from modules.nsot import repo as R
+    repo = str(networks["dir"] / "lists" / "branch" / "config_repo")
+    R.init_repo(repo)
+    s1 = get_parser("cisco_ios").parse(_capture("s1.cfg"))
+    s1["logging"]["syslog"]["heartbeat"] = 300         # a written syslog block is whole
+    hostvars.write_committed_text(repo, "s1", hostvars.to_yaml(s1))
+    assert R.save_host_vars("Branch", ["s1"], message="host_vars: s1", source="test")["ok"]
+    hv = _router([{"name": "V10", "network": "10.10.10.0/24", "default_router": ["10.10.10.2"]}])
+    hv["logging"]["syslog"]["heartbeat"] = 300         # the editor's syslog rule (whole block)
+    got = intent_edit.validate("r1", hostvars.to_yaml(hv), list_name="Default")
+    assert got["ok"] is False and "s1 Vlan10 relays to ['10.255.0.10']" in got["error"], got
+    loop = next(i for i in hv["interfaces"] if i["name"] == "Loopback0")
+    loop["ipv4"] = "10.255.0.10 255.255.255.255"
+    got = intent_edit.validate("r1", hostvars.to_yaml(hv), list_name="Default")
+    assert got["ok"] is True, got
 
 
 # ── 7. ZTP's options as fields (C2574) ───────────────────────────────────────

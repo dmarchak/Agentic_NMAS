@@ -515,11 +515,24 @@ class TestTheStepperFromTheConfirm:
     every step of the run not yet done, and each step the run begins fills it, announced as
     `device_progress`, which the running card listens for (the deploy's pattern)."""
 
-    def test_every_declared_name_is_a_note_the_code_makes(self):
+    @staticmethod
+    def _notes(source: str) -> tuple:
+        """``(constants, prefixes)``: the words each ``.note(...)`` call in *source* makes. A
+        function mutmut renamed (`x_<name>__mutmut_<n>`, `…__mutmut_orig`) exists only in its
+        copy of the program, each one a mutant's body, so it is passed over (C4603: the night's
+        copy read "XXopening the consoleXX" as a note no step declares; C4354's scan's way)."""
         import ast
-        tree = ast.parse(open(Z.__file__, encoding="utf-8").read())
+
+        def nodes(node):
+            for child in ast.iter_child_nodes(node):
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) \
+                        and "__mutmut_" in child.name:
+                    continue
+                yield child
+                yield from nodes(child)
+
         consts, prefixes = set(), set()
-        for node in ast.walk(tree):
+        for node in nodes(ast.parse(source)):
             if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "note" \
                     and node.args:
                 arg = node.args[0]
@@ -527,6 +540,15 @@ class TestTheStepperFromTheConfirm:
                     consts.add(arg.value)
                 elif isinstance(arg, ast.JoinedStr):
                     prefixes.add(arg.values[0].value)
+        return consts, prefixes
+
+    def test_c4603_a_mutmut_copy_of_a_function_makes_no_note(self):
+        planted = ("def run(log):\n    log.note('opening the console')\n\n"
+                   "def x_run__mutmut_1(log):\n    log.note('XXopening the consoleXX')\n")
+        assert self._notes(planted) == ({"opening the console"}, set())
+
+    def test_every_declared_name_is_a_note_the_code_makes(self):
+        consts, prefixes = self._notes(open(Z.__file__, encoding="utf-8").read())
         assert len(consts) >= 9 and prefixes == {"survey: "}, (consts, prefixes)
         declared = {n for kind in (Z.KIND_SURVEY, Z.KIND_KICKSTART)
                     for s in Z.run_stepper_steps(kind) for n in s[3]}

@@ -835,7 +835,8 @@ def _act(network: str, incident: dict, d: dict, now: float) -> None:
 
 
 def end_standing(network: str, incident_id: str, words: str, *, now: float, by: str,
-                 read_words: str, fixed: dict = None, also_watching: bool = False) -> dict:
+                 read_words: str, fixed: dict = None, also_watching: bool = False,
+                 decision: str = "") -> dict:
     """Close a STANDING incident (C2813, C2825) because what read its device back found its
     cause gone: a drift run that read the device at its golden after its decision, the detect
     pass reading every symptom it named gone and quiet for the flap window, or the can't-fix
@@ -848,13 +849,15 @@ def end_standing(network: str, incident_id: str, words: str, *, now: float, by: 
     verified it (`detect.verified_fix`: the run, its device and when), kept on the decision and
     on the closed incident (the operator's item 4, 2026-11-15: it closes on the problem's own
     verification, not on an alert clearing). *also_watching*: a watching incident too, closed
-    on a device read that found no problem before any decision (the operator, 2026-11-16)."""
+    on a device read that found no problem before any decision (the operator, 2026-11-16).
+    *decision*: the standing decision the read was judged against; one decided again since is
+    not ended (`incidents.take_standing`, C4293)."""
     from modules.heal import decisions, incidents, policy
 
     try:
         inc = incidents.take_standing(network, incident_id, by=by, now=now,
                                       states=("standing", "watching") if also_watching
-                                      else ("standing",))
+                                      else ("standing",), decision=decision)
     except incidents.Refused as exc:
         log.info("heal: %s's %s is not ended: %s", network, incident_id, exc)
         return {}

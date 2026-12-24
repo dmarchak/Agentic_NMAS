@@ -1074,7 +1074,8 @@ def request_blocks(sent: dict, section: dict, limits: dict) -> dict:
     """The classifier's data blocks, one shape for a detection's pack (`classify_pack`) and a
     collection (`prepare_collection`): the detection, the evidence pieces as sent with their
     counts, the names a device may be given, and the network's response *limits* (its
-    timeouts) with the rate-limit's default."""
+    timeouts) with the rate-limit's default for the rule a response answers (`rate_limit_default`,
+    C4177: a scan's in packets a second, which a kbit/s copy is refused against)."""
     return {
         "detection": json.dumps(sent["detection"], sort_keys=True, separators=(",", ":")),
         "evidence": json.dumps({"pieces": sent["pieces"], "counts": section.get("counts"),
@@ -1085,7 +1086,8 @@ def request_blocks(sent: dict, section: dict, limits: dict) -> dict:
         "limits": json.dumps({"hard_timeout_default_s":
                               limits["sdn_response_hard_timeout_seconds"],
                               "hard_timeout_max_s": limits["sdn_response_max_seconds"],
-                              "rate_limit_default": RATE_LIMIT_DEFAULT}, sort_keys=True),
+                              "rate_limit_default": rate_limit_default(
+                                  answered_rule(sent["detection"]))}, sort_keys=True),
     }
 
 

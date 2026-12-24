@@ -1300,8 +1300,6 @@ class TestEveryNightStartsEmpty:
 #: Tracked top-level entries mutmut's copy leaves out, each with why no test needs it there.
 NOT_COPIED = {
     ".claude": "the agent's hooks and settings: no program code or test reads them",
-    ".github": "CI's workflows; the tests that read them read the checkout's (ROOT), never "
-               "the copy's",
     ".gitignore": "git's, read by no test through the copy",
     "CLAUDE.md": "the rules' document; tests/test_claude_md.py reads it from ROOT",
     "README.md": "read by no test",
@@ -1347,19 +1345,30 @@ class TestTheEquivalentList:
     def _stale(entries) -> list:
         """The entries whose `was` line their function no longer holds (C1266), compared with
         every space removed: mutmut writes a statement continued over lines as one."""
-        import importlib
-        import inspect
+        import ast
+        import importlib.util
 
         def source(dotted):
+            # Read from the module's file, never the live attribute: a test in the same worker
+            # that wraps or replaces the function would be read in its place.
             parts = dotted.split(".")
             for i in range(len(parts) - 1, 0, -1):
                 try:
-                    obj = importlib.import_module(".".join(parts[:i]))
-                except ImportError:
+                    spec = importlib.util.find_spec(".".join(parts[:i]))
+                except ImportError:                    # a class or function, not a module
                     continue
+                if spec is None or not spec.origin:
+                    continue
+                with open(spec.origin, encoding="utf-8") as fh:
+                    text = fh.read()
+                node = ast.parse(text)
                 for attr in parts[i:]:
-                    obj = getattr(obj, attr)
-                return inspect.getsource(obj)
+                    node = next((n for n in ast.iter_child_nodes(node)
+                                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef,
+                                                   ast.ClassDef)) and n.name == attr), None)
+                    if node is None:
+                        raise AttributeError(f"{dotted}: no {attr}")
+                return ast.get_source_segment(text, node)
             raise ImportError(dotted)
 
         out = []

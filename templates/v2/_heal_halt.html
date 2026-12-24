@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, how, stamp -%}
+{%- from "v2/_macros.html" import icon, how, stamp, clock -%}
 {#- A halted network's Lift the halt, on its Needs attention row (board H, artboard E's second
     row, approved by the operator 2026-11-03; part H9, C2471; docs/fidelity/heal-proposal.md).
     Drawn in a modal anchored to the row's Lift the halt… by templates/v2/_attention.html
@@ -10,7 +10,7 @@
 {%- set hid = 'heal-halt-' ~ halt_id -%}
 <div class="heal-halt" id="{{ hid }}"{% if answered %} data-holds-live="review"{% endif %}>
 {%- if lifted %}
-  <div class="notice notice-muted set-result" role="status">{{ icon('tick', 16) }}<p><strong>Lifted by you:</strong> self-healing on {{ list_name }} runs again under its policy, from its next check. Recorded in {{ list_name }}'s heal decisions at {{ lifted.at }}, with your reason “{{ lifted.reason }}”. This item leaves Needs attention.</p></div>
+  <div class="notice notice-muted set-result" role="status">{{ icon('tick', 16) }}<p><strong>Lifted by you:</strong> self-healing on {{ list_name }} runs again under its policy, from its next check. Recorded in {{ list_name }}'s heal decisions at {{ clock(lifted.at) }}, with your reason “{{ lifted.reason }}”. This item leaves Needs attention.</p></div>
   {%- if device %}<p class="small"><a href="{{ url_for('device_v2.device', name=device, list=list_name, tab='history') }}">Open {{ device }}'s History</a></p>{% endif %}
 {%- else %}
   {%- if refused %}

@@ -158,3 +158,20 @@ def test_a_credential_shape_in_a_host_s_entry_is_masked_and_its_mac_and_address_
     text = json.dumps(body)
     assert "planted-pw-0123" not in text, "masked in the request as sent"
     assert H2_MAC in text and H2 in text, "not secrets: sent as they are"
+
+
+def test_c2140_a_pack_from_before_c1867_sends_today_s_alert_source(world):  # noqa: F811
+    # C2140: 35 of the host's SDN packs (read 2026-12-24) stored their alert section's source
+    # as a Grafana reader's; the card drew today's words, Explain still sent the old ones.
+    _d, pack = flood(stored())
+    old = "Grafana's alert state, as the sdn reader stored it"
+    before = dict(pack, sections=[dict(s, source=old) if s["name"] == "alert" else s
+                                  for s in pack["sections"]])
+    for p in (pack, before):
+        (sec,) = [s for s in explain.sent_sections(p) if s["name"] == "alert"]
+        assert sec["source"] == EP.SDN_ALERT_SOURCE
+    assert old not in json.dumps(explain.sent_sections(before))
+    # A Grafana alert's pack keeps the source it stored.
+    grafana = dict(before, store="grafana")
+    (sec,) = [s for s in explain.sent_sections(grafana) if s["name"] == "alert"]
+    assert sec["source"] == old

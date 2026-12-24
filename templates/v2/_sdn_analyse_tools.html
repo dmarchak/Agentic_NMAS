@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, clock -%}
 {%- import "v2/_ai.html" as ai -%}
 {#- SDN › Flows: Analyse with the trace tool (Lab 9 B4; board I's alternative, its own card under
     Analyse this network's two). Included by _sdn_analyse.html, with its *an* (`analyst.view`):
@@ -70,7 +70,7 @@
 </div>
 {%- elif y %}
 <div class="sdn-ctl-hd"><h2 id="sdn-an-t">With the trace tool: no findings</h2><span class="faint small">asked {{ stamp(y.at) }} by {{ y.actor | people }}{% if y.call_id %} · <a href="{{ url_for('v2.history_page', call=y.call_id) }}" title="{{ y.calls | join(', ') }}, {{ (y.cost_usd or 0) | usd(true) }} in all">the call</a>{% endif %}</span></div>
-<p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ y.snapshot_id }} with the trace tool: {{ (y.detail or y.error) | times }}. Nothing of an answer is used; <span title="{{ y.model }}">{{ y.model | model_words }}</span>, collected {{ y.collected_at }}.</p>
+<p class="small notice notice-warn" role="status">Couldn't analyse the snapshot {{ y.snapshot_id }} with the trace tool: {{ (y.detail or y.error) | times }}. Nothing of an answer is used; <span title="{{ y.model }}">{{ y.model | model_words }}</span>, collected {{ clock(y.collected_at) }}.</p>
 {%- else %}
 <div class="sdn-ctl-hd"><h2 id="sdn-an-t">With the trace tool</h2></div>
 <p class="muted">Not analysed yet: Analyse with the trace tool asks about the latest snapshot, the model asking Mercury for reads of it.</p>

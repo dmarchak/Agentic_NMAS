@@ -230,16 +230,27 @@ def validate(hostname: str, text: str, list_name: str = "") -> dict:
                       line, column)
 
     # 2f. A DHCP pool that would serve no client (C2573): its network neither one of this
-    #     router's own subnets nor relayed to it by an interface in the network's committed
-    #     intent. Only a pool new or moved against HEAD; the network's intent is read only
-    #     when a pool is off the router's own subnets.
+    #     router's own subnets nor relayed to it by an interface in any network's committed
+    #     intent (C2577: a relay held in another network's intent forwards to this router
+    #     too). Only a pool new or moved against HEAD; the intent is read only when a pool is
+    #     off the router's own subnets, this network's first.
     from modules.nsot.features import dhcp as _dhcp
 
     def _network_facts():
         if not list_name:
             return {"error": "no network was named, so no relay in its intent could be read"}
-        from modules.readers.dhcp import intent_facts
-        return intent_facts(list_name)
+        from modules.nsot import listref
+        from modules.readers.dhcp import intent_of
+        errors = []
+        try:
+            own = listref.resolve(list_name).name if listref.exists(list_name) else list_name
+            others = [n for n in listref.names() if n != own]
+        except Exception as exc:                      # noqa: BLE001 (said in the refusal)
+            own, others = list_name, []
+            errors.append(f"the other networks could not be listed: {exc}")
+        got = intent_of([own] + others)
+        got["errors"] = errors + list(got.get("errors") or [])
+        return got
 
     problems = _dhcp.reach_problems(parsed, committed, _network_facts, hostname)
     if problems:

@@ -1068,7 +1068,7 @@ def clean_ended(network: str, result: dict, now: float) -> list:
                     "the departure it judged no longer stands")),
                 now=now, by=f"the drift check ({by})",
                 read_words=(f"{host} read by the drift check ({by}) at {_iso(at)}: at its "
-                            "golden"))
+                            "golden"), decision=s.get("decision") or "")
         except Exception as exc:
             log.error("heal: %s's clean read in %s did not end its incident: %s: %s", host,
                       network, type(exc).__name__, exc)

@@ -1020,11 +1020,13 @@ def restand(network: str, incident_id: str, judged: dict, now: float = None) -> 
 
 
 def take_standing(network: str, incident_id: str, *, by: str, now: float = None,
-                  states=("standing",)) -> dict:
+                  states=("standing",), decision: str = "") -> dict:
     """A standing incident taken to be closed by what read its device back (`decide.
     end_standing`): ``claimed`` by *by*, refused when it is not in *states* (another took it,
     or a change sent it back to watching). *states* adds ``watching`` for a port read finding
-    no problem before any decision (`detect._settle_port`)."""
+    no problem before any decision (`detect._settle_port`). *decision*: the standing decision
+    the read was judged against (C4293, as `stand_on_symptoms` compares it, C4291): a record
+    decided again since, while the read was judged, is refused, so the new decision stands."""
     now = time.time() if now is None else float(now)
 
     def change(doc):
@@ -1032,6 +1034,10 @@ def take_standing(network: str, incident_id: str, *, by: str, now: float = None,
         if inc.get("state") not in states:
             raise Refused(f"{incident_id} is {inc.get('state')}, not "
                           f"{' or '.join(states)}, so it is not taken")
+        held = (inc.get("standing") or {}).get("decision") or ""
+        if decision and held != decision:
+            raise Refused(f"{incident_id} was decided again ({held or 'no decision'}, not "
+                          f"{decision}) since the read, so it is not taken")
         inc.update(state="claimed", claimed={"by": by, "at": _iso(now),
                                              "from": inc.get("state")},
                    updated_at=_iso(now))

@@ -146,3 +146,13 @@ class TestTheNetBoxCardsTest:
         got, _asked = card()
         assert got["ok"] is True, got
         assert f"every type the tool reads answered ({len(nc.READ_PROBES)})" in got["message"]
+
+
+def test_c2449_a_token_that_cannot_read_the_journal_is_named(wire):
+    """C2449: a heal's NetBox journal entry is read and appended under permission 5; a token
+    without its view passed the Test and the census named it later (exit 2)."""
+    wire(_Session(refuse={"extras/journal-entries/":
+                          "You do not have permission to perform this action."}))
+    ok, msg = nc.test_connection("http://nb.invalid", "nbt_x.y")
+    assert ok is False, msg
+    assert "Extras › journal entry" in msg, msg

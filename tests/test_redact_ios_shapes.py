@@ -547,6 +547,14 @@ C2074_FORMS = [
      "PlantedVlMd5", [("ospf_virtual_link_key", "PlantedVlMd5")]),
     (" area 0.0.0.1 virtual-link 192.0.2.9 hello-interval 5 dead-interval 20 "
      "message-digest-key 255 md5 7 0605027D1D4F5D", [("ospf_virtual_link_key", "0605027D1D4F5D")]),
+    # C2200: both carriers on one line (the syntax gives them as alternatives; IOS may still
+    # take the line), each masked, in either order.
+    (" area 1 virtual-link 192.0.2.9 authentication-key 0 PlantedVlFirst message-digest-key 1 "
+     "md5 0 PlantedVlSecond", [("ospf_virtual_link_key", "PlantedVlFirst"),
+                               ("ospf_virtual_link_key", "PlantedVlSecond")]),
+    (" area 1 virtual-link 2001:db8::9 message-digest-key 1 md5 7 0822455D0A16 "
+     "authentication-key PlantedVlLast", [("ospf_virtual_link_key", "0822455D0A16"),
+                                          ("ospf_virtual_link_key", "PlantedVlLast")]),
     # OSPFv3 IPsec: `ipv6 ospf authentication {ipsec spi spi authentication-algorithm
     # [key-encryption-type] key | null}`, `ipv6 ospf encryption {ipsec spi spi esp
     # encryption-algorithm [[key-encryption-type] key] authentication-algorithm

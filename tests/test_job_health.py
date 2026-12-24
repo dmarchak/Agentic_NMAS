@@ -747,35 +747,13 @@ class TestAGateVerdictIsTheCauseNeverItsAdvice:
     refused (no Access assertion) ..."), which read as the job being locked
     out of the app. The 22:06 run's own lines, from the host's journal."""
 
-    RUN_2206 = [
-        "Map: 9 device(s) from http://192.0.2.10:5000",
-        "All files converted and validated.",
-        "BLOCKED: r3",
-        "Either save a saved config for what is on the device, or authorise this exact divergence:",
-        "  POST /freshness/authorise {device, fingerprint, reason} as a verified person, "
-        "through the tunnel.",
-        "  A curl from the NMAS host is refused (no Access assertion), and there is no screen "
-        "for it yet (register D9).",
-        "9 of 9 checked: 8 approved, 1 unapproved, 0 poll race, 0 authorised, 0 inconclusive",
-        "  STOP r3     unapproved",
-        "REFUSED - one or more devices carry a change nobody approved.",
-    ]
-
-    def _journal(self):
-        return "\n".join(
-            [_line(NOW - 3, "systemd[1]: Starting clab-sync.service - Sync Oxidized configs...")]
-            + [_line(NOW - 2, f"clab-sync[3208867]: {l}") for l in self.RUN_2206]
-            + [_line(NOW, "systemd[1]: clab-sync.service: Main process exited, code=exited, "
-                          "status=1/FAILURE"),
-               _line(NOW, "systemd[1]: clab-sync.service: Failed with result 'exit-code'.")])
-
-    def test_the_blocked_verdict_is_quoted(self):
-        s = J.job_status(JOB, NOW, _runner(LOADED, self._journal()))
-        assert s["last_error"] == "BLOCKED: r3"
-
-    def test_blocked_in_prose_is_not_a_verdict(self):
+    def test_blocked_is_no_verdict_since_the_gate_left(self):
+        """C586: `BLOCKED:` opening a line was the freshness gate's verdict, which left with
+        Oxidized (Phase 3 step 2b, 2026-10-08); measured 2026-12-24 on the NMAS host, none of
+        the 6,223 journal lines of the units this module reads since then opens with it, and
+        no script prints it. The anchor is gone, and "blocked" in prose was never a verdict."""
         assert not J._NAMES_A_FAILURE.search("the port was blocked by nothing")
-        assert J._NAMES_A_FAILURE.search("BLOCKED: r3")
+        assert not J._NAMES_A_FAILURE.search("BLOCKED: r3")
 
     def test_a_device_the_baseline_does_not_hold_is_quoted(self):
         """Plan item 4: the sync builds from the earned baseline and exits 3

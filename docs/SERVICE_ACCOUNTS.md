@@ -69,8 +69,8 @@ reads.
    - DCIM: cable, device, device role, device type, interface, MAC address, manufacturer,
      platform, region, site (MAC address: C2973, the hosts found; a NetBox from 4.2 on);
    - IPAM: IP address, prefix, role, VLAN, VRF;
-   - Extras: config template, custom field, tag (journal entries' view is `nmas-journal-append`'s,
-     permission 5);
+   - Extras: config template, custom field, tag (a journal entry's view is
+     `nmas-journal-append`'s, permission 5, and the Test probes it too, C2449);
    - VPN: tunnel, tunnel termination;
    - Core: **object change** (the change log: the drift reader's source, and what
      `nmas-netbox-untagged` and `nmas-netbox-deletions` read);

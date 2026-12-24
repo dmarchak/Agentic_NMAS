@@ -766,6 +766,16 @@ class TestRevertUndoesOneCommitNotASnapshot:
             ],
         }, sort_keys=True)
 
+    @staticmethod
+    def _revert(hv, repo, sha=""):
+        """What Revert intent's apply writes (`intent_ops.revert_apply`): `plan_revert`'s
+        document, written whole; a refused plan, a conflict among them, writes nothing (C2196:
+        the one write path, the dead `revert_intent_change` removed)."""
+        plan = hv.plan_revert(repo, "s4", sha)
+        if plan.get("ok"):
+            hv.write_committed(repo, plan["document"])
+        return plan
+
     def _commit(self, repo, hv, R, doc, subject):
         hv.write_committed_text(repo, "s4", doc)
         R.save_host_vars("Lab", ["s4"], message=f"host_vars: s4 {subject}", source="test")
@@ -776,7 +786,7 @@ class TestRevertUndoesOneCommitNotASnapshot:
         self._commit(repo, hv, R, self._doc(), "baseline")
         self._commit(repo, hv, R, self._doc(gi01_shutdown=True), "shut Gi0/1")
 
-        outcome = hv.revert_intent_change(repo, "s4")
+        outcome = self._revert(hv, repo)
         assert outcome["ok"] is True
         # The function writes; its route commits, and intent is read from
         # HEAD (C104), so the test commits the way the route does.
@@ -797,7 +807,7 @@ class TestRevertUndoesOneCommitNotASnapshot:
                      self._doc(gi01_shutdown=True, gi02_description="uplink"),
                      "describe Gi0/2")
 
-        outcome = hv.revert_intent_change(repo, "s4", sha=a_sha)
+        outcome = self._revert(hv, repo, a_sha)
         assert outcome["ok"] is True
         R.save_host_vars("Lab", ["s4"], message="host_vars: s4 revert", source="test")
 
@@ -816,7 +826,7 @@ class TestRevertUndoesOneCommitNotASnapshot:
                      self._doc(gi01_shutdown=True, gi02_description="uplink"),
                      "describe Gi0/2")
 
-        outcome = hv.revert_intent_change(repo, "s4", sha=a_sha)
+        outcome = self._revert(hv, repo, a_sha)
         assert outcome["reverted_paths"] == [
             "interfaces.GigabitEthernet0/1.shutdown"]
         assert len(outcome["kept_later_commits"]) == 1
@@ -829,9 +839,9 @@ class TestRevertUndoesOneCommitNotASnapshot:
         a_sha = hv.intent_commits(repo, "s4")[0]["sha"]
         self._commit(repo, hv, R, self._doc(gi01_shutdown=False), "unshut by hand")
 
-        with pytest.raises(hv.RevertConflict) as exc:
-            hv.revert_intent_change(repo, "s4", sha=a_sha)
-        assert "GigabitEthernet0/1.shutdown" in str(exc.value)
+        plan = self._revert(hv, repo, a_sha)
+        assert plan["conflict"] is True, plan
+        assert "GigabitEthernet0/1.shutdown" in plan["error"]
 
     def test_the_conflict_says_what_to_do(self, lab):
         repo, hv, R = lab
@@ -840,9 +850,9 @@ class TestRevertUndoesOneCommitNotASnapshot:
         a_sha = hv.intent_commits(repo, "s4")[0]["sha"]
         self._commit(repo, hv, R, self._doc(gi01_shutdown=False), "unshut")
 
-        with pytest.raises(hv.RevertConflict) as exc:
-            hv.revert_intent_change(repo, "s4", sha=a_sha)
-        assert "make that edit explicitly" in str(exc.value)
+        plan = self._revert(hv, repo, a_sha)
+        assert plan["conflict"] is True, plan
+        assert "make that edit explicitly" in plan["error"]
 
     def test_a_conflict_writes_nothing(self, lab):
         repo, hv, R = lab
@@ -852,14 +862,14 @@ class TestRevertUndoesOneCommitNotASnapshot:
         self._commit(repo, hv, R, self._doc(gi01_shutdown=False), "unshut")
         before = hv.read_committed(repo, "s4")
 
-        with pytest.raises(hv.RevertConflict):
-            hv.revert_intent_change(repo, "s4", sha=a_sha)
+        refused = self._revert(hv, repo, a_sha)
+        assert refused["conflict"] is True, refused
         assert hv.read_committed(repo, "s4") == before
 
     def test_the_first_intent_commit_cannot_be_reverted(self, lab):
         repo, hv, R = lab
         self._commit(repo, hv, R, self._doc(), "baseline")
-        outcome = hv.revert_intent_change(repo, "s4")
+        outcome = self._revert(hv, repo)
         assert outcome["ok"] is False
         assert "first intent commit" in outcome["error"]
 
@@ -875,7 +885,7 @@ class TestRevertUndoesOneCommitNotASnapshot:
         for n, doc in enumerate(docs):
             self._commit(repo, hv, R, doc, f"step {n}")
             shas.append(hv.intent_commits(repo, "s4")[0]["sha"])
-        outcome = hv.revert_intent_change(repo, "s4", sha=shas[sha_of])
+        outcome = self._revert(hv, repo, shas[sha_of])
         assert outcome["ok"] is True, outcome
         R.save_host_vars("Lab", ["s4"], message="host_vars: s4 revert", source="test")
         return hv.read_committed(repo, "s4"), outcome
@@ -928,17 +938,17 @@ class TestRevertUndoesOneCommitNotASnapshot:
         self._commit(repo, hv, R, self._yaml(vlans=[]), "take GUESTS off")
         removal = hv.intent_commits(repo, "s4")[0]["sha"]
         self._commit(repo, hv, R, self._yaml(vlans=[dict(guests, id="41")]), "GUESTS again")
-        with pytest.raises(hv.RevertConflict) as again:
-            hv.revert_intent_change(repo, "s4", sha=removal)
-        assert "vlans.GUESTS" in str(again.value)
+        again = self._revert(hv, repo, removal)
+        assert again["conflict"] is True, again
+        assert "vlans.GUESTS" in again["error"]
         self._commit(repo, hv, R, self._yaml(vlans=[guests, {"id": "50", "name": "LAB"}]),
                      "LAB added")
         added = hv.intent_commits(repo, "s4")[0]["sha"]
         self._commit(repo, hv, R, self._yaml(vlans=[guests, {"id": "51", "name": "LAB"}]),
                      "LAB edited")
-        with pytest.raises(hv.RevertConflict) as edited:
-            hv.revert_intent_change(repo, "s4", sha=added)
-        assert "vlans.LAB" in str(edited.value)
+        edited = self._revert(hv, repo, added)
+        assert edited["conflict"] is True, edited
+        assert "vlans.LAB" in edited["error"]
 
     def test_the_revert_is_a_forward_commit(self, lab):
         from modules.nsot import repo as R2
@@ -946,7 +956,7 @@ class TestRevertUndoesOneCommitNotASnapshot:
         self._commit(repo, hv, R, self._doc(), "baseline")
         self._commit(repo, hv, R, self._doc(gi01_shutdown=True), "shut Gi0/1")
 
-        hv.revert_intent_change(repo, "s4")
+        self._revert(hv, repo)
         R.save_host_vars("Lab", ["s4"], message="host_vars: s4 revert", source="test")
 
         assert len(hv.intent_commits(repo, "s4")) == 3

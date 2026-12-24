@@ -849,9 +849,9 @@ def attention_list():
 @bp.route("/search", methods=["GET"])
 def search():
     """The top bar's one search (C4462, board top-search): the answers for what is typed in it
-    (`name`, the field the device box always sent), devices, endpoints (C1783), commands and
-    pages, drawn under the box. Reads only what is held (`modules/search.py`): no device or
-    service is asked."""
+    (`name`, the field the device box always sent), devices, endpoints (C1783), commands,
+    pages, settings and incidents (C3589), drawn under the box. Reads only what is held
+    (`modules/search.py`): no device or service is asked."""
     from modules import endpoint_history, endpoints, reads_page, search as S
     from modules.nsot import listref
     from routes.list_param import named_list
@@ -868,9 +868,18 @@ def search():
         log.warning("search: %s's endpoints could not be read: %s", name, exc)
         ends = {"state": "unreadable", "why": str(exc) or type(exc).__name__}
     from flask import url_for
+
+    from modules import incidents_list, settings_index
+    try:
+        # As Home's tile reads it (C3589): the list the background holds.
+        held = incidents_list.held_shared(name)
+    except Exception as exc:                      # noqa: BLE001 (said under the box)
+        log.warning("search: %s's incidents could not be read: %s", name, exc)
+        held = {"rows": [], "unreadable": [str(exc) or type(exc).__name__]}
     s = S.find(name, request.args.get("name", ""), devices, unreadable=unreadable,
                endpoints=ends, stale_hours=endpoints.stale_after_hours(name),
-               history=lambda: endpoint_history.read(name))
+               history=lambda: endpoint_history.read(name),
+               settings=lambda q: settings_index.find(q, name), incidents=held)
     for group in ("devices", "endpoints", "earlier", "commands", "pages"):
         s[group] = [{"words": r["words"], "where": r["where"],
                      "href": url_for(r["endpoint"], **r["args"])} for r in s[group]]
