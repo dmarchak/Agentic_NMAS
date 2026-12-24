@@ -78,6 +78,9 @@ else:
     _TEST_DATA_DIR = _for_this_process(tempfile.mkdtemp(prefix="nmas-test-data-"))
     os.environ["NMAS_DATA_DIR"] = _TEST_DATA_DIR
     os.environ["NMAS_TEST_STORE_OWNER"] = str(os.getpid())
+    # C1763: the app's log folder too, before anything imports `app`, whose handler would open
+    # the checkout's logs/device_manager.log at import (`app_log.path`).
+    os.environ["NMAS_LOGS_DIR"] = _for_this_process(tempfile.mkdtemp(prefix="nmas-test-logs-"))
 
 
 from tests.store_guard import data_tree, tree_changes  # noqa: E402
@@ -88,6 +91,11 @@ from tests import home_guard  # noqa: E402
 # audit hook), so a change there can be attributed rather than assumed.
 if getattr(store_guard, "_watch", None) is None:
     store_guard._watch = store_guard.install_write_watch(_CHECKOUT_DATA_DIR)
+# And under its logs/ (C1763): the app's log is the suite's own folder, so a test process
+# that opens the checkout's log for writing, at import or in a test, fails the run.
+_CHECKOUT_LOGS_DIR = os.path.join(os.path.dirname(_CHECKOUT_DATA_DIR), "logs")
+if getattr(store_guard, "_logs_watch", None) is None:
+    store_guard._logs_watch = store_guard.install_write_watch(_CHECKOUT_LOGS_DIR)
 
 # ---------------------------------------------------------------------------
 # NO TEST TOUCHES A NETWORK, and a run says whether that covers what it starts
@@ -120,15 +128,19 @@ def _no_test_writes_into_the_checkout_data(request):
     """A write the test process made into the checkout's data/ fails the test
     that made it, by name (seen by an audit hook, not inferred from a
     directory that the running app also writes)."""
-    watch = store_guard._watch
-    watch.current = request.node.nodeid
-    start = len(watch.writes)
+    watch, logs = store_guard._watch, store_guard._logs_watch
+    watch.current = logs.current = request.node.nodeid
+    start, logs_start = len(watch.writes), len(logs.writes)
     yield
-    watch.current = ""
+    watch.current = logs.current = ""
     mine = watch.writes[start:]
     if mine:
         pytest.fail(f"this test wrote into the checkout's data/: {[(e, p) for _t, e, p in mine][:5]}",
                     pytrace=False)
+    mine = logs.writes[logs_start:]
+    if mine:
+        pytest.fail(f"this test wrote into the checkout's logs/ (C1763): "
+                    f"{[(e, p) for _t, e, p in mine][:5]}", pytrace=False)
 
 
 #: What Flask-SocketIO's test client replaces on the APP'S OWN server and never puts back
@@ -431,6 +443,15 @@ def pytest_sessionfinish(session, exitstatus):
         if fail:
             _ci_annotate("error", "the session guard failed the run", message)
     if fail:
+        session.exitstatus = 1
+    # C1763: the checkout's log, opened for writing by this process outside any test (the
+    # app's import, a session fixture): the run fails, naming it.
+    outside = [p for t, _e, p in store_guard._logs_watch.writes if not t]
+    if outside:
+        message = (f"the test process opened the checkout's logs/ for writing outside a test "
+                   f"(C1763): {sorted(set(outside))[:5]}")
+        sys.stderr.write("\n" + message + "\n")
+        _ci_annotate("error", "the session guard failed the run", message)
         session.exitstatus = 1
     # The person's home (C391, C392): judged by the process that ran the whole session, so a
     # session still open in another xdist worker is not one left behind; each worker names

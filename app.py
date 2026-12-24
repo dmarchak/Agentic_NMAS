@@ -303,8 +303,10 @@ except Exception as _sec_exc:                 # noqa: BLE001
 # Logging Configuration
 # ---------------------------------------------------------------------------
 if not app.debug:
-    # Create logs directory if it doesn't exist (use BASE_DIR for frozen executable)
-    logs_dir = os.path.join(BASE_DIR, 'logs')
+    # Create logs directory if it doesn't exist (use BASE_DIR for frozen executable). Its
+    # one owner is `app_log.path()` (C1763: the suite names its own folder).
+    from modules import app_log as _app_log
+    logs_dir = os.path.dirname(_app_log.path())
     # exist_ok, never check-then-create (C119): two processes importing the
     # app at once (the suite's parallel workers on a fresh checkout, which has
     # no logs/) both passed the check and the second mkdir raised.
@@ -312,7 +314,7 @@ if not app.debug:
 
     # Configure rotating file handler (10MB per file, keep 10 backups)
     file_handler = RotatingFileHandler(
-        os.path.join(logs_dir, 'device_manager.log'),
+        _app_log.path(),
         maxBytes=10240000,
         backupCount=10
     )

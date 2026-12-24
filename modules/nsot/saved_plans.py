@@ -1887,10 +1887,11 @@ def fire(network: str, key: str, problem, incident: str, *, sources=None,
             if out["ok"]:
                 # Every verified script run closes its incident Fixed, whichever path fired it
                 # (the heal decision, a re-decide): one close (the operator, 2026-11-16).
-                close_fixed(network, incident, {"id": out["run"],
-                                                "device": values.get("device"),
-                                                "interface": values.get("interface")},
-                            e, e.get("promoted_by") or "")
+                closed = close_fixed(network, incident, {"id": out["run"],
+                                                         "device": values.get("device"),
+                                                         "interface": values.get("interface")},
+                                     e, e.get("promoted_by") or "")
+                out["words"] = with_standing(out["words"], closed)
     _settle(key, row["id"], ok=out["ok"], sent=out["sent"], hash=out["hash"],
             run=out["run"], words=out["words"][:300], outcome=out.get("outcome") or "")
     return dict(out, state="done")
@@ -2043,10 +2044,11 @@ def close_fixed(network: str, incident_id: str, run: dict, e: dict, by: str) -> 
     "interface"?}``) through the one close path (`decide.end_standing`, the close keeping
     ``fixed``); a watching incident too (self-healing Off leaves one watching, 1e49b3a9), as a
     plan's verified run closes one (`detect.close_verified`); ``{}`` when it is neither
-    standing nor watching (the detect pass ends it then), or when the run
+    standing nor watching (the detect pass ends it then); ``{"standing": words}`` when the run
     fixed one port and the incident holds more than that port's events
     (`errdisable.beyond_port`): it stands on them, and the detect pass ends it once they are
-    gone (the correctness review's G3 M3, 2026-11-18)."""
+    gone (the correctness review's G3 M3, 2026-11-18); *words* say why, for the run's own
+    result (C4018: only the log said it)."""
     from modules.heal import decide, errdisable, incidents
 
     port = str(run.get("interface") or "")
@@ -2057,7 +2059,7 @@ def close_fixed(network: str, incident_id: str, run: dict, e: dict, by: str) -> 
         if left:
             log.info("saved plans: %s's %s is not closed on %s's verified run on %s: it "
                      "holds %s", network, incident_id, run.get("id"), port, "; ".join(left))
-            return {}
+            return {"standing": standing_words(port, left)}
     now = time.time()
     rid = str(run.get("id") or "")
     # C3904: a built-in fix (*e* ``builtin``) is never saved: only a person's press runs one
@@ -2086,6 +2088,20 @@ NOW_DOING = {"approve": "holding the device", "hold": "checking preconditions",
              "send": "verifying", "verify": "recording", "rollback": "recording"}
 #: A script run's job (`capture_job`), so In progress, the row and the card see it running.
 JOB_KIND = "saved script"
+
+
+def standing_words(port: str, left: list) -> str:
+    """Why a run verified on *port* left its incident open: what else it holds (*left*,
+    `errdisable.beyond_port`'s words), which that port's fix does not heal (C4018)."""
+    return (f"the incident stays open: besides {port} it holds {'; '.join(left)}, which this "
+            "fix does not heal, and it ends once they are gone")
+
+
+def with_standing(words: str, closed: dict) -> str:
+    """A run's result *words* with `close_fixed`'s answer *closed*: why its incident stays
+    open, when it does (C4018), else the words as they are."""
+    why = (closed or {}).get("standing") or ""
+    return f"{words}; {why}" if why and words else (why or words)
 
 
 def actor_words(e: dict) -> str:

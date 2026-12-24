@@ -1462,11 +1462,27 @@ class TestHealthNamesWhoseProcessItIs:
         assert printed, "floor: the reader prints something"
         assert not any("journalctl" in l for l in printed)
 
-    def test_the_log_read_is_the_file_app_py_writes(self):
+    def test_the_log_read_is_the_file_app_py_writes(self, monkeypatch):
+        """app.py's handler opens `app_log.path()` (C1763: its one owner), which on a host,
+        where no `NMAS_LOGS_DIR` is set, is the checkout's logs/device_manager.log: the
+        file the reader names. Read from the handler's own argument and app_log's source
+        (the harness patches `app_log.path` to the test store)."""
+        import ast
+        import importlib.util
+
         mod = _modified_cli()
-        app_src = open("app.py", encoding="utf-8").read()
-        assert "'device_manager.log'" in app_src
+        tree = ast.parse(open("app.py", encoding="utf-8").read())
+        (call,) = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                   and getattr(n.func, "id", "") == "RotatingFileHandler"]
+        assert ast.unparse(call.args[0]) == "_app_log.path()", ast.unparse(call.args[0])
+        spec = importlib.util.spec_from_file_location("app_log_as_written",
+                                                      os.path.join("modules", "app_log.py"))
+        real = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(real)
+        monkeypatch.delenv("NMAS_LOGS_DIR", raising=False)
+        from modules.config import BASE_DIR
         assert mod.APP_LOG == os.path.join("logs", "device_manager.log")
+        assert real.path() == os.path.join(BASE_DIR, mod.APP_LOG)
 
     def test_a_missing_log_is_unproven_not_clean(self, tmp_path):
         out = _modified_cli()._app_log_summary(str(tmp_path))

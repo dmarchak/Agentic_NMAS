@@ -64,6 +64,38 @@ class TestTheStoreIsElsewhere:
         assert os.path.realpath(config.DATA_DIR) != checkout
         assert os.path.realpath(config.DATA_DIR) == os.path.realpath(os.environ["NMAS_DATA_DIR"])
 
+    def test_c1763_the_app_s_log_is_the_suite_s_own_and_the_import_opened_no_checkout_log(
+            self, monkeypatch):
+        """C1763: the app's log folder is the suite's own (`NMAS_LOGS_DIR`, set before anything
+        imports `app`), so importing `app` opened no file under the checkout's logs/ (the
+        watch saw none outside a test); and `app_log.path()` (read from its source, since the
+        harness patches it to the test store) names that folder when it is set and the
+        checkout's logs/ when it is not."""
+        import importlib.util
+
+        from tests import store_guard
+        logs = os.path.realpath(os.environ["NMAS_LOGS_DIR"])
+        assert not logs.startswith(os.path.realpath(ROOT) + os.sep), logs
+        assert [w for w in store_guard._logs_watch.writes if not w[0]] == []
+        spec = importlib.util.spec_from_file_location(
+            "app_log_as_written", os.path.join(ROOT, "modules", "app_log.py"))
+        real = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(real)
+        assert real.path() == os.path.join(os.environ["NMAS_LOGS_DIR"], "device_manager.log")
+        monkeypatch.delenv("NMAS_LOGS_DIR")
+        from modules.config import BASE_DIR
+        assert real.path() == os.path.join(BASE_DIR, "logs", "device_manager.log")
+
+    def test_c1763_a_write_into_the_checkout_s_logs_is_seen(self, tmp_path):
+        """The watch the harness keeps on the checkout's logs/ is the data/ one's
+        (`store_guard.WriteWatch`): a planted folder's log opened for appending is seen."""
+        from tests import store_guard
+        watch = store_guard.WriteWatch(str(tmp_path))
+        watch.current = "planted"
+        watch.hook("open", (str(tmp_path / "device_manager.log"), "a", os.O_WRONLY))
+        assert watch.writes == [("planted", "open",
+                                  os.path.realpath(str(tmp_path / "device_manager.log")))]
+
     def test_derived_paths_follow_it(self):
         """The paths the modules used to compute for themselves (most of them the AI
         family's, which left with it, D15; the drift interval's store is the one that

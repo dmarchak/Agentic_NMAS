@@ -16,9 +16,13 @@ DEFAULT_LINES = 500
 
 
 def path() -> str:
+    """The log file: under the checkout's `logs/`, or the folder `NMAS_LOGS_DIR` names when it
+    is set (the suite's own, so a test run never writes the checkout's log, C1763). app.py's
+    handler writes here, so the two never name different files."""
     from modules.config import BASE_DIR
 
-    return os.path.join(BASE_DIR, "logs", "device_manager.log")
+    return os.path.join(os.environ.get("NMAS_LOGS_DIR") or os.path.join(BASE_DIR, "logs"),
+                        "device_manager.log")
 
 
 def lines_asked(raw, default: int = DEFAULT_LINES) -> int:

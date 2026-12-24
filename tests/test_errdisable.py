@@ -863,7 +863,11 @@ class TestOnePortsFixClosesOnlyItsPort:
         _standing(iid)
         got, inc = self.close(iid)
         assert inc["state"] == "standing", (got, inc.get("closed"))
-        assert got == {}, got
+        # C4018: the refusal says why, for the run's own result.
+        assert list(got) == ["standing"], got
+        assert got["standing"].startswith("the incident stays open: besides Gi1/0 it holds "), got
+        assert got["standing"].endswith(", which this fix does not heal, and it ends once they "
+                                        "are gone"), got
 
     def plan_close(self, iid, monkeypatch):
         """An approved plan's verified run on s1's Gi1/0 (`verified_fix`'s answer as its run
