@@ -249,16 +249,31 @@ def untracked(root):
     return {p for p in out.stdout.decode("utf-8", "replace").split("\0") if p}
 
 
-def judge_checkout(before, after, root):
+def own_reports(config, root) -> set:
+    """The report files this run's command line asked pytest to write inside *root*, relative
+    to it: ``--junitxml`` (`config.option.xmlpath`), as CI writes `junit-<shard>.xml` into the
+    checkout for its skip check. Nothing else is the run's own."""
+    out = set()
+    path = getattr(getattr(config, "option", None), "xmlpath", None)
+    if path:
+        rel = os.path.relpath(os.path.abspath(path), os.path.abspath(root))
+        if not rel.startswith(os.pardir):
+            out.add(rel)
+    return out
+
+
+def judge_checkout(before, after, root, own=()):
     """``(fail, message)``: a file the run left in the checkout that git would see (untracked,
     not ignored) fails it, naming the first ten (C162: a fixture's relative path put
     `lab.csv.lock` in the checkout root on every run, and no guard spoke, because the session
     guard read data/ alone, which git ignores). A side git could not read is said, never
-    judged."""
+    judged. *own*: the run's own report files, the paths its command line asked pytest to
+    write (`--junitxml`: CI's `junit-<shard>.xml`, which failed every shard of CI #2923), no
+    test's write."""
     if before is None or after is None:
         return False, (f"note: the checkout ({root}) was not judged for files a test left: git "
                        "could not list its untracked files")
-    new = sorted(after - before)
+    new = sorted(after - before - set(own))
     if not new:
         return False, ""
     return True, (f"TESTS LEFT FILES IN THE CHECKOUT ({root}): {len(new)} untracked path(s) git "

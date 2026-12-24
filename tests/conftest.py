@@ -455,7 +455,9 @@ def pytest_sessionfinish(session, exitstatus):
     before = getattr(session, "nmas_checkout_untracked", False)
     if before is not False:
         root = os.path.dirname(_CHECKOUT_DATA_DIR)
-        fail, message = store_guard.judge_checkout(before, store_guard.untracked(root), root)
+        fail, message = store_guard.judge_checkout(before, store_guard.untracked(root), root,
+                                                   own=store_guard.own_reports(session.config,
+                                                                               root))
         if message:
             sys.stderr.write("\n" + message + "\n")
         if fail:

@@ -556,6 +556,32 @@ class TestC162TheCheckoutIsWatched:
         assert store_guard.judge_checkout(before, store_guard.untracked(root), root) == (
             False, "")
 
+    def test_c162_the_runs_own_junit_report_is_not_a_tests_write(self, tmp_path, monkeypatch):
+        """CI #2923 (62e25d44): every test shard failed on `junit-<shard>.xml`, the report CI's
+        `--junitxml` writes into the checkout; the run's own report is not a test's write, and
+        a file beside it still fails the run."""
+        import types
+        from tests import store_guard
+        root = self._repo(tmp_path)
+        before = store_guard.untracked(root)
+        (tmp_path / "checkout" / "junit-a.xml").write_text("<testsuites/>")
+        monkeypatch.chdir(root)
+        config = types.SimpleNamespace(option=types.SimpleNamespace(xmlpath="junit-a.xml"))
+        own = store_guard.own_reports(config, root)
+        assert own == {"junit-a.xml"}, own
+        after = store_guard.untracked(root)
+        assert store_guard.judge_checkout(before, after, root)[0], "the floor: it is seen"
+        assert store_guard.judge_checkout(before, after, root, own=own) == (False, "")
+        (tmp_path / "checkout" / "lab.csv.lock").write_text("")
+        fail, words = store_guard.judge_checkout(before, store_guard.untracked(root), root,
+                                                 own=own)
+        assert fail and "'lab.csv.lock'" in words and "'junit-a.xml'" not in words, words
+        # A report asked for outside the checkout, or none, names nothing here.
+        assert store_guard.own_reports(types.SimpleNamespace(option=types.SimpleNamespace(
+            xmlpath=str(tmp_path / "elsewhere.xml"))), root) == set()
+        assert store_guard.own_reports(types.SimpleNamespace(option=types.SimpleNamespace(
+            xmlpath=None)), root) == set()
+
     def test_c162_a_folder_git_cannot_read_is_said_never_judged(self, tmp_path):
         from tests import store_guard
         assert store_guard.untracked(str(tmp_path / "no-repo")) is None
