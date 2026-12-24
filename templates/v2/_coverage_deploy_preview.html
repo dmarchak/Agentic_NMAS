@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, info -%}
+{%- from "v2/_macros.html" import icon, badge, how, info, program_lines -%}
 {#- The combined deploy's preview (artboard A2): a card per device in the rollout order, its
     ONE program (the first open, the rest one level down), its checks, and each template that is
     configured and not reporting named beside it, never part of the deploy; then the bound
@@ -47,10 +47,10 @@
     {%- if r.authorisation_error %}<div class="notice notice-warn">{{ icon('warn') }}<p>{{ r.authorisation_error }}</p></div>{% endif %}
     {%- if r.program %}
     {%- if loop.first %}
-    <pre class="apply-program">{{ r.program | join('\n') }}</pre>
+    {{ program_lines(r.program, 'apply-program', '') }}
     {%- else %}
     <details class="cdep-program"><summary class="muted">The program: {{ r.templates | length or 'its' }} template{{ 's' if r.templates | length != 1 }}, one program ({{ r.program | length }} line{{ 's' if r.program | length != 1 }})</summary>
-      <pre class="apply-program">{{ r.program | join('\n') }}</pre></details>
+      {{ program_lines(r.program, 'apply-program', '') }}</details>
     {%- endif %}
     {%- else %}
     <p class="muted">{{ r.none }}</p>

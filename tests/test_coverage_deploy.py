@@ -259,7 +259,8 @@ class TestThePage:
         assert card, "r6's card"
         assert "1. r6</strong>" in card.group(1)
         assert "· one program: SNMP, LLDP, IP SLA</span>" in card.group(1)
-        prog = re.search(r'<pre class="apply-program">(.*?)</pre>', card.group(1), re.S).group(1)
+        prog = re.sub(r"<[^>]+>", "", re.search(r'<pre class="apply-program"[^>]*>(.*?)</pre>',
+                                                card.group(1), re.S).group(1))
         assert "ip sla 1" in prog.splitlines() and any(l.startswith("snmp-server")
                                                         for l in prog.splitlines())
         assert '<span class="op-idle">Leave out</span>' in card.group(1)
@@ -305,7 +306,8 @@ class TestThePage:
         assert "Telemetry is not reporting" in card
         assert "not part of this deploy, it is configured" in card
         assert 'href="/v2/device/r6?tab=' in card and ">Diagnose it on r6</a>" in card
-        prog = re.search(r'<pre class="apply-program">(.*?)</pre>', card, re.S).group(1)
+        prog = re.sub(r"<[^>]+>", "", re.search(r'<pre class="apply-program"[^>]*>(.*?)</pre>',
+                                                card, re.S).group(1))
         assert not any(l.startswith("telemetry") for l in prog.splitlines())
 
     def test_moving_a_device_plans_again_in_the_new_order(self, lab, monkeypatch, r6_probe_unsent,

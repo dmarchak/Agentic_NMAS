@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, details_summary -%}
+{%- from "v2/_macros.html" import icon, badge, how, details_summary, program_lines -%}
 {%- from "v2/_attribution.html" import attribution -%}
 {#- The batch Apply's preview (P.9 step d2), drawn server-side from the six
     parts routes.v2._apply_ctx builds with deploy_preview(): what happens, the
@@ -99,7 +99,7 @@
     {%- for b in r.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}
     {%- if r.program %}
     <h3 class="apply-sub">The program: exactly these {{ r.program | length }} line(s), in order</h3>
-    <pre class="apply-program">{{ r.program | join('\n') }}</pre>
+    {{ program_lines(r.program, 'apply-program', '') }}
     {%- else %}
     <p class="muted">{{ r.none }}</p>
     {%- endif %}

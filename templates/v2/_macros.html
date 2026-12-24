@@ -180,9 +180,11 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
     inside a section is drawn with a guide per level (`.op-nest`, CSS generated content on an
     empty span), so a flat program, a child sent at column 0 that the device takes into the
     section and verify then cannot find, is seen before the confirm. Each line's text is the
-    program's own bytes, leading spaces and all: what is drawn, copied, hashed and sent is one. -#}
-{% macro program_lines(lines) -%}
-<pre class="op-diff" data-program>{% for l in lines %}{% set depth = (l | length) - (l.lstrip() | length) %}{% if depth %}<span class="op-nest" data-depth="{{ [depth, 4] | min }}" aria-hidden="true" title="inside its section, {{ depth }} level{{ 's' if depth != 1 }} down"></span>{% endif %}<span class="op-add">{{ l }}</span>
+    program's own bytes, leading spaces and all: what is drawn, copied, hashed and sent is one.
+    *cls* is the block's class and *mark* each line's: the batch Apply's and the combined
+    deploy's previews draw theirs as `apply-program` with no line mark (C2719). -#}
+{% macro program_lines(lines, cls='op-diff', mark='op-add') -%}
+<pre class="{{ cls }}" data-program>{% for l in lines %}{% set depth = (l | length) - (l.lstrip() | length) %}{% if depth %}<span class="op-nest" data-depth="{{ [depth, 4] | min }}" aria-hidden="true" title="inside its section, {{ depth }} level{{ 's' if depth != 1 }} down"></span>{% endif %}{% if mark %}<span class="{{ mark }}">{{ l }}</span>{% else %}{{ l }}{% endif %}
 {% endfor %}</pre>
 {%- endmacro %}
 

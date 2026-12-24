@@ -238,8 +238,44 @@ class TestTheProgramIsDrawnNested:
         assert "{{ program_lines(c.sent) }}" in text
         assert '{% for l in c.sent %}<span class="op-add">' not in text
 
+    def test_an_apply_program_carries_the_guide_and_no_line_mark(self):
+        """C2719: the batch Apply's and the combined deploy's previews draw their program as
+        `apply-program`, each nested line with its guide, its bytes the program's own."""
+        import html
+        import re
+
+        import app as nmas
+
+        lines = ["archive", " path bootflash:mercury-arch", "  maximum 3"]
+        with nmas.app.test_request_context("/v2/"):
+            macros = nmas.app.jinja_env.get_template("v2/_macros.html").module
+            drawn = str(macros.program_lines(lines, "apply-program", ""))
+        assert drawn.startswith('<pre class="apply-program" data-program>')
+        assert "op-add" not in drawn
+        assert drawn.count("<span") == drawn.count('<span class="op-nest"') == 2, \
+            "the guides alone: no line is wrapped"
+        assert ('<span class="op-nest" data-depth="1" aria-hidden="true"'
+                in drawn.split(" path bootflash:mercury-arch")[0])
+        assert 'data-depth="2"' in drawn
+        assert html.unescape(re.sub(r"<[^>]+>", "", drawn)) == "\n".join(lines) + "\n"
+
+    def test_restore_and_both_apply_previews_draw_their_program_through_it(self):
+        """C2719: Restore's program and the two apply previews' programs come from the one
+        macro, so each draws the nesting guide the deploy card draws."""
+        def read(name):
+            with open(os.path.join(ROOT, "templates", "v2", name), encoding="utf-8") as fh:
+                return fh.read()
+
+        assert "{{ program_lines(c.sent) }}" in read("_restore.html")
+        assert '{% for l in c.sent %}<span class="op-add">' not in read("_restore.html")
+        for name, count in (("_apply_preview.html", 1), ("_coverage_deploy_preview.html", 2)):
+            text = read(name)
+            assert text.count("{{ program_lines(r.program, 'apply-program', '') }}") == count, name
+            assert "<pre class=\"apply-program\">{{ r.program" not in text, name
+
     def test_the_guide_is_drawn_by_the_stylesheet(self):
         with open(os.path.join(ROOT, "static", "css", "nmas-v2.css"), encoding="utf-8") as fh:
             css = fh.read()
         for depth in (1, 2, 3, 4):
             assert f'.op-diff .op-nest[data-depth="{depth}"]::before' in css, depth
+            assert f'.apply-program .op-nest[data-depth="{depth}"]::before' in css, depth

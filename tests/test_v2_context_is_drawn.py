@@ -731,7 +731,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_restore.html c.notes": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.operands": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.reasons": _OP + " (Restore's preview, a moment chosen)",
-    "v2/_restore.html c.sent": _OP + " (Restore's preview, a moment chosen)",
     "v2/_restore.html c.what_not": _OP + " (Restore's preview, a moment chosen)",
     "v2/_retire.html c.advisories": _OP + " (Retire's preview with an advisory)",
     "v2/_retire.html c.dropped": _RESULT,
@@ -881,7 +880,9 @@ EMPTY_IN_FIXTURE = {
 #: -2 2026-12-17: C3166, a metrics question's LogQL lines and interface choices are parts its
 #: page asks for once it has drawn, each drawn full by a provider (Loki's and Grafana's real
 #: captures standing in), measured.
-EMPTY_IN_FIXTURE_CEILING = 310
+#: -1 2026-12-24: C2719, Restore's program draws through `program_lines`, so its own loop over
+#: `c.sent` is gone.
+EMPTY_IN_FIXTURE_CEILING = 309
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

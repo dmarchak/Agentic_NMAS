@@ -387,8 +387,8 @@ class TestTheCommit:
         # C3166: the page draws at once; its preview region plans once it has drawn.
         apply_page = starting_slot.drawn(lab["client"], apply_page, starting_slot.APPLY)
         assert "<h1>Send the IP SLA probes " in apply_page
-        prog = re.search(r'<pre class="apply-program">([^<]*)</pre>', apply_page).group(1)
-        lines = html_mod.unescape(prog).splitlines()
+        drawn = re.search(r'<pre class="apply-program"[^>]*>(.*?)</pre>', apply_page, re.S).group(1)
+        lines = html_mod.unescape(re.sub(r"<[^>]+>", "", drawn)).splitlines()
         assert lines[0] == "ip sla 2" and "ip sla schedule 2 life forever start-time now" in lines
         assert all(l.startswith(("ip sla", " ", "exit")) for l in lines), lines
         from tests.v2_confirm import confirm_body

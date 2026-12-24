@@ -143,6 +143,8 @@ class TestTheWalksPreview:
 
     def test_the_page_draws_only_the_ticked_device(self, host):
         from tests import starting_slot   # the file collects on its parent
+        import re
+
         page = host["client"].get("/v2/monitoring/apply?list=Lab&scope=templates&picked=1"
                                   "&device=s1").get_data(as_text=True)
         # C3166: the page draws at once; its preview region plans once the page has drawn.
@@ -150,8 +152,8 @@ class TestTheWalksPreview:
             as_text=True)
         assert 'id="apply-s1"' in html and 'id="apply-r2"' not in html
         assert "Not sent:" not in html
-        program = html[html.index('id="apply-s1"'):].split('<pre class="apply-program">', 1)[1]
-        assert program.split("</pre>", 1)[0].splitlines() == LINES
+        program = html[html.index('id="apply-s1"'):].split('<pre class="apply-program" data-program>', 1)[1]
+        assert re.sub(r"<[^>]+>", "", program.split("</pre>", 1)[0]).splitlines() == LINES
 
 
 def test_a_real_browser_sends_only_the_ticked_devices(host, monkeypatch):

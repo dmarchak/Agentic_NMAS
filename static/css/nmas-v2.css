@@ -2336,11 +2336,11 @@ select { max-width: 100%; }
 .plan-diff { margin: 6px 0 4px; white-space: pre-wrap; }
 /* C2700: a program line's depth inside its section, drawn as a guide per level before its own
    leading spaces. Generated content only: nothing here is the line's text, copied or sent. */
-.op-diff .op-nest { color: var(--ink-3); font-weight: 400; user-select: none; }
-.op-diff .op-nest[data-depth="1"]::before { content: "\2502\00a0"; }
-.op-diff .op-nest[data-depth="2"]::before { content: "\2502\00a0\2502\00a0"; }
-.op-diff .op-nest[data-depth="3"]::before { content: "\2502\00a0\2502\00a0\2502\00a0"; }
-.op-diff .op-nest[data-depth="4"]::before { content: "\2502\00a0\2502\00a0\2502\00a0\2502\00a0"; }
+.op-diff .op-nest, .apply-program .op-nest { color: var(--ink-3); font-weight: 400; user-select: none; }
+.op-diff .op-nest[data-depth="1"]::before, .apply-program .op-nest[data-depth="1"]::before { content: "\2502\00a0"; }
+.op-diff .op-nest[data-depth="2"]::before, .apply-program .op-nest[data-depth="2"]::before { content: "\2502\00a0\2502\00a0"; }
+.op-diff .op-nest[data-depth="3"]::before, .apply-program .op-nest[data-depth="3"]::before { content: "\2502\00a0\2502\00a0\2502\00a0"; }
+.op-diff .op-nest[data-depth="4"]::before, .apply-program .op-nest[data-depth="4"]::before { content: "\2502\00a0\2502\00a0\2502\00a0\2502\00a0"; }
 .op-ops { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px;
   font-size: 13px; }
 .op-ops dt { color: var(--ink-2); }

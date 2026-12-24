@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, op_details -%}
+{%- from "v2/_macros.html" import icon, badge, how, op_details, program_lines -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {#- The device page's Restore from a moment (7.3; the device-actions canvas, boards 9 and 10):
     the card in place of the tab, from modules/device_actions.py over THE restore plan
@@ -88,8 +88,7 @@
     {%- if c.refused %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ c.refused }}</p></div>{% endif %}
     {%- if c.sent %}
     <p>Exactly these {{ c.sent | length }} line(s), in order.</p>
-    <pre class="op-diff">{% for l in c.sent %}<span class="op-add">{{ l }}</span>
-{% endfor %}</pre>
+    {{ program_lines(c.sent) }}
     {%- for n in c.notes %}<p class="op-wait">{{ n.title }}</p>{% if n.lines %}<pre class="op-diff">{{ n.lines | join('\n') }}</pre>{% endif %}{% endfor %}
     {%- else %}
     <p>{{ c.none or ('Nothing to send: ' ~ c.host ~ ' already matches this moment.') }}</p>
