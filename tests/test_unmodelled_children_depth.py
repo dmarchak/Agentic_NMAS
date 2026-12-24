@@ -146,6 +146,17 @@ class TestR4AndS1:
         assert _archive_stanza(flat) == ["archive", f" path {ARCHIVE[device]['path']}"], \
             "rendered once, never twice"
 
+    def test_correcting_a_flat_child_s_indent_is_no_removal_in_the_editor(self, device):
+        """C2720: the operator's correction of the archive child's indent (2026-11-07) read in
+        the intent editor as a deleted line and an added one. The editor's edit side compares
+        the two renders (`intent_edit.diffs`, `roundtrip.change_rows`); both render one block,
+        so the correction deletes nothing and adds nothing, and no removal warning is drawn."""
+        from modules.nsot.roundtrip import change_rows
+        flat = _render(_intent(device, _stored(device, flat=True)))
+        nested = _render(_intent(device, _stored(device)))
+        got = change_rows(flat, nested)
+        assert got["removed"] == [] and got["added"] == [] and got["rows"] == [], got
+
     def test_against_the_capture_there_is_nothing_to_send(self, device):
         capture = _capture(device)
         for flat in (False, True):
