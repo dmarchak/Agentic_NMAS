@@ -105,4 +105,7 @@ def test_a_retry_sized_by_its_cap_leaves_room_for_one_start(world, monkeypatch):
     sized = retry["sized"]
     assert sized["retry"] is True and sized["kind"] == "cap", sized
     assert "less $0.05 left for another start" in sized["by"], sized["by"]
+    # C4249: the cap is named at its own amount, apart from the room left for a start.
+    assert ", $0.30, " in sized["by"] and "remaining after other calls' holds" in sized["by"], \
+        sized["by"]
     assert sized["hold_usd"] <= 0.30 - 0.05 + 1e-6, sized

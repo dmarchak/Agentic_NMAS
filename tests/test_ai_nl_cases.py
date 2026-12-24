@@ -412,6 +412,33 @@ def test_a_comparison_on_another_model_asks_it_and_leaves_the_pin(world, tmp_pat
     assert len(world.sent) == sent
 
 
+def test_c1756_a_call_cut_at_max_tokens_voids_the_run_and_merge_refuses_it(
+        world, tmp_path, capsys, monkeypatch):
+    """The operator's ruling (2026-10-26): a call stopped at its bound measures the bound; the
+    recorder stops at it, writes the recording VOID naming the case and the call, keeps no
+    miss, exits 1, and merge refuses the recording."""
+    from modules.ai import nl_query
+    calls = []
+
+    def metrics(list_name, question, **kw):
+        calls.append(question)
+        if len(calls) == 2:
+            return {"ok": False, "error": "max_tokens", "call_id": "c-2", "cost_usd": 0.01,
+                    "detail": "the answer was cut at max_tokens (1,024, set by the task's pin)"}
+        return {"ok": False, "error": "schema", "call_id": f"c-{len(calls)}", "cost_usd": 0.01,
+                "detail": "x"}
+    monkeypatch.setattr(nl_query, "metrics", metrics)
+    out = tmp_path / "rec.json"
+    assert _recorder().record(ROOT, "Lab", "evaluation:test-run", str(out)) == 1
+    rec = json.loads(out.read_text())
+    assert len(calls) == 2 and len(rec["recordings"]) == 1
+    assert rec["void"].startswith("case 2's call c-2 stopped at max_tokens"), rec["void"]
+    said = capsys.readouterr()
+    assert "VOID" in said.err and "the run is VOID" in said.out and "kept in Lab" not in said.out
+    assert _recorder().merge(ROOT, str(out)) == 2
+    assert "is VOID" in capsys.readouterr().err
+
+
 def test_merge_writes_the_recording_and_refuses_another_model(tmp_path):
     import shutil
     dest = tmp_path / "tests" / "fixtures" / "ai_cases" / "nl_query"

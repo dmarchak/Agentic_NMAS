@@ -156,7 +156,7 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
         print(f"nmas-nl-cases: {len(problems)} stale expectation(s); nothing recorded, "
               "nothing spent", file=sys.stderr)
         return 3
-    got_all, spent = [], 0.0
+    got_all, spent, void = [], 0.0, ""
     for case in data["cases"]:
         if only and case["n"] not in only:
             continue
@@ -173,6 +173,14 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
                                    trigger=triggers.evaluation(actor, case["n"]),
                                    thinking=thinking, prompt=asked, now=now)
         spent += float(got.get("cost_usd") or 0)
+        if got.get("error") == "max_tokens":
+            # C1756 (the operator's ruling, 2026-10-26): a call cut at its bound measures the
+            # bound, not the prompt; the run is VOID from that call, recorded so, never merged.
+            void = (f"case {case['n']}'s call {got.get('call_id') or '(unrecorded)'} stopped "
+                    f"at max_tokens ({got.get('detail', '')})")
+            print(f"nmas-nl-cases: VOID: {void}; stopped, nothing of this run is scored",
+                  file=sys.stderr)
+            break
         if got.get("error") in STOPS:
             print(f"nmas-nl-cases: case {case['n']} refused by Mercury ({got['error']}: "
                   f"{got.get('detail', '')}); stopped, {len(got_all)} recorded, "
@@ -197,7 +205,13 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
         print(f"case {case['n']:2d}: {verdict}")
     with open(out, "w", encoding="utf-8") as fh:
         json.dump({"model": pin, "thinking": thinking or "the task's pin",
+                   **({"void": void} if void else {}),
                    "recordings": got_all}, fh, indent=2)
+    if void:
+        print(f"the run is VOID ({void}): it measures the bound, not the prompt; "
+              f"{len(got_all)} case(s) asked, none scored or kept; ${spent:.4f} spent; "
+              f"written {out}")
+        return 1
     passed = sum(1 for r in got_all if not r["misses"])
     print(f"{passed} of {len(got_all)} recorded cases pass; ${spent:.4f} spent; written {out}")
     # The misses kept where History › Export reads them too (C2954).
@@ -224,6 +238,10 @@ def merge(checkout: str, path: str, case_file: str = CASES) -> int:
         data = json.load(fh)
     with open(path, encoding="utf-8") as fh:
         rec = json.load(fh)
+    if rec.get("void"):
+        print(f"nmas-nl-cases: the recording is VOID ({rec['void']}): refused, "
+              "nothing merged", file=sys.stderr)
+        return 2
     if rec.get("model") != data["model"]:
         print(f"nmas-nl-cases: the recording is on {rec.get('model')}, the file on "
               f"{data['model']}: refused", file=sys.stderr)

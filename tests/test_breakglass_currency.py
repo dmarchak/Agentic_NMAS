@@ -49,6 +49,49 @@ class TestTheDigest:
                         "r2": "missing"}
 
 
+class TestTheEnableSecret:
+    """C336: a record whose enable secret is older than the one held is not current, though
+    its login is; a record exported before enable digests were kept is judged as before."""
+
+    def _held(self, secret):
+        return [dict(d, secret=secret if d["hostname"] == "r1" else "") for d in RECORD]
+
+    def test_its_digest_is_its_own_and_salted_by_hostname(self):
+        a = bg.enable_digest("r1", "en-secret-1234")
+        assert a != bg.enable_digest("r2", "en-secret-1234")
+        assert a != bg.currency_digest("r1", "", "en-secret-1234"), "never a login digest"
+        assert "en-secret" not in a
+
+    def test_an_older_enable_secret_differs_and_a_record_without_them_is_unchanged(self):
+        then, now = self._held("old-enable-1234"), self._held("new-enable-5678")
+        logins = bg.digests_of(then)
+        assert logins == bg.digests_of(now), "the logins are the same"
+        rows = {r["device"]: r["state"] for r in bg.compare(
+            logins, bg.digests_of(now), bg.enable_digests_of(then), bg.enable_digests_of(now))}
+        assert rows["r1"] == "differs" and rows["s1"] == "current", rows
+        before = {r["device"]: r["state"] for r in bg.compare(
+            logins, bg.digests_of(now), None, bg.enable_digests_of(now))}
+        assert before["r1"] == "current", "a record keeping no enable digests: logins alone"
+
+    def test_the_export_log_keeps_them_and_job_health_names_the_device(self, tmp_path):
+        from modules.job_health import breakglass_rows
+        then, now = self._held("old-enable-1234"), self._held("new-enable-5678")
+        row = bg.record_export(str(tmp_path), list_name="default", devices=then,
+                               path="/media/x.bg", key_fingerprint="fp", actor="op")
+        assert row.get("enable") == bg.enable_digests_of(then)
+        assert "old-enable-1234" not in (tmp_path / bg.EXPORT_LOG).read_text()
+        exports = {"state": "ok", "by_list": {"default": row}}
+        rows = breakglass_rows(exports=exports, current={"default": bg.digests_of(now)},
+                               current_enable={"default": bg.enable_digests_of(now)},
+                               intact={"state": "absent", "by_sha": {}},
+                               drills={"state": "absent", "rows": []},
+                               all_exports={"state": "absent", "rows": []},
+                               unreachable={})
+        stale = [r for r in rows if r["unit"] == "breakglass:default"]
+        assert stale and stale[0].get("devices") == ["r1"], rows
+        assert "older credential for r1" in stale[0]["detail"]
+
+
 @pytest.fixture
 def record(tmp_path, monkeypatch):
     path = str(tmp_path / "rcn.bg")

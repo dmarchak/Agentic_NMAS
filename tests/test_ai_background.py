@@ -274,6 +274,18 @@ def test_the_features_day_cap_stops_it_naming_both_operands(bg):
     assert row["verdict"] == "feature_cap" and row["cap_kind"] == "day"
 
 
+def test_c4249_a_feature_over_its_cap_names_each_amount_as_itself(bg):
+    """C4249: the feature cap's refusal (`over_cap`, the catch-ups' plan) names what was spent,
+    what its calls in flight hold, this call's worst case and the cap, each its own amount."""
+    _on(day=0.50, month=10.0)
+    _plant(0.30)
+    t = triggers.background("fake_loop", "j1", "Lab", "detection", "scan-1")
+    got = B.over_cap(t, 0.15, calls.today(), reserved={"usd": 0.07, "calls": 2})
+    assert got and got["kind"] == "feature_cap" and got["cap"] == "day", got
+    assert ("today $0.30 plus $0.07 reserved by its 2 call(s) in flight plus this call's $0.15 "
+            "is over its day cap $0.50;") in got["why"], got["why"]
+
+
 def _clock(monkeypatch, iso):
     """The cap's clock fixed at *iso* (UTC), so a test of a month's edge runs every day, never
     skipping on the calendar (C2436)."""

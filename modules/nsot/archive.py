@@ -64,9 +64,10 @@ def push_hook(context: dict) -> dict:
 
     **Auto-push must not widen what is published.** Every commit is re-scanned
     before it goes: if it introduces a gated kind that nobody acknowledged, or
-    raises the count of one that was acknowledged, the push is HELD and a
-    person is asked to re-acknowledge in the UI. Ordinary commits — a golden
-    change carrying no new exposure — push as before.
+    a secret value not among those acknowledged, the push is HELD and a person
+    is asked to re-acknowledge in the UI. Another copy of an acknowledged value
+    is said, never held (C280, `remote.acknowledgement_covers`'s rule). Ordinary
+    commits — a golden change carrying no new exposure — push as before.
 
     Holding is both the conservative direction and the recoverable one. The
     commit is already safe locally and nothing is lost by waiting; a push is

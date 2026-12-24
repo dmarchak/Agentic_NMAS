@@ -152,6 +152,20 @@ class TestRevertPreview:
         assert _target(d)["select_data"]["sha"] == lab["a"][:12]
         assert [c["rolled_back"] for c in d["commits"]][:2] == [False, True]
 
+    def test_c337_a_rolled_back_commit_older_than_the_list_stays_the_default(
+            self, lab, monkeypatch):
+        """The chooser lists the newest REVERT_SHOWN commits and says so; the commit a rollback
+        undid, older than those, is listed after them and stays the default."""
+        from modules.nsot import hostvars, intent_ops
+        monkeypatch.setattr(intent_ops, "REVERT_SHOWN", 1)
+        hostvars.record_rolled_back(lab["repo"], HOST, lab["a"], commands=FAILED)
+        d = _preview(lab, "revert")
+        assert [c["sha"] for c in d["commits"]] == [lab["b"][:12], lab["a"][:12]], d["commits"]
+        assert _target(d)["select_data"]["sha"] == lab["a"][:12]
+        import html
+        assert "The 1 newest of r2's intent commits are listed; older ones are in History." \
+            in html.unescape(lab["preview_html"])
+
     def test_a_later_commit_on_the_same_setting_is_refused_by_name(self, lab):
         _edit(lab["repo"], _set_description("CHANGED-AGAIN"), "host_vars: r2 describe again")
         d = _preview(lab, "revert", sha=lab["a"][:12])

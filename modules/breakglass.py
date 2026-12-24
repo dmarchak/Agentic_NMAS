@@ -465,11 +465,32 @@ def digests_of(devices: list) -> dict:
             for d in devices if d.get("hostname")}
 
 
-def compare(record: dict, current: dict) -> list:
+def enable_digest(hostname: str, secret: str) -> str:
+    """A salted digest of one device's enable secret (C336: the login digest alone read a
+    record holding an older enable secret as current). Its own material, so it never equals a
+    login digest; the same guessing oracle as :func:`currency_digest`, kept as it is."""
+    material = "\x00".join(("nmas-breakglass-enable", hostname or "",
+                            secret or "")).encode("utf-8")
+    return hashlib.sha256(material).hexdigest()[:16]
+
+
+def enable_digests_of(devices: list) -> dict:
+    """{hostname: enable digest} for device dicts carrying a plaintext ``secret`` (an empty
+    one digested too, so a secret added since an export differs)."""
+    return {d.get("hostname", ""): enable_digest(d.get("hostname", ""), d.get("secret", ""))
+            for d in devices if d.get("hostname")}
+
+
+def compare(record: dict, current: dict, record_enable: dict = None,
+            current_enable: dict = None) -> list:
     """Per device: ``current`` (the record holds what NMAS holds), ``differs``
     (it holds another credential: exported before a rotation), ``left`` (in
     the record, not managed now: its entry is history) or ``missing`` (managed,
-    not in the record). Sorted by name. Values never enter it: digests only."""
+    not in the record). Sorted by name. Values never enter it: digests only.
+    *record_enable* and *current_enable* (C336): the enable secrets' digests, compared only
+    when both are given; a record exported before they were kept (no ``enable``) is judged by
+    its login digests alone, as before."""
+    both = record_enable is not None and current_enable is not None
     out = []
     for host in sorted(set(record) | set(current)):
         if host not in current:
@@ -477,7 +498,9 @@ def compare(record: dict, current: dict) -> list:
         elif host not in record:
             state = "missing"
         else:
-            state = "current" if record[host] == current[host] else "differs"
+            same = record[host] == current[host] and (
+                not both or record_enable.get(host) == current_enable.get(host))
+            state = "current" if same else "differs"
         out.append({"device": host, "state": state})
     return out
 
@@ -492,7 +515,10 @@ def record_export(data_dir: str, *, list_name: str, devices: list, path: str,
 
     row = {"at": at if at is not None else time.time(), "list": list_name,
            "path": path, "key_fingerprint": key_fingerprint, "actor": actor,
-           "via": via, "devices": digests_of(devices)}
+           "via": via, "devices": digests_of(devices),
+           # C336: the enable secrets' digests beside the logins' (expand: a row without
+           # them is still read, by its login digests alone).
+           "enable": enable_digests_of(devices)}
     if sha256:
         row["sha256"] = sha256
     if filename:
@@ -532,16 +558,19 @@ def intact_verdicts(data_dir: str) -> dict:
     return {"state": "ok", "by_sha": out}
 
 
-def currency(last: dict, now_digests: dict, verdict: dict = None) -> dict:
+def currency(last: dict, now_digests: dict, verdict: dict = None,
+             now_enable: dict = None) -> dict:
     """THE judgement of one list's record (job health's row and the Credentials page both
     read it): ``{"state": never|not_intact|stale|current, "stale": [{device, state}],
     "intact": True|False|None}``. *last*: the list's newest export row (or None); *verdict*:
     the browser's on that export's sha256 (or None: a host export, or a browser that said
-    nothing)."""
+    nothing); *now_enable*: the enable secrets' digests now (C336), compared with the row's
+    own when it keeps them."""
     if not last:
         return {"state": "never", "stale": [], "intact": None}
     intact = None if not verdict else bool(verdict.get("ok"))
-    stale = [r for r in compare(last.get("devices") or {}, now_digests)
+    stale = [r for r in compare(last.get("devices") or {}, now_digests, last.get("enable"),
+                                now_enable)
              if r["state"] in ("differs", "missing")]
     if intact is False:
         return {"state": "not_intact", "stale": stale, "intact": False}

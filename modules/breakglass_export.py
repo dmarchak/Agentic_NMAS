@@ -20,7 +20,8 @@ import os
 import time
 
 from modules.breakglass import (MIN_PASSPHRASE, BreakglassError, build_payload,
-                                check_key_opens, compare, describe, digests_of, escrowed_key,
+                                check_key_opens, compare, describe, digests_of,
+                                enable_digests_of, escrowed_key,
                                 key_fingerprint, live_ciphertexts, record_check, record_export,
                                 seal, unseal)
 
@@ -111,7 +112,9 @@ def export_plan(list_name: str) -> dict:
             "key_fingerprint": key_fingerprint(key) if key else "",
             "key_check": {k: check.get(k) for k in ("verdict", "opened", "total")},
             "refusals": refusals, "ok": not refusals,
+            # C336: the enable secrets bound too, so a re-set between preview and export refuses.
             "hash": hashlib.sha256(json.dumps({"list": list_name, "digests": digests,
+                                               "enable": enable_digests_of(devices),
                                                "key": key_fingerprint(key) if key else ""},
                                               sort_keys=True).encode()).hexdigest()[:16]}
 
@@ -170,6 +173,8 @@ def export_in_memory(list_name: str, passphrase: str, confirm: str, confirmed: s
         problems = []
         if digests_of(opened.get("devices") or []) != digests_of(devices):
             problems.append("the record's credentials are not the ones put in")
+        if enable_digests_of(opened.get("devices") or []) != enable_digests_of(devices):
+            problems.append("the record's enable secrets are not the ones put in (C336)")
         missing = [r["hostname"] for r in described["devices"] if not r["has_password"]]
         wanted = {d["hostname"] for d in devices if d["password"]}
         if set(missing) & wanted:
@@ -250,17 +255,21 @@ def check_file(list_name: str, blob: bytes, passphrase: str, *, actor: str) -> d
             return refused("list", f"this file is sealed for {file_list}, not {list_name}: open "
                                     f"Credentials for {file_list} to check it. Nothing was compared.")
         in_file = digests_of(payload.get("devices") or [])
+        in_file_enable = enable_digests_of(payload.get("devices") or [])
         file_key = describe(payload)["key_fingerprint"]
     finally:
         payload = None
     try:
-        now = digests_of(list_devices(list_name))
+        held = list_devices(list_name)
+        now, now_enable = digests_of(held), enable_digests_of(held)
+        held = None
     except BreakglassError as exc:
         return refused("compare", f"{exc}. Nothing was compared.")
     key = live_key()
     live = key_fingerprint(key) if key else ""
     key_state = ("absent" if not file_key else "current" if file_key == live else "differs")
-    rows = compare(in_file, now)
+    # C336: the file's enable secrets compared too (a file always carries them, as `secret`).
+    rows = compare(in_file, now, in_file_enable, now_enable)
     verdict = {r["device"]: r["state"] for r in rows}
     try:
         from modules.config import DATA_DIR

@@ -291,6 +291,22 @@ def test_a_refusal_stops_the_run(replay):
     assert not any("explain.v4" in line for line in lines)
 
 
+def test_c1756_a_call_cut_at_max_tokens_voids_the_run(replay):
+    """The operator's ruling (2026-10-26): a call stopped at its bound measures the bound, not
+    the prompt; the run is VOID from that call, said, and nothing more is asked."""
+    asked = []
+
+    def ask(pack, **kw):
+        asked.append(kw["prompt"])
+        return {"ok": False, "error": "max_tokens", "call_id": "",
+                "detail": "the answer was cut at max_tokens (5,760, set by the task's pin)"}
+    lines = []
+    assert replay.driver.explain_twice(_built(replay), "evaluation:replay-test",
+                                       out=lines.append, ask=ask) == 1
+    assert len(asked) == 1, asked
+    assert "VOID: explain.v1's call (unrecorded) stopped at max_tokens" in lines[-1], lines
+
+
 def test_an_episode_s_pack_is_rebuilt_to_a_file_never_kept(kinds, tmp_path, capsys):  # noqa: F811
     """`--episode` (C1849 to C1851): r3's past alert in the planted history, rebuilt as Build
     evidence rebuilds it, written owner-only, never kept; the history's unknown episode and an

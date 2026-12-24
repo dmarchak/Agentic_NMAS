@@ -167,6 +167,20 @@ class TestTheDiffIsMaskedAtRest:
                        device_hostname="r3", diff="+ description holds Pr0seValue77x by mistake\n")
         assert "Pr0seValue77x" not in open(path, encoding="utf-8").read()
 
+    def test_c337_a_repeated_drift_keeps_one_item_with_the_newest_diff_masked(
+            self, queue, monkeypatch):
+        Q, path = queue
+        monkeypatch.setattr("modules.redact.known_secret_values", lambda: {})
+        first = Q.add_approval("update_golden_config", "drift on r3: 1 changed line",
+                               "192.0.2.13", device_hostname="r3", diff="+ description one\n")
+        again = Q.add_approval("update_golden_config", "drift on r3: 3 changed lines",
+                               "192.0.2.13", device_hostname="r3", diff=self._diff())
+        (entry,) = json.load(open(path, encoding="utf-8"))
+        assert again == first == entry["id"]
+        assert entry["description"] == "drift on r3: 3 changed lines"
+        assert "+ ip ospf authentication message-digest" in entry["diff"]
+        assert "description one" not in entry["diff"] and self.KEY not in entry["diff"]
+
     def test_values_that_cannot_be_read_still_mask_by_position(self, queue, monkeypatch):
         Q, path = queue
 

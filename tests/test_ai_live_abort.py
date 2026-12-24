@@ -83,6 +83,15 @@ def test_a_stream_passing_the_cap_is_closed_live_and_recorded(world, monkeypatch
     assert row["cost_usd"] == pytest.approx(profiles.cost_usd(MODEL, 120, seen["last"]),
                                             abs=1e-6), (row["cost_usd"], seen)
     assert row["cost_usd"] <= CAP
+    # C4249: the words name the running cost at the abort and the cost recorded, never $0.
+    from modules.money import exact_usd
+    said = exact_usd(row["cost_usd"])
+    assert row["cost_usd"] > 0.0001 and said != exact_usd(0)
+    assert f"its running cost {said} at about {seen['last']:,} output tokens" in got["detail"], \
+        got["detail"]
+    assert f"{said} recorded; nothing of the answer was parsed" in got["detail"], got["detail"]
+    assert f"the installation's day cap, {exact_usd(CAP)}," in got["detail"] or \
+        f"{exact_usd(CAP)}, {exact_usd(CAP)} remained after" in got["detail"], got["detail"]
 
 
 def test_the_same_stream_with_room_runs_to_its_end(world, monkeypatch):  # noqa: F811

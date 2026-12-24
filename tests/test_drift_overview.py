@@ -251,6 +251,29 @@ class TestTheRow:
         assert "no drift run recorded" not in text and "unchanged at the last run" not in text
         assert "check-ok" not in row and "<details" not in row
 
+    def test_c329_a_device_the_run_could_not_read_is_not_unchanged(self, lab, monkeypatch):  # noqa: F811
+        from modules import device_page
+        result = _drift(monkeypatch, running=_golden())
+        result = dict(result, clean_devices=[], clean=0, timestamp="t",
+                      errors=[{"hostname": "r3", "reason": "the session timed out"}])
+        monkeypatch.setattr(device_page, "_drift_last", lambda ref: result)
+        row = device_page.drift_row(None, "r3")
+        assert row["state"] == "unknown", row
+        assert row["text"].startswith("not read by the last run: the session timed out; "
+                                      "whether r3 is at its saved config is not known"), row
+
+    def test_c329_a_device_the_run_never_saw_is_not_unchanged(self, lab, monkeypatch):  # noqa: F811
+        from modules import device_page
+        result = _drift(monkeypatch, running=_golden())
+        result = dict(result, clean_devices=[{"hostname": "r9", "read_at": 1.0}], timestamp="t")
+        monkeypatch.setattr(device_page, "_drift_last", lambda ref: result)
+        row = device_page.drift_row(None, "r3")
+        assert row["state"] == "unknown", row
+        assert row["text"].startswith("not in the last run, which never read r3; whether it is "
+                                      "at its saved config is not known"), row
+        result["clean_devices"].append({"hostname": "r3", "read_at": 1.0})
+        assert device_page.drift_row(None, "r3")["state"] != "unknown"
+
     def test_a_network_never_checked_says_so(self, lab):  # noqa: F811
         row = _drift_row(_overview(lab))
         assert "no drift run recorded for this list" in row
@@ -297,18 +320,20 @@ class TestTheLines:
             assert token not in drawn, (token, drawn)
         assert all(r["text"].startswith(mark) and r["masked"] for r in rows)
 
-    def test_lines_kept_by_an_earlier_run_say_they_may_have_moved(self, lab, monkeypatch, loki):  # noqa: F811
-        """The queue keeps the FIRST run's diff for a device (C337): a later run that counted
-        another number is said, never drawn as if it were the last run's."""
+    def test_lines_kept_by_an_earlier_run_are_replaced_by_the_last_run_s(self, lab, monkeypatch, loki):  # noqa: F811
+        """The queue keeps the LAST run's diff for a device (C337, fixed 2026-12-24: it kept the
+        first): a later run that counted another number replaces the lines drawn, so the row
+        never shows lines the device may have moved on from."""
         _drift(monkeypatch)
         more = _running().replace("\nlldp run\n", "\n")
         assert more != _running(), "r2's capture has no `lldp run` to remove"
         result = _drift(monkeypatch, running=more)
         text = _text(_detail(lab))
-        # C2807: both counts are of the lines that differ (the kept diff's 4).
-        assert f"counted {result['drifted_devices'][0]['changed_lines']} where these are 4:" \
-            in text, text
-        assert "may have moved since" in text
+        # C2807: both counts are of the lines that differ.
+        n = result["drifted_devices"][0]["changed_lines"]
+        assert n != 4, "the state: the second run counts other lines than the first's 4"
+        assert f"counted the same {n}" in text, text
+        assert "may have moved since" not in text
 
     def test_lines_no_longer_kept_are_said_with_why(self, lab, monkeypatch, loki):  # noqa: F811
         from modules import approval_queue as Q

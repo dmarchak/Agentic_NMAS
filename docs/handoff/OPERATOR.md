@@ -29,6 +29,30 @@ and the next session unblocks the item and moves the entry to Answered.
   (c) word it otherwise. **Recommendation:** (a).
 - **Until answered:** C rows workable without you are being worked, on your message's words.
 
+### c3903-stop-or-final-pass
+
+- **Asked (2026-12-24):** two rulings conflict on what the AI loop does when every read it
+  asks for was already answered and it named no fix. Your rule of 2026-11-17 is "The AI always
+  ends with a plan (or a plain 'I can't fix this, here's why')", so C3903 asks for one more
+  pass. The review of 2026-11-29 kept the stop instead ("no third call without new evidence";
+  tests/test_read_loop_retry.py).
+- **Options:** (a) ask one final pass in those cases, which costs one more paid call;
+  (b) keep the stop, and close C3903's two stops as decided. **Recommendation:** (a), since
+  it is your standing rule and the call is bounded to one. C3903's three wording parts can
+  be done either way.
+- **BLOCKED** on your answer; nothing else waits on it.
+
+### c862-golden-census
+
+- **Asked (2026-12-24):** C862 is open on one measurement: whether Mercury's MinIO key can
+  read an archived golden's older versions by id. The census settles it. It is read-only,
+  uses Mercury's own key, and prints counts and folders only. The agent's config-read hook
+  refuses any host command that names goldens, so the census is yours to run, on the NMAS
+  host as your own user: `bash ~/python/Agentic_NMAS/scripts/host-steps/c730-golden-archive-census.sh`
+- **Options:** (a) run it and paste the output's last lines here; (b) leave C862 open.
+  **Recommendation:** (a).
+- **BLOCKED** on the run; nothing else waits on it.
+
 ### c4064-back-online-words
 
 - **Asked (2026-12-23):** your words for a fixed err-disabled port are "Fixed: <host> is back

@@ -1032,7 +1032,15 @@ def test_changes_in_a_browser(web):  # noqa: F811
         b.wait_for("return document.querySelector('select[name=oa1]')", 15)
         b.js("var s = document.querySelector('select[name=oa1]'); s.value = '7d';"
              "s.dispatchEvent(new Event('change', {bubbles: true})); return 1")
-        b.wait_for("return location.search.indexOf('op=changes%3A7d') >= 0", 10)
+        try:
+            b.wait_for("return location.search.indexOf('op=changes%3A7d') >= 0", 10)
+        except AssertionError as exc:
+            # C4659: a failure names the address the page held, and the select's value, so a
+            # recurrence says whether the change was never sent or its answer never pushed.
+            held = b.js("return location.search")
+            chosen = b.js("return document.querySelector('select[name=oa1]').value")
+            raise AssertionError(f"{exc}; the page held {held!r}, the select {chosen!r}") \
+                from exc
         b.wait_for("return document.querySelector('.lq-q').textContent.indexOf('[7d])') >= 0",
                    10)
         query = b.js("return document.querySelector('.lq-q').textContent")

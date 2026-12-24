@@ -1281,7 +1281,7 @@ def _not_answering() -> dict:
 
 
 def breakglass_rows(exports=None, current=None, intact=None, drills=None,
-                    all_exports=None, now=None, unreachable=None) -> list:
+                    all_exports=None, now=None, unreachable=None, current_enable=None) -> list:
     """C182: does the emergency access backup hold the credential NMAS holds NOW?
 
     The record lives off the host, so this compares the newest EXPORT this
@@ -1300,7 +1300,9 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
     export_cmd = script_command("nmas-breakglass", "export", "--list", "<list>",
                                 "--out", "/dev/shm/nmas-breakglass.bg")
     try:
-        current = _current_credential_digests() if current is None else current
+        if current is None:
+            # C336: the enable secrets' digests with the logins', from one read of each list.
+            current, current_enable = _current_credential_digests()
         exports = bg.last_exports(DATA_DIR) if exports is None else exports
         intact = bg.intact_verdicts(DATA_DIR) if intact is None else intact
         drills = bg.drills(DATA_DIR) if drills is None else drills
@@ -1368,7 +1370,9 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                 if last.get("via") == "browser" else f"exported from this host at {when}")
         # ONE judgement (breakglass.currency), the Credentials page's too.
         judged = bg.currency(last, now_digests,
-                             (intact.get("by_sha") or {}).get(last.get("sha256") or ""))
+                             (intact.get("by_sha") or {}).get(last.get("sha256") or ""),
+                             None if current_enable is None else
+                             (current_enable.get(list_name) or {}))
         if judged["state"] == "not_intact":
             v = (intact.get("by_sha") or {}).get(last.get("sha256")) or {}
             rows.append({"unit": f"breakglass:{list_name}", "what": what,
@@ -1463,21 +1467,25 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
     return rows
 
 
-def _current_credential_digests() -> dict:
-    """{list: {hostname: digest}} of the credentials each list holds now."""
+def _current_credential_digests() -> tuple:
+    """``({list: {hostname: digest}}, {list: {hostname: enable digest}})``: the login
+    credentials and the enable secrets (C336) each list holds now, digests only."""
     import modules.breakglass as bg
     from modules.config import get_list_data_dir
     from modules.device import decrypt_field, get_device_lists, load_saved_devices
 
-    out = {}
+    out, enable = {}, {}
     for entry in get_device_lists():
         name = entry.get("name", "")
         rows = load_saved_devices(os.path.join(get_list_data_dir(name), "devices.csv"))
-        out[name] = bg.digests_of([{"hostname": d.get("hostname", ""),
-                                    "username": d.get("username", ""),
-                                    "password": decrypt_field(d.get("password", ""))
-                                    if d.get("password") else ""} for d in rows])
-    return out
+        held = [{"hostname": d.get("hostname", ""), "username": d.get("username", ""),
+                 "password": decrypt_field(d.get("password", "")) if d.get("password") else "",
+                 "secret": decrypt_field(d.get("secret", "")) if d.get("secret") else ""}
+                for d in rows]
+        out[name] = bg.digests_of(held)
+        enable[name] = bg.enable_digests_of(held)
+        held = None
+    return out, enable
 
 
 #: An operation's own session (not a long-lived pool's) held this long is

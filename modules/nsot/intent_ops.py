@@ -136,6 +136,10 @@ def _vlan_check(list_name: str, hostname: str, committed, after, target: str):
                                   subject=f"reverting {target[:12]}")
 
 
+#: How many of a device's newest intent commits the revert chooser lists (C337: a subset, said).
+REVERT_SHOWN = 20
+
+
 def revert_entry(list_name: str, hostname: str, sha: str = "") -> dict:
     """What reverting one of *hostname*'s intent commits would commit.
 
@@ -147,9 +151,16 @@ def revert_entry(list_name: str, hostname: str, sha: str = "") -> dict:
     from modules.nsot.device_ops import busy_text
 
     repo = _repo(list_name)
-    commits = hostvars.intent_commits(repo, hostname, limit=20)
+    commits = hostvars.intent_commits(repo, hostname, limit=REVERT_SHOWN + 1)
+    older = len(commits) > REVERT_SHOWN
+    commits = commits[:REVERT_SHOWN]
     note, note_error = _note(repo, hostname)
     noted = (note or {}).get("intent_commit") or ""
+    # C337: the commit a rollback undid stays the default when it is older than the commits
+    # listed, listed after them, never replaced by the newest without a word.
+    if noted and not any(c["sha"].startswith(noted) for c in commits):
+        commits += [c for c in hostvars.intent_commits(repo, hostname, limit=1, rev=noted)
+                    if c["sha"].startswith(noted)]
     default = next((c["sha"] for c in commits if noted and c["sha"].startswith(noted)), "")
     chosen = sha or default or (commits[0]["sha"] if commits else "")
     base = {"device": hostname, "busy": busy_text(list_name, hostname),
@@ -157,6 +168,8 @@ def revert_entry(list_name: str, hostname: str, sha: str = "") -> dict:
                          "rolled_back": bool(noted) and c["sha"].startswith(noted)}
                         for c in commits],
             "note": _note_public(note) if note else None, "note_error": note_error,
+            "older": (f"The {REVERT_SHOWN} newest of {hostname}'s intent commits are listed; "
+                      "older ones are in History" if older else ""),
             "selectable": False, "error": "", "hash": ""}
     if not commits:
         return {**base, "error": f"'{hostname}' has no committed intent: nothing to revert"}

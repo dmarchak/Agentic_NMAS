@@ -2994,7 +2994,7 @@ def _revert_card(ref, dev, back, fields):
                for c in out["entry"].get("commits") or []]
     c = device_actions.intent_op_card("revert", ref, host, out["preview"], _viewer(),
                                       commits=commits)
-    c.update(back=back, chosen=chosen)
+    c.update(back=back, chosen=chosen, older=out["entry"].get("older") or "")
     return c
 
 

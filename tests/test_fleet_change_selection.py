@@ -156,8 +156,8 @@ class TestTheApproval:
         assert "192.0.2.123" in hostvars.committed_at_head(own["repo"], "r2")[0]
 
     def test_an_uncommitted_edit_in_host_vars_commits_nothing(self, own):
-        """The commit stages host_vars/, so an edit nobody committed would ride in under this
-        change's name: refused, naming it."""
+        """A failed commit puts its files back from the last commit, which could discard an
+        edit nobody committed, and nothing reads one: refused, naming it (C337)."""
         import os
         plan = F.plan_selection("Lab", ["r2"], OWN)
         head = _head(own["repo"])

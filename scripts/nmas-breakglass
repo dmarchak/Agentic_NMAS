@@ -248,7 +248,9 @@ def _digests(args):
         print(f"REFUSED: list {list_name!r} has no devices.", file=sys.stderr)
         return 1
     print(json.dumps({"list": list_name, "taken_at": time.time(),
-                      "devices": bg.digests_of(devices)}, sort_keys=True))
+                      "devices": bg.digests_of(devices),
+                      # C336: the enable secrets' digests beside the logins'.
+                      "enable": bg.enable_digests_of(devices)}, sort_keys=True))
     return 0
 
 
@@ -269,7 +271,10 @@ def _compare(payload, against_path):
                                                         e.get("username", ""),
                                                         e.get("password", ""))
               for e in payload.get("devices", []) if e.get("hostname")}
-    rows = bg.compare(record, host.get("devices") or {})
+    # C336: the enable secrets compared too when the host's digests carry them (a digests
+    # file written before they were kept compares the logins alone).
+    rows = bg.compare(record, host.get("devices") or {},
+                      bg.enable_digests_of(payload.get("devices", [])), host.get("enable"))
     words = {"current": "current: the record holds the credential NMAS holds now",
              "differs": "DIFFERS: the record holds an older credential (a rotation since)",
              "left": "left management: its entry is history",

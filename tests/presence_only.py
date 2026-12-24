@@ -321,7 +321,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_drift_overview.py::TestTheChoices::test_a_detail_that_cannot_be_read_says_couldnt_load_in_place",
     "tests/test_drift_overview.py::TestTheChoices::test_three_choices_each_opening_its_card_in_this_network_with_its_help",
     "tests/test_drift_overview.py::TestTheLines::test_a_secret_in_the_diff_is_masked_on_both_sides",
-    "tests/test_drift_overview.py::TestTheLines::test_lines_kept_by_an_earlier_run_say_they_may_have_moved",
     "tests/test_drift_overview.py::TestTheLines::test_lines_no_longer_kept_are_said_with_why",
     "tests/test_drift_overview.py::TestTheLog::test_loki_not_answering_is_couldnt_load_never_no_lines",
     "tests/test_drift_overview.py::TestTheLog::test_the_drawn_log_names_each_receive_time_and_the_devices_own",

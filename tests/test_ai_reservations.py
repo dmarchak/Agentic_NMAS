@@ -250,6 +250,11 @@ def test_an_exception_counts_its_worst_case_and_settles(world):
     (row,) = calls.read()["rows"]
     assert row["verdict"] == "exception" and row["cost_usd"] == pytest.approx(worst)
     assert "whether the provider billed it is unknown" in row["detail"]
+    # C4249: the amount said is what the call was held at, never $0.
+    from modules.money import exact_usd
+    assert worst > 0 and f"so what it was last held at, {exact_usd(row['cost_usd'])}, is " \
+        "counted" in row["detail"], row["detail"]
+    assert exact_usd(row["cost_usd"]) != exact_usd(0)
     assert reservations.open_reservations()["held"] == {}
     assert calls.spent_usd(calls.today())["usd"] == pytest.approx(worst)
 
@@ -315,7 +320,9 @@ def test_an_unrecorded_call_still_counts_against_the_day_cap_after_its_reservati
 def test_the_record_taking_the_late_row_settles_it_on_the_calls_own_day(world, monkeypatch):
     real = calls.record
     monkeypatch.setattr(calls, "record", lambda row: dict(row, recorded=False))
-    first = _ask(world, "a", send=lambda b, k: A.Reply(200, PING))
+    # C4249: tokens enough that the cost shows in the detail (PING's rounds to "$0.00").
+    priced = dict(PING, usage={"input_tokens": 20000, "output_tokens": 2000})
+    first = _ask(world, "a", send=lambda b, k: A.Reply(200, priced))
     (entry,) = reservations.open_reservations()["held"].values()
     monkeypatch.setattr(calls, "record", real)
     assert _ask(world, "b", send=world.send)["ok"] is True
@@ -325,6 +332,11 @@ def test_the_record_taking_the_late_row_settles_it_on_the_calls_own_day(world, m
     assert late[0]["at"] == entry["at"] and late[0]["cost_usd"] == pytest.approx(
         first["cost_usd"])
     assert "recorded late" in late[0]["detail"]
+    # C4249: the detail's amount is the call's own cost, never another figure.
+    from modules.money import exact_usd
+    assert exact_usd(first["cost_usd"]) != exact_usd(0)
+    assert f"its cost {exact_usd(first['cost_usd'])} was held against the caps" in \
+        late[0]["detail"], late[0]["detail"]
 
 
 def test_a_late_row_still_refused_keeps_the_reservation(world, monkeypatch):

@@ -6952,3 +6952,32 @@ tests/test_redact_ios_shapes.py.
 | 2 the case flag dropped | killed (1) | its `VTP` case |
 
 **The result: 2 mutants with the canary, all killed.**
+
+## 2026-12-24: the emergency access record's enable secrets tracked (C336), by hand
+
+`breakglass.enable_digest` digests each device's enable secret, salted by its hostname and
+under its own material (`nmas-breakglass-enable`), never the login's; `enable_digests_of`
+maps a list's devices to them. The export log's row keeps the map (`record_export`), the
+export plan's hash covers it, the export refuses a record whose enable secrets are not the
+ones put in, `compare` sets a device as differing when both sides carry enable maps and its
+digest moved, `currency` and job health's `breakglass_rows` pass both sides' maps, and the
+kept-file check (`breakglass_export.check_file`, `nmas-breakglass`) compares them. A record
+written before this change carries no map and reads as it did. No value is printed, logged
+or kept: only the digests. Each mutant alone in a throwaway worktree of a snapshot of the
+working tree, run ~15:2x to 15:4x UTC, against tests/test_breakglass_currency.py
+(`TestTheEnableSecret`) and tests/test_breakglass_export.py
+(`test_c336_a_kept_file_with_an_older_enable_secret_differs`).
+
+| Mutant | Result | By |
+|---|---|---|
+| canary: the enable digest under the login's material | killed (1) | `test_its_digest_is_its_own_and_salted_by_hostname` |
+| a `compare` ignores the enable maps | killed (3) | `test_an_older_enable_secret_differs_and_a_record_without_them_is_unchanged`, `test_the_export_log_keeps_them_and_job_health_names_the_device`, the kept-file test |
+| b the export log keeps no enable map | killed (1) | `test_the_export_log_keeps_them_and_job_health_names_the_device` |
+| c `currency` passes no enable maps | killed (1) | the same |
+| d job health passes no current enable map | killed (1) | the same |
+| e the kept-file check compares logins alone | killed (1) | `test_c336_a_kept_file_with_an_older_enable_secret_differs` |
+
+b, c and d first failed on the test's own key lookup (`KeyError`); its two lookups became
+`.get` and the three were run again, each failing its assertion.
+
+**The result: 5 mutants with the canary, all killed.**

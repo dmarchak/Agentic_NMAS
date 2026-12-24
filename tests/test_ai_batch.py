@@ -294,6 +294,21 @@ def test_a_batch_that_would_pass_the_day_cap_is_refused_whole_naming_both(world)
     assert reservations.open_reservations()["held"] == {}
 
 
+def test_c4249_the_day_cap_refusal_names_the_cap_and_the_worst_case_apart(world):
+    """C4249: with amounts that differ at four places (twenty requests), the refusal names
+    the day cap as the cap and the batch's worst case as its worst case."""
+    reqs = _requests(*[f"w{i}" for i in range(20)])
+    total = _worst_total(world, reqs)
+    cap = total * 0.5
+    assert money.usd(total, exact=True) != money.usd(cap, exact=True), (total, cap)
+    world.settings["ai_cap_usd_per_day"] = cap
+    got = _batch(reqs, FakeBatches())
+    assert got["error"] == "over_cap", got
+    assert (f"this batch's worst case {money.usd(total, exact=True)} (20 requests at the batch "
+            f"rate) is over the day cap {money.usd(cap, exact=True)}:") in got["detail"], \
+        got["detail"]
+
+
 def test_the_same_batch_under_the_day_cap_is_sent(world):
     """The control for the test above: the cap just over the worst case."""
     reqs = _requests("a", "b", "c")
@@ -580,6 +595,27 @@ def test_a_missing_or_unknown_result_counts_its_worst_case(world, caplog):
     assert got["cost_usd"] == round(by["r0"]["cost_usd"] + by["r1"]["cost_usd"], 6)
     assert ("ai: the batch msgbatch_0test's result for 'zz' matches no request waiting on "
             "one: ignored") in caplog.text
+
+
+def test_c4249_a_batch_that_raised_counts_each_worst_case_by_its_amount(world, monkeypatch):
+    """C4249: a batch whose results read raised after it was reserved records each request at
+    its worst case, the detail naming that amount, never $0 (each worst case fixed at an
+    amount money writes apart from $0.00)."""
+    monkeypatch.setattr(gateway, "batch_worst_case_usd", lambda model, body, tokens=None: 0.0123)
+    reqs = _requests("a", "b")
+    fake = FakeBatches()
+
+    def results(batch_id, key):
+        raise RuntimeError("a bug reading the results")
+    fake.results = results
+    with pytest.raises(RuntimeError):
+        _batch(reqs, fake)
+    rows = _rows()
+    assert len(rows) == 2 and {r["verdict"] for r in rows} == {"exception"}, rows
+    for r in rows:
+        assert r["worst_usd"] > 0 and money.usd(r["worst_usd"], exact=True) != "$0.00"
+        assert r["detail"].endswith(f"so its worst case {money.usd(r['worst_usd'], exact=True)} "
+                                    "is counted"), r["detail"]
 
 
 def test_results_are_matched_by_custom_id_in_any_order(world):

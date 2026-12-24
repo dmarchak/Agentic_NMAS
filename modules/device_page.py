@@ -353,6 +353,20 @@ def drift_row(ref, host: str, taken_in: str = "") -> dict:
     if host in skipped:
         return {"name": name, "state": "unknown", "at": last.get("timestamp"),
                 "text": "skipped by the last run" + (f"; {taken_in}" if taken_in else "")}
+    # C329: a device the run could not read, or one it never read (a run recording the devices
+    # it found unchanged that does not name this one), is not known to be unchanged.
+    missed = {e.get("hostname"): e.get("reason") or "no reason recorded"
+              for e in last.get("errors") or [] if isinstance(e, dict)}
+    if host in missed:
+        return {"name": name, "state": "unknown", "at": last.get("timestamp"),
+                "text": f"not read by the last run: {missed[host]}; whether {host} is at its "
+                        "saved config is not known" + (f"; {taken_in}" if taken_in else "")}
+    if "clean_devices" in last and host not in {
+            (d.get("hostname") if isinstance(d, dict) else d)
+            for d in last.get("clean_devices") or []}:
+        return {"name": name, "state": "unknown", "at": last.get("timestamp"),
+                "text": f"not in the last run, which never read {host}; whether it is at its "
+                        "saved config is not known" + (f"; {taken_in}" if taken_in else "")}
     if taken_in:
         return {"name": name, "state": "warn", "at": last.get("timestamp"),
                 "text": f"unchanged at the last run, but {taken_in}"}

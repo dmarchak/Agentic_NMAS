@@ -594,14 +594,16 @@ def _apply_locked(list_name: str, repo: str, devices: list, steps: list, confirm
         return {"ok": False, "error": "no device accepted the change",
                 "refused": report["refused"]}
 
-    # The commit stages host_vars/ as a whole, so an uncommitted edit already
-    # sitting there would ride into this commit under this change's name.
+    # The commit stages exactly the files it writes (`save_host_vars`, C175), but a failed
+    # commit puts each file back from HEAD (C106), which would discard a hand edit nobody
+    # committed, and an edit beside this change would be read by no one (readers take what is
+    # committed): it starts only from a clean host_vars/ (C337: the reason said again).
     from modules.nsot.repo import git
     rc, dirty, _err = git(repo, "status", "--porcelain", "--", "host_vars")
     if rc != 0 or dirty.strip():
         return {"ok": False, "error": (
-            "host_vars/ has uncommitted changes, which this commit would "
-            "carry under its own name: " + (dirty.strip() or "status failed")
+            "host_vars/ has uncommitted changes, which a failed commit's put-back from the last "
+            "commit could discard and which nothing reads: " + (dirty.strip() or "status failed")
             + ". Commit or discard them first.")}
 
     written = []

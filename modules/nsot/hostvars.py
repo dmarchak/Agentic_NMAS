@@ -1754,8 +1754,9 @@ def clear_rolled_back(repo: str, hostname: str) -> bool:
     return True
 
 
-def intent_commits(repo: str, hostname: str, limit: int = 20) -> list:
-    """Commits that changed this device's committed intent, newest first."""
+def intent_commits(repo: str, hostname: str, limit: int = 20, rev: str = "") -> list:
+    """Commits that changed this device's committed intent, newest first (from *rev* back, when
+    one is given: C337, the revert chooser's rollback note older than the commits it lists)."""
     from modules.nsot.repo import git
 
     rel = os.path.join(COMMITTED_REL, os.path.basename(committed_path(repo, hostname)))
@@ -1764,7 +1765,7 @@ def intent_commits(repo: str, hostname: str, limit: int = 20) -> list:
     # ".", because `git()` strips its output and Python counts \x1e and \x1f as whitespace: a
     # last record whose trailers were empty lost its separators and was dropped (C1962), so a
     # `limit=1` read of a newest commit with no Source: answered no commit at all.
-    rc, out, _ = git(repo, "log", f"-{limit}",
+    rc, out, _ = git(repo, "log", f"-{limit}", *([rev] if rev else []),
                      "--format=%H\x1f%s\x1f%aI\x1f%(trailers:key=Actor,valueonly,separator=%x2c)"
                      "\x1f%(trailers:key=Source,valueonly,separator=%x2c)\x1f.\x1e",
                      "--", rel)

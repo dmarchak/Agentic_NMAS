@@ -24,6 +24,7 @@
         {{ clock_option(m.sha, m.sha ~ ' · {at} · "' ~ m.subject ~ '"' ~ (' (the change a rollback undid)' if m.rolled_back else ''), m.date, chosen=m.chosen) }}
         {%- endfor %}
       </select></label>
+    {%- if c.older %}<p class="muted small">{{ c.older }}.</p>{% endif %}
     {%- else %}<p>{{ c.none }}</p>{% endif %}
     <p class="muted small">A revert says the change was WRONG: intent stops asserting it. A retry says it was right and the failure was elsewhere. They mean opposite things.</p></div></div>
   <div class="op-part"><h3>What will be committed</h3><div>

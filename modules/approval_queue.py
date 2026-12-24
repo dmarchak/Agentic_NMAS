@@ -190,14 +190,22 @@ def _add_locked(action_type, description, device_ip, device_hostname, diff, acti
     entries = _expire_old(_load_queue(list_name))
 
     # Deduplicate: don't add if there is already a pending entry for the same
-    # device and action type (avoid flooding the queue with repeated drift checks)
+    # device and action type (avoid flooding the queue with repeated drift checks).
+    # C337: the pending entry takes the newest run's diff and words, so it never shows the
+    # first run's lines after the device moved on; it keeps its id and the time it was raised.
     for e in entries:
         if (
             e.get("status") == "pending"
             and e.get("action_type") == action_type
             and e.get("device_ip")   == device_ip
         ):
-            log.debug("approval_queue: skipping duplicate for %s / %s", action_type, device_ip)
+            masked = _masked(diff)
+            if (e.get("diff"), e.get("description")) != (masked, description):
+                e.update(diff=masked, description=description, context=context,
+                         updated_at=_utc())
+                _save_queue(entries, list_name)
+            log.debug("approval_queue: duplicate for %s / %s, kept its newest diff",
+                      action_type, device_ip)
             return e["id"]
 
     entry_id = uuid.uuid4().hex[:10]

@@ -192,6 +192,21 @@ class TestThePassphraseLeavesNoTrace:
         assert not [t for t in texts if PASS in t]
 
 
+def test_c336_a_kept_file_with_an_older_enable_secret_differs(lab):
+    """C336: Check a break-glass file compares the enable secret too: a file whose login is
+    current but whose enable secret was re-set since reads ``differs`` for that device."""
+    older = [dict(d, secret="S1-Enable-Older-1" if d["hostname"] == "s1" else d["secret"])
+             for d in DEVICES]
+    blob = bg.seal(bg.build_payload(older, list_name=LIST, fernet_key=lab["key"]), PASS)
+    got = BE.check_file(LIST, blob, PASS, actor="op@example.com")
+    assert got["ok"] is True, got
+    assert {r["device"]: r["state"] for r in got["devices"]} == {"r1": "current",
+                                                                 "s1": "differs"}
+    same = bg.seal(bg.build_payload(DEVICES, list_name=LIST, fernet_key=lab["key"]), PASS)
+    assert {r["state"] for r in BE.check_file(LIST, same, PASS, actor="op@example.com")[
+        "devices"]} == {"current"}, "the control: the same secrets are current"
+
+
 @pytest.mark.real_identity
 def test_an_unverified_caller_is_refused_before_anything_is_built(lab, monkeypatch):
     monkeypatch.setattr(BE, "export_in_memory", lambda *a, **k: pytest.fail("reached"))

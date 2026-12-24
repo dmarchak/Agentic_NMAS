@@ -239,6 +239,14 @@ def explain_twice(pack: dict, actor: str, out=print, ask=None, versions=None) ->
                 + (f" (pack pieces: {ctx['pack_dropped']})" if ctx.get("pack_dropped") else ""))
         out("   answer as the model wrote it (masked as recorded):")
         out("   " + (row.get("response") or "(none: no answer was recorded)"))
+        if got.get("error") == "max_tokens":
+            # C1756 (the operator's ruling, 2026-10-26): a call cut at its bound measures the
+            # bound, not the prompt; the run is VOID from that call.
+            out(f"nmas-pack-replay: VOID: explain.v{prompt[1]}'s call "
+                f"{got.get('call_id') or '(unrecorded)'} stopped at max_tokens "
+                f"({got.get('detail', '')}); it measures the bound, not the prompt; nothing "
+                "more is asked")
+            return 1
         if got.get("error") in STOPS:
             out(f"nmas-pack-replay: stopped at {got['error']}, nothing more is asked")
             return 1
