@@ -618,6 +618,12 @@ class TestItsOwnRecovery:
         by = {r["device"]: r["action"]["command"] for r in rows}
         assert by == {HOST: f"nmas-adopt-recover {HOST} --list {LIST}",
                       "r3": f"nmas-rotation-recover r3 --list {LIST}"}
+        # C366: an adoption rotates nothing, so its row is said as the adoption's, in words.
+        states = {r["device"]: r["state"] for r in rows}
+        assert states == {HOST: "adoption_not_recorded", "r3": "not_recorded"}
+        from modules import attention
+        assert attention._JOB_STATES[states[HOST]][0] == (
+            "staged an adoption's password and did not record it")
 
 
 class TestTheBreakGlassRowNamesTheNewDevice:

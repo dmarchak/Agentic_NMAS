@@ -443,8 +443,13 @@ def _modification_report(since: str = "", taking: str = "",
         if e.get("before_unknown"):
             detail = "before-state unreadable"
         else:
+            # A field not stored as a before and after pair is said unreadable, never a
+            # crash of the whole census (C641: `KeyError: 'before'`).
             detail = ", ".join(
-                f"{k}: {v['before']} → {v['after']}" for k, v in fields.items())
+                f"{k}: {v['before']} → {v['after']}"
+                if isinstance(v, dict) and "before" in v and "after" in v
+                else f"{k}: unreadable (not a before and after pair)"
+                for k, v in fields.items())
         mark = {"existed": "EXISTED  ", "created": "created  ",
                 "uncounted": "uncounted "}.get(e.get("_vs"), "")
         lines.append(f"  {mark}{e['at']}  {e['endpoint']}/{e['id']} "

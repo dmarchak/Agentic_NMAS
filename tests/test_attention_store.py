@@ -111,6 +111,17 @@ class TestOneRecomputePerBurst:
         assert {n: world.n(n) - before[n] for n in NAMES} == \
             {n: (1 if n in touched else 0) for n in NAMES}
 
+    def test_c911_a_rotations_announcement_reads_the_deploys_again(self, world):
+        """A rotation's persistence can clear an unsaved-deploy row: its announcement (the
+        Device page's rotation, and the scheduled one's) computes Deploys again at once,
+        never at the page's next read."""
+        for announcer in ("rotation", "scheduled-rotation"):
+            before = world.n("deploy_source")
+            I.announce(list(I.ANNOUNCERS[announcer]), by=announcer)
+            world.now += S.DEBOUNCE_S + 1
+            S.step()
+            assert world.n("deploy_source") == before + 1, announcer
+
     def test_a_running_cards_steps_alone_recompute_nothing(self, world):
         before = dict(world.calls)
         for _ in range(20):

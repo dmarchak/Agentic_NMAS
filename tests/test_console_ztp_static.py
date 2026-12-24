@@ -56,7 +56,7 @@ def _plan(**over):
     args = dict(hostname="s5", platform="cisco_ios", list_name="probe", mgmt_ip=ADDRESS,
                 mgmt_mask=MASK, manager_interface="Vlan1", manager_gateway=GATEWAY,
                 secret="bootstrap-only", role="switch", address_source=ztp.ZTP_CONSOLE,
-                console_check=_ok_console)
+                console_check=_ok_console, domain="example.net")
     args.update(over)
     return onboard.build_plan(**args)
 

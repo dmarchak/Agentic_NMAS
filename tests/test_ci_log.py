@@ -191,6 +191,30 @@ class TestTimes:
         assert len(op.seen) == 3
 
 
+class TestAJobThatNeverRan:
+    def test_c480_a_job_no_runner_took_is_said_and_a_missing_log_never_crashes(
+            self, token_file, monkeypatch, capsys):
+        """`failed` on a run whose job GitHub cancelled in its queue (no runner, no steps)
+        says it never ran and how long it queued, asking no log; a job whose log answers 404
+        at its redirect is said as unreadable, and the command still ends 0."""
+        jobs = (b'{"jobs": [{"id": 1, "name": "test (a)", "conclusion": "cancelled",'
+                b' "runner_name": "", "steps": [], "created_at": "2026-10-05T10:00:00Z",'
+                b' "completed_at": "2026-10-05T10:15:02Z"},'
+                b' {"id": 2, "name": "test (b)", "conclusion": "failure",'
+                b' "runner_name": "GitHub Actions 3", "steps": [{"name": "t"}]}]}')
+        gone = urllib.error.HTTPError("https://blob.example.invalid/l", 404, "Not Found", {},
+                                      io.BytesIO(b""))
+        op = _Opener(_Resp(b'{"workflow_runs": []}'), _Resp(jobs),
+                     _redirect("https://blob.example.invalid/l"), gone)
+        monkeypatch.setattr(CL, "_opener", lambda: op)
+        assert CL.main(["failed", "453"]) == 0
+        out = capsys.readouterr().out
+        assert "job 1 test (a): never ran: no runner was assigned (queued 902 s)" in out, out
+        assert "job 2 test (b): failure" in out
+        assert "its log could not be read: GitHub's redirect for " in out and "404" in out, out
+        assert [u for u, _h in op.seen if "/jobs/1/" in u] == [], "no log asked of job 1"
+
+
 class TestAJobsLog:
     """`run --log` prints one job's log; `--timestamps` keeps GitHub's time on each line (CI
     step 3 part 3, 2026-11-05: what fills a shard before its first test is read from them)."""

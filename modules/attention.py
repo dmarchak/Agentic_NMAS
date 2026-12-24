@@ -1237,6 +1237,10 @@ _JOB_STATES = {
     # it (C1159): expected, said under What was checked (EXPECTED), never a rotation.
     "onboarding_staged": ("holds a pending onboarding's bootstrap credential", "unknown"),
     "not_recorded": ("was rotated and not recorded", "danger"),
+    # C366: an adoption adds the tool's account and rotates nothing, so its staged password is
+    # said as the adoption's, never as a rotation not recorded.
+    "adoption_not_recorded": ("staged an adoption's password and did not record it",
+                              "danger"),
     "revert_failed": ("failed a rotation and its revert", "danger"),
     "neither_accepted": ("accepts neither its staged nor its recorded credential", "danger"),
     "at_budget": ("has no SSH session left for the next operation", "warning"),
@@ -2214,8 +2218,9 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
     # Read only when a device's one fault is the save: one read of one record, not per device.
     saved_at, saves_unread = ((_saved_since(saves)) if any(
         _only_unsaved(r) or _only_held(r) for r in latest.values()) else ({}, ""))
+    interrupted = {}        # C989: the interrupted log, read once for every pending receipt
     for host, r in sorted(latest.items()):
-        if receipts.is_pending(r) and _pending_is_named(lst, host, r):
+        if receipts.is_pending(r) and _pending_is_named(lst, host, r, interrupted):
             # Written as the device finished, its batch's commit not recorded yet: its batch
             # is still running (the device is held), or its process ended and the
             # interrupted-operation row names it. Either way not clean, and not a second row.
@@ -2436,21 +2441,26 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
                                      else "")))
 
 
-def _pending_is_named(lst: str, host: str, r: dict) -> bool:
+def _pending_is_named(lst: str, host: str, r: dict, interrupted: dict = None) -> bool:
     """Whether a pending receipt is accounted for elsewhere: its device is held now (its
     batch is still running) or an interrupted operation on it started before the row.
+    *interrupted* is the source read's own cache: the network's interrupted log is read once
+    for every pending receipt of the read (C989), never once a receipt.
 
     Holds that cannot be read (C988) name nothing: the pending receipt is drawn as its own
     row, true either way, rather than hidden on a read that failed, and the interrupted
     operations' source says the holds could not be read."""
     from modules.nsot import device_ops
 
+    cache = {} if interrupted is None else interrupted
     try:
         if device_ops.holder(lst, host):
             return True
         at = _ts(r.get("at")) or 0
+        if "rows" not in cache:
+            cache["rows"] = device_ops.interrupted(lst)
         return any(i.get("device") == host and (i.get("started") or 0) <= at + 1
-                   for i in device_ops.interrupted(lst))
+                   for i in cache["rows"])
     except OSError as exc:
         log.warning("attention: %s's hold could not be read (%s); its pending receipt is "
                     "drawn as its own row", host, exc)
@@ -10260,8 +10270,9 @@ SOURCE_KEYS = {
     "approvals_source": ("approvals", "drift"),
     "pending_onboarding_source": ("pending", "inventory"),
     "rollback_source": ("rolled_back", "intent"),
-    # device_state: a Persist (its route invalidates it) clears an unsaved row (C543).
-    "deploy_source": ("deploy_job", "goldens", "device_state"),
+    # device_state: a Persist (its route invalidates it) clears an unsaved row (C543); a
+    # rotation's persistence clears one too, so its keys re-read it at once (C911).
+    "deploy_source": ("deploy_job", "goldens", "device_state", "rotation", "credentials"),
     "baseline_source": ("baselines", "goldens"),
     "authorisation_source": ("deploy_job", "goldens"),
     "grafana_source": ("alerts", "inventory"),   # inventory: a device marked drained

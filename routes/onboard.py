@@ -129,7 +129,7 @@ def _plan_args(data, list_name: str, *, secret: str) -> dict:
         manager_gateway=(data.get("manager_gateway") or "").strip(),
         source_kind=data.get("source_kind") or "local",
         secret=secret,
-        domain=(data.get("domain") or "rcn.lab").strip(),
+        domain=(data.get("domain") or "").strip(),     # C979: required, never defaulted
         mgmt_interface=(data.get("mgmt_interface") or "").strip(),
         # A STATED SOURCE, defaulted to `static` so every existing caller and
         # every existing test is unchanged. `dhcp` is only ever reached by

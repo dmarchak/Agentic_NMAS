@@ -129,7 +129,12 @@ def get(path: str, token: str, opener=None, timeout: int = 30) -> Answer:
             if urllib.parse.urlparse(loc).scheme != "https":
                 raise RuntimeError("GitHub redirected to a non-https location: refused") from None
             plain = urllib.request.Request(loc, headers={"User-Agent": USER_AGENT})
-            r = opener.open(plain, timeout=timeout)
+            try:
+                r = opener.open(plain, timeout=timeout)
+            except urllib.error.HTTPError as moved:
+                # C480: a job that never ran has no log blob, a 404 at the redirect.
+                raise RuntimeError(f"GitHub's redirect for {path} answered {moved.code}"
+                                   ) from None
             return Answer(r.status, r.read(), {**first, **dict(r.headers)})
         # Never the request: it carries the token.
         raise RuntimeError(f"GitHub answered {exc.code} for {path}") from None
@@ -235,6 +240,22 @@ def slowest(rows: list) -> dict:
         if minutes is not None and minutes > out.get(name, (-1, 0))[0]:
             out[name] = (minutes, number)
     return out
+
+
+def never_ran(job: dict) -> str:
+    """"never ran: …" for a job GitHub assigned no runner (no runner name, no steps), with how
+    long it was queued; "" for one that ran (C480: such a job read as "cancelled", a failed or
+    hung suite, and then its missing log crashed the tool)."""
+    if job.get("runner_name") or job.get("steps"):
+        return ""
+    queued = ""
+    try:
+        start = datetime.datetime.fromisoformat(str(job["created_at"]).replace("Z", "+00:00"))
+        end = datetime.datetime.fromisoformat(str(job["completed_at"]).replace("Z", "+00:00"))
+        queued = f" (queued {int((end - start).total_seconds())} s)"
+    except (KeyError, TypeError, ValueError):
+        pass
+    return f"never ran: no runner was assigned{queued}"
 
 
 def failing_lines(log: str, limit: int = 60) -> list:
@@ -367,11 +388,20 @@ def main(argv=None) -> int:
             return 0
         jobs = _json(get(f"/repos/{REPO}/actions/runs/{run_id}/jobs", token))["jobs"]
         for job in jobs:
+            unrun = never_ran(job)
+            if unrun:
+                # C480: GitHub cancelled it in its queue; there is no log to read.
+                print(f"job {job['id']} {job['name']}: {unrun}")
+                continue
             print(f"job {job['id']} {job['name']}: {job.get('conclusion')}")
             if job.get("conclusion") not in ("failure", "cancelled", "timed_out"):
                 continue
-            log = get(f"/repos/{REPO}/actions/jobs/{job['id']}/logs", token).body.decode(
-                "utf-8", "replace")
+            try:
+                log = get(f"/repos/{REPO}/actions/jobs/{job['id']}/logs", token).body.decode(
+                    "utf-8", "replace")
+            except RuntimeError as exc:
+                print(f"  its log could not be read: {exc}")
+                continue
             if args.out:
                 os.makedirs(args.out, exist_ok=True)
                 with open(os.path.join(args.out, f"job-{job['id']}.log"), "w",

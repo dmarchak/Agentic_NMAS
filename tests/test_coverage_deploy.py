@@ -560,7 +560,7 @@ def test_a_real_browser_pages_earlier_and_later_while_a_job_runs(lab, monkeypatc
                 "return Array.prototype.map.call(m, function (y) { return [y.disabled,"
                 " y.getAttribute('title')]; })", 10)
             assert b.js(_DRAWN, "apply-ended") is False
-            assert locked and all(d and t.startswith("The batch is running in the order you "
+            assert locked and all(d and t.startswith("The deploy is running in the order you "
                                                      "confirmed") for d, t in locked), locked
             b.js(seen)
             for label in (f"Move {moved[1]} earlier", f"Move {moved[0]} later"):

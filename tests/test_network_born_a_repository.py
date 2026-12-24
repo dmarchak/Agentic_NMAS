@@ -307,6 +307,23 @@ class TestTheTimelineWithNoRepository:
 
 
 class TestAFailedSeedIsSaid:
+    def test_c937_a_seed_naming_a_network_nobody_has_is_refused_and_creates_nothing(
+            self, store):
+        """A Seed card left open while its network is deleted in another tab: its form names
+        a network nobody has. The card's GET and both POSTs (refused at the signature, and
+        confirmed) are refused 404 naming it, and no folder or repository is made for it,
+        so creating that name later is not refused."""
+        c = store["client"]
+        sig = re.search(r'name="signature" value="([^"]*)"', c.get(
+            "/v2/templates/seed?list=Default").get_data(as_text=True)).group(1)
+        for r in (c.get("/v2/templates/seed", data={"list": "Gone East"}),
+                  c.post("/v2/templates/seed", data={"list": "Gone East", "signature": "x"}),
+                  c.post("/v2/templates/seed", data={"list": "Gone East", "signature": sig})):
+            assert r.status_code == 404, (r.status_code, _flat(r)[:300])
+            assert "Gone East" in r.get_json()["error"], r.get_json()
+        assert sorted(p.name for p in (store["data"] / "lists").iterdir()) == ["default"]
+        _create(store, "Gone East")
+
     def test_a_failed_commit_is_said_naming_the_error(self, store, monkeypatch):
         _create(store, "Site East")
         monkeypatch.setattr("modules.nsot.repo.save_templates", lambda *a, **k: {

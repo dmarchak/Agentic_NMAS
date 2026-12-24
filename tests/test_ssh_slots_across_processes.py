@@ -12,6 +12,7 @@ Driven with a real child process holding sessions through `open_ssh`, Netmiko fa
 boundary in both processes (no device is reached), on the test's own store.
 """
 
+import itertools
 import os
 import signal
 import subprocess
@@ -67,8 +68,13 @@ def parent(monkeypatch):
     C._sessions.clear()
 
 
+#: Each child's own script (C528: one shared file, rewritten at each child's start, could be
+#: read half-written by a child still starting, which ran nothing and exited 0).
+_CHILDREN = itertools.count()
+
+
 def _child(tmp_path, n):
-    script = tmp_path / "child.py"
+    script = tmp_path / f"child-{next(_CHILDREN)}.py"   # C528: one script per child
     script.write_text(CHILD.format(root=ROOT))
     ready, done = tmp_path / "ready", tmp_path / "done"
     proc = subprocess.Popen([sys.executable, str(script), IP, str(n), str(ready), str(done)],

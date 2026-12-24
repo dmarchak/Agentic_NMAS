@@ -15,6 +15,7 @@ lock with a file staged:
 """
 
 import logging
+import itertools
 import os
 import subprocess
 import sys
@@ -59,8 +60,13 @@ def repo(tmp_path, monkeypatch):
     return path
 
 
+#: Each child's own script (C528: one shared file, rewritten at each child's start, could be
+#: read half-written by a child still starting, which ran nothing and exited 0).
+_CHILDREN = itertools.count()
+
+
 def _child(tmp_path, repo, mode="commit"):
-    script = tmp_path / "child.py"
+    script = tmp_path / f"child-{next(_CHILDREN)}.py"   # C528: one script per child
     script.write_text(CHILD.format(root=ROOT))
     marker = str(tmp_path / "staged")
     proc = subprocess.Popen([sys.executable, str(script), repo, marker, mode],

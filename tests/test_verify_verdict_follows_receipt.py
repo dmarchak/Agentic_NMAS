@@ -278,3 +278,14 @@ def test_the_result_level_is_the_same_decision():
     assert verify_verdict(r7_clean()["checks"])["ok"] is True
     assert result_level([r7_receipt()], True) == "partial"
     assert verify_verdict(r7_receipt()["checks"])["ok"] is False
+
+
+def test_c994_a_sent_row_whose_verify_did_not_run_is_never_clean():
+    """The clean deploy with its verify not run (no checks): it was sent and nothing was
+    verified, so it is partial, never green "Done" over "Nothing was verified"."""
+    from modules.preview_confirm import result_level
+    unverified = dict(r7_clean(), checks={})
+    assert unverified.get("sent") and unverified["outcome"] == "deployed", "the premise"
+    assert result_level([unverified], True) == "partial"
+    assert result_level([dict(unverified, sent=False)], True) == "success", \
+        "control: a row that sent nothing has nothing to verify"

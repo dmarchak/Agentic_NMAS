@@ -938,8 +938,10 @@ def result_level(rows: list, receipt_ok: bool, breaker_tripped: bool = False) ->
         return "failed"
     clean = (len(done) == len(rows) and receipt_ok and not breaker_tripped
              and all(r.get("matches_confirmed") is True for r in done if r.get("sent"))
+             # A sent row whose verify did not run is not clean either (C994): green "Done"
+             # over "Nothing was verified" would be a wrong thing that looks right.
              and all((r.get("checks") or {}).get("ok") is True
-                     for r in done if (r.get("checks") or {}).get("ran"))
+                     for r in done if (r.get("checks") or {}).get("ran") or r.get("sent"))
              # Verified and running, not in startup: a reload loses it, so never green (C511);
              # held for a person because verify did not pass (C2701), never green either.
              and not any((r.get("saved_startup") or {}).get("state") in ("not_saved", "held")

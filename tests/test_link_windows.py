@@ -348,6 +348,24 @@ class TestAWindowThatRestartsNothing:
         assert restarts.explained_by("core1", "Other", now + 10) is None
         assert restarts.holding("core1", "", now + 10) is not None, "no network asked: any"
 
+    def test_c973_a_window_naming_no_network_covers_default_only(self, store):
+        """A window recorded before windows named their network (no `list`), by name and by
+        "*", covers Default's devices only, the one network there was then; never a device
+        of another network, whose unplanned restart it would hide."""
+        from modules import restarts
+        from modules.restarts import _append
+        now = time.time()
+        for devices in (["core1"], ["*"]):
+            _append("planned_restarts.jsonl", {
+                "devices": devices, "from": restarts._iso(now), "until": restarts._iso(now + 600),
+                "by": "ana@example.invalid", "why": "an old window",
+                "recorded_at": restarts._iso(now)})
+        assert restarts.holding("core1", "Default", now + 10) is not None, "the premise"
+        assert restarts.holding("edge9", "Default", now + 10) is not None, "its \"*\""
+        assert restarts.holding("core1", "Lab", now + 10) is None
+        assert restarts.holding("edge9", "Lab", now + 10) is None
+        assert restarts.explained_by("core1", "Lab", now + 10) is None
+
     def test_the_adjacency_log_reads_the_far_ends_drop_as_planned(self, store):
         from modules import attention as A
         from modules import restarts

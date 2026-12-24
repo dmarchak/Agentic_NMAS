@@ -248,9 +248,22 @@ class TestOneReaderTheSameRows:
         from modules import device_page
         s8 = device_page.history(planted, {"hostname": "s8"})["events"]
         whats = [e["what"] for e in s8 if e["kind"] == "golden"]
-        assert whats == ["Saved config recorded (rename)", "Saved config recorded (capture)"], [
+        # C367: the rename is said as one, never as a recorded config.
+        assert whats == ["Saved config renamed (rename)", "Saved config recorded (capture)"], [
             (e["what"], e["devices"], e["detail"]) for e in s8 if e["kind"] == "golden"]
         assert [e["devices"] for e in s8 if e["kind"] == "golden"] == [["s8"], ["r4", "s8"]]
+
+    def test_c367_each_change_is_said_by_what_its_commit_did_to_the_file(self):
+        """From the commit's own file statuses: a pure rename "renamed", a deletion (an
+        abandoned onboarding's intent) "removed", an edit, or a rename with edits, as before."""
+        def verb(*files, folder="host_vars"):
+            return HS._change_verb({"files": list(files)}, folder, "committed")
+        assert verb(("D", "host_vars/r1.yml", "")) == "removed"
+        assert verb(("R100", "golden/s8.cfg", "golden/s9.cfg"), folder="golden") == "renamed"
+        assert verb(("M", "host_vars/r1.yml", "")) == "committed"
+        assert verb(("R087", "host_vars/r2.yml", "host_vars/r9.yml")) == "committed"
+        assert verb(("D", "host_vars/r1.yml", ""), ("M", "host_vars/r2.yml", "")) == "committed"
+        assert verb(("D", "golden/r1.cfg", "")) == "committed", "another folder's file"
 
     def test_the_fleets_own_rows_are_on_the_page_and_never_on_a_tab(self, planted):
         from modules import device_page

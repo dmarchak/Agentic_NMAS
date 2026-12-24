@@ -530,6 +530,23 @@ class TestTheShippedClient:
         assert self._pure("lockNote(true, true)") == "running"
         assert self._pure("lockNote(true, false)") == "ended"
 
+    def test_c929_a_locked_control_names_what_its_page_confirmed(self):
+        """C929: the hover words name the page's noun, as its notes do: Coverage's deploy
+        page's form says "deploy", the batch page's none ("batch")."""
+        assert self._pure("lockWhy('running', 'deploy')") == (
+            "The deploy is running in the order you confirmed: a change here cannot reach it")
+        assert self._pure("lockWhy('ended', null)") == (
+            "The batch confirmed here has ended: open this page again to plan another")
+        assert self._pure("lockWhy('', 'deploy')") == ""
+        root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "templates", "v2")
+        forms = {}
+        for name in ("_coverage_deploy_preview.html", "_apply_preview.html"):
+            with open(os.path.join(root, name), encoding="utf-8") as fh:
+                forms[name] = re.search(r'<form id="apply-form"[^>]*>', fh.read()).group(0)
+        assert 'data-noun="deploy"' in forms["_coverage_deploy_preview.html"]
+        assert "data-noun" not in forms["_apply_preview.html"]
+
     def test_a_move_puts_one_device_in_one_place(self):
         """C888, C905: the order a move leaves, the slot a drag lands in, and what the
         confirm sends."""

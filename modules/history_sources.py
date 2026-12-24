@@ -660,6 +660,19 @@ def _named(rows, folder, renames):
     return rows
 
 
+def _change_verb(r: dict, folder: str, verb: str) -> str:
+    """What a commit did to *folder*'s files, from its own file statuses (C367): "renamed"
+    when each is a pure rename (git's R100), "removed" when each is a deletion (an abandoned
+    onboarding's, a restore's un-onboarding), else *verb*."""
+    mine = [s for s, path, _old in r.get("files") or ()
+            if (_PATH.match(path) or [None, None])[1] == folder]
+    if mine and all(s == "R100" for s in mine):
+        return "renamed"
+    if mine and all(s == "D" for s in mine):
+        return "removed"
+    return verb
+
+
 def _departure_marks(r: dict, devices, device: str) -> list:
     """A golden commit that recorded a device departing from its intent, marked (C1819, the
     operator's Walk 3: a capture that took in an out-of-band change read as any other):
@@ -707,8 +720,10 @@ def _commit_source(folder, kind, words):
             devices = r["named"]
             if not any(_mine(ctx, d) for d in devices):
                 continue
-            what = (f"Saved config recorded ({r['source'] or 'no Source: trailer'})" if kind == "golden"
-                    else "Intent committed" + (f" ({r['source']})" if r["source"] else ""))
+            what = (f"Saved config {_change_verb(r, folder, 'recorded')} "
+                    f"({r['source'] or 'no Source: trailer'})" if kind == "golden"
+                    else "Intent " + _change_verb(r, folder, "committed")
+                    + (f" ({r['source']})" if r["source"] else ""))
             marks = _departure_marks(r, devices, ctx["device"]) if kind == "golden" else []
             e = _from_commit(r, kind, what, devices,
                              record=[("Commit", r["sha"][:12]), ("Source", r["source"]),

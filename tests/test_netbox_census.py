@@ -455,6 +455,26 @@ class TestATeardownThatCannotBeMeasuredHasNotPassed:
         listed = [l for l in out.splitlines() if "dcim/devices/" in l or "extras/tags/" in l]
         assert "EXISTED" in listed[0] and "dcim/devices/7 " in listed[0], listed[:2]
 
+    def test_c641_a_field_that_is_not_a_before_and_after_pair_is_said_unreadable(
+            self, census, monkeypatch, tmp_path, capsys):
+        """A modification entry whose field is not ``{before, after}`` is drawn as unreadable
+        beside the readable ones, and the census completes, never `KeyError: 'before'`."""
+        from modules import netbox_guard
+
+        entries = [{"at": "2026-09-28T07:00:00Z", "endpoint": "dcim/devices", "id": 7,
+                    "name": "o7", "actor": "p",
+                    "fields": {"x": {"before": 1, "after": 2}, "y": "3"}}]
+        monkeypatch.setattr(netbox_guard, "modified_since", lambda since="", **k: {
+            "ok": True, "exists": True, "scope": "since", "count": 1,
+            "total_recorded": 1, "unknown_before": 0, "entries": entries})
+        snap = _snapshot(devices=(["7:r3"], ["7:r3"]))
+        snap["taken_at"] = "2026-09-28T06:45:43Z"
+        p = tmp_path / "before.json"
+        p.write_text(json.dumps(snap), encoding="utf-8")
+        self._main(census, monkeypatch, ["--compare", str(p)], taken=snap)
+        (line,) = [l for l in capsys.readouterr().out.splitlines() if "dcim/devices/7 " in l]
+        assert "x: 1 → 2, y: unreadable (not a before and after pair)" in line, line
+
     def test_a_modification_in_the_SAME_second_as_the_baseline_is_counted(
             self, monkeypatch):
         """Both sides are whole seconds. `<=` dropped a write made in the

@@ -177,6 +177,17 @@ class TestPersistsPreview:
         words = _words(_effect(lab))
         assert "Couldn't load: r2 could not be read: OSError: No route to host." in words
 
+    def test_c926_netmikos_list_of_common_causes_is_never_drawn(self, lab, monkeypatch):  # noqa: F811
+        """A failed read says the exception's first line, never Netmiko's numbered list of
+        guesses after it."""
+        def refuse(dev, fn):
+            raise OSError("TCP connection to device failed.\n\nCommon causes of this problem "
+                          "are:\n1. Incorrect hostname or IP address.\n2. Wrong TCP port.")
+        monkeypatch.setattr("modules.connection.with_temp_connection", refuse)
+        words = _words(_effect(lab))
+        assert "r2 could not be read: OSError: TCP connection to device failed." in words, words
+        assert "Common causes" not in words and "Wrong TCP port" not in words, words
+
     def test_a_plan_that_cannot_run_asks_for_no_read(self, lab):  # noqa: F811
         card = lab["client"].get("/v2/device/s9/persist").get_data(as_text=True)
         assert "Persist s9" in card and "persist/read" not in card

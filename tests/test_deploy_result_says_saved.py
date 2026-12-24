@@ -18,7 +18,11 @@ def _result(**over):
     """One device's result as `routes/deploy._deploy_one` returns it."""
     base = {"device": "r2", "outcome": "deployed", "commands": ["ntp server 192.0.2.5"],
             "stage": "", "reason": "", "rolled_back": False, "program_hash": "h",
-            "verify": {}, "saved_startup": {"ok": True}}
+            # A deploy saves only once verify passes, so its result records the pass (C994: a
+            # sent row with no verify recorded is drawn unverified, never green).
+            "verify": {"ok": True, "issues": [], "checked_protocols": [], "pre": {},
+                       "post": {}},
+            "saved_startup": {"ok": True}}
     base.update(over)
     return base
 

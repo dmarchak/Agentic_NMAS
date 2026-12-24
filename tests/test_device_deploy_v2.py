@@ -356,8 +356,13 @@ def _spy_pipeline(monkeypatch):
             seen.append(ctx)
 
         def run(self):
-            # As `PipelineRunner.run` answers: its own context, here every stage a pass.
+            # As `PipelineRunner.run` answers: its own context, here every stage a pass,
+            # verify's among them: a pass records its comparison per device (C994: a sent
+            # row with no verify recorded is drawn unverified, never clean).
             self.ctx.final_status = "success"
+            self.ctx.verify_result = {ip: {"ok": True, "checked_protocols": [], "pre": {},
+                                           "post": {}}
+                                      for ip in (self.ctx.confirmed_commands or {})}
             return self.ctx
     real = rd._deploy_one
 

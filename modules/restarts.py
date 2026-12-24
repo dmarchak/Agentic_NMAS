@@ -686,13 +686,25 @@ def _names(p: dict, device: str, list_name: str) -> bool:
     # C4496: a named device too, only on the window's own network (a same-named device on
     # another network is not the one restarting), as the near and far ends already keep.
     return (device in p.get("devices", []) and _same_network(p, list_name)) or (
-        "*" in p.get("devices", []) and (not p.get("list") or p.get("list") == list_name))
+        "*" in p.get("devices", []) and (p.get("list") == list_name if p.get("list")
+                                         else _legacy_covers(list_name)))
 
 
 def _same_network(p: dict, list_name: str) -> bool:
-    """Whether window *p* is on *list_name*'s network: a window or an ask naming no network
-    matches any (a window recorded before windows named theirs, a caller with none)."""
-    return not p.get("list") or not list_name or p.get("list") == list_name
+    """Whether window *p* is on *list_name*'s network: an ask naming no network matches any
+    (a caller with none); a window naming none is Default's (`_legacy_covers`)."""
+    if not p.get("list"):
+        return _legacy_covers(list_name)
+    return not list_name or p.get("list") == list_name
+
+
+def _legacy_covers(list_name: str) -> bool:
+    """Whether a window recorded before windows named their network covers *list_name*: only
+    Default, the one network there was then (C973: it covered every network, so it could hide
+    another network's unplanned restart); an ask naming no network, as before."""
+    from modules import list_settings
+
+    return not list_name or list_settings.is_default(list_name)
 
 
 def holding(device: str, list_name: str, now: float, *, margin: float = 0,

@@ -321,6 +321,17 @@ class TestNeedsAttention:
         assert got["rows"] == []
         assert "0 clean, 1 commit PENDING" in got["checked"], got["checked"]
 
+    def test_c989_the_interrupted_log_is_read_once_for_every_pending_receipt(self, monkeypatch):
+        """Three pending receipts named by nothing: the network's interrupted log is read
+        once for the source read, never once a receipt; each is still its own row."""
+        from modules.nsot import device_ops as D
+        real, reads = D.interrupted, []
+        monkeypatch.setattr(D, "interrupted", lambda lst: reads.append(lst) or real(lst))
+        receipts.write(LIST, [_pending(device=h, run_id=f"run-{h}") for h in ("r1", "r2", "r3")])
+        rows = self._deploys(monkeypatch)["rows"]
+        assert sorted(r["devices"][0] for r in rows) == ["r1", "r2", "r3"]
+        assert reads == [LIST], reads
+
     def test_pending_named_by_nothing_is_a_row(self, monkeypatch):
         receipts.write(LIST, [_pending(device="r1")])
         (row,) = self._deploys(monkeypatch)["rows"]

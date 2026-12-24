@@ -144,10 +144,10 @@ class OnboardPlan:
 
     #: The DNS domain the bootstrap config sets. A `build_plan()` argument
     #: the plan did not carry — which made the artefact un-re-renderable,
-    #: because a re-render defaulting to `rcn.lab` would produce a different
+    #: because a re-render defaulting to a domain would produce a different
     #: config from the one the node booted whenever a caller passed anything
     #: else. Carried now, and committed with the other bootstrap parameters.
-    domain: str = "rcn.lab"
+    domain: str = ""
 
     #: The startup config the new node boots from. Rendered here so the
     #: review step shows what will be created, not a description of it.
@@ -338,6 +338,12 @@ class OnboardPlan:
                 "no interface chosen for the management address — it cannot "
                 "be defaulted, because the device's environment may own the "
                 "first interface and a guess is a silent one")
+
+        if not (self.domain or "").strip():
+            # C979: no default domain (it was the lab's own); the form requires one, and SSH
+            # keys need it, so a plan without one is refused by name, never given one.
+            reasons.append("no DNS domain was given: the bootstrap config names one, and "
+                           "the device's SSH keys need it")
 
         if self.render_error:
             reasons.append("the bootstrap config could not be rendered: "
@@ -865,7 +871,7 @@ def plan_moved(previewed: str, fingerprint: str, plan: OnboardPlan) -> str:
 
 def build_plan(hostname: str, platform: str, list_name: str, *,
                mgmt_ip: str = "", source_kind: str = "local",
-               secret: str = "", domain: str = "rcn.lab",
+               secret: str = "", domain: str = "",
                mgmt_interface: str = "", host_vars: dict = None,
                netbox_plan=(), cred_source: str = "",
                mgmt_mask: str = "", manager_interface: str = "",

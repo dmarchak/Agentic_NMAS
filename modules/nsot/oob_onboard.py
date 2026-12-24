@@ -650,7 +650,7 @@ def _plan(list_name: str, fields: dict, d: dict, secret: str):
         mgmt_ip=d["address"], mgmt_mask=d["mask"], manager_interface=d["interface"],
         manager_gateway=d["gateway"], address_source=oob_steps.address_source(),
         role=(fields.get("role") or "").strip().lower(), source_kind=source_kind,
-        domain=(fields.get("domain") or "").strip() or "rcn.lab",
+        domain=(fields.get("domain") or "").strip(),     # C979: required, never defaulted
         mgmt_interface=(fields.get("mgmt_interface") or "").strip(), secret=secret)
 
 

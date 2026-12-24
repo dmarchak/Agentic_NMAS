@@ -78,6 +78,21 @@ class TestTheLock:
         assert "UTC" not in msg, msg
         assert "refused, not queued" in msg and "nothing was sent" in msg
 
+    def test_c992_a_lock_file_that_cannot_be_opened_is_refused_in_words(self, tmp_path,
+                                                                         monkeypatch):
+        """A lock file acquire cannot open or create (here its folder is under a plain file)
+        is a refusal every caller already catches, naming the path and the error, never a
+        raw OSError; nothing is held."""
+        blocked = tmp_path / "not-a-folder"
+        blocked.write_text("", encoding="utf-8")
+        monkeypatch.setattr(D, "_path", lambda l, h: str(blocked / "lab" / f"{h}.lock"))
+        with pytest.raises(D.DeviceBusy) as exc:
+            D.acquire("Lab", "r2", "deploy", "someone@example.invalid")
+        msg = str(exc.value)
+        assert msg.startswith("r2 cannot be held: its lock file ") and str(blocked) in msg, msg
+        assert "nothing is sent to it" in msg, msg
+        assert ("lab", "r2") not in D._held and D._list_key("Lab") == "lab"
+
     def test_it_is_free_again_when_the_holder_finishes(self):
         """A finished hold leaves no holder: the next operation acquires it, and its release
         frees it again."""

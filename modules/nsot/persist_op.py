@@ -220,7 +220,7 @@ def read_effect(list_name: str, hostname: str, *, reader=None) -> dict:
     Reload's gate reads them (`reload_op.read_boot_pair`), and `startup_effect` over them.
     Reads only, so it takes no hold. ``startup_effect``'s answer with ``host`` and
     ``read_at``, or ``{"ok": False, "error"}``; *reader* replaces the device read in tests."""
-    from modules.connection import with_temp_connection
+    from modules.connection import _first_line, with_temp_connection
     from modules.nsot import reload_op
 
     device = reload_op._device(list_name, hostname)
@@ -230,8 +230,11 @@ def read_effect(list_name: str, hostname: str, *, reader=None) -> dict:
         reads = (reader or (lambda d: with_temp_connection(
             d, lambda conn: reload_op.read_boot_pair(conn, hostname))))(device)
     except Exception as exc:                   # noqa: BLE001 (said on the card)
+        # Its first line only (C926): Netmiko's text goes on to "Common causes of this
+        # problem are: 1. …", a list of guesses the card drew whole; the log keeps it all.
+        log.warning("persist_op: %s's preview read failed: %s", hostname, exc)
         return {"ok": False, "error": f"{hostname} could not be read: "
-                                      f"{type(exc).__name__}: {exc}"}
+                                      f"{type(exc).__name__}: {_first_line(exc)}"}
     out = startup_effect(reads.get("startup", ""), reads.get("running", ""),
                          reads.get("nvram") or "")
     return dict(out, ok=True, host=hostname,

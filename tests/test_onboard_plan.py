@@ -66,7 +66,7 @@ def _plan(**over):
     args = dict(hostname="r6", platform="cisco_iosxe", list_name="probe",
                 mgmt_ip="203.0.113.6", mgmt_mask="255.255.255.0",
                 manager_interface="GigabitEthernet2",
-                secret="bootstrap-only", role="router")
+                secret="bootstrap-only", role="router", domain="example.net")
     args.update(over)
     return build_plan(**args)
 
@@ -223,6 +223,15 @@ class TestEveryReasonAtOnce:
         """A device created and unreachable is worse than one not created."""
         assert any("management address" in r
                    for r in _plan(mgmt_ip="").blocking_reasons)
+
+    def test_c979_no_domain_refuses_and_none_is_supplied(self, lab):
+        """The lab's own domain was the default; a plan with none is refused by name."""
+        plan = _plan(domain="  ")
+        assert plan.domain == "  " and plan.onboardable is False
+        assert plan.blocking_reasons == [
+            "no DNS domain was given: the bootstrap config names one, and the device's SSH "
+            "keys need it"]
+        assert _plan().onboardable is True                       # the control: one given
 
 
 class TestStageDLiftedTheSwitchBlock:

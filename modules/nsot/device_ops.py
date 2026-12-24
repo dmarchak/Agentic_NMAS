@@ -162,6 +162,19 @@ class NotManaged(DeviceBusy):
         RuntimeError.__init__(self, words)
 
 
+class LockUnopenable(DeviceBusy):
+    """The device's lock file could not be opened or created (a permission, a lost mount):
+    nothing can hold the device, so nothing is sent to it (C992: a raw ``PermissionError``
+    reached the cards, which catch only DeviceBusy). A DeviceBusy, so every caller refuses it
+    by these words, naming the path and the error; its holder names the lock file."""
+
+    def __init__(self, hostname: str, path: str, exc: OSError):
+        self.holder = {"device": hostname, "operation": "unreadable lock file",
+                       "actor": path, "started": 0}
+        RuntimeError.__init__(self, f"{hostname} cannot be held: its lock file {path} could "
+                                    f"not be opened ({exc}), so nothing is sent to it")
+
+
 class HoldsUnreadable(OSError):
     """A folder or lock file that says what is held could not be read (C988).
 
@@ -712,8 +725,13 @@ def acquire(list_name: str, hostname: str, operation: str, actor: str,
             from modules.config import secure_dir
 
             path = _path(list_name, hostname)
-            secure_dir(os.path.dirname(path))
-            fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                secure_dir(os.path.dirname(path))
+                fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+            except OSError as exc:
+                log.error("device_ops: %s's lock file %s could not be opened (%s)",
+                          hostname, path, exc)
+                raise LockUnopenable(hostname, path, exc) from exc
             for attempt in range(PROBE_RETRIES + 1):
                 try:
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

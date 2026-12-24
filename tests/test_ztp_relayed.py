@@ -794,7 +794,7 @@ class TestTheChoiceInThePlan:
             return onboard.build_plan(
                 hostname="dev-a", platform="cisco_iosxe", list_name="probe", secret="S3cret12",
                 manager_interface="Gi2", address_source="ztp", mgmt_mac=MAC, mgmt_ip=DEVICE,
-                manager_gateway=RELAY, role="router", ztp_router=choice,
+                manager_gateway=RELAY, role="router", ztp_router=choice, domain="example.net",
                 ztp_check=lambda m, a, kea=None, list_name="": dict(self.RELAYED_CHECK))
         none, chosen = plan(""), plan("relay")
         assert none.onboardable and chosen.onboardable, chosen.blocking_reasons

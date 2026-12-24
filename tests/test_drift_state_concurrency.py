@@ -23,6 +23,7 @@ Measured here:
 """
 
 import json
+import itertools
 import os
 import subprocess
 import sys
@@ -51,11 +52,16 @@ def lab(tmp_path, monkeypatch):
         os.remove(legacy)
 
 
+#: Each child's own script (C528: one shared file, rewritten at each child's start, could be
+#: read half-written by a child still starting, which ran nothing and exited 0).
+_CHILDREN = itertools.count()
+
+
 def _child(tmp_path, body, *args):
     """A second PROCESS on the same store and list folder."""
     from modules import config
 
-    script = tmp_path / "child.py"
+    script = tmp_path / f"child-{next(_CHILDREN)}.py"   # C528: one script per child
     script.write_text(
         "import sys\n"
         f"sys.path.insert(0, {ROOT!r})\n"

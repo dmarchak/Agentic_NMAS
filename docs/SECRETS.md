@@ -161,9 +161,9 @@ independent of `key.key` by design, so the record can carry the key without
 depending on it. On the NMAS host:
 
 ```bash
-python3 scripts/nmas-breakglass export --list Default --out /tmp/rcn.bg   # outside the repo
-python3 scripts/nmas-breakglass verify /tmp/rcn.bg --live                  # OPENS -- N of N
-sha256sum /tmp/rcn.bg
+python3 scripts/nmas-breakglass export --list Default --out /tmp/breakglass.bg   # outside the repo
+python3 scripts/nmas-breakglass verify /tmp/breakglass.bg --live                  # OPENS -- N of N
+sha256sum /tmp/breakglass.bg
 ```
 
 Copy it to the laptop, check the sha256 matches, run `verify` there, and check

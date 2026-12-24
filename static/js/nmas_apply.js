@@ -172,10 +172,19 @@
     return running ? 'running' : 'ended';
   }
 
-  var LOCK_WHY = {
-    running: 'The batch is running in the order you confirmed: a change here cannot reach it',
-    ended: 'The batch confirmed here has ended: open this page again to plan another'
-  };
+  /* PURE. A locked control's hover words, naming what the page confirmed as its notes do
+     (C929: Coverage's deploy page said "The batch…" over its note's "The deploy…"): the form's
+     `data-noun`, else "batch". */
+  function lockWhy(which, noun) {
+    var n = noun || 'batch';
+    if (which === 'running') {
+      return 'The ' + n + ' is running in the order you confirmed: a change here cannot reach it';
+    }
+    if (which === 'ended') {
+      return 'The ' + n + ' confirmed here has ended: open this page again to plan another';
+    }
+    return '';
+  }
 
   /* The notes and the controls' hover words, from the state as the page holds it now: the
      preview locked by a started batch (`data-locked`, set once, by lockPreview) and the job
@@ -194,7 +203,7 @@
       var all = form.querySelectorAll('button, input, select, textarea');
       for (var i = 0; i < all.length; i++) {
         if (all[i].type === 'hidden' || all[i].id === 'apply-confirm') continue;
-        all[i].setAttribute('title', LOCK_WHY[which]);
+        all[i].setAttribute('title', lockWhy(which, form.getAttribute('data-noun')));
       }
     }
     return which;
@@ -626,7 +635,7 @@
   }
   root.NMAS_APPLY = {startedBatch: startedBatch, ipslaBody: ipslaBody, tickedWords: tickedWords,
                      ipslaOutcome: ipslaOutcome, coverageWords: coverageWords,
-                     deviceWords: deviceWords, lockNote: lockNote, moved: moved,
+                     deviceWords: deviceWords, lockNote: lockNote, lockWhy: lockWhy, moved: moved,
                      slotFor: slotFor, confirmOrder: confirmOrder, movedWords: movedWords,
                      catchUpWords: catchUpWords, usd: usd, catchUpFit: catchUpFit,
                      catchUpFitWords: catchUpFitWords, catchUpRoomWords: catchUpRoomWords,

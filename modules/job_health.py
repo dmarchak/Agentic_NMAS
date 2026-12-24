@@ -720,6 +720,9 @@ def settings_rows(guards: dict = None, load=None) -> list:
 
 _ROTATION_WHAT = ("a device's credential rotation; until a persist reads SAFE, "
                   "a reboot or redeploy may bring back the previous password (B15)")
+#: An adoption's staged password (C366): the tool's account added, nothing rotated.
+_ADOPTION_WHAT = ("a device's adoption, which adds the tool's own account; until the staged "
+                  "password is recorded, the tool holds no credential the device may hold")
 #: A row whose newest record is the device's own save (C362): no rotation is claimed.
 _SAVE_WHAT = ("a device's saved configuration; until its startup config carries the "
               "credential its running config holds, a reload boots without it")
@@ -1009,8 +1012,8 @@ def staged_rotation_rows(lists=None, holder=None) -> list:
             if _adopt.is_adoption_staged(repo, s["device"]):
                 rows.append({
                     "unit": f"rotation-staged:{item['name']}/{s['device']}",
-                    "what": _ROTATION_WHAT, "device": s["device"], "list": item["name"],
-                    "state": "not_recorded", "max_age_minutes": 0,
+                    "what": _ADOPTION_WHAT, "device": s["device"], "list": item["name"],
+                    "state": "adoption_not_recorded", "max_age_minutes": 0,
                     "detail": (f"an adoption of {s['device']} staged a password for the "
                                f"tool's own account at {since} and never cleared it: the "
                                "device may hold that account while the tool holds no "

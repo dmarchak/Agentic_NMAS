@@ -8,12 +8,12 @@ credential that was live BEFORE the redeploy --
 which otherwise exists only inside `devices.csv`, encrypted with
 `data/key.key`, on a machine the operator may not be sitting at.
 
-    python3 scripts/nmas-breakglass export --list Default --out /media/usb/rcn.bg
-    python3 scripts/nmas-breakglass verify /media/usb/rcn.bg
-    python3 scripts/nmas-breakglass reveal /media/usb/rcn.bg --device r1
-    python3 scripts/nmas-breakglass verify /media/usb/rcn.bg --live      # on the NMAS host
-    python3 scripts/nmas-breakglass restore-key /media/usb/rcn.bg --out data/key.key
-    python3 scripts/nmas-breakglass drill /media/usb/rcn.bg              # the offline drill
+    python3 scripts/nmas-breakglass export --list Default --out /media/usb/breakglass.bg
+    python3 scripts/nmas-breakglass verify /media/usb/breakglass.bg
+    python3 scripts/nmas-breakglass reveal /media/usb/breakglass.bg --device r1
+    python3 scripts/nmas-breakglass verify /media/usb/breakglass.bg --live      # on the NMAS host
+    python3 scripts/nmas-breakglass restore-key /media/usb/breakglass.bg --out data/key.key
+    python3 scripts/nmas-breakglass drill /media/usb/breakglass.bg              # the offline drill
 
 Is the record CURRENT (C182)? The record is on one machine and the credentials
 NMAS holds are on the NMAS host, so each side computes the same salted digest
@@ -21,7 +21,7 @@ and only the digests travel. Nothing is printed but states, and no device is
 contacted:
 
     ssh <nmas-host> 'cd <checkout> && python3 scripts/nmas-breakglass digests --list default' > digests.json
-    python3 scripts/nmas-breakglass verify rcn.bg --against digests.json      # beside the record
+    python3 scripts/nmas-breakglass verify breakglass.bg --against digests.json      # beside the record
 
 Every `export` is logged on the host (digests only), and job health names a
 device whose entry a later rotation has made stale.

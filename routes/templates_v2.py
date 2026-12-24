@@ -291,10 +291,27 @@ def _seed_view(name: str) -> dict:
             "signature": templates_repo.library_signature()}
 
 
+def _seed_network():
+    """``(name, refusal)``: the network Seed acts on, through `submitted_list` (C937), so a
+    network nobody has (deleted in another tab while its card was open) is refused before any
+    path is resolved: `repo_for` would create its folder, and a confirmed seed a committed
+    repository for no network, as the address's unknown network already is (404)."""
+    from flask import jsonify
+    from routes.list_param import submitted_list
+
+    name, refused = submitted_list(request)
+    if not refused:
+        return name, None
+    return "", (jsonify({"ok": False, "error": refused[0].upper() + refused[1:] + "."}), 404)
+
+
 @bp.route("/seed", methods=["GET"])
 def seed_form():
     """Seed the library…: the shipped files the network would gain. Writes nothing."""
-    return _card(_seed_view(_list_name()))
+    name, refusal = _seed_network()
+    if refusal:
+        return refusal
+    return _card(_seed_view(name))
 
 
 @bp.route("/seed", methods=["POST"])
@@ -305,7 +322,9 @@ def seed():
     from modules.nsot import approve_op, templates_repo
     from routes.templates import _seed_and_commit
 
-    name = _list_name()
+    name, refusal = _seed_network()
+    if refusal:
+        return refusal
     shown = (request.form.get("signature") or "").strip()
     now = templates_repo.library_signature()
     if shown != now:

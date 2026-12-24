@@ -31,7 +31,7 @@ import re
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PATTERN = re.compile(r"containerlab|\bclab\b|\bclab[_-]|vrnetlab|\brcn[-_]|csci\s?5840|"
+PATTERN = re.compile(r"containerlab|\bclab\b|\bclab[_-]|vrnetlab|\brcn[-_]|\brcn\.(?:lab|bg)\b|csci\s?5840|"
                      r"\b10\.255\.\d|rcn-lab-overview|rcn-lab1-snmp|\bnetwork_syslog\b", re.I)
 
 #: A JOB NAMED in the product (C820: `device_logs.JOB` named the lab's syslog job and the

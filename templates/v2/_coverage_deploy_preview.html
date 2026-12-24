@@ -16,7 +16,7 @@
 {%- if not order %}
   <p class="cov-head">{{ icon('info') }} No device was chosen. Tick devices on <a href="{{ url_for('v2.coverage') }}">Coverage</a> and deploy from there.</p>
 {%- else %}
-<form id="apply-form" class="cdep-form" hx-get="{{ url_for('v2.profile_apply_preview') }}"
+<form id="apply-form" class="cdep-form" data-noun="deploy" hx-get="{{ url_for('v2.profile_apply_preview') }}"
       hx-trigger="change" hx-target="#apply-preview" hx-swap="outerHTML">
   <input type="hidden" name="list" value="{{ list_name }}">
   <input type="hidden" name="scope" value="{{ scope }}">
