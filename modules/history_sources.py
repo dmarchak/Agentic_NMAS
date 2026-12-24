@@ -115,7 +115,9 @@ SHARED_BY_DEVICE = {
     "rotation": "the rotation and save record (`rotation_audit.jsonl`): one file for the "
                 "installation, each row naming its device and no network (C361)",
     "acknowledgements": "the acknowledgement record: one file for the installation, a row "
-                        "naming its devices (or an alert's address) and no network",
+                        "naming its devices (or an alert's address) and no network, or a row "
+                        "about the installation itself (a scheduled job's, C3140), on every "
+                        "network's History",
     "reveals": "the reveal record: a row recorded before reveals named their network names "
                "only its device",
     "restart_windows": "the planned-restart windows: a window declared with no network names "
@@ -344,6 +346,13 @@ VERIFIED_WORDS = {"access": "", "host-shell": "host login, not verified",
 def actor_words(actor: str, verified: str) -> dict:
     """``{"who", "how"}``: the actor, and how it was established."""
     return {"who": actor or "nobody recorded", "how": VERIFIED_WORDS.get(verified, verified)}
+
+
+def record_how(rec: dict) -> str:
+    """How a stored record's person was established, in History's words (a verified sign-in
+    says nothing more): the retired record's "Retired by" (C1300)."""
+    rec = rec or {}
+    return actor_words(rec.get("actor") or "", rec.get("verified") or "")["how"]
 
 
 def baseline_words(decision: str, tags: list, source: str = "") -> dict:
@@ -1056,8 +1065,12 @@ def restart_windows(ctx):
                                                       + (f" (a correction: {w['ended_correction']})"
                                                          if w.get("ended_correction") else ""))
                                       if w.get("ended_at") else None),
-                                     ("Grafana", _restarts.silence_words(w["silence"])
-                                      if w.get("silence") else "")]))
+                                     # As set, then as the end moved it (C1106).
+                                     ("Grafana", "; ".join(x for x in (
+                                         _restarts.silence_words(w["silence"])
+                                         if w.get("silence") else "",
+                                         _restarts.moved_words(w.get("ended_silences"))
+                                         if w.get("ended_at") else "") if x))]))
         if len(events) >= ctx["limit"]:
             break
     return _out(events)
@@ -1252,6 +1265,18 @@ def _onboarding_step(s) -> str:
 #: mark on the restart), so this source does not draw them twice.
 DRAWN_ELSEWHERE = ("restarts/unplanned",)
 
+#: Needs attention's sources about the installation itself, no device's and no network's
+#: (C3140): a row's id is `<source>:<key>` (`attention.row`), so an acknowledgement of one, or
+#: its withdrawal, names no device, and every network's History lists it, as it lists the
+#: installation's own records (`reader_restarts`); a device's timeline does not, as it keeps
+#: only rows about its device (`_kept`'s `about`).
+INSTALLATION_ROWS = ("scheduled_jobs", "job_health")
+
+
+def _installation_row(r: dict) -> bool:
+    """Whether acknowledgement *r* is of a row about the installation (`INSTALLATION_ROWS`)."""
+    return str(r.get("row", "")).split(":", 1)[0] in INSTALLATION_ROWS
+
 
 def _hosts_by_address(ref) -> dict:
     """The list's devices by management address, for an older acknowledgement that names an
@@ -1291,6 +1316,8 @@ def acknowledgements(ctx):
         devices = [d for d in _acks.devices_of(r, hosts) if _ours(ctx, d)]
         if devices:
             rows.append((devices, r))
+        elif _installation_row(r):
+            rows.append(([], r))
     events = []
     for devices, r in reversed(rows[-ctx["limit"]:]):
         what = r.get("what") or r.get("kind") or "a row"

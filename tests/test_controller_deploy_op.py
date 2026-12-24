@@ -219,7 +219,9 @@ def test_the_record_s_request_is_the_plan_s_rollback_target(tmp_path):
     assert got["ok"], got["refusals"]
     assert got["rollback"]["kind"] == "request" and got["rollback"]["request"] == first["request"]
     assert got["change"] == [{"name": "of_versions", "from": "1.0.0", "to": "1.1.0"}]
-    assert deploy_op.confirm_words(got) == "Deploy of_versions 1.1.0 and restart ctl"
+    # C2771: the fake's controller has sw-b down at plan time, so the confirm names it.
+    assert deploy_op.confirm_words(got) == ("Deploy of_versions 1.1.0 and restart ctl, "
+                                            "expecting sw-b (2) to reconnect")
 
 
 def test_an_unreadable_record_refuses_the_preview(tmp_path):
@@ -244,7 +246,8 @@ def test_the_set_the_controller_runs_changes_nothing_and_offers_the_redeploy(tmp
     src.cat = f"# /lib/systemd/system/{UNIT}\n[Service]\n\n{HEADER}\n{first['dropin_after']}"
     again = deploy_op.preview(NET, CTL, {"of_versions": "1.0.0"}, src=src)
     assert again["ok"] and again["nothing"] is True and again["change"] == []
-    assert deploy_op.confirm_words(again) == "Redeploy the same set and restart ctl"
+    assert deploy_op.confirm_words(again) == ("Redeploy the same set and restart ctl, "
+                                              "expecting sw-b (2) to reconnect")
     moved = deploy_op.preview(NET, CTL, {"of_versions": "1.1.0"}, src=src)
     assert moved["nothing"] is False
 

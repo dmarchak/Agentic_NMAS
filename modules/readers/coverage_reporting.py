@@ -89,7 +89,8 @@ def _interval(text: str) -> float:
 
 def _json(r: dict, what: str):
     if not r.get("ok"):
-        raise RuntimeError(f"{what} could not be asked: {r.get('error')}")
+        from modules.integrations.base import error_words
+        raise RuntimeError(f"{what} could not be asked: {error_words(r)}")
     try:
         body = r["response"].json()
     except ValueError as exc:

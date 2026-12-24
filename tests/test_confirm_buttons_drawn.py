@@ -2462,7 +2462,8 @@ class TestControllerAppDeployCards(_Cards):
         "deploy": ("_sdn_app_deploy.html",
                    "{% if d.cw.redeploy %}Redeploy the same set{% else %}Deploy {{ d.cw.what }}"
                    "{% endif %} and restart {{ d.controller }}{{ d.cw.tail }}",
-                   r"Deploy of_versions 1\.0\.0 and restart ctl, with no rollback",
+                   r"Deploy of_versions 1\.0\.0 and restart ctl, with no rollback, expecting "
+                   r"sw-b \(2\) to reconnect",
                    "data: the controller's unit and app folder cannot be read, so the plan is "
                    "refused"),
     }

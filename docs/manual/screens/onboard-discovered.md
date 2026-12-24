@@ -1,7 +1,7 @@
 # Onboard devices: Discovered
 
 The devices asking for an address on the ZTP segment that the tool does not know: no
-reservation names them, and no onboarding waits for them. Reach it from Devices (Discovered).
+reservation names them, and no onboarding waits for them. Reach it from Devices (Discovered devices).
 The page names its network (`/v2/onboard/discovered?list=<network>`) and draws what the
 discovery reader last read from Kea; it never asks Kea while you look. The reader reads every
 30 seconds, and the page redraws by itself when a device asks anew. Its two tabs are **Plan

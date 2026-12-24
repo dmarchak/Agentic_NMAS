@@ -300,6 +300,13 @@ class TestTheChip:
         # Its step in plain words, never "step i of n" (C3838, c4948c2c).
         assert "Read the account" in html and "step 1 of" not in html
         assert 'href="/v2/device/r2?list=Lab"' in html and "Open its card" in html
+        # C1079: the list holds every network's operations and History one network's, so
+        # its link names the network History opens on, the one History's own page names.
+        from modules.nsot import listref
+        opens_on = listref.active().name
+        assert (f'<a href="/v2/history">{opens_on}\'s recent operations (History)</a>'
+                in html), html
+        assert "All recent operations" not in html
         d = chip["client"].get("/operations/in_flight?list_name=Lab").get_json()
         assert [r["device"] for r in d["running"]] == ["r2"], "today's panel: one row too"
 

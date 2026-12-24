@@ -442,10 +442,18 @@ def confirm_parts(plan: dict, redeploy: bool = False) -> dict:
     rb = plan.get("rollback") or {}
     if rb and rb.get("request") is None:
         tail += ", with no rollback"
+    # C2771: every part the post-check waits for that is already missing at plan time (K6
+    # names each): a switch to reconnect, a link to come back, an app's /health to recover.
+    already = plan.get("already") or {}
+    gone, links = already.get("missing_switches") or [], already.get("missing_links") or []
     sick = [w.split(" ", 1)[1].rsplit("'s /health", 1)[0] for w in
-            (plan.get("already") or {}).get("expecting") or [] if w.endswith("/health to recover")]
-    if sick:
-        tail += f", expecting {', '.join(sick)}'s /health to recover"
+            already.get("expecting") or [] if w.endswith("/health to recover")]
+    waits = ([f"{', '.join(gone)} to reconnect"] if gone else []) \
+        + ([f"the link{'s' if len(links) > 1 else ''} {', '.join(links)} to come back"]
+           if links else []) \
+        + ([f"{', '.join(sick)}'s /health to recover"] if sick else [])
+    if waits:
+        tail += f", expecting {'; '.join(waits)}"
     return {"redeploy": not what, "what": what, "tail": tail}
 
 

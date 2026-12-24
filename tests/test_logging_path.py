@@ -323,3 +323,21 @@ class TestTheTest:
         assert LP.token(RUN) != LP.token(other)
         from modules import readonly_commands as rc
         assert rc.refusal(LP.command(RUN), rc.EXTRAS) == "", "Tier 1 as the engine judges it"
+
+
+def test_c966_a_refused_query_says_loki_s_own_reason(monkeypatch):
+    """C966: Loki's 400 carries its reason (`integrations.base._refusal_words`); the logging
+    path's read says it, through the one helper every Loki caller uses
+    (`integrations.base.error_words`), never "HTTP 400" alone."""
+    from modules import device_logs
+    from modules.integrations.loki import LokiIntegration
+
+    # Loki itself refuses the query (the integration's one GET), as a 400 with its reason.
+    monkeypatch.setattr(LokiIntegration, "_get", lambda self, path, **params: {
+        "ok": False, "error": "HTTP 400", "status": 400,
+        "detail": "parse error at line 1, col 12: syntax error"})
+    monkeypatch.setattr(device_logs, "job_matcher", lambda client: 'job="syslog"')
+    lines, why = LP._ask(0, 10**9, "nmas-tok", 10)
+    assert lines is None
+    assert why == ("Loki could not be asked: HTTP 400 (parse error at line 1, col 12: "
+                   "syntax error)"), why

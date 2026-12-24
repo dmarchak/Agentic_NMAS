@@ -469,6 +469,9 @@ class TestTheConfirm:
     def test_an_unknown_job_says_so(self, ready):
         r, frag = _get(ready, "/v2/monitoring/apply/job/nope")
         assert r.status_code == 404 and "no record of that batch" in frag
+        # C1130: the receipts are on each device's Activity tab; no page has a Changes tab.
+        assert "in its receipts, on each device's Activity tab, and in its saved config" \
+            in frag, frag
 
     @pytest.mark.parametrize("record", [
         # A job record with no `list` field (the suite's KeyError: 'list', C839), as a stand-in

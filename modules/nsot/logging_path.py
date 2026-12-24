@@ -164,7 +164,8 @@ def _ask(start_ns: int, end_ns: int, tok: str, limit: int):
     r = loki._get("loki/api/v1/query_range", query=f'{{{job}}} |= "{tok}"',
                      start=start_ns, end=end_ns, limit=limit, direction="forward")
     if not r.get("ok"):
-        return None, f"Loki could not be asked: {r.get('error')}"
+        from modules.integrations.base import error_words
+        return None, f"Loki could not be asked: {error_words(r)}"
     try:
         streams = (r["response"].json().get("data") or {}).get("result") or []
     except ValueError as exc:

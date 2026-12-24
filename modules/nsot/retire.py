@@ -1884,6 +1884,24 @@ def _blob(path: str) -> str:
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+def _no_password_words(list_name: str, row: dict) -> str:
+    """Why a device's credential cannot be compared when it holds no password, naming the
+    store it came from (C1951): a NetBox network has no CSV row, its device's credential is
+    the one Mercury resolves from the credential store; one whose source cannot be read is
+    said without naming a store."""
+    try:
+        from modules.inventory.source_config import is_netbox_sourced
+        netbox = is_netbox_sourced(list_name)
+    except Exception:                          # noqa: BLE001 - said without a store
+        netbox = None
+    if netbox is False:
+        return "the CSV row holds no password to compare"
+    host = row.get("hostname") or "the device"
+    return (f"the credential Mercury resolves for {host} holds no password to compare"
+            + (" (a NetBox network's credential comes from the credential store, not a CSV "
+               "row)" if netbox else ""))
+
+
 def breakglass_covers(payload: dict, list_name: str, row: dict) -> str:
     """"" if *payload* holds this device's CURRENT credential, else why not.
     Compared in memory; nothing is printed or returned but the verdict."""
@@ -1894,7 +1912,7 @@ def breakglass_covers(payload: dict, list_name: str, row: dict) -> str:
     if unopened:
         return unopened
     if not want_pw:
-        return "the CSV row holds no password to compare"
+        return _no_password_words(list_name, row)
     hits = [e for e in payload.get("devices", [])
             if e.get("hostname") == row.get("hostname")]
     if not hits:
@@ -1951,7 +1969,7 @@ def breakglass_logged(list_name: str, row: dict, exports: dict = None) -> dict:
         return {"ok": False, "export": None, "statement": limit, "why": unopened}
     if not pw:
         return {"ok": False, "export": None, "statement": limit,
-                "why": "the CSV row holds no password to compare"}
+                "why": _no_password_words(list_name, row)}
     when = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(newest.get("at") or 0))
     export = {"at": when, "path": newest.get("path", ""),
               "key_fingerprint": newest.get("key_fingerprint", ""),

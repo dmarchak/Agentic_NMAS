@@ -1,0 +1,6 @@
+{#- A row folded into another on Needs attention (`attention._attach`): what it said and its
+    source, drawn under the row it was folded into by templates/v2/_attention.html. C3184: a
+    heal row's incident page is linked, so it is reached from here, not from History alone. -#}
+{%- macro also_line(x) -%}
+<p class="att-also">Also: {{ x.what }} ({{ x.source }}){% if x.incident_page %} · <a href="{{ url_for('incident_v2.incident', incident_id=x.incident_page.id, list=x.incident_page.list) }}" data-incident="{{ x.incident_page.id }}" title="This incident's own page: its times, its time to repair and what Mercury did">Open the incident</a>{% endif %}</p>
+{%- endmacro -%}

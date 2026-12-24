@@ -2898,6 +2898,12 @@ untouched (nmas-control's fingerprint).
 canary killed. Not covered here: a real `intent_match` hydrating a stored secret into a `+`
 line (its own mask, C1688, is its tests'); the lines are planted in the comparison's shape. No
 provider request was made.**
+**The tree it shipped in (C2191):** the check ran on 0b7802aa's tree with the change uncommitted;
+the change shipped merged with the answer card in 0573860d0 ("Explain's answer card first, merged
+with WHO guaranteed in code"), after the beta label's commit. The lines this check names
+(`intent_lines`, `intent_section`, `_intent_words`, `sheet`, and `modules/redact.py`'s docstring)
+were compared line for line between the checked patch and 0573860d0 when they were merged, and
+are the same.
 
 ## 2026-10-29: an unmodelled secret's reference named without its value (C2109), by hand
 

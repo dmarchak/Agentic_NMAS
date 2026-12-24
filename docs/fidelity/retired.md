@@ -20,7 +20,8 @@ Compared 2026-10-18.
 Templates compared: templates/v2/retired.html
 Compared again 2026-12-03 (C4452 step 3 batch 1, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 1"): "emergency access backup" where the page said "break-glass record". No control or region moves; the row below that quotes the old words reads in the new ones, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `caecb6915a592997c43cd619b6b5e4b44df355506b958eb364ed1c3cc2229561`.
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `d0ce68ba7e32fbd6c4554f4bda33af0b450495c3d30cd95762605d1905c3e9eb`.
-Templates sha256: `cd9b5b36a6f811c239aef368fc044f8d7b01ce923a75432efb11b6e13b10d289`
+Compared again 2026-12-24 (C1300): words only: "Retired by <person>" says how the person was verified in History's words (`history_sources.actor_words`: nothing more for a verified sign-in, "host login, not verified" and the like otherwise), where it drew the trailer's raw word ("(access)"). No control or region moves; every verdict stands. Compared by the template's diff and tests/test_device_retire_v2.py's press, not by new shots. Templates sha256 before: `cd9b5b36a6f811c239aef368fc044f8d7b01ce923a75432efb11b6e13b10d289`.
+Templates sha256: `75c88356a9416470773cfc1f10e2ef292dd6b85f28305a85e4f0981a42040a49`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the template's diff against the
 regions below, not from new shots. In `retired.html`, "Retired by <who>" now draws the person

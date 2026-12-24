@@ -572,13 +572,22 @@ def end_window(p: dict, at: float, why: str, by: str = "", via: str = "",
         return {"ok": False, "ended_at": row["ended_at"], "silences": moved,
                 "error": f"the end was not recorded: {exc}",
                 "words": f"the window's end was NOT recorded ({exc})"}
-    bad = [m for m in moved if not m["ok"]]
-    words = (f"window ended {row['ended_at']} ({why})"
-             + (f"; Grafana's silence now ends {moved[0]['ends_at']}" if moved and not bad else "")
-             + (f"; Grafana's silence was NOT moved: "
-                + "; ".join(f"{m['was']}: {m['error']}" for m in bad) if bad else ""))
+    moved_said = moved_words(moved)
+    words = f"window ended {row['ended_at']} ({why})" + (f"; {moved_said}" if moved_said else "")
     return {"ok": True, "ended_at": row["ended_at"], "silences": moved, "words": words,
             "error": ""}
+
+
+def moved_words(moved: list) -> str:
+    """What ending a window did to its silences (`_move_silences`' answer), said: the end
+    they moved to, or each one not moved with why; "" when it set none. The end's result and
+    History's window row both say it (C1106)."""
+    moved = moved or []
+    bad = [m for m in moved if not m.get("ok")]
+    if bad:
+        return ("Grafana's silence was NOT moved: "
+                + "; ".join(f"{m.get('was') or m.get('id')}: {m.get('error')}" for m in bad))
+    return f"Grafana's silence now ends {moved[0].get('ends_at')}" if moved else ""
 
 
 def ends() -> dict:
@@ -946,7 +955,9 @@ def _with_ends(rows: list) -> list:
         if e and _epoch(e.get("ended_at", "")) < _epoch(p.get("until", "")):
             p = dict(p, ended_at=e["ended_at"], ended_by=e.get("by", ""),
                      ended_by_verified=e.get("by_verified", ""),
-                     ended_why=e.get("why", ""), ended_via=e.get("via", ""))
+                     ended_why=e.get("why", ""), ended_via=e.get("via", ""),
+                     # Its silences as the end moved them (C1106), each with its new end.
+                     ended_silences=e.get("silences") or [])
             if e.get("correction"):
                 p["ended_correction"] = e["correction"]
         out.append(p)

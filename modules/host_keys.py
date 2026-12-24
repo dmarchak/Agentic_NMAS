@@ -195,8 +195,10 @@ def _announce() -> None:
 
 def who(owner: str, ip: str) -> str:
     """Who and what made this connection: the operation holding the device in this thread
-    and its actor, else the verified person of this request, else said as no verified person,
-    always with the code that opened the session (*owner*)."""
+    and its actor, else the verified person of this request (or of the request that started
+    this job), else Mercury's own job named by the code that opened the session (*owner*,
+    "Mercury: <owner>", C1085), else, in a request no person is verified in, said as no
+    verified person; a person is always named with *owner*."""
     owner = owner or "an unnamed caller"
     try:
         from modules.nsot import device_ops
@@ -208,7 +210,9 @@ def who(owner: str, ip: str) -> str:
                 f"({hold.get('operation') or 'an operation'}; {owner})")
     try:
         from modules import identity
-        actor = identity.request_actor()
+        actor = identity.recorded_actor(owner)
+        if actor == identity.MERCURY_ACTOR.format(job=owner):
+            return actor
         if actor and actor != identity.UNVERIFIED:
             return f"{actor} ({owner})"
     except Exception:                     # noqa: BLE001

@@ -109,7 +109,8 @@ for you, the top bar shows nothing. Otherwise it shows the **In progress** chip:
 The chip reads again the moment an operation starts or finishes, at each step, and when a
 device is released, over the live connection; it never asks on a timer. A finished result is
 kept for 30 minutes, in the running app's memory: after that, or after the app restarts, it is
-in History (All recent operations), and a state an operation left behind (a rotation not yet
+in History (the list's last link, which names the network History opens on: the chip lists
+every network's operations, History one network's), and a state an operation left behind (a rotation not yet
 persisted) is a Needs attention row. A **re-subscribe** is also listed from its record: the
 person who started it has it under **Finished, not opened yet** for a day after it started,
 until they open it or dismiss it, whether or not Mercury restarted in between. What each person

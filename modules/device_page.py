@@ -747,6 +747,12 @@ def credential_check(list_name: str, dev: dict) -> dict:
                        "Credentials › Profiles)" if cs.get("expected_words") else "")}
 
 
+#: An open alert instance that is not firing, said by its kind (C2252; the reader's kinds,
+#: `grafana_alerts._kind`).
+KIND_SAID = {"no_data": " (no data: its query returned nothing)",
+             "error": " (in error: the rule could not be evaluated)"}
+
+
 def alerts_check(host: str, ip: str, list_name: str) -> dict:
     """The Alerts check: Grafana's instances naming this device, by label, line or address.
     Inside its planned-restart window and the settle margin after it, the firing alerts are
@@ -763,7 +769,11 @@ def alerts_check(host: str, ip: str, list_name: str) -> dict:
     acked, open_ = _acknowledged_alerts(mine, value.get("bands") or {})
     words = [f"{i.get('rule') or '?'} (acknowledged by {a.get('by')}, within its band: "
              f"{reading:.3g} at or under {float(a['band']):.3g})" for i, a, reading in acked]
-    text = ("; ".join(sorted({i.get("rule") or "?" for i in open_} | set(words)))
+    # C2252: "firing" is the condition holding, as Monitoring counts it
+    # (`evidence_pack.firing`); a rule with no data or in error is a problem here too, said
+    # by its kind, never counted as firing.
+    text = ("; ".join(sorted({(i.get("rule") or "?") + KIND_SAID.get(i.get("kind"), "")
+                              for i in open_} | set(words)))
             if mine else "none firing")
     state = "danger" if open_ else "ok"
     if open_:

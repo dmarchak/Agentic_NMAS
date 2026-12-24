@@ -346,6 +346,11 @@ def test_approve_pressed_starts_the_heal_as_the_person_and_the_row_clears(app_cl
         assert "<details class=\"heal-record\"" not in out, "the record is no second disclosure"
         rec = out.split("<h3>For the record</h3>")[1]
         assert "j-1" in rec and "Approve and run" not in out
+        # C4564: on the card approved, the fix's key is on hover of its words, never text
+        # beside them.
+        card_rec = html.split("<h3>For the record</h3>")[1]
+        assert f'<dt>Fix</dt><dd><span title="{d["kind"]}">' in card_rec, card_rec[:1500]
+        assert f'<span class="mono">{d["kind"]}</span>' not in card_rec
         assert "drift" in r.headers["X-NMAS-Invalidates"]
         (approval,) = app_client.started
         assert approval["by"] == TEST_PERSON and approval["reason"] == REASON

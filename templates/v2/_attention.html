@@ -145,6 +145,7 @@
     {%- endcall %}
     {%- endif %}
 {%- endmacro -%}
+{%- from "v2/_attention_also.html" import also_line -%}
 {#- C3166: the value the background store holds (`attention_store.read`), never computed for this
     request. `store.state` "reading": its network's first value has not landed, said as that,
     busy, and drawn again when it lands (the store announces `attention`). `store.checked_at`:
@@ -596,7 +597,7 @@
       </ul>
       {%- endif %}
       {%- endif %}
-      {%- for x in r.attached or [] %}<p class="att-also">Also: {{ x.what }} ({{ x.source }})</p>{% endfor %}
+      {%- for x in r.attached or [] %}{{ also_line(x) }}{% endfor %}
       {#- C2817, C2820 (the operator, 2026-11-08, decision 1; the charter's rule 2): the record's
           operands, its ids, hashes and steps, last; what the row says stays above it. Times
           there stay UTC, as the record keeps them. Inside the row's one Details, never a

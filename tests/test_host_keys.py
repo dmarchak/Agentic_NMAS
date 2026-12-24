@@ -177,9 +177,9 @@ class TestFirstContactKeepsTheKey:
         assert rec["fingerprint"] == _ssh_keygen_fingerprint(keys[0], tmp_path)
         assert rec["how"] == HK.FIRST_CONTACT and rec["history"] == []
         assert HK._epoch(rec["kept_at"]) >= int(before)
-        # No operation holds the device and no person is verified in this thread: said so,
-        # with the code that opened the session.
-        assert rec["kept_by"] == "no verified person (test:first-contact)"
+        # No operation holds the device and no request or person is behind this thread:
+        # Mercury's own job, named by the code that opened the session (C1085).
+        assert rec["kept_by"] == "Mercury: test:first-contact"
         assert servers[0].offered == [("admin", PW)], "kept, then it signed in"
 
     def test_the_operation_holding_the_device_is_who(self, servers):
@@ -187,6 +187,21 @@ class TestFirstContactKeepsTheKey:
         with device_ops.hold("Lab", "r9", "persist", "alex@example.invalid", ip=IP):
             _sign_in(servers[0], owner="persist:apply")
         assert _held()["kept_by"] == "alex@example.invalid (persist; persist:apply)"
+
+    def test_c1085_a_request_no_person_is_verified_in_is_said_so_and_a_job_is_mercury(
+            self, monkeypatch):
+        """A connection made inside a request names its verified person, or says no person
+        is verified; one no request is behind is Mercury's own job, by the code that opened
+        it."""
+        from app import app
+        from modules import identity
+        with app.test_request_context("/"):
+            person = identity.request_actor()
+            assert person not in ("", identity.UNVERIFIED), "floor: the suite's person"
+            assert HK.who("test:x", IP) == f"{person} (test:x)"
+            monkeypatch.setattr(identity, "request_actor", lambda: identity.UNVERIFIED)
+            assert HK.who("test:x", IP) == "no verified person (test:x)"
+        assert HK.who("test:x", IP) == "Mercury: test:x"
 
     def test_the_store_is_owner_only(self, servers, store):
         _sign_in(servers[0])

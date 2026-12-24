@@ -74,6 +74,19 @@ def _read_chip() -> dict:
                 "counts": {}}
 
 
+def _history_network() -> str:
+    """The network History opens on for this viewer, named by the chip's link to it (C1079):
+    the chip lists every network's operations, History one network's. Empty when it cannot be
+    read, and the link then names none."""
+    from modules.nsot import listref
+
+    try:
+        return listref.active().name
+    except Exception:                             # noqa: BLE001
+        log.exception("operations: the network History opens on could not be read")
+        return ""
+
+
 def _chip(ip: dict = None, said: str = "", code: int = 200):
     """The In progress chip (boards A and B): nothing while nothing runs and nothing waits to
     be opened; else the chip and its list. A read that fails is drawn as unknown, never as
@@ -94,7 +107,8 @@ def _chip(ip: dict = None, said: str = "", code: int = 200):
     else:
         if said:
             ip = dict(ip, said=said, shown=True)
-        resp = _strict(render_template("v2/_in_progress.html", ip=ip), code)
+        resp = _strict(render_template("v2/_in_progress.html", ip=ip,
+                                       history_network=_history_network()), code)
     resp.headers["Cache-Control"] = "no-store"
     resp.headers["Vary"] = "HX-Request"
     return resp

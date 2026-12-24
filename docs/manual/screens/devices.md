@@ -211,7 +211,7 @@ plan** draws ONE review with everything derived and the exact console program, a
 address, copies its bootstrap and waits until it answers SSH. See [Out-of-band onboarding: one
 decision](onboard#out-of-band-onboarding).
 
-**Discovered** opens the devices asking for an address on the ZTP segment that the tool does
+**Discovered devices** opens the devices asking for an address on the ZTP segment that the tool does
 not know, each with **Pick…**, which opens this card with the MAC it asked with: see
 [Onboard devices: Discovered](onboard-discovered).
 

@@ -10533,9 +10533,11 @@ def _attach(rows: list) -> list:
             continue
         # Its id and kind kept, so Needs attention's record (C1192) sees a folded row as
         # still present, never as cleared.
+        # C3184: a heal row's incident page rides with it, drawn as a link on its line.
         target["attached"].append({"id": r["id"], "kind": r["kind"], "source": r["source"],
                                    "what": r["what"], "since": r["since"],
-                                   "devices": r["devices"]})
+                                   "devices": r["devices"],
+                                   "incident_page": r.get("incident_page")})
         # C2817 (rule 5): a dry-run record attached to its device's drift row brings its
         # Right / Wrong marks there, so the person marks it where they read it.
         if r.get("heal_mark"):

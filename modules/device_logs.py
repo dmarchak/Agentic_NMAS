@@ -112,9 +112,9 @@ def syslog_jobs(client=None, now: float = None) -> list:
         raise NoSyslogJob(held.get("why") or "no syslog job is known")
     r = client._get("loki/api/v1/query", query=job_query(), time=str(int(now)))  # noqa: SLF001
     if not r.get("ok"):
-        detail = f" ({r['detail']})" if r.get("detail") else ""
+        from modules.integrations.base import error_words
         why = (f"Loki could not be asked which job holds the devices' syslog: "
-               f"{r.get('error')}{detail}")
+               f"{error_words(r)}")
     else:
         try:
             rows = (r["response"].json().get("data") or {}).get("result") or []
@@ -281,8 +281,8 @@ def change_lines(dev: dict, since: float = None, *, now: float = None) -> dict:
                   limit=CHANGE_LIMIT, start=int(start * 1e9), end=int(now * 1e9),
                   direction="backward")
     if not r.get("ok"):
-        detail = f" ({r['detail']})" if r.get("detail") else ""
-        view["error"] = f"Loki could not be asked: {r.get('error')}{detail}"
+        from modules.integrations.base import error_words
+        view["error"] = f"Loki could not be asked: {error_words(r)}"
         return view
     try:
         streams = (r["response"].json().get("data") or {}).get("result") or []
@@ -349,8 +349,8 @@ def lines_held(dev: dict, start: float, end: float) -> dict:
     r = loki._get("loki/api/v1/query",  # noqa: SLF001
                   query=f"sum(count_over_time({sel} [{span}s]))", time=int(end * 1e9))
     if not r.get("ok"):
-        detail = f" ({r['detail']})" if r.get("detail") else ""
-        return dict(out, error=f"Loki could not be asked: {r.get('error')}{detail}")
+        from modules.integrations.base import error_words
+        return dict(out, error=f"Loki could not be asked: {error_words(r)}")
     try:
         rows = (r["response"].json().get("data") or {}).get("result") or []
         return dict(out, count=int(float(rows[0]["value"][1])) if rows else 0)

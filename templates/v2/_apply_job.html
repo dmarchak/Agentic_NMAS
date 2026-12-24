@@ -20,7 +20,7 @@
 </section>
 {%- elif not j %}
 <section class="card apply-job" id="apply-job" data-job="{{ job }}">
-  <div class="notice notice-warn">{{ icon('warn') }}<p>This server has no record of that batch: it expired, or the server restarted while it ran. What each device received is in its receipts (each device's Changes) and in the saved config history.</p></div>
+  <div class="notice notice-warn">{{ icon('warn') }}<p>This server has no record of that batch: it expired, or the server restarted while it ran. What each device received is in its receipts, on each device's Activity tab, and in its saved config history.</p></div>
 </section>
 {%- elif j.state == 'running' %}
 {#- `data-running`: what the preview above keys its "is running" note on (C883). -#}

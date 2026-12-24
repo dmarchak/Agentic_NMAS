@@ -241,7 +241,8 @@ def test_who_met_the_key_is_the_sessions_owner(servers, host_keys, client_key):
     dropped, or replaced by the caller's code, survived)."""
     server = ssh(servers, host_keys[0], client_key)
     run(bridge(server, owner="operator@example.com (survey)"))
-    assert HK.held(server.host)["kept_by"] == "no verified person (operator@example.com (survey))"
+    # C1085: no request and no person behind it: Mercury's own job, named by its code.
+    assert HK.held(server.host)["kept_by"] == "Mercury: operator@example.com (survey)"
 
 
 def test_an_unnamed_caller_is_named_by_its_code(servers, host_keys, client_key):
@@ -256,9 +257,9 @@ def test_an_unnamed_caller_is_named_by_its_code(servers, host_keys, client_key):
     # function from there), never a stand-in (the mutation run of 2026-10-22: the default
     # owner made "XXXX" survived).
     kept_by = HK.held(server.host)["kept_by"]
-    assert re.fullmatch(r"no verified person \([A-Za-z_][\w.]*:[A-Za-z_]\w*\)", kept_by)
-    assert kept_by.endswith((":test_an_unnamed_caller_is_named_by_its_code)",
-                             "mutmut.mutation.trampoline:trampoline)")), kept_by
+    assert re.fullmatch(r"Mercury: [A-Za-z_][\w.]*:[A-Za-z_]\w*", kept_by), kept_by
+    assert kept_by.endswith((":test_an_unnamed_caller_is_named_by_its_code",
+                             "mutmut.mutation.trampoline:trampoline")), kept_by
 
 
 def test_a_server_that_asks_for_a_second_factor_is_refused(servers, host_keys, client_key):

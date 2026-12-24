@@ -364,3 +364,15 @@ class TestTheGrid:
                                           "does not fix this")
         assert '<strong class="cov-nr-count">2 not reporting</strong> on 2' in html
         assert "nmas:coverage_reporting from:body" in html
+
+
+def test_c966_a_refused_read_says_the_service_s_own_reason():
+    """C966: a failed read names the service's reason beside its status
+    (`integrations.base.error_words`), as every Loki and Prometheus caller does."""
+    with pytest.raises(RuntimeError) as got:
+        CR._json({"ok": False, "error": "HTTP 400", "status": 400,
+                  "detail": "parse error at line 1"}, "Loki")
+    assert str(got.value) == "Loki could not be asked: HTTP 400 (parse error at line 1)"
+    with pytest.raises(RuntimeError) as bare:
+        CR._json({"ok": False, "error": "connection refused"}, "Prometheus")
+    assert str(bare.value) == "Prometheus could not be asked: connection refused"

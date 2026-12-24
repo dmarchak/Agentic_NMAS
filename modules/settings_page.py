@@ -45,7 +45,17 @@ STATE_KIND = {"own": "ok", "inherited": "info", "not_configured": "warn",
 _PREFIXES = ("grafana_", "prometheus_", "loki_", "kea_",
              "s3_", "syslog_", "nsot_")
 _ACRONYMS = {"url": "URL", "tls": "TLS", "uid": "UID", "db": "DB", "ip": "IP", "vrfs": "VRFs",
-             "ntp": "NTP", "snmp": "SNMP", "ztp": "ZTP", "dhcp4": "DHCPv4", "id": "ID"}
+             "ntp": "NTP", "snmp": "SNMP", "ztp": "ZTP", "dhcp4": "DHCPv4", "id": "ID",
+             # C1051: every other abbreviation and proper name a key holds, as people write it
+             # ("Reads answer cap KiB", "NetBox excluded VRFs", never "kib" or "Netbox").
+             "dhcp6": "DHCPv6", "ai": "AI", "sdn": "SDN", "usd": "USD", "api": "API",
+             "kib": "KiB", "promql": "PromQL", "prom": "Prometheus", "cpu": "CPU",
+             "cf": "Cloudflare", "aud": "AUD", "jwks": "JWKS", "ttl": "TTL", "smtp": "SMTP",
+             "tftp": "TFTP", "yang": "YANG", "vmids": "VM IDs", "wf": "Workflow",
+             "netbox": "NetBox", "github": "GitHub", "netflow": "NetFlow",
+             "proxmox": "Proxmox", "oxidized": "Oxidized", "jenkins": "Jenkins",
+             "anthropic": "Anthropic", "netmiko": "Netmiko", "grafana": "Grafana",
+             "loki": "Loki", "kea": "Kea", "prometheus": "Prometheus", "flask": "Flask"}
 
 
 def field_label(key: str) -> str:

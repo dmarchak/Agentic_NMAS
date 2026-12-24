@@ -463,7 +463,11 @@ def device(name):
         retired = _retired(name)
         if retired:
             ref, rec = retired
+            # C1300: how the person was verified, in History's words (a verified sign-in
+            # says nothing more), never the trailer's raw word.
+            from modules.history_sources import record_how
             return _strict(render_template("v2/retired.html", r=rec, name=name,
+                                           verified_how=record_how(rec),
                                            list_name=ref.name, who=_who()))
         return refusal
     ref, dev = found

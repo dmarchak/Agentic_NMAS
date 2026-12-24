@@ -30,6 +30,15 @@ def _fragment(template: str, code: int = 200, **ctx):
     return _strict(render_template(template, **ctx), code)
 
 
+def _group_refused(code: int, list_name: str, group: str, why: str):
+    """A group's switch, save or test refused in place of its card; its way back opens the
+    tab the group's card is on (C1015), never the page's first tab."""
+    from modules import settings_page
+
+    return _fragment("v2/_settings_refused.html", code, list_name=list_name, group=group,
+                     tab=settings_page.tab_of(group), why=why)
+
+
 @bp.route("", methods=["GET"])
 def index():
     """Settings opens on the network the viewer is on: that network's page, its own address
@@ -1372,8 +1381,7 @@ def group_preview(list_name, group):
         plan = L.plan_group(list_name, group, to, entering=(to == L.OWN))
         fields = settings_page.form_fields(list_name, group) if to == L.OWN else []
     except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
-        return _fragment("v2/_settings_refused.html", 409, why=str(exc), list_name=list_name,
-                         group=group)
+        return _group_refused(409, list_name, group, str(exc))
     # The UX fork's step 11c: Override on one value opens this preview at that field.
     return _fragment("v2/_settings_switch.html", p=plan, list_name=list_name, fields=fields,
                      focus=(request.args.get("focus") or "").strip(),
@@ -1413,8 +1421,7 @@ def group_switch(list_name, group):
                             identity.request_actor(), _verified(),
                             values=_typed(values), reason=form.get("reason") or "", seen=seen)
     except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
-        return _fragment("v2/_settings_refused.html", 409, why=str(exc), list_name=list_name,
-                         group=group)
+        return _group_refused(409, list_name, group, str(exc))
     return _card(list_name, group, result=out)
 
 
@@ -1440,8 +1447,7 @@ def group_save(list_name, group):
     form = request.form
     loaded = loaded_from(form.get("loaded"))
     if loaded is None:
-        return _fragment("v2/_settings_refused.html", 409, why=NOT_LOADED, list_name=list_name,
-                         group=group)
+        return _group_refused(409, list_name, group, NOT_LOADED)
     values = {k: form.get(k) for k in group_keys(group) if (form.get(k) or "") != ""}
     try:
         with settings_lock():
@@ -1455,8 +1461,7 @@ def group_save(list_name, group):
             out = L.save_values(list_name, group, _typed(plain), identity.request_actor(),
                                 _verified())
     except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
-        return _fragment("v2/_settings_refused.html", 409, why=str(exc), list_name=list_name,
-                         group=group)
+        return _group_refused(409, list_name, group, str(exc))
     return _card(list_name, group, saved=out)
 
 
@@ -1469,8 +1474,8 @@ def group_test(list_name, group):
 
     cls = settings_page.integration_for(group)
     if cls is None:
-        return _fragment("v2/_settings_refused.html", 404, list_name=list_name, group=group,
-                         why=f"{group!r} configures no integration to test")
+        return _group_refused(404, list_name, group,
+                              f"{group!r} configures no integration to test")
     client = cls(list_name="" if L.is_default(list_name) else list_name)
     if not client.is_configured():
         result = {"ok": False, "error": "not configured: save its values first"}

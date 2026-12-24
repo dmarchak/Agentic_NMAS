@@ -306,6 +306,14 @@ class TestTheConfirm:
         # By display name (board E2a); the record keeps the identity.
         assert f"Retired by {TEST_PERSON.split('@')[0]}" in page_html and REASON in page_html
         assert f"Retired by {TEST_PERSON}" not in page_html, "the identity is never the words"
+        # C1300: how the person was established, as History says it (a verified sign-in
+        # says nothing more), never the trailer's raw word.
+        said = page_html[page_html.find("Retired by"):][:300]
+        trailer = re.search(r"^Actor-Verified: (\S+)$", msg, re.M).group(1)
+        assert ("(access)" not in said and "(none)" not in said
+                and f"({trailer})" not in said), (trailer, said)
+        assert {"none": "(not verified)", "access": f"Retired by "
+                f"{TEST_PERSON.split('@')[0]}: &ldquo;"}.get(trailer, "") in said, (trailer, said)
         head = exported["R"].git(exported["repo"], "rev-parse", "HEAD")[1]
         assert head[:12] in page_html
         assert "/v2/history?device=r5" in page_html.replace("&amp;", "&")

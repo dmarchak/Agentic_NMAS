@@ -73,7 +73,7 @@ NOT_AN_OPERATION = {
     ("_evidence_pack.html", "Show it"): "opens the other kept pack of the same alert (the one "
                                         "built again, or the one it was built from) in the "
                                         "card, a read of the pack record (C1862)",
-    ("devices.html", "Discovered"): "opens Onboard devices › Discovered, a page of its own",
+    ("devices.html", "Discovered devices"): "opens Onboard devices › Discovered, a page of its own",
     # Troubleshooting › Incidents (board T; provisional, operator review pending).
     ("incidents.html", "Show"): "narrows the incidents list to words and a device, a read of "
                                 "the network's heal stores",

@@ -568,10 +568,8 @@ def _shipped_text_files():
 #: Each sentence still naming one, by its file, with why it waits. Only shrinks, compared
 #: exactly both ways.
 STILL_NAMED = {
-    # The batch Apply's "no record of that batch" notice: its template is compared with its
-    # boards (docs/fidelity/apply.md, C650), so its words change with that record's next
-    # comparison, not here.
-    ("_apply_job.html", "each device's Changes"): "awaits docs/fidelity/apply.md's next compare",
+    # The batch Apply's "no record of that batch" notice names each device's Activity tab
+    # since apply.md's comparison of 2026-12-24 (C1130): none waits.
 }
 
 

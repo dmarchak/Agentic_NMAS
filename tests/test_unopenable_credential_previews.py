@@ -95,3 +95,18 @@ class TestRetiresBreakglassChecks:
         got = (retire.breakglass_logged("Lab", row, exports=self.EXPORTS)["why"]
                if fn == "breakglass_logged" else retire.breakglass_covers({}, "Lab", row))
         assert got == "the CSV row holds no password to compare"
+
+    @pytest.mark.parametrize("fn", ["breakglass_logged", "breakglass_covers"])
+    def test_on_a_netbox_network_no_csv_row_is_named(self, fn, monkeypatch):
+        """C1951: a NetBox network has no CSV row; its device's credential is the one
+        resolved from the credential store, and the refusal says so."""
+        from modules.inventory import source_config
+        from modules.nsot import retire
+        monkeypatch.setattr(source_config, "get_source", lambda name: (
+            source_config.SOURCE_NETBOX if name == "Lab" else source_config.SOURCE_LOCAL))
+        row = dict(self.ROW, password="")
+        got = (retire.breakglass_logged("Lab", row, exports=self.EXPORTS)["why"]
+               if fn == "breakglass_logged" else retire.breakglass_covers({}, "Lab", row))
+        assert got == ("the credential Mercury resolves for r3 holds no password to compare "
+                       "(a NetBox network's credential comes from the credential store, not "
+                       "a CSV row)"), got

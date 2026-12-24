@@ -183,6 +183,32 @@ class TestEachSourceReachesTheTab:
                                 band=3.24, value=3.19)
         assert "Acknowledged within its band: Interface output discards on r3" in _history(lab)
 
+    def test_a_scheduled_job_s_acknowledgement_is_the_installation_s_history(self, lab):  # noqa: F811
+        """C3140: a scheduled job's failed run, acknowledged on Needs attention, names no
+        device; the network's History lists it, and so does its withdrawal, while a device's
+        timeline and a deviceless row of a network's own source do not."""
+        from modules import acknowledgements
+        from modules.nsot import listref
+        made = acknowledgements.record("scheduled_jobs:mutation-nightly.yml", "4711",
+                                       why="the fix is on main", by="alex@example.com",
+                                       verified="person", kind="scheduled_jobs/failed",
+                                       what="The scheduled job mutation-nightly failed")
+        acknowledgements.withdraw("scheduled_jobs:mutation-nightly.yml", "4711", made["at"],
+                                  why="the job failed again on its next scheduled run",
+                                  by="alex@example.com", verified="person")
+        acknowledgements.record("grafana:series:uid9|instance=192.0.2.99", "uid9|x",
+                                why="no device", by="alex@example.com", verified="person",
+                                kind="grafana/series", what="A planted alert of no device")
+        ref = listref.resolve("Lab")
+        titles = [e["what"] for e in HS.timeline(ref, kinds=["acknowledged"])["events"]]
+        assert "Acknowledged: The scheduled job mutation-nightly failed" in titles, titles
+        assert ("Acknowledgement withdrawn: The scheduled job mutation-nightly failed"
+                in titles), titles
+        assert not any("A planted alert of no device" in t for t in titles), titles
+        on_r3 = [e["what"] for e in HS.timeline(ref, device="r3",
+                                                 kinds=["acknowledged"])["events"]]
+        assert not any("mutation-nightly" in t for t in on_r3), on_r3
+
     def test_a_window_says_how_its_planner_was_verified(self, lab):  # noqa: F811
         """C3023: a window declared by a verified person through Mercury draws their name; one
         recorded where nobody was verified (a background caller) says so beside the name."""

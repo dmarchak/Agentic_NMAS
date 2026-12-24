@@ -376,3 +376,21 @@ def test_with_nothing_to_count_its_sentence_says_why_under_the_title(web):
     assert "notice-warn" not in html and "no logs to ask here" not in html
     with open(path, "rb") as fh:
         assert fh.read() == kept, "drawing it wrote nothing"
+
+
+def test_c966_the_older_lines_say_loki_s_own_reason(monkeypatch):
+    """C966: the Logs page's older lines, refused by Loki, say its reason beside the status
+    (`integrations.base.error_words`), as the device's Logs tab does."""
+    from modules import device_logs, logs_page
+    from modules.integrations.loki import LokiIntegration
+
+    now = time.time()
+    monkeypatch.setattr(logs_page, "_devices", lambda name: ["r3"])
+    monkeypatch.setattr(device_logs, "selector",
+                        lambda dev, start=None, client=None: '{job="syslog", host="r3"}')
+    monkeypatch.setattr(LokiIntegration, "_get", lambda self, path, **p: {
+        "ok": False, "error": "HTTP 400", "status": 400, "detail": "parse error at line 1"})
+    s = logs_page.ask({"d": "r3", "before": str(int((now - 3600) * 1e9))})
+    got = logs_page._older("Lab", s, now)
+    assert got["errors"] == [
+        "Loki could not be asked for r3's lines: HTTP 400 (parse error at line 1)"], got

@@ -936,9 +936,20 @@ class TestTheDriftRow:
         drift = A.row(source="drift", kind="drifted", key="Default:drifted:edge-b",
                       what="edge-b differs", cause="c", action={"label": "Capture or revert"},
                       level="warning")
+        r["incident_page"] = {"id": "hi-0123456789ab", "list": "Default"}
         (kept,) = A._attach([drift, r])
         assert kept["action"]["label"] == "Capture or revert", "the drift row keeps its action"
         assert kept["attached"][0]["kind"] == "would_heal"
+        # C3184: its incident's page is linked on its Also: line, not reached from History alone.
+        import app as APP
+        from flask import get_template_attribute, url_for
+        with APP.app.test_request_context():
+            line = str(get_template_attribute("v2/_attention_also.html", "also_line")(
+                kept["attached"][0]))
+            want = url_for("incident_v2.incident", incident_id="hi-0123456789ab", list="Default")
+        assert line.startswith('<p class="att-also">Also: ') and "dry run on Default" in line
+        assert f'<a href="{want}" data-incident="hi-0123456789ab"' in line, line
+        assert ">Open the incident</a>" in line, line
 
     def test_marked_or_old_it_goes(self, lab, monkeypatch):
         d = DS.record("Default", {"outcome": "would_heal", "device": "edge-b"}, T0)

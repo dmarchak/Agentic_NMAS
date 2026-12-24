@@ -178,6 +178,11 @@ def test_what_is_already_missing_is_drawn_and_named_for_the_confirm(tmp_path):
                                     "expecting the link 1:1-2:1 to come back",
                                     "expecting of_versions's /health to recover"]
     assert "this deploy will miss and roll back" in already["words"]
+    # C2771: the confirm names each of them, not the app's /health alone.
+    from modules.apps import deploy_op
+    assert deploy_op.confirm_parts(got)["tail"].endswith(
+        ", expecting sw-b (2) to reconnect; the link 1:1-2:1 to come back; of_versions's "
+        "/health to recover"), deploy_op.confirm_parts(got)
     # A live read is drawn, not bound: the hash is the same with everything answering.
     assert got["plan_sha256"] == a_plan(tmp_path, "b", observed=ALL_BACK)["plan_sha256"]
 

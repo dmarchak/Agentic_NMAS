@@ -19,6 +19,7 @@ an authorised NetBox confirm turns it on (tests/test_installation_settings.py).
 Driven through the real routes on a temporary store, as each page sends its form."""
 
 import json
+import re
 
 from tests.test_settings_v2 import _card, _get, _save, loaded_of, networks  # noqa: F401
 from tests.test_settings_v2 import L
@@ -141,3 +142,18 @@ class TestTheNetworkCards:
         assert r.status_code == 409
         assert "did not say what it loaded" in r.get_data(as_text=True)
         assert _stored("kea_url") != "http://192.0.2.9:8000"
+
+    def test_c1015_the_way_back_opens_the_refused_card_s_tab(self, networks):
+        """A refused Network-tab card's "Read Default's settings again" opens the Network tab,
+        and an integration card's the Integrations tab, never the page's first tab."""
+        for group, field, value, tab in (("deploy_max_workers", "deploy_max_workers", "3",
+                                          "network"),
+                                         ("kea", "kea_url", "http://192.0.2.9:8000",
+                                          "integrations")):
+            r = networks["client"].post(f"/v2/settings/network/Default/group/{group}/save",
+                                        data={field: value})
+            body = r.get_data(as_text=True)
+            assert r.status_code == 409 and "did not say what it loaded" in body, body
+            back = re.search(r'<a class="btn" href="([^"]+)">Read Default\'s settings again',
+                             body)
+            assert back and back.group(1) == f"/v2/settings/network/Default?tab={tab}", body

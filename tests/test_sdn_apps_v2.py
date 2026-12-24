@@ -242,7 +242,8 @@ def test_a_plan_that_changes_nothing_offers_the_redeploy(apps):
     assert "Redeploy the same set and restart ctl…" in html
     assert 'hx-post="/v2/sdn/apps/confirm' not in html
     full = preview(apps["client"], redeploy="1").get_data(as_text=True)
-    assert "Redeploy the same set and restart ctl</span>" in full
+    assert ("Redeploy the same set and restart ctl, expecting sw-b (2) to reconnect</span>"
+            in full), full
 
 
 # ── the confirm ───────────────────────────────────────────────────────────────────────────────

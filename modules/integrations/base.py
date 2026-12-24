@@ -51,6 +51,14 @@ def _refusal_words(r) -> str:
     return redact_text(words)[:DETAIL_LIMIT] if words else ""
 
 
+def error_words(r: dict) -> str:
+    """A failed call's answer (`_get`'s ``{"ok": False, "error", "detail"?}``) in words: its
+    error, and the service's own reason in brackets when it gave one (C821, C966: "HTTP 400"
+    alone names no reason). The one place a caller says it, so every caller says it alike."""
+    detail = r.get("detail")
+    return f"{r.get('error')}" + (f" ({detail})" if detail else "")
+
+
 def timed_out(exc) -> bool:
     """Whether *exc* (requests' exception) is a read or connect that ran out of time, read
     through what requests wraps: a `requests.Timeout`, or a ConnectionError whose urllib3

@@ -56,6 +56,9 @@ def test_devices_offers_adopt_with_its_how_link(lab):  # noqa: F811
                   r'Adopt a device…</a>\{?', html)
     assert m, "Devices offers no Adopt a device…"
     assert 'id="adopt-card"' in html
+    # C1057: beside it, the link to the Discovered page reads as a place, not an action.
+    assert re.search(r'<a class="btn" href="/v2/onboard/discovered\?list=Lab"[^>]*>'
+                     r'Discovered devices</a>', html), html
 
 
 def test_the_form_draws_password_fields_with_no_value(lab):  # noqa: F811

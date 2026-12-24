@@ -434,6 +434,10 @@ class TestTheSettlePeriodIsQuiet:
         check = device_page.alerts_check("r6", "192.0.2.32", "Default")
         assert check["state"] == "warn", check
         assert "Critical syslog received" in check["text"]
+        # C2252: firing is the condition, as Monitoring counts it; no data is said by its kind.
+        assert "Critical syslog received (" not in check["text"]
+        assert ("NMAS heartbeat missing: r6 (no data: its query returned nothing)"
+                in check["text"]), check["text"]
         assert "held: r6 is restarting as planned" in check["text"], check["text"]
         assert f"its alerts held {R.SETTLE_SECONDS // 60} min after it to settle" \
             in check["text"]
@@ -506,6 +510,25 @@ class TestTheReloadEndsItsWindow:
         assert R.holding("r2", "Lab", after + 5) is None
         assert R.holding("r2", "Lab", after + 5, margin=R.SETTLE_SECONDS) is not None
         assert "window ended" in out["window"]["end_words"]
+
+    def test_c1106_history_s_window_row_draws_the_silence_s_moved_end(self, run_lab):
+        """The window row's Grafana field says the end the reload's return moved the silence
+        to, beside the end it was set with, never only the first end."""
+        from modules import history_sources as H
+        from modules.nsot import listref
+        _run(run_lab)
+        moved = [c["body"] for c in run_lab["grafana"].calls][2:]
+        assert len(moved) == 2, "floor: the return moved both silences"
+        (p,) = R.planned_rows()
+        set_end = p["silence"]["ends_at"]
+        new_end = R._iso(R._epoch(moved[0]["endsAt"]))
+        assert set_end != new_end, "floor: the end moved"
+        ref = listref.ListRef(name="Lab", slug="lab", data_dir=os.path.dirname(run_lab["repo"]),
+                              repo_dir=run_lab["repo"], csv_path="")
+        (row,) = [e for e in H.timeline(ref)["events"] if e["kind"] == "window"]
+        grafana = dict(row["record"])["Grafana"]
+        assert f"silenced until {set_end}" in grafana, grafana
+        assert grafana.endswith(f"; Grafana's silence now ends {new_end}"), grafana
 
     def test_the_control_not_back_keeps_its_window_and_silence(self, run_lab):
         out = _run_not_back(run_lab)

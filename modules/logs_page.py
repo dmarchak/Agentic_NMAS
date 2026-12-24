@@ -389,7 +389,8 @@ def _older(list_name: str, s: dict, now: float) -> dict:
     r = loki._get("loki/api/v1/query_range", query=q, limit=PAGE,       # noqa: SLF001
                   start=str(int(start * 1e9)), end=str(int(end * 1e9)), direction="backward")
     if not r.get("ok"):
-        out["errors"].append(f"Loki could not be asked for {dev}'s lines: {r.get('error')}")
+        from modules.integrations.base import error_words
+        out["errors"].append(f"Loki could not be asked for {dev}'s lines: {error_words(r)}")
         return out
     try:
         streams = (r["response"].json().get("data") or {}).get("result") or []

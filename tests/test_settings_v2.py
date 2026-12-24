@@ -149,6 +149,25 @@ def _badges(html):
                            r'([^<]*)<', html))
 
 
+class TestTheLabels:
+    def test_c1051_a_label_writes_abbreviations_and_names_as_people_do(self):
+        """The operator's W2 screenshot: "Reads answer cap kib", "Netbox excluded VRFs"."""
+        from modules import settings_page as P
+        from modules import settings_schema as S
+        assert P.field_label("reads_answer_cap_kib") == "Reads answer cap KiB"
+        assert P.field_label("netbox_excluded_vrfs") == "NetBox excluded VRFs"
+        assert P.field_label("ai_cap_usd_per_day") == "AI cap USD per day"
+        assert P.field_label("cf_access_jwks_ttl") == "Cloudflare access JWKS TTL"
+        # No label of a declared setting keeps a lower-case abbreviation or name it holds.
+        low = {"kib", "netbox", "ai", "usd", "sdn", "api", "promql", "cpu", "cf", "jwks", "ttl",
+               "smtp", "tftp", "yang", "vmids", "wf", "dhcp6", "github", "netflow"}
+        assert len(S.DEFAULTS) >= 200, len(S.DEFAULTS)
+        bad = {k: P.field_label(k) for k in S.DEFAULTS
+               if any(w.lower() in low and w in (w.lower(), w.capitalize())
+                      for w in P.field_label(k).split())}
+        assert bad == {}, bad
+
+
 class TestTheDocument:
     """A network's Settings as one document (the operator's GUI pick, 2026-11-25: C; Stage 5
     step 2): its sentence from the cards drawn under it, a group that runs on built-in values
@@ -268,7 +287,7 @@ class TestTheDocument:
         _r, html = _get(networks, "/v2/settings/network/Default?tab=network")
         assert get_setting("ai_topology_class") is True
         assert sides(html) == {"on": True, "off": False}
-        assert 'role="radiogroup" aria-label="Ai topology class"' in _card(html, "ai_topology_class")
+        assert 'role="radiogroup" aria-label="AI topology class"' in _card(html, "ai_topology_class")
         r, _saved = _save(networks, "Default", "ai_topology_class", {"ai_topology_class": "off"})
         assert r.status_code == 200 and get_setting("ai_topology_class") is False
         _r, html = _get(networks, "/v2/settings/network/Default?tab=network")

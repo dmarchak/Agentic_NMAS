@@ -79,7 +79,7 @@
     <p class="ip-note">An operation that finishes while you are elsewhere stays here, with its outcome, until you open it or dismiss it.</p>
     {%- endfor %}
     {%- endif %}
-    <div class="ip-foot"><a href="{{ url_for('v2.history_page') }}">All recent operations (History)</a>{{ how('getting-started', 'in-progress') }}</div>
+    <div class="ip-foot"><a href="{{ url_for('v2.history_page') }}">{% if history_network %}{{ history_network }}'s recent operations (History){% else %}Recent operations (History){% endif %}</a>{{ how('getting-started', 'in-progress') }}</div>
   </div>
 </details>
 {%- endif %}
