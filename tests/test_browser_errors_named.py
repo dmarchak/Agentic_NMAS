@@ -75,6 +75,20 @@ class TestAWaitDuringANavigation:
         with pytest.raises(urllib.error.HTTPError, match="no such window"):
             b.wait_for("return 1", 5, navigating=True)
 
+    def test_c4668_an_element_answered_stale_is_polled_again(self):
+        """C4668 (CI #2948): `return a && b` answers the element b; redrawn live before
+        WebDriver read it back, it is answered stale. Any wait polls again, never fails."""
+        stale = urllib.error.HTTPError(
+            "u", 404, "POST /session/s/execute/sync: WebDriver stale element reference: The "
+            "element <span class=\"ai-chip ai-neutral\"> is no longer attached to the DOM",
+            {}, None)
+        b = self._browser([stale, stale, "here"])
+        assert b.wait_for("return 1", 5) == "here"
+        assert len(b.sent) == 3
+        b = self._browser([stale for _ in range(200)])
+        with pytest.raises(AssertionError, match="its last script error: .*stale element"):
+            b.wait_for("return 1", 0.3)
+
     def test_a_navigation_that_never_lands_names_its_last_script_error(self):
         b = self._browser([self._script_error() for _ in range(200)])
         with pytest.raises(AssertionError, match="its last script error: .*OUT_OF_MEMORY"):

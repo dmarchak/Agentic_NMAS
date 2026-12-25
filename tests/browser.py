@@ -482,7 +482,12 @@ class Browser:
             try:
                 value = self.js(script, *args)
             except urllib.error.HTTPError as exc:
-                if not navigating or "WebDriver javascript error" not in str(exc):
+                # C4668 (CI #2948): a script whose answer is an element (`a && b` returns b) is
+                # answered stale when a live redraw replaced that element before WebDriver
+                # read it back: the element it waits for was there and was redrawn, so it is
+                # polled again, never a failure.
+                stale = "WebDriver stale element reference" in str(exc)
+                if not stale and (not navigating or "WebDriver javascript error" not in str(exc)):
                     raise
                 value, last_error = None, str(exc)
             if value:

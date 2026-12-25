@@ -320,8 +320,10 @@ class TestTheTopBarClipsNothing:
         srv, b = served
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1366, "height": 1000})
         b.go(srv.url(f"/v2/templates?list={network}"))
-        b.wait_for("return document.querySelector('.topbar .net-label') && "
-                   "document.querySelector('#nmas-ai .ai-chip')", 10)
+        # A boolean, never the element: the AI chip is redrawn live, and an element returned
+        # to WebDriver after its redraw is a stale reference (CI #2948, C4668).
+        b.wait_for("return !!(document.querySelector('.topbar .net-label') && "
+                   "document.querySelector('#nmas-ai .ai-chip'))", 10)
         cut = (
             "var out=[], seen=0; document.querySelectorAll('.topbar *').forEach(function(e){"
             "if (!e.getClientRects().length || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))"
