@@ -312,7 +312,7 @@ def _committed(owner: str) -> list:
     from modules.nsot import repo as R
 
     repo = os.path.join(get_list_data_dir(owner), "config_repo")
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    if not R.has_repository(repo):
         return []
     rc, out, _err = R.git_raw(repo, "ls-tree", "--name-only", "HEAD", "--", RECORD)
     if rc != 0 or not out.strip():

@@ -72,7 +72,7 @@ def read_committed(list_name: str) -> dict:
     from modules.nsot import repo as R
 
     repo = _repo(list_name)
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    if not R.has_repository(repo):
         return {"exclusions": [], "pools": {}}
     rc, out, err = R.git_raw(repo, "ls-tree", "--name-only", "HEAD", "--", RECORD)
     if rc != 0:

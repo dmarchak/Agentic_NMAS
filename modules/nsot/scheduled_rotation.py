@@ -435,7 +435,8 @@ def committed_rotations(list_name: str) -> dict:
 
     # A read creates no list (C51): the path WITHOUT creating it, and none read when absent.
     repo = os.path.join(list_data_path(list_name), "config_repo")
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         return {}
     try:
         rc, out, _err = git(repo, "log", "--format=%ct\t%cI\t%s",

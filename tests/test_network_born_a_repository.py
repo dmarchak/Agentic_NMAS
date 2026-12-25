@@ -352,3 +352,60 @@ class TestAFailedSeedIsSaid:
         assert "the repository&#39;s status could not be read (fatal: status planted for C931)" \
             in card
         assert "Nothing was added" not in card
+
+
+# ── C968: one test of "is this a repository" ────────────────────────────────
+
+#: An inline test of a folder's `.git`: `os.path.isdir|exists|isfile(os.path.join(X, ".git"))`,
+#: matched on the call's shape (a path join ending in ".git" inside a filesystem test), never
+#: as a word in prose.
+INLINE_GIT_TEST = re.compile(
+    r"os\.path\.(?:isdir|exists|isfile|lexists)\(\s*os\.path\.join\([^()]*[\"']\.git[\"']\s*\)\s*\)")
+
+
+def _inline_git_tests(text):
+    return [n for n, line in enumerate(text.splitlines(), 1) if INLINE_GIT_TEST.search(line)]
+
+
+class TestOneTestOfARepository:
+    """C968: about twelve modules tested a repository's `.git` inline, some with `isdir` (a
+    worktree's `.git` is a file), where `repo.has_repository` is THE test. Every product module
+    asks it; only its own body joins `.git`."""
+
+    def test_no_product_module_tests_a_git_folder_inline(self):
+        from tests import source_index
+        files = source_index.tracked("modules", "routes", "app.py", suffix=".py")
+        assert len(files) >= 200, len(files)        # a floor: the population is the product
+        found = {}
+        for path in files:
+            with open(path, encoding="utf-8") as fh:
+                hits = _inline_git_tests(fh.read())
+            rel = os.path.relpath(path, source_index.ROOT)
+            if rel == os.path.join("modules", "nsot", "repo.py"):
+                assert len(hits) == 1, f"repo.py should hold the one test, in has_repository: {hits}"
+                continue
+            if hits:
+                found[rel] = hits
+        assert found == {}, f"ask modules.nsot.repo.has_repository instead: {found}"
+
+    def test_the_scan_finds_a_planted_copy(self):
+        planted = ('def f(repo):\n'
+                   '    if not os.path.isdir(os.path.join(repo or "", ".git")):\n'
+                   '        return []\n'
+                   '    ok = os.path.exists(os.path.join(repo, \'.git\'))\n'
+                   '    lock = os.path.join(repo, ".git", "index.lock")\n'
+                   '    # prose: os.path.isdir is not how we test ".git"\n')
+        assert _inline_git_tests(planted) == [2, 4]
+
+    def test_an_empty_path_is_no_repository_even_inside_one(self, tmp_path, monkeypatch):
+        """A caller holding no repository path (None or "") was asking about the process's
+        working folder, which on the host is the application's own checkout."""
+        from modules.nsot import repo as R
+        assert _sh(tmp_path, "init", "-q")[0] == 0
+        monkeypatch.chdir(tmp_path)
+        assert os.path.isdir(os.path.join("", ".git"))     # what the inline test read
+        assert R.has_repository("") is False and R.has_repository(None) is False
+        assert R.has_repository(str(tmp_path)) is True
+        (tmp_path / "wt").mkdir()
+        (tmp_path / "wt" / ".git").write_text("gitdir: elsewhere\n")   # a worktree's
+        assert R.has_repository(str(tmp_path / "wt")) is True

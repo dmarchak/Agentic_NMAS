@@ -7,8 +7,9 @@
  *    answered (`data-turn-state="working"`), and Send again once none does (`syncAct`);
  *  - grows the box with its text up to MAX_LINES lines, then scrolls inside it;
  *  - keeps the conversation at its newest answer as each one is drawn, unless the person has
- *    scrolled up to read (`nearBottom`; the scroll the browser clamps while a swap redraws a
- *    turn is put back at once, `onAfterSwap`, so it is never read as theirs);
+ *    scrolled up to read (`nearBottom`, read as each swap begins, `onBeforeSwap`, and from
+ *    each scroll; the scroll the browser clamps while a swap redraws a turn is put back at
+ *    once, `onAfterSwap`, so it is never read as theirs);
  *  - empties the box once its question was taken (the press's answer drawn), so the next
  *    question starts blank; a plan card's Ask another model… (`[data-asst-again]`) leaves the
  *    box as it is and takes the conversation to its foot, where its new turn is drawn;
@@ -187,6 +188,14 @@
   function onAfterSwap() {
     if (stick) toFoot();
   }
+  /* C4483: a person's scroll is read by its event a frame after it, so a swap landing in that
+     frame found `stick` still true and took them back to the foot. Before a swap in the panel
+     the browser has not clamped anything yet, so the position read here is the person's. */
+  function onBeforeSwap(e) {
+    var t = e.detail && e.detail.target, l = log();
+    if (!l || !t || !(inPanel(t) || (t.contains && t.contains(l)))) return;
+    stick = nearBottom(l.scrollTop, l.clientHeight, l.scrollHeight);
+  }
   function onSettle(e) {
     var t = e.target;
     syncAct();
@@ -246,6 +255,7 @@
     });
     d.addEventListener('input', onInput);
     d.addEventListener('scroll', onScroll, true);
+    d.addEventListener('htmx:beforeSwap', onBeforeSwap);
     d.addEventListener('htmx:afterSwap', onAfterSwap);
     d.addEventListener('htmx:afterSettle', onSettle);
     d.addEventListener('htmx:afterRequest', onAfterRequest);

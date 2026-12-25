@@ -280,7 +280,7 @@ def plan(list_name: str) -> dict:
     groups, merges = _group_duplicates(candidates)
 
     staged = []
-    if os.path.isdir(os.path.join(repo, ".git")):
+    if _repo.has_repository(repo):
         rc, out, _ = _repo.git(repo, "diff", "--cached", "--name-only")
         if rc == 0 and out:
             staged = out.splitlines()

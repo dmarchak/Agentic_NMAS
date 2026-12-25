@@ -172,7 +172,8 @@ def _goldens_presence(repo: str, inventory: str) -> dict:
     whose record governs (drift and baselines read it): one `git ls-tree` of HEAD's golden/,
     never a read per device. No repository (a fresh Default) holds none; a repository git
     cannot read is ``unreadable``."""
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         return {"state": "none", "why": f"{inventory}, and it has no repository yet"}
     from modules.nsot.repo import git
 
@@ -650,7 +651,8 @@ def create_device_list(list_name: str, actor: str = "") -> tuple[bool, str]:
     from modules.nsot.repo import init_repo
     repo = os.path.join(list_dir, "config_repo")
     init_repo(repo, actor=actor)
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         import shutil
         shutil.rmtree(list_dir, ignore_errors=True)      # this call made it, holding nothing
         return False, (f"'{list_name}' was not created: git could not make lists/{slug}/"

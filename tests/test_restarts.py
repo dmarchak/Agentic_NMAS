@@ -122,6 +122,37 @@ class TestTheReader:
         assert _read(previous=v)["new"] == [], "the same restart was recorded twice"
         assert len(events("s3")["rows"]) == 1
 
+    def test_c951_of_two_restarts_in_one_read_only_the_newest_has_the_reason(self, store):
+        """C951: a read that found two restarts gave each the device's last reload reason, so
+        a planned redeploy was recorded with the next day's crash and its crash file. The real
+        series with one edit: its samples are run twice, the second copy two hours on, so the
+        counter falls twice. The device is asked once, for the newest; the earlier says why
+        it has none."""
+        from modules.readers import restarts as reader
+        from modules.restarts import reason_from
+        first = _series()
+        second = [[t + 7200, u] for t, u in first]
+        series = first + second
+        asked = []
+
+        def reason(d):
+            asked.append(d["hostname"])
+            return dict(reason_from(R3_CRASH), error="")
+        v = reader.read(previous={}, clock=lambda: series[-1][0] + 60,
+                        source=lambda window, at: (True, {"s3": [series]}),
+                        devices=lambda: {"s3": ("Lab", {"hostname": "s3", "ip": "192.0.2.13"})},
+                        reason=reason)
+        rows = sorted(v["new"], key=lambda r: r["at"])
+        assert len(rows) >= 2, rows
+        newest, earlier = rows[-1], rows[:-1]
+        assert newest["reason"] == "Critical software exception"
+        assert newest["crash_file"].startswith("bootflash:r3_crashinfo")
+        for r in earlier:
+            assert (r["reason"], r["crash_file"]) == ("", ""), r
+            assert r["reason_error"].startswith("not read: the device restarted again at "), r
+            assert newest["at"] in r["reason_error"], r
+        assert asked == ["s3"], asked
+
     def test_a_restart_it_records_is_told_to_history_and_a_read_recording_none_is_not(
             self, store, monkeypatch):
         """C2406: the rows this reader records are History's, so it tells every open History

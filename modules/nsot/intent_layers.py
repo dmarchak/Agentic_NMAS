@@ -244,7 +244,7 @@ def _committed_layers(repo: str, ref: str) -> list:
 
     # No repository yet (a network born without one) has nothing committed, so no layer: the
     # render is today's, asking git nothing.
-    if not repo or not os.path.exists(os.path.join(repo, ".git")):
+    if not R.has_repository(repo):
         return []
     rc, out, err = R.git_raw(repo, "ls-tree", "--name-only", ref, "--", LAYERS_DIR + "/")
     if rc != 0:

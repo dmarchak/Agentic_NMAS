@@ -214,7 +214,8 @@ def retirements(list_name: str) -> dict:
     from modules.config import list_data_path
 
     repo = os.path.join(list_data_path(list_name), "config_repo")
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         return {}
     return retirements_in(repo)
 
@@ -338,7 +339,8 @@ def name_cuts(list_name: str) -> dict:
     from modules.config import list_data_path
 
     repo = os.path.join(list_data_path(list_name), "config_repo")
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         return {}
     return name_cuts_in(repo)
 

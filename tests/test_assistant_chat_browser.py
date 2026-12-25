@@ -429,6 +429,33 @@ def test_a_person_s_scroll_up_just_after_a_step_is_redrawn_stays_up(lab, served)
     assert top < 40, f"the person's scroll up was undone by the next step: scrollTop {top}"
 
 
+def test_c4483_a_scroll_up_in_the_same_frame_as_a_redraw_stays_up(lab, served):
+    """C4483 (CI #2517): the person's scroll is read by its event a frame after it, so a step's
+    redraw landing in that frame found them still "at the foot" and took them back there. Made
+    certain here: the person scrolls to the top as the next step's swap begins (a listener on
+    the page's body, ahead of the conversation's own), before any scroll event can fire."""
+    _plant(3)
+    got = assistant_threads.begin(TEST_PERSON, "Is r2 up?", "Devices · Lab", "/v2/devices")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Asking the model")
+    srv, b = served
+    _open(srv, b)
+    b.wait_for(AT_FOOT, 15)
+    b.js("window.__up = false; document.body.addEventListener('htmx:beforeSwap', function f(e)"
+         " { var l = document.getElementById('asst-answer');"
+         " if (!l || !e.detail.target || !(l.contains(e.detail.target)"
+         " || e.detail.target.contains(l))) return;"
+         " document.body.removeEventListener('htmx:beforeSwap', f);"
+         " l.scrollTop = 0; window.__up = true; }); return 1")
+    assistant_threads.step(TEST_PERSON, got["turn"], "Running the 2 reads it asked for")
+    b.js("NMAS.invalidate(['assistant']); return 1")
+    b.wait_for("return window.__up === true;", 10)
+    b.wait_for("return document.getElementById('asst-answer').textContent"
+               ".indexOf('Running the 2 reads') >= 0;", 10)
+    b.wait_for(PAUSE)
+    top = b.js("return document.getElementById('asst-answer').scrollTop")
+    assert top < 40, f"the person's scroll up in the redraw's frame was undone: scrollTop {top}"
+
+
 def test_an_answer_that_ends_before_its_turn_is_drawn_is_still_drawn(lab, served, monkeypatch):
     """The pre-gate of 2026-11-29 (1 press in 40 here): the fake answer is at once, so the job
     can end and announce it before the press's own answer, the turn drawn working, reaches the

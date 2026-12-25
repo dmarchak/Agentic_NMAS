@@ -18,6 +18,7 @@ hand-kept families decide, the closed side). IPv6 beside IPv4 in every address c
 """
 import json
 import os
+import re
 
 import pytest
 
@@ -482,8 +483,80 @@ SAMPLE_MASK = "255.255.255.252"
 NARROWING = {"interface", "ipv4", "ipv6", "prefix4", "prefix6"}
 
 
+#: C4393: every IPv4 slot's help in the shipped grammars, classified BY HAND (read 2026-12-25),
+#: apart from the module's rule (`router_reads._a_mask_slot`, "help names a mask"), each by its
+#: words without the device's own example (`_help_key`): a netmask after an address ...
+NETMASK_HELPS = {"Network mask", "prefix mask"}
+#: ... and an address, an id or a wildcard, never a netmask, whatever its words say ("IP prefix
+#: <network> <mask>" is the network's own slot; a tag's wildcard is not a mask of the network).
+NOT_NETMASK_HELPS = {
+    "Advertising Router (as an IP address)", "Destination IPv4 address", "Destination address",
+    "Destination address of session", "IP address", "IP address or hostname of ARP entry",
+    "IP address or hostname of ARP track entry", "IP address to display route information",
+    "IP prefix <network> <mask>", "IPv4 prefix",
+    "Link state ID (as an IP address)", "Neighbor ID", "Neighbor IPv4 address",
+    "Neighbor address", "Neighbor to display information about",
+    "Network in the BGP routing table to display", "Network prefix",
+    "Network to display information about or hostname", "Next-hop ip address",
+    "OSPF area ID in IP address format", "OSPFv3 area ID in IP address format",
+    "Port channel neighbor IPv4 address", "Show events relating to this prefix",
+    "Source IPv4 address", "Source address", "Source address of session",
+    "Source wildcard bits", "Specific local EID prefix/address",
+    "Specific remote EID prefix/address", "Specify nexthop",
+    "Tag Wildcard mask", "Tag in Dotted Decimal",
+    "neighbor router ID", "prefix of entries to show", "update-group member address"}
+
+
+def _help_key(slot) -> str:
+    """A slot's help without the example the device prints after it ("eg, ...", "e.g., ..."):
+    the words that say what the slot takes."""
+    return re.split(r",? e\.?g\.?,", str(slot.get("help") or ""))[0].strip()
+
+
 def _a_mask_slot(slot) -> bool:
-    return slot.get("kind") == "ipv4" and "mask" in str(slot.get("help") or "").lower()
+    """The walk's own classification (C4393): the hand's, never the module's rule."""
+    return slot.get("kind") == "ipv4" and _help_key(slot) in NETMASK_HELPS
+
+
+def _ipv4_slots(node, out, depth=0):
+    """Every IPv4 slot under *node*, walked as `_paths` walks."""
+    if not isinstance(node, dict) or not node.get("walked") or node.get("error") or depth > 9:
+        return
+    for e in (node.get("keywords") or {}).values():
+        _ipv4_slots((e or {}).get("node") or {}, out, depth + 1)
+    if node.get("types") and node.get("after_interface"):
+        _ipv4_slots(node["after_interface"], out, depth + 1)
+    for s in node.get("slots") or ():
+        if s.get("kind") == "ipv4":
+            out.append(s)
+        _ipv4_slots(s.get("node") or {}, out, depth + 1)
+
+
+def test_c4393_every_ipv4_slot_is_classified_by_hand_and_the_module_errs_only_safe():
+    """C4393: a slot the module's rule misclassified passed both the walk and the module, the
+    walk asking the same rule. Every IPv4 slot of every shipped grammar is classified by hand
+    above (a new help fails here until it is read), and where the module's rule differs it
+    only treats an address slot as a netmask, refusing an address there, never the other way
+    (a netmask slot read as an address would count as narrowing the answer)."""
+    from modules.ai import cli_grammar as G
+    from modules.ai import router_reads as RR
+    slots = []
+    for name in sorted(os.listdir(G.DIR)):
+        with open(os.path.join(G.DIR, name), encoding="utf-8") as fh:
+            _ipv4_slots(json.load(fh)["tree"], slots)
+    assert len(slots) >= 300, len(slots)              # a floor: the walk reached the grammars
+    helps = {_help_key(s) for s in slots}
+    unread = helps - NETMASK_HELPS - NOT_NETMASK_HELPS
+    assert not unread, f"classify each by hand: {sorted(unread)}"
+    assert not NETMASK_HELPS & NOT_NETMASK_HELPS
+    unsafe = sorted({_help_key(s) for s in slots
+                     if _a_mask_slot(s) and not RR._a_mask_slot(s)})
+    assert unsafe == [], f"the module reads a netmask slot as an address: {unsafe}"
+    # The module's safe-side differences, as read today: a tag's wildcard and the opaque
+    # LSAs' prefix slot, each refused an address by the module.
+    stricter = sorted({_help_key(s) for s in slots
+                       if RR._a_mask_slot(s) and not _a_mask_slot(s)})
+    assert stricter == ["IP prefix <network> <mask>", "Tag Wildcard mask"], stricter
 
 
 def _paths(node, words, out, depth=0):

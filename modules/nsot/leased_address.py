@@ -181,12 +181,11 @@ def parse_manifest(text: str) -> tuple:
 def committed_manifest(repo: str) -> tuple:
     """``(manifest, error)``: the manifest committed at HEAD in *repo* (one git call); an empty
     one and no error when nothing is committed there, and the reason when it cannot be read."""
-    import os
-
     from modules.nsot.repo import MANIFEST_REL, git
 
     empty = {"devices": {}}
-    if not os.path.isdir(os.path.join(repo or "", ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         return empty, ""                              # no repository: nothing committed
     rc, out, err = git(repo, "show", f"HEAD:{MANIFEST_REL}")
     if rc != 0:

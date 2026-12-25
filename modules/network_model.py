@@ -75,7 +75,6 @@ import hashlib
 import ipaddress
 import itertools
 import logging
-import os
 import threading
 import time
 
@@ -178,7 +177,8 @@ def _intent_marker(repo: str) -> tuple:
     from modules.nsot.repo import MANIFEST_REL, git
 
     out = {"intent": "none", "manifest": "none"}
-    if not os.path.isdir(os.path.join(repo or "", ".git")):
+    from modules.nsot.repo import has_repository
+    if not has_repository(repo):
         return out, ""
     rc, text, err = git(repo, "ls-tree", "HEAD", "host_vars", MANIFEST_REL)
     if rc != 0:

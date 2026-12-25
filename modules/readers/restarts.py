@@ -155,11 +155,18 @@ def read(previous=None, clock=time.time, source=None, devices=None, reason=None)
         if dev is None:
             unmanaged.append(host)
             continue
+        # C951: a device keeps only its LAST reload's reason, so of the falls one read finds,
+        # only the newest is given it; an earlier one says why it has none, never the later
+        # restart's reason (a planned redeploy recorded as the next day's crash).
+        newest = max(d["at"] for d, _how in found)
         for d, how in found:
             if R.known(host, d["at"], rows, list_name):
                 continue
             p = R.planned_for(host, d["at"], planned["rows"], list_name, seen=now)
-            why = (reason or R.read_reason)(dev)
+            why = (reason or R.read_reason)(dev) if d["at"] == newest else {
+                "reason": "", "crash_file": "",
+                "error": f"not read: the device restarted again at {_iso(newest)}, and it "
+                         "keeps only its last reload's reason"}
             row = {"device": host, "list": list_name, "at": _iso(d["at"]),
                    "last_seen": _iso(d["last_seen"]),
                    "seen_at": _iso(d["seen_at"]), "planned": bool(p),

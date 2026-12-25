@@ -403,7 +403,8 @@ def write_record(path: str, payload: dict, passphrase: str) -> dict:
     parent = os.path.dirname(resolved)
     probe = parent
     while True:
-        if os.path.isdir(os.path.join(probe, ".git")):
+        from modules.nsot.repo import has_repository
+        if has_repository(probe):
             raise BreakglassError(
                 f"{resolved} is inside the git repository at {probe}. This "
                 f"file holds live plaintext credentials and repositories get "

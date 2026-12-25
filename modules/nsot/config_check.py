@@ -134,7 +134,8 @@ def tree_files(repo: str) -> list:
     """Every file in the repository as a commit would hold it: the tracked and staged ones
     (`git ls-files`), never the gitignored scratch; a folder that is not a git repository is
     walked whole."""
-    if os.path.isdir(os.path.join(repo, ".git")):
+    from modules.nsot.repo import has_repository
+    if has_repository(repo):
         from modules.nsot.repo import run_git
         got = run_git(repo, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
                       text=False, timeout=60)

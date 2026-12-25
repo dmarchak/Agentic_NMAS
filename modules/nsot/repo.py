@@ -218,7 +218,7 @@ def ensure_repo_hygiene(repo: str) -> None:
     mean a ``.gitignore`` edited *after* first touch stayed stale for the life
     of the process — reintroducing the bug in a smaller window.
     """
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    if not has_repository(repo):
         return                                 # not a repo yet; init_repo will
     _ensure_gitignore(repo, list(GITIGNORE_RULES))
 
@@ -270,8 +270,10 @@ def has_repository(repo: str) -> bool:
     """Whether *repo* is a repository yet: its folder holds a ``.git`` (a folder, or the file
     a worktree has). THE test a reader uses to say "no repository yet: the network's first
     commit makes it" (C945, C957), and `run_git`'s when it names a failure: decided by the
-    folder, never by git's words, which differ between versions (CI #853)."""
-    return os.path.exists(os.path.join(repo, ".git"))
+    folder, never by git's words, which differ between versions (CI #853). Every product
+    module asks it here, never inline (C968); an empty *repo* is no repository, never the
+    process's own working folder."""
+    return bool(repo) and os.path.exists(os.path.join(repo, ".git"))
 
 
 #: What a git call on a network that names no repository answers.
@@ -453,7 +455,7 @@ INIT_SUBJECT = "Initialize NSoT configuration repository"
 
 
 def _init_repo_locked(repo: str, actor: str = "") -> bool:
-    if not os.path.isdir(os.path.join(repo, ".git")):
+    if not has_repository(repo):
         rc, _, _ = git(repo, "init", "-b", "main")
         if rc != 0:
             rc, _, err = git(repo, "init")
