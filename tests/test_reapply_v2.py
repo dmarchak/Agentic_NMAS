@@ -188,3 +188,23 @@ def test_history_s_re_apply_opens_it_on_v2():
                             "templates/v2/_history_body.html"), encoding="utf-8").read()
     assert "url_for('v2.history_reapply', list=ref.name, tag=r.tag)" in src
     assert 'data-todays-page="reapply"' not in src
+
+
+def test_c1455_a_device_row_names_the_later_saves_the_re_apply_takes_back(lab, monkeypatch):  # noqa: F811
+    """C1455: a fleet re-apply named no later save it takes back. A device whose saved config
+    was saved again after the fleet snapshot says how many, the newest named; one that was not
+    says nothing."""
+    plan = json.loads(json.dumps(PLAN))
+    plan["devices"][0]["later_saves"] = {"count": 4, "newest": {
+        "sha": "abc1234", "when": "2026-12-01T09:30:00+00:00"}}
+    asked = []
+    monkeypatch.setattr("routes.golden.restore_plan", lambda *a, **k: asked.append(a) or plan)
+    _r, html = _page(lab)
+    assert len(asked) == 1, "the page's one plan names the saves; no read per device"
+    row = html[html.index('id="apply-r1"'):]
+    row = row[:row.index("</details>")]
+    assert "Takes back 4 later saves of its saved config, the newest" in row, row
+    assert "(abc1234)" in row and 'datetime="2026-12-01T09:30:00Z"' in row, "drawn by the clock"
+    assert "merge-only" in row, row
+    other = html[html.index('id="apply-r6"'):]
+    assert "Takes back" not in other[:other.index("</details>")]

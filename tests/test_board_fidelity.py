@@ -150,6 +150,8 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               # 11a: Settings' side menu beside every Settings page, board settings-menu
               # (docs/boards/settings-menu.html, self-signed 2026-12-04).
               "_settings_menu.html": "settings-menu.md",
+              # C4661: Override's preview, board settings-inherited B, folded into Settings' record.
+              "_settings_switch.html": "settings.md",
               # 12a: the Map as a canvas, everything floating over it, board map-canvas
               # (docs/boards/map-canvas.html, self-signed 2026-12-05); topology.md keeps the
               # regions this board does not redraw.
@@ -269,3 +271,23 @@ def test_a_changed_template_is_refused(tmp_path):
     r = _record(RECORDS["topology.html"])
     assert templates_hash(r["paths"]) == r["digest"]
     assert templates_hash(r["paths"][:-1]) != r["digest"]
+
+
+def test_c3056_every_record_in_the_folder_is_checked_or_points_to_the_one_that_is():
+    """C3056: a record no check names (history-metric.md, history-query.md, change-record.md,
+    settings-inherited.md, settings-integrations.md, each found by hand) let its templates
+    change unrefused. Every record in docs/fidelity/ is one RECORDS or COMPONENTS names, or a
+    pointer saying which checked record it was folded into, one that exists and is checked."""
+    checked = set(RECORDS.values()) | set(COMPONENTS.values())
+    names = sorted(n for n in os.listdir(FIDELITY) if n.endswith(".md"))
+    assert len(names) >= 60 and "settings.md" in names, len(names)
+    for name in names:
+        if name in checked:
+            continue
+        with open(os.path.join(FIDELITY, name), encoding="utf-8") as fh:
+            text = fh.read()
+        into = re.search(r"^Folded into docs/fidelity/([\w.-]+\.md) on ", text, re.M)
+        assert into, f"{name}: no check names it; add it to RECORDS or COMPONENTS, or fold it"
+        assert into.group(1) in checked, (name, into.group(1), "folded into an unchecked record")
+        assert not re.search(r"^\| .*\*\*(same|deviation|later)\*\*", text, re.M), (
+            name, "a pointer keeps no regions of its own")

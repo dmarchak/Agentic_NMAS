@@ -143,6 +143,38 @@ def test_a_can_t_fix_an_act_ended_is_headed_by_who_and_where_its_words_its_cause
     assert r["cause"].startswith(words), r["cause"]
 
 
+def test_c3491_a_rolled_back_can_t_fix_says_each_fact_once_in_at_most_60_words(monkeypatch):
+    """C3491: a rolled-back can't-fix's cause ran to 72 words, saying "rolled back … restored"
+    twice, and where it stopped after. At most 60 words, the rollback's repeat dropped, the
+    advisory sentence whole at its end."""
+    import time
+
+    from modules import attention
+    from modules.heal import incidents as INC
+    from modules.heal import steplog
+
+    words = ("verify failed: the port is still down on GigabitEthernet2 after the fix was "
+             "applied and read back twice; the device rolled back and restored to its "
+             "pre-change configuration; the rollback: restored")
+    stopped = ("the after-verify check found the OSPF neighbour on GigabitEthernet2 still in "
+               "INIT with its dead timer expiring every forty seconds and no hello answered "
+               "from the far end at any of the three reads taken over the settle window")
+    e = {"incident": "hi-c3491", "outcome": "rolled_back", "device": "edge1",
+         "kind": "missing_line", "epoch": time.time() - 60, "words": words,
+         "steps": [{"step": "verify", "result": "failed", "words": stopped}]}
+    assert len((words + stopped).split()) > 60, "the case is over the bound"
+    monkeypatch.setattr(steplog, "incidents", lambda lst, **kw: {"state": "ok", "entries": [e]})
+    monkeypatch.setattr(INC, "read", lambda lst, **kw: {"incidents": []})
+    (r,) = attention._heal_cant_fix_rows("Lab", [], time.time(), [])
+    cause = r["cause"]
+    assert len(cause.split()) <= attention.CAUSE_WORDS == 60, (len(cause.split()), cause)
+    assert cause.startswith("verify failed: the port is still down"), cause
+    assert "the rollback: restored" not in cause, "said once: rolled back and restored"
+    assert "Where it stopped: the after-verify check" in cause and "…" in cause, cause
+    assert "configuration. Where it stopped" in cause, "the dropped clause's sentence ends"
+    assert cause.endswith("… The AI analysis below is advisory: a person decides."), cause
+
+
 def test_needs_attention_draws_review_the_fix_and_the_card_it_opens(app_client, measured,
                                                                     monkeypatch):
     from modules import attention, csp

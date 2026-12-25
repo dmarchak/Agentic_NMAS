@@ -383,7 +383,10 @@ class TestMomentsSaidInUtc:
 
     @pytest.mark.parametrize("said", [
         "until 1 November 2026 00:00 UTC; ask", "until 2026-11-01 00:00 UTC; ask",
-        "until 2026-11-01 00:00:00 UTC; ask", "until 2026-11-01T00:00:00Z; ask"])
+        "until 2026-11-01 00:00:00 UTC; ask", "until 2026-11-01T00:00:00Z; ask",
+        # C3415: an SDN loop line kept before C3290 named its ISO instant UTC as well; the
+        # word goes with the instant, never left after a local time.
+        "until 2026-11-01T00:00:00Z UTC; ask"])
     def test_each_form_is_the_one_instant(self, said):
         import app as A
         from routes.v2 import times, times_text

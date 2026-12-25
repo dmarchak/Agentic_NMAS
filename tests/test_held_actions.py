@@ -187,7 +187,10 @@ class TestTheActionsMenu:
             assert "r2 is held:" in region and page.count("r2 is held:") == 1, \
                 "drawn with the page, once"
             trigger = re.search(r'id="device-held"[^>]*hx-trigger="([^"]+)"', page).group(1)
-            assert trigger == "nmas:device_holds from:body, nmas:in_progress from:body"
+            # Premise corrected (C3127): the region also says an observe-only device's or a
+            # host's state, so it is read again when the inventory changes, as the menu is.
+            assert trigger == ("nmas:device_holds from:body, nmas:in_progress from:body, "
+                               "nmas:inventory from:body")
             assert device_ops.holder(NET, "r2")["actor"] == WHO
         assert banner().strip() == "", "the hold ended: the banner is gone"
 

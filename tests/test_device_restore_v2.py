@@ -170,6 +170,27 @@ class TestThePreview:
         assert "<h3>Details</h3>" in card and ">Acts on<" in card and ">Checks<" in card
         assert "op-confirm" not in card, "no confirm until the reason is given"
 
+    def test_c1455_c1456_the_chooser_and_the_preview_name_the_later_save_taken_back(
+            self, history):
+        """C1456: the chooser ticks the middle moment, older than the golden now, and said
+        nothing of the save after it; C1455: nor did its preview. Both now name it, by its
+        message and its commit; the golden now names none."""
+        from modules.nsot.repo import git
+        newest = git(history["repo"], "log", "-1", "--format=%h", "--", "golden")[1].strip()
+        before = git(history["repo"], "rev-parse", "HEAD")[1]
+        said = "Takes back 1 later save of its saved config, the newest"
+        _r, chooser = _get(history, "/v2/device/r2/restore")
+        row = chooser[chooser.index(f'data-key="mo-{history["middle"]}"'):]
+        row = row[:row.index("</li>")]
+        assert said in row and newest in row and "merge-only" in row, row
+        head = chooser[chooser.index('data-key="mo-HEAD"'):]
+        assert "Takes back" not in head[:head.index("</li>")]
+        r, card = _get(history, f"/v2/device/r2/restore/preview?chosen={history['middle']}")
+        assert r.status_code == 200, card[:400]
+        what = card[card.index("<h3>What</h3>"):card.index("<h3>The program</h3>")]
+        assert said in what and newest in what, what
+        assert git(history["repo"], "rev-parse", "HEAD")[1] == before, "the reads commit nothing"
+
     def test_a_reason_plans_again_and_offers_the_confirm_bound_to_it(self, history):
         _r, card = _get(history, f"/v2/device/r2/restore/preview?moment={history['middle']}"
                         + _reason())

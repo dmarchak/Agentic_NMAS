@@ -277,6 +277,78 @@ class TestIntentIsRestoredWithTheDevice:
         _rc, sha, _err = R.git(lab["repo"], "rev-parse", "HEAD")
         return sha.strip()
 
+    def test_c1455_c1456_a_moment_names_the_later_saves_choosing_it_takes_back(
+            self, lab, monkeypatch):
+        """C1456: the chooser ticks the newest moment that differs from the golden now, an
+        older one, and said nothing of the later work it takes back; C1455: the preview neither.
+        Two saves of R1 after the fleet snapshot: the snapshot's moment and its plan name both
+        (one read for the plan); R2, never saved again, names none."""
+        import types
+        from modules import device_actions
+        import routes.golden as golden
+        from routes.golden import restore_points_for
+        for n in (1, 2):
+            _seed("Lab", [R.GoldenItem("R1", f"hostname R1\n! save {n}\n", "203.0.113.1",
+                                       netbox_id=1)])
+        rel = {"R1": "", "R2": ""}
+        from modules.nsot import manifest as _mf
+        for e in _mf.load(lab["repo"])["devices"].values():
+            rel[e["name"]] = e["golden"]
+        later = R.later_saves(lab["repo"], lab["baseline"], rel)
+        assert set(later) == {"R1"} and later["R1"]["count"] == 2, later
+        assert R.later_saves(lab["repo"], "HEAD", rel) == {}
+        said = restore.later_saves_words(later["R1"])
+        assert said.startswith("Takes back 2 later saves of its saved config, the newest ")
+        assert f"({later['R1']['newest']['sha']})" in said and "merge-only" in said
+        points = restore_points_for("Lab", "R1", checked=None)
+        snap = next(p for p in points if p["ref"] == lab["baseline"])
+        assert (snap.get("later_saves") or {}).get("count") == 2, snap
+        card = device_actions.restore_choose_card(types.SimpleNamespace(name="Lab"), "R1",
+                                                  points, show_all=True)
+        row = next(m for m in card["moments"] if m["ref"] == lab["baseline"])
+        assert row["takes_back"] == said
+        # The plan: one read, on the device's entry.
+        monkeypatch.setattr("modules.inventory.is_stale", lambda ip, ln="": False)
+        monkeypatch.setattr("routes.deploy._captured_config", lambda r, h: "hostname x\n")
+        monkeypatch.setattr(golden, "_intent_preview", lambda ln, t: {"action": "none"})
+        monkeypatch.setattr("modules.nsot.deploy.prepare_restore",
+                            lambda target: {"config": target.target_config})
+        body = golden.restore_plan("Lab", lab["baseline"], None, un_onboard=["R1", "R2", "R7"])
+        by = {d["device"]: d for d in body["devices"]}
+        assert by["R1"]["later_saves"]["count"] == 2 and "later_saves" not in by["R2"], by
+
+    def test_c484_a_moment_before_the_intent_was_seeded_is_greyed_and_refused_in_words(
+            self, lab, monkeypatch):
+        """C484: a moment whose committed intent is only onboarding's bootstrap was offered
+        like any other and refused in Jinja's words ("'dict object' has no attribute
+        'services'"). The chooser greys it, and the plan refuses it, saying it is from before
+        the device's intent was seeded."""
+        import types
+        from modules import device_actions
+        from modules.nsot import hostvars
+        from routes.golden import restore_points_for
+        stub = "hostname: R1\nbootstrap:\n  source: onboarding\nlogging: {}\n"
+        ref = self._with_intent(lab, "R1", stub)
+        assert restore.bootstrap_at(lab["repo"], ref, "R1") is True
+        assert restore.bootstrap_at(lab["repo"], lab["baseline"], "R1") is False, \
+            "no intent at all is the un-onboard case, never this one"
+        said = restore.bootstrap_moment_words("R1")
+        assert "before R1's intent was seeded" in said and "nothing to restore from" in said
+        assert restore.validate_restored_intent(
+            lab["repo"], "R1", hostvars.from_yaml(stub), "hostname R1\n", "cisco_ios") == [said]
+        # A golden saved after the stub: its moment holds the stub, greyed with the words.
+        _seed("Lab", [R.GoldenItem("R1", "hostname R1\n! later\n", "203.0.113.1",
+                                   netbox_id=1)])
+        points = restore_points_for("Lab", "R1", checked=5)
+        later = [p for p in points if p["kind"] != "head" and p.get("bootstrap")]
+        assert later and not any(p.get("bootstrap") for p in points
+                                 if p["ref"] == lab["baseline"]), points
+        card = device_actions.restore_choose_card(types.SimpleNamespace(name="Lab"), "R1",
+                                                  points, show_all=True)
+        greyed = {m["ref"]: m["why_not"] for m in card["moments"]}
+        assert all(greyed[p["ref"]] == said for p in later), greyed
+        assert card["chosen"] not in {p["ref"] for p in later}, "never ticked first"
+
     def test_ref_intent_is_carried_verbatim(self, lab, monkeypatch):
         """The ref's own bytes, not a re-serialisation of the parsed dict."""
         text = "device: R1\nplatform: cisco_ios\nhostname: R1\n# a human note\n"

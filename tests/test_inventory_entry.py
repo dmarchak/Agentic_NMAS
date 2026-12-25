@@ -690,7 +690,13 @@ class TestAnObserveDeviceIsChangedByNothing:
                 block={"blocked": False, "why": "no rollback"},
                 rekey={"held": False, "why": "x"}, verify_again={"offered": False, "why": "x"},
                 changes=_changes_offered(dev)))
-        assert "router is observe (the device's local config context)" in html
+            # Premise corrected (C3127: "a status notice is a banner, not menu text"): the
+            # state is named in the banner under the device's name, the menu keeps its rows.
+            banner = unescape(render_template(
+                "v2/_held_banner.html", device=dev, list_name="lab9", held=None,
+                changes=_changes_offered(dev)))
+        assert "router is observe (the device's local config context)" in banner
+        assert "router is observe" not in html, "the menu keeps only its rows"
         for label in ("Plan a deploy…", "Restore from…", "Remove lines…",
                       "Rotate credential…", "Persist", "Run a privileged command…"):
             assert f'>{label}<span class="sr-only"> (not offered: a change on router: ' \

@@ -43,8 +43,8 @@
       {#- Items only (the operator, 2026-11-11: "The menu keeps only its items, greyed, each with a
           SHORT reason on hover. Move the menu's general explanation to the (i) next to
           Actions": it is the manual's Actions section, which the (i) beside the menu opens).
-          An observe-only device's or a host's state stays said here (C2606, C2992). -#}
-      {%- if changes.state %}<p class="menu-note"><span data-management="{{ 'host' if changes.host else 'observe' }}">{{ device.hostname }} is {{ changes.state }}: nothing that changes it is offered. Retire… is offered: it sends nothing to {{ device.hostname }}, and changes {{ brand.short }}'s records and, where NetBox writes are on, NetBox's record of it.</span></p>{% endif %}
+          An observe-only device's or a host's state is a banner under the device's name
+          (`_held_banner.html`, C3127: "a status notice is a banner, not menu text"). -#}
       {#- A row built on v2 draws its card in place of the tab; its href opens the page with
           the card for a browser without script. C2606, C2608: on an observe-only device or a
           host a changing row is drawn greyed, saying why, as Revert and Retry are. -#}

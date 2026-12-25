@@ -1445,8 +1445,10 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
                                 f"is sent ({type(exc).__name__}: {exc}), and a heal sends "
                                 "nothing it has not recorded"))
     pipeline.lap(act_laps, "act: program written to the step log")
+    # Its lines by the one count, so the In progress row says the stage as its card does
+    # ("Fixing: Applying 3 lines to edge1…", C3170).
     step("apply", "running", f"as the policy set by {setter_shown}, holding {device}",
-         **by_field)
+         lines=config_line_count(prog["commands"]), **by_field)
     pipeline.lap(act_laps, "act: apply step announced")
     # The act's read is the deploy's read before (item 4: one read), the device held since.
     capture[device]["read"] = text

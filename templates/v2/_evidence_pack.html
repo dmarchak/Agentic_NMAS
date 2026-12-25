@@ -93,7 +93,7 @@
     {%- set c = s.counts or {} %}
     <p class="pack-source">Kept: {{ plural(c.flows, 'flow') }}{% if c.displaced_flows is defined %}, {{ plural(c.displaced_flows, 'displaced flow') }}{% endif %}, {{ plural(c.ports, 'port') }}, {{ plural(c.earlier_sightings, 'earlier sighting') }}{% if c.earlier_sightings_sent is defined %} ({{ c.earlier_sightings_sent }} kept, the newest){% endif %}{% if s.total and s.total > (c.flows or 0) %}; {{ c.flows }} of {{ s.total }} flows kept, the detection's own first by packets{% endif %}.{% if not c.flows %} <strong>No flow is kept:</strong> the detection cites none.{% endif %}</p>
     {%- endif %}
-    {%- if s.window %}<p class="pack-source">From {{ clock(s.window.from) }} to {{ clock(s.window.to) }} ({{ s.window.words }}){% if s.window.query %}, asked as <code>{{ s.window.query }}</code>{% endif %}</p>{% endif %}
+    {%- if s.window %}<p class="pack-source">From {{ clock(s.window.from) }} to {{ clock(s.window.to) }}{% if s.window | window_words %} ({{ s.window | window_words }}){% endif %}{% if s.window.query %}, asked as <code>{{ s.window.query }}</code>{% endif %}</p>{% endif %}
     {%- if s.subset and s.name != 'sdn' %}<p class="pack-source">{{ s.pieces|length }} of {{ s.total }} kept{% if s.name in ('logs', 'concurrent', 'neighbour_events') %}, those nearest the onset{% endif %}.</p>{% endif %}
     {#- The neighbours read (C2176, schema 8): whose devices they are (one hop in the network
         model, routing or cabling), and each one's lines and History records found and kept,

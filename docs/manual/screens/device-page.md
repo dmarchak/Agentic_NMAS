@@ -34,8 +34,8 @@ since <time>" on hover, because the server refuses a second operation on a held 
 name, and never queues it. **Check drift now** and **Diagnose** stay offered: they are reads.
 The banner goes and the items return by themselves when the run ends. **An observe-only device** (NetBox's rendered config context sets
 `mercury.management` to `observe`) is read, captured and drift-reported, and offered nothing
-that changes it: the menu's note names the state and where NetBox set it ("observe (the
-device's local config context)"), and Plan a deploy, Restore from, Remove lines,
+that changes it: a banner under the device's name, where the held banner goes, names the
+state and where NetBox set it ("observe (the device's local config context)"), and Plan a deploy, Restore from, Remove lines,
 Rotate credential, Persist and Run a privileged command are greyed, each saying why on hover;
 every one of them is refused by the server too, naming the key. **Reload** opens its card, and
 the card's first gate, "Mercury may change it", fails on an observe-only device: observe means

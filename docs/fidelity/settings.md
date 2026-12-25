@@ -93,7 +93,7 @@ Templates sha256 before: `dca3439cdb4bf79093497aaa028d58e7dd61697a5047a93aad1115
 | CR: Save's refusals | D: each refusal in red naming the rule or both values, what was typed kept | the same | **same** |
 | CR: Saved | D: Saved in green, saying to press Fetch now | the same words, drawn muted | **deviation** (log: D8-R 4) |
 | CR: phone width | F: fields stacked, Save and Fetch now below | the card's set-field layout, as every Settings card at phone width; not shot | **later** (C2858: the card's board shot at 390) |
-Templates compared: templates/v2/settings.html, templates/v2/_settings_menu.html, templates/v2/_settings_pick.html, templates/v2/_settings_mode.html, templates/v2/_settings_card.html, templates/v2/_settings_refused.html, templates/v2/_network_source.html, templates/v2/_network_create.html, templates/v2/_network_delete.html, templates/v2/_network_picker.html, templates/v2/_network_picker_items.html, templates/v2/_ai_classes.html, templates/v2/_code_repo.html
+Templates compared: templates/v2/settings.html, templates/v2/_settings_menu.html, templates/v2/_settings_pick.html, templates/v2/_settings_mode.html, templates/v2/_settings_card.html, templates/v2/_settings_refused.html, templates/v2/_network_source.html, templates/v2/_network_create.html, templates/v2/_network_delete.html, templates/v2/_network_picker.html, templates/v2/_network_picker_items.html, templates/v2/_ai_classes.html, templates/v2/_code_repo.html, templates/v2/_settings_switch.html
 Compared again 2026-11-24 (the week plan's Stage 5, every setting's description): `_settings_card.html` draws one line under each field and each fact, what the setting does in plain words, from `settings_schema.DESCRIPTIONS` through `_macros.setting_desc` (`.set-desc`, the secondary ink); `_ai_classes.html` draws the line of each setting a class row stands for (Topology, Device state) under its What; `_code_repo.html` draws it under Location, Branch and Who may publish. Nothing else moves and no region's verdict changed. Boards A, D, I and the code repository's draw no such line: a deviation, logged once (docs/STANDING_APPROVAL_LOG.md, "Settings: every setting's description"). Compared by the templates' diff and tests/test_settings_descriptions.py's render of every Settings screen, not by new shots. Templates sha256 before: `a7d6a3cfefea0cd4e622695dbd7508c565ad6e1a205e030f75ad24afe69afa36`.
 Compared again 2026-11-24 (C2820's survey, item 25, the human-readable pass): `_settings_card.html`'s two save notices ("Saved: 1 field (…)" and "<card> saved by … : 1 field (…)") name each field as the card labels it, "URL", where they named its key, `grafana_url`, the keys on hover (the `setting_label` filter, `settings_page.field_label`, the label every field already carries); `_settings_switch.html`'s preview names each row's setting the same way. No element moves and no region's verdict changed; compared by the templates' diff, not by new shots (the boards are not on this machine). Logged once (docs/STANDING_APPROVAL_LOG.md, "C2820 item 25: Settings' save notices name fields, not keys"). Templates sha256 before: `21b46d7e95c9b7fd8e1de218adaaaf868464b899799da8c8b51d4786fee96e50`.
 Compared again 2026-11-25 (Stage 5 step 2, the operator's GUI pick of 2026-11-25: C, "Document"): `settings.html` draws the page as C's document (design/proposals/C-document/settings.html is the board it is compared with now): the title with the network's mode beside it, one sentence counting the tab's groups as their cards say (`settings_page.sentence`), each card a section with a hairline above it and no box, and On this tab beside them (`settings_page.outline`); the Self-healing tab at the page's width. Shot in Firefox at 1366 (Branch's Network tab, its Self-healing tab) and 1000 (Remote's Integrations tab) and read region by region against C: the head, the sentence and the outline as C draws them; the scope bar, the mode banner and the tabs kept where C draws a search and a network picker; each group still its card's form where C draws a row with a toggle, and no save bar: deviations, logged once (docs/STANDING_APPROVAL_LOG.md, "Stage 5 step 2, Settings as one document (C), slice 1"). In `_settings_card.html`, a group set nowhere that runs on its built-in values draws its chip as "built-in values", neutral (C4264), and a standalone network's such group draws its values with "built-in default: <network> is standalone and sets none" where it said "nothing of it is read" (C4265); every other region of the cards above is unchanged. Templates sha256 before:
@@ -123,7 +123,8 @@ Compared again 2026-12-24 (C2570): the network picker's note says what a choice 
 Compared again 2026-12-24 (C1015): `_settings_refused.html`'s "Read <network>'s settings again", drawn in place of a refused card, opens the tab that card is on (`?tab=network` or `?tab=integrations`, `settings_page.tab_of`), where it opened the page's first tab, Integrations; the same button, words and place, no deviation. Compared by the template's diff and tests/test_stale_settings_form.py, not by new shots. Templates sha256 before: `f12489256453aa3a8f1dec36d61c3a7239393bb8800c6c3c3233da88bac2613a`.
 Compared again 2026-12-24 (C2219): each row of the network picker carries a hover title, "Network: <name>, opening the same kind of page for it", so the row has words of its own beside its data (the network's name) and the manual's **Network** names it. Nothing drawn moves. Compared by the templates' diff, not by new shots. Templates sha256 before: `1187f2d4cd6f23ec5cb0502a5eb12511ba4ed57e742b73c4ab0c6c5e51881e23`.
 Compared again 2026-12-24 (C938, words only): a Save that changes nothing says "Nothing changed: each field was as this card drew it, or already held what you typed.", where it said "every field already held what was sent", which was untrue for a field another person moved after the card was drawn: the card sends what it drew (`loaded`, CONCURRENCY_AUDIT R17), so that field is neither saved nor "already held". The same sentence in `_settings_card.html`, `_install_card.html`, `_notify_relay.html` and `_records_db_card.html`; nothing drawn moves and every verdict stands. Compared by the templates' diff and tests/test_stale_settings_form.py, not by new shots. Templates sha256 before: `430d530bd9b9cfa3e19079380bd2f5d30ea587499cbee3b1e8fa50aad99e4bcb`.
-Templates sha256: `422f89367895a3c4f69342964910c7a65f362829e3118d4df465857bb161b2c5`
+Compared again 2026-12-24 (C4661): settings-integrations.md and settings-inherited.md, the records of boards settings-integrations and settings-inherited (C4452 steps 11b and 11c), sat outside the fidelity check, so they are folded in here as their own sections below, their regions and verdicts unchanged, and `_settings_switch.html` (Override's preview, board settings-inherited B) joins the templates compared; `settings.html` and `_settings_card.html` were already here. Read against the templates as they are: the regions those two records drew are as written (the C4398 and C938 lines they carried changed no drawn region). Compared by the templates' diff, not by new shots. Templates sha256 before: `422f89367895a3c4f69342964910c7a65f362829e3118d4df465857bb161b2c5`.
+Templates sha256: `2331bdc4fe8ea9e0c38fba503d259341674b3adfd748b7f2d39c8155a561f87f`
 
 **Compared again 2026-11-13 (C3290's last gap):** in `_ai_classes.html`, Device state's line
 "turned on by <person> at <instant>: “<reason>”" is drawn through `times`, so its instant is
@@ -192,3 +193,63 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | N: The callout | off by default, on per network by an admin with a reason; off one click; every send logged in History › AI calls | the same without the AI calls sentence, which H26's record brings | **later** (H26: each send's row in History › AI calls) |
 | N: A refusal and an answer | not drawn | refused in place naming why, the reason kept; Turn on's and Turn off's answers say who and that it was recorded | **same** |
 | N: Phone | no phone board | at 390 the table scrolls inside its card and the reason's label sits above its field | **same** |
+
+## Board settings-integrations: each card says whether it works (folded in from settings-integrations.md, 2026-12-24, C4661)
+
+The Integrations tab's cards as built on the fork `ux/redesign`, compared region by region
+with their board. Read from shots of the board and the page side by side, in the same headless
+Firefox, the page fed by the settings tests' four networks (tests/test_settings_v2.py,
+`networks`) and the integrations reader's value stored from the card tests' probes
+(tests/test_settings_integration_cards.py, `_store`;
+`tests/test_board_shots.py::test_settings_integrations`).
+
+Board: docs/boards/settings-integrations.html (A, a network's Integrations; B, a failing card
+opened by Fix; C, Default's card not set up, opened by Set up; D, the phone), drawn 2026-12-05
+by the agent on the interface proposal the operator approved 2026-12-03 ("Approve all, but
+implement as a fork") and counted as signed off under the Phase 7 mode
+(docs/STANDING_APPROVAL_LOG.md, "Board settings-integrations").
+Shots: Branch's Integrations at 1280 and 390; its Grafana opened by Fix at 1280; Default's Kea
+opened by Set up at 1280. Compared 2026-12-05.
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later** (a later step of the plan).
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Integrations: A card's line | the name, where its values come from, the answer, one button | the same, the answer and button at the right; on a column too narrow for one line they wrap under the name, still at the right | **same** |
+| Integrations: The answer | Connected, Failing, Not set up, Set, Not applicable | the same five, and Not checked yet when nothing is stored or the values changed since the last check; the check's time on hover | **same** |
+| Integrations: Failing's reason | under the line, in red | the same, the probe's own words, masked | **same** |
+| Integrations: The button | Change, Fix, Set up; Close once open | the same | **same** |
+| Integrations: How does this work? | not drawn | the card's one, in words, after its button (C503's rule) | **deviation** (log: Board settings-integrations: each integration a card that says whether it works) |
+| Integrations: Default's line | not drawn | "unset · inherited by N" or "set here · inherited by N", as its card said | **deviation** (log: Board settings-integrations: each integration a card that says whether it works) |
+| Integrations: Opened (B, C) | the choice, the fields with where each came from, Save and Test | the card's own body, unchanged, under the line | **same** |
+| Integrations: SDN controllers | not drawn | its own card, unfolded, at the tab's foot | **deviation** (log: Board settings-integrations: each integration a card that says whether it works) |
+| Integrations: Phone (D) | each card's name, answer and button | the same, the from words beside the name, the answer and button under it | **same** |
+
+## Board settings-inherited: an inherited value with Override where it is drawn (folded in from settings-inherited.md, 2026-12-24, C4661)
+
+A network's settings cards as built on the fork `ux/redesign`, compared region by region with
+their board. Read from shots of the board and the page side by side, in the same headless
+Firefox, the page fed by the settings tests' four networks (tests/test_settings_v2.py,
+`networks`; `tests/test_board_shots.py::test_settings_inherited`).
+
+Board: docs/boards/settings-inherited.html (A, a network's card whose values are Default's,
+opened; B, Override pressed on its URL; C, a card that is the network's own, opened; D, the
+phone), drawn 2026-12-05 by the agent on the interface proposal the operator approved
+2026-12-03 ("Approve all, but implement as a fork") and counted as signed off under the Phase 7
+mode (docs/STANDING_APPROVAL_LOG.md, "Board settings-inherited").
+Shots: Lab-3's Integrations, its Loki opened, at 1280 and 390; Override pressed on Loki's URL
+at 1280; Branch's Integrations, its own Grafana opened, at 1280. Compared 2026-12-05.
+
+A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
+**later** (a later step of the plan).
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| Inherited: An inherited value (A) | the value, "from Default", Override | the same, its description under it as every setting has | **same** |
+| Inherited: A value set nowhere (A) | "built-in default, set nowhere · Override" | the same | **same** |
+| Inherited: The card's note (A) | every value here is Default's | the same words | **same** |
+| Inherited: The other choices (A, C) | links at the foot: Not applicable… on an inherited card; Inherit from Default… and Not applicable… on its own | the same, small buttons, each with the switch's (i), the rule for every action | **deviation** (log: Board settings-inherited: an inherited value says where it comes from, with Override) |
+| Inherited: Override pressed (B) | the switch to its own, every field from Default's value, the pressed one focused | today's preview (what changes, the fields, what will not happen, the confirm), the URL field focused, each field under its label the width of its column | **same** |
+| Inherited: The three-way row | not drawn | gone | **same** |
+| Inherited: Phone (D) | the value, its origin and Override wrapping under it | the same; the full-page phone shot leaves the monospace values' glyphs unpainted, a capture artifact: measured in the same Firefox at 390 (twice the pixels), each value is laid out at its row's start, 28 to 35 px wide, in the ink colour, visible | **same** |

@@ -45,10 +45,10 @@ def restore_points_for(list_name: str, hostname: str, checked: int = None) -> li
     five; checking all 32 of r2's took 5.5 to 7.3 s on the host, C399); the rest are
     ``unchecked``, never called current."""
     from modules.nsot.repo import device_restore_points
-    from modules.nsot.restore import baseline_credential_gaps
+    from modules.nsot.restore import baseline_credential_gaps, bootstrap_at
 
     from modules.nsot import manifest as _mf
-    from modules.nsot.repo import committed_golden_for, git
+    from modules.nsot.repo import committed_golden_for, git, later_saves
 
     repo = _repo_for(list_name)
     points = device_restore_points(repo, hostname)
@@ -69,6 +69,11 @@ def restore_points_for(list_name: str, hostname: str, checked: int = None) -> li
         if checked is not None and i >= checked:
             point["credential"] = "unchecked"
             continue
+        # C484: a moment from before the device's intent was seeded holds only onboarding's
+        # bootstrap, which restores nothing; the chooser greys it, saying so.
+        point["bootstrap"] = bootstrap_at(repo, point["ref"], hostname)
+        # C1456: the saves after this moment that choosing it takes back, said beside it.
+        point["later_saves"] = later_saves(repo, point["ref"], {hostname: rel}).get(hostname)
         gaps = baseline_credential_gaps(repo, point["ref"], list_name, [hostname])
         if hostname in gaps["no_golden"]:
             point["credential"] = "no_golden"
@@ -623,6 +628,22 @@ def restore_plan(list_name: str, ref: str, devices_asked, *, un_onboard=None,
                               target.target_config),
                           "error": str(exc)})
         devices.append(entry)
+
+    # C1455: the saves of each device's golden after this ref, which re-applying it takes
+    # back; one read for the whole plan, so the device's preview and a fleet re-apply name
+    # them from one code path.
+    from modules.nsot import manifest as _mf
+    from modules.nsot.repo import later_saves
+    later = {}
+    if devices and ref != "HEAD":     # the golden now takes nothing back; no list resolved
+        repo = _repo_for(list_name)
+        goldens = {(e.get("name") or "").lower(): e.get("golden", "")
+                   for e in _mf.load(repo)["devices"].values()}
+        later = later_saves(repo, ref, {d["device"]: goldens.get(d["device"].lower(), "")
+                                        for d in devices})
+    for d in devices:
+        if d["device"] in later:
+            d["later_saves"] = later[d["device"]]
 
     from modules.nsot.restore import coverage
     cov = coverage(list_name, devices_asked, skipped)

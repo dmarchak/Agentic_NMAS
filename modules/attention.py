@@ -8990,6 +8990,43 @@ FINDING_EVENT_FROM = "after:"
 FINDING_ACK_NOTE = "A note, if you want one (your name and the time are recorded)"
 
 
+#: C3491: a heal row's cause at most this many words, each fact once (review item 1's build
+#: measured 68 on a halt and 72 on a rolled-back can't-fix); the steps and operands carry the
+#: rest, under the row's details.
+CAUSE_WORDS = 60
+
+
+def _clause_key(clause: str) -> set:
+    """A clause's words, "rollback" read as "rolled back" (the row's measured repeat)."""
+    return set(re.sub(r"[^a-z0-9 ]+", " ", clause.lower().replace("rollback", "rolled back"))
+               .split())
+
+
+def bounded_cause(said: str, tail: str = "") -> str:
+    """*said* (the event's own words, clause by clause) then *tail* (the row's fixed sentence,
+    always kept whole) in at most `CAUSE_WORDS` words, each fact once (C3491): a clause whose
+    every word an earlier clause already said is dropped (the "rolled back … the rollback:
+    restored" repeat), and what is still over is cut at a word, ending "…"."""
+    clauses = [c for c in re.split(r"(?<=[.;])\s+", (said or "").strip()) if c.strip()]
+    kept, seen = [], set()
+    for c in clauses:
+        key = _clause_key(c)
+        if len(key) >= 2 and key <= seen:
+            if kept and c[-1] in ".;" and kept[-1][-1] in ".;":
+                kept[-1] = kept[-1][:-1] + c[-1]      # the sentence it ended still ends
+            continue
+        kept.append(c)
+        seen |= key
+    text = " ".join(kept).rstrip(" .;:")
+    budget = CAUSE_WORDS - len(tail.split())
+    words = text.split()
+    if len(words) > budget:
+        text = " ".join(words[:max(budget, 1)]).rstrip(" .;:,") + "…"
+    if not (tail and text):
+        return tail or text
+    return f"{text}{' ' if text.endswith('…') else '. '}{tail}"
+
+
 def _heal_halted_rows(lst: str, halt: dict = None, stopped: dict = None) -> list:
     """Board H, H9 (artboard E, C2471; docs/HEAL_TO_INTENT.md section 9): ONE row while
     self-healing on *lst* is halted (`decisions.halted`: guards 10, 11 and 14, a rate cap, a
@@ -9011,9 +9048,10 @@ def _heal_halted_rows(lst: str, halt: dict = None, stopped: dict = None) -> list
             source="heal", kind="halted", key=halt["id"], level="danger",
             devices=[host] if host else [], since=float(halt.get("epoch") or 0) or None,
             what=f"Self-healing halted on {lst}: {halt.get('name') or 'a guard applied'}",
-            cause=(f"Guard {halt.get('guard')}, {halt.get('name')}: {halt.get('words')}. No "
-                   f"device on {lst} is healed, and no dry-run record is made, until a person "
-                   "lifts the halt; a proposal waiting cannot be approved until then"),
+            cause=bounded_cause(
+                f"Guard {halt.get('guard')}, {halt.get('name')}: {halt.get('words')}",
+                f"Nothing on {lst} is healed or dry-run, and no waiting proposal can be "
+                "approved, until a person lifts the halt"),
             action={"label": ("Read why (and the device's History, where a heal is named), "
                               "then lift the halt with a reason"),
                     "open": "heal_halt", "list": lst, "halt": halt["id"], "device": host},
@@ -9221,11 +9259,12 @@ def _heal_cant_fix_rows(lst: str, rows: list, now: float, said: list, logged=Non
                       # C3543: the heading at most 70 characters; what stopped it, its
                       # words, opens the cause.
                       or f"Self-healing could not fix {host} on {lst}"),
-                cause=(((e.get("outcome_words") if decided else "") or e.get("words") or "")
-                       + (f". Where it stopped: {last.get('words')}"
-                          if last.get("words") and last.get("step") != "decide"
-                          and last.get("words") not in (e.get("words") or "") else "")
-                       + ". The AI analysis below is advisory: a person decides."),
+                cause=bounded_cause(
+                    ((e.get("outcome_words") if decided else "") or e.get("words") or "")
+                    + (f". Where it stopped: {last.get('words')}"
+                       if last.get("words") and last.get("step") != "decide"
+                       and last.get("words") not in (e.get("words") or "") else ""),
+                    "The AI analysis below is advisory: a person decides."),
                 # Its buttons are the row's own: the likeliest cause's device, the device,
                 # Diagnose… and Acknowledge… (mock 3a); no second "Open…".
                 action={"label": f"{todo[0].upper()}{todo[1:]}"},

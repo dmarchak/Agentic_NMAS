@@ -7,6 +7,11 @@
     said here too), absent otherwise. The page reads it again when a job starts or ends and
     when a hold is released (`device.html`'s `#device-held`), so it comes and goes without a
     reload. `routes/device_v2.held_banner`. -#}
+{#- C3127: an observe-only device's or a host's state, the same region (C2606, C2992): a status
+    notice is a banner, not menu text; read again when the inventory changes. -#}
+{%- if changes and changes.state %}
+<div class="notice notice-muted state-banner" role="status" data-management="{{ 'host' if changes.host else 'observe' }}">{{ icon('info', 16) }}<p><strong>{{ device.hostname }} is {{ changes.state }}:</strong> nothing that changes it is offered. Retire… is offered: it sends nothing to {{ device.hostname }}, and changes {{ brand.short }}'s records and, where NetBox writes are on, NetBox's record of it.</p></div>
+{%- endif %}
 {%- if held %}
 <div class="notice notice-warning held-banner" role="status" data-held="{{ device.hostname }}">{{ icon('warn', 16) }}<p><strong>{{ device.hostname }} is held:</strong> {% if held.unread %}{{ held.words }}{% else %}{{ held.name }} since {{ clock(held.since) }}, by {{ held.by | people }}{% endif %} · <a href="{{ run_href(device.hostname, list_name, page=held.page or none) }}">Open the run</a></p></div>
 {%- endif %}

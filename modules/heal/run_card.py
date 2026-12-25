@@ -766,6 +766,34 @@ RESUB_DONE = {"planned": "Each receiver from {device}'s committed intent; {devic
               "removing": "{subs}'s receiver removed", "re-adding": "{subs}'s receiver back"}
 
 
+def running_stage_words(card: str, steps: list, device: str) -> str:
+    """The stage a running heal (*card* ``heal_run``) or re-subscribe (``resubscribe``) is in,
+    and its sentence, as its card's stepper says it (C3170): "Fixing: Applying the fix to
+    edge1…", for the In progress row, which said the step ("Apply"). The stage is the newest
+    step's that a stage names (a step none names joins the stage of the step before it, as on
+    the card); its sentence the newest step's running words, or what it waits for, its lines
+    the apply step's own count (`act`'s ``lines``), else "the fix". No count of stages:
+    the row never says "i of n" (C3838). ``""`` for another card, or before a named step."""
+    if card == "heal_run":
+        table, running = heal_stage_table(), RUNNING_WORDS
+    elif card == "resubscribe":
+        table, running = RESUB_STAGES, RESUB_RUNNING
+    else:
+        return ""
+    steps = [s for s in steps or [] if isinstance(s, dict)]
+    stage_of = {k: label for _key, label, keys in table for k in keys}
+    named = next((str(s.get("step")) for s in reversed(steps)
+                  if str(s.get("step") or "") in stage_of), "")
+    if not named:
+        return ""
+    newest = steps[-1]
+    waits = WAIT_FOR_WORDS.get(str(newest.get("wait_for") or ""))
+    said = (waits or running.get(str(newest.get("step") or ""), "")).format(
+        device=device or "the device", subs="each stream",
+        lines=_lines_words(next((s.get("lines") for s in reversed(steps) if "lines" in s), None)))
+    return f"{stage_of[named]}: {said}" if said else stage_of[named]
+
+
 def resub_stages(card: dict, *, host: str, subs: list, outcome: str, ended: bool,
                  now: float = None) -> dict:
     """A re-subscribe's (or a Re-add's) *card* as its stages (`RESUB_STAGES`), each its own

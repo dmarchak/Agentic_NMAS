@@ -230,6 +230,27 @@ class TestTheSecurityTiers:
                                                                             "Default")
         assert [x.get("diagnose") for x in rows if not x["devices"]] == [None]
 
+    def test_c3491_a_halt_s_cause_is_at_most_60_words_its_way_out_whole(self, lab):
+        """C3491: a halt's cause ran to 68 words. Its guard's words are cut at the bound, and
+        what holds until a person lifts it is said whole, last."""
+        from modules import attention
+        long = ("the heal of edge1 rolled back after its verify found the interface still down, "
+                "and a heal that rolls back halts the network so a person reads why before any "
+                "other device is changed by Mercury on this network")
+        halt = {"id": "h-2", "guard": 14, "name": "a rolled-back heal", "words": long,
+                "operands": {"device": "edge1"}}
+        (r,) = attention._heal_halted_rows("Default", halt=halt, stopped={})
+        assert len(r["cause"].split()) <= attention.CAUSE_WORDS, (len(r["cause"].split()),
+                                                                  r["cause"])
+        assert r["cause"].startswith("Guard 14, a rolled-back heal: the heal of edge1"), r
+        assert r["cause"].endswith("… Nothing on Default is healed or dry-run, and no waiting "
+                                   "proposal can be approved, until a person lifts the halt"), r
+        short = dict(halt, words="healed twice")
+        (r,) = attention._heal_halted_rows("Default", halt=short, stopped={})
+        assert r["cause"] == ("Guard 14, a rolled-back heal: healed twice. Nothing on Default is "
+                              "healed or dry-run, and no waiting proposal can be approved, until "
+                              "a person lifts the halt"), r["cause"]
+
 
 class TestThePerNetworkQuestion:
     def test_it_defaults_to_no_and_a_confirmed_policy_keeps_its_fingerprint(self):

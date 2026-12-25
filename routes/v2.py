@@ -45,6 +45,21 @@ def took(seconds) -> str:
     return f"{seconds} s" if seconds < 60 else run_stepper.duration_words(seconds)
 
 
+@bp.app_template_filter("window_words")
+def window_words(window) -> str:
+    """A kept range's words beside its from and to (an evidence pack's logs window): its
+    length, as a pack built since C3290 keeps it. A pack built before kept the range itself in
+    UTC's words ("21 Oct 01:00 to 21 Oct 03:00 UTC", C3415), which its from and to already
+    draw in the viewer's zone; its length is drawn from them instead, the record unchanged."""
+    from modules.history_ask import duration_words
+    window = window if isinstance(window, dict) else {}
+    words = str(window.get("words") or "")
+    if not words.endswith(" UTC"):
+        return words
+    start, end = instant(window.get("from")), instant(window.get("to"))
+    return duration_words(end - start) if start is not None and end is not None else ""
+
+
 @bp.app_template_filter("verify_verdict")
 def verify_verdict(checks) -> dict:
     """A receipt's checks as THE verify verdict (`preview_confirm.verify_verdict`, C1541): the
@@ -455,14 +470,17 @@ _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augu
 UTC_IN_WORDS = re.compile(
     r"(?<![\w:.+-])(?:(?P<iso>\d{4}-\d\d-\d\d)[ T]|(?P<day>\d{1,2}) (?P<month>"
     + "|".join(_MONTHS) + r") (?P<year>\d{4}) )(?P<hm>\d\d:\d\d(?::\d\d)?) UTC\b")
-#: Either: what `times` and `times_text` read as a moment in words.
-MOMENT_IN_WORDS = re.compile(f"{INSTANT_IN_WORDS.pattern}|{UTC_IN_WORDS.pattern}")
+#: Either: what `times` and `times_text` read as a moment in words. An ISO instant a record
+#: kept before C3290 followed by " UTC" ("until 2026-11-12T10:00:00Z UTC", an SDN loop line)
+#: takes the word with it, so it never reads as a local time named UTC (C3415).
+MOMENT_IN_WORDS = re.compile(f"(?P<instant>{INSTANT_IN_WORDS.pattern})(?: UTC\\b)?|"
+                             f"{UTC_IN_WORDS.pattern}")
 
 
 def _moment_iso(m) -> str:
     """The ISO instant a `MOMENT_IN_WORDS` match names (``…Z`` for one said in UTC's words)."""
     if m.group("hm") is None:
-        return m.group(0)
+        return m.group("instant")
     hm = m.group("hm") if m.group("hm").count(":") == 2 else f"{m.group('hm')}:00"
     if m.group("iso"):
         return f"{m.group('iso')}T{hm}Z"
@@ -1308,7 +1326,7 @@ def _reapply_ctx(req) -> dict:
     out, after every hash is computed), the counts by state first, and the confirm body built
     HERE from the hashes drawn, for the devices that can go as they are."""
     from modules.nsot import listref
-    from modules.nsot.restore import WithdrawnBaseline
+    from modules.nsot.restore import WithdrawnBaseline, later_saves_words
     from modules.outbound import mask_payload
     from routes.golden import restore_plan
     from routes.list_param import named_list
@@ -1348,6 +1366,7 @@ def _reapply_ctx(req) -> dict:
                      + ([d["busy"]] if d.get("busy") else []),
                      "checks": d.get("checks") or [], "intent": intent,
                      "residue": len(d.get("residue") or []),
+                     "takes_back": later_saves_words(d.get("later_saves")),
                      "excluded": d.get("excluded_unrenderable") or []})
     ctx["rows"] = sorted(rows, key=lambda r: (list(REAPPLY_STATES).index(r["state"]),
                                               r["name"]))

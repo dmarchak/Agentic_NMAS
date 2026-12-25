@@ -22,8 +22,10 @@
   </div>{{ info('device-page', 'actions', label='How these actions work') }}
 </div>
 {#- A run holds the device: said here, across the page, never in the Actions menu (the
-    operator, 2026-11-11); read again on a job's start or end and a hold's release. -#}
-<div id="device-held" hx-get="{{ url_for('device_v2.held_banner', name=device.hostname) }}" hx-trigger="nmas:device_holds from:body, nmas:in_progress from:body" hx-swap="innerHTML">{% include "v2/_held_banner.html" %}</div>
+    operator, 2026-11-11); read again on a job's start or end and a hold's release. An
+    observe-only device's or a host's state is said here too (C3127), read again when the
+    inventory changes. -#}
+<div id="device-held" hx-get="{{ url_for('device_v2.held_banner', name=device.hostname) }}" hx-trigger="nmas:device_holds from:body, nmas:in_progress from:body, nmas:inventory from:body" hx-swap="innerHTML">{% include "v2/_held_banner.html" %}</div>
 <div class="tabs" role="tablist" aria-label="{{ device.hostname }} views">
   {#- The UX fork's step 7b (board device-tabs): five tabs named for the job; a view a tab
       holds (Logs under Activity, Neighbours and Ask under Overview) draws that tab chosen. -#}

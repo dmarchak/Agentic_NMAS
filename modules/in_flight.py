@@ -126,7 +126,8 @@ def merge(holds: list, ops: list, jobs: list) -> list:
                 # its newest step's, and it has moved when either the hold or the run has
                 # (a re-subscribe notes nothing on its hold, and read "started" throughout).
                 ago = min(row.get("step_ago_s", 0), op.get("step_ago_s", 0))
-                row.update(run_words=op.get("step_words", ""), step_ago_s=ago,
+                row.update(run_words=_stage_words(job["card"], op.get("id"), row)
+                           or op.get("step_words", ""), step_ago_s=ago,
                            stalled=ago > STALL_AFTER_SECONDS)
         elif job:
             said = CARD_WORDS.get(job["card"]) or OPERATION_WORDS.get(job["card"], job["card"])
@@ -135,11 +136,15 @@ def merge(holds: list, ops: list, jobs: list) -> list:
             # A person by display name (C3838; board E2a), never the raw actor.
             by = (_row_who(job, "") if job["card"] in HEAL_RUNS
                   else _who(op.get("actor") or "", ""))
+            # A run past its hold (a heal waiting on its symptom) says its stage too (C3170).
+            staged = (_stage_words(job["card"], op.get("id"), {"device": job["device"]})
+                      if op.get("own_steps") else "")
             rest.append(dict(op, device=job["device"], list=job["list"], operation=job["card"],
                              words=said, actor_kind=job.get("actor_kind", ""),
                              job=job["job"], card=job["card"], stalled=False,
+                             run_words=staged or op.get("step_words", ""),
                              text=f"{job['device']} is being {said} by "
-                                  f"{by}: {op.get('step_words', '')}"))
+                                  f"{by}: {staged or op.get('step_words', '')}"))
         else:
             rest.append(op)
     return out + rest
@@ -248,6 +253,22 @@ def _row_who(row: dict, viewer: str) -> str:
         from modules.heal import run_card
         return run_card.job_by(row)
     return _who(row.get("actor", ""), viewer)
+
+
+def _stage_words(card: str, op_id, row: dict) -> str:
+    """A heal's or a re-subscribe's stage and its sentence, as its card says it (C3170,
+    `heal.run_card.running_stage_words`), from the run's own steps (`op_progress.run_of`);
+    ``""`` when they cannot be read, so the newest step's words stand."""
+    from modules import op_progress
+    from modules.heal import run_card
+
+    try:
+        run = op_progress.run_of(op_id) if op_id else None
+        return run_card.running_stage_words(card, (run or {}).get("steps") or [],
+                                            row.get("device", "")) if run else ""
+    except Exception as exc:                          # noqa: BLE001 (the step's words stand)
+        log.info("in_flight: %s's stage could not be read: %s", op_id, exc)
+        return ""
 
 
 def _step(row: dict) -> str:

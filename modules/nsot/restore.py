@@ -337,6 +337,43 @@ def baseline_credential_gaps(repo: str, ref: str, list_name: str,
             "no_golden": sorted(no_golden), "checked": len(hosts)}
 
 
+def later_saves_words(later: dict) -> str:
+    """What re-applying a moment takes back, from `repo.later_saves`' row for one device
+    (C1455, C1456): how many later saves of its config, the newest by its time (an ISO
+    instant the page's `times` filter draws in the viewer's zone) and commit; "" with none."""
+    n = (later or {}).get("count") or 0
+    if not n:
+        return ""
+    newest = later.get("newest") or {}
+    return (f"Takes back {n} later save{'s' if n != 1 else ''} of its saved config"
+            + (f", the newest {newest['when']} ({newest['sha']})" if newest.get("sha") else "")
+            + ": what they changed returns to this moment's; lines they only added stay "
+              "(merge-only)")
+
+
+def bootstrap_moment_words(hostname: str) -> str:
+    """Why a moment whose committed intent is only onboarding's bootstrap cannot be restored
+    from, for a person (C484): the chooser's greyed moment and the plan's refusal say it."""
+    return (f"this moment is before {hostname}'s intent was seeded: its committed intent was "
+            "only the bootstrap onboarding wrote, so there is nothing to restore from")
+
+
+def bootstrap_at(repo: str, ref: str, hostname: str) -> bool:
+    """Whether *hostname*'s committed intent at *ref* is only onboarding's bootstrap
+    (`hostvars.is_bootstrap_only`); False when it had none (the un-onboard case) or the read
+    fails, which the plan then judges as before. One `git show`."""
+    from modules.nsot import hostvars
+    from modules.nsot.repo import git
+
+    rc, out, _err = git(repo, "show", f"{ref}:host_vars/{hostname}.yml")
+    if rc != 0 or not out.strip():
+        return False
+    try:
+        return hostvars.is_bootstrap_only(hostvars.from_yaml(out))
+    except Exception:                                 # noqa: BLE001 (the plan judges it)
+        return False
+
+
 def validate_restored_intent(repo: str, hostname: str, intent: dict,
                              stored_golden: str, platform: str, ref: str = "") -> list:
     """Plan-time gaps between old intent and the CURRENT tooling.
@@ -356,6 +393,10 @@ def validate_restored_intent(repo: str, hostname: str, intent: dict,
     """
     from modules.nsot import hostvars, profile as _profile, roundtrip
 
+    if hostvars.is_bootstrap_only(intent):
+        # C484: refused in Jinja's words ("'dict object' has no attribute 'services'") where
+        # the moment is simply from before the device's intent was seeded.
+        return [bootstrap_moment_words(hostname)]
     gaps = []
     list_name = hostvars.list_name_for_repo(repo)
 

@@ -741,18 +741,21 @@ def heal_run_job_card(name, job):
 @bp.route("/device/<name>/held", methods=["GET"])
 def held_banner(name):
     """The held-device banner alone (`_held_banner.html`), read now: the page re-reads it when
-    a job starts or ends and when a hold is released, so it appears while a run holds the
-    device and goes when the run ends, without a reload. A READ of the hold the server
-    refuses by (`in_flight.held_action`)."""
+    a job starts or ends, when a hold is released and when the inventory changes, so it
+    appears while a run holds the device and goes when the run ends, without a reload. A READ
+    of the hold the server refuses by (`in_flight.held_action`), and of the device's
+    management state from its inventory row (`_changes_offered`, no NetBox call; C3127)."""
     found, refusal = _device_or_404(name)
     if refusal is not None:
         return refusal
     ref, dev = found
     held = _held_now(ref, dev)
-    # Only what the banner draws: the device's name, and the hold without the menu's reason.
+    # Only what the banner draws: the device's name, the hold without the menu's reason, and
+    # an observe-only device's or a host's state (C3127).
+    changes = _changes_offered(dev)
     return _strict(render_template(
         "v2/_held_banner.html", device={"hostname": dev.get("hostname", "")},
-        list_name=ref.name,
+        list_name=ref.name, changes={"state": changes["state"], "host": changes["host"]},
         held={k: v for k, v in held.items() if k != "short"} if held else None))
 
 

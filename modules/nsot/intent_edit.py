@@ -166,10 +166,33 @@ def validate(hostname: str, text: str, list_name: str = "") -> dict:
             "nothing — its lines simply do not appear — so it is refused here rather than at "
             "the device. Move it to where it is read, or remove it."), line, column)
 
-    # 2c. The syslog block is whole or absent (NSOT_PLAN P.1).
+    # What is committed at HEAD, read once: the syslog block's ways out (2c) and the
+    # admin-state check (2c'') compare with it.
+    committed = None
+    try:
+        raw, _state = hostvars.committed_at_head(_repo_for(list_name), hostname)
+        committed = hostvars.from_yaml(raw) if raw is not None else None
+    except Exception as exc:                          # noqa: BLE001 (the checks say so)
+        log.warning("intent edit: committed intent of %s unread for the admin-state check: %s",
+                    hostname, exc)
+
+    # 2c. The syslog block is whole or absent (NSOT_PLAN P.1). A partial block committed as
+    #     the device holds it (seed and Extract record it so) refuses an edit that never
+    #     touched it: the refusal says so and gives the two ways out (C490).
     problems = hostvars.syslog_block_problems(parsed)
     if problems:
-        return refuse("schema", "; ".join(problems), _line_of(text, "syslog:"), 1)
+        words = "; ".join(problems)
+        block = ((parsed.get("logging") or {}) if isinstance(parsed.get("logging"), dict)
+                 else {}).get("syslog")
+        held = isinstance(committed, dict) and isinstance(committed.get("logging"), dict) \
+            and committed["logging"].get("syslog") == block
+        if held:
+            words += (". This block is committed as the device holds it, not something this "
+                      "edit changed: complete it, adding each part named (the next deploy "
+                      "then sends them), or remove logging.syslog from this document (a "
+                      "deploy is merge-only and removes no line from the device); the rest "
+                      "of the edit is then checked")
+        return refuse("schema", words, _line_of(text, "syslog:"), 1)
 
     # 2c'. No interface holds two keys that undo each other (C1429): both lines render and the
     #      device keeps the template's later one, silently.
@@ -196,13 +219,6 @@ def validate(hostname: str, text: str, list_name: str = "") -> dict:
 
     # 2c''. An interface intent shut is not "brought up" by shutdown: false alone (R5): neither
     #       line renders and the port stays shut. Against what is committed at HEAD.
-    committed = None
-    try:
-        raw, _state = hostvars.committed_at_head(_repo_for(list_name), hostname)
-        committed = hostvars.from_yaml(raw) if raw is not None else None
-    except Exception as exc:                          # noqa: BLE001 (the check is skipped, said)
-        log.warning("intent edit: committed intent of %s unread for the admin-state check: %s",
-                    hostname, exc)
     problems = hostvars.unshut_problems(committed, parsed)
     if problems:
         line, column = _key_mark(text, ("interfaces", problems[0][0]), "name")

@@ -40,6 +40,7 @@
         {{ badge(m.badge, m.level) }}
         {%- if m.kind == 'head' %}<span class="muted small">Re-applying it sends nothing by construction (the program is a moment's saved config against today's). To undo a hand change, capture {{ c.host }} first, then restore an earlier moment.</span>{% endif %}
         {%- if m.same_as_now %}<span class="muted small">The same saved config as now: re-applying it sends nothing.</span>{% endif %}
+        {%- if m.takes_back and not m.same_as_now %}<span class="muted small">{{ m.takes_back | times }}.</span>{% endif %}
         {%- if m.adds_back %}<span class="muted small">It holds an account removed since: its preview asks your stated reason for adding it back, and an existing account is never changed.</span>{% endif %}
         {%- if m.why_not %}<span class="muted small">Cannot be chosen: {{ m.why_not }}.</span>{% endif %}
       </li>
@@ -82,6 +83,7 @@
   <input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="moment" value="{{ c.moment }}">
   {%- if c.un_onboard %}<input type="hidden" name="un_onboard" value="1">{% endif %}
   <div class="op-part"><h3>What</h3><div><p>{{ c.summary }}</p>
+    {%- if c.takes_back %}<p>{{ c.takes_back | times }}.</p>{% endif %}
     {%- if c.intent_words %}<p>{{ c.intent_words }}</p>{% endif %}</div></div>
   <div class="op-part"><h3>The program</h3><div>
     {%- for b in c.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}

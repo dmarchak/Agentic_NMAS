@@ -159,6 +159,39 @@ class TestAPartialBlockIsRefused:
                                           hostvars.to_yaml(hv))
         assert not os.listdir(tmp_path / "host_vars")
 
+    def test_c490_an_edit_refused_on_a_partial_block_it_never_touched_says_the_ways_out(
+            self, monkeypatch):
+        """C490: a partial block committed as the device holds it refused every edit with the
+        block's own words only, on a line the person never touched. The refusal still stands
+        (whole or absent), and now says the block is the committed one and the two ways out;
+        a partial block the edit itself made says only what is missing."""
+        from modules.nsot import intent_edit
+        held = self._complete()
+        held["hostname"] = "edge1"
+        held["logging"]["syslog"]["heartbeat"] = 0
+        monkeypatch.setattr(intent_edit, "_repo_for", lambda list_name: "/nonexistent")
+        monkeypatch.setattr(hostvars, "committed_at_head",
+                            lambda repo, host: (hostvars.to_yaml(held), "committed"))
+        edited = copy.deepcopy(held)
+        edited["logging"]["settings"] = []
+        got = intent_edit.validate("edge1", hostvars.to_yaml(edited))
+        assert not got["ok"] and "no heartbeat" in got["error"], got
+        assert "committed as the device holds it" in got["error"], got["error"]
+        assert "remove logging.syslog" in got["error"] and "complete it" in got["error"]
+        # Made partial by this edit: the block's own words, no ways out claimed.
+        whole = self._complete()
+        whole["hostname"] = "edge1"
+        monkeypatch.setattr(hostvars, "committed_at_head",
+                            lambda repo, host: (hostvars.to_yaml(whole), "committed"))
+        got = intent_edit.validate("edge1", hostvars.to_yaml(held))
+        assert not got["ok"] and "no heartbeat" in got["error"]
+        assert "committed as the device holds it" not in got["error"], got["error"]
+        # Completed, it passes this check.
+        done = copy.deepcopy(held)
+        done["logging"]["syslog"]["heartbeat"] = 300
+        assert "syslog" not in str(intent_edit.validate("edge1", hostvars.to_yaml(done)).get(
+            "error", ""))
+
     def test_the_EXTRACTION_path_records_a_partial_block_as_it_is(
             self, tmp_path):
         """Whole-or-absent is a rule about AUTHORED intent. A pre-P.1 device

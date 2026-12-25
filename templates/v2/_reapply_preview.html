@@ -23,6 +23,7 @@
     {%- if s == 'needs_reason' %}<p><a data-op="restore" href="{{ url_for('device_v2.device', name=r.name, op='restore', moment=tag, list=list_name) }}">Restore {{ r.name }} to {{ tag }} on its own page…</a>{{ how('restore', compact=True, op='restore') }} <span class="muted">where each line needing a reason is given one</span></p>{% endif %}
     {%- if r.program %}<pre class="op-diff">{% for l in r.program %}{{ l }}
 {% endfor %}</pre>{% endif %}
+    {%- if r.takes_back %}<p class="muted small">{{ r.takes_back | times }}.</p>{% endif %}
     {%- if r.residue %}<p class="muted small">{{ r.residue }} line(s) on {{ r.name }} that the fleet snapshot lacks stay as they are.</p>{% endif %}
     {%- if r.excluded %}<p class="muted small">Not re-applied (a device's own blocks): {{ r.excluded | join(', ') }}.</p>{% endif %}
     {%- if r.checks %}<ul class="op-gates">{% for g in r.checks %}<li>{{ badge(g.state, {'pass': 'ok', 'fail': 'danger'}.get(g.state, 'muted')) }}<span>{{ g.name }}{% if g.detail %}: {{ g.detail }}{% endif %}</span></li>{% endfor %}</ul>{% endif %}

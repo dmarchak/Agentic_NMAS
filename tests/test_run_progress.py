@@ -168,10 +168,10 @@ class TestAHealLive:
             html = bar(heal)
             assert "Running now · 1" in html and html.count('class="ip-row"') == 1
             assert "<strong>edge-b</strong> · Self-healing" in html
-            # Premise corrected (e400a31f: the tail's commit of the golden is its own step,
-            # twelve in all).
-            assert "<small>Apply · step 6 of 12 · " in html, \
-                "the row's words are the run's current step, by its short label"
+            # Premise corrected (C3170: the row says the stage and its sentence, as the card
+            # does, where it said the step, "Apply · step 6 of 12").
+            assert "<small>Fixing: Applying 1 line to edge-b… · " in html, \
+                "the row's words are the run's stage and its sentence, the card's own"
             assert "started" not in html.split("ip-row")[1].split("</small>")[0]
             body = page(heal, "edge-b", "Default")
             assert "Self-healing is running on edge-b" in body
@@ -230,9 +230,11 @@ class TestAHealLive:
             got = step_states(body)
             assert got["symptom"] == "running" and got["golden"] == "done" \
                 and got["record"] == "waiting"
-            # Premise corrected (e400a31f: the tail's commit of the golden is its own step,
-            # twelve in all).
-            assert "<small>Read symptom · step 8 of 12 · " in bar(heal)
+            # Premise corrected (C3170: the stage and its sentence, where it said the step,
+            # "Read symptom · step 8 of 12").
+            listed = bar(heal)
+            assert "<small>Checking: Waiting for edge-b&#39;s symptom to clear · " in listed, \
+                re.findall(r"<small>[^<]*", listed)
         finally:
             src.let_go()
         assert capture_job.wait(job, 30) and recorded(d) == "healed"
@@ -324,7 +326,9 @@ class TestAReSubscribeLive:
             assert press(resub, html, subs=("101",)).status_code == 200
             assert entered.wait(30), "the run never reached its wait"
             listed = bar(resub)
-            assert "<small>Wait 10 s · step 7 of 11 · " in listed
+            # Premise corrected (C3170: the stage and its sentence, as the card says them,
+            # where it said the step, "Wait 10 s · step 7 of 11").
+            assert "<small>Removing: Waiting after the removal · " in listed
             assert "<small>started" not in listed, "never the hold's 'started'"
             _r, going = card(resub, subs="101")
             assert 'data-lead="wait"' in going
@@ -670,6 +674,38 @@ class TestOneEntryItsRealStep:
         # stuck while its run records steps; it is when neither has moved for ten minutes.
         assert self.rows(hold_ago=660, run_ago=5)[0]["stalled"] is False
         assert self.rows(hold_ago=660, run_ago=640)[0]["stalled"] is True
+
+    def test_c3170_the_row_says_the_stage_and_its_sentence_as_the_card_does(self, monkeypatch):
+        from modules import op_progress
+        from modules.heal import run_card
+        steps = [{"step": k, "result": "ok"} for k in ("plan", "hash", "hold", "started",
+                                                         "before", "remove")]
+        steps.append({"step": "wait", "result": "running"})
+        monkeypatch.setattr(op_progress, "run_of",
+                            lambda op_id: {"steps": steps} if op_id == "j-1" else None)
+        (row,) = self.rows(hold_ago=500, run_ago=3)
+        assert row["step"] == "Removing: Waiting after the removal", row["step"]
+        # A heal: the stage its newest named step is in, its sentence with the apply's lines.
+        assert run_card.running_stage_words("heal_run", [
+            {"step": "take", "result": "ok"},
+            {"step": "apply", "result": "running", "lines": 3}], "edge1") == (
+            "Fixing: Applying 3 lines to edge1…")
+        assert run_card.running_stage_words("heal_run", [
+            {"step": "apply", "result": "running"}], "edge1") == (
+            "Fixing: Applying the fix to edge1…"), "no count recorded: the fix"
+        # A step no stage names joins the stage of the step before it, as on the card.
+        assert run_card.running_stage_words("heal_run", [
+            {"step": "saved", "result": "ok"}, {"step": "commit", "result": "running"}],
+            "edge1") == "Checking"
+        assert run_card.running_stage_words("heal_run", [
+            {"step": "symptom", "result": "running", "wait_for": "heartbeat"}],
+            "edge1") == "Checking: Waiting for edge1's heartbeat"
+        # Another run, or one with no named step yet: the step's own words stand.
+        assert run_card.running_stage_words("rotate", steps, "edge1") == ""
+        assert run_card.running_stage_words("heal_run", [], "edge1") == ""
+        steps[:] = []
+        (row,) = self.rows(hold_ago=500, run_ago=3)
+        assert row["step"] == "Verify each within 290 s · step 9 of 11"
 
 
 # ── In a real browser ───────────────────────────────────────────────────────────────────────

@@ -2582,6 +2582,36 @@ def device_restore_points(repo: str, hostname: str) -> list:
     return points + sorted(own, key=lambda p: p["created"], reverse=True)
 
 
+def later_saves(repo: str, ref: str, paths: dict) -> dict:
+    """The saves of each device's golden committed after *ref*, which re-applying *ref* takes
+    back (C1455, C1456): ``{device: {"count": N, "newest": {"sha", "when"}}}`` for *paths*
+    (``{device: golden path in the repo}``), the newest by its commit and time (never its
+    subject, which a fleet save words for the fleet, C408). ONE
+    ``git log`` over every path, so a fleet's re-apply reads once, never per device. A device
+    with no later save is absent; a failed read answers ``{}``, which draws nothing."""
+    paths = {d: p for d, p in (paths or {}).items() if p}
+    if not ref or ref == "HEAD" or not paths:
+        return {}
+    sep = "@@|@@"
+    rc, out, _err = git(repo, "log", f"--format={sep}%h{sep}%cI", "--name-only",
+                        f"{ref}..HEAD", "--", *sorted(set(paths.values())))
+    if rc != 0:
+        return {}
+    by_path = {}
+    for p, d in ((p, d) for d, p in paths.items()):
+        by_path.setdefault(p, []).append(d)
+    found, commit = {}, None
+    for line in out.splitlines():
+        if line.startswith(sep):
+            parts = line.split(sep)
+            commit = {"sha": parts[1], "when": parts[2]} if len(parts) >= 3 else None
+            continue
+        for d in by_path.get(line.strip(), []) if commit else []:
+            row = found.setdefault(d, {"count": 0, "newest": commit})   # git log: newest first
+            row["count"] += 1
+    return found
+
+
 def _baseline_claim(repo: str, tag: str) -> dict:
     """WHICH CLAIM a baseline makes (register E7), from its own message.
 

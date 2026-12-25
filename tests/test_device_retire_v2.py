@@ -235,10 +235,16 @@ class TestRetireSaysWhatItDoes:
                 "context): Retire is offered all the same, because it changes records and "
                 "never the device.") in does
         _r, body = _get(exported, "/v2/device/r5")
-        menu = _words(body[body.index('role="menu"'):body.index('class="tabs"')])
-        assert ("r5 is observe (the device's local config context): nothing that changes it "
+        # Premise corrected (C3127: "a status notice is a banner, not menu text"): the state
+        # is said in the banner under the device's name, where it said it in the menu.
+        said = ("r5 is observe (the device's local config context): nothing that changes it "
                 "is offered. Retire… is offered: it sends nothing to r5, and changes Mercury's "
-                "records and, where NetBox writes are on, NetBox's record of it.") in menu
+                "records and, where NetBox writes are on, NetBox's record of it.")
+        menu = _words(body[body.index('role="menu"'):body.index('id="device-held"')])
+        banner = _words(body[body.index('id="device-held"'):body.index('class="tabs"')])
+        assert said in banner and said not in menu, (banner, menu)
+        _r, held = _get(exported, "/v2/device/r5/held")
+        assert said in _words(held), "the region redraws with it"
         # And it is true of an observe-only device: confirmed, it retires in Mercury's
         # records with no session opened to it.
         assert "Retired-Device: r5" in self._retire(exported)

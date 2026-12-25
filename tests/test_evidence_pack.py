@@ -740,3 +740,25 @@ class TestEachHeadingFitsTheTitleRule:
                     encoding="utf-8").read()
         assert re.search(r'<h3><span class="pack-sec-words">\{\{ s \| pack_heading \}\}</span>',
                          text)
+
+
+def test_c3415_a_pack_kept_before_c3290_draws_its_range_length_never_its_utc_words():
+    """C3415: a pack built before C3290 kept its logs window's range in UTC's words beside its
+    from and to; the card draws the range's length from those instants, as a newer pack keeps
+    it, and a newer pack's words as they are. The record is unchanged."""
+    import os
+    import app as app_module
+
+    env = app_module.app.jinja_env
+    draw = env.from_string("{{ w | window_words }}")
+    old = {"from": "2026-10-21T01:00:00Z", "to": "2026-10-21T03:00:00Z",
+           "words": "21 Oct 01:00 to 21 Oct 03:00 UTC"}
+    assert draw.render(w=old) == "2 hours", draw.render(w=old)
+    assert "UTC" not in draw.render(w=old) and old["words"].endswith("UTC"), "kept as it was"
+    assert draw.render(w=dict(old, words="2 hours")) == "2 hours", "a newer pack's own"
+    assert draw.render(w={"words": "21 Oct 01:00 to 21 Oct 03:00 UTC"}) == "", \
+        "no instants to measure: the UTC words are never drawn"
+    here = os.path.dirname(os.path.abspath(__file__))
+    text = open(os.path.join(here, "..", "templates", "v2", "_evidence_pack.html"),
+                encoding="utf-8").read()
+    assert "({{ s.window | window_words }})" in text and "s.window.words" not in text

@@ -912,7 +912,12 @@ def restore_choose_card(ref, host: str, points: list, *, show_all: bool = False,
         words, level, why_not = RESTORE_CREDENTIAL.get(p.get("credential"),
                                                        (p.get("credential", "unknown"), "muted",
                                                         "its credential state is unknown"))
+        if p.get("bootstrap"):
+            from modules.nsot.restore import bootstrap_moment_words
+            why_not = bootstrap_moment_words(host)
+        from modules.nsot.restore import later_saves_words
         rows.append({"ref": p.get("ref", ""), "words": _moment_words(p),
+                     "takes_back": later_saves_words(p.get("later_saves")),
                      "kind": p.get("kind", ""), "subject": p.get("subject", ""),
                      "claim": p.get("claim", ""), "claim_detail": p.get("claim_detail", ""),
                      "badge": words, "level": level, "why_not": why_not,
@@ -978,8 +983,10 @@ def restore_card(ref, host: str, moment: str, plan: dict, viewer: dict, *,
     else:
         summary = f"{host} already holds every line of {words}: nothing to send."
         none = f"Nothing to send, so nothing to confirm: {host} already matches {words}."
+    from modules.nsot.restore import later_saves_words
     return dict(card, state="preview",
                 summary=summary,
+                takes_back=later_saves_words(entry.get("later_saves")),
                 sent=lines, none=none,
                 notes=[{"title": n.get("title", ""), "lines": list(n.get("lines") or [])}
                        for n in program.get("notes") or []],
