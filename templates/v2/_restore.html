@@ -63,7 +63,7 @@
   <div class="op-hd"><h2 id="op-title">Restore {{ c.host }} from {{ c.moment_words }}</h2>
     <div class="op-hd-actions">{{ how('restore') }}{{ choose_again() }}{{ close_button('Cancel') }}</div></div>
   <form class="op-form" hx-get="{{ url_for('device_v2.restore_preview', name=c.host) }}" hx-trigger="change"
-        hx-target="#device-op" hx-swap="outerHTML">
+        hx-target="#device-op" hx-sync="closest .op-card:drop" hx-swap="outerHTML">
   <input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="moment" value="{{ c.moment }}">
   <div class="op-part"><h3>Its intent</h3><div>
     <p>{{ c.host }} had no committed intent at {{ c.moment_words }}. Its configuration cannot be re-applied while today's intent stays: the next plan would offer to undo the restore. So:</p>
@@ -79,7 +79,7 @@
   <div class="op-hd"><h2 id="op-title">Re-apply {{ c.moment_words }} to {{ c.host }}</h2>
     <div class="op-hd-actions">{{ how('restore') }}{{ choose_again() }}{{ close_button('Cancel') }}</div></div>
   <form class="op-form" hx-get="{{ url_for('device_v2.restore_preview', name=c.host) }}" hx-trigger="change"
-        hx-target="#device-op" hx-swap="outerHTML">
+        hx-target="#device-op" hx-sync="closest .op-card:drop" hx-swap="outerHTML">
   <input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="moment" value="{{ c.moment }}">
   {%- if c.un_onboard %}<input type="hidden" name="un_onboard" value="1">{% endif %}
   <div class="op-part"><h3>What</h3><div><p>{{ c.summary }}</p>
@@ -119,7 +119,7 @@
     {%- if c.may %}
     <p class="op-note">{{ c.effect }} Bound to program {{ c.command_hash[:12] }} and to the list {{ c.list }}: if {{ c.host }} moves before you confirm, nothing is sent.</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="restore"
-            hx-post="{{ url_for('device_v2.restore_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML"
+            hx-post="{{ url_for('device_v2.restore_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
             hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "moment": c.moment, "un_onboard": "1" if c.un_onboard else "", "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "authorise": c.confirm.authorise | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Re-apply {{ c.sent | length }} line(s) to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the restore…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
     {%- else %}
     <p class="op-note">Not available:

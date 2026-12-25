@@ -17,7 +17,7 @@
 <section class="op-card" id="device-op" aria-labelledby="op-title"{% if c.busy %} hx-get="{{ url_for('device_v2.diagnose_card', name=c.host, list=c.list, back=c.back, runbook=c.runbook, adjacency=c.adjacency or none, to=c.to or none, address=c.address or none) }}" hx-trigger="nmas:diagnosis from:body" hx-swap="outerHTML"{% endif %}>
   <div class="op-hd"><h2 id="op-title">Diagnose {{ c.host }}</h2>
     <div class="op-hd-actions">{{ how('diagnose') }}{{ close_button('Cancel') }}</div></div>
-  <form hx-get="{{ url_for('device_v2.diagnose_card', name=c.host) }}" hx-trigger="change" hx-target="#device-op" hx-swap="outerHTML">
+  <form hx-get="{{ url_for('device_v2.diagnose_card', name=c.host) }}" hx-trigger="change" hx-target="#device-op" hx-sync="closest .op-card:drop" hx-swap="outerHTML">
     <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
     <div class="op-part"><h3>What is wrong</h3><div role="radiogroup" aria-label="Runbook">
       {%- for ch in c.choices %}
@@ -73,7 +73,7 @@
     <p class="notice notice-warn">{{ icon('warn', 16) }}<span>{{ b.host }} is in diagnosis {{ b.diagnosis }} (started {{ clock(b.started, missing='at an unrecorded time') }} by {{ b.actor | people }}); Diagnose… is offered when it ends.</span></p>
     {%- endfor %}
     {%- else %}
-    <form hx-post="{{ url_for('device_v2.diagnose_run', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
+    <form hx-post="{{ url_for('device_v2.diagnose_run', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML">
       <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
       <input type="hidden" name="runbook" value="{{ c.runbook }}"><input type="hidden" name="adjacency" value="{{ c.adjacency }}">
       <input type="hidden" name="to" value="{{ c.to }}"><input type="hidden" name="address" value="{{ c.address }}">

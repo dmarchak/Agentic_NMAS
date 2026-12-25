@@ -14,7 +14,7 @@
   <div class="op-hd"><h2 id="op-title">Retry the blocked change on {{ c.host }}</h2>
     <div class="op-hd-actions">{{ how('revert-retry') }}{{ close_button('Cancel') }}</div></div>
   <form class="op-form" hx-get="{{ url_for('device_v2.retry', name=c.host) }}" hx-trigger="change"
-        hx-target="#device-op" hx-swap="outerHTML">
+        hx-target="#device-op" hx-sync="closest .op-card:drop" hx-swap="outerHTML">
   <input type="hidden" name="back" value="{{ c.back }}">
   <div class="op-part"><h3>The blocked program</h3><div>
     {%- if c.sent %}
@@ -40,7 +40,7 @@
     {%- if c.may %}
     <p class="op-note">{{ c.effect }}</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="revert-retry"
-            hx-post="{{ url_for('device_v2.retry_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML"
+            hx-post="{{ url_for('device_v2.retry_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
             hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.confirm.hash, "reason": c.reason} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Authorise the retry on ' ~ c.host) }}</span><span class="op-busy">Reading the block again and recording the retry…</span></button>{{ how('revert-retry', compact=True, op='retry') }}</span>
     {%- else %}
     <p class="op-note">Not available:

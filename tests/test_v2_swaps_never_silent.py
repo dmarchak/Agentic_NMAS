@@ -344,3 +344,51 @@ def test_c2204_a_real_browser_draws_a_refusal_beside_a_live_region(page):
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
+
+
+def _device_op_requests(text: str) -> tuple:
+    """``(rereads, posts)`` of one template, parsed: each element re-reading ``#device-op`` on
+    a person's change, and each posting into it, as ``(line, hx-sync or "")``."""
+    rereads, posts = [], []
+
+    class P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if a.get("hx-target") != "#device-op":
+                return
+            if a.get("hx-get") and "change" in (a.get("hx-trigger") or ""):
+                rereads.append((self.getpos()[0], a.get("hx-sync") or ""))
+            if a.get("hx-post"):
+                posts.append((self.getpos()[0], a.get("hx-sync") or ""))
+
+    P().feed(text)
+    return rereads, posts
+
+
+def test_c4666_a_confirm_pressed_while_its_card_reads_again_is_never_orphaned():
+    """C4666 (C1557's survey, its unread part): a card that reads itself again when a person
+    changes a choice (Revert's commit, Retry's, Retire's reason, Restore's moment, Diagnose's
+    runbook) holds a confirm posting into the same ``#device-op``. Changed, then confirmed
+    before the read answers, the read's answer replaced the card and the confirm's answer, the
+    commit or the restore it started, landed on the detached card and was never drawn. Each
+    such card holds one request slot, as Deploy's has: a re-read on change is dropped while a
+    request is in flight there, and a post replaces whatever is in flight."""
+    cards, problems = [], []
+    for path in tracked("templates/v2", suffix=".html"):
+        with open(path, encoding="utf-8") as fh:
+            rereads, posts = _device_op_requests(fh.read())
+        if not rereads:
+            continue
+        name = os.path.basename(path)
+        cards.append(name)
+        for line, sync in rereads:
+            if not sync.startswith(("closest .op-card:", "closest section:")):
+                problems.append(f"{name}:{line} re-reads #device-op on change, hx-sync {sync!r}")
+        for line, sync in posts:
+            if sync not in ("closest .op-card:replace", "closest section:replace"):
+                problems.append(f"{name}:{line} posts into #device-op, hx-sync {sync!r}")
+    assert len(cards) >= 6, cards
+    assert not problems, "\n".join(problems)
+    planted = ('<form hx-get="/a" hx-trigger="change" hx-target="#device-op"></form>'
+               '<button hx-post="/b" hx-target="#device-op"></button>')
+    assert _device_op_requests(planted) == ([(1, "")], [(1, "")])

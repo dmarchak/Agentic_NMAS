@@ -7787,7 +7787,7 @@ def heal_source(got=None, now=None, found=None) -> dict:
                        + (f": {units}" if units else ""))),
                 cause=(f"{d.get('outcome_words') or d.get('words') or ''}. Unanswered, this "
                        "record does not count toward letting Mercury act alone"),
-                action={"label": "Was that the right fix? Mark it here", "open": "heal_mark",
+                action={"label": MARK_WORDS, "open": "heal_mark",
                         "list": lst, "decision": d.get("id"), "device": host},
                 devices=[host] if host else [], since=at,
                 clears_at=at + HD.MARK_DAYS * 86400,
@@ -7797,7 +7797,8 @@ def heal_source(got=None, now=None, found=None) -> dict:
                 attach_to=f"drift:{lst}:drifted:{host}" if host else None)
         r["attach_action"] = False
         r["heal_cause"] = SAID.drawn(d.get("cause"))
-        r["heal_mark"] = {"list": lst, "decision": d.get("id"), "mark": None, "unreadable": ""}
+        r["heal_mark"] = {"list": lst, "decision": d.get("id"), "mark": None, "unreadable": "",
+                          "incident": d.get("incident")}
         out.append(r)
     marked = len(out)
     later_fixed = []
@@ -8399,8 +8400,33 @@ def _fold_device_rows_into_incidents(rows: list, lst: str = None, listed=None) -
         other["evidence_of"] = iid
         top["folded"] = list(top.get("folded") or []) + [other]
         top["folded_evidence"] = int(top.get("folded_evidence") or 0) + 1
+        _lift_mark(top, other, iid)
         taken.add(id(other))
     return [r for r in rows if id(r) not in taken]
+
+
+#: A dry-run record's question, as its own row asks it (`heal_source`'s would-heal row).
+MARK_WORDS = "Was that the right fix? Mark it here"
+
+
+def _lift_mark(top: dict, folded: dict, iid: str) -> None:
+    """C4665: a dry-run record's Right / Wrong rides on its device's drift row (C2817), and
+    when that drift row folds under the record's incident's own row, the incident's row asks
+    it: its one action becomes the mark, where it was only Open <device>, so Needs attention's
+    line and the incident page's What to do (`incident_page.item_of`, one resolver) ask "Was
+    that the right fix?". The mark MOVES, so its form is drawn once. A row whose action has a
+    control of its own (a proposal, a hold, a run) keeps it."""
+    if first_action(top) not in ("device", "href", ""):
+        return
+    marks = folded.get("heal_marks") or []
+    mark = next((m for m in marks if m.get("incident") == iid), None)
+    if mark is None:
+        return
+    folded["heal_marks"] = [m for m in marks if m is not mark]
+    top["heal_mark"] = {k: mark.get(k) for k in ("list", "decision", "mark", "unreadable")}
+    top["action"] = {"label": MARK_WORDS, "open": "heal_mark", "list": mark.get("list"),
+                     "decision": mark.get("decision"),
+                     "device": (top.get("devices") or [""])[0]}
 
 
 #: A row's first action, by what it is (`first_action`): the keys the row's line and its

@@ -447,8 +447,9 @@ line says what changed and what Mercury would have done, for example "edge1: “
 192.0.2.10” was removed from the global configuration. Mercury would have put it back itself,
 but Default is watching only (dry run), so nothing was sent". **Was that right?** opens it.
 Opened, it says what happened, each fact at its time in your time zone, and then **Was this the
-right fix?** in place. The same question is under the record on the device's **History** (or
-History, kind Self-healing):
+right fix?** in place. When the record's incident has an item of its own, that item asks it,
+and the incident's page asks it under **What to do**. The same question is under the record on
+the device's **History** (or History, kind Self-healing):
 
 - **Right** records that what it would have done was right, with your name.
 - **Wrong…** opens a reason in a box over the page beside it: type why it was wrong (what it

@@ -207,3 +207,69 @@ class TestAnAttachedDeviceFoldsItsSymptoms:
                                             {"device": "s5"}, {"device": "r8"}, {}]}
         assert incidents_list.attached_devices(inc, "r8") == ["s2", "s5"]
         assert incidents_list.attached_devices(None, "r8") == []
+
+
+class TestADryRunsMarkIsItsIncidentsAction:
+    """C4665: a dry-run would-heal's Right / Wrong rides on its device's drift row (C2817), and
+    that drift row folds under the record's incident's own row (C3843), which offered only Open
+    <device>: so the incident page, whose one action is its row's, never asked "Was that the
+    right fix?". The incident's row takes the mark as its action, and the mark moves (its form
+    drawn once)."""
+
+    IID = "hi-0000000000c1"
+    DID = "hd-0000000000c1"
+
+    def would_heal(self, host="edge-b", incident=None):
+        # `heal_source`'s would-heal row, as it is built (its action, its mark, its attach).
+        r = A.row(source="heal", kind="would_heal", key=self.DID, level="warning",
+                  what=f"Self-healing: dry run on {NET}: it would have healed {host}",
+                  cause="Unanswered", action={"label": A.MARK_WORDS, "open": "heal_mark",
+                                              "list": NET, "decision": self.DID, "device": host},
+                  devices=[host], since=NOW - 280,
+                  operands={"list": NET, "decision": self.DID, "incident": self.IID},
+                  attach_to=f"drift:{NET}:drifted:{host}")
+        r["attach_action"] = False
+        r["heal_mark"] = {"list": NET, "decision": self.DID, "mark": None, "unreadable": "",
+                          "incident": incident or self.IID}
+        return r
+
+    def listed(self, host="edge-b"):
+        return {"unreadable": [], "rows": [{
+            "id": self.IID, "device": host, "resolved": False, "state": "needs_person",
+            "since": NOW - 300, "title": f"{host} drifted", "attached": [],
+            "href": f"/v2/incidents/{self.IID}?list={NET}"}]}
+
+    def needs_attention(self, *rows, listed=None):
+        listed = listed or self.listed()
+        rows = A._attach([*rows])
+        rows = A._incidents_agree(rows, lst=NET, listed=listed)
+        return A._fold_device_rows_into_incidents(rows, lst=NET, listed=listed)
+
+    def test_the_incident_s_row_asks_the_mark_and_the_page_draws_it(self):
+        from modules import incident_page as IP
+
+        got = self.needs_attention(_drift("edge-b"), self.would_heal())
+        assert len(got) == 1, [r["what"] for r in got]
+        top = got[0]
+        assert top["incident_page"]["id"] == self.IID
+        assert A.first_action(top) == "heal_mark", top["action"]
+        assert top["action"]["decision"] == self.DID and top["action"]["label"] == A.MARK_WORDS
+        assert top["heal_mark"]["decision"] == self.DID
+        drift = top["folded"][0]
+        assert drift["kind"] == "drifted" and not drift.get("heal_marks"), "the mark moved"
+        item = IP.item_of({"rows": got, "store": {"state": "ok"}}, self.IID,
+                          [{"id": self.DID}], NET, "edge-b")
+        assert item["first"] == "heal_mark" and item["row"]["heal_mark"]["decision"] == self.DID
+
+    def test_another_incident_s_mark_stays_on_its_drift_row(self):
+        got = self.needs_attention(_drift("edge-b"), self.would_heal(incident="hi-0000000000ff"))
+        top = got[0]
+        assert A.first_action(top) == "device", top["action"]
+        assert [m["decision"] for m in top["folded"][0]["heal_marks"]] == [self.DID]
+
+    def test_a_row_with_a_control_of_its_own_keeps_it(self):
+        top = _heal("proposal", host="edge-b", key="hd-0000000000d1")
+        top["incident_page"] = {"id": self.IID, "list": NET}
+        got = self.needs_attention(top, _drift("edge-b"), self.would_heal())
+        lead = next(r for r in got if r is top)
+        assert A.first_action(lead) == "heal_proposal"

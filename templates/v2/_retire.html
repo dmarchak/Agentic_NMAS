@@ -33,7 +33,7 @@
     <p><strong>What survives, and where:</strong> {% if c.files %}its intent and saved config ({{ c.files | join(', ') }}) leave {{ c.list }}'s working tree and stay in its repository's history, in the parent of the retire commit{% else %}it has no intent or saved config committed in {{ c.list }}'s repository, so none is removed{% endif %}; its credential survives only in the emergency access backup; everything else that survives is named below with how it is removed.</p>
   </div></div>
   <form class="op-form" hx-get="{{ url_for('device_v2.retire', name=c.host) }}" hx-trigger="change"
-        hx-target="#device-op" hx-swap="outerHTML">
+        hx-target="#device-op" hx-sync="closest .op-card:drop" hx-swap="outerHTML">
   <input type="hidden" name="back" value="{{ c.back }}">
   <div class="op-part"><h3>Why</h3><div>
     <label class="op-reason">Why is it leaving management? (In the plan, its hash and the retire commit.)
@@ -64,7 +64,7 @@
     {%- if c.may %}
     <p class="op-note">{{ c.effect }} Bound to plan <span class="mono">{{ c.hash }}</span>: if the plan moves before you confirm, nothing is done.</p>
     <span class="op-act"><button type="button" class="btn btn-danger op-confirm" data-op="retire"
-            hx-post="{{ url_for('device_v2.retire_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML"
+            hx-post="{{ url_for('device_v2.retire_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
             hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "hash": c.hash, "reason": c.reason} | tojson }}'{{ gate('approve') }}><span class="op-idle">{{ c.button or ('Retire ' ~ c.host) }}</span><span class="op-busy">Planning again and retiring, step by step…</span></button>{{ how('retire', compact=True, op='retirement') }}</span>
     {%- elif c.breakglass_failing %}
     <p class="op-note">Refused until the emergency access backup holds {{ c.host }}'s current credential: retiring removes the only other copy. Nothing is queued.</p>
