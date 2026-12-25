@@ -530,7 +530,7 @@
       "id": 8,
       "type": "stat",
       "title": "Up for",
-      "description": "Time since the device's SNMP agent started, shown only where the device's clock keeps real time (rate at least 90%).",
+      "description": "Time since the device's SNMP agent started, shown only where the device's clock keeps real time (rate at least 98%).",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -560,7 +560,7 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sysUpTime{device=\"$device\"} / 100 and on(device) (rate(sysUpTime{device=\"$device\"}[1h]) / 100 > 0.9)",
+          "expr": "sysUpTime{device=\"$device\"} / 100 and on(device) (rate(sysUpTime{device=\"$device\"}[1h]) / 100 > 0.98)",
           "legendFormat": "via SNMP (sysUpTime)"
         }
       ],

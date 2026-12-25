@@ -18,7 +18,9 @@ A switch **differs from intent** when its last configuration rolled back or fail
 **NetBox changed since configured** when its last configuration held and was made from an
 export other than the committed one: the change is NetBox's, not the switch's, and the row says
 so. Under the label it names each of the switch's values that differs between the two exports,
-before → after, and each export with the commit that wrote it. Where none of the switch's
+before → after, and each export with the commit that wrote it. Those values include its
+protected set (the management path and anything tagged mercury-protected) and its datapath id,
+which reads "a different id" and is never printed. Where none of the switch's
 recorded values changed it says the change is elsewhere in NetBox, and where the switch's record
 was kept before Mercury recorded each value's source it says which value changed is not known.
 The switch itself is not read for this: **Preview the fix…** reads it and shows what would be

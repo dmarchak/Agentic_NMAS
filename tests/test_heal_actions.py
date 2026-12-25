@@ -16,8 +16,8 @@ network, no device, a fake clock.
   measured.
 - **The flap record** is the `logs-tail` reader's after-store step: UPDOWN lines recorded at
   their receive time, never the device's clock; a link and its line protocol one transition;
-  a person's shutdown no flap; each line once; nothing where healing is off; a window longer
-  than the record keeps, or an unreadable record, is unreadable, never quiet.
+  a person's shutdown no flap; each line once; recorded where healing is off too (C2698); a
+  window longer than the record keeps, or an unreadable record, is unreadable, never quiet.
 - **The new settings leave a policy confirmed before them in force,** and setting one is a
   change a person confirms.
 """
@@ -436,13 +436,20 @@ class TestTheFlapRecord:
         assert len(F().transitions("Default", "core-b", "GigabitEthernet2", T0 - 1,
                                    T0 + 160)["transitions"]) == 3
 
-    def test_nothing_where_healing_is_off_but_the_lines_are_consumed(self, world, monkeypatch):
+    def test_c2698_recorded_where_healing_is_off_so_turning_it_on_counts_at_once(
+            self, world, monkeypatch):
+        """C2698: a network whose healing is off records its transitions all the same (``off``
+        counts them), so guard 13e counts a flap that began before healing was turned on."""
         from modules import attention as AT
+        from modules.nsot import listref
         monkeypatch.setattr(AT, "_device_networks", lambda: {"core-b": ["Branch"]})
         got = F().from_syslog("logs-tail", {"lines": flap_lines(T0, 3)}, now=T0 + 60)
-        assert (got["recorded"], got["off"]) == (0, 6)
+        assert (got["recorded"], got["off"]) == (3, 6)
         doc = record()
-        assert doc["cursors"]["logs-tail"] == T0 + 41 and "Branch" not in doc.get("networks", {})
+        assert doc["cursors"]["logs-tail"] == T0 + 41
+        assert listref.network_id("Branch") in doc["networks"]
+        assert len(F().transitions("Branch", "core-b", "GigabitEthernet2", T0 - 1,
+                                   T0 + 60)["transitions"]) == 3
 
     def test_an_ipv6_only_device_is_placed_like_any(self, world):
         got = F().from_syslog("logs-tail", {"lines": flap_lines(T0, 1, dev="v6-d",

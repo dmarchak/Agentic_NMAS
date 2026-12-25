@@ -144,6 +144,34 @@ ANSWERED, NO_ANSWER, UNREADABLE = HEALTH_ANSWERED, HEALTH_NO_ANSWER, HEALTH_UNRE
 PROBLEMS_LIMIT = 500
 #: The most of an app's problems one answer keeps; the rest are counted, never dropped silently.
 PROBLEMS_KEPT = 20
+#: C4514: what an app's /health says beyond ok and its problems (fabric_forwarding's
+#: cannot_match, replaced_default, in_place, counters...), kept field by field, each value as
+#: JSON bounded on its own, the most fields one answer keeps; a cut or a dropped field is said.
+SAYS_LIMIT = 300
+SAYS_KEPT = 30
+
+
+def says_of(body: dict) -> list:
+    """*body*'s fields beyond ``ok`` and ``problems``, in its own order: ``[{"key",
+    "value"}]``, each value its JSON bounded at `SAYS_LIMIT` (a cut says how many characters
+    went), past `SAYS_KEPT` fields one entry counting the rest (C4514: what an app says without
+    calling it a problem was readable only from the controller's REST). The body is masked
+    already: the driver's `app_health` masks every answer before it leaves the driver."""
+    import json
+
+    keys = [k for k in body if k not in ("ok", "problems")]
+    out = []
+    for k in keys[:SAYS_KEPT]:
+        try:
+            text = json.dumps(body[k], sort_keys=True, default=str)
+        except (TypeError, ValueError):
+            text = str(body[k])
+        if len(text) > SAYS_LIMIT:
+            text = f"{text[:SAYS_LIMIT]}… ({len(text) - SAYS_LIMIT} characters more)"
+        out.append({"key": str(k)[:80], "value": text})
+    if len(keys) > SAYS_KEPT:
+        out.append({"key": "…", "value": f"and {len(keys) - SAYS_KEPT} more fields"})
+    return out
 
 
 def health_entry(answer) -> dict:
@@ -166,14 +194,16 @@ def health_entry(answer) -> dict:
                     error=got.get("error") or f"the driver's answer is not a /health read "
                                               f"({str(answer)[:80]})")
     body = got["answer"]
+    said = says_of(body)
+    says = {"says": said} if said else {}
     if body["ok"]:
-        return dict(base, ok=True, state=ANSWERED, error="")
+        return dict(base, ok=True, state=ANSWERED, error="", **says)
     problems = body.get("problems") if isinstance(body.get("problems"), list) else []
     kept = [str(p)[:PROBLEMS_LIMIT] for p in problems[:PROBLEMS_KEPT]]
     more = len(problems) - len(kept)
     words = "; ".join(kept) + (f"; and {more} more" if more > 0 else "")
     return dict(base, ok=False, state=ANSWERED, problems=kept,
-                error=words or "its /health answered ok false, naming no problem")
+                error=words or "its /health answered ok false, naming no problem", **says)
 
 
 def read_health(drv, apps: dict) -> dict:

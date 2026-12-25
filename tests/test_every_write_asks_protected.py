@@ -74,6 +74,12 @@ GUARDED = {
     # (`deploy_op.build`) asks the same function, so the preview refuses as the send does.
     ("modules/apps/transport.py", "send"): (
         "owned_classes_refusal", ("modules/apps/transport.py", "owned_classes_refusal")),
+    # The port bounce's session (C2783): its one write, `held_send`, asks B itself before any
+    # line (`protected_send_refusal`, the set read now), beside guard 13c's ask at the
+    # decision; the bounce's own repair and confirm of what its batch changed are not refused,
+    # as the pipeline's rollback is not. A session naming no interface has none to ask about.
+    ("modules/heal/bounce.py", "held_send"): (
+        "protected_send_refusal", ("modules/heal/bounce.py", "protected_send_refusal")),
 }
 
 #: Sends that can change no protected kind (no interface, VLAN, prefix, address or flow), each
@@ -130,8 +136,6 @@ CHANGES_NO_PROTECTED_KIND = {
 #: wires it in (CLAUDE.md: a known-gap list only shrinks; tests/ratchet_lists.py). Each keeps
 #: its own older rule meanwhile, named.
 GUARD_GAPS = {
-    ("modules/heal/bounce.py", "send"): "C2783 (B for the port bounce; its path_refusal reads "
-                                        "the device's management interface meanwhile)",
 }
 
 #: Calls of a name the driver writes with whose receiver is not a controller driver, each with

@@ -36,6 +36,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "nmas-device.json")
 
 D = 'device="$device"'
+#: The clock rate (sysUpTime against real time) under which "Up for" is not shown (C1796).
+UPTIME_RATE_FLOOR = 0.98
 TI = "Cisco_IOS_XE_interfaces_oper:interfaces_interface_statistics_"
 TC = "Cisco_IOS_XE_process_cpu_oper:cpu_usage_cpu_utilization_"
 NOT_NULL = 'ifName!~"Nu[0-9].*|Vo[0-9].*"'
@@ -239,14 +241,18 @@ def build() -> dict:
           description="Syslog lines of severity 0 to 2 (emergency, alert, critical) from this device "
                       "in the last 24 hours. Red from 1; the lines are on the Logs tab.")
 
+    # C1796: a device whose clock keeps real time reads 1.000 (every router, measured
+    # 2026-12-25), and a slow switch's anything from 0.65 to 0.93; at 0.9 a switch at 0.93
+    # showed an uptime 7% short with nothing said, so the gate is 2% of real time.
     panel("stat", "Up for", (0, 5, 5, 4),
-          [{"expr": f"sysUpTime{{{D}}} / 100 and on(device) (rate(sysUpTime{{{D}}}[1h]) / 100 > 0.9)",
+          [{"expr": f"sysUpTime{{{D}}} / 100 and on(device) "
+                    f"(rate(sysUpTime{{{D}}}[1h]) / 100 > {UPTIME_RATE_FLOOR})",
             "legendFormat": "via SNMP (sysUpTime)"}],
           unit="dtdurations", neutral=True,
           no_value="Not shown: this device's own clock runs slow, so its uptime count under-reads. "
                    "Reboots are counted beside it, and the clock's rate is its own panel.",
           description="Time since the device's SNMP agent started, shown only where the device's "
-                      "clock keeps real time (rate at least 90%).")
+                      "clock keeps real time (rate at least 98%).")
     panel("stat", "Reboots detected", (5, 5, 5, 4),
           [{"expr": f"resets(sysUpTime{{{D}}}[$__range])", "legendFormat": "via SNMP (sysUpTime)"}],
           unit="none", th=GREEN_ZERO_AMBER, no_value="Not a target: no SNMP.",

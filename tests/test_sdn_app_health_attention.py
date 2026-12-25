@@ -203,6 +203,28 @@ def test_the_apps_tab_draws_the_stored_health_failing(deployed, monkeypatch):
     assert (row["health"]["at"], row["health"]["since"]) == (_iso(T0 + 120), _iso(T0))
 
 
+def test_c4514_the_apps_tab_carries_what_a_healthy_app_says(deployed, monkeypatch):
+    """C4514: an app answering ok that says something (a switch that cannot match a field)
+    has it on SDN › Apps, beside its OK."""
+    from modules import sdn_apps_page
+    from modules.apps import sources as S
+
+    says = [{"key": "cannot_match", "value": '{"1": ["ipv6_dst"]}'}]
+    healthy = {"ok": True, "state": post_check.ANSWERED, "error": "", "says": says,
+               "path": "/of_versions/health", "elapsed_s": 0.01, "at": _iso(T0 + 120)}
+    _stored(monkeypatch, {CTL: {"of_versions": healthy}})
+    w = S.Wired()
+    monkeypatch.setattr(deployed, "controller_read",
+                        lambda network, controller: dict(
+                            FakeSources.controller_read(deployed, network, controller),
+                            health=w._stored_health(network, controller)))
+    ctl = deployed.controllers(NET)["controllers"][0]
+    card = sdn_apps_page.controller_card(NET, ctl, deployed.registered(NET), deployed)
+    (row,) = [r for _key, _label, rows in card["groups"] for r in rows
+              if r["name"] == "of_versions"]
+    assert row["health"]["ok"] is True and row["health"]["says"] == says
+
+
 # ── Needs attention's half ────────────────────────────────────────────────────────────────────
 
 def _source(monkeypatch, apps, now, state="connected", planned=(), hosts=(CTL,)):

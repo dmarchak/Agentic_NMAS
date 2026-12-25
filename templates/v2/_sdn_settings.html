@@ -77,7 +77,9 @@
   {%- endfor %}
 
   <div class="sdn-set-body">
-    <h3 class="sdn-h3">{% if k.editing %}Edit {{ k.editing }}{% else %}Add a controller{% endif %}</h3>
+    {#- C1966: the network a controller is added to is said where it is typed, not only in the
+        card's head (a controller once landed on Default by mistake). -#}
+    <h3 class="sdn-h3">{% if k.editing %}Edit {{ k.editing }}{% else %}Add a controller to <strong>{{ k.network }}</strong>{% endif %}</h3>
     <form class="sdn-form" id="sdn-form" method="post" action="{{ url_for('settings_v2.sdn_save', list_name=list_name) }}"
           hx-post="{{ url_for('settings_v2.sdn_save', list_name=list_name) }}" hx-target="#sdn-save-answer" hx-swap="innerHTML">
       {#- What the form drew: a Save from it is refused when the connection moved since. -#}

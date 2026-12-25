@@ -160,20 +160,23 @@
 {%- set m = c.summary %}
 <p class="sdn-sum apps-sum"><strong>{{ m.enabled }}</strong> app{{ 's' if m.enabled != 1 }} in {{ c.name }}'s set{% if m.health %} · <strong class="apps-bad">{{ m.health }}</strong> /health failing{% endif %}{% if m.drift %} · <strong class="apps-warn">{{ m.drift }}</strong> differ{{ 's' if m.drift == 1 }} from the record{% endif %}{% if m.newer %} · <strong class="apps-info">{{ m.newer }}</strong> with a newer Published version{% endif %}{% if m.drafts %} · <strong>{{ m.drafts }}</strong> Draft{{ 's' if m.drafts != 1 }} (deploys only in the harness){% endif %}</p>
 {%- if c.groups %}
-<section class="card stack-table apps-table" aria-label="{{ c.name }}'s apps">
+<section class="card stack-table apps-table" aria-label="{{ c.name }}'s apps" data-key="apps-{{ c.name }}">
   <div class="table-wrap"><table class="table">
     <thead><tr><th scope="col">App</th><th scope="col">State on {{ c.name }}</th><th scope="col">Running (load order)</th><th scope="col">Newest Published</th><th scope="col">OpenFlow</th><th scope="col">/health</th></tr></thead>
     <tbody>
     {%- for key, label, rows in c.groups %}
     <tr class="apps-grp"><td colspan="6">{{ label }} ({{ rows | length }})</td></tr>
     {%- for r in rows %}
-    <tr>
+    {#- Keyed by its app (C4514's What it says is opened in it, C2842). #}
+    <tr data-key="app-{{ c.name }}-{{ r.name }}">
       <td data-l="App"><a href="{{ url_for('sdn_v2.apps', list=g.network, app=r.name, controller=c.name) }}">{{ r.name }}</a></td>
       <td data-l="State">{{ badge(r.state[0], r.state[1]) }}</td>
       <td data-l="Running">{% if r.running %}{{ r.running }}{% if r.order %} · {{ r.order }}{{ {1: 'st', 2: 'nd', 3: 'rd'}.get(r.order if r.order < 4 else 0, 'th') }}{% endif %}{% else %}–{% endif %}</td>
       <td data-l="Newest Published">{{ r.newest or '–' }}{% if r.newest_by %}<span class="faint">, reviewed by {{ r.newest_by | people }}</span>{% endif %}{% if r.draft %} <span class="faint">({{ r.draft }} Draft)</span>{% endif %}</td>
       <td data-l="OpenFlow">{{ r.openflow or '–' }}</td>
-      <td data-l="/health"{% if r.health and r.health.at %} title="read {{ r.health.at }}{% if r.health.since %}; not OK since {{ r.health.since }}{% endif %}"{% endif %}>{% if r.health is none %}<span class="faint">not read</span>{% elif r.health.ok %}{{ badge('OK', 'ok') }}{% else %}{{ badge(r.health.status or 'failing', 'danger') }}{% if r.health.error %} "{{ r.health.error }}"{% endif %}{% endif %}</td>
+      <td data-l="/health"{% if r.health and r.health.at %} title="read {{ r.health.at }}{% if r.health.since %}; not OK since {{ r.health.since }}{% endif %}"{% endif %}>{% if r.health is none %}<span class="faint">not read</span>{% elif r.health.ok %}{{ badge('OK', 'ok') }}{% else %}{{ badge(r.health.status or 'failing', 'danger') }}{% if r.health.error %} "{{ r.health.error }}"{% endif %}{% endif %}
+        {#- C4514: what the app says beyond ok and its problems, one level down. -#}
+        {%- if r.health and r.health.says %}<details class="apps-says" data-keep="says-{{ c.name }}-{{ r.name }}"><summary class="faint small">What it says ({{ r.health.says | length }} field{{ 's' if r.health.says | length != 1 }})</summary><dl class="small">{% for s in r.health.says %}<dt>{{ s.key }}</dt><dd class="mono">{{ s.value }}</dd>{% endfor %}</dl></details>{% endif %}</td>
     </tr>
     {%- endfor %}
     {%- endfor %}

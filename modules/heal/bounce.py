@@ -546,6 +546,54 @@ def path_refusal(device: str, address: str, manager: str, interface: str, pre: d
 
 # ── The session: one bounce's reads and sends on one device ─────────────────────────────────
 
+class ProtectedRefused(Exception):
+    """A send refused before any line was written: its interface is in B, the protected set
+    (`protected_send_refusal`, C2783)."""
+
+
+def protected_send_refusal(network: str, host: str, interface: str, read=None) -> str:
+    """B asked at the send itself (C2783): why *interface* on *host* may not be written, or
+    "". Guard 13c asked it at the decision, after the device was read; the send asks again,
+    so a port NetBox alone marks protected is refused however the send is reached. A session
+    naming no interface (a replace, a resubscribe) has none to ask about. *read(network)*:
+    the set's reader (the session's `pset_reader`), `protected.for_network` by default."""
+    if not interface:
+        return ""
+    from modules import protected
+    from modules.heal import actions
+
+    try:
+        pset = read(network) if read else protected.for_network(network)
+    except Exception as exc:                          # noqa: BLE001 - unreadable refuses
+        log.exception("the protected set of %s could not be read", network)
+        pset = {"state": "unreadable", "error": f"{type(exc).__name__}: {exc}"[:300]}
+    return actions.protected_refusal(host, interface, pset)
+
+
+def held_send(s, conn, lines: list, *, own_change: bool = False) -> tuple:
+    """*s*'s (a `Session`'s) one write: *lines* as ONE batch, holding the device, read back.
+    B is asked first (`protected_send_refusal`) unless *own_change*; a refusal raises
+    `ProtectedRefused` with nothing sent. ``(answer, lost)`` as `Session.send` says."""
+    from modules.nsot import device_ops
+
+    assert_no_save(lines)
+    if not own_change:
+        why = protected_send_refusal(s.network, s.host, s.iface,
+                                     getattr(s, "pset_reader", None))
+        if why:
+            raise ProtectedRefused(why)
+    with device_ops.hold(s.network, s.host, s.operation, s.actor,
+                         detail=s.detail, ip=s.device.get("ip", "")):
+        s.rec["sent"].append({"at": utc(s.clock()), "lines": list(lines)})
+        try:
+            got = conn.send_command_timing("\n".join(lines), strip_prompt=False,
+                                           strip_command=False, read_timeout=60,
+                                           last_read=2.0, cmd_verify=False) or ""
+            return got, ""
+        except Exception as exc:                      # noqa: BLE001 (recorded, then watched)
+            return "", f"{type(exc).__name__}: {exc}"
+
+
 class Session:
     """One bounce's reads (raw kept for comparing, masked into the record) and sends on one
     device, every send holding it (C101: re-entrant in the thread that already holds it, so no
@@ -553,12 +601,15 @@ class Session:
     *clock* is the time. The probe's run and the heal's act both use it."""
 
     def __init__(self, network: str, device: dict, interface: str, actor: str, values: dict,
-                 *, operation: str, detail: str, label: str, opener=None, clock=None):
+                 *, operation: str, detail: str, label: str, opener=None, clock=None,
+                 pset_reader=None):
         self.network, self.device, self.iface, self.actor = network, device, interface, actor
         self.host = device.get("hostname", "")
         self.values, self.operation, self.detail, self.label = values, operation, detail, label
         self.opener = opener or open_session
         self.clock = clock or time.time
+        #: B's reader for the send's own ask (`held_send`): `protected.for_network` when None.
+        self.pset_reader = pset_reader
         self.rec = {"sent": [], "steps": []}
         self.before, self.log_before = "", ""
 
@@ -575,22 +626,12 @@ class Session:
 
         return run_device_command(conn, command, read_timeout=120) or ""
 
-    def send(self, conn, lines: list) -> tuple:
-        """``(answer, lost)``: *lines* written as ONE batch and read; *lost* names a session
-        that failed during it (the device may have received the batch whole)."""
-        from modules.nsot import device_ops
-
-        assert_no_save(lines)
-        with device_ops.hold(self.network, self.host, self.operation, self.actor,
-                             detail=self.detail, ip=self.device.get("ip", "")):
-            self.rec["sent"].append({"at": utc(self.clock()), "lines": list(lines)})
-            try:
-                got = conn.send_command_timing("\n".join(lines), strip_prompt=False,
-                                               strip_command=False, read_timeout=60,
-                                               last_read=2.0, cmd_verify=False) or ""
-                return got, ""
-            except Exception as exc:                  # noqa: BLE001 (recorded, then watched)
-                return "", f"{type(exc).__name__}: {exc}"
+    def send(self, conn, lines: list, *, own_change: bool = False) -> tuple:
+        """``(answer, lost)``: *lines* written as ONE batch and read (`held_send`); *lost*
+        names a session that failed during it (the device may have received the batch whole).
+        *own_change*: the bounce's own repair or confirm of what its batch changed, which B
+        never refuses (as the pipeline's rollback is never refused)."""
+        return held_send(self, conn, lines, own_change=own_change)
 
     def step(self, name: str) -> None:
         from modules.nsot import device_ops
@@ -664,13 +705,13 @@ class Session:
             port = port_state(self.read(conn, f"show interfaces {self.iface}"))
             if port["admin"] == "down" or port.get("unknown"):
                 lines = ["configure terminal", f"interface {self.iface}", "no shutdown", "end"]
-                answer, lost = self.send(conn, lines)
+                answer, lost = self.send(conn, lines, own_change=True)
                 after = port_state(self.read(conn, f"show interfaces {self.iface}"))
                 steps.append({"step": "no shutdown", "sent": lines, "answer": self.mask(answer),
                               "errors": device_errors(answer), "lost": lost,
                               "achieved": f"{self.iface} is now: {after['line']}"})
             if rollback_pending(self.read(conn, ROLLBACK_READ)):
-                answer, lost = self.send(conn, ["configure confirm"])
+                answer, lost = self.send(conn, ["configure confirm"], own_change=True)
                 still = rollback_pending(self.read(conn, ROLLBACK_READ))
                 steps.append({"step": "configure confirm", "sent": ["configure confirm"],
                               "answer": self.mask(answer), "errors": device_errors(answer),
@@ -805,7 +846,7 @@ class Sources:
     def session(self, network, dev, interface, actor, values):
         return Session(network, dev, interface, actor, values, operation=OPERATION,
                        detail=f"port bounce of {interface}", label="port bounce",
-                       clock=self.clock)
+                       clock=self.clock, pset_reader=lambda _network: self.protected())
 
     def values(self):
         from modules.redact import known_secret_values
@@ -1281,7 +1322,10 @@ def _held(run: _Act, s, prog: list, h: str, kind: str, interface: str, dev: dict
                                                f"written ({exc})")}
         s.step("send the batch")
         t0 = clock()
-        answer, lost = s.send(conn, prog)
+        try:
+            answer, lost = s.send(conn, prog)
+        except ProtectedRefused as exc:
+            return {"done": run.refuse("send", f"{exc}: nothing was sent")}
         run.out["sent"] = True
     finally:
         _close(conn)
@@ -1381,7 +1425,7 @@ def _watch(run: _Act, s, t0: float, interface: str, times: dict) -> bool:
                                                 "pending any more: not confirmed")
                 return False
             s.step("configure confirm")
-            answer, lost = s.send(conn, ["configure confirm"])
+            answer, lost = s.send(conn, ["configure confirm"], own_change=True)
             errors = device_errors(answer)
             run.note("watch", "ok", (f"Mercury back in at {round(times['t2'] - t0)} s; "
                                      f"{interface} up/up at {round(times['t1'] - t0)} s; the "

@@ -172,7 +172,8 @@ class Src:
     def session(self, network, dev, interface, actor, values):
         return B().Session(network, dev, interface, actor, values, operation=B().OPERATION,
                            detail=f"port bounce of {interface}", label="port bounce",
-                           opener=lambda d: self.dev.open(), clock=self.clock)
+                           opener=lambda d: self.dev.open(), clock=self.clock,
+                           pset_reader=lambda _network: self.protected())
 
     def values(self):
         return {}
@@ -531,6 +532,34 @@ class TestTheAct:
         assert out["outcome"] != "bounced" and not router.bounced, out["steps"]
         assert ("committed intent could not be read (the committed intent could not be listed "
                 "(boom)), so the far end") in str(out["steps"]), out["steps"]
+
+    @pytest.mark.parametrize("protected_as", ["GigabitEthernet4", "Gi4"])
+    def test_c2783_the_send_asks_b_itself_so_a_port_protected_since_is_never_bounced(
+            self, act_world, protected_as):
+        """C2783: the bounce's one write (`held_send`) asks B before any line, so a port
+        NetBox marks protected after the decision is refused at the send, nothing sent."""
+        clock = Clock()
+        router = FakeRouter(clock)
+        src = auto_src(router, clock)
+        d = taken(src)
+        src._pset = {"state": "ok", "source": "the committed NSOT export 0123456789ab",
+                     "objects": {"r3": {"interfaces": {protected_as: "NetBox marks it mgmt_only"},
+                                        "vlans": {}}}}
+        # Guard 13c at the apply's own decision is not what refuses here: it is the send's.
+        src_steps = B().apply(NET, d, sources=src)["steps"]
+        assert not router.batches, "nothing was sent"
+        said = str(src_steps)
+        assert f"{GI4} on r3 is protected (NetBox marks it mgmt_only" in said, src_steps
+
+    def test_c2783_the_send_s_ask_names_no_port_for_a_session_without_one(self):
+        """A session naming no interface (a replace, a resubscribe) has nothing for B to
+        refuse, so its set is never read; a repair of the bounce's own change is never asked."""
+        def boom(_network):
+            raise AssertionError("B read for a session naming no interface")
+        assert B().protected_send_refusal("Lab", "r3", "", boom) == ""
+        unread = {"state": "unreadable", "error": "NetBox could not be read now"}
+        assert "could not be read" in B().protected_send_refusal("Lab", "r3", GI4,
+                                                                 lambda _n: unread)
 
     def test_bounced_confirmed_after_mercury_is_back_in_and_stable(self, act_world, monkeypatch):
         from modules import restarts

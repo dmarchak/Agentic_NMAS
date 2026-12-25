@@ -194,7 +194,8 @@ each controller is doing is on [SDN](sdn).
   - **Remove…** says first what removing does: Mercury stops reading it and its stored
     credential is erased; the flow-intent records naming it are kept, as a history; nothing on
     the controller or its switches changes. **Remove <name>** does it; **Cancel** leaves it.
-- **Add a controller** (or **Edit <name>**): the form.
+- **Add a controller to <network>** (or **Edit <name>**): the form, naming the network the
+  controller is added to.
   - **Name**: one you choose, unique on the network.
   - **Driver**: each driver Mercury knows, with its status. Only a built driver can be chosen
     (Ryu, through its `ofctl_rest` application); the later ones (ONOS; OpenDaylight and the

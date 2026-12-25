@@ -4609,6 +4609,14 @@ def _sdn_apps(client, _lab, _mp):
                                                 cat=f"{HEADER}\n[Service]\nUser=ryu\n")
         assert "differs from Mercury" in client.get("/v2/sdn/apps?list=Lab")\
             .get_data(as_text=True)
+        # C4514: an app answering ok that says more than ok, drawn under its /health badge.
+        differs = src.controller_read
+        src.controller_read = lambda n, c: dict(differs(n, c), health={"of_versions": {
+            "ok": True, "state": "answered", "error": "", "path": "/of_versions/health",
+            "elapsed_s": 0.01, "at": "2026-11-08T05:00:00Z",
+            "says": [{"key": "cannot_match", "value": '{"1": ["ipv6_dst"]}'}]}})
+        assert "What it says (1 field)" in client.get("/v2/sdn/apps?list=Lab")\
+            .get_data(as_text=True)
     finally:
         mp.undo()
         shutil.rmtree(root, ignore_errors=True)

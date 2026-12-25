@@ -203,7 +203,7 @@ class TestTheReader:
 # ───────────────────────────────────────────────────────────────────────────── Controllers
 
 class TestControllers:
-    def test_the_summary_and_a_card_per_connection(self, lab):
+    def test_the_summary_and_a_card_per_connection(self, lab, monkeypatch):
         from modules import csp
         store_read()
         r, html = get(lab, "/v2/sdn")
@@ -220,6 +220,22 @@ class TestControllers:
         assert 'href="/v2/sdn/flows?q=0000000000000001&amp;list=Default"' in html
         assert re.search(r'<a class="btn" href="/v2/settings/network/Default\?'
                          r'tab=integrations#sdn-card">Edit connection</a>', html)
+        # C1974: past twelve switches a card names twelve and sends the rest to SDN ›
+        # Switches, the one home for a network's switches (counted by state, searched and
+        # filtered), never a wall of DPIDs.
+        from modules import sdn_page as P
+        real = P._merged
+
+        def merged(network):
+            listed, got, conns = real(network)
+            for c in conns:
+                c["switches"] = [{"dpid_hex": f"{i:016x}", "state": "ok"} for i in range(1, 16)]
+            return listed, got, conns
+        monkeypatch.setattr(P, "_merged", merged)
+        _r, html = get(lab, "/v2/sdn")
+        assert html.count('href="/v2/sdn/flows?q=00000000000000') == 12, "twelve named"
+        assert re.search(r'and 3 more: <a href="/v2/sdn/switches\?list=Default" '
+                         r'data-all-switches>all 15 on SDN › Switches</a>', html), html[-2000:]
 
     def test_a_connection_not_answering_says_since_when(self, lab):
         store_read()
@@ -514,6 +530,25 @@ class TestTheSettingsCard:
             html = get(lab, path)[1]
             assert PASSWORD not in html and "ctl-op" not in html, path
         assert "a user and password set" in get(lab, "/v2/settings/network/Branch")[1]
+
+    def test_c1966_the_add_form_names_the_network_it_adds_to(self, lab):
+        """C1966: a controller once landed on Default by mistake; the form says the network
+        where the controller is typed, each network its own."""
+        for net in ("Default", "Branch"):
+            html = get(lab, f"/v2/settings/network/{net}/sdn")[1]
+            assert re.search(rf'<h3 class="sdn-h3">Add a controller to <strong>{net}</strong>'
+                             r'</h3>', html), net
+        # Pressed: the form under Branch's heading adds to Branch, and to no other network.
+        html = get(lab, "/v2/settings/network/Branch/sdn")[1]
+        action = re.search(r'Add a controller to <strong>Branch</strong>.*?action="([^"]+)"',
+                           html, re.S).group(1)
+        c = lab["client"]
+        test = c.post("/v2/settings/network/Branch/sdn/test", data=_form()).get_data(as_text=True)
+        receipt = re.search(r'name="tested" value="([^"]+)"', test).group(1)
+        r = c.post(action, data=_form(tested=receipt, password=PASSWORD))
+        assert r.status_code == 200, r.get_data(as_text=True)[:2000]
+        assert [x["name"] for x in C.connections("Branch")["connections"]] == ["branch-ctl"]
+        assert "branch-ctl" not in [x["name"] for x in C.connections("Default")["connections"]]
 
     def test_edit_draws_its_values_and_keeps_its_name(self, lab):
         _r, html = get(lab, "/v2/settings/network/Default/sdn/edit/lab-controller")

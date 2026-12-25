@@ -30,10 +30,11 @@ always bad) and `example.com` (always good).
 
 ## The checks
 
-Each check says where to look. **SDN › Apps** draws the app's `/health` as last read. The
-decisions and counts are in the app's `/state` and `/health`, read from the controller's REST
-API (`http://<controller>:8080/dns_blacklist/state` and `/health`) in a browser on the
-management network: Mercury does not draw them yet, and that is a gap, not the intended way.
+Each check says where to look. **SDN › Apps** draws the app's `/health` as last read, every
+field of it under **What it says** (its counters, `configured`, `fail_mode`, `served`). The
+decisions are in the app's `/state`, read from the controller's REST API
+(`http://<controller>:8080/dns_blacklist/state`) in a browser on the management network:
+Mercury does not draw `/state` yet, and that is a gap, not the intended way.
 
 1. **The app is up and configured.**
    - Do: open **SDN › Apps** after the deploy's post-check finishes.

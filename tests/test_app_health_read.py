@@ -208,6 +208,31 @@ def test_a_secret_an_app_echoes_is_masked_before_it_leaves_the_driver():
     assert "<redacted>" in entry["error"]
 
 
+def test_c4514_what_an_app_says_beyond_ok_and_its_problems_is_kept_masked_and_bounded():
+    """C4514: fabric_forwarding's /health says a switch that cannot match an IPv6 field
+    without calling it a problem; the entry keeps every field beyond ok and problems, in the
+    app's order, each as JSON, masked, bounded, and past the most it keeps counted."""
+    body = {"ok": True, "app": "fabric_forwarding", "version": "0.3.4",
+            "cannot_match": {"1": ["ipv6_dst: its traffic to 2001:db8::10 by the controller"]},
+            "verdict": "http://user:hunter2pass@192.0.2.9/", "problems": [],
+            "in_place": {"2": ["x" * 400]}}
+    entry = post_check.health_entry(ryu(Session(answer(body))).app_health(PREFIX))
+    assert entry["ok"] is True
+    said = {s["key"]: s["value"] for s in entry["says"]}
+    assert [s["key"] for s in entry["says"]] == ["app", "version", "cannot_match", "verdict",
+                                                  "in_place"]
+    assert said["cannot_match"] == ('{"1": ["ipv6_dst: its traffic to 2001:db8::10 by the '
+                                    'controller"]}')
+    assert "hunter2pass" not in said["verdict"] and "<redacted" in said["verdict"]
+    assert said["in_place"].endswith(f"… ({len(json.dumps(body['in_place'])) - 300} "
+                                     "characters more)")
+    many = dict({f"f{i}": i for i in range(35)}, ok=False, problems=["down"])
+    sick = post_check.health_entry(ryu(Session(answer(many))).app_health(PREFIX))
+    assert len(sick["says"]) == 31 and sick["says"][-1] == {"key": "…",
+                                                           "value": "and 5 more fields"}
+    assert sick["error"] == "down", "the problems stay the error"
+
+
 # ── the judgment ─────────────────────────────────────────────────────────────────────────────
 
 def observed_with(entry):

@@ -82,7 +82,9 @@ seconds: a read every 30 seconds sees each flow at least once.
   - **Cluster role**: not reported; no driver built yet reads one;
   - **Switches**: how many are connected, each a link to its flows on Flows, by its NetBox
     name, else the description it gives of itself (never "None"), its datapath id on hover and
-    shown only where nothing names it; they are discovered through the controller and not adopted as devices;
+    shown only where nothing names it; they are discovered through the controller and not adopted as devices.
+    Past twelve the card names twelve and links **all N on SDN › Switches**, where every switch
+    of the network is counted by state, searched and filtered;
   - **Can**: what the driver declares (read flows, port statistics and meters; write flows and
     meters; delete flows), and what it does not offer (Ryu's reads no topology);
   - **Controller's own flows**: the cookies the connection declares as its application's;
@@ -306,8 +308,10 @@ the controller, so every switch drops and reconnects. How a deploy works, step b
   the set**. Each row names the version running and its place in the load order, the newest
   Published version and its reviewer (a newer Draft beside it), the OpenFlow versions it
   declares and its /health as last read: the SDN reader reads each app Mercury deployed every
-  30 s, and the read's time, and since when it has not been OK, are on hover. A row opens its
-  app's page.
+  30 s, and the read's time, and since when it has not been OK, are on hover. Under it, **What
+  it says** opens everything else the app's /health answered (a switch that cannot match a
+  field, a default it replaced, its counters), each field masked and cut past 300 characters,
+  saying how much. A row opens its app's page.
 - **An app's page** lists its versions as registered (each pinned by commit and content
   hash): a **Published** one by its reviewer, a **Draft** with why it is never offered (it
   deploys only in the container harness), a **Retired** one kept for audit. Choosing a version

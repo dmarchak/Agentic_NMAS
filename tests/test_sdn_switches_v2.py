@@ -323,6 +323,44 @@ class TestWhatNetBoxChanged:
         assert (got["from_sha"], got["from_commit"], got["to_sha"], got["to_commit"]) == \
             ("f" * 64, "a" * 40, "c" * 64, "b" * 40)
 
+    @pytest.mark.parametrize("family", ["ipv4", "ipv6"])
+    def test_c3053_a_changed_datapath_id_and_protected_set_are_named(self, family):
+        """C3053: a datapath id NetBox changed, and an interface it newly protects, each read
+        as their own change (the id never printed), never "NetBox changed elsewhere"; an
+        IPv6-managed switch beside an IPv4 one."""
+        from modules import sdn_switches_page as P
+        from modules.sdn import openflow_values as V
+        from tests.test_openflow_config import CTL, _device, _iface, _service
+
+        ip4, ip6 = (("192.0.2.21/24", None) if family == "ipv4"
+                    else (None, "2001:db8::21/64"))
+        addr = ip4 or ip6
+        mgmt = _iface("eth0", tag=False, vid=10, addr=addr)
+
+        def got(dpid, eth3):
+            ifaces = [mgmt, _iface("eth1"), _iface("eth2"), eth3]
+            out = V.from_netbox(_device(ip4=ip4, ip6=ip6, cf={"openflow_datapath_id": dpid}),
+                                ifaces, [_service()], CTL)
+            return out["origins"]
+        then = got("0000AABBCCDDEE01", _iface("eth3", tag=False))
+        now = got("0000AABBCCDDEE02", dict(_iface("eth3", tag=False), mgmt_only=True))
+        record = {"export_sha256": "f" * 64, "source": {"export_sha256": "f" * 64,
+                                                        "origins": then}}
+        moved = P.netbox_moved("lab9", record, "c" * 64, "b" * 40, now)
+        assert moved["known"] and moved["changes"] == [
+            {"value": "DPID", "before": "the id it was configured with",
+             "after": "a different id (neither is printed)"},
+            {"value": "protected", "before": "eth0", "after": "eth0, eth3"}], moved
+        said = repr(moved) + repr(V.origin_words(now))
+        assert "aabbccddee0" not in said.lower(), "a datapath id is never printed"
+        # The same id and set: nothing changed for this switch.
+        assert P.netbox_moved("lab9", record, "c" * 64, "b" * 40, then)["changes"] == []
+        # A record kept before the protected set and the id's digest were: neither is a change.
+        old = [dict((k, v) for k, v in o.items() if k != "digest") for o in then
+               if o["value"] != "protected"]
+        assert P.netbox_moved("lab9", {"export_sha256": "f" * 64, "source": {
+            "origins": old}}, "c" * 64, "b" * 40, now)["changes"] == []
+
     def test_a_record_that_kept_no_origins_guesses_nothing(self):
         from modules import sdn_switches_page as P
         got = P.netbox_moved("lab9", {"export_sha256": "f" * 64}, "c" * 64, "b" * 40,

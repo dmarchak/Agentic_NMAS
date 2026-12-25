@@ -339,6 +339,9 @@ class TestValuesFromNetBox:
             "none)",
             "instance br0 from custom field openflow_instance",
             "DPID from custom field openflow_datapath_id",
+            # C3053: the protected set, kept with a configure's record.
+            "protected eth0 from Mercury's protected set (the management path and anything "
+            "tagged mercury-protected)",
             "ports eth1, eth2 from interfaces tagged openflow",
             "OpenFlow port numbers eth1 1, eth2 2 from each interface's custom field "
             "openflow_port",
@@ -350,12 +353,14 @@ class TestValuesFromNetBox:
                          "instance": "br6"}, cf={}),
             [_iface("eth1")], [_service(addr="2001:db8::10/64")], {})
         assert six["ok"], six["error"]
-        assert V.origin_words(six["origins"])[:4] == [
+        assert V.origin_words(six["origins"])[:5] == [
             "controller [2001:db8::10]:6653 from NetBox Service 'openflow' on ctl1 (the "
             "Service's own IP address)",
             "version 1.0, transport tcp, fail_mode standalone, instance br6 from the device's "
             "config context (key openflow)",
             "DPID read from the switch itself (the custom field openflow_datapath_id is empty)",
+            "protected none from Mercury's protected set (the management path and anything "
+            "tagged mercury-protected)",
             "ports eth1 from interfaces tagged openflow"]
         # A Service with no address of its own on a device with only an IPv6 primary.
         only6 = V.service_target(_service(), {"primary_ip6": {"address": "2001:db8::10/64"}})

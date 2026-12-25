@@ -242,6 +242,18 @@ class TestTheOperatorsRules:
         assert [(s["value"], s["color"]) for s in steps] == [(None, "red"), (0.5, "orange"), (0.9, "green")]
         assert "P.7" in by["Device clock rate"]["description"]
 
+    def test_c1796_up_for_is_hidden_on_a_clock_measured_short_of_real_time(self):
+        """C1796: every router's clock rate read 1.000 and the switches' 0.647 to 0.932
+        (Prometheus, 2026-12-25): "Up for" shows the first and hides every one of the second,
+        and its description names the same floor."""
+        import re
+        up = {p["title"]: p for p in _content()}["Up for"]
+        (target,) = up["targets"]
+        floor = float(re.search(r"/ 100 > ([0-9.]+)\)", target["expr"]).group(1))
+        measured_slow = (0.647, 0.731, 0.853, 0.873, 0.932)
+        assert all(rate <= floor for rate in measured_slow) and 1.0 > floor, floor
+        assert f"rate at least {round(floor * 100)}%" in up["description"]
+
     def test_two_way_is_never_counted_wrong(self):
         """The operator's catch: two-way (state 4) is expected between
         DROTHERs, so the wrong-state count excludes it."""

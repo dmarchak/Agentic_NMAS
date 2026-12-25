@@ -49,6 +49,9 @@ and the next session unblocks the item and moves the entry to Answered.
   You asked to re-import `nmas-device` once with the next dashboard change, and this is that
   change: `deploy/grafana/nmas-device.json`, imported in Grafana over the current one (same
   UID).
+- **Added (2026-12-25):** the same import also carries C1796: "Up for" is now hidden below a
+  clock rate of 0.98 (every router reads 1.000; the switches 0.647 to 0.932), where it was
+  0.9, so a switch at 0.93 no longer shows an uptime 7% short.
 - **Options:** (a) re-import it when convenient; (b) leave Grafana as it is.
   **Recommendation:** (a). Nothing else waits on it.
 

@@ -28,6 +28,7 @@ says so), and that the masked placeholder occurs in at least one stored field (t
 the record); the population of cases has a floor.
 """
 
+import dataclasses
 import json
 import os
 import socket
@@ -43,6 +44,14 @@ from tests.test_console_ztp import (ACTOR, FAST as ZFAST, LIST, World, _hardware
                                     _lines as kick_lines, _real, blank_answers, kick_answers)
 from tests.test_oob_onboard import (ADDRESS, FAST as OFAST, FIELDS, MASK, OobWorld,
                                     answers as oob_answers)
+
+#: C2298: no case here waits a step out (each ends on the console's answer or a refusal), so
+#: the step and run bounds only end a run the machine has slowed: the fake console answers a
+#: step in about the quiet interval (0.3 s), and the gate's parallel shards once held one past
+#: 3 s. Widened, they cost a passing run nothing.
+ZFAST = dataclasses.replace(ZFAST, step_timeout_s=30.0, survey_bound_s=120.0,
+                            kickstart_bound_s=120.0)
+OFAST = dataclasses.replace(OFAST, step_timeout_s=30.0, bound_s=120.0)
 
 #: A secret the installation holds (``{value: label}``, `redact.redact_text`'s table).
 SECRET = "Pl4ntedS3cretValue"
@@ -167,6 +176,13 @@ def assert_nothing_at_rest(rec: dict, tmp_path, since: float, kind: str) -> dict
     assert masked, (f"{kind}: no stored field holds {PLACEHOLDER}: the planted input never "
                     f"reached the record (files: {sorted(docs)})")
     return docs
+
+
+def _world(kind, tmp_path, monkeypatch):
+    """A case's loopback world, its runs on this file's widened bounds (C2298)."""
+    w = (OobWorld if kind == "onboard" else World)(tmp_path, monkeypatch, socket.AF_INET)
+    w.timings = ZFAST
+    return w
 
 
 # ── the runs ─────────────────────────────────────────────────────────────────────────────
@@ -430,7 +446,7 @@ def test_the_population_has_its_floor():
 @pytest.mark.parametrize("kind,what", sorted(CASES), ids=[f"{k}-{i}" for k, i in sorted(CASES)])
 def test_no_secret_the_device_printed_is_at_rest(tmp_path, monkeypatch, kind, what):
     since = time.time() - 1.0
-    w = (OobWorld if kind == "onboard" else World)(tmp_path, monkeypatch, socket.AF_INET)
+    w = _world(kind, tmp_path, monkeypatch)
     w.monkeypatch = monkeypatch                # a case may put a production piece back
     try:
         rec = CASES[(kind, what)](w)
@@ -453,7 +469,7 @@ def test_no_secret_inside_a_longer_token_is_at_rest(tmp_path, monkeypatch, kind,
     monkeypatch.setitem(_FORM, "now", form)
     assert SECRET in planted() and planted() != SECRET, "floor: planted inside a token"
     since = time.time() - 1.0
-    w = (OobWorld if kind == "onboard" else World)(tmp_path, monkeypatch, socket.AF_INET)
+    w = _world(kind, tmp_path, monkeypatch)
     w.monkeypatch = monkeypatch
     try:
         rec = CASES[(kind, what)](w)

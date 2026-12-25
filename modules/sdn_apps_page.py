@@ -135,7 +135,9 @@ def controller_card(network: str, ctl: dict, registered: dict, src, *, open_app:
                    "manifest").openflow_versions) if entries else "",
                "health": ({"ok": bool(h.get("ok")), "status": h.get("status", ""),
                            "error": h.get("error", ""), "at": h.get("at") or "",
-                           "since": h.get("since") or ""}
+                           "since": h.get("since") or "",
+                           # C4514: what the app says beyond ok and its problems.
+                           "says": list(h.get("says") or [])}
                           if isinstance(h, dict) else None)}
         if app in running and h is not None and not h.get("ok"):
             key, chip_words = "health", ("/health failing", "danger")

@@ -28,8 +28,10 @@ clock or its uptime (CLAUDE.md: slow vIOS clocks).
 once per interval (every 5 s, one query for the whole fleet), after it stored: no per-device
 work per request, and no device is read. Each line is taken once (the store's cursor, its
 newest receive time); a line's device is placed in the one network holding it, as the heal
-triggers place it (`triggers._one_network`), and only where healing is on (a network whose
-mode is off records nothing; its lines are still consumed). The record keeps `KEEP_SECONDS`
+triggers place it (`triggers._one_network`), whether its healing is on or off (C2698: a
+network recording only while on under-counted guard 13e in the first minutes after healing was
+turned on; ``off`` counts the lines recorded on a network whose healing is off). The record
+keeps `KEEP_SECONDS`
 (an hour, the bounce's once-an-hour window and the longest flap window the schema allows) and
 at most `MAX_KEPT` transitions an interface, the newest: more than the most a flap can ask for
 (the schema's 100). It is one file, `<data>/heal/flaps.json`, changed under its lock across
@@ -161,7 +163,8 @@ def cursor_for(store: str, doc: dict = None):
 
 def from_syslog(store: str, value: dict, now: float = None) -> dict:
     """The step: each UPDOWN line newer than *store*'s cursor, recorded on its network's
-    interface. ``{"recorded", "off", "unplaced"}``. Lines it cannot record (the record
+    interface, healing on or off (C2698). ``{"recorded", "off", "unplaced"}``, ``off`` the
+    lines of a network whose healing is off, recorded all the same. Lines it cannot record (the record
     unreadable, or its write refused) are held for its next run (C3333): its cursor moves only
     with the record, so a held line is recorded once."""
     from modules.heal import held
@@ -197,7 +200,6 @@ def from_syslog(store: str, value: dict, now: float = None) -> dict:
             continue
         if ctx.mode(network) == "off":
             counts["off"] += 1
-            continue
         found.append((network, dev, got[0], got[1], float(l.get("ts") or 0)))
 
     def write(doc):

@@ -49,6 +49,7 @@ them; `from_export` takes a committed NSOT export (`modules/nsot/export.py`), so
 same bytes offline that it names the hash of.
 """
 
+import hashlib
 import ipaddress
 import logging
 import re
@@ -202,7 +203,11 @@ def from_netbox(device: dict, interfaces: list, services: list, controllers: dic
     v["openflow.connection"] = str(ctx.get("connection") or "")
     v["openflow.datapath_id"] = str(cf.get("openflow_datapath_id") or "").lower()
     # Named, never printed: a datapath id is an identifier, kept with the record's details.
-    origins.append(_origin("DPID", "", "custom field openflow_datapath_id")
+    # Its digest is kept so "NetBox changed since configured" can say a different id was
+    # given without printing either (C3053).
+    dpid_digest = hashlib.sha256(v["openflow.datapath_id"].encode()).hexdigest()[:16]
+    origins.append(dict(_origin("DPID", "", "custom field openflow_datapath_id"),
+                        digest=dpid_digest)
                    if v["openflow.datapath_id"] else
                    _origin("DPID", "read from the switch itself (the custom field "
                                    "openflow_datapath_id is empty)", ""))
@@ -217,6 +222,12 @@ def from_netbox(device: dict, interfaces: list, services: list, controllers: dic
     from modules import protected
     objects = protected.device_objects(device, interfaces, vlans, prefixes)
     v["protected.objects"] = objects
+    # Kept with each configure's record, so a protected set NetBox moved is said (C3053).
+    origins.append(_origin(
+        "protected", ", ".join(sorted(objects["interfaces"])
+                               + [f"VLAN {vid}" for vid in sorted(objects["vlans"], key=str)])
+        or "none", f"Mercury's protected set (the management path and anything tagged "
+                   f"{protected.TAG})"))
     # The management interface keeps its own words (`management_reason`); anything else the
     # set protects is said with its derivation.
     excluded = [(str(i.get("name") or ""),

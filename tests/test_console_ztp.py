@@ -137,6 +137,9 @@ def after_lines(lines) -> bytes:
 class World:
     """The fake NetBox, the console-server store and a fake console server, wired."""
 
+    #: The runs' timings; a file whose cases never wait out a step may widen them (C2298).
+    timings = FAST
+
     def __init__(self, tmp_path, monkeypatch, family):
         from modules import config, netbox_guard
         import modules.netbox_client as nbc
@@ -190,8 +193,8 @@ class World:
         p = self.survey_preview(profile)
         assert p["ok"], p["refusals"]
         return Z.survey_run(LIST, self.dev["id"], profile=profile, confirmed_hash=p["hash"],
-                            actor=ACTOR, actor_verified=Z.VERIFIED, timings=FAST, values={},
-                            **self.nb())
+                            actor=ACTOR, actor_verified=Z.VERIFIED, timings=self.timings,
+                            values={}, **self.nb())
 
     def kick_preview(self, params=None, values=None):
         return Z.kickstart_preview(LIST, self.dev["id"], dict(params or PARAMS),
@@ -210,7 +213,8 @@ class World:
         self.consoles.append((greeting, list(answers)))
         return Z.kickstart_apply(LIST, self.dev["id"],
                                  p["hash"] if confirmed is None else confirmed, actor, verified,
-                                 params=dict(params or PARAMS), timings=FAST, values=values,
+                                 params=dict(params or PARAMS), timings=self.timings,
+                                 values=values,
                                  **self.nb())
 
     def received(self, index=0) -> bytes:

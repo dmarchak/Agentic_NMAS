@@ -45,11 +45,12 @@ DECLARED_DYNAMIC = {
     # its command line and by Credentials' Probe…) and only its two answers, `end` to a
     # configuration prompt and `n` to a `[confirm]`, holding the device for the run.
     ("modules/read_account_probe.py", "run"): ("read-only account probe",),
-    # C2458, H20: the port bounce's one send (modules/heal/bounce.py, `Session.send`): its fixed,
+    # C2458, H20: the port bounce's one send (modules/heal/bounce.py, `held_send`, which
+    # `Session.send` calls; C2783 moved it out of the method so it asks B itself): its fixed,
     # previewed program (the revert timer and the bounce), its confirm and its repair, one batch
     # each, holding the device; self-healing's bounce and the revert-timer probe
     # (scripts/nmas-revert-probe) both send through it.
-    ("modules/heal/bounce.py", "send"): ("port bounce",),
+    ("modules/heal/bounce.py", "held_send"): ("port bounce",),
     # C4463: the configure-replace probe's one-line held send: its fixed `configure replace
     # <its file> list force [time <n>]` and the `delete /force` of its own file, each read
     # until the prompt returns, holding the device; its plants, confirms and repairs go

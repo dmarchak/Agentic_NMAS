@@ -776,7 +776,9 @@ class TestNothingHereStartsAnything:
         assert "modules/fixit/incident.py" in mine and len(sources) >= 400
         homes = program()["homes"]
         assert len(homes) >= 8, sorted(homes)
-        assert {("modules.device_reload", "reload_device"), ("modules.heal.bounce", "Session"),
+        # The bounce's one send is `held_send` since C2783 (B asked at the send), as
+        # tests/test_one_home_per_action.py declares it.
+        assert {("modules.device_reload", "reload_device"), ("modules.heal.bounce", "held_send"),
                 ("modules.nsot.privileged", "apply")} <= homes
         assert all(s in refs for s in STARTERS), [s for s in STARTERS if s not in refs]
         assert len([k for k in refs if k[0] == "modules.fixit.incident"]) >= 20

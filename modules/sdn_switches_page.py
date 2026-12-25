@@ -155,6 +155,11 @@ def state_of(record, dpid, listed: set, export_sha: str) -> str:
     return "connected" if seen else "not_configured"
 
 
+#: Values whose origin a configure's record keeps only since C3053 (the protected set): a
+#: record from before says nothing of them, so their absence there is not a change.
+KEPT_SINCE = ("protected",)
+
+
 def netbox_moved(network: str, record: dict, export_sha: str, export_commit: str,
                  now_origins: list) -> dict:
     """What NetBox changed for a switch between the export its last configuration was built
@@ -168,18 +173,27 @@ def netbox_moved(network: str, record: dict, export_sha: str, export_commit: str
     (a value one export gives and the other does not reads "not given"). ``known`` is False
     for a record kept before origins were (nothing to compare: which value changed is not
     known, and none is guessed); True with no change when the export moved for something
-    else in NetBox. A datapath id is not compared here: an origin names where it came from
-    and never prints it."""
+    else in NetBox. A datapath id is compared by its origin's digest and never printed: a
+    different one reads as such (C3053). A value whose origin was first kept after the
+    record (`KEPT_SINCE`) is compared only once the record has it."""
     source = record.get("source") or {}
 
     def by_value(origins):
-        return {str(o.get("value")): str(o.get("is") or "") for o in origins or []
-                if o.get("value")}
+        return {str(o.get("value")): (str(o.get("is") or ""), str(o.get("digest") or ""))
+                for o in origins or [] if o.get("value")}
     before, now = by_value(source.get("origins")), by_value(now_origins)
-    changes = [{"value": k, "before": before.get(k) or "not given",
-                "after": now.get(k) or "not given"}
-               for k in list(before) + [k for k in now if k not in before]
-               if before.get(k, "") != now.get(k, "")]
+    changes = []
+    for k in list(before) + [k for k in now if k not in before]:
+        if k not in before and k in KEPT_SINCE:
+            continue
+        (was, was_d), (is_, is_d) = before.get(k, ("", "")), now.get(k, ("", ""))
+        if was_d and is_d and was_d != is_d:
+            changes.append({"value": k, "before": was or "the id it was configured with",
+                            "after": "a different id (neither is printed)"})
+        elif was != is_:
+            changes.append({"value": k, "before": was or ("an id, not printed" if was_d
+                                                          else "not given"),
+                            "after": is_ or ("an id, not printed" if is_d else "not given")})
     return {"network": network, "from_sha": str(record.get("export_sha256") or ""),
             "from_commit": str(source.get("export_commit") or ""),
             "to_sha": export_sha, "to_commit": export_commit,
