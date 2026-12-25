@@ -448,3 +448,46 @@ class TestThePipelineSaysWhatItAchieved:
         assert "REPEATABLE_COMMANDS" in out["detail"], out
         assert ctx.final_status == "rollback_failed"
         assert P.ROLLBACK_OK == ("restored", "nothing_to_undo")
+
+
+class TestAVlanListLeftIsNamed:
+    """C4489: a pushed VLAN list naming a held VLAN is left whole by a rollback (removing it
+    would delete the held VLAN with its ports), and the read-back said "restored: nothing of
+    the push remains" while VLANs the push added were still there. s1's capture is VTP
+    transparent and holds VLAN 20; `vlan 20-25` adds 21 to 25."""
+
+    def test_vlans_the_push_added_leave_the_device_not_back(self, run):
+        ctx, device = run(["vlan 20-25"], pre=S1, hostname="s1", device_type="cisco_ios")
+        out = ctx.rollback_outcome[IP]
+        assert device.sent == [], "a VLAN line naming a held VLAN was removed"
+        assert out["state"] == "incomplete", out
+        assert "nothing of the push remains" not in out["detail"], out
+        assert "VLAN(s) 21, 22, 23, 24, 25, added by the push, are still on the device: " \
+               "`vlan 20-25` also names VLANs the device held before the push" \
+            in out["detail"], out
+        assert ctx.final_status == "rollback_failed"
+
+    def test_a_vtp_server_s_vlan_is_said_as_not_read_back(self, run):
+        """A VTP server prints no VLAN: whether the push added any cannot be read, so the
+        rollback is neither restored nor said to have left VLANs it may not have."""
+        # A server prints no `vtp mode` line; its capture header says Server.
+        pre = S1.replace("VTP Operating Mode                : Transparent",
+                         "VTP Operating Mode                : Server").replace(
+            "vtp mode transparent\n", "")
+        assert "Transparent" not in pre and "vtp mode" not in pre
+        ctx, device = run(["vlan 99", " name MGMT", "exit"], pre=pre, hostname="s1",
+                          device_type="cisco_ios")
+        out = ctx.rollback_outcome[IP]
+        assert device.sent == []
+        assert out["state"] == "sent_unverified", out
+        assert "`vlan 99` was left on the device: this switch keeps its VLANs outside" \
+            in out["detail"], out
+        assert "` name MGMT` under `vlan 99`" in out["detail"] or \
+            "`name MGMT` under `vlan 99`" in out["detail"], out
+
+    def test_a_vlan_the_device_held_alone_is_still_restored(self, run):
+        """The control: a pushed VLAN the device already held adds nothing, and is said as
+        before."""
+        ctx, device = run(["vlan 20"], pre=S1, hostname="s1", device_type="cisco_ios")
+        assert ctx.rollback_outcome[IP]["state"] in ("restored", "nothing_to_undo"), \
+            ctx.rollback_outcome[IP]

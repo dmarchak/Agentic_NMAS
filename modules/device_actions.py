@@ -113,6 +113,16 @@ def capture_card(ref, host: str, job_id: str, got, viewer: dict = None) -> dict:
     from modules.preview_confirm import STRUCTURE_GATE
     failing = [g for g in gates if g.get("state") == "fail"
                and not (acknowledge and g.get("name") == STRUCTURE_GATE)]
+    if acknowledge:
+        # Answered by the reason this card takes (C1857): drawn as checked at confirm, never
+        # "fail" beside the confirm it does not withhold.
+        gates = [dict(g, state="at_apply",
+                      detail=(g.get("detail") or "").replace(
+                          "recorded only with your reason below",
+                          "your reason below is checked at confirm, and nothing is recorded "
+                          "without it"))
+                 if g.get("name") == STRUCTURE_GATE and g.get("state") == "fail" else g
+                 for g in gates]
     changed = chosen.get("state") == "capturable"
     finished = got.get("finished_at") or time.time()
     card.update(

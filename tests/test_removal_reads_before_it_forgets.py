@@ -118,3 +118,29 @@ def test_a_clean_preview_is_confirmable(world):
     assert p["what"]["targets"][0]["selectable"] is True
     gates = {g["name"]: g["state"] for g in p["targets"][0]["gates"]}
     assert gates["every recorded object read from NetBox"] == "pass"
+
+
+def test_c1100_every_object_gone_names_stop_tracking_as_the_way_out(world):
+    """C1100: with every recorded object already gone from NetBox the removal has nothing to
+    delete and cannot be confirmed; its summary says so and names Stop tracking, which clears
+    those records, never only "nothing left to delete"."""
+    from modules import netbox_guard as guard
+    from modules.netbox_client import remove_list_from_netbox
+    from modules.preview_confirm import netbox_removal_preview
+
+    guard.forget_created(LIST)
+    guard.record_created(LIST, "dcim/devices", 9998, "p4-already-gone")
+    guard.record_created(LIST, "dcim/devices", 9999, "p3-already-gone")
+    d = remove_list_from_netbox(LIST, dry_run=True)
+    assert len(d["gone"]) == 2 and not d.get("deleted") and not d.get("failed"), d
+    p = netbox_removal_preview(dict(d, writes_allowed=True, plan_hash="ab"),
+                               {"may": True, "statement": "You are confirming as p."},
+                               forget_offered="Stop tracking instead…")
+    summary = p["what"]["summary"]
+    assert "(2) is already gone from NetBox" in summary, summary
+    assert "cannot be confirmed" in summary, summary
+    assert "'Stop tracking instead…', previewed on its own, clears them" in summary, summary
+    assert p["what"]["targets"][0]["selectable"] is False
+    bare = netbox_removal_preview(dict(d, writes_allowed=True, plan_hash="ab"),
+                                  {"may": True, "statement": "You are confirming as p."})
+    assert "not a choice on this screen" in bare["what"]["summary"], bare["what"]["summary"]

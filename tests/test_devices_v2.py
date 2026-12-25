@@ -711,6 +711,38 @@ class TestOneIntentState:
             assert row == page and row["state"] == "intent_moved", (host, row, page)
             assert row["why"].startswith("the template library changed in "), row["why"]
 
+    def test_c1065_an_intent_or_a_template_put_back_is_no_move(self, inv):
+        """C1065: s1's intent put back, and the template put back to the fingerprint measured,
+        yet every device read "intent changed since measured": the newest commit since the
+        measurement decided, not what changed. Content decides: an edit and its put-back move
+        nothing; the control, an edit left in place, moves every device it reaches."""
+        from modules.nsot import templates_repo
+        texts = self._texts(inv)
+        _ntp_into_intent(inv)
+        # The library as a network holds it, committed (the fixture seeds it uncommitted).
+        rel = templates_repo.template_for_device(inv["repo"], "r2", "cisco_iosxe")
+        with open(os.path.join(inv["repo"], "templates", rel), encoding="utf-8") as fh:
+            body = fh.read()                          # the bytes measured, to put back
+        _commit_file(inv, f"templates/{rel}", body)
+        _save_all(inv, texts)
+        before = {h: self._both(inv, h)[0] for h in ("r2", "r6")}
+        assert all(v["state"] != "intent_moved" for v in before.values()), before
+        with open(os.path.join(inv["repo"], "host_vars", "r2.yml"), encoding="utf-8") as fh:
+            intent = fh.read()
+        _commit_file(inv, "host_vars/r2.yml", intent + "# C1065\n")
+        assert self._both(inv, "r2")[0]["state"] == "intent_moved"
+        _commit_file(inv, "host_vars/r2.yml", intent)
+        _commit_file(inv, f"templates/{rel}", body + "{# C1065 #}\n")
+        _commit_file(inv, f"templates/{rel}", body)
+        for host in ("r2", "r6"):
+            row, page, _html = self._both(inv, host)
+            assert row == page == before[host], (host, row.get("why"), before[host])
+        # The control: a change left in place still moves every device.
+        _commit_file(inv, f"templates/{rel}", body + "{# C1065 kept #}\n")
+        for host in ("r2", "r6"):
+            row, page, _html = self._both(inv, host)
+            assert row == page and row["state"] == "intent_moved", (host, row, page)
+
     def test_a_truncated_read_of_intent_commits_says_not_established(self, inv, monkeypatch):
         """A read that returns its whole bound may be truncated: a device measured before its
         oldest commit and not seen in it says so, never "at intent"."""

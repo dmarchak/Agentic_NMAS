@@ -333,6 +333,16 @@ class TestTheReasonForAShrink:
         assert "not explained by committed intent" in html and "op-confirm" in html
         assert "today&#39;s device page" not in html and 'data-todays-page' not in html
 
+    def test_c1857_the_gate_a_reason_answers_is_drawn_at_confirm_never_fail(self, lab):
+        """C1857: the structure gate the reason box answers drew "fail" beside an enabled
+        confirm; it is drawn as checked at confirm, and the card has no failing gate."""
+        lab["running"]["r2"] = _shrunk(lab["captured"])
+        html = _preview_card(lab)
+        assert "op-confirm" in html
+        assert 'data-gate="fail"' not in html, "a failing gate beside the enabled confirm"
+        assert 'data-gate="at_apply"' in html
+        assert "your reason below is checked at confirm" in html
+
     def test_without_a_reason_the_save_refuses_and_nothing_is_committed(self, lab):
         lab["running"]["r2"] = _shrunk(lab["captured"])
         html = _preview_card(lab)

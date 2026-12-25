@@ -866,6 +866,12 @@ def held_vlans(pre_config: str):
     return held if vlans_in_configuration(pre_config or "") else None
 
 
+#: Why a rollback left a VLAN line, as its *unsure* entry's ``held`` says (C4489: the read-back
+#: names each, never "nothing of the push remains").
+VLANS_OUTSIDE_CONFIGURATION = "VLANs this switch keeps outside its configuration (VTP)"
+VLANS_HELD_BEFORE = "VLANs the device held before the push"
+
+
 def vlan_kept(line: str, held) -> bool:
     """Is *line* a global VLAN line a rollback never removes: one naming a VLAN the device
     held, or any where what it held is unknown (*held* None, `held_vlans`)."""
@@ -1592,8 +1598,7 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
             # check: each is left, said as unsure.
             if unsure is not None:
                 unsure.append({"chain": list(chain), "line": line.strip(),
-                               "held": "VLANs this switch keeps outside its "
-                                       "configuration (VTP)"})
+                               "held": VLANS_OUTSIDE_CONFIGURATION})
             continue
 
         if (tuple(entry["chain"]), line) not in applied_ids:
@@ -1606,7 +1611,7 @@ def rollback_commands(pushed: list, pre_config: str, landed=None, unsure: list =
             # untouched by the push; VLANs it may have added are left, said as unsure.
             if unsure is not None and not vlan_ids(canonical) <= vlans:
                 unsure.append({"chain": [], "line": line.strip(),
-                               "held": "VLANs the device held before the push"})
+                               "held": VLANS_HELD_BEFORE})
             continue
 
         previous, matched = _previous(chain, canonical)

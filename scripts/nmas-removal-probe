@@ -783,6 +783,19 @@ def _tier2():
     return mod
 
 
+def not_restored_words(device: str, shape: str) -> str:
+    """NOT RESTORED's first line for a device left changed by *shape*. A VLAN shape's change
+    is written to `vlan.dat` at once under VTP transparent (C4485), so a reload does not
+    return it; any other shape changed the running config only."""
+    head = f"NOT RESTORED: {device} differs from its state before the probe, after shape {shape}."
+    if shape.startswith("global.vlan"):
+        return (head + " A VLAN change is written to vlan.dat at once (VTP transparent), as "
+                "well as the RUNNING config, so a reload does NOT return it; nothing else was "
+                "saved. What differs:")
+    return head + " It changed the RUNNING config only and saved nothing, so a reload returns " \
+                  "it. What differs:"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -946,9 +959,7 @@ def main() -> int:
               "stopped. The exemplar's own scratch lines are still on the device, in the "
               "RUNNING config only (nothing was saved); remove them by hand or reload.")
     elif damaged:
-        print(f"NOT RESTORED: {args.device} differs from its state before the probe, after "
-              f"shape {damaged['shape']}. It changed the RUNNING config only and saved nothing, "
-              "so a reload returns it. What differs:")
+        print(not_restored_words(args.device, damaged["shape"]))
         for line in damaged["only_before"]:
             print(f"  missing now: {line}")
         for line in damaged["only_now"]:

@@ -269,3 +269,39 @@ class TestTwoVlan10sEachResolvedByItsOwnSite:
         nb, _planned, _core, _branch = self._netbox()
         vlan, why = nc._site_vlan(nb, BASE, 1, 10)
         assert vlan is None and why == "no VLAN group is scoped to the device's site (site 1)"
+
+
+class TestTheCableFarEndIsFoundByItsRecordedId:
+    """C1530: an import of one device cabled it only to a far end at the network's own site
+    (by name there), so Lab 8's branch link to r6's record in Branch was made by no single-
+    device import. The far end is found by the record its manifest entry names, in any site,
+    before any name match (C1009's rule)."""
+
+    def _pass(self, monkeypatch, manifest):
+        from modules import netbox_client as NC
+
+        nb, retired, planned, _ready = _world()
+        nb.seed("dcim/interfaces", {"name": "GigabitEthernet2",
+                                    "device": {"id": PLANNED_ID, "name": "r6"}})
+        cable = {"a": "edge1", "port_a": "Gi3", "b": "r6", "port_b": "Gi2"}
+        monkeypatch.setattr(NC, "stored_lldp_links", lambda name: {
+            "value_at": 1, "error": "", "links": [cable], "managed": {}})
+        monkeypatch.setattr(NC, "lldp_cable_plan", lambda links, managed, reg: ([cable], []))
+        monkeypatch.setattr(NC, "_committed_manifest", lambda name: (manifest, ""))
+        made = []
+        monkeypatch.setattr(NC, "_ensure_cable", lambda *a, **k: made.append(a[3:6]) or {"id": 1})
+        registry = {"edge1": {"nb_iface_map": {"Gi3": 501}}}
+        out = NC._lldp_cable_pass(nb, BASE, "probe", retired["site"]["id"], registry, {})
+        return out, made
+
+    def test_a_far_end_in_another_site_is_cabled_by_its_recorded_record(self, monkeypatch):
+        manifest = {"devices": {"uid:r6": {"name": "r6", "netbox_id": PLANNED_ID}}}
+        out, made = self._pass(monkeypatch, manifest)
+        assert out["not_made"] == [], out
+        assert len(out["cabled"]) == 1 and made and made[0][0] == 501, (out, made)
+
+    def test_control_with_no_recorded_id_the_name_in_the_network_s_site_misses_it(
+            self, monkeypatch):
+        out, made = self._pass(monkeypatch, {"devices": {}})
+        assert made == [] and len(out["not_made"]) == 1, out
+        assert "r6" in out["not_made"][0]["why"], out

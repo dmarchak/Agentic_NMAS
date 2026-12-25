@@ -308,6 +308,22 @@ class TestTheHold:
         assert seen["why"] == "the deploy took the device", seen
 
 
+    def test_c1068_a_running_read_is_no_device_s_hold_so_in_progress_lists_it_once(self, lab):
+        """C1068: In progress listed one `show ip ssh` twice, its device's hold ("r6 · Show
+        commands") and its run's own row ("1 command(s) on r6"). A read takes no hold, so
+        while it runs its device lists no hold, and the run's own row is its one entry."""
+        from modules.nsot import device_ops
+        seen = {}
+
+        class Watch(Session):
+            def __call__(self, dev, fn):
+                seen["holds"] = [h for h in device_ops.in_flight("Lab", time.time())
+                                 if h.get("device") == dev["hostname"]]
+                return super().__call__(dev, fn)
+        _run(["r1"], ["show ip ssh"], session=Watch())
+        assert seen == {"holds": []}, seen
+
+
 class TestRetention:
     def _old_run(self, lab):
         from modules.nsot import reads

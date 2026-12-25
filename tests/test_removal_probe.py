@@ -675,3 +675,20 @@ class TestTheHeaderSeparatesTwoBehaviours:
                             " 10 permit 10.0.0.0 0.255.255.255", "leaf").key == "named-acl.entry"
         assert RM.shape_for(["ip access-list extended NMASPROBE"],
                             " 10 permit ip host 192.0.2.1 any", "leaf").key == "named-acl.entry"
+
+
+class TestNotRestoredNamesVlanDat:
+    """C4485: a VLAN shape's change is written to vlan.dat at once under VTP transparent, so
+    NOT RESTORED never says a reload returns it; any other shape's text is as before."""
+
+    def test_a_vlan_shape_says_a_reload_does_not_return_it(self):
+        for shape in ("global.vlan", "global.vlan-unnamed"):
+            words = P.not_restored_words("edge1", shape)
+            assert words.startswith(f"NOT RESTORED: edge1 differs"), words
+            assert "vlan.dat" in words and "a reload does NOT return it" in words, words
+            assert "so a reload returns it" not in words, words
+
+    def test_another_shape_still_says_a_reload_returns_it(self):
+        words = P.not_restored_words("edge1", "interface.load-interval")
+        assert "so a reload returns it" in words and "vlan.dat" not in words, words
+        assert set(P.OBSERVATIONS) | set(P.EXEMPLARS) >= {"global.vlan", "global.vlan-unnamed"}

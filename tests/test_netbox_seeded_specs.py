@@ -96,6 +96,27 @@ class TestTheComparison:
         assert got["ospf"]["state"] == "absent"
 
 
+class TestAPreviewRemembersNoCreate:
+    def test_c1098_a_previewed_create_is_planned_again_by_the_confirm(self, monkeypatch):
+        """C1098: a preview (a dry run) of an import that would create a custom field plans
+        the create and leaves the field unremembered, so the confirm's recomputed plan holds
+        the same create; a real create, or a field that exists, is remembered as before."""
+        from modules import netbox_guard
+        nc._custom_fields_ensured.discard("os_version")
+        monkeypatch.setattr(nc, "_nb_first", lambda *a, **k: None)
+        posted = []
+        monkeypatch.setattr(nc, "_nb_post", lambda s, b, path, payload: posted.append(path)
+                            or {"id": 1})
+        for _ in range(2):
+            with netbox_guard.dry_run():
+                assert nc._ensure_custom_field(None, "b", "os_version") is True
+            assert "os_version" not in nc._custom_fields_ensured
+        assert posted == ["extras/custom-fields/"] * 2, "each preview plans the create"
+        assert nc._ensure_custom_field(None, "b", "os_version") is True
+        assert "os_version" in nc._custom_fields_ensured
+        nc._custom_fields_ensured.discard("os_version")
+
+
 class TestAFailedDefinitionWriteIsVisible:
     def test_a_failed_custom_field_create_warns_and_reaches_the_notes(
             self, monkeypatch, caplog):

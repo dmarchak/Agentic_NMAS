@@ -1000,7 +1000,12 @@ def _ensure_custom_field(session, base: str, name: str) -> bool:
                 # Older NetBox (< 4.x) used `content_types`, not `object_types`.
                 payload["content_types"] = payload.pop("object_types")
                 _nb_post(session, base, "extras/custom-fields/", payload)
-        _custom_fields_ensured.add(name)
+        # A preview's create is only planned (C1098): marked ensured, the confirm's recomputed
+        # plan lacked it and was refused as moved. Only a field that exists, or a real create,
+        # is remembered.
+        from modules import netbox_guard as _guard
+        if existing or not _guard.is_dry_run():
+            _custom_fields_ensured.add(name)
         return True
     except Exception as exc:
         _ensure_failed(f"custom field '{name}'", exc)
@@ -3574,7 +3579,8 @@ def _lldp_cable_pass(session, base: str, list_name: str, site_id, device_registr
     """The import's cables from the Topology reader's stored LLDP (C1344): for every link both
     ends report between two managed devices of the network, at least one of them imported now,
     a cable through `_ensure_cable` (found or created, so recorded as created and listed in the
-    preview). An end not imported now is found in NetBox by name at the network's site; one
+    preview). An end not imported now is found in NetBox by the record its manifest entry
+    names, in any site (C1009's rule; C1530), else by name at the network's site; one
     NetBox does not hold, or whose interface it does not hold, is reported, never invented.
     Returns ``{"source", "value_at", "error", "cabled", "not_made"}``: *cabled* the links a
     cable holds after this (created now, or already held), *not_made* each other one with why."""
@@ -3587,13 +3593,27 @@ def _lldp_cable_pass(session, base: str, list_name: str, site_id, device_registr
     cables, report["not_made"] = lldp_cable_plan(stored["links"], stored["managed"],
                                                  device_registry)
     held: dict = {}
+    recorded: list = []
+
+    def recorded_id(dev: str):
+        # The record its onboarding recorded in the manifest (C1009, C1530): read once, so a
+        # far end placed in another site (Lab 8's branch) is found by its id.
+        if not recorded:
+            from modules.nsot import leased_address
+            manifest, why = _committed_manifest(list_name)
+            if why:
+                log.warning("netbox: %s: %s; cable far ends matched by name in the network's "
+                            "site", list_name, why)
+            recorded.append(leased_address.entries_by_name(manifest or {}))
+        return (recorded[0].get(dev.lower()) or {}).get("netbox_id")
 
     def iface_map(dev: str):
         if dev in device_registry:
             return device_registry[dev].get("nb_iface_map") or {}, ""
         if dev not in held:
-            record = _nb_first(session, base, "dcim/devices/", name=dev, site_id=site_id) \
-                if site_id is not None else None
+            record = _recorded_record(session, base, dev, recorded_id(dev))
+            if record is None and site_id is not None:
+                record = _nb_first(session, base, "dcim/devices/", name=dev, site_id=site_id)
             held[dev] = (None if record is None else _iface_alias_map(
                 _nb_get(session, base, "dcim/interfaces/", device_id=record["id"])))
         return held[dev], "" if held[dev] is not None else "no_record"

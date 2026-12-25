@@ -1027,6 +1027,21 @@ def facts_to_set(what: str, list_name: str, device: str, status: str,
         list_name, device, status)
 
 
+def _refuse_while_written(names, done: str) -> None:
+    """Refuse, naming the writer, while any of *names*' NetBox objects are being written
+    (`netbox_guard.list_writer_now`, the one writer per network): a preview read from a NetBox
+    mid-write plans against a state that is moving (C1038: Default's import and a second
+    preview of it ran at once). Raises `Refused` (409); reads nothing else."""
+    from modules import netbox_guard as nbg
+
+    for name in names:
+        busy = nbg.list_writer_now(name)
+        if busy is not None:
+            raise Refused({"ok": False, "busy": True, "error": (
+                f"Not {done}: {nbg.NetBoxBusy(name, busy)}. Nothing was read from NetBox; "
+                f"preview again once it finishes.")}, 409)
+
+
 def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
             device: str = "", holder: int = 0, address: str = "", status: str = "",
             fields: dict = None) -> dict:
@@ -1085,6 +1100,7 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
         payload = all_lists_with_devices()
         if not payload:
             raise Refused({"ok": False, "error": "No device lists have any devices"}, 400)
+        _refuse_while_written([n for n, _d in payload], "previewed")
         try:
             result = sync_all_lists_to_netbox(payload, dry_run=True, progress_id=progress_id,
                                               actor=actor, cables_from_lldp=True)
@@ -1105,6 +1121,7 @@ def dry_run(operation: str, list_name: str, actor: str, progress_id: str = "",
     if not devices:
         raise Refused({"ok": False, "error": f"List '{name}' has no devices"}, 400)
     devices = scoped(name, devices, device)
+    _refuse_while_written([name], "previewed")
     try:
         result = sync_list_to_netbox(name, devices, dry_run=True, progress_id=progress_id,
                                      actor=actor, cables_from_lldp=True)

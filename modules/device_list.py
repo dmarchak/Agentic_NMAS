@@ -267,7 +267,10 @@ def _intent_moves(repo: str, floor: int, only: str = None) -> tuple:
     """``({"devices": {device: move}, "network": move or None, "reach": at or None}, error)``:
     the newest commit since *floor* (the oldest measurement asked about) that moved each
     device's own committed intent, and the newest that moved what every device inherits
-    (the profile or the template library). Each move is ``{"commit", "sha", "at", "what"}``.
+    (the profile or the template library). Each move is ``{"commit", "sha", "at", "what",
+    "changes"}``, *changes* each commit in the window that touched it, newest first, with its
+    paths' blobs before and after (C1065: `_moved_since` compares content, so a put-back is no
+    move).
     *reach* is the oldest commit time read when the read filled `INTENT_BOUND` (it may be
     truncated there), else None. One bounded `git log`, whatever the network's size.
 
@@ -278,8 +281,11 @@ def _intent_moves(repo: str, floor: int, only: str = None) -> tuple:
     from modules.nsot import repo as R
 
     fmt = _RECORD + _FIELD.join(["%H", "%ct"])
+    # Each path's blob before and after each commit (C1065), so a put-back is told apart from
+    # a change in this same read: `--raw` with whole blob ids, renames as delete and add.
     rc, out, err = R.git(repo, "log", f"-n{INTENT_BOUND}", f"--since=@{int(floor)}",
-                         f"--format={fmt}", "--name-only", "--", *_intent_paths())
+                         f"--format={fmt}", "--raw", "--no-renames", "--no-abbrev", "--",
+                         *_intent_paths())
     if rc != 0:
         return {"devices": {}, "network": None, "reach": None}, (
             err or out or "git log failed").strip()
@@ -293,28 +299,74 @@ def _intent_moves(repo: str, floor: int, only: str = None) -> tuple:
     mine = f"\nhost_vars/{only}.yml\n" if only is not None else ""
     devices, network = {}, None
     for record in records:
-        head, _nl, paths = record.strip("\n").partition("\n")
+        head, _nl, body = record.strip("\n").partition("\n")
         sha, _sep, ct = head.partition(_FIELD)
-        at, text = int(ct or 0), f"\n{paths}\n"
-        if network is None and (profile_line in text or library in text):
-            network = {"commit": sha, "sha": sha[:7], "at": at,
-                       "what": ("the network's monitoring profile" if profile_line in text
-                                else "the template library")}
+        blobs = _raw_blobs(body)
+        at, text = int(ct or 0), "\n" + "\n".join(blobs) + "\n"
+        if profile_line in text or library in text:
+            if network is None:
+                network = {"commit": sha, "sha": sha[:7], "at": at, "changes": [],
+                           "what": ("the network's monitoring profile" if profile_line in text
+                                    else "the template library")}
+            network["changes"].append(_change(sha, at, {
+                p: b for p, b in blobs.items()
+                if p == profile.PROFILE_REL or p.startswith(templates_repo.TEMPLATES_REL + "/")}))
         if only is None:
-            for path in paths.splitlines():
+            for path in blobs:
                 if path.startswith("host_vars/") and path.endswith(".yml"):
                     host = path[len("host_vars/"):-len(".yml")]
                     if host not in devices:
                         devices[host] = _own_move(host, sha, at)
-        elif only and only not in devices and mine in text:
-            devices[only] = _own_move(only, sha, at)
-        if only is not None and network is not None and (only in devices or not only):
-            break                                   # the newest of each is all it needs
+                    devices[host]["changes"].append(_change(sha, at, {path: blobs[path]}))
+        elif only and mine in text:
+            if only not in devices:
+                devices[only] = _own_move(only, sha, at)
+            devices[only]["changes"].append(_change(
+                sha, at, {f"host_vars/{only}.yml": blobs[f"host_vars/{only}.yml"]}))
     return {"devices": devices, "network": network, "reach": reach}, ""
 
 
+def _raw_blobs(body: str) -> dict:
+    """``{path: (blob before, blob after)}`` from one commit's `git log --raw` lines
+    (``:<mode> <mode> <before> <after> <status>\t<path>``); an absent side is all zeros."""
+    out = {}
+    for line in body.splitlines():
+        if not line.startswith(":"):
+            continue
+        meta, _tab, path = line.partition("\t")
+        fields = meta.split()
+        if path and len(fields) >= 4:
+            out[path] = (fields[2], fields[3])
+    return out
+
+
+def _change(sha: str, at: int, blobs: dict) -> dict:
+    return {"commit": sha, "at": at, "blobs": blobs}
+
+
+def _moved_since(move: dict, m: dict, order: dict):
+    """*move* when what it covers is different now from at measurement *m*, else None (C1065:
+    an intent put back, or a template put back to the fingerprint measured, read "changed").
+    Compared by content, from the commits after *m* in the one read (`_intent_moves`): each
+    path's blob before the first of them against its blob after the newest. The move named is
+    the newest of them; one with no commits after *m* has not moved."""
+    if not move:
+        return None
+    after = [c for c in move.get("changes") or [] if _after(c, m, order)]
+    if not after:
+        return None
+    first, now = {}, {}
+    for c in after:                                   # newest first
+        for path, (before, then) in c["blobs"].items():
+            now.setdefault(path, then)
+            first[path] = before
+    if all(first[p] == now[p] for p in first):
+        return None
+    return dict(move, commit=after[0]["commit"], sha=after[0]["commit"][:7], at=after[0]["at"])
+
+
 def _own_move(host: str, sha: str, at: int) -> dict:
-    return {"commit": sha, "sha": sha[:7], "at": at,
+    return {"commit": sha, "sha": sha[:7], "at": at, "changes": [],
             "what": f"its committed intent (host_vars/{host}.yml)"}
 
 
@@ -453,10 +505,12 @@ def intent_state(host: str, got: dict, drift: dict = None, stale_after: float = 
         return {"state": "unknown", "words": "unknown",
                 "why": (f"what moved its intent since it was measured could not be read "
                         f"({got['moves_error']}); it recorded {recorded['words']}")}
-    own, network = got["moves"]["devices"].get(host), got["moves"]["network"]
-    move = (own if network is None or (own and _after(own, network, got["order"]))
+    order = got["order"]
+    own = _moved_since(got["moves"]["devices"].get(host), m, order)
+    network = _moved_since(got["moves"]["network"], m, order)
+    move = (own if network is None or (own and _after(own, network, order))
             else network)
-    if move and _after(move, m, got["order"]):
+    if move and _after(move, m, order):
         return {"state": "intent_moved", "words": "intent changed since measured",
                 "since": _iso(move["at"]), "recorded": recorded,
                 "why": (f"{move['what']} changed in {move['sha']} at {_iso(move['at'])}, "

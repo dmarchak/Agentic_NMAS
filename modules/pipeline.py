@@ -2812,6 +2812,7 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
             if ln.strip() not in said]
     for chain, line in lost:
         remaining = remaining + list(chain) + [line] + ["exit"] * len(chain)
+    vlans_left, unsure = _vlans_left(unsure, pushed, pre_cfg, post or "")
     if remaining:
         detail = f"{len(remaining)} line(s) of undo still needed after the rollback"
         if unsure:
@@ -2820,6 +2821,8 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
                 "rollback re-sent: its command is not declared repeatable "
                 "(deploy.REPEATABLE_COMMANDS), so it was not removed by its `no` form"
                 for u in unsure)
+        if vlans_left["words"]:
+            detail += "; " + vlans_left["words"]
         if kept:
             detail += "; " + _kept_words(kept)
         if lost:
@@ -2831,9 +2834,54 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
     if kept:
         # Left on purpose (C2763): its only undo is measured to leave the device somewhere
         # neither it nor intent was, so the device is not back, and says which line and why.
-        return {"state": "incomplete", "remaining": [], "detail": _kept_words(kept)}
+        detail = _kept_words(kept)
+        if vlans_left["words"]:
+            detail += "; " + vlans_left["words"]
+        return {"state": "incomplete", "remaining": [], "detail": detail}
+    if vlans_left["words"]:
+        # VLANs a rollback left (C4489): ones the push added, read on the device now, leave it
+        # not back; where the configuration cannot say (VTP), whether the push added any is
+        # not read back. Never "nothing remains".
+        return {"state": "incomplete" if vlans_left["added"] else "sent_unverified",
+                "remaining": [],
+                "detail": "read back: nothing else of the push remains; " + vlans_left["words"]}
     return {"state": "restored", "remaining": [],
             "detail": "read back: nothing of the push remains"}
+
+
+def _vlans_left(unsure: list, pushed, pre_cfg: str, post: str) -> tuple:
+    """``({"added", "words"}, the rest of unsure)`` (C4489). *added*: the VLANs a pushed
+    global VLAN line names that the device holds now and did not before the push (both read
+    from the configuration, `deploy.held_vlans`): a VLAN list naming a held VLAN is never
+    removed by a rollback, so those it added are still there. A VTP switch's VLAN lines
+    (*unsure*'s `VLANS_OUTSIDE_CONFIGURATION` entries) are named as not read back. *words*
+    says both, or ``""``. The VLAN entries are taken out of *unsure*: their ``held`` is a
+    reason, never a held line."""
+    from modules.nsot.deploy import (VLANS_HELD_BEFORE, VLANS_OUTSIDE_CONFIGURATION,
+                                     held_vlans, vlan_ids)
+    before, now = held_vlans(pre_cfg), held_vlans(post)
+    named = {}
+    for line in pushed:
+        if not line[:1].isspace():
+            for vid in vlan_ids(line) or ():
+                named.setdefault(vid, line.strip())
+    added = (sorted(v for v in named if v in now and v not in before)
+             if before is not None and now is not None else [])
+    vtp = [u for u in unsure if u["held"] == VLANS_OUTSIDE_CONFIGURATION]
+    words = []
+    if added:
+        lines = list(dict.fromkeys(named[v] for v in added))
+        words.append(f"VLAN(s) {', '.join(str(v) for v in added)}, added by the push, "
+                     "are still on the device: " + ", ".join(f"`{x}`" for x in lines)
+                     + " also names VLANs the device held before the push, which a rollback "
+                       "never removes, so it was left whole")
+    words += [f"`{u['line']}`{' under `' + u['chain'][-1].strip() + '`' if u['chain'] else ''}"
+              " was left on the device: this switch keeps its VLANs outside its configuration "
+              "(VTP), so a rollback removes none, and whether the push added any is not read "
+              "back" for u in vtp]
+    reasons = (VLANS_HELD_BEFORE, VLANS_OUTSIDE_CONFIGURATION)
+    rest = [u for u in unsure if u["held"] not in reasons]
+    return {"added": added, "words": "; ".join(words)}, rest
 
 
 def _rollback_dialect(ctx, dev) -> str:

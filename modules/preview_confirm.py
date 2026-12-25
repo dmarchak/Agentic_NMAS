@@ -1747,6 +1747,16 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
                    f"{name}. Only objects Mercury created AND tagged nmas-managed are eligible."
                    + (f" NetBox will ALSO delete {len(foreign)} object(s) Mercury did not create, "
                       "because they hang off one of these: read them below." if foreign else ""))
+    elif gone and not unreadable:
+        # C1100: every object Mercury recorded is already gone, so this removal has nothing to
+        # delete and cannot be confirmed; the records are cleared by stopping tracking.
+        way = (f"'{forget_offered}', previewed on its own, clears them from Mercury's record"
+               if forget_offered else
+               "stopping tracking (not a choice on this screen) clears them from Mercury's "
+               "record")
+        summary = (f"Every object Mercury recorded creating for {name} ({len(gone)}) is already "
+                   f"gone from NetBox, so this removal has nothing to delete and cannot be "
+                   f"confirmed: {way}.")
     else:
         summary = d.get("message") or f"Nothing Mercury created for {name} is left to delete."
     if unreadable:
