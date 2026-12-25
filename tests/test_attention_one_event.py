@@ -273,3 +273,24 @@ class TestADryRunsMarkIsItsIncidentsAction:
         got = self.needs_attention(top, _drift("edge-b"), self.would_heal())
         lead = next(r for r in got if r is top)
         assert A.first_action(lead) == "heal_proposal"
+
+
+def test_c2250_a_silent_device_is_one_row_on_the_page(monkeypatch):
+    """C2250 (PHASE8_PLAN 20.5): through the whole pipeline and the panel, a device that does
+    not answer, whose drift check could not read it either, is one row, its unread drift under
+    it said as the same silence; another device's drift row stays its own."""
+    down = A.row(source="reachability", kind="not-answering", key="not-answering",
+                 level="danger", what="s5 is not reachable", cause="3 misses",
+                 action={"label": "Check its path"}, devices=["s5"], since=NOW - 200)
+    unread = A.row(source="drift", kind="unreachable", key=f"{NET}:unreachable:s5",
+                   level="warning", what="s5 could not be checked for drift", cause="no answer",
+                   action={"label": "Check the device answers"}, devices=["s5"],
+                   since=NOW - 150)
+    page = _page(monkeypatch, down, unread, _drift("r3"))
+    tops = {r["what"] for r in page["rows"]}
+    assert tops == {"s5 is not reachable", "r3 has drifted from its golden"}, tops
+    (lead,) = [r for r in page["rows"] if r["kind"] == "not-answering"]
+    assert [r["what"] for r in lead["folded"]] == ["s5 could not be checked for drift"]
+    html = _panel(page)
+    assert "1 more item saying the same silence" in html
+    assert "s5 could not be checked for drift" in html

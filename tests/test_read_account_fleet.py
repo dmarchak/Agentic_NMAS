@@ -101,6 +101,21 @@ class TestJudge:
         assert got["state"] == "would_change"
         assert "level 1" in got["why"] and "CredentialWouldChange" in got["why"]
 
+    def test_c3430_intent_naming_another_profile_s_account_is_said_naming_both(self):
+        """C3430: the reads sign in with the first profile of the device's chain carrying an
+        account (`resolved_profile`, `credentials.resolve_read`'s chain); intent naming
+        another profile's account puts that one on the device, so the sign-in may be refused.
+        Said naming both profiles, never "hold it", and not offered for Add; the AI's reads
+        count it as unready."""
+        intent = {"users": [{"privilege": 3, "secret_ref": "read-account:profile:branch"}]}
+        got = self._j(intent=intent, golden={RO: 3})
+        assert got["state"] == "other_profile", got
+        assert "profile branch" in got["why"] and "profile default's" in got["why"], got["why"]
+        assert got["intent"] == {"profile": "branch", "level": 3}
+        assert "other_profile" not in RA.ADDABLE
+        assert RA.reads_as_unready({"devices": [got]}) == [
+            "Lab r2: intent names another profile's account"]
+
     def test_both_say_it_at_the_level(self):
         got = self._j(intent=self._intent(3), golden={RO: 3})
         assert got["state"] == "holds" and got["holds"] == {"level": 3}

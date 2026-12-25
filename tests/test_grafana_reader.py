@@ -284,6 +284,44 @@ class TestTheSource:
         assert sorted(r["what"] for r in rows) == ["NMAS heartbeat missing: r1 is alerting on r1",
                                                    "NMAS heartbeat missing: s4 is alerting on s4"]
 
+    def test_c2250_a_silent_device_s_heartbeat_and_unread_drift_fold_under_its_silence(
+            self, inventory):
+        """C2250 (PHASE8_PLAN 20.5): a device that stopped answering was three rows, its
+        reachability, its Grafana heartbeat incident and its drift check's "could not be
+        checked". The heartbeat row (the captured rules, r1's heartbeat rule alerting) and the
+        unread drift fold under the not-answering row, each kept with its own level; another
+        device's heartbeat, and a rule that is no heartbeat, stay rows of their own."""
+        view = heartbeat_silence(load("rules_view"), ["r1"], READ_AT - 3000, {"r1": 0})
+        view = heartbeat_silence(view, ["s4"], READ_AT - 3000 + A.INCIDENT_GAP_SECONDS + 60,
+                                 {"s4": 0})
+        rows = A.grafana_source(cached=cached(parse(view)))["rows"]
+        assert all(m["heartbeat"] for r in rows for m in r["operands"]["members"])
+        r1 = next(r for r in rows if r["devices"] == ["r1"])
+        s4 = next(r for r in rows if r["devices"] == ["s4"])
+        down = A.row(source="reachability", kind="not-answering", key="not-answering",
+                     level="danger", what="r1 is not reachable", cause="3 misses",
+                     action={"label": "Check its path"}, devices=["r1"], since=READ_AT - 2900)
+        unread = A.row(source="drift", kind="unreachable", key="Default:unreachable:r1",
+                       level="warning", what="r1 could not be checked for drift",
+                       cause="no answer", action={"label": "Check the device answers"},
+                       devices=["r1"], since=READ_AT - 2800)
+        other = dict(r1, id="grafana:incident:other", operands={"members": [
+            dict(r1["operands"]["members"][0], heartbeat=False)]})
+        got = A._fold_silent_devices([down, r1, unread, s4, other])
+        assert got == [down, s4, other], [r["what"] for r in got]
+        assert down["folded"] == [r1, unread] and down["folded_silence"] == 2
+        assert {r["silence_of"] for r in down["folded"]} == {down["id"]}
+        assert [r["level"] for r in down["folded"]] == [r1["level"], "warning"]
+
+    def test_c2250_a_silent_device_s_row_takes_its_most_severe_level(self, inventory):
+        view = heartbeat_silence(load("rules_view"), ["r1"], READ_AT - 3000, {"r1": 0})
+        (r1,) = A.grafana_source(cached=cached(parse(view)))["rows"]
+        r1 = dict(r1, level="danger")
+        down = A.row(source="reachability", kind="not-answering", key="not-answering",
+                     level="warning", what="r1 is not reachable", cause="3 misses",
+                     action={"label": "Check its path"}, devices=["r1"], since=READ_AT - 2900)
+        assert A._fold_silent_devices([down, r1]) == [down] and down["level"] == "danger"
+
     def test_a_rule_in_no_data_is_a_row_with_no_instance_needed(self, inventory):
         view = load("rules_view")
         rule(view, "Interface error rate elevated")["health"] = "nodata"

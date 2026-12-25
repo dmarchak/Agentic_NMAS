@@ -63,10 +63,13 @@ WAVE = 4
 WAVE_MAX = 50
 
 #: Each device's state, in the order the card leads with them: the states to act on first.
-STATES = ("would_change", "no_account", "pending", "lines_pending", "not_yet", "device_only",
+STATES = ("would_change", "other_profile", "no_account", "pending", "lines_pending", "not_yet", "device_only",
           "holds")
 STATE_WORDS = {
     "would_change": "can't be added",
+    # C3430: its intent names one profile's account, and the AI's reads sign in with
+    # another's (`credentials.resolve_read`).
+    "other_profile": "intent names another profile's account",
     "no_account": "no read-only account",
     "pending": "intent says it, not deployed yet",
     # C3604: the account at its level on the device, its privilege lines committed in the
@@ -76,7 +79,7 @@ STATE_WORDS = {
     "device_only": "on the device, not in intent",
     "holds": "hold it",
 }
-STATE_KIND = {"would_change": "danger", "no_account": "warn", "pending": "info",
+STATE_KIND = {"would_change": "danger", "other_profile": "warn", "no_account": "warn", "pending": "info",
               "lines_pending": "info", "not_yet": "muted", "device_only": "warn", "holds": "ok"}
 #: The states an Add may take: the rest hold it already or are refused by name.
 ADDABLE = ("pending", "not_yet", "device_only")
@@ -177,6 +180,13 @@ def judge(row: dict, network: str, intent_doc, golden: dict, accounts: dict,
         return dict(out, state="no_account", why=(
             f"no read-only account resolves for {device}: none of its profiles "
             f"({', '.join(chain)}) carries one; set one on a profile first"))
+    if intent and intent["profile"] != profile:
+        # C3430: the reads sign in with *profile*'s account (its chain's first that carries
+        # one), and the intent puts another profile's on the device.
+        return dict(out, state="other_profile", why=(
+            f"its committed intent names the read-only account of profile {intent['profile']}, "
+            f"and Mercury's reads sign in to {device} with profile {profile}'s ({account}), "
+            f"the first of its profiles carrying one, so a sign-in may be refused"))
     if held and held["level"] != target:
         return dict(out, state="would_change", why=(
             f"its saved config holds {account} at level {held['level']}, and the account's level is "

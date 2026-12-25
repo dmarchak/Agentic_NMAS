@@ -430,6 +430,9 @@
         {#- C3791: an incident's other rows (its hold, a lost stream's row) fold here too. -#}
         {%- set n_alerts = r.folded | selectattr('source', 'equalto', 'grafana') | list | length %}
         <h3>{% if n_alerts == r.folded_evidence %}{{ n_alerts }} alert{{ '' if n_alerts == 1 else 's' }}{% else %}{{ r.folded_evidence }} item{{ '' if r.folded_evidence == 1 else 's' }}{% endif %} under this incident, as its evidence</h3>
+        {#- C2250 (PHASE8_PLAN 20.5): a silent device's heartbeat and unread drift, one cause. -#}
+        {%- elif r.folded_silence %}
+        <h3>{{ r.folded_silence }} more item{{ '' if r.folded_silence == 1 else 's' }} saying the same silence</h3>
         {%- else %}
         <h3>{{ r.folded|length }} device{{ '' if r.folded|length == 1 else 's' }} under this item</h3>
         {%- endif %}
@@ -575,7 +578,7 @@
             basis are drawn as today's panel drew them; the alert's own identity (fingerprint,
             Alertmanager's start, where its device came from, the silencing ids) and each
             silence's id and matchers are its provenance, on hover. -#}
-        {%- for m in ops.members %}<li title="alert {{ m.fingerprint or 'with no fingerprint' }}; Alertmanager's start {{ m.starts_at or 'not recorded' }}; device from {{ m.device_from or 'nothing' }}{% if m.silenced_by %}; silenced by {{ m.silenced_by|join(', ') }}{% endif %}">{{ m.rule }} ({{ m.kind }}){% if m.device %} on <strong>{{ m.device }}</strong>{% endif %}{% if m.interface %} <span class="mono" data-member-port>{{ m.interface }}</span>{% endif %}{% if m.device_note %}: {{ m.device_note }}{% endif %}
+        {%- for m in ops.members %}<li title="alert {{ m.fingerprint or 'with no fingerprint' }}; Alertmanager's start {{ m.starts_at or 'not recorded' }}; device from {{ m.device_from or 'nothing' }}{% if m.heartbeat %}; Mercury's own heartbeat rule{% endif %}{% if m.silenced_by %}; silenced by {{ m.silenced_by|join(', ') }}{% endif %}">{{ m.rule }} ({{ m.kind }}){% if m.device %} on <strong>{{ m.device }}</strong>{% endif %}{% if m.interface %} <span class="mono" data-member-port>{{ m.interface }}</span>{% endif %}{% if m.device_note %}: {{ m.device_note }}{% endif %}
           {%- if m.onset %}; onset {{ stamp(m.onset) }}{% if m.onset_basis %} ({{ m.onset_basis }}){% endif %}{% endif %}
           {%- if m.silences %}{% for s in m.silences %}; <span title="silence {{ s.id }}{% if s.matchers %} matching {{ s.matchers|join(', ') }}{% endif %}"><strong>silenced in Grafana</strong> by {% if s.unresolved %}silence {{ s.id }}, whose author and end Grafana did not return{% else %}{{ (s.created_by or 'an unnamed account') | people }} until {{ clock(s.ends_at, 'date', missing='an unrecorded time') }}{% if s.comment %} (&ldquo;{{ s.comment }}&rdquo;){% endif %}{% endif %}</span>{% endfor %}{% endif -%}
         </li>{% endfor %}

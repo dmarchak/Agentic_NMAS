@@ -3470,6 +3470,10 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
         split in two: a silenced alert is never grouped with a live one, so the live one
         keeps a row of its own and the silenced one says who silenced it."""
         members = [_member(i, inv) for i in group]
+        # C2250: whether each is Mercury's own heartbeat rule (its `nmas=heartbeat` label), so
+        # a silent device's heartbeat alert folds under its not-answering row.
+        for m, i in zip(members, group):
+            m["heartbeat"] = i.get("rule_uid") in heartbeat_rules
         heartbeats = {i.get("rule_uid") for i in group} & heartbeat_rules
         if bool(heartbeat_rules) and heartbeats == heartbeat_rules:
             return [(group, members, True)]
@@ -8429,6 +8433,46 @@ def _lift_mark(top: dict, folded: dict, iid: str) -> None:
                      "device": (top.get("devices") or [""])[0]}
 
 
+def _fold_silent_devices(rows: list) -> list:
+    """C2250 (PHASE8_PLAN 20.5, "a silent device is one row"): a device that does not answer
+    Mercury's probe was raised up to three times, by reachability ("<device> is not
+    reachable"), by its Grafana heartbeat rule, and by the drift check ("could not be checked
+    for drift"). Its heartbeat row (every member Mercury's own heartbeat rule on that device)
+    and its drift-unreachable row fold under the not-answering row naming it, as its silence's
+    evidence (``folded``, ``folded_silence``), each keeping its own level; the lead takes the
+    most severe. A row about several devices, or already folded under an incident (C2806,
+    C3843), stays where it is."""
+    lead = next((r for r in rows if (r.get("source"), r.get("kind"))
+                 == ("reachability", "not-answering") and not r.get("evidence_of")), None)
+    if lead is None:
+        return rows
+    silent = set(lead.get("devices") or [])
+    taken = set()
+    for other in rows:
+        if other is lead or other.get("evidence_of") or other.get("incident_page") or len(
+                other.get("devices") or []) != 1 or other["devices"][0] not in silent:
+            continue
+        dev = other["devices"][0]
+        src = str(other.get("source") or "").split("@", 1)[0]
+        if (src, other.get("kind")) == ("drift", "unreachable"):
+            pass
+        elif src == "grafana":
+            members = (other.get("operands") or {}).get("members") or []
+            if not members or any(m.get("device") != dev or not m.get("heartbeat")
+                                  for m in members):
+                continue
+        else:
+            continue
+        other["silence_of"] = lead["id"]
+        lead["folded"] = list(lead.get("folded") or []) + [other]
+        lead["folded_silence"] = int(lead.get("folded_silence") or 0) + 1
+        rank = {lv: n for n, lv in enumerate(LEVELS)}
+        if rank.get(other.get("level"), 9) < rank.get(lead.get("level"), 9):
+            lead["level"] = other["level"]
+        taken.add(id(other))
+    return [r for r in rows if id(r) not in taken]
+
+
 #: A row's first action, by what it is (`first_action`): the keys the row's line and its
 #: incident's page draw a control for.
 FIRST_ACTIONS = ("run", "alike", "start", "ai_spend_panel", "heal_proposal", "heal_halt",
@@ -11450,6 +11494,8 @@ def assemble(results: list) -> dict:
     # C3843: another source's row about an open incident's device and problem (its drift
     # row, a device-wide alert while it is open) folds under the incident's row too.
     rows = _fold_device_rows_into_incidents(rows, listed=listed)
+    # C2250: a silent device is one row, its heartbeat and unread drift under its silence.
+    rows = _fold_silent_devices(rows)
     # R5: each batch card's default view, its held problems inside it.
     rows = _batch_cards(rows, listed=listed)
     # The acknowledgement record and its current list read ONCE for both uses (C3230).
