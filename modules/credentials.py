@@ -923,6 +923,19 @@ def clear_notify_secret(ref: str) -> bool:
 PROFILE_SCOPES = ("platform", "role", "site")
 
 
+def login_source_words(source: str, whose: str = "its") -> str:
+    """Where a login `resolve` gave came from (its ``source``, carried on an inventory row as
+    ``_cred_source``), in words: ``a login of <whose> own`` (a device override), ``<list>'s
+    list``, ``the <scope:value> profile``, or ``no login``. The one wording, for a network's
+    move (`network_source`) and a device's Credential check (C1360)."""
+    if source == "device-override":
+        return f"a login of {whose} own"
+    kind, _sep, rest = source.partition(":")
+    if kind == "local-list":
+        return f"{rest}'s list"
+    return f"the {rest} profile" if kind == "profile" else "no login"
+
+
 def resolve(mgmt_ip: str, role: str = "", site: str = "",
             credential_list: str = "", platform: str = "") -> dict:
     """Resolve credentials for one device.

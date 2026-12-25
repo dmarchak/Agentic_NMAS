@@ -426,6 +426,9 @@ NOT_AN_OPERATION = {
         "that version of the section chosen, a read; the commit beside it, which carries the "
         "link, records the choice"),
     ("_seed.html", "Open the Intent tab"): "opens the device's Intent tab to read what was committed, a read",
+    ("_seed.html", "Show what was committed"): (
+        "opens the intent commit's masked change in place (C1157), by History's own commit "
+        "window, a read"),
     ("_retire.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",
     ("_onboard_run.html", "btn"): "Close: puts back the tab the kept card replaced, recording nothing",
     ("_retire.html", "Back to Devices"): "opens the Devices list, a read",

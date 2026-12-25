@@ -111,9 +111,9 @@ class TestEveryPrefixTheImportCreatesHasTheNetworksSite:
         nb, site, _o, role = _box()
         failures = _upsert(nb, site, role)
         prefixes = [p["prefix"] for p in nb.objects("ipam/prefixes")]
-        # The floor: r3's four interface prefixes in the global table, its loopback among them,
-        # and its one static route (both create paths).
-        assert len(prefixes) >= 5 and HELD in prefixes and STATIC in prefixes, prefixes
+        # The floor: r3's four interface prefixes in the global table, its loopback among them;
+        # its static route is no prefix (C1519).
+        assert len(prefixes) >= 4 and HELD in prefixes and STATIC not in prefixes, prefixes
         for prefix in prefixes:
             held = _read_back(nb, prefix)
             assert (held["scope_type"], held["scope_id"]) == ("dcim.site", site["id"]), held
@@ -186,18 +186,36 @@ class TestTheBackfill:
         assert not [1 for ep, oid, _p in nb.patches
                     if ep == "ipam/prefixes" and oid == held["id"]], nb.patches
 
-    def test_the_static_route_path_backfills_by_the_same_rule(self):
+    def test_c1519_a_static_route_is_no_prefix_and_one_already_held_is_left_alone(self):
+        """C1519: a route is not an allocation. The import writes no static route as a prefix,
+        says each as not imported with why, and leaves a prefix an earlier import wrote for one
+        as it is (its removal is a person's)."""
         nb, site, _o, role = _box()
         held = nb.seed("ipam/prefixes", {
             "prefix": STATIC, "vrf": None, "description": "",
             "tags": [{"id": 900, "slug": "nmas-managed", "name": "nmas-managed"}]})
-        _upsert(nb, site, role)
+        stats = {"skipped": []}
+        with netbox_guard.for_list(LIST, authority=AUTH), nc._attributed_to("r3"):
+            nc._upsert_device(
+                nb, "http://nb.invalid", hostname="r3", ip="203.0.113.3",
+                facts={"manufacturer": "Cisco", "model": "C8000v", "platform": "IOS-XE",
+                       "serial": "SER0003", "sw_version": "17.6"},
+                interfaces=nc._parse_all_interfaces_from_config(R3),
+                vrfs=nc._parse_vrfs_from_config(R3),
+                static_routes=nc._parse_static_routes_from_config(R3),
+                site_id=site["id"], role_id=role["id"], ipam_stats=stats)
+        assert nc._drain_write_failures() == []
         back = _read_back(nb, STATIC)
-        assert back["id"] == held["id"]
-        assert (back["scope_type"], back["scope_id"]) == ("dcim.site", site["id"])
+        assert back["id"] == held["id"] and back.get("scope_id") is None, back
+        assert not [1 for ep, oid, _p in nb.patches
+                    if ep == "ipam/prefixes" and oid == held["id"]], nb.patches
+        assert not [p for ep, p in nb.posts if ep == "ipam/prefixes"
+                    and p.get("prefix") == STATIC], "no static route is posted as a prefix"
+        (said,) = [g for g in stats["skipped"] if g["what"] == "static routes as prefixes"]
+        assert said["why"] == nc.STATIC_ROUTE_SKIP and said["count"] >= 1, said
 
     def test_the_preview_shows_it_as_an_update_and_writes_nothing(self):
-        from modules.preview_confirm import netbox_import_preview
+        from modules.preview_confirm import _nb_value, netbox_import_preview
 
         nb, site, _o, role = _box()
         held = _seed_prefix(nb, tagged=True)
@@ -211,8 +229,38 @@ class TestTheBackfill:
                                    "writes_allowed": True, "plan_hash": "ab"},
                                   {"may": True, "statement": "You are confirming as p."})
         lines = p["targets"][0]["program"]["lines"]
-        assert f"update ipam/prefixes #{held['id']} {HELD}: changes scope_id, scope_type" \
-            in lines, lines
+        # C1036: each field with its before and after, never its name alone.
+        before = {k: _nb_value(v["before"]) for k, v in ups[0]["changed"].items()}
+        assert (f"update ipam/prefixes #{held['id']} {HELD}: changes "
+                f"scope_id {before['scope_id']} \u2192 {site['id']}, "
+                f"scope_type {before['scope_type']} \u2192 \"dcim.site\"") in lines, lines
+
+    def test_c1036_a_changed_value_is_drawn_as_the_record_holds_it_masked_or_summarised(self):
+        """C1036: the before and after are the modification record's own (`record_value`): a
+        value read as a secret is masked, one past the record's size cap is only its size and
+        digest, and a field NetBox's record lacked is said unknown, never drawn as empty."""
+        from modules.netbox_guard import changed_fields
+        from modules.preview_confirm import netbox_import_preview
+
+        held = {"id": 7, "description": "old", "comments": "x" * 500}
+        changed = changed_fields(held, {"description": "snmp-server community s3cr3tvalue RO",
+                                        "comments": "y" * 500, "scope_id": 5})
+        plan = {"creates": [], "updates": [{"endpoint": "ipam/prefixes", "id": 7,
+                                             "name": HELD, "payload": {}, "changed": changed}]}
+        p = netbox_import_preview({"list": LIST, "device_count": 1, "plan": plan,
+                                   "writes_allowed": True, "plan_hash": "ab"},
+                                  {"may": True, "statement": "You are confirming as p."})
+        line = p["targets"][0]["program"]["lines"][0]
+        # Its size and digest as the record keeps them (`record_value`: the serialised value).
+        from modules.netbox_guard import record_value
+        was, now = record_value("x" * 500), record_value("y" * 500)
+        assert was["summarised"] and was["sha256"] != now["sha256"]
+        assert line.startswith(
+            f"update ipam/prefixes #7 {HELD}: changes comments {was['bytes']} bytes (sha256 "
+            f"{was['sha256']}) \u2192 {now['bytes']} bytes (sha256 {now['sha256']})"), line
+        assert "s3cr3tvalue" not in line and "x" * 50 not in line, line
+        assert 'description "old" \u2192 "snmp-server community' in line, line
+        assert "scope_id unknown (not in NetBox's record) \u2192 5" in line, line
 
 
 class TestAScopeNetBoxDidNotStoreIsAWriteFailure:

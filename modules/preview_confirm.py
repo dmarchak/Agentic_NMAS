@@ -1712,11 +1712,28 @@ def _nb_line(verb: str, o: dict) -> str:
     return f"{verb} {o.get('endpoint', '')}{ident} {label}".rstrip()
 
 
+def _nb_value(value) -> str:
+    """One before or after of an update's change, as `netbox_guard.changed_fields` recorded
+    it (`record_value`: masked, or past its size cap only its size and digest), so the preview
+    draws what the record will hold and nothing more (C1036)."""
+    from modules.netbox_guard import UNKNOWN_BEFORE
+    if isinstance(value, dict) and value.get("summarised"):
+        return f"{value.get('bytes', '?')} bytes (sha256 {value.get('sha256', '')})"
+    if value == UNKNOWN_BEFORE:
+        return "unknown (not in NetBox's record)"
+    if value is None:
+        return "none"
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
+
+
 def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) -> dict:
     """The NetBox import's preview, drawn by the component (7.1). Replaces
     the safety modal's own body, which drew two count tables: what it
-    creates and updates is now each object by name, and an update names the
-    fields it sets (never their values, which carry configs)."""
+    creates and updates is now each object by name, and an update names each
+    field it changes with its before and after (C1036: "changes scope_id,
+    scope_type" could not be judged), as the modification record will hold
+    them: masked, and a value past the record's size cap only by its size and
+    digest (`netbox_guard.record_value`), so no config is drawn."""
     plan = d.get("plan") or {}
     # C1017: "every network", as the card's heading says it (it said "every device list").
     name = "every network" if all_lists else (d.get("list") or "the list")
@@ -1733,7 +1750,9 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
         if ch == {}:
             return _nb_line("update", o) + ": changes nothing (not sent: every value already held)"
         if isinstance(ch, dict):
-            return _nb_line("update", o) + ": changes " + ", ".join(sorted(ch))
+            return _nb_line("update", o) + ": changes " + ", ".join(
+                f"{k} {_nb_value((ch[k] or {}).get('before'))} \u2192 "
+                f"{_nb_value((ch[k] or {}).get('after'))}" for k in sorted(ch))
         keys = ", ".join(sorted(o.get("payload") or {}))
         return (_nb_line("update", o) + ": sets " + keys
                 + (" (what it changes is UNKNOWN: the object could not be read)"
@@ -3186,6 +3205,9 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
             "selectable": bool(e.get("read")) and not e.get("busy"),
             "select_data": {"hash": e.get("capture_hash") or ""},
             "program": {"lines": list(e.get("diff") or []) if e.get("read") else [],
+                        # Only comment lines differ from its saved config (C1210): said of
+                        # the difference, in the part that carries it to the card.
+                        "comment_only": bool(e.get("read") and e.get("comment_only")),
                         # A capture SENDS NOTHING (C127): the diff is what the
                         # golden will become, not a program for the device.
                         "caption": ("The difference between the device now and its saved config. "

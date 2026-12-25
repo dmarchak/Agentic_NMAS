@@ -296,6 +296,8 @@ def _editing(list_name: str, group: str, c: dict, reads: dict = None) -> dict:
     c["editable"] = editable
     c["inputs"] = form_fields(list_name, group) if editable else []
     c["loaded"] = drawn(c["inputs"])
+    # C1049: where each drawn value came from, so a refusal says an unset field as unset.
+    c["drawn_origins"] = {f["key"]: f["origin"] for f in c["inputs"] if f["kind"] != "secret"}
     c["testable"] = editable and integration_for(group) is not None
     c["changed"] = settings_changed.network(list_name, group, c["fields"], reads)
     return c

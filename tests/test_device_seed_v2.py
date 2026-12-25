@@ -148,6 +148,14 @@ class TestTheConfirm:
         assert "SLA-TrustPoint" in text
         assert "intent reproduces its saved config" in out
         assert 'data-next-acts="intent_tab"' in out and 'data-next-acts="deploy_card"' in out
+        # C1157: what was committed as intent opens in place, from the intent commit itself.
+        head = _git(lab["repo"], "rev-parse", "HEAD").strip()
+        url = re.search(r'data-seed-commit hx-get="([^"]+)" hx-target="#seed-commit"',
+                        out).group(1)
+        # The commit's own network carried, as every History link in a network's page is.
+        assert url == f"/v2/history/commit/{head}?list=Lab", url
+        shown = lab["client"].get(url).get_data(as_text=True)
+        assert "host_vars/r2.yml" in shown and "SLA-TrustPoint" in shown, shown[:600]
 
     def test_c1201_a_seed_that_leaves_a_deploy_blocked_does_not_offer_one(
             self, tmp_path, monkeypatch):

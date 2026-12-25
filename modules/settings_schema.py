@@ -2079,10 +2079,31 @@ def changed_since_loaded(sent: dict, loaded: dict, now: dict) -> tuple:
     return changed, moved_since(changed, loaded, now)
 
 
-def moved_words(moved: dict) -> list:
-    """One refusal per moved key, naming both values (a refusal names both operands)."""
+#: A network's field drawn from somewhere other than its own value (`list_settings.resolve`'s
+#: origins), said as what it was: never "it was '30'" for a field that held nothing (C1049).
+_DRAWN_FROM = {"inherited from Default": "unset here ({value} from Default)"}
+
+
+def _as_drawn(value, origin: str) -> str:
+    """*value* as the form drew it, with where it came from when it was not set there: a
+    value set here as itself, an inherited one as Default's, any other unset one as its
+    default (C1049: "unset (30 by default)")."""
+    if not origin or origin == "set here":
+        return repr(value)
+    if origin in _DRAWN_FROM:
+        return _DRAWN_FROM[origin].format(value=repr(value))
+    return f"unset ({value!r} by default)" if value not in (None, "") else "unset"
+
+
+def moved_words(moved: dict, origins=None) -> list:
+    """One refusal per moved key, naming both values (a refusal names both operands).
+    *origins* (``{key: (origin as drawn, origin now)}``, `list_settings.resolve`'s words), where
+    the form said them, says an unset value as unset with its default, never as a value a
+    person set (C1049)."""
+    origins = origins or {}
     return [f"{key}: not saved, because it changed after you opened Settings: it was "
-            f"{was!r} when you opened it and is {now!r} now. Reopen Settings to see it"
+            f"{_as_drawn(was, (origins.get(key) or ('', ''))[0])} when you opened it and is "
+            f"{_as_drawn(now, (origins.get(key) or ('', ''))[1])} now. Reopen Settings to see it"
             for key, (was, now) in sorted(moved.items())]
 
 

@@ -15,6 +15,7 @@ makes. Now the dry run reads the object, returns it with the payload over it,
 and records what the payload CHANGES, which the preview draws.
 """
 
+import re
 import json
 import os
 
@@ -104,5 +105,6 @@ class TestAPreviewSaysWhatAnUpdateChanges:
                                   {"may": True, "statement": "You are confirming as p."})
         lines = p["targets"][0]["program"]["lines"]
         assert any("changes nothing" in line for line in lines)
-        assert any(line.endswith("changes serial") for line in lines)
+        # C1036: the field with its before and after, as the modification record keeps them.
+        assert any(re.search(r'changes serial \S.* \u2192 "S9"$', line) for line in lines), lines
         assert "change 1" in p["what"]["summary"] and "1 more update(s)" in p["what"]["summary"]

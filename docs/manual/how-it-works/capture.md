@@ -87,7 +87,10 @@ below.
 3. **One commit.** Read: the reads just taken. Sent: nothing. Recorded: one commit in the
    list's repository, as you, with `Source: capture` (or `save_all` for the fleet), an
    `Intent-Match:` trailer saying whether each device matched its intent, any reason you gave
-   for a smaller structure, and a `golden/<device>/<time>` tag per changed saved config. Each saved config
+   for a smaller structure, a `Comments-Only: <device>` line for a device whose read differs
+   from its saved config in comment lines alone (recorded as the device holds them, and said
+   so on the preview and the result, since a comment changes nothing on the device), and a
+   `golden/<device>/<time>` tag per changed saved config. Each saved config
    is checked again as it is written; a device that fails is left out of the commit and named
    with its own reason, never another device's.
 

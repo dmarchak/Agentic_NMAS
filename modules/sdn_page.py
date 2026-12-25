@@ -391,10 +391,14 @@ def flows_view(network: str, values=None, now: float = None) -> dict:
                 counts[k] += n[k]
             counts["flows"] += len(flows)
             shown = [f for f in flows if s["own"] == "show" or f["owner"] != "controller_own"]
-            shown_records = list(records)
+            # C2257: an expired record (its flow removed by its own hard timeout, as asked) is
+            # no row of a live table, where it stood for months; it is said as a count, and
+            # Mercury's flow-intent records keep each.
+            expired = sum(1 for r in records if r["state"] == "expired")
+            shown_records = [r for r in records if r["state"] != "expired"]
             if s["q"]:
                 shown = [f for f in shown if _hit(s["q"], sw, f)]
-                shown_records = [r for r in records if _hit(s["q"], sw, r)]
+                shown_records = [r for r in shown_records if _hit(s["q"], sw, r)]
             found = reapply.lost_on_switch(c, sw, now)
             if found and judged is None:
                 # The loop's own test of what holds a threat off (C2070), against the stored
@@ -415,6 +419,7 @@ def flows_view(network: str, values=None, now: float = None) -> dict:
                 "controller": c["name"], "controller_state": c.get("state"),
                 "state": sw.get("state"), "error": sw.get("error", ""), "n": n,
                 "total": len(flows), "flows": shown, "records": shown_records, "lost": lost,
+                "expired": expired,
                 "hidden_own": n["controller_own"] if s["own"] == "hide" else 0,
                 "wrong": wrong, "open": wrong or bool(s["q"]),
                 "as_of": c.get("last_good_at") if c.get("state") == "not_answering" else None})
@@ -447,6 +452,16 @@ def flows_view(network: str, values=None, now: float = None) -> dict:
                     "slot": "sdn-m-" + hashlib.sha256(
                         f"{c['name']}|{sw.get('dpid_hex')}|{m.get('meter_id')}".encode()
                     ).hexdigest()[:12]})
+    # C4143: one note per thing it says, naming every switch it applies to (five switches of
+    # one network drew five notes alike), the fields their flows match taken together.
+    notes = {}
+    for x in out["granularity"]:
+        n = notes.setdefault((x["granularity"], x["words"]),
+                             {"granularity": x["granularity"], "words": x["words"],
+                              "switches": [], "fields": set()})
+        n["switches"].append({"dpid_hex": x["dpid_hex"], "name": x["name"]})
+        n["fields"].update(x["fields"])
+    out["granularity"] = [dict(n, fields=sorted(n["fields"])) for n in notes.values()]
     out["counts"] = counts
     out["meter_support"] = {"supported": supported, "known": known,
                             "switches": counts["switches"]}

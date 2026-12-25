@@ -233,7 +233,6 @@ EXEMPT = {
     ('tests/test_description_repair.py', '26ba3f4222ef'): ('INVENTED', ('address',)),
     # tests/test_import_skips_are_named.py
     ('tests/test_import_skips_are_named.py', '16962d08a1ec'): ('INVENTED', ('address',)),
-    ('tests/test_import_skips_are_named.py', '4899db25f29d'): ('INVENTED', ('address',)),
     # tests/test_intent_editor.py
     ('tests/test_intent_editor.py', 'c606ebc87650'): ('INVENTED', ('address',)),
     ('tests/test_intent_editor.py', 'bbdc66ceec96'): ('INVENTED', ('address',)),

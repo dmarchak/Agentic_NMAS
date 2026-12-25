@@ -679,10 +679,31 @@ def _plan_remove(list_name, s, p, kea, file_text, intent, D) -> None:
     if res:
         p["leases"].append(f"{len(res)} reservation(s) go with the subnet")
     p["ack"] = bool(held or res)
-    p["survives"] = [f"The subnet's definition and its reservations stay in the repository's "
-                     f"history (dhcp/subnets.yml, dhcp/reservations.yml); adding it back is "
-                     f"one Add. Mercury's reservations file for it stays on disk, included by "
-                     f"nothing."]
+    # C1405: the subnet's own reservations file (`dhcp_reservations.fragment`, the one its entry
+    # includes) goes with it when it holds no reservation; one holding any, or that cannot be
+    # read, stays on disk, said. Read again at apply before it is deleted.
+    own = D.fragment(D.main_config(list_name, family), family, sid)
+    own = own if own in str(before.get("reservations") or "") else ""
+    in_file = None
+    if own:
+        try:
+            with open(own, encoding="utf-8") as fh:
+                in_file = len(json.loads(fh.read() or "[]"))
+        except FileNotFoundError:
+            own = ""
+        except (OSError, ValueError, TypeError):
+            in_file = None
+    p["fragment"] = {"path": own, "empty": in_file == 0}
+    p["survives"] = [
+        "The subnet's definition and its reservations stay in the repository's history "
+        "(dhcp/subnets.yml, dhcp/reservations.yml); adding it back is one Add. "
+        + (f"Mercury's reservations file for it ({own}) holds no reservation and is deleted "
+           "with it." if own and in_file == 0 else
+           f"Mercury's reservations file for it ({own}) stays on disk with its {in_file} "
+           "reservation(s), included by nothing." if own and in_file else
+           f"Mercury's reservations file for it ({own}) could not be read, so it stays on "
+           "disk, included by nothing." if own else
+           "No reservations file of Mercury's is left for it.")]
     p["checks"].append(("pass" if not p["ack"] else "warn",
                         "nothing is served on it now" if not p["ack"] else
                         "its clients lose DHCP service from their next renewal: acknowledged "
@@ -961,11 +982,31 @@ def apply_edit(list_name: str, values, confirmed_hash: str, *, actor: str, reaso
                                          "as written")
                             + ", and every other subnet and setting as before")
         out["outcome"] = {"add": "added", "remove": "removed"}.get(p["op"], "changed")
+        frag_error = ""
+        if p["op"] == "remove" and (p.get("fragment") or {}).get("empty"):
+            # C1405: its own reservations file, empty at the preview, goes with it once Kea
+            # no longer includes it, if it is still empty now.
+            own = p["fragment"]["path"]
+            try:
+                with open(own, encoding="utf-8") as fh:
+                    still = json.loads(fh.read() or "[]")
+                if still:
+                    frag_error = (f"its reservations file {own} gained {len(still)} "
+                                  "reservation(s) since the preview, so it was kept")
+                else:
+                    os.remove(own)
+                    out["fragment_removed"] = own
+            except FileNotFoundError:
+                out["fragment_removed"] = own
+            except (OSError, ValueError) as exc:
+                frag_error = f"its empty reservations file {own} was not deleted ({exc})"
         out["at"] = "record"
         rec = D.recorded(record or record_commit, list_name, p, actor=actor, reason=reason)
         out["commit"] = rec.get("commit", "")
         errors = [] if rec.get("ok") else [
             f"written to Kea and read back; the record failed: {rec.get('error')}"]
+        if frag_error:
+            errors.append(f"the subnet is removed, and {frag_error}")
         if p.get("held"):                        # a removal's alone; board D's plan has none
             from modules import dhcp_leases as L
 

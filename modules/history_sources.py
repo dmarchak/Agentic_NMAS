@@ -3307,19 +3307,27 @@ def reloads(ctx):
     got = reload_op.read_records(ctx["ref"].repo_dir)
     if got["state"] == "unreadable":
         return _out(errors=[f"the reload record could not be read: {got.get('error', '')}"])
-    events = []
+    events, errors = [], []
+    # C1104: each row names the commit that recorded it (`reload_op.record`'s
+    # `Reload-Record:` trailer, the row's own id), from one bounded read of the record's
+    # commits; a row recorded before that trailer, or whose commit was never made, names none.
+    commits, err = _reload_commits(ctx, len(got["rows"])) if got["rows"] else ({}, "")
+    if err:
+        errors.append(f"the reload record's commits could not be read: {err}")
     for r in got["rows"]:
         host = r.get("device", "")
         if not _mine(ctx, host) or not _recent(ctx, r.get("at")):
             continue
         # C2240: a Verify again's row sits beside the reloads', named as itself.
         what = "Verify again" if r.get("kind") == "verify_again" else "Reload"
+        sha = commits.get(reload_op.record_id(r), "")
         events.append(_event(r.get("at", ""), "reload",
                              f"{what}: {'back, verified' if r.get('ok') else r.get('outcome', '')}",
-                             [host], who=r.get("by", ""), detail=r.get("reason", ""),
+                             [host], who=r.get("by", ""), detail=r.get("reason", ""), sha=sha,
                              outcome="ok" if r.get("ok") else "failed",
                              marks=[] if r.get("ok") else ["stopped"],
-                             record=[("Reason", r.get("reason")), ("Outcome", r.get("outcome")),
+                             record=[("Commit", sha[:12]),
+                                     ("Reason", r.get("reason")), ("Outcome", r.get("outcome")),
                                      ("Steps", "; ".join(f"{s.get('step')}: {s.get('detail')}"
                                                          for s in r.get("steps") or [])),
                                      ("Window", (r.get("window") or {}).get("end_words"))]))
@@ -3328,7 +3336,24 @@ def reloads(ctx):
                               "run": reload_op.record_id(r)}
         if len(events) >= ctx["limit"]:
             break
-    return _out(events)
+    return _out(events, errors)
+
+
+def _reload_commits(ctx, count: int) -> tuple:
+    """``({record id: sha}, error)``: the commits of the reload record (at most *count*, one
+    per row it holds), each keyed by its `Reload-Record:` trailer (C1104). One `git log`."""
+    from modules.nsot import reload_op
+    rc, out, err = _git(ctx, "log", f"--max-count={max(1, count)}",
+                        "--format=%H%x1f%(trailers:key=Reload-Record,valueonly)%x1e",
+                        "--", reload_op.RECORDS_REL)
+    if rc != 0:
+        return {}, (err or out or "").strip()
+    found = {}
+    for chunk in (out or "").split("\x1e"):
+        sha, _sep, rid = chunk.strip().partition("\x1f")
+        if re.fullmatch(r"[0-9a-f]{40}", sha) and rid.strip():
+            found.setdefault(rid.strip(), sha)
+    return found, ""
 
 
 def secret_values(ctx):

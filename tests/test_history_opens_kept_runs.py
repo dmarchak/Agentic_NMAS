@@ -180,6 +180,31 @@ class TestAReload:
         assert "b's run" in second
         assert reload_op.read_records(repo) == kept, "opening a card writes nothing"
 
+    def test_c1104_the_row_names_the_commit_that_recorded_it_and_opens_its_change(
+            self, reloaded):
+        """C1104: the reload's record commit was drawn on no page (History leaves the record's
+        commits to the reload's row, which named none). The commit carries the row's own id
+        (`Reload-Record:`), and the row names that commit and opens its change."""
+        import subprocess
+
+        from modules.nsot import reload_op
+        repo = reload_op._repo("Lab")
+        (row,) = reload_op.read_records(repo)["rows"]
+        sha, rid = subprocess.run(
+            ["git", "-C", repo, "log", "-1",
+             "--format=%H%x1f%(trailers:key=Reload-Record,valueonly)",
+             "--", reload_op.RECORDS_REL], capture_output=True, text=True,
+            check=True).stdout.strip().split("\x1f")
+        assert rid.strip() == reload_op.record_id(row)
+        page = unescape(reloaded["client"].get("/v2/device/r2/history?list=Lab")
+                        .get_data(as_text=True))
+        assert f"/v2/history/commit/{sha}" in page, "the reload's row names no commit"
+        assert sha[:12] in page
+        r = reloaded["client"].get(f"/v2/history/commit/{sha}")
+        change = unescape(r.get_data(as_text=True))
+        assert r.status_code == 200 and '"device": "r2"' in change, change[:600]
+        assert reload_op.read_records(repo)["rows"] == [row], "opening its change writes nothing"
+
     def test_its_name_is_the_same_for_every_reader_and_names_one_row(self, reloaded):
         from modules.nsot import reload_op
         repo = reload_op._repo("Lab")

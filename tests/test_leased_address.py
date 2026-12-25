@@ -452,7 +452,7 @@ class TestTheNetBoxImport:
         assert len(held) == 1
         assert held[0]["assigned_object_id"] == out["nb_iface_map"]["GigabitEthernet4"]
         device = nb.get(f"http://nb.invalid/api/dcim/devices/{out['id']}/").json()
-        assert device["primary_ip4"] == held[0]["id"]
+        assert device["primary_ip4"]["id"] == held[0]["id"]
         loop = out["nb_iface_map"]["Loopback0"]
         assert not [o for o in nb.objects("ipam/ip-addresses")
                     if o["assigned_object_id"] == loop and o["address"].startswith("10.255.2.")]
@@ -471,7 +471,7 @@ class TestTheNetBoxImport:
                     if o["assigned_object_id"] == gi4 and o["address"].startswith("10.")]
         device = nb.get(f"http://nb.invalid/api/dcim/devices/{out['id']}/").json()
         primary = next(o for o in nb.objects("ipam/ip-addresses")
-                       if o["id"] == device["primary_ip4"])
+                       if o["id"] == device["primary_ip4"]["id"])
         assert primary["assigned_object_id"] == out["nb_iface_map"]["Loopback0"]
 
     def test_a_capture_without_the_header_is_given_the_fleets_platform(self, writes_on,

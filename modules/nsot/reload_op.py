@@ -486,7 +486,10 @@ def record(list_name: str, row: dict) -> dict:
             got = R._commit_paths(list_name, [RECORDS_REL],              # noqa: SLF001
                                   f"{subject}\n\n{(row.get('reason') or '').strip()}",
                                   [f"Actor: {row.get('by') or 'unknown'}",
-                                   f"Reload-Device: {row.get('device')}"], "reload")
+                                   f"Reload-Device: {row.get('device')}",
+                                   # C1104: the row's own id, by which History's reload
+                                   # row names this commit.
+                                   f"Reload-Record: {record_id(row)}"], "reload")
     except Exception as exc:                          # noqa: BLE001
         log.error("reload: the record was NOT written for %s: %s", row.get("device"), exc)
         return {"ok": False, "error": str(exc), "commit": "", "commit_error": ""}

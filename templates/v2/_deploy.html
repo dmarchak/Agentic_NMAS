@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, program_lines, op_details -%}
+{%- from "v2/_macros.html" import icon, badge, how, program_lines, op_details, stamp -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {%- from "v2/_attribution.html" import attribution -%}
 {#- The device page's Deploy, with Mode B (7.3; the device-actions canvas, boards 5 and 6):
@@ -36,7 +36,11 @@
   <input type="hidden" name="back" value="{{ c.back }}">
   <input type="hidden" name="plan" value="card">
   {%- if c.focus %}<input type="hidden" name="focus" value="{{ c.focus }}">{% endif %}
-  <div class="op-part"><h3>What</h3><div><p>{{ c.summary }}</p></div></div>
+  <div class="op-part"><h3>What</h3><div><p>{{ c.summary }}</p>
+    {#- C984: a device the last drift check found changed is said before the plan, with its
+        capture beside it: the apply reads it again and sends nothing if it has moved. #}
+    {%- if c.drifted %}<div class="notice notice-warn" role="status" data-drifted>{{ icon('warn') }}<p>{{ c.host }} has changed since its saved config ({{ c.drifted.text }}, at the drift check of {{ stamp(c.drifted.at) if c.drifted.at else 'an unrecorded time' }}). This plan is computed against that saved config, and the deploy reads {{ c.host }} again before it sends: if it still differs, nothing is sent. Save its running config first, then deploy.
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="capture" hx-get="{{ url_for('device_v2.capture', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Save {{ c.host }}'s running config…</button>{{ how('capture', compact=True, op='capture') }}</span></p></div>{% endif %}</div></div>
   <div class="op-part"><h3>The program</h3><div>
     {%- if c.moved %}<div class="notice notice-warn" role="status" data-moved>{{ icon('warn') }}<p>Not sent: the program moved after this card drew it ({{ c.moved | join('; ') }}). This is the plan now: read it, and press Deploy again to send it.</p></div>{% endif %}
     {%- for b in c.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}

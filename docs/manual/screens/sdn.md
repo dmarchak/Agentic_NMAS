@@ -177,8 +177,10 @@ Each switch's flow table, Mercury's expected flows beside what is installed.
   - **unauthorised**: anything else, named with why (an unknown cookie; Mercury's range with no
     record; a record withdrawn; another connection's record). It is drawn red, with
     **Remove…** ([Add, edit and remove a flow](#flow-operations)).
-  - **Mercury's, missing**: recorded and not installed. **Mercury's, expired**: its hard
-    timeout, as set, has passed, so the switch removed it as asked: nothing to do.
+  - **Mercury's, missing**: recorded and not installed. A flow of Mercury's whose hard
+    timeout, as set, has passed was removed by the switch as asked: nothing to do, so it is
+    no row; one line under the switch counts them, and Mercury's flow-intent records keep
+    each.
 - **Not in force**, at the top of a switch: a response whose flows or meter the switch no
   longer holds while its hard timeout has time left, as after a switch restart. The line names
   the response, what is missing, and the time left. **Re-apply…** previews putting back

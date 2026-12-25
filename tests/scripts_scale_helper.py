@@ -2,8 +2,8 @@
 
 Separate from the test module so the measurement is a function anybody can call: two
 copies of a measurement is how they come to disagree. Until P7-19 (2026-10-15) it rendered
-today's index (`/`), which goes at cutover; `scripts/nmas-scale-report` still measures that
-page with its own copy (a finding of P7-19).
+today's index (`/`), which went at cutover; `scripts/nmas-scale-report` reports this module's
+`measure_pages`, the measurement `test_scale.py` pins (C858).
 
 **Per-device work, measured as what moves with the fleet** (criterion 11, "no per-device
 work per request"), for one request after a warm one:
@@ -24,7 +24,9 @@ work per request"), for one request after a warm one:
   (C875: +3.0, -3.3, -1.1, -1.0, -1.2);
 - ``bytes``: the answer's size.
 
-Nothing here writes into `data/lists/`: the caller's lab is under a temporary folder.
+Nothing here writes into `data/lists/`: the caller's lab is under a temporary folder. Each
+device of the fleet is held once and released first (C990), so the stores a page reads
+for what is held carry a released lock file per device.
 """
 
 import builtins
@@ -129,6 +131,85 @@ def measure(client, path: str, list_dir: str, loads: dict) -> dict:
     assert r.status_code == 200, (path, r.status_code)
     return dict(counts, loads=loads["n"], calls=calls["n"], bytes=len(r.get_data()),
                 profile=by_func)
+
+
+def measure_pages(pages, sizes, folder) -> dict:
+    """``{page: {size: cost}}``: each of *pages* at each of *sizes* (devices), each cost the
+    least of three warm requests' `measure`, on test_profile_apply's lab built in *folder*, as
+    a verified person, on its own MonkeyPatch; the shared reader stores set aside first and
+    restored exactly. The one measurement `tests/test_scale.py` pins and
+    `scripts/nmas-scale-report` reports (C858)."""
+    import re
+
+    import pytest
+
+    import app as A
+    from fixtures.fleet_scale import build_fleet
+    from tests.interface_pages import as_a_verified_person
+    from tests.test_profile_apply import lab_setup
+    from modules.nsot import device_ops
+    from tests.v2_context import _store_aside, _store_back
+
+    fleet = build_fleet(max(sizes))
+    mp = pytest.MonkeyPatch()
+    out = {page: {} for page in pages}
+    # C875: measured on the store a fresh install has, never what earlier tests in this worker
+    # left in the shared reader stores. Needs attention draws its rows from them, and each row
+    # an earlier test left was matched against the fleet, so the per-device count moved with
+    # test order (+3.0, -3.3, +3.3 in four gates of one night; a warm-up request alone did not
+    # hold it). The same set-aside P7-04's walk uses (tests/v2_context.py), restored exactly.
+    aside = _store_aside()
+    try:
+        as_a_verified_person(mp)
+        lab = lab_setup(mp, folder)
+        rows, loads = {"now": []}, {"n": 0}
+
+        def loader(path=None):
+            loads["n"] += 1
+            return [dict(r) for r in rows["now"]]
+        mp.setattr("modules.device.load_saved_devices", loader)
+        mp.setattr("modules.nsot.restore._devices_of", lambda ln: [dict(r) for r in rows["now"]])
+        client = A.app.test_client()
+        done = 0
+        for size in sizes:
+            commit_goldens("Lab", fleet[done:size])
+            rows["now"], new = fleet[:size], fleet[done:size]
+            done = size
+            # C990: every device held once and released, as a fleet that has been operated
+            # on is, so the network's device_ops folder carries a lock file per device and
+            # the pages' reads of what is held meet the fleet's size (C987: they read every
+            # lock file, one pass per device, and this measurement held none to see it).
+            for d in new:
+                with device_ops.hold("Lab", d["hostname"], "deploy", "scale"):
+                    pass
+            for page in pages:
+                # C875: one discarded request first. A once-per-process cost (a template's
+                # first compile, a cache's first fill, a record an earlier test left for the
+                # first read) landed on whichever size paid it, and moved the per-device count
+                # by +3.0 and -3.3 in three gates of one night while passing alone. The rule is
+                # work per request at steady state, so each size is measured warm.
+                client.get(page)
+                # C875 (recurred in CI #1039 at -1.1, the warm-up and the store set-aside in
+                # place): three readings, each counter's least kept. Work done per device shows
+                # in every reading; a cost that lands on one request (a stored value read again
+                # because its age passed, a cache refilled on a timer) does not, and is not per
+                # device. CI's order cannot be replayed to bisect it: its shards run under
+                # xdist's load scheduling, which depends on the runner's timing, with no seed.
+                runs = [measure(client, page, os.path.dirname(lab["repo"]), loads)
+                        for _ in range(3)]
+                out[page][size] = {k: min(r[k] for r in runs) for k in runs[0]
+                                   if k != "profile"}
+                # C1562: the least reading's calls by function, for the failure message.
+                out[page][size]["profile"] = min(runs, key=lambda r: r["calls"])["profile"]
+                # C1562: what the page drew at this size, so a count that moved with the
+                # worker's state names that state when it fires (each recurrence so far, #1162
+                # and #1194, failed in CI alone and passed in three local runs of its shard).
+                out[page][size]["drawn"] = sorted(re.findall(
+                    r'data-attention-row="([^"]+)"', client.get(page).get_data(as_text=True)))
+    finally:
+        mp.undo()
+        _store_back(aside)
+    return out
 
 
 def profile_diff(small: dict, large: dict, top: int = 12) -> str:

@@ -99,7 +99,9 @@ with nothing sent, saying which side moved. **The device itself is compared only
 at `pre_snapshot`: the program is computed against the stored saved config, and a change made on
 the device since its last capture is found there, before anything is sent, and the device is
 skipped as drifted. Save its running config first, then preview again (see
-[Save running config and Save all configs](capture)).
+[Save running config and Save all configs](capture)). When the last drift check already found
+the device changed, the card says so under What, before the plan, with the run's words and
+time and **Save <device>'s running config…** beside it, which opens the capture card in place.
 
 ## Confirm and apply {#confirm-and-apply}
 

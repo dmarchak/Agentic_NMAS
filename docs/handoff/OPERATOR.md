@@ -29,6 +29,16 @@ and the next session unblocks the item and moves the entry to Answered.
   (c) word it otherwise. **Recommendation:** (a).
 - **Until answered:** C rows workable without you are being worked, on your message's words.
 
+### c1519-static-prefixes
+
+- **Asked (2026-12-25):** the import no longer writes static routes as NetBox prefixes (C1519,
+  your words of 2026-10-21: IPAM holds allocations, not the routing table). The five it wrote
+  before stay in NetBox until removed: 8.8.8.8/32 (29), r3's Null0 summary (24),
+  10.255.1.10/32 (14), 10.255.1.16/32 (55) and 10.255.0.0/16 (57); 55 and 57 are tagged as
+  Mercury's. Removing NetBox objects is yours (C1519's row, docs/OPEN_FINDINGS.md).
+- **Options:** (a) delete the five in NetBox; (b) keep them. **Recommendation:** (a).
+- Nothing waits on it.
+
 ### c3903-stop-or-final-pass
 
 - **Asked (2026-12-24):** two rulings conflict on what the AI loop does when every read it

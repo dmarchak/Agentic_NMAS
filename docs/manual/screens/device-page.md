@@ -125,8 +125,9 @@ differs from its saved config, "at intent when last read" when nothing has read 
 times the drift check's schedule, and whether it answers are the tiles above), and its checks: **Since last
 capture** (the drift check's), **Intent** (whether its saved config matches its intent now), **Reboot-safe** (whether the hourly
 startup check found its startup config carrying its credential, or, when a Persist or save read
-startup back after that check's run, what that read-back found, naming both and their times), **Credential** (how long since
-Mercury last rotated it, or "never rotated by Mercury", and when its profile's rotation policy
+startup back after that check's run, what that read-back found, naming both and their times), **Credential** (where its login
+comes from: a login of its own, a list's, a profile's such as "the default profile", or its own
+row in a local inventory; how long since Mercury last rotated it, or "never rotated by Mercury", and when its profile's rotation policy
 next makes it due; see [on a schedule](rotate#scheduled)) and **Alerts**. For a network that
 takes Default's monitoring profile, the profile line does not yet name Default's (a known
 gap, registered to be built).

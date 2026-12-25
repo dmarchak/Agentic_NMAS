@@ -71,9 +71,14 @@ class TestTheImport:
     def test_the_excluded_vrf_s_default_route_is_skipped_and_named(self):
         _nb, stats, prefixes, failures = _upsert(R3)
         assert "0.0.0.0/0" not in prefixes
-        assert "10.0.0.0/8" in prefixes, "the global static route is still imported"
         assert failures == []
         report = nc.skipped_report(stats["skipped"])
+        # C1519: the global static route is no prefix either; it is said, with why.
+        static = [r["prefix"] for r in nc._parse_static_routes_from_config(R3) if not r["vrf"]]
+        assert static and not set(static) & set(prefixes), (static, prefixes)
+        routed = [g for g in report if g["what"] == "static routes as prefixes"]
+        assert routed and routed[0]["devices"] == ["r3"] and routed[0]["count"] >= 1
+        assert routed[0]["why"] == nc.STATIC_ROUTE_SKIP
         routes = [g for g in report if g["what"] == "static routes in VRF clab-mgmt"]
         assert routes and routes[0]["devices"] == ["r3"] and routes[0]["count"] == 1
         assert "excluded" in routes[0]["why"]

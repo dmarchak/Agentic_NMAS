@@ -129,6 +129,7 @@ def capture_card(ref, host: str, job_id: str, got, viewer: dict = None) -> dict:
         state="preview", read=read,
         error=next((i.get("text", "") for i in what_not if i.get("kind") == "unread"), ""),
         changed=changed, diff=list((target.get("program") or {}).get("lines") or []),
+        comment_only=changed and bool((target.get("program") or {}).get("comment_only")),
         hash=(chosen.get("select_data") or {}).get("hash", ""),
         read_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(finished)),
         read_in=_operand(target, "read in"),
@@ -224,6 +225,7 @@ def capture_result_card(ref, host: str, got: dict, confirmed: str, actor: str,
             "reason": outcome.get("reason", ""),
             "confirmed": confirmed, "current": outcome.get("current_hash", ""),
             "commit": (save.get("commit") or "")[:10] if kind == "captured" else "",
+            "comment_only": kind == "captured" and bool(outcome.get("comment_only")),
             "actor": actor, "verified": actor_kind == "person",
             "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "read_in": (f"connect {phases.get('connect_s')} s, show running-config "
@@ -903,8 +905,20 @@ def deploy_card(ref, host: str, entry: dict, preview: dict, viewer: dict, *,
                   else ": refused while building the program, so nothing is sent." if refused
                   else ": blocked, so nothing is sent (see its gates)." if blocking
                   else ": nothing to send."))
+    # C984: the plan is computed against the saved config, and the apply reads the device
+    # again and sends nothing if it has moved (`deploy.device_moved_reason`); a device the
+    # last drift check found changed is said here, with Save its running config beside it,
+    # never learnt only at apply. The Overview's own reading of that run (`drift_row`), one
+    # read of the network's drift record.
+    # Asked only of a network that exists: the drift record's path makes its network's folder
+    # (`drift_check._state_file`), and a read creates no list (C51).
+    from modules.device_page import drift_row
+    from modules.nsot import listref
+    drift = drift_row(ref, host) if listref.exists(ref.name) else {}
+    drifted = ({"text": drift.get("text", ""), "at": drift.get("at") or ""}
+               if drift.get("open") else None)
     return {"op": "deploy", "state": "preview", "host": host, "list": ref.name,
-            "summary": summary,
+            "summary": summary, "drifted": drifted,
             "sent": lines, "none": program.get("none", ""),
             "changes_words": _changes_words(changes, len(lines)) if changes else "",
             "notes": _deploy_notes(program),
@@ -1216,6 +1230,9 @@ def seed_result_card(ref, host: str, result: dict) -> dict:
                                                         if checks.get("why") else [])),
             "issues": list(checks.get("issues") or []),
             "record": (result.get("record") or {}).get("statement", ""),
+            # C1157: the intent commit, whose change the card opens in place (History's own
+            # commit window, `v2.history_commit`).
+            "commit": (result.get("record") or {}).get("commit", ""),
             "not_watched": result.get("not_watched", "")}
 
 

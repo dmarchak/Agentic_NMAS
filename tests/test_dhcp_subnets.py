@@ -677,6 +677,34 @@ class TestAddAndRemove:
         assert [s["id"] for s in moved["kea"].loaded["dhcp4"]] == [20, 255]
         assert len(got["released"]) == 2
 
+    @pytest.mark.parametrize("held", [0, 1], ids=["empty", "holding-one"])
+    def test_c1405_a_removed_subnet_s_own_empty_reservations_file_goes_with_it(
+            self, moved, held):
+        """C1405: a removed subnet's own reservations file stayed on disk, included by nothing,
+        for the next subnet given its id to find. Empty, it is deleted with the subnet, the
+        preview saying so; holding a reservation, it stays, said with its count."""
+        kwargs = dict(actor="p", reason="VLAN 30 servers", kea=moved["kea"], run_test=_ok_test,
+                      record=lambda l, plan, **k: {"ok": True, "commit": "abc"})
+        p = S.plan("Lab", ADD, kea=moved["kea"], intent=_vlan30())
+        assert S.apply_edit("Lab", ADD, p["hash"], intent=_vlan30(), **kwargs)["ok"]
+        own = os.path.join(os.path.dirname(moved["files"]["dhcp4"]), "reservations-30.json")
+        if held:
+            with open(own, "w", encoding="utf-8") as fh:
+                fh.write('[{"hw-address": "02:00:00:00:00:30", "ip-address": "10.10.30.50"}]\n')
+        rm = {"op": "remove", "family": "IPv4", "id": "30", "ack": "1"}
+        p = S.plan("Lab", rm, kea=moved["kea"])
+        assert p["ok"], p["refused"]
+        said = (f"Mercury's reservations file for it ({own}) holds no reservation and is "
+                "deleted with it." if not held else
+                f"Mercury's reservations file for it ({own}) stays on disk with its 1 "
+                "reservation(s), included by nothing.")
+        assert said in p["survives"][0], p["survives"]
+        got = S.apply_edit("Lab", rm, p["hash"], **kwargs)
+        assert got["ok"], got["error"]
+        assert [s["id"] for s in moved["kea"].loaded["dhcp4"]] == [10, 20, 255]
+        assert os.path.exists(own) is bool(held)
+        assert got.get("fragment_removed", "") == ("" if held else own)
+
     def _remove(self, moved, monkeypatch, family="IPv4", record_ok=True):
         """Subnet 10 (or IPv6's 30) removed, its leases' record kept here."""
         from modules import dhcp_leases as L

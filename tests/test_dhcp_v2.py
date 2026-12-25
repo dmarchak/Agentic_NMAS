@@ -786,6 +786,15 @@ def test_the_tab_offers_add_and_each_row_edit_and_remove(web):
     q = {k: v[0] for k, v in parse_qs(urlsplit(edit.replace("&amp;", "&")).query).items()}
     assert q["was"] == "hw-address=aa:c1:ab:00:00:99" and q["subnet"] == "10" and q["family"] == "IPv4"
     assert "/v2/help/dhcp-reservation" in html
+    # C1042: the Reservations header is a `space-between` row, and its button and How… were
+    # two items of it, so the button sat in the middle. They are one item (`op-act`), so the
+    # header holds two: the heading at the left, the actions at the right, as every page's.
+    head = re.search(r'<div class="dh-sec-hd">(.*?)</div>', html, re.S).group(1).strip()
+    two = re.fullmatch(r'<h2 id="dh-res-h">Reservations</h2>\s*<span class="op-act">(.*)</span>',
+                       head, re.S)
+    assert two, head
+    assert "</span>" not in two.group(1), ("one item: nothing closes before the How… link", head)
+    assert ">Add a reservation…</a>" in two.group(1) and "/v2/help/dhcp-reservation" in two.group(1)
 
 
 def test_the_form_offers_every_subnet_but_ztp_s(board_b):

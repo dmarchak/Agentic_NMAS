@@ -897,6 +897,15 @@ DEFAULT_ROUTE_SKIP = ("a default route is a route, not a block of address space,
                       "masked config text")
 
 
+#: Why a static route is not imported as a prefix (C1519; the operator, 2026-10-21: "IPAM
+#: should hold allocations, not the routing table"). Each was written as a prefix in the
+#: global table ("Static via <next hop> on <device>"), outside the network's VRF and looked up
+#: with no VRF, where every other prefix goes in the network's VRF.
+STATIC_ROUTE_SKIP = ("a route is not an allocation: NetBox's IPAM holds the address space the "
+                     "network uses, and the route stays in intent, the saved config and "
+                     "NetBox's masked config text")
+
+
 def merge_skipped(reports) -> list:
     """Several syncs' grouped skips as one: devices united, counts summed."""
     groups: dict = {}
@@ -2777,21 +2786,16 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
         except Exception as exc:
             _write_failed(f"tunnel {tun_name}", exc, hostname)
 
-    # ── Static routes as IPAM prefixes ────────────────────────────────────
+    # ── Static routes: never IPAM prefixes (C1519) ─────────────────────────
+    # A route is not an allocation: NetBox's IPAM holds the address space a network uses,
+    # and the routing table lives in intent and the saved config (the operator, 2026-10-21:
+    # "IPAM should hold allocations, not the routing table"). Each route is said as not
+    # imported, with why, under the one exclusion rule the addresses share.
     if static_routes:
-        sr_tag_id: Optional[int] = None
-        try:
-            sr_tag = _ensure_tag(session, base, "static-route", "static-route", "607d8b")
-            sr_tag_id = sr_tag["id"]
-        except Exception as exc:
-            _ensure_failed("tag 'static-route'", exc)
-
+        routed = 0
         for route in static_routes:
-            # ONE exclusion rule for addresses and routes (2026-09-28). The
-            # excluded VRF's addresses were skipped and its static routes were
-            # not, so every router's default route in the emulator's VRF
-            # (the emulator's own default route) was attempted as a /0 prefix
-            # and refused on all five: two readers of one rule, disagreeing.
+            # ONE exclusion rule for addresses and routes (2026-09-28): the excluded VRF's
+            # routes describe the emulator's plumbing, as its addresses do.
             rvrf = route.get("vrf") or ""
             if rvrf and rvrf.lower() in excluded_vrfs():
                 _skip(ipam_stats, f"static routes in VRF {rvrf}",
@@ -2803,35 +2807,10 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                 _skip(ipam_stats, f"static route {route['prefix']} as a prefix",
                       DEFAULT_ROUTE_SKIP, hostname)
                 continue
-            try:
-                route_vrf_id = vrf_id_map.get(route.get("vrf", "")) if route.get("vrf") else None
-                params: dict = {"prefix": route["prefix"]}
-                if route_vrf_id:
-                    params["vrf_id"] = route_vrf_id
-                existing_pf = _nb_first(session, base, "ipam/prefixes/", **params)
-                if existing_pf:
-                    # Already there; only a missing site is set, on Mercury's own (C1010).
-                    scope = _prefix_scope_backfill(existing_pf, site_id)
-                    if scope:
-                        obj = _nb_patch(session, base,
-                                        f"ipam/prefixes/{existing_pf['id']}/", scope)
-                        _check_prefix_scope(obj, route["prefix"], scope)
-                    continue
-                pf: dict = {
-                    "prefix":      route["prefix"],
-                    "status":      "active",
-                    "description": f"Static via {route.get('nexthop', '')} on {hostname}",
-                    **_prefix_scope(site_id),
-                }
-                if route_vrf_id:
-                    pf["vrf"] = route_vrf_id
-                if sr_tag_id:
-                    pf["tags"] = [sr_tag_id]
-                obj = _nb_post(session, base, "ipam/prefixes/", pf)
-                _check_prefix_scope(obj, route["prefix"], _prefix_scope(site_id))
-                ipam_stats["prefixes_synced"] = ipam_stats.get("prefixes_synced", 0) + 1
-            except Exception as exc:
-                _write_failed(f"static route {route.get('prefix')}", exc, hostname)
+            routed += 1
+        if routed:
+            _skip(ipam_stats, "static routes as prefixes", STATIC_ROUTE_SKIP, hostname,
+                  count=routed)
 
     # A RETIRED RECORD HOLDING THIS DEVICE'S ADDRESS is said, naming it (C1494): a device
     # retired before retire unassigned its addresses keeps them, and the next device given the

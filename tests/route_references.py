@@ -34,7 +34,8 @@ not counted for either.
 
 What this cannot see, stated so it is not read as seen: a URL assembled
 from pieces (``'/templates/' + action``) references only its literal
-prefix.
+prefix, so a route's words after its converter count when they are near it;
+a URL written out whole counts only for the words its own path holds (C1143).
 """
 
 import os
@@ -48,6 +49,13 @@ TEMPLATES = os.path.join(ROOT, "templates")
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 _METHOD = re.compile(r"""method\s*[:=]\s*['"]([A-Za-z]+)['"]""")
 _URL_FOR = re.compile(r"""url_for\(\s*['"]([A-Za-z_][\w.]*)['"]""")
+#: An endpoint named in pieces, `url_for('ai_classes_v2.' ~ r.key ~ '_off', ...)`: Flask
+#: resolves it to a registered endpoint or fails the render, so it reaches each registered
+#: endpoint of that prefix and suffix (C1143).
+_URL_FOR_JOINED = re.compile(r"""url_for\(\s*['"]([A-Za-z_][\w.]*)['"]\s*~\s*[^~()'"]+~\s*"""
+                             r"""['"](\w+)['"]""")
+#: An htmx request attribute just before a reference, with its Jinja opening if any.
+_HX_BEFORE = re.compile(r"""hx-(get|post|put|patch|delete)\s*=\s*['"]?(?:\{\{\s*)?$""")
 #: The v2 panel grid macro calls `url_for(endpoint, ...)` with the endpoint it
 #: is HANDED, so the literal is at each call (`panel_grid(layout, '<endpoint>',
 #: ...)`): a GET of one panel's data, made by nmas_panels.js.
@@ -64,6 +72,12 @@ _OP_LOOP_OPS = re.compile(r"""\(\s*'[^']*',\s*'([\w-]+)'""")
 def classify(text: str, index: int):
     """The HTTP method of the reference at *index*, or ``None`` when it
     cannot be read (not a form, a link, or a `fetch()` argument)."""
+    # An htmx request attribute names its method exactly (`page_requests` reads it so), and
+    # overrides its form's: `<form hx-post=...>` posts (C1143: a card's own `hx-get` was
+    # "method unknown", so only a false match nearby had reached its GET).
+    hx = _HX_BEFORE.search(text[max(0, index - 48):index])
+    if hx:
+        return hx.group(1).upper()
     lt = text.rfind("<", 0, index)
     gt = text.find(">", index)
     if lt != -1 and gt != -1 and text.find(">", lt, index) == -1:
@@ -104,6 +118,19 @@ def tail_words(rule: str) -> list:
 #: and still finds no `revert` near the intent editor's fetches).
 TAIL_WINDOW = 4000
 
+#: The path text written out after a stem, up to what ends a URL in a page or a script.
+_LITERAL = re.compile(r"""[^\s"'`<>?#)]*""")
+
+
+def _assembled(corpus: str, end: int, literal: str) -> bool:
+    """Whether the URL whose text after its stem starts at *end* (*literal*, as written) is
+    assembled from pieces: a template literal's ``${...}``, or a string closed and joined
+    (``'/x/' + id``), so its later words are not in its text (C1143)."""
+    if "${" in literal:
+        return True
+    return re.match(r"""['"`]?\s*\+""", corpus[end + len(literal):end + len(literal) + 8]) \
+        is not None
+
 
 def path_references(corpus: str, rule: str, has_args: bool) -> set:
     """The methods with which *corpus* references *rule*'s path (``None``
@@ -125,6 +152,14 @@ def path_references(corpus: str, rule: str, has_args: bool) -> set:
         if has_args:
             if after != "/":
                 continue
+            literal = _LITERAL.match(corpus, m.end()).group(0)
+            if words and not _assembled(corpus, m.end(), literal):
+                # C1143: a URL written out whole names its own words; the words nearby are
+                # evidence only for one assembled from pieces (`/queue/${id}/${action}`). The
+                # device page's `/v2/device/r2/intent` with "commit" on the page reached
+                # `/v2/device/<name>/intent/commit` though nothing posted to it.
+                if any(w not in literal.split("/") for w in words):
+                    continue
             near = corpus[max(0, m.start() - TAIL_WINDOW):m.end() + TAIL_WINDOW]
             if any(not re.search(rf"\b{re.escape(w)}\b", near) for w in words):
                 continue
@@ -148,6 +183,9 @@ def url_for_references() -> dict:
     for text in template_sources().values():
         for m in _URL_FOR.finditer(text):
             out.setdefault(m.group(1), set()).add(classify(text, m.start()))
+        for m in _URL_FOR_JOINED.finditer(text):
+            out.setdefault(("joined", m.group(1), m.group(2)), set()).add(
+                classify(text, m.start()))
         for m in _PANEL_GRID.finditer(text):
             out.setdefault(m.group(1), set()).add("GET")
         for m in _OP_LOOP.finditer(text):
@@ -190,6 +228,10 @@ def reachability(app_module) -> dict:
         on_path = methods_on_path[rule.rule]
         seen = path_references(text, rule.rule, bool(rule.arguments))
         seen |= by_endpoint.get(rule.endpoint, set())
+        for key, found in by_endpoint.items():
+            if isinstance(key, tuple) and rule.endpoint.startswith(key[1]) \
+                    and rule.endpoint.endswith(key[2]):
+                seen |= found
         mixed = "GET" in on_path and bool(on_path & set(WRITE_METHODS))
         for method in methods:
             out[f"{method} {rule.rule}"] = (method in seen) if mixed else bool(seen)

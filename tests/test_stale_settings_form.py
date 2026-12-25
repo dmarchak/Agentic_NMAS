@@ -136,6 +136,42 @@ class TestTheNetworkCards:
         assert "http://192.0.2.7:8000" in body
         assert _stored("kea_url") == "http://192.0.2.7:8000"
 
+    def test_c1049_a_field_unset_when_opened_is_said_unset_with_its_default(self, networks):
+        """C1049: the refusal's Why said "was '30'" for a field that held nothing, drawn with
+        its default. The card says where each drawn value came from (`drawn_origins`), so a
+        field unset when the card was opened is said as unset, its default beside it, and a
+        value set since is said as itself."""
+        import html as html_mod
+
+        _r, html = _get(networks, "/v2/settings/network/Default/group/kea")
+        stale = loaded_of(html)
+        origins = html_mod.unescape(re.search(
+            r"""<input type="hidden" name="drawn_origins" value='([^']*)'>""", html).group(1))
+        assert json.loads(origins)["kea_dhcp4_config"] != "set here", "floor: unset when opened"
+        r, _h = _save(networks, "Default", "kea", {"kea_dhcp4_config": "/srv/kea/a.conf"})
+        assert r.status_code == 200 and _stored("kea_dhcp4_config") == "/srv/kea/a.conf"
+        r = networks["client"].post("/v2/settings/network/Default/group/kea/save",
+                                    data={"kea_dhcp4_config": "/srv/kea/b.conf", "loaded": stale,
+                                          "drawn_origins": origins})
+        body = html_mod.unescape(r.get_data(as_text=True))
+        assert r.status_code == 409, body
+        assert ("kea_dhcp4_config: not saved, because it changed after you opened Settings: it "
+                "was unset ('/etc/kea/kea-dhcp4.conf' by default) when you opened it and is "
+                "'/srv/kea/a.conf' now") in body, body[:3000]
+        assert _stored("kea_dhcp4_config") == "/srv/kea/a.conf"
+
+    def test_c1049_the_origins_said_are_list_settings_own_words(self):
+        """The refusal's words key on `list_settings.resolve`'s origins by their text, so a
+        rename there is caught here, never a value silently said as set."""
+        from modules import list_settings as L
+        from modules.settings_schema import _DRAWN_FROM, _as_drawn
+
+        assert L.SET_HERE == "set here" and L.INHERITED in _DRAWN_FROM
+        assert _as_drawn(30, L.SET_HERE) == "30"
+        assert _as_drawn(30, L.UNSET_HERE) == "unset (30 by default)"
+        assert _as_drawn(30, L.INHERITED) == "unset here (30 from Default)"
+        assert _as_drawn("", L.UNSET_HERE) == "unset"
+
     def test_a_field_this_person_did_not_change_never_reverts_anothers(self, networks):
         _r, html = _get(networks, "/v2/settings/network/Branch/group/grafana")
         stale = loaded_of(html)

@@ -24,7 +24,6 @@ path under it, and these tests build in `tmp_path`.
 """
 
 import os
-import re
 import sys
 
 import pytest
@@ -286,66 +285,11 @@ def measured(tmp_path_factory):
     2026-10-15), on its own MonkeyPatch, as a verified person (a module-scoped fixture runs
     before conftest's function-scoped one, and a gated control is drawn only for a viewer who
     may use it)."""
-    from scripts_scale_helper import commit_goldens, measure
+    # C858: the measurement is the helper's, so `scripts/nmas-scale-report` reports the same
+    # one (two copies of a measurement is how they come to disagree).
+    from scripts_scale_helper import measure_pages
 
-    import app as A
-    from tests.interface_pages import as_a_verified_person
-    from tests.test_profile_apply import lab_setup
-
-    from tests.v2_context import _store_aside, _store_back
-
-    fleet = build_fleet(max(SIZES))
-    mp = pytest.MonkeyPatch()
-    out = {page: {} for page in V2_PAGES}
-    # C875: measured on the store a fresh install has, never what earlier tests in this worker
-    # left in the shared reader stores. Needs attention draws its rows from them, and each row
-    # an earlier test left was matched against the fleet, so the per-device count moved with
-    # test order (+3.0, -3.3, +3.3 in four gates of one night; a warm-up request alone did not
-    # hold it). The same set-aside P7-04's walk uses (tests/v2_context.py), restored exactly.
-    aside = _store_aside()
-    try:
-        as_a_verified_person(mp)
-        lab = lab_setup(mp, tmp_path_factory.mktemp("scale"))
-        rows, loads = {"now": []}, {"n": 0}
-
-        def loader(path=None):
-            loads["n"] += 1
-            return [dict(r) for r in rows["now"]]
-        mp.setattr("modules.device.load_saved_devices", loader)
-        mp.setattr("modules.nsot.restore._devices_of", lambda ln: [dict(r) for r in rows["now"]])
-        client = A.app.test_client()
-        done = 0
-        for size in SIZES:
-            commit_goldens("Lab", fleet[done:size])
-            rows["now"], done = fleet[:size], size
-            for page in V2_PAGES:
-                # C875: one discarded request first. A once-per-process cost (a template's
-                # first compile, a cache's first fill, a record an earlier test left for the
-                # first read) landed on whichever size paid it, and moved the per-device count
-                # by +3.0 and -3.3 in three gates of one night while passing alone. The rule is
-                # work per request at steady state, so each size is measured warm.
-                client.get(page)
-                # C875 (recurred in CI #1039 at -1.1, the warm-up and the store set-aside in
-                # place): three readings, each counter's least kept. Work done per device shows
-                # in every reading; a cost that lands on one request (a stored value read again
-                # because its age passed, a cache refilled on a timer) does not, and is not per
-                # device. CI's order cannot be replayed to bisect it: its shards run under
-                # xdist's load scheduling, which depends on the runner's timing, with no seed.
-                runs = [measure(client, page, os.path.dirname(lab["repo"]), loads)
-                        for _ in range(3)]
-                out[page][size] = {k: min(r[k] for r in runs) for k in runs[0]
-                                   if k != "profile"}
-                # C1562: the least reading's calls by function, for the failure message.
-                out[page][size]["profile"] = min(runs, key=lambda r: r["calls"])["profile"]
-                # C1562: what the page drew at this size, so a count that moved with the
-                # worker's state names that state when it fires (each recurrence so far, #1162
-                # and #1194, failed in CI alone and passed in three local runs of its shard).
-                out[page][size]["drawn"] = sorted(re.findall(
-                    r'data-attention-row="([^"]+)"', client.get(page).get_data(as_text=True)))
-    finally:
-        mp.undo()
-        _store_back(aside)
-    return out
+    return measure_pages(V2_PAGES, SIZES, tmp_path_factory.mktemp("scale"))
 
 
 class TestAV2PageDoesNoPerDeviceWork:

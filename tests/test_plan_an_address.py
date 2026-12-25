@@ -106,7 +106,7 @@ def test_the_review_offers_the_one_free_address_and_the_confirm_plans_it(network
     (ip,) = fake.store["ipam/ip-addresses"]
     assert (ip["address"], ip["assigned_object_id"]) == ("192.0.2.14/30",
                                                          plan["link"]["vlan1"]["id"])
-    assert dev["primary_ip4"] == ip["id"]
+    assert dev["primary_ip4"]["id"] == ip["id"]
     assert f"created ipam/ip-addresses #{ip['id']}: 192.0.2.14/30 on edge1 Vlan1" in done
     held, why = guard.recorded_objects("Branch")
     assert not why and ("ipam/ip-addresses", ip["id"]) in [h[:2] for h in held]
@@ -129,7 +129,7 @@ def test_an_ipv6_address_is_planned_as_the_ipv6_primary(networks, plan):  # noqa
     _r, job, card = _card(networks, _asked("2001:db8::e/64"))
     assert "primary IPv6 address none -&gt; 2001:db8::e/64" in card, card[:3000]
     _confirm(networks, job, permit_writes="on")
-    assert plan["dev"]["primary_ip6"] == plan["fake"].store["ipam/ip-addresses"][0]["id"]
+    assert plan["dev"]["primary_ip6"]["id"] == plan["fake"].store["ipam/ip-addresses"][0]["id"]
     assert not plan["dev"].get("primary_ip4")
 
 
@@ -163,7 +163,7 @@ def _types_it(networks, plan, sent, address):  # noqa: F811
     _r, job, _c = _card(networks, dict(sent, address=address))
     _confirm(networks, job, permit_writes="on")
     (ip,) = plan["fake"].store["ipam/ip-addresses"]
-    assert ip["address"] == address and plan["dev"]["primary_ip4"] == ip["id"]
+    assert ip["address"] == address and plan["dev"]["primary_ip4"]["id"] == ip["id"]
 
 
 def test_a_larger_prefix_offers_none_and_says_why(networks, plan):  # noqa: F811
@@ -270,7 +270,7 @@ class TestAsAPlanStep:
                          plan=E.plan_step({"id": "run-2"}, 1))
         assert got["ok"] and got["receipt"]["read_back"] == "192.0.2.14/30", got
         (ip,) = fake.store["ipam/ip-addresses"]
-        assert plan["dev"]["primary_ip4"] == ip["id"] and ip["address"] == "192.0.2.14/30"
+        assert plan["dev"]["primary_ip4"]["id"] == ip["id"] and ip["address"] == "192.0.2.14/30"
 
     def test_an_ipv6_address_is_its_ipv6_primary(self, networks, plan):  # noqa: F811
         from modules import plan_engine as E
@@ -280,7 +280,7 @@ class TestAsAPlanStep:
         got = kind.apply("Branch", p, kind.preview("Branch", p)["hash"],
                          actor="person:a@example.com", reason="r")
         assert got["ok"], got
-        assert plan["dev"]["primary_ip6"] == plan["fake"].store["ipam/ip-addresses"][0]["id"]
+        assert plan["dev"]["primary_ip6"]["id"] == plan["fake"].store["ipam/ip-addresses"][0]["id"]
 
     @pytest.mark.parametrize("address", ["192.0.2.14", "2001:db8::e", "not an address", 5,
                                          "192.0.2.300/24", "2001:db8::e/129", "edge1/Vlan1"])

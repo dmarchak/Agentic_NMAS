@@ -195,8 +195,13 @@ def _capture_entry(list_name: str, repo: str, device: dict) -> tuple:
     c_note = comment_note(current, incoming)
     if c_note:
         diff.append(c_note)
+    # Comment lines are all that differ (C1210): the difference drawn holds nothing but the
+    # comment note. Still recorded verbatim, and said so at the preview, on the commit
+    # (`COMMENTS_ONLY`) and on the result.
+    comment_only = bool(current) and bool(c_note) and diff == [c_note]
     return ({"device": host, "read": True, "error": "", "platform": platform,
              "capture_hash": _capture_hash(text), "changed": incoming != current,
+             "comment_only": comment_only,
              "diff": diff, "intent": intent_now, "structure": structure,
              "busy": busy, "read_phases": phases},
             text)
@@ -323,6 +328,11 @@ def last_baseline_if_current(repo: str) -> dict:
         log.info("capture preview: the last fleet snapshot could not be read (%s); no repeat is said",
                  exc)
         return None
+
+
+#: The commit trailer naming a device whose capture differed from its saved config in comment
+#: lines only (C1210): recorded verbatim, and said so wherever the commit is read.
+COMMENTS_ONLY = "Comments-Only"
 
 
 def start_capture_preview(list_name: str, inventory: list, devices: list, *, fleet: bool,
@@ -454,7 +464,8 @@ def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowle
                 skipped.append({"hostname": host, "reason": "moved since the preview"})
                 continue
             outcomes.append({"device": host, "outcome": "pending", "diff": entry["diff"],
-                             "intent": entry["intent"], "platform": entry["platform"]})
+                             "intent": entry["intent"], "platform": entry["platform"],
+                             "comment_only": bool(entry.get("comment_only"))})
             texts[host] = text
         # The configs to record are the ones just read and matched to the confirmed
         # hash; read once more would be a third read with no one to confirm it.
@@ -476,7 +487,9 @@ def apply_captures(list_name: str, confirmations: dict, *, fleet: bool, acknowle
                          if read_by_host[o["device"]][0].get("changed")
                          and out_of_band.unexplained(o["intent"])]
             save = save_golden(list_name, items, source="save_all" if fleet else "capture",
-                               extra_trailers=out_of_band.trailers(repo, departing),
+                               extra_trailers=out_of_band.trailers(repo, departing)
+                               + [f"{COMMENTS_ONLY}: {o['device']}" for o in pending
+                                  if o.get("comment_only")],
                                actor=actor, allow_new=False,
                                inventory_size=len(inventory) if fleet else 0,
                                skipped=skipped, baseline=None if fleet else False,

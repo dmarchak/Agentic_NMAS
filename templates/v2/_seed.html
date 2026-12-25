@@ -110,7 +110,11 @@
     {%- endif %}
   </div></div>
   {%- endif %}
-  <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p><p class="muted">{{ c.not_watched }}</p></div></div>
+  <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p>
+    {#- C1157: what was committed as intent, opened in place by History's own commit window
+        (masked, its long lines scrolling inside its box). #}
+    {%- if c.commit %}<div><span id="seed-commit" class="tl-window"><button type="button" class="btn btn-small" data-seed-commit hx-get="{{ url_for('v2.history_commit', sha=c.commit) }}" hx-target="#seed-commit" hx-swap="innerHTML">Show what was committed</button></span></div>{% endif %}
+    <p class="muted">{{ c.not_watched }}</p></div></div>
   <div class="op-ft"><p class="op-note">Kept in History (the intent commit); this card goes when you close it or leave the page.</p>
     <a href="{{ url_for('device_v2.device', name=c.host, tab='history') }}">Open in History</a></div>
 </section>

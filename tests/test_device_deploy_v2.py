@@ -110,6 +110,32 @@ class TestTheCard:
         assert "waits on your stated reason" in card
         assert "default-src" in r.headers.get("Content-Security-Policy", "")
 
+    def test_c984_a_drifted_device_is_said_before_the_plan_with_its_capture_beside_it(
+            self, deploy):
+        """C984: the card previewed against the saved config of a device the last drift check
+        found changed, and the person learnt only at apply, where it is skipped as moved. It
+        says so before the plan, and its Save … running config opens that device's capture
+        card in place; a device the run found unchanged says nothing of it."""
+        from modules import drift_check
+        _r, plain = _get(deploy, "/v2/device/r2/deploy")
+        assert "data-drifted" not in plain
+        drift_check._save_state({"last_check_ts": 1, "last_result": {     # noqa: SLF001
+            "timestamp": "2026-12-25T10:00:00Z",
+            "drifted_devices": [{"hostname": "r2", "changed_lines": 3}]}}, "Lab")
+        _r, card = _get(deploy, "/v2/device/r2/deploy?back=overview")
+        notice = card[card.index("data-drifted"):card.index("<h3>The program</h3>")]
+        assert ("r2 has changed since its saved config (changed: differs from its saved config "
+                "by 3 changed line(s)") in notice
+        assert "if it still differs, nothing is sent. Save its running config first" in notice
+        url = re.search(r'data-op="capture" hx-get="([^"]+)" hx-target="#device-op"',
+                        notice).group(1)
+        r, pressed = _get(deploy, html_mod.unescape(url))
+        assert r.status_code == 200 and 'id="device-op"' in pressed
+        assert "capture/start" in pressed, "the press opens r2's capture card, reading r2"
+        # The card read the drift run's record, and reading it wrote nothing.
+        assert drift_check._load_state("Lab")["last_result"]["drifted_devices"] == [  # noqa: SLF001
+            {"hostname": "r2", "changed_lines": 3}], "the card's read wrote the drift record"
+
     def test_a_reason_plans_again_and_offers_the_confirm_bound_to_that_program(self, deploy):
         _r, card = _get(deploy, "/v2/device/r2/deploy?back=overview" + _reasons())
         vals = _vals(card)

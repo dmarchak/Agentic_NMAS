@@ -150,7 +150,7 @@ class TestTheSubinterfaceIsWritten:
         nb, site, _core, role, _v = _box()
         out, failures = _upsert(nb, site, role)
         sub = _iface(nb, SUB)
-        assert (sub["type"], sub["parent"]) == ("virtual", out["nb_iface_map"][PARENT])
+        assert (sub["type"]["value"], sub["parent"]) == ("virtual", out["nb_iface_map"][PARENT])
         assert not sub.get("untagged_vlan")
         assert not [f for f in failures if SUB in str(f)], failures
 
@@ -158,7 +158,7 @@ class TestTheSubinterfaceIsWritten:
         nb, site, _core, role, vlans = _box()
         _upsert(nb, site, role)
         sub = _iface(nb, SUB)
-        assert sub["mode"] == "tagged" and sub["tagged_vlans"] == [vlans["mine"]["id"]]
+        assert sub["mode"]["value"] == "tagged" and sub["tagged_vlans"] == [vlans["mine"]["id"]]
         assert not [p for e, p in nb.posts if e == "ipam/vlans"], "no VLAN is created"
 
     def test_its_addresses_go_on_it_ipv4_and_ipv6(self):
@@ -181,7 +181,8 @@ class TestTheVlanIsRefusedByName:
         nb, site, _core, role, vlans = _box(site_holds_vlan=False)
         _out, failures = _upsert(nb, site, role)
         sub = _iface(nb, SUB)
-        assert sub["type"] == "virtual" and not sub.get("mode") and not sub.get("tagged_vlans")
+        assert sub["type"]["value"] == "virtual" and not sub.get("mode") \
+            and not sub.get("tagged_vlans")
         assert vlans["core"]["id"] not in (sub.get("tagged_vlans") or [])
         said = " ".join(str(f) for f in failures)
         assert "VLAN 10" in said and SUB in said and "Lab VLANs" in said
@@ -191,7 +192,7 @@ class TestTheVlanIsRefusedByName:
         nb, site, _core, role, _v = _box(NetBox(groups_forbidden=True))
         _out, failures = _upsert(nb, site, role)
         sub = _iface(nb, SUB)
-        assert sub["type"] == "virtual" and not sub.get("tagged_vlans")
+        assert sub["type"]["value"] == "virtual" and not sub.get("tagged_vlans")
         said = " ".join(str(f) for f in failures)
         # The cause in words, no register code (C4234).
         assert "VLAN groups could not be read" in said and any(

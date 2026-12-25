@@ -363,6 +363,24 @@ class TestTailWordsAfterAConverter:
         with_tail = stem_only.replace("(h)", "(h) + '/revert'")
         assert path_references(with_tail, rule, True), "the control: the tail word is read"
 
+    def test_c1143_a_written_url_reaches_only_the_route_its_own_words_name(self):
+        """C1143: the Intent tab's commit read as reached with its form's url_for removed,
+        because the page's `/v2/device/r2/intent` and the word "commit" elsewhere on it made
+        `/v2/device/<name>/intent/commit`. A URL written out whole reaches a route only when
+        the route's words are its own path's; the same URL with them is the control, and an
+        assembled one keeps reading the words nearby (the test below)."""
+        from tests.route_references import path_references
+
+        rule = "/v2/device/<name>/intent/commit"
+        page = ('<a href="/v2/device/r2/intent">Intent</a>\n<p>Commit it, then commit '
+                'again.</p>\n<button>commit</button>')
+        assert path_references(page, rule, True) == set()
+        written = page.replace('/v2/device/r2/intent"', '/v2/device/r2/intent/commit"')
+        written = written.replace("<a href", '<form method="post" action', 1)
+        assert path_references(written, rule, True) == {"POST"}, "the control: its own words"
+        joined = ("fetch('/v2/device/' + name + '/intent/commit', {method: 'POST'})")
+        assert path_references(joined, rule, True) == {"POST"}, "assembled: the words nearby"
+
     def test_an_assembled_url_still_reaches_its_route(self, reach):
         """Control: a URL assembled from placeholders reaches each action its tail word names
         nearby, in the shape of the approval card's `/ai/approvals/${id}/${action}` (it left

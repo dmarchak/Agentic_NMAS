@@ -192,6 +192,27 @@ def test_the_profiles_page_draws_it_in_its_own_column(data, monkeypatch):
     assert title.startswith("an estimate: default's policy runs on the timer at most once")
 
 
+@pytest.mark.parametrize("dev, said", [
+    ({"_cred_source": "profile:default"}, "login: the default profile; "),
+    ({"_cred_source": "profile:site:den"}, "login: the site:den profile; "),
+    ({"_cred_source": "device-override"}, "login: a login of its own; "),
+    ({"_cred_source": "local-list:Core"}, "login: Core's list; "),
+    ({"_cred_source": ""}, "login: no login; "),
+    ({"username": "admin"}, "login: its own row in the network's inventory; "),
+])
+def test_c1360_the_device_page_line_says_where_its_login_came_from(monkeypatch, dev, said):
+    """C1360: the Credential line said its age and policy, never where the login came from
+    (an override, a list, a profile): the resolver's source its inventory row carries."""
+    from modules import device_page
+    s = _by_device(_states())["r6"]
+    monkeypatch.setattr(SR, "device_state", lambda list_name, dev, now=None: dict(s))
+    monkeypatch.setattr(SR, "runs", lambda: {"rows": [LAST_RUN]})
+    monkeypatch.setattr("modules.change_windows.windows", lambda: [])
+    monkeypatch.setattr(SR, "_now", lambda now=None: NOW if now is None else float(now))
+    line = device_page.credential_check("Lab", dict(dev, hostname="r6"))
+    assert line["text"].startswith(said), line["text"]
+
+
 def test_the_device_page_line_says_it(monkeypatch):
     """The device page's Credential line (`device_page`'s checks), the one device's own
     estimate, naming where its basis is."""

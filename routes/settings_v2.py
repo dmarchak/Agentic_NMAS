@@ -1470,11 +1470,16 @@ def group_save(list_name, group):
     typed = {k: v for k, v in values.items() if k not in SECRET_KEYS}
     try:
         with settings_lock():
-            now = settings_page.drawn(settings_page.form_fields(list_name, group))
+            fields = settings_page.form_fields(list_name, group)
+            now = settings_page.drawn(fields)
             plain, moved = changed_since_loaded(
                 {k: v for k, v in values.items() if k not in SECRET_KEYS}, loaded, now)
             if moved:
-                raise L.SwitchRefused("; ".join(moved_words(moved)))
+                # C1049: an unset field said as unset, with its default (as drawn, and now).
+                then = loaded_from(form.get("drawn_origins")) or {}
+                origin_now = {f["key"]: f["origin"] for f in fields}
+                raise L.SwitchRefused("; ".join(moved_words(moved, {
+                    k: (str(then.get(k) or ""), origin_now.get(k, "")) for k in moved})))
             # A secret is never drawn, so one typed is always a change.
             plain.update({k: v for k, v in values.items() if k in SECRET_KEYS})
             out = L.save_values(list_name, group, _typed(plain), identity.request_actor(),

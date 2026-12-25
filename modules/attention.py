@@ -3676,7 +3676,14 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
         checked=(f"{c.get('rules', 0)} rule(s); "
                  f"{c.get('condition', 0)} alerting, {c.get('no_data', 0)} no data, "
                  f"{c.get('error', 0)} error, {c.get('pending', 0)} pending, "
-                 f"{c.get('normal_no_data', 0)} reading no data as healthy by decision"
+                 # C1186: what the count holds. A rule whose query returns a series only while
+                 # its condition fails (an IP SLA probe's `!= 1`) answers nothing when healthy,
+                 # so each instance that ever failed and recovered reads no data: the count
+                 # rises as more probes fail briefly, never because anything went silent.
+                 f"{c.get('normal_no_data', 0)} instance(s) whose query now returns nothing, "
+                 "read as healthy by their rule's no-data setting (a rule that returns a "
+                 "series only while failing, such as an IP SLA probe's, counts here each "
+                 "instance that failed and recovered)"
                  + (f"; {len(held)} alert(s) on drained devices, not raised: "
                     + "; ".join(held) if held else "")
                  + ("; held by a planned window, not raised: " + "; ".join(held_planned)

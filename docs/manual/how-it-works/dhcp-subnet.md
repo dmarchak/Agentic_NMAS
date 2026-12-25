@@ -60,8 +60,9 @@ address until its own lease timer ends: releasing a lease in Kea tells the clien
 from its next renewal Kea answers it nothing on this subnet. Its reservations go with it. When any client or reservation is affected, the confirm
 needs the acknowledgement ticked, and is refused without it. **What survives:** the subnet's
 definition and its reservations stay in the repository's history (`dhcp/subnets.yml`,
-`dhcp/reservations.yml`), so adding it back is one Add; Mercury's reservations file for it stays
-on disk, included by nothing. ZTP's subnet, the one this host is on, is onboarding's and never
+`dhcp/reservations.yml`), so adding it back is one Add. Mercury's reservations file for it is
+deleted with it when it holds no reservation (read again at confirm); one that holds any, or
+cannot be read, stays on disk, included by nothing, and the preview says which. ZTP's subnet, the one this host is on, is onboarding's and never
 removed here. A subnet added for ZTP behind a relay is Mercury's: its row is marked ZTP, Held by
 Mercury, with **Edit…** and **Remove…**. Its removal is refused while onboarding holds any
 reservation in it, naming how many ("subnet 40 is a relayed ZTP subnet holding 2

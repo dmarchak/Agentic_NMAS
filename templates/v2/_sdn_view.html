@@ -103,7 +103,8 @@
 {%- set n = g.counts %}
 <p class="sdn-sum"><strong>{{ n.switches }} switch{{ 'es' if n.switches != 1 }} · {{ n.flows }} flow{{ 's' if n.flows != 1 }}</strong>: {{ n.mercury + n.mercury_differs }} Mercury's · {{ n.controller_own }} the controller's own{% if n.external %} · {{ n.external }} external{% endif %}{% if n.unauthorised %} · {{ badge(n.unauthorised ~ ' unauthorised', 'danger') }}{% endif %}{% if n.mercury_differs %} · {{ badge(n.mercury_differs ~ " of Mercury's not as recorded", 'warn') }}{% endif %}{% if n.missing %} · {{ badge(n.missing ~ " of Mercury's missing", 'warn') }}{% endif %}{% if n.unclassified %} · {{ n.unclassified }} not classified{% endif %} · {{ n.meters }} meter{{ 's' if n.meters != 1 }} <span class="faint small">· {{ g.controllers | join(', ') }}{% if rd.value_at %}, read {{ stamp(rd.value_at) }}{% endif %}</span></p>
 {%- for x in g.granularity %}
-<p class="note sdn-note-g">Flows on <span{% if not x.name %} class="mono"{% endif %} title="{{ x.dpid_hex }}">{{ x.name or x.dpid_hex }}</span> match {{ x.granularity }} only{% if x.fields %} ({{ x.fields | join(', ') }}){% endif %}: {{ x.words }}.</p>
+{#- C4143: one note for every switch it applies to. #}
+<p class="note sdn-note-g">Flows on {% for s in x.switches %}<span{% if not s.name %} class="mono"{% endif %} title="{{ s.dpid_hex }}">{{ s.name or s.dpid_hex }}</span>{{ ', ' if not loop.last }}{% endfor %} match {{ x.granularity }} only{% if x.fields %} ({{ x.fields | join(', ') }}){% endif %}: {{ x.words }}.</p>
 {%- endfor %}
 {%- if g.intent_error %}
 <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>The network's flow intent could not be read ({{ g.intent_error }}), so no flow is called Mercury's or unauthorised: each is drawn as not classified.</p></div>
@@ -181,7 +182,7 @@
       <td data-l="Packets">not installed</td>
       <td data-l="Timeouts">{{ r.timeouts }}</td>
       <td data-l="Cookie" class="mono">{{ r.cookie }}</td>
-      <td><span class="faint small">{{ r.words }}{% if r.state == 'expired' %}; nothing to do{% endif %}</span></td>
+      <td><span class="faint small">{{ r.words }}</span></td>
     </tr>
     {%- endfor %}
     </tbody>
@@ -190,6 +191,9 @@
   <p class="muted small sdn-sw-note">{% if g.s.q %}No flow on it matches "{{ g.s.q }}".{% else %}Every flow on it is the controller's own, hidden: untick "Hide the controller's own flows" to see them.{% endif %}</p>
   {%- else %}
   <p class="muted small sdn-sw-note">No flow is installed on it.</p>
+  {%- endif %}
+  {%- if sw.expired %}
+  <p class="muted small sdn-sw-expired">{{ sw.expired }} of Mercury's flow{{ 's' if sw.expired != 1 }} on it expired at {{ 'their' if sw.expired != 1 else 'its' }} hard timeout, as set: nothing to do, so not listed; Mercury's flow-intent records keep {{ 'each' if sw.expired != 1 else 'it' }}.</p>
   {%- endif %}
 </details>
 {%- else %}

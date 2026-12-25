@@ -396,6 +396,21 @@ class TestFlows:
         missing = re.search(r'<tr class="sdn-r-missing">.*?</tr>', html, re.S).group(0)
         assert "Mercury&#39;s, missing" in missing and "not installed" in missing
 
+    def test_c2257_an_expired_record_is_a_count_never_a_row(self, lab):
+        """C2257: Mercury's flow removed by its own hard timeout, as asked, stood as a row of
+        the live table for months; it is said as one count under its switch, and the record
+        it was read from is kept."""
+        store_read(clock=lambda: T0 + 400)            # V6_DROP's 300 s hard timeout passed
+        _r, html = get(lab, "/v2/sdn/flows")
+        text = words(html)
+        assert "Mercury's, expired" not in text and "sdn-r-expired" not in html
+        assert ("1 of Mercury's flow on it expired at its hard timeout, as set: nothing to "
+                "do, so not listed; Mercury's flow-intent records keep it.") in text
+        assert "1 of Mercury's missing" not in text, "an expired record is never counted"
+        (sw,) = value()["controllers"][0]["switches"]
+        assert [(r["cookie"], r["state"]) for r in sw["records"]] == [
+            (V6_DROP["cookie"], "expired")], "the stored read keeps the record"
+
     def test_the_filter(self, lab):
         store_read()
         _r, html = get(lab, "/v2/sdn/flows?q=METER")
@@ -449,7 +464,7 @@ class TestFlows:
         assert 'name="hash"' in card
         assert [m["meter_id"] for m in F.meters("Default")["meters"]] == [1]
 
-    def test_the_granularity_note_where_flows_cannot_show_a_scan(self, lab):
+    def test_the_granularity_note_where_flows_cannot_show_a_scan(self, lab, monkeypatch):
         flows = [f for f in json.loads(next(e for e in WITH_PEER if e["path"] ==
                                              "/stats/flow/1")["body"])["1"]
                  if not set(f["match"]) - {"in_port", "dl_dst", "dl_src"}]
@@ -459,6 +474,27 @@ class TestFlows:
         assert "Flows on <span title=\"0000000000000001\">s1</span> match L2 only " \
                "(eth_dst, eth_src, in_port)" in html
         assert "cannot show a per-port scan" in html
+        # C4143: five switches whose flows show the same drew five notes alike. Two switches
+        # with the same coverage draw one note naming both, each by its name, its datapath id
+        # on hover.
+        import copy
+        real = reader_job.read_cached_for
+
+        def with_a_twin(name, *a, **k):
+            got = real(name, *a, **k)
+            if name != SDN.READER_NAME or not got.get("doc"):
+                return got
+            got = copy.deepcopy(got)
+            sws = got["doc"]["last_good"]["value"]["controllers"][0]["switches"]
+            sws.append(dict(copy.deepcopy(sws[0]), dpid=2, dpid_hex="0000000000000002",
+                            name="s2"))
+            return got
+        monkeypatch.setattr(reader_job, "read_cached_for", with_a_twin)
+        _r, html = get(lab, "/v2/sdn/flows")
+        notes = re.findall(r'<p class="note sdn-note-g">.*?</p>', html, re.S)
+        assert len(notes) == 1, notes
+        assert ('Flows on <span title="0000000000000001">s1</span>, '
+                '<span title="0000000000000002">s2</span> match L2 only') in notes[0], notes[0]
 
 
 # ───────────────────────────────────────────────────────────────────────────── Settings

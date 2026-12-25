@@ -738,6 +738,18 @@ def _newer_save(ref, host: str, hourly: dict, hourly_at):
                      + f" (which said: {hourly['text']})")}
 
 
+def login_from(dev: dict) -> str:
+    """Where *dev*'s login came from (C1360): the resolver's source its inventory row carries
+    (``_cred_source``, `credentials.login_source_words`); a local inventory's row holds its own
+    login, so it says that. Read from the row the page already holds: nothing is resolved or
+    decrypted to draw it."""
+    from modules.credentials import login_source_words
+    if "_cred_source" in dev:
+        return "login: " + login_source_words(dev.get("_cred_source") or "")
+    return ("login: its own row in the network's inventory" if dev.get("username")
+            else "login: none in its inventory row")
+
+
 def credential_check(list_name: str, dev: dict) -> dict:
     """The Credential check: the device's credential age and its next rotation under its
     profile's policy (C724), and when the timer would rotate it (C2158: this device alone,
@@ -757,7 +769,7 @@ def credential_check(list_name: str, dev: dict) -> dict:
             "state": ("warn" if cs["due"] or cs.get("attended_due") else
                       "ok" if cs["on"] or cs.get("attended") else "off"),
             "at": cs["rotated_at"] or None,
-            "text": f"{cs['age_words']}; {cs['words']}"
+            "text": f"{login_from(dev)}; {cs['age_words']}; {cs['words']}"
                     + (f"; {cs['expected_words']}, from the timer's rules (its basis on "
                        "Credentials › Profiles)" if cs.get("expected_words") else "")}
 

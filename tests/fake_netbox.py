@@ -47,6 +47,28 @@ class FakeResponse:
 #: would hold, so a test that reads an object back sees the dropped field missing.
 REMOVED_FIELDS = {"ipam/prefixes": ("site",)}
 
+#: Per endpoint, ``(foreign keys, choices)`` a write sends bare and NetBox renders on the way
+#: back (C1376): a foreign key sent as an id reads back as its brief object (``{"id": n, ...}``),
+#: a choice sent as its value reads back as ``{"value", "label"}``. The client reads them so
+#: (`_ensure_site`'s ``existing["region"]["id"]``, an interface's ``mode["value"]``), so a
+#: second import on one fake reads what the first one wrote as NetBox would answer it. What
+#: was SENT stays in `posts` and `patches`.
+RENDERED = {"dcim/sites": (("region",), ()),
+            "dcim/devices": (("primary_ip4", "primary_ip6"), ()),
+            "dcim/interfaces": (("vrf", "lag", "untagged_vlan"), ("type", "mode", "duplex")),
+            "ipam/prefixes": (("role",), ()),
+            "ipam/ip-addresses": (("vrf",), ())}
+
+#: Where each rendered foreign key points, and the fields of NetBox 4.x's brief serializer
+#: for that model that the fake can fill from the stored object (``id`` always).
+BRIEF = {"region": ("dcim/regions", ("name", "slug")),
+         "primary_ip4": ("ipam/ip-addresses", ("address", "family")),
+         "primary_ip6": ("ipam/ip-addresses", ("address", "family")),
+         "vrf": ("ipam/vrfs", ("name", "rd")),
+         "lag": ("dcim/interfaces", ("name",)),
+         "untagged_vlan": ("ipam/vlans", ("name", "vid")),
+         "role": ("ipam/roles", ("name", "slug"))}
+
 #: Objects that take NetBox 4.2+'s generic scope, stored as `scope_type` ("app.model") and
 #: `scope_id`, both null when unset, and returned with a read-only nested `scope` (the scoped
 #: object's brief form) as NetBox renders it. 4.6.9 limits a prefix's scope type to region,
@@ -272,9 +294,19 @@ class FakeNetBox:
         return obj
 
     def _as_stored(self, endpoint, obj):
-        """*obj* as NetBox 4.2+ holds it: a removed field gone, a scope rendered (above)."""
+        """*obj* as NetBox 4.2+ holds it: a removed field gone, a scope rendered (above), and a
+        foreign key or a choice sent bare read back as NetBox renders it (C1376: `RENDERED`)."""
         for field in REMOVED_FIELDS.get(endpoint, ()):
             obj.pop(field, None)
+        nested, choices = RENDERED.get(endpoint, ((), ()))
+        for f in nested:
+            if isinstance(obj.get(f), int) and not isinstance(obj.get(f), bool):
+                where, fields = BRIEF[f]
+                held = next((o for o in self.store.get(where, []) if o.get("id") == obj[f]), {})
+                obj[f] = dict({"id": obj[f]}, **{k: held[k] for k in fields if k in held})
+        for f in choices:
+            if isinstance(obj.get(f), str):
+                obj[f] = {"value": obj[f], "label": obj[f]}
         if endpoint in SCOPED_ENDPOINTS:
             obj.setdefault("scope_type", None)
             obj.setdefault("scope_id", None)

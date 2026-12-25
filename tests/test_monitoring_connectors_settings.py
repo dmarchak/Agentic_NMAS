@@ -54,7 +54,9 @@ class TestTheCard:
         from modules.integrations.monitoring_profile import MonitoringProfileIntegration
         card = _card(networks)
         drawn = set(re.findall(r'<(?:input|select|textarea)\b[^>]*\bname="([a-z0-9_]+)"', card))
-        drawn.discard("loaded")
+        # The form's own state, never a setting: what it drew (`loaded`) and each field's origin
+        # as drawn (`drawn_origins`, C1049: a moved field names both origins).
+        drawn -= {"loaded", "drawn_origins"}
         assert drawn == set(MonitoringProfileIntegration.plain_keys)
         assert len(drawn) >= 10
 

@@ -66,6 +66,9 @@
     {#- What this card drew (R17): its Save writes only what the person changed, and refuses a
         change to a field another person moved since. -#}
     <input type="hidden" name="loaded" value='{{ c.loaded | tojson }}'>
+    {#- C1049: where each drawn value came from (set here, Default's, or unset), so a refused
+        Save says an unset field as unset with its default. -#}
+    <input type="hidden" name="drawn_origins" value='{{ c.drawn_origins | tojson }}'>
     {%- for f in c.inputs %}
     {#- C1048: a refused Save draws the card again with what was typed (never a secret). -#}
     {%- set v = (typed or {}).get(f.key, f.value) if f.kind != 'secret' else f.value %}

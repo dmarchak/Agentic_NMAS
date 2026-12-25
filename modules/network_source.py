@@ -191,20 +191,12 @@ def proposal(name: str, form: dict) -> dict:
 
 
 #: How a device signs in, by the resolver's own source (`credentials.resolve`).
-def _login_words(source: str) -> str:
-    if source == "device-override":
-        return "a login of their own"
-    kind, _sep, rest = source.partition(":")
-    if kind == "local-list":
-        return f"{rest}'s list"
-    return f"the {rest} profile" if kind == "profile" else "no login"
-
-
 def _logins(name: str, p: dict, now: dict, devices: list) -> tuple:
     """The move's logins as the page draws them and their digest (`login_carry.plan`): going to
     NetBox, how each of NetBox's *devices* would sign in and which of the list's NetBox does not
     return. ``(None, "")`` when the source stays what it is."""
     from modules import login_carry
+    from modules.credentials import login_source_words
 
     if p["source"] == now["source"]:
         return None, ""
@@ -213,7 +205,7 @@ def _logins(name: str, p: dict, now: dict, devices: list) -> tuple:
     by: dict = {}
     for d in devices:
         words = ("the login this list holds for them" if d.get("ip") in moved
-                 else _login_words(d.get("_cred_source") or ""))
+                 else login_source_words(d.get("_cred_source") or "", "their"))
         by.setdefault(words, []).append(d.get("hostname") or d.get("ip") or "?")
     at = {d.get("ip") for d in devices}
     return {"to": p["source"],

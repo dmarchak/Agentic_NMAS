@@ -281,6 +281,30 @@ class TestTheConfirm:
         assert tab.status_code == 200
         assert after[:10] in tab.get_data(as_text=True)
 
+    @pytest.mark.parametrize("comment_only", [True, False])
+    def test_c1210_a_comment_only_capture_is_said_at_the_preview_on_the_commit_and_result(
+            self, lab, comment_only):
+        """C1210: a golden recorded for a comment-only change read as any other change. It is
+        still recorded verbatim, and the preview, the commit (`Comments-Only:`) and the result
+        say only comment lines differed; a real change says nothing of the kind."""
+        lines = lab["captured"].splitlines()
+        lines.insert(1, "! Call-home is enabled by Smart-Licensing.")
+        running = "\n".join(lines) + "\n"
+        lab["running"]["r2"] = running if comment_only else _broken(running)
+        html = _preview_card(lab)
+        said = "Only comment lines differ: a comment changes nothing on r2"
+        assert (said in html) is comment_only, html[html.index("The difference"):][:800]
+        out = _confirm(lab, html).get_data(as_text=True)
+        msg = subprocess.run(["git", "-C", lab["repo"], "log", "-1", "--format=%B"],
+                             capture_output=True, text=True).stdout
+        assert "Source: capture" in msg
+        assert ("Comments-Only: r2" in msg) is comment_only, msg
+        assert ("Only comment lines differed from its previous saved config" in out) is comment_only
+        # Recorded verbatim, the comment included.
+        from modules.nsot.repo import git_raw
+        rc, golden, _err = git_raw(lab["repo"], "show", "HEAD:golden/r2.cfg")
+        assert rc == 0 and "! Call-home is enabled by Smart-Licensing." in golden
+
     def test_a_device_that_moved_is_refused_naming_both_reads(self, lab):
         lab["running"]["r2"] = _broken(lab["captured"])
         html = _preview_card(lab)
@@ -342,6 +366,9 @@ class TestTheReasonForAShrink:
         assert 'data-gate="fail"' not in html, "a failing gate beside the enabled confirm"
         assert 'data-gate="at_apply"' in html
         assert "your reason below is checked at confirm" in html
+        # Drawn waiting on the reason, offered by the page as it is typed (the browser test).
+        assert re.search(r'data-op="capture" disabled data-waits="1" data-needs="reason"', html)
+        assert "Record is offered once your reason is typed above." in html
 
     def test_without_a_reason_the_save_refuses_and_nothing_is_committed(self, lab):
         lab["running"]["r2"] = _shrunk(lab["captured"])
@@ -493,6 +520,36 @@ class TestInARealBrowser:
         assert _head(lab["repo"]) != before
         b.click("#device-op .op-hd-actions button")                     # Close
         b.wait_for(f"return !{CARD} && document.querySelector('#tab-body .card')", 10)
+
+    def test_c1857_record_waits_on_its_reason_and_is_offered_as_it_is_typed(self, served):
+        """C1857: a capture whose structure shrank asks for a reason, and Record was offered
+        with the box empty, sent and refused. It is drawn disabled, offered once the reason
+        holds text (and withdrawn if it is emptied), and pressed records that reason."""
+        b, lab = served["b"], served["lab"]
+        lab["running"]["r2"] = _shrunk(lab["captured"])
+        before = _head(lab["repo"])
+        record = "#device-op .op-act > button[data-op='capture']"
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+        b.go(served["srv"].url("/v2/device/r2"))
+        b.wait_for("return !!window.Alpine && window.NMAS && NMAS.live().state === 'connected'", 15)
+        b.click('.page-buttons a[data-op="capture"]')
+        b.wait_for(f"return {CARD} && {CARD}.querySelector('#capture-reason') && {SETTLED}", 20)
+        assert b.js(f"return document.querySelector({record!r}).disabled") is True, \
+            "Record offered with its reason box empty"
+        why = "the interface was removed with its circuit last week"
+        b.type("#capture-reason", why)
+        b.wait_for(f"return !document.querySelector({record!r}).disabled", 5)
+        b.js("var f = document.getElementById('capture-reason'); f.value = '';"
+             " f.dispatchEvent(new Event('input', {bubbles: true})); return 1")
+        b.wait_for(f"return document.querySelector({record!r}).disabled", 5)
+        b.type("#capture-reason", why)
+        b.wait_for(f"return !document.querySelector({record!r}).disabled && {SETTLED}", 5)
+        b.click(record)
+        b.wait_for(f"return {CARD} && {CARD}.textContent.indexOf('Saved') >= 0 && {SETTLED}", 20)
+        assert _head(lab["repo"]) != before
+        msg = subprocess.run(["git", "-C", lab["repo"], "log", "-1", "--format=%B"],
+                             capture_output=True, text=True).stdout
+        assert f"acknowledged: {why}" in msg, msg
 
     def test_at_phone_width_nothing_runs_past_the_screen(self, served, monkeypatch):
         """The preview at 390 px, in a frame that wide (geckodriver will not make a window

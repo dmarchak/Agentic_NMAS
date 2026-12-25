@@ -221,7 +221,7 @@ def test_its_address_is_planned_with_it(networks, world):  # noqa: F811
                                                       "ipam/ip-addresses"))
     assert "edge9 is Planned in NetBox" in done and "read back." in done, done[:3000]
     assert (port["name"], ip["address"]) == ("Management1", "192.0.2.40/24")
-    assert ip["assigned_object_id"] == port["id"] and dev["primary_ip4"] == ip["id"]
+    assert ip["assigned_object_id"] == port["id"] and dev["primary_ip4"]["id"] == ip["id"]
 
 
 def test_an_ipv6_address_is_planned_with_it(networks, world):  # noqa: F811
@@ -229,7 +229,7 @@ def test_an_ipv6_address_is_planned_with_it(networks, world):  # noqa: F811
     assert "primary IPv6 address none -&gt; 2001:db8::40/64" in _flat(card), _flat(card)[:4000]
     _r, done = _confirm(networks, job, permit_writes="on")
     (dev,), (ip,) = (world["fake"].store[k] for k in ("dcim/devices", "ipam/ip-addresses"))
-    assert "read back." in done and dev["primary_ip6"] == ip["id"] and not dev.get("primary_ip4")
+    assert "read back." in done and dev["primary_ip6"]["id"] == ip["id"] and not dev.get("primary_ip4")
 
 
 def test_an_address_another_device_holds_is_refused(networks, world):  # noqa: F811
@@ -271,7 +271,7 @@ def test_an_address_that_does_not_land_is_partial_and_offered_again(networks,  #
     _r, job, _c = _job(networks, sent)
     _r, html = _confirm(networks, job)
     (dev,), (ip,) = (fake.store[k] for k in ("dcim/devices", "ipam/ip-addresses"))
-    assert "read back." in html and dev["primary_ip4"] == ip["id"], html[:3000]
+    assert "read back." in html and dev["primary_ip4"]["id"] == ip["id"], html[:3000]
 
 
 @pytest.mark.parametrize("kept, words", [
@@ -341,7 +341,7 @@ class TestAsAPlanStep:
         got = kind.apply("Branch", p, pv["hash"], actor="person:a@example.com", reason="r")
         assert got["ok"], got
         (dev,), (ip,) = fake.store["dcim/devices"], fake.store["ipam/ip-addresses"]
-        assert dev["primary_ip4"] == ip["id"] and ip["address"] == "192.0.2.40/24"
+        assert dev["primary_ip4"]["id"] == ip["id"] and ip["address"] == "192.0.2.40/24"
 
     def test_its_optional_fields_may_be_left_out(self):
         from modules import plan_engine as E

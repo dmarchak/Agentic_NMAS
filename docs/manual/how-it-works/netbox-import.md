@@ -1,8 +1,8 @@
 # Import into NetBox, or remove
 
 The import writes a device list into NetBox, built from each device's committed saved config: a
-region and a site for the list, each device with its interfaces, addresses, prefixes, VLANs,
-VRFs and static routes. Remove deletes what the import created, and only that. Both are
+region and a site for the list, each device with its interfaces, addresses, prefixes, VLANs
+and VRFs (its static routes are said as not imported: a route is not an allocation). Remove deletes what the import created, and only that. Both are
 previewed by a dry run against the real NetBox and confirmed once; no device is reached and
 nothing in git changes.
 
@@ -36,17 +36,22 @@ A dry run is always allowed, because it writes nothing.
    import makes. Sent: nothing to a device, nothing written to NetBox. Recorded: nothing; a
    preview does not overwrite the record of the last real import. Each create is planned with
    a placeholder id, and a shared object is planned once, not once per device. Each update
-   reads the object as NetBox holds it first, so the plan says which fields it changes, or
-   that it changes nothing. This is why the preview count is the executed count.
+   reads the object as NetBox holds it first, so the plan says each field it changes with its
+   value before and after ("scope_id 3 → 7"), or that it changes nothing. The values are the
+   ones the modification record keeps: masked, and a value too long to keep (a config
+   context, say) only by its size and digest. This is why the preview count is the executed
+   count.
    Then the cables, from LLDP ([cables](#cables)): each one planned as a create, labelled by
    its two ends.
 4. **Bind a one-time confirmation to the plan.** Read: nothing. Sent: nothing. Recorded: a
    confirmation held in the tool's memory, bound to a hash of every planned create and update
    and to this operation and list, valid for 5 minutes and usable once.
-5. **Draw the preview.** Each create and update by name, the fields each update changes (never
-   their values), the updates that change nothing, what was deliberately not modelled (for
-   example addresses in an excluded VRF, `netbox_excluded_vrfs`), each LLDP link not made a
-   cable with why, and the gates.
+5. **Draw the preview.** Each create and update by name, the fields each update changes with
+   their before and after as the modification record keeps them (masked, a long value by its
+   size and digest), the updates that change nothing, what was deliberately not modelled (for
+   example addresses in an excluded VRF, `netbox_excluded_vrfs`, and every static route: a
+   route is not an allocation, so it stays in intent and the saved config and is never a
+   prefix), each LLDP link not made a cable with why, and the gates.
 
 ## What a device's record carries {#what-it-carries}
 

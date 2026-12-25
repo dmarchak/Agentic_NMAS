@@ -94,31 +94,6 @@ def _capture(drop=()):
         "value": {"networks": {LIST: {"nodes": nodes, "layers": {"physical": links}}}}}}}
 
 
-#: The fields the import reads back from an object NetBox holds as NetBox renders them: a
-#: foreign key as a nested object, a choice as ``{"value", "label"}``. The shared fake stores
-#: each as the import sent it (an id, a value), which no test had read back before: here an
-#: earlier import's objects are read again by the next, so they are rendered as NetBox would
-#: answer them (`netbox_client`: `_ensure_site`'s region, `_ensure_interface`'s vrf, lag,
-#: untagged VLAN, type, mode and duplex, `_ensure_prefix`'s role, `_pick_address_object`'s
-#: vrf, `_upsert_device`'s primary addresses).
-NESTED = {"dcim/sites": ("region",), "dcim/devices": ("primary_ip4", "primary_ip6"),
-          "dcim/interfaces": ("vrf", "lag", "untagged_vlan"), "ipam/prefixes": ("role",),
-          "ipam/ip-addresses": ("vrf",)}
-CHOICES = {"dcim/interfaces": ("type", "mode", "duplex")}
-
-
-def _as_netbox_renders(fake):
-    for endpoint, fields in NESTED.items():
-        for obj in fake.objects(endpoint):
-            for f in fields:
-                if isinstance(obj.get(f), int) and not isinstance(obj.get(f), bool):
-                    obj[f] = {"id": obj[f]}
-    for endpoint, fields in CHOICES.items():
-        for obj in fake.objects(endpoint):
-            for f in fields:
-                if isinstance(obj.get(f), str):
-                    obj[f] = {"value": obj[f], "label": obj[f]}
-
 
 def _ref(value):
     return value.get("id") if isinstance(value, dict) else value
@@ -154,7 +129,8 @@ def world(monkeypatch, tmp_path):
                         lambda name: topo["doc"] if name == "topology-graph" else real(name))
     out = nbc.sync_list_to_netbox(LIST, DEVICES, authority=AUTHORITY)
     assert out.get("ok") and not out.get("failed") and out.get("complete"), out
-    _as_netbox_renders(fake)
+    # The fake renders what the import reads back as NetBox does (C1376, tests/fake_netbox.py
+    # `RENDERED`), so the next import reads this one's objects as NetBox answers them.
     goldens["r3"] = _fleet("r3")
 
     class W:
