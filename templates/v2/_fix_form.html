@@ -58,11 +58,11 @@
           </select>
           {%- if ln.other %} <input type="text" name="o{{ loop.index0 }}" value="{{ ln.text | trim }}" maxlength="120" aria-label="Line {{ loop.index }}, typed" autocomplete="off">{% endif %}
           {%- if '{interface}' in ln.text %} <span class="muted small">{interface}: {{ "the incident's port" if d.match.condition else 'the port chosen at Run…' }}</span>{% endif %}
-          <button type="submit" class="bluf-link small" name="remove" value="{{ loop.index0 }}">Remove</button>
+          <button type="submit" class="bluf-link small" name="remove" value="{{ loop.index0 }}" hx-disabled-elt="this"><span class="op-idle">Remove</span><span class="op-busy">Removing…</span></button>
         </li>
       {%- endfor %}
       </ol>
-      <p class="small"><button type="submit" class="bluf-link" name="add" value="1">Add a line…</button> <span class="muted">· every line offered is one of a pair known to undo itself in one batch; another shape is provisional until an admin approves it, and one that would last is refused</span></p>
+      <p class="small"><button type="submit" class="bluf-link" name="add" value="1" hx-disabled-elt="this"><span class="op-idle">Add a line…</span><span class="op-busy">Adding a line…</span></button> <span class="muted">· every line offered is one of a pair known to undo itself in one batch; another shape is provisional until an admin approves it, and one that would last is refused</span></p>
       {%- if b.lasting %}<p class="small fixit-status" role="status" data-refused="lasting">{{ b.lasting }}</p>{% endif %}
       {%- if b.unproven %}<p class="small fixit-status" role="status" data-unproven>{{ b.unproven }}</p>{% endif %}
     </fieldset>

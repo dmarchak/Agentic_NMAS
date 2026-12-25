@@ -99,7 +99,7 @@
           <label for="lq-dev-add" class="sr">A device Loki holds lines from</label>
           <input id="lq-dev-add" type="text" name="dev" list="lq-devs" autocomplete="off" placeholder="type a name ({{ others | length }})" required>
           <datalist id="lq-devs">{% for dv in others %}<option value="{{ dv }}">{% endfor %}</datalist>
-          <button type="submit" class="btn btn-small">Add</button>
+          <button type="submit" class="btn btn-small" hx-disabled-elt="this"><span class="op-idle">Add</span><span class="op-busy">Adding…</span></button>
         </form>
       </details>
       {%- endif %}

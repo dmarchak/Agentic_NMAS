@@ -112,7 +112,7 @@
   {%- for k, v in hidden.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <label class="sr" for="{{ input_id }}">Custom range ({{ limit }})</label>
   <input id="{{ input_id }}" type="text" name="range" placeholder="last 90 minutes" title="{{ hint }}" value="{{ cur if cur not in ['1h', '6h', '24h', '7d'] else '' }}"{% if refused %} aria-invalid="true" aria-describedby="{{ input_id }}-err"{% endif %}>
-  <button type="submit" class="btn btn-small">Apply</button>
+  <button type="submit" class="btn btn-small" hx-disabled-elt="this"><span class="op-idle">Apply</span><span class="op-busy">Applying…</span></button>
   {{- info('monitoring', 'time-range', 'About the time range') }}
   {%- if refused %}
   <p class="range-refused" id="{{ input_id }}-err" role="alert">{{ icon('warn', 14) }}<span>Refused: {{ m.why }}.</span></p>

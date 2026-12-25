@@ -57,6 +57,10 @@ INCLUDE = re.compile(r"\{%-?\s*include\s+[\"'](v2/[\w.]+)[\"']")
 FORM_ATTR = re.compile(r'\bform="([\w-]+)"')
 ID_ATTR = re.compile(r'\bid="([\w-]+)"')
 POSTS = re.compile(r"\bhx-post\s*=")
+#: A form that reads (C1102): its submit buttons are pressed and wait on an answer too.
+GETS = re.compile(r"\bhx-get\s*=")
+#: How many GET forms' submit buttons the scan must find: 24 when it was written (2026-12-25).
+GET_SUBMITS_AT_LEAST = 20
 OWN_REQUEST = re.compile(r"\b(hx-(get|post|put|patch|delete)|formaction)\s*=")
 NOT_SUBMIT = re.compile(r'\btype\s*=\s*"(button|reset)"')
 
@@ -105,10 +109,12 @@ def _submits_through_includes(texts, path, start, end, seen):
     return out
 
 
-def members(texts: dict) -> list:
+def members(texts: dict, sends=POSTS, buttons: bool = True) -> list:
     """Every pressed control in *texts* ({path: template text}) that posts through htmx:
     dicts of `path`, `line`, `kind` ("button" or "form-submit"), `tag` and `body`. One member
-    per place in a template, however many forms include it."""
+    per place in a template, however many forms include it. *sends* and *buttons*: the
+    request a member issues (C1102: a GET form's submit buttons, `GETS` with no buttons of
+    their own, are a population too)."""
     found, posting_forms = {}, set()
 
     def add(path, pos, kind, tag, body):
@@ -122,7 +128,9 @@ def members(texts: dict) -> list:
                 continue
             end = _tag_end(text, m.start())
             tag = text[m.start():end + 1]
-            if not POSTS.search(tag):
+            if not sends.search(tag):
+                continue
+            if el == "button" and not buttons:
                 continue
             if el == "button":
                 add(path, m.start(), "button", tag, text[end + 1:text.find("</button>", end)])
@@ -216,6 +224,15 @@ class TestThePopulation:
 class TestEveryMemberIsBusyOnItself:
     def test_every_member_declares_its_busy_words(self, survey):
         wrong = [w for m in survey["members"] for w in problems(m)]
+        assert wrong == [], "\n".join(wrong)
+
+    def test_c1102_every_get_form_s_submit_declares_its_busy_words(self, survey):
+        """C1102: a GET form's submit button waits on its answer as a POST's does (a search, a
+        Show, a query part added), so it is busy on itself the same way; the page's one hold
+        (`nmas_v2.js` `holdSubmitter`) holds a form's submitter whatever its verb."""
+        found = members(survey["texts"], sends=GETS, buttons=False)
+        assert len(found) >= GET_SUBMITS_AT_LEAST, len(found)
+        wrong = [w for m in found for w in problems(m)]
         assert wrong == [], "\n".join(wrong)
 
     def test_every_component_posting_from_a_v2_script_is_busy_first(self, survey):
@@ -349,6 +366,20 @@ class TestTheScansFind:
         assert len([w for w in wrong if "hx-disabled-elt" in w]) == 3, wrong
         assert any("_b.html" in w for w in wrong) and any("op-busy" in w for w in wrong)
         assert not any(":5 " in w or ":6 " in w for w in wrong), wrong
+
+    def test_the_get_form_scan_finds_a_submit_and_passes_a_reading_button(self):
+        """C1102: a GET form's submit is a member, its own `hx-get` button is not (a button
+        that reads by itself is outside this population), and a declared one passes."""
+        planted = {
+            "templates/v2/_g.html": (
+                '<form hx-get="/v2/x"><button type="submit" class="btn">Search</button>'
+                '<button type="submit" hx-disabled-elt="this"><span class="op-idle">Show'
+                '</span><span class="op-busy">Showing…</span></button></form>'
+                '<button hx-get="/v2/y">Open</button>')}
+        found = members(planted, sends=GETS, buttons=False)
+        assert [(m["kind"], re.sub(r"<[^>]+>", "", m["body"])) for m in found] == [
+            ("form-submit", "Search"), ("form-submit", "ShowShowing…")]
+        assert [bool(problems(m)) for m in found] == [True, False]
 
     def test_the_script_scan_finds_a_post_before_busy(self):
         src = ("A.data('late', function () { return { go: function () {"

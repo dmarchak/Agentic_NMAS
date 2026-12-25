@@ -375,19 +375,34 @@ def reads_as_refusal(value: dict = None) -> str:
     (`read_coverage`, a decision reads live: CLAUDE.md, "Display only"), its golden summaries
     kept from the reader's last value by blob."""
     if value is None:
-        prev = held().get("value") or {}
-        try:
-            value = read_coverage(prev)
-        except Exception as exc:                      # noqa: BLE001 (closed, and said)
-            return (f"the read-only account's coverage could not be read "
-                    f"({type(exc).__name__}: {exc}), so it is not known that every device "
-                    "holds it")
+        got = coverage_now()
+        if got["value"] is None:
+            return (f"the read-only account's coverage could not be read ({got['why']}), so "
+                    "it is not known that every device holds it")
+        value = got["value"]
     missing = reads_as_unready(value)
     if not missing:
         return ""
     shown = missing[:8] + ([f"{len(missing) - 8} more"] if len(missing) > 8 else [])
     return ("the read-only account is offered only when every device holds it and its probe "
             f"passed, and {len(missing)} do not: " + "; ".join(shown))
+
+
+def coverage_now() -> dict:
+    """The coverage read now, for a decision (CLAUDE.md, "Display only": a guard reads live,
+    never a page's held copy; C3535): ``{"value", "at", "why"}`` as `held` gives them, the
+    golden summaries kept from the reader's last value by blob; *value* None with *why* when
+    it cannot be read. One read for each decision that needs it (`reads_as_refusal`,
+    `credential_profiles_page.save_read`)."""
+    import time
+
+    prev = held().get("value") or {}
+    try:
+        value = read_coverage(prev)
+    except Exception as exc:                          # noqa: BLE001 (closed, and said)
+        return {"value": None, "at": "", "why": f"{type(exc).__name__}: {exc}"}
+    return {"value": value, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "why": ""}
 
 
 def held() -> dict:

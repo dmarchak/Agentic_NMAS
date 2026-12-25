@@ -65,7 +65,8 @@ Compared again 2026-12-18 (C3543, "a title is a summary of at most 70 characters
 Compared again 2026-12-20 (C3849 (2026-12-20): `_fix_how.html` gains the sharing line and its one press, under the modes.)
 Compared again 2026-12-20 (C3849 (2026-12-20): `_fix_how.html` gains the sharing line and its one press, under the modes.)
 Compared again 2026-12-25 (C1103): a busy label of this screen's templates that said only "Starting…" or "Loading…" names its work ("Starting the run…"; tests/test_v2_busy_on_itself.py `TestABusyLabelNamesItsWork`); busy words show only while a control's answer is out, which the board does not draw, so no region's verdict moves; no deviation. Templates sha256 before: `8196816823614ab34985143ca73c009e4e84f0caa5b16f277e815dd5a9e29eb0`.
-Templates sha256: `1d643678296289a9d3b4ff5f206f4e0faa15dc3068b73d02527b0c8db517633a`
+Compared again 2026-12-25 (C1102): each submit button of this screen's GET forms (the form's Remove and Add a line…) is busy on itself while its answer is out, with its own busy words ("Removing…", "Adding a line…"; tests/test_v2_busy_on_itself.py `test_c1102_every_get_form_s_submit_declares_its_busy_words`); busy words show only while an answer is out, which the board does not draw, so no region's verdict moves; no deviation. Templates sha256 before: `1d643678296289a9d3b4ff5f206f4e0faa15dc3068b73d02527b0c8db517633a`.
+Templates sha256: `0b53b62754f6d5b4adfa887d5b9a3db07899e81dd3816b51598894362f018fde`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with

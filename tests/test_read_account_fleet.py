@@ -907,6 +907,9 @@ class TestReplaceWhileADeviceHoldsIt:
                "holds": {"level": 3} if holds else None, "state": "holds" if holds else "not_yet"}
         monkeypatch.setattr(RA, "held", lambda: {"value": {"devices": [row]},
                                                  "at": "2026-11-13T20:00:00Z", "why": ""})
+        # Premise corrected (C3535): Replace decides on the coverage read now
+        # (`read_account.coverage_now`), never the held copy, so the read now says it too.
+        monkeypatch.setattr(RA, "read_coverage", lambda previous=None: {"devices": [row]})
 
     def test_held_waiting_naming_the_device_and_the_current_one_still_used(self, lab,
                                                                             monkeypatch):
@@ -929,6 +932,12 @@ class TestReplaceWhileADeviceHoldsIt:
 
     def test_refused_while_the_coverage_cannot_be_read(self, lab, monkeypatch):
         monkeypatch.setattr(RA, "held", lambda: {"value": None, "at": "", "why": "absent"})
+
+        # Premise corrected (C3535): the coverage Replace decides on is read now, so it is
+        # that read that cannot be made.
+        def unreadable(previous=None):
+            raise OSError("absent")
+        monkeypatch.setattr(RA, "read_coverage", unreadable)
         r = self._post(lab)
         assert r.status_code == 400 and "cannot be told" in r.get_data(as_text=True)
         assert C.resolve_read()["password"] == RO_PW

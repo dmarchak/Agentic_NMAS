@@ -30,7 +30,7 @@
     <input type="hidden" name="list" value="{{ p.list }}">
     <label class="sr-only" for="ob-planned-q">Search by name, site, role, platform, address or MAC</label>
     <input id="ob-planned-q" class="search" type="search" name="q" value="{{ p.q }}" placeholder="Name, site, address or MAC">
-    <button class="btn btn-small" type="submit">Search</button>
+    <button class="btn btn-small" type="submit" hx-disabled-elt="this"><span class="op-idle">Search</span><span class="op-busy">Searching…</span></button>
   </form>
   {%- endif %}
   {%- if p.held %}<p class="small muted">{{ p.held }} more {{ 'are' if p.held != 1 else 'is' }} Planned in NetBox and in Mercury already.</p>{% endif %}

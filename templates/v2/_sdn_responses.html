@@ -29,7 +29,7 @@
     <label for="sdn-iq" class="sr-only">Search the incidents</label>
     <input id="sdn-iq" name="q" type="text" value="{{ ic.q }}" placeholder="Search by rule, source, switch or action">
     {%- if ic.sev %}<input type="hidden" name="sev" value="{{ ic.sev }}">{% endif %}
-    <button class="btn btn-small" type="submit">Show</button>
+    <button class="btn btn-small" type="submit" hx-disabled-elt="this"><span class="op-idle">Show</span><span class="op-busy">Showing…</span></button>
   </form>
   {%- if ic.q or ic.sev %}
   <p class="small sdn-inc-subset" role="status">Showing {{ ic.shown }} of {{ ic.total }} incident{{ 's' if ic.total != 1 }}{% if g.watching_total %} and {{ g.watching | length }} of {{ g.watching_total }} watching{% endif %}{% if ic.sev %}, severity {{ ic.sev }}{% endif %}{% if ic.q %}, matching “{{ ic.q }}”{% endif %}. <a href="{{ url_for('sdn_v2.responses', list=g.network) }}" hx-get="{{ url_for('sdn_v2.region', tab='responses', list=g.network) }}" hx-target="#sdn" hx-swap="outerHTML">Show all</a></p>

@@ -39,6 +39,12 @@ def world(tmp_path, monkeypatch):
                           "why": ""},
              "plans": {}, "runs": [], "states": {}, "refs": {}}
     monkeypatch.setattr("modules.nsot.read_account.held", lambda: state["coverage"])
+    # C3535: a decision reads the coverage now (`read_account.coverage_now`); by default the
+    # read now finds what the reader last held, ``state["live"]`` a device read since.
+    state["live"] = None
+    monkeypatch.setattr("modules.nsot.read_account.read_coverage",
+                        lambda previous=None: (state["live"] if state["live"] is not None
+                                               else state["coverage"]["value"]))
 
     def plan(network, device, *, account=""):
         assert account == "mercury-ro"
@@ -392,6 +398,36 @@ class TestReplaceHoldsItWaiting:
         assert C.read_account_login("default")["password"] == RO_PW
         assert C.read_pending_login("default")["password"] == RO_NEW
         assert RO_NEW not in json.dumps(got)
+
+    def test_c3535_a_holder_the_reader_has_not_read_yet_is_counted(self, world):
+        """C3535: the reader's last value names no device holding the account (a golden was
+        captured since it read), the coverage read now names edge1: the save keeps the new
+        password waiting for edge1, never makes it current and strands edge1."""
+        from modules import credential_profiles_page as P
+
+        world["coverage"] = {"value": {"devices": []}, "at": "2026-12-20T20:00:00Z", "why": ""}
+        world["live"] = {"devices": HOLDERS[:1]}
+        got = P.save_read("default", "mercury-ro", RO_NEW, actor="op@x", verified="access")
+        assert got["ok"] is True and got["pending"] is True and got["replaced"] is False
+        assert got["holding"] == ["edge1 (Default)"]
+        assert C.read_account_login("default")["password"] == RO_PW
+        assert C.read_pending_login("default")["password"] == RO_NEW
+
+    def test_c3535_a_coverage_that_cannot_be_read_now_refuses_and_writes_nothing(
+            self, world, monkeypatch):
+        from modules import credential_profiles_page as P
+
+        def unreadable(previous=None):
+            raise OSError("the goldens could not be read")
+        monkeypatch.setattr("modules.nsot.read_account.read_coverage", unreadable)
+        before = C.read_accounts()["default"]
+        got = P.save_read("default", "mercury-ro", RO_NEW, actor="op@x", verified="access")
+        assert got == {"ok": False, "error": (
+            "whether a device holds default's read-only account cannot be told (its coverage "
+            "could not be read now: OSError: the goldens could not be read), and a replaced "
+            "password must reach every device that holds it; nothing was saved")}
+        assert C.read_accounts()["default"] == before
+        assert C.read_account_login("default")["password"] == RO_PW
 
     def test_drop_needs_a_verified_person(self, world):
         from modules import credential_profiles_page as P

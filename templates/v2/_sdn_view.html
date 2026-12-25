@@ -121,7 +121,7 @@
   <input id="sdn-q" name="q" type="text" value="{{ g.s.q }}" placeholder="Filter by switch, match, action or cookie">
   <label class="muted sdn-own"><input type="checkbox" name="own" value="hide"{% if g.s.own == 'hide' %} checked{% endif %}> Hide the controller's own flows</label>
   <input type="hidden" name="own" value="show">
-  <button class="btn btn-small" type="submit">Show</button>
+  <button class="btn btn-small" type="submit" hx-disabled-elt="this"><span class="op-idle">Show</span><span class="op-busy">Showing…</span></button>
   {#- Board D of docs/boards/sdn-trace.html (D1): the trace has one home, Topology › Path… on
       the Flow tables layer, with the form open. #}
   <a class="btn btn-small" data-op="sdn-trace" href="{{ url_for('topology_v2.page', layer='of') }}">Trace a packet…</a>{{ how('sdn-trace', compact=True, op='a flow-table trace') }}

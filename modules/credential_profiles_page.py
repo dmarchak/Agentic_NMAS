@@ -351,30 +351,25 @@ def read_view() -> dict:
     return dict(said, state="ok", rows=rows, coverage=shown, error="")
 
 
-def replace_refusal(profile: str) -> str:
-    """Why *profile*'s read-only account password may not be replaced now, or ``""``: while the
-    coverage (board R's reader) cannot be read, whether a device holds the account cannot be
-    told, so neither a current password (which would strand a device holding the old one) nor a
-    pending one (which would miss it) can be chosen (an unreadable read neither passes nor
-    fails). Nothing is written by asking."""
-    from modules.nsot import read_account as RA
-
-    got = RA.held()
+def replace_refusal(profile: str, got: dict) -> str:
+    """Why *profile*'s read-only account password may not be replaced now, or ``""``, from *got*,
+    the coverage read now (`read_account.coverage_now`: a decision reads live, never the page's
+    held copy, so a golden captured since the reader last ran is counted; C3535): while it
+    cannot be read, whether a device holds the account cannot be told, so neither a current
+    password (which would strand a device holding the old one) nor a pending one (which would
+    miss it) can be chosen (an unreadable read neither passes nor fails). Nothing is written by
+    asking."""
     if got["value"] is None:
-        return (f"whether a device holds {profile}'s read-only account cannot be told (the "
-                f"coverage has not been read: {got['why']}), and a replaced password must reach "
-                "every device that holds it; nothing was saved. Try again once Credentials' "
-                "Read-only account on the devices is drawn")
+        return (f"whether a device holds {profile}'s read-only account cannot be told (its "
+                f"coverage could not be read now: {got['why']}), and a replaced password must "
+                "reach every device that holds it; nothing was saved")
     return ""
 
 
-def holding(profile: str) -> dict:
-    """``{"names", "at"}``: the devices (``"<device> (<network>)"``) the coverage says hold
-    *profile*'s read-only account, and when it read them; ``names`` empty when none does or
-    the coverage cannot be read (`replace_refusal` says that)."""
-    from modules.nsot import read_account as RA
-
-    got = RA.held()
+def holding(profile: str, got: dict) -> dict:
+    """``{"names", "at"}``: the devices (``"<device> (<network>)"``) *got*, the coverage read
+    now, says hold *profile*'s read-only account, and when it read them; ``names`` empty when
+    none does or the coverage cannot be read (`replace_refusal` says that)."""
     rows = (got["value"] or {}).get("devices") or []
     return {"names": sorted(f"{r['device']} ({r['network']})" for r in rows
                             if r.get("profile") == profile and r.get("holds")),
@@ -395,10 +390,13 @@ def save_read(profile: str, username: str, password: str, *, actor: str,
     held = credentials.read_accounts().get(profile) or {}
     names = []
     if held.get("password_set"):
-        why = replace_refusal(profile)
+        from modules.nsot import read_account as RA
+
+        got = RA.coverage_now()
+        why = replace_refusal(profile, got)
         if why:
             return {"ok": False, "error": why}
-        names = holding(profile)["names"]
+        names = holding(profile, got)["names"]
     try:
         if names:
             if (username or "").strip() != held["username"]:

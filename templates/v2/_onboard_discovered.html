@@ -50,7 +50,7 @@
       <input type="hidden" name="list" value="{{ g.list }}"><input type="hidden" name="vendor" value="{{ g.s.vendor }}">
       <label class="sr-only" for="dv-q">Search by MAC, client-id or hostname</label>
       <input id="dv-q" class="search" type="search" name="q" value="{{ g.s.q }}" placeholder="MAC, client-id or hostname">
-      <button class="btn btn-small" type="submit">Search</button>
+      <button class="btn btn-small" type="submit" hx-disabled-elt="this"><span class="op-idle">Search</span><span class="op-busy">Searching…</span></button>
     </form>
   </div>
   {%- if g.subset %}<p class="small" role="status">Showing {{ g.shown }} of {{ g.total }}: {% if g.s.vendor %}vendor class {{ dict(g.vendors)[g.s.vendor] }}{% endif %}{% if g.s.vendor and g.s.q %}, {% endif %}{% if g.s.q %}matching “{{ g.s.q }}”{% endif %}. {{ go(g, {'vendor': '', 'q': ''}, 'Show all') }}</p>{% endif %}

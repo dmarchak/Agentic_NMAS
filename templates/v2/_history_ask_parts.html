@@ -66,14 +66,14 @@
           <div class="lq-popcol">
             {{- caller() }}
           </div>
-          <div class="lq-popacts"><button type="submit" class="btn btn-primary btn-small">Apply</button><button type="button" class="btn btn-small" data-lq-close>Cancel</button></div>
+          <div class="lq-popacts"><button type="submit" class="btn btn-primary btn-small" hx-disabled-elt="this"><span class="op-idle">Apply</span><span class="op-busy">Applying…</span></button><button type="button" class="btn btn-small" data-lq-close>Cancel</button></div>
         </form>
       </details>
     </div>
 {%- endmacro %}
 
 {%- macro actions(q, here, busy, address_over, section, label) -%}
-    <span class="op-act"><button id="lq-ask" type="submit" form="lq-form" class="btn btn-primary"{% if q.left %} disabled aria-describedby="lq-left" title="Off: the choices are left from before your words; keep them, or change one"{% endif %}><span class="op-idle">Ask</span><span class="op-busy">{{ busy }}</span></button></span>
+    <span class="op-act"><button id="lq-ask" type="submit" form="lq-form" class="btn btn-primary" hx-disabled-elt="this"{% if q.left %} disabled aria-describedby="lq-left" title="Off: the choices are left from before your words; keep them, or change one"{% endif %}><span class="op-idle">Ask</span><span class="op-busy">{{ busy }}</span></button></span>
     {%- with op={'address': here ~ q.qs(address_over)} %}{% include "v2/_history_save.html" %}{% endwith %}
     <button type="button" class="btn" x-data="copy" data-copy="{{ request.url_root.rstrip('/') }}{{ here }}{{ q.qs(address_over) }}" data-label="Copy the link" x-on:click="copy" x-text="label">Copy the link</button>
     {{ info('history', section, label) }}

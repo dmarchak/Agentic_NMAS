@@ -47,7 +47,7 @@
     <label class="sr-only" for="of-q">Search</label><input id="of-q" type="search" name="q" value="{{ g.q }}" placeholder="Search name, DPID or address">
     <label class="sr-only" for="of-state">State</label><select id="of-state" name="state"><option value="">Every state</option>{% for k, label, _t in g.states %}<option value="{{ k }}"{% if g.state == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <label class="sr-only" for="of-platform">Platform</label><select id="of-platform" name="platform"><option value="">Every platform</option>{% for k, label in g.platforms.items() %}<option value="{{ k }}"{% if g.platform == k %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    <button class="btn btn-small" type="submit">Search</button>
+    <button class="btn btn-small" type="submit" hx-disabled-elt="this"><span class="op-idle">Search</span><span class="op-busy">Searching…</span></button>
   </form>
   <span class="sdn-acts">
     <span class="op-act"><button class="btn" type="submit" form="of-config-form" hx-disabled-elt="this" data-op="openflow-config" title="Reads each chosen switch, or every one not connected as intended, and shows its exact program; nothing is sent until you confirm"{% if not g.total %} disabled aria-disabled="true" data-refused="Not available: no switch is marked for OpenFlow in the committed export"{% endif %}><span class="op-idle">Configure from NetBox…</span><span class="op-busy">Reading the switches…</span></button>{{ how('openflow-config', 'preview') }}</span>

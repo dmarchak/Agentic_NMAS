@@ -16,7 +16,8 @@ Templates compared: templates/v2/_ai_feedback.html, templates/v2/_ai_feedback_re
 Compared again 2026-11-26 (C4278): text drawn with a capital first letter goes through `capital` (`words.capital`), never Jinja's `capitalize`, which lowered every letter after the first (a person's reason, a network's or product's name). No region moves; every verdict is unchanged. Templates sha256 before:
 `2f77d7867500d25ba7a46548d0eb27b8caace2c29a346a1135e3baf00e97fa93`.
 Compared again 2026-12-18 (C4562, "Human-facing means human-readable"): words only: the detail's The call names the model as people name it ("Claude Sonnet 5.5", the `model_words` filter), its id on hover, where it drew the id in mono; the drafted case is marked `data-verbatim` (its JSON quoted as written, the id inside it kept). No control or region moves; no region's verdict moved. Compared by the template's diff.
-Templates sha256: `a61641b075c531256ebe684cea9c94062b9eabf69e8f791b31e40ede79536ef7`
+Compared again 2026-12-25 (C1102): each submit button of this screen's GET forms (its Show) is busy on itself while its answer is out, with its own busy words ("Showing…"; tests/test_v2_busy_on_itself.py `test_c1102_every_get_form_s_submit_declares_its_busy_words`); busy words show only while an answer is out, which the board does not draw, so no region's verdict moves; no deviation. Templates sha256 before: `a61641b075c531256ebe684cea9c94062b9eabf69e8f791b31e40ede79536ef7`.
+Templates sha256: `45285c31ca57b4c2d776a66b65f78131e94d2da447feae8f2f6462aea779e037`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_ai_feedback.html`, `_ai_feedback_row.html` and

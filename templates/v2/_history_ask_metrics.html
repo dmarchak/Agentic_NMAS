@@ -104,7 +104,7 @@
           <label for="pq-dev-add" class="sr">A device Prometheus holds this metric for</label>
           <input id="pq-dev-add" type="text" name="dev" list="pq-devs" autocomplete="off" placeholder="type a name ({{ others | length }})" required>
           <datalist id="pq-devs">{% for dv in others %}<option value="{{ dv }}">{% endfor %}</datalist>
-          <button type="submit" class="btn btn-small">Add</button>
+          <button type="submit" class="btn btn-small" hx-disabled-elt="this"><span class="op-idle">Add</span><span class="op-busy">Adding…</span></button>
         </form>
       </details>
       {%- endif %}
@@ -127,7 +127,7 @@
           <label for="pq-if-add" class="sr">An interface this metric holds</label>
           <input id="pq-if-add" type="text" name="if" list="pq-ifs" autocomplete="off" placeholder="type a name ({{ rest | length }})" required>
           <datalist id="pq-ifs">{% for i in rest %}<option value="{{ i }}">{% endfor %}</datalist>
-          <button type="submit" class="btn btn-small">Add</button>
+          <button type="submit" class="btn btn-small" hx-disabled-elt="this"><span class="op-idle">Add</span><span class="op-busy">Adding…</span></button>
         </form>
       </details>
       {%- endif %}
@@ -157,7 +157,7 @@
         <label for="pq-fv">Value</label>
         <input id="pq-fv" type="text" name="fv" value="{{ s.fv }}" maxlength="200" list="pq-fvs" autocomplete="off" required>
         {%- if s.fl %}<datalist id="pq-fvs">{% for v in held.get(s.fl) or [] %}<option value="{{ v }}">{% endfor %}</datalist>{% endif %}
-        <button type="submit" name="fadd" value="1" class="btn btn-small btn-primary">Add</button>
+        <button type="submit" name="fadd" value="1" class="btn btn-small btn-primary" hx-disabled-elt="this"><span class="op-idle">Add</span><span class="op-busy">Adding…</span></button>
         {{ go(dict(change, hl=''), 'Cancel', 'btn btn-small') }}
       </div>
       {%- if s.fl %}{% set fvals = held.get(s.fl) or [] %}

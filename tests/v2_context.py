@@ -2800,6 +2800,8 @@ def _read_account_carry(client, mp):
             for d in ("r2", "r5", "r6")]
     mp.setattr(RA, "held", lambda: {"value": {"devices": rows}, "at": "2026-12-20T20:00:00Z",
                                     "why": ""})
+    # C3535: Replace decides on the coverage read now (`read_account.coverage_now`).
+    mp.setattr(RA, "read_coverage", lambda previous=None: {"devices": rows})
     mp.setattr(cr, "plan", lambda network, device, account="": {
         "ok": True, "fingerprint": f"fp-{device}",
         "new_program": [f"username {account} privilege 1 algorithm-type scrypt secret <redacted>"]})
