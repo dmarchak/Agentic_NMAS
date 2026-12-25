@@ -434,6 +434,16 @@ def _pending_answer(ref, p, stage: str = "") -> dict:
         f"its first probe is on the reader's next read (every {OP.INTERVAL_SECONDS} s)")}}
 
 
+def _promoted(name: str, ref) -> bool:
+    """Whether *name* is in *ref*'s inventory now (Verify promoted it), read as the page reads a
+    device (`device_page.find_device`); a read that fails is not a promotion."""
+    try:
+        device_page.find_device(name, ref=ref)
+    except Exception:                                 # noqa: BLE001 (not found, or unreadable)
+        return False
+    return True
+
+
 @bp.route("/device/<name>/pending/progress", methods=["GET"])
 def pending_progress(name):
     """A pending device's facts and onboarding progress alone (C1193), read again when
@@ -447,6 +457,13 @@ def pending_progress(name):
             "v2/_pending_gone.html", name=name, list_name="",
             error=f"the pending onboardings could not be read ({type(exc).__name__})"))
     if not pending:
+        if _promoted(name, ref):
+            # C1443 (Lab 8 step 5; Lab 9's R8): a pending page left open when Verify promoted its
+            # device kept its pending header. Promoted, the page reloads into the device's own
+            # view, as a retired device's does (C1418); released by Abandon, it says so here.
+            resp = _strict("", 200)
+            resp.headers["HX-Refresh"] = "true"
+            return resp
         return _strict(render_template("v2/_pending_gone.html", name=name, list_name=ref.name,
                                        error=""))
     ref, p = pending

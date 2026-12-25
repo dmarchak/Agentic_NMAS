@@ -509,6 +509,10 @@ STAGE_WORDS = {
     "pre_apply": ("Pre-apply checks", "the checks the run declares before the send (a command "
                                       "plan's preconditions, read again holding the device)"),
 }
+#: The note a paired deploy's end leaves on its hold's trail when its save is held for the
+#: link's verify (C1961, `_stage_save_startup`), and the words its Save step then says.
+SAVE_HELD = "save_startup held"
+SAVE_HELD_WORDS = "held until the link verifies: both ends save together"
 #: The stepper's declared steps (`device_actions.stepper`): ``(key, words, waits, names)``;
 #: verify answers to either name it is noted under, its waits chosen by the one noted.
 STEPS = tuple((n, STAGE_WORDS[n][0], STAGE_WORDS[n][1],
@@ -3212,6 +3216,10 @@ def _stage_save_startup(ctx: PipelineContext) -> None:
         return
     if ctx.hold_save:
         # The paired deploy saves both ends together once the link verifies (`save_held`).
+        # Noted on the hold's trail (C1961), so the end's step list says its Save is held,
+        # never done, while the pair waits for the link.
+        from modules.nsot import device_ops
+        device_ops.note(SAVE_HELD)
         log.info("pipeline[save_startup]: held for the link's verify (the paired deploy)")
         return
     if ctx.transient:

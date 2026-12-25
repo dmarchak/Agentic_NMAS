@@ -269,3 +269,51 @@ class TestTheCards:
         ref = type("Ref", (), {"name": "Lab"})()
         card = D.deploy_card(ref, "r2", {}, got, {"may": False, "statement": "nobody"})
         assert card["effect"] == PC.SAVE_WAITS_ON_VERIFY
+
+
+class TestTheEndsStepList:
+    """C1961: in a paired deploy each end's step list drew Save as done while its save was held
+    for the link's verify. The stage notes the hold on the device's trail, and an end that has
+    finished its own run draws its Save pending, saying why, while the pair runs."""
+
+    def test_the_held_save_is_noted_on_the_hold(self, monkeypatch, saves):
+        import modules.pipeline as P
+        noted = []
+        monkeypatch.setattr("modules.nsot.device_ops.note",
+                            lambda step, device=None: noted.append(step))
+        ctx = _ctx()
+        ctx.hold_save = True
+        ctx.push_results = {IP: {"ok": True}}
+        ctx.verify_result = {IP: dict(VERIFY_OK)}
+        P._stage_save_startup(ctx)
+        assert noted == [P.SAVE_HELD] and saves == []
+        noted.clear()
+        ctx = _ctx()
+        ctx.push_results = {IP: {"ok": True}}
+        ctx.verify_result = {IP: dict(VERIFY_OK)}
+        P._stage_save_startup(ctx)
+        assert noted == [] and saves == [IP], "a save not held notes nothing more"
+
+    @staticmethod
+    def _row(held: bool):
+        import modules.pipeline as P
+        from modules import deploy_job as DJ
+        trail, t = [["started", 1000.0]], 1000.0
+        for name in P.STAGE_NAMES:
+            t += 2
+            trail.append([name, t])
+            if name == "save_startup" and held:
+                trail.append([P.SAVE_HELD, t + 0.5])
+        st = {"steps": [{"device": "edge1", "state": "done", "outcome": "deployed",
+                         "trail": trail, "at": t + 1, "took_s": round(t + 1 - 1000)}]}
+        steps = DJ._live_rows(st, "Lab")[0]["steps"]
+        return {s["key"]: s for s in steps}
+
+    def test_an_end_whose_save_is_held_draws_it_pending_with_why(self):
+        import modules.pipeline as P
+        held = self._row(True)
+        assert held["save_startup"]["state"] == "waiting"
+        assert held["save_startup"]["note"] == P.SAVE_HELD_WORDS
+        assert held["verify"]["state"] == "done" and held["audit_log"]["state"] == "done"
+        # The control: an end whose save was not held draws it done, as every deploy does.
+        assert self._row(False)["save_startup"]["state"] == "done"

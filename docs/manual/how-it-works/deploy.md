@@ -474,7 +474,8 @@ starts the apply as a job. Its steps, in the order the code declares them:
    with nothing sent to either: half a link change is never started.
 3. `first_end`. The first device in the rollout order runs the whole pipeline above, its own
    verify included, with two differences. Its save to startup is held, so a change its far
-   end then fails is never in startup. And the link's own line protocol on this end, and its
+   end then fails is never in startup; while the pair runs, the end's Save step reads
+   pending, "held until the link verifies: both ends save together", never done. And the link's own line protocol on this end, and its
    adjacency across the link where the link's verify reads it (the change touches OSPF or
    OSPFv3 there), are an expected transient: a change made on one end at a time can take them
    down until the far end has it too (OSPF authentication on one end drops the adjacency), so

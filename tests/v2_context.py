@@ -2117,14 +2117,17 @@ def _held_actions(client, _lab, _mp):
 def _pending(client, lab, _mp):
     """A device pending onboarding (C1193's page and fragment): recorded the way Create records
     it (`manifest.upsert_device(pending=True)`), so the product's own `find_pending` finds it;
-    then its page, its progress fragment, and the fragment for a device that is not pending."""
+    then its page, its progress fragment, and the fragment for a device that is not pending:
+    one in the inventory (promoted, so its page reloads, C1443) and one in neither (released,
+    so the fragment says it is gone)."""
     from modules.nsot import manifest
 
     manifest.upsert_device(lab["repo"], manifest.identity_for(device_uid="ctx-pending-s9"),
                            "s9", platform="cisco_iosxe", pending=True, address_source="static",
                            mgmt_ip="192.0.2.9", role="router")
     for url in ("/v2/device/s9?list=Lab", "/v2/device/s9/pending/progress?list=Lab",
-                "/v2/device/r3/pending/progress?list=Lab"):
+                "/v2/device/r3/pending/progress?list=Lab",
+                "/v2/device/gone9/pending/progress?list=Lab"):
         r = client.get(url, headers={"Accept": "text/html"})
         assert r.status_code == 200, (url, r.status_code)
 

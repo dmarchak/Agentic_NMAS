@@ -358,6 +358,21 @@ def _steps_of(progress, at=None) -> list:
     return RS.from_stepper(device_actions.stepper(pipeline.STEPS, progress, now=at, starts=True))
 
 
+def _held_save(steps: list, trail) -> list:
+    """C1961: a paired deploy's end whose save its pipeline held for the link's verify
+    (`pipeline.SAVE_HELD` on its trail), drawn while the pair runs with its Save step pending
+    and saying why, never done: the pair saves both ends once the link verifies, and the
+    batch's result says whether each was saved."""
+    from modules import pipeline
+    from modules import run_stepper as RS
+
+    if not any(n == pipeline.SAVE_HELD for n, _at in trail or []):
+        return steps
+    return [RS.step(s["key"], s["words"], "waiting", note=pipeline.SAVE_HELD_WORDS)
+            if s.get("key") == "save_startup" and s.get("state") == "done" else s
+            for s in steps]
+
+
 def _ended_row(name: str, outcome, checks: dict, reason: str, said, kept: dict) -> dict:
     """An ended run's row for one device, from its RESULT (the authority once the run ends:
     C394, sent and its verify not passed is never green) and the steps' trail kept for it
@@ -411,6 +426,7 @@ def _live_rows(st: dict, list_name: str, waiting=None) -> list:
                 steps = RS.finished(_steps_of({"trail": s["trail"]}, s.get("at")),
                                     "failed" if group == "failed" else group,
                                     partial_at="verify")
+                steps = _held_save(steps, s["trail"])
             else:
                 steps = []
             rows.append(RS.row(name, group, steps, detail=detail,

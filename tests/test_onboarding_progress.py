@@ -257,6 +257,36 @@ class TestThePage:
         gone = client.get("/v2/device/bp1/pending/progress").get_data(as_text=True)
         assert "bp1 is no longer pending" in gone and 'id="pending-progress"' in gone
 
+    def test_c1443_the_pending_header_dates_its_create_and_a_promotion_reloads_it(  # noqa: F811
+            self, client, monkeypatch):
+        """C1443: while pending, the page's header dates the Create it names ("Created", never
+        "Onboarded"); once Verify has promoted the device, the open page's next read reloads it
+        into the device's own view (as C1418 does for a retired device), so the pending header
+        is not left standing. One released by Abandon (in no inventory) says so in place."""
+        from modules import device_page
+        from modules.nsot import manifest
+        html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched")
+        row = manifest.pending_devices(None)[0]
+        head = html[html.index('data-concept="pending-vs-promoted"'):].split(">", 1)[1]
+        drawn = head.split('datetime="', 1)[1].split('"', 1)[0]
+        assert head.startswith('Created <time class="stamp"'), head[:200]
+        assert drawn == row["onboarded_at"], head[:200]
+        monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [])
+        asked = []
+
+        def promoted(name, ref=None):
+            asked.append(name)
+            return ref, {"hostname": name}
+        monkeypatch.setattr("modules.device_page.find_device", promoted)
+        r = client.get("/v2/device/bp1/pending/progress", headers={"HX-Request": "true"})
+        assert asked == ["bp1"]
+        assert r.headers.get("HX-Refresh") == "true" and r.get_data(as_text=True) == ""
+        # The control: in no inventory (released by Abandon), the gone notice stays in place.
+        monkeypatch.setattr("modules.device_page.find_device", lambda name, ref=None: (
+            _ for _ in ()).throw(device_page.NoSuchDevice(name)))
+        gone = client.get("/v2/device/bp1/pending/progress", headers={"HX-Request": "true"})
+        assert "HX-Refresh" not in gone.headers
+        assert "bp1 is no longer pending" in gone.get_data(as_text=True)
 
     def test_its_stage_is_the_reader_s_read_and_kea_is_never_asked(  # noqa: F811
             self, client, monkeypatch):
