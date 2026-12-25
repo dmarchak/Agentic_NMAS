@@ -293,6 +293,9 @@ class KeaIntegration(IntegrationClient):
                         "hostname": lease.get("hostname", ""),
                         "prefix_length": prefix,
                         "subnet_id": lease.get("subnet-id"),
+                        # C1467: Kea's last transaction with the client (epoch seconds), so
+                        # a ZTP device's wait is counted from when it asked, not its Create.
+                        "cltt": lease.get("cltt"),
                         "source": source, "error": ""}
         return {"state": "none", "address": "", "hostname": "",
                 "prefix_length": 0, "subnet_id": None,

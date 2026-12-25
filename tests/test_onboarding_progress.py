@@ -68,7 +68,8 @@ class TestTheReader:
 
     @pytest.mark.parametrize("created, stage, stop", [
         (LONG_AGO, "leased_not_fetched", True),
-        (LONG_AGO, "reserved_not_leased", True),
+        # C1467: not asked yet (no lease): it has not booted as far as Mercury sees, so no stop.
+        (LONG_AGO, "reserved_not_leased", False),
         (CREATED, "leased_not_fetched", False),          # ten minutes: not yet
         (LONG_AGO, "fetched_not_reached", False),        # it fetched: the rule is met
     ])
@@ -77,6 +78,24 @@ class TestTheReader:
         d = OP.judge("Lab", dict(ZTP, onboarded_at=created), NOW, progress=_stage(stage),
                      probe=probe)
         assert d["stop"] is stop
+
+    def test_c1467_the_stop_counts_from_when_it_asked_not_its_create(self):
+        """Created twenty minutes ago and leased five minutes ago: not yet; asked the responder
+        twenty minutes ago and refused: stop, the time it asked carried for the page."""
+        probe, _asked = _probe()
+        leased = lambda row, list_name="": {  # noqa: E731
+            "stage": "leased_not_fetched", "summary": "",
+            "lease": {"state": "leased", "at": "2025-10-17T19:55:00Z"}, "fetch": {"state": "none"}}
+        d = OP.judge("Lab", dict(ZTP, onboarded_at=LONG_AGO), NOW, progress=leased, probe=probe)
+        assert d["stop"] is False and d["asked_at"] == "2025-10-17T19:55:00Z"
+        refused = lambda row, list_name="": {  # noqa: E731
+            "stage": "asked_not_served", "summary": "",
+            "lease": {"state": "leased", "at": "2025-10-17T19:59:00Z"},
+            "fetch": {"state": "refused", "first": LONG_AGO}}
+        d = OP.judge("Lab", dict(ZTP, onboarded_at=CREATED), NOW, progress=refused, probe=probe)
+        assert d["stop"] is True and d["asked_at"] == LONG_AGO
+        words, _why = OP.row_words(d, CREATED)
+        assert words == "ZTP: no fetch 15 minutes after it asked: stop", words
 
     def test_it_reads_every_pending_device_and_says_one_it_could_not(self):
         def progress(row, **_k):
@@ -210,15 +229,19 @@ class TestThePage:
         waiting = html[html.index('data-step="waiting"'):]
         waiting = waiting[:waiting.index("</li>")]
         assert f'data-run-since="{P.PENDING["onboarded_at"]}"' in waiting, waiting
-        assert "The stop rule: no fetch 15 minutes after boot: stop." in html
+        assert ("The stop rule: no fetch 15 minutes after boot: stop, counted from when it "
+                "first asks for its address") in html
 
     def test_the_stop_rule_fires_fifteen_minutes_on_with_no_fetch(  # noqa: F811
             self, client, monkeypatch):
+        # C1467: the page draws the reader's judgement (one owner), with when it asked.
+        html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched",
+                     stored={"stop": True, "asked_at": "2026-10-10T08:40:00Z"})
+        assert "<strong>No fetch 15 minutes after boot: stop.</strong>" in html
+        assert "asked at" in html and "2026-10-10T08:40:00Z" in html
+        # The controls: the reader judged no stop, so a Create long ago draws none, nor a fetch.
         late = dict(ZTP_ROW, age_seconds=OP.STOP_AFTER_S + 60)
         html = _page(client, monkeypatch, late, "leased_not_fetched")
-        assert "<strong>No fetch 15 minutes after boot: stop.</strong>" in html
-        # The controls: before fifteen minutes, and after a fetch, it does not fire.
-        html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched")
         assert "<strong>No fetch 15 minutes" not in html
         html = _page(client, monkeypatch, late, "fetched_not_reached")
         assert "<strong>No fetch 15 minutes" not in html

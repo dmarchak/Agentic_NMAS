@@ -367,7 +367,6 @@ def _pending_facts(ref, p) -> dict:
     # Where it has got to, on the one stepper (board M's five steps; 2026-10-12).
     from modules import run_stepper
     from modules.nsot import onboard
-    from modules.readers import onboarding_progress as OP
     out.update(_pending_answer(ref, p, (out["ztp"] or {}).get("stage", "")))
     # What it waits for when ZTP's progress says nothing, by how it is onboarded (C1642: a device
     # the one-decision console run onboarded is set up by that run, never booted by a person).
@@ -381,11 +380,9 @@ def _pending_facts(ref, p) -> dict:
     # The wait's time counts from its Create, live (C1193; the stepper's own clock).
     out["run"]["rows"][0]["steps"][onboard.LIFECYCLE_NOW]["since"] = p.get("onboarded_at", "")
     out["run"]["rows"][0]["steps"][onboard.LIFECYCLE_NOW]["took_s"] = p.get("age_seconds")
-    # The operator's stop rule (W4): a ZTP device past 15 minutes since its Create with no
-    # fetch of its own (the Create is the nearest the tool sees to the boot).
-    out["stop"] = bool(p.get("address_source") == "ztp" and out["ztp"]
-                       and out["ztp"].get("stage") in OP.NOT_FETCHED
-                       and (p.get("age_seconds") or 0) >= OP.STOP_AFTER_S)
+    # The operator's stop rule (W4), as the onboarding-progress reader judged it (C1467: one
+    # judgement, counted from when the device asked, never before it has asked).
+    out["stop"] = bool(p.get("address_source") == "ztp" and (out["ztp"] or {}).get("stop"))
     out["way"] = {"ztp": "ZTP", "dhcp": "DHCP"}.get(p.get("address_source"), "static")
     return out
 
@@ -406,7 +403,8 @@ def _pending_stage(ref, p) -> dict:
                 "summary": (f"{why or 'its read holds no stage'}; the onboarding-progress "
                             f"check reads it every {OP.INTERVAL_SECONDS} s")}
     return {"stage": d["stage"], "summary": d.get("summary", ""),
-            "read_at": d.get("read_at", "")}
+            "read_at": d.get("read_at", ""), "stop": bool(d.get("stop")),
+            "asked_at": d.get("asked_at", "")}
 
 
 def _pending_answer(ref, p, stage: str = "") -> dict:

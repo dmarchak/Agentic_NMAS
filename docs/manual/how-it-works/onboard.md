@@ -90,7 +90,7 @@ Mercury's onboarding-progress reader reads each stage below again every 10 secon
 How to tell where it is: the device's pending page shows its ZTP stage as that reader last read it, with the read's time beside it (the page never asks Kea itself; before the reader's first read of this device it says "not read yet"), each fact from its own source (Kea's running configuration, Kea's lease table, the responder's reveal rows):
 
 - `reservation_missing`: the reservation is not in Kea's running configuration; abandon and re-create;
-- `reserved_not_leased`: no lease yet: the device has not booted or not asked;
+- `reserved_not_leased`: no lease yet: the device has not booted or not asked; the stop rule waits until it asks;
 - `leased_not_fetched`: it has an address and has not asked for its file;
 - `asked_not_served`: it asked and was refused, with how many times and the last reason; act within AutoInstall's window or reload it;
 - `fetched_not_reached`: it fetched its file; Verify must now reach it over SSH.

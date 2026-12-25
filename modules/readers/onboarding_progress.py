@@ -38,8 +38,6 @@ INTERVAL_SECONDS = 10
 KEEPALIVE_SECONDS = 600
 #: The operator's stop rule (W4, 2026-10-17): no fetch 15 minutes after boot: stop.
 STOP_AFTER_S = 900
-#: The ZTP stages before a fetch of its own: the ones the stop rule judges.
-NOT_FETCHED = ("reserved_not_leased", "leased_not_fetched", "asked_not_served")
 
 
 def _iso(ts: float) -> str:
@@ -86,6 +84,32 @@ def address(row: dict) -> str:
     return row.get("reserved_address") or row.get("mgmt_ip") or ""
 
 
+#: The stages in which the device has asked (Kea leased it an address, or the responder was
+#: asked) and fetched nothing of its own: the ones the stop rule judges (C1467). Before it
+#: asks ("reserved_not_leased") it has not booted as far as Mercury can see.
+ASKED_NOT_FETCHED = ("leased_not_fetched", "asked_not_served")
+
+
+def asked_at(p: dict) -> str:
+    """When a ZTP device last asked, as its progress read says (C1467): the responder's first
+    request for this onboarding, else Kea's last transaction with it for its lease; "" when
+    neither says."""
+    fetch, lease = (p or {}).get("fetch") or {}, (p or {}).get("lease") or {}
+    if fetch.get("state") in ("fetched", "refused") and fetch.get("first"):
+        return str(fetch["first"])
+    return str(lease.get("at") or "") if lease.get("state") == "leased" else ""
+
+
+def stop_due(stage: str, asked: str, onboarded_at: str, now: float) -> bool:
+    """The operator's stop rule (W4: no fetch 15 minutes after boot: stop), judged from when
+    the device asked (C1467: a device created hours before it boots was alarmed for the whole
+    wait), or from its Create where its read names no time; never before it has asked."""
+    if stage not in ASKED_NOT_FETCHED:
+        return False
+    age = _since(asked or onboarded_at, now)
+    return age is not None and age >= STOP_AFTER_S
+
+
 def judge(list_name: str, row: dict, now: float, *, progress=None, probe=None) -> dict:
     """One pending device's progress: its stage (ZTP), and the probe once there is something
     to answer. *progress* and *probe* are `ztp.progress` and `reachability.probe` by default,
@@ -95,15 +119,14 @@ def judge(list_name: str, row: dict, now: float, *, progress=None, probe=None) -
            "source": row.get("address_source") or "static",
            "onboarded_at": row.get("onboarded_at", ""), "address": address(row),
            "stage": "", "summary": "", "answering": None, "claim": "", "probed_at": "",
-           "stop": False}
+           "stop": False, "asked_at": ""}
     if ztp:
         if progress is None:
             from modules.nsot.ztp import progress
         p = progress(row, list_name=list_name) or {}
         out.update(stage=p.get("stage", "unknown"), summary=p.get("summary", ""))
-        age = _since(out["onboarded_at"], now)
-        out["stop"] = bool(out["stage"] in NOT_FETCHED and age is not None
-                           and age >= STOP_AFTER_S)
+        out["asked_at"] = asked_at(p)
+        out["stop"] = stop_due(out["stage"], out["asked_at"], out["onboarded_at"], now)
     asks = (out["stage"] == "fetched_not_reached") if ztp else True
     if asks and out["address"]:
         if probe is None:
@@ -129,7 +152,7 @@ def read(pop=None, clock=time.time, progress=None, probe=None) -> dict:
                  "source": row.get("address_source") or "static",
                  "onboarded_at": row.get("onboarded_at", ""), "address": address(row),
                  "stage": "unknown", "summary": f"its progress could not be read: {g}",
-                 "answering": None, "claim": "", "probed_at": "", "stop": False}
+                 "answering": None, "claim": "", "probed_at": "", "stop": False, "asked_at": ""}
         devices[key(list_name, g["name"])] = g
     return {"devices": devices, "read_at": _iso(now)}
 
@@ -171,7 +194,7 @@ def stored_network(list_name: str) -> tuple:
 
 #: A ZTP stage in a Devices row's few words (C1477); its page's card says it at length.
 ZTP_WORDS = {"reservation_missing": "ZTP: reservation missing",
-             "reserved_not_leased": "ZTP: no lease yet",
+             "reserved_not_leased": "ZTP: waiting for it to boot and ask",
              "leased_not_fetched": "ZTP: leased, not fetched",
              "asked_not_served": "ZTP: asked, not served",
              "fetched_not_reached": "ZTP: fetched its config",
@@ -193,7 +216,7 @@ def row_words(d: dict, onboarded_at: str = "") -> tuple:
     if d.get("answering"):
         return "reachable: ready to Verify", why
     if d.get("stop"):
-        return f"ZTP: no fetch {STOP_AFTER_S // 60} minutes after its Create: stop", why
+        return f"ZTP: no fetch {STOP_AFTER_S // 60} minutes after it asked: stop", why
     if d.get("source") == "ztp":
         words = ZTP_WORDS.get(d.get("stage") or "unknown", ZTP_WORDS["unknown"])
         return (words + ("; not reachable yet" if d.get("answering") is False else "")), why

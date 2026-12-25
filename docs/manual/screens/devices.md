@@ -259,8 +259,11 @@ its configuration (a static or DHCP device at once), the reader probes its addre
 online dot does, ICMP and then a TCP connection to port 22, sending nothing and trying no
 login: **Reachable: ready to Verify** says it accepted, with which probe and when; **Not
 reachable yet** says it did not. For ZTP the card states the stop rule, "no fetch 15 minutes
-after boot: stop", and marks it in amber once 15 minutes have passed since the Create with no
-fetch of its own (the tool cannot see the boot, only the Create before it). The wait is also
+after boot: stop", and marks it in amber once 15 minutes have passed since the device asked
+with no fetch of its own: since its first request to the responder, else Kea's last
+transaction with it for its lease (the tool cannot see the boot, only the device asking). A
+device that has not asked yet is waiting for it to boot and ask, never marked, however long
+ago it was created. The wait is also
 listed in the top bar's In progress chip ([What is running now](getting-started#in-progress)),
 until Verify or Abandon ends it.
 

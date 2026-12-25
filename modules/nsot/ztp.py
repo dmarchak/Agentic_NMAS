@@ -1272,7 +1272,11 @@ def progress(entry: dict, *, kea=None, fetches=None, list_name: str = "") -> dic
         out["reservation"] = {"state": "unknown", "error": r.get("error", "")}
 
     lease = kea.lease_for(mac)
-    out["lease"] = ({"state": "leased", "address": lease.get("address")}
+    cltt = lease.get("cltt")
+    out["lease"] = ({"state": "leased", "address": lease.get("address"),
+                     # C1467: when it last asked Kea for its address ("" when Kea says not).
+                     "at": (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(int(cltt)))
+                            if isinstance(cltt, (int, float)) and cltt > 0 else "")}
                     if lease.get("state") == "found" else
                     {"state": "none"} if lease.get("state") == "none" else
                     {"state": "unknown", "error": lease.get("error", "")})

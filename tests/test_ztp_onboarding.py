@@ -307,6 +307,19 @@ class TestThePendingRow:
         out = ztp.progress(ENTRY, kea=_ProgressKea(), fetches=[SERVED])
         assert "2026-09-27T02:00:00Z" in out["summary"] and "abababababab" in out["summary"]
 
+    def test_c1467_the_lease_says_when_the_device_last_asked(self):
+        """Kea's last transaction with the client (its `cltt`), carried as the lease's time,
+        so the stop rule counts from when the device asked; none from Kea is none here."""
+        from modules.nsot import ztp
+
+        class Asked(_ProgressKea):
+            def lease_for(self, mac):
+                return dict(super().lease_for(mac), cltt=1_790_000_000)
+
+        out = ztp.progress(ENTRY, kea=Asked(), fetches=[])
+        assert out["lease"]["at"] == "2026-09-21T14:13:20Z", out["lease"]
+        assert ztp.progress(ENTRY, kea=_ProgressKea(), fetches=[])["lease"]["at"] == ""
+
     def test_another_devices_fetch_does_not_count(self):
         from modules.nsot import ztp
         other = dict(SERVED, target="bp-ztp-b")

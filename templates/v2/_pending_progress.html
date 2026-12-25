@@ -45,10 +45,10 @@
   <p class="notice ob-answer" role="status">{{ icon('info', 16) }}<span><strong>Not probed yet:</strong> {{ answer.why }}.</span></p>
   {%- endif %}
   {%- if stop %}
-  <p class="notice notice-warn ob-stop" role="alert">{{ icon('warn', 16) }}<span><strong>No fetch 15 minutes after boot: stop.</strong> {{ p.name }} was created {{ stamp(p.onboarded_at) }} and has fetched nothing of its own since; if it was booted then, stop and find out why from its ZTP stage above before trying again.</span></p>
+  <p class="notice notice-warn ob-stop" role="alert">{{ icon('warn', 16) }}<span><strong>No fetch 15 minutes after boot: stop.</strong> {{ p.name }} {% if ztp.asked_at %}asked at {{ stamp(ztp.asked_at) }}{% else %}was created {{ stamp(p.onboarded_at) }} (its read names no time it asked){% endif %} and has fetched nothing of its own since: stop and find out why from its ZTP stage above before trying again.</span></p>
   {%- endif %}
   {{ run_stepper(run) }}
-  <p class="muted small ob-elapsed">Created {{ stamp(p.onboarded_at) }}; the time on Waiting for it counts from then.{% if ztp_way %} The stop rule: no fetch 15 minutes after boot: stop.{% endif %}</p>
+  <p class="muted small ob-elapsed">Created {{ stamp(p.onboarded_at) }}; the time on Waiting for it counts from then.{% if ztp_way %} The stop rule: no fetch 15 minutes after boot: stop, counted from when it first asks for its address, never while it has not asked.{% endif %}</p>
   <ul class="ob-steps-say">
     <li><strong>Identity:</strong> {% if p.mgmt_mac %}by MAC, <span class="mono">{{ p.mgmt_mac }}</span>{% elif p.mgmt_ip %}by its address, <span class="mono">{{ p.mgmt_ip }}</span>{% else %}by its name{% endif %}.{% if leased %} <span class="muted">By serial: not offered; a virtual C8000v's board serial changes at every boot (measured).</span>{% endif %}</li>
     <li><strong>First-boot config:</strong> the management plane only (hostname, the one-time account, the domain, the address the tool reaches it on, SSH); nothing else is sent at first boot. Get the bootstrap config… below shows it.</li>
