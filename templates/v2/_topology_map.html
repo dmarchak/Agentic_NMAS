@@ -22,7 +22,7 @@
 {%- endmacro -%}
 {%- import "v2/_topology_flowtrace.html" as ft with context -%}
 {%- macro path_form(t, tr, sfx='', cls='topo-popform') -%}
-    <form method="post" action="{{ url_for('topology_v2.path_run') }}" hx-post="{{ url_for('topology_v2.path_run') }}" hx-target="#topo" hx-swap="outerHTML" class="{{ cls }}">
+    <form method="post" action="{{ url_for('topology_v2.path_run') }}" hx-post="{{ url_for('topology_v2.path_run') }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace" class="{{ cls }}">
       {{- hidden_state(t, ('a', 'b', 'sel', 'trace', 'layer', 'src', 'dst', 'proto', 'dport', 'via', 'ending')) }}
       {{- ft.layer_switch(t) }}
       <label for="topo-a{{ sfx }}">From</label>
@@ -136,7 +136,7 @@
   {{ go(t, {'snap': '0' if t.s.snap == '1' else '1', 'tab': 'map'}, 'Snap to grid', 'btn btn-small' ~ (' on' if t.s.snap == '1'), t.s.snap == '1') }}
   {{ go(t, {'weak': '0' if t.s.weak == '1' else '1', 'tab': 'map'}, 'Weak points', 'btn btn-small' ~ (' on' if t.s.weak == '1'), t.s.weak == '1') }}
   {%- if t.arranged.state in ('ok', 'unreadable') %}
-  <form method="post" action="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-post="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-target="#topo" hx-swap="outerHTML">
+  <form method="post" action="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-post="{{ url_for('topology_v2.positions_reset') }}{{ t.qs() }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace">
     <input type="hidden" name="list" value="{{ t.list }}">
     <span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this" title="{% if t.arranged.state == 'ok' %}Withdraw every person's moves: the map is laid out by the cabling again, for everyone (recorded on History){% else %}The saved layout cannot be read: Reset sets it aside under a dated name (kept) and the map is laid out by the cabling, for everyone (recorded on History){% endif %}"{{ gate('configure') }}><span class="op-idle">Reset layout</span><span class="op-busy">Resetting…</span></button>{{ how('topology', 'arrange', compact=True, op='a layout reset') }}</span>
   </form>
@@ -225,7 +225,7 @@
   <p class="faint small">Read {{ stamp(tr.read_iso) }} from {{ tr.read | join(', ') }} ({{ tr.runs | length }} read{{ 's' if tr.runs | length != 1 }}{% if tr.runs %}, on <a href="{{ url_for('reads_v2.show_commands_result', run_id=tr.runs[-1], list=t.list) }}">History › Reads</a>{% endif %}). On the map: a delivered branch drawn on, one leaving the network in grey to where it leaves, one that stops short in red to where it stops; the switches between routed hops dashed, since layer 2 is not read.</p>
   {%- endif %}
   {%- endif %}
-  <div class="topo-trace-acts">{{ go(t, {'a': '', 'b': '', 'trace': ''}, 'Clear the path') }}{% if tr.state in ('done', 'failed') %}<form class="topo-inline" method="post" action="{{ url_for('topology_v2.path_run') }}" hx-post="{{ url_for('topology_v2.path_run') }}" hx-target="#topo" hx-swap="outerHTML">{{ hidden_state(t, ('trace', 'sel')) }}<button type="submit" class="btn btn-small" data-op="path-trace" hx-disabled-elt="this"{{ gate('reveal') }}><span class="op-idle">Trace again</span><span class="op-busy">Tracing…</span></button>{{ how('path-trace', compact=True, op='a path trace') }}</form>{% endif %}</div>
+  <div class="topo-trace-acts">{{ go(t, {'a': '', 'b': '', 'trace': ''}, 'Clear the path') }}{% if tr.state in ('done', 'failed') %}<form class="topo-inline" method="post" action="{{ url_for('topology_v2.path_run') }}" hx-post="{{ url_for('topology_v2.path_run') }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace">{{ hidden_state(t, ('trace', 'sel')) }}<button type="submit" class="btn btn-small" data-op="path-trace" hx-disabled-elt="this"{{ gate('reveal') }}><span class="op-idle">Trace again</span><span class="op-busy">Tracing…</span></button>{{ how('path-trace', compact=True, op='a path trace') }}</form>{% endif %}</div>
 </section>
 {%- elif flow_shown %}
 {{ ft.of_card(t, t.flow) }}
@@ -322,7 +322,8 @@
     older than the save's; let through, it replaced the region, this form with it, while the
     save was in flight, and the save's answer landed nowhere: nothing heard it, nothing asked
     the map again, and the map drew the device where the store no longer had it. A read asked
-    while the save is in flight waits behind it in the same slot. -#}
+    while the save is in flight waits behind it in the same slot. C1557: every other form
+    posting into #topo (the path, Reset positions, the expected links) holds the same. -#}
 <form id="topo-move" class="topo-moveform" method="post" action="{{ url_for('topology_v2.positions_save') }}{{ t.qs() }}" hx-post="{{ url_for('topology_v2.positions_save') }}{{ t.qs() }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace">
   <input type="hidden" name="list" value="{{ t.list }}">
   <input type="hidden" name="moved" value="">
@@ -387,13 +388,13 @@
     {%- for w in at.groups.weak %}
     <div class="topo-ent topo-weak" data-key="weak-{{ w.kind }}-{{ w.device or w.title }}">
       {%- if w.kind == 'accepted' %}<span class="mono">{{ w.title }} {{ badge('accepted', 'neutral') }}</span><span class="topo-what">Accepted: {{ w.expected.reason }} ({{ w.expected.by | people }}, {{ stamp(w.expected.at) }}). {{ w.words }}</span>
-      <form class="topo-inline" method="post" action="{{ url_for('topology_v2.expected_withdraw') }}" hx-post="{{ url_for('topology_v2.expected_withdraw') }}" hx-target="#topo" hx-swap="outerHTML"><input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.key }}"><span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Withdraw</span><span class="op-busy">Withdrawing…</span></button>{{ how('topology', 'islands', compact=True, op='an accepted weak point') }}</span></form>
+      <form class="topo-inline" method="post" action="{{ url_for('topology_v2.expected_withdraw') }}" hx-post="{{ url_for('topology_v2.expected_withdraw') }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace"><input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.key }}"><span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Withdraw</span><span class="op-busy">Withdrawing…</span></button>{{ how('topology', 'islands', compact=True, op='an accepted weak point') }}</span></form>
       {%- elif w.kind in ('spof', 'bridge') %}<span class="mono">{% if w.kind == 'spof' %}{{ w.title }} {{ badge('SPOF', 'warn') }}{% else %}{{ w.title }} {{ badge('only link', 'warn') }}{% endif %}</span><span class="topo-what">{{ w.words }}{% if w.changed %} Accepted on {{ stamp(w.changed.at) }} when it cut off {{ w.changed.holds | join(', ') }}; it now cuts off {{ w.holds | join(', ') }}, so it warns again.{% endif %}</span>
         {#- C1487: a weak point the design intends is accepted with why, as an island is declared
             apart: the same form and record, keyed by the weak point. -#}
         <span><a class="btn btn-small" data-op="topology" href="{{ url_for('topology_v2.expected_form', list=t.list, device=w.key) }}" hx-get="{{ url_for('topology_v2.expected_form', list=t.list, device=w.key) }}" hx-target="#topo" hx-swap="outerHTML">Accept…</a>{{ how('topology', 'islands', compact=True, op='an accepted weak point') }}</span>
         {%- if op.state == 'form' and op.device == w.key %}
-        <form class="set-form topo-expect" method="post" action="{{ url_for('topology_v2.expected_declare') }}" hx-post="{{ url_for('topology_v2.expected_declare') }}" hx-target="#topo" hx-swap="outerHTML" autocomplete="off">
+        <form class="set-form topo-expect" method="post" action="{{ url_for('topology_v2.expected_declare') }}" hx-post="{{ url_for('topology_v2.expected_declare') }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace" autocomplete="off">
           <input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.key }}">
           {%- if op.refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not accepted:</strong> {{ op.refused }}.</p></div>{% endif %}
           <label for="topo-reason">Why it is by design</label>
@@ -408,7 +409,7 @@
       {%- else %}<span class="mono">{{ w.device }} {{ badge('island', 'danger') }}</span><span class="topo-what">Island: {{ w.why }}. {% if w.became %}Became an island: {{ t.since_text(w.since) | times }}.{% elif w.since %}An island {{ t.since_text(w.since) | times }}.{% endif %}</span>
         <span><a class="btn btn-small" data-op="topology" href="{{ url_for('topology_v2.expected_form', list=t.list, device=w.device) }}" hx-get="{{ url_for('topology_v2.expected_form', list=t.list, device=w.device) }}" hx-target="#topo" hx-swap="outerHTML">Mark as expected…</a>{{ how('topology', 'islands', compact=True, op='an expected island') }}</span>
         {%- if op.state == 'form' and op.device == w.device %}
-        <form class="set-form topo-expect" method="post" action="{{ url_for('topology_v2.expected_declare') }}" hx-post="{{ url_for('topology_v2.expected_declare') }}" hx-target="#topo" hx-swap="outerHTML" autocomplete="off">
+        <form class="set-form topo-expect" method="post" action="{{ url_for('topology_v2.expected_declare') }}" hx-post="{{ url_for('topology_v2.expected_declare') }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace" autocomplete="off">
           <input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.device }}">
           {%- if op.refused %}<div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not declared:</strong> {{ op.refused }}.</p></div>{% endif %}
           <label for="topo-reason">Why it is apart on purpose</label>
@@ -432,7 +433,7 @@
     <summary>{{ t.group_words.apart }} ({{ at.groups.apart | length }})</summary>
     {%- for w in at.groups.apart %}
     <div class="topo-ent topo-weak"><span class="mono">{{ w.device }} {{ badge('expected', 'neutral') }}</span><span class="topo-what">{{ w.why }}. Declared apart on purpose: {{ w.expected.reason }} ({{ w.expected.by | people }}, {{ stamp(w.expected.at) }}).</span>
-      <form class="topo-inline" method="post" action="{{ url_for('topology_v2.expected_withdraw') }}" hx-post="{{ url_for('topology_v2.expected_withdraw') }}" hx-target="#topo" hx-swap="outerHTML"><input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.device }}"><span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Withdraw</span><span class="op-busy">Withdrawing…</span></button>{{ how('topology', 'islands', compact=True, op='an expected island') }}</span></form>
+      <form class="topo-inline" method="post" action="{{ url_for('topology_v2.expected_withdraw') }}" hx-post="{{ url_for('topology_v2.expected_withdraw') }}" hx-target="#topo" hx-swap="outerHTML" hx-sync="closest #topo:replace"><input type="hidden" name="list" value="{{ t.list }}"><input type="hidden" name="device" value="{{ w.device }}"><span class="op-act"><button type="submit" class="btn btn-small" data-op="topology" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Withdraw</span><span class="op-busy">Withdrawing…</span></button>{{ how('topology', 'islands', compact=True, op='an expected island') }}</span></form>
     </div>
     {%- endfor %}
   </details>

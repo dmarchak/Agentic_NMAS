@@ -423,6 +423,22 @@ def test_coverage_reporting_reads_per_network():
     assert coverage_reporting.READER.per_group == ("prometheus", "loki")
 
 
+@pytest.mark.usefixtures("networks")
+def test_c1238_the_dhcp_reader_reads_one_kea_once_for_every_network_inheriting_it():
+    """C1238: N networks on one Kea read it once. Branch, Lab-3 and Shop set no Kea of their
+    own, so all four networks share Default's configuration: one reader, Default's own read.
+    A network that sets its own Kea is a second configuration, read with its own client."""
+    from modules import list_settings as L
+    from modules.readers import dhcp
+
+    assert dhcp.READER.per_group == ("kea",)
+    once = R.configuration_readers(dhcp.READER)
+    assert [r.name for r in once] == ["dhcp"], "one Kea, read once for every network"
+    assert IG.groups(("kea",))[0]["lists"] == ["Default", "Branch", "Lab-3", "Shop"]
+    assert L.write("Branch", {"kea_url": "http://192.0.2.61:8000"})["ok"]
+    assert [r.name for r in R.configuration_readers(dhcp.READER)] == ["dhcp", "dhcp@branch"]
+
+
 def test_the_grafana_readers_read_per_network():
     """The two Grafana readers declare their configuration, so Default's stays as it was and
     another network's Grafana is read with that network's client."""

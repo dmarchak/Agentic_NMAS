@@ -1614,3 +1614,41 @@ def test_c1034_each_toolbar_popover_opens_inside_the_window(web, width):
             b.click(f'[data-c1034="{i}"] > summary')
         assert "Path…" in opened, opened
         assert not problems, "\n".join(problems)
+
+
+def _posters_into_topo(text: str) -> list:
+    """Each element of a template posting into ``#topo``: ``(tag, hx-sync or "")``, parsed."""
+    from html.parser import HTMLParser
+
+    found = []
+
+    class P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if a.get("hx-target") == "#topo" and any(a.get(k) for k in (
+                    "hx-post", "hx-put", "hx-patch", "hx-delete")):
+                found.append((tag, a.get("hx-sync") or ""))
+
+    P().feed(text)
+    return found
+
+
+def test_c1557_every_post_into_the_map_replaces_a_read_of_it_in_flight():
+    """C1557: a write posting into ``#topo`` while a read of the region is in flight lands on
+    a form the read's answer has replaced, and its answer (a refusal's words, the declared
+    link) is lost. C1550 held the move's save to the region's request slot; every other
+    poster into ``#topo`` holds the same, so a read asked before the post is replaced by it."""
+    from tests.source_index import tracked
+
+    posters, missing = [], []
+    for path in tracked("templates/v2", suffix=".html"):
+        with open(path, encoding="utf-8") as fh:
+            for tag, sync in _posters_into_topo(fh.read()):
+                posters.append(path)
+                if sync != "closest #topo:replace":
+                    missing.append(f"{os.path.basename(path)}: a <{tag}> posts into #topo with "
+                                   f"hx-sync {sync!r}")
+    assert len(posters) >= 8, posters
+    assert not missing, "\n".join(missing)
+    planted = '<form hx-post="/x" hx-target="#topo" hx-swap="outerHTML"></form>'
+    assert _posters_into_topo(planted) == [("form", "")]
