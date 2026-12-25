@@ -36,6 +36,10 @@ STEPS = ("plan", "confirm", "hold", "save", "read_back", "read_running", "record
 WORKERS = 6
 #: What a plan says of each device, the page's groups in the order it leads with.
 GROUPS = ("save", "not_answering", "held", "refused")
+#: A device answering at the reachability read that came back from not answering within this
+#: long before it (C1490: three devices failed Save in one of the lab's stalls and each saved
+#: when retried alone): its save may fail, so it is saved after the rest.
+RECENT_RETURN_S = 300
 #: What a run says of each device; the first two are the good ones.
 OUTCOMES = ("saved_recorded", "saved_unchanged", "not_persisted", "unread", "held", "refused",
             "not_answering")
@@ -65,15 +69,34 @@ _LIVE_KEPT = 20
 
 
 def _reachability(list_name: str) -> dict:
-    """``{hostname: answering}`` for *list_name* from the reachability reader's stored value
-    (one read; its devices are keyed by address and name their list)."""
+    """``{hostname: record}`` for *list_name* from the reachability reader's stored value (one
+    read; its devices are keyed by address and name their list): each device's record as the
+    reader keeps it (`answering`, `last_result`, `consecutive_misses`, `back_at`)."""
     from modules import reader_job
 
     got = reader_job.read_cached("reachability")
     good = ((got.get("doc") or {}).get("last_good") or {}).get("value") or {}
-    return {d["hostname"]: bool(d.get("answering"))
-            for d in (good.get("devices") or {}).values()
+    return {d["hostname"]: d for d in (good.get("devices") or {}).values()
             if d.get("hostname") and d.get("list") == list_name}
+
+
+def unsteady(record: dict, now: float) -> str:
+    """Why a device answering at the reachability read may still fail its save (C1490), or
+    "": it missed its last probe (answering, under its miss threshold), or it came back from
+    not answering within `RECENT_RETURN_S` of *now*. Read from the reader's own record."""
+    from modules.readers import reachability as RCH
+
+    if not record or not record.get("answering"):
+        return ""
+    if record.get("last_result") == "missed":
+        n, t = int(record.get("consecutive_misses") or 0), record.get("threshold")
+        return (f"missed its last {'probe' if n <= 1 else f'{n} probes'} at the reachability "
+                f"read{f' ({n} of the {t} misses that make it not reachable)' if t else ''}")
+    back = RCH._epoch(record.get("back_at") or "") if record.get("back_at") else None
+    if back and 0 <= now - back <= RECENT_RETURN_S:
+        return (f"reachable again since {record['back_at']}, {int(now - back) // 60} min "
+                "before this plan, after not answering")
+    return ""
 
 
 def _startup(list_name: str) -> dict:
@@ -131,8 +154,10 @@ def plan(list_name: str, hostnames: list) -> dict:
 
     inventory = [d for d in _devices_of(list_name) if d.get("hostname")]
     by_host = {d["hostname"]: d for d in inventory}
-    answering = _reachability(list_name)
+    reach = _reachability(list_name)
     startup = _startup(list_name)
+    import time
+    now = time.time()
     out = []
     for host in dict.fromkeys(h for h in hostnames or [] if h):
         row = by_host.get(host)
@@ -147,11 +172,11 @@ def plan(list_name: str, hostnames: list) -> dict:
             entry.update(group="refused", why="; ".join(refused.values()))
         elif busy:
             entry.update(group="held", why=busy)
-        elif answering.get(host) is False:
+        elif host in reach and not reach[host].get("answering"):
             entry.update(group="not_answering",
                          why="not reachable at the last reachability read")
         else:
-            entry.update(group="save", why="")
+            entry.update(group="save", why="", unsteady=unsteady(reach.get(host), now))
         out.append(entry)
     to_save = [d for d in out if d["group"] == "save"]
     counts = {g: sum(1 for d in out if d["group"] == g) for g in GROUPS}
@@ -159,6 +184,9 @@ def plan(list_name: str, hostnames: list) -> dict:
                             .encode()).hexdigest()[:16]
     return {"list": list_name, "devices": out, "counts": counts,
             "save": [d["host"] for d in to_save], "hash": digest,
+            # C1490: saved after the rest, one at a time (`run`); the order sends nothing
+            # different, so it is not in the hash.
+            "last": [d["host"] for d in to_save if d.get("unsteady")],
             "startup_unreadable": startup.get("_unreadable", ""),
             # The whole managed fleet saved together may earn a baseline, as Save All did;
             # `save_golden` measures whether it does.
@@ -364,11 +392,23 @@ def run(list_name: str, hostnames: list, actor: str, confirmed_hash: str, *, job
                 device_ops.release(list_name, host)
 
     read = {}
+    # C1490: a device that missed its last probe, or came back just before the plan, is saved
+    # after the rest, one at a time, so a stall it is part of does not take the others' turns.
+    last = [h for h in to_save if h in p["last"]]
+    steady = [h for h in to_save if h not in last]
     try:
-        if to_save:
-            with ThreadPoolExecutor(max_workers=min(WORKERS, len(to_save)),
+        if steady:
+            with ThreadPoolExecutor(max_workers=min(WORKERS, len(steady)),
                                     thread_name_prefix="save") as pool:
-                for host, outcome, got in pool.map(one, to_save):
+                for host, outcome, got in pool.map(one, steady):
+                    if outcome:
+                        outcomes[host] = outcome
+                    else:
+                        read[host] = got
+        if last:
+            # One worker: each on a worker thread, as the rest, one after another.
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="save-last") as pool:
+                for host, outcome, got in pool.map(one, last):
                     if outcome:
                         outcomes[host] = outcome
                     else:

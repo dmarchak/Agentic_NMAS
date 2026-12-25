@@ -325,6 +325,31 @@ class TestTheRecord:
         assert [(r["version_from"], r["version"], r["networks"]) for r in changed] == [
             (11, 12, ["Default"])]
 
+    def test_c1900_a_change_it_records_is_told_to_history_and_a_step_recording_none_is_not(
+            self, store, monkeypatch):
+        """C1900: the rule changes this step records are History's (its alert_rule_changes
+        source), so it tells every open History page once per step that recorded one, as a
+        writer; the alerts reader's own announcement each minute is its value's and carries
+        no `history` (`invalidation.with_history`)."""
+        from modules import evidence_pack, invalidation, reader_job
+        sent = []
+        monkeypatch.setattr(invalidation, "_emitter", lambda event, msg: sent.append(msg))
+        monkeypatch.setattr(evidence_pack, "_alert_stores", lambda: [STORE])
+        values = {STORE: G.parse(load("ruler"), load("rules_view"), [], NOW)}
+        monkeypatch.setattr(reader_job, "read_cached", _cached(values))
+        assert ARC.after_alerts_read(clock=lambda: NOW) is True
+        assert [(m["keys"], m["by"]) for m in sent] == [(["history"], ARC.RECORD_ANNOUNCER)]
+        sent.clear()
+        assert ARC.after_alerts_read(clock=lambda: NOW) is False
+        assert sent == [], "a step that recorded nothing told History"
+        ruler = load("ruler")
+        _threshold(saved(ruler)).update(params=[2])
+        values[STORE] = G.parse(ruler, load("rules_view"), [], LATER)
+        assert ARC.after_alerts_read(clock=lambda: LATER) is True
+        assert [m["keys"] for m in sent] == [["history"]]
+        assert "history" not in invalidation.with_history(["alerts"], "reader:grafana-alerts"), \
+            "the reader's own run carries no history"
+
     def test_unchanged_values_do_not_read_the_store(self, store, monkeypatch):
         from modules import evidence_pack, reader_job
         monkeypatch.setattr(evidence_pack, "_alert_stores", lambda: [STORE])

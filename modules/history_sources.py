@@ -4493,9 +4493,10 @@ def _read(name, source, ctx) -> dict:
     floor = min((epoch(e["at"]) for e in events), default=float("inf") if more else None)
     # The last row the store returned at its oldest time: rows it did not return come after it.
     last = [e["id"] for e in events if epoch(e["at"]) == floor][-1:] or [""]
+    # When this store was read (C1899): a row's provenance on hover names its store and this.
     return {"events": events, "errors": list(got.get("errors") or []),
             "cut": list(got.get("cut") or []), "unborn": list(got.get("unborn") or []),
-            "more": more, "floor": floor, "last": last[0]}
+            "more": more, "floor": floor, "last": last[0], "read_at": iso(time.time())}
 
 
 def full_reads(ref, members, names=None, device: str = "") -> dict:
@@ -4651,14 +4652,29 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
                           + (f" ({UNPAGED[n]})" if n in UNPAGED else "") for n in unreached],
             "more": bool(more and page),
             "next": f"{page[-1]['at']}~{page[-1]['id']}" if more and page else "",
-            "people": people, "counts": counts, "identity": identity(events)}
+            "people": people, "counts": counts, "identity": identity(events),
+            "read_at": {n: {"at": reads[n].get("read_at") or "", "words": store_words(n)}
+                        for n in names}}
+
+
+#: A store's name as a row's provenance says it, where its own name would mislead (C1899):
+#: the rotation store holds a save's persistence too, which is never drawn as a rotation (C362).
+STORE_WORDS = {"rotation": "credential", "commits": "fleet commits", "ai_calls": "AI calls",
+               "sdn_operations": "SDN operations", "sdn_collections": "SDN collections",
+               "sdn_modes": "SDN modes", "ai_reads": "AI reads", "ai_missing": "AI missing reads"}
+
+
+def store_words(name: str) -> str:
+    """*name*, a History source, as its row's provenance names it: "the <words> record"."""
+    return STORE_WORDS.get(name, name.replace("_", " "))
 
 
 def _kept(reads, ctx, device, person, wanted, unverified, call, before, reused) -> tuple:
     """``(events, people, counts)``: every row read, filtered as the address says, newest
     first, and after the page's place (`after`). Each row is a copy, so a read kept from an
     earlier round is filtered again unchanged."""
-    events = [dict(e) for r in reads.values() for e in r["events"]]
+    # Each row names the store it was read from (C1899, its provenance on hover).
+    events = [dict(e, read_from=n) for n, r in reads.items() for e in r["events"]]
     events = [e for e in events if _recent(ctx, e["at"]) and (not device or about(e, device))]
     # A name onboarded again starts its history at the name's retirement (C1420): the device
     # view only; History of every device keeps every row.

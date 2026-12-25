@@ -969,3 +969,63 @@ class TestInARealBrowser:
         got = b.js("var w=document.getElementById('phone').contentWindow, d=w.document;"
                    "return {inner: w.innerWidth, scroll: d.documentElement.scrollWidth};")
         assert got["inner"] == 390 and got["scroll"] <= 390, got
+
+
+def _unsteady_r2(**record):
+    """r2 answering at the reachability read, with *record*'s fields beside it."""
+    _store("reachability", {"devices": {
+        "203.0.113.12": dict({"hostname": "r2", "list": "Lab", "answering": True}, **record),
+        "192.0.2.13": {"hostname": "r3", "list": "Lab", "answering": True},
+        "192.0.2.14": {"hostname": "r4", "list": "Lab", "answering": False}}})
+
+
+class TestAnUnsteadyDeviceIsSavedLast:
+    """C1490: Save All started in one of the lab's stalls failed on the devices that stalled,
+    each saved when retried alone. A device answering at the reachability read that missed its
+    last probe, or came back from not answering within `RECENT_RETURN_S`, is named on the plan
+    ("their saves may fail") and saved after the rest, one at a time; it is never left out."""
+
+    def test_a_missed_probe_or_a_recent_return_is_named_and_an_older_return_is_not(self, lab):
+        import time
+
+        from modules.nsot import save_op
+        _unsteady_r2(last_result="missed", consecutive_misses=1, threshold=3)
+        p = save_op.plan("Lab", ["r2", "r3"])
+        why = {d["host"]: d["unsteady"] for d in p["devices"]}
+        assert why["r2"] == ("missed its last probe at the reachability read (1 of the 3 "
+                             "misses that make it not reachable)") and why["r3"] == ""
+        assert p["last"] == ["r2"] and p["save"] == ["r2", "r3"]
+        back = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - s))
+        _unsteady_r2(last_result="answered", back_at=back(120))
+        assert save_op.plan("Lab", ["r2", "r3"])["last"] == ["r2"]
+        _unsteady_r2(last_result="answered", back_at=back(save_op.RECENT_RETURN_S + 120))
+        assert save_op.plan("Lab", ["r2", "r3"])["last"] == []
+
+    def test_the_order_sends_nothing_new_so_the_confirm_s_hash_holds(self, lab):
+        from modules.nsot import save_op
+        steady = save_op.plan("Lab", ["r2", "r3"])["hash"]
+        _unsteady_r2(last_result="missed", consecutive_misses=1, threshold=3)
+        assert save_op.plan("Lab", ["r2", "r3"])["hash"] == steady
+
+    def test_the_plan_says_so_and_the_run_saves_it_after_the_rest_on_its_own(
+            self, lab, monkeypatch):
+        from modules.nsot import onboard
+        _unsteady_r2(last_result="missed", consecutive_misses=1, threshold=3)
+        html = _page(lab, "r2", "r3")
+        said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
+        assert ("1 of the 2 to save missed a probe at the reachability read or came back just "
+                "before it (r2): their saves may fail, so they are saved after the rest, one "
+                "at a time.") in said
+        assert "missed its last probe at the reachability read" in said
+        threads, real = [], onboard.persist_on_device
+
+        def persist(ip, *a, **k):
+            threads.append((ip, threading.current_thread().name.split("_")[0]))
+            return real(ip, *a, **k)
+        monkeypatch.setattr(onboard, "persist_on_device", persist)
+        lab["running"]["r2"] = _broken(lab["captured"])
+        status, result = _run(lab, "r2", "r3")
+        assert status == 200
+        # r3 is in no manifest, so only r2 reaches its save: on the one-at-a-time worker.
+        assert threads == [("203.0.113.12", "save-last")], threads
+        assert lab["records"] and lab["records"][0]["device"] == "r2"

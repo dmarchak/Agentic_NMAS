@@ -335,3 +335,37 @@ class TestOneReaderTheSameRows:
             marked += sum(1 for _, mark in tab if mark)
         # The lab reaches rows of more than one device (a Save All, a fleet's window).
         assert marked >= 2, marked
+
+    def test_c1899_each_row_names_its_store_and_its_read_on_hover(self, planted):
+        """C1899 (provenance on hover): each row's kind names, on hover, the store the reader
+        read the row from and when that store was read, for every row of every kind the lab
+        plants: the timeline's rows drawn by the one row macro History and a device's tab
+        draw (`_timeline.html`), each title the reader's own `read_from` in words and its
+        store's `read_at`. A save's persistence, kept in the rotation store, is never said to
+        be a rotation's (C362)."""
+        import flask
+
+        import app as A
+        read = HS.timeline(planted, limit=200, members=list(DEVICES))
+        with A.app.test_request_context("/v2/history"):
+            html = flask.render_template_string(
+                '{% from "v2/_timeline.html" import timeline_rows %}{{ timeline_rows(h) }}',
+                h=read)
+        by_id = {e["id"]: e for e in read["events"]}
+        drawn = dict(re.findall(r'<details class="hist-row tl-row" id="([^"]+)"[^>]*>\s*'
+                                r'<summary class="hist-sum">.*?class="hist-kind"><span '
+                                r'class="badge [^"]*"(?: title="([^"]*)")?', html, re.S))
+        compared = set()
+        for rid, e in by_id.items():
+            if rid not in drawn:
+                continue                            # a run's later row, opened under it
+            store = read["read_at"][e["read_from"]]
+            assert store["at"] and store["words"] == HS.store_words(e["read_from"]), e["id"]
+            assert _h.unescape(drawn[rid]) == (
+                f"From the {store['words']} record, read {store['at'][:10]} "
+                f"{store['at'][11:19]} UTC"), (rid, drawn[rid])
+            compared.add(e["kind"])
+        # The floor: rows of the kinds the lab plants, each from its own store, were compared.
+        assert {"golden", "intent", "receipt", "window", "rotation", "breakglass"} <= compared, \
+            compared
+        assert "rotat" not in HS.store_words("rotation")

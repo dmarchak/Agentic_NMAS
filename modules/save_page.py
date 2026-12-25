@@ -172,7 +172,7 @@ def plan_card(list_name: str, hostnames: list, *, may: dict, scope: dict = None)
     startup = [(key, words, [d["host"] for d in to_save if d["startup"] == key])
                for key, words in STARTUP_GROUPS]
     return {"state": "plan" if hostnames else "empty", "list": list_name,
-            "total": len(p["devices"]), "save": p["save"], "hash": p["hash"],
+            "total": len(p["devices"]), "save": p["save"], "hash": p["hash"], "last": p["last"],
             "fleet": p["fleet"], "may": may, "repeats": _repeats(list_name, p["fleet"], p["save"]),
             "groups": [{"key": key, "words": words, "kind": kind, "devices": by_group[key]}
                        for key, words, kind in PLAN_GROUPS if by_group[key]],

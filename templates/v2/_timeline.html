@@ -50,7 +50,7 @@
     or more, `history_sources.runs`, C3399) is drawn as ONE row, its first row's line with
     "×N" and its first and last times, opening to each of its rows; a run's id is its oldest
     row's, which a newer alike row joining it leaves the same. -#}
-{%- macro timeline_row(e, here='', opened='', run=none) -%}
+{%- macro timeline_row(e, here='', opened='', run=none, read_at=none) -%}
     {%- set k = KIND.get(e.kind, (e.kind, 'muted')) %}
     {#- One rule for a row gone wrong, its badge red here and its hour red on Activity's bars
         (history_sources.failed). -#}
@@ -69,7 +69,11 @@
       {%- elif oth %}{% set _ = beside.append('with ' ~ (oth | join(', ') if oth | length <= 2 else (oth | length ~ ' other devices'))) %}{% endif %}
     {%- endif %}
     <details class="hist-row tl-row{% if run %} tl-run{% endif %}" id="{{ rid }}" data-kind="{{ e.kind }}" data-keep="tl-{{ rid }}"{% if opened and e.call == opened %} open{% endif %}>
-      <summary class="hist-sum"><span class="hist-when">{{ stamp(e.at) }}</span><span class="hist-kind">{{ badge(k[0], 'danger' if failed else 'warn' if e.pending else k[1]) }}</span>
+      {#- C1899: provenance on hover, on the row's kind: the store the row was read from and
+          when it was read (`h.read_at`, each store's read; a held read's own time). -#}
+      {%- set read = ((read_at or {}).get(e.read_from) or {}) if e.read_from else {} %}
+      {%- set prov = ('From the ' ~ (read.words or (e.read_from | replace('_', ' '))) ~ ' record' ~ ((', read ' ~ ((read.at | utc_words) or read.at)) if read.at else '')) if e.read_from else '' %}
+      <summary class="hist-sum"><span class="hist-when">{{ stamp(e.at) }}</span><span class="hist-kind">{{ badge(k[0], 'danger' if failed else 'warn' if e.pending else k[1], title=prov) }}</span>
         {%- if not here %}
         <span class="hist-dev{% if not e.devices %} muted{% endif %}">{{ e.devices_words }}</span>
         {%- endif %}
@@ -79,7 +83,7 @@
         <span class="hist-who">{{ e.who_short | people }}</span></summary>
       {%- if run %}
       <div class="hist-detail tl-more tl-run-rows">
-        {%- for r in run %}{{ timeline_row(r, here, opened) }}{% endfor %}
+        {%- for r in run %}{{ timeline_row(r, here, opened, read_at=read_at) }}{% endfor %}
       </div>
       {%- else %}
       <div class="hist-detail tl-more">
@@ -161,7 +165,7 @@
     {%- for run in h.events | history_runs %}
     {%- if days %}{% set d = run[0].at | day_heading %}{% if d and d != ns.day %}
     <h3 class="hist-day" data-day="{{ d }}" data-key="day-{{ run[0].at | day_of }}">{{ d }}</h3>{% set ns.day = d %}{% endif %}{% endif %}
-    {{ timeline_row(run[0], here, opened, run if run | length > 1 else none) }}
+    {{ timeline_row(run[0], here, opened, run if run | length > 1 else none, h.read_at) }}
     {%- endfor %}
     {#- The foot (15.14 part B): Load more, busy on itself until its rows are drawn in its place;
         or that nothing older is left; and any store this page could not read far enough back. -#}

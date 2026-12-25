@@ -28,12 +28,17 @@
     {% for key, words, hosts in s.startup %}<strong>{{ hosts | length }}</strong> {{ words }}{{ '; ' if not loop.last else '.' }}{% endfor %}
     It compares the accounts (<span class="mono">username</span> lines) only; whether the rest of startup differs is not measured, so each one is saved whatever it read.</p>
   {%- endif %}
+  {%- if s.last %}
+  {#- C1490: answering at the reachability read, but a probe missed or a return just before it:
+      their saves may fail in a stall, so they are saved after the rest, one at a time. -#}
+  <div class="notice notice-warn save-last">{{ icon('warn', 16) }}<p>{{ s.last | length }} of the {{ s.save | length }} to save missed a probe at the reachability read or came back just before it ({{ s.last[:8] | join(', ') }}{% if s.last | length > 8 %} and {{ s.last | length - 8 }} more{% endif %}): their saves may fail, so they are saved after the rest, one at a time.</p></div>
+  {%- endif %}
   {%- if s.startup_unreadable %}<div class="notice notice-warn">{{ icon('warn', 16) }}<p>{{ s.startup_unreadable }}: what each device's startup holds is unknown here. Save still saves and reads each one back.</p></div>{% endif %}
   {%- for g in s.groups %}
   <details class="sc-grp" data-keep="save-plan-{{ g.key }}"{% if g.key != 'save' and g.devices | length <= 12 %} open{% endif %}>
     <summary>{{ badge(g.devices | length ~ ' ' ~ g.words, g.kind) }}<span class="muted">{{ g.devices[:8] | map(attribute='host') | join(', ') }}{% if g.devices | length > 8 %} and {{ g.devices | length - 8 }} more{% endif %}</span></summary>
     <div class="table-wrap"><table class="table save-tbl"><tbody>
-      {%- for d in g.devices %}<tr><th scope="row">{{ d.host }}</th><td>{{ d.why or 'the hourly check: ' ~ (d.startup | replace('_', ' ')) }}</td></tr>{% endfor %}
+      {%- for d in g.devices %}<tr><th scope="row">{{ d.host }}</th><td>{{ d.why or 'the hourly check: ' ~ (d.startup | replace('_', ' ')) }}{% if d.unsteady %}; {{ d.unsteady | times }}: saved after the rest{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>
   </details>
   {%- endfor %}

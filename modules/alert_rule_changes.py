@@ -530,4 +530,14 @@ def after_alerts_read(clock=time.time) -> bool:
                 added += out["added"]
         except Exception as exc:                      # noqa: BLE001 (logged, never raised)
             log.error("alert_rule_changes: %s could not be judged (%s)", name, exc)
+    if added:
+        # C1900: the rows this step recorded are History's (its alert_rule_changes source);
+        # the alerts reader's own announcement is its value's, never a record's
+        # (`invalidation.with_history`), so the record is told once, as a writer's.
+        from modules import invalidation
+        invalidation.announce_history(RECORD_ANNOUNCER)
     return added > 0
+
+
+#: Who tells History's open pages of a rule change this step recorded (C1900).
+RECORD_ANNOUNCER = "alert-rule-changes-record"
