@@ -1068,7 +1068,9 @@ def _deploy_layer_lines(client, _lab, _mp):
                 "from_layers": [{"label": "tag blind-lab", "sha": "5a1e2f0" + "0" * 33,
                                  "subject": "layer tag-blind-lab.yml",
                                  "lines": ["ntp server 192.0.2.123"]}],
-                "from_this_edit": [], "pre_existing": []}]
+                "from_this_edit": [], "pre_existing": [],
+                "departures": [{"at": "2026-10-26T15:02:11Z", "source": "capture",
+                                "lines": [" description uplink to edge1"]}]}]
         return real(ref, host, entry, preview, *a, **kw)
     try:
         mp.setattr(device_actions, "deploy_card", card)
@@ -3876,6 +3878,14 @@ def _credential_list(client, _lab, _mp):
                    lambda name: held if name == "credential-health" else real(name))
         r = client.get("/v2/settings/installation/credentials")
     assert r.status_code == 200 and 'data-key="cred-proxmox"' in r.get_data(as_text=True)
+
+
+def _settings_switch_refused(client, _lab, _mp):
+    """A group's switch to what it already is (C1860): a check fails, so the card offers no
+    confirm and says why ("Not available: …"), and draws no lone reason box. Reads only."""
+    r = client.get("/v2/settings/network/Lab/group/grafana/switch?to=inherit")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Not available:" in html and "op-confirm" not in html, html
 
 
 def _settings_find(client, _lab, _mp):
@@ -7450,7 +7460,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _lab9_sitting_findings,
                    _display_names, _approval_rights,
                    _update_owed, _update_return, _lease_release, _ip_sla_retunes, _ip_sla_unsent,
-                   _console_ztp, _console_servers, _day_cap_confirm, _no_cap_set, _network_made_and_deleted, _settings_find,
+                   _console_ztp, _console_servers, _day_cap_confirm, _no_cap_set, _network_made_and_deleted, _settings_switch_refused, _settings_find,
                    _settings_last_changed, _credential_list, _settings_ai,
                    _settings_ai_catch_up, _ai_feedback,
                    _ai_spend, _assistant, _plans, _oob_onboard, _onboard_planned, _sdn,

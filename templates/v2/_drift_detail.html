@@ -51,7 +51,7 @@
     <ul class="drift-logs">
       {%- for l in g.lines %}
       {#- The receive time itself, never an age the page redraws: when it changed is the point. #}
-      <li><span class="drift-when">{{ clock(l.at_iso, 'date-seconds', 'received by Mercury · ' ~ host ~ "'s own time: " ~ (l.devts or 'not in the line') ~ (' (its clock not set)' if l.unsync else '')) }}</span><span class="drift-line">{% if l.mnemonic %}<span class="mono">{{ l.mnemonic }}</span> {% endif %}{{ l.text }}</span></li>
+      <li><span class="drift-when">{{ clock(l.at_iso, 'date-seconds', 'received by Mercury · ' ~ host ~ "'s own time: " ~ (l.devts or 'not in the line') ~ (' (its clock not set)' if l.unsync else '') ~ ((', ' ~ l.skew) if l.skew else '')) }}</span><span class="drift-line">{% if l.mnemonic %}<span class="mono">{{ l.mnemonic }}</span> {% endif %}{{ l.text }}</span></li>
       {%- endfor %}
     </ul>
     {%- endif %}

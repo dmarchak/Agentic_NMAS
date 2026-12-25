@@ -561,7 +561,8 @@ def deploy_preview(devices: list, request, scope: str = "") -> dict:
                           "from_profile": a.get("from_profile") or [],
                           "from_layers": a.get("from_layers") or [],
                           "from_this_edit": a.get("from_this_edit") or [],
-                          "pre_existing": a.get("pre_existing") or []})
+                          "pre_existing": a.get("pre_existing") or [],
+                          "departures": a.get("departures") or []})
         removing = {u["line"].strip() for u in ((d.get("removals") or {}).get("removed") or [])}
         chosen = set((d.get("removals") or {}).get("ids") or [])
         removable = [{"id": c["id"], "text": " > ".join(list(c["chain"]) + [c["line"].strip()]),

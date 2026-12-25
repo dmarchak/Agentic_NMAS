@@ -21,8 +21,9 @@ different question:
   what the device should be. Every capture computes it, every saved config commit carries it as an
   `Intent-Match:` trailer, and the device page's Intent row shows it.
 - **The device against intent** is what a deploy would send. A [deploy plan](deploy) splits
-  its lines into the ones your edit asked for and the ones already pending before it: the
-  second kind is drift the last capture had not seen.
+  its lines into the ones your edit asked for, the ones restoring a departure (lines the
+  device had at a recent capture and lost since, named with the capture that first lacked
+  them), and the ones already pending before it from an earlier edit never deployed.
 
 A device can be clean on one comparison and not on another. A device at its saved config can still
 depart from intent, and a device whose drift check is clean says nothing about intent at all.

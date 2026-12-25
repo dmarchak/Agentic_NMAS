@@ -262,8 +262,73 @@ def _current_program(artifact, captured: str) -> list:
         return list((artifact.rolled_back or {}).get("commands") or [])
 
 
+#: How many of the device's captures back a pending line's departure is looked for (C1820).
+DEPARTURE_GOLDENS = 5
+
+
 def _attribute_additions(repo: str, hostname: str, artifact, captured: str,
                          to_add: list) -> dict:
+    """The plan's attribution (`_attribution_parts`), with the pending lines the device had
+    and lost told apart as departures (`_split_departures`, C1820)."""
+    return _split_departures(repo, hostname, artifact, captured,
+                             _attribution_parts(repo, hostname, artifact, captured, to_add))
+
+
+def _split_departures(repo: str, hostname: str, artifact, captured: str, result: dict) -> dict:
+    """C1820 (the operator's Walk 3: a deploy restoring a description a person had changed
+    on the device listed it as "already pending before it", tied to an earlier commit): a
+    pending line the device HAD at one of its recent captures, measured by the same merge
+    against each kept golden, newest first, is a departure, not a line waiting on an older
+    edit. ``departures`` is ``[{"at", "source", "lines"}]``: when the capture that first
+    lacked it was committed and its recorded source ("" for today's read, not yet
+    committed); those lines leave ``pre_existing``. Unreadable history leaves the
+    attribution as it was and says so in its note."""
+    from modules.nsot import repo as _repo
+    from modules.nsot.deploy import merge_diff, render_for_deploy
+
+    result["departures"] = []
+    pending = list(result.get("pre_existing") or [])
+    if not pending:
+        return result
+    try:
+        rendered = render_for_deploy(
+            artifact.host_vars, artifact.platform,
+            template_root=getattr(artifact, "template_root", "") or None,
+            template_name=(artifact.template or "base.j2").split("/")[-1])
+        history = _repo.golden_history(repo, hostname, limit=DEPARTURE_GOLDENS)
+        # The capture each pending line was missing from, newer to older: today's read first.
+        lacked = {l: {"at": "", "source": ""} for l in pending}
+        found = {}
+        for g in history:
+            text = _repo.golden_at(repo, hostname, g["sha"])
+            if text is None:
+                break
+            still = set(merge_diff(rendered, text)["to_add"])
+            for l in list(lacked):
+                if l not in still:
+                    found[l] = lacked.pop(l)
+            for l in lacked:
+                lacked[l] = {"at": g["timestamp"], "source": g["source"]}
+            if not lacked:
+                break
+    except Exception as exc:                  # noqa: BLE001
+        log.warning("deploy: the departures could not be told apart for %s: %s", hostname, exc)
+        result["note"] = ((result.get("note") + "; ") if result.get("note") else "") + \
+            f"whether a pending line is a departure could not be read: {exc}"
+        return result
+    groups = {}
+    for l in pending:
+        if l in found:
+            key = (found[l]["at"], found[l]["source"])
+            groups.setdefault(key, []).append(l)
+    result["departures"] = [{"at": at, "source": src, "lines": lines}
+                            for (at, src), lines in groups.items()]
+    result["pre_existing"] = [l for l in pending if l not in found]
+    return result
+
+
+def _attribution_parts(repo: str, hostname: str, artifact, captured: str,
+                       to_add: list) -> dict:
     """Split ``to_add`` into what this intent edit explains and what it does not.
 
     The deploy is **merge-only**, which means it pushes every line the render

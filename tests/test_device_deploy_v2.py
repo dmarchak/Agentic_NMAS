@@ -254,12 +254,17 @@ class TestTheAttribution:
         assert "Where the added lines come from" in a["part"]
         assert a["edit"] == f"This edit: <code>{sha[:8]}</code> {subject}"
         g = a["groups"]
-        assert set(g) == {"edit", "pending"}, "no profile group: r2's profile supplies nothing"
+        # C1820: the fixture's golden is r2's capture saved again without the line, so the
+        # device had it at the capture before: a departure the deploy restores, not a line
+        # an earlier edit left pending.
+        assert set(g) == {"edit", "departure", "pending"}, "no profile group: r2's profile supplies nothing"
         assert "From this edit: <strong>1</strong> line(s)" in g["edit"]
         assert _pre(g["edit"]) == [" shutdown"]
-        assert ("Not from this edit: <strong>1</strong> line(s), already pending before it. "
-                "They are sent too.") in g["pending"]
-        assert _pre(g["pending"]) == ["lldp run"]
+        assert "Restores a departure captured" in g["departure"] and "(capture)" in g["departure"]
+        assert "<strong>1</strong> line(s) the device had before and has lost since" in g["departure"]
+        assert _pre(g["departure"]) == ["lldp run"]
+        assert ("Not from this edit: <strong>0</strong> line(s), already pending before it. "
+                "They are sent too.") in g["pending"] and _pre(g["pending"]) == []
         assert a["warn"] is None
 
     def test_the_profiles_lines_are_drawn_apart_from_the_edits(self, profiled):
@@ -268,7 +273,10 @@ class TestTheAttribution:
         a = _attribution(card)
         assert a["edit"] == f"This edit: <code>{sha[:8]}</code> {subject}"
         g = a["groups"]
-        assert list(g) == ["profile", "edit", "pending"], "the profile's group first, apart"
+        # C1820: the fixture's golden is r6's saved again without the line, so the
+        # device had it at the capture before: a departure the deploy restores, not a line
+        # an earlier edit left pending.
+        assert list(g) == ["profile", "edit", "departure", "pending"], "the profile's group first"
         inherited = _pre(g["profile"])
         assert ("Inherited from the network's monitoring profile: "
                 f"<strong>{len(inherited)}</strong> line(s)") in g["profile"]
@@ -276,11 +284,11 @@ class TestTheAttribution:
         assert all(line.startswith(("snmp", "lldp")) for line in inherited), inherited
         assert _pre(g["edit"]) == ["ntp server 192.0.2.99"]
         assert "From this edit: <strong>1</strong> line(s)" in g["edit"]
-        assert _pre(g["pending"]) == ["ip ssh maxstartups 128"]
-        assert "Not from this edit: <strong>1</strong> line(s)" in g["pending"]
+        assert _pre(g["departure"]) == ["ip ssh maxstartups 128"] and _pre(g["pending"]) == []
+        assert "Not from this edit: <strong>0</strong> line(s)" in g["pending"]
         # Every line sent is in exactly one group: none rides along unattributed.
         sent = re.findall(r'<span class="op-add">(.*?)</span>', card)
-        grouped = inherited + _pre(g["edit"]) + _pre(g["pending"])
+        grouped = inherited + _pre(g["edit"]) + _pre(g["departure"]) + _pre(g["pending"])
         assert sorted(html_mod.unescape(s) for s in sent) == sorted(grouped)
 
     def test_a_first_intent_commit_warns_and_attributes_nothing_to_the_edit(self, profiled):
@@ -289,9 +297,9 @@ class TestTheAttribution:
         assert a["warn"] and a["warn"].startswith("First committed intent for this device")
         assert a["warn"].endswith("."), a["warn"]
         g = a["groups"]
-        assert list(g) == ["profile", "edit", "pending"], list(g)
+        assert list(g) == ["profile", "edit", "departure", "pending"], list(g)
         assert "From this edit: <strong>0</strong> line(s)" in g["edit"] and _pre(g["edit"]) == []
-        assert _pre(g["pending"]) == ["ip ssh maxstartups 128"]
+        assert _pre(g["departure"]) == ["ip ssh maxstartups 128"] and _pre(g["pending"]) == []
         assert "lldp run" in _pre(g["profile"])
 
     def test_devices_plan_a_deploy_draws_the_same_attribution(self, deploy):
@@ -311,10 +319,10 @@ class TestTheAttribution:
         groups = {g: html_mod.unescape(body) for g, body in
                   re.findall(r'<div data-attribution-group="(\w+)">(.*?)</div>', part, re.S)}
         assert f"This edit: <code>{sha[:8]}</code> {subject}" in part
-        assert set(groups) == {"edit", "pending"}, list(groups)
+        assert set(groups) == {"edit", "departure", "pending"}, list(groups)
         assert "From this edit: <strong>1</strong> line(s)" in groups["edit"]
         assert _pre(groups["edit"]) == [" shutdown"]
-        assert _pre(groups["pending"]) == ["lldp run"]
+        assert _pre(groups["departure"]) == ["lldp run"] and _pre(groups["pending"]) == []
 
 
 @pytest.fixture

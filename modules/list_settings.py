@@ -620,7 +620,13 @@ def plan_group(list_name: str, group: str, choice: str, values: dict = None,
                               if moves else f"{label} is already {CHOICE_WORDS[choice]} for "
                               f"{list_name}" + (" and nothing entered differs" if values else "")
                               + ": nothing would change")})
-    if choice == NA:
+    if choice == NA and entering and not (reason or "").strip():
+        # C1860: board C takes the reason in the confirm card itself, so the card that
+        # takes it offers the confirm and the reason is judged when it is sent (apply plans
+        # again with it, and refuses one not in the shape of a reason).
+        gates.append({"gate": "a stated reason", "state": "at_apply",
+                      "why": "typed in this card, checked when you confirm"})
+    elif choice == NA:
         problem = reason_problem({"line": f"{label} not applicable", "reason": reason or ""})
         gates.append({"gate": "a stated reason", "state": "fail" if problem else "pass",
                       "why": problem or "stated"})
@@ -633,7 +639,7 @@ def plan_group(list_name: str, group: str, choice: str, values: dict = None,
     return {"list": list_name, "group": group, "label": label, "from": before["choice"],
             "to": choice, "before": before, "after": after, "rows": rows,
             "removed": sorted(removed), "what": what, "what_not": what_not, "gates": gates,
-            "confirmable": all(g["state"] == "pass" for g in gates),
+            "confirmable": all(g["state"] in ("pass", "at_apply") for g in gates),
             "operands": operands, "fingerprint": _fingerprint(operands)}
 
 

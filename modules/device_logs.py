@@ -307,7 +307,7 @@ def change_lines(dev: dict, since: float = None, *, now: float = None) -> dict:
     for stream in streams:
         for ns, line in stream.get("values") or []:
             row = parse(redact_text(line), host)
-            row.update(ns=int(ns), at_iso=_iso(ns))
+            row.update(ns=int(ns), at_iso=_iso(ns), skew=skew_words(row["devts"], ns))
             rows.append(row)
     rows.sort(key=lambda x: x["ns"], reverse=True)
     view["lines"] = rows[:CHANGE_LIMIT]
@@ -372,10 +372,49 @@ def lines_held(dev: dict, start: float, end: float) -> dict:
         return dict(out, error=f"Loki's answer could not be read: {exc}")
 
 
+_DEVTS = re.compile(r"^(?P<mon>[A-Z][a-z]{2})\s+(?P<day>\d+)\s+(?P<h>\d+):(?P<m>\d+):(?P<s>\d+)"
+                    r"(?:\.\d+)?(?:\s+(?P<zone>[A-Z]{3,4}))?$")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+#: Below this the device's time and the receipt agree as far as delivery can tell.
+SKEW_SAID_PAST_S = 60
+
+
+def skew_words(devts: str, ns) -> str:
+    """C1794: how far a line's device time is from when Mercury received it ("34.3 h behind"),
+    measured line by line, never assumed; "" when the two agree within a minute or the
+    device time cannot be compared. IOS names no year, so the year is the one nearest the
+    receipt; a line with no zone is read as UTC (IOS's default) and says so, and a zone other
+    than UTC or GMT is not converted."""
+    import calendar
+
+    m = _DEVTS.match((devts or "").strip())
+    if not m or not ns or m.group("mon") not in _MONTHS:
+        return ""
+    zone = m.group("zone") or ""
+    if zone and zone not in ("UTC", "GMT"):
+        return ""
+    got = int(ns) / 1e9
+    year = time.gmtime(got).tm_year
+    try:
+        dev = min((calendar.timegm((y, _MONTHS.index(m.group("mon")) + 1, int(m.group("day")),
+                                    int(m.group("h")), int(m.group("m")), int(m.group("s"))))
+                   for y in (year - 1, year, year + 1)), key=lambda t: abs(got - t))
+    except (ValueError, OverflowError):
+        return ""
+    d = got - dev
+    if abs(d) < SKEW_SAID_PAST_S:
+        return ""
+    a = abs(d)
+    size = (f"{round(a / 60)} min" if a < 5400 else f"{a / 3600:.1f} h" if a < 172800
+            else f"{a / 86400:.1f} d")
+    return f"{size} {'behind' if d > 0 else 'ahead'}" + ("" if zone else ", read as UTC")
+
+
 def _held_row(e: dict) -> dict:
     """A buffer line (modules/logs_buffer.py) as the tab and the drift row draw it."""
     sev = e.get("sev")
     return {"ns": int(e.get("ns") or 0), "at_iso": e.get("at", ""), "devts": e.get("devts", ""),
+            "skew": skew_words(e.get("devts", ""), e.get("ns")),
             "unsync": bool(e.get("unsync")), "mnemonic": e.get("mn", ""), "sev": sev,
             "sev_word": SEVERITY.get(sev, "") if sev is not None else "",
             "kind": _line_kind(e.get("mn", ""), sev, e.get("text", "")),
@@ -581,7 +620,7 @@ def for_device(dev: dict, *, now: float = None) -> dict:
     for stream in streams:
         for ns, line in stream.get("values") or []:
             row = parse(redact_text(line), host)
-            row.update(ns=int(ns), at_iso=_iso(ns))
+            row.update(ns=int(ns), at_iso=_iso(ns), skew=skew_words(row["devts"], ns))
             rows.append(row)
     rows.sort(key=lambda r: r["ns"], reverse=True)
     view["lines"] = rows[:LIMIT]

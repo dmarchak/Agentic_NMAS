@@ -1393,7 +1393,7 @@ def group_preview(list_name, group):
 
     to = (request.args.get("to") or "").strip()
     try:
-        plan = L.plan_group(list_name, group, to, entering=(to == L.OWN))
+        plan = L.plan_group(list_name, group, to, entering=(to in (L.OWN, L.NA)))
         fields = settings_page.form_fields(list_name, group) if to == L.OWN else []
     except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
         return _group_refused(409, list_name, group, str(exc))

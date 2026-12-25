@@ -814,7 +814,8 @@ def _deploy_notes(program: dict) -> list:
                         from_profile=list(n.get("from_profile") or []),
                         from_layers=list(n.get("from_layers") or []),
                         from_this_edit=list(n.get("from_this_edit") or []),
-                        pre_existing=list(n.get("pre_existing") or []))
+                        pre_existing=list(n.get("pre_existing") or []),
+                        departures=list(n.get("departures") or []))
         out.append(note)
     # C1283: which verify runs after the push and why (`preview_confirm.verify_note`, the
     # pipeline's own classifier), as the plan's program part carries it.

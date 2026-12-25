@@ -380,6 +380,26 @@ class TestTheGroupSwitch:
         assert out.status_code == 200
         assert L.resolve("Lab-3", "kea_url") == (None, L.NOT_APPLICABLE)
 
+    def test_c1860_the_reason_box_comes_with_its_confirm_and_never_alone(self, networks):
+        """C1860: the card that takes the reason offers the confirm, its reason check drawn
+        as at confirm (not a failure); where nothing can be confirmed no lone reason box is
+        drawn, so Enter in it cannot post a switch the card does not offer."""
+        url = "/v2/settings/network/Lab-3/group/kea/switch"
+        _r, prev = _get(networks, url + "?to=not_applicable")
+        box = re.search(r'<input class="set-reason" name="reason"[^>]*>', prev)
+        assert box and "required" in box.group(0)
+        assert prev.count('type="submit"') == 1 and "op-confirm" in prev
+        assert "a stated reason: typed in this card, checked when you confirm" in prev
+        assert "Not available" not in prev
+        out = networks["client"].post(url, data=dict(_form(prev), reason="the ISP's DHCP "
+                                                                         "serves this site"))
+        assert out.status_code == 200, out.get_data(as_text=True)
+        assert L.resolve("Lab-3", "kea_url") == (None, L.NOT_APPLICABLE)
+        # Already not applicable: the switch is refused at preview, so no box and no button.
+        _r, again = _get(networks, url + "?to=not_applicable")
+        assert "Not available" in again and "nothing would change" in again
+        assert 'name="reason"' not in again and 'type="submit"' not in again
+
     def test_a_viewer_who_may_not_confirm_gets_no_confirm(self, networks, monkeypatch):
         from modules import identity
 

@@ -52,11 +52,13 @@ the server answers from git and the credential store. Planning opens no device s
    measured; then any removals you selected ([Remove lines](removal)), last. This exact list, byte
    for byte, is what will be sent.
 4. **Attribute every line.** Read: the previous committed intent, rendered against the same
-   saved config; the device's own intent rendered alone; and, for each of the shared settings it
+   saved config; the device's own intent rendered alone; for a line pending before your edit,
+   the device's last five saved configs; and, for each of the shared settings it
    takes, its own intent rendered with the shared settings up to that one, and the commit that
    last changed each one's file. Sent: nothing. Recorded: nothing. Each line is labelled from
-   your edit, already pending before it (something on the device drifted since the last
-   capture, or an earlier edit was never deployed), from shared settings (named, with its
+   your edit, restoring a departure (a line the device had at one of its last five saved
+   configs and has lost since, named with the capture that first lacked it and its source),
+   already pending before it (an earlier edit never deployed), from shared settings (named, with its
    commit: the first whose render sends the line), or from the monitoring profile, because merge-only
    sends every missing line and you should see what rides along.
 5. **Check the gates.** Read: the template's approval, the render's report, the receipts (how

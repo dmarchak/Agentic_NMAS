@@ -1141,7 +1141,9 @@ class TestAnchors:
                                      "confirm", "command_hash",
                                      # C867 (2026-10-16): the plan's attribution, in its note.
                                      "attribution", "intent_commit", "intent_subject", "note",
-                                     "from_profile", "from_this_edit", "pre_existing"])
+                                     "from_profile", "from_this_edit", "pre_existing",
+                                     # C1820: the departures a deploy restores.
+                                     "departures"])
     def test_carried_and_read(self, measured, key):
         import app as A
 

@@ -531,7 +531,8 @@ def drift_detail(ref, dev: dict, now: float = None) -> dict:
     golden = _last_commit(ref.repo_dir, f"golden/{host}.cfg")
     logs = device_logs.held_changes(ref.name, dev, since=_epoch(golden.get("at")), now=now)
     # What the part draws of each line: its receive time, the device's own time and its mark.
-    logs["lines"] = [{k: line.get(k) for k in ("at_iso", "devts", "unsync", "mnemonic", "text")}
+    logs["lines"] = [{k: line.get(k) for k in ("at_iso", "devts", "skew", "unsync", "mnemonic",
+                                             "text")}
                      for line in logs["lines"]]
     # C2824: whether a change from outside Mercury broke something, so Capture is not offered.
     case = attention.drift_case(host, ref.name, attention._drift_cases(ref.name))

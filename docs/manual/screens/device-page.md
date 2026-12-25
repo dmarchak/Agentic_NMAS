@@ -155,7 +155,7 @@ reason: whether the device is at its saved config is then not known, which is ne
   back, newest first, 50 at most) in which it was configured (`%SYS-5-CONFIG_I`,
   `%SYS-5-CONFIG_P`, a logged command) or restarted (`%SYS-5-RESTART`, `%SYS-5-RELOAD`), each
   at the time Mercury received it, the device's own time on hover (a clock IOS marks as not set
-  is said). They are what Mercury's logs reader keeps (each device's configuration lines for 30
+  is said, and so is how far that time is from the receipt, past a minute). They are what Mercury's logs reader keeps (each device's configuration lines for 30
   days), never asked of Loki when the row opens; while the reader is still reading back the part
   says from when it holds them. Loki not answering is "Couldn't load", never "no lines"; the
   Logs tab has every line.
@@ -416,7 +416,10 @@ error that names the heartbeat is still listed. Identical lines next to each oth
 mnemonic, severity and words; their times aside), or lines alike but for the numbers in their
 words, are one row, **×N** (or **×N alike (numbers differ)**) with the first and last
 times, opening to each line with its received and device times; the mnemonic and the device
-time are never broken inside.
+time are never broken inside. When a line's device time is a minute or more from when Mercury
+received it, how far is said beside it ("(34.3 h behind, read as UTC)"), measured on that
+line: IOS names no year, so the year nearest the receipt is taken; a line naming no zone is
+read as UTC, IOS's default, and says so; one in another zone is not converted.
 
 The tab never waits on Loki: Mercury's logs reader reads Loki every 5 seconds, every device in
 one ask, only what arrived since its last line, and keeps each device's last 24 hours (at most

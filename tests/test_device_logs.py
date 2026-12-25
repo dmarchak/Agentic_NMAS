@@ -13,6 +13,7 @@ import copy
 import json
 import os
 import re
+import time
 
 import pytest
 
@@ -483,3 +484,31 @@ def test_c1069_a_link_coming_up_keeps_its_level_and_is_not_drawn_red():
     assert DL._held_row({"ns": 1, "sev": 3, "mn": "%LINK-3-UPDOWN",
                          "text": "Interface GigabitEthernet2, changed state to down"})["kind"] \
         == "danger"
+
+
+class TestTheMeasuredSkew:
+    """C1794: beside a device's own time, how far it is from when the line was received,
+    measured per line ("34.3 h behind"), so a clock days off is said by how much."""
+
+    def test_behind_ahead_a_zone_and_the_year_nearest_the_receipt(self):
+        import calendar
+
+        from modules.device_logs import skew_words
+        got = calendar.timegm((2026, 1, 1, 6, 0, 0)) * 10**9
+        assert skew_words("Dec 30 19:42:00.120", got) == "34.3 h behind, read as UTC"
+        assert skew_words("Jan  1 06:30:00 UTC", got) == "30 min ahead"
+        assert skew_words("Dec 20 06:00:00 GMT", got) == "12.0 d behind"
+        assert skew_words("Jan  1 06:00:30", got) == "", "within a minute: delivery, not skew"
+        assert skew_words("Jan  1 05:00:00 MST", got) == "", "a zone not converted says nothing"
+        assert skew_words("", got) == "" and skew_words("Dec 30 19:42:00", 0) == ""
+
+    def test_the_tab_draws_each_lines_skew_beside_its_device_time(self, page, loki):
+        ns = max(n for n, _l in loki["corpus"]) + 1
+        devts = time.strftime("%b %d %H:%M:%S", time.gmtime(ns / 1e9 - 34.3 * 3600))
+        loki["corpus"].append((ns, f"Oct  1 10:20:14 s3 1039: s3: *{devts}.854: "
+                                   "%LINK-3-UPDOWN: Interface GigabitEthernet0/3, changed state "
+                                   "to down"))
+        _r, html = page("/v2/device/s3/logs")
+        assert re.search(re.escape(devts) + r"\.854 <span title=\"the device marks this time "
+                         r"unsynchronised\">\*</span> <span title=\"[^\"]+\">\(34\.3 h behind, "
+                         r"read as UTC\)</span>", html), "the skew drawn beside the device's time"

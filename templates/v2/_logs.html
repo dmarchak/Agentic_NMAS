@@ -54,7 +54,7 @@
           {%- else %}
           <td class="log-msg">{% if l.mnemonic %}<code>{{ l.mnemonic }}</code> {% endif %}{{ l.text }}</td>
           {%- endif %}
-          <td class="mono muted">{{ l.devts or '—' }}{% if l.unsync %} <span title="the device marks this time unsynchronised">*</span>{% endif %}</td>
+          <td class="mono muted">{{ l.devts or '—' }}{% if l.unsync %} <span title="the device marks this time unsynchronised">*</span>{% endif %}{% if l.skew %} <span title="when {{ brand.short }} received the line, less the device's own time">({{ l.skew }})</span>{% endif %}</td>
         </tr>
         {%- endfor %}
       </tbody>

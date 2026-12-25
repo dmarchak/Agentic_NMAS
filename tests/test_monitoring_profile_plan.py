@@ -190,7 +190,7 @@ def test_every_render_of_intent_merges_the_profile_first():
     EXEMPT = {
         # The previous commit's intent, for attribution: its profile lines are
         # split out afterwards by `_split_profile`, from the committed profile.
-        ("routes/deploy.py", "_attribute_additions"),
+        ("routes/deploy.py", "_attribution_parts"),
         # The device's OWN intent rendered alone, which is the measurement.
         ("routes/deploy.py", "_split_profile"),
         # P.9 (b), the scoped deploy: the device's own intent rendered alone is

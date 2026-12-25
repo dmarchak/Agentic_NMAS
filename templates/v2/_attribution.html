@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon -%}
+{%- from "v2/_macros.html" import icon, clock -%}
 {#- C867: where each added line of a deploy's program comes from, before the confirm, in today's
     wizard's words (no deploy board draws it): the edit, any warning, the monitoring profile's
     lines apart, then this edit's and those already pending before it, which are sent too.
@@ -22,6 +22,12 @@
 {%- endif %}
 <div data-attribution-group="edit"><p>From this edit: <strong>{{ n.from_this_edit | length }}</strong> line(s)</p>
   {%- if n.from_this_edit %}<pre class="op-diff">{{ n.from_this_edit | join('\n') }}</pre>{% endif %}</div>
+{%- for d in n.departures or [] %}
+{#- C1820: lines the device had at a recent capture and lost since, restored by this deploy,
+    each group by the capture that first lacked them (`routes/deploy._split_departures`). -#}
+<div data-attribution-group="departure"><p>Restores a departure captured {% if d.at %}{{ clock(d.at, 'date-seconds') }}{% if d.source %} ({{ d.source }}){% endif %}{% else %}in today's read{% endif %}: <strong>{{ d.lines | length }}</strong> line(s) the device had before and has lost since</p>
+  <pre class="op-diff">{{ d.lines | join('\n') }}</pre></div>
+{%- endfor %}
 <div data-attribution-group="pending"><p>Not from this edit: <strong>{{ n.pre_existing | length }}</strong> line(s), already pending before it. They are sent too.</p>
   {%- if n.pre_existing %}<pre class="op-diff">{{ n.pre_existing | join('\n') }}</pre>{% endif %}</div>
 </div>

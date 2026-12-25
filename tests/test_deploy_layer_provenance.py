@@ -101,3 +101,74 @@ def test_the_device_card_draws_the_layers_group(r2):
            f"{sha[:10]}</code>): <strong>1</strong> line(s)" in out
     group = out.split('data-attribution-group="layer"', 1)[1].split("From this edit", 1)[0]
     assert "ntp server 192.0.2.123" in group
+
+
+class TestADepartureIsNotAnOlderEdit:
+    """C1820 (Walk 3): a deploy restoring a line the device had and lost names the departure
+    and the capture that first lacked it, never "already pending before it"."""
+
+    INTENT = ("hostname edge1\ninterface GigabitEthernet1/1\n description uplink to edge2\n"
+              "ntp server 192.0.2.10\n")
+
+    @staticmethod
+    def _golden(repo, text, source):
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+        os.makedirs(os.path.join(repo, "golden"), exist_ok=True)
+        with open(os.path.join(repo, "golden", "edge1.cfg"), "w", encoding="utf-8") as fh:
+            fh.write(text)
+        for args in (("add", "--", "golden/edge1.cfg"),
+                     ("commit", "-q", "-m", f"golden edge1\n\nSource: {source}")):
+            subprocess.run(["git", "-C", repo, *args], check=True, env=env, capture_output=True)
+        return subprocess.run(["git", "-C", repo, "log", "-1", "--format=%cI"], check=True,
+                              text=True, capture_output=True).stdout.strip()
+
+    def _split(self, tmp_path, monkeypatch, captures, today, pending):
+        import types
+
+        import routes.deploy as rd
+
+        repo = str(tmp_path / "repo")
+        subprocess.run(["git", "init", "-q", repo], check=True, capture_output=True)
+        at = [self._golden(repo, text, source) for text, source in captures]
+        monkeypatch.setattr("modules.nsot.deploy.render_for_deploy",
+                            lambda *a, **k: self.INTENT)
+        artifact = types.SimpleNamespace(host_vars={}, platform="cisco_ios", template="",
+                                         template_root="")
+        out = rd._split_departures(repo, "edge1", artifact, today,
+                                   {"pre_existing": list(pending), "note": ""})
+        return out, at
+
+    def test_a_line_the_device_lost_is_a_departure_dated_by_its_capture(self, tmp_path,
+                                                                          monkeypatch):
+        lost = "hostname edge1\ninterface GigabitEthernet1/1\n description spare\n"
+        out, at = self._split(tmp_path, monkeypatch,
+                              [(self.INTENT, "capture"), (lost, "out-of-band")], lost,
+                              [" description uplink to edge2", "ntp server 192.0.2.10"])
+        # The description was on the device at the first capture and lost at the second;
+        # the NTP line was there too, so both are the departure the second capture saw.
+        assert out["departures"] == [{"at": at[1], "source": "out-of-band",
+                                      "lines": [" description uplink to edge2",
+                                                "ntp server 192.0.2.10"]}], out
+        assert out["pre_existing"] == []
+
+    def test_a_line_never_on_the_device_stays_pending_and_todays_read_is_named(self, tmp_path,
+                                                                                monkeypatch):
+        had = "hostname edge1\ninterface GigabitEthernet1/1\n description uplink to edge2\n"
+        today = "hostname edge1\ninterface GigabitEthernet1/1\n description spare\n"
+        out, _at = self._split(tmp_path, monkeypatch, [(had, "capture")], today,
+                               [" description uplink to edge2", "ntp server 192.0.2.10"])
+        assert out["departures"] == [{"at": "", "source": "",
+                                      "lines": [" description uplink to edge2"]}], out
+        assert out["pre_existing"] == ["ntp server 192.0.2.10"], "never on the device: pending"
+
+    def test_unreadable_history_keeps_the_attribution_and_says_so(self, tmp_path, monkeypatch):
+        import routes.deploy as rd
+
+        monkeypatch.setattr("modules.nsot.repo.golden_history",
+                            lambda *a, **k: (_ for _ in ()).throw(OSError("no repository")))
+        out, _at = self._split(tmp_path, monkeypatch, [(self.INTENT, "capture")], "",
+                               ["ntp server 192.0.2.10"])
+        assert out["pre_existing"] == ["ntp server 192.0.2.10"] and out["departures"] == []
+        assert "could not be read: no repository" in out["note"]
+        assert rd.DEPARTURE_GOLDENS == 5
