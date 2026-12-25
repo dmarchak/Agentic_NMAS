@@ -176,6 +176,42 @@ def test_choosing_another_tab_moves_no_tab(served, stores):  # noqa: F811
     assert not moved, f"choosing {other} over {chosen[0]} moved {moved}"
 
 
+def test_c4664_a_busy_tab_moves_no_tab(served, stores):  # noqa: F811
+    """C4664 (coverage-nightly #89): a tab whose answer is slow is busy on itself, its spinner
+    after its label; the spinner takes no room in the strip, so no tab moves while it waits
+    (it widened the tab 20 px and moved each tab after it). The tab's request is held in the
+    page until the strip is read, so it is read while the pressed tab is busy, whatever the
+    answer's timing; then it is let go and the tab is chosen."""
+    srv, b = served
+    stores(c=_fleet(12))
+    b.go(srv.url("/v2/device/r3?tab=overview"))
+    b.wait_for(f"return {READY[len('return '):]} && "
+               "document.querySelectorAll('.tabs[role=tablist] > a.tab').length >= 3", 20)
+    _settled(b)
+    before = b.js(TABS)
+    name = b.js("var send = XMLHttpRequest.prototype.send; window.__held = [];"
+                "XMLHttpRequest.prototype.send = function (body) { var x = this;"
+                " window.__held.push(function () { send.call(x, body); }); };"
+                "var t = document.querySelector('.tabs[role=tablist] > a.tab:not(.on)');"
+                "t.click(); return t.textContent.trim();")
+    got = b.js("var want = arguments[0]; var t = Array.prototype.find.call("
+               " document.querySelectorAll('.tabs[role=tablist] > a.tab'),"
+               " function (x) { return x.textContent.trim() === want; });"
+               "var s = getComputedStyle(t, '::after');"
+               "return [window.__held.length, t.classList.contains('htmx-request')"
+               " || t.getAttribute('aria-busy') === 'true', s.content, s.position];", name)
+    during = b.js(TABS)
+    held, busy, content, position = got
+    assert held >= 1 and busy and content not in ("none", "normal", "") \
+        and position == "absolute", (name, got)
+    moved = [(a[0], a[1:3], z[1:3]) for a, z in zip(before, during)
+             if abs(a[1] - z[1]) > 0.25 or abs(a[2] - z[2]) > 0.25]
+    assert not moved, f"{name} busy moved {moved}"
+    b.js("window.__held.forEach(function (f) { f(); }); return 1")
+    b.wait_for("var t = document.querySelector('.tabs[role=tablist] > .tab.on');"
+               "return !!t && t.textContent.trim() === arguments[0]", 20, name)
+
+
 def test_a_line_showing_words_is_as_tall_as_one_showing_a_button(served, stores):  # noqa: F811
     """C3561: a Needs attention line whose action is words (`.att-said`) is as tall as a line
     whose action is a button (it was about 41 px against about 50)."""

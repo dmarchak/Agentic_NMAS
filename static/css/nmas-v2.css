@@ -2437,6 +2437,12 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
   border-radius: 50%; animation: nmas-spin .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   :is(a, button):is([hx-get].htmx-request, [aria-busy="true"])::after { animation: none; } }
+/* C4664: a tab's spinner takes no room in its strip: drawn in the 24 px gap after its label,
+   so a tab whose answer is slow moves no tab (the spinner's 20 px widened it and moved every
+   tab after it, read in coverage-nightly #89). */
+.tabs > .tab { position: relative; }
+.tabs > .tab.tab:is([hx-get].htmx-request, [aria-busy="true"]):not(.menu-item):not(:has(.op-busy))::after {
+  position: absolute; left: 100%; top: 50%; margin: -9px 0 0 5px; }
 /* A status line while Mercury works on it (a saved script's run, an AI investigation): its
    spinner before the words, the live step after them (the operator, 2026-11-15). */
 .working-now::before { content: ""; display: inline-block; width: 10px; height: 10px;
