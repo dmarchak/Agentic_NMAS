@@ -1863,6 +1863,8 @@ def _deploy_one(entry, list_name: str, device_rows: dict,
     return {
         "device": hostname,
         "started_at": began,
+        # C1481: when its send began and when its verify passed (the pipeline's own times).
+        "applied_at": result.applied_at, "verified_at": result.verified_at,
         "outcome": outcome,
         "commands": commands,
         "failure_state": failure_state,

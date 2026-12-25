@@ -118,6 +118,9 @@ TOLERANCE = 0.25
 #:   the Overview's `hardware` passes are the two left.
 #:   6 since C877 (2026-12-24, measured 6.3): the header's `hardware` read is handed to the
 #:   Overview, so the page makes one manifest pass, not two.
+#:   0 since C876 (2026-12-25, measured 0.0): `manifest.find_by_name` reads its name index,
+#:   built once per version of the manifest file (each size is measured warm), so no lookup
+#:   passes over the entries.
 V2_PAGES = {
     # Its fixed bytes are not pinned (None): its rows come from the reader stores every test
     # in a worker shares, 49,813 bytes alone and 88,687 mid-suite (measured 2026-10-15). What
@@ -126,7 +129,7 @@ V2_PAGES = {
     # C2810 (2026-11-08): each keyed row carries `data-key` for the live merge, measured
     # 28,145 fixed and 983 per device (were 22,610 and 960).
     "/v2/devices": (28_145, 983, 627),
-    "/v2/device/cor0000": (33_319, 0, 6),
+    "/v2/device/cor0000": (33_319, 0, 0),
 }
 
 
@@ -233,6 +236,44 @@ class TestTheReadIsNotTheCost:
         start = time.perf_counter()
         next((r for r in rows if r["ip"] == rows[-1]["ip"]), None)
         assert time.perf_counter() - start < 0.01
+
+
+class TestAManifestLookupPerDeviceIsNotQuadratic:
+    """C876: `manifest.find_by_name` read the file and passed over its entries on every call,
+    so asking it once per device was quadratic (425 ms a pass at 900 devices, 2026-10-16). Its
+    name index is held while the file is unchanged: work counted, never timed."""
+
+    def _repo(self, tmp_path, n):
+        from modules.nsot import manifest
+
+        repo = str(tmp_path / "repo")
+        manifest.save(repo, {"schema_version": manifest.SCHEMA_VERSION, "devices": {
+            f"uid:{i}": {"name": f"edge{i}", "golden": f"golden/edge{i}.cfg"}
+            for i in range(n)}})
+        return manifest, repo
+
+    def test_a_lookup_per_device_reads_the_file_once(self, tmp_path, monkeypatch):
+        manifest, repo = self._repo(tmp_path, 900)
+        reads = []
+        real = manifest._devices_in
+        monkeypatch.setattr(manifest, "_devices_in", lambda p, raw: reads.append(p) or real(p, raw))
+        for i in range(900):
+            assert manifest.find_by_name(repo, f"EDGE{i}")[0] == f"uid:{i}"
+        assert manifest.find_by_name(repo, "edge900") == (None, None)
+        assert len(reads) <= 1, f"{len(reads)} parses of the manifest for 901 lookups"
+
+    def test_a_save_is_seen_at_once_and_an_entry_is_the_caller_s_own(self, tmp_path):
+        manifest, repo = self._repo(tmp_path, 3)
+        _i, entry = manifest.find_by_name(repo, "edge1")
+        entry["name"] = "changed"                      # the caller's copy, never the index's
+        assert manifest.find_by_name(repo, "edge1")[1]["name"] == "edge1"
+        data = manifest.load(repo)
+        data["devices"]["uid:1"]["pending_rename"] = {"from": "edge1", "to": "core1"}
+        data["devices"]["uid:2"]["name"] = "core2"
+        manifest.save(repo, data)
+        assert manifest.find_by_name(repo, "core1")[0] == "uid:1", "a pending rename's new name"
+        assert manifest.find_by_name(repo, "edge2") == (None, None), "the old name is gone"
+        assert manifest.find_by_name(repo, "core2")[0] == "uid:2"
 
 
 SIZES = (9, 900)

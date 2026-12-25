@@ -122,6 +122,10 @@ PROTOCOLS = ("icmp", "tcp", "udp")
 MAX_BRANCHES = 256
 #: The source port of a TCP or UDP packet: the first of IANA's dynamic ports (RFC 6335 6).
 SOURCE_PORT = 49152
+#: The packet's fields the trace ASSUMES (C2581): its source port, which a real connection
+#: picks. A flow matching one cannot be judged against the assumption: the trace says it
+#: cannot tell, never that the flow passes the packet by.
+SOURCE_FIELDS = ("tcp_src", "udp_src")
 OFPVID_PRESENT = 0x1000
 OFPVID_NONE = 0x0000
 #: Ports a flood or ALL never leaves by (OpenFlow 1.3.5 4.5: standard ports only).
@@ -291,10 +295,12 @@ def packet_of(src: dict, dst: dict, src_text: str, dst_text: str, protocol: str 
 
 # ───────────────────────────────────────────────────────────────────────────── matching
 
-def judge(match: dict, packet: dict) -> tuple:
+def judge(match: dict, packet: dict, assumed=()) -> tuple:
     """``("yes" | "no" | "cannot", why)``: whether a flow matching *match* takes *packet*. The
     match's prerequisites are implied (`flow_intent._fields`), so a flow on `ipv4_dst` alone
-    does not take an IPv6 packet; an untagged packet has no VLAN priority to match."""
+    does not take an IPv6 packet; an untagged packet has no VLAN priority to match. A field of
+    *assumed* (`SOURCE_FIELDS` a trace's packet only assumes) the flow matches is "cannot",
+    unless another field already says "no"."""
     from modules.sdn import flow_intent as FI
 
     m = dict(match or {})
@@ -308,7 +314,11 @@ def judge(match: dict, packet: dict) -> tuple:
         return "cannot", str(exc)
     cannot = ""
     for k, x in mine.items():
-        if k in theirs:
+        if k in assumed and k in theirs:
+            if not cannot:
+                cannot = (f"it matches {k}, the packet's source port, which a real connection "
+                          f"picks and the trace only assumes ({packet.get(k)})")
+        elif k in theirs:
             if not FI._covers(x, theirs[k]):
                 return "no", ""
         elif k == "vlan_pcp" and packet.get("vlan_vid") == OFPVID_NONE:
@@ -347,7 +357,7 @@ def _taken(f: dict) -> dict:
             "words": f"{_ref(f)}: {action_words(f.get('actions') or [])}"}
 
 
-def select(flows: list, table: int, packet: dict) -> tuple:
+def select(flows: list, table: int, packet: dict, assumed=()) -> tuple:
     """``(flow, None)``: the flow of *table* that takes *packet* (5.3); ``(None, None)`` for a
     table miss with no entry for it; ``(None, why)`` when the table cannot tell."""
     rows = [f for f in flows if (f.get("table_id") or 0) == table]
@@ -357,7 +367,7 @@ def select(flows: list, table: int, packet: dict) -> tuple:
     for priority in sorted(by_priority, reverse=True):
         yes, cannot = [], []
         for f in by_priority[priority]:
-            verdict, why = judge(f.get("match"), packet)
+            verdict, why = judge(f.get("match"), packet, assumed)
             if verdict == "yes":
                 yes.append(f)
             elif verdict == "cannot":
@@ -411,7 +421,7 @@ def _outputs(port, in_port, ports) -> tuple:
     return [], f"sends it out the reserved port {name}, which the trace does not follow"
 
 
-def through_switch(sw: dict, in_port, packet: dict) -> dict:
+def through_switch(sw: dict, in_port, packet: dict, assumed=()) -> dict:
     """One switch's pipeline for *packet* arriving on *in_port*: ``{"flows": [taken],
     "emits": [(port, packet, flow, back)], "notes", "end": None or (outcome, words)}``. The flows
     are those *sw* lists (its table read whole)."""
@@ -436,7 +446,7 @@ def through_switch(sw: dict, in_port, packet: dict) -> dict:
                 "flags": flags}
 
     while True:
-        flow, why = select(flows, table, pkt)
+        flow, why = select(flows, table, pkt, assumed)
         if why:
             return done("unknown", why)
         if flow is None:
@@ -541,7 +551,8 @@ def ending(branch: dict) -> str:
     return outcome
 
 
-def walk(controller: dict, packet: dict, start: tuple, destination: tuple = None) -> dict:
+def walk(controller: dict, packet: dict, start: tuple, destination: tuple = None,
+         assumed=()) -> dict:
     """The packet's branches from *start* ``(dpid, port)`` through *controller*'s fabric
     (`fabric`'s), *destination* ``(dpid, port)`` the destination host's port, or None for a
     destination that is only an address (no port is its own: a host's port it leaves by is
@@ -586,7 +597,7 @@ def walk(controller: dict, packet: dict, start: tuple, destination: tuple = None
             why = (sw or {}).get("why") or "the controller's read does not list this switch"
             end(hops + [hop], "not_read", f"it reaches {where}, and {why}")
             continue
-        got = through_switch(sw, in_port, pkt)
+        got = through_switch(sw, in_port, pkt, assumed)
         hop.update(flows=got["flows"], notes=got["notes"])
         if got["end"]:
             end(hops + [hop], *got["end"], **got.get("flags") or {})
@@ -723,7 +734,8 @@ def over(fab: dict, network: str, source: str, destination: str, *, protocol: st
     # destination has no port of its own, and the walk says how the packet ends.
     to = hop if hop is not None else (None if lone else dst)
     got = walk(sc, pkt, (int(src["dpid"]), src["port_no"]),
-               None if to is None else (int(to["dpid"]), to["port_no"]))
+               None if to is None else (int(to["dpid"]), to["port_no"]),
+               assumed=tuple(k for k in SOURCE_FIELDS if k in pkt))
     branches = got["branches"]
     outcomes = [b["outcome"] for b in branches]
     delivered = [b for b in branches if b["outcome"] == "delivered"]

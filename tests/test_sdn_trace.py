@@ -312,6 +312,23 @@ def test_a_vlan_priority_never_takes_an_untagged_packet(src, dst):
 
 # ───────────────────────────────────────────────────────────────────────────── cannot tell
 
+@pytest.mark.parametrize("src,dst,dl_type", [("192.0.2.1", "192.0.2.3", 2048),
+                                             ("2001:db8:8::1", "2001:db8:8::3", 34525)])
+def test_c2581_a_flow_on_the_source_port_cannot_be_judged_by_an_assumed_port(src, dst, dl_type):
+    """C2581: the trace's TCP or UDP packet ASSUMES its source port (`SOURCE_PORT`), so a flow
+    matching the source port was judged against 49152 alone and passed the packet by, where a
+    real connection's port may be the one it takes. It cannot tell, and says which field."""
+    def on(match):
+        return with_flows(S1, 1, lambda fs: fs + [dict(_RYU_FLOW, priority=2, match=dict(
+            {"dl_type": dl_type, "nw_proto": 6}, **match), actions=["OUTPUT:2"])])
+    got = run(src, dst, cached(s1=on({"tp_src": 22})), protocol="tcp", port=80)
+    assert got["state"] == "cannot_tell", got["state"]
+    assert "tcp_src" in got["words"] and str(TR.SOURCE_PORT) in got["words"], got["words"]
+    # The control: a field the packet does carry (its destination port, 80) still says no.
+    other = run(src, dst, cached(s1=on({"tp_src": 22, "tp_dst": 443})), protocol="tcp",
+                port=80)
+    assert other["state"] != "cannot_tell" and other["branches"][0]["hops"][0]["out_port"] == 3
+
 @pytest.mark.parametrize("actions,words", [(["GROUP:1"], "group"),
                                            (["OUTPUT:NORMAL"], "NORMAL"),
                                            (["POP_VLAN", "OUTPUT:3"], "VLAN"),
@@ -618,7 +635,7 @@ def _packet():
 def test_the_work_grows_with_the_hops(n, monkeypatch):
     calls = []
     real = TR.judge
-    monkeypatch.setattr(TR, "judge", lambda m, p: calls.append(1) or real(m, p))
+    monkeypatch.setattr(TR, "judge", lambda m, p, *a: calls.append(1) or real(m, p, *a))
     got = TR.walk(_chain(n), _packet(), (1, 3), (n, 3))
     (b,) = got["branches"]
     assert b["outcome"] == "delivered" and len(b["hops"]) == n and len(calls) == n

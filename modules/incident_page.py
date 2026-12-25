@@ -1811,6 +1811,29 @@ def _noise_offers(network: str, inc: dict) -> dict:
     return {"offers": known_noise.offers(network, inc, got["records"]), "error": ""}
 
 
+def reopens_of(inc) -> list:
+    """C4526: the closes the incident's record says were undone, so one that closed and
+    reopened six times never reads as one steady incident. Each ``{"kind", "n", "at",
+    "closed_at", "closed_why"}``: ``alert`` once for every reopen by its alert still firing
+    after it closed (`incidents._reopen_firing`'s ``resighted``, its count ``resighted_seen``;
+    the newest kept is the one said), and ``tail`` for the close a failed step after its fix
+    undid (`incidents.reopen`'s ``reopened``, C3870). PURE."""
+    inc = inc or {}
+    out = []
+    kept = [g for g in inc.get("resighted") or [] if isinstance(g, dict)]
+    if kept:
+        last = kept[-1]
+        out.append({"kind": "alert", "n": max(int(inc.get("resighted_seen") or 0), len(kept)),
+                    "at": last.get("reopened_at") or "", "closed_at": last.get("closed_at") or "",
+                    "closed_why": str(last.get("closed_why") or "")})
+    tail = inc.get("reopened")
+    if isinstance(tail, dict):
+        out.append({"kind": "tail", "n": 1, "at": tail.get("at") or "",
+                    "closed_at": tail.get("closed_at") or "",
+                    "closed_why": str(tail.get("closed_why") or "")})
+    return out
+
+
 def _page(network: str, incident_id: str, attention, laps: list) -> dict:
     """What the incident's page draws (`templates/v2/incident.html`), for one id of *network*.
     ``{"kind", "id", "network", ...}``: *kind* is ``page`` (drawn in full), ``folded`` (its
@@ -1969,6 +1992,7 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
         related=[{"incident": r.get("incident") or "", "device": r.get("device") or "",
                   "why": r.get("why") or ""} for r in inc.get("related") or []
                  if HI.match(str(r.get("incident") or ""))][:MEMBERS_SHOWN],
+        reopens=reopens_of(inc),
         # Known noise… (C534): the messages of the lines that fired its alerts, each offered
         # to a person to classify as not a fault on its platform.
         noise=_noise_offers(network, inc),

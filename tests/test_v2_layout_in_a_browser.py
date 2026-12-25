@@ -282,6 +282,33 @@ class TestTheFilterBarIsOneHeight:
         assert len(heights) == 1, f"the bar's controls differ in height: {got}"
         assert max(bottoms) - min(bottoms) <= 1, f"their bottoms do not align: {got}"
 
+    def test_c1046_kind_is_drawn_like_the_fields_beside_it(self, served):
+        """C1046 (the operator, W2, 2026-10-17, screenshot 30): History's Kind (a menu, its
+        summary standing in a field's place) was drawn unlike the selects beside it. Every
+        field of the bar draws one border, corner, ground, ink and type."""
+        srv, b = served
+        b.go(srv.url("/v2/history"))
+        b.wait_for("return document.querySelector('form.dev-filters .hist-kinds-sum')", 10)
+        got = b.js(
+            "var f=document.querySelector('form.dev-filters'), out={};"
+            "f.querySelectorAll('select, .hist-kinds-sum, input[type=date]').forEach(function(e){"
+            "var s=getComputedStyle(e);"
+            "out[(e.name||e.className)]=[s.borderTopColor, s.borderTopWidth, s.borderTopStyle,"
+            " s.borderTopLeftRadius, s.backgroundColor, s.color, s.fontSize, s.fontFamily];});"
+            "return out;")
+        assert len(got) >= 4 and "hist-kinds-sum" in got, got
+        looks = {tuple(v) for v in got.values()}
+        assert len(looks) == 1, f"the bar's fields are drawn differently: {got}"
+        # Pressed, Kind opens its menu and its field keeps the look the others have.
+        b.click("form.dev-filters .hist-kinds-sum")
+        opened = b.js(
+            "var k=document.querySelector('form.dev-filters .hist-kinds-sum'),"
+            " s=getComputedStyle(k), d=k.closest('details');"
+            "return [!!(d && d.open), [s.borderTopColor, s.borderTopWidth, s.borderTopStyle,"
+            " s.borderTopLeftRadius, s.backgroundColor, s.color, s.fontSize, s.fontFamily]];")
+        assert opened[0], "pressed, Kind opens its menu"
+        assert tuple(opened[1]) in looks, f"open, Kind is drawn unlike the fields: {opened}"
+
 
 class TestNoOneLineRowOverflows:
     @pytest.mark.parametrize("width", [1366, 500])

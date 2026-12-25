@@ -1924,6 +1924,13 @@ section.card.apply.apply-empty > .cov-head { font-size: 16px; font-weight: 400; 
 .dev-filters select, .dev-filters input[type="search"], .dev-filters input[type="text"],
 .dev-filters input[type="date"], .dev-filters .hist-kinds-sum, .dev-filters > .btn {
   height: 30px; box-sizing: border-box; font-size: 13px; }
+/* C1046 (the operator, W2, 2026-10-17): History's Kind, a menu whose summary stands where a
+   field does, was drawn unlike the selects beside it; every field of a filter bar draws one
+   border, corner, ground, ink and face. */
+.dev-filters select, .dev-filters input[type="search"], .dev-filters input[type="text"],
+.dev-filters input[type="date"], .dev-filters .hist-kinds-sum {
+  border: 1px solid var(--field-line); border-radius: var(--r); background-color: var(--surface);
+  color: var(--ink); font-family: inherit; }
 /* History's paging (15.14 part B): Jump to on a device's tab, and the timeline's foot (Load
    more, or that nothing older is left), under the last row. */
 .hist-jump { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 0 0 12px; }

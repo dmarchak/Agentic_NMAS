@@ -614,40 +614,99 @@ class TestSecretsAreScopedToTheirDeviceList:
     def test_the_key_is_built_in_exactly_one_place(self):
         """Four f-strings in three modules is how the shapes drifted apart.
 
-        **Comments are skipped, and that is not a weakening.** This grepped
-        every line and matched a comment in `onboard.py` explaining why the
-        line beneath it is deliberately *not* shaped like a secret key — the
-        documented hazard that *a pattern which can appear in English needs
-        an anchor*, and that the better the comment, the more likely it
-        quotes the code it explains. A prose mention of the shape is not a
-        construction of the key, and a check that cannot tell them apart
-        pressures the next author into deleting the explanation.
+        C1244: this grepped for the text ``{host}:{`` or ``{hostname}:{``, a proxy: it refused
+        a Kea service's ``f"{host}:{port}"`` (no secret) and passed a key built with any other
+        variable's name. The property, parsed: no key the template-secret store is handed
+        (`KEY_TAKERS`' first argument, or the variable it names in its function) is built by
+        hand, an f-string, a ``+`` or ``%`` of strings or a ``.format``; a key comes from its
+        builders (`credentials.template_secret_key`, `profile_secret_key`) or from the store's
+        own list. Comments and prose are never code, so a mention is never a construction.
         """
-        import inspect
-        import re
-        import subprocess
-
-        from modules import credentials
-
-        out = subprocess.run(
-            ["grep", "-rn", "-E", r"\{(hostname|host)\}:\{", "--include=*.py",
-             "modules/", "routes/", "scripts/"],
-            capture_output=True, text=True).stdout
-        # The one legitimate construction is the body of template_secret_key.
-        owner = inspect.getsource(credentials.template_secret_key)
-        strays = []
-        for line in out.splitlines():
-            if not line.strip():
-                continue
-            code = line.split(":", 2)[-1].strip()
-            if code.startswith("#") or code.startswith('"""'):
-                continue          # a mention, not a construction
-            if code in [l.strip() for l in owner.splitlines()]:
-                continue          # the one legitimate construction
-            strays.append(line)
+        found, strays = _key_scan(_product_sources())
+        assert found >= KEY_TAKERS_AT_LEAST, (
+            f"the floor: {found} calls handing the store a key, fewer than "
+            f"{KEY_TAKERS_AT_LEAST}: the scan no longer sees them")
         assert strays == [], (
-            "a template-secret key is built outside template_secret_key():\n"
-            + "\n".join(strays))
+            "a template-secret key is built outside its builders:\n" + "\n".join(strays))
+
+    def test_the_key_scan_finds_a_hand_built_key_and_passes_a_built_one(self):
+        planted = {"planted.py": (
+            "def a(n, h, r, v):\n"
+            "    set_template_secret(f\"{n}:{h}:{r}\", v)\n"
+            "def b(n, h, r):\n"
+            "    key = n + ':' + h\n"
+            "    return credentials.get_template_secret(key)\n"
+            "def c(n, h, r):\n"
+            "    return get_template_secret(template_secret_key(n, h, r))\n"
+            "def d(n, h, r):\n"
+            "    key = template_secret_key(n, h, r)\n"
+            "    return delete_template_secret(key)\n"
+            "def e(host, port):\n"
+            "    return f\"{host}:{port}\"\n")}
+        found, strays = _key_scan(planted)
+        assert found == 4, found
+        assert [x.split(":")[1] for x in strays] == ["2", "5"], strays
+
+
+#: The store's functions handed a template-secret key as their first argument.
+KEY_TAKERS = frozenset({"get_template_secret", "set_template_secret", "delete_template_secret",
+                        "template_secret_kind"})
+#: Calls handing the store a key in modules/, routes/ and scripts/ (21 found, 2026-12-25).
+KEY_TAKERS_AT_LEAST = 15
+
+
+def _product_sources() -> dict:
+    from tests import source_index
+
+    out = {}
+    for path in source_index.tracked("modules", "routes", "scripts", suffix=".py"):
+        with open(path, encoding="utf-8") as fh:
+            out[os.path.relpath(path, source_index.ROOT)] = fh.read()
+    return out
+
+
+def _hand_built(node) -> bool:
+    import ast
+
+    if isinstance(node, ast.JoinedStr):
+        return True
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        return True
+    return (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "format")
+
+
+def _key_scan(sources: dict) -> tuple:
+    """``(calls handing the store a key, ["<file>:<line>: <why>", ...])``."""
+    import ast
+
+    found, strays = 0, []
+    for path, text in sorted(sources.items()):
+        tree = ast.parse(text)
+        scopes = [n for n in ast.walk(tree)
+                  if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))] + [tree]
+        seen = set()
+        for scope in scopes:
+            assigned = {}
+            for n in ast.walk(scope):
+                if isinstance(n, ast.Assign):
+                    for t in n.targets:
+                        if isinstance(t, ast.Name):
+                            assigned.setdefault(t.id, []).append(n.value)
+            for n in ast.walk(scope):
+                if not isinstance(n, ast.Call) or not n.args or id(n) in seen:
+                    continue
+                name = (n.func.id if isinstance(n.func, ast.Name) else
+                        n.func.attr if isinstance(n.func, ast.Attribute) else "")
+                if name not in KEY_TAKERS:
+                    continue
+                seen.add(id(n))
+                found += 1
+                arg = n.args[0]
+                values = assigned.get(arg.id, []) if isinstance(arg, ast.Name) else [arg]
+                if any(_hand_built(v) for v in values):
+                    strays.append(f"{path}:{n.lineno}: {name}'s key is built by hand")
+    return found, strays
 
 
 class TestLegacySecretMigration:

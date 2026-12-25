@@ -434,6 +434,10 @@ def rows_for(report: dict, *, list_name: str, action: str, actor: str,
             # problem that opens while verify is still reading is counted (C60). "" when the
             # run did not say.
             "started_at": str(result.get("started_at") or ""),
+            # C1481: when its send began and when its verify passed, UTC; "" when the run
+            # did not reach them (or did not say). ``at`` is when this row was written.
+            "applied_at": str(result.get("applied_at") or ""),
+            "verified_at": str(result.get("verified_at") or ""),
             "action": action,
             "batch_id": batch_id,
             "list": list_name,

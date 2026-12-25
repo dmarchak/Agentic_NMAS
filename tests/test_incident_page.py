@@ -652,6 +652,37 @@ class TestTheStates:
         assert text_of(body.split("<h1", 1)[1].split("</h1>", 1)[0]).endswith(
             ", and it cleared")
 
+    def test_c4526_a_reopened_incident_says_how_often_and_which_close_it_undid(self, client):
+        """C4526: an incident its alert reopened after each close read as one steady incident;
+        its page says how many times, and the newest close it undid, with that close's why."""
+        iid = I.sight(NET, "edge-b", CFG, now=T0 - 1000)["incident"]
+        never = page(client, iid)
+        assert "inc-reopened" not in never, "the control: a never-reopened incident says none"
+        for n in (1, 2):
+            I.close(NET, iid, f"its session is back, round {n}", T0 - 900 + n * 100)
+            back = I.sight(NET, "edge-b", {
+                "kind": "alert", "key": f"again{n}", "words": "BGP session down",
+                "epoch": T0 - 850 + n * 100, "at": iso(T0 - 850 + n * 100), "reopens": iid},
+                now=T0 - 850 + n * 100)
+            assert back["action"] == "reopened", back
+        body = page(client, iid)
+        m = re.search(r'<div class="notice[^"]*inc-reopened"[^>]*data-reopened="alert".*?'
+                      r'</div></div>', body, re.S)
+        assert m, "no reopen is said on the page"
+        said = text_of(m.group(0))
+        assert "Reopened 2 times: its alert still fired after it closed." in said, said
+        assert "its session is back, round 2" in said and "round 1" not in said, said
+
+    def test_c4526_a_tail_s_reopen_and_none_are_said_as_the_record_holds(self):
+        """The builder, on the record's two shapes (`incidents.reopen`'s ``reopened``)."""
+        assert IP.reopens_of({}) == [] and IP.reopens_of(None) == []
+        got = IP.reopens_of({"reopened": {"at": "2026-12-25T10:00:00Z", "epoch": 1,
+                                          "closed_at": "2026-12-25T09:00:00Z",
+                                          "closed_why": "healed: x (decision d1)"}})
+        assert got == [{"kind": "tail", "n": 1, "at": "2026-12-25T10:00:00Z",
+                        "closed_at": "2026-12-25T09:00:00Z",
+                        "closed_why": "healed: x (decision d1)"}]
+
     def test_cancelled_when_a_person_declined_the_fix(self, client):
         # Premise corrected (ruling 18, the operator, 2026-11-18: "Decline does not close an
         # incident whose cause still stands"): Cancelled once its cause ended after the decline.

@@ -6808,6 +6808,19 @@ def _incident_page(client, _lab, _mp):
         with open(paths["incidents"], "w", encoding="utf-8") as fh:
             _json.dump({"version": HI.VERSION, "incidents": noisy}, fh)
         assert 'data-noise="LINK-2-INTVULN"' in get(busy["page"])
+        # C4526: an incident its alert reopened twice and a failed tail once, in the shapes
+        # `incidents._reopen_firing` and `incidents.reopen` write, says so.
+        gone = {"closed_at": "2026-09-21T13:50:00Z", "closed_why": "the alert resolved",
+                "reopened_at": "2026-09-21T13:55:00Z", "epoch": 1758462900.0,
+                "words": "BGP session down"}
+        back = [dict(i, resighted=[gone], resighted_seen=2, reopened={
+            "at": "2026-09-21T13:58:00Z", "epoch": 1758463080.0, "decision": "d-1",
+            "closed_at": "2026-09-21T13:57:00Z", "closed_why": "healed: x (decision d-1)",
+            "fixed": None}) if i.get("id") == busy["page"] else i for i in busy["incidents"]]
+        with open(paths["incidents"], "w", encoding="utf-8") as fh:
+            _json.dump({"version": HI.VERSION, "incidents": back}, fh)
+        reopened = get(busy["page"])
+        assert 'data-reopened="alert"' in reopened and 'data-reopened="tail"' in reopened
         plant("busy")
         assert 'data-state="open"' in get(busy["related"])
         get(busy["folded"], 302)

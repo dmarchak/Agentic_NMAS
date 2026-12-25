@@ -101,6 +101,11 @@
 {%- for r in p.related %}
 <div class="notice notice-muted inc-related" role="status">{{ icon('info', 16) }}<div>Related: <a href="{{ url_for('incident_v2.incident', incident_id=r.incident) }}">{{ r.device }}'s incident</a> ({{ r.why }}).</div></div>
 {%- endfor %}
+{#- C4526: the closes its record says were undone, so a recurring incident never reads as one
+    steady one (`incident_page.reopens_of`). -#}
+{%- for r in p.reopens or [] %}
+<div class="notice notice-muted inc-reopened" role="status" data-reopened="{{ r.kind }}">{{ icon('info', 16) }}<div>{% if r.kind == 'alert' %}Reopened {{ r.n }} time{{ 's' if r.n != 1 }}: its alert still fired after it closed. The last at {{ at(r.at) }}, undoing its close at {{ at(r.closed_at) }}{% else %}Reopened at {{ at(r.at) }}: a step after its fix failed, undoing its close at {{ at(r.closed_at) }}{% endif %}{% if r.closed_why %} ({{ r.closed_why }}){% endif %}.</div></div>
+{%- endfor %}
 {%- endset %}
 {%- set it = p.item %}
 {%- set r = it.row %}

@@ -32,9 +32,11 @@ pending, so the golden config stays reachable under either name.
 """
 
 import calendar
+import copy
 import json
 import logging
 import os
+import threading
 import time
 import uuid
 
@@ -449,15 +451,61 @@ def find_by_name(repo: str, name: str):
     """
     if not name:
         return None, None
-    lowered = name.lower()
-    for identity, entry in load(repo)["devices"].items():
-        if (entry.get("name") or "").lower() == lowered:
-            return identity, entry
+    devices, index = _name_index(repo)
+    identity = index.get(name.lower())
+    if identity is None:
+        return None, None
+    return identity, copy.deepcopy(devices[identity])
+
+
+#: C876: each manifest's name index, held while its file's bytes are unchanged (compared
+#: whole: a file's times and inode can repeat across two quick saves of one size): ``{path:
+#: (bytes, devices, {name lowercased: identity})}``. `find_by_name` re-read and parsed the file
+#: and passed over every entry on each call, so a caller asking per device was quadratic
+#: (425 ms a pass at 900 devices, measured 2026-10-16); reading the bytes is the small part.
+_names_held: dict = {}
+_names_lock = threading.Lock()
+
+
+def _name_index(repo: str) -> tuple:
+    """``(devices, {name lowercased: identity})`` of *repo*'s manifest: each entry's current
+    name and either name of its pending rename, the first entry in the file's order winning
+    a name (as the walk it replaces returned the first that matched)."""
+    path = manifest_path(repo)
+    try:
+        with open(path, "rb") as fh:
+            key = fh.read()
+    except OSError:
+        key = None
+    with _names_lock:
+        held = _names_held.get(path)
+    if key is not None and held is not None and held[0] == key:
+        return held[1], held[2]
+    devices = _devices_in(path, key)
+    index = {}
+    for identity, entry in devices.items():
         pending = entry.get("pending_rename") or {}
-        if lowered in ((pending.get("from") or "").lower(),
-                       (pending.get("to") or "").lower()):
-            return identity, entry
-    return None, None
+        for n in (entry.get("name"), pending.get("from"), pending.get("to")):
+            if n:
+                index.setdefault(n.lower(), identity)
+    if key is not None:
+        with _names_lock:
+            _names_held[path] = (key, devices, index)
+    return devices, index
+
+
+def _devices_in(path: str, raw) -> dict:
+    """The devices of the manifest whose bytes are *raw* (None: absent or unreadable), read as
+    `load` reads the file: an unreadable one is empty, and said."""
+    if raw is None:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        log.error("manifest: unreadable at %s (%s) — starting empty", path, exc)
+        return {}
+    devices = data.get("devices") if isinstance(data, dict) else None
+    return devices if isinstance(devices, dict) else {}
 
 
 def golden_path_for(repo: str, entry: dict) -> str:

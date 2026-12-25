@@ -419,6 +419,10 @@ class PipelineContext:
     final_status:     str = "pending"   # pending | success | failed | rolled_back
     error:            Optional[str] = None
     started_at:       str = field(default_factory=lambda: time.strftime("%Y-%m-%d %H:%M:%S"))
+    #: C1481: when the send began (stage 6 started) and when verify passed (stage 8 ended),
+    #: UTC, for the receipt: its own ``at`` is when it was written, after the golden capture.
+    applied_at:       str = ""
+    verified_at:      str = ""
 
     # ---- Helpers ---------------------------------------------------------
 
@@ -611,6 +615,8 @@ class PipelineRunner:
                         break
                 device_ops.note(_verify_note(self.ctx) if name == "verify" else name)
                 _notify_stage(self.ctx, name, "start")
+                if name == "deploy":
+                    self.ctx.applied_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                 try:
                     try:
                         handler(self.ctx)
@@ -623,6 +629,9 @@ class PipelineRunner:
                         raise
                     lap(self.ctx.laps, name)
                     self.ctx.stages_completed.append(name)
+                    if name == "verify":
+                        self.ctx.verified_at = time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                             time.gmtime())
                     self._next_expected = idx + 1
                     _notify_stage(self.ctx, name, "end")
                 except PipelineStageError as exc:

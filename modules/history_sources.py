@@ -130,16 +130,39 @@ SHARED_BY_DEVICE = {
 }
 
 
-def _ours(ctx, device: str) -> bool:
+def _ours(ctx, device: str, at=None) -> bool:
     """A row about *device* from a store every network shares (`SHARED_BY_DEVICE`), naming no
     network: the network's only when *device* is one of its own (`inventory`, always a set:
     an empty network has none, and an inventory that could not be read has none, said as an
-    error). C1028: W2 walk, with no devices, drew Default's persists and rotations."""
+    error). C1028: W2 walk, with no devices, drew Default's persists and rotations.
+
+    A row dated *at* about a device this network has since RETIRED is still its own when the
+    retirement (the retire commit in this network's repository) is at or after the row
+    (C1206: W4, a retired device's rotations and saves left its network's History while the
+    device filter still drew them). A row after the retirement is a later device's of that
+    name, never the retired one's, so it is the network's only by the inventory."""
     if ctx["device"]:
         return device == ctx["device"]
     # A source called alone, with no `timeline` context: the members it was given, else none.
     inventory = ctx["inventory"] if "inventory" in ctx else ctx.get("members")
-    return device in (inventory or ())
+    if device in (inventory or ()):
+        return True
+    return at is not None and bool(device) and _retired_here(ctx, device, at)
+
+
+def _retired_here(ctx, device: str, at) -> bool:
+    """Was *device* retired from this network at or after *at* (`retire.before_retirement`)?
+    The network's retirements are read once per context; none when it has no ``ref``."""
+    from modules.nsot import retire
+
+    if "retired" not in ctx:
+        ref = ctx.get("ref")
+        try:
+            ctx["retired"] = retire.retirements(ref.name) if ref is not None else {}
+        except Exception:                             # noqa: BLE001 (no retirement read: none)
+            log.warning("history: the retirements of %s could not be read", ref, exc_info=True)
+            ctx["retired"] = {}
+    return retire.before_retirement(ctx["retired"], device, at)
 
 
 def _inventory(ref, members, device: str) -> tuple:
@@ -951,6 +974,10 @@ def receipts(ctx):
                    record=[("Program", f"{r.get('program_lines', 0)} line(s), hash "
                                        f"{(r.get('program_hash') or '')[:12]}"),
                            ("Verify", verify["full"]),
+                           # C1481: the send's start and verify's pass, the row's own time
+                           # being when its receipt was written.
+                           ("Sent at", r.get("applied_at")),
+                           ("Verified at", r.get("verified_at")),
                            ("Matches what was confirmed", {True: "yes", False: "NO"}.get(
                                r.get("matches_confirmed"))),
                            ("Removed", "; ".join(m(x.get("line")) for x in removals)),
@@ -1170,7 +1197,7 @@ def rotation(ctx):
     def mine(r):
         if r.get("list") and not same_network(r["list"], ctx["ref"].name):
             return False
-        return _ours(ctx, r.get("device", ""))
+        return _ours(ctx, r.get("device", ""), r.get("at", ""))
 
     try:
         known_rows = cr.rotation_records_as_known()
@@ -1329,7 +1356,7 @@ def acknowledgements(ctx):
             continue
         if hosts is None and not r.get("devices") and row_id.startswith("grafana:"):
             hosts = _hosts_by_address(ctx["ref"])
-        devices = [d for d in _acks.devices_of(r, hosts) if _ours(ctx, d)]
+        devices = [d for d in _acks.devices_of(r, hosts) if _ours(ctx, d, r.get("at", ""))]
         if devices:
             rows.append((devices, r))
         elif _installation_row(r):
@@ -2382,7 +2409,7 @@ def heartbeat_windows(ctx):
         windows = r.get("windows") or {}
         # A retirement's removal of one device's rule (C1338) names the device it removed.
         removed = [d for d in r.get("removed") or [] if d]
-        ours = sorted(d for d in set(windows) | set(removed) if _ours(ctx, d))
+        ours = sorted(d for d in set(windows) | set(removed) if _ours(ctx, d, r.get("at", "")))
         if not ours or not _recent(ctx, r.get("at")):
             continue
         events.append(_event(r.get("at"), "heartbeat",
@@ -2709,7 +2736,7 @@ def reveals(ctx):
         net = _reveal_network(r)
         if net and net != ctx["ref"].name:
             continue
-        if not net and not (dev and _ours(ctx, dev)):
+        if not net and not (dev and _ours(ctx, dev, r.get("at", ""))):
             continue
         if (ctx["device"] and dev != ctx["device"]) or not _recent(ctx, r.get("at")):
             continue

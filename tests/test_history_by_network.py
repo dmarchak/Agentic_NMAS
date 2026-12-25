@@ -90,6 +90,64 @@ class TestAnEmptyNetworkKeepsNoneOfAnother_s:
         assert [w for w in SHARED_WORDS if w in html] == []
 
 
+def _stamp(seconds):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + seconds))
+
+
+class TestARetiredDevice_sRowsStayOnItsNetwork:
+    """C1206 (the operator, W4, 2026-10-17): a retired device's rotations and saves left its
+    network's History, while History filtered to the device still drew them. A shared row about
+    a device the network has since retired is the network's when the retirement (its retire
+    commit, `Retired-Device:`) is at or after the row; a row after it is a later device's."""
+
+    def _retire(self, n, device, seconds):
+        import subprocess
+
+        repo = n["dir"] / "lists" / "default" / "config_repo"
+        repo.mkdir(parents=True, exist_ok=True)
+        stamp = _stamp(seconds)
+        env = dict(os.environ, GIT_COMMITTER_DATE=stamp, GIT_AUTHOR_DATE=stamp,
+                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.invalid",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.invalid")
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m",
+                        f"retire: {device}\n\nSource: retire\nRetired-Device: {device}"],
+                       check=True, env=env)
+
+    def _rotations(self, n, rows):
+        with open(n["dir"] / "rotation_audit.jsonl", "a", encoding="utf-8") as f:
+            for at, device in rows:
+                f.write(json.dumps({"at": at, "phase": "rotate", "device": device,
+                                    "state": "rotated", "failed_stage": "",
+                                    "actor": "a@example.invalid", "stages": [],
+                                    "via": "test"}) + "\n")
+
+    def _devices_drawn(self, network):
+        from modules.nsot import listref
+
+        got = HS.timeline(listref.resolve(network), kinds=["rotation"])
+        return sorted({d for e in got["events"] for d in e.get("devices") or []})
+
+    def test_a_row_before_the_retirement_stays_and_one_after_it_does_not(self, shared):
+        self._rotations(shared, [(_stamp(-120), "edge9"), (_stamp(-100), "edge8"),
+                                 (_stamp(120), "edge8")])
+        self._retire(shared, "edge9", 60)
+        self._retire(shared, "edge8", -110)
+        drawn = self._devices_drawn("Default")
+        assert "r2" in drawn, ("the control: the inventory's own rotation is drawn", drawn)
+        assert "edge9" in drawn, "a rotation of a device retired after it left its network"
+        assert "edge8" not in drawn, ("rotations after edge8's retirement are a later "
+                                      "device's, and none is in the inventory", drawn)
+        assert "edge9" not in self._devices_drawn("Branch"), "another network never takes it"
+
+    def test_the_check_is_by_the_row_s_time(self):
+        cut = {"edge9": {"name": "edge9", "sha": "x", "at": "", "epoch": 1000}}
+        ctx = {"device": "", "inventory": set(), "ref": None, "retired": cut}
+        assert HS._ours(ctx, "edge9", 999) is True
+        assert HS._ours(ctx, "edge9", 1001) is False
+        assert HS._ours(ctx, "edge9") is False, "a caller that gives no time: the inventory"
+
+
 class TestTheShape:
     def test_the_shared_check_keeps_nothing_for_no_devices(self):
         assert HS._ours({"device": "", "inventory": set()}, "r1") is False

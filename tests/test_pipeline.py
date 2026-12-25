@@ -1452,3 +1452,48 @@ class TestStageOnesNetBoxContextIsKeptForTheRunsDevice:
         assert second.intended_config["available"] is True
         assert got["device"] == {"name": "r1"} and got["error"] is None
         assert len(asked) == 1, "the second run took the kept answer"
+
+
+class TestTheSendAndVerifyAreTimed:
+    """C1481: a receipt's ``at`` is when it was written, after apply, verify and the golden
+    capture, so "apply to verified" could not be read. The run notes when its send began
+    (stage 6 started) and when verify passed (stage 8 ended), and the receipt keeps both."""
+
+    def _run(self, monkeypatch, fail=""):
+        import time as _t
+
+        seen = {}
+        for name in _P.STAGE_NAMES[:-1]:
+            def stage(ctx, name=name):
+                seen[name] = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime())
+                if name == fail:
+                    raise _P.PipelineStageError(f"{name} failed here")
+            monkeypatch.setattr(_P, f"_stage_{name}", stage)
+        for quiet in ("_stage_audit_log", "_end_link_windows", "_capture_failure_state",
+                      "_stage_rollback"):
+            monkeypatch.setattr(_P, quiet, lambda ctx: None)
+        return PipelineRunner(_ctx()).run(), seen
+
+    def test_a_passed_run_says_when_it_sent_and_when_verify_passed(self, monkeypatch):
+        ctx, seen = self._run(monkeypatch)
+        assert ctx.final_status == "success"
+        assert ctx.applied_at and ctx.verified_at, (ctx.applied_at, ctx.verified_at)
+        assert seen["config_diff"] <= ctx.applied_at <= seen["deploy"] <= ctx.verified_at, (
+            seen, ctx.applied_at, ctx.verified_at)
+        assert ctx.verified_at <= seen["save_startup"]
+
+    def test_a_failed_verify_has_no_verified_time(self, monkeypatch):
+        ctx, _seen = self._run(monkeypatch, fail="verify")
+        assert ctx.applied_at and ctx.verified_at == ""
+
+    def test_the_receipt_keeps_both_and_a_run_before_its_send_neither(self):
+        from modules.nsot import receipts
+
+        rows = receipts.rows_for({"results": [
+            {"device": "edge1", "outcome": "deployed", "applied_at": "2026-12-25T10:00:00Z",
+             "verified_at": "2026-12-25T10:01:30Z", "commands": ["x"]},
+            {"device": "edge2", "outcome": "failed", "stage": "pre_snapshot"}]},
+            list_name="Default", action="restore", actor="a@example.invalid",
+            actor_kind="person")
+        assert [(r["applied_at"], r["verified_at"]) for r in rows] == [
+            ("2026-12-25T10:00:00Z", "2026-12-25T10:01:30Z"), ("", "")]
