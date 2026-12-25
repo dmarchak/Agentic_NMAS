@@ -21,6 +21,10 @@ log = logging.getLogger(__name__)
 bp = Blueprint("remote_v2", __name__, url_prefix="/v2/history/remote/setup")
 
 
+#: The Connect form's fields, drawn back as typed when it is refused (C1056).
+CONNECT_FIELDS = ("ssh_alias", "owner", "repo", "branch", "key_path")
+
+
 def _card(list_name: str, code: int = 200, **ctx):
     from modules import remote_setup as S
 
@@ -53,7 +57,9 @@ def closed():
     return _strict('<div id="remote-setup"></div>')
 
 
-def _act(fn, **result_key):
+def _act(fn, typed=None, **result_key):
+    """*fn* on the form's network, its card drawn after; *typed*: the form's own fields, drawn
+    back into a refused form (C1056: a refused Connect cleared every field typed)."""
     from modules import remote_setup as S
 
     try:
@@ -64,7 +70,7 @@ def _act(fn, **result_key):
     try:
         out = fn(list_name)
     except S.Refused as exc:
-        return _card(list_name, 409, refused=str(exc))
+        return _card(list_name, 409, refused=str(exc), typed=typed or {})
     return _card(list_name, **{k: out for k in result_key})
 
 
@@ -75,7 +81,8 @@ def connect():
     from modules import identity
     from modules import remote_setup as S
 
-    return _act(lambda n: S.connect(n, request.form, identity.request_actor()), connected=1)
+    return _act(lambda n: S.connect(n, request.form, identity.request_actor()),
+                typed={k: request.form.get(k, "") for k in CONNECT_FIELDS}, connected=1)
 
 
 @bp.route("/write-probe", methods=["POST"])

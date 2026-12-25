@@ -416,7 +416,7 @@ verdict was CHECKED in process or READ from the code.
 | `deploy/rsyslog/10-network-devices.conf:20` | `<file>` | H | works | READ | imudp with no address listens on both families by default; the dynafile /var/log/network/<FROMHOST-IP>.log takes colons; nothing downstream parses the file name (Alloy labels by the hostname in the line). One line from an IPv6 source confirms. |
 | `modules/device_logs.py:191` | `selector/for_device/change_lines` | M | works | READ | a device's lines are selected by its hostname (origin-id pattern) or the `device` label, never by syslog source address, so IPv6 transport is irrelevant. |
 | `modules/history_sources.py:720` | `_hosts_by_address` | M | works | READ | opaque carrier: {inventory ip: hostname} built for devices_of (which breaks on IPv6). |
-| `modules/settings_schema.py:208` | `<file>` | M | works | READ | loki_selector_template `{host="{ip}"}` places the address inside a quoted label value, valid for an IPv6 literal. |
+| `modules/settings_schema.py:208` | `<file>` | M | works | READ | loki_selector_template `{host="{ip}"}` places the address inside a quoted label value, valid for an IPv6 literal. Removed 2026-12-25, read by nothing (C967). |
 | `scripts/host-steps/c722-device-label.sh:60` | `<alloy config>` | H | works | READ | (MISSED BY SCAN as an address site; scanned only as a path) The device label comes from the hostname in the syslog line, never the source address, so an IPv6 sender is labelled the same way. |
 
 #### path-trace (8 sites: 7 break, 0 unknown, 1 work)

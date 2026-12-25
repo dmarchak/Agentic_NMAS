@@ -27,6 +27,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 
 import pytest
 
@@ -547,6 +548,20 @@ def test_marking_an_island_expected_is_a_person_s_recorded_act(web):
     att = _section(_get(web), "topo-att-h")
     assert "Apart on purpose (1)" in att and "its own containerlab lab, cabled apart" in att
     assert "Weak points (1)" in att and "Withdraw" in att
+
+
+def test_c1035_the_apart_group_is_drawn_open_with_its_device_under_it(web):
+    """C1035 (the operator, W2): "Apart on purpose (1)" was a closed group whose summary, a
+    flex box, lost the browser's marker, so it read as a heading with nothing under it. It is
+    drawn open, the device and its reason under it, and every group's summary draws a marker."""
+    _store(_value(expected={"r6": {"reason": "its own containerlab lab, cabled apart",
+                                   "by": "p@example.invalid", "at": "2026-10-17T12:00:00Z"}}))
+    att = _section(_get(web), "topo-att-h")
+    grp = re.search(r'<details class="topo-grp" data-keep="topo-att-apart"([^>]*)>', att)
+    assert grp and "open" in grp.group(1)
+    css = (Path(__file__).resolve().parents[1] / "static/css/nmas-v2.css").read_text()
+    assert re.search(r"\.topo-grp > summary::after \{ content:", css)
+    assert re.search(r"\.topo-grp\[open\] > summary::after \{ content:", css)
 
 
 def test_a_weak_point_the_design_intends_is_accepted_with_why_and_untagged(web):

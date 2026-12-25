@@ -24,7 +24,9 @@
     {%- set h = v.health %}{{ badge({'up': 'answering', 'down': 'not answering', 'refused': 'refused', 'not_configured': 'not configured'}.get(h.state, 'not read yet'), {'up': 'ok', 'down': 'danger', 'refused': 'danger'}.get(h.state, 'neutral')) }}</div>
   <p class="small">{% if h.message %}{{ h.message }}. {% endif %}Writes are <strong>{{ 'on' if v.writes else 'off' }}</strong> for every network{% if not v.writes %}: a confirm below can turn them on, with your permission, only once its token and plan both pass{% else %}; they are turned off on Settings › Installation's NetBox card{% endif %}.</p>
 </section>
-<section class="card" id="netbox-networks" aria-labelledby="h-netbox-networks">
+{#- C1117: an import's end left Last import as it was; the card reads itself again when a
+    NetBox job announces (`invalidation`, "netbox-job"). -#}
+<section class="card" id="netbox-networks" aria-labelledby="h-netbox-networks" hx-disinherit="*" hx-get="{{ url_for('netbox_v2.page') }}" hx-select="#netbox-networks" hx-trigger="nmas:netbox from:body" hx-swap="outerHTML">
   <div class="card-head"><h2 id="h-netbox-networks">Networks</h2>{{ badge(v.networks | length ~ ' network' ~ ('' if v.networks | length == 1 else 's'), 'neutral') }}
     <form method="post" action="{{ url_for('netbox_v2.preview') }}" hx-post="{{ url_for('netbox_v2.preview') }}" hx-target="#netbox-job" hx-swap="outerHTML">
       <input type="hidden" name="operation" value="import_all">

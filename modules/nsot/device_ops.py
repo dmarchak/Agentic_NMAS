@@ -1015,19 +1015,6 @@ def hold(list_name: str, hostname: str, operation: str, actor: str, detail: str 
         release(list_name, hostname)
 
 
-def hold_device(dev: dict, operation: str, detail: str = ""):
-    """A request's hold on one device of the ACTIVE list, as the verified
-    person: for the Device page's own actions, which act on the list the
-    page shows. Found by scanning every command string the program sends
-    through the read-only allowlist (C101): upload, delete and download a
-    file, and save to startup, each wrote without holding the device."""
-    from modules import identity
-    from modules.config import get_current_list_name
-
-    return hold(get_current_list_name(), dev.get("hostname", ""), operation,
-                identity.request_actor(), detail=detail, ip=dev.get("ip", ""))
-
-
 def acquire_many(list_name: str, hostnames: list, operation: str, actor: str,
                  detail: str = "", ips: dict = None) -> tuple:
     """Hold each device a batch targets. ``(held, refused)``: *refused* are

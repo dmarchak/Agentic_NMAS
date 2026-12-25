@@ -283,7 +283,9 @@ DEFAULTS: dict = {
     "loki_password":         "",
     "loki_bearer_token":     "",
     "loki_verify_tls":       True,
-    "loki_selector_template": '{host="{ip}"}',
+    # `loki_selector_template` was removed (C967, 2026-12-25): read by nothing since logs are
+    # found by hostname; removed as C705's key was (a stored value stays in the file, read by
+    # nothing, and a write naming it is refused).
     #: How long this network's Loki keeps logs, in days: what the Logs view says its range can
     #: hold (C652; NSOT_STAGE7_PLAN 14.15). 90 is Loki's value before 14.15's host step; a store
     #: kept longer is said here. It describes the store, so it changes when the store does.
@@ -1101,7 +1103,6 @@ SCHEMA: dict = {
         "loki_url": _STR,
         "loki_auth_mode": {"enum": ["none", "basic", "bearer"]},
         "loki_verify_tls": _BOOL,
-        "loki_selector_template": _STR,
         "logs_retention_days": {"type": "integer", "minimum": 1},
 
         "oxidized_url": _STR,
@@ -1528,8 +1529,6 @@ DESCRIPTIONS: dict = {
     "loki_password": "Password for Loki's basic sign-in.",
     "loki_bearer_token": "Bearer token Mercury sends to Loki.",
     "loki_verify_tls": "Check Loki's TLS certificate.",
-    "loki_selector_template": "No longer used: the Loki label pattern for one device's logs; "
-                              "logs are found by hostname now.",
     "logs_retention_days": "Days the network's Loki keeps logs; the Logs view uses it to "
                            "explain gaps.",
     # ── Oxidized (retired) ────────────────────────────────────────────────────────────────

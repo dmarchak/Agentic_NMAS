@@ -426,7 +426,9 @@
   </details>
   {%- endif %}
   {%- if at.groups.apart %}
-  <details class="topo-grp" data-keep="topo-att-apart">
+  {#- C1035: drawn open, its devices and reasons under the heading; a closed group drew a heading
+      with nothing under it. -#}
+  <details class="topo-grp" data-keep="topo-att-apart" open>
     <summary>{{ t.group_words.apart }} ({{ at.groups.apart | length }})</summary>
     {%- for w in at.groups.apart %}
     <div class="topo-ent topo-weak"><span class="mono">{{ w.device }} {{ badge('expected', 'neutral') }}</span><span class="topo-what">{{ w.why }}. Declared apart on purpose: {{ w.expected.reason }} ({{ w.expected.by | people }}, {{ stamp(w.expected.at) }}).</span>

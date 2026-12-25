@@ -52,7 +52,6 @@ from modules.device import (
     load_saved_devices,
     save_device,
     write_devices_csv,
-    get_current_device_list,
 )
 import modules.device as device_module
 from modules.config import (
@@ -80,11 +79,6 @@ from modules.utils import make_device_filename
 # one probe. The web handlers and every action that asks "is it online" read
 # it without network I/O; the reader keeps it current.
 from modules.readers.reachability import STATUS as device_status_cache  # noqa: E402
-
-def _get_current_devices_file():
-    """The current device list's file (the reader probes every list)."""
-    _, filepath = get_current_device_list()
-    return filepath
 
 # The ping worker is started by `_start_background_daemons()`, when the
 # program RUNS, never by importing this module (see below).

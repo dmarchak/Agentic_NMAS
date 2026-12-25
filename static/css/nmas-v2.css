@@ -2569,6 +2569,9 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .in-usd.in-usd > input { padding-left: 20px; }
 .ai-cap .in-usd { width: 140px; }
 .set-form-note { grid-column: 1 / -1; margin: 4px 0 0; }
+/* C1055: the Inventory source card's NetBox fields, drawn only while NetBox is the chosen
+   source (no script: the select's own checked option). */
+.set-form:has(#f-src option[value="local"]:checked) > .src-nb { display: none; }
 /* Inside an operation card the form sits in the part's second column, beside its heading: each
    label over its field there, so a field keeps the column's width (the UX fork's step 11c: under
    Settings' side menu, a preview's fields were a few characters wide). */
@@ -3161,6 +3164,10 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .topo-filter input { width: 100%; box-sizing: border-box; }
 .topo-grp { border-top: 1px solid var(--line-2); padding-top: 6px; }
 .topo-grp > summary { cursor: pointer; font-weight: 600; font-size: 13px; display: flex; gap: 8px; align-items: center; }
+/* C1035: a flex summary loses the browser's disclosure marker, so a closed group read as a heading
+   with nothing under it; the marker is drawn here, after the words. */
+.topo-grp > summary::after { content: "\25B8"; color: var(--ink-2); font-weight: 400; }
+.topo-grp[open] > summary::after { content: "\25BE"; }
 .topo-ent { display: flex; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 6px; text-decoration: none;
   color: var(--ink); border: 1px solid transparent; }
 a.topo-ent:hover { background: var(--hover); }

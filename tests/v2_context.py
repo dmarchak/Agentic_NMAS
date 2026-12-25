@@ -2229,6 +2229,11 @@ def _netbox_source(client, lab, _mp):
         for url in ("/v2/settings/network/Lab/source", "/v2/settings/network/Lab?tab=network"):
             r = client.get(url, headers={"Accept": "text/html"})
             assert r.status_code == 200, (url, r.status_code)
+        # C1055: back on its own list, the card names the NetBox filter it keeps, unread.
+        save("Lab", {"source": "local"})
+        inventory.invalidate()
+        r = client.get("/v2/settings/network/Lab?tab=network", headers={"Accept": "text/html"})
+        assert r.status_code == 200 and "is kept, unread" in r.get_data(as_text=True)
     finally:
         save("Lab", {"source": "local"})
         inventory.invalidate()

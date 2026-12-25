@@ -307,6 +307,13 @@ def zone(tz):
         time.tzset()
 
 
+def _at(iso: str, tz):
+    """*iso* (UTC) as `routes.v2._now` answers it: aware, in *tz*, else the host's zone."""
+    from datetime import datetime
+
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(tz)
+
+
 class TestTheServersWords:
     """`routes.v2.clock_words` outside a request, or for a viewer with no zone kept: the
     instant, the UTC for the hover, and the words in the host's zone, named."""
@@ -387,15 +394,34 @@ class TestMomentsSaidInUtc:
         # C3415: an SDN loop line kept before C3290 named its ISO instant UTC as well; the
         # word goes with the instant, never left after a local time.
         "until 2026-11-01T00:00:00Z UTC; ask"])
-    def test_each_form_is_the_one_instant(self, said):
+    def test_each_form_is_the_one_instant(self, said, monkeypatch):
         import app as A
         from routes.v2 import times, times_text
+        # Its own now (C4591): a day later, so the moment is "date", never the real day's.
+        monkeypatch.setattr("routes.v2._now", lambda tz: _at("2026-11-02T12:00:00Z", tz))
         with zone("America/Denver"), A.app.test_request_context("/v2/"):
             drawn, text = str(times(said)), times_text(said)
         assert ('<time class="clock" datetime="2026-11-01T00:00:00Z" data-clock="date" '
                 'title="2026-11-01 00:00:00 UTC">Oct 31 18:00') in drawn, drawn
         assert drawn.startswith("until <time") and drawn.endswith("</time>; ask"), drawn
         assert text == "until Oct 31 18:00 MDT; ask", text
+
+    @pytest.mark.parametrize("now, mode, words", [
+        ("2026-11-02T12:00:00Z", "date", "Oct 31 18:00 MDT"),
+        ("2027-05-01T12:00:00Z", "date-year", "Oct 31 2026 18:00 MDT"),
+        ("2026-04-01T12:00:00Z", "date-year", "Oct 31 2026 18:00 MDT")])
+    def test_c4591_a_moment_half_a_year_off_names_its_year(self, monkeypatch, now, mode,
+                                                            words):
+        """C4591: a clock stuck in 2019 read "Sep 23 at Sep 21", the year only on hover. A
+        moment about half a year or more from now (either way) is drawn with its year."""
+        import app as A
+        from routes.v2 import times, times_text
+        monkeypatch.setattr("routes.v2._now", lambda tz: _at(now, tz))
+        said = "until 2026-11-01T00:00:00Z; ask"
+        with zone("America/Denver"), A.app.test_request_context("/v2/"):
+            drawn, text = str(times(said)), times_text(said)
+        assert f'data-clock="{mode}"' in drawn, drawn
+        assert text == f"until {words}; ask", text
 
     @pytest.mark.parametrize("said", [
         "since 14:02 UTC", "the day 2026-11-01 in UTC", "1 Novembers 2026 00:00 UTC",

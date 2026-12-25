@@ -107,19 +107,25 @@
   {%- endif %}
   {%- else %}
   <p>Its devices are its own list on this host: {{ s.local_count }} device{{ '' if s.local_count == 1 else 's' }}.</p>
+  {#- C1055: a NetBox filter stored before stays stored, unread, for when NetBox is chosen again;
+      the card says so, so its fields, hidden below while this list is chosen, are not a guess. -#}
+  {%- set kept = s.filters | dictsort | selectattr(1) | list %}
+  {%- if kept %}<p class="small">NetBox's filter is kept, unread, for when NetBox is chosen again: {% for k, v in kept %}{{ k }} <span class="mono">{{ v }}</span>{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
   {%- endif %}
   <form class="set-form" method="post" action="{{ url_for('settings_v2.network_source_preview', list_name=s.network) }}"
         hx-post="{{ url_for('settings_v2.network_source_preview', list_name=s.network) }}" hx-target="#network-source" hx-swap="outerHTML">
     <label for="f-src">Devices come from</label>
     <div><select id="f-src" name="source"><option value="local"{% if s.source == 'local' %} selected{% endif %}>its own list on this host</option><option value="netbox"{% if s.source == 'netbox' %} selected{% endif %}>NetBox, filtered</option></select></div>
+    {#- C1055: the NetBox fields are drawn only while NetBox is chosen (CSS, `.src-nb`); hidden,
+        they are still sent, so a kept filter stays as it was. -#}
     {%- for k in ('site', 'role', 'tag', 'status') %}
-    <label for="f-src-{{ k }}">NetBox {{ k }}</label>
-    <div><input id="f-src-{{ k }}" name="filter_{{ k }}" class="mono" type="text" value="{{ s.filters.get(k, '') }}" autocomplete="off"><span class="set-origin">a slug, or empty for no filter</span></div>
+    <label class="src-nb" for="f-src-{{ k }}">NetBox {{ k }}</label>
+    <div class="src-nb"><input id="f-src-{{ k }}" name="filter_{{ k }}" class="mono" type="text" value="{{ s.filters.get(k, '') }}" autocomplete="off"><span class="set-origin">a slug, or empty for no filter</span></div>
     {%- endfor %}
-    <label for="f-src-cred">Credentials from</label>
-    <div><select id="f-src-cred" name="credential_list"><option value="">profiles only</option>{% for n in s.credential_choices %}<option{% if n == s.credential_list %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
-    <label for="f-src-every">Read NetBox every</label>
-    <div><input id="f-src-every" name="refresh_interval" type="number" min="{{ s.bounds[0] }}" max="{{ s.bounds[1] }}" value="{{ s.refresh_interval }}"><span class="set-origin">seconds, {{ s.bounds[0] }} to {{ s.bounds[1] }}</span></div>
+    <label class="src-nb" for="f-src-cred">Credentials from</label>
+    <div class="src-nb"><select id="f-src-cred" name="credential_list"><option value="">profiles only</option>{% for n in s.credential_choices %}<option{% if n == s.credential_list %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    <label class="src-nb" for="f-src-every">Read NetBox every</label>
+    <div class="src-nb"><input id="f-src-every" name="refresh_interval" type="number" min="{{ s.bounds[0] }}" max="{{ s.bounds[1] }}" value="{{ s.refresh_interval }}"><span class="set-origin">seconds, {{ s.bounds[0] }} to {{ s.bounds[1] }}</span></div>
     <div class="set-foot set-form-note">
       <span class="op-act"><button type="submit" class="btn btn-small" data-op="settings-switch" hx-disabled-elt="this"><span class="op-idle">Preview the change</span><span class="op-busy">Reading NetBox…</span></button>{{ how('settings-switch', 'source', op='changing the inventory source') }}</span>
     </div>

@@ -92,6 +92,18 @@ class TestConnect:
         assert r.status_code == 409 and "Not done:" in html and "ssh alias" in html
         assert not (networks["dir"] / "lists" / "branch" / "remote.json").exists()
 
+    def test_c1056_a_refused_connect_keeps_what_was_typed(self, networks):
+        """C1056: a refused Connect cleared every field typed. The form is drawn again with
+        each value as typed, escaped, so the person corrects the one refused."""
+        typed = dict(GOOD, ssh_alias="-oProxyCommand=x", branch="trunk",
+                     key_path="~/.ssh/branch_<key>")
+        r, html = _post(networks, f"{BASE}/connect", typed)
+        assert r.status_code == 409 and "Not done:" in html
+        for name in ("ssh_alias", "owner", "repo", "branch"):
+            assert f'name="{name}" class="mono" type="text" value="{typed[name]}"' in html, name
+        assert 'value="~/.ssh/branch_&lt;key&gt;"' in html, "the typed value is escaped"
+        assert not (networks["dir"] / "lists" / "branch" / "remote.json").exists()
+
     def test_a_second_connect_is_refused(self, networks):
         _connected(networks)
         r, html = _post(networks, f"{BASE}/connect", GOOD)
@@ -374,7 +386,7 @@ READ_ONLY_FAILURES = {
                                  "key_matches_repo", "scoped to acct/some-other-repo",
                                  lambda c, n: R.check_key_scope(c)),
     "an unreadable repository": (dict(ls_remote=(128, "")), "read_works",
-                                 "cannot read the repository", lambda c, n: R.check_read(c)),
+                                 "check that the repository exists", lambda c, n: R.check_read(c)),
     "a public repository": (dict(http={"api": 200, "git": 401}), "repository_is_private",
                             "Make it private before pushing", lambda c, n: R.check_private(c)),
     "an unrunnable privacy probe": (dict(http={"api": OSError("no dns"), "git": 401}),

@@ -488,6 +488,29 @@ def _moment_iso(m) -> str:
     return f"{m.group('year')}-{month:02d}-{int(m.group('day')):02d}T{hm}Z"
 
 
+#: How far from now an instant in a sentence is drawn with its year (C4591: a clock stuck in
+#: 2019 read "Sep 23 at Sep 21", the year only on hover): about half a year, past which the
+#: month and day alone could be this year's or another's.
+YEAR_AFTER_DAYS = 182
+
+
+def _now(tz):
+    """Now, aware, in *tz* (the viewer's zone), else the host's: the one clock both sentence
+    filters judge "today" and "half a year off" by."""
+    from datetime import datetime
+
+    return datetime.now(tz) if tz is not None else datetime.now().astimezone()
+
+
+def sentence_mode(d, now) -> str:
+    """`clock`'s mode for an instant *d* inside a sentence drawn at *now* (both aware, in the
+    viewer's zone): '' today, 'date-year' about half a year or more away (`YEAR_AFTER_DAYS`),
+    else 'date'."""
+    if d.date() == now.date():
+        return ""
+    return "date-year" if abs((d - now).days) >= YEAR_AFTER_DAYS else "date"
+
+
 @bp.app_template_filter("times_text")
 def times_text(text: str) -> str:
     """Words a builder wrote, each instant in them as plain words in the viewer's zone
@@ -507,8 +530,7 @@ def times_text(text: str) -> str:
             return m.group(0)
         d = datetime.fromtimestamp(at, tz) if tz is not None else datetime.fromtimestamp(
             at).astimezone()
-        now = datetime.now(tz) if tz is not None else datetime.now().astimezone()
-        got = clock_words(iso, "" if d.date() == now.date() else "date", named=True)
+        got = clock_words(iso, sentence_mode(d, _now(tz)), named=True)
         return got["words"] if got else m.group(0)
 
     return MOMENT_IN_WORDS.sub(said, raw)
@@ -523,8 +545,9 @@ def times(text, clock_mode=None):
     through the one clock; words also kept for elsewhere, which say a moment in UTC by name with
     its date (`UTC_IN_WORDS`: the AI gateway's usage-limit refusal), are drawn the same way. A
     value that IS an instant (a record's "Saved in Grafana") is drawn
-    'date-seconds'; an instant inside a sentence '' when it is today in the viewer's zone, else
-    'date'; *clock_mode* names one instead. Every other word is left as written: escaped, or as
+    'date-seconds'; an instant inside a sentence '' when it is today in the viewer's zone,
+    'date-year' about half a year or more away (C4591), else 'date' (`sentence_mode`);
+    *clock_mode* names one instead. Every other word is left as written: escaped, or as
     the Markup it came as (the `people` filter's)."""
     from datetime import datetime
 
@@ -547,11 +570,9 @@ def times(text, clock_mode=None):
         if whole:
             return "date-seconds"
         at = instant(iso)
-        if tz is None:
-            d, now = datetime.fromtimestamp(at).astimezone(), datetime.now().astimezone()
-        else:
-            d, now = datetime.fromtimestamp(at, tz), datetime.now(tz)
-        return "" if d.date() == now.date() else "date"
+        d = (datetime.fromtimestamp(at).astimezone() if tz is None
+             else datetime.fromtimestamp(at, tz))
+        return sentence_mode(d, _now(tz))
 
     def drawn(words: str) -> str:
         out, at = [], 0

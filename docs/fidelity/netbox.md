@@ -43,7 +43,8 @@ Compared again 2026-12-19 (The Networks table gains Plan a device… (C2527), be
 Compared again 2026-12-19 (Its Plan a device… button names the device when Add device sent one (C2527); nothing else moves since the comparison above.)
 Compared again 2026-12-20 (Compared again 2026-12-20 (C2973, Phase 2): the page includes the Hosts found card below the job card, for the chosen network when it has no controller; shot at 1280 and 390. The shots showed the page wider than a phone by Import every network's help link, which now takes its own line; nothing else moves.)
 Compared again 2026-12-24 (C938): a refusal that ends with its own full stop is drawn with one, "…both pass. Nothing was written to NetBox.", where it read "pass.. Nothing". Words only; every verdict stands. Compared by the template's diff and tests/test_netbox_v2.py, not by new shots. Templates sha256 before: `0d79b61345245c9618dc293435138c5876042b73576e95d05f084a2a7b8fa94f`.
-Templates sha256: `6231734160db8549ac0c6804b6174de4b7a95f1bbd8d8af4b75e3a3f662152d7`
+Compared again 2026-12-25 (C1117): the Networks card reads the page again for itself when a NetBox job announces its end (`hx-get` with `hx-select` of its own id on `nmas:netbox`, disinherited by its forms), so Last import shows the import just made. Nothing drawn moves and every verdict stands. Compared by the template's diff and tests/test_netbox_v2.py, not by new shots. Templates sha256 before: `6231734160db8549ac0c6804b6174de4b7a95f1bbd8d8af4b75e3a3f662152d7`.
+Templates sha256: `494131cf02b14ef215624ba397143f69d54990febde274dad54b6fe4b4ea9184`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan, named).

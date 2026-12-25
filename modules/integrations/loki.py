@@ -8,8 +8,7 @@ class LokiIntegration(IntegrationClient):
     label = "Loki"
     url_key = "loki_url"
     secret_keys = ("loki_password", "loki_bearer_token")
-    plain_keys = ("loki_auth_mode", "loki_username", "loki_verify_tls",
-                  "loki_selector_template")
+    plain_keys = ("loki_auth_mode", "loki_username", "loki_verify_tls")
 
     def _auth_headers(self) -> dict:
         if self._setting("loki_auth_mode", "none") == "bearer":

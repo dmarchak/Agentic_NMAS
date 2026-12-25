@@ -285,6 +285,15 @@ class TestARemovedKeyStaysInTheFileReadByNothing:
         assert "modules/settings_schema.py" in control
 
 
+class TestC967TheLokiSelectorIsRemovedTheSameWay(TestARemovedKeyStaysInTheFileReadByNothing):
+    """C967: `loki_selector_template` was declared (default `{host="{ip}"}`) and read by
+    nothing, logs being found by hostname. Removed as C705's key was, each of the checks above
+    asked of it: declared nowhere, a write naming it refused, a stored value kept."""
+
+    KEY = "loki_selector_template"
+    STORED = '{host="{ip}"}'
+
+
 class TestRatifyNeverChanges:
 
     def test_it_writes_the_value_already_in_force(self, store):

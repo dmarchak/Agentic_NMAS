@@ -9,6 +9,7 @@ import os
 import re
 import time
 from html import unescape as html_unescape
+from pathlib import Path
 
 import pytest
 
@@ -106,6 +107,30 @@ class TestApply:
         rec = [json.loads(l) for l in (networks["dir"] / "settings_record.jsonl").read_text()
                .splitlines()][-1]
         assert rec["kind"] == "inventory_source" and rec["fields"] == ["Branch", "netbox"]
+
+    def test_c1055_its_own_list_keeps_the_netbox_filter_and_says_so(self, networks, netbox):
+        """C1055 (the operator, W2): with its own list chosen, the card kept the NetBox fields
+        editable, still holding `planned`, as though they were read. Saved as its own list, the
+        filter stays stored, unread, and the card says so; the NetBox fields are drawn only
+        while NetBox is the chosen source (CSS on the select's checked option)."""
+        to_local = dict(TO_NETBOX, source="local", filter_site="", filter_status="planned")
+        _r, pv = _post(networks, "/v2/settings/network/Branch/source/preview", to_local)
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', pv).group(1)
+        r, _html = _post(networks, "/v2/settings/network/Branch/source",
+                         dict(to_local, fingerprint=fp))
+        assert r.status_code == 200
+        saved = _source_json(networks)
+        assert saved["source"] == "local" and saved["filters"]["status"] == "planned"
+        card = _card(networks["client"].get("/v2/settings/network/Branch?tab=network")
+                     .get_data(as_text=True))
+        assert ("NetBox's filter is kept, unread, for when NetBox is chosen again: status "
+                '<span class="mono">planned</span>.') in card, card
+        for f in ("f-src-site", "f-src-status", "f-src-cred", "f-src-every"):
+            assert re.search(rf'<label class="src-nb" for="{f}">.*?</label> <div class="src-nb">',
+                             card), f
+        css = (Path(__file__).resolve().parents[1] / "static/css/nmas-v2.css").read_text()
+        assert ('.set-form:has(#f-src option[value="local"]:checked) > .src-nb '
+                '{ display: none; }') in css
 
     def test_a_moved_source_is_refused(self, networks, netbox):
         _r, pv = _post(networks, "/v2/settings/network/Branch/source/preview", TO_NETBOX)

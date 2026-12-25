@@ -145,6 +145,23 @@ class TestTheKeyScopeIsReadFromTheGreeting:
         assert out["ok"] is False
         assert "some-other-repo" in out["fix"]
 
+    def test_c1021_the_wrong_repository_s_fix_says_what_to_do(self, monkeypatch):
+        """C1021: the fix stated the fault only; it names the key to use and where."""
+        out = self._scope(monkeypatch, "Hi acct/some-other-repo! hello")
+        assert "point the SSH alias a at the deploy key added to acct/nsot-config" \
+            in out["fix"], out["fix"]
+        assert "or connect acct/some-other-repo instead" in out["fix"], out["fix"]
+
+    def test_c1021_an_unreadable_repository_s_fix_says_what_to_check(self, monkeypatch):
+        monkeypatch.setattr(R, "_ls_remote", lambda config: type(
+            "P", (), {"stdout": "", "stderr": "ERROR: Repository not found.",
+                      "returncode": 128})())
+        out = R.check_read({"ssh_alias": "a", "owner": "acct", "repo": "nsot-config"})
+        assert out["ok"] is False and out["name"] == "read_works"
+        assert "cannot read acct/nsot-config: check that the repository exists" \
+            in out["fix"], out["fix"]
+        assert "Deploy keys" in out["fix"], out["fix"]
+
     def test_no_greeting_at_all_is_refused(self, monkeypatch):
         out = self._scope(monkeypatch, "Permission denied (publickey).")
         assert out["ok"] is False
@@ -268,6 +285,19 @@ class TestTheRightRepository:
             "default", self._repo(tmp_path))
         assert out["ok"] is False
         assert "other" in out["detail"]
+
+    def test_c1021_the_application_s_own_repository_names_the_one_to_connect(
+            self, lab, tmp_path, monkeypatch):
+        """C1021: "that is this application's own source repository" said the fault only."""
+        monkeypatch.setattr(R, "_run", lambda *a, **k: type(
+            "P", (), {"stdout": "https://github.com/acct/shared.git", "stderr": "",
+                      "returncode": 0})())
+        out = R.check_right_repository(
+            {"owner": "acct", "repo": "shared", "ssh_alias": "a"}, "default",
+            self._repo(tmp_path))
+        assert out["ok"] is False and out["name"] == "not_the_application_repo"
+        assert "connect the private repository made for this network's configuration" \
+            in out["fix"], out["fix"]
 
     def test_an_empty_repository_is_accepted(self, lab, tmp_path, monkeypatch):
         monkeypatch.setattr(R, "_run", lambda *a, **k: type(

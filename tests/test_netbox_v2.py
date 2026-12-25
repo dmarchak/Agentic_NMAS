@@ -92,6 +92,19 @@ class TestThePage:
             assert f"<td>{name}</td>" in html, name
         assert "Writes are <strong>off</strong>" in html and "Import every network…" in html
 
+    def test_c1117_the_networks_card_reads_itself_again_when_a_netbox_job_ends(self, networks,
+                                                                              nb):
+        """C1117: after an import, Last import still read the earlier one: the card re-read on
+        nothing. It reads the page again for itself on the announcement a NetBox job makes
+        (`invalidation`'s "netbox-job"), taking nothing down to its forms."""
+        from modules import invalidation as I
+        html = networks["client"].get("/v2/netbox").get_data(as_text=True)
+        card = re.search(r'<section class="card" id="netbox-networks"[^>]*>', html).group(0)
+        for attr in ('hx-disinherit="*"', 'hx-get="/v2/netbox?list=', 'hx-select="#netbox-networks"',
+                     'hx-trigger="nmas:netbox from:body"', 'hx-swap="outerHTML"'):
+            assert attr in card, (attr, card)
+        assert "netbox" in I.ANNOUNCERS["netbox-job"]
+
     @pytest.mark.parametrize("state, configured, lead", [
         ("down", True, "NetBox does not answer."),
         ("up", True, "NetBox answers."),

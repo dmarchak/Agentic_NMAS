@@ -750,6 +750,36 @@ class TestVerifyAgain:
         # C938: What happened names the step as the stepper does, never by its key.
         assert "<span>Verify: offered X</span>" in card and "verify: offered X" not in card
 
+    def test_c1066_a_running_reload_names_its_declared_window(self, run_lab):
+        """C1066: the window's "declared until" showed only in What happened, after the run.
+        Once the run has declared it (`restarts.record_planned`, as the reload does), the
+        running card names its end and who declared it; before, it names none."""
+        import time as _t
+        from types import SimpleNamespace
+
+        from flask import render_template
+
+        import app as A
+        from modules import device_actions, restarts
+
+        def drawn():
+            card = device_actions.reload_job_card(SimpleNamespace(name="Lab"), "r2", "j",
+                                                  {"kind": "reload", "state": "running"})
+            with A.app.test_request_context():
+                return card, render_template("v2/_reload.html", c=dict(card, back="device"))
+
+        card, before = drawn()
+        assert card["state"] == "reloading" and card["window"] is None
+        assert "planned-restart window is declared" not in before
+        now = _t.time()
+        restarts.record_planned(["r2"], now, now + 600, "ana@example.invalid",
+                                "a line card swap needs a cold start", "test", list_name="Lab")
+        card, html = drawn()
+        until = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(now + 600))
+        assert card["window"] == {"until": until, "by": "ana@example.invalid"}
+        assert "The planned-restart window is declared until" in html, html[:3000]
+        assert f'datetime="{until}"' in html and "ana" in html
+
     def test_a_running_reload_is_drawn_as_its_stages_its_steps_under_each(self, run_lab,
                                                                          monkeypatch):
         """C3163 (the operator, 2026-11-12: "Apply the same five-stage pattern to every

@@ -32,7 +32,7 @@ the decided split applied:
 | Grafana connection | `grafana_url`, `grafana_token`, `grafana_token_expires`, `grafana_verify_tls` | per network |
 | Grafana roles | `grafana_fleet_dashboard_uid`, `grafana_device_dashboard_uid`, `grafana_device_variable`, `grafana_device_variable_value`, `grafana_history_datasource_uid`, `metrics_live_retention_days` | per network (the last two added by C406 on 2026-10-04, declared global until this lands) |
 | Prometheus | `prometheus_url`, the auth keys, `prometheus_verify_tls`, `prometheus_targets_dir` | per network |
-| Loki | `loki_url`, the auth keys, `loki_verify_tls`, `loki_selector_template` | per network |
+| Loki | `loki_url`, the auth keys, `loki_verify_tls` | per network |
 | Oxidized | `oxidized_url`, `oxidized_username`, `oxidized_password`, `oxidized_node_identity`, `oxidized_router_db` | per network |
 | Kea and ZTP | `kea_url`, the auth keys, `kea_services`, `kea_verify_tls`, `kea_ztp_fragment`, `kea_dhcp4_config`, `kea_writable_subnets` (new) | per network |
 | Topology service | `topology_service_url`, `_type`, `_token`, `_verify_tls` | per network (P.11 retires it) |

@@ -455,6 +455,19 @@ VERIFY_WORDS = {"reloaded": ("Back, verified", "ok"),
                 "busy": ("Not verified: held", "warn")}
 
 
+def _window_now(list_name: str, host: str):
+    """The planned-restart window *host* is inside now, as a running Reload draws it (C1066:
+    "declared until" showed only in What happened, after the run): ``{"until", "by"}``, or
+    None before the run has declared it. One read of the planned-restart record."""
+    from modules import restarts
+
+    held = restarts.holding(host, list_name, time.time())
+    if held is None:
+        return None
+    return {"until": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(held["end"])),
+            "by": (held["window"] or {}).get("by") or ""}
+
+
 def reload_job_card(ref, host: str, job_id: str, got, may: dict = None) -> dict:
     """The Reload card for its job (`capture_job.get`, or None): the preview's read running,
     the preview with its gates and its confirm, the run with its stepper, or the result."""
@@ -466,7 +479,8 @@ def reload_job_card(ref, host: str, job_id: str, got, may: dict = None) -> dict:
     if got["state"] == "running":
         return dict(card, state="reloading", verify=verify,
                     steps=job_steps("reload_verify" if verify else "reload", ref.name, host),
-                    effects=None if verify else _effects(ref, host)) \
+                    effects=None if verify else _effects(ref, host),
+                    window=None if verify else _window_now(ref.name, host)) \
             if run else dict(card, state="reading")
     if got["state"] == "failed":
         return dict(card, state="failed", error=got.get("error") or "no reason was recorded")

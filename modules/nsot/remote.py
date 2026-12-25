@@ -312,7 +312,10 @@ def check_key_scope(config: dict) -> dict:
     want = f"{config['owner']}/{config['repo']}"
     if scope != want:
         return {"ok": False, "name": "key_matches_repo", "detail": greeting,
-                "fix": f"the key is scoped to {scope}, not {want}."}
+                "fix": f"the key is scoped to {scope}, not {want}: point the SSH "
+                       f"alias {config['ssh_alias']} at the deploy key added to {want} "
+                       f"(its Settings › Deploy keys), or connect {scope} instead if it "
+                       f"is the repository meant."}
     return {"ok": True, "name": "key_is_repo_scoped", "detail": greeting}
 
 
@@ -321,7 +324,10 @@ def check_read(config: dict) -> dict:
     if proc.returncode != 0:
         return {"ok": False, "name": "read_works",
                 "detail": (proc.stderr or "")[:200],
-                "fix": "the key authenticates but cannot read the repository."}
+                "fix": (f"the key authenticates but cannot read "
+                        f"{config['owner']}/{config['repo']}: check that the repository "
+                        f"exists under that owner and name, and that this key is added "
+                        f"to it (its Settings › Deploy keys), then connect again.")}
     refs = [l for l in proc.stdout.splitlines() if l.strip()]
     return {"ok": True, "name": "read_works", "detail": f"{len(refs)} ref(s)",
             "refs": len(refs)}
@@ -363,8 +369,10 @@ def check_write_probe(config: dict) -> dict:
                            "-m", "nmas write probe").stderr.strip()
             return {"ok": False, "name": "write_works",
                     "detail": f"could not build the probe commit: {detail}"[:200],
-                    "fix": "the probe repository could not create a commit; "
-                           "this is a local fault, not a permission one."}
+                    "fix": "the probe repository could not create a commit, a local "
+                           "fault, not a permission one: check that git has a name and "
+                           "email for the account Mercury runs as and can write in this "
+                           "host's temporary folder, then run the write probe again."}
         push = _git(work, "push", remote_url(config),
                      f"{commit}:{ref}")
         if push.returncode != 0:
@@ -439,7 +447,9 @@ def check_right_repository(config: dict, list_name: str, repo_dir: str) -> dict:
         "origin"]).stdout.strip()
     if own and target in own.lower():
         return {"ok": False, "name": "not_the_application_repo", "detail": own,
-                "fix": "that is this application's own source repository."}
+                "fix": "that is this application's own source repository: connect "
+                       "the private repository made for this network's configuration "
+                       "instead, with a deploy key of its own."}
 
     # Excluded by IDENTITY, not by name.
     #

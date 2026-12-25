@@ -191,12 +191,8 @@ class TestEveryNextStepNamesWhatItOpens:
 
 @pytest.fixture
 def page(served, monkeypatch):  # noqa: F811
-    """The served lab, with today's index showing the lab's list as active (`app` reads the
-    active list through its own import)."""
-    import app as A
-    from modules import config
-    monkeypatch.setattr(A, "get_current_device_list", lambda: (
-        "Lab", os.path.join(config.get_list_data_dir("Lab"), "devices.csv")))
+    """The served lab in a 1280 by 1000 window. (It also set `app`'s own import of the
+    active list, which C1140 removed with its one reader, a function nothing called.)"""
     b = served["b"]
     b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
     return served
