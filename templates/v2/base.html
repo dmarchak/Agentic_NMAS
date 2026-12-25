@@ -44,7 +44,10 @@
 {%- endif %}
 <script defer src="{{ url_for('static', filename='js/vendor/alpinejs-csp/cdn.min.js') }}"></script>
 </head>
-<body class="v2" x-data="frame" x-bind:class="sideClass" x-on:keydown.escape="closeSides"{% if tz_first %} data-tz-first="{{ tz_first }}"{% endif %}>
+{#- C4539: the viewer's kept zone, which the charts draw in (static/js/nmas_panels.js
+    `keptZone`); absent where none is kept, and they draw in the browser's. -#}
+{%- set tz_kept = viewer_zone_name(host=False) %}
+<body class="v2" x-data="frame" x-bind:class="sideClass" x-on:keydown.escape="closeSides"{% if tz_first %} data-tz-first="{{ tz_first }}"{% endif %}{% if tz_kept %} data-tz-kept="{{ tz_kept }}"{% endif %}>
 <a class="skip" href="#main">Skip to the content</a>
 <div class="scrim" x-show="drawer" x-on:click="close" x-cloak></div>
 <nav class="sidebar" aria-label="Main" x-bind:class="drawerClass">

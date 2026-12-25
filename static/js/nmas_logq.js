@@ -104,7 +104,7 @@
     var out = root.document.getElementById(input.getAttribute('data-lq-local'));
     if (!out) return;
     var t = parseUtc(input.value);
-    out.textContent = t === null ? '' : localWords(t, -new Date(t * 1000).getTimezoneOffset());
+    out.textContent = t === null ? '' : localWords(t, panels().viewerOffset(t));
   }
 
   function refresh(scope) {

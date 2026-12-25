@@ -282,6 +282,64 @@ def test_hovering_the_chart_reads_out_each_series_in_a_browser(web, grafana):  #
     assert rows >= 1 and first_value.strip() and first_value != "-", got
 
 
+def test_c4539_the_chart_draws_in_the_viewer_s_kept_zone_not_the_browser_s(web, grafana,  # noqa: F811
+                                                                           monkeypatch):
+    """C4539: Firefox started with TZ=America/Denver. A first visit keeps the browser's zone
+    and the page then carries it for its charts. A viewer whose kept zone is not their
+    browser's reads one zone on the screen: the chart's axis ticks fall on whole hours of the
+    kept zone (Asia/Kathmandu, UTC+5:45, whose hours no whole-hour zone shares), and its
+    hover's time, zone and offset are the kept zone's, as the server draws the page's own
+    times."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from tests import browser
+    from tests.test_local_times import first_visit, kept_zone
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    t = 1792627200                       # 2026-10-23 00:00 UTC
+    read = ("var P = window.NMAS_PANELS, c = null, all = document.querySelectorAll('section, div');"
+            " for (var i = 0; i < all.length && !c; i++) if (all[i].__nmasChart) c = all[i].__nmasChart;"
+            " if (!c || !c.axes[0]._splits) return null;"
+            f" return {{kept: P.keptZone(), splits: c.axes[0]._splits,"
+            f" labels: c.axes[0]._values, off: P.viewerOffset({t}),"
+            f" zone: P.viewerZone({t}), tip: P.tipTime({t}),"
+            f" browser: -new Date({t} * 1000).getTimezoneOffset()}};")
+    page = "/v2/history/query/metric/errors?range=7d&list=Lab"
+    monkeypatch.setenv("TZ", "America/Denver")
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
+            b.go(srv.url(page))
+            with first_visit() as first:
+                carried = b.wait_for("return document.body.getAttribute('data-tz-kept')", 10)
+            with kept_zone("Asia/Kathmandu"):
+                b.go(srv.url(page))
+                got = b.wait_for(read, 15)
+        finally:
+            b.go("about:blank")
+    assert first == carried == "America/Denver", (first, carried)
+    assert got["browser"] == -360, f"the browser does not read America/Denver: {got}"
+    assert got["kept"] == "Asia/Kathmandu", got
+    assert (got["off"], got["zone"]) == (345, "GMT+5:45"), got
+    assert got["tip"] == datetime.fromtimestamp(t, ZoneInfo("Asia/Kathmandu")).strftime(
+        "%Y-%m-%d %H:%M"), got
+    # Each tick's label is the kept zone's clock at its instant: Kathmandu's minutes are 45
+    # past any whole-hour zone's, so a label in the browser's zone differs.
+    zone, checked = ZoneInfo("Asia/Kathmandu"), 0
+    for at, label in zip(got["splits"], got["labels"]):
+        m = re.search(r"(\d{1,2}):(\d\d)", label or "")
+        if at is None or not m:
+            continue
+        there = datetime.fromtimestamp(at, zone)
+        assert (int(m.group(1)) % 12, int(m.group(2))) == (there.hour % 12, there.minute), (
+            f"the tick at {at} reads {label!r}, not {there:%H:%M} in the kept zone: {got}")
+        checked += 1
+    assert checked, f"no tick label with a time was drawn: {got}"
+
+
 class TestTheCpuQuestion:
     """Board A's "CPU and memory trend" in board B's layout: per device, two series (CPU from
     either object a device answers, memory from its Processor pool), no interface, and what

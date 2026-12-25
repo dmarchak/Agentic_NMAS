@@ -196,9 +196,10 @@
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
   function clock(iso) {
-    var d = iso ? new Date(iso) : new Date();
+    var t = (iso ? new Date(iso) : new Date()).getTime() / 1000;
+    var d = new Date((Math.floor(t) + viewerOffset(t) * 60) * 1000);
     function pad(n) { return (n < 10 ? '0' : '') + n; }
-    return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
   }
 
   /* The chart's colours are the page's tokens (nmas-v2.css), so a chart is
@@ -308,24 +309,49 @@
     return 'UTC' + (offsetMin < 0 ? '−' : '+') + h + (m ? ':' + pad2(m) : '');
   }
 
+  /* C4539: the zone the viewer reads times in, as the server draws every page's: their kept
+     zone (`data-tz-kept` on the body, routes/v2.py `viewer_zone_name`), or '' where none is
+     kept, the browser's own then. */
+  function keptZone() {
+    var b = root.document && root.document.body;
+    return (b && b.getAttribute('data-tz-kept')) || '';
+  }
+
+  /* The offset east of UTC in minutes of the IANA *zone* at an instant, from the wall time
+     Intl gives there; null where Intl cannot say (no Intl, a zone it does not know). */
+  function zoneOffset(epoch, zone) {
+    try {
+      var f = new Intl.DateTimeFormat('en-US', {timeZone: zone, hour12: false, year: 'numeric',
+        month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'});
+      var p = {}, parts = f.formatToParts(new Date(epoch * 1000));
+      for (var i = 0; i < parts.length; i++) p[parts[i].type] = parts[i].value;
+      var wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+      return Math.round((wall - Math.floor(epoch) * 1000) / 60000);
+    } catch (e) { return null; }
+  }
+
   /* The viewer's zone at an instant: its offset east of UTC, and its short name ("MDT"), or
      the offset in words where the browser names none. */
-  function viewerOffset(epoch) { return -new Date(epoch * 1000).getTimezoneOffset(); }
+  function viewerOffset(epoch) {
+    var z = keptZone(), off = z ? zoneOffset(epoch, z) : null;
+    return off === null ? -new Date(epoch * 1000).getTimezoneOffset() : off;
+  }
   function viewerZone(epoch) {
     try {
-      var parts = new Intl.DateTimeFormat('en-US', {timeZoneName: 'short'})
-        .formatToParts(new Date(epoch * 1000));
+      var z = keptZone(), o = {timeZoneName: 'short'};
+      if (z) o.timeZone = z;
+      var parts = new Intl.DateTimeFormat('en-US', o).formatToParts(new Date(epoch * 1000));
       for (var i = 0; i < parts.length; i++) if (parts[i].type === 'timeZoneName') return parts[i].value;
-    } catch (e) { /* no Intl: the offset in words */ }
+    } catch (e) { /* no Intl, or a zone it does not know: the offset in words */ }
     return offsetWords(viewerOffset(epoch));
   }
 
   /* The hover readout's time: the date and minute in the viewer's time, as the axis draws. */
   function tipTime(epoch) {
-    var d = new Date(epoch * 1000);
+    var d = new Date((Math.floor(epoch) + viewerOffset(epoch) * 60) * 1000);
     function pad(n) { return (n < 10 ? '0' : '') + n; }
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
-      pad(d.getHours()) + ':' + pad(d.getMinutes());
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) + ' ' +
+      pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes());
   }
 
   /* PURE: the hover readout's time lines, [the viewer's, UTC's or null]. A History › Query
@@ -395,6 +421,12 @@
               }}],
       series: [{}]
     };
+    // C4539: the axis in the viewer's kept zone, as the page's own times; the browser's where
+    // none is kept (uPlot's default).
+    var kept = keptZone();
+    if (kept && root.uPlot.tzDate && zoneOffset(0, kept) !== null) {
+      opts.tzDate = function (ts) { return root.uPlot.tzDate(new Date(ts * 1e3), kept); };
+    }
     for (var i = 0; i < p.series.length; i++) {
       var s = {label: p.series[i].label, stroke: pal.series[i % pal.series.length], width: 1.5, spanGaps: false};
       if (stepped && root.uPlot.paths && root.uPlot.paths.stepped) s.paths = root.uPlot.paths.stepped({align: 1});
@@ -630,7 +662,8 @@
                       windowData: windowData, windowIdx: windowIdx, whenWords: whenWords,
                       windowed: windowed, drawnData: drawnData,
                       spanWords: spanWords, offsetWords: offsetWords, tipWhen: tipWhen,
-                      viewerOffset: viewerOffset, viewerZone: viewerZone,
+                      viewerOffset: viewerOffset, viewerZone: viewerZone, keptZone: keptZone,
+                      zoneOffset: zoneOffset, tipTime: tipTime, clock: clock,
                       footWords: footWords, emptyWords: emptyWords, emptyHover: emptyHover, scan: scan,
                       unchanged: unchanged};
 })(typeof window !== 'undefined' ? window : this);

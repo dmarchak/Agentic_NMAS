@@ -567,8 +567,9 @@ names both dates. Hovering the chart names the window under the pointer.
 windows, the Lines view's times) and the builder's read times are in the time zone kept for
 you, as on every screen, the zone named beside the first; hover a time for the same instant
 in UTC. A span names both dates, and a read that may be a year old keeps its year. The
-chart's axis and hover are in your browser's zone, which is the same zone unless you chose
-another in Settings (a known gap). **From… to…** is typed in UTC, your local time shown beside each. These are reads:
+chart's axis and hover are in the same zone, kept for you; until one is kept (your first
+visit keeps your browser's), they are in your browser's. **From… to…** is typed in UTC,
+your local time shown beside each. These are reads:
 nothing is written, and nothing reaches a device. **Edit as code** from Counts over time opens
 Code mode with the count query, drawn there on the same chart.
 

@@ -1848,6 +1848,8 @@
     form.append('source', 'browser');
     root.fetch(url, {method: 'POST', body: form, headers: {'HX-Request': 'true'}}).then(function (r) {
       if (!r.ok) { if (root.console) root.console.warn('NMAS: the time zone was not kept: ' + r.status); return; }
+      // C4539: the charts draw in the zone the page carries, now the one just kept.
+      body.setAttribute('data-tz-kept', zone);
       var list = root.document.querySelectorAll('time[data-clock]'), named = null;
       for (var i = 0; i < list.length; i++) {
         var t = Date.parse(list[i].getAttribute('datetime')), mode = list[i].getAttribute('data-clock') || '';

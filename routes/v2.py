@@ -343,14 +343,17 @@ def is_viewer(actor) -> bool:
 
 
 @bp.app_template_global("viewer_zone_name")
-def viewer_zone_name() -> str:
+def viewer_zone_name(host: bool = True) -> str:
     """The name of the zone this request's viewer reads times in (`viewer_zone`), for a field
     that takes a time in it and a confirm that names it (Self-healing's "Auto until", C3158):
     their kept zone's IANA name ("America/Denver"), else the host's own as `time.localtime`
-    names it."""
+    names it; with *host* false, "" where none is kept (base.html's `data-tz-kept`, which the
+    charts draw in, C4539: a browser with no kept zone draws in its own)."""
     tz = viewer_zone()
     if tz is not None:
         return str(getattr(tz, "key", "") or tz)
+    if not host:
+        return ""
     from modules import time_zones
 
     return time_zones.host_zone_name()

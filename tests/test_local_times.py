@@ -614,6 +614,18 @@ class TestTheRoute:
         again = kept["client"].get("/v2/").get_data(as_text=True)
         assert "data-tz-first" not in again, "once kept, no page asks again"
 
+    def test_c4539_a_page_carries_the_kept_zone_for_its_charts_and_none_while_unkept(self, kept):
+        """C4539: the charts draw in the zone the page carries (`data-tz-kept`), the viewer's
+        kept zone as the server draws every time in; none while nothing is kept, where they
+        draw in the browser's own (and the first visit's send keeps it)."""
+        page = kept["client"].get("/v2/").get_data(as_text=True)
+        assert not TZ().stored(TEST_PERSON) and "data-tz-kept" not in page, "none is kept yet"
+        _keep("Asia/Kathmandu")
+        page = kept["client"].get("/v2/").get_data(as_text=True)
+        # The zone the page carries is the store's, as the server's own times read it.
+        assert re.findall(r'data-tz-kept="([^"]*)"', page) == [TZ().stored(TEST_PERSON)], \
+            page[:400]
+
     def test_the_card_says_where_the_zone_came_from(self, kept):
         assert "none is kept for you yet" in kept["client"].get(CARD).get_data(as_text=True)
         kept["client"].post(CARD + "/save", data={"zone": "America/Denver", "source": "browser"})
