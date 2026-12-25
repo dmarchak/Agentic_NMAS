@@ -39,6 +39,7 @@ from tests import test_logs_tail as TT
 from tests.test_logs_buffer import counted, data, page  # noqa: F401 (the fixtures)
 from tests.test_logs_tail import _own_store, web  # noqa: F401 (the fixtures)
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
+from tests.fake_clock import patch_clock
 
 
 def _window():
@@ -501,7 +502,7 @@ def query(tmp_path, monkeypatch):
                         lambda: [("Lab", SimpleNamespace(repo_dir=str(tmp_path)), L.MANAGED)])
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
-    monkeypatch.setattr("modules.logs_page.time.time", lambda: L.NOW)
+    patch_clock(monkeypatch, "modules.logs_page", now=lambda: L.NOW)
     monkeypatch.setattr("modules.logs_page._OLDER", {})
     answer = L._fx("lines_r4.json")["answer"]
     values = answer["data"]["result"][0]["values"]

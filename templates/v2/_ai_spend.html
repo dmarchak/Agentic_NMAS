@@ -50,7 +50,7 @@
   <div class="ai-row ai-small"><span>{{ k.words }}</span><span class="mono">{{ usd(k.usd) }}</span></div>
   {%- endfor %}
   {%- set e = s.evaluations %}
-  <div class="ai-row ai-small" data-ai-evaluations><span>{{ e.words }} <span class="faint">· <a href="{{ url_for('v2.history_page', kind='ai_calls') }}">each in History</a></span></span><span class="mono">{{ usd(e.usd) }}</span></div>
+  <div class="ai-row ai-small" data-ai-evaluations><span>{{ e.words }} <span class="faint">· <a href="{{ url_for('v2.history_page', kind='ai_evaluations') }}">each in History</a></span></span><span class="mono">{{ usd(e.usd) }}</span></div>
 </section>
 <section class="ai-sec" aria-label="Daily average">
   <span class="ai-k">Daily average</span>

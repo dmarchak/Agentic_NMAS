@@ -1564,16 +1564,40 @@ def request_run(reader: Reader, by: str, announce=None, clock=time.time,
                             took, bound)
             # Done last (C1758): a run is done once its record of lateness is written, so
             # whoever waits on `done` reads that record too (CI #1190 read it in between).
-            entry["done"] = True
-            if on_done is not None:
+            # Under the requests' lock, so a step `when_request_done` adds is either called
+            # here or refused there, never lost between the two (C3392).
+            with _REQUESTS_LOCK:
+                entry["done"] = True
+                after = _AFTER_REQUEST.pop(entry["run"], [])
+            for step in ([on_done] if on_done is not None else []) + after:
                 try:
-                    on_done(dict(entry, raised=raised))
+                    step(dict(entry, raised=raised))
                 except Exception as exc:                # noqa: BLE001
                     log.error("reader %s: run %s's step after it ended failed: %s: %s",
                               reader.name, entry["run"], type(exc).__name__, exc)
 
     threading.Thread(target=_go, name=f"request:{reader.name}", daemon=True).start()
     return {**entry, "started": True}
+
+
+#: Steps to call once a run on request is done, by its run id (`when_request_done`).
+_AFTER_REQUEST: dict = {}
+
+
+def when_request_done(name: str, run: str, step) -> dict:
+    """Call *step* once the run on request *run* of *name* is done (stored and announced, or
+    raised), on that run's thread, with a copy of its entry and ``raised``; a step that fails
+    is logged. Returns the run waited on (a copy), or None when that run is not in flight
+    (done, or another run is *name*'s latest), and *step* is then never called. A press that
+    joins a run on request no press of its own started (an operation's wake), queued and not
+    yet reading, is told when that run ends (C3392), as `when_run_ends` tells one that joins a
+    run in progress."""
+    with _REQUESTS_LOCK:
+        entry = _REQUESTS.get(name)
+        if entry is None or entry["done"] or entry["run"] != run:
+            return None
+        _AFTER_REQUEST.setdefault(run, []).append(step)
+        return dict(entry)
 
 
 def last_request(name: str) -> dict:

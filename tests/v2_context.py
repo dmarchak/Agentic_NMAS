@@ -69,6 +69,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: The approved title rule (docs/UI_RULES.md, "A title is a summary of at most 70 characters"),
 #: its one bound `said.TITLE_MAX`, read for every h1, h2 and h3 the walk draws (C3543).
 from modules.heal.said import TITLE_MAX as HEADING_MAX  # noqa: E402
+from tests.fake_clock import patch_product_clock
 _HEADING = re.compile(r"<h([123])\b[^>]*>(.*?)</h\1>", re.S)
 _TAG = re.compile(r"<[^>]+>")
 
@@ -7405,7 +7406,7 @@ def _home_first_run(client, _lab, _mp):
                    lambda reader, list_name="": (held, "2026-12-04T03:00:00Z", ""))
         mp.setattr("modules.setup_checklist._devices",
                    lambda network: (False, "no device yet"))
-        mp.setattr("time.time", lambda: NOW)
+        patch_product_clock(mp, now=lambda: NOW)
         r = client.get("/v2/home-tiles")
         html = r.get_data(as_text=True)
         assert r.status_code == 200, r.status_code

@@ -316,9 +316,10 @@ class TestHistory:
         assert record["Incident"] == d["incident"] and d["id"] in record["Decisions"]
         assert record["Program lines (masked)"] == ROUTE6.strip().join(("no ", ""))
         # Premise corrected (the operator, 2026-11-12: "A finished record never shows a step as
-        # running", C3173): the act records its apply as running and writes no end of it, so
-        # in this finished record that step reads done; every other step as recorded.
-        assert [s["result"] for s in got["steps"]].count("running") == 1
+        # running", C3173), and again (C3178): the act ends its apply in place by its outcome,
+        # so no step of this finished record is running, and each reads as recorded.
+        assert [s["result"] for s in got["steps"]].count("running") == 0
+        assert [s["result"] for s in got["steps"] if s["step"] == "apply"] == ["ok"]
         assert [v.split(":", 1)[0] for k, v in e["record"] if k[0].isdigit()] == \
             [("done" if s["result"] == "running" else s["result"]) for s in got["steps"]], \
             "every step of the act, in order"

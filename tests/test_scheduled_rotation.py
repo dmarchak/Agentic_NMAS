@@ -31,6 +31,7 @@ import time
 import pytest
 
 from modules.nsot import scheduled_rotation as SR
+from tests.fake_clock import patch_clock
 
 SETTER = "alice@example.invalid"
 
@@ -265,7 +266,7 @@ def test_the_run_s_own_clock_moves_and_stops_at_the_backup_window(data, monkeypa
     not stop. Here the wall clock moves two minutes a rotation, from 08:28:30."""
     _set_window(WINDOW)
     wall = {"t": 1_000_000.0}
-    monkeypatch.setattr(SR.time, "time", lambda: wall["t"])
+    patch_clock(monkeypatch, SR, now=lambda: wall["t"])
 
     class Slow(Rotations):
         def __call__(self, list_name, host, **kw):
@@ -1021,7 +1022,7 @@ def test_c1676_the_policy_cell_names_the_device_it_leaves_out(client, data, monk
     monkeypatch.setattr(SR, "device_states", lambda now=None, **_k: states)
     monkeypatch.setattr(SR, "policies", lambda: {"role:router": pol})
     html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
-    cell = re.search(r'<td data-rotation-policy="role:router">.*?</td>', html, re.S)
+    cell = re.search(r'<td[^>]* data-rotation-policy="role:router"[^>]*>.*?</td>', html, re.S)
     assert cell, "floor: the policy cell is drawn"
     assert "2 devices" in cell.group(0) and "outside its scope" not in cell.group(0)
     assert ('<span data-left-out="1" title="r3">r3 left out by the policy</span>'

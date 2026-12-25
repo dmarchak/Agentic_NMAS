@@ -251,6 +251,11 @@ def feature_of(platform: str, chain: tuple, line: str) -> dict:
         log.warning("heal: %r could not be parsed for its feature: %s", line, exc)
         got = None
     if got is None or "unmodeled" in got[0]:
+        if chain and _ROUTER.search(chain[0]) and _ROUTER_ID.search(line):
+            # C2447: a routing process holds one router-id, whether or not the parser models
+            # its section (`router ospfv3` is unmodelled): its change pairs as one, a process
+            # reset, never a missing and an added line.
+            return {"feature": ("router-id", chain[0].strip()), "single": True}
         return {"feature": ("line", line.strip()), "single": False}
     return {"feature": tuple(got[0]), "single": bool(got[1])}
 

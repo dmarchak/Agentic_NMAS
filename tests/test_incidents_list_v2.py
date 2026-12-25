@@ -739,6 +739,74 @@ def _browser():
     return browser
 
 
+class TestTheSwitchesStayPut:
+    """C3848 (the operator, 2026-11-16: "the switch must not move while the run part below it
+    changes"): in Firefox, on Incidents, the control strip's two switches keep their boxes while
+    a batch run appears below them, grows to its devices and leaves, each drawn by the strip's
+    own re-read (`nmas:device_progress`), as a running batch announces."""
+
+    #: Each switch's box, how many run parts the strip draws, and the strip's height.
+    BOXES = ("var s = document.getElementById('control-strip');"
+             " if (!s) return null;"
+             " var b = Array.prototype.map.call(s.querySelectorAll('button.ctl-switch'),"
+             " function (e) { var r = e.getBoundingClientRect();"
+             " return [r.left, r.top, r.width, r.height]; });"
+             " return b.length === 2 ? {boxes: b, runs: s.querySelectorAll('.ctl-run').length,"
+             " height: s.getBoundingClientRect().height, text: s.textContent} : null;")
+
+    @staticmethod
+    def running(devices: int) -> dict:
+        """A batch run as `control_strip._run_card` draws one running: its steps and
+        *devices* device rows."""
+        from modules import run_stepper as RS
+        from modules.heal import batch
+
+        rec = RS.from_record(batch.STEPS, [], ended=False, labels=batch.STEP_LABELS)
+        rows = [RS.row(batch.SWITCH, "running", rec["steps"], device=False)]
+        rows += [RS.row(f"edge-{i}", "running", [], detail="restoring")
+                 for i in range(devices)]
+        return {"job": "c3848", "state": "running", "outcome": "", "ended": False,
+                "words": f"Restoring {devices} open problems the switch named.",
+                "stepper": RS.card(rows, label=batch.SWITCH, key="heal-batch"),
+                "started_at": time.time(), "line": None}
+
+    def test_c3848_the_switches_keep_their_place_as_the_run_below_changes(
+            self, client, monkeypatch):  # noqa: F811
+        browser = _browser()
+        import app as APP
+        from modules import control_strip
+
+        held = {"run": None}
+        monkeypatch.setattr(control_strip, "batch_run", lambda network, now=None: held["run"])
+        progress = ("document.body.dispatchEvent(new Event('nmas:device_progress'));"
+                    " return 1")
+        reads = []
+        with browser.Served(APP.app) as srv, browser.Browser() as b:
+            try:
+                b._call("POST", f"/session/{b.session}/window/rect",
+                        {"width": 1280, "height": 900})
+                b.go(srv.url(f"/v2/incidents?list={NET}"))
+                reads.append(b.wait_for(f"var g = (function () {{ {self.BOXES} }})();"
+                                        " return g && g.runs === 0 && g;", 15))
+                # Each state waits for its own words, so no read is the swap before it.
+                for state in (self.running(2), self.running(9), None):
+                    held["run"] = state
+                    want, words = (0, "") if state is None else (1, state["words"])
+                    b.js(progress)
+                    reads.append(b.wait_for(
+                        f"var g = (function () {{ {self.BOXES} }})();"
+                        f" return g && g.runs === {want} && g.text.indexOf({words!r}) >= 0"
+                        " && g;", 15))
+            finally:
+                b.go("about:blank")
+                browser.close_socketio_sessions()
+        assert [r["runs"] for r in reads] == [0, 1, 1, 0], reads
+        assert reads[2]["height"] > reads[1]["height"] > reads[0]["height"], (
+            f"the run part did not appear and grow below the switches: {reads}")
+        assert all(r["boxes"] == reads[0]["boxes"] for r in reads), (
+            f"a switch moved as the run below it changed: {[r['boxes'] for r in reads]}")
+
+
 class TestPressedInARealBrowser:
     #: The sidebar as the browser drew it: its headings and its items, in order.
     SIDEBAR = ("return Array.prototype.map.call(document.querySelectorAll("

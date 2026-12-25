@@ -16,6 +16,7 @@ from tests.test_heal_policy import T0
 from tests.test_heal_triggers import _Lazy, line, stored
 from tests.test_heal_triggers import world  # noqa: F401 (the fixture, named by each test)
 from tests.test_sdn_connections import networks  # noqa: F401 (the fixture `world` takes)
+from tests.fake_clock import patch_clock
 
 H, T, I, F, P = (_Lazy("held"), _Lazy("triggers"), _Lazy("incidents"), _Lazy("flaps"),
                  _Lazy("policy"))
@@ -65,7 +66,7 @@ class TestATriggerTheStoreRefused:
         mend = _refuse(monkeypatch)
         T.from_syslog(STORE, {"lines": [line()]}, now=T0)
         mend()
-        monkeypatch.setattr("modules.heal.triggers.time.time", lambda: T0 + 20)
+        patch_clock(monkeypatch, "modules.heal.triggers", now=lambda: T0 + 20)
         T._after_store(Reader(), moved=False)
         assert [i["device"] for i in stored()] == ["core-b"]
 

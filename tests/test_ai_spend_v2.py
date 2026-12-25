@@ -284,8 +284,15 @@ def test_many_evaluation_runs_are_one_line_a_count_and_a_total(spend):
     assert "Evaluations, 176 runs · each in History $1.76" in text, text
     assert not re.search(r"ex-\d{4}", html), "a run is drawn by name"
     row = re.search(r'<div class="ai-row ai-small" data-ai-evaluations>(.*?)</div>', html, re.S)
-    assert row and re.search(r'<a href="/v2/history\?kind=ai_calls(&list=[^"]*)?">each in '
-                             r'History</a>', row.group(1)), html
+    # C2132: the link opens the evaluations' calls alone (History's "AI evaluation calls"
+    # filter), where it opened every AI call; History takes the filter it names.
+    link = row and re.search(r'<a href="(/v2/history\?kind=ai_evaluations(?:&list=[^"]*)?)">'
+                             r'each in History</a>', row.group(1))
+    assert link, row.group(1) if row else html
+    from modules import history_sources as HS
+    assert HS.KIND_FILTERS["ai_evaluations"] == (HS.EVALUATION_KIND,)
+    page = unescape(spend.client.get(link.group(1)).get_data(as_text=True))
+    assert "is not a kind History records" not in page
     assert html.count('class="ai-row') <= 12, "the panel is a glance, not a list"
 
 

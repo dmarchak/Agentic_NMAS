@@ -572,6 +572,16 @@ UNRENDERABLE_TOPLEVEL_ONLY = ()
 _BANNER_OPENERS = ("banner motd", "banner login", "banner exec", "banner incoming")
 
 
+def _bang_ends_banner(lines: list, i: int) -> bool:
+    """Whether a bare `!` line ends the banner opened at ``lines[i]`` (C4479): only when no
+    `^C` comes after it. IOS prints a banner's text verbatim between its `^C` delimiters, and
+    a bare `!` line inside it is banner text; ended there, the rest of the text and its `^C`
+    were read as configuration on both sides of every comparison, and Restore's preview drew
+    them removed while its file kept the whole banner. A banner whose `^C` never comes (a
+    shape no device prints) still ends at the first bare `!`, never swallowing the rest."""
+    return not any("^C" in later for later in lines[i + 1:])
+
+
 def excluded_unrenderable(text: str) -> list:
     """Name every block :func:`strip_for_roundtrip` removes from both sides.
 
@@ -589,19 +599,22 @@ def excluded_unrenderable(text: str) -> list:
     this says what the figure beside it did not examine.
     """
     found, in_block, in_banner, interface, section = [], False, False, "", ""
+    bang_ends = False
     serial = _device_serial(text)
+    lines = (text or "").splitlines()
 
-    for line in (text or "").splitlines():
+    for i, line in enumerate(lines):
         stripped = line.strip()
 
         if in_banner:
-            if "^C" in line or stripped == "!":
+            if "^C" in line or (bang_ends and stripped == "!"):
                 in_banner = False
             continue
 
         if any(stripped.startswith(p) for p in _BANNER_OPENERS):
             found.append(stripped)
             in_banner = line.count("^C") < 2
+            bang_ends = in_banner and _bang_ends_banner(lines, i)
             continue
 
         if in_block:
@@ -640,20 +653,24 @@ def strip_for_roundtrip(text: str) -> list:
     in_block = False
     in_banner = False
     interface = section = ""
+    bang_ends = False
     serial = _device_serial(text)
+    lines = (text or "").splitlines()
 
-    for line in (text or "").splitlines():
+    for i, line in enumerate(lines):
         stripped = line.strip()
 
         if in_banner:
-            # A banner ends at the closing delimiter, which IOS writes as ^C.
-            if "^C" in line or stripped == "!":
+            # A banner ends at the closing delimiter, which IOS writes as ^C (a bare `!`
+            # only where none follows, C4479).
+            if "^C" in line or (bang_ends and stripped == "!"):
                 in_banner = False
             continue
 
         if any(stripped.startswith(p) for p in _BANNER_OPENERS):
             # A single-line banner opens and closes on the same line.
             in_banner = line.count("^C") < 2
+            bang_ends = in_banner and _bang_ends_banner(lines, i)
             continue
 
         if in_block:

@@ -104,13 +104,16 @@ def test_download_log_is_the_run_as_text_named_for_the_network_and_the_run(clien
     assert job.startswith("sdn-loop-default-")                   # the network, then the run
     text = r.get_data(as_text=True).splitlines()
     assert text[0] == f"# Mercury SDN loop log: network Default, run {job}"
-    assert len(text) == 2 + 36 * 2 + 2
-    assert text[2].startswith("2026-09-21T14:23:20Z start:") and text[-1].endswith("stop: "
+    # Premise corrected (C3153): a third header line says people are named as recorded.
+    assert text[2] == ("# People are named as recorded: each by the verified identity the "
+                       "record keeps, not a display name.")
+    assert len(text) == 3 + 36 * 2 + 2
+    assert text[3].startswith("2026-09-21T14:23:20Z start:") and text[-1].endswith("stop: "
                                                                                   "stopped by "
                                                                                   "op@example.com")
     older = client.get(f"/v2/sdn/log/download?list=Default&run={first}")
     assert older.headers["Content-Disposition"] == f'attachment; filename="{first}.log"'
-    assert len(older.get_data(as_text=True).splitlines()) == 2 + 2 * 2 + 2
+    assert len(older.get_data(as_text=True).splitlines()) == 3 + 2 * 2 + 2
 
 
 def test_download_of_a_run_not_in_the_log_names_it(client):

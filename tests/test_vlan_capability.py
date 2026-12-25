@@ -27,6 +27,7 @@ import pytest
 import yaml
 
 from tests.test_committed_before_p1 import host  # noqa: F401  (the fixture)
+from tests.fake_clock import patch_clock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures")
@@ -63,7 +64,7 @@ def measure(list_name: str, hostname: str, answer: str, command: str = "",
             {"hostname": hostname, "ip": "192.0.2.21", "device_type": "cisco_ios"}])
         mp.setattr("modules.commands.run_device_command", lambda conn, c, **kw: answer)
         if when is not None:
-            mp.setattr(reads.time, "time", lambda: when)
+            patch_clock(mp, reads, now=lambda: when)
         return reads.run(list_name, [hostname], [command or vlan_capability.CHECK],
                          "a.person@example.invalid", session=lambda dev, fn: fn(object()))
 

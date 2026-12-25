@@ -211,6 +211,40 @@ class TestTheScan:
         new = outside(found, "presence", P.PRESENCE_ONLY)
         assert "tests/test_planted.py::test_draws_only" in new, new
 
+    def test_c2665_every_board_shot_here_is_fidelity(self, scanned):
+        found, _parsed = scanned
+        shots = {t: v for t, v in found.items() if t.startswith("tests/test_board_shots.py::")}
+        assert len(shots) >= 40, len(shots)
+        assert {v for v, _r in shots.values()} == {"fidelity"}, shots
+
+    @pytest.mark.parametrize("gate, verdict", [
+        ('OUT = os.environ.get("NMAS_BOARD_SHOTS", "")\n'
+         'pytestmark = [pytest.mark.skipif(not OUT, reason="asked")]\n', "fidelity"),
+        ('pytestmark = pytest.mark.skipif(not os.environ["NMAS_BOARD_SHOTS"], reason="x")\n',
+         "fidelity"),
+        # The name read, but no pytestmark skips on it: the module always runs.
+        ('OUT = os.environ.get("NMAS_BOARD_SHOTS", "")\n', "presence"),
+        # Another variable's gate is no board shot's.
+        ('pytestmark = pytest.mark.skipif(not os.environ.get("NMAS_OTHER"), reason="x")\n',
+         "presence"),
+    ], ids=["through-a-name", "direct", "read-not-gated", "another-variable"])
+    def test_c2665_a_board_shot_module_is_fidelity_never_presence(self, tool, tmp_path, gate,
+                                                                  verdict):
+        (tmp_path / "tests").mkdir()
+        (tmp_path / "tests" / "test_shots.py").write_text(
+            "import os\nimport pytest\n" + gate + textwrap.dedent('''
+            def test_draws_only(client):
+                r = client.get("/v2/devices")
+                assert "Save" in r.get_data(as_text=True)
+            '''))
+        found, _parsed = tool.inventory(str(tmp_path))
+        got = found["tests/test_shots.py::test_draws_only"]
+        assert got[0] == verdict, got
+        if verdict == "fidelity":
+            assert "NMAS_BOARD_SHOTS" in got[1] and "docs/fidelity/" in got[1], got
+        text = tool.render(found)
+        assert ("test_shots.py::test_draws_only" in text) is (verdict == "presence"), text
+
     def test_c2288s_shape_is_listed_as_a_control_drawn_and_never_pressed(self, planted):
         _found, controls = planted
         drawn = {t.split("::")[-1]: [p for p, _w in v] for t, v in controls.items()}

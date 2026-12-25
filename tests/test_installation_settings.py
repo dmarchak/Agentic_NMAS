@@ -344,6 +344,33 @@ class TestDiagnostics:
         assert row["action"]["href"] == "/v2/settings/installation?tab=diagnostics"
         assert attention.CLEARS[("redaction", "unhealthy")][0] == ("resolves",)
 
+    def test_c870_the_redaction_card_says_when_redaction_first_failed(self, networks,
+                                                                       monkeypatch):
+        """C870: the card drew the count and the last failure only; since start-up, the first
+        is when to read the logs from."""
+        from modules import redact
+        failed = dict(UNHEALTHY, redaction_failures=3, first_failure_at="2026-12-25T01:02:03Z",
+                      last_failure_at="2026-12-25T04:05:06Z", last_error="TypeError")
+        monkeypatch.setattr(redact, "health", lambda: dict(failed))
+        page = _get(networks, "/v2/settings/installation/diagnostics/redaction")[1]
+        card = _section(page, "diag-redaction")
+        words = " ".join(re.sub(r"<[^>]+>", " ", card).split())
+        said = re.search(r"Failures (3 since start-up, .*?) ?: TypeError", words)
+        assert said and said.group(1).startswith("3 since start-up, the first "), words
+        # The count and the error drawn are redaction's own health, as it reports them.
+        health = redact.health()
+        assert f"Failures {health['redaction_failures']} since start-up" in words and \
+            f": {health['last_error']}" in words, (words, health)
+        assert "2026-12-25T01:02:03Z" in page and "2026-12-25T04:05:06Z" in page, \
+            "each time drawn, its UTC on the hover"
+        once = dict(failed, redaction_failures=1, first_failure_at="2026-12-25T04:05:06Z")
+        monkeypatch.setattr(redact, "health", lambda: dict(once))
+        card = _section(_get(networks, "/v2/settings/installation/diagnostics/redaction")[1],
+                        "diag-redaction")
+        assert "1 since start-up, at " in card and "the first" not in card, card
+        # Drawing the card, failure words and all, notes no redaction failure of its own.
+        assert redact._failures["count"] == 0, redact._failures             # noqa: SLF001
+
     def test_the_drift_schedule_saves_one_of_its_choices_and_records_it(self, networks):
         from modules import installation_settings as I
         from modules.drift_check import _get_interval
@@ -794,6 +821,51 @@ def test_record_stores_at_phone_width_is_a_block_per_store_inside_its_card(netwo
     assert got["inner"] < 700 and got["rows"] >= 1, got
     assert got["blocks"] == got["rows"] == got["where"] == got["checked"], got
     assert got["wide"] == [], got
+
+
+def test_c2610_record_stores_at_1280_holds_each_store_s_words_a_few_to_a_line(networks):  # noqa: F811
+    """C2610 (the operator's measurement, 2026-11-06: the Store column wrapped one word a line at
+    1280 px, a maintenance table squeezed into a configuration card's column): in a real browser
+    at 1280, each store's cell holds its words about three to a line, and nothing in the card is
+    wider than the card."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as A
+    from modules import config
+
+    before = config.load_user_settings()
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+            b.go(srv.url("/v2/settings/installation?tab=connections"))
+            b.wait_for("return !!document.querySelector('#records-stores tbody tr')", 20)
+            got = b.js("var c = document.querySelector('#records-stores');"
+                       "var right = c.getBoundingClientRect().right;"
+                       "var cells = Array.prototype.map.call("
+                       " c.querySelectorAll('tbody tr > td:first-child'), function (td) {"
+                       "  var range = document.createRange(); range.selectNodeContents(td);"
+                       "  var tops = {}; Array.prototype.forEach.call(range.getClientRects(),"
+                       "   function (r) { if (r.width > 0) { tops[Math.round(r.top)] = 1; } });"
+                       "  return {words: td.textContent.trim().split(/\\s+/).length,"
+                       "          lines: Object.keys(tops).length,"
+                       "          text: td.textContent.trim().slice(0, 40)}; });"
+                       "return {inner: window.innerWidth, cells: cells,"
+                       " wide: Array.prototype.filter.call(c.querySelectorAll('*'), function (e) {"
+                       "   var r = e.getBoundingClientRect(); return r.width > 0 && r.right > right + 1;"
+                       " }).slice(0, 3).map(function (e) { return e.tagName + '.' + e.className; })}")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert got["inner"] >= 1200 and len(got["cells"]) >= 10, got
+    # A row a store: as many rows as the records database's stores.
+    from modules import records_db
+    assert len(got["cells"]) == len(records_db.STORES), (got["cells"], records_db.STORES)
+    squeezed = [c for c in got["cells"] if c["lines"] * 3 > c["words"] + 2]
+    assert squeezed == [], ("a store's words about three to a line", squeezed)
+    assert got["wide"] == [], got
+    assert config.load_user_settings() == before, "the page is a read: no setting written"
 
 
 class TestNoTextSendsAPersonToTodaysSettings:

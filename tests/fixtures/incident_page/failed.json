@@ -1,5 +1,5 @@
 {
- "captured": "tests/test_incident_page.py's rolled_back(), the stores as its writers left them (network Default, device edge-b), 2026-11-18",
+ "captured": "tests/test_incident_page.py's rolled_back(), the stores as its writers left them (network Default, device edge-b), 2026-11-18; its act's apply then ended in place, as the act records it since C3178 (one edit)",
  "decisions": [
   {
    "at": "2026-09-21T14:13:20Z",
@@ -397,23 +397,18 @@
      "words": "1 removal(s), each with the policy's words as its stated reason"
     },
     {
-     "at": "2026-09-21T14:14:21Z",
+     "at": "2026-09-21T14:14:28Z",
+     "began": "2026-09-21T14:14:21Z",
      "policy_by": "admin@example.com",
-     "result": "running",
+     "result": "failed",
      "step": "apply",
-     "words": "as the policy set by admin, holding edge-b"
+     "words": "as the policy set by admin, holding edge-b; 1 healed unit(s) not at intent after the change (an added line (Tier 1): remove 1 line(s) in the global configuration), so what landed was undone"
     },
     {
      "at": "2026-09-21T14:14:28Z",
      "result": "failed",
      "step": "intent",
      "words": "1 unit(s) not at intent: an added line (Tier 1): remove 1 line(s) in the global configuration"
-    },
-    {
-     "at": "2026-09-21T14:14:35Z",
-     "result": "failed",
-     "step": "apply",
-     "words": "1 healed unit(s) not at intent after the change (an added line (Tier 1): remove 1 line(s) in the global configuration), so what landed was undone"
     },
     {
      "at": "2026-09-21T14:14:42Z",

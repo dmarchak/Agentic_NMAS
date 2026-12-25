@@ -29,14 +29,17 @@ What each test holds:
   a changed macro file chooses the tests rendering its users, transitively, by route or by the
   template's name; a third-party import gained or lost chooses tests/test_requirements_lock.py,
   a standard-library or local one does not;
+- (C3446) a template a modules/ function names reaches the routes calling that function (its
+  module imported, or the function imported by name, inside the route), and through the
+  module's own functions the helper calls; a route calling another of its functions does not;
 - (C3421) a browser file is one starting a real browser by any path the suite uses: a fixture
   imported from another test module (tests/test_v2_links_stay_on_v2.py's shape, and that file
   and tests/test_live_merge.py themselves), and every file scripts/nmas-shards' rule counts;
 - (C3421) the snapshot: the runs read the staged tree, never the working tree (a staged
   failure fails, an unstaged one is not tested), in a worktree outside the checkout that is
   removed, a range tests its last commit's tree, the local-only files are never copied and
-  their tests run in the checkout, an edit during the run is said and decides nothing, and a
-  snapshot a gone run left is removed;
+  their tests run in the checkout, given the tested tree to read from git (C3444), an edit
+  during the run is said and decides nothing, and a snapshot a gone run left is removed;
 - `--nearest N`: the changed tests, the N files nearest by measured reach and the fixed sets,
   no other; a template counts through the functions drawing it; what the map cannot answer is
   said; it records no verdict, and refuses with no map;
@@ -53,6 +56,8 @@ import subprocess
 import sys
 import textwrap
 import time
+
+import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "nmas-pregate")
@@ -111,6 +116,7 @@ RUNNER = """\
                                  os.environ.get("PYTHONDONTWRITEBYTECODE"), "browser":
                                  os.environ.get("NMAS_REQUIRE_BROWSER"), "cwd": os.getcwd(),
                                  "deselected": deselected,
+                                 "published_tree": os.environ.get("NMAS_PUBLISHED_TREE"),
                                  "local_file": os.path.exists("data/lab_hosts.json")}) + "\\n")
     touch = os.environ.get("NMAS_PREGATE_TOUCH")
     if touch:
@@ -274,6 +280,29 @@ class TestTheSelection:
         assert "tests/test_platform_keying.py" in _tool().CONVENTIONS
         assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_platform_keying.py"))
 
+    def test_c3270_the_scans_every_change_runs_are_the_fast_checks_own(self):
+        """C3270: one list, the fast checks' SCANS, read by both tools; loaded here by running
+        that script's module, never by the parse under test."""
+        loader = importlib.machinery.SourceFileLoader(
+            "nmas_fast_checks_c3270", os.path.join(ROOT, "scripts", "nmas-fast-checks"))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        fast = importlib.util.module_from_spec(spec)
+        loader.exec_module(fast)
+        assert len(fast.SCANS) >= 29, fast.SCANS
+        assert _tool().CONVENTIONS == tuple(fast.SCANS)
+
+    @pytest.mark.parametrize("text", [None, "OTHER = ('tests/test_a.py',)\n", "SCANS = ()\n"],
+                             ids=["absent", "no-scans", "empty"])
+    def test_c3270_an_unreadable_list_stops_the_tool_naming_it(self, tmp_path, monkeypatch,
+                                                                 text):
+        (tmp_path / "scripts").mkdir()
+        if text is not None:
+            (tmp_path / "scripts" / "nmas-fast-checks").write_text(text)
+        monkeypatch.setattr(_tool(), "REPO", str(tmp_path))
+        with pytest.raises(SystemExit) as got:
+            _tool()._fast_check_scans()
+        assert "nmas-fast-checks" in str(got.value) and "SCANS" in str(got.value), got.value
+
     def test_a_module_change_chooses_what_imports_the_changed_name(self, tmp_path):
         r = _repo(tmp_path)
         _edit(r, "modules/alpha.py", "    return 3", "    return 4")
@@ -283,7 +312,14 @@ class TestTheSelection:
         assert "tests/test_uses_g.py" not in chosen
         for t in _tool().CONVENTIONS:
             assert chosen[t] == ["the convention set"]
-        assert not set(_tool().MANUAL + _tool().ROUTES + _tool().SCRIPTS) & set(chosen)
+        # Premise corrected (C3270: the convention set is now the fast checks' 29 scans, and
+        # three of them are script tests too, measured by the sets' intersection; such a file
+        # is chosen as a convention, for that reason alone, as the loop above holds).
+        both = set(_tool().CONVENTIONS) & set(_tool().SCRIPTS)
+        assert both == {"tests/test_app_interpreter.py",
+                        "tests/test_git_is_pinned_to_its_repository.py",
+                        "tests/test_script_entry_points.py"}, both
+        assert not (set(_tool().MANUAL + _tool().ROUTES + _tool().SCRIPTS) - both) & set(chosen)
 
     def test_a_name_reading_a_changed_one_is_changed_too(self, tmp_path):
         r = _repo(tmp_path)
@@ -316,6 +352,95 @@ class TestTheSelection:
         assert "tests/test_other_browser.py" not in chosen
         for t in _tool().MANUAL:
             assert any("a template changed" in w for w in chosen[t])
+
+    def test_c3271_a_page_whose_script_fetches_a_changed_route_chooses_its_browser_file(
+            self, tmp_path):
+        """C3271: a page loading a static/js script that names a changed route by a whole
+        string literal loads that route, as an htmx attribute does; a script the page does
+        not load, or a literal only beginning with the route, chooses nothing."""
+        r = _repo(tmp_path)
+        _write(r, "static/js/nmas_beat.js", "root.fetch('/v2/page', {method: 'POST'});\n")
+        _write(r, "static/js/nmas_unloaded.js", "root.fetch('/v2/page');\n")
+        _write(r, "static/js/nmas_prefix.js", "go('/v2/page/' + name);\n")
+        _write(r, "templates/v2/other.html",
+               "<p>other</p>\n<script src=\"{{ url_for('static', filename='js/"
+               "nmas_prefix.js') }}\"></script>\n")
+        _git(r, "add", "-A")
+        _git(r, "commit", "-q", "-m", "scripts")
+        _edit(r, "routes/pages.py", 'return render_template("v2/page.html")',
+              'return render_template("v2/page.html", n=1)')
+        assert "tests/test_other_browser.py" not in _chosen(r)
+        _git(r, "commit", "-q", "-m", "the route")
+        _edit(r, "templates/v2/other.html", "nmas_prefix.js", "nmas_beat.js")
+        _git(r, "commit", "-q", "-m", "other loads the beat")
+        _edit(r, "routes/pages.py", "n=1", "n=2")
+        chosen = _chosen(r)
+        assert any("a browser file naming /v2/other, whose page loads a changed route" in w
+                   for w in chosen["tests/test_other_browser.py"]), chosen
+        assert _tool().SCRIPT_SRC.findall(
+            "<script src=\"/static/js/nmas_a.js\"></script>"
+            "<script defer src=\"{{ url_for('static', filename='js/nmas_b.js') }}\">"
+        ) == ["js/nmas_a.js", "js/nmas_b.js"]
+
+    def test_c3446_a_template_a_modules_helper_names_chooses_the_routes_calling_it(
+            self, tmp_path):
+        """C3446: a template named by a modules/ function a route calls (by its module, or as a
+        function imported from it, inside the route's function), or by a function of that
+        module the helper calls by name, reaches the route's tests; a route importing the
+        module and calling another of its functions does not."""
+        r = _repo(tmp_path)
+        _write(r, "modules/beta.py", """\
+            def card():
+                return {"template": "v2/_beta.html", "inner": _inner()}
+
+
+            def _inner():
+                return "v2/_inner.html"
+
+
+            def other():
+                return 1
+            """)
+        _write(r, "templates/v2/_beta.html", "<p>beta</p>\n")
+        _write(r, "templates/v2/_inner.html", "<p>inner</p>\n")
+        _write(r, "routes/helped.py", """\
+            from flask import Blueprint
+
+            bp = Blueprint("helped", __name__, url_prefix="/v2")
+
+
+            @bp.route("/helped", methods=["GET"])
+            def helped():
+                from modules import beta
+                return str(beta.card())
+
+
+            @bp.route("/imported", methods=["GET"])
+            def imported():
+                from modules.beta import card as draw
+                return str(draw())
+
+
+            @bp.route("/unhelped", methods=["GET"])
+            def unhelped():
+                from modules import beta
+                return str(beta.other())
+            """)
+        for name in ("helped", "imported", "unhelped"):
+            _write(r, f"tests/test_{name}_client.py",
+                   f'def test_a(client):\n    client.get("/v2/{name}")\n')
+        _git(r, "add", "-A")
+        _git(r, "commit", "-q", "-m", "helpers")
+        # The helper's own name first, then the one its module's function names.
+        for tpl in ("_beta", "_inner"):
+            _edit(r, f"templates/v2/{tpl}.html", "<p>", "<p class='x'>")
+            chosen = _chosen(r)
+            for name in ("helped", "imported"):
+                assert any(f"names the route /v2/{name}" in w
+                           for w in chosen.get(f"tests/test_{name}_client.py", [])), \
+                    (tpl, name, chosen)
+            assert "tests/test_unhelped_client.py" not in chosen, (tpl, chosen)
+            _git(r, "commit", "-q", "-m", tpl)
 
     def test_a_route_function_change_chooses_its_namers_and_the_route_tests(self, tmp_path):
         r = _repo(tmp_path)
@@ -641,6 +766,42 @@ class TestTheMessage:
         rc, out = _run(r, "--message", str(msg))
         assert rc == 1, out
         assert "REFUSED: the commit-msg hook, by nmas-bypass-scan" in out
+
+    def test_c3272_a_check_the_change_loosens_is_judged_by_the_parent_s_too(self, tmp_path):
+        """C3272: the gate judges a commit by its parent's checks; a change loosening one
+        passes its own and is refused by the parent's, named as theirs."""
+        r = self._hooked(tmp_path)
+        _edit(r, "scripts/nmas-bypass-scan", "sys.exit(0 if 'Bypass:' in msg else 1)",
+              "sys.exit(0)")
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nNot-Done: nothing\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 1, out
+        assert "the change touches scripts/nmas-bypass-scan: the commit-msg hook again, its " \
+               "checks the parent's" in out, out
+        assert "REFUSED: the commit-msg hook, by nmas-bypass-scan (the parent's)" in out, out
+        assert _record(r)["verdict"] == "failed"
+        assert _worktrees(r) == [f"worktree {r}"], "the parent's snapshot is removed"
+
+    def test_c3272_a_check_the_change_tightens_is_refused_by_its_own(self, tmp_path):
+        r = self._hooked(tmp_path)
+        _edit(r, "scripts/nmas-premise-check", "sys.exit(0)", "sys.exit(1)")
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 1, out
+        assert "REFUSED: the commit-msg hook, by nmas-premise-check" in out, out
+        assert "nmas-premise-check (the parent's)" not in out, out
+
+    def test_c3272_a_change_touching_no_check_runs_the_hook_once(self, tmp_path):
+        r = self._hooked(tmp_path)
+        msg = tmp_path / "msg"
+        msg.write_text("A change\n\nBypass: a.py:1 — a reason\n")
+        rc, out = _run(r, "--message", str(msg))
+        assert rc == 0, out
+        assert "its checks the parent's" not in out, out
+        assert _tool().hook_checks(str(r)) == {"scripts/hooks/commit-msg"} | {
+            f"scripts/{c}" for c in CHECKS}
 
     def test_a_message_every_check_passes(self, tmp_path):
         r = self._hooked(tmp_path)
@@ -1007,7 +1168,13 @@ class TestTheSnapshot:
         confined = next(x for x in snapped if x["browser"] is None)
         assert confined["deselected"] == ids
         assert "not run in the snapshot: " + ids[0] in out
-        assert "reading the working tree's files" in out
+        # C3444: the checkout's run reads the tested tree from git, named to it, and says so;
+        # the snapshot's runs read their own files and are given no tree.
+        tree = _git(r, "write-tree").strip()
+        assert there[0]["published_tree"] == tree, there[0]
+        assert not any(x["published_tree"] for x in snapped), snapped
+        assert f"reading tree {tree[:12]}'s files from git (NMAS_PUBLISHED_TREE)" in out
+        assert "reading the working tree's files" not in out
 
     def test_an_edit_during_the_run_is_said_and_decides_nothing(self, tmp_path):
         r = _repo(tmp_path)

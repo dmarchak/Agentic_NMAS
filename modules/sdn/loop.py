@@ -319,9 +319,11 @@ def run_log(network: str, job: str = "") -> dict:
 
 def run_text(network: str, job: str = "") -> dict:
     """A run's log as plain text, for its download: ``{"state", "error", "job", "text"}``. A
-    header names the network, the run, its first and last line's times and the line count;
+    header names the network, the run, its first and last line's times and the line count, and
+    that people are named as recorded (C3153, `change_record.PEOPLE`, the heal record's words);
     then one line per log line, oldest first: its time, step and words, then any other field
     (``key=value``, sorted). Masked on the way out (`redact.redact_text`)."""
+    from modules.heal.change_record import PEOPLE
     from modules.redact import redact_text
 
     got = run_log(network, job)
@@ -330,7 +332,8 @@ def run_text(network: str, job: str = "") -> dict:
                 "error": got["error"] or f"{network}'s loop has written no log yet",
                 "job": got["job"], "text": ""}
     lines = [f"# Mercury SDN loop log: network {network}, run {got['job']}",
-             f"# {got['at']} to {got['until']}, {len(got['rows'])} line(s), oldest first"]
+             f"# {got['at']} to {got['until']}, {len(got['rows'])} line(s), oldest first",
+             f"# {PEOPLE}"]
     for r in got["rows"]:
         extra = " ".join(f"{k}={r[k]}" for k in sorted(r) if k not in ("at", "step", "words"))
         lines.append(f"{r.get('at', '')} {r.get('step', '')}: {r.get('words', '')}"

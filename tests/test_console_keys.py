@@ -17,6 +17,7 @@ import pytest
 from modules import credentials
 from modules import secrets_store
 from modules.nsot import console_keys as K
+from tests.fake_clock import patch_clock
 
 REF = "console-lab"
 USER = "mercury"
@@ -208,7 +209,7 @@ class TestTheStoreItself:
         assert credentials.get_ssh_key(REF)["private_key"] == "p1"
 
     def test_what_is_read_back_is_exactly_what_was_stored(self, monkeypatch):
-        monkeypatch.setattr(credentials.time, "time", lambda: 1234.5)
+        patch_clock(monkeypatch, credentials, now=lambda: 1234.5)
         credentials.set_ssh_key(REF, username=USER, private_key="p1",
                                 public_key="ssh-ed25519 AAAA1 mercury-console")
         assert credentials.get_ssh_key(REF) == {

@@ -120,12 +120,52 @@ def scan(path: str, text: str, *, exempt=None, denylist=None):
     return found
 
 
-def published_files(root: str = ROOT):
+#: A tree id the publication checks read in place of the working tree (C3444): the pre-gate
+#: runs these checks in the checkout, where the local-only denylist and lab hosts file are,
+#: and names the staged tree it tests, so they judge that tree's own text.
+TREE_ENV = "NMAS_PUBLISHED_TREE"
+
+
+def tree_files(root: str, tree: str):
+    """{path: text} of every blob in *tree* (a tree or commit id of the repository at *root*),
+    read from git, never from the working tree; a blob that is not UTF-8 text is left out, as
+    `published_files` leaves out a file that is not."""
+    names = subprocess.run(["git", "-C", root, "ls-tree", "-r", "-z", "--name-only", tree],
+                           capture_output=True, check=True).stdout.split(b"\0")
+    names = [n for n in names if n]
+    got = subprocess.run(["git", "-C", root, "cat-file", "--batch"],
+                         input=b"".join(tree.encode() + b":" + n + b"\n" for n in names),
+                         capture_output=True, check=True).stdout
+    texts, at = {}, 0
+    for n in names:
+        end = got.index(b"\n", at)
+        head = got[at:end].split()
+        if len(head) < 3 or head[-1] == b"missing":
+            at = end + 1
+            continue
+        size = int(head[2])
+        body = got[end + 1:end + 1 + size]
+        at = end + 1 + size + 1
+        if head[1] != b"blob":
+            continue
+        try:
+            texts[n.decode("utf-8")] = body.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+    return texts
+
+
+def published_files(root: str = ROOT, tree: str = None):
     """Every file that IS or WILL BE published: tracked, staged, and untracked
     but not ignored. "Tracked" alone stood in for "about to be published", and
     a file created in the commit being tested is exactly where they differ: CI
     run #199 failed on `publication_exemptions.py`, new in cdebad8, which the
-    local suite never read because it ran before `git add` (2026-09-29)."""
+    local suite never read because it ran before `git add` (2026-09-29).
+    Given a tree (*tree*, or `TREE_ENV` set), that tree's files instead, read from
+    git (C3444: the pre-gate's staged tree, judged in the checkout)."""
+    tree = tree or os.environ.get(TREE_ENV, "")
+    if tree:
+        return tree_files(root, tree)
     out = subprocess.run(["git", "-C", root, "ls-files", "--cached", "--others",
                           "--exclude-standard"], capture_output=True, text=True,
                          check=True).stdout.split()
@@ -241,6 +281,35 @@ class TestThePopulationIsWhatWillBePublished:
         texts = published_files(repo)
         assert "control.jsonl" in texts
         assert not [p for p in texts if p.startswith(("tiers-a/", "tiers/"))], sorted(texts)
+
+    @pytest.mark.parametrize("by_env", [False, True], ids=["argument", "environment"])
+    def test_c3444_a_named_tree_is_read_from_git_never_the_working_tree(self, tmp_path,
+                                                                         monkeypatch, by_env):
+        """C3444: given a tree (the pre-gate's staged tree, by `TREE_ENV`), the checks read its
+        blobs: a term staged in it is found though the working tree has since dropped it; a
+        term only in the working tree, or in an untracked file, is not the tree's."""
+        repo = str(tmp_path)
+        run = lambda *a: subprocess.run(["git", "-C", repo, *a], check=True,  # noqa: E731
+                                        capture_output=True, text=True).stdout.strip()
+        run("init", "-q")
+        planted = "Actor: " + "someone.real" + "@mail-provider.net\n"
+        (tmp_path / "dir").mkdir()
+        (tmp_path / "dir" / "staged.md").write_text(planted)
+        (tmp_path / "clean.md").write_text("nothing personal\n")
+        (tmp_path / "bytes.bin").write_bytes(b"\xff\xfe\x00")
+        run("add", "dir/staged.md", "clean.md", "bytes.bin")
+        tree = run("write-tree")
+        (tmp_path / "dir" / "staged.md").write_text("dropped since\n")   # working tree only
+        (tmp_path / "clean.md").write_text(planted)
+        (tmp_path / "untracked.md").write_text(planted)
+        if by_env:
+            monkeypatch.setenv(TREE_ENV, tree)
+            texts = published_files(repo)
+        else:
+            texts = published_files(repo, tree=tree)
+        assert texts == {"dir/staged.md": planted, "clean.md": "nothing personal\n"}, texts
+        found = {p for p, t in texts.items() for f in scan(p, t) if f[2] == "email"}
+        assert found == {"dir/staged.md"}
 
 
 class TestTheScanCanFail:

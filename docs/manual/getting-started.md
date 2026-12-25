@@ -174,7 +174,7 @@ within itself. The panel shows:
   and today's spend by what started it, one line each: people's presses, the background
   features (how many are on, or none on), and **evaluations**: how many evaluation runs made
   calls today and what they cost together. **each in History** beside it opens History on AI
-  calls, where every run's calls are, one row per call.
+  evaluation calls, every run's calls and no one else's, one row per call.
 - **Daily average:** over the last 7 and the last 30 complete days (today is left out, since it
   is not over).
 - **This month:** month to date against the month's cap, which is the day cap times the month's

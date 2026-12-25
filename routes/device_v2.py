@@ -14,6 +14,7 @@ moves for a DHCP or ZTP device).
 """
 
 import logging
+import time
 
 from flask import Blueprint, jsonify, render_template, request
 from modules.outbound import no_store
@@ -175,8 +176,6 @@ def _overview_ctx(ref, dev, hw=None):
     ctx["said"] = device_page.sentence(dev, ctx["answer"], ctx["records"], ctx["checks"])
     # The health tiles (the UX fork's step 7a, board device-header): the same answer, records
     # and checks, the reachability reader's ring and the adjacencies reader's counts.
-    import time
-
     from modules import device_health, neighbours
     ctx["health"] = device_health.tiles(dev, ctx["answer"], ctx["records"], ctx["checks"],
                                         neighbours.held_view(ref, dev), time.time())
@@ -887,8 +886,6 @@ def collector(name):
     the AI's ``stream_series``). Drawn in the Monitoring tab when a person opens it, never on
     the tab's load: a local read of this host's tables and one instant Prometheus query a
     subscription; no device asked."""
-    import time
-
     from modules.heal import diagnose_stream as DS
     from modules.neighbours import committed_intents_of
 
@@ -981,8 +978,6 @@ def strip():
     the reader's promise: a value older than it is drawn STALE, never green (today's status bar
     did, until it left at 7.8; a small green item that stopped updating is the most confidently
     wrong thing a page can show). The unconfigured are named on hover, never only left out."""
-    import time
-
     from modules import reader_job
 
     value, at, why = device_page._cached("integrations")

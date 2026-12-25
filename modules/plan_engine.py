@@ -2421,6 +2421,70 @@ def mark_id(run_id: str) -> str:
     return f"plan-{run_id}"
 
 
+def reap_interrupted(network: str, *, now: float = None) -> dict:
+    """C4500: each plan run of *network* whose process ended mid-run (its mark left, unheld:
+    a restart, an update, a crash) and whose record still says running, ended in that record
+    as ``failed``: its running step failed, whether it landed unknown, and why naming the
+    process and when it started, so its run page, History and the In progress chip stop
+    drawing it running. The mark is then removed (a record already ended, or none, leaves
+    only the mark to remove). Run at each heal pass (`heal.act.run`), as the heal's own
+    reaper is. ``{"reaped": [run ids], "failed": [words]}``; never raises."""
+    import os
+
+    from modules.heal import interrupted
+    from modules.nsot import privileged
+
+    now = time.time() if now is None else float(now)
+    out = {"reaped": [], "failed": []}
+    try:
+        folder = os.path.dirname(interrupted.path(network, mark_id("x")))
+        names = sorted(os.listdir(folder))
+    except FileNotFoundError:
+        return out
+    except (OSError, ValueError) as exc:
+        out["failed"].append(f"{network}'s plan marks cannot be read: {exc}")
+        return out
+    for name in names:
+        run_id = name[len("plan-"):-len(".lock")] if (
+            name.startswith("plan-") and name.endswith(".lock")) else ""
+        if not re.fullmatch(privileged.RUN_ID, run_id):
+            continue
+        try:
+            state, left = interrupted.mark_state(network, mark_id(run_id))
+            if state != "left":
+                continue
+            rec = privileged.get(network, run_id)
+            if rec and rec.get("key") == KEY and rec.get("state") == "running":
+                _record(network, interrupted_record(rec, left, now))
+                out["reaped"].append(run_id)
+                log.warning("plan engine: run %s on %s: %s", run_id, network, rec["why"])
+            os.unlink(interrupted.path(network, mark_id(run_id)))
+        except Exception as exc:                      # noqa: BLE001 (said; the next pass tries)
+            out["failed"].append(f"{network}'s plan run {run_id}: {type(exc).__name__}: {exc}")
+    if out["reaped"]:
+        _announce()
+    return out
+
+
+def interrupted_record(rec: dict, left: dict, now: float) -> dict:
+    """*rec*, a plan run left running by a process that ended, ended as ``failed`` at *now*
+    (`reap_interrupted`): its running step failed, its outcome unknown, as a run that raised
+    records it (`_run_marked`); *left* is its mark's record (the process and its start)."""
+    why = (f"its process ({left.get('pid', '?')}) ended while it ran, started "
+           f"{left.get('started_at') or 'at an unrecorded time'}: a restart, an update or a "
+           f"crash; found {_iso(now)}")
+    for kept in rec.get("plan_steps") or []:
+        if kept.get("state") == "running":
+            kept.update(state="failed", outcome="unknown", words_said=(
+                "its process ended while it ran; whether it landed is unknown: read its own "
+                "record"))
+    rec.update(outcome="failed", state=RECORD_STATE["failed"], why=why, finished_at=now,
+               interrupted=True)
+    rec.setdefault("steps", []).append({"step": "record", "result": "ok", "at": _iso(now),
+                                        "words": f"{OUTCOME_WORDS['failed']}: {why}"})
+    return rec
+
+
 def _hold_mark(network: str, run_id: str, actor: str):
     """Take run *run_id*'s mark for this process (C4106: a record left ``running`` by a
     process that ended is read as stopped, `detect._plan_word`), or ``None`` when it cannot be

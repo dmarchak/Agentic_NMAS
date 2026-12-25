@@ -2605,6 +2605,27 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
    walk, 2026-11-07; C2610's class). It keeps a few words a line; the table scrolls inside its
    card before it is squeezed further. */
 #cred-profiles td.cp-covers { min-width: 15em; }
+/* C1675 (the operator, 2026-10-25, setting a rotation policy): at 1280 the settings column is
+   720 px, a 220 px menu beside it, and the profiles table's narrowest is about 750 px, more
+   with a long policy, so its actions scrolled out of the card. Where the profiles region is
+   narrower than the table needs, each profile is a block, every cell under its column's name,
+   as a .stack-table's rows are below 700 px; wider, it is the board's table. C2610 (the
+   operator's measurement, 2026-11-06): Record stores gave each store's name and description
+   188 px at 1280, five lines, its row's move button and "How does…" link 376 px; a minimum
+   width for the store pushed the table past its card, so it takes the same rule. A
+   `.cq-host` region holding a `.stack-table.cq-stack` table: one rule for every table that
+   does this, a .stack-table's block drawn by its region's width as well as the window's. */
+.cq-host { container-type: inline-size; }
+@container (max-width: 900px) {
+  .stack-table.cq-stack thead { display: none; }
+  .stack-table.cq-stack tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .stack-table.cq-stack td, .stack-table.cq-stack tbody th { display: block; border-bottom: none;
+    padding: 2px 0; }
+  .stack-table.cq-stack td[data-l]::before { content: attr(data-l); display: inline-block;
+    min-width: 136px; margin-right: 6px; color: var(--ink-3); font-family: var(--sans);
+    font-size: 12px; }
+  #cred-profiles td.cp-covers { min-width: 0; }
+}
 /* F2, the records database card: a label beside a value that is not an input, the Test's
    checks in order, and Replace's order of steps. */
 .set-label { font-size: 13px; color: var(--ink-2); }
@@ -3870,7 +3891,13 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 .of-ipv6 { margin: 0; }
 .of-grp th { text-align: left; font-weight: 600; background: var(--surface-2); }
 .of-detail summary { cursor: pointer; display: flex; flex-direction: column; }
-.of-detail .sdn-kv { margin-top: 8px; grid-template-columns: 120px minmax(0, 1fr); }
+.of-detail-row .sdn-kv { margin: 0; grid-template-columns: 120px minmax(0, 1fr); }
+/* C4561: a switch's detail is a row of its own under the switch, the table's full width, as
+   artboard A draws it, shown while the switch's summary is open; no other column narrows. */
+.of-table .of-detail-row { display: none; }
+.of-table .of-row:has(.of-detail[open]) + .of-detail-row { display: table-row; }
+.of-table .of-row:has(.of-detail[open]) > td { border-bottom: none; }
+.of-detail-row > td { padding-top: 0; }
 .of-op { display: flex; flex-direction: column; gap: 10px; }
 .of-program, .of-capture { margin: 0; overflow-x: auto; white-space: pre; }
 .of-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -3891,13 +3918,14 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 .of-confirm-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 @media (max-width: 720px) {
   .of-cols { grid-template-columns: minmax(0, 1fr); }
-  .of-detail .sdn-kv { grid-template-columns: minmax(0, 1fr); }
+  .of-detail-row .sdn-kv { grid-template-columns: minmax(0, 1fr); }
 }
 /* C2911 (the shots at phone width): each switch a stacked block, as every .stack-table is
    (C4658), never a table scrolled sideways with its State and its action out of view; only
    its chosen cells are led by their column's name, the wider label its own. */
 @media (max-width: 700px) {
   .of-table.stack-table td[data-l]::before { min-width: 96px; }
+  .of-table .of-row:has(.of-detail[open]) + .of-detail-row { display: block; }
   .of-table td[data-l]:not([data-l="Platform"], [data-l="Intent"], [data-l="Controller sees"],
     [data-l="Last configured"], [data-l="State"])::before { content: none; }
 }

@@ -19,6 +19,7 @@ from modules import planned_state as PS
 from modules import restarts as R
 from modules.nsot import device_ops as D
 from tests.test_attribution_b2 import b2  # noqa: F401 - the fixture
+from tests.fake_clock import patch_clock
 
 OPERATOR = "ops@example.com"
 #: How a screen names the operator: by display name, never the identity (C3715; the planned
@@ -237,7 +238,7 @@ class TestTheCardsExpectedEffects:
         from modules import attention as A
         from tests import test_attribution_b2 as B
         later = B.UNTIL + R.SETTLE_SECONDS + 60
-        monkeypatch.setattr(A.time, "time", lambda: later)    # B2's own control's clock
+        patch_clock(monkeypatch, A, now=lambda: later)    # B2's own control's clock
         srcs = [B._grafana, B._reachability, B._adjacencies, B._adjacency_log,
                 lambda: B._drift(now=later)]
         got = PS.expected_effects(B._window(), "Lab", now=later, sources=srcs)

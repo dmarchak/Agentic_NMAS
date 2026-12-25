@@ -17,8 +17,9 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
    runs. scripts/nmas-gate's SNAPSHOT_LOCAL (parsed from it, one list) is copied in, less every
    file under `data/` (the operator's local-only files are never copied): the tests that read
    those (CHECKOUT_ONLY) are deselected in the snapshot and run in the checkout, reading the
-   working tree's files, and the summary says so. The snapshot is removed whatever happens; one
-   a killed run left is removed by the next run once its owner is gone.
+   tested tree's files from git (`NMAS_PUBLISHED_TREE`, C3444), and the summary says so. The
+   snapshot is removed whatever happens; one a killed run left is removed by the next run once
+   its owner is gone.
 1. **The tests, each with why.** A reason is parsed, never a substring of prose:
    - a test file that imports a changed Python module (its `import` and `from ... import`
      statements, read by `ast`, anywhere in the file), or names it as a whole string literal;
@@ -30,9 +31,13 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
      `/<its path>`, a template's name under `templates/`, or, for a template, a script or a
      static file, its file name (`"_attention.html"`, `"nmas-gate"`);
    - a test file naming, by a string literal anchored to the whole rule, a route that renders a
-     changed template (or a template that includes, extends or imports it), or a route of
+     changed template (or a template that includes, extends or imports it; a route renders
+     what its function names, what its module's functions it calls name, and what a modules/
+     function it calls names, with that module's functions the helper calls, C3446), or a route of
      `routes/` whose function the change touches; and a BROWSER file naming a route whose
-     page loads such a route by htmx (`hx-get`, `hx-post`, `src`, `href`, `action`);
+     page loads such a route by htmx (`hx-get`, `hx-post`, `src`, `href`, `action`), or
+     through a static/js script it loads that names the route by a whole string literal
+     (C3271);
    - a changed shared filter, global, test or context name (C3421): a function registered with
      Jinja (`app_template_filter`, `template_global`, `add_template_filter`, an
      `app_context_processor`'s returned names, an assignment to `jinja_env.globals[...]` or
@@ -45,7 +50,8 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
      modules outside the product (neither the standard library nor a folder or module of the
      tree) gain or lose a name;
    - the changed test files themselves;
-   - the fixed convention set (CONVENTIONS), the manual and fidelity tests (MANUAL) when
+   - the fixed convention set (CONVENTIONS: scripts/nmas-fast-checks' SCANS, parsed from it,
+     one list for both tools, C3270), the manual and fidelity tests (MANUAL) when
      `docs/manual/` or a template changes, the route tests (ROUTES) when `routes/` does, and
      the script tests (SCRIPTS) when `scripts/` does.
    **With `--nearest N`**, for a fix's own quick runs: in place of every parsed reason, the
@@ -66,7 +72,10 @@ The change is what is staged (`git diff --cached`), or the commits of `--range A
    the check that refused is named. When the tree's recorded verdict has the same change, base
    and selection, every file passed (or skipped as declared) and no note but the selection's
    own, only the hook runs again and the files' states are carried, with their time (C3660):
-   a message fixed for one trailer does not run the whole selection again.
+   a message fixed for one trailer does not run the whole selection again. A change touching
+   the hook or a check it runs is judged by both trees' checks (C3272): the hook runs again
+   with NMAS_CHECKS_ROOT naming a snapshot of the parent's tree, as the gate judges, and each
+   of the parent's refusals is named as theirs.
 4. **The summary**: each test file, why it was chosen, and passed, failed or NOT RUN (with
    why); a file none of whose tests ran is not run, and so is a whole run that did not happen.
    A file whose every test skipped is "skipped as declared" only when the skip check accepted
@@ -96,7 +105,8 @@ run (a gate held the lock past the bound, a bound fired, no browser interpreter)
 nothing, records no verdict, says so, and exits 0. `--verdict`: 0 a pass, 1 none or not a pass,
 2 no such tree.
 
-Cost: the chosen files' time, about a minute for the convention set (measured below).
+Cost: the chosen files' time, about a minute and three quarters for the convention set
+(measured below).
 Prevents: a 20-minute gate refused on a check a chosen run meets first (2026-11-12: a CLAUDE.md
 quote, a device name in a docstring, tests of a touched template never run, a shared store's
 leak, a missing Bypass trailer).
@@ -123,23 +133,31 @@ sys.path.insert(0, REPO)
 from modules.app_interpreter import adopt  # noqa: E402
 adopt(__name__)
 
+def _fast_check_scans():
+    """scripts/nmas-fast-checks' SCANS, parsed from it: the one list of the scans every change
+    runs (C3270: two lists, one tool's scan missing from the other, passed one tool and
+    refused the gate; the fast checks' was the longer, grown by each refused gate, C2685).
+    A list that cannot be read stops the tool, naming it: an empty one would pass every
+    change unscanned."""
+    path = os.path.join(REPO, "scripts", "nmas-fast-checks")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for n in tree.body:
+            if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SCANS"
+                                                 for t in n.targets):
+                scans = ast.literal_eval(n.value)
+                if scans and all(isinstance(s, str) for s in scans):
+                    return tuple(scans)
+    except (OSError, SyntaxError, ValueError) as exc:
+        raise SystemExit(f"nmas-pregate: cannot read SCANS from {path}: {exc}")
+    raise SystemExit(f"nmas-pregate: {path} holds no SCANS, a tuple of test files: the scans "
+                     "every change runs are read from it (C3270)")
+
+
 #: Every change runs these: the scans that refused gates on files a change's own tests did not
-#: reach (the operator's overnight brief, 2026-11-12).
-CONVENTIONS = (
-    "tests/test_presence_only.py",
-    "tests/test_source_index.py",
-    "tests/test_network_keys.py",
-    "tests/test_no_duplicate_definitions.py",
-    "tests/test_device_names.py",
-    "tests/test_lab_specifics.py",
-    "tests/test_claude_md.py",
-    "tests/test_doc_tests.py",
-    "tests/test_register_hygiene.py",
-    "tests/test_nothing_personal_is_published.py",
-    # Every file's platform literals (C4342: a pre-gate passed a new `cisco_iosxe` this scan
-    # refused in CI).
-    "tests/test_platform_keying.py",
-)
+#: reach (the operator's overnight brief, 2026-11-12), the fast checks' own list (C3270).
+CONVENTIONS = _fast_check_scans()
 #: When docs/manual/ or a template changes.
 MANUAL = ("tests/test_manual.py", "tests/test_manual_references.py",
           "tests/test_board_fidelity.py")
@@ -154,8 +172,9 @@ SCRIPTS = ("tests/test_app_interpreter.py", "tests/test_git_is_pinned_to_its_rep
 #: The confined run's bound. Measured 2026-11-12 on the laptop at -n 2: the convention set alone
 #: took 81 s (no gate running); this tool's own first change, 18 files, took 191 s (a gate
 #: starting part way through), so about 14 s a further file. The bound is about 2.5x that
-#: estimate.
-MEASURED_CONVENTIONS_S = 81
+#: estimate. Measured again 2026-12-25 for C3270's set, the fast checks' 29 scans: 102 s at -n 2
+#: (963 passed, 6 skipped; no gate running).
+MEASURED_CONVENTIONS_S = 102
 MEASURED_PER_FILE_S = 14
 
 
@@ -197,6 +216,11 @@ PS4 = "+nmas-pregate-trace+ "
 TEMPLATE_REF = re.compile(r"""\{%-?\s*(?:include|extends|import|from)\s+["']([^"']+)["']""")
 URL_ATTR = re.compile(r"""\b(?:hx-get|hx-post|hx-put|hx-delete|hx-patch|src|href|action)\s*=\s*"""
                       r"""["'](/[^"'{}\s]*)""")
+#: A script a template loads, by `url_for('static', filename='js/<f>.js')` or a static path.
+SCRIPT_SRC = re.compile(r"""(?:filename\s*=\s*["']|src\s*=\s*["']/static/)(js/[\w./-]+\.js)""")
+#: A root path a script names by a whole string literal (C3271): `'/v2/diagnostics/stall'`;
+#: never one a `+` continues (`'/v2/device/' + name`), only the start of a URL.
+SCRIPT_URL = re.compile(r"""["'`](/[A-Za-z][^"'`\s$]*)["'`](?!\s*\+)""")
 ROUTE_METHODS = {"route", "get", "post", "put", "delete", "patch"}
 #: The str methods whose argument is a text searched for, never a request.
 TEXT_PROBES = {"startswith", "endswith", "find", "rfind", "index", "rindex", "count", "split",
@@ -704,10 +728,91 @@ def _templates_in(node):
             and n.value.endswith(".html") and "/" in n.value}
 
 
-def routes_of(path, text):
+def _module_file(repo, dotted):
+    """The file of the module *dotted* (``modules.a.b``) under *repo*, or ``None``."""
+    base = os.path.join(repo, *dotted.split("."))
+    for p in (base + ".py", os.path.join(base, "__init__.py")):
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+_PARSED_FUNCS = {}
+
+
+def _top_functions(path):
+    """{name: FunctionDef} of a module file's top-level functions, parsed once a version."""
+    try:
+        key = (path, os.stat(path).st_mtime_ns)
+    except OSError:
+        return {}
+    if key not in _PARSED_FUNCS:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                tree = ast.parse(fh.read())
+        except (OSError, SyntaxError, ValueError):
+            tree = ast.Module(body=[], type_ignores=[])
+        _PARSED_FUNCS[key] = {n.name: n for n in tree.body
+                              if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    return _PARSED_FUNCS[key]
+
+
+def _imported_modules(repo, tree):
+    """{local name: (file, function or None)} for every ``modules`` import in *tree*, at any
+    depth (a route imports inside its function): a module bound to a name, or a function
+    imported from one."""
+    out = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and not n.level and n.module \
+                and (n.module == "modules" or n.module.startswith("modules.")):
+            for a in n.names:
+                f = _module_file(repo, f"{n.module}.{a.name}")
+                if f:
+                    out[a.asname or a.name] = (f, None)
+                elif _module_file(repo, n.module):
+                    out[a.asname or a.name] = (_module_file(repo, n.module), a.name)
+        elif isinstance(n, ast.Import):
+            for a in n.names:
+                if a.asname and a.name.startswith("modules."):
+                    f = _module_file(repo, a.name)
+                    if f:
+                        out[a.asname] = (f, None)
+    return out
+
+
+def _helper_templates(fn, imported):
+    """The templates named in the modules/ functions *fn* calls (C3446: a template a helper
+    names reaches the route that calls it), and in the functions of that module each calls by
+    name: one module deep, as a route's own module is read."""
+    temps = set()
+    for c in ast.walk(fn):
+        if not isinstance(c, ast.Call):
+            continue
+        f = c.func
+        target = None
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) \
+                and f.value.id in imported and imported[f.value.id][1] is None:
+            target = (imported[f.value.id][0], f.attr)
+        elif isinstance(f, ast.Name) and imported.get(f.id, (None, None))[1]:
+            target = imported[f.id]
+        if target is None:
+            continue
+        funcs = _top_functions(target[0])
+        helper = funcs.get(target[1])
+        if helper is None:
+            continue
+        temps |= _templates_in(helper)
+        for cc in ast.walk(helper):
+            if isinstance(cc, ast.Call) and isinstance(cc.func, ast.Name) and cc.func.id in funcs:
+                temps |= _templates_in(funcs[cc.func.id])
+    return temps
+
+
+def routes_of(path, text, repo=None):
     """[Route] declared in a routes module: its blueprints' url_prefix parsed with each
-    decorated function's rule, line span and templates (its own, and those of the module's
-    functions it calls by name)."""
+    decorated function's rule, line span and templates (its own, those of the module's
+    functions it calls by name, and, given *repo*, those of the modules/ functions it calls,
+    C3446)."""
     try:
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
@@ -724,6 +829,7 @@ def routes_of(path, text):
         if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
             funcs[n.name] = n
     out = []
+    imported = _imported_modules(repo, tree) if repo else {}
     for name, fn in funcs.items():
         for d in fn.decorator_list:
             if not (isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute)
@@ -737,6 +843,12 @@ def routes_of(path, text):
             for c in ast.walk(fn):
                 if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in funcs:
                     temps |= _templates_in(funcs[c.func.id])
+            if imported:
+                temps |= _helper_templates(fn, imported)
+                for c in ast.walk(fn):
+                    if isinstance(c, ast.Call) and isinstance(c.func, ast.Name) \
+                            and c.func.id in funcs:
+                        temps |= _helper_templates(funcs[c.func.id], imported)
             first = min([fn.lineno] + [x.lineno for x in fn.decorator_list])
             out.append(Route(rule or "/", path, first, fn.end_lineno, temps))
     return out
@@ -757,14 +869,25 @@ def all_routes(repo):
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if f.endswith(".py"):
             with open(os.path.join(folder, f), encoding="utf-8", errors="replace") as fh:
-                out += routes_of(f"routes/{f}", fh.read())
+                out += routes_of(f"routes/{f}", fh.read(), repo)
     return out
 
 
 def template_graph(repo):
     """``(refs, urls)``: each template's name under templates/ to the templates it includes,
-    extends or imports, and to the URL paths its attributes load."""
-    refs, urls = {}, {}
+    extends or imports, and to the URL paths its attributes load, with those each static/js
+    script it loads names by a whole string literal (C3271)."""
+    refs, urls, scripts = {}, {}, {}
+
+    def script_urls(rel):
+        if rel not in scripts:
+            try:
+                with open(os.path.join(repo, "static", rel), encoding="utf-8",
+                          errors="replace") as fh:
+                    scripts[rel] = set(SCRIPT_URL.findall(fh.read()))
+            except OSError:
+                scripts[rel] = set()
+        return scripts[rel]
     top = os.path.join(repo, "templates")
     for root, _d, files in os.walk(top):
         for f in files:
@@ -773,7 +896,8 @@ def template_graph(repo):
                 with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
                     text = fh.read()
                 refs[rel] = set(TEMPLATE_REF.findall(text))
-                urls[rel] = set(URL_ATTR.findall(text))
+                urls[rel] = set(URL_ATTR.findall(text)).union(
+                    *(script_urls(js) for js in SCRIPT_SRC.findall(text)))
     return refs, urls
 
 
@@ -1404,14 +1528,17 @@ def _env(extra=None):
     return env
 
 
-def run_confined(repo, files, scratch, bound_s, label="confined", deselect=()):
+def run_confined(repo, files, scratch, bound_s, label="confined", deselect=(), tree=""):
     """The confined run of *files* (paths or node ids) in *repo* (the snapshot, or the checkout
-    for CHECKOUT_ONLY), each of *deselect* deselected."""
+    for CHECKOUT_ONLY, given the *tree* they judge, C3444), each of *deselect* deselected."""
     junit = os.path.join(scratch, f"{label}.xml")
     cmd = [os.path.join(repo, "scripts", "nmas-test"), "-q", "-p", "no:cacheprovider", "-n", "2",
            "-rEfs", f"--junitxml={junit}", "--basetemp", os.path.join(scratch, f"{label}-t"),
            *[x for d in deselect for x in ("--deselect", d)], *files]
-    rc, fired = _bounded(cmd, repo, _env({"NMAS_TEST_TIMEOUT": str(bound_s)}), bound_s + 30)
+    extra = {"NMAS_TEST_TIMEOUT": str(bound_s)}
+    if tree:
+        extra[PUBLISHED_TREE_ENV] = tree
+    rc, fired = _bounded(cmd, repo, _env(extra), bound_s + 30)
     return rc, fired, junit
 
 
@@ -1479,16 +1606,35 @@ def refused_skips(words, files):
     return out
 
 
-def run_hook(repo, message, scratch, bound_s):
+#: The commit-msg hook, beside the checks it runs (`hook_checks`).
+HOOK = "scripts/hooks/commit-msg"
+
+
+def hook_checks(root):
+    """The paths of the checks the commit-msg hook under *root* runs, parsed from its
+    ``"$CHECKS/scripts/<name>"`` lines, with the hook itself (C3272)."""
+    try:
+        with open(os.path.join(root, HOOK), encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return {HOOK}
+    return {HOOK} | {m.group(1) for m in re.finditer(r'"\$CHECKS/(scripts/[\w.-]+)"', text)}
+
+
+def run_hook(repo, message, scratch, bound_s, checks=None):
     """``(rc, refused, fired)``: the commit-msg hook traced; *refused* names each check whose
-    command was followed by the hook's `status=1`."""
-    hook = os.path.join(repo, "scripts", "hooks", "commit-msg")
+    command was followed by the hook's `status=1`. Given *checks* (a tree holding other
+    checks: the parent's, C3272), its hook runs them with NMAS_CHECKS_ROOT naming it, as the
+    gate judges a commit."""
+    hook = os.path.join(checks or repo, HOOK)
     copy = os.path.join(scratch, "message")
     shutil.copyfile(message, copy)
     trace = os.path.join(scratch, "hook.trace")
     path = os.pathsep.join([BROWSER_DIR, os.path.join(BROWSER_DIR, "firefox"),
                             os.environ.get("PATH", "")])
-    env = _env({"PS4": PS4, "PATH": path})
+    env = _env({"PS4": PS4, "PATH": path, **({"NMAS_CHECKS_ROOT": checks} if checks else {})})
+    if not checks:
+        env.pop("NMAS_CHECKS_ROOT", None)       # this tree's own checks
     with open(trace, "w", encoding="utf-8") as out:
         p = subprocess.Popen(["sh", "-x", hook, copy], cwd=repo, env=env, stdout=out,
                              stderr=subprocess.STDOUT, start_new_session=True)
@@ -1512,6 +1658,30 @@ def run_hook(repo, message, scratch, bound_s):
     return rc, refused, fired
 
 
+def _hook_by_the_parent(repo, snap, base, message, scratch, touched, rc, refused, say):
+    """The commit-msg hook run again on *snap* (the tested tree), its checks the parent's:
+    *base*'s tree in a snapshot of its own (`make_snapshot`), removed after. The change
+    touches *touched* (the hook or a check it runs), so the gate's judge, the parent's checks
+    (NMAS_CHECKS_ROOT, C2365), may answer otherwise than this tree's (*rc*, *refused*, its
+    run already made) (C3272). ``(rc, refused, fired)``: refused when either refused, each of
+    the parent's refusals named as theirs; a parent's snapshot that cannot be made refuses,
+    saying so, never a pass."""
+    say(f"nmas-pregate: the change touches {', '.join(touched)}: the commit-msg hook again, "
+        f"its checks the parent's ({base[:12]}), as the gate judges")
+    base_tree = git(repo, "rev-parse", "--verify", "-q", f"{base}^{{tree}}").stdout.strip()
+    judge, drop, why = (make_snapshot(repo, base_tree, base) if base_tree
+                        else (None, None, "git cannot name the parent's tree"))
+    if judge is None:
+        return 1, refused + [f"the parent's checks, which could not be read ({why})"], False
+    try:
+        rc2, refused2, fired2 = run_hook(snap, message, scratch, HOOK_BOUND, checks=judge)
+    finally:
+        drop()
+    if rc2 and not refused2:
+        refused2 = [f"no check named in its trace (exit {rc2})"]
+    return (rc or rc2), refused + [f"{c} (the parent's)" for c in refused2], fired2
+
+
 # --- the snapshot (C3421) --------------------------------------------------------------------
 
 #: Every snapshot's folder begins so (in the temporary directory, owner-only by `mkdtemp`);
@@ -1524,9 +1694,13 @@ SNAPSHOT_OWNER = "owner.pid"
 NOT_COPIED = "data/"
 #: The tests that read the checkout's local-only files under NOT_COPIED (C3421): deselected in
 #: the snapshot, run in the checkout, where those files are, and said so: they read the
-#: working tree's files, not the tested tree's (tests/test_nothing_personal_is_published.py's
-#: `published_files`). Their skip, where the files are absent, is declared for CI alone
+#: tested tree's files from git, named by PUBLISHED_TREE_ENV, never the working tree's (C3444,
+#: tests/test_nothing_personal_is_published.py's `published_files`). Their skip, where the
+#: files are absent, is declared for CI alone
 #: (tests/skip_reasons.py), so the gate's skip check refuses it here as the gate does.
+#: The environment variable naming the tree the CHECKOUT_ONLY checks read (C3444), as
+#: tests/test_nothing_personal_is_published.py's TREE_ENV names it.
+PUBLISHED_TREE_ENV = "NMAS_PUBLISHED_TREE"
 CHECKOUT_ONLY = {
     "tests/test_nothing_personal_is_published.py": (
         "TestThePublishedFiles::test_no_term_on_the_local_denylist",
@@ -1818,8 +1992,9 @@ def _tested(a, repo, snap, tree, base, what, say):
         f"{len(browser)} browser")
     checkout_words = [
         f"not run in the snapshot: {t}::{i}: it reads the checkout's local-only files under "
-        f"{NOT_COPIED}, never copied into the snapshot, so it runs in the checkout, reading the "
-        f"working tree's files, not tree {tree[:12]}'s" for t, ids in in_checkout.items()
+        f"{NOT_COPIED}, never copied into the snapshot, so it runs in the checkout, reading "
+        f"tree {tree[:12]}'s files from git ({PUBLISHED_TREE_ENV}), never the working tree's"
+        for t, ids in in_checkout.items()
         for i in ids]
     if a.list:
         for line in summary(chosen, {t: "listed (--list: not run)" for t in chosen}):
@@ -1872,7 +2047,8 @@ def _tested(a, repo, snap, tree, base, what, say):
                     f"{b} s (about 2.5x the measured {MEASURED_CONVENTIONS_S} s for the "
                     f"convention set and {MEASURED_PER_FILE_S} s a further file)")
                 rc, fired, junit = run_confined(where, group, scratch, b, label=label,
-                                                deselect=desel)
+                                                deselect=desel,
+                                                tree=tree if label == "checkout" else "")
                 note = ""
             else:
                 b = browser_bound(len(group))
@@ -1963,6 +2139,12 @@ def _tested(a, repo, snap, tree, base, what, say):
                 say(f"nmas-pregate: scripts/hooks/commit-msg on a copy of {a.message}, bound "
                     f"{HOOK_BOUND} s")
                 rc, refused, fired = run_hook(snap, a.message, scratch, HOOK_BOUND)
+                touched = sorted(set(files) & hook_checks(snap))
+                if touched and not fired:
+                    # C3272: the gate judges a commit by its parent's checks (NMAS_CHECKS_ROOT,
+                    # C2365), so a change to the hook or a check it runs is judged by both.
+                    rc, refused, fired = _hook_by_the_parent(
+                        repo, snap, base, a.message, scratch, touched, rc, refused, say)
                 if fired:
                     hook_line = f"NOT RUN: the commit-msg hook's bound fired ({HOOK_BOUND} s)"
                     not_run = True

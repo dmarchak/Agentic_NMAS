@@ -85,7 +85,7 @@
     <label class="ob-derived" for="f-ob-intf">Management interface</label>
     <div class="ob-derived"><input id="f-ob-intf" name="manager_interface" type="text" value="{{ f.manager_interface }}" autocomplete="off" placeholder="GigabitEthernet2"><span class="set-origin">where the address goes; spelling is checked, the port is not (the device does not exist yet)</span></div>
     <label class="ob-derived" for="f-ob-gw">Gateway</label>
-    <div class="ob-derived"><input id="f-ob-gw" name="manager_gateway" type="text" value="{{ f.manager_gateway }}" autocomplete="off" placeholder="(optional)"><span class="set-origin">blank when this host is on the device's subnet; behind a relay, the relay's own address</span></div>
+    <div class="ob-derived"><input id="f-ob-gw" name="manager_gateway" type="text" value="{{ f.manager_gateway }}" autocomplete="off" placeholder="(blank: none, or the relay)"><span class="set-origin">leave blank: none when this host is on the device's subnet, the relay's own address behind a relay; any other address is refused</span></div>
     {#- C1346, D4 restated: option 3 on a relayed ZTP subnet, the relay's own address and nothing else; none by default. #}
     <label class="ob-ztp" for="f-ob-router">Route option (3)</label>
     <div class="ob-ztp"><select id="f-ob-router" name="ztp_router">

@@ -164,15 +164,40 @@ class TestOpenTheCard:
 
 
 class TestAFinishedRecord:
-    def test_a_healed_run_s_details_name_no_step_running(self, heal):
+    def test_c3178_a_healed_run_records_its_apply_s_own_end(self, heal):
+        """C3178: the act begins its apply and ends it in place by its outcome, so the record
+        holds the apply's own end and no reader infers it."""
         from modules.heal import steplog
         _job, _src, d = heal_one(heal)
-        # The premise, measured where the host's smoke heal measured it: the act wrote its
-        # apply as running and no end of it, then the steps after it.
         (act,) = [r for r in steplog.read("Default")["rows"]
                   if r.get("row") == "act" and r.get("decision") == d["id"]]
-        applies = [s["result"] for s in act["steps"] if s["step"] == "apply"]
-        assert applies == ["running"], applies
+        applies = [s for s in act["steps"] if s["step"] == "apply"]
+        assert [(s["result"], bool(s.get("began"))) for s in applies] == [("ok", True)], applies
+        assert applies[0]["words"].startswith("as the policy set by ") and \
+            "; deployed: " in applies[0]["words"] and applies[0]["lines"] >= 1
+        (row,) = rows(device_history(heal), "heal")
+        record = row[row.index("Details for the record"):]
+        apply = re.search(r"<dt>\d+\. apply</dt><dd>(.*?)</dd>", record).group(1)
+        assert apply.startswith("ok: as the policy set by ") and "; deployed: " in apply, apply
+        assert "when the next step began" not in apply
+        (again,) = [r for r in steplog.read("Default")["rows"]
+                    if r.get("row") == "act" and r.get("decision") == d["id"]]
+        assert again["steps"] == act["steps"], "drawing the record wrote nothing"
+
+    def test_a_healed_run_s_details_name_no_step_running(self, heal, monkeypatch):
+        from modules.heal import steplog
+        _job, _src, d = heal_one(heal)
+        # The premise, as records written before C3178 hold it (measured where the host's
+        # smoke heal measured it): the act wrote its apply as running and no end of it, then
+        # the steps after it. Such a record is drawn here through the real drawing.
+        real = steplog.finished_steps
+
+        def as_before(entry):
+            old = dict(entry, steps=[
+                {k: v for k, v in dict(s, result="running").items() if k != "began"}
+                if s.get("step") == "apply" else s for s in entry.get("steps") or []])
+            return real(old)
+        monkeypatch.setattr(steplog, "finished_steps", as_before)
         (row,) = rows(device_history(heal), "heal")
         record = row[row.index("Details for the record"):]
         assert ": running" not in record and "running:" not in record.replace(
@@ -182,7 +207,7 @@ class TestAFinishedRecord:
         # Its end is the recorded start of the step after it, and the record keeps its own.
         steps = steplog.incident("Default", d["incident"])["steps"]
         k = next(i for i, s in enumerate(steps) if s["step"] == "apply")
-        assert steps[k]["result"] == "running", "drawing rewrote nothing"
+        assert steps[k]["result"] == "ok", "drawing rewrote nothing"
         # Drawn by the clock in the viewer's zone, the instant in its datetime (C3290).
         assert (f'(ended <time class="clock" datetime="{steps[k + 1]["at"]}"' in apply
                 and apply.endswith(", when the next step began)")), apply

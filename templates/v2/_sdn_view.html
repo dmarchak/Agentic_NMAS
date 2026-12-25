@@ -20,9 +20,11 @@
     data-stale-at (drawn + the SDN reader's page promise, modules/sdn_page.redraw_promise) with
     no redraw, or while the live channel is down, static/js/nmas_v2.js (`staleNote`, on the
     page's one-second tick) shows it with Reload; while a card open in place holds the redraw
-    (C2001), it says so instead and offers no Reload, which would close that card. -#}
-{%- set reload_url = url_for('sdn_v2.flows', q=g.s.q or None, own=g.s.own or None) if g.tab == 'flows' else (url_for('sdn_v2.responses', q=g.incidents.q or None, sev=g.incidents.sev or None) if g.tab == 'responses' else (url_for('sdn_v2.apps', **region_args) if g.tab == 'apps' else url_for('sdn_v2.page'))) %}
-<div class="notice notice-warn stale-note" role="status" data-stale-at="{{ fresh.stale_at }}" data-promise="{{ fresh.seconds }}" hidden>{{ icon('warn', 16) }}<p>Last updated {{ stamp(fresh.drawn_at) }}<span class="stale-why"></span> <a class="btn btn-small stale-reload" href="{{ reload_url }}" title="Loads this page again as it is now">Reload</a></p></div>
+    (C2001), it says so instead and offers no Reload, which would close that card. C2052: on
+    Responses, Reload opens the log's run picked (the picker puts it in the page's address,
+    which `data-reload-here` makes Reload follow). -#}
+{%- set reload_url = url_for('sdn_v2.flows', q=g.s.q or None, own=g.s.own or None) if g.tab == 'flows' else (url_for('sdn_v2.responses', q=g.incidents.q or None, sev=g.incidents.sev or None, run=(g.log.job if g.log.runs and g.log.job != g.log.runs[0].job else None)) if g.tab == 'responses' else (url_for('sdn_v2.apps', **region_args) if g.tab == 'apps' else url_for('sdn_v2.page'))) %}
+<div class="notice notice-warn stale-note" role="status" data-stale-at="{{ fresh.stale_at }}" data-promise="{{ fresh.seconds }}" hidden>{{ icon('warn', 16) }}<p>Last updated {{ stamp(fresh.drawn_at) }}<span class="stale-why"></span> <a class="btn btn-small stale-reload" href="{{ reload_url }}"{% if g.tab == 'responses' %} data-reload-here{% endif %} title="Loads this page again as it is now">Reload</a></p></div>
 
 {#- C2325: a network with no controller names the networks that have one, a click away to
     the same tab there; drawn above the Responses loop too, which is empty here. -#}

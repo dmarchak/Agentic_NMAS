@@ -25,6 +25,7 @@ from modules.readers import reachability as RE
 from tests.test_device_v2 import _get, _store, _unstore
 from tests.test_device_v2 import lab  # noqa: F401 (the device page's lab)
 from tests.test_home_strip import NOW, _hours
+from tests.fake_clock import patch_product_clock
 
 ANSWER_OK = {"state": "ok", "text": "Reachable", "since": "2026-12-01T00:00:00Z",
              "checked_at": "2026-12-04T03:00:00Z", "last_result": "answered"}
@@ -154,7 +155,7 @@ def page(lab, monkeypatch):  # noqa: F811
         "answering": True, "since": "2026-09-30T08:00:00Z", "checked_at": "2026-09-30T10:00:00Z",
         "last_result": "answered", "list": "Lab", "hostname": "r3", "hours": hours}}})
     _adjacencies(2, 1)
-    monkeypatch.setattr("time.time", lambda: NOW)
+    patch_product_clock(monkeypatch, now=lambda: NOW)
     yield {"lab": lab, "hours": hours}
     _unstore("adjacencies")
 

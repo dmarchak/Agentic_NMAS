@@ -476,6 +476,51 @@ def reach_files_by_function(planned: list, test_sources: dict, reach=None, fresh
                 planned, test_sources, reach, fresh, changed_tests, refreshed)}
 
 
+def _module_file(name: str, root: str) -> str:
+    """The checkout file a dotted module name is (``a/b.py`` or ``a/b/__init__.py``), or ""."""
+    base = name.replace(".", "/")
+    for rel in (base + ".py", base + "/__init__.py"):
+        if os.path.isfile(os.path.join(root, rel)):
+            return rel
+    return ""
+
+
+def _read(rel: str, root: str) -> str:
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return ""
+
+
+def with_what_they_import(files_by_function: dict, root: str = ROOT) -> dict:
+    """C4360: each function's reach (`reach_files_by_function`) with what a change there also
+    moves a carried verdict by: every module under tests/ its test files import, followed to a
+    fixed point (tests/console_ios.py, a fixture's loader), and the modules under modules/ and
+    routes/ the function's own module imports (its callees). A survivor whose killing change
+    was in a helper or a callee is then tagged (`tag_changed_tests`), as one whose test file
+    changed is. Keys are `path::function`; a path the checkout no longer holds adds nothing."""
+    out = {}
+    for k, files in files_by_function.items():
+        reach, todo = set(files), list(files)
+        while todo:
+            for name in sorted(imported_modules(_read(todo.pop(), root))):
+                if name.split(".")[0] != "tests":
+                    continue
+                rel = _module_file(name, root)
+                if rel and rel not in reach:
+                    reach.add(rel)
+                    todo.append(rel)
+        own = k.split("::")[0]
+        for name in sorted(imported_modules(_read(own, root))):
+            if name.split(".")[0] in ("modules", "routes"):
+                rel = _module_file(name, root)
+                if rel and rel != own:
+                    reach.add(rel)
+        out[k] = sorted(reach)
+    return out
+
+
 def _each_functions_tests(planned, test_sources, reach, fresh, changed_tests, refreshed):
     """`[(function, (how, {test id}, {test file run whole}))]`, one per planned function: the
     one choice `choose_tests` and `reach_files_by_function` both read."""
@@ -1268,10 +1313,15 @@ def measured_field(prov: dict) -> dict:
     return out
 
 
+#: Where a change moves a carried verdict (C4360): the tests and their helpers, and the
+#: modules a function's own module imports (`with_what_they_import`).
+CHANGED_SINCE_DIRS = ("tests", "modules", "routes")
+
+
 def changed_tests_since(head: str, root: str = ROOT):
-    """A function of a commit: the test files changed between it and *head* (`git diff
-    --name-only`, under tests/), or None when git cannot say (the commit is not in this
-    history). Each commit is asked once."""
+    """A function of a commit: the files changed between it and *head* (`git diff
+    --name-only`, under `CHANGED_SINCE_DIRS`), or None when git cannot say (the commit is not
+    in this history). Each commit is asked once."""
     cache = {}
 
     def changed(commit):
@@ -1281,7 +1331,7 @@ def changed_tests_since(head: str, root: str = ROOT):
             # git cannot say.
             try:
                 cache[commit] = set(git("diff", "--name-only", f"{commit}..{head}", "--",
-                                        "tests", root=root).split())
+                                        *CHANGED_SINCE_DIRS, root=root).split())
             except subprocess.CalledProcessError:
                 cache[commit] = None
         return cache[commit]

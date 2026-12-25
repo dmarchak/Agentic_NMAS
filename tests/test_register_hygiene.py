@@ -307,3 +307,60 @@ def test_a_row_the_count_line_leaves_out_is_found():
     assert stated(fixed) == counted(fixed)
     moved = fixed.replace("| C4 | a thing | **[C, F;", "| C4 | a thing | **[A: wrong now;")
     assert stated(moved) != counted(moved)
+
+
+#: A closed row says it closed, in the words a close is written in, opening a sentence of its
+#: status or reason ("Fixed 2026-12-25 …", "**Overtaken …", "; duplicate of …", "Answered."),
+#: or in a bold lead of two words and "closed" or "fixed" ("**Measured and closed …"), or its
+#: status is the close's date alone (the older rows' shape).
+CLOSE_WORDS = (r"(closed|fixed|done|merged|duplicate|withdrawn|superseded|resolved|overtaken|"
+               r"answered|measured|recorded|built|decided|repaired|moot|parked|settled|"
+               r"corrected|not seen|retired|by design|already done|read clean|"
+               r"no longer measured|not a defect|kept as built|re-run done|stood)")
+CLOSE_LEAD = re.compile(r"(?:^|\*\*|\.\s|:\s|;\s)\**" + CLOSE_WORDS + r"\b"
+                        r"|\*\*(?:[\w-]+ ){1,2}(?:closed|fixed)\b", re.I)
+BUCKET_LEAD = re.compile(r"^\*\*\[[^\]]*\]\*\*\s*")
+
+
+def open_rows_under_closed(text):
+    """C4667: the ids of rows under Closed whose status and reason say no close. An open row
+    is its bucket and the proposed fix, its last cell the location; C4665 sat so under Closed
+    for four hours, each count leaving it out. The bucket tag is read past (an open row's
+    tag says "sorted"); a status that opens a sentence with a closing word reads as closed
+    (110 of 1,068 open rows did on 2026-12-25, mostly "Measured …:" notes), so the check finds
+    a misplaced open row unless its status says so, never a closed row read as open."""
+    out = []
+    for sec, rid, cells in rows_by_section(text):
+        if not sec.startswith("## Closed"):
+            continue
+        status = BUCKET_LEAD.sub("", cells[2]) if len(cells) > 2 else ""
+        if re.match(r"\s*20\d\d-\d\d-\d\d\b", status):
+            continue
+        if not any(CLOSE_LEAD.search(c) for c in [status] + cells[3:]):
+            out.append(rid)
+    return out
+
+
+def test_no_open_row_sits_under_closed():
+    text = _real()
+    closed = [r for r in rows_by_section(text) if r[0].startswith("## Closed")]
+    assert len(closed) > 3000, f"the scan saw {len(closed)} closed rows: too few to be the register"
+    assert open_rows_under_closed(text) == []
+
+
+def test_an_open_row_filed_under_closed_is_found():
+    """The control: C4665's shape (its bucket, the fix it proposes, its location) under
+    Closed is named; the close helper's shape, a reason cell, a bold "Measured and closed"
+    and a date-only status are each read as closed."""
+    planted = "\n".join([
+        "## Closed", "| # | Finding | Closed | Reason |", "|---|---|---|---|",
+        "| C1 | a page never asks | **[C: the mark is asked elsewhere; sorted 2026-12-25]** the "
+        "incident's own row carries its decision's mark where one is folded under it | "
+        "`modules/attention.py` |",
+        "| C2 | a thing | **[C; sorted 2026-12-20]** the fix. Fixed 2026-12-25: built. | here |",
+        "| C3 | a thing | **[C; sorted 2026-12-20]** the fix | Overtaken. |",
+        "| C4 | a thing | **[UNKNOWN: a read; sorted 2026-12-20]** **Measured and closed "
+        "2026-12-21:** read. | here |",
+        "| C5 | a thing | 2026-09-28 | the reason |",
+        "| C6 | a thing | **[B: blocks 7.4; sorted 2026-12-20]** build it | `routes/x.py` |"])
+    assert open_rows_under_closed(planted) == ["C1", "C6"]

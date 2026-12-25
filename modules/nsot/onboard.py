@@ -141,6 +141,9 @@ class OnboardPlan:
     #: `manager_interface_lines()` for why that is a conditional and not a
     #: property of bootstrap configs.
     manager_gateway: str = ""
+    #: C1439: Gateway was left blank behind a relay, so it is the relay's own address, derived
+    #: from the subnet's relay; the review says so.
+    manager_gateway_derived: bool = False
 
     #: The DNS domain the bootstrap config sets. A `build_plan()` argument
     #: the plan did not carry — which made the artefact un-re-renderable,
@@ -563,6 +566,10 @@ class OnboardPlan:
                         f"relayed subnet {self.ztp_subnet_id}"
                         + (f", offering option 3 (routers) {self.ztp_router}, the relay's own "
                            "address" if self.ztp_router else ", with no option 3")
+                        + (f"; its bootstrap config routes back through {self.manager_gateway}"
+                           + (" (Gateway left blank: the relay's own address)"
+                              if self.manager_gateway_derived else "")
+                           if self.manager_gateway else "")
                         + f", and the device fetches {self.hostname}.cfg by TFTP from "
                         f"{self.ztp_server}, the relay's helper target. Checked a moment ago: "
                         "no resolver option reaches it, this host routes back to it, and "
@@ -778,11 +785,13 @@ def ztp_relayed_choice(check: dict, choice: str, gateway: str) -> dict:
     - option 3 is the relay's own address when *choice* is ``relay``, and absent otherwise;
     - the bootstrap config's gateway must be the relay's own address: this host is not on the
       device's subnet, and the relay is the device's one neighbour toward it, so a config with
-      no route back (or another next hop) boots a device this host cannot reach.
+      no route back (or another next hop) boots a device this host cannot reach. Left blank,
+      it is the relay's own address (``"gateway"``), derived, never asked twice (C1439);
+      another address is refused.
 
     On the subnet this host is on, *choice* ``relay`` is refused (D4 as decided: no option 3).
     Every refusal names what was asked and what it may be."""
-    out = {"relay": "", "router": "", "reasons": []}
+    out = {"relay": "", "router": "", "reasons": [], "gateway": ""}
     choice = (choice or "").strip().lower()
     if choice not in ZTP_ROUTER_CHOICES:
         out["reasons"].append(f"option 3 choice {choice!r} is not one of: none, relay")
@@ -815,10 +824,7 @@ def ztp_relayed_choice(check: dict, choice: str, gateway: str) -> dict:
         out["router"] = relay["address"]
     given = (gateway or "").strip()
     if not given:
-        out["reasons"].append(
-            f"no gateway given: the device is behind the relay {out['relay']}, this host is "
-            "not on its subnet, so its config needs a route back. Set Gateway to the relay's "
-            f"own address, {relay['address']}")
+        out["gateway"] = relay["address"]
     elif given != relay["address"]:
         out["reasons"].append(
             f"the gateway {given} is not the relay's own address {relay['address']} "
@@ -947,6 +953,7 @@ def build_plan(hostname: str, platform: str, list_name: str, *,
         reservation = _reservation(mgmt_mac, kea)
     ztp = {"ok": False, "reasons": [], "server": "", "subnet_id": None, "dns": {}}
     relayed = {"relay": "", "router": "", "reasons": []}
+    gateway_derived = False
     if address_source == _ztp_console():
         console = _console_check(mgmt_ip, manager_gateway, console_check)
         ztp = dict(ztp, server=console["server"], reasons=list(console["reasons"]))
@@ -956,6 +963,10 @@ def build_plan(hostname: str, platform: str, list_name: str, *,
     if address_source == "ztp":
         ztp = _ztp_check(mgmt_mac, requested, kea, ztp_check, list_name, hostname=hostname)
         relayed = ztp_relayed_choice(ztp, ztp_router, manager_gateway)
+        if relayed.get("gateway"):
+            # C1439: a blank Gateway behind a relay is the relay's own address, derived from
+            # the subnet's relay; the summary carries it, so Create's recomputed hash agrees.
+            manager_gateway, gateway_derived = relayed["gateway"], True
         ztp = dict(ztp, reasons=list(ztp.get("reasons") or []) + relayed["reasons"])
         reservation = {"state": "to_write" if ztp["ok"] and not relayed["reasons"]
                        else "refused",
@@ -1027,6 +1038,7 @@ def build_plan(hostname: str, platform: str, list_name: str, *,
         ztp_relay=relayed["relay"], ztp_router=relayed["router"],
         ztp_subnet_add=dict(ztp.get("subnet_to_add") or {}),
         manager_interface=manager_interface, manager_gateway=manager_gateway,
+        manager_gateway_derived=gateway_derived,
         domain=domain,
         bootstrap_config=config, cred_source=cred_source,
         netbox_plan=tuple(netbox_plan), host_vars=host_vars,

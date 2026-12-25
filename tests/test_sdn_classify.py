@@ -37,6 +37,7 @@ from modules.sdn import modes as MD
 from tests.ai_person import PERSON, pressed_by
 from tests.test_sdn_connections import networks  # noqa: F401 - the fixture
 from tests.test_sdn_modes_loop import mark_lab
+from tests.fake_clock import patch_clock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CASES = os.path.join(ROOT, "tests", "fixtures", "ai_cases", "sdn_classify")
@@ -488,11 +489,13 @@ def test_the_frequency_is_unknown_with_no_detection_and_measured_from_the_histor
 
 
 def _clock(monkeypatch, at: float):
-    """Every reader of the time sees *at*, then the time passing from it; returns a function
-    moving the clock on by a number of seconds."""
+    """The estimate's readers of the time (the switches, the measured frequency, the alert
+    history) see *at*, then the time passing from it, and nothing else in the process does
+    (C822); returns a function moving the clock on by a number of seconds."""
     import time
     real, start, skew = time.time, time.time(), [0.0]
-    monkeypatch.setattr(time, "time", lambda: at + (real() - start) + skew[0])
+    patch_clock(monkeypatch, "modules.ai.background", CL, "modules.alert_history",
+                now=lambda: at + (real() - start) + skew[0])
     return lambda seconds: skew.__setitem__(0, skew[0] + seconds)
 
 

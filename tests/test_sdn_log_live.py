@@ -81,3 +81,70 @@ def test_the_newest_run_picked_back_draws_its_new_lines_an_older_run_stays(netwo
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
+
+
+def _pick_answer(client, run, here):
+    return client.get(f"/v2/sdn/log?list=Default&run={run}",
+                      headers={"HX-Request": "true", "HX-Current-URL": here})
+
+
+def test_c2052_a_run_picked_on_responses_is_put_in_the_page_s_address(networks):  # noqa: F811
+    """C2052: the picker swapped the log alone, so the page's address never named the run, and
+    Reload (or a copied link) put a person reading an older run back on the newest. The
+    picker's answer on Responses replaces the page's address with the run in it, the filters
+    kept; the newest run is the address with none; anywhere else it names no address."""
+    import app as A
+
+    first = a_run(t0=T0, passes=2)
+    a_run(t0=T0 + 600, passes=2)
+    c = A.app.test_client()
+    kept = LP.run_log("Default", first)["rows"]
+    here = "http://localhost/v2/sdn/responses?list=Default&q=flood&sev=high"
+    got = _pick_answer(c, first, here)
+    assert got.status_code == 200
+    assert got.headers.get("HX-Replace-Url") == \
+        f"/v2/sdn/responses?list=Default&q=flood&sev=high&run={first}"
+    # The run the address names is the loop's own job id for that run.
+    from modules.sdn import loop
+    assert got.headers.get("HX-Replace-Url").endswith(f"&run={loop.job_id('Default', T0)}")
+    newest = _pick_answer(c, "", here)
+    assert newest.headers.get("HX-Replace-Url") == \
+        "/v2/sdn/responses?list=Default&q=flood&sev=high"
+    assert "HX-Replace-Url" not in _pick_answer(c, first, "http://localhost/v2/sdn").headers
+    assert "HX-Replace-Url" not in c.get(f"/v2/sdn/log?list=Default&run={first}").headers
+    assert LP.run_log("Default", first)["rows"] == kept, "picking a run is a read"
+    # The address it names draws that run: Reload opens what the person was reading.
+    page = c.get(f"/v2/sdn/responses?list=Default&run={first}").get_data(as_text=True)
+    assert f"as job {first}" in page
+
+
+def test_c2052_reload_on_responses_follows_the_run_picked(networks):  # noqa: F811
+    """C2052 in a real browser: an older run picked puts it in the address, and the stale
+    notice's Reload follows the address, so Reload opens that run; the newest picked back
+    takes it out."""
+    browser = _browser_or_skip()
+    import app as A
+
+    first = a_run(t0=T0, passes=2)
+    second = a_run(t0=T0 + 600, passes=2)
+    reload = "var r = document.querySelector('.stale-reload[data-reload-here]');"
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(srv.url("/v2/sdn/responses?list=Default"))
+            b.wait_for(READY, 15)
+            b.js(WATCH)
+            b.js(PICK, first)
+            b.wait_for(f"return window.__picked > window.__before && {SETTLED}", 15)
+            b.wait_for(f"return location.search.indexOf('run={first}') >= 0", 10)
+            b.wait_for(f"{reload} return !!r && r.href === location.href", 5)
+            b.go(b.js(f"{reload} return r.href"))
+            b.wait_for(READY, 15)
+            assert f"as job {first}" in b.js(LOG)
+            b.js(WATCH)
+            b.js(PICK, second)
+            b.wait_for(f"return window.__picked > window.__before && {SETTLED}", 15)
+            b.wait_for("return location.search.indexOf('run=') < 0", 10)
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()

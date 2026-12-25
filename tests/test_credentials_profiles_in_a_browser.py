@@ -223,3 +223,50 @@ def test_the_read_only_accounts_at_a_phone_width_are_a_block_per_profile(page):
     assert got["blocks"] == got["rows"] == got["labelled"], got
     assert got["name"] == "mercury-ro" and got["name_lines"] == 1, got
     assert got["wide"] == [], got
+
+
+#: C1675: everything in Credential profiles' card past its right edge (the first three), the
+#: rows drawn as blocks, and whether the page itself scrolls sideways.
+PAST_THE_CARD = """
+var c = document.querySelector('#cred-profiles section.card');
+var right = c.getBoundingClientRect().right;
+var rows = c.querySelectorAll('tbody tr');
+return {inner: window.innerWidth, rows: rows.length,
+        page: [document.documentElement.scrollWidth, document.documentElement.clientWidth],
+        wide: Array.prototype.filter.call(c.querySelectorAll('td, th, span, a, button'),
+          function (e) { var r = e.getBoundingClientRect();
+                         return r.width > 0 && r.right > right + 1; })
+          .slice(0, 3).map(function (e) { return e.tagName + ': ' + e.textContent.trim()
+                                                   .slice(0, 50); })};
+"""
+
+
+@pytest.mark.parametrize("width", [1280, 900, 390])
+def test_c1675_a_long_rotation_policy_stays_inside_the_card(page, width):
+    """C1675 (the operator, 2026-10-25, setting a rotation policy): the policy's words ran past
+    the card's right edge. At 1280, at 900 (a window above the phone's 700 px rule whose card is
+    narrower than the table, which only the region's own width can see) and a phone's width,
+    with the policy at its longest, nothing in the card is past its right edge and the page
+    does not scroll sideways."""
+    from modules import credentials
+    from tests import browser
+    before = credentials.list_profiles()
+    with browser.Browser() as b:
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": max(width, 500),
+                                                               "height": 1000})
+        b.go(page.url("/v2/credentials/profiles?list=Default"))
+        b.wait_for("return !!document.querySelector('#cred-profiles tbody tr')", 15)
+        if width < 480:
+            b.js(f"document.documentElement.style.maxWidth = '{width}px'; return 1")
+        b.js("document.querySelectorAll('#cred-profiles td[data-rotation-policy]').forEach("
+             "function (td) { td.querySelector('.small').textContent = ' · 11 devices (9 "
+             "outside its scope), 11 due, next 2026-11-08T02:00:00Z, every 30 days between "
+             "00:00 and 24:00 UTC, at most every due device'; });"
+             "document.querySelectorAll('#cred-profiles tbody td.mono').forEach("
+             "function (td) { td.textContent = 'automation-service-account'; }); return 1")
+        got = b.js(PAST_THE_CARD)
+    # A row a profile: the credential store's own, which the page, a read, left as it was.
+    assert got["rows"] == len(credentials.list_profiles()) == 2, got
+    assert credentials.list_profiles() == before, "the page is a read: no profile written"
+    assert got["wide"] == [], got
+    assert got["page"][0] <= got["page"][1] + 1, got

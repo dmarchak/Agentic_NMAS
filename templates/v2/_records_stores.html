@@ -7,7 +7,7 @@
     or a result stays until Cancel or Close. From routes/settings_v2.records_stores and
     modules/records_migrate. -#}
 {%- set live = not pv and not done -%}
-<section class="card set-card set-card-wide" id="records-stores" aria-labelledby="h-records-stores"
+<section class="card set-card set-card-wide cq-host" id="records-stores" aria-labelledby="h-records-stores"
   {%- if live %} hx-get="{{ url_for('settings_v2.records_stores') }}" hx-trigger="nmas:records from:body, nmas:settings from:body" hx-swap="outerHTML"{% endif %}>
   {%- set on_db = st | selectattr('backend', 'equalto', 'postgres') | list %}
   <div class="card-head"><h2 id="h-records-stores">Record stores</h2>{{ badge(on_db | length ~ ' of ' ~ st | length ~ ' on the database', 'neutral') }}</div>
@@ -68,7 +68,7 @@
   </form>
   {%- else %}
   <div class="table-wrap">
-  <table class="table set-table stack-table">
+  <table class="table set-table stack-table cq-stack">
     <thead><tr><th>Store</th><th>Where</th><th>Last check</th><th></th></tr></thead>
     <tbody>
     {%- for s in st %}

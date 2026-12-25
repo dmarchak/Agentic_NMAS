@@ -46,7 +46,9 @@ adopt(__name__)
 
 #: The scans every gate needs whatever the commit changed: PHASE8_PLAN 0.3's doc, register,
 #: lab-name and publication scans and its three whole-repo scans, and the scans that refused a
-#: gate on files the changed tests did not reach (2026-11-03).
+#: gate on files the changed tests did not reach (2026-11-03). The one list: scripts/nmas-pregate
+#: parses it as its CONVENTIONS (C3270), so a scan added here runs in both tools; it stays a
+#: tuple of literal paths for that parse.
 SCANS = (
     "tests/test_doc_tests.py",
     "tests/test_register_hygiene.py",

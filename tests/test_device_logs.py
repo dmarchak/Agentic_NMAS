@@ -16,6 +16,7 @@ import re
 import time
 
 import pytest
+from tests.fake_clock import patch_clock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAPTURE = os.path.join(ROOT, "tests", "fixtures", "loki", "device_logs.json")
@@ -217,7 +218,7 @@ def page(lab, loki, tmp_path, monkeypatch):
                         lambda name: str(tmp_path / "readers" / f"{name}.json"))
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
-    monkeypatch.setattr("modules.logs_buffer.time.time", _now)
+    patch_clock(monkeypatch, "modules.logs_buffer", now=_now)
 
     def no_session(*a, **k):
         raise AssertionError("the Logs tab opened a session to a device")

@@ -9,7 +9,7 @@
   <dl class="facts">
     <div><dt>Log handlers</dt><dd>{{ red.log_handlers_total - red.log_handlers_unprotected }} of {{ red.log_handlers_total }} protected{% if red.log_handlers_unprotected %}: without a filter, {{ red.unprotected_handler_types | join(', ') }}{% endif %}{% if red.log_handlers_silent %}; {{ red.log_handlers_silent }} more discard every record, so none can leak (not counted){% endif %}</dd></div>
     <div><dt>Canary</dt><dd>{% if red.canary_leaking %}got through {{ red.canary_leaking }} of {{ red.canary_handlers_checked }} handlers: {% for d in red.canary_leaking_detail %}{{ d.handler }} ({{ (d.leaked_shapes or [d.error]) | join(', ') }}){% if not loop.last %}, {% endif %}{% endfor %}{% else %}passed all {{ red.canary_handlers_checked }} handlers: no secret-shaped line got through{% endif %}</dd></div>
-    <div><dt>Failures</dt><dd>{% if red.redaction_failures %}{{ red.redaction_failures }} since start-up, the last {{ clock(red.last_failure_at) }}: {{ red.last_error }}{% else %}none since start-up{% endif %}</dd></div>
+    <div><dt>Failures</dt><dd>{% if red.redaction_failures %}{{ red.redaction_failures }} since start-up, {% if red.redaction_failures > 1 and red.first_failure_at and red.first_failure_at != red.last_failure_at %}the first {{ clock(red.first_failure_at) }} and the last {{ clock(red.last_failure_at) }}{% else %}at {{ clock(red.last_failure_at) }}{% endif %}: {{ red.last_error }}{% else %}none since start-up{% endif %}</dd></div>
   </dl>
   {%- if not red.healthy %}
   <p class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<span>A secret could reach a log. Every handler gains its filter when Mercury starts: restart it, then read this again. Needs attention shows this until it reads healthy.</span></p>

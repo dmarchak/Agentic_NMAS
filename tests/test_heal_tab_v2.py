@@ -1000,6 +1000,71 @@ def test_in_a_real_browser_the_toggle_and_the_dropdown_open_their_modal_anchored
         "%Y-%m-%dT%H:%M:%SZ")
 
 
+def _room(at, h, vh, more, top=64):
+    """static/js/nmas_v2.js `modalRoom`, run in duktape."""
+    import os
+
+    import dukpy
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    src = open(os.path.join(root, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
+    return dukpy.evaljs("var window = {};\n" + src + "\nwindow.NMAS_V2.modalRoom("
+                        f"{json.dumps(at)}, {{w: 600, h: {h}}}, {{w: 1280, h: {vh}}}, {more}, "
+                        f"{top});")
+
+
+@pytest.mark.parametrize("at,h,more,want", [
+    ({"top": 100, "bottom": 130}, 700, 2000, 0),     # it fits below: placed there, no scroll
+    ({"top": 800, "bottom": 830}, 700, 2000, 0),     # it fits above
+    ({"top": 435, "bottom": 465}, 700, 2000, 287),   # neither: the page scrolls 287 px
+    ({"top": 435, "bottom": 465}, 700, 100, 0),      # the page cannot scroll so far
+    ({"top": 100, "bottom": 130}, 850, 2000, 0),     # the opener would go under the top bar
+])
+def test_c3553_a_modal_that_fits_neither_side_scrolls_the_page_to_fit_below(at, h, more, want):
+    """C3553: Auto's modal (about 700 px) fitted neither below nor above its opener at
+    1280×900, so it was placed as low as it fits, covering the Mode dropdown. The page scrolls
+    just enough that it fits below (465 + 6 + 700 + 16 - 900 = 287), when the page can scroll
+    that far and the opener stays under the top bar; otherwise nothing scrolls and it is
+    placed as before."""
+    assert _room(at, h, 900, more) == want
+
+
+def test_c3553_in_a_real_browser_auto_s_modal_opens_below_its_dropdown_never_over_it(
+        networks):
+    """C3553 in Firefox at 1280×700 (the host's modal, about 700 px, met it at 900; this
+    test's, about 400 px, fits on one side at 900): the Mode dropdown in the middle of the
+    window, Auto's modal (taller than the room on either side) opens just below it, inside the
+    window, the dropdown left in view under the top bar."""
+    from tests import browser
+
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the pure checks above still run")
+    import app as APP
+
+    _lab_with_a_kind()
+    with browser.Served(APP.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 700})
+            b.go(srv.url("/v2/self-healing?tab=guards&list=Default"))
+            b.wait_for("return !!document.querySelector("
+                       "'#heal-mode-pick option[data-modal-choice=\"heal-mode-auto\"]')")
+            before = b.js("var s = document.getElementById('heal-mode-pick');"
+                          " s.scrollIntoView({block: 'center'});"
+                          " return s.getBoundingClientRect().top")
+            b.js("var s = document.getElementById('heal-mode-pick'); s.value = 'auto';"
+                 " s.dispatchEvent(new Event('change', {bubbles: true})); return 1")
+            b.wait_for("return document.getElementById('heal-mode-auto').open")
+            _settled(b, "heal-mode-auto")
+            p = b.js(PLACE, "heal-mode-auto", "#heal-mode-pick")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    # The case is reached: from the middle of the window it fits on neither side.
+    assert p["height"] > p["vh"] - before - 6 - 16 and p["height"] > before - 6 - 16, (before, p)
+    assert p["top"] >= p["at"]["bottom"] + 5, f"the modal covers its dropdown: {p}"
+    assert p["bottom"] <= p["vh"] - 15 and p["at"]["top"] >= 56, p
+
+
 
 def test_in_a_real_browser_a_change_made_elsewhere_is_drawn_in_the_open_tab(networks):
     """C2405: the tab carried no live trigger, so a policy another person changed (another

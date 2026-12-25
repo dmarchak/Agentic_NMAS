@@ -2186,6 +2186,9 @@
     var live = root.NMAS && root.NMAS.live ? (root.NMAS.live().state || '') : '';
     for (var i = 0; i < notes.length; i++) {
       var note = notes[i];
+      // C2052: a Reload that follows the page's own address (a pick put there since it drew).
+      var here = note.querySelector('.stale-reload[data-reload-here]');
+      if (here && here.href !== root.location.href) here.href = root.location.href;
       var region = note.parentNode && note.parentNode.closest
         ? note.parentNode.closest('[hx-trigger]') : null;
       var at = Date.parse(note.getAttribute('data-stale-at') || '');
@@ -3220,7 +3223,7 @@
      answer drawn in place (`.set-result`), else to the opener drawn again. A press that could
      not be answered closes it, so the region's "Couldn't …" is read. While it is open it holds
      a live redraw of its region as a card under review does (`data-holds-live`). */
-  var MODAL_GUTTER = 16, MODAL_GAP = 6;
+  var MODAL_GUTTER = 16, MODAL_GAP = 6, MODAL_TOP = 64;   // MODAL_TOP: under the top bar (56 px)
   var modalPress = null;    // {dlg, key, region} of the press a modal is waiting on
 
   /* PURE: where a modal of size *box* ({w, h}) sits for an opener at *at* (its rectangle) in a
@@ -3235,19 +3238,43 @@
     return {top: Math.round(top), left: Math.round(left)};
   }
 
-  function placeModal(dlg) {
+  /* PURE (C3553): how far the page scrolls so a modal of size *box* that fits neither below
+     nor above its opener at *at* in *view* fits just below it, rather than covering it: that
+     far when the page can still scroll it (*more*, px) and the opener stays under the top bar
+     (*top*, px from the window's top); else 0, and it is placed as `modalPlace` says. */
+  function modalRoom(at, box, view, more, top) {
+    var g = MODAL_GUTTER;
+    if (at.bottom + MODAL_GAP + box.h <= view.h - g) return 0;
+    if (at.top - MODAL_GAP - box.h >= g) return 0;
+    var need = Math.ceil(at.bottom + MODAL_GAP + box.h + g - view.h);
+    return need <= more && at.top - need >= top ? need : 0;
+  }
+
+  /* *roomy*: the page may scroll to make the modal's room (`modalRoom`): as it opens, and
+     as its contents or the window change, never while a person scrolls the page. */
+  function placeModal(dlg, roomy) {
     var opener = dlg.nmasOpener;
     if (!opener || !opener.isConnected) return;
+    var d = root.document.documentElement, view = {w: d.clientWidth, h: root.innerHeight};
     var r = opener.getBoundingClientRect(), b = dlg.getBoundingClientRect();
-    var at = modalPlace(r, {w: b.width, h: b.height},
-                        {w: root.document.documentElement.clientWidth, h: root.innerHeight});
+    var box = {w: b.width, h: b.height};
+    if (roomy) {
+      var need = modalRoom(r, box, view, d.scrollHeight - root.innerHeight - root.scrollY,
+                           MODAL_TOP);
+      if (need > 0) {
+        root.scrollBy(0, need);
+        r = opener.getBoundingClientRect();
+      }
+    }
+    var at = modalPlace(r, box, view);
     dlg.style.top = at.top + 'px';
     dlg.style.left = at.left + 'px';
   }
 
-  function placeOpenModals() {
+  function placeOpenModals(e) {
     var open = root.document.querySelectorAll('dialog.modal[open]');
-    for (var i = 0; i < open.length; i++) placeModal(open[i]);
+    var roomy = !(e && e.type === 'scroll');
+    for (var i = 0; i < open.length; i++) placeModal(open[i], roomy);
   }
 
   /* *mid*: the modal a choice names (a dropdown's option, `modalChosen`); a button names its
@@ -3260,7 +3287,7 @@
     dlg.nmasOpener = opener;
     dlg.setAttribute('data-holds-live', '1');
     dlg.showModal();
-    placeModal(dlg);
+    placeModal(dlg, true);
     var first = dlg.querySelector('[data-modal-focus]');
     if (first && first.focus) {
       try { first.focus({preventScroll: true}); } catch (x) { first.focus(); }
@@ -3826,6 +3853,7 @@
                   navigatingControl: navigatingControl,
                   reasonsTyped: reasonsTyped, holdReason: holdReason, pressKey: pressKey,
                   citeTarget: citeTarget, jumpToCite: jumpToCite, modalPlace: modalPlace,
+                  modalRoom: modalRoom,
                   // C2810's merge, for its tests in a real browser.
                   keyOf: keyOf, capture: capture, mergeInto: mergeInto,
                   // B's queue keys (Stage 5 step 3).

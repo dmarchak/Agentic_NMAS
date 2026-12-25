@@ -726,14 +726,31 @@ PSEC_DOWN = text("s5_port_security_gi03.txt").replace("Secure-up", "Secure-shutd
 
 
 class _PsecSources:
-    def __init__(self, answer):
-        self.answer = answer
+    """The run's sources (its one source, `of`): the device's answer, and the port's lines in
+    Loki after the read ahead's *until* (*later*), read at the judge's clock (*now*)."""
+
+    def __init__(self, answer, later=(), now=AT + 600):
+        self.answer, self.later, self.now, self.asked = answer, list(later), now, []
+
+    def of(self, _kind):
+        return self
+
+    def clock(self):
+        return self.now
+
+    def device(self, _host):
+        return {}
+
+    def lines(self, dev, since, until):
+        self.asked.append((since, until))
+        return {"error": "", "lines": [ln for ln in self.later
+                                       if since <= ln["epoch"] <= until], "cut": False}
 
     def read(self, host, commands):
         return {c: self.answer for c in commands}
 
 
-def psec_run(lines, confirmed=None, answer=PSEC_DOWN):
+def psec_run(lines, confirmed=None, answer=PSEC_DOWN, sources=None):
     """A run of errdisable-recover on s5 Gi0/3 by port security, its lines (*lines*, Loki's
     answer) and the incident's classification read ahead, as a run's preconditions hand them."""
     import types
@@ -746,7 +763,7 @@ def psec_run(lines, confirmed=None, answer=PSEC_DOWN):
         ahead={"check_cause_cleared": {
             "c": c, "got": {"error": "", "lines": lines, "cut": False},
             "start": AT - E.LOOKBACK_S, "until": AT + 600}},
-        sources=_PsecSources(answer), network=NET, incident="i-1", at=AT + 600,
+        sources=sources or _PsecSources(answer), network=NET, incident="i-1", at=AT + 600,
         device="s5", dev={}, found={})
 
 
@@ -776,6 +793,25 @@ class TestPortSecurityWhileDown:
             "at": E._iso(AT + 60), "epoch": AT + 60}]
         result, words = E.check_cause_cleared(None, psec_run(lines))
         assert result == "fail" and "Port stays down" in words, (result, words)
+
+    def test_c4042_a_violation_logged_while_the_device_reads_ran_is_seen(self):
+        """C4042: the lines read ahead end at the run's start; one logged after it, before the
+        check is judged, is read at the judge's clock and fails the check."""
+        lines = loki("psecure_lines_documented.txt", step=0.0)
+        later = [{"line": text("psecure_lines_documented.txt").splitlines()[0],
+                  "at": E._iso(AT + 610), "epoch": AT + 610}]
+        src = _PsecSources(PSEC_DOWN, later=later, now=AT + 620)
+        result, words = E.check_cause_cleared(None, psec_run(lines, sources=src))
+        assert src.asked == [(AT + 600, AT + 620)], src.asked
+        assert result == "fail" and "Port stays down" in words, (result, words)
+
+    def test_c4042_a_tail_that_cannot_be_read_is_said_never_no_lines(self):
+        src = _PsecSources(PSEC_DOWN, now=AT + 620)
+        src.lines = lambda dev, since, until: {"error": "Loki did not answer", "lines": [],
+                                               "cut": False}
+        lines = loki("psecure_lines_documented.txt", step=0.0)
+        result, words = E.check_cause_cleared(None, psec_run(lines, sources=src))
+        assert result == "unreadable" and "Loki did not answer" in words, (result, words)
 
     def test_a_violation_count_risen_since_the_confirmation_fails_naming_both_counts(self):
         """4a8bb0df (the debt pass, 2026-11-18, docs/FAST_LANE_DEBT.md's row for it): no new

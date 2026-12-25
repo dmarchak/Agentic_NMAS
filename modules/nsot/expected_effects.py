@@ -169,22 +169,29 @@ def _bgp_ports(hv: dict, peer=None) -> set:
     return out
 
 
-def routing_touched(commands, intents: dict, host: str) -> tuple:
-    """``(interfaces, sections)``: what a program's routing-process lines change the adjacencies
-    on, with no interface section of their own (C2797): in `router ospf`, a `passive-interface
-    X` (or `no`) names X, `passive-interface default` and `shutdown` every interface the process
-    could run on, a `network … area` (or `no`) each interface whose address it covers; the same
-    in `router ospfv3` (or `ipv6 router ospf`) but its networks; in `router bgp`, a `neighbor X
-    shutdown` or any `no neighbor X …` names X's interface (`_bgp_ports`); a removed process
-    (`no router …`) names every interface it runs on. Interfaces from *host*'s committed intent
-    (*intents*, every device's), sorted canonical names; *sections* names each process whose
-    lines did so, so a caller with no readable intent can still say what it cannot resolve."""
+def _routing_lines(commands, intents: dict, host: str) -> list:
+    """Each line of a program's routing processes that changes adjacencies with no interface
+    section of its own (C2797), one parse for the window and for verify (C4513): ``{"kind"
+    (ospf, ospfv3 or bgp), "section" (the process, as its header reads), "line", "interfaces"
+    (from *host*'s committed intent), "peers" (BGP's addresses), "ends" (whether the line ends
+    what runs there, rather than starting it or naming it)}``. In `router ospf`, a
+    `passive-interface X` (or `no`) names X, `passive-interface default` and `shutdown` every
+    interface the process could run on, a `network … area` (or `no`) each interface whose
+    address it covers; the same in `router ospfv3` (or `ipv6 router ospf`) but its networks;
+    in `router bgp`, a `neighbor X shutdown` or any `no neighbor X …` names X's interface
+    (`_bgp_ports`); a removed process (`no router …`) names every interface it runs on. Of
+    those, a `passive-interface`, a `shutdown`, a removed `network`, a removed process, a
+    `neighbor X shutdown` and a removed neighbour (`no neighbor X` or `no neighbor X
+    remote-as …`) end what runs there."""
     from modules import neighbours as N
 
     hv = N._lines((intents or {}).get(host) or {})
     ifaces = hv.get("interfaces") or []
     procs = (hv.get("routing") or {}).get("ospf") or []
     networks = [n for p in procs for n in p.get("networks") or []]
+    bgp_peers = [m.group(1) for m in (
+        re.match(r"^neighbor (\S+) remote-as ", (x or "").strip())
+        for x in ((hv.get("routing") or {}).get("bgp") or {}).get("neighbors") or []) if m]
 
     def could_run(kind) -> set:
         if kind == "ospf":
@@ -196,7 +203,7 @@ def routing_touched(commands, intents: dict, host: str) -> tuple:
                     if i.get("ospfv3") and not N._no_adjacency(i)}
         return _bgp_ports(hv)
 
-    out, sections, current = set(), set(), None
+    out, current = [], None
     for raw in commands or []:
         line = (raw or "").rstrip()
         stripped = line.strip()
@@ -206,36 +213,109 @@ def routing_touched(commands, intents: dict, host: str) -> tuple:
             m = _ROUTER.match(stripped)
             current = None
             if m and m.group(1):
-                label = f"{' '.join(m.group(2).lower().split())}{m.group(3).rstrip()}"
-                sections.add(label)
-                out |= could_run(_process_kind(m.group(2)))
+                kind = _process_kind(m.group(2))
+                out.append({"kind": kind, "line": stripped, "ends": True,
+                            "section": f"{' '.join(m.group(2).lower().split())}"
+                                       f"{m.group(3).rstrip()}",
+                            "interfaces": could_run(kind),
+                            "peers": bgp_peers if kind == "bgp" else []})
             elif m:
                 current = (_process_kind(m.group(2)), " ".join(stripped.split()))
             continue
         if current is None:
             continue
         kind, label = current
-        hit = None
+        hit, peers, ends = None, [], False
+        removed = bool(re.match(r"^no\s", stripped, re.I))
         if kind in ("ospf", "ospfv3"):
             passive = re.match(r"^(?:no\s+)?passive-interface\s+(\S+)$", stripped, re.I)
             if passive:
                 name = passive.group(1)
                 hit = could_run(kind) if name.lower() == "default" else {name}
+                ends = not removed
             elif kind == "ospf" and re.match(r"^(?:no\s+)?network\s", stripped, re.I):
                 statement = re.sub(r"^no\s+", "", stripped, flags=re.I)
                 hit = {i.get("name", "") for i in ifaces
                        if N._v4(i.get("ipv4", "")) is not None
                        and N._covered(N._v4(i["ipv4"]).ip, statement)}
+                ends = removed
             elif stripped.lower() in ("shutdown", "no shutdown"):
                 hit = could_run(kind)
+                ends = not removed
         else:
             m = re.match(r"^(no\s+)?neighbor\s+(\S+)(.*)$", stripped, re.I)
-            if m and (m.group(1) or m.group(3).strip().lower() == "shutdown"):
-                hit = _bgp_ports(hv, m.group(2))
+            rest = m.group(3).strip().lower() if m else ""
+            if m and (m.group(1) or rest == "shutdown"):
+                hit, peers = _bgp_ports(hv, m.group(2)), [m.group(2)]
+                ends = (rest == "shutdown" and not m.group(1)) or (
+                    bool(m.group(1)) and (rest == "" or rest.startswith("remote-as")))
         if hit is not None:
-            sections.add(label)
-            out |= hit
-    return sorted({canonical(n) for n in out if n}), sorted(sections)
+            out.append({"kind": kind, "section": label, "line": stripped, "ends": ends,
+                        "interfaces": hit, "peers": peers})
+    return out
+
+
+def routing_touched(commands, intents: dict, host: str) -> tuple:
+    """``(interfaces, sections)``: what a program's routing-process lines change the adjacencies
+    on, with no interface section of their own (C2797; each line as `_routing_lines` reads
+    it). Interfaces from *host*'s committed intent (*intents*, every device's), sorted
+    canonical names; *sections* names each process whose lines did so, so a caller with no
+    readable intent can still say what it cannot resolve."""
+    lines = _routing_lines(commands, intents, host)
+    return (sorted({canonical(n) for r in lines for n in r["interfaces"] if n}),
+            sorted({r["section"] for r in lines}))
+
+
+def _routing_drops(commands, intents: dict, host: str, drops: list) -> list:
+    """C4513: the adjacencies a program's routing-process lines end (`_routing_lines`' "ends":
+    a `passive-interface`, a process `shutdown`, a removed `network` or process, a BGP
+    neighbour shut or removed), each with why, beside *drops* (those its shut interfaces
+    end), none twice. OSPF and OSPFv3 by committed intent's adjacencies on the interfaces the
+    line names, BGP by the peer's address."""
+    import ipaddress
+
+    from modules.neighbours import expected as expected_adjacencies
+
+    ending = [r for r in _routing_lines(commands, intents, host) if r["ends"]]
+    if not ending:
+        return []
+    have = {(d.get("proto"), _addr(d.get("address")) if d.get("proto") == "bgp"
+             else d.get("rid"), canonical(d.get("via", ""))) for d in drops}
+    out = []
+    by_iface = {}
+    for r in ending:
+        for n in r["interfaces"]:
+            by_iface.setdefault((r["kind"], canonical(n)), r)
+    for adj in expected_adjacencies(intents, host):
+        via = canonical(adj.get("via", ""))
+        r = by_iface.get((adj["proto"], via)) if adj["proto"] in ("ospf", "ospfv3") else None
+        if r is None or (adj["proto"], adj.get("rid", ""), via) in have:
+            continue
+        have.add((adj["proto"], adj.get("rid", ""), via))
+        out.append({"proto": adj["proto"], "peer": adj.get("peer", ""),
+                    "rid": adj.get("rid", ""), "address": adj.get("address", ""), "via": via,
+                    "why": f"its adjacency is on {via}, and the program's {r['section']} line "
+                           f"\"{r['line']}\" ends it there"})
+    try:
+        from modules.neighbours import addresses
+        owners = addresses(intents)
+    except Exception:                          # noqa: BLE001
+        owners = {}
+    for r in ending:
+        if r["kind"] != "bgp":
+            continue
+        for peer in r["peers"]:
+            if ("bgp", _addr(peer)) in {(k, a) for k, a, _v in have}:
+                continue
+            have.add(("bgp", _addr(peer), ""))
+            try:
+                owner = owners.get(ipaddress.ip_address(peer), "")
+            except ValueError:
+                owner = ""
+            out.append({"proto": "bgp", "peer": owner, "rid": "", "address": peer,
+                        "via": "", "why": f"the program's {r['section']} line "
+                                          f"\"{r['line']}\" ends the session"})
+    return out
 
 
 def _ospf_on(commands, interface: str) -> bool:
@@ -305,7 +385,9 @@ def for_device(intents: dict, host: str, commands, host_networks=None) -> dict:
     * ``down``, ``up``: interfaces the program shuts and brings up (:func:`derive`);
     * ``adjacencies_drop``: each adjacency committed intent puts on an interface the program
       shuts (OSPF and OSPFv3, by interface), and each BGP session sourced from one
-      (`neighbor X update-source IFACE`) or to a peer on one's subnet, with why;
+      (`neighbor X update-source IFACE`) or to a peer on one's subnet, with why; and each its
+      routing-process lines end (`_routing_drops`, C4513: a `passive-interface`, a removed
+      `network`, a neighbour shut), so verify does not call those losses unexpected;
     * ``may_form``: an interface the program brings up with OSPF enabled on it: an adjacency
       may form there, required only if a person declares who it is with;
     * ``reach_lost``: when the program shuts an interface, the devices Mercury loses its path
@@ -367,6 +449,7 @@ def for_device(intents: dict, host: str, commands, host_networks=None) -> dict:
                 owner = ""
             drops.append({"proto": "bgp", "peer": owner, "rid": "", "address": peer,
                           "via": sources.get(peer, ""), "why": why})
+    drops += _routing_drops(commands, intents, host, drops)
     reach_lost = None
     if fx["down"]:
         from modules.nsot import blast_radius

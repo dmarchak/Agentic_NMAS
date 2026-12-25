@@ -475,13 +475,15 @@ def event(incident, doc: dict) -> dict:
     """The message a kept write-up is sent as (`notify.message.FIELDS`): Mercury's facts by
     kind, the link to the incident's page, people by display name, nothing else."""
     sections = {s["key"]: s["lines"] for s in doc["sections"]}
+    # A message leaves Mercury: its times are said in UTC (`utc_words`).
+    handed = utc_words(f"Handed over by {doc['by']} at {doc['at']} (version {doc['version']}). "
+                       + " ".join(sections["impact"]))
     return {"incident": incident.id, "event": EVENT, "network": incident.network,
             "device": incident.device, "kind": "hand-over to an engineer",
+            # C3504: led by the hand-over (`message._led`), its outcome not said again.
+            "lead": handed,
             "happened": " ".join(sections["summary"]),
-            # A message leaves Mercury: its times are said in UTC (`utc_words`).
-            "outcome": utc_words(f"Handed over by {doc['by']} at {doc['at']} "
-                                 f"(version {doc['version']}). "
-                                 + " ".join(sections["impact"])),
+            "outcome": handed,
             "detected": " ".join(sections["known"][:2]),
             "detected_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(incident.detected)),
             "steps": [{"what": utc_words(ln), "result": ""} for ln in sections["tried"][:SHOWN]],

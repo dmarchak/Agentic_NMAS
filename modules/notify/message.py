@@ -544,7 +544,9 @@ def _led(facts: dict, sent_epoch: float, named: str, detected, said) -> str:
     where = " · ".join(x for x in (facts.get("network"), facts.get("device")) if x)
     if where:
         lines.append(where)
-    if facts.get("happened"):
+    # C3504: what the lead already says is not said again below it.
+    if facts.get("happened") and " ".join(facts["happened"].split()).rstrip(". ") not in \
+            " ".join(facts["lead"].split()):
         lines.append(f"What happened: {said(facts['happened'])}")
     # The bottom line (R2, C3726) is the problem's, so what Mercury decided is said below it,
     # once, unless the lead already says it.

@@ -176,6 +176,12 @@ def _join(name: str, running: dict, by: str, now: float):
         {"kind": running.get("kind") or "request", "by": running.get("by")}, by)
     _JOINED[name] = {"run": key, "since": running["since"], "at": now, "cause": cause}
     hooked = reader_job.when_run_ends(name, lambda e: _joined_end(name, key, running["since"]))
+    if hooked is None and running.get("run"):
+        # A run on request not yet reading (queued behind another of the check, or its
+        # thread not yet begun): told when it is done, never busy until the next redraw
+        # (C3392).
+        hooked = reader_job.when_request_done(
+            name, running["run"], lambda e: _joined_end(name, key, running["since"]))
     if hooked is None and not reader_job.request_in_flight(name):
         _JOINED.pop(name, None)
         return None

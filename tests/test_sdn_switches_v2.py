@@ -162,9 +162,9 @@ class TestTheVerifyView:
         as the result card does."""
         _record("procurve-sw", "rolled_back", tab["sha"])
         html = tab["client"].get(f"{BASE}?list={LIST}").get_data(as_text=True)
-        row = re.search(r'<tr class="of-row" data-switch="procurve-sw" [^>]*>(.*?)</tr>',
-                        html, re.S).group(1)
-        text = " ".join(unescape(re.sub(r"<[^>]+>", " ", row)).split())
+        m = re.search(r'<tr class="of-row" data-switch="procurve-sw" [^>]*>(.*?)</tr>\s*'
+                      r'<tr class="of-detail-row"[^>]*>(.*?)</tr>', html, re.S)   # C4561
+        text = " ".join(unescape(re.sub(r"<[^>]+>", " ", m.group(1) + m.group(2))).split())
         assert "rolled_back" not in text, text
         assert text.count("rolled back") == 2, text
         # The words are the screen's alone: the record keeps its own outcome, and drawing the
@@ -380,9 +380,10 @@ class TestWhatNetBoxChanged:
 
 
 def _ports_cell(html: str, device: str) -> str:
-    """*device*'s Ports line in its detail, as text a person reads, and its state."""
-    row = re.search(rf'<tr class="of-row" data-switch="{device}" data-key="sw-{device}">(.*?)</tr>',
-                    html, re.S).group(1)
+    """*device*'s Ports line in its detail (the row under its switch, C4561), as text a person
+    reads, and its state."""
+    row = re.search(rf'<tr class="of-detail-row" id="of-detail-{device}" data-key="swd-{device}">'
+                    r'(.*?)</tr>', html, re.S).group(1)
     m = re.search(r'<dt>Ports</dt><dd data-ports="([^"]+)">(.*?)</dd>', row, re.S)
     text = " ".join(unescape(re.sub(r"<[^>]+>", " ", m.group(2))).split())
     return m.group(1), text.replace(" ,", ",")
@@ -783,6 +784,57 @@ def test_at_phone_width_each_switch_is_a_block_with_its_state_in_view(tab):
     assert tab["opened"] == [] and tab["ctl"].reads == 0
 
 
+DETAIL = ("var t = document.querySelector('.of-switches table');"
+          "var row = document.querySelector('tr[data-switch=\"procurve-sw\"]');"
+          "var d = document.querySelector('[data-keep=\"of-procurve-sw\"]');"
+          "var kv = Array.prototype.filter.call(document.querySelectorAll('.of-switches dl'),"
+          "  function (x) { return x.textContent.indexOf('never, by Mercury') < 0"
+          "    && x.textContent.indexOf('rolled back') >= 0; })[0];"
+          "function look() { var r = kv ? kv.getBoundingClientRect() : {width: 0, height: 0};"
+          "  return {kv: Math.round(r.width), shown: r.height > 0,"
+          "   table: Math.round(t.getBoundingClientRect().width),"
+          "   platform: Math.round(row.querySelector('td[data-l=Platform]')"
+          "     .getBoundingClientRect().width),"
+          "   switch: Math.round(row.querySelector('td[data-l=Switch]')"
+          "     .getBoundingClientRect().width),"
+          "   under: !!kv && row.nextElementSibling === kv.closest('tr')}; }"
+          "var shut = look(); d.open = true; var open = look();"
+          "return {shut: shut, open: open, inner: window.innerWidth}")
+
+
+@pytest.mark.parametrize("width", [1440, 488])
+def test_c4561_a_switch_s_detail_opens_as_a_full_width_row_under_it(tab, width):
+    """C4561 (C2911's shot `sdn-switches-open-page-1440`): a switch's detail opened inside its
+    Switch cell, a column about 150 px wide with every field wrapping, and every other column
+    narrowed while it was open; artboard A draws it as a full-width row under the switch. In
+    a real browser at 1440 and under the phone breakpoint: closed, the detail is not drawn;
+    opened, it is the row right under its switch, about the table's width, and no column of
+    the switch's own row changes width."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the route tests above still run")
+    import app as A
+
+    _record("procurve-sw", "rolled_back", tab["sha"])
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 900})
+            b.go(srv.url(f"{BASE}?list={LIST}"))
+            b.wait_for(SETTLED, 20)
+            got = b.js(DETAIL)
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    shut, opened = got["shut"], got["open"]
+    assert not shut["shown"], f"the closed switch's detail is drawn: {got}"
+    assert opened["shown"] and opened["under"], f"the detail is not the row under it: {got}"
+    assert opened["kv"] >= 0.8 * opened["table"], f"the detail is not the table's width: {got}"
+    assert abs(opened["platform"] - shut["platform"]) <= 1 and \
+        abs(opened["switch"] - shut["switch"]) <= 1, f"opening it moved a column: {got}"
+    assert tab["opened"] == [] and tab["ctl"].reads == 0
+
+
 # --------------------------------------------------------------------------- the templates card
 
 class TestTheTemplatesCard:
@@ -829,6 +881,27 @@ class TestTheTemplatesCard:
         from modules.nsot.repo import git
         _rc, message, _ = git(str(net / "config_repo"), "log", "-1", "--format=%B")
         assert "OpenFlow template confirmed: arista_eos" in message and "Actor:" in message
+
+    def test_c2543_the_confirmation_keeps_its_capture_s_hash_and_refuses_an_archived_one(
+            self, tab, net, monkeypatch):
+        """C2543: a capture's answer may move to the archive past the retention period, where
+        its text is gone: the committed confirmation keeps the capture's SHA-256 beside its
+        name, so what was confirmed against stays named by its hash, and a capture already
+        archived is refused at the confirm, nothing committed."""
+        import yaml
+
+        from modules import discovery
+        name = self._capture(monkeypatch)
+        cap = discovery.capture(LIST, name)
+        got = T.confirm(LIST, "arista_eos", name, ACTOR, "access")
+        assert got["ok"], got
+        doc = yaml.safe_load((net / "config_repo" / got["path"]).read_text())
+        assert doc["capture"] == name and cap["sha256"] and \
+            doc["capture_sha256"] == cap["sha256"], doc
+        monkeypatch.setattr(discovery, "capture",
+                            lambda network, n: dict(cap, archived=True, text=""))
+        again = T.confirm(LIST, "arista_eos", name, ACTOR, "access")
+        assert again["ok"] is False and "is archived: read it again" in again["error"], again
 
     def test_c3054_a_capture_of_another_command_posted_by_hand_is_refused_naming_both(
             self, tab, monkeypatch):

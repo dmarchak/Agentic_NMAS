@@ -64,6 +64,9 @@ def send(incident: str, network: str, happened: str, outcome: str, todo: str, *,
     team_ids = every_team() if teams is None else list(teams)
     event = {"incident": re.sub(r"[^A-Za-z0-9._-]", "-", incident)[:80], "event": EVENT,
              "network": network, "happened": happened, "outcome": outcome, "todo": todo,
+             # C3504: led by what happened and what it means (`message._led`), neither said
+             # again below it.
+             "lead": ". ".join(x.rstrip(". ") for x in (happened, outcome) if x),
              "link": LINK}
     try:
         got = deliver(event, team_ids)

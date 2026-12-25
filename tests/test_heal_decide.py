@@ -205,6 +205,16 @@ class TestKinds:
         got = classify(changed((" router-id 192.0.2.6\n", " router-id 192.0.2.99\n")))
         assert (got["kind"], got["tier"]) == ("process_reset", 2)
 
+    def test_c2447_an_ospfv3_router_id_changed_is_one_process_reset(self):
+        """`router ospfv3`, which the parser leaves unmodelled: its router-id is one setting,
+        changed as one unit, never a missing line and an added one."""
+        golden = GOLDEN + "router ospfv3 1\n router-id 192.0.2.7\n!\n"
+        got = classify(golden.replace(" router-id 192.0.2.7", " router-id 192.0.2.98"),
+                       golden=golden, intended=golden)
+        assert (got["kind"], got["tier"]) == ("process_reset", 2)
+        assert [(u["op"], u["chain"], u["lines"]) for u in got["units"]] == [
+            ("change", ["router ospfv3 1"], [" router-id 192.0.2.7", " router-id 192.0.2.98"])]
+
     def test_a_secret_added_back_is_tier_2_n9(self):
         golden = changed((" ip ospf cost 10\n", " ip ospf cost 10\n ip ospf message-digest-key "
                           "1 md5 S3cretKey\n"))

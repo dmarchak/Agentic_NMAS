@@ -18,6 +18,7 @@ import pytest
 
 from modules.readers import coverage_reporting as CR
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture: r2's real golden)
+from tests.fake_clock import patch_product_clock
 
 # Coverage's page draws the coverage reader's held grid, read into the test's own store (C3166).
 pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
@@ -326,7 +327,7 @@ class TestTheGrid:
     def test_a_configured_cell_not_reporting_is_its_own_state(self, lab, r2_down, monkeypatch):
         from tests.test_coverage_page import _fleet, _row
 
-        monkeypatch.setattr("time.time", lambda: r2_down["read_at"])
+        patch_product_clock(monkeypatch, now=lambda: r2_down["read_at"])
         c = _fleet(lab, report=(r2_down, "", ""))
         cell = _row(c, "r2")["cells"]["snmp"]
         assert cell["state"] == "not_reporting" and cell["where"] == "monitoring"
@@ -353,7 +354,7 @@ class TestTheGrid:
     def test_the_page_links_the_cell_to_its_diagnosis_and_counts_it(self, lab, r2_down, monkeypatch):
         from tests.test_coverage_page import _page
 
-        monkeypatch.setattr("time.time", lambda: r2_down["read_at"])
+        patch_product_clock(monkeypatch, now=lambda: r2_down["read_at"])
         monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (r2_down, "", ""))
         r, html = _page(lab, monkeypatch, "/v2/monitoring/coverage/table")
         assert r.status_code == 200

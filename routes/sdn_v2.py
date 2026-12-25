@@ -123,7 +123,23 @@ def log_region():
     from modules import sdn_ops_page
 
     lg = sdn_ops_page.log_view(_list_name(), (request.args.get("run") or "").strip())
-    return _strict(render_template("v2/_sdn_log.html", lg=lg))
+    resp = _strict(render_template("v2/_sdn_log.html", lg=lg))
+    # C2052: on Responses the run picked is put in the page's own address (replaced, never
+    # pushed: a pick is no new page), its filters kept, so Reload and a copied link open the
+    # same run; the newest run is the address with none.
+    from urllib.parse import parse_qsl, urlsplit
+
+    from flask import url_for
+
+    here = urlsplit(request.headers.get("HX-Current-URL") or "")
+    if request.headers.get("HX-Request") and here.path == url_for("sdn_v2.responses"):
+        was = dict(parse_qsl(here.query))
+        keep = {k: was[k] for k in ("list", "q", "sev") if was.get(k)}
+        newest = (lg.get("runs") or [{}])[0].get("job")
+        if lg.get("job") and lg["job"] != newest:
+            keep["run"] = lg["job"]
+        resp.headers["HX-Replace-Url"] = url_for("sdn_v2.responses", **keep)
+    return resp
 
 
 @bp.route("/log/download", methods=["GET"])

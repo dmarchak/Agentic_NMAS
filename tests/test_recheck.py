@@ -683,6 +683,32 @@ class TestAReadThePersonDidNotStartIsTheAnswer:
         busy = RC.state(NAME)
         assert busy["busy"] and busy["cause"] == got["cause"]
 
+    def test_c3392_a_queued_request_joined_tells_the_list_when_it_is_done(self, planted,
+                                                                          monkeypatch,
+                                                                          announced):
+        """C3392: a run on request no press started (an operation's wake), queued and not yet
+        reading, is joined and told: once it is done, the joining press's end is kept and the
+        list told to redraw, never left busy until the next redraw."""
+        queued = []
+
+        class _Queued(_Inline):
+            def start(self):
+                queued.append(self)
+
+        monkeypatch.setattr(reader_job, "threading",
+                            types.SimpleNamespace(Thread=_Queued, Lock=reader_job.threading.Lock,
+                                                  Event=reader_job.threading.Event))
+        got = reader_job.request_run(RC._reader(NAME), "an operation's wake")
+        assert got["started"] and reader_job.in_progress(NAME) is None and len(queued) == 1
+        joined = RC.ask(NAME, "operator@example.com")
+        assert joined["ok"] and joined["joined"] and planted["reads"] == 0, joined
+        assert RC.state(NAME)["busy"]
+        queued[0]._target()                              # the queued run reads, then is done
+        assert planted["reads"] == 1
+        assert (RC._ENDED.get(NAME) or {}).get("run") == got["run"], RC._ENDED.get(NAME)
+        assert RC._ENDED[NAME]["ok"] is True, RC._ENDED[NAME]
+        assert [m["by"] for m in announced].count(RC.ANNOUNCER) == 1, "the list told to redraw"
+
     def test_a_read_in_progress_is_joined_and_busy_until_it_ends(self, planted, monkeypatch,
                                                                  announced):
         seen = {}

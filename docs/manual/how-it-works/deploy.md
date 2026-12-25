@@ -243,8 +243,11 @@ the run ends. Its stages, in the order the code declares them:
    which comparison ran. The plan's Expected effects name, before you confirm, the adjacencies
    the program drops on purpose: one on an interface it shuts, a BGP session sourced from one
    or to a peer on its subnet, every RIP source on a shut interface's subnet where intent runs
-   RIP, and every RIPng next hop on a shut interface intent enables RIPng on (all read from
-   committed intent). Verify leaves exactly those out of its neighbour comparison: OSPF and BGP
+   RIP, every RIPng next hop on a shut interface intent enables RIPng on, and each adjacency a
+   routing-process line ends with no interface shut: a `passive-interface`, a process's
+   `shutdown`, a removed `network … area` or process, a BGP neighbour shut or removed (all
+   read from committed intent; a `no passive-interface` or an added `network` drops nothing).
+   Verify leaves exactly those out of its neighbour comparison: OSPF and BGP
    by the peer's identity, RIP's sources by the shut subnet and RIPng's next hops by the shut
    interface, as the device prints them; an OSPF adjacency whose identity intent does not give
    (no explicit router-id) is still compared, and its loss still fails. An interface the

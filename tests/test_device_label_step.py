@@ -16,6 +16,7 @@ import re
 import subprocess
 
 from modules import device_logs
+from tests.fake_clock import patch_clock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, "scripts", "host-steps", "c722-device-label.sh")
@@ -103,7 +104,7 @@ class TestTheSelectorFollowsTheLabel:
         seen, now = [], 2_000_000_000.0
         since = device_logs.label_since(now=now, ask=_loki([int((now - 3600) * 1e9)], seen))
         assert since == now - 3600 and seen == ['{job="network_syslog", device=~".+"}']
-        monkeypatch.setattr(device_logs.time, "time", lambda: now)
+        patch_clock(monkeypatch, device_logs, now=lambda: now)
         assert device_logs.selector("r3", start=now - 600) == \
             '{job="network_syslog", device="r3"}'
         assert device_logs.selector("r3", start=now - 7200) == \

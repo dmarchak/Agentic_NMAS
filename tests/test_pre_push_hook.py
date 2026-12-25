@@ -45,6 +45,9 @@ def _setup(tmp_path):
     (repo / "scripts").mkdir()
     (repo / "modules").mkdir()
     shutil.copy2(PREGATE, repo / "scripts" / "nmas-pregate")
+    # The pre-gate reads its convention set from the fast checks' SCANS at import (C3270).
+    shutil.copy2(os.path.join(ROOT, "scripts", "nmas-fast-checks"),
+                 repo / "scripts" / "nmas-fast-checks")
     shutil.copy2(os.path.join(ROOT, "modules", "app_interpreter.py"),
                  repo / "modules" / "app_interpreter.py")
     (repo / "a.txt").write_text("a\n")

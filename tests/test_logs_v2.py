@@ -30,6 +30,7 @@ import pytest
 
 from modules import reader_job
 from modules.readers import logs_summary as L
+from tests.fake_clock import patch_clock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOKI = os.path.join(ROOT, "tests", "fixtures", "loki")
@@ -208,7 +209,7 @@ def _get(web, query=""):
 
 
 def _now(monkeypatch):
-    monkeypatch.setattr("modules.logs_page.time.time", lambda: NOW)
+    patch_clock(monkeypatch, "modules.logs_page", now=lambda: NOW)
 
 
 def test_syslog_by_device_is_history_s_and_the_sidebar_s_logs_is_the_tail(web):

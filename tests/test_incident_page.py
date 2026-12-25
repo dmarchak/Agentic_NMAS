@@ -1378,7 +1378,9 @@ class TestFixingShowsItsWholeDuration:
         (apply,) = [s for s in steps if s["step"] == "apply"]
         intent = next(s for s in steps if s["step"] == "intent")
         first = min(seconds(s["at"]) for s in steps if s.get("at"))
-        assert apply["result"] == "running", "the premise: the act writes no end of its apply"
+        # Premise corrected (C3178): the act ends its apply in place, where the step after it
+        # (the intent read) began; before it wrote no end, and the page read the same instant.
+        assert apply["result"] == "ok" and apply["at"] == intent["at"], (apply, intent)
         said, when = stage(page(client, iid), "fixing")
         assert said == "Applied 1 line to edge-b"
         assert when.endswith(" · " + duration_words(seconds(intent["at"]) - first)), when

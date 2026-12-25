@@ -2942,6 +2942,40 @@ class TestACarriedVerdictIsNotTonights:
                 "record did not name; changed since: `tests/test_reach.py`; 1 ran tonight, "
                 "2 not reached") in text
 
+    def test_c4360_a_change_in_a_test_helper_or_a_callee_tags_the_survivor(self, tmp_path):
+        """C4360: the reach a carried survivor is checked against holds the modules under
+        tests/ its test files import, to a fixed point, and the modules under modules/ and
+        routes/ the function's own module imports; a change in either tags it, a change
+        elsewhere does not."""
+        files = {
+            "tests/test_reach.py": "from tests import helper_a\n",
+            "tests/helper_a.py": "import tests.helper_b\nimport json\n",
+            "tests/helper_b.py": "X = 1\n",
+            "tests/unused.py": "Y = 1\n",
+            "modules/m.py": "import os\nfrom modules import callee\n",
+            "modules/callee.py": "Z = 1\n",
+            "modules/other.py": "W = 1\n"}
+        for rel, text in files.items():
+            (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / rel).write_text(text)
+        k = "modules/m.py::f"
+        reach = M.with_what_they_import({k: ["tests/test_reach.py"]}, str(tmp_path))
+        assert reach == {k: ["modules/callee.py", "tests/helper_a.py", "tests/helper_b.py",
+                             "tests/test_reach.py"]}
+        assert M.CHANGED_SINCE_DIRS == ("tests", "modules", "routes")
+        b, c, d = "b" * 40, "c" * 40, "d" * 40
+        got = {}
+        for commit, changed in ((b, {"tests/helper_b.py"}), (c, {"modules/callee.py"}),
+                                (d, {"modules/other.py", "tests/unused.py"})):
+            mut = "modules.m.f__mutmut_1"
+            rec = {"hash": "h", "since": commit, "results": {mut: "survived"}, "open": [mut],
+                   "measured": {commit: {"date": "2026-12-20", "mutants": [mut]}}}
+            p = {"planned": [["modules/m.py", "f"]], "kept": {k: rec}, "since": {k: commit},
+                 "names": {k: [mut]}}
+            M.tag_changed_tests(p, reach, {commit: changed}.get)
+            got[commit] = [t["files"] for t in p["tests_changed"].get(k, [])]
+        assert got == {b: [["tests/helper_b.py"]], c: [["modules/callee.py"]], d: []}
+
     def test_a_tagged_survivor_the_budget_does_not_reach_stays_red_and_first_the_next_night(
             self):
         """The budget's end never takes a survivor off the red: tagged and not run, it is a

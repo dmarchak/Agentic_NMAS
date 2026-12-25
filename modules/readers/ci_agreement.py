@@ -151,6 +151,10 @@ def notice(r: dict, deployed: dict, now: float = None) -> dict:
     back = r.get("rollback_to")
     return {
         "incident": f"ci-{sha[:12]}-{run.get('id') or 'run'}", "event": NOTIFY_EVENT,
+        # C3504: led by what failed and that the release still runs (`message._led`), What
+        # to do and the link next; the run's detail below.
+        "lead": (f"GitHub's CI failed {sha[:10]}, the release this host runs. The release "
+                 "keeps running: this is no outage."),
         "happened": (f"GitHub's CI failed {sha[:10]}, the release this host runs, after it was "
                      f"deployed on {r.get('by') or 'the gate'}'s green: run #"
                      f"{run.get('number')}, attempt {run.get('attempt')}"

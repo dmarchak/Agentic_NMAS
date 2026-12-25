@@ -17,6 +17,7 @@ import pytest
 
 from modules import home_strip as HS
 from modules.readers import reachability as RE
+from tests.fake_clock import patch_product_clock
 
 #: An hour's start, so each test's hours are whole.
 HOUR = 1_800_000_000 // 3600 * 3600
@@ -203,7 +204,7 @@ class TestOnHome:
         held["devices"] = {
             "192.0.2.1": _dev("192.0.2.1", "edge-a", _hours(h0="ok", h2="missed"), lst="Default"),
             "2001:db8::2": _dev("2001:db8::2", "edge-b", _hours(h0="down"), lst="Default")}
-        monkeypatch.setattr("time.time", lambda: NOW)
+        patch_product_clock(monkeypatch, now=lambda: NOW)
         html = A.app.test_client().get("/v2/home-tiles").get_data(as_text=True)
         strip = html[html.index('class="home-strip"'):]
         rows = re.findall(r'<li data-device="([^"]+)" data-worst="(\w+)">.*?'
@@ -228,7 +229,7 @@ class TestOnHome:
         held["devices"] = {
             "192.0.2.1": _dev("192.0.2.1", "edge-a", _hours(h0="ok", h1="ok"), lst="Default"),
             "2001:db8::2": _dev("2001:db8::2", "edge-b", _hours(h0="ok"), lst="Default")}
-        monkeypatch.setattr("time.time", lambda: NOW)
+        patch_product_clock(monkeypatch, now=lambda: NOW)
         html = A.app.test_client().get("/v2/home-tiles").get_data(as_text=True)
         # The line is the held value's: two devices read once by the tiles and once by the
         # strip, and the strip's own answer has no row.
@@ -356,7 +357,7 @@ class TestTheSharedPath:
             "2001:db8::2": _dev("2001:db8::2", "edge-b", _ring(h0="720", h2="720.7.5"),
                                 lst="Default")}
         held["paths"] = {"Default": _ring(h0="720", h2="720.7.5")}
-        monkeypatch.setattr("time.time", lambda: NOW)
+        patch_product_clock(monkeypatch, now=lambda: NOW)
         html = A.app.test_client().get("/v2/home-tiles").get_data(as_text=True)
         strip = html[html.index('class="home-strip"'):]
         strip = strip[:strip.index("</div>")]

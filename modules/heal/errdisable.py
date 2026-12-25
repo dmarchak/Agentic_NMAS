@@ -960,6 +960,8 @@ def check_cause_cleared(_answer, run) -> tuple:
     # joined before this check is judged); without them (a direct call) it reads them now.
     ahead = (getattr(run, "ahead", None) or {}).get("check_cause_cleared")
     told = ahead if ahead is not None else cause_lines(run)
+    if not told.get("raised"):
+        told = _to_the_judge(run, told)
     if told.get("raised"):
         return "unreadable", (f"whether the cause has cleared on {short} cannot be told: "
                               f"{told['raised']}")
@@ -1001,6 +1003,25 @@ def cause_lines(run, src=None) -> dict:
         start = (since - LOOKBACK_S) if since else (until - ERRDISABLE_LOOKBACK_S)
     got = src.lines(src.device(run.device) or run.dev, start, until)
     return {"c": c, "got": got, "start": start, "until": until}
+
+
+def _to_the_judge(run, told: dict) -> dict:
+    """*told* (`cause_lines`, read up to the run's start, beside its device reads) carried on
+    to the judge's own time (C4042): the port's lines logged since its *until* are read now and
+    added, each once, so a violation logged while the device reads ran is seen. A tail that
+    cannot be read is said (its ``error``), never taken as no lines; a read already in error
+    is left as it is."""
+    src = run.sources.of("errdisable")
+    now = src.clock()
+    got = told.get("got") or {}
+    if now <= told["until"] or got.get("error"):
+        return told
+    tail = src.lines(src.device(run.device) or run.dev, told["until"], now)
+    lines = list(got.get("lines") or [])
+    seen = {(ln.get("epoch"), ln.get("line")) for ln in lines}
+    lines += [ln for ln in tail.get("lines") or [] if (ln.get("epoch"), ln.get("line")) not in seen]
+    return dict(told, until=now, got=dict(got, lines=lines, error=tail.get("error") or "",
+                                          cut=bool(got.get("cut") or tail.get("cut"))))
 
 
 #: How close a violation and the err-disable it causes are logged: the same second on IOS

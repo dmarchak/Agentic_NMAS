@@ -418,6 +418,9 @@ def action_facts(network: str, due_one: dict, entry: dict = None) -> dict:
     return {"incident": r.get("incident") or "", "event": due_one["event"],
             "network": network, "device": host,
             "kind": KIND_WORDS.get(r.get("kind"), r.get("kind") or ""),
+            # C3504: led by how it ended, as a can't-fix is (`message._led`): the outcome,
+            # What to do and the link first; the outcome is not said again below.
+            "lead": EP.withhold(words, lines),
             "outcome": EP.withhold(words, lines),
             "detected": EP.withhold(d.get("words") or "", lines),
             "detected_at": d.get("at") or "",

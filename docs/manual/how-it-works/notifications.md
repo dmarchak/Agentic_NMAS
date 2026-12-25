@@ -5,8 +5,11 @@ know: a can't-fix, a fix waiting for a person, a device held, every automatic he
 incident cleared, and an SDN incident nobody answered. Who is told, and about which events, is chosen on each network's
 **Self-healing** tab (**Who is told**); the teams, their addresses and webhooks and the email
 relay are on Settings › Installation › **Notifications** ([Notifications](settings#notifications)).
-A message carries Mercury's facts and a link, never a configuration line or a secret; a
-can't-fix's leads with its bottom line and the link.
+A message carries Mercury's facts and a link, never a configuration line or a secret; each
+leads with its bottom line, What to do and the link, then the facts: a can't-fix's with the
+problem and its impact, an action's end with how it ended, a hand-over with who handed it over
+and its impact, self-healing blind or paused with what happened and what it means, and CI
+disagreeing with the release that failed and that it keeps running.
 
 ![A notification of a can't-fix: the notifier finds each new can't-fix recorded in the last ten minutes and not yet told, and takes it once under the store's lock; if the network's AI analysis is on it starts it as a background call and waits for it at most 60 seconds; it then sends the bottom line and the link first (the problem, its impact and the incident's own next action), then Mercury's facts, then the analysis or its state (pending, not run, couldn't analyse), to the network's team: an email through the relay and each webhook, signed; each attempt is a row in the delivery log, a failure tried three times and then raised under Needs attention; a pending analysis that arrives later is sent on the same thread. Nothing reaches a device.](diagrams/notifications.svg)
 

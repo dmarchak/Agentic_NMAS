@@ -19,6 +19,7 @@ from tests.test_coverage_page import R2, R6
 from tests.test_coverage_reporting import _capture, _down, read  # noqa: F401 (the fixture)
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
 from tests import coverage_held
+from tests.fake_clock import patch_product_clock
 
 # The page draws the coverage reader's held grid, read into the test's own store (C3166).
 pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
@@ -31,7 +32,7 @@ def _table(lab, monkeypatch, report=None):
     monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
     monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(R2), dict(R6)])
     if report is not None:
-        monkeypatch.setattr("time.time", lambda: report["read_at"])
+        patch_product_clock(monkeypatch, now=lambda: report["read_at"])
         monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (report, "", ""))
     coverage_held.read(monkeypatch, "Lab")      # the page draws the reader's grid (C3166)
     r = lab["client"].get("/v2/monitoring/coverage/table")

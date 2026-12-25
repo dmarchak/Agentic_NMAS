@@ -74,6 +74,10 @@ def _panels(model: dict) -> list:
                          "instant": bool(t.get("instant")), "format": t.get("format") or ""}
                         for t in p.get("targets") or []],
             "transformations": len(p.get("transformations") or []),
+            # Those Mercury does not apply (all but `organize`, drawn natively below), said in
+            # the panel's head (C870); a read held from before it carries none, so says none.
+            "unapplied_transformations": sum(1 for x in p.get("transformations") or []
+                                             if x.get("id") != "organize"),
             # VALUE MAPPINGS (the operator, 2026-09-30: "Yes"/"up" instead of 1):
             # the panel's own, and each field override's by the field's name.
             "mappings": defaults.get("mappings") or [],

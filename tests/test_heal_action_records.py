@@ -336,6 +336,25 @@ class TestTheNotices:
         assert "shutdown" not in ev["outcome"] and "withheld" in ev["outcome"], ev["outcome"]
         assert ev["outcome"].startswith(f"r3 {GI4} bounced, NOT RESTORED")
 
+    def test_c3504_the_message_leads_with_how_it_ended_its_program_withheld(self, networks):
+        """C3504: an action's end takes the can't-fix's led layout (`message._led`): how it
+        ended first, What to do and the link next, the outcome not said again; the lead
+        withholds the program as the outcome does (data off the host)."""
+        from modules.notify import message
+
+        write(bounce_decision(), act_result("failed",
+                                            words=f"NOT RESTORED: shutdown on interface {GI4}"))
+        events = []
+        N().run(NET, now=T0 + 30, action_starter=inline(events))
+        (ev,) = events
+        facts = message.check_event(ev)
+        text = message.text(facts, sent_at=0)
+        first, todo, link = text.splitlines()[:3]
+        assert first.startswith(f"r3 {GI4} bounced, NOT RESTORED"), text
+        assert todo.startswith("What to do: ") and link.startswith("Open in Mercury: "), text
+        assert "Outcome:" not in text, "the outcome is the lead, said once"
+        assert "shutdown" not in text and "shutdown" not in str(message.payload(facts))
+
     def test_the_program_is_withheld_from_the_decision_and_every_step(self, networks):
         # The irreversible tier's hand check (2026-11-08): a configuration line in the
         # decision's words or in a step's words never leaves the host either.

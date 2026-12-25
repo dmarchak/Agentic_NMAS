@@ -21,6 +21,7 @@ from tests.test_coverage_grid import _box, _cell, _table, r2_snmp_down  # noqa: 
 from tests.test_coverage_reporting import read  # noqa: F401 (the fixture)
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
 from tests import coverage_held, deploy_core
+from tests.fake_clock import patch_product_clock
 
 # Coverage draws the coverage reader's held grid, read into the test's own store (C3166).
 pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
@@ -192,7 +193,7 @@ def _page(lab, monkeypatch, report, devices=("r6", "r2")):
     monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
     monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(R2), dict(R6)])
-    monkeypatch.setattr("time.time", lambda: report["read_at"])
+    patch_product_clock(monkeypatch, now=lambda: report["read_at"])
     monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (report, "", ""))
     q = "&".join(f"device={d}" for d in devices)
     r = lab["client"].get(f"/v2/monitoring/apply?list=Lab&scope=templates&{q}")
@@ -223,7 +224,7 @@ class TestThePage:
         monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
         monkeypatch.setattr("modules.device.load_saved_devices",
                             lambda *a, **k: [dict(R2), dict(R6)])
-        monkeypatch.setattr("time.time", lambda: r2_snmp_down["read_at"])
+        patch_product_clock(monkeypatch, now=lambda: r2_snmp_down["read_at"])
         monkeypatch.setattr("modules.device_page._cached",
                             lambda name, *_l: (r2_snmp_down, "", ""))
         from routes import deploy

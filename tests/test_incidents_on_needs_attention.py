@@ -42,6 +42,7 @@ from tests.test_heal_decide import lab  # noqa: F401  (the fixture `client` buil
 from tests.test_heal_propose import measured  # noqa: F401  (a fixture)
 from tests.test_incident_page import NET, client, no_host_addresses  # noqa: F401  (fixtures)
 from tests.test_sdn_connections import networks  # noqa: F401  (the fixture `lab` builds on)
+from tests.fake_clock import patch_clock
 
 
 def items_about() -> dict:
@@ -157,6 +158,6 @@ class TestEveryIncidentThatNeedsAPersonIsOnNeedsAttention:
 
         iid = S.PLANTS[name][0]()
         assert needing([iid]) == [iid], name
-        monkeypatch.setattr(attention.time, "time", lambda: T0 + 3600)
+        patch_clock(monkeypatch, attention, now=lambda: T0 + 3600)
         assert missing([iid]) == [], ("an incident that needs a person is only on Incidents, "
                                       "not on Needs attention")

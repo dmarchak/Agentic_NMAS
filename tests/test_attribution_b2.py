@@ -29,6 +29,7 @@ import pytest
 from modules import attention as A
 from modules import restarts as R
 from tests.test_grafana_reader import INVENTORY, cached, load, parse, rule
+from tests.fake_clock import patch_clock
 
 NOW = time.time()
 T0 = NOW - 480                      # the Reload pressed 8 minutes ago
@@ -160,7 +161,7 @@ def test_the_control_with_no_predicted_device_raises_s2_alone(b2):
 def test_past_the_settle_time_it_is_raised(b2, monkeypatch):
     """A signal that outlasts the window and its settle time is no longer explained."""
     late = UNTIL + R.SETTLE_SECONDS + 60
-    monkeypatch.setattr(A.time, "time", lambda: late)
+    patch_clock(monkeypatch, A, now=lambda: late)
     assert R.explained_by("s2", "Lab", late) is None
     assert R.explained_by("s2", "Lab", UNTIL + R.SETTLE_SECONDS - 60)["how"] == "unreachable"
     assert _rows([_reachability()]), "s2 not answering is raised again"

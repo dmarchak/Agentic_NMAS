@@ -1474,8 +1474,9 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
     pipeline.lap(act_laps, "act: program written to the step log")
     # Its lines by the one count, so the In progress row says the stage as its card does
     # ("Fixing: Applying 3 lines to edge1…", C3170).
-    step("apply", "running", f"as the policy set by {setter_shown}, holding {device}",
-         lines=config_line_count(prog["commands"]), **by_field)
+    # Begun, and ended in place by its outcome (C3178: it was written running and never ended).
+    begin("apply", f"as the policy set by {setter_shown}, holding {device}",
+          lines=config_line_count(prog["commands"]), **by_field)
     pipeline.lap(act_laps, "act: apply step announced")
     # The act's read is the deploy's read before (item 4: one read), the device held since.
     capture[device]["read"] = text
@@ -2312,15 +2313,21 @@ def confirm_closed_soon(network: str) -> bool:
 
 
 def live_steps(steps: list, declared, run_id: str = "", labels: dict = None,
-               device: str = ""):
+               device: str = "", joined=("apply",)):
     """``(step, begin)`` over *steps*, a run's own list: `step(name, result, words)` records a
     step as before (*more* kept on it: the reads a step made, `reads.read_entry`);
-    `begin(name, words, wait_s=None, bound=False, wait_for="")` records one that takes time
-    as ``running`` the moment it starts (with ``began``, and its declared wait: a fixed length,
-    or with *bound* the longest it waits; *wait_for*, what it waits for when its stage says it:
-    ``heartbeat``, C3164), and that step's own `step` then replaces it, keeping when it began.
-    So the recorded list ends as it always did, and while the run goes on its newest step is
-    the one it is in. Inside a job the list is the job's own
+    `begin(name, words, wait_s=None, bound=False, wait_for="", **more)` records one that takes
+    time as ``running`` the moment it starts (with ``began``, and its declared wait: a fixed
+    length, or with *bound* the longest it waits; *wait_for*, what it waits for when its stage
+    says it: ``heartbeat``, C3164; *more* kept on it), and that step's own `step` then replaces
+    it where it stands, keeping when it began and what it carried, even when other steps were
+    recorded while it ran (the apply's verify and save, C3178): then it ended when the step after
+    it began, as the send landed before the verify read. A step named in *joined* (the apply)
+    keeps its begun words, who acts and what it holds: ended ``ok``, its outcome after them;
+    one that failed, its reason first and who acted in brackets after it, so the stage's cut
+    line keeps the reason. So the
+    recorded list ends as it always did, and while the run goes on its newest step is the one
+    it is in. Inside a job the list is the job's own
     (`op_progress.attach`, with the operation's short *labels* for *device*): each step
     written is announced. Used by a heal's act and by an approved proposal's."""
     from modules import op_progress, run_stepper
@@ -2330,12 +2337,12 @@ def live_steps(steps: list, declared, run_id: str = "", labels: dict = None,
                        labels=run_stepper.labels_for(labels, device=device))
     _running.step = None
 
-    def begin(name, words, *, wait_s=None, bound=False, wait_for=""):
+    def begin(name, words, *, wait_s=None, bound=False, wait_for="", **more):
         at = _iso(time.time())
         steps.append(dict({"step": name, "result": "running", "words": redact_text(words),
                            "at": at, "began": at},
                           **({"wait_s": wait_s, "wait_bound": bool(bound)} if wait_s else {}),
-                          **({"wait_for": wait_for} if wait_for else {})))
+                          **({"wait_for": wait_for} if wait_for else {}), **more))
         _running.step = steps[-1]
         op_progress.moved()
 
@@ -2343,11 +2350,27 @@ def live_steps(steps: list, declared, run_id: str = "", labels: dict = None,
         _running.step = None
         ended = dict({"step": name, "result": result, "words": redact_text(words),
                       "at": _iso(time.time())}, **more)
-        last = steps[-1] if steps else {}
-        if last.get("step") == name and last.get("result") == "running" and last.get("began"):
-            # The step `begin` opened: ended in place, with when it began and what it waited.
-            steps[-1] = dict(ended, **{k: last[k] for k in ("began", "wait_s", "wait_bound",
-                                                            "wait_for") if k in last})
+        at = next((i for i in range(len(steps) - 1, -1, -1)
+                   if steps[i].get("step") == name), None)
+        last = steps[at] if at is not None else {}
+        if last.get("result") == "running" and last.get("began"):
+            # The step `begin` opened, the newest of its name: ended in place, with when it
+            # began and what it carried (its wait, the apply's lines), whatever was recorded
+            # after it while it ran, which began once it had ended.
+            after = next((s.get("began") or s.get("at") for s in steps[at + 1:]
+                          if s.get("began") or s.get("at")), "")
+            if after:
+                ended["at"] = after
+            if name in joined and last.get("words"):
+                # Who acts and what it holds stay said either way (a rolled-back act's email
+                # names the setter, tests/test_cant_fix_email.py); a failure's reason first,
+                # who acted in brackets after it ("; " is the email's step separator).
+                ended["words"] = (
+                    "; ".join(w for w in (last["words"], ended["words"]) if w)
+                    if result == "ok" else
+                    f"{ended['words']} ({last['words']})" if ended["words"] else last["words"])
+            steps[at] = dict({k: v for k, v in last.items()
+                              if k not in ("result", "words", "at")}, **ended)
         else:
             steps.append(ended)
         op_progress.moved()
@@ -2380,6 +2403,9 @@ def _not_deployed(r, report, step, finish):
                                           f"{state or 'ran'}"), sent=True, report=report)
         return finish("failed", f"{r.get('reason') or outcome}; nothing was rolled back",
                       sent=True, report=report)
+    # Deployed: the apply begun before the send ends here, in place (C3178).
+    sent = len(r.get("commands") or [])
+    step("apply", "ok", f"deployed: {sent} line(s) sent")
     return None
 
 
@@ -2823,6 +2849,11 @@ def run(network: str, *, now: float = None, starter=None, by: str = "heal to int
     # A tail whose job ended before it finished (a restart among the causes): flagged, so its
     # incident's card and Needs attention say it (round 2, item 2).
     out["tails"] = reap_tails(network, now=now, by=by)
+    # C4500: a plan run whose process ended mid-run, its record still running, ended in it.
+    from modules import plan_engine
+    plans = plan_engine.reap_interrupted(network, now=now)
+    out["plans"] = plans["reaped"]
+    out["failed"] += plans["failed"]
     if out["interrupted"]:
         try:
             from modules import invalidation

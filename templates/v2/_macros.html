@@ -297,6 +297,17 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
     panels.layout()'s answer; *endpoint* and *args* name the route that serves
     one panel's data (its panel_id filled here); *var*/*value* replace a
     device variable in titles, when there is one. -#}
+{#- A panel's head (C870): its title, the panel's own Grafana description on the title's hover,
+    its type, and how many of its Grafana transformations Mercury does not apply (the reader's
+    `unapplied_transformations`: `organize` alone is drawn natively), so a panel that differs
+    from Grafana's says why. -#}
+{% macro panel_head(p, var='', value='') -%}
+{%- set unapplied = p.unapplied_transformations or 0 -%}
+<div class="panel-head"><h3{% if p.description %} title="{{ p.description }}"{% endif %}>{{ p.title|replace('$' ~ var, value) if var else p.title }}</h3>
+  {%- if unapplied > 0 %}<span class="panel-unapplied muted small" title="Grafana applies {{ unapplied }} transformation{{ 's' if unapplied != 1 }} to this panel's data that Mercury does not, so its values can differ from Grafana's">{{ unapplied }} transformation{{ 's' if unapplied != 1 }} not applied</span>{% endif -%}
+<span class="panel-type mono">{{ p.type }}</span></div>
+{%- endmacro %}
+
 {% macro panel_grid(layout, endpoint, args, var='', value='') -%}
 <div class="panels" data-refresh="30">
   {%- for item in layout %}
@@ -304,13 +315,13 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
   <h2 class="panel-row">{{ item.title|replace('$' ~ var, value) if var else item.title }}</h2>
   {%- elif item.elsewhere %}{% set p = item.panel %}
   <section class="panel panel-elsewhere gx-{{ item.x }} gw-{{ item.w }}" data-panel-h="{{ item.h }}">
-    <div class="panel-head"><h3>{{ p.title|replace('$' ~ var, value) if var else p.title }}</h3><span class="panel-type mono">{{ p.type }}</span></div>
+    {{ panel_head(p, var, value) }}
     <div class="panel-body"><p class="muted">{{ item.elsewhere.words }}
       {%- if item.elsewhere.href %} <a href="{{ item.elsewhere.href }}" rel="noopener" target="_blank">Open it in Grafana</a> <span class="muted">(reachable from the LAN only)</span>{% endif %}</p></div>
   </section>
   {%- else %}{% set p = item.panel %}
   <section class="panel gx-{{ item.x }} gw-{{ item.w }}" data-panel-h="{{ item.h }}" data-panel-src="{{ url_for(endpoint, panel_id=p.id, **args) }}" data-panel-type="{{ p.type }}" data-panel-unit="{{ p.unit }}"{% if item.limit %} data-panel-limit="1"{% endif %}>
-    <div class="panel-head"><h3>{{ p.title|replace('$' ~ var, value) if var else p.title }}</h3><span class="panel-type mono">{{ p.type }}</span></div>
+    {{ panel_head(p, var, value) }}
     <div class="panel-body"><p class="panel-wait">Reading from Grafana…</p></div>
   </section>
   {%- endif %}

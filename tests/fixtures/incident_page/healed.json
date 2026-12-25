@@ -1,5 +1,5 @@
 {
- "captured": "tests/test_incident_page.py's healed(), the stores as its writers left them (network Default, device edge-b), 2026-11-18",
+ "captured": "tests/test_incident_page.py's healed(), the stores as its writers left them (network Default, device edge-b), 2026-11-18; its act's apply then ended in place, as the act records it since C3178 (one edit)",
  "decisions": [
   {
    "at": "2026-09-21T14:13:20Z",
@@ -445,11 +445,12 @@
      "words": "1 removal(s), each with the policy's words as its stated reason"
     },
     {
-     "at": "2026-09-21T14:14:21Z",
+     "at": "2026-09-21T14:14:28Z",
+     "began": "2026-09-21T14:14:21Z",
      "policy_by": "admin@example.com",
-     "result": "running",
+     "result": "ok",
      "step": "apply",
-     "words": "as the policy set by admin, holding edge-b"
+     "words": "as the policy set by admin, holding edge-b; deployed: 1 line(s) sent"
     },
     {
      "at": "2026-09-21T14:14:28Z",

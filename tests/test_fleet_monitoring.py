@@ -33,7 +33,7 @@ def _panels(html):
 
 
 def _elsewhere(html):
-    return re.findall(r'<section class="panel panel-elsewhere[^>]*>\s*<div class="panel-head"><h3>([^<]*)</h3>'
+    return re.findall(r'<section class="panel panel-elsewhere[^>]*>\s*<div class="panel-head"><h3[^>]*>([^<]*)</h3>'
                       r'<span class="panel-type mono">([^<]*)</span>', html)
 
 
@@ -61,6 +61,47 @@ class TestTheFleetPage:
             assert re.search(rf'<h2 class="panel-row">{row}', html), row
         assert re.search(r'<span class="grow">[^<]*</span><span class="mono muted">rcn-lab-overview</span>'
                          r' <span class="badge badge-info">default</span>', html)
+
+    def test_c870_a_panel_s_own_description_is_on_its_title_s_hover(self, lab):
+        """C870: Mercury carried each Grafana panel's description and drew it nowhere."""
+        import html as H
+        own_fleet(lab, FLEET)
+        _get(lab, "/v2/monitoring")
+        lab["fake"].gets.clear()
+        _r, html = _get(lab, "/v2/monitoring")
+        # Drawn from the dashboards the background holds: the page asks Grafana for none.
+        assert _dashboard_gets(lab) == [], _dashboard_gets(lab)
+        heads = dict((H.unescape(t), H.unescape(h)) for h, t in re.findall(
+            r'<h3 title="([^"]*)">([^<]*)</h3>', html))
+        assert heads.get("Devices online", "").startswith("SNMP-reachable devices out of 9."), \
+            heads
+        # The hover is the panel's own description, as the dashboards reader reads the model.
+        from modules.readers import grafana_dashboards as G
+        own = {p["title"]: p.get("description") for p in G._panels(
+            _fixture("dashboards", f"{FLEET}.json")) if p.get("type") != "row"}  # noqa: SLF001
+        assert heads.get("Devices online") == own["Devices online"], (heads, own)
+
+    @pytest.mark.parametrize("ids, said", [
+        (["organize", "reduce"], "1 transformation not applied"),
+        (["reduce", "merge", "filterByValue"], "3 transformations not applied"),
+        (["organize"], None), ([], None)],
+        ids=["organize-and-one", "three-unapplied", "organize-alone", "none"])
+    def test_c870_a_panel_says_how_many_of_its_transformations_are_not_applied(
+            self, lab, ids, said):
+        """C870: a panel whose Grafana transformations Mercury does not apply (all but
+        `organize`) could differ from Grafana's, unsaid. Read by the reader, drawn by the head."""
+        import app as A
+        from flask import render_template_string
+        from modules.readers import grafana_dashboards as GD
+        (p,) = GD._panels({"panels": [{"id": 1, "type": "timeseries", "title": "T",
+                                       "transformations": [{"id": i, "options": {}}
+                                                           for i in ids]}]})
+        with A.app.test_request_context("/"):
+            head = render_template_string(
+                '{% from "v2/_macros.html" import panel_head %}{{ panel_head(p) }}', p=p)
+        got = re.findall(r'class="panel-unapplied[^"]*"[^>]*>([^<]*)<', head)
+        assert got == ([said] if said else []), head
+        assert '<h3>T</h3>' in head, "no description, no hover"
 
     def test_a_panel_grafana_draws_links_to_it_where_grafanas_address_is_known(self, lab):
         own_fleet(lab, FLEET)

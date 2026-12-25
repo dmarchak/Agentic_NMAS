@@ -63,6 +63,11 @@ preconditions and are not counted.
   writes nothing, a counter): not presence-only, and not a press either;
 - **presence**: otherwise. Its reason says which: status only; draws only; presses but asserts
   only its own answer; or asserts nothing after its read.
+- **fidelity** (C2665), in place of any of the above, for every UI test of a board shot's
+  module: one whose module-level `pytestmark` skips unless `NMAS_BOARD_SHOTS` is set (read by
+  parsing, directly or through a module-level name assigned from it). It runs only when asked
+  and photographs a page beside its board for a person's comparison (docs/fidelity/), so it is
+  out of the presence class and on neither list.
 
 **A control drawn and never pressed** (`--controls`; reported, not held by the ratchet). The
 verdict is per test, so a test that presses one control and asserts its effect is pressing even
@@ -1022,6 +1027,49 @@ def _verdict(run):
     return ("presence", f"draws only: {len(kinds)} assert(s) on what {where} drew")
 
 
+BOARD_SHOTS_ENV = "NMAS_BOARD_SHOTS"
+FIDELITY = ("a board shot: its module runs only when asked (NMAS_BOARD_SHOTS), and a person "
+            "compares each shot with its board (docs/fidelity/), so it is no behaviour test")
+
+
+def _reads_board_shots_env(node):
+    """Whether *node* holds `os.environ.get("NMAS_BOARD_SHOTS", …)` or
+    `os.environ["NMAS_BOARD_SHOTS"]`, read by parsing (C2665)."""
+    for n in ast.walk(node):
+        if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr == "get" and ast.unparse(n.func.value) == "os.environ"
+                and n.args and isinstance(n.args[0], ast.Constant)
+                and n.args[0].value == BOARD_SHOTS_ENV):
+            return True
+        if (isinstance(n, ast.Subscript) and ast.unparse(n.value) == "os.environ"
+                and isinstance(n.slice, ast.Constant) and n.slice.value == BOARD_SHOTS_ENV):
+            return True
+    return False
+
+
+def board_shot_module(tree):
+    """Whether a module is a board shot's (C2665): its module-level `pytestmark` skips unless
+    NMAS_BOARD_SHOTS is set, read directly or through a module-level name assigned from it. Such
+    a module runs only when asked, and its tests photograph a page beside its board for a
+    person's comparison (tests/test_board_fidelity.py holds that comparison's record), so its
+    tests are judged `fidelity`, out of the presence class, never presence-only."""
+    names = set()
+    for st in tree.body:
+        if isinstance(st, ast.Assign) and _reads_board_shots_env(st.value):
+            names.update(t.id for t in st.targets if isinstance(t, ast.Name))
+    for st in tree.body:
+        if not (isinstance(st, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in st.targets)):
+            continue
+        for n in ast.walk(st.value):
+            if (isinstance(n, ast.Call) and ast.unparse(n.func).endswith("mark.skipif")
+                    and n.args and (_reads_board_shots_env(n.args[0]) or any(
+                        isinstance(x, ast.Name) and x.id in names
+                        for x in ast.walk(n.args[0])))):
+                return True
+    return False
+
+
 def inventory(root, controls=None):
     """{test id: (verdict, reason)} over every UI test under *root*/tests, and the count of
     test functions parsed; *controls*, a dict, is given {test id: [(path, where)]} of the
@@ -1034,9 +1082,12 @@ def inventory(root, controls=None):
         if facts is None:
             continue
         rp = S.rel(root, path)
+        shots = board_shot_module(facts.tree)
         for chain, classes, func in S.iter_tests(facts.tree):
             parsed += 1
             got = judge(root, facts, chain, classes, func)
+            if got is not None and shots:
+                got = ("fidelity", FIDELITY, [])
             if got is not None:
                 tid = "::".join([rp] + chain + [func.name])
                 out[tid] = got[:2]
@@ -1092,7 +1143,7 @@ def report(found, parsed, show_all=False, controls=None, show_controls=False):
     counts = collections.Counter(v for v, _r in found.values())
     lines.append("")
     lines.append(f"# UI tests scanned\t{len(found)}")
-    for verdict in ("presence", "undecided", "pressing", "state"):
+    for verdict in ("presence", "undecided", "pressing", "state", "fidelity"):
         lines.append(f"# {verdict}\t{counts.get(verdict, 0)}")
     pressing = sum(1 for t in controls if found[t][0] == "pressing")
     lines.append(f"# tests asserting a v2 control drawn that they never request\t{len(controls)}"

@@ -19,6 +19,7 @@ import time
 import pytest
 
 from modules.nsot import device_ops as D
+from tests.fake_clock import patch_clock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -72,7 +73,7 @@ class TestTheRoute:
     def client(self, monkeypatch, tmp_path):
         import app as A
 
-        monkeypatch.setattr("modules.in_flight.time.time", lambda: 2_000_000_000.0)
+        patch_clock(monkeypatch, "modules.in_flight", now=lambda: 2_000_000_000.0)
         monkeypatch.setattr("modules.config.get_current_list_name", lambda: "lab")
         monkeypatch.setattr("modules.nsot.receipts.path_for",
                             lambda ln: str(tmp_path / "receipts.jsonl"))

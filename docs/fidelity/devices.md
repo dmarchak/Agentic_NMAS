@@ -51,7 +51,7 @@ Compared again 2026-12-24 (C959): `_onboard_add.html`'s list of what Create wrot
 Compared again 2026-12-24 (C1057): `devices.html`'s header link to the Discovered page reads "Discovered devices", a place, where "Discovered" beside Add device… read like an action, with what it lists on hover; the same link, target and place, so the header's verdict stands and its row reads the new words. Words only. Compared by the template's diff and tests/test_devices_v2.py, not by new shots. Templates sha256 before: `d75e208d32f19d7dea39dcaba206d02e920a24e005ead48d74519f76563bcb8c`.
 Compared again 2026-12-24 (C1985): Adopt's and Add device's platform choices name the dialect a platform's configuration is read as on each option's hover, and Adopt lists a platform blocked pending a measurement disabled with its reason, as Add device does (none is blocked today). The same select, place and choices; no deviation. Compared by the templates' diff and tests/test_v2_context_is_drawn.py, not by new shots. Templates sha256 before: `bc837f8dcc2babda392f509b1f41bccb7de4e2fdb7ce21f302cf664cc2cdba00`.
 Compared again 2026-12-24 (C1241): `_onboard_add.html` leaves a record's statement to `result_parts` when the record was not written (it drew it twice then); a written record's statement is drawn as before. No producer sets `written: False` today, so nothing drawn moves; no deviation. Compared by the template's diff and tests/test_onboard_wizard_renders.py, not by new shots. Templates sha256 before: `86caf85d7b99347d6434110979366fe13928f3eb5a08f88f53900afa118db74c`.
-Templates sha256: `419198acf4d50875616d291da45c0a4c041acc343940be790df1fc2b27a7b078`
+Templates sha256: `3c41b3286697cdbd93e951244afb5e317551c7934e9d2cd1c179da6861763093`
 
 **Compared again 2026-11-11 (board E2a, display names):** by the templates' diff against the
 regions below, not from new shots. In `_console_kick.html` and `_in_progress_panel.html`, each
@@ -219,7 +219,7 @@ board.
 | Address source | seven ways: ZTP by MAC, by serial, by serial and MAC, discovered; DHCP, any address; DHCP reservation; Static | three: Static (in the config), DHCP (a Kea reservation someone made), ZTP (the tool reserves it and serves the config); discovered is Discovered's Pick… | **deviation** (log: Board E as built) and **later** board M (the serial ways) |
 | Interface | a drop-down of the platform's interfaces | typed, its spelling checked | **deviation** (log: Board E's interface dropdown) |
 | Field messages | each on its own reserved line, so a message never moves the field | each under its field; a refusal is the review's, every reason together | **same** |
-| Gateway | not drawn | Gateway, optional: "blank when this host is on the device's subnet; behind a relay, the relay's own address" (the second clause C1346's) | **deviation** (log: Add device: Route option (3) and the Gateway's relay clause, compared with board E (C1346)) |
+| Gateway | not drawn | Gateway, "(blank: none, or the relay)": "leave blank: none when this host is on the device's subnet, the relay's own address behind a relay; any other address is refused" (the relay clause C1346's, blank derived C1439's) | **deviation** (log: Add device: Route option (3) and the Gateway's relay clause, compared with board E (C1346)) |
 | Route option (3) | not drawn: board E's ZTP rows carry no route option (D4 as decided) | a select under Gateway, "None (D4)" by default or "The relay's own address", with "ZTP behind a relay only: offered when AutoInstall needs a route to fetch its config off its subnet; never a DNS server"; drawn only while Address from is ZTP (the Static shot) | **deviation** (log: Add device: Route option (3) and the Gateway's relay clause, compared with board E (C1346)) |
 | Plan and Create | the plan's line under the rows ("Plan 0b3e7c21: 1 device can be created; …") and Preview r8's first-boot config, then Create | Review the plan ("A review creates nothing."), then the review in place: the summary (behind a relay its Management IP line, "ZTP behind the relay … offering option 3 (routers) …, the relay's own address …", or "with no option 3"), the configuration folded, the checks, What it does not do, Create <device> and Change the fields | **deviation** (log: Board E as built) |
 | Refusals | under the field: a serial five devices report, an address another device holds | the review's reasons together above the plan; behind a relay, a gateway that is not the relay's own address, or "The relay's own address" chosen on a subnet this host is on, is one of them | **deviation** (log: Board E as built) |
@@ -256,3 +256,11 @@ new shots. In `_oob_source.html`, the line under Address from carries, on hover,
 Planned devices were read (the check is now drawn from that held read, never asked of NetBox as
 the name is typed); nothing drawn on the page moves, and no region is added, removed or moved.
 Every verdict stands.
+
+**Compared again 2026-12-25 (C1439, Gateway left blank behind a relay):** by the template
+diff, not by new shots. Templates sha256 before: `419198acf4d50875616d291da45c0a4c041acc343940be790df1fc2b27a7b078`.
+Add device's Gateway reads "(blank: none, or the relay)" in place of "(optional)", and its line
+"leave blank: none when this host is on the device's subnet, the relay's own address behind a
+relay; any other address is refused": behind a relay a blank Gateway is now the relay's own
+address, derived and said in the review, never refused. The Gateway row's verdict stays a
+deviation for its words; no region is added, removed or moved. Every other verdict stands.

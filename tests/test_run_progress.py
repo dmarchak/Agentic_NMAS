@@ -252,10 +252,12 @@ class TestAHealLive:
         # Premise corrected (e400a31f, the operator, 2026-11-16: "a heal is Fixed on its
         # verify, with the save, the full read, the golden and the read again as a tail"): the
         # tail commits the golden from a full read as its own step, between the save and the
-        # golden's check.
+        # golden's check. Premise corrected (C3178: the apply's record ended "running" because
+        # its own end was never written; measured on this heal, the step now ends in place with
+        # its result, "ok").
         assert [(s["step"], s["result"]) for s in steps] == [
             ("take", "ok"), ("stops", "ok"), ("read", "ok"), ("plan", "ok"),
-            ("authorise", "ok"), ("apply", "running"), ("intent", "ok"), ("saved", "ok"),
+            ("authorise", "ok"), ("apply", "ok"), ("intent", "ok"), ("saved", "ok"),
             ("commit", "ok"), ("golden", "ok"), ("symptom", "none"), ("record", "healed")]
         assert "ip-chip" in bar(heal), "and its outcome is listed"
 

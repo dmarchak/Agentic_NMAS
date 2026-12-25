@@ -105,6 +105,23 @@ def test_turning_it_off_and_stopping_it_tell_every_team_at_the_press(networks, m
         "Self-healing was turned off on every network by ")
 
 
+def test_c3504_the_paused_notice_leads_with_what_happened_and_what_it_means(networks,  # noqa: F811
+                                                                             monkeypatch):
+    """C3504: the notice takes the led layout (`message._led`): what happened and what it means
+    first, What to do and the link next, neither said again below."""
+    told = Told()
+    monkeypatch.setattr(BN, "every_team", lambda: ["a1b2c3d4e5f6"])
+    BN.notify_paused("Default", "op@example.com", "Nothing is healed on Default", deliver=told)
+    (event, _), = told.events
+    text = message.text(event, sent_at=0)
+    first, todo, link = text.splitlines()[:3]
+    assert first.startswith("Self-healing was turned off on Default by ") and \
+        first.endswith(". Nothing is healed on Default"), text
+    assert todo.startswith("What to do: Turn it back on in Settings › Self-healing"), text
+    assert link.startswith("Open in Mercury: "), text
+    assert "What happened:" not in text and "Outcome:" not in text, text
+
+
 def test_detections_row_is_a_warning():
     from modules import attention as A
     assert A._JOB_STATES["blind"][1] == "warning"       # noqa: SLF001

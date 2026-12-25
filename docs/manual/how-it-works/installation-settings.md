@@ -564,7 +564,8 @@ Name the key as a port record's Key. A refused console server's SSH host key is 
 Every line Mercury logs is masked as it is written, by a filter on every log handler. The
 **Redaction** card asks whether that works now: it builds a test record holding secret-shaped
 lines (a canary) and runs it through each handler's filters without writing it anywhere, and
-counts the handlers with no filter and the redactions that failed since start-up. **Check
+counts the handlers with no filter and the redactions that failed since start-up, with when
+the first and the last failed (the logs to read start at the first). **Check
 again** asks again; it writes nothing. Not healthy, it is also a row on Needs attention naming
 the handler and what got through: every handler gains its filter when Mercury starts, so a
 restart is the remedy, then a read here to see it healthy.

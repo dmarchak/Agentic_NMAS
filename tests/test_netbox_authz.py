@@ -19,6 +19,7 @@ from modules import netbox_authz
 from modules.netbox_authz import (
     compute_plan_hash, consume_token, issue_token, verify_plan_unchanged,
 )
+from tests.fake_clock import patch_clock
 
 
 @pytest.fixture(autouse=True)
@@ -126,7 +127,7 @@ class TestTokenLifecycle:
         """A confirmation left open in a browser tab must not stay valid."""
         token = issue_token("import", "Lab", "hash1", ttl=60)["token"]
         later = time.time() + 3600
-        monkeypatch.setattr(netbox_authz.time, "time", lambda: later)
+        patch_clock(monkeypatch, netbox_authz, now=lambda: later)
         ok, err, _ = consume_token(token, "import", "Lab")
         assert ok is False
         # Both operands: how long ago it expired, and the window.
@@ -136,9 +137,9 @@ class TestTokenLifecycle:
     def test_a_token_is_expired_at_its_expiry_instant(self, monkeypatch):
         """Lab 7 (b): the purge's `expires_at <= now` read as `<` survived; the window is
         `ttl` seconds and not one instant more."""
-        monkeypatch.setattr(netbox_authz.time, "time", lambda: 1000.0)
+        patch_clock(monkeypatch, netbox_authz, now=lambda: 1000.0)
         token = issue_token("import", "Lab", "hash1", ttl=60)["token"]
-        monkeypatch.setattr(netbox_authz.time, "time", lambda: 1060.0)
+        patch_clock(monkeypatch, netbox_authz, now=lambda: 1060.0)
         ok, err, _ = consume_token(token, "import", "Lab")
         assert ok is False and err.startswith("This confirmation expired 0 s ago")
 

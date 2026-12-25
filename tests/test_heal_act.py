@@ -257,7 +257,8 @@ class TestTheHeal:
         assert [s["step"] for s in named] == ["take", "apply"]
         assert [s["words"] for s in named] == [
             "taken by heal to intent (policy set by admin)",
-            "as the policy set by admin, holding edge-b"]
+            # C3178: the apply begun with these words ends in place, its outcome after them.
+            "as the policy set by admin, holding edge-b; deployed: 1 line(s) sent"]
         assert all(s.get("policy_by") == SETTER for s in named)
         assert SETTER not in " ".join(s["words"] for s in got["steps"])
 
@@ -740,6 +741,35 @@ class TestTheSymptom:
                                read=lambda store: {"state": "ok", "doc": docs.pop(0)},
                                request=lambda store: True)
         assert again["state"] == "gone" and len(steps[-1]["reads"]) == 3
+
+    def test_c3178_a_begun_step_ends_in_place_whatever_ran_after_it(self, monkeypatch):
+        """C3178: the apply was written running and never ended. Begun, it is ended where it
+        stands by its outcome, keeping when it began and what it carried, though the verify
+        and the save were recorded while it ran; a step never begun is appended as before."""
+        monkeypatch.setattr("modules.op_progress.attach", lambda *a, **k: False)
+        monkeypatch.setattr("modules.op_progress.moved", lambda op_id=None: None)
+        steps = []
+        step, begin = A.live_steps(steps, A.STEPS, "run-1", A.STEP_LABELS, "edge-b")
+        step("read", "ok", "read")
+        begin("apply", "as the policy, holding edge-b", lines=3)
+        step("verify", "ok", "verified")
+        step("saved", "ok", "Saved")
+        step("apply", "ok", "deployed: 3 line(s) sent")
+        assert [(s["step"], s["result"]) for s in steps] == [
+            ("read", "ok"), ("apply", "ok"), ("verify", "ok"), ("saved", "ok")]
+        apply = steps[1]
+        assert apply["lines"] == 3 and apply["began"]
+        # Who acts and what it holds, then its outcome; ended when the step after it began.
+        assert apply["words"] == "as the policy, holding edge-b; deployed: 3 line(s) sent"
+        assert apply["at"] == steps[2]["at"], (apply, steps[2])
+        step("apply", "refused", "a later one, never begun")
+        assert [s["step"] for s in steps].count("apply") == 2, "never begun: appended"
+        # One that failed says its reason first, so a stage's cut line keeps the reason, and
+        # who acted in brackets after it.
+        begin("apply", "as the policy, holding edge-b", lines=3)
+        step("apply", "failed", "the verify did not pass")
+        assert steps[-1]["words"] == "the verify did not pass (as the policy, holding edge-b)"
+        assert steps[-1]["lines"] == 3
 
     def test_still_down_at_the_bound_is_present(self):
         clock = {"t": 1000.0}

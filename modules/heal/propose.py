@@ -781,9 +781,10 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
         return refuse("apply", (f"the program could not be written to the step log before it "
                                 f"is sent ({type(exc).__name__}: {exc}), and a heal sends "
                                 "nothing it has not recorded"))
-    step("apply", "running", f"as {by}, who approved it, holding {device}"
-                             + (f"; {len(dangerous)} dangerous line(s) carry the reason"
-                                if dangerous else ""))
+    # Begun, and ended in place by its outcome (C3178, as the act's).
+    _begin("apply", f"as {by}, who approved it, holding {device}"
+                    + (f"; {len(dangerous)} dangerous line(s) carry the reason"
+                       if dangerous else ""))
     report = src.apply(
         device, confirmations={device: entry.get("capture_hash")},
         command_hashes={device: entry.get("command_hash")}, actor=by, actor_kind="person",

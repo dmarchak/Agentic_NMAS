@@ -643,7 +643,8 @@ mode and whether the loop is running.
   steps, newest first. **Run** chooses an earlier run, each named by its job id (the network and
   the time it started) and its start time, with its line count. **Download log** saves
   the run shown as plain text, every line oldest first under a header naming the network and the
-  run, in a file named for the run's job id (for example, a lab's evidence of a 3-minute run). A
+  run and saying that people are named as recorded (by the verified identity the log keeps, not
+  a display name), in a file named for the run's job id (for example, a lab's evidence of a 3-minute run). A
   run longer than 2,000 lines is drawn to its newest 2,000, and the box says how many of how
   many; the download has every line.
 - **Detection rules**: each rule's threshold on this network (High packet rate's among them,

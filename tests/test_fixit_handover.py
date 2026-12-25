@@ -240,6 +240,22 @@ class TestTheRelay:
         assert (line["teams"], line["version"]) == (["Network team"], 1)
         assert got["doc"]["teams"] == ["Network team"]
 
+    def test_c3504_the_message_leads_with_the_hand_over(self, named):
+        """C3504: the hand-over takes the led layout (`message._led`): who handed it over and
+        its impact first, What to do and the link next, the outcome not said again; what
+        happened (the summary) below."""
+        from modules.notify import message
+
+        relay = Relay()
+        hand_over(team_ids=[a_team()], note=NOTE, deliver=relay)
+        (event, _), = relay.sent
+        text = message.text(message.check_event(event), sent_at=0)
+        first, todo, link = text.splitlines()[:3]
+        assert first.startswith(f"Handed over by {NAME} at "), text
+        assert todo.startswith("What to do: Open the incident's page"), text
+        assert link.startswith("Open in Mercury: "), text
+        assert "Outcome:" not in text and "What happened: " in text, text
+
     def test_with_no_team_chosen_nothing_is_sent_and_it_is_kept(self, lab):  # noqa: F811
         a_team()
         relay = Relay()

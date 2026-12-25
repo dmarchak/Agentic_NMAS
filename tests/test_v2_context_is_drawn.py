@@ -49,10 +49,8 @@ GRAFANA = ("Grafana's own panel model (upstream JSON), consumed in Python by "
            "panels.render_payload and build_request; the panel is drawn from that payload")
 PANELS = ("`drawn` is the input to panels.layout, which is drawn; `seconds` is drawn as the "
           "step and the range's words")
-DESCRIPTION = ("GAP (minor): a Grafana panel's own description, never drawn in the panel head; "
-               "today's pages never drew it either")
-TRANSFORMS = ("GAP (minor): how many of a panel's transformations Mercury counts and does not "
-              "apply, so a panel can differ from Grafana's unsaid")
+TRANSFORMS = ("every Grafana transformation a panel holds, counted; those Mercury does not "
+              "apply are drawn in the panel's head (`unapplied_transformations`, C870)")
 DEFAULT_BADGE = ("the dashboard's default flag: the same template draws it as the `default` "
                  "badge by comparing uids")
 VALUE_FROM = ("which device field fills the dashboard variable (a setting, drawn on Settings); "
@@ -149,8 +147,8 @@ UNDRAWN = {
         ("device_type ip username", DEVICE_ROW),
         ("datasource field_mappings gridPos mappings max min no_value organize targets "
          "thresholds", GRAFANA),
-        ("description", DESCRIPTION), ("transformations", TRANSFORMS),
-        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM)],
+        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("value_from", VALUE_FROM),
+        ("transformations", TRANSFORMS)],
     "GET /v2/device/<name>/neighbours": [("device_type ip username", DEVICE_ROW)],
     "GET /v2/device/<name>/netbox": [("device_type ip username", DEVICE_ROW)],
     "GET /v2/device/<name>/overview": [
@@ -258,11 +256,7 @@ UNDRAWN = {
     "GET /v2/monitoring/dashboard": [
         ("datasource field_mappings gridPos mappings max min no_value organize row targets "
          "thresholds", GRAFANA),
-        ("description", DESCRIPTION), ("transformations", TRANSFORMS),
-        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE)],
-    "GET /v2/monitoring/decline": [
-        ("busy", "GAP (minor): what holds the device now; the decline card does not say so "
-                 "before the confirm (the apply refuses under the hold), its peer cards do")],
+        ("drawn seconds", PANELS), ("is_default", DEFAULT_BADGE), ("transformations", TRANSFORMS)],
     "GET /v2/monitoring/heartbeat": [
         ("pending written", "the written rules file's sha and the flag deciding whether a host "
                             "step is computed; the host step is drawn")],
@@ -280,8 +274,6 @@ UNDRAWN = {
         ("certs_url", "the identity provider's key endpoint, derived from the team domain "
                       "(drawn); Python fetches from it"),
         ("default origin", "each identity gate cell's raw inputs, drawn as its origin words"),
-        ("first_failure_at", "GAP (minor): when redaction first failed since start-up; the "
-                             "card draws the count and the last time only"),
         ("group", "a settings group's internal id; its title is drawn"),
         ("rule_words", "the password rule, drawn by the records Replace form")],
     # P7-05 (2026-10-16): the Access cards read again on `posture`, the same context as the
@@ -301,9 +293,6 @@ UNDRAWN = {
         ("integration loaded secret_at", "the form echo, a layout index and the Test button's "
                                          "gate, used only by `_install_card.html`"),
         ("group", "a settings group's internal id; its title is drawn")],
-    "GET /v2/settings/installation/diagnostics/redaction": [
-        ("first_failure_at", "GAP (minor): when redaction first failed since start-up; the "
-                             "card draws the count and the last time only")],
     "GET /v2/settings/installation/records": [
         ("rule_words", "the password rule, drawn by the records Replace form")],
     "GET /v2/settings/installation/records/replace": [
@@ -414,7 +403,9 @@ UNDRAWN = {
 #: slot asks the builder's region, whose entry keeps them.
 #: -1 2026-12-24: C2091, a lease that came from the pool beside its host's reservation is
 #: marked on its own row (`from_pool_beside_reservation`).
-UNDRAWN_CEILING = 314
+#: -5 2026-12-25: C870, a Grafana panel's description (on its title's hover, two routes), the
+#: Redaction card's first failure (two routes) and the decline card's hold.
+UNDRAWN_CEILING = 309
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

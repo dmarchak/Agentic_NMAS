@@ -3127,6 +3127,39 @@ class TestFixPageCards(_Cards):
         assert 'data-refused="run"' in html, "floor: the refusal is drawn beside it"
         return html
 
+    @staticmethod
+    def _run_button(html):
+        found = re.findall(r'<button[^>]*data-op="plans"[^>]*>', html)
+        assert len(found) == 1, ("floor: one Run button is drawn", found)
+        return found[0]
+
+    def test_c4092_the_ai_s_run_is_refused_by_its_own_right_alone(self, request, monkeypatch):
+        """C4092: Run on <port> is refused for the AI by its own right (`_right`, run_plan) and
+        by `gate('confirm')` at once; with the gate passing everyone, the right alone still
+        disables it and says why beside it."""
+        from modules import identity
+        c = self._fix(request, monkeypatch)
+        monkeypatch.setitem(c["client"].application.jinja_env.globals, "gate",
+                            lambda kind: "")
+        with identity.as_ai("assistant"):
+            html = self._run(c)
+        btn = self._run_button(html)
+        assert " disabled" in btn and "aria-disabled" not in btn, btn
+        assert 'data-refused="run"' in html and "proposes and never approves" in html, html
+
+    def test_c4092_the_ai_s_run_is_refused_by_the_confirm_gate_alone(self, request,
+                                                                     monkeypatch):
+        """C4092: with the run right passing (`_right` answering ""), `gate('confirm')` alone
+        still disables Run on <port> for the AI, its reason drawn on the button."""
+        from modules import identity
+        c = self._fix(request, monkeypatch)
+        monkeypatch.setattr("routes.fixes_v2._right", lambda: "")
+        with identity.as_ai("assistant"):
+            html = self._run(c)
+        btn = self._run_button(html)
+        assert 'disabled aria-disabled="true" data-refused="Not available to you' in btn, btn
+        assert 'data-refused="run"' not in html, "the right's own refusal is not drawn"
+
     def _edit(self, c):
         return _text(c["client"].get(f"/v2/fixes/{self.KEY}/edit?list=Lab",
                                       headers={"HX-Request": "true"}))

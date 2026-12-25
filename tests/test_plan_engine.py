@@ -110,6 +110,45 @@ class TestTheRunsMark:
         assert seen == [(E.mark_id(got["id"]), "held")], seen
         assert interrupted.mark_state("Default", E.mark_id(got["id"])) == ("none", {})
 
+    def test_c4500_a_run_whose_process_ended_is_ended_in_its_record(self, kea):
+        """C4500: a record left ``running`` by a process that ended (its mark left) is ended
+        at the heal pass's reap as ``failed``, its running step failed with its landing
+        unknown and why naming the process; its mark removed. A run whose mark is held is
+        left running, and a second reap finds nothing."""
+        import os
+
+        from modules.heal import interrupted
+        from modules.nsot import privileged, reads
+
+        def a_record():
+            rec = {"id": reads.new_id(), "key": E.KEY, "list": "Default", "state": "running",
+                   "outcome": "running", "finished_at": None, "steps": [],
+                   "plan_steps": [{"n": 1, "kind": "dhcp-reservation", "state": "done"},
+                                  {"n": 2, "kind": "describe-link", "state": "running"}]}
+            privileged.record("Default", rec)
+            return rec, interrupted.Mark("Default", E.mark_id(rec["id"]), by="op").acquire()
+
+        AT = 1_790_000_000.0
+        ended, gone = a_record()
+        live, held = a_record()
+        os.close(gone.fd)                    # its process ends: the kernel frees its flock
+        gone.fd = None
+        from modules.heal import act
+        got = act.run("Default", now=AT, starter=lambda *a, **k: None)   # the heal pass's reap
+        assert (got["plans"], got["failed"]) == ([ended["id"]], []), got
+        rec = privileged.get("Default", ended["id"])
+        assert (rec["state"], rec["outcome"], rec["interrupted"], rec["finished_at"]) == (
+            E.RECORD_STATE["failed"], "failed", True, AT)
+        assert [(s["state"], s.get("outcome")) for s in rec["plan_steps"]] == [
+            ("done", None), ("failed", "unknown")]
+        assert f"its process ({os.getpid()}) ended while it ran" in rec["why"]
+        assert rec["steps"][-1]["step"] == "record"
+        assert interrupted.mark_state("Default", E.mark_id(ended["id"])) == ("none", {})
+        assert privileged.get("Default", live["id"])["state"] == "running"
+        assert interrupted.mark_state("Default", E.mark_id(live["id"]))[0] == "held"
+        assert E.reap_interrupted("Default", now=AT + 1) == {"reaped": [], "failed": []}
+        held.release()
+
     def test_a_mark_that_cannot_be_taken_never_stops_the_run(self, kea, monkeypatch):
         from modules.heal import interrupted
 

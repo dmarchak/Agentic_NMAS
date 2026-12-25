@@ -67,6 +67,44 @@ class TestDerived:
         assert got == {"down": [], "up": [], "adjacencies_drop": [], "may_form": [],
                        "reach_lost": None}
 
+    @pytest.mark.parametrize("program, ends", [
+        (["router ospf 1", " passive-interface GigabitEthernet3"], [("ospf", "10.255.1.11")]),
+        (["router ospf 1", " passive-interface default"], [("ospf", "10.255.1.11")]),
+        (["router ospf 1", " shutdown"], [("ospf", "10.255.1.11")]),
+        (["router ospf 1", " no network 192.0.2.0 0.0.0.255 area 0"], [("ospf", "10.255.1.11")]),
+        (["router bgp 65001", " neighbor 192.0.2.98 shutdown"], [("bgp", "192.0.2.98")]),
+        (["router bgp 65001", " no neighbor 198.51.100.1 remote-as 65002"],
+         [("bgp", "198.51.100.1")]),
+        (["no router bgp 65001"], [("bgp", "198.51.100.1"), ("bgp", "192.0.2.98")]),
+    ], ids=["passive", "passive-default", "process-shutdown", "no-network", "neighbor-shutdown",
+            "neighbor-removed", "no-router-bgp"])
+    def test_c4513_a_routing_line_that_ends_an_adjacency_drops_it(self, program, ends):
+        """C4513: verify expected an adjacency to go only where the program shut its interface,
+        so a routing line that ends one failed verify and was rolled back unless declared."""
+        got = fx.for_device(INTENTS, "r3", program)
+        assert [(d["proto"], d["rid"] or d["address"]) for d in got["adjacencies_drop"]] == ends
+        assert all(f'"{program[-1].strip()}"' in d["why"] for d in got["adjacencies_drop"]), \
+            got["adjacencies_drop"]
+
+    @pytest.mark.parametrize("program", [
+        ["router ospf 1", " no passive-interface GigabitEthernet3"],
+        ["router ospf 1", " network 192.0.2.0 0.0.0.255 area 0"],
+        ["router ospf 1", " no shutdown"],
+        ["router bgp 65001", " no neighbor 192.0.2.98 shutdown"],
+        ["router bgp 65001", " no neighbor 192.0.2.98 description edge"],
+        ["router bgp 65001", " neighbor 192.0.2.98 description edge"],
+    ], ids=["no-passive", "network-added", "no-shutdown", "neighbor-unshut",
+            "description-removed", "description"])
+    def test_c4513_a_routing_line_that_starts_or_names_one_drops_nothing(self, program):
+        assert fx.for_device(INTENTS, "r3", program)["adjacencies_drop"] == []
+
+    def test_c4513_an_adjacency_both_ends_is_dropped_once_for_its_shut_interface(self):
+        got = fx.for_device(INTENTS, "r3", ["interface GigabitEthernet3", " shutdown", "exit",
+                                             "router ospf 1", " passive-interface Gi3"])
+        ospf = [d for d in got["adjacencies_drop"] if d["proto"] == "ospf"]
+        assert [d["why"] for d in ospf] == [
+            "its adjacency is on GigabitEthernet3, which the program shuts"]
+
     def test_identities_compare_as_the_device_prints_them(self):
         drops = [{"proto": "bgp", "address": "2001:db8:51::2"},
                  {"proto": "ospf", "rid": "10.255.1.11"}, {"proto": "ospf", "rid": ""}]
@@ -316,6 +354,18 @@ class TestVerifyHonoursThem:
         v = ctx.verify_result["x"]
         assert v["ok"] is True, v["issues"]
         assert v["bgp_watch"]["before"] == 1, "the hold watch counts the session that stays"
+
+    def test_c4513_a_session_a_routing_line_ends_is_not_a_failure(self, world):  # noqa: F811
+        """C4513 through verify: `neighbor X shutdown` shuts no interface, and the session it
+        ends is derived as expected, so its loss passes as the plan said."""
+        program = ["router bgp 65001", " neighbor 198.51.100.1 shutdown"]
+        ctx, clock = world(_summary("Idle"))
+        ctx.rendered_commands = {"x": program}
+        landed(ctx)
+        ctx.expected_effects = {"x": fx.for_device(INTENTS, "r3", program)}
+        pipeline._stage_verify(ctx)
+        v = ctx.verify_result["x"]
+        assert v["ok"] is True, v["issues"]
 
     def test_the_same_drop_not_expected_still_fails(self, world):  # noqa: F811
         ctx, clock = world(_summary("Idle"))

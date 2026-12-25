@@ -22,6 +22,7 @@ from modules import reader_job
 from modules.readers import ztp_discovery as Z
 from tests.test_ztp_discovery_reader import (ADDRS, NOW, PLAIN, PNP, _captured, _config,
                                              _lease)
+from tests.fake_clock import patch_clock
 
 #: C1522: its tests write reader stores, or wake readers that do; each test keeps them
 #: in its own folder.
@@ -68,7 +69,7 @@ def web(tmp_path, monkeypatch):
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
-    monkeypatch.setattr("modules.discovery_page.time.time", lambda: NOW)
+    patch_clock(monkeypatch, "modules.discovery_page", now=lambda: NOW)
     import app as A
     return {"client": A.app.test_client()}
 

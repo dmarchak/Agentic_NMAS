@@ -7041,3 +7041,26 @@ IPv4 and IPv6, beside the five single-carrier ones): masked with every other byt
 | the first-carrier rule's prefix greedy | **equivalent** | with two carriers the lookahead alone stops at the first; it differs only at three carriers on one line, which the syntax does not give |
 
 **The result: 3 mutants with the canary, 2 killed, 1 equivalent (its reason above).**
+
+## 2026-12-25: an action's end told led by its outcome (C3504), by hand
+
+**What changed in the tier:** data off the host. An action's end (`heal_notice.action_facts`) now
+carries a `lead`, its first line in the email and a field of the webhook's payload: the outcome's
+own words, withheld as the outcome is (`EP.withhold(words, lines)`, the decision's program
+lines). The danger: a configuration line leaving the host in the lead where the outcome withholds
+it. The message's own mask covers every byte after it, as before. The hand-over, blind and CI
+notices' leads carry no configuration (a write-up's impact, a store's headline, a sha).
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree, run ~21:5x UTC, against
+tests/test_heal_action_records.py's `test_c3504_the_message_leads_with_how_it_ended_its_program_withheld`
+(a bounce whose words carry `shutdown on interface GigabitEthernet4`, the program's line), with
+the other notices' c3504 tests beside it.
+
+| Mutant | Result | By |
+|---|---|---|
+| the lead the outcome's words unwithheld, the outcome still withheld | killed (1) | the lead and the outcome then differ, so the outcome is said twice; the line is in the text too |
+| the lead and the outcome both unwithheld | killed (1) | the program's line in the text and in the payload |
+| the action's lead removed (the canary) | killed (1) | the facts-first layout drawn |
+
+**The result: 2 mutants with the canary, all killed.**

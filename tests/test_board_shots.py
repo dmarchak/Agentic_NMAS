@@ -21,6 +21,7 @@ import threading
 import time
 
 import pytest
+from tests.fake_clock import patch_clock
 
 OUT = os.environ.get("NMAS_BOARD_SHOTS", "")
 BOARDS = os.environ.get("NMAS_BOARDS_DIR", "")
@@ -591,7 +592,7 @@ def test_onboard_discovered(tmp_path, monkeypatch):
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
-    monkeypatch.setattr("modules.discovery_page.time.time", lambda: T.NOW)
+    patch_clock(monkeypatch, "modules.discovery_page", now=lambda: T.NOW)
     T.store(T.value())
     import app as A
     with browser.Served(A.app) as served:
@@ -965,7 +966,7 @@ def test_logs(tmp_path, monkeypatch):
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
-    monkeypatch.setattr("modules.logs_page.time.time", lambda: T.NOW)
+    patch_clock(monkeypatch, "modules.logs_page", now=lambda: T.NOW)
     lines = T._fx("lines_r4.json")["answer"]
 
     class _R:
@@ -983,7 +984,7 @@ def test_logs(tmp_path, monkeypatch):
         os.makedirs(os.path.dirname(reader_job.store_path("logs-summary")), exist_ok=True)
         with open(reader_job.store_path("logs-summary"), "w", encoding="utf-8") as fh:
             json.dump(doc, fh)
-        monkeypatch.setattr("modules.logs_page.time.time", lambda: doc["last_good"]["value"]
+        patch_clock(monkeypatch, "modules.logs_page", now=lambda: doc["last_good"]["value"]
                             ["read_at_ts"])
         import app as A
         with browser.Served(A.app) as served:

@@ -10,6 +10,7 @@ whose newest read failed keeps its last good grid, said beside it.
 import pytest
 
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
+from tests.fake_clock import patch_product_clock
 
 pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp", "lab_registered")
 
@@ -151,7 +152,7 @@ def test_a_configured_cell_is_judged_by_what_the_reporting_reader_holds_when_dra
                    loki=_Client(down_cap, "Loki"))
     held = {"value": fine}
     monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (held["value"], "", ""))
-    monkeypatch.setattr("time.time", lambda: cap["captured_at"])
+    patch_product_clock(monkeypatch, now=lambda: cap["captured_at"])
     _read(monkeypatch)
     before = MC.held("Lab")
     was = next(d for d in before["devices"] if d["host"] == "r2")["cells"]["snmp"]

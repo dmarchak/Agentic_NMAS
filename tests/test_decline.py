@@ -173,6 +173,24 @@ class TestTheCard:
         assert "default-src" in r.headers.get("Content-Security-Policy", "")
         assert _git(lab["repo"], "rev-parse", "HEAD") != head
 
+    def test_c870_what_holds_the_device_is_said_before_the_confirm(self, lab):
+        """C870: the confirm is refused under a hold on the device; the card said so only
+        then. It says what holds it, as its peer cards do, and nothing once it ends."""
+        from modules.nsot import device_ops
+        reason = WHY.replace(" ", "+").replace(";", "%3B").replace("'", "%27")
+        with device_ops.hold(LIST, HOST, "deploy", "someone@example.com"):
+            card = _card(lab, reason=reason)
+            (holder,) = device_ops.held(LIST)
+        said = re.search(r'data-decline-busy>.*?<p>(.*?)</p>', card, re.S)
+        assert said, card
+        words = html_mod.unescape(said.group(1))
+        # Whom the card names is the hold's own holder, as the device's holds record it.
+        assert words.startswith(f"{HOST} is being ") and holder["actor"] in words, \
+            (words, holder)
+        assert f"The decline is refused while it holds {HOST}" in words, words
+        assert device_ops.held(LIST) == [], "the hold has ended"
+        assert "data-decline-busy" not in _card(lab, reason=reason), "nothing holds it now"
+
     def test_a_confirm_without_a_hash_is_refused_by_name(self, lab):
         r = lab["client"].post("/v2/monitoring/decline/confirm",
                                data={"list": LIST, "device": HOST, "section": "ip_sla"})

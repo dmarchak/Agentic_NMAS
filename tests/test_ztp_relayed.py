@@ -784,12 +784,46 @@ class TestTheChoiceInThePlan:
         assert "not one of" in _said(ztp_relayed_choice(self.RELAYED_CHECK, "192.0.2.1", RELAY))
 
     def test_behind_a_relay_the_gateway_must_be_the_relay(self):
+        """C1439: left blank, the gateway is the relay's own address (derived, never asked
+        twice); another address is refused naming both."""
         from modules.nsot.onboard import ztp_relayed_choice
-        assert "no gateway given" in _said(ztp_relayed_choice(self.RELAYED_CHECK, "", ""))
+        blank = ztp_relayed_choice(self.RELAYED_CHECK, "", "")
+        assert _said(blank) == "" and blank["gateway"] == RELAY
         why = _said(ztp_relayed_choice(self.RELAYED_CHECK, "", "198.51.100.3"))
         assert "198.51.100.3" in why and RELAY in why
-        # Control: the relay's own address is the gateway, and nothing is refused.
-        assert _said(ztp_relayed_choice(self.RELAYED_CHECK, "", RELAY)) == ""
+        # Control: the relay's own address is the gateway, and nothing is refused or derived.
+        given = ztp_relayed_choice(self.RELAYED_CHECK, "", RELAY)
+        assert _said(given) == "" and given["gateway"] == ""
+        # On the subnet this host is on, nothing is derived.
+        assert ztp_relayed_choice(self.DIRECT_CHECK, "", "")["gateway"] == ""
+
+    def test_c1439_a_blank_gateway_behind_a_relay_is_the_relay_in_the_plan_and_said(
+            self, tmp_path, monkeypatch):
+        from modules.nsot import onboard
+        import modules.settings_schema as ss
+        real = ss.get_setting
+        monkeypatch.setattr(ss, "get_setting", lambda k, *a, **kw: (
+            "192.0.2.10" if k == "syslog_host" else real(k, *a, **kw)))
+        monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path))
+        monkeypatch.setattr(onboard, "_name_in_manifest", lambda *a: (False, True))
+        monkeypatch.setattr(onboard, "_name_in_netbox", lambda *a: (False, True))
+
+        def plan(gateway):
+            return onboard.build_plan(
+                hostname="dev-a", platform="cisco_iosxe", list_name="probe", secret="S3cret12",
+                manager_interface="Gi2", address_source="ztp", mgmt_mac=MAC, mgmt_ip=DEVICE,
+                manager_gateway=gateway, role="router", domain="example.net",
+                ztp_check=lambda m, a, kea=None, list_name="": dict(self.RELAYED_CHECK))
+        blank, typed = plan(""), plan(RELAY)
+        assert blank.onboardable, blank.blocking_reasons
+        assert blank.manager_gateway == RELAY and blank.summary["manager_gateway"] == RELAY
+        assert f"ip route 0.0.0.0 0.0.0.0 {RELAY}" in blank.bootstrap_config
+        assert (f"routes back through {RELAY} (Gateway left blank: the relay's own address)"
+                in blank.address_claim)
+        # Typed, the same config, and the review does not call it derived.
+        assert typed.bootstrap_config == blank.bootstrap_config
+        assert f"routes back through {RELAY}" in typed.address_claim
+        assert "left blank" not in typed.address_claim
 
     def test_the_choice_is_in_the_preview_s_hash(self, tmp_path, monkeypatch):
         from modules.nsot import onboard

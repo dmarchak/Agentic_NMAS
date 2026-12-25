@@ -417,9 +417,10 @@ def cmd_plan(a) -> int:
     # C4355: a survivor the record carries in whose function's tests (tonight's own choice of
     # them) changed since it was measured, or whose measurement is unknown, is tagged to be
     # measured again, and those run before any other mutant.
-    M.tag_changed_tests(p, M.reach_files_by_function(
+    # C4360: and the helpers under tests/ those tests import, and the function's callees.
+    M.tag_changed_tests(p, M.with_what_they_import(M.reach_files_by_function(
         p["planned"], sources, reach if not fresh["unusable"] else None, fresh["fresh"],
-        fresh["changed_tests"], refreshed), M.changed_tests_since(p["head"], M.ROOT))
+        fresh["changed_tests"], refreshed), M.ROOT), M.changed_tests_since(p["head"], M.ROOT))
     p["first"] = M.first_mutants(p)
     whole = [t for t in chosen["tests"] if "::" not in t]
     ids = [t for t in chosen["tests"] if "::" in t]

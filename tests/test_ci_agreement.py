@@ -424,7 +424,13 @@ class TestTheNotice:
         facts = message.check_event(CA.notice(r, DEPLOYED, now=0))
         assert facts["event"] == "ci_disagrees" and facts["incident"] == f"ci-{A[:12]}-90"
         text = message.text(facts, sent_at=0)
-        assert text.startswith("Mercury: CI disagrees with the deployed release\n")
+        # Premise corrected (C3504): the notice is led (`message._led`): what failed and that
+        # the release still runs, then What to do and the link, the run's detail below.
+        first, todo, link = text.splitlines()[:3]
+        assert first == (f"GitHub's CI failed {A[:10]}, the release this host runs. The "
+                         "release keeps running: this is no outage."), text
+        assert todo.startswith("What to do: Stop new work.") and \
+            link.startswith("Open in Mercury: /v2/history?kind=updates"), text
         assert f"GitHub's CI failed {A[:10]}, the release this host runs" in text
         assert "run #9, attempt 1, https://github.com/owner/repo/actions/runs/9" in text
         assert "failed at Tests (R1, R4), confined to loopback, measured by tier, in test (a)" \

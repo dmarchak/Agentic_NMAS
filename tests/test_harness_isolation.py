@@ -594,3 +594,72 @@ class TestC162TheCheckoutIsWatched:
         mark = request.session.nmas_checkout_untracked
         worker = hasattr(request.config, "workerinput")
         assert mark is False if worker else isinstance(mark, (set, type(None))), mark
+
+
+def whole_clock_patches(source: str) -> list:
+    """Lines of *source* setting ``time`` on the shared ``time`` module: a ``setattr`` of
+    ``"<module>.time.time"``, or of ``(<anything>.time, "time")`` or ``(time, "time")``."""
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "setattr" and node.args):
+            continue
+        first, rest = node.args[0], node.args[1:]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            if first.value == "time.time" or first.value.endswith(".time.time"):
+                found.append(node.lineno)
+        elif rest and isinstance(rest[0], ast.Constant) and rest[0].value == "time" and (
+                (isinstance(first, ast.Name) and first.id == "time")
+                or (isinstance(first, ast.Attribute) and first.attr == "time")):
+            found.append(node.lineno)
+    return found
+
+
+class TestC822NoTestFakesTheProcesssClock:
+    """C822: a test that set ``"<module>.time.time"`` set it on the one shared ``time`` module,
+    so every bound in the process read the fake clock and a hang inside the test was stopped
+    only by a real-time timer outside it. A test fakes one module's clock through
+    `tests.fake_clock.patch_clock`, which gives that module its own ``time``."""
+
+    def test_no_test_sets_time_on_the_shared_time_module(self):
+        files = tracked("tests", suffix=".py")
+        assert len(files) > 500, len(files)
+        calls, found = 0, []
+        for path in files:
+            with open(path, encoding="utf-8") as fh:
+                source = fh.read()
+            calls += source.count(".setattr(")
+            found += [f"{os.path.relpath(path, ROOT)}:{n}" for n in whole_clock_patches(source)]
+        assert calls > 1000, calls
+        assert found == [], found
+
+    def test_each_shape_of_it_is_found_and_a_module_s_own_clock_is_not(self):
+        planted = (
+            "def t(monkeypatch, mp, M):\n"
+            "    monkeypatch.setattr('modules.x.time.time', lambda: 1.0)\n"
+            "    monkeypatch.setattr(M.time, 'time', lambda: 1.0)\n"
+            "    import time\n"
+            "    mp.setattr(time, 'time', lambda: 1.0)\n"
+            "    monkeypatch.setattr(M, 'time', object())\n"
+            "    monkeypatch.setattr('modules.x.time', object())\n")
+        assert whole_clock_patches(planted) == [2, 3, 5]
+
+    def test_a_module_s_own_clock_leaves_the_process_s_alone(self, monkeypatch):
+        import time
+        from modules import in_flight
+        from tests.fake_clock import ModuleClock, patch_clock
+        clock = patch_clock(monkeypatch, "modules.in_flight", now=1000.0)
+        assert in_flight.time is clock and isinstance(clock, ModuleClock)
+        assert in_flight.time.time() == 1000.0
+        assert time.time() > 1_700_000_000, "the process's clock is the real one"
+        assert in_flight.time.monotonic is time.monotonic
+
+    def test_the_product_s_clock_is_every_product_module_s_and_no_other(self, monkeypatch):
+        import time
+        import threading
+        from modules import in_flight, attention
+        from tests.fake_clock import patch_product_clock
+        patch_product_clock(monkeypatch, now=1000.0)
+        assert in_flight.time.time() == 1000.0 and attention.time.time() == 1000.0
+        assert time.time() > 1_700_000_000 and threading._time is time.monotonic
+

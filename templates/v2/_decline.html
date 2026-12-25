@@ -33,6 +33,11 @@
   <div class="op-part"><h3>Checks</h3><div><ul class="op-checks">
     {%- for s, w in e.checks %}<li>{{ badge(s, 'ok' if s == 'pass' else 'danger') }} {{ w }}</li>{% endfor %}</ul></div></div>
   {%- endif %}
+  {%- if e.busy %}
+  {#- C870: what holds the device, before the confirm (C99's gate, as its peer cards draw it):
+      the confirm is refused under the hold, and checked again then. #}
+  <div class="notice notice-warn" data-decline-busy>{{ icon('warn') }}<p>{{ e.busy.rstrip('. ') }}. The {{ 'undo' if d.undo else 'decline' }} is refused while it holds {{ d.device }}: open this again once it ends.</p></div>
+  {%- endif %}
   <form class="op-ft" hx-post="{{ url_for('v2.decline_confirm') }}" hx-target="#decline-card" hx-swap="outerHTML">
     <input type="hidden" name="list" value="{{ d.list }}"><input type="hidden" name="device" value="{{ d.device }}">
     <input type="hidden" name="section" value="{{ d.section }}"><input type="hidden" name="at" value="{{ e.at }}">

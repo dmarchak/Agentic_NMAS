@@ -496,6 +496,9 @@ SCRIPT_REQUESTS = {
         "drawn: the row title's href, the incident's own page (`incident_href`, its ?list=)"),
     ("nmas_v2.js", "root.location.replace(el.getAttribute('data-case-load'));"): (
         "drawn: data-case-load, the case's own page, its ?list= the page's network"),
+    ("nmas_v2.js", "if (here && here.href !== root.location.href) here.href = root.location.href;"): (
+        "C2052: no request; SDN › Responses' Reload link takes the page's own address, its "
+        "?list= the page's network, as the log region's answer put it there"),
     # The Assistant chat (2026-11-28): the head's Looking at asked again when the page's
     # address changes without a new page, from the address the panel drew, which names the
     # page's network (page_network writes ?list= into data-*-url as the panel leaves).

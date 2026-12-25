@@ -365,6 +365,21 @@ class TestExcludedUnrenderableTravelsWithCoverage:
         text = "hostname r2\nbanner motd ^C\nUnauthorised use prohibited\n^C\nip routing\n"
         assert normalize.excluded_unrenderable(text) == ["banner motd ^C"]
 
+    @pytest.mark.parametrize("fn", ["strip_for_roundtrip", "excluded_unrenderable"])
+    def test_c4479_a_bare_bang_inside_a_banner_is_its_text(self, fn):
+        """A banner ends at its `^C`; a bare `!` line before it is banner text, never the end
+        (ended there, `^C` and the text after it were read as configuration). One whose `^C`
+        never comes still ends at its first bare `!`, never swallowing the rest."""
+        text = ("hostname r2\nbanner login ^C\nAuthorised use only\n!\nlogin interface vlan 1\n"
+                "^C\nip routing\n")
+        unclosed = "hostname r2\nbanner motd #\nAuthorised use only\n!\nip routing\n"
+        got = getattr(normalize, fn)(text), getattr(normalize, fn)(unclosed)
+        if fn == "strip_for_roundtrip":
+            assert got == (["hostname r2", "ip routing"], ["hostname r2", "ip routing"])
+            assert roundtrip.compare(text, "hostname r2\nip routing\n")["ok"] is True
+        else:
+            assert got == (["banner login ^C"], ["banner motd #"])
+
     def test_the_certificate_body_is_still_stripped_from_the_comparison(self):
         """The exclusion itself is unchanged — only the reporting is new."""
         stripped = normalize.strip_for_roundtrip(self.WITH_CERT)
