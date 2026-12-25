@@ -144,3 +144,31 @@ def test_c1100_every_object_gone_names_stop_tracking_as_the_way_out(world):
     bare = netbox_removal_preview(dict(d, writes_allowed=True, plan_hash="ab"),
                                   {"may": True, "statement": "You are confirming as p."})
     assert "not a choice on this screen" in bare["what"]["summary"], bare["what"]["summary"]
+
+
+def test_c1040_a_shared_object_mercury_created_is_counted_left_alone_and_named(world):
+    """C1040 (the operator, W2): Remove's preview read "Left alone 0" while the Switch role
+    Mercury had created stayed in NetBox: a recorded object outside the removal's endpoints
+    (a role, a device type) is never deleted, so it is counted with Left alone and named, its
+    record kept."""
+    from modules import netbox_guard as guard
+    from modules.netbox_client import remove_list_from_netbox
+    from modules.preview_confirm import netbox_removal_preview
+
+    nb, ok, flaky = world
+    nb.broken.clear()
+    role = nb.seed("dcim/device-roles", {"name": "Switch", "slug": "switch"})
+    guard.record_created(LIST, "dcim/device-roles", role["id"], "Switch")
+    d = remove_list_from_netbox(LIST, dry_run=True)
+    assert [(r["endpoint"], r["id"], r["name"]) for r in d["retained"]] == [
+        ("dcim/device-roles", role["id"], "Switch")], d["retained"]
+    assert all(o["endpoint"] != "dcim/device-roles" for o in d["deleted"])
+    p = netbox_removal_preview(dict(d, writes_allowed=True, plan_hash="ab"),
+                               {"may": True, "statement": "You are confirming as p."})
+    ops = {o["name"]: o["value"] for o in p["targets"][0]["operands"]}
+    assert ops["Left alone"] == str(len(d["skipped"]) + 1), ops
+    kept = [w for w in p["what_not"]["items"] if w["kind"] == "retained"]
+    assert kept and kept[0]["text"].startswith("Kept (1): Mercury created these"), kept
+    assert any(f"keep dcim/device-roles #{role['id']} Switch" in line
+               for line in kept[0]["lines"]), kept
+    assert guard.get_created(LIST, "dcim/device-roles")["dcim/device-roles"], "record kept"

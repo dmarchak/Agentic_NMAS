@@ -4095,6 +4095,15 @@ def _nb_get_by_id(session, base: str, endpoint: str, obj_id: int) -> Optional[di
 #: by this tuple not mentioning it. `test_netbox_write_gate.py` now pins it,
 #: because a rule that lives in one file's docstring and another file's
 #: omission is a rule nothing would notice being broken.
+def _retained_shared(created: dict) -> list:
+    """The recorded objects a list's removal never deletes (C1040): each entry of *created*
+    under an endpoint outside `_REMOVAL_ORDER`, ``{"endpoint", "id", "name", "reason"}``."""
+    return [{"endpoint": ep, "id": e.get("id"), "name": e.get("name") or "",
+             "reason": "shared: other devices may name it, so a removal keeps it"}
+            for ep, entries in sorted((created or {}).items())
+            if ep.strip("/") not in _REMOVAL_ORDER for e in entries or []]
+
+
 _REMOVAL_ORDER = (
     "vpn/tunnels",
     "ipam/ip-addresses",
@@ -4441,6 +4450,10 @@ def remove_list_from_netbox(list_name: str, dry_run: bool = False,
         "dry_run": dry_run,
         "deleted": deleted,
         "skipped": skipped,
+        # C1040: what Mercury recorded creating outside the removal's endpoints (a device role,
+        # a device type, a manufacturer, a platform): shared by every device that names it, so
+        # never deleted, and named, where "Left alone 0" left them out.
+        "retained": _retained_shared(created),
         # A delete NetBox refused, with its reason: an outcome, never a skip
         # (register C8). `complete` is the claim that everything landed.
         "failed": failed,

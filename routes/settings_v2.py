@@ -1363,7 +1363,7 @@ def group_card(list_name, group):
 
 
 def _card(list_name: str, group: str, result: dict = None, saved: dict = None,
-          tested: dict = None):
+          tested: dict = None, refused: str = "", typed: dict = None, code: int = 200):
     from modules import list_settings as L
     from modules import settings_page
 
@@ -1376,9 +1376,9 @@ def _card(list_name: str, group: str, result: dict = None, saved: dict = None,
         return _fragment("v2/_settings_refused.html", 409, list_name=list_name, group="",
                          why=str(exc))
     # Drawn alone, the card was in hand (Cancel, Close, a switch): its fold stays open.
-    return _fragment("v2/_settings_card.html", c=c, list_name=list_name,
+    return _fragment("v2/_settings_card.html", code, c=c, list_name=list_name,
                      is_default=L.is_default(list_name), result=result, saved=saved,
-                     tested=tested, alone=True)
+                     tested=tested, refused=refused, typed=typed or {}, alone=True)
 
 
 @bp.route("/network/<list_name>/group/<group>/switch", methods=["GET"])
@@ -1460,8 +1460,12 @@ def group_save(list_name, group):
     form = request.form
     loaded = loaded_from(form.get("loaded"))
     if loaded is None:
+        # A form that never said what it drew is not a person's input to keep: reopen it.
         return _group_refused(409, list_name, group, NOT_LOADED)
     values = {k: form.get(k) for k in group_keys(group) if (form.get(k) or "") != ""}
+    # C1048: a refused value draws the card again, its title and what was typed kept (never a
+    # secret), the refusal in it; the bare "Not saved" card replaced it and lost both.
+    typed = {k: v for k, v in values.items() if k not in SECRET_KEYS}
     try:
         with settings_lock():
             now = settings_page.drawn(settings_page.form_fields(list_name, group))
@@ -1473,9 +1477,29 @@ def group_save(list_name, group):
             plain.update({k: v for k, v in values.items() if k in SECRET_KEYS})
             out = L.save_values(list_name, group, _typed(plain), identity.request_actor(),
                                 _verified())
-    except (L.SwitchRefused, L.ListSettingsUnreadable) as exc:
+    except L.SwitchRefused as exc:
+        if _editable(list_name, group):
+            return _card(list_name, group, refused=str(exc), typed=typed, code=409)
+        # A card that draws no fields (inherited, not applicable, or no network's group)
+        # sent nothing a person typed: the refusal alone, its way back to the tab.
+        return _group_refused(409, list_name, group, str(exc))
+    except L.ListSettingsUnreadable as exc:
         return _group_refused(409, list_name, group, str(exc))
     return _card(list_name, group, saved=out)
+
+
+def _editable(list_name: str, group: str) -> bool:
+    """Whether *group*'s card on *list_name* draws its fields to type in (C1048): only then is
+    a refused Save drawn in the card with what was typed."""
+    from modules import list_settings as L
+    from modules import settings_page
+
+    if not settings_page.is_group(group):
+        return False
+    try:
+        return bool(settings_page.one_card(list_name, group).get("editable"))
+    except L.ListSettingsUnreadable:
+        return False
 
 
 @bp.route("/network/<list_name>/group/<group>/test", methods=["POST"])

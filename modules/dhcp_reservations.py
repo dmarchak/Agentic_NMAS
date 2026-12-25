@@ -73,6 +73,11 @@ class Refused(Exception):
     pass
 
 
+class NothingToChange(Refused):
+    """An Edit whose values the reservation already holds (C1209): nothing to confirm, and
+    nothing wrong, so its preview is drawn plain, never red."""
+
+
 # ---------------------------------------------------------------------------- where things are
 
 def main_config(list_name: str, family: str) -> str:
@@ -358,6 +363,7 @@ def plan(list_name: str, values, kea=None, main_text=None) -> dict:
         _plan(list_name, s, p, kea, main_text)
     except Refused as exc:
         p["refused"] = str(exc)
+        p["unchanged"] = isinstance(exc, NothingToChange)
         return p
     p["hash"] = hashlib.sha256(json.dumps(
         {k: p[k] for k in ("op", "family", "subnet_id", "before", "after", "version")},
@@ -563,7 +569,8 @@ def _plan(list_name, s, p, kea, main_text) -> None:
                 p["change"].append(("-", f"hostname {before.get('hostname') or '(none)'}"))
                 p["change"].append(("+", f"hostname {after.get('hostname') or '(none)'}"))
             if not p["change"]:
-                raise Refused("Nothing to change: the reservation already holds these values")
+                raise NothingToChange("Nothing to change: the reservation already holds "
+                                      "these values")
             p["subject"] = (f"dhcp: {name} reserved by {WORDS[key]} {ident} -> {address}"
                             + (f" (was {bv})" if bv != ident else ""))
         else:

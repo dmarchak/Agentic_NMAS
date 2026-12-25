@@ -1724,6 +1724,7 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
     (2026-10-17)."""
     name = d.get("list") or "the list"
     deleted, skipped = d.get("deleted") or [], d.get("skipped") or []
+    retained = d.get("retained") or []
     # C130: a recorded object NetBox could not be READ is not gone. The
     # preview names it and cannot be confirmed; one that answered 404 is gone,
     # and only a real removal drops it from the record.
@@ -1788,6 +1789,14 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
                                  "are not both, so they are treated as a person's:",
                          "lines": [f"{_nb_line('keep', o)} ({o.get('reason') or ''})"
                                    for o in skipped]})
+    if retained:
+        # C1040: kept on purpose, so counted with Left alone and named ("Left alone 0" left out
+        # the Switch role Mercury created and never deletes).
+        what_not.append({"target": name, "kind": "retained",
+                         "text": f"Kept ({len(retained)}): Mercury created these, and a removal "
+                                 "never deletes them, since any device may name them:",
+                         "lines": [f"{_nb_line('keep', o)} ({o.get('reason') or ''})"
+                                   for o in retained]})
     if unreadable:
         what_not.insert(0, {"target": name, "kind": "unreadable",
                             "text": f"Could NOT be read from NetBox ({len(unreadable)}), which is "
@@ -1884,7 +1893,7 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
         "operands": [
             {"name": "List", "value": name},
             {"name": "Deletes", "value": str(len(deleted))},
-            {"name": "Left alone", "value": str(len(skipped))},
+            {"name": "Left alone", "value": str(len(skipped) + len(retained))},
             {"name": "Taken with them by NetBox", "value":
              f"{len(taken)} ({len(foreign)} Mercury did not create)"},
             {"name": "Plan hash", "value": (d.get("plan_hash") or "")[:16]},

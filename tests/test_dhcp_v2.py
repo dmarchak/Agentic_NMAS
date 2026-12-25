@@ -905,3 +905,34 @@ def test_a_removal_s_failed_release_is_its_own_step_on_the_result(web):
     assert "released 192.0.2.1; released 192.0.2.2;" in html
     assert "released 192.0.2.20; and 3 more, each in its record." in html
     assert "192.0.2.21" not in html
+
+
+def test_c1209_an_edit_that_changes_nothing_is_said_plainly_never_red(board_b):
+    """C1209 (the operator, W4): an Edit whose values the reservation already holds was drawn
+    as a red refusal, "Not reserved". Nothing to change is its own state: the plan says so
+    (`unchanged`), and the card draws it plainly, no danger class and no alert, with no
+    confirm offered."""
+    from urllib.parse import urlencode
+
+    import app as A
+    from modules import dhcp_reservations as R
+    from routes import dhcp_v2
+    from tests.test_dhcp_reservations import TestEditAndRemove, _with
+
+    h2 = TestEditAndRemove.H2
+    _with(board_b, "IPv4", 20, [h2])
+    q = {"list": "Lab", "op": "edit", "family": "IPv4", "subnet": "20", "key": "hw-address",
+         "identity": h2["hw-address"], "address": h2["ip-address"], "hostname": "h2",
+         "was": f"hw-address={h2['hw-address']}"}
+    p = R.plan("Lab", q, kea=board_b["kea"])
+    assert not p["ok"] and p["unchanged"] is True, p["refused"]
+    assert p["refused"] == "Nothing to change: the reservation already holds these values"
+    with A.app.test_request_context("/v2/dhcp/reservation?" + urlencode(q),
+                                    headers={"HX-Request": "true"}):
+        got = dhcp_v2.reservation_preview()
+    html = (got[0] if isinstance(got, tuple) else got).get_data(as_text=True)
+    card = re.search(r'<section class="op-card[^"]*" id="dh-op"', html).group(0)
+    assert "op-danger" not in card, card
+    assert "<h3>Nothing to change</h3>" in html and "Not reserved" not in html
+    assert "the reservation already holds these values." in html
+    assert 'name="hash"' not in html, "nothing to confirm"

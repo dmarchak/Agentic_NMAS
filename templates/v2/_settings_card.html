@@ -13,7 +13,7 @@
       where its values come from, whether it works (`settings_page.health`, from the
       integrations reader's last check) and one button; its switch and fields open under the
       line, and it is drawn open again after a Save, a Test, a switch or a Cancel. -#}
-  <details class="set-fold" data-keep="set-fold-{{ g }}"{% if result or saved or tested or alone %} open{% endif %}>
+  <details class="set-fold" data-keep="set-fold-{{ g }}"{% if result or saved or tested or refused or alone %} open{% endif %}>
   <summary class="card-head set-fold-head"><h2 id="h-{{ g }}">{{ c.label }}</h2><span class="set-from">{{ c.words }}{% if is_default %}<span> · inherited by {{ c.inherited_by }}</span>{% endif %}</span>
     <span class="set-fold-end">{{ badge(h.words, h.kind, title=('checked ' ~ (h.at | age_words)) if h.at else '') }}<span class="btn btn-small set-fold-btn"><span class="set-fold-shut">{{ h.button }}</span><span class="set-fold-open">Close</span></span>
     <span class="card-head-how">{{ how('settings-switch') }}</span></span>
@@ -51,6 +51,11 @@
     {%- else %}<strong>{{ saved.label }} saved</strong> by {{ saved.actor_label | people }} {{ stamp(saved.at) }}: {{ saved.written | length }} field{{ '' if saved.written | length == 1 else 's' }} (<span title="{{ saved.written | join(', ') }}">{{ saved.written | map('setting_label') | join(', ') }}</span>){% if is_default %}; every network that inherits {{ saved.label }} reads the new values{% endif %}.
     {%- if not saved.recorded %} <strong>Saved, and its record could not be written:</strong> {{ saved.record_error }}.{% endif %}{% endif %}</div></div>
   {%- endif %}
+  {%- if refused %}
+  {#- C1048: a refused Save in its own card, its title and the values typed kept; it replaced
+      the card with a bare "Not saved", losing both. -#}
+  <div class="notice notice-danger set-result" role="status">{{ icon('warn', 16) }}<div><strong>Not saved:</strong> {{ refused }}. Nothing was saved; what you typed is kept below{% if c.inputs | selectattr('kind', 'equalto', 'secret') | list %}, but for a secret, which is never drawn back{% endif %}.</div></div>
+  {%- endif %}
   {%- if tested %}
   <div class="notice notice-{{ 'muted' if tested.ok else 'danger' }} set-result" role="status">{{ icon('tick' if tested.ok else 'warn', 16) }}<div>
     <strong>Test: {{ 'passed' if tested.ok else 'failed' }}.</strong> {{ (tested.message if tested.ok else tested.error) | capital }}
@@ -62,6 +67,8 @@
         change to a field another person moved since. -#}
     <input type="hidden" name="loaded" value='{{ c.loaded | tojson }}'>
     {%- for f in c.inputs %}
+    {#- C1048: a refused Save draws the card again with what was typed (never a secret). -#}
+    {%- set v = (typed or {}).get(f.key, f.value) if f.kind != 'secret' else f.value %}
     <label for="f-{{ g }}-{{ f.key }}">{{ f.label }}</label>
     <div>
       {%- if f.kind == 'switch' %}
@@ -69,16 +76,16 @@
           from its radio's own state, so it reads right with no script; it sends "on" or "off"
           as the select did. -#}
       <span class="seg set-onoff" role="radiogroup" aria-label="{{ f.label }}">
-        <label class="seg-btn"><input id="f-{{ g }}-{{ f.key }}" type="radio" name="{{ f.key }}" value="on"{% if f.value == 'on' %} checked{% endif %}>On</label>
-        <label class="seg-btn"><input type="radio" name="{{ f.key }}" value="off"{% if f.value == 'off' %} checked{% endif %}>Off</label>
+        <label class="seg-btn"><input id="f-{{ g }}-{{ f.key }}" type="radio" name="{{ f.key }}" value="on"{% if v == 'on' %} checked{% endif %}>On</label>
+        <label class="seg-btn"><input type="radio" name="{{ f.key }}" value="off"{% if v == 'off' %} checked{% endif %}>Off</label>
       </span>
       {%- elif f.kind == 'json' %}
-      <textarea id="f-{{ g }}-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2">{{ f.value }}</textarea>
+      <textarea id="f-{{ g }}-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2">{{ v }}</textarea>
       {%- elif f.kind == 'secret' and f.note.startswith('set') %}
       <details class="set-replace"><summary class="btn btn-small">Replace…</summary>
         <input id="f-{{ g }}-{{ f.key }}" name="{{ f.key }}" type="password" value="" autocomplete="new-password" aria-label="A new {{ f.label }}"></details>
       {%- else %}
-      <input id="f-{{ g }}-{{ f.key }}" name="{{ f.key }}" class="{{ 'mono' if f.kind != 'secret' }}" type="{{ 'password' if f.kind == 'secret' else 'number' if f.kind == 'number' else 'text' }}" value="{{ f.value }}" autocomplete="{{ 'new-password' if f.kind == 'secret' else 'off' }}">
+      <input id="f-{{ g }}-{{ f.key }}" name="{{ f.key }}" class="{{ 'mono' if f.kind != 'secret' }}" type="{{ 'password' if f.kind == 'secret' else 'number' if f.kind == 'number' else 'text' }}" value="{{ v }}" autocomplete="{{ 'new-password' if f.kind == 'secret' else 'off' }}">
       {%- endif %}
       {{- setting_desc(f.key) }}
       {%- if f.note %}<span class="set-origin">{{ f.note }}</span>{% endif %}

@@ -149,6 +149,24 @@ class TestTheNetworkCards:
         assert L.resolve("Branch", "grafana_url")[0] == "http://192.0.2.61:3000"
         assert L.resolve("Branch", "grafana_verify_tls")[0] is False, "their decision stands"
 
+    def test_c1048_a_refused_save_keeps_its_card_and_what_was_typed(self, networks):
+        """C1048 (the operator, W2): a refused Save replaced the card with a bare "Not saved"
+        card, losing its title and the value typed. The card is drawn again, its title, the
+        refusal in it and each typed value kept; nothing is saved."""
+        _r, html = _get(networks, "/v2/settings/network/Default/group/kea")
+        stale = loaded_of(html)
+        r, _h = _save(networks, "Default", "kea", {"kea_url": "http://192.0.2.7:8000"})
+        assert r.status_code == 200
+        r = networks["client"].post("/v2/settings/network/Default/group/kea/save",
+                                    data={"kea_url": "http://192.0.2.9:8000", "loaded": stale})
+        body = r.get_data(as_text=True)
+        assert r.status_code == 409, body
+        assert re.search(r'<section class="card set-card[^"]*" id="card-kea"', body), body[:500]
+        assert 'id="refused-h"' not in body, "the bare refusal card"
+        assert "<strong>Not saved:</strong> kea_url: not saved, because it changed" in body
+        assert re.search(r'name="kea_url"[^>]*value="http://192\.0\.2\.9:8000"', body), body
+        assert _stored("kea_url") == "http://192.0.2.7:8000", "nothing saved"
+
     def test_a_card_save_without_what_it_drew_is_refused(self, networks):
         r = networks["client"].post("/v2/settings/network/Default/group/kea/save",
                                     data={"kea_url": "http://192.0.2.9:8000"})

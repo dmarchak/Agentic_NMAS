@@ -23,7 +23,7 @@
     <p>Commit <span class="mono">{{ (r.commit or '')[:7] }}</span> "{{ p.subject }}", Actor: {{ op.actor | people }}, Source: dhcp, your reason in its body, in <span class="mono">dhcp/reservations.yml</span>. In History.</p></div></div>
 </section>
 {%- else %}
-<section class="op-card{{ ' op-danger' if op.state == 'refused' or (p and not p.ok) }}" id="dh-op" data-holds-live="review" aria-labelledby="dh-op-h">
+<section class="op-card{{ ' op-danger' if op.state == 'refused' or (p and not p.ok and not p.unchanged) }}" id="dh-op" data-holds-live="review" aria-labelledby="dh-op-h">
   <div class="op-hd"><h2 id="dh-op-h">{% if p and p.title %}{{ p.title }}{% elif s.op == 'edit' %}Edit a reservation{% elif s.op == 'remove' %}Remove a reservation{% else %}Reserve an address{% endif %}</h2>
     <div class="op-hd-actions">{{ how('dhcp-reservation') }}{% if not (p and p.ok and may.may) %}<button type="button" class="btn" hx-get="{{ back }}" hx-target="#dhcp" hx-swap="outerHTML">Cancel</button>{% endif %}</div></div>
   {%- if op.state == 'refused' %}
@@ -51,7 +51,10 @@
     </div></div>
   </form>
   {%- endif %}
-  {%- if p and not p.ok %}
+  {%- if p and p.unchanged %}
+  {#- C1209: an Edit that changes nothing is said plainly, never drawn red as a refusal. -#}
+  <div class="op-part"><h3>Nothing to change</h3><div><p>{{ p.refused | times }}.</p></div></div>
+  {%- elif p and not p.ok %}
   <div class="op-part"><h3>Not {{ 'removed' if s.op == 'remove' else 'reserved' }}</h3><div class="dh-refuse" role="alert"><p>{{ p.refused | times }}</p></div></div>
   {%- elif p %}
   {#- Board B draws the change under the fields, one part; a removal has no fields. #}

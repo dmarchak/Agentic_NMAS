@@ -118,3 +118,7 @@ class TestOnHome:
         assert drawn["edge1"][0] == "ok" and drawn["edge2"] == ("warn", "rolled back")
         assert drawn["edge3"][0] == "danger" and drawn["edge4"][0] == "muted"
         assert drawn["edge5"][0] == "warn", "landed, not verified: never green"
+        # C1059 (the operator, W2): the card lists deploys and restores only, and says so,
+        # naming where a capture's record is.
+        assert ("Deploys and restores, from their receipts. A capture's record is its commit, "
+                "in the saved config history.") in part, _text(part)
