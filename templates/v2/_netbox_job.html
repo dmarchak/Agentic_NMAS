@@ -18,7 +18,8 @@
     management address (`address`), and Plan a device (C2527) for the record itself: its form is
     drawn from what NetBox holds (`plan_device`, state choosing), then previewed (`device`). -#}
 {%- set op = job.operation or '' %}
-{%- set label = 'every network' if op == 'import_all' else (job.list or '') %}
+{#- C1374: a one-device import (C1344) is headed with its device and network. -#}
+{%- set label = 'every network' if op == 'import_all' else ((job.device ~ ' in ' ~ job.list) if (op == 'import' and job.device and job.list) else (job.list or '')) %}
 {%- set live = job.state in ('previewing', 'importing') %}
 <section class="card" id="netbox-job" aria-labelledby="h-netbox-job"
   {%- if live %} hx-get="{{ url_for('netbox_v2.job', job_id=job.id) }}" hx-trigger="nmas:netbox from:body" hx-swap="outerHTML"{% endif %}>

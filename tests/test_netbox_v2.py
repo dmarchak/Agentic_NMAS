@@ -175,6 +175,19 @@ class TestImport:
         done = re.sub(r"\s+", " ", networks["client"].get(f"/v2/netbox/job/{job}").get_data(as_text=True))
         assert "1 object created in NetBox for Branch." in done
 
+    def test_c1374_a_one_device_import_is_headed_with_its_device(self, networks, nb):
+        """C1374: a one-device import (C1344, the device page's NetBox tab) is headed with its
+        device and network, where it said the network alone; the network's import keeps its
+        network."""
+        heads = {}
+        for scope in ({"device": "r9"}, {}):
+            _r, card = _post(networks, "/v2/netbox/preview",
+                             dict({"operation": "import", "list": "Branch"}, **scope))
+            card = networks["client"].get(f"/v2/netbox/job/{_job(card)}").get_data(as_text=True)
+            heads[bool(scope)] = re.search(r'<h2 id="h-netbox-job">([^<]*)</h2>', card).group(1)
+        assert heads == {True: "Import into NetBox: r9 in Branch",
+                         False: "Import into NetBox: Branch"}, heads
+
     def test_c1118_a_plan_that_changes_nothing_offers_no_import(self, networks, nb):
         """C1118 (the operator, W3; absorbs C1041): a no-op import counted Updates 9 and offered
         Import. A plan whose every update changes nothing says each is not sent, offers no

@@ -17,7 +17,7 @@
   {#- In the card head every card uses (C1299: a bare heading took the browser's own size and
       margins, a heading in disproportionate empty space). -#}
   <div class="card-head"><h2>Its record</h2></div>
-  <p>Retired by {{ (r.actor or 'nobody recorded') | people }}{% if verified_how %} ({{ verified_how }}){% endif %}{% if r.reason %}: &ldquo;{{ r.reason }}&rdquo;{% endif %}. Commit <span class="mono">{{ r.sha[:12] }}</span>; its last intent and saved config are in history, the parent of that commit.</p>
+  <p>Retired by {{ (r.actor or 'nobody recorded') | people }}{% if verified_how %} ({{ verified_how }}){% endif %}{% if r.reason %}: &ldquo;{{ r.reason }}&rdquo;{% endif %}. Commit <a class="mono" href="{{ url_for('v2.history_page', list=list_name, commit=r.sha, since='') }}" title="The retire commit's row in History">{{ r.sha[:12] }}</a>; its last intent and saved config are in history, the parent of that commit.</p>
   <p class="dev-actions"><a class="btn" href="{{ url_for('v2.history_page', device=name, since='') }}">Its history (the same timeline, filtered to {{ name }})</a>
     <a class="btn" data-op="onboard" href="{{ url_for('onboard_v2.new', list=list_name, hostname=name) }}" hx-get="{{ url_for('onboard_v2.new', list=list_name, hostname=name) }}" hx-target="#onboard-add" hx-swap="outerHTML">Onboard it again…</a>{{ how('onboard') }}</p>
   <p class="muted small">To manage {{ name }} again is onboarding or adopt, not an undo: its credential survives only in the emergency access backup.</p>

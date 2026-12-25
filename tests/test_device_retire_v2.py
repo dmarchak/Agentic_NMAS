@@ -323,6 +323,11 @@ class TestTheConfirm:
         head = exported["R"].git(exported["repo"], "rev-parse", "HEAD")[1]
         assert head[:12] in page_html
         assert "/v2/history?device=r5" in page_html.replace("&amp;", "&")
+        # C1301: the retire commit links its own row in History, as the board draws it.
+        link = re.search(r'Commit <a class="mono" href="([^"]+)"[^>]*>([0-9a-f]{12})</a>',
+                         page_html)
+        assert link and link.group(2) == head[:12], page_html[page_html.find("Retired by"):][:400]
+        assert f"commit={head.strip()}" in link.group(1).replace("&amp;", "&"), link.group(1)
 
     def test_an_open_page_s_regions_reload_it_into_the_retired_view(self, exported,
                                                                    monkeypatch, tmp_path):
