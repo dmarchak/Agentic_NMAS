@@ -1702,6 +1702,9 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 .sub-head { margin: 14px 0 6px; font-size: 13px; font-weight: 600; }
 .plain-list, .commit-list, .gate-list { margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .plain-list li, .commit-list li, .gate-list li { padding: 3px 0; overflow-wrap: anywhere; }
+/* C3901 (the operator, 2026-11-17): a waiting line shape's long words pushed Approve the shape
+   off the card; its control stands on its own line under the shape, the words wrapping. */
+.line-shapes > li > .op-act { display: flex; flex-wrap: wrap; margin-top: 4px; }
 .gate-list .ico { vertical-align: -2px; }
 .gate-list .gate-pass .ico { color: var(--ok); }
 .gate-list .gate-fail .ico { color: var(--danger); }
@@ -2762,6 +2765,10 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
    between them at a narrow width rather than running past the card. */
 .tpl-table .tpl-act { text-align: right; }
 .tpl-table .tpl-act > a, .tpl-table .tpl-act > button, .tpl-table .tpl-act > .how-link { white-space: nowrap; }
+/* C1060 (the operator, W2, step 41): at phone width the table broke its words mid-word; it
+   stacks as every .stack-table does, and only a template's path, one long token, may break
+   anywhere. */
+@media (max-width: 700px) { .tpl-table td.mono { overflow-wrap: anywhere; } }
 .tpl-bound summary { cursor: pointer; color: var(--accent); }
 /* Bindings…' one new override: a device and a template on one row, wrapping when narrow. */
 .tb-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -3885,23 +3892,23 @@ summary.lq-chip::-webkit-details-marker { display: none; }
 @media (max-width: 720px) {
   .of-cols { grid-template-columns: minmax(0, 1fr); }
   .of-detail .sdn-kv { grid-template-columns: minmax(0, 1fr); }
-  /* C2911 (the shots at phone width): each switch a stacked block, every cell under its
-     column's name, as SDN's flow and app tables are, never a table scrolled sideways with its
-     State and its action out of view. */
-  .of-table thead { display: none; }
-  .of-table tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
-  .of-table td, .of-table th { display: block; border-bottom: none; padding: 2px 0; }
-  .of-table td:is([data-l="Platform"], [data-l="Intent"], [data-l="Controller sees"],
-    [data-l="Last configured"], [data-l="State"])::before { content: attr(data-l);
-    display: inline-block; min-width: 96px; color: var(--ink-3); font-family: var(--sans);
-    font-size: 12px; }
+}
+/* C2911 (the shots at phone width): each switch a stacked block, as every .stack-table is
+   (C4658), never a table scrolled sideways with its State and its action out of view; only
+   its chosen cells are led by their column's name, the wider label its own. */
+@media (max-width: 700px) {
+  .of-table.stack-table td[data-l]::before { min-width: 96px; }
+  .of-table td[data-l]:not([data-l="Platform"], [data-l="Intent"], [data-l="Controller sees"],
+    [data-l="Last configured"], [data-l="State"])::before { content: none; }
 }
 /* .stack-table: below 700 px each row is a block, every cell carrying data-l under its
    column's name, as the switches table above is. C4577 (C3777's shot at 390 px):
    Self-healing › Fixes wrapped its names and sources four letters to a line; C1703: Record
    stores and the read-only account table (C2716) did the same; a row's own header (a tbody
-   th) is its first line. One class for every table drawn this way; the older copies (.of-table,
-   .sdn-ft, .apps-table, .sdn-an-tbl) are C4658's. */
+   th) is its first line. One class for every table drawn this way (C4658: SDN's flow table,
+   Analyse's and Hosts found's tables and Apps' tables carry it too, each keeping only what
+   differs: the switches table's chosen labels, Apps' inset rows); Path trace's hops
+   (.topo-of-table) are the one other shape, each hop numbered in its margin. */
 @media (max-width: 700px) {
   .stack-table thead { display: none; }
   .stack-table tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
@@ -4001,11 +4008,6 @@ summary.lq-chip::-webkit-details-marker { display: none; }
   .sdn-find input[type=text] { min-width: 0; width: 100%; }
   /* SdnPhone: a wide flow row becomes a stacked block, each cell under its column's name. */
   .sdn-ft { min-width: 0; }
-  .sdn-ft thead { display: none; }
-  .sdn-ft tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
-  .sdn-ft td { display: block; border-bottom: none; padding: 2px 0; }
-  .sdn-ft td[data-l]::before { content: attr(data-l); display: inline-block; min-width: 76px;
-    color: var(--ink-3); font-family: var(--sans); font-size: 12px; }
   .sdn-ctl-hd { padding: 10px 14px; }
   .sdn-ctl > .notice, .sdn-ctl > .sdn-kv, .sdn-ctl > .sdn-unread, .sdn-ctl > .sdn-answer { margin: 0 14px; }
 }
@@ -4332,12 +4334,10 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
   .apps-pin .btn-primary { flex: 1 1 auto; }
   .apps-dropin { max-height: 160px; white-space: pre; }
   .apps-slot, .apps-ctl > .apps-line, .apps-ctl > .apps-drift { margin: 0 14px; }
-  .apps-table thead, .apps-versions thead { display: none; }
-  .apps-table tr, .apps-versions tr { display: block; border-bottom: 1px solid var(--line);
-    padding: 6px 10px; }
-  .apps-table td, .apps-versions td { display: block; border-bottom: none; padding: 2px 0; }
-  .apps-table td[data-l]::before, .apps-versions td[data-l]::before { content: attr(data-l);
-    display: inline-block; min-width: 96px; color: var(--ink-3); font-size: 12px; }
+  /* Its rows stack as every .stack-table's (C4658), inset from the card's edge, its labels
+     wider for its longer column names. */
+  .apps-table tr, .apps-versions tr { padding: 6px 10px; }
+  .apps-table td[data-l]::before, .apps-versions td[data-l]::before { min-width: 96px; }
 }
 /* SDN › Apps' Hosts found (C2973): its groups, each a line that opens, and its name and search
    fields at the width of what they hold. Its tables stack at phone width as Analyse's do. */
@@ -4395,13 +4395,6 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
 .sdn-an-recheck h3 { margin: 0; font-size: 13px; color: var(--ink-2); }
 @media (max-width: 900px) {
   .sdn-an-cols { grid-template-columns: 1fr; }
-}
-@media (max-width: 700px) {
-  .sdn-an-tbl thead { display: none; }
-  .sdn-an-tbl tr { display: block; border-bottom: 1px solid var(--line); padding: 6px 0; }
-  .sdn-an-tbl td { display: block; border-bottom: none; padding: 2px 0; }
-  .sdn-an-tbl td[data-l]::before { content: attr(data-l); display: inline-block; min-width: 76px;
-    color: var(--ink-3); font-family: var(--sans); font-size: 12px; }
 }
 /* The incident page (templates/v2/incident.html; the incident page's board, parts B and E1):
    one incident's header with its four recorded times and TIME TO REPAIR, its timeline, and its

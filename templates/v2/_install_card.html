@@ -49,8 +49,8 @@
     {%- else %}<strong>Hosted AI turned off</strong> by {{ ai_off.actor_label | people }} {{ stamp(ai_off.at_iso) }}: every call is refused until a person allows it again{% if not ai_off.recorded %}, and its record could not be written: {{ ai_off.record_error }}{% endif %}.{% endif %}</div></div>
   {%- endif %}
   {%- if tested %}
-  <div class="notice notice-{{ 'muted' if tested.ok else 'danger' }} set-result" role="status">{{ icon('tick' if tested.ok else 'warn', 16) }}<div>
-    <strong>Test {{ 'passed' if tested.ok else 'failed' }}</strong> {{ stamp(tested.at_iso) }}: {{ (tested.message if tested.ok else tested.error) | times }}.</div></div>
+  <div class="notice notice-{{ 'muted' if tested.ok or tested.off else 'danger' }} set-result" role="status"{% if tested.off %} data-tested="off"{% endif %}>{{ icon('tick' if tested.ok else 'info' if tested.off else 'warn', 16) }}<div>
+    <strong>Test {{ 'passed' if tested.ok else 'not sent' if tested.off else 'failed' }}</strong> {{ stamp(tested.at_iso) }}: {{ (tested.message if tested.ok or tested.off else tested.error) | times }}.</div></div>
   {%- endif %}
   {%- if confirm %}
   {#- The day cap's confirmation (the operator, 2026-10-27): nothing is written until its Save

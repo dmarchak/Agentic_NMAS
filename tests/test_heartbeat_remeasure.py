@@ -309,6 +309,21 @@ class TestOnlyWhatNeedsIt:
         rows = {r["device"]: r for r in _plan(lab)["rows"]}
         assert rows["s3"]["needs"] is False and rows["s9"]["needs"] is True
 
+    def test_c970_a_rule_reading_a_job_the_syslog_left_needs_a_window(self, lab):
+        """C970: a current window on a rule whose query reads another job counts nothing and
+        fires on a live device; Remeasure's check names it and offers the write, whose rule
+        reads the job measured now."""
+        from tests.conftest import CAPTURED_SYSLOG_JOB
+        text = lab["installed"].read_text(encoding="utf-8")
+        lab["installed"].write_text(text.replace(f'job="{CAPTURED_SYSLOG_JOB}"',
+                                                 'job="renamed_syslog"'), encoding="utf-8")
+        p = _plan(lab)
+        rows = {r["device"]: r for r in p["rows"]}
+        assert rows["s3"]["needs"] is True, rows["s3"]
+        assert rows["s3"]["check"].startswith("WRONG JOB  s3: its rule reads "
+                                              '{job="renamed_syslog"}'), rows["s3"]["check"]
+        assert f'job="{CAPTURED_SYSLOG_JOB}"' in p["text"] and "renamed_syslog" not in p["text"]
+
     def test_with_every_window_current_there_is_no_confirm_and_apply_refuses(self, lab, monkeypatch):
         import app as A
         monkeypatch.setattr(lab["H"], "expected_devices", lambda: ({"s3"}, []))

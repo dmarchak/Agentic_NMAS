@@ -140,6 +140,10 @@ class TestTheCommit:
         assert msg.startswith(f"template: {REL} tidy the banner")
         assert "Actor: test-person@example.invalid" in msg
         assert "committed" in out and "Approve cisco_ios/base.j2…" in out
+        # C1062: the answer is the whole library, so it replaces the library, never the card.
+        assert out.count('id="tpl-table"') == 1
+        assert (r.headers.get("HX-Retarget"), r.headers.get("HX-Reswap")) == (
+            "#templates", "outerHTML")
         assert templates_repo.read_template(tl["repo"], REL).endswith("! edited on v2\n")
         # C938: its own edit is said as its own, never as a file "this template imports".
         assert approval.approval_status(tl["repo"], REL)["reason"] == (
@@ -270,6 +274,10 @@ def test_a_real_browser_edits_checks_and_commits_in_place(tl):  # noqa: F811
                        "/committed/.test(document.querySelector('#tpl-card').textContent) && "
                        + SETTLED, 20)
             assert b.js("return window.__notReloaded") == 1, "edited and committed in place"
+            # C1062: the library's table is drawn once after the commit, never again inside
+            # the card the form swaps a refusal into.
+            assert b.js("return [document.querySelectorAll('#tpl-table').length, "
+                        "document.querySelectorAll('#templates').length]") == [1, 1]
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()

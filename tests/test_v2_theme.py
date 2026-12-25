@@ -463,3 +463,38 @@ def test_c1299_the_retired_record_s_heading_sits_in_the_card_head():
         card = re.search(r'<section class="card retired-card">(.*?)</section>', fh.read(), re.S)
     first = re.sub(r"\{#.*?#\}", "", card.group(1), flags=re.S).strip()
     assert first.startswith('<div class="card-head"><h2>Its record</h2></div>'), first[:200]
+
+
+#: The classes that draw a table cell's column name from its `data-l` at phone width (C4658):
+#: one shape for every stacked table, and Path trace's hops, numbered in their margin.
+LABEL_OWNERS = {".stack-table": "each row a block, every cell under its column's name",
+                ".topo-of-table": "Path trace's hops (board D, artboard G): each hop numbered "
+                                  "in its margin, its cells led by their names inline"}
+
+
+def _label_rules(css: str) -> list:
+    """Each selector (one per comma) of a rule that draws `attr(data-l)`, comments left out."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return [part.strip() for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css)
+            if "attr(data-l)" in body for part in sel.split(",")]
+
+
+class TestOneStackedTableShape:
+    """C4658: five tables drew one phone-width layout with five copies of one block, each its
+    own breakpoint and label width, so a correction made to one was not made to the others.
+    Every table drawn that way carries `.stack-table`, keeping only what differs."""
+
+    def test_only_the_owners_draw_a_cell_s_column_name(self):
+        with open(CSS, encoding="utf-8") as fh:
+            rules = _label_rules(fh.read())
+        assert len(rules) >= 2, rules                                       # the floor
+        strays = [s for s in rules if not s.startswith(tuple(LABEL_OWNERS))]
+        assert strays == [], ("a table draws its cells' column names by a copy of "
+                              f".stack-table's block; give it the class: {strays}")
+
+    def test_the_scan_finds_a_planted_copy(self):
+        planted = ("/* .x td[data-l] { } */\n.stack-table td[data-l]::before { content: "
+                   "attr(data-l); }\n.x td[data-l]::before, .y td::before { content: "
+                   "attr(data-l); }\n.z td { color: red; }")
+        assert _label_rules(planted) == [".stack-table td[data-l]::before",
+                                         ".x td[data-l]::before", ".y td::before"]

@@ -91,7 +91,7 @@
   <div class="sdn-ctl-hd"><h2 id="sdn-an-f">{{ x.findings | length }} finding{{ 's' if x.findings | length != 1 }}</h2><span class="faint small">answered {{ stamp(x.at) }} by <span title="{{ x.model }}">{{ x.model | model_words }}</span> for {{ x.actor | people }} · <a href="{{ url_for('v2.history_page', call=x.call_id) }}" title="{{ x.call_id }}, {{ (x.cost_usd or 0) | usd(true) }}">the call</a></span></div>
   {%- if an.stale %}<p class="small notice notice-muted" role="status">This answer is about the snapshot of {{ stamp(x.collected_at) }} ({{ x.snapshot_id }}); a newer one is collected: Analyse this network asks about it.</p>{% endif %}
   {%- if x.findings %}
-  <div class="table-wrap"><table class="table sdn-an-tbl"><thead><tr><th>Finding</th><th>Why</th><th>Evidence</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="table stack-table sdn-an-tbl"><thead><tr><th>Finding</th><th>Why</th><th>Evidence</th></tr></thead><tbody>
   {%- for f in x.findings %}
     <tr><td data-l="Finding">{{ badge(f.severity, sev_kind.get(f.severity, 'muted')) }} {{ f.finding }}</td><td data-l="Why">{{ f.why }}</td><td data-l="Evidence" class="mono small">{{ f.evidence | join(' · ') }}{% if f.removed %}<br><span class="faint" title="{{ f.removed | join(', ') }}">{{ f.removed | length }} id{{ 's' if f.removed | length != 1 }} the collection does not hold, removed</span>{% endif %}{% if f.trimmed %}<br><span class="faint" title="{{ f.trimmed | join(', ') }}">{{ f.trimmed | length }} cited as a whole snapshot line; its id kept</span>{% endif %}</td></tr>
   {%- endfor %}
@@ -113,7 +113,7 @@
     {%- if rc %}
     <h3 id="sdn-an-rc">Checked again {{ stamp(rc.at) }} by {{ rc.by | people }}, no new AI call: {{ rc.findings | length }} finding{{ 's' if rc.findings | length != 1 }}</h3>
     {%- if rc.findings %}
-    <div class="table-wrap"><table class="table sdn-an-tbl" aria-labelledby="sdn-an-rc"><thead><tr><th>Finding</th><th>Why</th><th>Evidence</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="table stack-table sdn-an-tbl" aria-labelledby="sdn-an-rc"><thead><tr><th>Finding</th><th>Why</th><th>Evidence</th></tr></thead><tbody>
     {%- for f in rc.findings %}
       <tr><td data-l="Finding">{{ badge(f.severity, sev_kind.get(f.severity, 'muted')) }} {{ f.finding }}</td><td data-l="Why">{{ f.why }}</td><td data-l="Evidence" class="mono small">{{ f.evidence | join(' · ') }}{% if f.removed %}<br><span class="faint" title="{{ f.removed | join(', ') }}">{{ f.removed | length }} id{{ 's' if f.removed | length != 1 }} the collection does not hold, removed</span>{% endif %}{% if f.trimmed %}<br><span class="faint" title="{{ f.trimmed | join(', ') }}">{{ f.trimmed | length }} cited as a whole snapshot line; its id kept</span>{% endif %}</td></tr>
     {%- endfor %}
@@ -140,7 +140,7 @@
   {%- if x and x.ok and x.rechecked %}
   <p class="small notice notice-muted" role="status" id="sdn-an-marks-from">Found and missed are marked from the answer as checked again {{ stamp(x.rechecked.at) }} by {{ x.rechecked.by | people }} (no new AI call), not from its first check.</p>
   {%- endif %}
-  <div class="table-wrap"><table class="table sdn-an-tbl"><thead><tr><th>Planted</th><th>Found</th><th>Why</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="table stack-table sdn-an-tbl"><thead><tr><th>Planted</th><th>Found</th><th>Why</th></tr></thead><tbody>
   {%- for p in an.planted %}
     {%- set edit_failed = said.edit and said.edit.pid == p.id and not said.edit.ok %}
     {%- set remove_failed = said.remove and said.remove.pid == p.id and not said.remove.ok %}
@@ -195,7 +195,7 @@
   {%- if an.changes %}
   <details class="sdn-an-changes" data-keep="sdn-an-changes">
     <summary class="small">Changes to the sheet ({{ an.changes | length }}){% if an.removed %}, {{ an.removed }} removed{% endif %}</summary>
-    <div class="table-wrap"><table class="table sdn-an-tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="table stack-table sdn-an-tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
     {%- for c in an.changes[:20] %}
       <tr data-action="{{ c.action }}"><td data-l="When">{{ stamp(c.at) }}</td><td data-l="Who">{{ c.by | people }}</td><td data-l="What">{{ c.words }}</td></tr>
     {%- endfor %}

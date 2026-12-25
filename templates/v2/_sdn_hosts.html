@@ -24,7 +24,7 @@
 <details class="hosts-group" data-keep="hosts-{{ g }}" data-key="{{ g }}"{% if h.q %} open{% endif %}>
   <summary>{{ words }} ({{ rows | length if h.q else count }})</summary>
   {%- if g == 'new' %}
-  <div class="table-wrap"><table class="table sdn-an-tbl">
+  <div class="table-wrap"><table class="table stack-table sdn-an-tbl">
     <thead><tr><th scope="col">Name (proposed)</th><th scope="col">MAC</th><th scope="col">Addresses</th><th scope="col">Seen on</th><th scope="col">First seen</th><th scope="col">Last seen</th></tr></thead>
     <tbody>{% for r in rows %}<tr data-key="{{ r.mac }}"><td data-l="Name">{{ r.name }}</td><td data-l="MAC"><span class="mono">{{ r.mac }}</span>{% if r.vendor %} <span class="faint small">{{ r.vendor }}</span>{% endif %}</td><td data-l="Addresses">{{ addresses(r) }}</td><td data-l="Seen on">{{ r.at }}</td><td data-l="First seen">{{ stamp(r.since) }}</td><td data-l="Last seen">{{ stamp(r.last_seen) }}</td></tr>{% endfor %}</tbody>
   </table></div>
@@ -97,7 +97,7 @@
   {%- if h.hosts %}
   <form hx-post="{{ url_for('sdn_hosts_v2.choose') }}" hx-target="#hosts-found" hx-swap="outerHTML" hx-trigger="change">
     <input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="job" value="{{ h.job }}">
-    <div class="table-wrap"><table class="table sdn-an-tbl">
+    <div class="table-wrap"><table class="table stack-table sdn-an-tbl">
       <thead><tr><th scope="col">Add</th><th scope="col">Name</th><th scope="col">Becomes in NetBox</th></tr></thead>
       <tbody>
       {%- for p in h.hosts %}

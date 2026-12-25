@@ -154,6 +154,33 @@ class TestTheParseHoldsWhatTheConfigSays:
                                            "default_information": "originate"}]
         assert gi3["ripng"] == []
 
+    def test_c1356_a_process_in_a_vrf_keeps_its_vrf(self):
+        """C1356: `router ospf <n> vrf <name>` was read as process <n> alone, so the render
+        wrote the process into the global table. configs/fleet/r1.cfg with one edit, its OSPF
+        process moved into a VRF: the parse holds the VRF, the render writes it back on the
+        process's own line, the round trip is clean, and the pack takes it."""
+        _l, platform, text = next(c for c in CAPTURES if c[0] == "configs/fleet/r1.cfg")
+        assert text.count("\nrouter ospf 1\n") == 1
+        edited = text.replace("\nrouter ospf 1\n", "\nrouter ospf 1 vrf CUSTOMER_A\n")
+        hv = get_parser(platform).parse(edited)
+        (ospf,) = hv["routing"]["ospf"]
+        assert (ospf["process"], ospf["vrf"]) == ("1", "CUSTOMER_A")
+        assert ospf["router_id"] == "10.255.1.11"
+        rendered = roundtrip.render(hv, platform)
+        assert "\nrouter ospf 1 vrf CUSTOMER_A\n" in rendered
+        assert "\nrouter ospf 1\n" not in rendered
+        report = roundtrip.compare(edited, rendered, hv)
+        assert report["ok"], report["details"]
+        assert features.problems(hv) == []
+        # The unedited capture holds no VRF, and renders as it always did.
+        assert "vrf" not in _parse("configs/fleet/r1.cfg")["routing"]["ospf"][0]
+
+    def test_c1356_a_vrf_of_two_words_is_refused_by_name(self):
+        hv = _parse("configs/fleet/r1.cfg")
+        hv["routing"]["ospf"][0]["vrf"] = "CUSTOMER A"
+        words = " ".join(str(p) for p in features.problems(hv))
+        assert "vrf" in words and "CUSTOMER A" in words and "one word" in words, words
+
     def test_an_abr_s_neighbour_with_a_default_route_in_both_families(self):
         """configs/fleet/r3.cfg: three area-0 networks (a /31 among them), the default route
         always originated in OSPF and OSPFv3, OSPFv3 redistributing static."""

@@ -83,7 +83,7 @@
 <div class="apps-cols" data-key="apps-cols-{{ c.name }}">
 <section class="card apps-card" aria-label="Versions">
   <div class="sdn-ctl-hd"><h3>Versions ({{ a.versions | length }})</h3>{{ how('controller-app-deploy', 'versions') }}</div>
-  <div class="table-wrap"><table class="table apps-versions">
+  <div class="table-wrap"><table class="table stack-table apps-versions">
     <thead><tr><th scope="col"><span class="sr-only">Choose</span></th><th scope="col">Version</th><th scope="col">State</th><th scope="col">Pinned</th><th scope="col">On {{ c.name }}</th></tr></thead>
     <tbody>
     {%- for v in a.versions %}
@@ -160,7 +160,7 @@
 {%- set m = c.summary %}
 <p class="sdn-sum apps-sum"><strong>{{ m.enabled }}</strong> app{{ 's' if m.enabled != 1 }} in {{ c.name }}'s set{% if m.health %} · <strong class="apps-bad">{{ m.health }}</strong> /health failing{% endif %}{% if m.drift %} · <strong class="apps-warn">{{ m.drift }}</strong> differ{{ 's' if m.drift == 1 }} from the record{% endif %}{% if m.newer %} · <strong class="apps-info">{{ m.newer }}</strong> with a newer Published version{% endif %}{% if m.drafts %} · <strong>{{ m.drafts }}</strong> Draft{{ 's' if m.drafts != 1 }} (deploys only in the harness){% endif %}</p>
 {%- if c.groups %}
-<section class="card apps-table" aria-label="{{ c.name }}'s apps">
+<section class="card stack-table apps-table" aria-label="{{ c.name }}'s apps">
   <div class="table-wrap"><table class="table">
     <thead><tr><th scope="col">App</th><th scope="col">State on {{ c.name }}</th><th scope="col">Running (load order)</th><th scope="col">Newest Published</th><th scope="col">OpenFlow</th><th scope="col">/health</th></tr></thead>
     <tbody>

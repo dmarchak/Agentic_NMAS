@@ -85,6 +85,28 @@ class TestANewDeviceGetsAProvisionalRuleNamedAsSuch:
         d = rule["annotations"]["description"]
         assert "PROVISIONAL" in d and "ASSUMPTION" in d and "not a measurement" in d
 
+    def test_c1484_a_new_device_takes_its_own_platform_s_slowest_rate(self):
+        """C1484: a new router's window assumed a starved switch's rate (1,382 s where its own
+        platform measured 750 s). The slowest rate among its own platform's measured devices
+        is assumed; none of its platform measured, or its platform unknown, the fleet's."""
+        gaps = {"s3": _gaps(*MEASURED["s3"]), "r2": _gaps(*MEASURED["r2"]),
+                "new": [300.0, 301.0], "odd": [300.0], "anon": [300.0]}
+        plats = {"s3": "cisco_ios", "r2": "cisco_iosxe", "new": "cisco_iosxe",
+                 "odd": "cisco_nxos"}
+        infos = H.windows(gaps, INTERVAL, plats)
+        assert infos["new"]["assumed_rate"] == infos["r2"]["rate"]
+        assert infos["new"]["window"] < infos["s3"]["window"] * 0.75, infos["new"]
+        assert infos["new"]["rate_source"] == ("the slowest rate measured among "
+                                                "cisco_iosxe devices")
+        assert infos["odd"]["assumed_rate"] == infos["s3"]["rate"]
+        assert infos["odd"]["rate_source"] == ("the slowest rate measured in the fleet "
+                                               "(no cisco_nxos device measured yet)")
+        assert infos["anon"]["assumed_rate"] == infos["s3"]["rate"]
+        assert infos["anon"]["rate_source"].endswith("(its platform is not known)")
+        d = H.rule_for("new", "uid", INTERVAL, infos["new"], SYSLOG)["annotations"]["description"]
+        assert "the slowest rate measured among cisco_iosxe devices" in d
+        assert H.windows(gaps, INTERVAL)["new"]["assumed_rate"] == infos["s3"]["rate"]
+
     def test_with_nothing_measured_the_floor_is_named(self):
         infos = H.windows({"new": []}, INTERVAL)
         assert infos["new"]["assumed_rate"] == H.PROVISIONAL_RATE_FLOOR
@@ -389,6 +411,16 @@ class TestThePopulationIsWhoIsToldToHeartbeat:
         expected, not_expected = H.expected_devices()
         assert expected == set() and not_expected == ["s1"]
 
+    def test_c1484_each_device_s_platform_is_read_from_its_committed_intent(
+            self, tmp_path, monkeypatch):
+        self._world(tmp_path, monkeypatch,
+                    docs={"edge1": {"platform": "cisco_iosxe"},
+                          "sw1": {"platform": "cisco_ios"}, "bare": {}},
+                    platforms={}, netbox=[])
+        assert H.intent_platforms(["edge1", "sw1", "bare", "gone"]) == {
+            "edge1": "cisco_iosxe", "sw1": "cisco_ios"}
+        assert H.intent_platforms(["sw1"]) == {"sw1": "cisco_ios"}
+
 
 class TestOnlyTheHeartbeatLineCounts:
     """Measured 2026-09-25: silencing s4 by removing its applet's timer logged
@@ -532,9 +564,13 @@ class TestARestartIsNotAMeasurement:
         # The seam: main() --check asks Prometheus and hands each device's
         # restarts to the measurement (a helper that works and a caller that
         # never calls it is this project's commonest shape).
+        from tests.conftest import CAPTURED_SYSLOG_JOB
         rules = tmp_path / "rules.yaml"
+        # Built with the job the check measures (the captures' job), as the installed rules
+        # are: a rule on another job is WRONG JOB (C970).
         doc = H.build({"s3": {"basis": "measured", "window": 1337, "lo": 515.1, "hi": 575.5,
-                              "n": 40, "rate": 0.55}}, "uid", 300, SYSLOG)
+                              "n": 40, "rate": 0.55}}, "uid", 300,
+                      f'job="{CAPTURED_SYSLOG_JOB}"')
         rules.write_text(H.render(doc), encoding="utf-8")
         monkeypatch.setattr(H, "_loki_url", lambda arg: "http://loki.invalid")
         monkeypatch.setattr(H, "expected_devices", lambda: ({"s3"}, []))
@@ -769,6 +805,45 @@ class TestTheSyslogJobIsMeasured:
         assert H.main() == H.EXIT_OK
         assert queries and all(q.startswith('{job=~"alpha_syslog|site_syslog"} ')
                                for q in queries)
+
+    def test_c970_the_check_names_rules_reading_a_job_the_syslog_left(
+            self, monkeypatch, tmp_path, capsys):
+        """C970: after a job rename every installed rule reads nothing and fires while its
+        window still fits, and the check said "current". It compares each rule's job with the
+        one measured now: a rule on another job is no liveness alert, and the run fails."""
+        planted_loki(monkeypatch, ["site_syslog"])
+        out, _queries = self._run(monkeypatch, tmp_path)
+        assert H.main() == H.EXIT_OK
+        capsys.readouterr()
+        monkeypatch.setattr("sys.argv", ["nmas-heartbeat-rules", "--check", "--out", str(out)])
+        assert H.main() == H.EXIT_OK
+        said = capsys.readouterr().out
+        assert "current    s1" in said and "WRONG JOB" not in said, said
+
+        from modules import device_logs
+        planted_loki(monkeypatch, ["renamed_syslog"])
+        monkeypatch.setattr(device_logs, "_JOBS", {})     # the hour's memory of the job
+        assert H.main() == H.EXIT_STALE
+        said = capsys.readouterr().out
+        assert said.startswith("FAILED: 2 of 2 device(s) have no working heartbeat rule: "
+                               "WRONG JOB  r2; WRONG JOB  s1"), said
+        assert ('WRONG JOB  s1: its rule reads {job="site_syslog"}, but the devices\' syslog '
+                'is in {job="renamed_syslog"} now') in said, said
+        assert "current " not in said
+
+    def test_c970_jobs_in_reads_back_what_build_wrote(self):
+        doc = H.build({"r1": TestRefusals.INFO, "r2": TestRefusals.INFO}, "uid", INTERVAL,
+                      'job=~"alpha_syslog|site_syslog"')
+        assert H.jobs_in(doc) == {"r1": 'job=~"alpha_syslog|site_syslog"',
+                                  "r2": 'job=~"alpha_syslog|site_syslog"'}
+        fresh = H.windows({"r1": _gaps(*MEASURED["r2"])}, INTERVAL)
+        inst = {"r1": (fresh["r1"]["window"], "measured", "uid")}
+        assert H.check(inst, fresh, {"r1"}, SYSLOG, {"r1": SYSLOG})[0] == H.EXIT_OK
+        code, lines = H.check(inst, fresh, {"r1"}, SYSLOG, {"r1": ""})
+        assert code == H.EXIT_STALE and lines == [
+            "WRONG JOB  r1: its rule reads {no job}, but the devices' syslog is in "
+            '{job="site_syslog"} now, so it counts nothing and fires on a live device '
+            "-- regenerate"]
 
     @pytest.mark.parametrize("mode", [(), ("--check",)])
     def test_no_job_holding_syslog_refuses_and_writes_or_checks_nothing(

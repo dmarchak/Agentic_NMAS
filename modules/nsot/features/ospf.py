@@ -327,6 +327,9 @@ def process_problems(proc: dict, family: str, path: tuple, cross: bool = True) -
     if "process" in proc and not is_int(proc.get("process"), 1, 65535):
         found.append(_bad(path, "process", proc.get("process"),
                           f"an {key.upper()} process is a number from 1 to 65535"))
+    if family == "ipv4" and _is_set(proc.get("vrf")) and not token(proc.get("vrf")):
+        found.append(_bad(path, "vrf", proc.get("vrf"),
+                          "a VRF is named in one word, such as CUSTOMER_A (C1356)"))
     if _is_set(proc.get("router_id")) and not is_ipv4(proc.get("router_id")):
         found.append(_bad(path, "router_id", proc.get("router_id"),
                           "a router id is written as an IPv4 address (OSPFv3's too), such "

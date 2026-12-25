@@ -1124,6 +1124,12 @@ def test_card(name: str, client=None, actor: str = "") -> dict:
         # The ping, then each AI troubleshooting schema once (`connection.card_test`).
         got = connection.card_test(actor=actor, trigger=triggers.person(actor))
         now = _now()
+        if got.get("error") == "ai_off":
+            # The installation's own setting refused it (C1678): information, never a failure.
+            why = got.get("detail") or "not allowed"
+            return {"ok": False, "off": True, "error": "",
+                    "message": f"Not sent: hosted AI is off until allowed ({why})",
+                    "at": now, "at_iso": _iso(now), "call_id": got.get("call_id", "")}
         return {"ok": bool(got.get("ok")), "message": got.get("detail") or "",
                 "error": "" if got.get("ok") else
                 f"{(got.get('error') or 'failed').replace('_', ' ')}: {got.get('detail') or ''}",

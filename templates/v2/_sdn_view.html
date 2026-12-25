@@ -156,7 +156,7 @@
   {%- if sw.as_of %}<p class="muted small sdn-sw-note">Its controller is not answering: this table is as last read, {{ stamp(sw.as_of) }}.</p>{% endif %}
   {%- if sw.error %}<p class="muted small sdn-sw-note">Not read whole: {{ sw.error }}.</p>{% endif %}
   {%- if sw.flows or sw.records %}
-  <div class="table-wrap"><table class="table sdn-ft">
+  <div class="table-wrap"><table class="table stack-table sdn-ft">
     <thead><tr><th scope="col">Owner</th><th scope="col">Priority</th><th scope="col">Match</th><th scope="col">Actions</th><th scope="col">Packets</th><th scope="col">Timeouts</th><th scope="col">Cookie</th><th scope="col"><span class="sr-only">Act</span></th></tr></thead>
     <tbody>
     {%- for f in sw.flows | sort(attribute='owner', reverse=True) %}

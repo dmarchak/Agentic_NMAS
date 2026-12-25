@@ -116,10 +116,12 @@ def plan(H=None, installed_path: str = "") -> dict:
     if heartbeat <= 0:
         raise Refused("syslog_heartbeat_seconds is not set: there is no interval to measure against")
     installed_text = _read(installed_path)
-    installed = {}
+    installed, jobs = {}, {}
     if installed_text:
         try:
-            installed = H.installed(yaml_load.safe_load(installed_text) or {})
+            installed_doc = yaml_load.safe_load(installed_text) or {}
+            installed = H.installed(installed_doc)
+            jobs = H.jobs_in(installed_doc)       # C970: the job each rule reads
         except Exception as exc:                          # noqa: BLE001
             raise Refused(f"the installed rules ({installed_path}) cannot be read: {exc}") from exc
     # The datasource the rules query: the one the installed rules already
@@ -157,13 +159,13 @@ def plan(H=None, installed_path: str = "") -> dict:
     if failed is not None:
         raise Refused(f"Loki could not be read for every device ({failed.error}): a window "
                       "computed from the devices that answered is a guess about the rest")
-    fresh = H.windows(dict(zip(hosts, got)), heartbeat)
+    fresh = H.windows(dict(zip(hosts, got)), heartbeat, H.intent_platforms(hosts))
     try:
         doc = H.build(fresh, uid, heartbeat, job)
     except ValueError as exc:
         raise Refused(str(exc)) from exc
     text = H.render(doc)
-    _code, lines = H.check(installed, fresh, expected)
+    _code, lines = H.check(installed, fresh, expected, job, jobs)
     verdict = {l.split(":")[0].split()[-1]: l for l in lines}
     rows = []
     for host in sorted(set(hosts) | set(installed)):

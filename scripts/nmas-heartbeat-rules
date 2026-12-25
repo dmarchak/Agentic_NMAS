@@ -240,19 +240,51 @@ def measure(gaps: list, interval: int) -> dict:
             "rate": round(rate, 3), "median": round(median, 1), **extra}
 
 
-def windows(gaps_by_host: dict, interval: int) -> dict:
-    """``{host: measure(...)}`` with every provisional window filled from the
-    SLOWEST rate measured anywhere in the fleet (or the named floor)."""
+def windows(gaps_by_host: dict, interval: int, platforms: dict | None = None) -> dict:
+    """``{host: measure(...)}`` with every provisional window filled from the SLOWEST rate
+    measured among devices of its own platform (*platforms*, ``{host: dialect}`` from
+    :func:`intent_platforms`), else anywhere in the fleet, else the named floor (C1484: a new
+    router's window was 1,382 s from a starved switch's rate, where its own platform's
+    measured 750 s)."""
+    platforms = platforms or {}
     out = {h: measure(g, interval) for h, g in gaps_by_host.items()}
     rates = [m["rate"] for m in out.values() if "rate" in m]
     slowest = min(rates) if rates else PROVISIONAL_RATE_FLOOR
-    for m in out.values():
+    for h, m in out.items():
         if m["basis"] == "provisional":
-            m["window"] = math.ceil(PROVISIONAL_INTERVALS * interval / slowest)
-            m["assumed_rate"] = round(slowest, 3)
-            m["rate_source"] = ("the slowest rate measured in the fleet"
+            mine = platforms.get(h) or ""
+            same = [o["rate"] for k, o in out.items()
+                    if "rate" in o and mine and platforms.get(k) == mine]
+            rate = min(same) if same else slowest
+            m["window"] = math.ceil(PROVISIONAL_INTERVALS * interval / rate)
+            m["assumed_rate"] = round(rate, 3)
+            m["rate_source"] = (f"the slowest rate measured among {mine} devices" if same
+                                else "the slowest rate measured in the fleet"
+                                + (f" (no {mine} device measured yet)" if mine else
+                                   " (its platform is not known)")
                                 if rates else "PROVISIONAL_RATE_FLOOR "
                                 "(no device measured yet)")
+    return out
+
+
+def intent_platforms(hosts) -> dict:
+    """``{host: dialect}`` from each device's COMMITTED intent (its ``platform``, read as
+    `platform.platform_for_device` reads it), for :func:`windows`; a device whose intent
+    names none is left out, and its provisional window takes the fleet's slowest rate."""
+    from modules.config import LISTS_DIR
+    from modules.device import get_device_lists
+    from modules.nsot import hostvars
+    from modules.nsot.platform import platform_for_device
+
+    wanted, out = set(hosts), {}
+    for entry in get_device_lists():
+        repo = os.path.join(LISTS_DIR, entry["filename"], "config_repo")
+        for name in hostvars.list_committed(repo):
+            if name in wanted and name not in out:
+                doc = hostvars.read_committed(repo, name) or {}
+                dialect = platform_for_device({"platform": doc.get("platform") or ""})
+                if dialect:
+                    out[name] = dialect
     return out
 
 
@@ -499,8 +531,27 @@ def devices_in(doc: dict) -> set:
     return set(installed(doc))
 
 
-def check(installed_now: dict, fresh: dict, expected: set) -> tuple:
-    """(exit code, lines). Every device in exactly one named state."""
+#: The stream selector a rule's query opens with, as :func:`query_for` writes it.
+_SELECTOR = re.compile(r"\{(job[^}]*)\}")
+
+
+def jobs_in(doc: dict) -> dict:
+    """``{device: job matcher}`` each rule in a rules document reads (C970), "" where its
+    query names none: read back from the query :func:`rule_for` wrote."""
+    out = {}
+    for g in doc.get("groups", []):
+        for r in g.get("rules", []):
+            expr = ((r.get("data") or [{}])[0].get("model") or {}).get("expr", "")
+            m = _SELECTOR.search(expr)
+            out[r.get("labels", {}).get("device")] = m[1] if m else ""
+    return out
+
+
+def check(installed_now: dict, fresh: dict, expected: set, job: str = "",
+          jobs: dict | None = None) -> tuple:
+    """(exit code, lines). Every device in exactly one named state. *job* is the syslog job
+    measured now and *jobs* the job each installed rule reads (:func:`jobs_in`): a rule
+    reading another job counts nothing and fires on a live device (C970)."""
     lines, code = [], EXIT_OK
     for host in sorted(set(installed_now) | set(expected)):
         if host not in installed_now:
@@ -510,6 +561,12 @@ def check(installed_now: dict, fresh: dict, expected: set) -> tuple:
         if host not in expected:
             lines.append(f"EXTRA      {host}: a rule for a device no longer "
                          "told to heartbeat")
+            code = EXIT_STALE
+            continue
+        if job and jobs is not None and jobs.get(host) != job:
+            lines.append(f"WRONG JOB  {host}: its rule reads {{{jobs.get(host) or 'no job'}}}, "
+                         f"but the devices' syslog is in {{{job}}} now, so it counts nothing "
+                         "and fires on a live device -- regenerate")
             code = EXIT_STALE
             continue
         window, basis = installed_now[host][:2]
@@ -663,7 +720,9 @@ def _loki_url(arg: str) -> str:
 
 
 #: A check line that means a device has no working liveness alert: the run fails (C1791).
-NO_LIVENESS = ("MISSING ",)
+#: A rule reading another job fires whether the device is alive or not, so it tells nothing
+#: either (C970).
+NO_LIVENESS = ("MISSING ", "WRONG JOB ")
 
 
 def detection_words(line: str, installed_now: dict) -> str:
@@ -695,8 +754,9 @@ def reported(code: int, lines: list, installed_now: dict) -> tuple:
         # The HEADLINE first, stating the failure plainly: job_health reports a failing run's
         # first line that names a failure, and "current r1" ahead of "MISSING s3" would bury
         # the one that matters.
-        head = (f"FAILED: {len(failing)} of {len(lines)} device(s) have no heartbeat rule: "
-                + "; ".join(l.split(":")[0] for l in failing))
+        working = "working " if any(l.startswith("WRONG JOB ") for l in failing) else ""
+        head = (f"FAILED: {len(failing)} of {len(lines)} device(s) have no {working}heartbeat "
+                "rule: " + "; ".join(l.split(":")[0] for l in failing))
     elif bad:
         head = (f"FOUND: {len(bad)} of {len(lines)} device(s) need a person: "
                 + "; ".join(l.split(":")[0] for l in bad))
@@ -750,7 +810,7 @@ def main() -> int:
         failed = next((g for g in got if isinstance(g, Failed)), None)
         if failed is not None:
             raise failed.error
-        fresh = windows(dict(zip(hosts, got)), heartbeat)
+        fresh = windows(dict(zip(hosts, got)), heartbeat, intent_platforms(hosts))
         for h, m in fresh.items():
             m["span"] = span_words(since.get(h))      # C1507: the span each was read over
     except Exception as exc:                   # noqa: BLE001
@@ -766,7 +826,7 @@ def main() -> int:
             print(f"STALE: {args.out} does not exist")
             return EXIT_STALE
         now_installed = installed(committed)
-        code, lines = check(now_installed, fresh, expected)
+        code, lines = check(now_installed, fresh, expected, job, jobs_in(committed))
         status, said = reported(code, lines, now_installed)
         print("\n".join(said))
         print(restart_words(restarts, restart_note))

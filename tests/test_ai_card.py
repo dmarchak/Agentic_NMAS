@@ -113,7 +113,12 @@ def test_replace_stores_the_key_never_draws_it_and_its_test_is_refused_while_off
                     {"anthropic_api_key": KEY})
     card = _card(html)
     assert r.status_code == 200 and "API key replaced" in card and KEY not in html
-    assert "Test failed" in card and "ai off" in card
+    # C1678: the installation's own setting refused it, so it reads as information, muted,
+    # naming why; red is only for a call that failed.
+    said = card.split('data-tested="off"', 1)
+    assert len(said) == 2 and "notice-muted" in said[0].rsplit("<div", 1)[1], card
+    assert "Test not sent" in said[1] and "Not sent: hosted AI is off until allowed" in said[1]
+    assert "Test failed" not in card and "notice-danger set-result" not in card
     from modules.secrets_store import SECRET_KEYS, get_secret
     assert get_secret("anthropic_api_key") == KEY
     # Sealed at rest, never in clear in the settings file (the operator, 2026-10-25: a test

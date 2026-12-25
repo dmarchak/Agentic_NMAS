@@ -310,6 +310,134 @@ class TestTheFilterBarIsOneHeight:
         assert tuple(opened[1]) in looks, f"open, Kind is drawn unlike the fields: {opened}"
 
 
+class TestTheTopBarClipsNothing:
+    @pytest.mark.parametrize("network", ["Default", "Lab"])
+    def test_c4283_no_text_in_the_bar_is_cut_at_1366(self, served, network):
+        """C4283 (the Templates shot at 1366 px, 2026-11-26): with the network named "Default"
+        the bar cut "Integrations not probed yet" to "…yei" and the person's name to
+        "test-pers…". Every text the bar draws at 1366 px is whole, whatever the network's
+        name (fields left out: a field's own text scrolls inside it)."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1366, "height": 1000})
+        b.go(srv.url(f"/v2/templates?list={network}"))
+        b.wait_for("return document.querySelector('.topbar .net-label') && "
+                   "document.querySelector('#nmas-ai .ai-chip')", 10)
+        cut = (
+            "var out=[], seen=0; document.querySelectorAll('.topbar *').forEach(function(e){"
+            "if (!e.getClientRects().length || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName))"
+            " return; if (!e.textContent.trim()) return; seen++;"
+            "var s=getComputedStyle(e);"
+            "if (s.overflow === 'visible' && s.overflowX === 'visible') return;"
+            "if (e.scrollWidth > e.clientWidth + 1) out.push((e.className || e.tagName) + ': '"
+            " + e.textContent.trim().slice(0, 60) + ' (' + e.scrollWidth + ' > '"
+            " + e.clientWidth + ')');}); return {cut: out, seen: seen,"
+            " net: document.querySelector('.topbar .net-pick summary').textContent.trim(),"
+            " open: document.querySelector('.topbar .net-pick').open};")
+        got = b.js(cut)
+        assert network in got["net"], got
+        assert got["seen"] >= 5, got                                        # the floor
+        assert got["cut"] == [], f"the bar cuts its own text at 1366 px: {got['cut']}"
+        # Pressed, the network picker opens its list of networks, and still nothing is cut.
+        b.click(".topbar .net-pick summary")
+        b.wait_for("return !document.querySelector('#net-pick-list .menu-note') || "
+                   "!/Reading the networks/.test(document.querySelector('#net-pick-list')"
+                   ".textContent)", 10)
+        got = b.js(cut)
+        assert got["open"], got
+        assert got["cut"] == [], f"open, the picker cuts its own text: {got['cut']}"
+
+
+class TestTheTemplatesTableStacksAtPhoneWidth:
+    def test_c1060_each_template_is_a_block_its_words_whole(self, served):
+        """C1060 (the operator, W2, 2026-10-17, step 41): at phone width the Templates table
+        broke its words mid-word. Below 700 px each template is a block, each cell under its
+        column's name, the table fitting its card, and no word of a cell but the template's
+        path (one long token) is broken across lines."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 488, "height": 900})
+        b.go(srv.url("/v2/templates?list=Lab"))
+        # The network has no library yet: Seed the library…, confirmed, draws its table.
+        b.wait_for("return !!document.querySelector(\"#tpl-table a[data-op='edit-template']\")",
+                   10)
+        b.click("#tpl-table a[data-op='edit-template']")
+        b.wait_for("return !!document.querySelector('#tpl-card .op-confirm')", 10)
+        b.click("#tpl-card .op-confirm")
+        b.wait_for("return !!document.querySelector('.tpl-table tbody tr')", 15)
+        got = b.js(
+            "var t=document.querySelector('.tpl-table'), w=t.closest('.card'),"
+            " rows=t.querySelectorAll('tbody tr'), broken=[];"
+            "t.querySelectorAll('tbody td[data-l]:not(.mono)').forEach(function(td){"
+            " var walk=document.createTreeWalker(td, NodeFilter.SHOW_TEXT), n;"
+            " while ((n=walk.nextNode())) { n.textContent.split(/(\\s+)/).reduce(function(at, part){"
+            "  if (part.trim()) { var r=document.createRange(); r.setStart(n, at);"
+            "   r.setEnd(n, at + part.length); if (r.getClientRects().length > 1)"
+            "   broken.push(td.getAttribute('data-l') + ': ' + part); }"
+            "  return at + part.length; }, 0); } });"
+            "return {inner: window.innerWidth, rows: rows.length, broken: broken,"
+            " blocks: Array.prototype.filter.call(rows, function(r){"
+            "  return getComputedStyle(r).display === 'block'; }).length,"
+            " labelled: t.querySelectorAll('tbody td[data-l=Platform]').length,"
+            " scroll: w.scrollWidth, client: w.clientWidth};")
+        assert got["inner"] < 700 and got["rows"] >= 1, got
+        assert got["blocks"] == got["rows"] == got["labelled"], got
+        assert got["scroll"] <= got["client"] + 1, got
+        assert got["broken"] == [], f"words broken across lines: {got['broken']}"
+
+
+class TestALongLineShapeKeepsItsApprove:
+    @pytest.mark.parametrize("width", [1280, 390])
+    def test_c3901_approve_stands_inside_the_card_under_the_shape(self, served, width,
+                                                                 monkeypatch):
+        """C3901 (the operator, 2026-11-17, approving three shapes): a waiting shape's long
+        description pushed "Approve the shape" off the card to the right, and one entry drew
+        as a column of one word a line at the page's edge. The shapes' one drawing
+        (`_line_shapes.html`, on an incident's card and Self-healing's Fixes) keeps each
+        shape's Approve inside its card, on its own line under the words, at desktop and
+        phone width."""
+        from modules import config
+        from modules.nsot import command_policy as POL
+
+        srv, b = served
+        # The lab moves the network's folder for writers (`get_list_data_dir`, test_capture's
+        # lab); the shape store is read where it is written, as in the product.
+        monkeypatch.setattr(config, "list_data_path", lambda name: config.get_list_data_dir(name))
+        why = ("the fix needs the interface's description set to name the far end of the link "
+               "so the next person reading the configuration knows which circuit it carries, "
+               "and no measured shape sets a description under an interface yet")
+        assert POL.propose("Lab", "cisco_ios",
+                           "interface {interface} > description {description_of_the_far_end}",
+                           by="ai:fixit", why=why)["ok"]
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
+        b.go(srv.url("/v2/fixes?list=Lab"))
+        b.wait_for("return document.querySelector('#fix-shapes [data-shape] button')", 10)
+        got = b.js(
+            "var li=document.querySelector('#fix-shapes [data-shape]'),"
+            " card=li.closest('section'), btn=li.querySelector('button'),"
+            " c=card.getBoundingClientRect(), l=li.getBoundingClientRect(),"
+            " t=btn.getBoundingClientRect(), words=document.createRange();"
+            # The words are everything before the control: their LAST line's bottom, so Approve
+            # drawn at the end of the words' last line is not "under" them.
+            " words.setStart(li, 0); words.setEndBefore(li.querySelector('.op-act'));"
+            " var rs=words.getClientRects(), wb=0;"
+            " for (var i=0; i<rs.length; i++) if (rs[i].width) wb=Math.max(wb, rs[i].bottom);"
+            "return {card: [c.left, c.right], li: [l.left, l.right], btn: [t.left, t.right,"
+            " t.top], words_bottom: wb, page: [document.documentElement.scrollWidth,"
+            " document.documentElement.clientWidth]};")
+        (cl, cr), (ll, lr), (bl, br, bt) = got["card"], got["li"], got["btn"]
+        assert cl - 1 <= bl and br <= cr + 1, f"Approve is outside its card: {got}"
+        assert lr - ll >= (cr - cl) * 0.6, f"the shape's words are squeezed: {got}"
+        assert bt >= got["words_bottom"] - 1, f"Approve is not under the shape: {got}"
+        assert got["page"][0] <= got["page"][1], f"the page scrolls sideways: {got}"
+        # Pressed, Approve's answer is drawn in place, inside the page's width.
+        b.click("#fix-shapes [data-shape] button")
+        b.wait_for("return !!document.querySelector('#fix-shapes .set-result')", 10)
+        after = b.js("return [document.documentElement.scrollWidth,"
+                     " document.documentElement.clientWidth,"
+                     " document.querySelector('#fix-shapes .set-result').textContent.trim()]")
+        assert after[2], after
+        assert after[0] <= after[1], f"the answer scrolls the page sideways: {after}"
+
+
 class TestNoOneLineRowOverflows:
     @pytest.mark.parametrize("width", [1366, 500])
     def test_every_cell_ends_inside_its_row(self, served, width):

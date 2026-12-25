@@ -42,4 +42,5 @@ Templates compared: templates/v2/_sdn_hosts.html
 Compared again 2026-12-20 (The card carries only what it draws, and its buttons' words are written where they are drawn; nothing on the screen moved.)
 Compared again 2026-12-20 (Compared again 2026-12-20 (C2973, Phase 2): the card is drawn on the NetBox page too, where it says nothing of controllers or the NSOT export; a host's maker is drawn beside its MAC. The shots showed the heading indented from the card's text, on both pages; it now lines up.)
 Compared again 2026-12-20 ((C2973): each group's rows and count are handed to it by name; nothing on the screen moved.)
-Templates sha256: `1aa28890d9dd918a765e7615cc712537cc497184e0cca1bac977a54b584d1bd2`
+Compared again 2026-12-25 (C4658): Hosts found's tables carry `stack-table`, the one phone-width shape of every stacked table, where they drew a copy of Analyse's block; below 700 px their labels are 80 px with a 6 px gap (were 76 px), nothing else moves, and nothing at desktop width. Every verdict stands; compared by the template's diff (a class) and the stylesheet's. Templates sha256 before: `1aa28890d9dd918a765e7615cc712537cc497184e0cca1bac977a54b584d1bd2`.
+Templates sha256: `d0d8a86825fd9662a4f09f2c06bd3388d51c56f3fc0c30c034d4a768ab85dad5`

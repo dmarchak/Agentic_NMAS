@@ -460,6 +460,35 @@ class TestHistory:
         assert changed[0]["who"] == "Grafana's file provisioning (as service)"
         assert not any(SNMP in e["what"] for e in r1)
 
+    def test_c1901_a_provisioned_heartbeat_rule_names_the_re_measure_it_loaded(
+            self, store, monkeypatch):
+        """C1901: r1's rule, re-provisioned at 22:31, names the newest re-measure at or before
+        it that wrote r1's rule, never a later one or one for another device's rule; a rule
+        saved by a person names none."""
+        from modules import heartbeat_windows as hw
+        rows = [{"at": "2026-10-26T21:00:00Z", "actor": "early@example.org",
+                 "windows": {"r1": 750}},
+                {"at": "2026-10-26T22:00:00Z", "actor": "remeasure@example.org",
+                 "windows": {"r1": 800, "r2": 760}},
+                {"at": "2026-10-26T22:20:00Z", "actor": "other@example.org",
+                 "windows": {"r2": 770}},
+                {"at": "2026-10-26T22:40:00Z", "actor": "later@example.org",
+                 "windows": {"r1": 810}}]
+        monkeypatch.setattr(hw, "records", lambda: {"rows": rows, "error": ""})
+        _changed_store()
+        events = HS.alert_rule_changes(_ctx())["events"]
+        hb = next(e for e in events if "heartbeat missing: r1" in e["what"])
+        assert dict(hb["record"])["Written by Mercury"] == (
+            "the heartbeat windows' re-measure by remeasure@example.org at "
+            "2026-10-26T22:00:00Z (History, Heartbeat windows): this provisioning loaded its "
+            "file")
+        snmp = next(e for e in events if SNMP in e["what"])
+        assert "Written by Mercury" not in dict(snmp["record"])
+        rows[:] = rows[2:]
+        events = HS.alert_rule_changes(_ctx())["events"]
+        hb = next(e for e in events if "heartbeat missing: r1" in e["what"])
+        assert "Written by Mercury" not in dict(hb["record"]), "none before it wrote r1"
+
     def test_another_networks_grafana_is_not_drawn(self, store):
         _changed_store()
         assert HS.alert_rule_changes(_ctx(network="Lab2"))["events"] == []

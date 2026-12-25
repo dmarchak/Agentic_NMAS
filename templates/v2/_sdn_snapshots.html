@@ -19,7 +19,7 @@
 {%- else %}
 <p class="small muted">Showing {{ k.start + 1 }} to {{ k.start + k.shown }} of {{ k.count }}, newest first. Each seal was checked when this opened: a snapshot whose seal holds is exactly what was collected. Analyse asks about that snapshot alone, as the network was then.</p>
 {{ ai.reason(c) }}
-<div class="table-wrap"><table class="table sdn-an-tbl sdn-an-kept-tbl"><thead><tr><th>Snapshot</th><th>Collected</th><th>Switches</th><th>Flows</th><th>Seal</th><th>Analyse</th></tr></thead><tbody>
+<div class="table-wrap"><table class="table stack-table sdn-an-tbl sdn-an-kept-tbl"><thead><tr><th>Snapshot</th><th>Collected</th><th>Switches</th><th>Flows</th><th>Seal</th><th>Analyse</th></tr></thead><tbody>
 {%- for r in k.rows %}
   <tr data-seal="{{ r.seal }}"><td data-l="Snapshot"><code class="mono">{{ r.id }}</code> <button type="button" class="btn btn-small" x-data="copy" data-label="Copy" data-copy="{{ r.id }}" x-on:click="copy" x-text="label">Copy</button></td>
     <td data-l="Collected">{% if r.collected_at %}{{ clock(r.collected_at, 'date-seconds') }}{% if r.by %} <span class="faint small">by {{ r.by | people }}</span>{% endif %}{% else %}<span class="muted">not read</span>{% endif %}</td>

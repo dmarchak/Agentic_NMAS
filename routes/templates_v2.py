@@ -16,7 +16,7 @@ Nothing here contacts a device.
 
 import logging
 
-from flask import Blueprint, render_template, request
+from flask import Blueprint, make_response, render_template, request
 from html import escape
 
 from routes.device_v2 import _strict
@@ -274,10 +274,16 @@ def edit_commit():
         return _edit_card(_editor(name, path, text=text, base=base, summary=summary,
                                   refused=got.get("error", "not committed")),
                           got.get("status", 400))
-    return _strict(render_template(
+    resp = make_response(_strict(render_template(
         "v2/_templates_lib.html", **_lib_ctx(name, {"state": "edited", "list": name,
                                                     "path": path, "r": got, "actor": actor,
-                                                    "summary": summary})))
+                                                    "summary": summary}))))
+    # The answer is the whole library (the table says the new state), so it replaces the
+    # library, never the card the form swaps a refusal into: swapped there, the table was
+    # drawn twice (C1062).
+    resp.headers["HX-Retarget"] = "#templates"
+    resp.headers["HX-Reswap"] = "outerHTML"
+    return resp
 
 
 def _seed_view(name: str) -> dict:

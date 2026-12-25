@@ -320,7 +320,7 @@ interface {{ i.name }}
 {#- Each routing block: its feature pack's structured lines (`_routing.j2`), then the lines no
     pack models, as intent held them before the packs. -#}
 {%- macro routing(v) -%}
-{% for o in (v.routing or {}).get('ospf', []) %}router ospf {{ o.process }}
+{% for o in (v.routing or {}).get('ospf', []) %}router ospf {{ o.process }}{{ (' vrf ' ~ o.vrf) if o.get('vrf') else '' }}
 {{ ospf_body(o) }}{% for s in o.settings %} {{ s | resolve_secrets }}
 {% endfor %}
 {%- for n in o.networks %} {{ n }}

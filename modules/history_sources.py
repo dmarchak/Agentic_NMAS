@@ -2325,7 +2325,30 @@ def alert_rule_changes(ctx):
                 ("Read from", f"Grafana's ruler, by the alerts reader ({r.get('store')})"),
                 ("Networks", ", ".join(r.get("networks") or []) or "every network"),
                 ("Devices", ", ".join(r.get("devices") or [])
-                 or "none by label: the network's record only")]
+                 or "none by label: the network's record only")] + written_by(r)
+
+    remeasures = []
+
+    def written_by(r):
+        """C1901: a heartbeat rule Grafana's file provisioning loaded names the re-measure
+        whose file it loaded: the newest one at or before the change that wrote this rule's
+        uid (`heartbeat_windows.device_uid`), or removed it."""
+        if r.get("provenance") != "file" or r.get("change") == "baseline":
+            return []
+        from modules import heartbeat_windows as hw
+        if not remeasures:
+            remeasures.append(hw.records()["rows"])
+        t = epoch(r.get("at"))
+        hit = [w for w in remeasures[0] if epoch(w.get("at")) <= t
+               and r.get("uid") in {hw.device_uid(d) for d in
+                                    set(w.get("windows") or {}) | set(w.get("removed") or [])}]
+        if not hit:
+            return []
+        w = hit[-1]
+        return [("Written by Mercury", f"the heartbeat windows' re-measure by "
+                                       f"{w.get('actor') or 'an unnamed actor'} at {w.get('at')} "
+                                       "(History, Heartbeat windows): this provisioning loaded "
+                                       "its file")]
 
     def unmoved(r):
         """A save that changed nothing the rule evaluates or sends: its version moved, its

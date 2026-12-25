@@ -95,7 +95,7 @@ class BaseParser:
             (re.compile(r"^ip domain[- ]name\s+(\S+)"),      self._h_domain),
             (re.compile(r"^interface\s+(\S+)"),              self._h_interface),
             (re.compile(r"^vlan\s+(\d[\d,\-]*)\s*$"),        self._h_vlan),
-            (re.compile(r"^router ospf\s+(\d+)"),            self._h_ospf),
+            (re.compile(r"^router ospf\s+(\d+)(?:\s+vrf\s+(\S+))?"), self._h_ospf),
             (re.compile(r"^router rip\s*$"),                 self._h_rip),
             (re.compile(r"^router bgp\s+(\d+)"),             self._h_bgp),
             (re.compile(r"^ipv6 router ospf\s+(\d+)"),       self._h_ospfv3),
@@ -906,7 +906,11 @@ class BaseParser:
     def _h_ospf(self, block, out, m):
         from modules.nsot.features import ospf as pack
         lines = self._routing_block(block, "ospf")["raw"]
-        entry = {"process": m.group(1), **pack.claim_process(lines, "ipv4", self.platform)}
+        # C1356: `router ospf <n> vrf <name>` keeps its VRF; read as process <n> alone, the
+        # render wrote the process into the global table.
+        vrf = {"vrf": m.group(2)} if m.group(2) else {}
+        entry = {"process": m.group(1), **vrf,
+                 **pack.claim_process(lines, "ipv4", self.platform)}
         out["routing"].setdefault("ospf", []).append(entry)
 
     def _h_ospfv3(self, block, out, m):

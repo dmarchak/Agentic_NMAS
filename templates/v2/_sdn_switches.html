@@ -65,7 +65,7 @@
 {%- if g.total %}
 <section class="card of-switches" aria-label="Switches">
   <p class="small faint of-shown">{% if g.shown != g.total %}{{ g.shown }} of {{ g.total }} switches match{% else %}{{ g.total }} switch{{ 'es' if g.total != 1 }}{% endif %}; tick switches to configure only those.</p>
-  <div class="table-wrap"><table class="table of-table">
+  <div class="table-wrap"><table class="table stack-table of-table">
     <thead><tr><th scope="col"><span class="sr-only">Choose</span></th><th scope="col">Switch</th><th scope="col">Platform</th><th scope="col">NetBox and intent: controller, port, version, transport</th><th scope="col">Controller sees</th><th scope="col">Last configured</th><th scope="col">State</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     {%- for grp in g.groups %}
     <tbody class="of-group" data-state="{{ grp.state }}" data-key="grp-{{ grp.state }}">

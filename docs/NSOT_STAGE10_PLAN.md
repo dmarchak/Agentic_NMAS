@@ -1119,12 +1119,12 @@ Beyond the per-platform parsers and templates, from a read-only survey of the co
 | **Verify's commands and readers** | `pipeline.py`: about 31 distinct show commands outside the parsers (`show bgp all summary`, `show ip ospf neighbor`, `show ip route summary`, `show interfaces \| include …`, `show ip interface brief`); readers keyed on IOS headers and column positions (`_parse_rip_sources`, `_parse_bgp_summary`, `_parse_route_total`, `_parse_ospf_neighbor_rows`); `convergence.IOS_BGP_DEFAULT_HOLD` | **Platform** for the commands and readers. The JUDGING (`golden_state.judge_device`, the settle windows) is generic once readers return normalised facts |
 | **Mode B's removal** | `removal.py`: the `no` grammar (`_negate`, `negation_program`), 13 IOS regex shapes, `UNREMOVABLE`, `MANAGEMENT_GLOBAL`; `removal_measured.json` keyed `by_dialect` (10 measured shapes on IOS, 9 on IOS-XE) | **Platform.** The measure-per-dialect record is already the right shape |
 | **Rotation and adoption** | `credential_rotation.rotation_commands` (`username U … algorithm-type scrypt secret P`, `no username U` first when a `password` entry exists: the coexistence rule measured on IOS-XE 17.6), the type-9 hash, `CONFIRM_PROMPT`; `adopt.local_login_verdict` (AAA and vty method lists), `reversible_credentials` | **Platform** for the command program, the hash forms and the login model. The staging, held-session verify and record chain is generic |
-| **Persist, save, reload** | `save_config()` (3 calls, already dispatched by Netmiko's driver); `startup_carries` reading `show startup-config` and the literal "startup-config is not present"; `device_reload`'s `[confirm]` and `Save? [yes/no]`; `bulk_ops._INTERACTIVE_COMMANDS` | **Platform** for the prompts, the startup read-back and file names. The save call is already abstracted |
+| **Persist, save, reload** | `save_config()` (3 calls, already dispatched by Netmiko's driver); `startup_carries` reading `show startup-config` and the literal "startup-config is not present"; `device_reload`'s `[confirm]` and `Save? [yes/no]` (`bulk_ops._INTERACTIVE_COMMANDS`, cited here on 2026-09-30, left with its module) | **Platform** for the prompts, the startup read-back and file names. The save call is already abstracted |
 | **Bootstrap and ZTP** | `bootstrap_config.py`: `CONSOLE_REPLAYED`, `VRNETLAB_INJECTS_USER`, `DOMAIN_KEYWORD`, `GENERATES_SSH_KEY`, `RESERVED_INTERFACES`, `LAYER2_PLATFORMS`, and whole IOS bodies in `render_bootstrap`'s two branches; `ztp.AUTOINSTALL_PATIENCE` (IOS-XE AutoInstall), option 67 naming `{hostname}.cfg` | **Platform**, and already declared as sets keyed by dialect. The TFTP responder is generic |
-| **Refusal and error detection, sessions** | `IOS_ERROR_PATTERN` (`% Invalid`, `% Incomplete`, `% Ambiguous`…), 11 references in 6 files; `.enable()` assumed on every write path; `verify_device_connection` defaulting to `cisco_ios`; `device_type` 89 times in 16 files; `_count_vty_lines` | **Platform** (the error vocabulary, the privilege model, the prompts) |
+| **Refusal and error detection, sessions** | `IOS_ERROR_PATTERN` (`% Invalid`, `% Incomplete`, `% Ambiguous`…), 11 references in 6 files; `.enable()` assumed on every write path; `verify_device_connection` (it defaulted to `cisco_ios` on 2026-09-30; re-read 2026-12-25, it takes the device's own `device_type`); `device_type` 89 times in 16 files; `_count_vty_lines` | **Platform** (the error vocabulary, the privilege model, the prompts) |
 | **Drift normalisation, nesting, ordering** | `normalize.IOS_EPHEMERAL_PREFIXES`, the self-signed pki blocks, the banner openers, **and four more copies of the ephemeral list** (C250); `sections.chains` (nesting by indentation); `roundtrip`'s ordered and unordered IOS sections; `ifnames.INTERFACE_PREFIXES` (15 IOS names); `readonly_commands` (verbs and `\|` modifiers) | **Platform** for every table. The indentation model is platform at the GRAMMAR level (IOS-family only; Junos braces or set form would break it). The five copies are **incidental** |
 | **SNMP, telemetry, monitoring** | `CISCO-BGP4-MIB` (`cbgpPeer2Table`) beside the standard OSPF-MIB and OSPFV3-MIB; `cpmCPU*` and `ciscoMem*`; the Cisco trap map; the dashboard's `cempMemPool*`, `rttMon*`, `Cisco_IOS_XE_*` telemetry; `panels.TELEMETRY_METRIC`; the EEM heartbeat applet; `monitoring_coverage.CHECKS` | **Platform** for the MIBs, the telemetry, EEM and the coverage patterns. **The monitoring profile is incidental**: it is already data in the `host_vars` shape |
-| **Topology** | `topology.py`: `show cdp neighbors detail`, `show lldp neighbors detail`, `show ip ospf neighbor detail`, `show ip bgp summary`, DMVPN from config | **Platform** for the reads; `build_*_topology` over normalised neighbours is generic |
+| **Topology** | `topology.py` on 2026-09-30, since removed; re-read 2026-12-25, the neighbour reads are `netbox_client`'s (`show cdp neighbors detail`, `show lldp neighbors detail`, parsed by `_parse_cdp_neighbors` and `_parse_lldp_neighbors`) and heal's diagnosis (`show ospfv3 neighbor detail` or `show ipv6 ospf neighbor detail`, keyed by dialect) | **Platform** for the reads; what is built over normalised neighbours is generic |
 | **Merge, dangerous lines, rollback** | `merge_commands` (the ancestor chain, one `exit` per level, never `end`); `_DANGEROUS_PATTERNS`; `rollback_commands` (negation with `no`, `no no X`); the NETCONF path hard-coding `Cisco-IOS-XE-native` | **Platform** for mode navigation, negation and the NETCONF payload. The dangerous list is **incidental** (a table generic code reads) |
 | **Keying** | `platform.py`'s three namespaces, `platform_map` (driver, template directory, transport, `supports_netconf`), the parser `REGISTRY`; 77 literal dialect names in 20 files, about 11 behavioural branches | **Incidental**: the keying is generic, only the values are Cisco |
 
@@ -1159,10 +1159,13 @@ DECLARES:
 configuration with native commit, diff and rollback (Arista EOS configuration sessions,
 Junos, IOS-XR), the engine uses it, which is a stronger guarantee than line-merge and a
 computed undo.
-- **The confirmed program is still what is sent:** for a candidate platform, what the
-  person confirms is the device's own candidate DIFF. At apply the engine loads the
-  candidate again, compares the diff's hash with the confirmed one, and commits only if
-  they are identical. The deploy contract (Phase 3c) holds unchanged.
+- **The confirmed program is still Mercury's exact program** (the operator's direction,
+  2026-10-19; the dialect contract, docs/LAB8_LAB9_PLAN.md section 9): for a candidate
+  platform the hash covers the session's framing, its lines, the commit mode and the timer,
+  never the device's own diff. At apply the engine opens the session, enters the program, and
+  reads the session's diff before `commit`: a diff holding anything but the program's leaves
+  is aborted (nothing lands) and refused, naming both. The preview stays device-free, and the
+  deploy contract (Phase 3c) holds unchanged.
 - **Commit-confirmed** (a commit that rolls itself back unless confirmed within N minutes)
   is a native answer to "the repair path travels over the thing being changed". A change
   that cuts the tool off from the device is undone BY THE DEVICE. The engine uses it
@@ -1208,7 +1211,8 @@ definitions.
 - **grammar families:** indentation-nested (IOS, EOS, NX-OS: today's `sections` model),
   brace-nested (Junos, and IOS-XR's hierarchy), `set` form (Junos, VyOS);
 - **transports:** CLI line-merge with ancestor chains and `exit` (today's), a candidate
-  session with diff, commit and rollback (native or via NAPALM), NETCONF where declared;
+  session with diff, commit and rollback (the platform's native session, driven by Mercury's
+  own transport), NETCONF where declared;
 - **rollback strategies:** computed negation (today's, with its provenance guard), or the
   platform's native rollback and commit-confirmed;
 - **the probes:** the removal probe and the bootstrap probe runners (one each, driven by the
@@ -1329,17 +1333,21 @@ Cisco.
 - **CONFIGURATION through OpenConfig: not now.** Model coverage is incomplete per vendor,
   and the NSoT's `host_vars` model is its own; the templates stay.
 
-**NAPALM:** use it in the engine for platforms it supports (EOS, Junos, IOS-XR, NX-OS, IOS)
-behind two capabilities:
-- its **getters** for facts (`get_facts`, `get_interfaces`, `get_lldp_neighbors`,
-  `get_bgp_neighbors`), normalised already;
-- its **candidate transport** (`load_merge_candidate`, `compare_config`, `commit_config`,
-  `rollback`) for candidate platforms.
-
-**Not for IOS's deploy path:** NAPALM's IOS driver emulates a candidate by copying a file
-and running `configure replace` or a merge, a different guarantee from the byte-for-byte
-confirmed line program this tool measures. IOS keeps its line-merge path. A definition
-declares, per capability, `napalm` or `commands`.
+**NAPALM: for reads only, behind the dialect contract, and nothing taken now** (the
+operator's direction, 2026-10-19; the survey's recommendation, docs/LAB8_LAB9_PLAN.md
+section 9):
+- **Never a write transport, on any platform:** its sessions are its own, outside Mercury's
+  device hold, host-key pinning and recording, and what it commits is not the program a
+  person confirmed by hash. Its IOS driver emulates a candidate by copying a file and running
+  `configure replace` or a merge, a different guarantee from the byte-for-byte confirmed line
+  program this tool measures. Every platform's writes are Mercury's own program.
+- **Its getters lack** OSPF, OSPFv3, RIP, EIGRP, IS-IS, CDP, IP SLA, the route total and the
+  restart reason, and a failed IOS parse can come back empty, where the contract needs a
+  value or Unreadable.
+- **Reads now:** EOS's `| json` output keeps Mercury's own readers small, and IOS reads
+  Mercury lacks can use ntc-templates, already installed.
+- **Reconsidered at a third vendor (Junos),** and then only `get_facts`, the LLDP detail,
+  `get_interfaces_ip` and `get_environment`, each a read behind the contract.
 
 ### 12.6 The second vendor, built by hand: Arista EOS (cEOS)
 
@@ -1371,7 +1379,8 @@ declares, per capability, `napalm` or `commands`.
 
 **Costs:**
 - the definition and its captures;
-- the candidate transport (via NAPALM's EOS driver);
+- the configure-session transport, Mercury's own (the session's diff checked against the
+  confirmed program before `commit`, 12.2);
 - JSON fact templates;
 - gNMI telemetry;
 - the removal, bootstrap and rotation campaigns;

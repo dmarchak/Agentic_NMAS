@@ -617,7 +617,7 @@ INTENT_SECTIONS = {
     "routing.rip.timers": frozenset(_rip.TIMERS),
     "routing.rip.redistribute[]": frozenset(_ospf.REDISTRIBUTE),
     "routing.rip.default_information": frozenset(_rip.DEFAULT_INFORMATION),
-    "routing.ospf[]": frozenset({"process", "settings", "networks", "neighbors"})
+    "routing.ospf[]": frozenset({"process", "vrf", "settings", "networks", "neighbors"})
     | frozenset(_ospf.PROCESS),
     "routing.ospf[].areas[]": frozenset(_ospf.AREA),
     "routing.ospf[].areas[].networks[]": frozenset(_ospf.NETWORK),
