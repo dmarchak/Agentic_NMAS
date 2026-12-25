@@ -229,7 +229,7 @@
       {%- if F.kind == 'approve' and NP %}
       {%- elif F.kind == 'start' %}
         {%- if start_offered %}
-        {{ press(u_start, 'Start AI troubleshooting', 'Starting…', 'start', 'Start AI troubleshooting', "One investigation: its AI calls held to the spending limits, stopped at one; the plan it returns runs only when you approve it by its hash", primary=True, aiv=ct, include='#fixit-know-' ~ x.id) }}
+        {{ press(u_start, 'Start AI troubleshooting', 'Starting the troubleshooting…', 'start', 'Start AI troubleshooting', "One investigation: its AI calls held to the spending limits, stopped at one; the plan it returns runs only when you approve it by its hash", primary=True, aiv=ct, include='#fixit-know-' ~ x.id) }}
         {%- endif %}
       {%- elif F.kind == 'hand_over' %}
         {{ opener(hand_mid, 'Hand over…', 'hand-over', 'a hand-over', "Opens Hand over: the write-up, your note and the teams to send it to; nothing is kept or sent until you press Send the hand-over", cls='btn btn-small btn-primary') }}

@@ -325,6 +325,44 @@ class TestTheOnePrimaryButton:
         got = client.get(card, headers={"HX-Request": "true"}).get_data(as_text=True)
         assert f'id="heal-prop-{d["id"]}"' in got and "Approve" in got and "Decline" in got
 
+    @pytest.mark.parametrize("kind", ["likely", "href"])
+    def test_c3500_a_likely_cause_or_an_address_is_the_page_s_one_button(  # noqa: F811
+            self, client, monkeypatch, measured, kind):  # noqa: F811
+        """C3500: the two kinds of item no planted incident reached, planted onto a can't-fix's
+        own row as Needs attention's source writes it: its likeliest cause (another device,
+        changed outside Mercury), or an address on these pages and no device. The page's one
+        button is the row's line's, words and target, and says what was planted."""
+        from modules import attention
+
+        with_its_item(monkeypatch)
+        iid = T.cant_fix()
+        plant = ({"likely": {"device": "edge-c", "at": "2026-09-21T10:00:00Z",
+                             "words": "an access list line added"}}
+                 if kind == "likely" else
+                 {"devices": [], "action": {"href": f"/v2/history?list={NET}",
+                                            "label": "read its history", "known": True}})
+        source = attention.heal_source
+
+        def planted(*a, **k):
+            got = source(*a, **k)
+            for r in got.get("rows") or []:
+                if (r.get("incident_page") or {}).get("id") == iid:
+                    r.update(plant)
+            return got
+
+        monkeypatch.setattr(attention, "SOURCES", [planted])
+        row, words, target = the_row(client, iid)
+        assert attention.first_action(row) == kind, row
+        todo = todo_of(T.page(client, iid))
+        assert f'data-first="{kind}"' in todo
+        tag, attrs, said = the_primary(todo)
+        assert (tag, said, attr(attrs, "href")) == ("a", words, target)
+        if kind == "likely":
+            assert said == "Open edge-c (likely cause)", said
+            assert target.split("?", 1)[0] == "/v2/device/edge-c", target
+        else:
+            assert (said, target) == ("Open…", f"/v2/history?list={NET}")
+
     @pytest.mark.parametrize("name", ["healed", "watching"])
     def test_a_page_that_needs_nobody_draws_no_primary_button(self, client, monkeypatch, name):  # noqa: F811
         with_its_item(monkeypatch)

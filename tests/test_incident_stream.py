@@ -212,7 +212,7 @@ class TestOneStateAndItsAction:
             assert wrong not in words, wrong
         assert "Needs a person" in words and "Warning" in words, "the row's own level"
         button = the_primary(todo_of(body))
-        assert (button[0], T.text_of(button[2]).split(" Starting…")[0]) == (
+        assert (button[0], T.text_of(button[2]).split(" Starting the troubleshooting…")[0]) == (
             "button", "Start AI troubleshooting")
         # The AI's status is the BLUF's status line since R5 (becced07, the operator's board
         # R5: one card, its status one sentence; 00c70e0f, its source a label).

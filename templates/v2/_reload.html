@@ -15,7 +15,7 @@
 {%- macro verify_again(c) -%}
 <form method="post" action="{{ url_for('device_v2.reload_verify', name=c.host) }}" hx-post="{{ url_for('device_v2.reload_verify', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML">
   <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="back" value="{{ c.back }}">
-  <span class="op-act"><button type="submit" class="btn btn-primary" data-op="reload" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Verify again</span><span class="op-busy">Starting…</span></button>{{ how('reload', 'verify-again', compact=True, op='verifying') }}</span>
+  <span class="op-act"><button type="submit" class="btn btn-primary" data-op="reload" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Verify again</span><span class="op-busy">Starting the verify…</span></button>{{ how('reload', 'verify-again', compact=True, op='verifying') }}</span>
   <span class="muted">signs in to {{ c.host }} within 3 minutes and compares what it runs with its committed saved config; it sends nothing</span>
 </form>
 {%- endmacro -%}

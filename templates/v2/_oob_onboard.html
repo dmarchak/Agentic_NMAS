@@ -135,7 +135,7 @@
     {%- endif %}
     <div class="op-ft"><p class="op-note">{% if p.ok %}Bound to <span class="mono">{{ p.hash[:12] }}</span>: if anything above moves before you confirm, nothing is sent. A verified person confirms; {{ who }} and its console-server port are held until it ends.{% else %}Nothing can be confirmed until every check passes.{% endif %}</p>
       {%- if p.ok %}
-      <span class="op-act"><button type="submit" class="btn btn-primary" data-op="onboard" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Onboard {{ who }} through its console</span><span class="op-busy">Starting…</span></button>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-primary" data-op="onboard" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Onboard {{ who }} through its console</span><span class="op-busy">Starting the onboarding…</span></button>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</span>
       {%- endif %}
       {%- if c.add %}
       <button type="submit" class="btn btn-small" name="edit" value="1" formaction="{{ url_for('onboard_v2.preview') }}" hx-post="{{ url_for('onboard_v2.preview') }}" hx-target="#onboard-add" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Change the fields</span><span class="op-busy">Opening the fields…</span></button>

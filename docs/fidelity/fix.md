@@ -64,7 +64,8 @@ and tests/test_confirm_buttons_drawn.py, not by new shots. Templates sha256 befo
 Compared again 2026-12-18 (C3543, "a title is a summary of at most 70 characters"): a built-in command plan's name, the h1, is its words' first clause cut at the first colon or bracket (`command_plan.name_of`), where it was cut at the colon only, so one plan's h1 ran to 136 characters past its one-line ellipsis; the sentence it summarises is on the h1's hover. The BLUF card keeps its three one-line rows (R5); no region moves; no region's verdict moved. Compared by the template's diff (tests/test_fixes_page.py `test_a_built_in_plan_s_name_is_a_summary_and_its_page_leads_with_it`).
 Compared again 2026-12-20 (C3849 (2026-12-20): `_fix_how.html` gains the sharing line and its one press, under the modes.)
 Compared again 2026-12-20 (C3849 (2026-12-20): `_fix_how.html` gains the sharing line and its one press, under the modes.)
-Templates sha256: `8196816823614ab34985143ca73c009e4e84f0caa5b16f277e815dd5a9e29eb0`
+Compared again 2026-12-25 (C1103): a busy label of this screen's templates that said only "Starting…" or "Loading…" names its work ("Starting the run…"; tests/test_v2_busy_on_itself.py `TestABusyLabelNamesItsWork`); busy words show only while a control's answer is out, which the board does not draw, so no region's verdict moves; no deviation. Templates sha256 before: `8196816823614ab34985143ca73c009e4e84f0caa5b16f277e815dd5a9e29eb0`.
+Templates sha256: `1d643678296289a9d3b4ff5f206f4e0faa15dc3068b73d02527b0c8db517633a`
 
 Compared again 2026-11-18 (the skip-mode debt's carried-fields pass, 67b90db3): in
 `_fix_run.html` the Run button posts to `c.post.url`, which `fix_page.run_card` builds with

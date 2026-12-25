@@ -222,6 +222,61 @@ class TestEveryMemberIsBusyOnItself:
         wrong = [f"{p}: {name}" for p, name, busy in survey["posters"] if not busy]
         assert wrong == [], wrong
 
+
+# ------------------------------------------------ the busy words name the work (C1103)
+
+#: Busy words that say something runs, never what: C1023 renamed seven "Starting…" by hand,
+#: and nothing stopped a new one (C1103). A label is its work's own words ("Starting the
+#: run…", "Saving…"), a word here alone never. ("Running…" under Run is its own verb, as
+#: "Saving…" is Save's, so it is not here.)
+NAMES_NO_WORK = ("Starting", "Loading", "Working", "Processing", "Please wait", "Busy",
+                 "Waiting")
+BUSY_WORDS = re.compile(r'class="op-busy">\s*([^<]*?)\s*</span>')
+#: A macro given its busy words as an argument (`press(..., 'Starting…', ...)`).
+BUSY_ARGUMENT = re.compile(r"""['"]((?:%s)…)['"]""" % "|".join(NAMES_NO_WORK))
+#: What the scan must read: 416 busy labels in templates/v2 when it was written (2026-12-25).
+BUSY_LABELS_AT_LEAST = 400
+
+
+def unnamed_busy(texts: dict) -> tuple:
+    """``([(path, line, words)], how many busy labels were read)``: each busy label in *texts*
+    that is a word of `NAMES_NO_WORK` alone; a label choosing between words (``{{ 'a…' if x
+    else 'b…' }}``) is judged by each."""
+    out, read = [], 0
+    for path, text in texts.items():
+        spans = []
+        for m in BUSY_WORDS.finditer(text):
+            read += 1
+            spans.append(m.span())
+            words = m.group(1)
+            for part in re.findall(r"'([^']*)'", words) or [words]:
+                if part.strip().rstrip("…").strip() in NAMES_NO_WORK:
+                    out.append((path, _line(text, m.start()), part))
+        for m in BUSY_ARGUMENT.finditer(text):
+            if not any(a <= m.start() < z for a, z in spans):
+                out.append((path, _line(text, m.start()), m.group(1)))
+    return out, read
+
+
+class TestABusyLabelNamesItsWork:
+    def test_no_busy_label_is_a_word_that_names_no_work(self):
+        found, read = unnamed_busy(_v2_templates())
+        assert read >= BUSY_LABELS_AT_LEAST, f"{read} busy labels read"
+        assert found == [], "busy words naming no work (C1103): " + "; ".join(
+            f"{p}:{n} {w!r}" for p, n, w in found)
+
+    def test_the_scan_finds_a_bare_word_in_each_shape(self):
+        planted = {
+            "a.html": '<span class="op-idle">Run</span><span class="op-busy">Starting…</span>',
+            "b.html": "{{ press(u, 'Run it', 'Loading…', 'run') }}",
+            "c.html": "<span class=\"op-busy\">{{ 'Saving…' if a else 'Working…' }}</span>",
+            "d.html": '<span class="op-busy">Starting the run…</span>'
+                      "{{ press(u, 'Run it', 'Starting the run…', 'run') }}"}
+        found, read = unnamed_busy(planted)
+        assert read == 3
+        assert [(p, w) for p, _n, w in found] == [
+            ("a.html", "Starting…"), ("b.html", "Loading…"), ("c.html", "Working…")]
+
     def test_the_page_holds_a_forms_submitter_while_its_request_is_out(self):
         """The mechanism every form submit relies on, wired on every v2 page: held on
         `htmx:beforeSend`, released on `htmx:afterRequest` (the browser test clicks it)."""

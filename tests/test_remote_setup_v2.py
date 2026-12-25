@@ -213,6 +213,35 @@ class TestAutoPush:
         assert r.status_code == 200 and "Automatic pushing is on" in html
         assert R.load_remote("Branch")["auto_push"] is True
 
+    def test_c938_a_card_at_rest_redraws_when_the_remote_moves_and_never_over_typing(
+            self, networks, scan):
+        """C938: a push made from History's header (`remote.push`, which announces `remote`)
+        offers Turn on automatic pushing on a card left open, without reopening it: a card
+        showing only what is recorded re-reads itself on `nmas:remote`; a card holding a typed
+        field (Connect, a first push's acknowledgement) or an answer is never redrawn over."""
+        from modules import invalidation
+
+        trig = 'hx-trigger="nmas:remote from:body"'
+        _r, empty = _get(networks, f"{BASE}?list=Branch")
+        assert 'name="ssh_alias"' in empty and trig not in empty, "Connect is never redrawn"
+        html = _connected(networks)
+        assert trig not in html, "an answer is never redrawn over"
+        _r, card = _get(networks, f"{BASE}?list=Branch")
+        head = card.split('id="remote-setup"', 1)[1].split(">", 1)[0]
+        assert trig in head and 'hx-swap="outerHTML"' in head
+        read = re.search(r'hx-get="([^"]+)"', head).group(1).replace("&amp;", "&")
+        assert "remote.push" in invalidation.DECLARED and \
+            "remote" in invalidation.keys_for("remote.push"), "a push announces what it reads"
+        # A push recorded since: the read the card asks for offers Turn on.
+        assert "Turn on automatic pushing" not in card
+        R.update_remote("Branch", lambda c: c.__setitem__(
+            "last_push", {"at": "2026-10-10T03:00:00Z", "by": "test-person@example.invalid"}))
+        _r, again = _get(networks, read)
+        assert "Turn on automatic pushing" in again and trig in again
+        # Typing a first push's acknowledgement: never redrawn over.
+        _r, typing = _post(networks, f"{BASE}/publication", {"list": "Branch"})
+        assert 'name="typed"' in typing and trig not in typing
+
 
 def test_history_s_header_names_uncommitted_paths_never_today_s_git_tab(networks):
     """C637: the header said "see today's Git tab"; it names the paths itself."""

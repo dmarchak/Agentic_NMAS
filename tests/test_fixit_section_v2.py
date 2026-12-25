@@ -320,7 +320,7 @@ class TestTheNextAction:
         bluf = bluf_of(sec)
         assert 'data-fix="start"' in bluf
         prim = primaries_of(outside_modals(sec))
-        assert [w for _a, w in prim] == ["Start AI troubleshooting Starting…"], prim
+        assert [w for _a, w in prim] == ["Start AI troubleshooting Starting the troubleshooting…"], prim
         (start,) = [a for a, _w in prim]
         assert "/fixit/start" in attr(start, "hx-post"), "Start's own route (the section's)"
         assert attr(start, "hx-target") == "#inc-fixit"

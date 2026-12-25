@@ -23,7 +23,7 @@
       <span class="grow"></span>
       <form class="asst-new" hx-post="{{ url_for('assistant_v2.new') }}" hx-target="#asst-body" hx-swap="innerHTML">
         <input type="hidden" name="path" value="{{ place.asked }}"><input type="hidden" name="nav" value="{{ nav }}">
-        <button type="submit" class="asst-hbtn" hx-disabled-elt="this"{% if working %} disabled aria-disabled="true"{% else %}{{ gate('configure') }}{% endif %} title="Keeps this conversation under Past conversations and starts another; nothing is deleted"><span class="op-idle">New conversation</span><span class="op-busy">Starting…</span></button>
+        <button type="submit" class="asst-hbtn" hx-disabled-elt="this"{% if working %} disabled aria-disabled="true"{% else %}{{ gate('configure') }}{% endif %} title="Keeps this conversation under Past conversations and starts another; nothing is deleted"><span class="op-idle">New conversation</span><span class="op-busy">Starting a conversation…</span></button>
       </form>
       <details class="menu-wrap asst-past" data-keep="asst-past">
         <summary class="icon-btn" aria-haspopup="true" aria-label="Past conversations" title="Past conversations">{{ icon('history', 17) }}</summary>

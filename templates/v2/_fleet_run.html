@@ -73,7 +73,7 @@
   <form method="post" action="{{ url_for('intent_layers_v2.change_go_on') }}" hx-post="{{ url_for('intent_layers_v2.change_go_on') }}" hx-target="#fc-plan" hx-swap="outerHTML">
   <input type="hidden" name="job" value="{{ r.job }}"><input type="hidden" name="list" value="{{ r.list }}"><input type="hidden" name="layer" value="{{ r.layer }}">
   <div class="op-part"><h3>Next</h3><div>
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="fleet-change" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Go on: the {{ r.left | length }} left</span><span class="op-busy">Starting…</span></button>{{ how('fleet-change', compact=True, op='running a shared settings change') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="fleet-change" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Go on: the {{ r.left | length }} left</span><span class="op-busy">Starting the rest…</span></button>{{ how('fleet-change', compact=True, op='running a shared settings change') }}
       <a class="btn btn-small" href="{{ url_for('intent_layers_v2.page', list=r.list, layer=r.layer) }}">Leave it paused</a></p>
     <p class="small muted">Each device's program is checked again before it is sent. Leaving it paused sends nothing more; the shared settings stay committed, so the devices not yet run show intent unmet until they are.</p>
   </div></div>

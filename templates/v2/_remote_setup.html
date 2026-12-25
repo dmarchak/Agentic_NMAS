@@ -6,7 +6,13 @@
     acknowledgement, and automatic pushing (after a successful push only). Every act is a
     verified person's (publish_remote), except the read of what a push would publish. From
     modules/remote_setup.view. -#}
-<section class="card" id="remote-setup" aria-labelledby="h-remote-setup">
+{#- C938: a card showing only what is recorded re-reads itself when the remote moves (a push
+    from History's header announces `remote`), so a first push offers Turn on without reopening
+    it; a card holding a typed field (Connect, a first push's acknowledgement) or an answer is
+    never redrawn over. -#}
+{%- set at_rest = s.configured and not s.unreadable and not (refused or connected or acknowledged or auto or probed or pub) %}
+<section class="card" id="remote-setup" aria-labelledby="h-remote-setup"
+  {%- if at_rest %} hx-get="{{ url_for('remote_v2.card', list=s.list) }}" hx-trigger="nmas:remote from:body" hx-swap="outerHTML"{% endif %}>
   <div class="card-head"><h2 id="h-remote-setup">Remote set-up</h2>{{ badge(s.list, 'neutral') }}
     <button type="button" class="btn btn-small" hx-get="{{ url_for('remote_v2.closed') }}" hx-target="#remote-setup" hx-swap="outerHTML">Close</button></div>
   {%- if refused %}

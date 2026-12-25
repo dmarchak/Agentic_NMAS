@@ -481,7 +481,7 @@ class TestTheHistoryPage:
                      "on=2030-01-01", "before="):
             assert pair in get and pair in push, (pair, get, push)
         assert _attr(tag, "hx-disabled-elt") == "this" and _attr(tag, "hx-swap") == "outerHTML"
-        assert 'class="op-busy">Loading…' in html and "c 49" in _whats(html)
+        assert 'class="op-busy">Reading more…' in html and "c 49" in _whats(html)
 
     def test_the_fragment_is_the_next_rows_and_the_next_foot(self, lab, stores):
         stores(c=_fleet())

@@ -179,7 +179,7 @@
       <p class="muted small tl-unreached">{{ icon('warn', 14) }} Load more does not reach further back in {{ h.unreached | join('; ') }}: its older records are not on this page or the next.</p>
       {%- endif %}
       {%- if h.more and more_url %}
-      <p class="tl-more-row"><button type="button" class="btn btn-small tl-more-btn" hx-get="{{ more_url }}" hx-target="closest .tl-foot" hx-swap="outerHTML" hx-push-url="{{ page_url }}" hx-disabled-elt="this" title="The next {{ h.limit }} records older than {{ h.events[-1].at }}"><span class="op-idle">Load more</span><span class="op-busy">Loading…</span></button></p>
+      <p class="tl-more-row"><button type="button" class="btn btn-small tl-more-btn" hx-get="{{ more_url }}" hx-target="closest .tl-foot" hx-swap="outerHTML" hx-push-url="{{ page_url }}" hx-disabled-elt="this" title="The next {{ h.limit }} records older than {{ h.events[-1].at }}"><span class="op-idle">Load more</span><span class="op-busy">Reading more…</span></button></p>
       {%- elif not h.more %}
       <p class="muted small tl-end">No older record{% if h.events %} than these{% endif %}.</p>
       {%- endif %}
