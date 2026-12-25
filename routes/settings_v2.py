@@ -264,7 +264,9 @@ def network_delete(list_name):
 def _source(list_name: str, code: int = 200, **ctx):
     from modules import network_source as NS
 
-    return _fragment("v2/_network_source.html", code, src=NS.view(list_name), **ctx)
+    # C1282: the card's Find narrows its device lists (a GET; a POST's card draws them whole).
+    return _fragment("v2/_network_source.html", code,
+                     src=NS.view(list_name, request.args.get("find", "")), **ctx)
 
 
 @bp.route("/network/<list_name>/source", methods=["GET"])
@@ -1322,7 +1324,7 @@ def network(list_name):
         from modules import coderepo
         from modules import network_source as NS
         from modules.ai import egress_classes
-        src = NS.view(list_name)
+        src = NS.view(list_name, request.args.get("find", ""))
         # Board H, artboard N (H28): the network's AI data classes, its device state switch.
         aic = egress_classes.classes_view(list_name)
         # Board code-repository, artboard A: the network's code repository and Fetch now.

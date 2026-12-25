@@ -150,6 +150,29 @@ class TestTheCardsDrawIt:
         c = device_actions.deploy_job_card(self.Ref(), "r2", "job1", got)
         return _render("v2/_deploy.html", c=dict(c, back=""))
 
+    def test_c1275_a_receipt_s_bare_authorised_line_is_drawn_with_no_reason_said(self):
+        """C1275: a receipt from before reasons were kept holds each authorised line as a
+        bare string, which the device's deploy card drew as an empty `<code></code>:`. It is
+        read in the one shape (`authorisation.normalise`): the line drawn, and "no reason
+        recorded" said in its place; a line with its reason draws as before."""
+        import re
+
+        from modules import device_actions
+        from modules.preview_confirm import operation_result
+
+        row = _row()
+        # As an older receipt holds it on disk: the bare line, then today's shape.
+        row["authorised"] = ["no service password-encryption",
+                             {"line": "ip http server", "reason": "the lab's own web check"}]
+        result = operation_result([row], {}, {"ok": True, "written": 1}, "deploy")
+        got = {"state": "done", "payload": {"result": result}}
+        c = device_actions.deploy_job_card(self.Ref(), "r2", "job1", got)
+        html = re.sub(r"\s+", " ", _render("v2/_deploy.html", c=dict(c, back="")))
+        assert "With your reasons" in html and "<code></code>" not in html
+        assert ("<code>no service password-encryption</code>: no reason recorded (a receipt "
+                "from before reasons were kept)") in html
+        assert "<code>ip http server</code>: the lab&#39;s own web check" in html
+
     def test_the_device_card_says_saved(self):
         assert "Saved to startup after verify." in self._card()
 

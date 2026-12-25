@@ -338,8 +338,8 @@ class TestTheResultScreenSaysWhatWasChecked:
 
 #: A row's check lists carried and not drawn by v2's batch card, measured 2026-10-17 (P7-27);
 #: only shrinks. The register row named in that commit; today's renderer drew it, and the row's
-#: `from_intent` ("not running before"), which v2's card does not draw either.
-UNDRAWN_ON_V2 = ("pending_convergence",)
+#: `from_intent` ("not running before"). Both drawn since C1283 (`verify_words`), so it is empty.
+UNDRAWN_ON_V2 = ()
 
 
 class TestEveryCheckListIsDrawnWithContent:
@@ -378,6 +378,8 @@ class TestEveryCheckListIsDrawnWithContent:
                 assert v in html, f"{k} was carried and not drawn"
         for k in UNDRAWN_ON_V2:
             assert self.LISTS[k] not in html, f"{k} is drawn now: leave UNDRAWN_ON_V2"
+        # C1283: the row's from_intent is drawn too.
+        assert "Checked because intent declares it, not run before the change: ospfv3" in html
 
 
 class TestTheRestorePathWritesThemToo:
@@ -592,3 +594,4 @@ class TestNothingSendsAPersonToAChangesTab:
                     "is in its receipts (each device's Changes) and in the golden history."):
             assert CHANGES_TAB.search(old), old
         assert not CHANGES_TAB.search("today's device page's Changes tab left at 7.8")
+

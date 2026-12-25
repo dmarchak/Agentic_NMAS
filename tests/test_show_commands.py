@@ -12,6 +12,7 @@ import re
 import pytest
 
 from tests.test_device_v2 import lab  # noqa: F401 (the fixture)
+from tests.test_ask_the_device import _run_button  # C1101: Run's attributes, parsed
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "operational")
@@ -1096,7 +1097,7 @@ class TestAReasonForLevelsZeroToThree:
         assert "Why send at level 2? Recorded with the run, at least three words" in html
         assert "Level 2 is <strong>critical (2)</strong>" in html
         assert "The line says TEST, which it must." in html
-        assert re.search(r'data-op="show-commands" hx-disabled-elt="this" disabled', html), "Run stays off"
+        assert "disabled" in _run_button(html)[0], "Run stays off"
 
     def test_typing_the_reason_redraws_the_verdicts_and_run_never_the_field(self, sc):
         _r, html = _get(sc, f"/v2/show-commands/reason?list=Lab&command={URGENT}"
@@ -1104,13 +1105,13 @@ class TestAReasonForLevelsZeroToThree:
         assert 'id="sc-check-0" aria-live="polite" hx-swap-oob="true"' in html
         assert ">allowed, with your reason</span>" in html
         assert 'id="sc-reason"' not in html, "the field being typed in is never replaced (C573)"
-        assert not re.search(r'data-op="show-commands" hx-disabled-elt="this" disabled', html), "Run is on"
+        assert "disabled" not in _run_button(html)[0], "Run is on"
 
     def test_two_words_are_not_a_reason(self, sc):
         _r, html = _get(sc, f"/v2/show-commands/reason?list=Lab&command={URGENT}"
                             "&reason=just testing")
         assert ">needs a reason</span>" in html
-        assert re.search(r'data-op="show-commands" hx-disabled-elt="this" disabled', html)
+        assert "disabled" in _run_button(html)[0]
 
     def test_a_line_without_test_is_said_not_a_test(self, sc):
         _r, html = _get(sc, "/v2/show-commands/reason?list=Lab&command=send log 2 MERCURY "

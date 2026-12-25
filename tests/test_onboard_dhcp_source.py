@@ -1166,3 +1166,18 @@ class TestTheLeaseCarriesItsSubnet:
         source = inspect.getsource(netbox_client._upsert_device)
         assert "else 32" in source
         assert "honest about not knowing" in source or "honest" in source
+
+
+def test_c1194_no_cause_is_drawn_with_markdown_marks():
+    """C1194 (the operator, W4): Verify's refusal drew a literal `**not**`. The causes are
+    plain text on the page (nothing renders Markdown there), so no cause, its why or its
+    command carries a Markdown mark, for every state and credential source."""
+    from modules.nsot.onboard import DID_NOT_ANSWER, REFUSED_CREDENTIAL, _causes
+
+    drawn = []
+    for state in (REFUSED_CREDENTIAL, DID_NOT_ANSWER):
+        for source in ("device-override", "profile:default", "none"):
+            for c in _causes(state, "192.0.2.40", "GigabitEthernet2", "/tmp", "edge1", source):
+                drawn += [str(c.get(k) or "") for k in ("cause", "why", "command", "where")]
+    assert len(drawn) >= 8 and any("checked for spelling" in w for w in drawn)   # the case
+    assert not [w for w in drawn if "**" in w or "__" in w], [w for w in drawn if "**" in w]

@@ -236,6 +236,7 @@ def job_card(list_name: str, job_id: str, got, *, q: str = "", outcome: str = ""
                 bad=len(rows) - good, words=words, groups=groups,
                 chip={"done": "done", "partial": "partial"}.get(payload.get("state"), "failed"),
                 commit=payload.get("commit", ""), baseline=save.get("baseline"),
+                actor=payload.get("actor", ""),
                 # The whole network's Save asks for a baseline; the result says what the
                 # measurement decided, earned or the reasons it was not.
                 fleet=bool(payload.get("fleet")),

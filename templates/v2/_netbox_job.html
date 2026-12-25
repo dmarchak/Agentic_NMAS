@@ -94,7 +94,12 @@
       <span class="op-act"><button type="submit" class="btn {{ 'btn-danger' if op == 'remove' else 'btn-primary' }} btn-small" data-op="netbox-import" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">{{ 'Remove' if op == 'remove' else 'Import' }}</span><span class="op-busy">{{ 'Removing…' if op == 'remove' else 'Starting the import…' }}</span></button>{{ how('netbox-import', 'remove-apply' if op == 'remove' else 'apply', op='confirming') }}</span>
       {%- endif %}
       {%- endif %}
+      {%- if op == 'import' and blocked %}
+      {#- C1118: a plan that creates and changes nothing offers no Import. #}
+      <span class="muted small" data-nothing-to-import>Import is not offered: {{ blocked[0].why_not }}.</span>
+      {%- else %}
       <span class="muted small">{{ pv.confirm.statement }} {{ "Mercury's record is read again at your confirm; if it changed, nothing is forgotten." if op == 'forget' else "The plan is recomputed at your confirm; if NetBox moved, nothing is written." }}</span>
+      {%- endif %}
     </div>
   </form>
   {%- endif %}

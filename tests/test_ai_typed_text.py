@@ -530,7 +530,10 @@ FIELDS = {
         "form.line_digest": "the digest of the open incidents listed beside Automatic (a hash "
                             "Mercury computed), compared at the press; never sent",
         "args.answer": "where the answer is drawn (``strip`` for the control strip), a token",
-        "args.tab": "the Settings tab drawn back (a token), never sent"},
+        "args.tab": "the Settings tab drawn back (a token), never sent",
+        # C1282: the network page this module draws reads its Inventory source card's Find.
+        "args.find": "the Inventory source card's Find, narrowing the devices the network page "
+                     "draws, never sent"},
     # Lab 9 B2 (board lab9-sdn E): SDN › Policies' Draft the policy; the person's answer to
     # Mercury's own question (which host a word means) continues the same sentence.
     "sdn_policies_v2.draft": {

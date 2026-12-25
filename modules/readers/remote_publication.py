@@ -45,6 +45,10 @@ LS_REMOTE_TIMEOUT_S = 10
 #: every 120 s, so five reads that still find it are not lag (the operator,
 #: 2026-10-01: four hours of amber was too quiet).
 UNPUSHED_DANGER_S = 5 * INTERVAL_SECONDS
+#: C1076: how long a commit auto-push has not sent yet reads as being pushed, not as a commit not
+#: pushed. The reader's wake on a commit runs before the push hook ends; the host's log measured
+#: the push at 2, 6 and 5 s after its commit (2026-10-17), so about 2.5x the longest.
+PUSHING_S = 15
 LOCAL_GIT_TIMEOUT_S = 15
 
 
@@ -101,6 +105,11 @@ def judge(repo: str, list_dir: str) -> dict:
         out["held"] = held
         ack = ((config or {}).get("acknowledged_secrets") or {}).get("at") or ""
         out["acknowledged_since_hold"] = bool(ack and ack > (held.get("at") or ""))
+    # C1076: a push that failed is recorded (`remote.record_push_failure`); a commit whose push
+    # already failed is never "being pushed".
+    failed = ((config or {}).get("last_push_failure") or {}).get("at") or ""
+    if failed:
+        out["push_failed_at"] = failed
     if out.get("state") in ("in_sync", "ahead"):
         from modules.nsot.archive import unpushed_tool_tags
 
@@ -274,6 +283,21 @@ def describe(pub: dict, now: float = None, uncommitted: int = 0) -> dict:
     return d
 
 
+def _failed_since(failed_at: str, commit_at: float) -> bool:
+    """Whether a push failure recorded at *failed_at* (``%Y-%m-%dT%H:%M:%SZ``) came at or after
+    the commit made at *commit_at* (epoch seconds): its push was tried and did not go."""
+    import datetime as _dt
+
+    if not failed_at:
+        return False
+    try:
+        at = _dt.datetime.strptime(failed_at, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=_dt.timezone.utc).timestamp()
+    except ValueError:
+        return True                    # unreadable: never drawn as a push in progress
+    return at >= commit_at
+
+
 def _describe(pub: dict, now: float = None) -> dict:
     now = time.time() if now is None else now
     if not pub:
@@ -322,6 +346,15 @@ def _describe(pub: dict, now: float = None) -> dict:
                    "acknowledges publication in History's Remote set-up…, then pushes")
             return {"level": "danger", "state": "held",
                     "clause": f"{head_clause}: auto-push is HELD, {why}" + record,
+                    "detail": detail}
+        if (not unreadable and waited is not None and 0 <= waited < PUSHING_S
+                and not _failed_since(pub.get("push_failed_at"), pub["oldest_at"])):
+            # C1076: every commit drew "1 commit(s) not pushed", a warning, for the 2 to 6 s
+            # its push takes. Past PUSHING_S it reads as not pushed, as before.
+            return {"level": "info", "state": "pushing",
+                    "clause": (f"{n} commit(s) being pushed to {remote} by auto-push ("
+                               f"{age}); a commit not on it {PUSHING_S} s after it was made "
+                               "reads as not pushed"),
                     "detail": detail}
         late = waited is not None and waited >= UNPUSHED_DANGER_S
         return {"level": "danger" if unreadable or late else "warning", "state": state,

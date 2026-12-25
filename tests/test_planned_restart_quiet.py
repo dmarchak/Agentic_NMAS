@@ -625,6 +625,37 @@ class TestMercurysGrafanaWritesAreRecorded:
         (row,) = gw.entries()["rows"]
         assert row["action"] == "silence_expired" and not row["ok"] and row["by"] == OPERATOR
 
+    def test_c1114_a_device_s_history_draws_the_silences_that_name_it(self, grafana):
+        """C1114 (the operator, W3 step 44): a window's silence was filed under no device, so
+        `device=r6` found none. A device's History now draws each silence whose `device`
+        matcher selects its name as Grafana would (anchored), and the later expiry of that
+        silence by its id; another device's silence, and a prefix, are not drawn."""
+        from modules import grafana_writes as gw
+        from modules import history_sources as H
+        _declare(time.time())
+        gw.record(action="silence_set", by=OPERATOR, ok=True, silence_id="s-other",
+                  matchers=[{"name": "device", "value": "r60|edge1", "isRegex": True}],
+                  network="Default")
+        sid = next(r["silence_id"] for r in gw.entries()["rows"]
+                   if r["matchers"] == [r"device=~r6"])
+        gw.record(action="silence_expired", by=OPERATOR, ok=True, silence_id=sid,
+                  network="Default")
+        ref = type("Ref", (), {"name": "Default"})
+
+        def drawn(device):
+            return H.grafana_writes({"ref": ref, "limit": 50, "device": device,
+                                     "since": None})["events"]
+        whats = [e["what"] for e in drawn("r6")]
+        assert len(whats) == 2, whats
+        assert whats[0].startswith("Grafana silence expired: ")
+        assert whats[1] == f"Grafana silence set: device=~r6 until {whats[1].split(' until ')[1]}"
+        assert [e["what"].split(" until ")[0] for e in drawn("edge1")] == [
+            r"Grafana silence set: device=~r60|edge1"]
+        assert drawn("r7") == [], "a silence that names another device is not this one's"
+        assert H._silences_device(["device=~r6"], "r60") is False, "Grafana anchors the regex"
+        assert H._silences_device(["device=edge1"], "edge1") is True
+        assert H._silences_device(["device=~(bad"], "edge1") is False
+
     def test_a_window_of_another_network_is_not_drawn_here(self, grafana, monkeypatch):
         from modules import grafana_writes as gw
         gw.record(action="silence_set", by=OPERATOR, ok=True, silence_id="s-x",

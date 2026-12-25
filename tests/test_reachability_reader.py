@@ -255,3 +255,26 @@ class TestTheProbe:
             raise error
         assert RE.probe("192.0.2.10", ping=lambda ip, **kw: None,
                         connect=fails) == (False, RE.CLAIM_NONE)
+
+
+def test_c1032_answering_since_survives_a_restart():
+    """C1032 (the operator, W2): a device's "Answering since" reset when the app restarted.
+    The reader takes its previous value from what it STORED (`reader_job.read_cached`), not
+    from the process: a device answering an hour before a restart still answers since then
+    on the first read after it, and the restart is never read as a device coming back."""
+    answers = {"192.0.2.11": True, "192.0.2.12": True}
+    t = [T0]
+    reader = dataclasses.replace(RE.READER, read=lambda: RE.read(
+        probe_fn=lambda ip: (answers[ip], RE.CLAIM_TCP), targets=TARGETS, clock=lambda: t[0]))
+    R.run_once(reader, announce=lambda *a: None, clock=lambda: t[0])
+    t[0] += 3600
+    R.run_once(reader, announce=lambda *a: None, clock=lambda: t[0])
+    # The process restarts: what it held in memory is gone, the store is not.
+    RE.STATUS.clear()
+    R._LAST_ANNOUNCED.pop(reader.name, None)
+    t[0] += 60
+    after = RE.read(probe_fn=lambda ip: (True, RE.CLAIM_TCP), targets=TARGETS,
+                    clock=lambda: t[0])
+    r1 = after["devices"]["192.0.2.11"]
+    assert r1["answering"] is True and r1["since"] == RE._iso(T0), r1
+    assert (r1["down_from"], r1["back_at"]) == (None, None), "a restart is no outage"

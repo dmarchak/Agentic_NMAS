@@ -788,6 +788,15 @@ def _declare_part(ref, entry: dict, pending: dict) -> dict:
     }
 
 
+def _changes_words(changes: int, lines: int) -> str:
+    """C1786: "1 change (3 lines with context)", the operator's words; `lines` alone when
+    every line is a change."""
+    if not changes:
+        return f"{lines} line{'' if lines == 1 else 's'}"
+    return (f"{changes} change{'' if changes == 1 else 's'} "
+            f"({lines} line{'' if lines == 1 else 's'} with context)")
+
+
 def _deploy_notes(program: dict) -> list:
     """The deploy program's notes for the card: a plain note's title and lines (a re-created
     IP SLA operation's definition, a scoped plan's groups), and the plan's attribution (C867,
@@ -859,9 +868,17 @@ def deploy_card(ref, host: str, entry: dict, preview: dict, viewer: dict, *,
     confirm = preview.get("confirm") or {}
     # The one device, never the batch's "the devices you tick… N of N… for each" (C408).
     removing = any(r["picked"] for r in residue)
+    # C1786 (the operator's words, 2026-10-26: "1 change (3 lines with context)"): the draft's
+    # one changed line and the program's three (the section it sits in, and the line leaving
+    # it) are one change, said as one. The changes are the plan's own: each line intent adds
+    # or replaces, and each removal ticked; the rest of the program is their context.
+    changes = (len(entry.get("to_add") or [])
+               + len((entry.get("removals") or {}).get("removed") or []))
+    changes = changes if 0 < changes < len(lines) else 0
     summary = (f"Deploy {host}'s committed intent, merge-only"
                + (", with the lines you ticked for removal" if removing else "")
-               + (f": exactly these {len(lines)} line(s) are sent, in order." if lines
+               + (f": {_changes_words(changes, len(lines))}, sent in order." if lines and changes
+                  else f": exactly these {len(lines)} line(s) are sent, in order." if lines
                   # A build that was refused is a refusal, never "nothing to send" (finding
                   # 4b, C2286, 2026-11-01: it read as if the device matched).
                   else ": refused while building the program, so nothing is sent." if refused
@@ -870,6 +887,7 @@ def deploy_card(ref, host: str, entry: dict, preview: dict, viewer: dict, *,
     return {"op": "deploy", "state": "preview", "host": host, "list": ref.name,
             "summary": summary,
             "sent": lines, "none": program.get("none", ""),
+            "changes_words": _changes_words(changes, len(lines)) if changes else "",
             "notes": _deploy_notes(program),
             "dangerous": dangerous, "residue": residue,
             # What the program is meant to do, derived (C506 phase 2), and declared (phase 3).

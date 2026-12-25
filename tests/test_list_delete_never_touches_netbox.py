@@ -108,6 +108,29 @@ class TestTheRefusalSaysTheWayThrough:
         assert "NetBox keeps every one" in text
 
 
+def test_c1233_a_refusal_for_netbox_objects_links_to_where_they_are_removed(nb):
+    """C1233: the card named the way through in words alone. A delete held for the objects
+    Mercury created in NetBox links to Source of truth › NetBox for this network, and the link
+    answers with that page; a delete held for another reason (a running operation) or not
+    held draws no such link."""
+    nb["record"].write_text(json.dumps(W4_RECORD))
+    _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+    link = re.search(r'<a[^>]*data-netbox-way[^>]*href="([^"]+)"', pv)
+    assert link, pv
+    href = link.group(1).replace("&amp;", "&")
+    assert href.startswith("/v2/netbox?") and "list=Branch" in href, href
+    page = nb["client"].get(href)
+    assert page.status_code == 200 and "Branch" in page.get_data(as_text=True)
+    nb["record"].write_text(json.dumps({"branch": {"dcim/devices": []}}))
+    _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+    assert 'name="typed"' in pv and "data-netbox-way" not in pv
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr("modules.device._list_busy", lambda name: "a Save is running on it")
+        _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
+    assert "a Save is running on it" in pv and 'name="typed"' not in pv
+    assert "data-netbox-way" not in pv, "a refusal for another reason links nowhere"
+
+
 def test_objects_recorded_after_the_preview_refuse_the_confirm(nb):
     """The confirm checks again: an import between the preview and the confirm is not lost."""
     _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")

@@ -37,6 +37,14 @@
   <p><strong>Abandon {{ name }}: remove what its onboarding created, in this order, and free its name.</strong> Nothing has reached the device, so nothing on it is undone.</p>
   <ol class="set-steps">{% for s in dry.steps %}<li>{{ badge('will run' if s.ok else 'would fail', 'neutral' if s.ok else 'danger') }} <span>{{ s.step | replace('_', ' ') }}: {{ s.detail }}</span></li>{% endfor %}</ol>
   {%- if not dry.ok %}<p class="notice notice-warn" role="status">{{ icon('warn', 16) }}<span>It would not finish: {{ dry.error or 'a step above would fail' }}. Abandon still removes what it can and names what remains.</span></p>{% endif %}
+  {#- C1195: Abandon clears the staged bootstrap credential, the only copy of the first-boot login; a device that booted its bootstrap config is adopted with it. #}
+  {%- if dry.clears_first_boot_login %}
+  <div class="notice notice-warn" role="status" data-first-boot-login>{{ icon('warn', 16) }}<div><p>Abandon removes the only copy of {{ name }}'s first-boot login, the one-time credential in its bootstrap config. If {{ name }} has booted that config, Adopt signs in to it with that login: keep it first.</p>
+    <form class="inline-form" method="post" action="{{ url_for('onboard_v2.bootstrap', name=name) }}" hx-post="{{ url_for('onboard_v2.bootstrap', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">
+      <input type="hidden" name="list_name" value="{{ list_name }}">
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="onboard" hx-disabled-elt="this" title="A reveal: a person, recorded"{{ gate('reveal') }}><span class="op-idle">Get the bootstrap config…</span><span class="op-busy">Rendering…</span></button>{{ how('onboard', 'static-a-person-applies-it', compact=True, op='the bootstrap config') }}</span>
+    </form></div></div>
+  {%- endif %}
   <form class="set-foot set-form-note" method="post" action="{{ url_for('onboard_v2.abandon', name=name) }}"
         hx-post="{{ url_for('onboard_v2.abandon', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">
     <input type="hidden" name="list_name" value="{{ list_name }}"><input type="hidden" name="fingerprint" value="{{ fingerprint }}">

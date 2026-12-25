@@ -1027,8 +1027,8 @@ class TestTheGoldenStep:
 # ---------------------------------------------------------------------------
 
 ADOPTED = [{"endpoint": ep, "id": i, "name": n} for ep, i, n in EXISTING]
-NETBOX_DONE = ("0 created (tagged, recorded as created); 3 that existed recorded as adopted, "
-               "never deletable")
+NETBOX_DONE = ("0 created (tagged, recorded as created), 0 updated (each with its before "
+               "recorded); 3 that existed recorded as adopted, never deletable")
 
 
 def _netbox_rows(out):
@@ -1081,6 +1081,29 @@ class TestTheNetBoxStep:
         assert sorted(held) == sorted((ep, i) for ep, i, _n in EXISTING)
         assert {(r["device"], r["actor"], r["reason"], r["authority"]) for r in held.values()} \
             == {(HOST, "op@example.com", "taking r2 into management", "Adopt by op@example.com")}
+
+    def test_c1197_the_result_names_this_import_s_creates_and_updates(self, lab):
+        """C1197 (the operator, W4): Adopt's preview said "create 7 and update 1" and its result
+        "7 created", the update unnamed, and its created count was the network's whole record.
+        The result counts this import's own: an earlier run's created object is not counted,
+        and an update the guard recorded is named."""
+        from modules import netbox_guard
+
+        netbox_guard.record_created(LIST, "dcim/interfaces", 90, "Gi1")      # an earlier run's
+
+        def netbox(repo, hostname, list_name, *, actor, authority):
+            netbox_guard.record_created(list_name, "dcim/interfaces", 501, "Gi8")
+            netbox_guard.record_created(list_name, "ipam/ip-addresses", 502, "192.0.2.8/24")
+            netbox_guard.record_modified(list_name, "dcim/devices", 7,
+                                         {"serial": {"before": "", "after": "X1"}}, name=HOST)
+            return {"ok": True, "created": [], "device_id": 7, "reason": ""}
+
+        lab["collab"]["netbox"] = netbox
+        out = _adopt_fully(lab)
+        (row,) = _netbox_rows(out)
+        assert row["ok"] and row["detail"].startswith(
+            "2 created (tagged, recorded as created), 1 updated (each with its before "
+            "recorded); "), row
 
     def test_kills_adopt__apply_mutmut_950_951_1029_to_1031_no_actor_or_reason_says_so(self, lab):
         fingerprint = _plan(lab)["fingerprint"]
@@ -1826,3 +1849,43 @@ class TestTheMonitoringProfileStep:
         why = "not every line landed: line a; line b; line c"
         assert _rows(out, "profile") == [{"step": "profile", "ok": False, "detail": why}]
         assert out["reason"] == why + ". Run adopt again to resume"
+
+
+class _Key:
+    """A host key as paramiko presents one: its type and its public blob."""
+
+    def get_name(self):
+        return "ssh-ed25519"
+
+    def asbytes(self):
+        return b"\x00\x00\x00\x0bssh-ed25519\x00\x00\x00\x20" + bytes(range(32))
+
+
+def test_c1196_a_preview_that_keeps_a_first_host_key_says_so(lab, monkeypatch, tmp_path):
+    """C1196 (the operator, W4): Adopt's refused preview kept the device's SSH host key (a
+    record by "rotation:original_session") and said nothing. Every session keeps a first
+    contact's key (C906), so the preview says it among its gates, with the fingerprint, refused
+    or not; a key held before, or none kept, says nothing."""
+    from modules import host_keys
+
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    monkeypatch.setattr("modules.config.DATA_DIR", str(keys))      # this test's key store
+
+    def reads_keeping(fails):
+        def read(device, tool):
+            host_keys.check(device["ip"], _Key(), owner="rotation:original_session")
+            if fails:
+                raise OSError("Authentication failed.")
+            return lab["collab"]["read"](device, tool)
+        return read
+
+    refused = _plan(lab, read=reads_keeping(True))
+    kept = [g for g in refused["gates"] if g["name"] == "host_key"]
+    assert refused["blocking"] and len(kept) == 1 and kept[0]["state"] == "kept", refused["gates"]
+    words = kept[0]["detail"]
+    assert words.startswith(f"first contact: this read kept {IP}'s SSH host key, SHA256:")
+    assert "whether or not it is adopted" in words and "ssh-ed25519" in words
+    assert kept[0]["detail"] not in refused["blocking"], "said, never a reason to refuse"
+    again = _plan(lab, read=reads_keeping(False))                 # the key is held now
+    assert not [g for g in again["gates"] if g["name"] == "host_key"], again["gates"]

@@ -497,3 +497,95 @@ def test_c1520_the_gate_names_each_stale_acknowledgement_masked():
                                                                          for i in range(5)]}, "")
     (m,) = [x for x in many if x["name"] == "every line modelled or acknowledged"]
     assert "'line 2'…" in m["detail"] and "line 3" not in m["detail"]
+
+
+def test_c1199_add_device_s_credential_source_is_the_one_create_generates():
+    """C1199 (the operator, W4): Add device's review read "Credential source: (not resolved)",
+    a failure's words, for every device: no plan resolves a credential, since Create generates
+    the one-time bootstrap credential and holds it as the device's own
+    (onboard.bind_credentials_step). The operand says that; a plan that names a source keeps it."""
+    from modules.preview_confirm import onboard_preview
+
+    def source(**extra):
+        plan = {"hostname": "edge1", "list_name": "default", "platform": "cisco_ios",
+                "mgmt_ip": "192.0.2.9", "blocking_reasons": [], "advisories": [], **extra}
+        return {o["name"]: o["value"] for t in onboard_preview(plan, "hostname edge1\n", CONFIRM)
+                ["targets"] for o in t["operands"]}["Credential source"]
+
+    said = source()
+    assert "not resolved" not in said
+    assert said.startswith("a one-time bootstrap credential, generated at Create"), said
+    assert source(cred_source="device-override") == "device-override"
+
+
+class TestAReplacedSettingIsCountedReplaced:
+    """C1787 (the operator, from the walk, 2026-10-26): a description replaced on a device read
+    "1 to add, 1 absent from intent" among the operands beside "Left on the device: Nothing".
+    The plan's own pair (classify_diff's replace list) makes it "1 replaced"; a line truly left
+    on the device is still counted as absent."""
+
+    @staticmethod
+    def _operand(entry):
+        ops = pc.deploy_preview([entry], None)["targets"][0]["operands"]
+        return next(o["value"] for o in ops if o["name"] == "intent vs capture")
+
+    def test_c1787_a_replaced_description_reads_one_replaced(self, monkeypatch):
+        from modules.nsot.deploy import classify_diff
+        plan = P.deploy_plan(monkeypatch)
+        d = plan["devices"][0]
+        swapped = classify_diff("interface GigabitEthernet1\n description core uplink\n",
+                                "interface GigabitEthernet1\n description old uplink\n")
+        assert len(swapped["replace"]) == 1 and swapped["residue"] == [], "the control"
+        drift = {"adds": 1, "removes": 1, "reordered": 0, "differs": True}
+        assert self._operand(dict(d, intent_drift=drift, replace=swapped["replace"])) == (
+            "0 to add, 1 replaced, 0 absent from intent (left on the device), 0 reordered")
+        # The same counts with no pair in the plan: the line is truly left on the device.
+        assert self._operand(dict(d, intent_drift=drift, replace=[])) == (
+            "1 to add, 1 absent from intent (left on the device), 0 reordered")
+        # A pair the drift does not count never drives a count below zero.
+        assert self._operand(dict(d, intent_drift=dict(drift, removes=0),
+                                  replace=swapped["replace"])) == (
+            "1 to add, 0 absent from intent (left on the device), 0 reordered")
+        assert self._operand(dict(d, intent_drift={"differs": False})) == "no difference"
+
+
+class TestTheReceiptsLesserVerifyLines:
+    """C1283 (its narrower half): the deploy result cards draw, through `verify_words`, the
+    receipt's lines today's renderer drew: the protocols checked because intent declares them,
+    BGP watched to its hold time (held, fell, unreadable or not watched, and why), OSPF to its
+    dead interval, route counts read and not compared, and what was still converging. The
+    checks are built by the receipt's own builder from a pipeline result's verify record."""
+
+    @staticmethod
+    def _words(verify, pending=()):
+        from modules.nsot.receipts import _checks
+        checks = _checks({"outcome": "deployed", "commands": ["interface Loopback0"],
+                          "verify": dict({"ok": True, "pre": {}, "post": {}}, **verify),
+                          "pending_convergence": list(pending)})
+        return pc.verify_words(checks)
+
+    def test_c1283_each_lesser_line_is_said(self):
+        words = self._words(
+            {"from_intent": ["ospf"], "routes_compared": False,
+             "bgp_watch": {"state": "converged", "hold_s": 180, "basis": "the default",
+                           "watched_s": 184},
+             "ospf_watch": {"state": "failed", "dead_s": 40, "basis": "Loopback0's",
+                            "watched_s": 41}},
+            pending=["edge1: routes 12 → 14 (still rising after 30s)"])
+        assert words == [
+            "Checked because intent declares it, not run before the change: ospf",
+            "BGP read again 184 s after the push, past its hold time of 180 s (the default): "
+            "held",
+            "OSPF read again 41 s after the push, past its dead interval of 40 s "
+            "(Loopback0's): fell",
+            "Route counts not compared: this run's verify did not check route retention",
+            "Still converging: edge1: routes 12 → 14 (still rising after 30s)"], words
+
+    def test_c1283_a_watch_not_made_says_why_and_nothing_recorded_says_nothing(self):
+        words = self._words({"bgp_watch": {"state": "skipped",
+                                           "why": "every line is management or cosmetic"},
+                             "routes_compared": True})
+        assert words == ["BGP not watched to its hold time: every line is management or "
+                         "cosmetic"], words
+        # A receipt from before these were recorded (routes_compared absent) says nothing.
+        assert self._words({}) == []

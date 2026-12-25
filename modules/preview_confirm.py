@@ -332,6 +332,21 @@ def _deploy_gates(d: dict, failed: str) -> list:
              "compared with the capture at apply, before anything connects")]
 
 
+def _drift_words(drift: dict, replace) -> str:
+    """The "intent vs capture" operand in words (C1787): a single-value setting the device
+    holds with another value (a description) is one line replaced, never "1 to add, 1 absent
+    from intent" beside a Left on the device that says Nothing. The pairs are the plan's own
+    (`deploy.classify_diff`'s replace list), bounded by the drift's counts so neither goes below 0."""
+    if not drift.get("differs"):
+        return "no difference"
+    adds, removes = drift.get("adds", 0), drift.get("removes", 0)
+    swapped = min(len(replace or []), adds, removes)
+    return ", ".join([f"{adds - swapped} to add",
+                      *([f"{swapped} replaced"] if swapped else []),
+                      f"{removes - swapped} absent from intent (left on the device)",
+                      f"{drift.get('reordered', 0)} reordered"])
+
+
 def _removal_words(rm: dict) -> str:
     """Mode B's selection for one device, in words: what will be removed (the
     program's last lines), what was refused and why, and how many sit in a
@@ -601,10 +616,7 @@ def deploy_preview(devices: list, request, scope: str = "") -> dict:
             {"name": "authorised lines", "value": str(len(d.get("authorised") or []))},
             {"name": "template", "value": d.get("template") or "none"},
             {"name": "platform", "value": d.get("platform") or "unknown"},
-            {"name": "intent vs capture",
-             "value": (f"{drift.get('adds', 0)} to add, {drift.get('removes', 0)} absent "
-                       f"from intent, {drift.get('reordered', 0)} reordered")
-             if drift.get("differs") else "no difference"},
+            {"name": "intent vs capture", "value": _drift_words(drift, d.get("replace"))},
             {"name": "lines already on the device", "value": str(d.get("unchanged_count", 0))},
             {"name": "removals selected", "value": _removal_words(d.get("removals") or {})},
             {"name": "secrets masked in this preview",
@@ -1070,6 +1082,41 @@ def verify_words(checks: dict) -> list:
         seen = [str(s) for s in pt.get("seen") or []]
         out.append(pt["words"][:1].upper() + pt["words"][1:]
                    + (f" (seen here between the two applies: {'; '.join(seen)})" if seen else ""))
+    out += _receipt_lines(checks)
+    return out
+
+
+def _receipt_lines(checks: dict) -> list:
+    """The receipt's lesser verify lines (C1283, those today's renderer drew): the protocols
+    checked because intent declares them, BGP watched to its hold time and OSPF to its dead
+    interval (`pipeline._watch_bgp_hold`, `_watch_ospf_dead`: held, fell, unreadable or not
+    watched and why), route counts read and not compared, and what was still converging."""
+    from modules.redact import redact_text
+
+    out = []
+    if checks.get("from_intent"):
+        out.append("Checked because intent declares "
+                   + ("them" if len(checks["from_intent"]) > 1 else "it")
+                   + ", not run before the change: " + ", ".join(checks["from_intent"]))
+    for key, name, length, words in (("bgp_watch", "BGP", "hold_s", "hold time"),
+                                     ("ospf_watch", "OSPF", "dead_s", "dead interval")):
+        w = checks.get(key)
+        if not isinstance(w, dict) or not w.get("state"):
+            continue
+        if w["state"] == "skipped":
+            out.append(f"{name} not watched to its {words}: {w.get('why') or 'no reason recorded'}")
+            continue
+        said = {"converged": "held", "failed": "fell",
+                "unreadable": "could not be read"}.get(w["state"], w["state"])
+        out.append(f"{name} read again {w.get('watched_s', '?')} s after the push, past its "
+                   f"{words} of {w.get(length, '?')} s"
+                   + (f" ({w['basis']})" if w.get("basis") else "") + f": {said}")
+    if checks.get("routes_compared") is False:
+        # The receipt keeps no cause (a routing change, a scoped read, a hard failure, the
+        # caller's skip: `pipeline`'s `_skip_route`), so none is guessed.
+        out.append("Route counts not compared: this run's verify did not check route retention")
+    out += [f"Still converging: {redact_text(str(n))}"
+            for n in checks.get("pending_convergence") or []]
     return out
 
 
@@ -1145,6 +1192,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
     """A deploy's or restore's result, built FROM THE RECEIPT ROWS the apply
     has just written, so the screen and the record are one computation.
     Every field is already masked in the rows (`receipts.rows_for`)."""
+    from modules.nsot import authorisation as _authorisation
     from modules.nsot import follow_up
     from modules.nsot.receipts import PENDING_WORDS, is_pending
 
@@ -1180,7 +1228,10 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
                      # Each authorised line with the person's stated reason
                      # (C140), read back from the receipt: the deliberate
                      # exception and why, where it can be read afterwards.
-                     "authorised": list(r.get("authorised") or []),
+                     # C1275: a receipt from before reasons were kept holds bare lines;
+                     # each is read in the one shape (`authorisation.normalise`), its reason
+                     # empty, never drawn as an empty line.
+                     "authorised": _authorisation.normalise(r.get("authorised")),
                      "actor": r.get("actor", "")},
             "checks": r.get("checks") or {"ran": False, "why": "no check was recorded"},
             "verify_words": verify_words(r.get("checks")),
@@ -1383,7 +1434,11 @@ def onboard_preview(plan: dict, bootstrap_config: str, confirm: dict) -> dict:
             {"name": "Gateway", "value": plan.get("manager_gateway") or
              "none: Mercury is on this subnet"},
             {"name": "Template", "value": plan.get("template") or "(none bound)"},
-            {"name": "Credential source", "value": plan.get("cred_source") or "(not resolved)"},
+            # C1199: Add device resolves no credential, it creates one (onboard's
+            # bind_credentials_step at Create); "(not resolved)" read as a failure.
+            {"name": "Credential source", "value": plan.get("cred_source") or
+             "a one-time bootstrap credential, generated at Create and held as this "
+             "device's own until Verify rotates it"},
             {"name": "NetBox", "value": plan.get("netbox_note") or
              "created in phase 2, from the first capture"},
             {"name": "Adds to inventory", "value": plan.get("inventory_note") or
@@ -1454,7 +1509,11 @@ def onboard_verify_preview(plan: dict, confirm: dict) -> dict:
              gate("the device and the profile unchanged since this preview", "at_apply",
                   "phase 2 reads the device again and sends nothing if what it reads, or the "
                   "profile, moved")]
-    template = (prof.get("template") or {}).get("template") or "(no profile program)"
+    # C1194: the Template operand is the network's template the profile's program is computed
+    # through; with no profile applying, none is read, which is what it says (it read "(no
+    # profile program)", naming the program under the template's label).
+    template = ((prof.get("template") or {}).get("template")
+                or "not read: no monitoring profile applies to this device")
     target = {
         "name": host, "state": "ready", "selectable": True,
         "select_data": {"list": plan.get("list") or "", "fingerprint": plan.get("fingerprint")},
@@ -1652,7 +1711,7 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
         # the operator could not tell a real one from a re-send.
         ch = o.get("changed", False)
         if ch == {}:
-            return _nb_line("update", o) + ": changes nothing (sent; every value already held)"
+            return _nb_line("update", o) + ": changes nothing (not sent: every value already held)"
         if isinstance(ch, dict):
             return _nb_line("update", o) + ": changes " + ", ".join(sorted(ch))
         keys = ", ".join(sorted(o.get("payload") or {}))
@@ -1666,7 +1725,7 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
     lines = [_nb_line("create", o) for o in creates] + [_update_line(o) for o in updates]
     summary = (f"Import {name} ({d.get('device_count', 0)} device(s)) into NetBox: create "
                f"{len(creates)} object(s) and change {len(real)}"
-               + (f"; {noop} more update(s) are sent and change nothing" if noop else "")
+               + (f"; {noop} more update(s) change nothing and are not sent" if noop else "")
                + "." if n else
                f"Import {name} ({d.get('device_count', 0)} device(s)): nothing to create or "
                "update. NetBox already matches.")
@@ -1688,7 +1747,10 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
     what_not += _nb_cables(d.get("cables_by_list") if all_lists else
                            ({d.get("list") or "": d["cables"]} if d.get("cables") else {}))
     target = {
-        "name": name, "state": "ready" if n else "unchanged", "selectable": True,
+        # C1118: with nothing to create or change, Import is not offered (a cable it makes is a
+        # create, so one still to make keeps it).
+        "name": name, "state": "ready" if n else "unchanged", "selectable": bool(n),
+        "why_not": "" if n else "NetBox already matches: nothing to create or change",
         "program": {"lines": lines, "dangerous": [], "authorised": [],
                     "authorisation_error": "", "notes": [],
                     "caption": "What NetBox will be told to create and update. Nothing is "

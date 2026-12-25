@@ -2128,17 +2128,42 @@ def heal_halts(ctx):
 _GRAFANA_VERBS = {"silence_set": "set", "silence_moved": "moved", "silence_expired": "expired"}
 
 
+def _silences_device(matchers, device: str) -> bool:
+    """Whether a recorded silence's matchers (``device=name`` or ``device=~regex``, as
+    `grafana_writes.record` keeps them) select *device*: Grafana anchors a regex, so the
+    whole name must match; an unparseable regex selects nothing."""
+    for m in matchers or []:
+        name, op, value = re.match(r"^([^=!~]*)(=~|=)?(.*)$", m or "").groups()
+        if name != "device" or not op:
+            continue
+        if op == "=" and value == device:
+            return True
+        if op == "=~":
+            try:
+                if re.fullmatch(value, device):
+                    return True
+            except re.error:
+                continue
+    return False
+
+
 def grafana_writes(ctx):
     """Each write Mercury sent to Grafana (a silence set, moved or expired, C1089): who it was
     for, the silence, its matchers and Grafana's answer, a refused one in danger. A row names
     the network whose Grafana client sent it (a planned-restart window's); one naming none is
-    the installation's own, drawn on every network as app updates are. Never one device's."""
+    the installation's own, drawn on every network as app updates are. On a device's History,
+    the silences whose `device` matcher names that device, and each later write to the same
+    silence (C1114)."""
     from modules import grafana_writes as gw
-    if ctx["device"]:
-        return _out()
     got = gw.entries()
     if got["error"]:
         return _out(errors=[f"the Grafana write record could not be read: {got['error']}"])
+    if ctx["device"]:
+        # C1114: a silence is the device's when its recorded `device` matcher selects the name
+        # as Grafana would (anchored); a move or expiry is recorded by silence id alone.
+        ids = {r.get("silence_id") for r in got["rows"]
+               if r.get("silence_id") and _silences_device(r.get("matchers"), ctx["device"])}
+        got = dict(got, rows=[r for r in got["rows"] if r.get("silence_id") in ids])
 
     def what(r):
         verb = _GRAFANA_VERBS.get(r.get("action"), r.get("action") or "?")

@@ -319,3 +319,76 @@ class TestRefresh:
             "ok": True, "device_count": 2, "skipped": [{"name": "r9"}], "warnings": []})
         r, html = _post(networks, "/v2/settings/network/Branch/source/refresh")
         assert r.status_code == 200 and "Read from NetBox now:</strong> 2 devices, 1 skipped" in html
+
+
+class TestTheFindNarrowsWhatIsLeftOut:
+    """C1282 (CLAUDE.md, "Built for large fleets": filter and search): the card's Find, sent as
+    its form sends it (GET, `find`), narrows the skipped, warned and gone devices on the server;
+    the found view says it is a subset (shown of the whole), opens each group it keeps, drops a
+    group with no match, and offers the whole lists back."""
+
+    @staticmethod
+    def _found(n, q, page=False):
+        if page:
+            html = n["client"].get("/v2/settings/network/Branch",
+                                   query_string={"tab": "network", "find": q}).get_data(
+                as_text=True)
+        else:
+            r = n["client"].get("/v2/settings/network/Branch/source", query_string={"find": q},
+                                headers={"HX-Request": "true"})
+            assert r.status_code == 200, r.status_code
+            html = r.get_data(as_text=True)
+        return _card(html)
+
+    @staticmethod
+    def _held(q=""):
+        """The inventory's own skipped, warned and gone devices (its store, read apart from the
+        card) whose name, or a gone device's address, holds *q*, case ignored."""
+        from modules.inventory import get_stale_devices, get_status
+
+        st = get_status("Branch")
+        q = q.lower()
+        named = [e["name"] for e in (st.get("skipped") or []) + (st.get("warnings") or [])
+                 if q in e["name"].lower()]
+        gone = [e["hostname"] for ip, e in get_stale_devices("Branch").items()
+                if q in e["hostname"].lower() or q in ip.lower()]
+        return sorted(named + gone)
+
+    @staticmethod
+    def _drawn(card):
+        return sorted(re.findall(r"<tr><td>(br-[^<]+)</td>", card))
+
+    def test_c1282_the_find_box_is_drawn_and_sends_find(self, nb_branch):
+        card = _card(_source_card(nb_branch))
+        assert self._drawn(card) == self._held() and len(self._held()) == 4, "the whole lists"
+        form = re.search(r'<form class="set-find"[^>]*>.*?</form>', card, re.S)
+        assert form, card
+        assert 'hx-get="/v2/settings/network/Branch/source"' in form.group(0)
+        assert re.search(r'<input id="src-find-q" type="search" name="find" value=""',
+                         form.group(0)), form.group(0)
+        assert "Showing" not in card, "the whole lists draw no subset line"
+
+    def test_c1282_a_name_finds_its_device_alone_its_group_open(self, nb_branch):
+        card = self._found(nb_branch, "ARISTA")
+        assert self._drawn(card) == self._held("ARISTA") == ["br-arista"], card
+        assert re.search(r"Showing 1 of 4 skipped, warned or gone devices, those matching "
+                         r"<q>ARISTA</q>", card), card
+        assert "br-arista" in _closed(card), "its group is drawn open"
+        for other in ("br-noaddr", "br-edge", "br-r2"):
+            assert f"<td>{other}</td>" not in card, other
+        assert re.search(r"<summary>1 of 1 skipped", card), card
+        assert "loaded with a warning" not in card and "no longer in NetBox:" not in card
+        assert 'value="ARISTA"' in card, "the box keeps what was typed"
+        assert re.search(r'<a href="/v2/settings/network/Branch\?tab=network"[^>]*>Show them '
+                         r'all</a>', card), card
+
+    def test_c1282_an_address_finds_a_gone_device_and_no_match_says_none(self, nb_branch):
+        card = self._found(nb_branch, "192.0.2.12")
+        assert self._drawn(card) == self._held("192.0.2.12") == ["br-r2"], card
+        assert "Showing 1 of 4" in card and "<td>br-r2</td>" in card, card
+        assert re.search(r"<summary>1 of 1 no longer in NetBox", card), card
+        none = self._found(nb_branch, "no-such-device")
+        assert "Showing 0 of 4" in none, none
+        assert not re.search(r"<td>br-", none), none
+        page = self._found(nb_branch, "edge", page=True)
+        assert "Showing 1 of 4" in page and "<td>br-edge</td>" in page, page

@@ -839,12 +839,32 @@ class TestDeploysAsASource:
         assert res["rows"] == []
 
     def test_a_failure_that_sent_is_danger_with_its_findings(self):
+        # C1203: its rollback did not restore the device (a restored one is a Warning, below).
         rows = [self._row("r2", "failed", True, "2026-09-28T11:00:00Z", stage="verify",
                           reason="verify failed", issues=["ospf: 5 -> 3 neighbours"],
-                          rollback={"performed": True, "state": "restored"})]
+                          rollback={"performed": True, "state": "incomplete"})]
         r = A.deploy_source(lambda: {"state": "ok", "rows": rows})["rows"][0]
         assert r["level"] == "danger" and r["since"] == "2026-09-28T11:00:00Z"
-        assert "ospf: 5 -> 3 neighbours" in r["cause"] and "rollback: restored" in r["cause"]
+        assert "ospf: 5 -> 3 neighbours" in r["cause"] and "rollback: incomplete" in r["cause"]
+
+    def test_c1203_a_failure_rolled_back_to_as_it_was_is_one_warning(self):
+        """C1203 (the operator, W4): one rollback that restored the device raised a Critical
+        "last deploy failed" though nothing on the device was wrong after it. Restored (or
+        nothing to undo) is one Warning row, still naming what failed; a program that was not
+        the one confirmed stays Critical however it rolled back."""
+        def level(**kw):
+            rows = [self._row("r2", "failed", True, "2026-09-28T11:00:00Z", stage="verify",
+                              reason="verify failed", issues=["ospf: 5 -> 3 neighbours"], **kw)]
+            (r,) = A.deploy_source(lambda: {"state": "ok", "rows": rows})["rows"]
+            return r["level"], r["cause"]
+
+        for state in ("restored", "nothing_to_undo"):
+            got, cause = level(rollback={"performed": True, "state": state})
+            assert got == "warning" and f"rollback: {state}" in cause, (state, got)
+        assert level(rollback={"performed": True, "state": "failed"})[0] == "danger"
+        assert level(rollback={"performed": False})[0] == "danger"
+        assert level(rollback={"performed": True, "state": "restored"},
+                     matches_confirmed=False)[0] == "danger"
 
     #: Verify's words on R6's real receipt (Lab 8 step 6, 2026-10-20): RIP and RIPng declared by
     #: intent, with no neighbour until R7 existed.

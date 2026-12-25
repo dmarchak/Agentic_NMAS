@@ -107,7 +107,7 @@ def _gone(name: str) -> list:
     return sorted(rows, key=lambda r: (r["since"], r["name"]), reverse=True)
 
 
-def view(name: str) -> dict:
+def view(name: str, find: str = "") -> dict:
     """The card: the source as configured, its freshness, the devices NetBox holds that are not
     in the inventory (skipped, by the field and the reason), those loaded with a warning, and
     those NetBox no longer returns (C1160), and the choices a change offers."""
@@ -139,7 +139,31 @@ def view(name: str) -> dict:
                              "skipped_groups": [], "warning_groups": [], "gone_devices": [],
                              "fetched_at": None, "stale": True,
                              "error": f"its inventory could not be read: {exc}"}
+    if find and out["status"]:
+        out["status"]["find"] = _found(out["status"], find)
     return out
+
+
+def _found(status: dict, find: str) -> dict:
+    """C1282 (CLAUDE.md, "Built for large fleets": filter and search): the skipped, warned and
+    gone devices narrowed to those whose name (or a gone device's address) holds *find*, case
+    ignored; a group with none left is dropped, and each kept group keeps its whole count beside
+    the matched one, so the card says it shows a subset. Returns ``{"q", "shown", "of"}``."""
+    q = find.strip().lower()
+    total = status["skipped"] + status["warnings"] + status["gone"]
+    shown = 0
+    for key in ("skipped_groups", "warning_groups"):
+        kept = []
+        for g in status[key]:
+            hit = [d for d in g["devices"] if q in d["name"].lower()]
+            if hit:
+                kept.append(dict(g, devices=hit, matched=len(hit)))
+                shown += len(hit)
+        status[key] = kept
+    status["gone_devices"] = [d for d in status["gone_devices"]
+                              if q in d["name"].lower() or q in (d["ip"] or "").lower()]
+    shown += len(status["gone_devices"])
+    return {"q": find.strip(), "shown": shown, "of": total}
 
 
 def proposal(name: str, form: dict) -> dict:

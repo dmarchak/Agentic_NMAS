@@ -417,6 +417,26 @@ class TestTheRun:
         assert f"Commit {after[:12]}" in said and "Source: save" in said
         assert "Retry" not in said
 
+    def test_c1295_the_result_names_the_person_and_opens_its_commit(self, lab):
+        """C1295 (board C): Save's result said "as the person who confirmed it" naming no one,
+        and its History link opened the whole timeline. It names the person, and its link opens
+        History at this commit, which answers."""
+        from modules.display_names import people
+
+        lab["running"]["r2"] = _broken(lab["captured"])
+        status, html = _run(lab, "r2")
+        assert status == 200
+        after = _head(lab["repo"])
+        said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
+        who = people("test-person@example.invalid")
+        assert f"as {who}, the person who confirmed it" in said, said
+        link = re.search(r'<a href="([^"]+)" data-save-commit>Open it in History</a>', html)
+        assert link, html
+        href = link.group(1).replace("&amp;", "&")
+        assert f"commit={after[:12]}" in href and "since=" in href, href
+        page = lab["client"].get(href)
+        assert page.status_code == 200 and after[:7] in page.get_data(as_text=True)
+
     def test_a_golden_moved_after_its_read_is_not_recorded_over(self, lab, monkeypatch):
         """C2030, 2026-10-28's measured race: Save All released r1 after reading it, the
         scheduled rotation then held it and committed its golden, and the Save's batch commit
@@ -526,6 +546,26 @@ class TestTheRun:
         assert "does not carry username nmas" in said
         assert "Retry the 1 not saved" in said
         assert 'href="/v2/devices/save?list=Lab&amp;device=r2"' in html
+
+    def test_c1296_a_device_not_saved_has_a_retry_of_its_own(self, lab):
+        """C1296 (board C): a device not saved had only the batch's "Retry the N not saved".
+        Its row offers Retry <device>, which opens Save for it alone, planned again; a saved
+        device's row offers none."""
+        lab["running"]["r2"] = _broken(lab["captured"])
+        lab["answers"]["203.0.113.12"] = {
+            "ok": False, "state": "not_persisted",
+            "detail": "the startup config does not carry username nmas secret 9 <value>"}
+        _status, html = _run(lab, "r2")
+        rows = re.findall(r"<tr><th scope=\"row\">.*?</tr>", html, re.S)
+        (row,) = [r for r in rows if ">r2</a>" in r]
+        link = re.search(r'<a class="btn btn-small" data-op="save" data-save-retry-one '
+                         r'href="([^"]+)"[^>]*>Retry r2</a>', row)
+        assert link, row
+        href = link.group(1).replace("&amp;", "&")
+        assert href == "/v2/devices/save?list=Lab&device=r2", href
+        form = _form(lab["client"].get(href).get_data(as_text=True))
+        from modules.nsot import save_op
+        assert form["device"] == ["r2"] and form["hash"] == save_op.plan("Lab", ["r2"])["hash"]
 
     def test_a_device_the_manifest_does_not_know_never_spoils_the_batch(self, lab):
         """`save_golden` refuses a whole batch for one unknown device: Save leaves it out

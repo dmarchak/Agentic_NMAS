@@ -91,6 +91,29 @@ class TestEachStateFromRealRepositories:
         _push(lab)
         assert P.judge(lab["repo"], lab["dir"])["state"] == "in_sync"
 
+    def test_c1076_a_recorded_push_failure_is_read_and_a_hold_s_acknowledgement_kept(self, lab):
+        """C1076: judge reads the recorded push failure from remote.json, so a commit whose push
+        already failed is not drawn as being pushed; and a hold's acknowledgement is read
+        whether or not a push ever failed."""
+        _commit(lab["repo"], "a")
+        _push(lab)
+        _commit(lab["repo"], "b", when=time.time() - 2)
+        path = os.path.join(lab["dir"], "remote.json")
+        cfg = json.loads(open(path).read())
+        cfg["auto_push_held"] = {"at": "2026-12-01T10:00:00Z", "reason": "grown"}
+        cfg["acknowledged_secrets"] = {"at": "2026-12-01T11:00:00Z"}
+        open(path, "w").write(json.dumps(cfg))
+        out = P.judge(lab["repo"], lab["dir"])
+        assert "push_failed_at" not in out and out["acknowledged_since_hold"] is True
+        cfg["last_push_failure"] = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        open(path, "w").write(json.dumps(cfg))
+        out = P.judge(lab["repo"], lab["dir"])
+        assert out["push_failed_at"] == cfg["last_push_failure"]["at"]
+        del cfg["auto_push_held"]
+        open(path, "w").write(json.dumps(cfg))
+        out = P.judge(lab["repo"], lab["dir"])
+        assert P.describe(out)["state"] == "ahead", "a failed push is not one in progress"
+
     def test_the_oldest_is_the_first_unpushed_not_the_newest(self, lab):
         _commit(lab["repo"], "a")
         _push(lab)
@@ -184,6 +207,35 @@ class TestTheSentence:
         assert said == {"level": "success", "state": "in_sync",
                         "clause": "and pushed to acct/nsot",
                         "detail": "HEAD aaaaaaa, acct/nsot main at aaaaaaa; compared 30 s ago"}
+
+    def test_c1076_a_commit_auto_push_is_sending_reads_as_being_pushed_then_not_pushed(self):
+        """C1076 (the operator's W2 question 1): every commit flashed "1 commit(s) not pushed"
+        for the 2 to 6 s its push takes (the reader's commit wake runs before the push hook).
+        Younger than PUSHING_S it reads as being pushed, no warning and no Push now; at the
+        bound, or once its push is recorded as failed, it is not pushed, as before; Needs
+        attention draws no row while it is being pushed."""
+        from modules.attention import remote_source
+
+        now = 10_000.0
+        base = {"state": "ahead", "ahead": 1, "oldest_sha": "abcdef0", "remote": "acct/nsot",
+                "head": "h", "remote_head": "r", "branch": "main"}
+        sending = P.describe(dict(base, oldest_at=now - 2), now=now)
+        assert (sending["state"], sending["level"]) == ("pushing", "info"), sending
+        assert sending["clause"].startswith("1 commit(s) being pushed to acct/nsot by auto-push")
+        bound = P.describe(dict(base, oldest_at=now - P.PUSHING_S), now=now)
+        assert (bound["state"], bound["level"]) == ("ahead", "warning")
+        failed = P.describe(dict(base, oldest_at=now - 2,
+                                 push_failed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                              time.gmtime(now - 1))), now=now)
+        assert failed["state"] == "ahead", "a push that failed is not one in progress"
+        earlier = P.describe(dict(base, oldest_at=now - 2,
+                                  push_failed_at=time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                               time.gmtime(now - 600))), now=now)
+        assert earlier["state"] == "pushing", "an earlier commit's failure is not this one's"
+        cached = {"state": "ok", "doc": {"last_good": {"value": {"lists": {"Default": dict(
+            base, oldest_at=time.time() - 1, record="ok")}}, "value_at": "2026-09-29T21:10:00Z"},
+            "stale_after_seconds": 300}}
+        assert remote_source(cached=cached)["rows"] == []
 
     def test_nothing_read_yet_is_said_and_is_not_green(self):
         said = P.describe({})

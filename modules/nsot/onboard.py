@@ -2854,6 +2854,10 @@ def _abandon_onboarding(repo: str, hostname: str, list_name: str, *,
             if not dry_run:
                 clear_bootstrap_credential(repo, hostname)
             cleared.append("staged bootstrap credential")
+            # C1195: the only copy of the first-boot login; a device that booted its bootstrap
+            # config holds it, and Adopt then signs in with it. The preview warns and offers
+            # the reveal first.
+            result["clears_first_boot_login"] = True
         _step("credentials", True,
               ", ".join(cleared) if cleared else "nothing to clear")
     except Exception as exc:                   # noqa: BLE001
@@ -3223,7 +3227,7 @@ def _causes(state: str, mgmt_ip: str, interface: str, repo: str,
     return [
         {
             "cause": f"the management address is not on {interface or 'the chosen interface'}",
-            "why": ("the interface name is checked for spelling and **not** "
+            "why": ("the interface name is checked for spelling and not "
                     "against the device, because the device did not exist "
                     "when the config was generated. A valid name for a port "
                     "this model does not have renders and boots and is "

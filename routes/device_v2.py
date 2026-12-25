@@ -110,8 +110,24 @@ def carry_list(endpoint, values):
     if "list" in values or not has_request_context():
         return
     name = g.get("device_list") or _page_list()
-    if name:
+    if name and not _deleted(name):
         values["list"] = name
+
+
+def _deleted(name: str) -> bool:
+    """Whether *name* is a network that was deleted, asked once per request (`carry_list` runs
+    on every URL drawn). C1113: a deleted network's page named it on the shell's own requests
+    (the Needs attention count, the integrations strip, Update), each then refused, so the
+    badge read "?" and the chips were missing; unnamed, they answer as on any page, as the
+    page's network rewriter already leaves them (`page_network.install`)."""
+    from flask import g
+
+    from modules.network_admin import is_deleted
+
+    known = g.setdefault("_carry_list_deleted", {})
+    if name not in known:
+        known[name] = is_deleted(name)
+    return known[name]
 
 
 bp.url_defaults(carry_list)

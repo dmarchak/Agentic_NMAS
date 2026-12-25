@@ -213,6 +213,19 @@ def _kind(sev):
     return "danger" if sev <= 3 else "warn" if sev == 4 else "muted"
 
 
+#: C1069 (the operator, W2): IOS sends a link coming UP at its error level (``%LINK-3-UPDOWN:
+#: Interface Gi2, changed state to up``), which drew red beside the line that said the link
+#: was back. That one mnemonic's "changed state to up" keeps the device's own level word and
+#: is drawn muted; its "down", and every other line at error, stay red.
+_LINK_UP = re.compile(r"\bchanged state to up\.?\s*$")
+
+
+def _line_kind(mnemonic: str, sev, text: str) -> str:
+    if mnemonic == "%LINK-3-UPDOWN" and _LINK_UP.search(text or ""):
+        return "muted"
+    return _kind(sev)
+
+
 def parse(line: str, hostname: str) -> dict:
     """``{devts, unsync, mnemonic, sev, sev_word, kind, text}`` for one line.
     A line with no mnemonic keeps its text whole, never dropped."""
@@ -225,7 +238,8 @@ def parse(line: str, hostname: str) -> dict:
     sev = int(mm.group("sev"))
     return {"devts": mm.group("devts").lstrip("*."), "unsync": mm.group("devts").startswith("*"),
             "mnemonic": mm.group("mnemonic"), "sev": sev, "sev_word": SEVERITY[sev],
-            "kind": _kind(sev), "text": mm.group("text")}
+            "kind": _line_kind(mm.group("mnemonic"), sev, mm.group("text")),
+            "text": mm.group("text")}
 
 
 def _iso(ns) -> str:
@@ -363,7 +377,8 @@ def _held_row(e: dict) -> dict:
     sev = e.get("sev")
     return {"ns": int(e.get("ns") or 0), "at_iso": e.get("at", ""), "devts": e.get("devts", ""),
             "unsync": bool(e.get("unsync")), "mnemonic": e.get("mn", ""), "sev": sev,
-            "sev_word": SEVERITY.get(sev, "") if sev is not None else "", "kind": _kind(sev),
+            "sev_word": SEVERITY.get(sev, "") if sev is not None else "",
+            "kind": _line_kind(e.get("mn", ""), sev, e.get("text", "")),
             "text": e.get("text", "")}
 
 

@@ -173,9 +173,15 @@ class TestThePreview:
             assert re.search(r'<button[^>]*hx-get="[^"]*drop=', row)
             assert 'data-grip' in row
         first, last = rows
-        assert re.search(r'data-move="up" disabled', first) and \
-            not re.search(r'data-move="down" disabled', first)
-        assert re.search(r'data-move="down" disabled', last)
+
+        def off(row):
+            # C1101: `disabled` read as an attribute of each move button, whatever its order;
+            # `hx-disabled-elt` and `aria-disabled` are not it.
+            return {re.search(r'data-move="(up|down)"', b).group(1):
+                    bool(re.search(r'\sdisabled(?=[\s>=/])', b))
+                    for b in re.findall(r'<button[^>]*data-move="(?:up|down)"[^>]*>', row)}
+        assert off(first) == {"up": True, "down": False}
+        assert off(last) == {"up": False, "down": True}
         assert 'id="rollout-said" aria-live="polite"' in page
 
     def test_the_rollout_order_says_why_it_matters(self, ready):

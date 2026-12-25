@@ -137,8 +137,11 @@ def delete_preview(name: str) -> dict:
     # (today's delete warned through /inventory/dependents; v2's said nothing).
     from modules.inventory.source_config import lists_depending_on
     dependents = lists_depending_on(name)
+    held = "" if busy else _netbox_held(name)
     out = {"name": name, "devices": devices, "goldens": goldens, "commits": commits,
-           "remote": remote, "busy": busy, "refused": busy or _netbox_held(name),
+           "remote": remote, "busy": busy, "refused": busy or held,
+           # C1233: a delete held for its NetBox objects links to where they are removed.
+           "netbox_held": bool(held),
            "dependents": dependents, "kept": _kept_words(name),
            "goes_to": f"lists_removed/{os.path.basename(folder)}-<the time of the delete>"}
     out["fingerprint"] = _fp(["delete", name, devices, goldens, commits, remote, bool(busy),

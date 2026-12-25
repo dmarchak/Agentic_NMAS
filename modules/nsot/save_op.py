@@ -446,6 +446,8 @@ def run(list_name: str, hostnames: list, actor: str, confirmed_hash: str, *, job
     return {"ok": ok, "state": "done" if ok else ("partial" if good else "failed"),
             "words": words, "plan": p,
             "outcomes": rows, "commit": commit, "fleet": p["fleet"],
+            # C1295: the result names the person who confirmed it.
+            "actor": actor,
             "save": {k: save[k] for k in ("ok", "error", "baseline", "baseline_denied", "tags",
                                           "decision_only") if k in save}}
 

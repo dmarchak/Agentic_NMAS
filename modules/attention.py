@@ -2417,9 +2417,15 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
         # nothing more to do acknowledges THIS receipt with what they found (`event`).
         read_it = ("Read its receipt on the device's History tab, then plan again, or "
                    "acknowledge it with what you found")
+        # C1203 (the operator, W4): a run whose rollback left the device as it was
+        # (`receipts.ROLLED_BACK_CLEAN`), sending what was confirmed, is one Warning row: the
+        # change did not take and nothing on the device is wrong now. A rollback that did not
+        # restore it, or a program not the one confirmed, stays Critical.
+        restored = (rb.get("performed") and rb.get("state") in receipts.ROLLED_BACK_CLEAN
+                    and r.get("matches_confirmed") is not False)
         rows.append(row(
             source="deploys", kind="failed", key=f"{lst}:{host}",
-            level="danger" if receipts.row_sent(r) else "warning",
+            level="danger" if receipts.row_sent(r) and not restored else "warning",
             what=f"The last {receipts.noun(r)} to {host}: {words}",
             cause=cause,
             action=(_persist_action(lst, host, read_it + f"; what {host} runs now is not "
@@ -6555,6 +6561,10 @@ def remote_source(cached=None) -> dict:
             continue
         if said["state"] in ("in_sync", "no_remote") and said["level"] == "success":
             fine.append(name)
+            continue
+        if said["state"] == "pushing":
+            # C1076: a commit auto-push is sending (`P.PUSHING_S`) is no row; the next read
+            # after its push, or the same commit past the bound, says what is true then.
             continue
         if said["state"] == "no_remote":
             continue

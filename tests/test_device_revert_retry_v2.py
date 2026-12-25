@@ -124,6 +124,20 @@ class TestRevert:
         assert _git(blocked["repo"], "rev-parse", "HEAD") == head, "a preview commits nothing"
         assert "default-src" in r.headers.get("Content-Security-Policy", "")
 
+    def test_c1202_a_one_change_revert_shows_that_change_and_moves_no_key(self, blocked):
+        """C1202 (the operator, W4): Revert's diff reordered YAML keys, a one-line change
+        showing about 15. Every intent write saves Mercury's one formatting (C1693), so the
+        committed file and the revert's document order their keys alike: reverting B (one
+        NTP server) removes that server's lines and moves nothing."""
+        from modules.nsot import intent_ops
+        entry = intent_ops.revert_entry("Lab", "r2", blocked["b"][:12])
+        assert entry["selectable"], entry.get("error")
+        removed = [l[1:] for l in entry["diff"] if l.startswith("-")]
+        added = [l[1:] for l in entry["diff"] if l.startswith("+")]
+        assert removed and not set(removed) & set(added), entry["diff"]
+        assert len(removed) + len(added) <= 3, entry["diff"]
+        assert any("192.0.2.123" in l for l in removed), entry["diff"]
+
     def test_choosing_another_commit_plans_again(self, blocked):
         _r, card = _get(blocked, f"/v2/device/r2/revert?sha={blocked['b'][:12]}")
         assert _vals(card)["sha"] == blocked["b"][:12]

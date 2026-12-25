@@ -462,3 +462,31 @@ class TestTheOperatorCanSEEIt:
         assert "10.0.0.15/24" in html and "ALSO DELETED BY NETBOX" in html
         assert f"delete dcim/devices #{dev['id']} r6" in html
 
+
+
+def test_c1239_a_placeholder_id_is_never_read_as_gone():
+    """C1239: NetBox answers 404 to a negative id in a path (measured on the host, status
+    only), which the by-id read takes as an object gone, so a placeholder reaching it would
+    drop a record silently. An id that is not a positive whole number is unreadable and never
+    sent; a recorded id, as a number or its digits, is asked as before."""
+    from modules import netbox_client as nc
+
+    class Answer:
+        status_code, ok = 404, False
+
+    class Session:
+        asked = []
+
+        def get(self, url, timeout=None):
+            self.asked.append(url)
+            return Answer()
+
+    s = Session()
+    for bad in (-1, 0, "-1", "x", None, True):
+        state, why = nc._nb_read_by_id(s, "http://192.0.2.10", "dcim/devices", bad)
+        assert state == "unreadable" and "not a NetBox object id" in why, (bad, state, why)
+    assert s.asked == [], "a placeholder is never sent"
+    assert nc._nb_read_by_id(s, "http://192.0.2.10", "dcim/devices", 14) == ("gone", None)
+    assert nc._nb_read_by_id(s, "http://192.0.2.10", "dcim/devices", "15") == ("gone", None)
+    assert s.asked == ["http://192.0.2.10/api/dcim/devices/14/",
+                       "http://192.0.2.10/api/dcim/devices/15/"]

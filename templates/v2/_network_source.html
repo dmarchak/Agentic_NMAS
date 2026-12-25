@@ -75,9 +75,20 @@
   <p>Its devices come from NetBox, filtered by {% for k, v in s.filters.items() if v %}{{ k }} <span class="mono">{{ v }}</span>{% if not loop.last %}, {% endif %}{% else %}nothing{% endfor %}; read every {{ s.refresh_interval }} s; credentials {% if s.credential_list %}from {{ s.credential_list }}{% else %}from profiles only{% endif %}.</p>
   {%- if s.status %}<p class="small">{% if s.status.stale or s.status.error %}{{ badge('stale', 'warn') }} {% endif %}{% if s.status.error %}{{ s.status.error }}. {% endif %}{{ s.status.count }} device{{ '' if s.status.count == 1 else 's' }}, {{ s.status.skipped }} skipped{% if s.status.warnings %}, {{ s.status.warnings }} with a warning{% endif %}{% if s.status.gone %}, {{ s.status.gone }} no longer in NetBox{% endif %}{% if s.status.fetched_at %}, read {{ stamp(s.status.fetched_at) }}{% else %}, not read yet{% endif %}.</p>
   {#- C1160: what NetBox holds that is not in the inventory, and what it no longer holds, each
-      group collapsed with its count, the devices one level down with the inventory's reason. -#}
+      group collapsed with its count, the devices one level down with the inventory's reason.
+      C1282 ("Built for large fleets"): a Find over them, narrowed on the server; a found view
+      says it is a subset, opens each group it keeps, and offers the whole lists back. -#}
+  {%- set fd = (s.status or {}).get('find') %}
+  {%- if s.status and (s.status.skipped or s.status.warnings or s.status.gone) %}
+  <form class="set-find" role="search" method="get" action="{{ url_for('settings_v2.network', list_name=s.network) }}"
+        hx-get="{{ url_for('settings_v2.network_source', list_name=s.network) }}" hx-target="#network-source" hx-swap="outerHTML">
+    <input type="hidden" name="tab" value="network">
+    <label class="set-find-box">{{ icon('search', 15) }}<span class="sr">Find a skipped, warned or gone device</span><input id="src-find-q" type="search" name="find" value="{{ fd.q if fd else '' }}" placeholder="Find a device by name or address" autocomplete="off" maxlength="200" enterkeyhint="search"></label>
+  </form>
+  {%- if fd %}<p class="small" role="status" data-src-found>Showing {{ fd.shown }} of {{ fd.of }} skipped, warned or gone device{{ '' if fd.of == 1 else 's' }}, those matching <q>{{ fd.q }}</q>. <a href="{{ url_for('settings_v2.network', list_name=s.network, tab='network') }}" hx-get="{{ url_for('settings_v2.network_source', list_name=s.network) }}" hx-target="#network-source" hx-swap="outerHTML">Show them all</a></p>{% endif %}
+  {%- endif %}
   {%- for g in s.status.skipped_groups %}
-  <details class="set-details" data-keep="src-skipped-{{ g.field }}"><summary>{{ g.count }} skipped, not in the inventory: {{ g.words }}{% if g.fix %}; {{ g.fix }}{% endif %}</summary>
+  <details class="set-details" data-keep="src-skipped-{{ g.field }}"{% if fd %} open{% endif %}><summary>{% if fd %}{{ g.matched }} of {% endif %}{{ g.count }} skipped, not in the inventory: {{ g.words }}{% if g.fix %}; {{ g.fix }}{% endif %}</summary>
     <div class="table-wrap"><table class="table set-table"><thead><tr><th>Device in NetBox</th><th>Why it was skipped</th></tr></thead><tbody>
     {%- for d in g.devices %}
     <tr><td>{{ d.name }}</td><td>{{ d.reason }}</td></tr>
@@ -86,7 +97,7 @@
   </details>
   {%- endfor %}
   {%- for g in s.status.warning_groups %}
-  <details class="set-details" data-keep="src-warned-{{ g.field }}"><summary>{{ g.count }} loaded with a warning: {{ g.words }}{% if g.fix %}; {{ g.fix }}{% endif %}</summary>
+  <details class="set-details" data-keep="src-warned-{{ g.field }}"{% if fd %} open{% endif %}><summary>{% if fd %}{{ g.matched }} of {% endif %}{{ g.count }} loaded with a warning: {{ g.words }}{% if g.fix %}; {{ g.fix }}{% endif %}</summary>
     <div class="table-wrap"><table class="table set-table"><thead><tr><th>Device</th><th>The warning</th></tr></thead><tbody>
     {%- for d in g.devices %}
     <tr><td>{{ d.name }}</td><td>{{ d.reason }}</td></tr>
@@ -95,7 +106,7 @@
   </details>
   {%- endfor %}
   {%- if s.status.gone_devices %}
-  <details class="set-details" data-keep="src-gone"><summary>{{ s.status.gone }} no longer in NetBox: NetBox stopped returning {{ 'it' if s.status.gone == 1 else 'them' }} for these filters</summary>
+  <details class="set-details" data-keep="src-gone"{% if fd %} open{% endif %}><summary>{% if fd %}{{ s.status.gone_devices | length }} of {% endif %}{{ s.status.gone }} no longer in NetBox: NetBox stopped returning {{ 'it' if s.status.gone == 1 else 'them' }} for these filters</summary>
     <p class="small">They have left this network's inventory, so no list or operation offers them, and drift checks, rotation and restore refuse them by name; their saved configs, backups and history stay on this host. Each comes back when NetBox returns it for these filters again.</p>
     <div class="table-wrap"><table class="table set-table"><thead><tr><th>Device</th><th>Address</th><th>Not returned since</th></tr></thead><tbody>
     {%- for d in s.status.gone_devices %}

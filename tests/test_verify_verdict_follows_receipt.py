@@ -233,7 +233,8 @@ class TestNeedsAttention:
         row.update(outcome="failed", stage="verify", reason="verify failed",
                    rollback={"performed": True, "state": "restored"})
         (r,) = self._rows(row)
-        assert r["kind"] == "failed" and r["level"] == "danger"
+        # C1203: a rollback that restored the device as it was is a Warning, its words kept.
+        assert r["kind"] == "failed" and r["level"] == "warning"
         assert r["what"] == "The last deploy to r7: failed"
         assert r["cause"] == ("verify failed; stopped at verify; verify found: ospf: 5 -> 3 "
                               "neighbours; rollback: restored")

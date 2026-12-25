@@ -149,6 +149,25 @@ class TestTheConfirm:
         assert "intent reproduces its saved config" in out
         assert 'data-next-acts="intent_tab"' in out and 'data-next-acts="deploy_card"' in out
 
+    def test_c1201_a_seed_that_leaves_a_deploy_blocked_does_not_offer_one(
+            self, tmp_path, monkeypatch):
+        """C1201 (the operator, W4): Seed's result said a deploy stays blocked and offered Plan
+        a deploy… beside it. Confirmed with a line the template does not model, the result
+        greys Plan a deploy… with its reason and offers the Intent tab; reproduced, it offers
+        the deploy (the test above)."""
+        lab = _serve(build_seed_lab(monkeypatch, tmp_path, unmodelled=UNMODELLED), monkeypatch)
+        _r, card = _get(lab, "/v2/device/r2/seed")
+        before = _git(lab["repo"], "rev-parse", "HEAD")
+        r = lab["client"].post("/v2/device/r2/seed/confirm", data=_vals(card))
+        out = r.get_data(as_text=True)
+        assert r.status_code == 200 and "r2's intent seeded" in out, out[:600]
+        assert _git(lab["repo"], "diff", "--name-only", before, "HEAD").split() == \
+            ["host_vars/r2.yml"], "the seed committed its intent"
+        assert "stays blocked" in out and UNMODELLED in out
+        assert 'data-next-acts="deploy_card"' not in out, "a blocked deploy is not offered"
+        assert "data-deploy-blocked" in out and "Not offered: a deploy to r2 stays blocked" in out
+        assert 'data-next-acts="intent_tab"' in out
+
     def test_a_golden_that_moved_since_the_preview_commits_nothing(self, lab):
         from modules.nsot.repo import GoldenItem, save_golden
         _r, card = _get(lab, "/v2/device/r2/seed")

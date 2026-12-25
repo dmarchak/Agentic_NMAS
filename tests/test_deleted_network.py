@@ -90,6 +90,27 @@ class TestTheDeletedNetwork_sPage:
             assert absent not in main, absent
         assert "<b>Branch</b><small>deleted: it has left every page</small>" in main
 
+    def test_c1113_the_shell_s_count_and_chips_answer_as_on_any_page(self, gone):
+        """C1113 (the operator, W3 step 5): on a deleted network's page the Needs attention
+        badge read "?" and the Integrations and Update chips were missing. The shell's
+        requests on that page name no network (the deleted one is never written in), so each
+        reads the installation's, as on any page: the count a number, the strip drawn, Update
+        answered."""
+        c = gone["client"]
+        page = c.get("/v2/settings/network/Branch").get_data(as_text=True)
+        asks = {}
+        for slot in ("attention-count", "nmas-strip", "nmas-update"):
+            tag = re.search(rf'<[^>]*\bid="{slot}"[^>]*>', page)
+            assert tag, slot
+            url = re.search(r'hx-get="([^"]+)"', tag.group(0)).group(1).replace("&amp;", "&")
+            assert "Branch" not in url, (slot, url)
+            asks[slot] = c.get(url, headers={"HX-Request": "true"})
+        for slot, r in asks.items():
+            assert r.status_code == 200, (slot, r.status_code, r.get_data(as_text=True)[:200])
+        count = asks["attention-count"].get_data(as_text=True)
+        assert "count-unreadable" not in count and not re.search(r">\s*\?\s*</span>", count)
+        assert asks["nmas-strip"].get_data(as_text=True).strip(), "the strip draws its sources"
+
     def test_a_name_that_never_was_a_network_is_said_one_way(self, networks, monkeypatch):  # noqa: F811
         """Stage 5 step 6 (the survey's Settings line: "One statement (deleted, or never
         existed), not both"): a page whose network is no network and was never deleted says so

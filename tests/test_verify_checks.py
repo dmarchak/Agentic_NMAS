@@ -59,6 +59,21 @@ class TestTheRows:
         assert held["expects"] == "held"
         assert held["read"] == "to its hold time, 30 s after the push", "the neighbour's timers"
 
+    def test_c1200_a_hold_time_the_program_sets_is_the_one_said(self, windows):
+        """C1200 (the operator, W4): the preview said a 180 s hold and the result 60 s: verify
+        reads the hold time from the configuration after the push, the preview from the one
+        before. A timer the program sets is the one said; a neighbour's own timers still win
+        over the process's, as IOS applies them."""
+        bare = "hostname r2\nrouter bgp 65001\n neighbor 198.51.100.1 remote-as 65002\n"
+        program = ["router bgp 65001", " timers bgp 20 60", "exit"]
+        assert _rows(commands=["router bgp 65001", " bgp log-neighbor-changes", "exit"],
+                     captured=bare)["BGP to 198.51.100.1"]["read"] == \
+            "to its hold time, 180 s after the push", "the IOS default, nothing set"
+        assert _rows(commands=program, captured=bare)["BGP to 198.51.100.1"]["read"] == \
+            "to its hold time, 60 s after the push"
+        assert _rows(commands=program)["BGP to 198.51.100.1"]["read"] == \
+            "to its hold time, 30 s after the push", "the neighbour's own timers"
+
     def test_a_change_to_ospf_s_hellos_is_read_again_past_the_dead_interval(self, windows):
         """C1958: said before the confirm, with the longer interval this change itself sets; a
         change no hello carries says the settle window alone."""

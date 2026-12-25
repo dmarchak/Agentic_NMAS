@@ -57,14 +57,16 @@
       </tbody></table></div></div>
     <div class="op-part"><h3>Devices with their own template</h3><div>
       {%- if b.overrides %}
-      <table class="table"><thead><tr><th scope="col">Device</th><th scope="col">Template</th></tr></thead><tbody>
+      <table class="table"><thead><tr><th scope="col">Device</th><th scope="col">Template</th><th scope="col"><span class="sr">Remove</span></th></tr></thead><tbody>
       {%- for o in b.overrides %}
       <tr data-key="{{ o.device }}"><td><label for="tb-o-{{ loop.index }}">{{ o.device }}</label></td>
         <td><select id="tb-o-{{ loop.index }}" name="override::{{ o.device }}">
           <option value="">its platform's (remove this override)</option>
           {%- for t in o.choices %}<option value="{{ t }}"{% if t == o.template %} selected{% endif %}>{{ t }}</option>{% endfor %}
           {%- if o.template not in o.choices %}<option value="{{ o.template }}" selected>{{ o.template }} (not committed)</option>{% endif %}
-        </select></td></tr>
+        </select></td>
+        {#- C1063: the removal beside the override, previewed with the rest. #}
+        <td><label class="small" title="{{ o.device }} renders through its platform's template again"><input type="checkbox" name="remove::{{ o.device }}" value="1"> Remove</label></td></tr>
       {%- endfor %}
       </tbody></table>
       {%- else %}<p class="muted">None: every device renders through its platform's template.</p>{% endif %}

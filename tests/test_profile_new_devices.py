@@ -325,3 +325,22 @@ class TestTheRoutes:
                                 "ok": False, "reason": "x", "steps": []})
         c.post("/v2/onboard/r7/verify", data={"list_name": "Lab", "fingerprint": "abc"})
         assert seen["confirmed"] == "abc"
+
+
+def test_c1194_the_template_operand_says_none_was_read_when_no_profile_applies():
+    """C1194 (the operator, W4): Verify's preview drew "Template: (no profile program)", the
+    program's absence under the template's label. With no monitoring profile applying, no
+    template is read, and the operand says so; with one applying, it names the template."""
+    from modules.preview_confirm import onboard_verify_preview
+
+    def template(profile):
+        plan = {"device": "edge1", "mgmt_ip": "192.0.2.7", "profile": profile}
+        return {o["name"]: o["value"] for t in onboard_verify_preview(plan, CONFIRM)["targets"]
+                for o in t["operands"]}["Template"]
+
+    none = template({"applies": False, "why": "Lab has no committed monitoring profile"})
+    assert none == "not read: no monitoring profile applies to this device", none
+    assert "program" not in none
+    assert template({"applies": True, "template": {"template": "ios/base.j2", "from": "list"},
+                     "masked": ["snmp-server community <redacted> RO"],
+                     "by_section": {"snmp": ["x"]}}) == "ios/base.j2"

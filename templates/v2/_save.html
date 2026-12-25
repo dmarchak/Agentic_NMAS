@@ -80,7 +80,7 @@
 {%- elif s.state == 'result' %}
   <h2 id="save-h">{{ s.total }} device{{ 's' if s.total != 1 }}: {{ s.good }} saved and recorded{% if s.bad %}, {{ s.bad }} not{% endif %} {{ badge(s.chip, s.level) }}</h2>
   {%- if s.commit %}
-  <p>Commit <span class="mono">{{ s.commit }}</span> (<span class="mono">Source: {{ s.source }}</span>), as the person who confirmed it.{% if s.decision_only %} No saved config changed: the commit records the fleet snapshot decision.{% endif %} <a href="{{ url_for('v2.history_page') }}">History</a></p>
+  <p>Commit <span class="mono">{{ s.commit }}</span> (<span class="mono">Source: {{ s.source }}</span>), as {% if s.actor %}{{ s.actor | people }}, {% endif %}the person who confirmed it.{% if s.decision_only %} No saved config changed: the commit records the fleet snapshot decision.{% endif %} <a href="{{ url_for('v2.history_page', commit=s.commit, since='') }}" data-save-commit>Open it in History</a></p>
   {%- elif s.good %}
   <p>Saved; every saved config already matched what each device runs, so nothing new was committed.</p>
   {%- else %}
@@ -106,7 +106,7 @@
     <p class="save-hosts mono">{{ g.devices | map(attribute='host') | join(', ') }}</p>
     {%- else %}
     <div class="table-wrap"><table class="table save-tbl"><tbody>
-      {%- for d in g.devices %}<tr><th scope="row"><a href="{{ url_for('device_v2.device', name=d.host) }}">{{ d.host }}</a></th><td>{{ d.detail }}</td></tr>{% endfor %}
+      {%- for d in g.devices %}<tr><th scope="row"><a href="{{ url_for('device_v2.device', name=d.host) }}">{{ d.host }}</a></th><td>{{ d.detail }}</td><td>{% if d.host in s.retry %}<a class="btn btn-small" data-op="save" data-save-retry-one href="{{ url_for('v2.save', list=s.list, device=[d.host]) }}" title="Opens Save for {{ d.host }} alone, planned again">Retry {{ d.host }}</a>{{ how('save', compact=True, op='Save') }}{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>
     {%- endif %}
   </details>

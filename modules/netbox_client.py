@@ -487,6 +487,14 @@ def _nb_patch(session: requests.Session, base: str, path: str, payload: dict) ->
     # must not share an answer.
     before = _nb_get_by_id(session, base, endpoint, obj_id) if obj_id else None
 
+    # C1118: an update whose every field NetBox already holds is not sent. It was a PATCH that
+    # changed nothing, recorded nowhere (`record_modified` keeps no empty change, nor does
+    # NetBox's change log), one request a device the import made for nothing. The comparison
+    # is the one the preview says "changes nothing" by (`changed_fields`, NetBox's nested form
+    # read as its id), so what is skipped is what was said; an unreadable before is sent.
+    if before is not None and _guard.changed_fields(before, payload) == {}:
+        return before
+
     r = session.patch(f"{base}/api/{path.lstrip('/')}", json=payload, timeout=20)
     if not r.ok:
         raise RuntimeError(
@@ -4051,7 +4059,18 @@ def _nb_read_by_id(session, base: str, endpoint: str, obj_id: int) -> tuple:
     record entry, in the dry run too: a 500, a 403 or a timeout during a
     preview dropped provenance for an object that still existed, leaving it
     tagged and unrecorded, which Remove can never act on, logged at DEBUG.
+
+    C1239: NetBox answers 404 to a negative id in a path, so a placeholder id (a dry run's -1)
+    would read as an object gone; an id that is not a positive whole number is unreadable,
+    never sent.
     """
+    if isinstance(obj_id, bool) or not isinstance(obj_id, int) or obj_id <= 0:
+        try:
+            ok = not isinstance(obj_id, bool) and int(str(obj_id)) > 0
+        except ValueError:
+            ok = False
+        if not ok:
+            return "unreadable", f"{obj_id!r} is not a NetBox object id: nothing was asked"
     try:
         r = session.get(f"{base}/api/{endpoint.strip('/')}/{obj_id}/", timeout=15)
     except Exception as exc:                  # noqa: BLE001

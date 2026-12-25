@@ -164,7 +164,30 @@ class TestTheWizardDrawsIt:
         assert len(d["commands"]) >= 3
         for line in d["commands"]:
             assert line in html, (line, html)
-        assert f"exactly these {len(d['commands'])} line(s) are sent, in order" in html
+        # C1786: the plan's changes (its to_add) said with the program's length as context.
+        n, k = len(d["commands"]), len(d["to_add"])
+        assert 0 < k < n, (k, n, "the fixture's program holds context lines")
+        assert (f"{k} change{'' if k == 1 else 's'} ({n} lines with context), sent in order"
+                in html), html
+
+    def test_c1786_one_change_is_said_as_one_change_with_its_context(self, client):
+        """The operator's words, 2026-10-26: "1 change (3 lines with context)". The draft said
+        "1 line" and the deploy preview "3 line(s)" for the same change. Both the card's What
+        and its program paragraph name the plan's changes and the program's length; the
+        button still names the lines sent."""
+        plan, d = _plan(client)
+        n, k = len(d["commands"]), len(d["to_add"])
+        html = _unesc(_card(plan))
+        said = f"{k} change{'' if k == 1 else 's'} ({n} lines with context)"
+        assert f"{said}: exactly these, in order." in html, html
+        assert f"merge-only: {said}, sent in order." in html, html
+        assert f"Deploy {n} line(s) to s4" in html
+        # Every line a change: the lines alone, as before.
+        every = dict(d, to_add=list(d["commands"]))
+        plan2 = dict(plan, devices=[every])
+        html2 = _unesc(_card(plan2))
+        assert "with context" not in html2
+        assert f"exactly these {n} line(s) are sent, in order" in html2
 
     def test_the_dangerous_line_has_its_own_authorise_box(self, client):
         plan, _d = _plan(client)

@@ -539,6 +539,46 @@ class TestTheWriteSurfaceIsStillThree:
         sig = body.split(")")[0]
         assert "before" not in sig, "the before-state must not be a parameter"
 
+    def test_c1118_an_update_netbox_already_holds_is_not_sent(self, record, monkeypatch):
+        """C1118 (the operator, W3): a no-op import sent nine PATCHes that changed nothing,
+        recorded nowhere. An update whose every field NetBox holds (its nested form read as its
+        id, as the preview reads it) is not sent and returns the object as held; one that
+        changes a field, or whose before cannot be read, is sent."""
+        from modules import netbox_client
+
+        monkeypatch.setattr(netbox_guard, "writes_allowed", lambda: True)
+        held = {"id": 41, "display": "192.0.2.15/24", "assigned_object_id": 44,
+                "tenant": {"id": 5, "name": "lab"}}
+
+        class Sess:
+            def __init__(self, readable=True):
+                self.patched, self.readable = [], readable
+
+            def get(self, url, params=None, timeout=None):
+                return _Resp(dict(held), ok=self.readable)
+
+            def patch(self, url, json=None, timeout=None):
+                self.patched.append(json)
+                return _Resp({**held, **(json or {})})
+
+        with netbox_guard.for_list("default", actor="operator@example.com",
+                                   authority="test: declared by the test (C155)"):
+            same = Sess()
+            got = netbox_client._nb_patch(same, "http://nb", "ipam/ip-addresses/41/",
+                                          {"assigned_object_id": 44, "tenant": 5})
+            assert same.patched == [] and got == held, "nothing changes: nothing sent"
+            moved = Sess()
+            netbox_client._nb_patch(moved, "http://nb", "ipam/ip-addresses/41/",
+                                    {"assigned_object_id": 60, "tenant": 5})
+            assert moved.patched == [{"assigned_object_id": 60, "tenant": 5}]
+            blind = Sess(readable=False)
+            netbox_client._nb_patch(blind, "http://nb", "ipam/ip-addresses/41/",
+                                    {"assigned_object_id": 44})
+            assert len(blind.patched) == 1, "an unreadable before is sent"
+        assert [e["fields"].get("assigned_object_id") for e in
+                netbox_guard.modified_since()["entries"] if "fields" in e] == [
+            {"before": 44, "after": 60}]
+
     def test_the_chokepoint_records_the_move_end_to_end(self, record,
                                                         monkeypatch):
         """THE INCIDENT, driven through the real chokepoint.

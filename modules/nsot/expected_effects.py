@@ -704,7 +704,12 @@ def verify_checks(effects: dict, *, commands, list_name: str, captured: str = ""
         return rows
     ended = {(d.get("proto"), d.get("rid") or d.get("address")) for d in declared
              if d.get("kind") == "ends"}
-    hold = bgp_hold_times(captured or "") if captured else {"max": None, "peers": {}}
+    # C1200: verify reads the hold time from the configuration AFTER the push
+    # (`pipeline._hold_config`), so the preview reads it from the captured one with the program
+    # after it, a timer the program sets (later in the text) taking the place of the captured
+    # one: it said 180 s (IOS's default, before) where the result said 60 s (the program's).
+    hold = (bgp_hold_times((captured or "") + "\n" + "\n".join(commands or []))
+            if captured else {"max": None, "peers": {}})
     # OSPF read once more past its dead interval, for a program that can stop its hellos (C1958).
     dead = (ospf_dead_time((captured or "") + "\n" + "\n".join(commands or []))
             if verify_scope.ospf_reach(list(commands or []), captured or "")["reaches"] else {})

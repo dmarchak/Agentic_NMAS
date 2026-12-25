@@ -72,6 +72,7 @@ changed. Once it is deleted the card offers **Default's settings**.
    type whose cascade has not been measured (a region, a site, a VRF, a prefix, a VLAN, a
    tunnel), Remove cannot delete them, and the refusal says the way through is Stop tracking:
    the network's Remove from NetBox…, then Stop tracking instead…, then delete the network.
+   The refusal links to that network's NetBox page, where both are.
    The NetBox journal entries self-healing wrote on the network's devices never refuse it:
    the tool never deletes a journal entry (each is its device's record of what was done), so
    the preview counts them, says they stay in NetBox, and the delete forgets them.

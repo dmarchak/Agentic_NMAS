@@ -153,7 +153,7 @@
     {%- for d in c.did_not %}<p><strong>{{ d[0] | upper }}{{ d[1:] }}</strong></p>{% endfor %}</div></div>
   {%- if c.authorised %}
   <div class="op-part"><h3>With your reasons</h3><div>
-    {%- for a in c.authorised %}<p><code>{{ a.line }}</code>: {{ a.reason }}</p>{% endfor %}</div></div>
+    {%- for a in c.authorised %}<p><code>{{ a.line }}</code>: {{ a.reason or 'no reason recorded (a receipt from before reasons were kept)' }}</p>{% endfor %}</div></div>
   {%- endif %}
   {%- if c.rolled_back and not c.kept %}
   <div class="op-part"><h3>What next</h3><div class="op-next">

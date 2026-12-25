@@ -462,3 +462,24 @@ def test_c2124_mercurys_own_journal_is_never_read_as_a_devices_log(which):
     assert device_logs.OWN_JOB == "mercury"
     assert {j: _selected(query, {"job": j}) for j in ("syslog", "mercury", "netbox")} == {
         "syslog": True, "mercury": False, "netbox": True}
+
+
+def test_c1069_a_link_coming_up_keeps_its_level_and_is_not_drawn_red():
+    """C1069 (the operator, W2 step 58): IOS sends a link coming up at its error level, and it
+    drew red. `%LINK-3-UPDOWN` saying "changed state to up" keeps the device's own level word
+    and is drawn muted; the same mnemonic going down, and any other line at error, stay red."""
+    from modules import device_logs as DL
+
+    head = "Oct 17 06:02:12 edge1 2931: edge1: Oct 17 06:02:11.512: "
+    up = head + "%LINK-3-UPDOWN: Interface GigabitEthernet2, changed state to up"
+    down = up.replace("changed state to up", "changed state to down")
+    other = head + "%HA_EM-3-FMPD_ERROR: changed state to up"
+    got = {k: DL.parse(v, "edge1") for k, v in (("up", up), ("down", down), ("other", other))}
+    assert (got["up"]["sev_word"], got["up"]["kind"]) == ("error", "muted"), got["up"]
+    assert got["down"]["kind"] == "danger" and got["other"]["kind"] == "danger"
+    held = DL._held_row({"ns": 1, "sev": 3, "mn": "%LINK-3-UPDOWN",
+                         "text": "Interface GigabitEthernet2, changed state to up"})
+    assert held["kind"] == "muted" and held["sev_word"] == "error"
+    assert DL._held_row({"ns": 1, "sev": 3, "mn": "%LINK-3-UPDOWN",
+                         "text": "Interface GigabitEthernet2, changed state to down"})["kind"] \
+        == "danger"

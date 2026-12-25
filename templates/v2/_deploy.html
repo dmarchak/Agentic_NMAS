@@ -42,7 +42,7 @@
     {%- for b in c.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}
     {%- if c.refused %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ c.refused }}</p></div>{% endif %}
     {%- if c.sent %}
-    <p>Exactly these {{ c.sent | length }} line(s), in order.</p>
+    <p>{% if c.changes_words %}{{ c.changes_words[0] | upper }}{{ c.changes_words[1:] }}: exactly these, in order.{% else %}Exactly these {{ c.sent | length }} line(s), in order.{% endif %}</p>
     {{ program_lines(c.sent) }}
     {%- for n in c.notes %}
     {%- if n.attribution %}{{ attribution(n) }}
@@ -222,7 +222,7 @@
     {%- for d in c.did_not %}<p><strong>{{ d[0] | upper }}{{ d[1:] }}</strong></p>{% endfor %}</div></div>
   {%- if c.authorised %}
   <div class="op-part"><h3>With your reasons</h3><div>
-    {%- for a in c.authorised %}<p><code>{{ a.line }}</code>: {{ a.reason }}</p>{% endfor %}</div></div>
+    {%- for a in c.authorised %}<p><code>{{ a.line }}</code>: {{ a.reason or 'no reason recorded (a receipt from before reasons were kept)' }}</p>{% endfor %}</div></div>
   {%- endif %}
   {%- if c.saved.state == 'held' %}
   <div class="op-part"><h3>What next</h3><div class="op-next">

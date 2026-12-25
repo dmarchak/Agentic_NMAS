@@ -102,7 +102,12 @@
     <div><a class="btn" data-op="read-account-rollout" data-next-acts="read_account_rollout" href="{{ url_for('credential_profiles_v2.page', list=c.list, ra_roll=c.host) }}#ra-op">Deploy it and check the account…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }} <span class="small muted">the deploy, then a sign-in as the account before it is saved</span></div>
     {%- endif %}
     <div><a class="btn" data-next-acts="intent_tab" href="{{ url_for('device_v2.device', name=c.host, tab='intent') }}">Open the Intent tab</a></div>
+    {#- C1201: a deploy is offered only when intent reproduces the saved config; blocked, it is greyed with the reason "Still true" gives. #}
+    {%- if c.reproduced %}
     <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button>{{ how('deploy', compact=True, op='deploy') }}</div>
+    {%- else %}
+    <div><span class="btn" aria-disabled="true" data-deploy-blocked title="Not offered: a deploy to {{ c.host }} stays blocked until each line under Still true is modelled or acknowledged">Plan a deploy…<span class="sr-only"> (not offered: a deploy stays blocked until each line under Still true is modelled or acknowledged)</span></span></div>
+    {%- endif %}
   </div></div>
   {%- endif %}
   <div class="op-part"><h3>Recorded</h3><div><p>{{ c.record }}</p><p class="muted">{{ c.not_watched }}</p></div></div>

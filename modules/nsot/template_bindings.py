@@ -77,8 +77,9 @@ def proposal(list_name: str, form) -> tuple:
     """``(bindings, problem)``: the bindings the form asks for, or why they cannot be.
 
     The form sends ``platform::<p>`` per platform, ``override::<device>`` per standing override
-    (empty: remove it, so the device renders through its platform's), and one new override as
-    ``add_device`` with ``add_template``. Each template must be committed and of the platform
+    (empty: remove it, so the device renders through its platform's), ``remove::<device>`` for
+    an override its Remove box ticks (C1063: removed whatever its drop-down says), and one new
+    override as ``add_device`` with ``add_template``. Each template must be committed and of the platform
     it is bound for: a device rendered through another platform's template is refused."""
     repo = _repo(list_name)
     templates = set(_templates(repo))
@@ -94,6 +95,9 @@ def proposal(list_name: str, form) -> tuple:
             d = key[len("override::"):]
             if value:
                 overrides[d] = value
+    for key in form.keys():
+        if key.startswith("remove::") and (form.get(key) or "").strip():
+            overrides.pop(key[len("remove::"):], None)
     add_d, add_t = (form.get("add_device") or "").strip(), (form.get("add_template") or "").strip()
     if add_d or add_t:
         if not (add_d and add_t):

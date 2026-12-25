@@ -937,7 +937,9 @@ class TestADisabledBoxLooksDisabled:
         page = lab["client"].get("/v2/monitoring/coverage/table").get_data(as_text=True)
         # C377: no box is drawn where nothing can be deployed (nine faded boxes on the host
         # looked usable, as C298's did); each such row says why on hover instead.
-        assert '<input type="checkbox" disabled' not in page
+        # C1101: a checkbox carrying `disabled` in any attribute order.
+        assert not re.search(r'<input\b(?=[^>]*\stype="checkbox")[^>]*\sdisabled(?=[\s>=/])',
+                             page)
         whys = re.findall(r'<td class="gcheck" title="([^"]*)">', page)
         assert len(whys) >= 2, "the lab offers neither device (the floor)"
         assert all(w.startswith("Nothing to deploy: ") for w in whys), whys

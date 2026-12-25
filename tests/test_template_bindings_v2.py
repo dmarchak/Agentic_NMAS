@@ -170,6 +170,27 @@ class TestTheApply:
         assert r.status_code in (401, 403)
 
 
+def test_c1063_an_override_has_a_remove_beside_it_previewed_with_the_rest(alt):
+    """C1063 (the operator, W2): removing a device's template override was a choice hidden in its
+    drop-down. Each override row has its own Remove box, and ticking it previews the device
+    moving back to its platform's template, whatever the drop-down still says."""
+    html = _preview(alt, add_device="s2", add_template=ALT).get_data(as_text=True)
+    assert _apply(alt, html).status_code == 200
+    _r, card = _get(alt, "/v2/templates/bindings?list=Lab")
+    row = re.search(r'<tr data-key="s2">(.*?)</tr>', card, re.S).group(1)
+    assert 'name="remove::s2"' in row and "Remove</label>" in row, row
+    before = _git(alt["repo"], "rev-parse", "HEAD")
+    r = _preview(alt, **{"override::s2": ALT, "remove::s2": "1"})
+    out = r.get_data(as_text=True)
+    assert r.status_code == 200 and "1 device will render through another template" in out, \
+        out[:600]
+    moved = re.search(r"<tr><td><a [^>]*>s2</a></td>(.*?)</tr>", out, re.S).group(1)
+    assert moved.index(ALT) < moved.index(REL), "from its own template back to its platform's"
+    assert _git(alt["repo"], "rev-parse", "HEAD") == before, "a preview writes nothing"
+    kept = _preview(alt, **{"override::s2": ALT}).get_data(as_text=True)     # not ticked
+    assert "1 device will render through another template" not in kept
+
+
 def test_hidden_fields_carry_the_change_and_the_binding(alt):
     html = _preview(alt, add_device="s2", add_template=ALT).get_data(as_text=True)
     assert _hidden(html, "add_device") == "s2" and _hidden(html, "add_template") == ALT

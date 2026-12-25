@@ -904,14 +904,15 @@ EQUIVALENT = [
            "every return in _apply is _stop(...) or _finish(), and _finish sets ok from the "
            "steps, so the first value is always overwritten (21 returns read)"),
     *_each("modules.nsot.adopt._apply",
-           'made = {(ep.strip("/"), e.get("id")) for ep, rows in (get_created(list_name) or '
+           'made_ = {(ep.strip("/"), e.get("id")) for ep, rows in (get_created(list_name) or '
            '{}).items()',
-           ('made = {(ep.strip(None), e.get("id")) for ep, rows in (get_created(list_name) or '
+           ('made_ = {(ep.strip(None), e.get("id")) for ep, rows in (get_created(list_name) or '
             '{}).items()',
-            'made = {(ep.strip("XX/XX"), e.get("id")) for ep, rows in (get_created(list_name) or '
-            '{}).items()'),
+            'made_ = {(ep.strip("XX/XX"), e.get("id")) for ep, rows in (get_created(list_name) '
+            'or {}).items()'),
            "netbox_guard.record_created strips the slashes before it stores an endpoint, so "
-           "no stored endpoint ends in a slash, a space or an X"),
+           "no stored endpoint ends in a slash, a space or an X (the line moved into _apply's "
+           "_recorded with C1197, read before and after the import)"),
     *_each("modules.nsot.adopt._apply",
            'source="adopt", actor=actor or "nmas", allow_new=False,',
            ('source="adopt", actor=actor or "nmas", allow_new=None,',

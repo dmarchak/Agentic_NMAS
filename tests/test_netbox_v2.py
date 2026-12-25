@@ -175,6 +175,23 @@ class TestImport:
         done = re.sub(r"\s+", " ", networks["client"].get(f"/v2/netbox/job/{job}").get_data(as_text=True))
         assert "1 object created in NetBox for Branch." in done
 
+    def test_c1118_a_plan_that_changes_nothing_offers_no_import(self, networks, nb):
+        """C1118 (the operator, W3; absorbs C1041): a no-op import counted Updates 9 and offered
+        Import. A plan whose every update changes nothing says each is not sent, offers no
+        Import, and says why in its place; nothing is sent."""
+        nb["plan"]["value"] = {"creates": [], "updates": [
+            {"endpoint": "dcim/devices", "obj_id": 1, "name": "r9", "payload": {"site": 1},
+             "changed": {}}], "create_count": 0, "update_count": 1}
+        _r, card = _post(networks, "/v2/netbox/preview", {"operation": "import", "list": "Branch"})
+        card = re.sub(r"\s+", " ", networks["client"].get(
+            f"/v2/netbox/job/{_job(card)}").get_data(as_text=True))
+        assert "changes nothing (not sent: every value already held)" in card, card[:2000]
+        assert "nothing to create or update. NetBox already matches." in card
+        assert "data-nothing-to-import" in card and \
+            "Import is not offered: NetBox already matches: nothing to create or change." in card
+        assert '<span class="op-idle">Import</span>' not in card
+        assert nb["sent"] == []
+
     def test_c1099_a_failed_import_never_draws_an_earlier_import_s_result(self, networks, nb,
                                                                           monkeypatch):
         """C1099: the store keeps each network's last summary; an import that fails before

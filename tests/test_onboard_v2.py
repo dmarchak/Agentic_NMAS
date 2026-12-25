@@ -419,6 +419,36 @@ class TestAbandon:
         assert 'hx-post="/v2/onboard/bp1/abandon?list=Default"' in html
         assert abandon_fingerprint  # imported: the value is checked against the run below
 
+    def test_c1195_a_preview_that_clears_the_first_boot_login_warns_and_offers_the_reveal(
+            self, client, repo, monkeypatch):
+        """C1195 (the operator, W4's s6): Abandon removed the only copy of the first-boot login
+        that Adopt then needed, saying nothing. Its preview, when the staged bootstrap credential
+        is among what it clears, says so and offers Get the bootstrap config… (a recorded
+        reveal) beside it; with none staged, nothing is said."""
+        from modules.nsot.onboard import (clear_bootstrap_credential,
+                                          stage_bootstrap_credential)
+
+        _onboard(repo)
+        monkeypatch.setattr("modules.netbox_client.remove_device_from_netbox",
+                            lambda *a, **k: {"ok": True, "deleted": [], "skipped": [],
+                                             "message": "dry"})
+
+        def preview():
+            r = client.post("/v2/onboard/bp1/abandon/preview", data={"list_name": "probe"})
+            assert r.status_code == 200
+            return r.get_data(as_text=True)
+
+        clear_bootstrap_credential(repo, "bp1")
+        assert "data-first-boot-login" not in preview()
+        stage_bootstrap_credential(repo, "bp1", "OneTimeBootstrapValue1")
+        html = preview()
+        assert "staged bootstrap credential" in html                     # the step says it
+        notice = re.search(r"<div[^>]*data-first-boot-login.*?</form></div></div>", html,
+                           re.S).group(0)
+        assert "removes the only copy of bp1's first-boot login" in notice
+        assert 'hx-post="/v2/onboard/bp1/bootstrap' in notice and "Get the bootstrap config" in notice
+        assert "OneTimeBootstrapValue1" not in html, "said, never shown"
+
     def test_the_confirm_runs_what_was_shown(self, client, repo, person, monkeypatch):
         from modules.nsot import manifest
 

@@ -14,6 +14,9 @@
   <div class="set-foot"><a class="btn btn-small" href="{{ url_for('settings_v2.network', list_name='Default') }}">Default's settings</a></div>
   {%- elif pv and pv.refused %}
   <p class="notice notice-warn" role="status">{{ icon('warn', 16) }}<span>{{ pv.refused }}.</span></p>
+  {%- if pv.netbox_held %}
+  <div class="set-foot"><a data-netbox-way href="{{ url_for('netbox_v2.page', list=pv.name) }}">Open Source of truth › NetBox</a></div>
+  {%- endif %}
   {%- elif pv %}
   <p>Deleting <strong>{{ pv.name }}</strong> removes it from every page and every scheduled job. It holds {{ pv.devices }} device{{ '' if pv.devices == 1 else 's' }}, {{ pv.goldens }} committed saved config{{ '' if pv.goldens == 1 else 's' }} and {{ pv.commits }} commit{{ '' if pv.commits == 1 else 's' }}{% if pv.remote %}, published to {{ pv.remote }} (the remote keeps its copy){% endif %}.</p>
   {%- if pv.dependents %}

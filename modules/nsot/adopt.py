@@ -638,6 +638,31 @@ NOT_DOING = (
     "Remove deletes only what the tool created.",
 )
 
+def _held_key(ip: str):
+    """The SSH host key record Mercury holds for *ip* (`host_keys.held`), None for none, and
+    "unknown" when the store cannot be read (a first contact then cannot be told)."""
+    from modules import host_keys
+
+    try:
+        return host_keys.held(ip)
+    except host_keys.HostKeyStoreUnreadable:
+        return "unknown"
+
+
+def _say_key_kept(out: dict, ip: str, before) -> None:
+    """A line among *out*'s gates, state ``kept``, when the preview's read kept *ip*'s first
+    host key (C1196): none was held before it and one is now."""
+    from modules import host_keys
+
+    after = _held_key(ip)
+    if before is None and isinstance(after, dict):
+        out["gates"].append({
+            "name": "host_key", "state": "kept",
+            "detail": (f"first contact: this read kept {ip}'s SSH host key, "
+                       f"{host_keys.held_words(after)}; every later session to {ip} is "
+                       "checked against it, whether or not it is adopted")})
+
+
 def _read_device(device: dict, tool_username: str) -> dict:
     """READS ONLY, over the supplied credential: the running and startup
     configs, `dir nvram:` when startup keeps a certificate there (C913: Reload's read,
@@ -889,13 +914,20 @@ def _plan(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplied
               "secret": (fernet.encrypt(supplied_enable.encode()).decode()
                          if supplied_enable else "")}
     out["_device"] = device
+    # C1196 (the operator, W4): the read is the device's first contact, and every session keeps
+    # a first contact's SSH host key (C906, `host_keys.check`), so a preview, refused or not,
+    # leaves that record. It is said, as its own line among the gates: the key kept, its
+    # fingerprint, and that later sessions are checked against it.
+    key_before = _held_key(mgmt_ip)
     try:
         seen = (read or _read_device)(device, tool_username)
     except Exception as exc:                   # noqa: BLE001
+        _say_key_kept(out, mgmt_ip, key_before)
         gate("supplied_login", False, (f"could not log in and read with the supplied "
                                        f"credential for '{supplied_username}': "
                                        f"{type(exc).__name__}: {exc}"[:240]))
         return done()
+    _say_key_kept(out, mgmt_ip, key_before)
     running = seen.get("running", "")
     if len(running.splitlines()) < 10:
         gate("supplied_login", False, (f"the running config read was {len(running.splitlines())}"
@@ -1201,7 +1233,7 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
            promote=None, record_adoption=None, role="", send_profile=None,
            permit_writes=False) -> dict:
     from modules import credentials
-    from modules.netbox_guard import get_created, record_adopted
+    from modules.netbox_guard import get_created, get_modified, record_adopted
     from modules.nsot import credential_rotation as CR
     from modules.nsot import device_ops
     from modules.nsot import manifest as _m
@@ -1397,21 +1429,32 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
         return _stop("netbox", "NetBox could not be read before the import, and what "
                                "existed must be recorded first: " + existing.get("error", ""))
     authority = f"Adopt by {actor or 'unknown'}"
+
+    # C1197: the result names this import's own creates and updates, as its preview did ("create
+    # 7 and update 1"); it said the list's whole created record and no update. Both are counted
+    # from the guard's records, which every NetBox write passes, taken before and after.
+    def _recorded():
+        made_ = {(ep.strip("/"), e.get("id")) for ep, rows in (get_created(list_name) or {}).items()
+                 for e in rows or []}
+        return made_, sum(len(rows or []) for rows in (get_modified(list_name) or {}).values())
+
+    made_before, modified_before = _recorded()
     nb = (netbox or onboard.create_netbox_record)(repo, hostname, list_name, actor=actor,
                                                   authority=authority)
     result["netbox"] = nb
     if not nb.get("ok"):
         _step("netbox", False, nb.get("reason", ""))
         return _stop("netbox", nb.get("reason") or "the NetBox record failed")
-    made = {(ep.strip("/"), e.get("id")) for ep, rows in (get_created(list_name) or {}).items()
-            for e in rows or []}
+    made, modified_after = _recorded()
     adopted = [o for o in existing["objects"] if (o[0], o[1]) not in made]
+    created_now, updated_now = len(made - made_before), max(modified_after - modified_before, 0)
     rec = (record_adoption or record_adopted)(
         list_name, hostname, adopted, actor=actor, reason=reason or "adopted into management",
         authority=authority)
     result["adopted"] = [{"endpoint": ep, "id": i, "name": n} for ep, i, n in adopted]
     if not _step("netbox", rec.get("ok"), (
-            f"{len(nb.get('created') or [])} created (tagged, recorded as created); "
+            f"{created_now} created (tagged, recorded as created), {updated_now} updated "
+            f"(each with its before recorded); "
             f"{len(adopted)} that existed recorded as adopted, never deletable"
             if rec.get("ok") else rec.get("error", ""))):
         return _stop("netbox", ("the import landed and the adoption record could not be "
