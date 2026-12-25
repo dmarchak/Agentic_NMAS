@@ -199,11 +199,13 @@ def incidents_of(rows, store: str, device: str) -> list:
     from modules.attention import INCIDENT_GAP_SECONDS
     from modules.heal.diagnose_stream import TITLE
 
-    eps = []
+    eps, cuts = [], {}
     for e in AH.episodes(rows):
         m = TITLE.match(str(e.get("rule") or "").strip())
         if not m or e.get("device") != device or e.get("outcome") != "fired":
             continue
+        if AH.earlier_device(e, cuts):
+            continue        # C1673: an earlier device of the name's, never this one's past
         if store and (e.get("store") or "") != store:
             continue
         start = _epoch(e.get("started_at"))

@@ -314,6 +314,65 @@ class TestReceipts:
 
 # ----------------------------------------------------------------------------- C1335
 
+class TestAlertHistory:
+    """C1673: an alert's episode and its evidence pack are kept under the device's name. The
+    alert history stays a record of the past, its earlier device's episodes said to be that
+    device's (`alert_history.earlier_device`, the name's cut as receipts read it); a new
+    device of the name counts none of them as its own past (the heal's "seen before")."""
+
+    def _ep(self, started, rule=f"IOS-XE telemetry stream lost: {HOST} subscription 101"):
+        return {"device": HOST, "started_at": started, "resolved_at": started,
+                "rule": rule, "outcome": "fired", "store": "", "ongoing": False,
+                "networks": ["Lab"]}
+
+    def test_an_earlier_devices_episodes_are_said_so_and_not_the_new_devices_past(
+            self, lab, monkeypatch):
+        from modules import alert_history as AH
+        from modules.heal import seen_before
+        old, new = self._ep(_iso(-86400)), self._ep(_iso(3600))
+        monkeypatch.setattr(AH, "episodes", lambda rows, firing_now=frozenset(): [old, new])
+        # Every network, Lab among them: an episode in another network is not Lab's device.
+        monkeypatch.setattr("modules.integration_groups.network_names",
+                            lambda *a, **k: ["Lab", "Elsewhere"])
+        assert not AH.earlier_device(old), "the control: before retirement it is the device's"
+        assert len(seen_before.incidents_of([], "", HOST)) == 2, "the control: both counted"
+        _retire()
+        assert AH.earlier_device(old) is True and AH.earlier_device(new) is False
+        assert AH.earlier_device(dict(old, device=OTHER)) is False, "another name is not cut"
+        assert AH.earlier_device(dict(old, networks=["Elsewhere"])) is False, "nor elsewhere"
+        (only,) = seen_before.incidents_of([], "", HOST)
+        assert only["started"] == AH.epoch(new["started_at"]), only
+
+    def test_the_history_tab_draws_an_earlier_devices_episode_as_that_devices(
+            self, lab, monkeypatch):
+        from modules import alert_history as AH
+        from modules import evidence_pack as EP
+        old = dict(self._ep(_iso(-86400), rule="Interface down"), address="", labels={},
+                   networks=["Lab"], states=[], duration_s=60, identity="i-1",
+                   id="ep-1", rule_uid="", sources=["reader"], device_from="label",
+                   duration_words="1 min", ended_at=_iso(-86340))
+        monkeypatch.setattr(AH, "read", lambda: {"rows": [], "state": "ok", "error": ""})
+        monkeypatch.setattr(AH, "episodes", lambda rows, firing_now=frozenset(): [dict(old)])
+        monkeypatch.setattr(AH, "_firing_now", lambda: set())
+        monkeypatch.setattr(EP, "read", lambda: {"rows": [], "state": "ok", "error": ""})
+        monkeypatch.setattr(EP, "_name_switches", lambda eps: None)
+        before = AH.tab({"range": "all", "show": "fired"})
+        assert [e["earlier_device"] for g in before["groups"] for e in g["episodes"]] == [False]
+        _retire()
+        after = AH.tab({"range": "all", "show": "fired"})
+        assert [e["earlier_device"] for g in after["groups"] for e in g["episodes"]] == [True]
+        import app as APP
+        from flask import render_template
+        from modules import alert_backfill
+        with APP.app.test_request_context("/v2/monitoring/alerts"):
+            bf = alert_backfill.summary("")
+            html = render_template("v2/_alert_history.html", h=after, bf=bf)
+            was = render_template("v2/_alert_history.html", h=before, bf=bf)
+        assert f"<strong>{HOST}</strong> <span class=\"muted\"" in html
+        assert "(an earlier device of this name)" in html, html[:2000]
+        assert "(an earlier device of this name)" not in was
+
+
 class TestKeaReservations:
     def _fragment(self, lab, entries):
         path = lab["tmp"] / "ztp-fragment.json"

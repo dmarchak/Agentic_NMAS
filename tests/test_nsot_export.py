@@ -174,6 +174,40 @@ class TestCommitted:
         back = X.read(NETWORK)
         assert back["ok"] and back["sha256"] == built["sha256"]
 
+    def test_c2859_one_blob_is_parsed_once_a_copy_each_read_and_a_new_commit_read_anew(
+            self, net, monkeypatch):
+        """C2859: a page view read the committed export several times, each a git show and a
+        parse. The parse of one blob is kept by its id: read three times, parsed once; each
+        read a copy (a caller's change reaches no other); a new commit is a new blob, read
+        anew, never the kept one."""
+        built, _ = _build()
+        assert X.write(NETWORK, "op@example.invalid", "access-assertion",
+                       data=built["bytes"])["ok"]
+        parsed = []
+        real = X.parse
+        monkeypatch.setattr(X, "parse", lambda text: parsed.append(1) or real(text))
+        first = X.read(NETWORK)
+        first["export"]["network"] = "changed by a caller"
+        again = X.read(NETWORK)
+        again["export"]["network"] = "changed by another"       # a read of the kept parse
+        third = X.read(NETWORK)
+        assert len(parsed) == 1, parsed
+        assert again["sha256"] == third["sha256"] == built["sha256"]
+        assert third["export"]["network"] == NETWORK, third["export"]["network"]
+        records = _records()
+        records["netbox_version"] = "4.9.9"
+        other, _ = _build(records)
+        assert other["sha256"] != built["sha256"]
+        assert X.write(NETWORK, "op@example.invalid", "access-assertion",
+                       data=other["bytes"])["ok"]
+        n = len(parsed)                     # the write parses what it is given, to check it
+        assert X.read(NETWORK)["sha256"] == other["sha256"] and len(parsed) == n + 1
+        assert X.read(NETWORK)["sha256"] == other["sha256"] and len(parsed) == n + 1
+        assert X.read(NETWORK, rev="HEAD~1")["sha256"] == built["sha256"], "kept by its blob"
+        assert len(parsed) == n + 1, "the earlier blob's parse was kept"
+        X._PARSED.clear()                   # nothing kept: an older revision read by its blob
+        assert X.read(NETWORK, rev="HEAD~1")["sha256"] == built["sha256"]
+
     def test_an_unchanged_export_commits_nothing(self, net):
         built, _ = _build()
         X.write(NETWORK, "op@example.invalid", "access-assertion", data=built["bytes"])

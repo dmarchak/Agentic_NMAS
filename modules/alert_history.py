@@ -726,6 +726,19 @@ def episode_of(pack: dict):
     return (match[0] if match else None), got["state"], got["error"]
 
 
+def earlier_device(e: dict, cuts: dict = None) -> bool:
+    """Whether episode *e* is an EARLIER device's of its name (C1673): begun before the name's
+    newest cut in a network the episode names (every network's when it names none), by
+    `retire.of_an_earlier_device`, the readers' one test, as receipts and restore points use.
+    *cuts* is kept across one pass, so each network's cuts are read once."""
+    from modules.nsot import retire
+
+    cuts = {} if cuts is None else cuts
+    return bool(e.get("device")) and any(
+        retire.of_an_earlier_device(e["device"], e.get("started_at") or "", n, cuts)
+        for n in (e.get("networks") or [""]))
+
+
 def tab(args=None, now: float = None) -> dict:
     """Monitoring › Alerts › History: the episodes that ended, in the range asked, grouped by
     rule family and collapsed, each with its pack or that it has none; a summary of counts by
@@ -768,9 +781,12 @@ def tab(args=None, now: float = None) -> dict:
     shown = [e for e in eps if matches(e)]
     packs = EP.read()
     index = _pack_index(packs["rows"])
-    groups = {}
+    groups, cuts = {}, {}
     for e in shown:
         e["pack"] = pack_for(e, index)
+        # C1673: an episode of an earlier device of its name (retired, or before the current
+        # device's Create) stays history, said to be that device's, never the current one's.
+        e["earlier_device"] = earlier_device(e, cuts)
         e["family"] = EP.family(e["rule"], e["device"])
         e["summary_labels"] = ", ".join(f"{k}={v}" for k, v in sorted(e["labels"].items())
                                         if k not in ("alertname", "grafana_folder"))

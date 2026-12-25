@@ -38,18 +38,21 @@
 {%- macro held_run(r) -%}
 <span class="att-running" role="status" data-held="{{ r.held.device }}" title="One operation per device at a time: the row's action returns when the run ends">{{ r.held.name }} running since {{ clock(r.held.since) }}, by {{ r.held.by | people }}</span>
 {%- endmacro -%}
-{%- macro held_open(r) -%}
-<a class="btn btn-small btn-outline" href="{{ run_href(r.held.device, r.held.list, page=r.held.page or none) }}">Open the run</a>
+{%- macro held_open(r, line=false) -%}
+<a class="btn btn-small btn-outline{% if line %} att-dup{% endif %}" href="{{ run_href(r.held.device, r.held.list, page=r.held.page or none) }}">Open the run</a>
 {%- endmacro -%}
 {%- macro primary(r, nets) -%}
 {#- WHICH action is `attention.first_action`'s answer (the `first_action` filter), the one
-    resolver the row's incident's page asks too (templates/v2/incident.html, What to do). -#}
+    resolver the row's incident's page asks too (templates/v2/incident.html, What to do).
+    C3492: a control What to do draws again (Review the fix…, Open <device>, the likely
+    cause's device, Open the run) is `att-dup`, hidden while the row is open, in place, as
+    item 10's words are: one place for each action at a time. -#}
 {%- set first = r | first_action %}
-{%- if first == 'run' %}{{ held_open(r) }}
+{%- if first == 'run' %}{{ held_open(r, line=true) }}
 {%- elif first == 'ai_spend_panel' %}<a class="btn btn-small btn-outline" data-op="getting-started" data-next-acts="ai_spend_panel" data-ai-open href="#nmas-ai-panel">Open the spend panel</a>{{ how('getting-started', 'ai-spend', compact=True, op='the spend panel') }}
 {#- Board H, artboard D and E: a proposal's Review the fix… opens its card as a modal anchored
     to it (C3545; the operator's rule of 2026-11-12), read when it opens (`card_modals`). -#}
-{%- elif first == 'heal_proposal' %}<button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-next-acts="heal_proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
+{%- elif first == 'heal_proposal' %}<button type="button" class="btn btn-small btn-outline att-dup" data-op="heal-proposal" data-next-acts="heal_proposal" data-modal-open="att-prop-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-prop-{{ r.id }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing runs until you approve it">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
 {#- Board H, artboard E's second row (C2471): a halt's Lift the halt… opens its reason and its
     button in a modal anchored to it (C3545, `card_modals`). -#}
 {%- elif first == 'heal_halt' %}<button type="button" class="btn btn-small btn-outline" data-op="heal-proposal" data-next-acts="heal_halt" data-modal-open="att-halt-{{ r.id }}" aria-haspopup="dialog" aria-controls="att-halt-{{ r.id }}" title="Opens the halt's reason field and Lift the halt: nothing changes until you press it">Lift the halt…</button>{{ how('heal-proposal', 'halt', compact=True, op='lifting a halt') }}
@@ -68,8 +71,8 @@
 {%- elif first == 'acknowledge' %}<a class="btn btn-small btn-outline att-jump" data-op="needs-attention" data-next-acts="acknowledge" href="#att-ack-{{ r.id | urlencode }}">Acknowledge…</a>{{ how('needs-attention', 'acknowledging', compact=True, op='acknowledging') }}
 {#- C2817's amendment (the operator, 2026-11-09): a can't-fix whose likeliest cause is another
     device's change leads with that device, labelled as a hypothesis. -#}
-{%- elif first == 'likely' %}<a class="btn btn-small btn-outline" href="{{ url_for('device_v2.device', name=r.likely.device, list=(nets[r.likely.device][0] if (nets.get(r.likely.device) or [])|length == 1 else none)) }}" title="A hypothesis, not checked: {{ r.likely.device }}'s configuration was changed outside Mercury shortly before, and that change is not fixed yet">Open {{ r.likely.device }} (likely cause)</a>
-{%- elif first == 'device' %}{% set d = r.devices[0] %}<a class="btn btn-small btn-outline" href="{{ url_for('device_v2.device', name=d, list=(nets[d][0] if (nets.get(d) or [])|length == 1 else none)) }}">Open {{ d }}</a>
+{%- elif first == 'likely' %}<a class="btn btn-small btn-outline att-dup" href="{{ url_for('device_v2.device', name=r.likely.device, list=(nets[r.likely.device][0] if (nets.get(r.likely.device) or [])|length == 1 else none)) }}" title="A hypothesis, not checked: {{ r.likely.device }}'s configuration was changed outside Mercury shortly before, and that change is not fixed yet">Open {{ r.likely.device }} (likely cause)</a>
+{%- elif first == 'device' %}{% set d = r.devices[0] %}<a class="btn btn-small btn-outline att-dup" href="{{ url_for('device_v2.device', name=d, list=(nets[d][0] if (nets.get(d) or [])|length == 1 else none)) }}">Open {{ d }}</a>
 {%- elif first == 'href' %}<a class="btn btn-small btn-outline" href="{{ r.action.href }}">Open…</a>
 {#- The GUI review's item 10 (C3457): a group of alike rows whose members' actions differ opens
     to its list (nmas_v2.js `citeClicked`, `a.att-jump`: the row opened, its list focused). -#}

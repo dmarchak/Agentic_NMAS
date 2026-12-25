@@ -39,16 +39,23 @@ is not the one it carries, naming both. The export is installation data: it live
 whole lists by filter, never one request per device; nothing here writes to NetBox.
 """
 
+import copy
 import hashlib
 import ipaddress
 import json
 import logging
 import os
+import threading
 
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
 PATH = "nsot/export.json"
+#: C2859: parsed exports kept by (repository, blob id), the oldest let go past this many (one
+#: per network's current export, and the one before it while a commit lands).
+PARSED_KEPT = 16
+_PARSED: dict = {}
+_PARSED_LOCK = threading.Lock()
 SOURCE = "nsot_export"
 #: The body's lists, in the order the document names them.
 KINDS = ("devices", "interfaces", "vlans", "prefixes", "services", "cables", "hosts")
@@ -483,9 +490,20 @@ def read_in(repo_dir: str, rev: str = "HEAD", network: str = "") -> dict:
     """`read`'s answer for the repository at *repo_dir*, for a reader that already holds the
     network's resolved reference (History's sources): resolving a network's name again may
     create its folder, and a read creates nothing. *network* is said in a refusal."""
-    from modules.nsot.repo import git_raw
+    from modules.nsot.repo import git, git_raw
     network = network or "this network"
-    rc, text, err = git_raw(repo_dir, "show", f"{rev}:{PATH}")
+    # C2859: a page view read the same committed export several times (SDN › Apps: the
+    # controllers, the export card, DHCP steering), each a git show and a parse. The parse of
+    # one blob is kept by its id, content-addressed so never stale, and each read costs one
+    # `rev-parse`; a copy is returned, so no caller changes another's.
+    rc, blob, _e = git(repo_dir, "rev-parse", "--verify", "--quiet", f"{rev}:{PATH}")
+    blob = blob.strip() if rc == 0 else ""
+    with _PARSED_LOCK:
+        kept = _PARSED.get((repo_dir, blob)) if blob else None
+    if kept is not None:
+        return copy.deepcopy(kept)
+    rc, text, err = (git_raw(repo_dir, "cat-file", "blob", blob) if blob
+                     else git_raw(repo_dir, "show", f"{rev}:{PATH}"))
     if rc != 0:
         # ``absent``: nothing committed, apart from one committed that does not verify. Said
         # in words: git's own message ("fatal: path ... does not exist in 'HEAD'") was drawn
@@ -498,7 +516,13 @@ def read_in(repo_dir: str, rev: str = "HEAD", network: str = "") -> dict:
         doc = parse(text)
     except Refused as exc:
         return {"ok": False, "export": None, "sha256": "", "error": str(exc)}
-    return {"ok": True, "export": doc, "sha256": doc["sha256"], "error": ""}
+    got = {"ok": True, "export": doc, "sha256": doc["sha256"], "error": ""}
+    if blob:
+        with _PARSED_LOCK:
+            _PARSED[(repo_dir, blob)] = copy.deepcopy(got)
+            while len(_PARSED) > PARSED_KEPT:
+                _PARSED.pop(next(iter(_PARSED)))
+    return got
 
 
 def _blob_words(blob: str) -> str:

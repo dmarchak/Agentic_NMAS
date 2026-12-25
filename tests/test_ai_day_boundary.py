@@ -152,10 +152,16 @@ def test_the_card_states_the_boundary_and_its_reset_is_the_counter_s(networks, m
     card = _card(networks)
     assert 'name="ai_cap_day_boundary"' in card and 'value="UTC"' in card
     assert "The day begins at" in card
-    assert ('resets <time class="clock" datetime="2026-10-27T00:00:00Z" data-clock'
-            in card), card[card.find("Spent today"):][:400]
-    # The boundary's own time and the UTC instant, on the reset's hover (`_macros.resets`).
-    assert 'title="2026-10-27 00:00:00 UTC · 00:00 UTC: the cap' in card
+    # Premise corrected (C3465, each fact once): the reset is said once, beside The day begins
+    # at's picker ("midnight in UTC: next <the counter's instant>"); Spent today no longer
+    # repeats it.
+    assert ('midnight in UTC: next <time class="clock" datetime="2026-10-27T00:00:00Z" '
+            'data-clock' in card), card[card.find("The day begins at"):][:600]
+    assert "resets" not in card[card.find("Spent today"):card.find("set-foot")], card
+    # The UTC instant on the reset's hover, with what it is.
+    assert ('title="2026-10-27 00:00:00 UTC · when the day cap&#39;s count starts again"'
+            in card or "title=\"2026-10-27 00:00:00 UTC · when the day cap's count" in card), \
+        card[card.find("The day begins at"):][:600]
     loaded = re.search(r"name=\"loaded\" value='([^']*)'", card).group(1)
     from html import unescape
     form = {"ai_cap_usd_per_day": "1.5", "loaded": unescape(loaded)}
@@ -170,7 +176,10 @@ def test_the_card_states_the_boundary_and_its_reset_is_the_counter_s(networks, m
     card = _card(networks)
     # 13:00 UTC is 07:00 MDT on 26 Oct: the day ends at Denver's midnight, 06:00 UTC on 27 Oct.
     assert 'datetime="2026-10-27T06:00:00Z"' in card
-    assert 'title="2026-10-27 06:00:00 UTC · 00:00 America/Denver: the cap' in card
+    # Premise corrected (C3465): the zone and its midnight are said by the picker's line, the
+    # one statement of the reset (Spent today's hover said it before).
+    assert ('midnight in America/Denver: next <time class="clock" '
+            'datetime="2026-10-27T06:00:00Z"' in card), card[card.find("The day begins"):][:600]
 
 
 PICKER = re.compile(r'<input id="(?P<id>[^"]+)" name="(?P<name>[^"]+)" type="text" '
@@ -276,12 +285,18 @@ def test_in_a_browser_in_denver_the_reset_is_its_local_time(networks, monkeypatc
             with first_visit() as kept_zone:
                 assert kept_zone == "America/Denver"
                 b.go(srv.url("/v2/settings/installation?tab=ai"))
-                b.wait_for("var t = document.querySelector('#card-ai .set-origin:not(.set-day-begins) > time[data-clock]');"
+                # C3465: the day's start is said once, beside The day begins at's picker.
+                b.wait_for("var t = document.querySelector('#card-ai .set-day-begins > time[data-clock]');"
                            " return t && t.textContent", 15)
-                words, hover = b.js("var t = document.querySelector('#card-ai .set-origin:not(.set-day-begins) > time[data-clock]');"
+                words, hover = b.js("var t = document.querySelector('#card-ai .set-day-begins > time[data-clock]');"
                                     " return [t.parentNode.textContent, t.title]")
+                spent = b.js("return [...document.querySelectorAll('#card-ai .set-origin')]"
+                             ".filter(s => s.textContent.includes('against the day cap'))"
+                             ".map(s => s.textContent).join('|')")
         finally:
             b.go("about:blank")
     hm, zone_name = said.split()
-    assert re.search(rf"resets {hm}( {zone_name})?\b", " ".join(words.split())), words
-    assert " 00:00:00 UTC · 00:00 UTC: the cap" in hover, hover
+    assert re.search(rf"midnight in UTC: next \w+ \d+ {hm}( {zone_name})?\b",
+                     " ".join(words.split())), words
+    assert " 00:00:00 UTC" in hover, hover
+    assert spent and "resets" not in spent, "said once (C3465): " + spent

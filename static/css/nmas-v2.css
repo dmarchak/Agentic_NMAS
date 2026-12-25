@@ -1032,6 +1032,8 @@ a.att-filt.on b { color: var(--accent-ink); }
   white-space: nowrap; font-size: 13px; color: var(--ink-2); padding: 5px 0;
   border: 1px solid transparent; }
 .att[open] > .att-line .att-said { visibility: hidden; }
+/* C3492: a line control What to do draws again is shown in one place at a time. */
+.att[open] > .att-line .att-dup { visibility: hidden; }
 .att-grp-rows { font-weight: 400; font-size: 13px; color: var(--ink-2); }
 .att-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 14px 108px; }
 .att-todo, .att-det, .att-why { display: flex; flex-direction: column; gap: 4px; }

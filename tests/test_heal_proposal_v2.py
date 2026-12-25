@@ -195,7 +195,9 @@ def test_needs_attention_draws_review_the_fix_and_the_card_it_opens(app_client, 
     # own disclosure opens, which Review the fix… does, on the line or in What to do. C3545
     # (the operator's rule of 2026-11-12): that disclosure is a modal anchored to the control,
     # its card read when it opens.
-    opener = re.search(r'<button type="button" class="btn btn-small btn-outline" '
+    # Premise corrected (C3492): the line's Review the fix… is `att-dup`, hidden while the row
+    # is open, What to do drawing it then (one place at a time).
+    opener = re.search(r'<button type="button" class="btn btn-small btn-outline att-dup" '
                        r'data-op="heal-proposal" data-next-acts="heal_proposal" '
                        r'data-modal-open="(att-prop-[^"]+)"[^>]*>Review the fix…</button>', html)
     assert opener, "Review the fix… on the row's line opens a modal"

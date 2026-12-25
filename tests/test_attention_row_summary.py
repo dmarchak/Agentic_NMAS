@@ -106,6 +106,17 @@ return JSON.stringify({
   moved: body.querySelectorAll('.heal-facts, [data-run-stepper], .att-taken').length
 });
 """
+#: C3492: the line's controls still seen while the row is open that What to do draws too
+#: (`visibility: hidden` counted, which `checkVisibility()` alone does not).
+TWICE = r"""
+var d = document.querySelector(arguments[0]);
+function v(e) { return e.checkVisibility({visibilityProperty: true}) && e.innerText.trim(); }
+var body = new Set(Array.from(d.querySelectorAll(':scope > .att-body a, :scope > .att-body button'))
+  .filter(v).map(function (e) { return e.innerText.trim(); }));
+return Array.from(d.querySelectorAll(':scope > summary.att-line a, :scope > summary.att-line button'))
+  .filter(v).map(function (e) { return e.innerText.trim(); })
+  .filter(function (t) { return body.has(t); });
+"""
 HEADS = ("return Array.from(document.querySelector(arguments[0]).querySelectorAll(arguments[1]))"
          ".filter(function (e) { return e.checkVisibility(); })"
          ".map(function (e) { return e.textContent.trim(); })")
@@ -147,6 +158,7 @@ def test_an_opened_row_is_a_summary_in_a_real_browser(client, monkeypatch, world
                 b.wait_for(f"return document.querySelector(arguments[0]).open && {SETTLED}",
                            10, row)
                 got = json.loads(b.js(SEEN, row))
+                assert b.js(TWICE, row) == [], "each action in one place (C3492)"
                 words = len(got["said"].split())
                 blocks = named(got["blocks"])
                 a_summary(words, blocks, got["said"])
@@ -202,7 +214,13 @@ def test_an_opened_row_is_a_summary_in_a_real_browser(client, monkeypatch, world
                 # (Approve, Decline) are still not drawn until it is pressed.
                 assert got["buttons"] == ["Review the fix…"], got["buttons"]
                 assert b.js("return !document.querySelector('.heal-prop .heal-form')") is True
-                b.click(f"{row} > summary button[data-next-acts=heal_proposal]")
+                # Premise corrected (C3492): with the row open, its line's Review the fix…
+                # is hidden (What to do draws it, one place at a time); What to do's opens the
+                # same modal.
+                assert b.js("return document.querySelector(arguments[0])"
+                            ".checkVisibility({visibilityProperty: true})",
+                            f"{row} > summary button[data-next-acts=heal_proposal]") is False
+                b.click(f'{row} > .att-body button[data-modal-open="att-prop-{r["id"]}"]')
                 b.wait_for("return !!document.querySelector("
                            "'dialog[open] .heal-prop .heal-form [name=reason]')", 15)
                 assert b.js("return document.querySelector('.heal-prop button.btn-primary')"
