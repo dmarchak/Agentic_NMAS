@@ -11,7 +11,10 @@ and that answer decides which device is asked next. It changes nothing on any de
 1. `refuse`: From must be a device of the network that takes part in routing, and To one IPv4
    or IPv6 address, never a link-local one (it names a neighbour on one segment, not a
    destination). Anything else is refused, naming what was compared and both sides; no device
-   is asked and nothing is recorded.
+   is asked and nothing is recorded. One trace from a device runs at a time, whoever starts
+   it: a second press while one from the same From runs is refused at once, naming the running
+   trace, who started it and when; its answer is drawn when it ends, and From can be traced
+   again then.
    **Trace the path** needs a verified person, because each answer is shown to the person who asked.
 2. `read`: each device is asked `show ip cef <destination>` (`show ipv6 cef` for an IPv6 To),
    its one field the address, through

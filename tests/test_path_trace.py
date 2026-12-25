@@ -252,6 +252,60 @@ class TestRecord:
         assert "not an address" in P.refusal("r1", "r5; reload", ["r1"])
         assert not (tmp_path / "paths").exists()
 
+    def test_c1033_a_second_trace_from_a_running_source_is_refused_naming_it(
+            self, net, tmp_path, monkeypatch):
+        """C1033 (the operator, W2): a second Trace from r1 collided with the first, refused by
+        r1's hold. While a trace from r1 runs, another from r1 is refused at once, naming the
+        running one (to where, who started it, when), and nothing is asked of any device; a
+        trace from another device starts; once the first ends, r1 can be traced again."""
+        import threading
+
+        from modules.nsot import capture_job
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(tmp_path))
+        monkeypatch.setattr("modules.invalidation.announce", lambda *a, **k: None)
+        answers = _fx()["answers"]
+        go, sent = threading.Event(), []
+
+        def held_back(devices, command):
+            go.wait(10)
+            return {d: {"ok": True, "answer": answers[d][command]} for d in devices}
+
+        def counted(devices, command):
+            sent.append(list(devices))
+            return {d: {"ok": False, "why": "not asked here"} for d in devices}
+
+        first = P.start("Lab", "r1", "198.51.100.1", "r5 (outside)", "first@example.com",
+                        nodes=net["nodes"], bgp=net["layers"]["bgp"], run_reads=held_back)
+        try:
+            again = P.start("Lab", "r1", "198.51.100.9", "", "second@example.com",
+                            nodes=net["nodes"], bgp=net["layers"]["bgp"], run_reads=counted)
+            assert set(again) == {"refused"}, again
+            why = again["refused"]
+            assert why.startswith("a path trace from r1 to 198.51.100.1 is already running, "
+                                  "started by "), why
+            assert " s ago; its answer is drawn here when it ends" in why, why
+            assert sent == [], "a refused trace asked a device"
+            other = P.start("Lab", "r2", "198.51.100.1", "", "second@example.com",
+                            nodes=net["nodes"], bgp=net["layers"]["bgp"], run_reads=counted)
+            assert "trace" in other, other
+            assert capture_job.wait(other["job"], 10)
+        finally:
+            go.set()
+        assert capture_job.wait(first["job"], 10)
+        assert P.get("Lab", first["trace"])["state"] == "done"
+        later = P.start("Lab", "r1", "198.51.100.9", "", "second@example.com",
+                        nodes=net["nodes"], bgp=net["layers"]["bgp"], run_reads=counted)
+        assert "trace" in later, later
+        assert capture_job.wait(later["job"], 10)
+
+    def test_c1033_the_refusal_names_who_and_when(self):
+        words = P.running_words("r1", {"actor": "first@example.com", "dest": "198.51.100.1",
+                                       "started_at": 1_700_000_000}, now=1_700_000_053)
+        assert "a path trace from r1 to 198.51.100.1 is already running" in words
+        assert "at 22:13:20 UTC, 53 s ago" in words and "first@example.com" not in words
+        assert "a trace from r1 can start then" in words
+        assert "at a time it did not record" in P.running_words("r1", {})
+
     def test_the_job_writes_its_record_and_announces(self, net, tmp_path, monkeypatch):
         from modules.nsot import capture_job
         monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(tmp_path))

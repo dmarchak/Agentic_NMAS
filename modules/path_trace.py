@@ -459,6 +459,62 @@ def _prune(list_name: str) -> None:
             log.warning("path trace: could not remove the old record %s", n)
 
 
+def _running_path(list_name: str, source: str) -> str:
+    return os.path.join(_dir(list_name), "running-" + re.sub(r"[^A-Za-z0-9_.-]", "_", source)
+                        + ".lock")
+
+
+def _claim(list_name: str, source: str, record: dict):
+    """C1033: one trace from *source* at a time, across processes. ``(fd, "")`` holding the
+    source's lock for the trace's length (the kernel lets it go if the process stops), or
+    ``(None, why)`` naming the trace already running from it: which, who started it, when."""
+    import fcntl
+
+    os.makedirs(_dir(list_name), exist_ok=True)
+    path = _running_path(list_name, source)
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                other = json.load(fh)
+        except (OSError, ValueError):
+            other = {}
+        finally:
+            os.close(fd)
+        return None, running_words(source, other)
+    os.ftruncate(fd, 0)
+    os.write(fd, json.dumps({k: record[k] for k in ("id", "actor", "dest", "started_at")})
+             .encode())
+    return fd, ""
+
+
+def running_words(source: str, other: dict, now: float = None) -> str:
+    """The refusal of a second trace from *source* while *other* runs."""
+    from modules.display_names import people
+
+    now = time.time() if now is None else now
+    started = other.get("started_at")
+    when = (f"at {time.strftime('%H:%M:%S UTC', time.gmtime(started))}, "
+            f"{max(0, int(now - started))} s ago"
+            if isinstance(started, (int, float)) else "at a time it did not record")
+    by = people(other.get("actor") or "") or "someone it did not record"
+    to = f" to {other['dest']}" if other.get("dest") else ""
+    return (f"a path trace from {source}{to} is already running, started by {by} {when}; "
+            f"its answer is drawn here when it ends, and a trace from {source} can start then")
+
+
+def _let_go(fd) -> None:
+    if fd is None:
+        return
+    import fcntl
+    try:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    finally:
+        os.close(fd)
+
+
 def get(list_name: str, trace_id: str):
     """The trace's record, or None when there is none; ``{"unreadable": why}`` when its file
     cannot be read (absent and unreadable are different states). Raises ValueError for what is
@@ -555,6 +611,9 @@ def start(list_name: str, source: str, dest: str, dest_words: str, actor: str, *
               "dest": dest, "dest_words": dest_words or dest, "state": "running",
               "started_at": time.time(), "finished_at": None, "reading": [source],
               "read": [], "runs": [], "branches": [], "delivered": 0, "error": ""}
+    claim, busy = _claim(list_name, source, record)
+    if busy:
+        return {"refused": busy}
     _write(list_name, record)
     _prune(list_name)
     command = (COMMAND6 if family == 6 else COMMAND).format(dest=dest)
@@ -598,7 +657,10 @@ def start(list_name: str, source: str, dest: str, dest_words: str, actor: str, *
             log.exception("path trace %s failed", trace_id)
             record.update(state="failed", error=f"{type(exc).__name__}: {exc}")
         record.update(finished_at=time.time(), reading=[])
-        _write(list_name, record)
+        try:
+            _write(list_name, record)
+        finally:
+            _let_go(claim)                            # the next trace from it may start
         return dict(outcome(record), trace=trace_id)
 
     from modules import topology_page
@@ -607,9 +669,13 @@ def start(list_name: str, source: str, dest: str, dest_words: str, actor: str, *
     # trace started and left is never reachable only by its id.
     page = "/v2/topology" + topology_page.qs(
         list_name, topology_page.ask({"a": source, "b": dest, "trace": trace_id}))
-    job = capture_job.start(list_name, f"Path {source} to {dest}", actor, work,
-                            kind="path trace", announce_keys=ANNOUNCE_KEYS,
-                            announcer=ANNOUNCER, page=page)
+    try:
+        job = capture_job.start(list_name, f"Path {source} to {dest}", actor, work,
+                                kind="path trace", announce_keys=ANNOUNCE_KEYS,
+                                announcer=ANNOUNCER, page=page)
+    except BaseException:
+        _let_go(claim)
+        raise
     return {"trace": trace_id, "job": job}
 
 

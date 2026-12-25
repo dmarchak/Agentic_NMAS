@@ -1571,3 +1571,46 @@ def test_c2624_a_device_with_no_login_is_tagged_on_the_map_with_its_words(web, m
     assert ("which devices have no login is unknown: the inventory could not be read: "
             "permission denied") in v["errors"]
     assert not any("nologin" in c for c in got.values())
+
+
+@pytest.mark.parametrize("width", [1280, 1024, 800])
+def test_c1034_each_toolbar_popover_opens_inside_the_window(web, width):
+    """C1034 (the operator, W2, 2026-10-17): Topology's Path… popover ran off the right edge.
+    Each of the map toolbar's popovers (Path…, What-if…, View), pressed open at desktop and
+    narrower widths, draws inside the window, and the page never scrolls sideways."""
+    from tests import browser
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    import app as A
+
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
+        b.go(srv.url("/v2/topology?list=Lab"))
+        b.wait_for("return window.NMAS_TOPOLOGY && document.querySelector('svg.topo-map')")
+        n = b.js("var s=document.querySelectorAll('details.topo-pop.topo-wide');"
+                 "s.forEach(function(d, i){ d.open = false; d.setAttribute('data-c1034', i); });"
+                 "return s.length")
+        assert n >= 3, n
+        problems, opened = [], []
+        for i in range(n):
+            if not b.js(f"var d=document.querySelector('[data-c1034=\"{i}\"]');"
+                        "return !!(d && d.offsetParent)"):
+                continue
+            b.click(f'[data-c1034="{i}"] > summary')
+            got = b.js(
+                f"var d=document.querySelector('[data-c1034=\"{i}\"]'),"
+                " f=d.querySelector('.topo-popform'), r=f && f.getBoundingClientRect();"
+                "return {open: d.open, name: d.querySelector('summary').textContent.trim(),"
+                " left: r && r.left, right: r && r.right, inner: window.innerWidth,"
+                " page: [document.documentElement.scrollWidth,"
+                " document.documentElement.clientWidth]};")
+            assert got["open"] and got["right"] is not None, got
+            opened.append(got["name"])
+            if got["right"] > got["inner"] + 1 or got["left"] < -1:
+                problems.append(f"{got['name']} at {width}: {got['left']:.0f} to "
+                                f"{got['right']:.0f} in a window {got['inner']} wide")
+            if got["page"][0] > got["page"][1]:
+                problems.append(f"{got['name']} at {width}: the page scrolls sideways {got}")
+            b.click(f'[data-c1034="{i}"] > summary')
+        assert "Path…" in opened, opened
+        assert not problems, "\n".join(problems)

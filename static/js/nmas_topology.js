@@ -15,7 +15,9 @@
    - while a pointer is down on the map, nothing redraws it (C882, static/js/nmas_drag.js): an
      announcement or a save's answer that arrives mid-drag is applied after the drop. A drop that
      would land more than one grid step (FAR) from where the pointer let go is refused, put back,
-     and said above the map; nothing is saved.
+     and said above the map; nothing is saved;
+   - a toolbar popover (Path…, What-if…, View) opened near the window's right edge is moved
+     left to stay on the screen (C1034, `popShift`).
    Strict CSP: no inline handler, attributes only. */
 (function (root) {
   'use strict';
@@ -473,6 +475,29 @@
     return {x: v.x + (v.w - w) / 2, y: v.y + (v.h - h) / 2, w: w, h: h};
   }
 
+  /* PURE (C1034): how far left (a negative number of pixels, else 0) a popover drawn from
+     *left* to *right* moves so it ends *margin* inside a window *inner* wide, never past the
+     window's left edge. */
+  function popShift(left, right, inner, margin) {
+    var over = right - (inner - margin);
+    if (over <= 0) return 0;
+    return -Math.min(over, Math.max(0, left - margin));
+  }
+
+  /* C1034: a toolbar popover opened near the window's right edge ran off it. Opened (by a
+     press or by a redraw keeping it open), it is drawn from its button and moved left by what
+     would run over, through the CSSOM (no style attribute: the strict policy). */
+  function onToggle(e) {
+    var d = e.target;
+    if (!d || !d.classList || !d.classList.contains('topo-pop') || !d.open) return;
+    var f = d.querySelector('.topo-popform');
+    if (!f) return;
+    f.style.removeProperty('left');
+    var r = f.getBoundingClientRect(), inner = root.document.documentElement.clientWidth;
+    var shift = popShift(r.left, r.right, inner, 8);
+    if (shift) f.style.setProperty('left', shift + 'px');
+  }
+
   /* Each time the map is drawn: the network's kept view, else the first view. */
   function ready() {
     root.document.querySelectorAll('[data-topo-view]').forEach(function (box) {
@@ -498,7 +523,9 @@
     root.document.addEventListener('keydown', onKey);
     root.document.addEventListener('DOMContentLoaded', ready);
     root.document.addEventListener('htmx:afterSwap', ready);
+    root.document.addEventListener('toggle', onToggle, true);
   }
   root.NMAS_TOPOLOGY = {zoomAt: zoomAt, initial: initial, firstView: firstView, scaleOf: scaleOf,
-                        layoutJson: layoutJson, straight: straight, snapTo: snapTo, FAR: FAR};
+                        layoutJson: layoutJson, straight: straight, snapTo: snapTo, FAR: FAR,
+                        popShift: popShift};
 }(typeof window !== 'undefined' ? window : this));
