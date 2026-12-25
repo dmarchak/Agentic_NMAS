@@ -160,6 +160,23 @@ class TestTheBackfill:
                     if ep == "ipam/prefixes" and oid == held["id"]], nb.patches
         assert not netbox_guard.get_modified(LIST, "ipam/prefixes")["ipam/prefixes"]
 
+    @pytest.mark.parametrize("tagged", [False, True])
+    def test_c1020_the_role_is_edited_only_on_mercurys_own_prefix(self, tagged):
+        """C1020: a prefix's role, like its scope, is edited only where Mercury created the
+        prefix (`_mercury_may_edit`); a person's prefix keeps the role it has."""
+        nb, _site, _o, _r = _box()
+        prole = nb.seed("ipam/roles", {"name": "Transit", "slug": "transit"})
+        held = _seed_prefix(nb, tagged=tagged)
+        with netbox_guard.for_list(LIST, authority=AUTH), nc._attributed_to("r3"):
+            nc._ensure_prefix(nb, "http://nb.invalid", HELD, role_id=prole["id"])
+        nc._drain_write_failures()
+        patches = [p for ep, oid, p in nb.patches if ep == "ipam/prefixes" and oid == held["id"]]
+        if tagged:
+            assert patches and patches[0].get("role") == prole["id"], nb.patches
+        else:
+            assert patches == [], patches
+            assert not netbox_guard.get_modified(LIST, "ipam/prefixes")["ipam/prefixes"]
+
     def test_mercurys_prefix_scoped_elsewhere_is_left_alone(self):
         nb, site, other, role = _box()
         held = _seed_prefix(nb, tagged=True, scope=("dcim.site", other["id"]))

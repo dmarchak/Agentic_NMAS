@@ -1386,7 +1386,10 @@ def _ensure_prefix(session, base: str, prefix: str,
     existing = _nb_first(session, base, "ipam/prefixes/", **params)
     if existing:
         update: dict = {}
-        if role_id and (existing.get("role") or {}).get("id") != role_id:
+        # C1020: the role, like the scope, is edited only on a prefix Mercury created; a
+        # person's prefix keeps the role they gave it.
+        if role_id and (existing.get("role") or {}).get("id") != role_id \
+                and _mercury_may_edit(existing, "ipam/prefixes"):
             update["role"] = role_id
         scope = _prefix_scope_backfill(existing, site_id)
         update.update(scope)

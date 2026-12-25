@@ -484,6 +484,28 @@ def remove_connection(network: str, name: str, actor: str, actor_verified: str =
                          "controller or its switches changes")}
 
 
+def credential_keys_of(network: str) -> list:
+    """The credential keys of *network*'s own connections (``<owner>/<name>``), read from its
+    stored list: what a delete of the network clears after its folder is moved (C1842), so a
+    new network of the same name inherits none. Raises `ListSettingsUnreadable` when the
+    network's store cannot be read."""
+    owner = _owner(network)
+    if owner is None:
+        return []
+    return [credential_key(owner, c["name"]) for c in _stored(network) if c.get("name")]
+
+
+def forget_credentials(keys) -> int:
+    """Clear each of *keys* (`credential_keys_of`), as `remove_connection` clears one; how
+    many were stored."""
+    from modules import credentials
+
+    had = sum(1 for key in keys if credentials.clear_controller_credential(key))
+    if had:
+        _invalidate_redaction()
+    return had
+
+
 def _invalidate_redaction() -> None:
     try:
         from modules.redact import invalidate_cache

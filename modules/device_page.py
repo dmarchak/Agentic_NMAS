@@ -774,7 +774,9 @@ def alerts_check(host: str, ip: str, list_name: str) -> dict:
     "Critical syslog received; NMAS heartbeat missing: r6" with no word of the restart)."""
     from modules import restarts as R
 
-    value, at, why = _cached("grafana-alerts")
+    # C972: the network's own store (the reader keeps one per network's Grafana, `per_group`),
+    # never Default's for every network.
+    value, at, why = _cached("grafana-alerts", list_name)
     if value is None:
         return {"name": "Alerts", "state": "unknown", "text": why}
     mine = [i for i in value.get("instances") or []

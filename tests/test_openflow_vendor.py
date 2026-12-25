@@ -442,6 +442,26 @@ class TestTheVendorPlan:
                              "   lldp receive"]
         assert not p["unchanged"] and p["profile"] == "arista_eos"
 
+    @pytest.mark.parametrize("half", ["transmit", "receive"])
+    def test_c2910_a_half_off_port_is_planned_and_undone_by_its_half(self, net, half):
+        """C2910: a port with one half of LLDP off before is its own value in the model (the
+        plan's hash sees it) and the undo turns back on only the half the program turned off,
+        leaving the other off as it was."""
+        _commit_export()
+        SwitchConn.at["192.0.2.2"] = Switch(
+            "arista-sw1.txt", running=f"hostname x\ninterface Ethernet18\n   no lldp {half}\n")
+        p = OC.plan(LIST, "arista-sw1", session=_session)
+        assert p["ok"], p["error"]
+        other = "receive" if half == "transmit" else "transmit"
+        assert p["undo"] == ["no openflow", "interface Ethernet18", f"   lldp {other}",
+                             "interface Ethernet19", "   lldp transmit", "   lldp receive"]
+        on = S.eos("hostname x\n")
+        half_off = S.eos(f"hostname x\ninterface Ethernet18\n   no lldp {half}\n")
+        assert half_off["lldp_half_off"] == {"Ethernet18": half}
+        assert half_off["lldp_off"] == [] and on["lldp_half_off"] == {}
+        assert S.compare(half_off, on) != ([], []), "a half-off port reads apart from one on"
+        assert S.compare(on, half_off)[0], "and one on from a half-off one"
+
     def test_a_bind_change_restarts_the_agent_and_its_undo_restarts_it_back(self, net):
         _commit_export()
         running = _running_config(_capture("arista-sw1.txt")).replace(

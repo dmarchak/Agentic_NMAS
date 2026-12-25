@@ -239,12 +239,14 @@ def capture_result_card(ref, host: str, got: dict, confirmed: str, actor: str,
 
 
 def _named(item: dict) -> str:
-    """One What will not happen item as the card's words. An item about lines kept because
-    they share a setting key names each line with the line it collides with, since the card
-    draws the words alone (C1359: it said such a line existed and never which)."""
+    """One What will not happen item as the card's words, its lines named after it: the card
+    draws the words alone, so an item's lines are said in them, whatever its kind, as the
+    preview's own list draws them (`_preview_parts.html`; C1359: a line kept because it shares
+    a setting key was said to exist and never which; C853: a revert's kept later commits)."""
     text = item.get("text", "")
-    if item.get("kind") == "shares_key" and item.get("lines"):
-        return text.rstrip(".") + ": " + "; ".join(item["lines"])
+    lines = [str(x) for x in item.get("lines") or []]
+    if lines:
+        return text.rstrip(".") + ": " + "; ".join(lines)
     return text
 
 

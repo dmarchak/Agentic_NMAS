@@ -230,9 +230,20 @@ def delete(name: str, typed: str, fingerprint: str, actor: str, verified: str) -
     if fingerprint != pv["fingerprint"]:
         raise Refused(f"what the network holds changed since the preview (preview {fingerprint}, "
                       f"now {pv['fingerprint']}): preview again")
+    from modules import list_settings as L
+    from modules.sdn import connections as SC
+
+    try:
+        controller_keys = SC.credential_keys_of(pv["name"])   # read before its folder moves
+    except L.ListSettingsUnreadable as exc:
+        raise Refused(f"its controller connections could not be read, so their credentials "
+                      f"could not be cleared with it: {exc}") from None
     ok, msg = device.delete_device_list(pv["name"])                           # move, unregister
     if not ok:
         raise Refused(msg)
+    # C1842: its controller connections' credentials go with it, so a new network of its name
+    # inherits none (its flow intent moved with its folder).
+    cleared = SC.forget_credentials(controller_keys)
     from modules import netbox_guard
     from modules.config import list_slug
 
@@ -243,7 +254,8 @@ def delete(name: str, typed: str, fingerprint: str, actor: str, verified: str) -
     moved = device.removed_folders(list_slug(pv["name"]))
     entry = IS._record({"kind": "network_delete", "actor": actor, "actor_verified": verified,
                         "fields": [pv["name"]],                               # record
-                        "folder": _data_relative(moved[-1]) if moved else ""})
+                        "folder": _data_relative(moved[-1]) if moved else "",
+                        "controller_credentials": cleared})
     return dict(entry, ok=True, name=pv["name"], said=msg)
 
 

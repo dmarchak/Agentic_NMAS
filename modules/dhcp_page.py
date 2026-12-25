@@ -129,13 +129,34 @@ def stored(list_name: str, reader: str = READER) -> dict:
             "failed": failed}
 
 
-def _devices(list_name: str) -> set:
-    """The network's device names: the inventory, read with no I/O to a device."""
+def _devices(list_name: str) -> dict:
+    """``{device name: its network}`` for every network whose Kea is the one *list_name*'s
+    page shows (C1236: a network inheriting the owner's Kea holds leases in it too, and its
+    devices are not "not in the inventory"), the page's own network winning a name two
+    share; the inventories, read with no I/O to a device. A network whose settings cannot
+    be read is left out: whose Kea it uses cannot be said."""
+    from modules import list_settings
     from modules.readers.adjacencies import lists
+
+    try:
+        owner, _why = list_settings.kea_owner(list_name)
+    except Exception:                                 # noqa: BLE001 (the page says it)
+        owner = list_name
+    out = {}
     for name, _ref, hosts in lists():
         if name == list_name:
-            return set(hosts)
-    return set()
+            continue
+        try:
+            theirs, _why = list_settings.kea_owner(name)
+        except Exception:                             # noqa: BLE001 (left out, said above)
+            continue
+        if list_settings.same_network(theirs, owner):
+            for host in hosts:
+                out.setdefault(host, name)
+    for name, _ref, hosts in lists():
+        if name == list_name:
+            out.update({host: name for host in hosts})
+    return out
 
 
 def duration(seconds) -> str:
@@ -269,11 +290,12 @@ def view(list_name: str, values, now: float = None) -> dict:
         r = reserved.get((l["svc"], _reserved_key(l)))
         hostname = l["hostname"]
         device = hostname if hostname in mine else ""
+        device_list = mine.get(hostname, "") if device else ""
         ends_ts = _ts(l["ends"])
         rows.append(dict(
             l, reserved=bool(r) and r["identity"].lower() == (l["identity"] or "").lower(),
             reserved_for_other=bool(r) and r["identity"].lower() != (l["identity"] or "").lower(),
-            device=device,
+            device=device, device_list=device_list,
             holds=("pending" if device else "not_readable"),
             shared=(l["svc"], l["subnet_id"], l["identity"], _ia_kind(l)) in shared,
             expiring=bool(ends_ts) and ends_ts - now < day and l["state"] == "active",

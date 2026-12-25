@@ -236,7 +236,7 @@ def _serve(nets, kea, monkeypatch):
 
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.integrations.kea.KeaIntegration", lambda **kw: kea)
     monkeypatch.setattr(ztp, "_run_kea_test", lambda path, program="kea-dhcp4": (True, "ok"))
     who = types.SimpleNamespace(actor="operator@example.invalid", kind="person",

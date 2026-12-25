@@ -337,6 +337,7 @@ def card(list_name: str, device_id: int, args) -> dict:
     ``steps`` (a running run's stepper rows, `run_steps`)."""
     from modules.nsot import capture_job
     from modules.nsot import console_ztp as Z
+    from routes.oob_onboard_v2 import _held_by_run
 
     step = args.get("step") if args.get("step") in STEPS else "survey"
     c = {"list_name": list_name, "device_id": device_id, "step": step, "state": "choose",
@@ -377,6 +378,12 @@ def card(list_name: str, device_id: int, args) -> dict:
                 step, list_name, (rec or {}).get("device") or c["hostname"]))
         elif job is not None and job["state"] == "failed":
             c.update(state="failed", rec=rec, job_error=job.get("error") or "the run failed")
+        elif rec is not None and _held_by_run(list_name, rec.get("device") or c["hostname"],
+                                              (Z.OP_SURVEY, Z.OP_KICKSTART)):
+            # C1614: no job here (another process's, or this one's registry dropped it): the
+            # hold is the run's liveness, as the one-decision card reads it.
+            c.update(state="running", rec=rec, steps=run_steps(
+                step, list_name, rec.get("device") or c["hostname"]))
         elif rec is not None:
             c.update(state="lost", rec=rec)
         else:

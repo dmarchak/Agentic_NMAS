@@ -81,7 +81,7 @@ def test_dhcp(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
@@ -618,7 +618,7 @@ def test_dhcp_reserve(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
@@ -4313,7 +4313,7 @@ def test_dhcp_subnet_add_for_ztp(tmp_path, monkeypatch):
     (tmp_path / "kea").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
@@ -4372,7 +4372,7 @@ def test_dhcp_relayed_ztp_subnet(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
@@ -4413,7 +4413,7 @@ def test_dhcp_lease_release(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
@@ -4450,7 +4450,7 @@ def test_dhcp_delegated_prefix(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))
@@ -5360,7 +5360,7 @@ def test_dhcp_bars(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(tmp_path / "lab"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: __import__("modules.reader_job").reader_job
                         .read_cached(name))

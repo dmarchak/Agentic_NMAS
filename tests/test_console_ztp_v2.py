@@ -331,6 +331,26 @@ class TestTheSurvey:
         assert "This server has no record of the run's job" in html
 
 
+    @pytest.mark.parametrize("held", ["console survey", "console kick-start", "deploy", None])
+    def test_c1614_a_run_whose_job_is_elsewhere_reads_its_hold(self, world, client,
+                                                              monkeypatch, held):
+        """C1614: with no job here (another process's, or this one's registry dropped it) and
+        the run's record not over, the hold is the run's liveness, as the one-decision card
+        reads it: held by a console run, the card draws running, never "lost"; held by
+        anything else, or by nothing, it is lost as before."""
+        from modules.nsot import capture_job, device_ops
+        run = "20261022T000000000000Z-" + "c" * 32
+        monkeypatch.setattr(capture_job, "get", lambda job: None)
+        monkeypatch.setattr(Z, "get_run", lambda lst, r: {
+            "run": run, "device": "edge1", "outcome": "running", "actor": PERSON})
+        monkeypatch.setattr(device_ops, "holder", lambda lst, dev: (
+            {"operation": held, "device": dev} if held and dev == "edge1" else None))
+        from routes import console_ztp_v2 as R
+        running = held in ("console survey", "console kick-start")
+        c = R.card(LIST, world.dev["id"], {"run": run, "job": "d" * 32})
+        assert c["state"] == ("running" if running else "lost"), c["state"]
+        assert bool(c["steps"]) is running, c["steps"]
+
 class TestThePendingPage:
     """C1575: once Add device's card is closed, the pending device's page is the way back. Its
     actions at rest (the page's own `#pending-actions`, re-drawn by Cancel and Close) offer the

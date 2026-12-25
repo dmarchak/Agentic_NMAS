@@ -154,13 +154,16 @@ def run_steps(list_name: str, device: str, rec=None, *, now=None) -> list:
     return run_stepper.from_stepper(before + rows)
 
 
-def _held_by_run(list_name: str, device: str) -> bool:
+def _held_by_run(list_name: str, device: str, operations: tuple = ()) -> bool:
+    """Whether *device* is held now by one of *operations* (the one-decision run's by
+    default): a run's liveness when its job is in another process. The console card reads
+    its runs by this rule too (C1614, one home)."""
     from modules.nsot import device_ops
     from modules.nsot import oob_onboard as O
 
     try:
         return bool(device) and (device_ops.holder(list_name, device) or {}).get(
-            "operation") == O.OP
+            "operation") in (operations or (O.OP,))
     except device_ops.HoldsUnreadable:
         return False
 

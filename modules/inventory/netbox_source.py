@@ -114,6 +114,16 @@ def fetch_netbox_devices(filters: dict) -> dict:
         return {"ok": False, "error": str(exc), "devices": []}
 
 
+def _retired_by_mercury(raw: dict) -> bool:
+    """Whether NetBox record *raw* is one Mercury's retirement left: status Decommissioning
+    and named ``<name>-retired-<its id>`` (`retire`'s rename)."""
+    status = raw.get("status")
+    status = status.get("value") if isinstance(status, dict) else status
+    name, nb_id = str(raw.get("name") or ""), raw.get("id")
+    return (str(status or "").lower() == "decommissioning" and nb_id is not None
+            and name.endswith(f"-retired-{nb_id}"))
+
+
 def adapt_devices(raw_devices: list, credential_list: str = "", kinds: dict = None) -> tuple:
     """Map raw NetBox records to device dicts. *kinds* is NetBox's role classification
     (`role_kind.read`, which `fetch_netbox_devices` returns as ``kinds``); without it every
@@ -138,6 +148,13 @@ def adapt_devices(raw_devices: list, credential_list: str = "", kinds: dict = No
         # An end host (C2973) is a record of what is plugged in, never a device: left out by
         # its tag, so an address or a platform given it in NetBox later cannot make it one.
         if HOST_TAG in {t.get("slug") for t in raw.get("tags") or [] if isinstance(t, dict)}:
+            continue
+        # C1894: a device Mercury retired (its record set to Decommissioning and renamed
+        # `<name>-retired-<id>`, its addresses freed) is left out by that mark whatever the
+        # network's filter, as a network filtered by status leaves it out: never listed again
+        # as "skipped: no primary IPv4". A record a person set to Decommissioning, not renamed
+        # by a retirement, is read as before.
+        if _retired_by_mercury(raw):
             continue
 
         # ── management IP ────────────────────────────────────────────────────

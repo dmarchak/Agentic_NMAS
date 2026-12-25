@@ -6,7 +6,8 @@ revision 6, section 3 A, "The dry run compares parsed models"; T1, T2).
 
 - ``arista_eos``: ``controllers`` (``tcp:<a>:<p>``), ``bind_mode``, ``bound`` (interface names,
   ranges expanded: ``Et18-19`` is Ethernet18 and Ethernet19), ``enabled`` and ``lldp_off`` (the
-  interfaces carrying both ``no lldp transmit`` and ``no lldp receive``). EOS's running
+  interfaces carrying both ``no lldp transmit`` and ``no lldp receive``) and ``lldp_half_off``
+  (an interface carrying one of them, by the half that is off: C2910). EOS's running
   configuration hides the default ``bind mode interface``, so an absent bind mode is
   ``interface``; an ``openflow`` block with no ``no shutdown`` is not enabled.
 - ``aruba_os_switch``: ``controllers`` (by id: address, port, controller VLAN), ``instances``
@@ -108,7 +109,7 @@ def eos(text: str, sent: str = "", bind_lines: str = ADD) -> dict:
     interfaces to the bound set; one of *sent* adds them (*bind_lines* `ADD`) or replaces the
     set with them (`REPLACE`): the two readings of C2996 (`after`)."""
     model = {"controllers": [], "bind_mode": "interface", "bound": [], "enabled": False,
-             "lldp_off": []}
+             "lldp_off": [], "lldp_half_off": {}}
     block, iface, lldp = None, None, {}
     seen = False
     held = str(text or "").splitlines()
@@ -159,6 +160,10 @@ def eos(text: str, sent: str = "", bind_lines: str = ADD) -> dict:
     if not seen:
         model["enabled"] = False
     model["lldp_off"] = sorted(i for i, got in lldp.items() if got == {"transmit", "receive"})
+    # C2910: a port with one half off (transmit off and receive on, or the reverse) is its own
+    # value, the half that is off, so the plan's hash and the undo tell it from a port on.
+    model["lldp_half_off"] = {i: next(iter(got)) for i, got in sorted(lldp.items())
+                              if len(got) == 1}
     model["bound"] = sorted(set(model["bound"]))
     model["controllers"] = sorted(set(model["controllers"]))
     return model

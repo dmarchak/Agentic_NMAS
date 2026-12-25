@@ -370,3 +370,22 @@ class TestTheDevicePageOffersIt:
         menu = open(os.path.join(ROOT, "templates", "v2", "_actions_menu.html"),
                     encoding="utf-8").read()
         assert "('Persist', 'persist', 'persist')" in menu
+
+
+@pytest.mark.parametrize("kind", ["shares_key", "later_commits_kept"])
+def test_c853_a_card_names_each_items_lines_whatever_its_kind(kind):
+    """C853: a device action card draws its What will not happen items as words alone, so
+    each item's lines are said in them, as the preview's own list draws them: a revert's kept
+    later commits as much as a line kept for a shared key (C1359); an item with no lines is
+    its words unchanged, and another device's item is not this card's."""
+    from modules import device_actions as A
+    preview = {"targets": [{"name": "edge1"}], "what": {"targets": [{"name": "edge1"}]},
+               "what_not": {"items": [
+                   {"target": "edge1", "kind": kind, "text": "Two later commits are kept.",
+                    "lines": ["abc1234 a later change", "def5678 another"]},
+                   {"target": "edge1", "kind": "unread", "text": "Nothing else."},
+                   {"target": "edge2", "kind": kind, "text": "Not this one.",
+                    "lines": ["x"]}]}}
+    got = A._one_target(preview, "edge1", {"may": True, "actor": "a@example.invalid"})
+    assert got["what_not"] == ["Two later commits are kept: abc1234 a later change; "
+                               "def5678 another", "Nothing else."], got["what_not"]

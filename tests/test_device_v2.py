@@ -1342,3 +1342,30 @@ class TestValueMappings:
         assert "mapValue(p.value, p.mappings)" in src                         # a stat
         assert "mapValue(p.rows[i][j], (p.column_mappings || [])[j])" in src  # a table cell
         assert "mapValue(v, p.mappings)" in src                               # a stepped axis
+
+
+@pytest.mark.parametrize("network", ["Default", "Elsewhere"])
+def test_c972_the_alerts_check_reads_its_own_networks_store(monkeypatch, network):
+    """C972: the device page's Alerts check reads the grafana-alerts store of the device's own
+    network (the reader keeps one per network's Grafana, `per_group`), never Default's for
+    every network: an alert held only in another network's store is not this device's."""
+    from modules import device_page, reader_job
+
+    stores = {"Default": {"instances": [{"kind": "condition", "device": "edge1",
+                                         "address": "", "rule": "Default's rule"}]},
+              "Elsewhere": {"instances": [{"kind": "condition", "device": "edge1",
+                                           "address": "", "rule": "Elsewhere's rule"}]}}
+    asked = []
+
+    def doc(value):
+        return {"state": "ok", "doc": {"last_good": {"value": value,
+                                                     "value_at": "2026-12-25T00:00:00Z"}}}
+
+    monkeypatch.setattr(reader_job, "read_cached_for", lambda name, lst: (
+        asked.append((name, lst)), doc(stores[lst]))[1])
+    monkeypatch.setattr(reader_job, "read_cached", lambda name: doc(stores["Default"]))
+    check = device_page.alerts_check("edge1", "192.0.2.41", network)
+    assert asked == [("grafana-alerts", network)], asked
+    assert f"{network}'s rule" in check["text"], check
+    other = "Default" if network == "Elsewhere" else "Elsewhere"
+    assert f"{other}'s rule" not in check["text"], check

@@ -56,7 +56,7 @@ def web(tmp_path, monkeypatch):
         json.dumps({"values": {"kea_url": "http://192.0.2.53:8000"}}), encoding="utf-8")
     monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path / "lists"))
     monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
-    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: set())
+    monkeypatch.setattr("modules.dhcp_page._devices", lambda name: {})
     # The network's store, as Logs' tests do: Kea's group resolves to the plain store here.
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
@@ -514,7 +514,7 @@ def test_a_filter_or_a_search_shows_a_subset_and_says_so(web):
 def test_a_device_in_the_inventory_is_linked_and_its_own_lease_pending(web):
     """Planted: a lease's hostname as a device of the network (the lab's hosts are not)."""
     first = _value()["families"]["dhcp4"]["leases"][0]
-    web["monkeypatch"].setattr("modules.dhcp_page._devices", lambda name: {"r9"})
+    web["monkeypatch"].setattr("modules.dhcp_page._devices", lambda name: {"r9": "Lab"})
     value = _value()
     value["families"]["dhcp4"]["leases"][0]["hostname"] = "r9"
     _store(value)
@@ -522,6 +522,49 @@ def test_a_device_in_the_inventory_is_linked_and_its_own_lease_pending(web):
     assert '<a href="/v2/device/r9?list=Lab">r9</a>' in html
     assert "pending: reading the device’s own lease is designed, not built" in html
 
+
+
+def test_c1236_a_device_of_a_network_sharing_the_kea_is_linked_to_its_own_network(web):
+    """C1236: the owner's page matches a lease against the devices of every network whose Kea
+    it is, so a device of an inheriting network is linked to its own network's page, named
+    beside it, never "not in the inventory"."""
+    first = _value()["families"]["dhcp4"]["leases"][0]
+    web["monkeypatch"].setattr("modules.dhcp_page._devices", lambda name: {"edge1": "Branch"})
+    value = _value()
+    value["families"]["dhcp4"]["leases"][0]["hostname"] = "edge1"
+    _store(value)
+    from flask import render_template
+
+    import app as A
+    from modules import dhcp_page
+    g = dhcp_page.view("Lab", {"tab": "lea", "q": first["address"]})
+    rows = [r for grp in g["groups"] for r in grp["rows"]]
+    assert [(r["device"], r["device_list"]) for r in rows] == [("edge1", "Branch")], rows
+    with A.app.test_request_context("/v2/dhcp/view?list=Lab"):
+        html = render_template("v2/_dhcp_view.html", g=g)
+    assert '<a href="/v2/device/edge1?list=Branch">edge1</a> <span class="faint">(Branch)</span>' \
+        in html, html
+    assert "not in the inventory" not in html
+
+
+@pytest.mark.parametrize("own", ["Lab", "Branch"])
+def test_c1236_the_page_reads_every_network_whose_kea_it_is(monkeypatch, own):
+    """C1236: `_devices` names each device of every network whose Kea owner is the page's
+    own, with its network; a network with a Kea of its own, or whose settings cannot be read,
+    is left out; a name two networks share is the page's own network's."""
+    from modules import dhcp_page, list_settings
+    owners = {"Lab": "Lab", "Branch": "Lab", "Own": "Own"}
+
+    def owner(name):
+        if name == "Broken":
+            raise list_settings.ListSettingsUnreadable("unreadable")
+        return owners[name], ""
+
+    monkeypatch.setattr(list_settings, "kea_owner", owner)
+    monkeypatch.setattr("modules.readers.adjacencies.lists", lambda: [
+        ("Lab", None, ["edge1", "both"]), ("Branch", None, ["edge2", "both"]),
+        ("Own", None, ["edge3"]), ("Broken", None, ["edge4"])])
+    assert dhcp_page._devices(own) == {"edge1": "Lab", "edge2": "Branch", "both": own}
 
 def test_reservations_say_what_each_does_now(web):
     """Planted (the lab's Kea had none at the capture): h1's reservation in use; h2's waiting

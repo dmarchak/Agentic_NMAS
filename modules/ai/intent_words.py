@@ -573,19 +573,39 @@ def _shown_vlans(vlans: set) -> str:
     return "VLANs " + ", ".join(str(n) for n in nums) if nums else "no VLAN"
 
 
-def _address(doc: dict, text: str):
-    """An IPv4 address *text* names: itself, or the address of the interface of *doc* it names
-    (a tunnel's source); ``None`` when neither."""
+def _address(doc: dict, text: str, version: int = 4):
+    """The address *text* names: itself (IPv4 or IPv6), or the address of the interface of
+    *doc* it names (a tunnel's source) in the family *version* (C1952: an IPv6 tunnel's
+    source is its interface's IPv6 address); ``None`` when neither."""
     from modules.nsot import ifnames
     try:
-        return ipaddress.IPv4Address(text)
+        return ipaddress.ip_address(text)
     except ValueError:
         pass
     for i in (doc or {}).get("interfaces") or []:
         if isinstance(i, dict) and ifnames.same_interface(str(i.get("name", "")), text):
-            got = _iface_net(i)
+            got = next((n for n in _iface_nets(i) if n.version == version), None)
             return got.ip if got else None
     return None
+
+
+def _iface_nets(i: dict) -> list:
+    """An interface's addresses with their networks: its IPv4 one (`_iface_net`), then each
+    global IPv6 one its `ipv6` lines give as ``address/length`` (C1952); a link-local,
+    EUI-64, autoconfigured or DHCP line names no address of its own here and is left out."""
+    out = [n for n in [_iface_net(i)] if n is not None]
+    for line in (i or {}).get("ipv6") or []:
+        words = str(line).split()
+        if not words or len(words) > 1 and words[1].lower() in ("link-local", "eui-64",
+                                                                 "anycast"):
+            continue
+        try:
+            net = ipaddress.IPv6Interface(words[0])
+        except ValueError:
+            continue
+        if "/" in words[0] and not net.ip.is_link_local:
+            out.append(net)
+    return out
 
 
 def _iface_net(i: dict):
@@ -683,7 +703,9 @@ def _link_checks(a: str, doc_a: dict, port_a: str, b: str, doc_b: dict, port_b: 
         return {"trunk": (str(i.get("switchport_mode") or ""),
                           tuple(sorted(_vlan_set(i.get("switchport_trunk_vlans")))), native(i)),
                 "tunnel": (tun(i, "source"), tun(i, "destination"),
-                           str(net.network) if net else "") if tunnels else (),
+                           str(net.network) if net else "",
+                           tuple(str(n.network) for n in _iface_nets(i) if n.version == 6))
+                if tunnels else (),
                 "ospf": (o["area"], o["auth"]), "ospfv3": (o["v3_area"],)}
     mode_a, mode_b = str(ia.get("switchport_mode") or ""), str(ib.get("switchport_mode") or "")
     if "trunk" in (mode_a, mode_b):
@@ -710,12 +732,16 @@ def _link_checks(a: str, doc_a: dict, port_a: str, b: str, doc_b: dict, port_b: 
         for key, end, dst, other, src, doc in (
                 ("tunnel_destination_a", end_a, dst_a, end_b, src_b, doc_b),
                 ("tunnel_destination_b", end_b, dst_b, end_a, src_a, doc_a)):
-            addr = _address(doc, src) if src else None
+            try:
+                want = ipaddress.ip_address(dst)
+            except ValueError:
+                want = None
+            addr = _address(doc, src, want.version if want else 4) if src else None
             if not dst or addr is None:
                 mismatch(key, "tunnel", (dst, src, addr or ""),
                          f"{end}'s tunnel destination ({dst or 'none'}) cannot be checked "
                          f"against {other}'s source ({src or 'none'})")
-            elif str(addr) != dst:
+            elif (addr != want) if want is not None else (str(addr) != dst):
                 mismatch(key, "tunnel", (dst, src, addr),
                          f"{end}'s tunnel destination is {dst}, and {other}'s source is {addr}",
                          "each end's destination is the other's source")
@@ -728,6 +754,16 @@ def _link_checks(a: str, doc_a: dict, port_a: str, b: str, doc_b: dict, port_b: 
                          "both ends of a tunnel share one network")
         else:
             facts.append(f"both in {na_.network}")
+    # C1952: an IPv6 tunnel's ends share a network as an IPv4 one's do.
+    va6, vb6 = ([n.network for n in _iface_nets(i) if n.version == 6] for i in (ia, ib))
+    if va6 and vb6:
+        shared = sorted(set(va6) & set(vb6), key=str)
+        if shared:
+            facts.append(f"both in {shared[0]}")
+        elif tunnels:
+            mismatch("tunnel_network_v6", "tunnel", (va6[0], vb6[0]),
+                     f"{end_a} is in {va6[0]} and {end_b} in {vb6[0]}",
+                     "both ends of a tunnel share one network")
     oa, ob = _ospf_of(doc_a, ia), _ospf_of(doc_b, ib)
     if oa["area"] or ob["area"]:
         if oa["area"] != ob["area"]:

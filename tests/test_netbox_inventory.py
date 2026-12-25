@@ -128,6 +128,21 @@ def test_an_end_host_is_never_a_device_whatever_netbox_gives_it(creds):
     assert ([d["hostname"] for d in devices], skipped) == (["R1"], [])
 
 
+@pytest.mark.parametrize("ip", [None, "203.0.113.9"], ids=["addresses-freed", "address-kept"])
+def test_c1894_a_device_mercury_retired_is_left_out_whatever_the_filter(creds, ip):
+    """C1894: a record Mercury's retirement left (Decommissioning, renamed
+    `<name>-retired-<id>`) is left out by that mark on a network whose filter is not status:
+    never listed again as "skipped: no primary IPv4", and never a device even with an
+    address. A record a person set to Decommissioning, not renamed, is read as before, and so
+    is an active record that happens to carry the suffix."""
+    gone = dict(_raw("edge1-retired-7", ip=ip, nb_id=7), status={"value": "decommissioning"})
+    person = dict(_raw("edge2", ip=None, nb_id=8), status={"value": "decommissioning"})
+    active = _raw("edge3-retired-9", nb_id=9)
+    devices, skipped, _w = netbox_source.adapt_devices([_raw(), gone, person, active])
+    assert [d["hostname"] for d in devices] == ["R1", "edge3-retired-9"]
+    assert [s["name"] for s in skipped] == ["edge2"], skipped
+
+
 class TestTheManagementAddress:
     """C2564 (docs/NETBOX_PLANNING.md 6.2, decision 1): the inventory reads a device's
     management address through the one reader, its OOB IP, else its primary IPv4, else its

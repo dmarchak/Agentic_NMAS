@@ -920,6 +920,11 @@ def recredit_plan(ip: str, rec: dict, planned: list) -> dict:
     found = operative_window(planned, [(old.get("list", ""), old.get("device", ""))], at)
     new = _eligible(found, used, _epoch(rec.get("refused_first_at") or ""))
     said = f"{old.get('device') or ip} ({ip}) {rec.get('fingerprint')}, kept {rec.get('kept_at')}"
+    if not rec.get("refused_first_at"):
+        # C1396: a record written before 2026-10-19 keeps no first refusal, so that condition
+        # was not applied to it: said, never passed in silence.
+        said += (" (whether the window was recorded before this key's first refusal could "
+                 "not be checked: its record keeps no first refusal)")
     if not new:
         return {"state": "none", "from": old, "words": (
             f"{said}: the rule gives no window at that time, so it cannot be credited "
@@ -985,6 +990,25 @@ def recredit(ips, *, by: str, why: str = RECREDIT_WHY, finding: str = RECREDIT_F
                 plans[ip] = recredit_plan(ip, rec, planned)
                 if plans[ip]["state"] != "move":
                     problems.append(plans[ip]["words"])
+            if problems and len(plans) == len(ips) and all(
+                    p["state"] == "same" for p in plans.values()):
+                # C1397: every key already where the rule puts it (an earlier re-credit moved
+                # them and could not correct the summaries): the summaries alone are put right.
+                entry = {"at": _iso(now), "by": by, "why": why.strip(), "finding": finding}
+                # Each window a key is credited to now, and the one its last re-credit moved
+                # it from (kept on its record), as the first run would have corrected.
+                wids = []
+                for ip, plan in plans.items():
+                    last = (doc["keys"][ip].get("recredited") or [{}])[-1].get("window") or {}
+                    wids += [w for w in (last.get("id"), plan["to"]["id"])
+                             if w and w not in wids]
+                try:
+                    fixed = _resum(wids, doc, now, entry)
+                except RuntimeError as exc:
+                    return dict(refused, state="unreadable", error=str(exc))
+                if fixed:
+                    return {"ok": True, "state": "summaries", "error": "", "records": {},
+                            "words": [], "summaries": fixed, "summaries_error": ""}
             if problems:
                 states = {p["state"] for p in plans.values() if p["state"] != "move"}
                 return dict(refused, state=states.pop() if len(states) == 1 else "refused",

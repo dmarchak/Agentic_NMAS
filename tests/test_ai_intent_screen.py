@@ -706,6 +706,35 @@ def test_a_tunnel_s_ends_mirror_each_other_and_share_a_network():
     assert any("both ends of a tunnel share one network" in m for m in got), got
 
 
+
+def _tunnel6(src, dst, addr):
+    return {"name": "Tunnel0", "ipv6": [addr], "unmodeled": [
+        "tunnel mode gre ipv6", f"tunnel source {src}", f"tunnel destination {dst}"]}
+
+
+def test_c1952_an_ipv6_tunnel_s_ends_are_judged_as_an_ipv4_one_s():
+    """C1952: an IPv6 tunnel's source interface is read by its IPv6 address and its network
+    by its `ipv6` line, so matching ends pass and a wrong destination or network is named,
+    never "cannot be checked"; the IPv4 tunnel beside it is judged as before."""
+    a = {"interfaces": [_tunnel6("Loopback0", "2001:db8:0:2::2", "2001:db8:ffff::1/64"),
+                        {"name": "Loopback0", "ipv4": "198.51.100.1 255.255.255.255",
+                         "ipv6": ["2001:db8:0:1::1/128", "FE80::1 link-local"]}]}
+    b = {"interfaces": [_tunnel6("2001:db8:0:2::2", "2001:db8:0:1::1", "2001:db8:ffff::2/64")]}
+    assert intent_words.ends_match("r1", a, "Tunnel0", "r2", b, "Tunnel0") == {
+        "mismatches": [], "facts": ["both in 2001:db8:ffff::/64"]}
+    # The same address written another way is the same address.
+    b2 = {"interfaces": [_tunnel6("2001:db8:0:2::2", "2001:DB8:0:1:0:0:0:1",
+                                  "2001:db8:ffff::2/64")]}
+    assert intent_words.ends_match("r1", a, "Tunnel0", "r2", b2, "Tunnel0")["mismatches"] == []
+    wrong = {"interfaces": [_tunnel6("2001:db8:0:2::2", "2001:db8:0:1::9",
+                                     "2001:db8:eeee::2/64")]}
+    got = intent_words.ends_match("r1", a, "Tunnel0", "r2", wrong, "Tunnel0")["mismatches"]
+    assert any("r2 Tunnel0's tunnel destination is 2001:db8:0:1::9, and r1 Tunnel0's source "
+               "is 2001:db8:0:1::1" in m for m in got), got
+    assert any("r1 Tunnel0 is in 2001:db8:ffff::/64 and r2 Tunnel0 in 2001:db8:eeee::/64; "
+               "both ends of a tunnel share one network" in m for m in got), got
+    assert not any("cannot be checked" in m for m in got), got
+
 def test_the_lab_s_two_links_match():
     """Recorded cases 33 and 34's links, as committed (masked read of 2026-10-27)."""
     r3 = _doc(GigabitEthernet4={"ipv4": "10.255.2.14 255.255.255.254", "ospfv3": ["1 area 0"]}) \

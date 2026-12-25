@@ -565,14 +565,16 @@ def _record_interrupted(list_name: str, hostname: str, left: dict, operation: st
                 left.get("pid", "?"), path)
 
 
-def interrupted(list_name: str) -> list:
+def interrupted(list_name: str, folder: str = None) -> list:
     """Every operation on *list_name* whose process ended while it held a device: the ones
     still in their lock file, and the ones kept when the next operation took the device.
     Each is the holder's record (device, operation, actor, started, progress, pid) with
     `found_at` (None while still in the lock file). A READ: it creates nothing, and probes
     only the MARKED lock files (`_candidates`, C987). Raises :class:`HoldsUnreadable` when a
-    folder, a lock file or the kept log cannot be read (C988)."""
-    folder = _folder(list_name)
+    folder, a lock file or the kept log cannot be read (C988). *folder* reads that folder by its own
+    name (C995: `interrupted_anywhere` reads a folder made before R26's one key, whose name is
+    not its slug, where re-slugging it would read another folder)."""
+    folder = folder or _folder(list_name)
     out, seen = [], set()
 
     def add(rec, found_at):
@@ -614,8 +616,16 @@ def interrupted(list_name: str) -> list:
 
 
 def interrupted_anywhere() -> list:
-    """`interrupted()` for every list folder."""
-    return [r for folder in _list_folders() for r in interrupted(folder)]
+    """`interrupted()` for every list folder, each read by its own name (C995): a folder made
+    before R26's one key (a name with a hyphen, where the key has an underscore) is read where it is,
+    never re-slugged into another folder and missed. Its holds need no such read: every hold
+    this release takes is under the key's folder, so a folder not its key's holds only what
+    an earlier process left, which is read here."""
+    from modules import config
+
+    root = os.path.join(config.DATA_DIR, "device_ops")
+    return [r for name in _list_folders()
+            for r in interrupted(name, folder=os.path.join(root, name))]
 
 
 _held: dict = {}            # key -> {"fd", "count", "thread", "holder"}

@@ -343,7 +343,12 @@ class Eos:
             block = ["openflow"] + body if body else []
         for port in want.get("lldp_off") or []:
             if port not in before.get("lldp_off") or []:
-                lines += [f"interface {port}", "   lldp transmit", "   lldp receive"]
+                # C2910: a half already off before stays off; only what the program turned
+                # off is turned back on.
+                kept = (before.get("lldp_half_off") or {}).get(port)
+                lines += [f"interface {port}"] + [f"   lldp {half}"
+                                                  for half in ("transmit", "receive")
+                                                  if half != kept]
         return block + lines, ""
 
 

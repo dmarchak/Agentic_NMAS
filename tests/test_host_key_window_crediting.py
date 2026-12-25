@@ -313,6 +313,49 @@ class TestTheCorrection:
         again = HK.recredit([ADDR["d1"]], by=BY)
         assert not again["ok"] and again["state"] == "same"
 
+    def test_c1397_a_re_run_corrects_the_summaries_a_first_run_could_not(self, net, keys,
+                                                                       monkeypatch):
+        """C1397: a re-credit that moved the keys and could not correct the summaries is put
+        right by running it again: every key is where the rule puts it, so the summaries
+        alone are corrected; a run with nothing left to correct is refused as before."""
+        w1, w2 = self._host(net, keys, monkeypatch)
+        real = HK._resum
+
+        def unreadable(*a, **k):
+            raise RuntimeError("the summaries could not be read")
+
+        monkeypatch.setattr(HK, "_resum", unreadable)
+        first = HK.recredit([ADDR["d1"], ADDR["d2"]], by=BY)
+        assert first["ok"] and first["summaries_error"], first
+        assert [s.get("corrected") for s in _summary_lines(net)] == [None, None]
+        monkeypatch.setattr(HK, "_resum", real)
+        again = HK.recredit([ADDR["d1"], ADDR["d2"]], by=BY)
+        assert again["ok"] and again["state"] == "summaries" and again["words"] == [], again
+        lines = _summary_lines(net)
+        assert [(s["window"] == HK.window_id(w1), s["count"], bool(s.get("corrected")))
+                for s in lines] == [(True, 2, False), (False, 1, False), (True, 0, True),
+                                    (False, 3, True)], lines
+        third = HK.recredit([ADDR["d1"], ADDR["d2"]], by=BY)
+        assert not third["ok"] and third["state"] == "same", third
+        assert len(_summary_lines(net)) == 4
+
+    def test_c1396_a_key_with_no_first_refusal_says_what_was_not_checked(self, net, keys,
+                                                                       monkeypatch):
+        """C1396: a key whose record keeps no first refusal (written before 2026-10-19) is
+        planned with the words naming the condition that could not be checked; one that
+        keeps it is planned without them."""
+        self._host(net, keys, monkeypatch)
+        unchecked = "could not be checked: its record keeps no first refusal"
+        plans = dict(HK.recredit_planned())
+        assert all(unchecked in p["words"] for p in plans.values()), plans
+        with HK._lock():
+            doc = HK.read()
+            doc["keys"][ADDR["d1"]]["refused_first_at"] = _iso(time.time() + 86400)
+            HK._write(doc)
+        plans = dict(HK.recredit_planned())
+        assert unchecked not in plans[ADDR["d1"]]["words"], plans[ADDR["d1"]]
+        assert unchecked in plans[ADDR["d2"]]["words"]
+
     def test_it_refuses_an_unreadable_record(self, net, keys, monkeypatch):
         self._host(net, keys, monkeypatch)
         path = HK.path()

@@ -130,6 +130,23 @@ class TestTheReads:
         assert [r["device"] for r in D.interrupted_anywhere()] == ["r1"]
         assert D.held_anywhere() == [], "a leftover is interrupted, never held"
 
+    def test_c995_a_folder_whose_name_is_not_its_slug_is_read_where_it_is(self, store):
+        """C995: a lock folder made before R26's one key (`probe-r1`; the key now `probe_r1`)
+        holding a leftover is read by its own name, never re-slugged into another folder and
+        missed; the slug's own folder beside it is read too, each once."""
+        from modules import config
+        old = "probe-r1"
+        assert config.list_slug(old) != old, "the case needs a name that is not its slug"
+        folder = os.path.join(store.root, old)
+        os.makedirs(folder)
+        with open(os.path.join(folder, "edge1.lock"), "w", encoding="utf-8") as fh:
+            json.dump({"device": "edge1", "list": old, "operation": "probe",
+                       "actor": "other@example.invalid", "started": 2.0, "pid": 4243}, fh)
+        store.leftover()
+        got = sorted((r["device"], r["list"]) for r in D.interrupted_anywhere())
+        assert got == [("edge1", old), ("r1", NET)], got
+        assert D.held_anywhere() == [], "a leftover is interrupted, never held"
+
     @pytest.mark.parametrize("shape", sorted(SHAPES))
     def test_an_unreadable_store_raises_naming_the_path(self, store, shape):
         path = SHAPES[shape](store)

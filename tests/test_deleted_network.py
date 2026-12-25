@@ -306,3 +306,40 @@ class TestTheNameCanBeMadeAgain:
         r = c.get("/v2/settings/network/Branch")
         assert r.status_code == 200 and 'id="card-' + GROUP + '"' in _flat(r)
         assert "was deleted" not in _main(_flat(r))
+
+
+def test_c1842_its_controller_credentials_go_with_it_and_a_new_one_inherits_none(
+        networks):  # noqa: F811
+    """C1842: deleting a network clears its controller connections' credentials (its flow
+    intent moves with its folder), so a new network of the same name inherits none; another
+    network's credential stays, and the delete's record says how many were cleared."""
+    from modules import credentials
+    from modules.sdn import connections as SC
+
+    SC._write("Branch", [{"name": "ctl", "kind": "odl", "url": "https://192.0.2.50:8181"}],
+              "operator@example.invalid")
+    mine = SC.credential_key(SC._owner("Branch"), "ctl")
+    credentials.set_controller_credential(mine, username="u", password="branch-pw")
+    credentials.set_controller_credential("default/ctl", username="u", password="default-pw")
+    assert SC.credential_keys_of("Branch") == [mine]
+    c = networks["client"]
+    pv = _flat(c.post("/v2/settings/network/Branch/delete/preview",
+                      headers={"HX-Request": "true"}))
+    fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', pv).group(1)
+    r = c.post("/v2/settings/network/Branch/delete",
+               data={"typed": "Branch", "fingerprint": fp}, headers={"HX-Request": "true"})
+    assert r.status_code == 200 and "Branch is deleted:" in _flat(r), _flat(r)[:600]
+    assert credentials.controller_credential_info(mine)["set"] is False
+    assert credentials.controller_credential_info("default/ctl")["set"] is True
+    rec = [json.loads(l) for l in (networks["dir"] / "settings_record.jsonl")
+           .read_text().splitlines()][-1]
+    assert rec["kind"] == "network_delete" and rec["controller_credentials"] == 1, rec
+    pv = _flat(c.post("/v2/settings/networks/new/preview", data={"name": "Branch"},
+                      headers={"HX-Request": "true"}))
+    fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', pv).group(1)
+    r = c.post("/v2/settings/networks/new", data={"name": "Branch", "fingerprint": fp},
+               headers={"HX-Request": "true"})
+    assert r.status_code == 200 and "Created Branch" in _flat(r), _flat(r)[:600]
+    assert SC.connections("Branch")["connections"] == []
+    assert credentials.controller_credential_info(
+        SC.credential_key(SC._owner("Branch"), "ctl"))["set"] is False
