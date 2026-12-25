@@ -557,7 +557,9 @@ class TestTheClearChecks:
         from modules.nsot import keep
         text = ("hostname: r2\n- tacacs-server key Aa1 key-string Bb2\n"
                 "- '$9$abcdefgh$abcdefghijklmnop'\n")
-        assert keep.lines_in_clear(text) == ["line 2 (shared_key, key_string)",
+        # The key runs to the line's end (C2085), `key-string Bb2` inside it: one value,
+        # named once (C2099).
+        assert keep.lines_in_clear(text) == ["line 2 (shared_key)",
                                              "line 3 (a password hash)"]
         assert keep.lines_in_clear("") == []
 

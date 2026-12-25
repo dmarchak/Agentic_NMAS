@@ -114,7 +114,8 @@ WAITS = {
         "reasoned", True, ("BREAKGLASS_BEHIND_HOURS",)),
     # ── The heal and its operations ──────────────────────────────────────────────────────
     "modules/heal/act.py::read_symptom": _w(
-        "a heal's symptom gone from its reader's store, re-read every POLL_SECONDS until gone "
+        "a heal's symptom gone from its reader's store, looked at every POLL_SECONDS (2 s, a "
+        "local read, so the wait ends within 2 s of the read that shows it gone) until gone "
         "or its kind's bound (SYMPTOM_SECONDS, or the heartbeat's own bound) passes",
         "each bound about 2.5 times what the symptom needs to clear, reasoned from the readers' "
         "intervals (SYMPTOM_SECONDS' comment); a cosmetic heal (R3, `readback_only`) reads it "

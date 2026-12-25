@@ -234,7 +234,10 @@ class TestTheReadAgain:
         when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(at)))
         assert f"(r3's newest heartbeat was counted by {when}, before" in got["words"], \
             got["words"]
-        assert set(clock.slept) == {A.POLL_SECONDS} and len(got["reads"]) == 1050 // 30 + 1
+        # The reader's stored read never moves here, so one read is kept however often the
+        # store is looked at (C3881: a look at the same read is no read of its own).
+        assert set(clock.slept) == {A.POLL_SECONDS} and len(got["reads"]) == 1
+        assert len(clock.slept) == 1050 // A.POLL_SECONDS, "looked at every POLL_SECONDS"
         assert {r["result"] for r in got["reads"]} == {"fail"}
 
     def test_it_waits_until_the_next_heartbeat_arrives(self, read):
@@ -248,7 +251,8 @@ class TestTheReadAgain:
             return stored(later) if now >= since + 330 else stored(value)
 
         got, clock, _a = again(at, since)
-        assert got["state"] == "gone" and len(got["reads"]) == 12, got["reads"]
+        # Two stored reads (the one before the beat, the one after it): two kept (C3881).
+        assert got["state"] == "gone" and len(got["reads"]) == 2, got["reads"]
         assert "300 s after the heal began" in got["words"]
         assert [r["result"] for r in got["reads"]][-2:] == ["fail", "pass"]
 
@@ -341,9 +345,12 @@ class TestThroughTheAct:
 
     def test_healed_only_when_the_heartbeat_arrives_through_the_real_read(self, lab, read):
         def docs(since, now):
-            arrived = now >= since + 330
+            # The reader reads once a minute (coverage_reporting.INTERVAL_SECONDS), its first
+            # at since + 1: what it stored moves only then, never at every look (C3881).
+            read_at = now - (now - since - 1) % 60
+            arrived = read_at >= since + 330
             value = beat_value(read, since + 300 if arrived else since - 176)
-            value["read_at"] = now
+            value["read_at"] = read_at
             return stored(value)
 
         got, _src, d = heal_with(docs=docs)
@@ -351,7 +358,8 @@ class TestThroughTheAct:
         assert "edge-b's heartbeat arrived by " in got["words"]
         assert "300 s after the heal began" in got["words"]
         (s,) = [s for s in got["steps"] if s["step"] == "symptom"]
-        assert s["result"] == "gone" and len(s["reads"]) == 12
+        # The reads at since + 1, 61, ... 301 before it arrived, and 361 with it: 7 (C3881).
+        assert s["result"] == "gone" and len(s["reads"]) == 7
         assert DS.find("Default", d["id"])["applied"]["outcome"] == "healed"
 
     def test_no_heartbeat_by_the_bound_is_symptom_remains_never_green(self, lab, read):
@@ -359,7 +367,7 @@ class TestThroughTheAct:
 
         def docs(since, now):
             value = beat_value(read, since - 176)
-            value["read_at"] = now
+            value["read_at"] = now - (now - since - 1) % 60    # read once a minute (C3881)
             return stored(value)
 
         got, _src, d = heal_with(docs=docs)
@@ -372,7 +380,8 @@ class TestThroughTheAct:
         (rec,) = [s for s in got["steps"] if s["step"] == "record"]
         assert rec["words"].startswith("healed configuration; symptom remains: " + said)
         (s,) = [s for s in got["steps"] if s["step"] == "symptom"]
-        assert s["result"] == "present" and len(s["reads"]) == 39
+        # One kept per minute's read within the 1125 s bound: since + 1, 61, ... 1081 (C3881).
+        assert s["result"] == "present" and len(s["reads"]) == 1125 // 60 + 1
         assert DS.find("Default", d["id"])["applied"]["outcome"] == "symptom_remains"
 
     def test_another_missing_line_keeps_its_own_handling(self, lab):

@@ -200,12 +200,14 @@ def _holding_line(running: list, header: str, address) -> tuple:
     *address*, in the address's own family: the static line naming the address first, else a
     dynamic one (``ip address dhcp``; ``ipv6 address dhcp`` or ``autoconfig``), whose lease's
     address the configuration cannot show; ``("", False)`` when neither."""
-    from modules.nsot.removal import _same_address
+    from modules.nsot.removal import _same_address, virtual_holds
 
     fam = "ip" if address.version == 4 else "ipv6"
     dynamic = ""
     for line, chain in running:
         words = line.split()
+        if chain == (header,) and virtual_holds(words, str(address)):
+            return line.strip(), True                   # C4361: HSRP's or VRRP's address
         if chain != (header,) or len(words) < 3 or words[:2] != [fam, "address"]:
             continue
         if _same_address(words[2], str(address)):

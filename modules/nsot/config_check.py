@@ -562,7 +562,13 @@ def secret_values(line: str) -> list:
     plain = _JINJA.sub("<jinja>", line)
     redact.replace_positional_values(
         plain, lambda label, value, _prefix: (values.append((label, value)), value)[1])
-    return [(label, value) for label, value in values if not placeholder(value)]
+    # C2099: a to-the-end key's value holding another carrier's keyword (`radius-server key a
+    # key-string b`) is captured whole and its tail again; the tail is part of the one value
+    # already named, so it is not named a second time.
+    inside = {value for _l, value in values
+              if any(other != value and other.endswith(" " + value) for _o, other in values)}
+    return [(label, value) for label, value in values
+            if not placeholder(value) and value not in inside]
 
 
 def line_secrets(line: str) -> tuple:

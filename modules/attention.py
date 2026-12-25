@@ -9548,12 +9548,10 @@ def _heal_held_rows(lst: str, rows: list) -> list:
         hosts = sorted(x.get("device") for x in fleet)
         label, href, _one = HEAL_HELD_ACTIONS[6]
         _t, said = _held_said(g, d, "")
-        # G6 (the operator's design, 2026-11-14): the hold is the batch card, "N devices have
-        # faults. Mercury can fix M.", its preview on it before the press and its one action
-        # Turn on self-healing and fix all (`heal.batch`), whenever a fix can be previewed.
+        # G6 (the operator's design, 2026-11-14): what the batch would fix, previewed, so a
+        # hold while self-healing is not On names the switch that fixes it.
         try:
             from modules import control_strip
-            from modules.heal import batch as HB
             p = control_strip.batch_preview(lst, rows)
         except Exception as exc:                      # noqa: BLE001 (the hold's row stands)
             log.warning("attention: %s's batch could not be previewed: %s", lst, exc)
@@ -9561,11 +9559,14 @@ def _heal_held_rows(lst: str, rows: list) -> list:
         # C3823 (the operator's design, 2026-11-16): the card is only for guard 6 holds formed
         # while self-healing is On. While it is not, turning it on is the approval (the control
         # strip's line on Troubleshoot › Incidents, `control_strip.switch_preview`), so the row
-        # names that switch and no card is drawn. A mode that cannot be read keeps the card.
+        # names that switch and no card is drawn. C3981: the batch card itself was removed
+        # with Fix all (the operator's decision 9, 2026-11-18), so a hold while it is On, or
+        # whose mode cannot be read, is the ordinary held row below, its action one that
+        # exists, never a row opening the removed card.
         try:
             from modules.heal import policy as HP
             heal_on = HP.current(lst).get("mode") == "auto"
-        except Exception as exc:                      # noqa: BLE001 (the card as before)
+        except Exception as exc:                      # noqa: BLE001 (the held row as below)
             log.warning("attention: %s's self-healing mode could not be read: %s", lst, exc)
             heal_on = True
         if p.get("on") and p.get("items") and not heal_on:
@@ -9589,25 +9590,6 @@ def _heal_held_rows(lst: str, rows: list) -> list:
                 operands={"list": lst, "decision": d.get("id"), "guard": g.get("guard"),
                           "guard_name": g.get("name"), "incident": d.get("incident"),
                           "devices": len(hosts), **(g.get("operands") or {})}))
-            return out
-        if p.get("on") and p.get("items"):
-            out.append(row(
-                source="heal", kind="held", key=d.get("id") or "?", level="warning",
-                event=d.get("id"), devices=sorted({i["device"] for i in p["items"]}
-                                                  | {o["device"] for o in p["others"]}
-                                                  | {s["device"] for s in
-                                                     p.get("scripts") or []}
-                                                  | {a["device"] for a in p["ai"]}),
-                since=float(d.get("epoch") or 0) or None, what=p["lead"],
-                cause=f"{p['hold']} {said}",
-                action={"label": HB.BUTTON, "open": "heal_batch", "list": lst,
-                        "hash": p["hash"]},
-                operands={"list": lst, "decision": d.get("id"), "guard": g.get("guard"),
-                          "guard_name": g.get("name"), "incident": d.get("incident"),
-                          "devices": len(hosts), "batch": p["hash"][:12],
-                          **(g.get("operands") or {})}))
-            # The card's model: what it draws (whether there is a batch is the row itself).
-            out[-1]["batch"] = {k: v for k, v in p.items() if k not in ("on", "state")}
             return out
         out.append(row(
             source="heal", kind="held", key=d.get("id") or "?", level="warning",

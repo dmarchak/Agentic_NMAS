@@ -2052,14 +2052,17 @@ def close_fixed(network: str, incident_id: str, run: dict, e: dict, by: str) -> 
     from modules.heal import decide, errdisable, incidents
 
     port = str(run.get("interface") or "")
-    if port:
-        inc = next((i for i in incidents.read(network).get("incidents") or []
-                    if i.get("id") == incident_id), None)
-        left = errdisable.beyond_port(inc, port) if inc else []
-        if left:
-            log.info("saved plans: %s's %s is not closed on %s's verified run on %s: it "
-                     "holds %s", network, incident_id, run.get("id"), port, "; ".join(left))
-            return {"standing": standing_words(port, left)}
+    inc = next((i for i in incidents.read(network).get("incidents") or []
+                if i.get("id") == incident_id), None)
+    # C4499: a run naming no port fixed its device, and heals nothing the incident holds on
+    # another device (`errdisable.beyond_device`), as a port's run heals no other port.
+    where = port or str(run.get("device") or (inc or {}).get("device") or "")
+    left = ((errdisable.beyond_port(inc, port) if port else
+             errdisable.beyond_device(inc, where)) if inc else [])
+    if left:
+        log.info("saved plans: %s's %s is not closed on %s's verified run on %s: it "
+                 "holds %s", network, incident_id, run.get("id"), where, "; ".join(left))
+        return {"standing": standing_words(where, left)}
     now = time.time()
     rid = str(run.get("id") or "")
     # C3904: a built-in fix (*e* ``builtin``) is never saved: only a person's press runs one

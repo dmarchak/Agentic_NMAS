@@ -500,7 +500,7 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
         checks["path_dropped"] = dropped
     vs_device, masked = roundtrip.canonical_diff(
         capture, edited.rendered_masked, fromfile=f"device ({hostname})",
-        tofile=f"edited ({hostname})", report_masked=True)
+        tofile=f"edited ({hostname})", report_masked=True, device_platform=platform)
     # The device's side is its golden, verbatim: masked on the way out, as `diffs`' rows are
     # (C4515: a `username … secret 5 <hash>` the golden holds left in the preview's answer).
     from modules.redact import redact_text

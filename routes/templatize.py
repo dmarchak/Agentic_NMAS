@@ -132,7 +132,8 @@ def _bulk_inputs(data: dict):
     for raw in data.get("steps") or []:
         path = raw.get("path")
         if isinstance(path, str):
-            path = [p for p in path.split(".") if p]
+            from modules.nsot.bulk_intent import split_path
+            path = split_path(path)
         if not isinstance(path, list) or not path or "before" not in raw \
                 or "after" not in raw:
             return None, None, None, None, (

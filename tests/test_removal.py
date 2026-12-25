@@ -6,6 +6,7 @@ from intent and no baseline can be earned (C184, recorded in 17239ae).
 """
 
 import os
+import re
 
 import pytest
 
@@ -431,13 +432,37 @@ class TestAVlan:
     def test_under_vtp_server_mode_it_is_refused(self, monkeypatch):
         """A `no vlan N` under VTP server mode reaches every switch in the domain."""
         _measure(monkeypatch, dialect="cisco_ios")
-        why = self._out(S2_SPARE.replace("vtp mode transparent\n", "vtp mode server\n"),
-                        40)["refused"][0]["reason"]
+        # The capture's header says the mode first (C4492: the removal reads it as the rollback
+        # does), so a switch in server mode is its header and its line both.
+        server = re.sub(r"(VTP Operating Mode\s*:\s*)\S+", r"\g<1>Server",
+                        S2_SPARE).replace("vtp mode transparent\n", "vtp mode server\n")
+        assert server != S2_SPARE.replace("vtp mode transparent\n", "vtp mode server\n"), \
+            "the capture's header said its mode too"
+        why = self._out(server, 40)["refused"][0]["reason"]
         assert why == ("VLAN 40 is not this switch's alone: its configuration has no `vtp mode "
                        "transparent` or `vtp mode off`, and under VTP a removal reaches every "
                        "switch in the domain")
         off = S2_SPARE.replace("vtp mode transparent\n", "vtp mode off\n")
         assert self._out(off, 40)["commands"] == ["no vlan 40"]
+
+    @pytest.mark.parametrize("mode, removed", [("Transparent", True), ("Server", False)])
+    def test_c4492_the_removal_reads_the_capture_header_as_the_rollback_does(
+            self, monkeypatch, mode, removed):
+        """C4492: the removal asks where VLANs are kept of the running configuration whole, its
+        capture header (`! VTP: VTP Operating Mode : …`) included, the text the rollback asks
+        (`deploy.held_vlans`), so a header saying Transparent with no `vtp mode` line, or
+        Server over a `vtp mode transparent` line, answers both alike."""
+        from modules.nsot import deploy
+        _measure(monkeypatch, dialect="cisco_ios")
+        body = (S2_SPARE.replace("vtp mode transparent\n", "") if removed else S2_SPARE)
+        running = f"! VTP: VTP Operating Mode : {mode}\n" + body
+        out = self._out(running, 40)
+        assert (deploy.held_vlans(running) is not None) is removed
+        if removed:
+            assert out["commands"] == ["no vlan 40"] and out["refused"] == [], out
+        else:
+            assert out["commands"] == [] and "is not this switch's alone" in \
+                out["refused"][0]["reason"], out
 
     def test_an_unnamed_vlan_is_a_line_with_its_own_shape(self, monkeypatch):
         """s2's `vlan 10 ` has no name under it (and the device's trailing space): it is a

@@ -493,6 +493,36 @@ class TestTheOutcome:
         assert got["outcome"] == "rolled_back"
         assert DS.halted("Default") == {}, "a rollback halts nothing (C3965, decision 5)"
 
+    def test_c4046_a_rollback_after_the_declare_is_recorded_as_itself(self, lab):
+        """C4046 (invariant 4): the outcome declared at Fixed never replaces a rollback that
+        comes after it. A planted rollback after the check that declared healed is recorded as
+        rolled back, and the incident closed at Fixed is reopened on it."""
+        declared = []
+
+        class DeclaredThenRolled(FakeAct):
+            def apply(self, device, **kw):
+                self.apply_kw = kw
+                r = {"device": device, "outcome": "deployed", "commands": ["x"], "stage": "",
+                     "golden_pending": [{"config_text": K._stored(GOLDEN)}],
+                     "heal": dict(kw["heal"][device]), "verify": {"ok": True},
+                     "saved_startup": {"ok": True}}
+                kw["after_verify"](device, r, None)
+                (inc,) = I.read("Default")["incidents"]
+                declared.append(inc["state"])
+                r.update(outcome="failed", stage="tail", commands=["x"], rolled_back=True,
+                         reason="planted: a raise after the declare",
+                         rollback_outcome={"state": "restored"})
+                return {"results": [r], "golden": {}}
+
+        running = GOLDEN + ROUTE4
+        d = decided(running)
+        got = A.act_one("Default", d["id"], now=T0 + 5, sources=DeclaredThenRolled(running))
+        assert declared == ["closed"], "the check declared healed at Fixed first"
+        assert got["outcome"] == "rolled_back", got["words"]
+        assert DS.find("Default", d["id"])["applied"]["outcome"] == "rolled_back"
+        (inc,) = I.read("Default")["incidents"]
+        assert inc["state"] != "closed", "reopened on the rollback after Fixed"
+
     def test_a_send_neither_verified_nor_rolled_back_halts(self, lab):
         """The act's halt write is removed (70e89a47, the operator, 2026-11-17, round 2:
         "guard 14 and every halt write (act, ...)"): a send neither verified nor rolled back is
@@ -658,22 +688,28 @@ class TestTheSymptom:
         """The heal's verify reads go in its own record (the operator, 2026-11-11): when,
         the store asked, and gone, still there or not read since the change."""
         clock = {"t": 1000.0}
-        docs = [_adj_doc(900, self.DOWN4), _adj_doc(1010, self.DOWN4), _adj_doc(1040)]
+
+        def doc(now):
+            # The reader's reads land at 1010 and 1040; until then the store holds the one
+            # before the change (C3881: looked at every 2 s, kept once per read).
+            return (_adj_doc(900, self.DOWN4) if now < 1010 else
+                    _adj_doc(1010, self.DOWN4) if now < 1040 else _adj_doc(1040))
+
         got = A.read_symptom("Default", "edge-b", [ADJ], since=1000,
                              clock=lambda: clock["t"],
                              sleep=lambda s: clock.__setitem__("t", clock["t"] + s),
-                             read=lambda store: {"state": "ok", "doc": docs.pop(0)},
+                             read=lambda store: {"state": "ok", "doc": doc(clock["t"])},
                              request=lambda store: True)
         assert [e["result"] for e in got["reads"]] == ["unreadable", "fail", "pass"]
-        assert [e["at"] for e in got["reads"]] == [iso(1000), iso(1030), iso(1060)]
+        assert [e["at"] for e in got["reads"]] == [iso(1000), iso(1010), iso(1040)]
         store = A._store_for(ADJ)
         assert {e["command"] for e in got["reads"]} == {f"the {store} reader's stored value"}
         assert [e["words"].rsplit(": ", 1)[1] for e in got["reads"]] == [
             "not read since the change", "still there", "gone"]
         assert all(e["read_id"] == "" for e in got["reads"]), "a store, never a device read"
         from modules.nsot import reads
-        assert "3 reads of" in reads.reads_words(got) and "about 30 s apart" in \
-            reads.reads_words(got)
+        assert "3 reads of" in reads.reads_words(got) and "about 20 s apart" in \
+            reads.reads_words(got), reads.reads_words(got)
 
     def test_each_read_is_listed_under_the_running_step_as_it_is_made(self, monkeypatch):
         """C3086: while the act's symptom step runs (`live_steps`' `begin`), each read is
@@ -714,6 +750,27 @@ class TestTheSymptom:
                                                  "doc": _adj_doc(clock["t"], self.DOWN4)},
                              request=lambda store: True)
         assert got["state"] == "present" and "after 150 s" in got["words"]
+
+    def test_c3881_the_wait_ends_within_a_poll_of_the_read_that_shows_it_gone(self):
+        """C3881: the store is looked at every POLL_SECONDS (2 s, a local read), so a read
+        landing at 1047 ends the wait by 1049, never at the next 30 s look; the looks finding
+        the same stored read before it are kept as one read, not one each."""
+        clock = {"t": 1000.0}
+
+        def doc(now):
+            return _adj_doc(1001, self.DOWN4) if now < 1047 else _adj_doc(1047)
+
+        looked = []
+        got = A.read_symptom("Default", "edge-b", [ADJ], since=1000,
+                             clock=lambda: clock["t"],
+                             sleep=lambda s: clock.__setitem__("t", clock["t"] + s),
+                             read=lambda store: looked.append(clock["t"]) or {
+                                 "state": "ok", "doc": doc(clock["t"])},
+                             request=lambda store: True)
+        assert got["state"] == "gone", got["words"]
+        assert 1047 <= clock["t"] <= 1047 + 2, clock["t"]
+        assert len(looked) > 2, "looked at more often than it kept"
+        assert [r["result"] for r in got["reads"]] == ["fail", "pass"], got["reads"]
 
     def test_never_read_since_the_change_is_unreadable(self):
         clock = {"t": 1000.0}

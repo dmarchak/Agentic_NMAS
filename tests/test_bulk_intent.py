@@ -429,6 +429,28 @@ class TestAListItemByWhatIdentifiesIt:
         assert BI.get_path(doc, ["vlans", "CORE", "id"]) == 100
         assert BI.get_path(doc, ["interfaces", "GigabitEthernet2", "ipv6"]) == ["2001:db8::1/64"]
 
+    @pytest.mark.parametrize("address", ["192.0.2.1", "2001:db8::1"])
+    def test_c4424_a_bgp_neighbour_by_its_address_through_a_dotted_path(self, address):
+        """C4424: BGP neighbours are keyed by `address`, and an IPv4 address's dots split a
+        dotted path, so `routing.bgp.neighbors.192.0.2.1.remote_as` named no item. The path's
+        one splitter (`split_path`, the assistant's plans' among them) keeps the address one
+        step, and the neighbour is found by it, IPv4 and IPv6."""
+        from modules import plan_engine
+        doc = {"routing": {"bgp": {"asn": 65001, "neighbors": [
+            {"address": address, "remote_as": 65002},
+            {"address": "192.0.2.9", "remote_as": 65003}]}}}
+        text = f"routing.bgp.neighbors.{address}.remote_as"
+        path = BI.split_path(text)
+        assert path == ["routing", "bgp", "neighbors", address, "remote_as"], path
+        (change,), why = plan_engine.changes_of(
+            [{"path": text, "before": 65002, "after": 65010}])
+        assert why == "" and change["path"] == path, (change, why)
+        assert BI.get_path(doc, path) == 65002
+        assert BI.set_path(doc, path, 65010)
+        assert [n["remote_as"] for n in doc["routing"]["bgp"]["neighbors"]] == [65010, 65003]
+        assert BI.split_path("routing.ospf.1.areas.0") == ["routing", "ospf", "1", "areas", "0"]
+        assert BI.split_path("a.198.51.100.0/24.b") == ["a", "198.51.100.0/24", "b"]
+
     def test_a_step_two_items_answer_finds_nothing_and_sets_nothing(self):
         doc = copy.deepcopy(self.DOC)
         assert BI._is_absent(BI.get_path(doc, ["twice", "1", "x"]))

@@ -928,6 +928,39 @@ class TestOnePortsFixClosesOnlyItsPort:
         got, inc = self.plan_close(iid, monkeypatch)
         assert got == {} and inc["state"] == "standing", (got, inc.get("closed"))
 
+    @pytest.mark.parametrize("attached, closes", [("s2", False), ("s1", True), ("", True)])
+    @pytest.mark.parametrize("by", ["plan", "script"])
+    def test_c4499_a_device_wide_fix_leaves_another_device_s_member_standing(
+            self, store, monkeypatch, attached, closes, by):
+        """C4499: a verified run naming no port fixed its device, so an incident holding an
+        attached member of another device stands on it (both closes: an approved plan's,
+        `detect._close_on_fix`, and a saved script's, `saved_plans.close_fixed`); a member of
+        the same device, or none, and it closes."""
+        from modules.heal import detect, incidents
+        from modules.nsot import saved_plans
+        iid = syslog()["incident"]
+        _standing(iid)
+        if attached:
+            def change(doc):
+                inc = next(i for i in doc["incidents"] if i["id"] == iid)
+                inc["attached"] = [{"device": attached, "incident": "inc-other",
+                                    "at": "2026-11-15T00:00:30Z"}]
+            incidents._mutate(NET, change)
+        if by == "plan":
+            fix = {"run": "run-00000003", "attempt": 1, "operation": "restore", "device": "s1",
+                   "epoch": AT + 60, "at": "2026-11-15T00:01:00Z"}
+            monkeypatch.setattr(detect, "verified_fix", lambda network, inc: dict(fix))
+            got = detect.close_verified(NET, iid, by="test", now=AT + 90)
+        else:
+            got = saved_plans.close_fixed(NET, iid, {"id": "run-00000004", "device": "s1"},
+                                          {"key": "sp-1", "name": "fix the device"}, "test")
+        inc = next(i for i in incidents.read(NET)["incidents"] if i["id"] == iid)
+        assert (inc["state"] == "closed") is closes, (got, inc.get("state"))
+        if not closes and by == "script":
+            assert got == {"standing": "the incident stays open: besides s1 it holds s2, "
+                                       "attached, which this fix does not heal, and it ends "
+                                       "once they are gone"}, got
+
     def test_a_verified_port_fix_closes_an_incident_of_that_port_alone(self, store):
         iid = syslog()["incident"]
         opened("Interface down", "GigabitEthernet1/0", at=AT + 20)

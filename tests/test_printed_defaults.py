@@ -152,6 +152,44 @@ def test_the_editors_diffs_pass_the_device_side():
     assert out["departs"] == 0 and out["departs_rows"] == [], out
 
 
+def test_c4341_the_unified_device_diff_leaves_them_out_as_the_rows_do():
+    """C4341: `canonical_diff(capture, render, device_platform=…)` leaves a printed default out
+    of the device's side, as `change_rows` does, so the Intent editor's unified device diff and
+    intent normalising's "the device diff is not empty" agree with the Intent row; a changed
+    value still differs, another dialect compares every line, and two renders keep it."""
+    intent = BASE.format(iface="")
+    assert roundtrip.canonical_diff(_device(), intent, device_platform=XE) == ""
+    changed = roundtrip.canonical_diff(_device(iface=" mop enabled\n no mop sysid\n"), intent,
+                                       device_platform=XE)
+    assert [l for l in changed.splitlines() if l[:1] == "-" and l[:3] != "---"] == [
+        "-    mop enabled"], changed
+    assert roundtrip.canonical_diff(_device(), intent, device_platform="cisco_ios") != ""
+    assert roundtrip.canonical_diff(_device(), intent) != ""
+
+
+def test_c4341_both_device_diffs_pass_the_devices_dialect():
+    """C4341: each unified diff whose left side is the device (its ``fromfile`` "device (…)")
+    passes the device's dialect: the Intent editor's (`intent_edit`) and intent normalising's
+    (`intent_normalise`). Read by parsing, so a call moved or renamed is still found."""
+    import ast
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parent.parent
+    found = []
+    for rel in ("modules/nsot/intent_edit.py", "modules/nsot/intent_normalise.py"):
+        for node in ast.walk(ast.parse((root / rel).read_text(encoding="utf-8"))):
+            if not (isinstance(node, ast.Call) and getattr(node.func, "attr", "")
+                    == "canonical_diff"):
+                continue
+            kw = {k.arg: k.value for k in node.keywords}
+            src = kw.get("fromfile")
+            head = (src.values[0].value if isinstance(src, ast.JoinedStr) and src.values
+                    and isinstance(src.values[0], ast.Constant) else "")
+            if head.startswith("device ("):
+                found.append((rel, "device_platform" in kw))
+    assert sorted(found) == [("modules/nsot/intent_edit.py", True),
+                             ("modules/nsot/intent_normalise.py", True)], found
+
+
 def test_the_deploy_still_sends_intents_default_to_a_device_that_changed_it():
     """A printed default is not `HIDDEN`: intent's `no mop enabled` reaches a device that prints
     `mop enabled`, as before."""

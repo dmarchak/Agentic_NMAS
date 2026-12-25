@@ -587,6 +587,19 @@ def beyond_port(inc: dict, port: str) -> list:
     return left + [f"{m.get('device')}, attached" for m in inc.get("attached") or []]
 
 
+def beyond_device(inc: dict, device: str) -> list:
+    """What incident *inc* holds on a device other than *device*, as words: each attached
+    member of another device, and each trigger naming another device; ``[]`` when it holds
+    nothing beyond *device*. A device-wide fix verified on *device* (a run naming no port) heals
+    none of them, so it never closes the incident while one is there (C4499, the device-wide
+    side of `beyond_port`)."""
+    left = [t.get("words") or t.get("key") or t.get("kind") or "a trigger"
+            for t in inc.get("triggers") or [] if isinstance(t, dict)
+            and t.get("device") and t.get("device") != device]
+    return left + [f"{m.get('device')}, attached" for m in inc.get("attached") or []
+                   if isinstance(m, dict) and m.get("device") != device]
+
+
 def _due(inc: dict, now: float) -> bool:
     """Whether *inc* is read for this problem now: open, an alert among its triggers, and no
     classification, or an unclassified one older than `RECHECK_S` or with a newer trigger."""

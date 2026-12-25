@@ -197,18 +197,22 @@ def _in_population(network: str, inc: dict, now: float, dry=frozenset()) -> tupl
         # once per trigger by this retry's keys. No halt holds it (the operator, 2026-11-17,
         # round 2: nothing halts a network).
         return "decide", None
-    if s.get("outcome") in ("cant_fix", "propose", "halted"):
-        # Round 2 (the operator, 2026-11-17): a Tier 2 proposal and a halt hold nothing now,
-        # so an incident standing on one is decided again and healed in Auto.
+    if s.get("outcome") in ("cant_fix", "halted"):
+        # Round 2 (the operator, 2026-11-17): a halt holds nothing now, so an incident
+        # standing on one is decided again and healed in Auto.
         return "decide", None
     if s.get("outcome") == "held" and _guard_of(s) not in WERE_HELD:
         # Held by a guard that holds nothing now (11, 12, 14, the batch's): decided again.
         return "decide", None
+    if s.get("outcome") == "propose":
+        # C3916: with the per-fix modes restored, a proposal waits on a person's Approve; a
+        # retry deciding it again would only propose it again (a second proposal record).
+        return "", None
     if s.get("outcome") == "would_heal":
-        # Round 2 (2026-11-17): a would-heal decided in Auto (a kind not allowed Auto then)
-        # heals now too, since no kind list holds it.
-        del dry
-        return "decide", None
+        # C3916 (9ffa279d's, restored with the per-fix modes): only a would-heal decided while
+        # self-healing was not in Auto (*dry*) is decided again; one decided in Auto is a kind
+        # Auto does not fix, and deciding it again changes nothing.
+        return ("decide", None) if s.get("decision") in dry else ("", None)
     if s.get("outcome") == "held" and _guard_of(s) in WERE_HELD:
         try:
             g = decide.guard_holds(network, inc, _guard_of(s), now=now)

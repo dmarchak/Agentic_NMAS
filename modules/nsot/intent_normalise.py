@@ -203,7 +203,8 @@ def proof(list_name: str, hostname: str, text: str, committed_text: str, ctx: di
                     f"{len(rdiff)} lines."))
                 vs_device, _masked = roundtrip.canonical_diff(
                     ctx["capture"], new_render, fromfile=f"device ({hostname})",
-                    tofile=f"normalised ({hostname})", report_masked=True)
+                    tofile=f"normalised ({hostname})", report_masked=True,
+                    device_platform=ctx["platform"])
                 dlines = [l for l in vs_device.splitlines()
                           if l[:1] in "+-" and l[:3] not in ("+++", "---")]
                 differs.extend({"from": "device", "line": redact_text(l)} for l in dlines)

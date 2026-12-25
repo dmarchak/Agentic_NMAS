@@ -161,6 +161,17 @@ def test_a_placeholder_in_a_secret_position_is_no_value(line):
         "snmp-server community Plain7Community RO")] == ["snmp_community"]
 
 
+def test_c2099_a_to_the_end_value_holding_another_keyword_is_named_once():
+    """C2099: `radius-server key a key-string b` is one value to the line's end (C2085); the
+    `key-string b` inside it is captured again by its own carrier, and is not named a second
+    time; a value of its own is still named."""
+    from modules.nsot import config_check
+    assert config_check.secret_values("radius-server key a key-string b") == [
+        ("shared_key", "a key-string b")]
+    assert config_check.line_secrets("radius-server key a key-string b")[0] == ["shared_key"]
+    assert config_check.secret_values(" key-string b") == [("key_string", "b")]
+
+
 def test_a_golden_that_departs_from_intent_is_reported_never_failed(lab, tmp_path):
     golden = os.path.join(lab["repo"], "golden", "r2.cfg")
     with open(golden, "a", encoding="utf-8") as fh:

@@ -112,6 +112,27 @@ class TestTheManagementInterface:
         assert refusals(["interface Loopback0", " no ipv6 address", "exit"], mgmt_ip=V4) == []
         assert refusals(["interface Loopback0", " no ip address", "exit"], mgmt_ip=V6) == []
 
+    @pytest.mark.parametrize("mgmt_ip, line", [
+        (V4, f" standby 1 ip {V4}"), (V4, f" vrrp 7 ip {V4}"),
+        (V6, " standby 2 ipv6 2001:DB8:5::32")])
+    def test_c4361_a_virtual_address_holding_it_is_the_path(self, mgmt_ip, line):
+        """C4361: an HSRP or VRRP group's virtual address is carried by the interface while it
+        is the group's active one, so shutting that interface is refused as cutting the path,
+        naming the captured line; Mode B's reading (`removal.management_path`) agrees, and an
+        interface whose group names another address is not the path."""
+        from modules.nsot import removal
+        captured = ("interface GigabitEthernet3\n ip address 192.0.2.97 255.255.255.224\n"
+                    f"{line}\nend\n")
+        (why,) = refusals(["interface GigabitEthernet3", " shutdown", "exit"], mgmt_ip=mgmt_ip,
+                          captured=captured)
+        assert f"interface GigabitEthernet3 holds {mgmt_ip}" in why, why
+        assert "the program sends `shutdown` under interface GigabitEthernet3" in why, why
+        assert set(removal.management_path(removal._chains(captured), mgmt_ip)) == {
+            "interface GigabitEthernet3"}
+        other = captured.replace(line, " standby 1 ip 192.0.2.98")
+        assert refusals(["interface GigabitEthernet3", " shutdown", "exit"], mgmt_ip=mgmt_ip,
+                        captured=other) == []
+
     def test_an_interface_addressed_by_dhcp_may_be_the_path_and_is_refused(self):
         """`ip address dhcp`: the lease's address is not in the configuration, so the interface
         may hold the management address (`removal.management_path`, refusing by resemblance)."""

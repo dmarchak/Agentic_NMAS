@@ -633,10 +633,20 @@ def _same_address(text: str, mgmt_ip: str) -> bool:
         return False
 
 
+def virtual_holds(words: list, mgmt_ip: str) -> bool:
+    """Whether an interface line's *words* give it *mgmt_ip* as a first-hop redundancy
+    group's virtual address (C4361): ``standby <group> ip|ipv6 <address>`` (HSRP) or ``vrrp
+    <group> ip <address>`` (VRRP), compared as addresses. The interface carries that address
+    while it is the group's active one, so it may be how the tool reaches the device."""
+    return (len(words) >= 4 and words[0] in ("standby", "vrrp") and words[2] in ("ip", "ipv6")
+            and _same_address(words[3], mgmt_ip))
+
+
 def management_path(running: list, mgmt_ip: str) -> dict:
     """THE reading of the interfaces the tool may reach the device through (Mode B's, the heal's
     and a command plan's, one function): ``{header: how}``, each interface header holding the
-    address the tool connects to (``ip address`` or ``ipv6 address``, compared as addresses), or
+    address the tool connects to (``ip address`` or ``ipv6 address``, compared as addresses,
+    or an HSRP or VRRP group's virtual address, `virtual_holds`, C4361), or
     addressed by DHCP (``ip address dhcp``, ``ipv6 address dhcp``) or by IPv6
     autoconfiguration, whose address is the lease's, so the config cannot show it is not the
     path. *running* is ``[(line, chain)]`` (`_chains`)."""
@@ -653,6 +663,8 @@ def management_path(running: list, mgmt_ip: str) -> dict:
         elif words[:2] == ["ipv6", "address"] and (words[2] in ("dhcp", "autoconfig")
                                                     or _same_address(words[2], mgmt_ip)):
             out[chain[0]] = words[2] if words[2] in ("dhcp", "autoconfig") else mgmt_ip
+        elif virtual_holds(words, mgmt_ip):
+            out[chain[0]] = mgmt_ip                     # C4361: HSRP's or VRRP's address
     return out
 
 
@@ -689,7 +701,7 @@ def _is_physical(header: str) -> bool:
 
 
 def _refusal(unit: dict, running: list, mgmt_ifaces: set, mgmt_routes: dict = None,
-             removed_first=frozenset()) -> str:
+             removed_first=frozenset(), whole: str = None) -> str:
     chain, line = tuple(unit["chain"]), unit["line"]
     text = line.strip()
     top = chain[0] if chain else text
@@ -718,7 +730,8 @@ def _refusal(unit: dict, running: list, mgmt_ifaces: set, mgmt_routes: dict = No
                 return "the management path: " + why
         vlan = VLAN_STANZA.fullmatch(text)
         if vlan:
-            why = _vlan_refusal(int(vlan.group(1)), running, mgmt_ifaces, removed_first)
+            why = _vlan_refusal(int(vlan.group(1)), running, mgmt_ifaces, removed_first,
+                                whole)
             if why:
                 return why
     if top in mgmt_ifaces or text in mgmt_ifaces:
@@ -801,15 +814,21 @@ def _vlan_uses(vid: int, running: list, removed_first=frozenset()) -> list:
     return uses
 
 
-def _vlan_refusal(vid: int, running: list, mgmt_ifaces: set, removed_first=frozenset()) -> str:
+def _vlan_refusal(vid: int, running: list, mgmt_ifaces: set, removed_first=frozenset(),
+                  whole: str = None) -> str:
     """Why VLAN *vid* is not removed, or ``""`` (C1691): the switch shares its VLANs by VTP
     (no ``vtp mode transparent`` or ``off``), so the removal would reach every switch in the
     domain; its ``interface VlanN`` is the path the tool reaches the device on; or anything
     still uses it (`_vlan_uses`), since a port in a removed VLAN, and a trunk carrying it to
-    the next switch, stop forwarding it, and they are changed first."""
+    the next switch, stop forwarding it, and they are changed first.
+
+    *whole*: the running configuration's text as read, its capture header included, the text
+    the rollback asks the same question of (`deploy.held_vlans`, C4492); without it, the
+    top-level lines, which `_section_chains` keeps without that header."""
     from modules.nsot.deploy import vlans_in_configuration   # the one reader of where VLANs are kept
 
-    if not vlans_in_configuration([line for line, chain in running if not chain]):
+    if not vlans_in_configuration(whole if whole is not None else
+                                  [line for line, chain in running if not chain]):
         return (f"VLAN {vid} is not this switch's alone: its configuration has no `vtp mode "
                 "transparent` or `vtp mode off`, and under VTP a removal reaches every switch "
                 "in the domain")
@@ -910,7 +929,7 @@ def path_lines_dropped(before: str, after: str, mgmt_ip: str) -> list:
                                                                                   addresses)
     prefix, out = "the management path: ", []
     for unit in candidates(after, before):
-        why = _refusal(unit, running, ifaces, routes)
+        why = _refusal(unit, running, ifaces, routes, whole=before or "")
         if unit["line"].startswith("line vty") and not unit["chain"]:
             # Taken out whole, which `_refusal` answers by its kind (a line stanza); one the
             # edit regroups into a wider stanza (`0` and `1 4` into `0 4`) is still there.
@@ -1052,7 +1071,8 @@ def removal_program(running_config: str, selected: list, *, mgmt_ip: str = "",
         if any(path[:len(w)] == w and path != w for w in whole):
             continue                     # implied by a stanza also selected
         kind = "stanza" if path in headers else "leaf"
-        why = (_refusal(u, running, mgmt_ifaces, mgmt_routes, first)
+        why = (_refusal(u, running, mgmt_ifaces, mgmt_routes, first,
+                        whole=running_config or "")
                or _unmeasured(u["chain"], u["line"], kind, dialect))
         if why:
             refused.append({**u, "reason": why})

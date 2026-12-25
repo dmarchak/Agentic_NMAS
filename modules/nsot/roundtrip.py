@@ -577,19 +577,58 @@ def _neutralise(left: list, right: list):
     return left, right, masked
 
 
+def _where(lines: list, index: int) -> tuple:
+    """``(section, line)`` of canonical line *index*: a top-level line is its own section
+    (line ""), an indented one is under the nearest line above it that is not indented
+    (``(global)`` when none is)."""
+    line = lines[index]
+    if not line.startswith("    "):
+        return line, ""
+    for back in range(index - 1, -1, -1):
+        if not lines[back].startswith("    "):
+            return lines[back], line[4:]
+    return "(global)", line[4:]
+
+
+def _printed_left_out(left_lines: list, right_lines: list, device_platform: str) -> set:
+    """The indexes of *left_lines* (what a DEVICE of *device_platform* prints) that are a
+    default its image prints when nothing sets it (`platform_defaults.printed`), where the right
+    side's section lacks the line: what neither diff of a device against a render reports."""
+    if not device_platform:
+        return set()
+    from modules.nsot import platform_defaults
+    held = {_where(right_lines, j) for j in range(len(right_lines))}
+    out = set()
+    for i in range(len(left_lines)):
+        sec, line = _where(left_lines, i)
+        if line and (sec, line) not in held and platform_defaults.printed(
+                "" if sec == "(global)" else sec, line, device_platform):
+            out.add(i)
+    return out
+
+
 def canonical_diff(left: str, right: str, *, fromfile: str = "left",
-                   tofile: str = "right", report_masked: bool = False):
+                   tofile: str = "right", report_masked: bool = False,
+                   device_platform: str = ""):
     """Unified diff over :func:`canonical_lines`. Empty when equivalent.
 
     Masked lines are neutralised rather than reported: see :func:`_masked_pair`.
     With ``report_masked`` the return is ``(diff, masked_count)``, so a caller
     can say *how many* lines could not be compared instead of leaving the
     operator to infer it from silence.
+
+    With ``device_platform`` the left side is what a device of that dialect prints, and a
+    default its image prints that the right side's section lacks is left out, as
+    :func:`change_rows` leaves it out (C4341: the Intent editor's device diff and intent
+    normalising's listed a C8000v's printed defaults the Intent row did not).
     """
     import difflib
 
     left_lines, right_lines, masked = _neutralise(
         canonical_lines(left), canonical_lines(right))
+    drop = _printed_left_out(left_lines, right_lines, device_platform)
+    if drop:
+        left_lines = [line for i, line in enumerate(left_lines) if i not in drop]
     diff = "\n".join(difflib.unified_diff(
         left_lines, right_lines, fromfile=fromfile, tofile=tofile, lineterm=""))
     return (diff, masked) if report_masked else diff
@@ -611,29 +650,15 @@ def change_rows(left: str, right: str, *, device_platform: str = "") -> dict:
 
     left_lines, right_lines, masked = _neutralise(
         canonical_lines(left), canonical_lines(right))
-
-    def _where(lines, index):
-        line = lines[index]
-        if not line.startswith("    "):
-            return line, ""
-        for back in range(index - 1, -1, -1):
-            if not lines[back].startswith("    "):
-                return lines[back], line[4:]
-        return "(global)", line[4:]
+    drop = _printed_left_out(left_lines, right_lines, device_platform)
 
     removed, added = [], []
     matcher = difflib.SequenceMatcher(None, left_lines, right_lines, autojunk=False)
     for op, i1, i2, j1, j2 in matcher.get_opcodes():
         if op == "equal":
             continue
-        removed += [_where(left_lines, i) for i in range(i1, i2)]
+        removed += [_where(left_lines, i) for i in range(i1, i2) if i not in drop]
         added += [_where(right_lines, j) for j in range(j1, j2)]
-    if device_platform:
-        from modules.nsot import platform_defaults
-        held = {_where(right_lines, j) for j in range(len(right_lines))}
-        removed = [(sec, line) for sec, line in removed
-                   if not (line and (sec, line) not in held and platform_defaults.printed(
-                       "" if sec == "(global)" else sec, line, device_platform))]
     rows, last = [], None
     order = []
     for section, line in removed + added:

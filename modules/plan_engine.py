@@ -1251,7 +1251,8 @@ def changes_of(value) -> tuple:
     for n, c in enumerate(value, 1):
         if not isinstance(c, dict) or set(c) != {"path", "before", "after"}:
             return None, f"a list whose change {n} is not exactly {{path, before, after}}"
-        path = c["path"].split(".") if isinstance(c["path"], str) else c["path"]
+        from modules.nsot.bulk_intent import split_path
+        path = split_path(c["path"]) if isinstance(c["path"], str) else c["path"]
         if (not isinstance(path, list) or not path
                 or not all(isinstance(k, str) and k for k in path)):
             return None, f"a list whose change {n}'s path is not a path of names"

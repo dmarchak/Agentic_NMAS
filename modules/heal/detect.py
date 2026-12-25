@@ -658,6 +658,15 @@ def _close_on_fix(network, inc, trig, now, by, *, also_watching: bool = False) -
             log.info("heal: %s's %s is not closed on run %s's verify on %s: it holds %s",
                      network, inc["id"], fix["run"], fix["interface"], "; ".join(left))
             return {}
+    else:
+        # C4499: a device-wide run heals nothing on another device (an attached member's,
+        # a trigger naming another device): it stands on them, as a port's run does.
+        from modules.heal import errdisable
+        left = errdisable.beyond_device(inc, fix.get("device") or inc.get("device") or "")
+        if left:
+            log.info("heal: %s's %s is not closed on run %s's verify on %s: it holds %s",
+                     network, inc["id"], fix["run"], fix.get("device"), "; ".join(left))
+            return {}
     d = decide.end_standing(
         network, inc["id"],
         (f"fixed: the plan's run {fix['run'][-8:] or '?'} verified on {fix['device']} at "

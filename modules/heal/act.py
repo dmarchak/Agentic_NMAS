@@ -205,8 +205,12 @@ HEARTBEAT_LAG_SECONDS = 150
 #: The margin over the longest the next heartbeat should take: about 2.5 times (CLAUDE.md,
 #: "Bounds are about 2.5x a measured time").
 HEARTBEAT_MARGIN = 2.5
-#: How often a symptom's source is read again while it waits: a quarter of the shortest bound.
-POLL_SECONDS = 30
+#: How often a symptom's stored value is looked at again while it waits: a local read (the
+#: reader's file or the records database), so the wait ends within 2 s of the reader's read that
+#: shows the symptom gone (C3881; R3: "the wait ends the moment the read returns"), where a
+#: 30 s poll could add up to 30 s. A look that finds the same stored read in the same state as
+#: the last one kept is not kept again, so the heal's record lists each read the reader made.
+POLL_SECONDS = 2
 
 
 class Sources:
@@ -615,8 +619,10 @@ def read_symptom(network: str, device: str, triggers: list, since: float, *, clo
     could not be read, or not read since the change, within the bound: neither a pass nor a
     fail). ``reads`` is every read it made, in order, as the act's ``symptom`` step keeps them
     (`reads.read_entry`: when, the store asked, gone, still there or unreadable), so the
-    heal's own record says "5 reads, 30 s apart, each still down" (the operator, 2026-11-11);
-    a reader's store is no device read, so each names no run of the reads store.
+    heal's own record says "5 reads, each still down" (the operator, 2026-11-11); a reader's
+    store is no device read, so each names no run of the reads store. The store is looked at
+    every `POLL_SECONDS` (2 s), and a look finding the reader's same read in the same state is
+    not kept again (C3881), so each kept read is one the reader made.
 
     *once* (R3's cosmetic heal, `readback_only`: its words, "descriptions only: read back,
     2 s"): no line of the change can clear or cause the symptom, so each store is read ONCE,
@@ -658,15 +664,17 @@ def read_symptom(network: str, device: str, triggers: list, since: float, *, clo
     bound = max(_bound(t) for t in wanted) if bound_s is None else int(bound_s)
     deadline = clock() + bound
     asked = {}
+    last_kept = {}
 
     def said(c):
         return f" ({c['detail']})" if c.get("detail") else ""
 
     while True:
         checks = []
-        for t in wanted:
+        for i, t in enumerate(wanted):
             store = _store_for(t)
             detail = ""
+            read_at = None
             if t.get("refused"):
                 # A network with no store for it (C3164's heartbeat: Loki not configured
                 # there): nothing to ask, and nothing the bound would change.
@@ -676,6 +684,10 @@ def read_symptom(network: str, device: str, triggers: list, since: float, *, clo
                 if store not in asked:
                     asked[store] = request(store)
                 got = read(store)
+                doc = got.get("doc") if isinstance(got.get("doc"), dict) else {}
+                good = doc.get("last_good") or {}
+                read_at = ((doc.get("last_attempt") or {}).get("at"),
+                           good.get("read_started") or good.get("value_at"))
                 state = ("unreadable" if got.get("state") != "ok" else
                          judge(t, got.get("doc"), network, device, since))
                 if t.get("kind") == HEARTBEAT_KIND and state != "stale" and \
@@ -686,6 +698,10 @@ def read_symptom(network: str, device: str, triggers: list, since: float, *, clo
                                 "state": state, "asked": asked[store]},
                                **({"detail": detail, "final": True} if t.get("refused") else
                                   {"detail": detail} if detail else {})))
+            seen = (read_at, state, detail)
+            if last_kept.get(i) == seen:
+                continue                     # the same stored read, looked at again (C3881)
+            last_kept[i] = seen
             entry = reads_store.read_entry(
                 f"the {store} reader's stored value", {"gone": "pass", "present": "fail"}.get(
                     state, "unreadable"),
@@ -1143,12 +1159,23 @@ def _apply_decision(network: str, decision: dict, *, now: float = None, sources=
         op_progress.moved()
 
     def finish(outcome, words, *, sent=False, report=None, flags=None):
-        if declared:
+        # C4046 (invariant 4): a rollback or a failure after the outcome was declared at Fixed
+        # is never replaced by the declared one: it is recorded as itself, and the incident
+        # closed at Fixed is reopened on it, as a failed tail step reopens it.
+        late = bool(declared) and outcome in ("rolled_back", "failed")
+        if declared and not late:
             outcome, words = declared["outcome"], declared["words"]
         # The tail's own record: each step after the outcome and any flag it raised.
         tail = (tail_of(device, outcome, steps, list(flags or []))
                 if sent and outcome not in ("refused", "rolled_back", "failed") else None)
-        if not declared:
+        if late:
+            log.error("heal: %s on %s: %s after it was declared %s at Fixed: %s", network,
+                      device, outcome, declared["outcome"], words)
+            record_outcome(outcome, words)
+            reopen_on_tail(network, decision, {"state": "flagged", "flag": (
+                f"{OUTCOME_WORDS[outcome]} after it was declared {declared['outcome']}: "
+                f"{words}")}, steps)
+        elif not declared:
             record_outcome(outcome, words, tail=tail)
         elif outcome == "healed" and (tail or {}).get("state") == "flagged":
             # Closed at Fixed; its tail then failed: the incident is reopened (C3870).

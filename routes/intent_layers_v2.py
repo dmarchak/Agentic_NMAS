@@ -93,7 +93,7 @@ def _change_form(name: str, chosen: str, path: str) -> dict:
         except L.LayersRefused:
             docs = {}
         doc = docs.get(f"{L.LAYERS_DIR}/{chosen}.yml") or {}
-        held = B.get_path(doc, path.split("."))
+        held = B.get_path(doc, B.split_path(path))
         now = _shown(None if B._is_absent(held) else held)
         row = {"path": path, "before": now, "after": now}
     m = L._FILE.match(f"{chosen}.yml") if chosen else None

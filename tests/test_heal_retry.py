@@ -387,3 +387,17 @@ class TestAnApprovedPlanRunning:
         plan.update(state="failed", outcome="failed")
         ended = retry.run(NET, "switched_on", instance="on-2", now=T0 + 10, decide_now=False)
         assert ended["retried"] == [iid], ended
+
+
+@pytest.mark.parametrize("outcome, dry, kind", [
+    ("propose", False, ""), ("would_heal", False, ""), ("would_heal", True, "decide"),
+    ("cant_fix", False, "decide"), ("halted", False, "decide")])
+def test_c3916_a_proposal_and_an_auto_would_heal_are_not_decided_again(outcome, dry, kind):
+    """C3916: with the per-fix modes restored, an incident standing on a proposal waits on a
+    person's Approve, and a would-heal decided in Auto is a kind Auto does not fix: a retry
+    deciding either again would only propose or decide it again. A dry-run would-heal (its
+    decision in *dry*), a can't-fix and a halt are decided again, as round 2 left them."""
+    inc = {"id": "inc-1", "state": "standing",
+           "standing": {"decision": "d-1", "outcome": outcome}}
+    got = retry._in_population(NET, inc, T0, frozenset({"d-1"}) if dry else frozenset())
+    assert got == (kind, None), got

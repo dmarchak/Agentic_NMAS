@@ -46,6 +46,7 @@ refused -- equals the one the operator saw. Then one commit names the devices.
 
 import copy
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -125,12 +126,39 @@ def unknown_paths(steps: list) -> list:
 #: ``afi`` (BGP's) or ``family`` (OSPFv3's, IPv6's) (C4423, 2026-12-01: a plan adding a router's
 #: IPv6 BGP network at ``routing.bgp.address_families.ipv6.networks`` was refused as "intent
 #: holds nothing", BGP's address families keyed by ``afi``).
-ITEM_KEYS = ("name", "process", "id", "afi", "family")
+#: A BGP neighbour by its ``address`` (C4424, 2026-12-25: `routing.bgp.neighbors.192.0.2.1`
+#: named no item, the address's dots splitting the path; `split_path` keeps it one step).
+ITEM_KEYS = ("name", "process", "id", "afi", "family", "address")
+
+_QUAD_END = re.compile(r"\d+(?:/\d+)?")
+
+
+def split_path(text: str) -> list:
+    """A dotted path's steps, an IPv4 address in it (``192.0.2.1``, or with its ``/len``) kept
+    as ONE step (C4424: a BGP neighbour is keyed by its address), empty steps dropped. THE
+    splitting of a path given as text: the assistant's plans (`plan_engine.changes_of`), bulk
+    intent's form and the layer editor's read."""
+    parts = [p for p in str(text or "").split(".") if p]
+    out, i = [], 0
+    while i < len(parts):
+        quad = parts[i:i + 4]
+        if len(quad) == 4 and all(p.isdigit() for p in quad[:3]) and _QUAD_END.fullmatch(quad[3]):
+            try:
+                ipaddress.ip_interface(".".join(quad))
+            except ValueError:
+                pass
+            else:
+                out.append(".".join(quad))
+                i += 4
+                continue
+        out.append(parts[i])
+        i += 1
+    return out
 
 
 def list_item(items: list, key):
     """The one item of *items* a path's step *key* names: a dict whose ``name``, ``process``,
-    ``id``, ``afi`` or ``family`` (`ITEM_KEYS`), as text, is *key*; None when none does, or when more than one
+    ``id``, ``afi``, ``family`` or ``address`` (`ITEM_KEYS`), as text, is *key*; None when none does, or when more than one
     does, so an ambiguous step never picks an item for a person (``routing.ospf.1`` beside a
     redistribute of process 1 is two items). Reads nothing."""
     want = str(key)

@@ -433,3 +433,35 @@ def test_the_default_duration_is_one_hour_and_n8_still_bounds_it():
     assert not validate(dict(DEFAULTS, heal_auto_default_hours=24))[0]
     assert validate(dict(DEFAULTS, heal_auto_default_hours=8))[0]
     assert iso  # the shared clock's helper (imported for the policy fixtures)
+
+
+@pytest.mark.parametrize("mode", ["auto", None])
+def test_c3981_a_fleet_hold_while_on_or_unread_never_opens_the_removed_batch_card(
+        monkeypatch, mode):
+    """C3981: the batch card and its Turn on self-healing and fix all were removed with Fix all
+    (the operator's decision 9, 2026-11-18), so a guard 6 hold while self-healing is On, or
+    whose mode cannot be read, is the ordinary held row, its action the History link that
+    exists, never a row opening ``heal_batch``; the previewed batch is not carried on it."""
+    from modules import attention as A
+    from modules import control_strip
+    from modules.heal import policy as HP
+
+    asked = []
+    monkeypatch.setattr(control_strip, "batch_preview", lambda lst, rows: asked.append(lst) or {
+        "on": True, "items": [{"device": "edge1"}], "others": [], "scripts": [], "ai": [],
+        "lead": "2 devices have faults. Mercury can fix 1.", "hold": "Held.", "hash": "a" * 64})
+
+    def current(lst):
+        if mode is None:
+            raise OSError("unreadable")
+        return {"mode": mode}
+
+    monkeypatch.setattr(HP, "current", current)
+    rows = [{"id": f"hd-{h}", "device": h, "epoch": T0, "outcome": "held",
+             "incident": f"inc-{h}", "guard": {"guard": 6, "name": "many devices at once"}}
+            for h in ("edge1", "edge2")]
+    (row,) = A._heal_held_rows("Lab", rows)
+    assert asked == ["Lab"], "the batch was previewed, as the row's choice needs"
+    assert row["action"].get("open") != "heal_batch" and "batch" not in row, row
+    assert row["action"]["href"] == "/v2/history?kind=heal", row["action"]
+    assert row["what"] == "Self-healing holds 2 device(s) on Lab: many devices at once"
