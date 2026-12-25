@@ -420,16 +420,18 @@ UNDRAWN_CEILING = 314
 #: adapter nor its template.
 UPSTREAM = {
     DEPLOY: [
-        ("select_data hash secret removal prior verify",
+        ("select_data hash secret removal prior",
          "today's wizard's selection data; the card reads the same facts from the plan entry "
-         "and builds its confirm from the unmasked plan's hashes (routes/device_v2._deploy_card)"),
+         "and builds its confirm from the unmasked plan's hashes (routes/device_v2._deploy_card); "
+         "`verify` is drawn since C1283, and `prior` is read from the plan entry"),
         ("explain concept parts",
          "the generic preview renderer's envelope and teaching text (`_preview_parts.html` draws "
          "it for batch previews); the deploy card is bespoke, in its own words"),
         ("selected children",
          "a removable line's tick and stanza size in the generic preview; the card builds its "
          "residue rows from the plan entry, with its own `picked` and `why_not`")]}
-UPSTREAM_CEILING = 11  # -5 2026-10-16: C867, the plan's attribution carried and drawn
+UPSTREAM_CEILING = 10  # -5 2026-10-16: C867, the plan's attribution carried and drawn
+# -1 2026-12-25: C1283, the deploy preview's verify note drawn.
 
 _A_POST = "a POST's card: no GET draws it, and no provider in tests/v2_context.py makes it yet"
 _A_JOB = "a running or finished job's card: the lab starts no job, so no provider reaches it yet"

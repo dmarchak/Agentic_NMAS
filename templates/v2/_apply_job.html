@@ -77,7 +77,7 @@
   <details class="apply-evidence" data-keep="apply-evidence">
     <summary>{{ t.name }}: what was sent and what was checked</summary>
     {%- if (t.sent or {}).lines %}
-    <p>{{ t.sent.match_words }}.</p>
+    <p>{{ t.sent.match_words }}{% if t.sent.program_hash %} (program <span class="mono" title="{{ t.sent.program_hash }}">{{ t.sent.program_hash[:12] }}</span>){% endif %}.</p>
     <pre class="apply-program">{{ t.sent.lines | join('\n') }}</pre>
     {%- else %}
     <p class="muted">{{ (t.sent or {}).none }}</p>
@@ -94,7 +94,10 @@
     <p class="muted">Nothing was verified: {{ c.why }}.</p>
     {%- endif %}
     {%- if (t.saved or {}).words %}<p{% if t.saved.state == 'not_saved' %} class="apply-refused"{% endif %}>{{ t.saved.words }}.</p>{% endif %}
-    {%- if (t.rollback or {}).performed %}<p>Rolled back: {{ t.rollback.state }}{% if t.rollback.detail %} ({{ t.rollback.detail }}){% endif %}.</p>{% endif %}
+    {%- if (t.rollback or {}).performed %}<p>Rolled back: {{ t.rollback.state }}{% if t.rollback.detail %} ({{ t.rollback.detail }}){% endif %}.</p>
+    {#- C1283: a verify that did not pass with no rollback run (intent unmet, a read not
+        trusted) leaves what was sent on the device; the card says so. -#}
+    {%- elif t.not_rolled_back %}<p class="apply-refused">{{ t.not_rolled_back }}</p>{% endif %}
     {%- if t.pair %}<p{% if t.pair.rolled_back_for %} class="apply-refused"{% endif %}>End {{ t.pair.end }} of the link {{ t.pair.link }}: {{ t.pair.verify_words }}{% if t.pair.rolled_back_for %}. Rolled back with its far end: {{ t.pair.rolled_back_for }}{% endif %}.</p>{% endif %}
   </details>
   {%- endfor %}

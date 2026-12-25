@@ -560,9 +560,18 @@ class TestTheReceiptsLesserVerifyLines:
     def _words(verify, pending=()):
         from modules.nsot.receipts import _checks
         checks = _checks({"outcome": "deployed", "commands": ["interface Loopback0"],
-                          "verify": dict({"ok": True, "pre": {}, "post": {}}, **verify),
+                          "verify": dict({"ok": True, "pre": {}, "post": {},
+                                          "declared_protocols": ["bgp"],
+                                          "checked_protocols": ["bgp"]}, **verify),
                           "pending_convergence": list(pending)})
         return pc.verify_words(checks)
+
+    def test_c1283_the_receipt_s_notes_on_what_verify_could_check_are_said(self):
+        words = self._words({"declared_protocols": None, "checked_protocols": []})
+        assert words == [
+            "No target intent is known, so the protocols checked are only those the device ran "
+            "before the change",
+            "No routing protocol on this device: the neighbour check does not apply"], words
 
     def test_c1283_each_lesser_line_is_said(self):
         words = self._words(

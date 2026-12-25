@@ -955,6 +955,9 @@ def build_result(*, action: str, level: str, summary: str, targets: list,
                          **({"saved": t["saved"]} if "saved" in t else {}),
                          # What verify read, in words (C1270), where the operation verifies.
                          **({"verify_words": t["verify_words"]} if "verify_words" in t else {}),
+                         # A verify that did not pass with no rollback run, in words (C1283).
+                         **({"not_rolled_back": t["not_rolled_back"]}
+                            if t.get("not_rolled_back") else {}),
                          # The paired deploy's link and why this end rolled back (C1909).
                          **({"pair": t["pair"]} if "pair" in t else {}),
                          "stage": t.get("stage", ""),
@@ -1086,6 +1089,17 @@ def verify_words(checks: dict) -> list:
     return out
 
 
+def _not_rolled_back(name: str, row: dict) -> str:
+    """C1283: a receipt whose verify did not pass and whose rollback did not run (intent unmet,
+    a read not trusted: verify records them and rolls nothing back) leaves what was sent on the
+    device; the result cards say so in these words, "" otherwise."""
+    checks = row.get("checks") or {}
+    if not checks.get("ran") or verify_verdict(checks)["ok"] \
+            or (row.get("rollback") or {}).get("performed"):
+        return ""
+    return f"Nothing was rolled back: what was sent stays on {name}."
+
+
 def _receipt_lines(checks: dict) -> list:
     """The receipt's lesser verify lines (C1283, those today's renderer drew): the protocols
     checked because intent declares them, BGP watched to its hold time and OSPF to its dead
@@ -1117,6 +1131,10 @@ def _receipt_lines(checks: dict) -> list:
         out.append("Route counts not compared: this run's verify did not check route retention")
     out += [f"Still converging: {redact_text(str(n))}"
             for n in checks.get("pending_convergence") or []]
+    # The receipt's own notes on what verify could check (`receipts._checks`): no target
+    # intent known, or no routing protocol to compare.
+    out += [n[:1].upper() + n[1:] for n in (checks.get("intent_note"),
+                                             checks.get("neighbours_note")) if n]
     return out
 
 
@@ -1235,6 +1253,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
                      "actor": r.get("actor", "")},
             "checks": r.get("checks") or {"ran": False, "why": "no check was recorded"},
             "verify_words": verify_words(r.get("checks")),
+            "not_rolled_back": _not_rolled_back(name, r) if sent else "",
             "rollback": r.get("rollback") or {},
             "saved": _saved_after(r),
             # The paired deploy (C1908, C1909): the link, its verify, and why this end was

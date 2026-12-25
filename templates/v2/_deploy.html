@@ -55,6 +55,8 @@
     {%- for d in c.dangerous %}
     <label class="op-reason" data-key="dz-{{ d.index }}"><code>{{ d.line }}</code> is a dangerous line. Why (your stated reason, recorded with the change and in the hash):
       <input type="text" name="dz::{{ d.index }}" value="{{ d.reason }}" placeholder="the link is being retired"{% if c.may or c.reasons_only %} data-sent-by-deploy{% endif %}></label>
+    {%- set b = d.before or {} %}
+    <p class="op-note" data-authorised-before>{% if b.unread %}Whether it was authorised on {{ c.host }} before could not be read: the receipts are unreadable.{% elif b.count %}Authorised on {{ c.host }} before: {{ b.count }} time{{ 's' if b.count != 1 }}, the last by {{ b.last_actor | people }}{% if b.last_reason %} ({{ b.last_reason }}){% endif %}.{% else %}Authorised on {{ c.host }} before: never.{% endif %}</p>
     {%- endfor %}
     <p class="op-note" id="deploy-auth-note"{% if not c.authorisation_error %} hidden{% endif %}>{{ c.authorisation_error }}</p>
   </div></div>
@@ -215,7 +217,7 @@
   <div class="op-hd"><h2 id="op-title">{{ c.what or 'Deploy' }} to {{ c.host }} {{ badge(c.rollback_badge if c.rolled_back else c.words, c.level) }}</h2>
     <div class="op-hd-actions">{{ how('deploy') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div>
-    <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ c.sent | length }} line(s); {{ c.match_words }}.{% else %} {{ c.none }}{% endif %}</p>
+    <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ c.sent | length }} line(s); {{ c.match_words }}{% if c.program_hash %} (program <span class="mono" title="{{ c.program_hash }}">{{ c.program_hash[:12] }}</span>){% endif %}.{% else %} {{ c.none }}{% endif %}</p>
     {%- for s in c.checks %}{% if s %}<p>{{ s }}</p>{% endif %}{% endfor %}
     {%- include "v2/_op_saved.html" %}
     {%- if c.rolled_back %}<p><strong>Rolled back ({{ c.rollback_state | replace('_', ' ') }}):</strong> {{ c.rollback_detail }}</p>{% endif %}

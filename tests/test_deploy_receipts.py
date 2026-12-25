@@ -332,8 +332,53 @@ class TestTheResultScreenSaysWhatWasChecked:
         # names Coverage as where the new saved configs show, never as the way back.
         assert '<a href="/v2/monitoring/coverage">Coverage</a> redraws from the new saved ' \
                'configs.' in html and "Back to Coverage" not in html, html[-600:]
-        # Today's renderer also drew each program's hash ("line(s) sent, program <hash>");
-        # v2's card does not (the register row named in the P7-27 commit).
+        # Today's renderer also drew each program's hash ("line(s) sent, program <hash>"); v2's
+        # card draws it since C1283, its first 12 characters and the whole on hover.
+        ph = next(t for t in report["result"]["targets"] if t["name"] == "s4")["sent"][
+            "program_hash"]
+        assert ph and (f'(program <span class="mono" title="{ph}">{ph[:12]}</span>).'
+                       in s4), s4[:800]
+        assert "Nothing was rolled back" not in html, "verify passed: no such line"
+
+    def test_c1283_a_verify_that_failed_with_no_rollback_says_nothing_was_rolled_back(
+            self, monkeypatch):
+        """The receipt's own rows, built by `receipts.rows_for` from a pushed device whose verify
+        did not pass with no rollback run (intent unmet), on the batch card and the device's
+        card alike; a rolled-back one, and a passing one, say no such thing."""
+        from modules import device_actions
+        from modules.preview_confirm import operation_result
+        from tests.payload_render import render_operation_result_v2
+
+        said = "Nothing was rolled back: what was sent stays on r3."
+        unmet = dict(_sent()["verify"], ok=False, intent_unmet=["ospfv3"],
+                     declared_protocols=["bgp", "ospf", "ospfv3"])
+
+        def both(**over):
+            result = operation_result(_rows([_sent(**over)]), {"results": []},
+                                      {"ok": True, "path": "x"}, "deploy")
+
+            class Ref:
+                name = "Default"
+            card = device_actions.deploy_job_card(
+                Ref(), "r3", "job1", {"state": "done", "payload": {"result": result}})
+            return render_operation_result_v2(result), card["checks"]
+
+        html, checks = both(verify=unmet)
+        assert said in html and said in checks, (html[-1500:], checks)
+        html, checks = both(verify=unmet, rolled_back=True,
+                            rollback_outcome={"state": "restored", "detail": ""})
+        assert said not in html and said not in checks and "Rolled back: restored" in html
+        html, checks = both()
+        assert said not in html and said not in checks
+        # The device's card carries its program's hash too, as the batch card draws it.
+        result = operation_result(_rows([_sent()]), {"results": []},
+                                  {"ok": True, "path": "x"}, "deploy")
+
+        class Ref:
+            name = "Default"
+        card = device_actions.deploy_job_card(
+            Ref(), "r3", "job1", {"state": "done", "payload": {"result": result}})
+        assert card["program_hash"] == command_fingerprint(PROGRAM, AUTHORISED), card
 
 
 #: A row's check lists carried and not drawn by v2's batch card, measured 2026-10-17 (P7-27);

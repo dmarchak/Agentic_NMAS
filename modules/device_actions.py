@@ -816,6 +816,11 @@ def _deploy_notes(program: dict) -> list:
                         from_this_edit=list(n.get("from_this_edit") or []),
                         pre_existing=list(n.get("pre_existing") or []))
         out.append(note)
+    # C1283: which verify runs after the push and why (`preview_confirm.verify_note`, the
+    # pipeline's own classifier), as the plan's program part carries it.
+    v = program.get("verify")
+    if v and v.get("title"):
+        out.append({"title": v["title"] + ".", "lines": list(v.get("lines") or [])})
     return out
 
 
@@ -836,7 +841,20 @@ def deploy_card(ref, host: str, entry: dict, preview: dict, viewer: dict, *,
                 "why_not": r.get("why_not", ""), "picked": r.get("id") in chosen,
                 "reason": reasons.get(r.get("id"), "")}
                for r in entry.get("removable") or []]
-    dangerous = [{"index": i, "line": line, "reason": danger_reasons.get(i, "")}
+    # C1283: how often each dangerous line was authorised on this device before, as the plan
+    # read it (`receipts.prior_authorisations`, C140); an unreadable record is said, never
+    # read as "never"; an absent one (no receipt yet) is never.
+    prior = entry.get("prior_authorised") or {"state": "ok", "lines": {}}
+
+    def before(line):
+        if prior.get("state") not in ("ok", "absent"):
+            return {"unread": True}
+        e = (prior.get("lines") or {}).get(line.strip()) or {}
+        return {"count": int(e.get("count") or 0), "last_actor": e.get("last_actor", ""),
+                "last_reason": e.get("last_reason", "")}
+
+    dangerous = [{"index": i, "line": line, "reason": danger_reasons.get(i, ""),
+                  "before": before(line)}
                  for i, line in enumerate(entry.get("dangerous") or [])]
     waiting = entry.get("authorisation_ok") is False
     # Each line still waiting on its reason, and where that reason is typed (C1434): a ticked
@@ -1546,12 +1564,14 @@ def deploy_job_card(ref, host: str, job_id: str, got) -> dict:
                 # The one device, never the batch's "N of N device(s) deployed" (C408).
                 summary=f"{host}: {words}.",
                 sent=list(sent.get("lines") or []), match_words=sent.get("match_words", ""),
+                program_hash=sent.get("program_hash", "") if sent.get("lines") else "",  # C1283
                 none=sent.get("none", ""), authorised=list(sent.get("authorised") or []),
                 checks=list(checks.get("statements") or ([checks["why"]]
                                                          if checks.get("why") else []))
                 + verdict["lines"]                           # C1541
                 + list(target.get("verify_words") or [])     # C1270
-                + declared_lines,
+                + declared_lines
+                + ([target["not_rolled_back"]] if target.get("not_rolled_back") else []),  # C1283
                 rolled_back=rolled_back, rollback_badge=rollback_badge,
                 rollback_state=rollback.get("state", ""),
                 rollback_detail=rollback.get("detail", ""),

@@ -189,6 +189,28 @@ class TestTheWizardDrawsIt:
         assert "with context" not in html2
         assert f"exactly these {n} line(s) are sent, in order" in html2
 
+    def test_c1283_the_card_says_which_verify_runs_and_how_often_the_line_was_authorised(
+            self, client):
+        """C1283: the preview's verify note (which verify runs after the push, and why: the
+        plan's own `verify_note`) and each dangerous line's prior authorisations on the device
+        (`receipts.prior_authorisations`, as the plan read them): never, how often and by whom
+        last, or unreadable, never read as never."""
+        plan, d = _plan(client)
+        html = _unesc(_card(plan))
+        assert "Verify after the push: " in html, html
+        # No receipt yet: the record is absent, which is never (not unreadable).
+        assert d["prior_authorised"]["state"] == "absent", d["prior_authorised"]
+        assert "Authorised on s4 before: never." in html, html
+        seen = dict(d, prior_authorised={"state": "ok", "lines": {"shutdown": {
+            "count": 2, "last_at": "2026-12-01T00:00:00Z", "last_actor": "someone@example.invalid",
+            "last_reason": "port unused"}}})
+        html = _unesc(_card(dict(plan, devices=[seen])))
+        assert re.search(r"Authorised on s4 before: 2 times, the last by [^<]+ \(port unused\)\.",
+                         html), html
+        lost = dict(d, prior_authorised={"state": "unreadable", "lines": {}})
+        html = _unesc(_card(dict(plan, devices=[lost])))
+        assert "before could not be read" in html and "before: never" not in html
+
     def test_the_dangerous_line_has_its_own_authorise_box(self, client):
         plan, _d = _plan(client)
         html = _unesc(_card(plan))
