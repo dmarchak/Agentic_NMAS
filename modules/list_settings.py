@@ -97,6 +97,22 @@ def path(list_name: str) -> str:
     return os.path.join(list_data_path(list_name), STORE)
 
 
+def _path_for_write(list_name: str) -> str:
+    """`path`, where it is read, its folder made only for a network that was not deleted, by
+    the one rule the folder accessor keeps (`network_admin.is_deleted`, C1074): a deleted
+    network's folder is never made again, and its write is refused naming why (C1092: the
+    writers made it with their own `makedirs`). Raises :class:`SwitchRefused`."""
+    from modules.network_admin import is_deleted
+
+    p = path(list_name)
+    if not os.path.isdir(os.path.dirname(p)):
+        if is_deleted(list_name):
+            raise SwitchRefused(f"{list_name} was deleted: its settings are not written, and "
+                                "its folder is not made again")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
+
+
 def _shape(doc: dict) -> dict:
     """The store's parts, each present: an absent ``mode`` is INHERIT, so every list that
     existed before the choice keeps today's behaviour and nothing is migrated."""
@@ -397,8 +413,10 @@ def write(list_name: str, updates: dict, actor: str = "") -> dict:
     ok, why = validate(candidate)
     if not ok:
         return {"ok": False, "error": f"invalid settings: {why}", "written": [], "refused": []}
-    p = path(list_name)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    try:
+        p = _path_for_write(list_name)
+    except SwitchRefused as exc:
+        return {"ok": False, "error": str(exc), "written": [], "refused": []}
     with PathLock(p):
         try:
             doc = _shape(read_json_for_write(p, empty={}))
@@ -838,8 +856,11 @@ def apply_group(list_name: str, group: str, choice: str, fingerprint: str, actor
 
     if not actor:
         raise SwitchRefused("a switch records who made it, and no actor was given")
-    p = path(list_name)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    # C1092: a plan that moved is refused before anything is made (no folder, no lock file);
+    # checked again under the lock, where the switch is made.
+    with settings_lock():
+        _check(plan_group(list_name, group, choice, values, reason), fingerprint, seen)
+    p = _path_for_write(list_name)
     with settings_lock(), PathLock(p):
         plan = plan_group(list_name, group, choice, values, reason)
         _check(plan, fingerprint, seen)
@@ -868,8 +889,9 @@ def apply_mode(list_name: str, to_mode: str, fingerprint: str, actor: str,
 
     if not actor:
         raise SwitchRefused("a switch records who made it, and no actor was given")
-    p = path(list_name)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with settings_lock():                             # C1092, as `apply_group`
+        _check(plan_mode(list_name, to_mode), fingerprint, seen)
+    p = _path_for_write(list_name)
     with settings_lock(), PathLock(p):
         plan = plan_mode(list_name, to_mode)
         _check(plan, fingerprint, seen)

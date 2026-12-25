@@ -1574,6 +1574,58 @@ def _empty_network() -> dict:
             "firing": {}, "unrecorded": [], "over_run": ""}
 
 
+def forget(network: str, connection: str = None, now: float = None) -> dict:
+    """Resolve the detections firing on *network*'s *connection* (every connection's when
+    None: the network deleted), each recorded in the alert history as resolved now, since no
+    collection will judge them again (C1872: a removed connection's detection fired for good);
+    with no *connection* the network's whole entry leaves the state, so a new network of its
+    name inherits none of it. ``{"ok", "resolved": [keys], "error"}``; a store that cannot be
+    read is said, never read as empty."""
+    from modules import alert_history
+    from modules.filestore import PathLock, StoreUnreadable, read_json_for_write, write_atomic
+    from modules.nsot import listref
+
+    now = time.time() if now is None else now
+    out = {"ok": False, "resolved": [], "error": ""}
+    if not os.path.exists(_path()):
+        out["ok"] = True
+        return out
+    try:
+        with PathLock(_path):
+            doc = read_json_for_write(_path(), empty={"schema": SCHEMA, "networks": {}})
+            nets = doc.setdefault("networks", {})
+            # A deleted network is no network `listref.network_id` answers for: its entry is
+            # taken out by the key the state holds it under (`state_key`, by its slug), which
+            # is the forgetting itself; a live network's connection reads it by its id.
+            net = (nets.pop(state_key(nets, network), None) if connection is None
+                   else listref.keyed(nets, network))
+            if not isinstance(net, dict):
+                out["ok"] = True
+                return out
+            firing_now = net.get("firing") or {}
+            gone = sorted(k for k, e in firing_now.items() if connection is None or
+                          (e.get("detection") or {}).get("connection") == connection)
+            resolved = [(firing_now[k]["inst"], now) for k in gone]
+            rows = list(net.get("unrecorded") or []) + alert_history.from_detections(
+                STORE, [network], [], resolved, now=now)
+            got = alert_history.record([dict(r) for r in rows]) if rows else {"ok": True}
+            for k in gone:
+                del firing_now[k]
+            if connection is not None:
+                net.update(firing=firing_now, unrecorded=[] if got["ok"] else rows)
+            write_atomic(_path(), json.dumps(doc, sort_keys=True, default=str))
+    except StoreUnreadable as exc:
+        out["error"] = str(exc)
+        return out
+    if not got["ok"]:
+        out["error"] = (f"{len(rows)} transition(s) could not be kept in the alert history "
+                        f"({got.get('error')})")
+    log.info("sdn detect: %s's %s gone: %d firing detection(s) resolved", network,
+             f"connection {connection}" if connection else "network", len(gone))
+    out.update(ok=True, resolved=gone)
+    return out
+
+
 def state_key(networks: dict, network: str) -> str:
     """The key *networks* (the state's per-network map) holds *network*'s state under: by its
     id (C1944) or by its display name, whichever the store already has, matched by the slug,

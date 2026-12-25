@@ -221,3 +221,20 @@ def test_two_lock_instances_for_one_path_nest_without_blocking(tmp_path):
     t2.start()
     t2.join(10)
     assert done == [True, True]
+
+
+def test_c1184_the_record_locks_are_kept_beside_the_repository(tmp_path):
+    """C1184: a rollback's record and a retry's authorisation lock their records with lock
+    files BESIDE the repository, as the repository lock is, never inside its working tree,
+    where they were left untracked after a retry and a revert."""
+    from modules.nsot import hostvars
+    repo = tmp_path / "config_repo"
+    (repo / ".nsot").mkdir(parents=True)
+    hostvars.record_rolled_back(str(repo), "edge1", "abc", commands=[" shutdown"])
+    got = hostvars.authorise_retry(str(repo), "edge1", actor="op@example.invalid",
+                                   reason="the cause is fixed")
+    assert got.get("ok", True) is not False, got
+    inside = sorted(str(p.relative_to(repo)) for p in repo.rglob("*.lock"))
+    assert inside == [], inside
+    assert sorted(p.name for p in tmp_path.glob("*.lock")) == [
+        "config_repo.retry_log.json.lock", "config_repo.rolled_back.json.lock"]

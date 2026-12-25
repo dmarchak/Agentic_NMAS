@@ -1648,7 +1648,7 @@ def tail_failed_step(tail: dict) -> str:
 #: kill switch, the mode, the policy moved, a kind no longer allowed, planned work, nobody
 #: accountable), a stop during the wait for the device, the program moved since the decision,
 #: the device changed during the heal. Its incident stands and is retried by the policy; R1 does not count it.
-def confirm_copy(last: dict, result: str, said: str, at: float) -> dict:
+def confirm_copy(last: dict, result: str, said: str, at: float, reads=()) -> dict:
     """The ``act`` row confirm-first's not-fixed path writes (`confirm_before_ai`): *last*'s
     outcome, words, send and records, its confirm step (*result*, *said*), and *last*'s own
     refused steps of a guard that waits (C3882): the copy is newer than *last*, so without them
@@ -1659,7 +1659,17 @@ def confirm_copy(last: dict, result: str, said: str, at: float) -> dict:
     return {"outcome": last.get("outcome") or "", "words": last.get("words") or "",
             "sent": bool(last.get("sent")), "records": dict(last.get("records") or {}),
             "steps": waiting + [{"step": CONFIRM_STEP, "result": result, "words": said,
-                                 "at": _iso(at)}]}
+                                 "at": _iso(at), **({"reads": list(reads)} if reads else {})}]}
+
+
+def confirm_repeats(last: dict, result: str) -> bool:
+    """Whether a confirmation's *result* repeats what the act's newest row (*last*) already
+    ends with: its own confirm step, the same result (C3887). Then no copy is written: each
+    hourly confirmation that finds no proof appended one, up to 24 a day per incident, each
+    moving the step log's epoch (`attention._heal_tail_rows`' since) for nothing."""
+    steps = [s for s in (last or {}).get("steps") or [] if isinstance(s, dict)]
+    return bool(steps) and steps[-1].get("step") == CONFIRM_STEP \
+        and steps[-1].get("result") == result
 
 
 def refusal_waits(row: dict) -> bool:
@@ -1755,11 +1765,11 @@ SAVED_READS = ("show running-config", "show startup-config")
 SAVE_CHECK_CAP_KIB = 4096
 
 
-def _engine_answers(network: str, device: str, commands, purpose: str) -> dict:
+def _engine_answers(network: str, device: str, commands, purpose: str, runs=None) -> dict:
     """*commands* asked of *device* through the reads engine, in this thread (`inline`: the
     act's own hold is re-entrant), as self-healing's reads (`by="heal"`): ``{command: answer}``,
     or ``{"": why}`` when the run was refused or a command was not answered whole (a cut answer
-    is never judged)."""
+    is never judged). *runs* (a list) is given the run's id, to open from the step (C4211)."""
     from modules.nsot import reads
 
     try:
@@ -1768,6 +1778,8 @@ def _engine_answers(network: str, device: str, commands, purpose: str) -> dict:
                         purpose=purpose, keyed=True, cap_kib=SAVE_CHECK_CAP_KIB)
     except reads.Refused as exc:
         return {"": str(exc)}
+    if runs is not None and rec.get("id"):
+        runs.append((list(commands), rec["id"]))
     r = (rec.get("results") or {}).get(device) or {}
     out = {}
     for c in commands:
@@ -1786,6 +1798,20 @@ def _engine_answers(network: str, device: str, commands, purpose: str) -> dict:
 
 
 def _saved_read(network: str, dev: dict, device: str) -> dict:
+    """`_saved_verdict`, with ``reads``: each engine run it made as its step's read
+    (`reads.read_entry`, its ``read_id`` the run to open), so the confirm's step names the runs
+    its save check rests on (C4211)."""
+    from modules.nsot import reads
+
+    runs = []
+    got = _saved_verdict(network, dev, device, runs)
+    result = {"pass": "pass", "fail": "fail"}.get(got["state"], "unreadable")
+    at = _iso(time.time())
+    return dict(got, reads=[reads.read_entry("; ".join(commands), result, got["words"], at=at,
+                                             read_id=rid) for commands, rid in runs])
+
+
+def _saved_verdict(network: str, dev: dict, device: str, runs: list) -> dict:
     """Whether *device* boots what it runs, read through the reads engine (recorded and masked,
     C3886: the act opens no session of its own): the running configuration and `show
     startup-config`, and `dir nvram:` where startup keeps a certificate there
@@ -1796,7 +1822,7 @@ def _saved_read(network: str, dev: dict, device: str) -> dict:
     from modules.nsot import normalize, roundtrip
 
     got = _engine_answers(network, device, SAVED_READS,
-                          "self-healing's confirm: does startup hold what runs")
+                          "self-healing's confirm: does startup hold what runs", runs)
     if "" in got:
         return {"state": "unread", "words": f"its startup could not be read ({got['']})"}
     running, startup = got[SAVED_READS[0]], got[SAVED_READS[1]]
@@ -1822,7 +1848,8 @@ def _saved_read(network: str, dev: dict, device: str) -> dict:
     nvram = ""
     if normalize.certificate_pointers(startup):
         more = _engine_answers(network, device, ("dir nvram:",),
-                               "self-healing's confirm: the certificates startup keeps in nvram")
+                               "self-healing's confirm: the certificates startup keeps in nvram",
+                               runs)
         if "" in more:
             return {"state": "unread", "words": f"its nvram could not be read ({more['']})"}
         nvram = more["dir nvram:"]
@@ -1904,11 +1931,13 @@ def _confirm_read(network: str, src, device: str, tail_step: str = None,
             f"{commit}")}
     words = (f"{device} read at {at}, holding it: at its saved config {commit}, which is at its "
              "intent, so every healed unit is at intent")
+    kept = {"reads": list(saved["reads"])} if saved and saved.get("reads") else {}
     if saved is not None:
         if saved["state"] != "pass":
-            return {"state": saved["state"], "at": at, "words": f"{words}; but {saved['words']}"}
+            return {"state": saved["state"], "at": at, "words": f"{words}; but {saved['words']}",
+                    **kept}
         words = f"{words}; {saved['words']}"
-    return {"state": "pass", "at": at, "words": words}
+    return {"state": "pass", "at": at, "words": words, **kept}
 
 
 def _save_done(network: str, decision: dict) -> bool:
@@ -1964,12 +1993,17 @@ def _confirm_device(network: str, sources, decision: dict, device: str,
     and its symptom gone or none named; a read not made since it began is unreadable, never
     proof. *sym* is the symptom's step as a proof keeps it; *last* the act's newest step-log
     row. Never raises."""
+    from modules.nsot import reads
+
     try:
         src = sources or Sources(network)
         _began, last = _act_began(network, decision)
         began = time.time()
-        read = _confirm_read(network, src, device, tail_step,
-                             check_saved=not _save_done(network, decision))
+        # C4211: the confirm's reads are the act's run's, listed under its confirm step, never
+        # Show commands runs of their own (`reads.within`, as a bounce's fresh reads are).
+        with reads.within(KIND, (decision or {}).get("id") or "", CONFIRM_STEP, "heal steps"):
+            read = _confirm_read(network, src, device, tail_step,
+                                 check_saved=not _save_done(network, decision))
         if read["state"] == "pass":
             s = read_symptom(network, device, triggers, began,
                              clock=getattr(src, "clock", time.time),
@@ -2004,7 +2038,9 @@ def _confirm_proof(decision_id: str, device: str, read: dict, sym: dict, words: 
             # Marked a confirmation (`CONFIRM_MARK`): `findings._fixes` counts no fix from it.
             "by": CONFIRM_MARK, "read_by": CONFIRM_BY, "words": words,
             "verify": [{"step": "intent", "result": "ok", "words": f"{words}: {read['words']}",
-                        "at": read["at"]}, dict(sym)]}
+                        "at": read["at"],
+                        **({"reads": list(read["reads"])} if read.get("reads") else {})},
+                       dict(sym)]}
 
 
 def _tail_step_of(network: str, decision: dict, standing: dict):
@@ -2085,12 +2121,13 @@ def confirm_before_ai(network: str, key: str, *, sources=None, on: str = "") -> 
         return {"state": "not_standing", "words": f"{inc['id']} moved while it was read"}
     said = (f"Mercury read {device} before asking the AI: {read['words']}; its symptom: "
             f"{sym['words']}: no proof it is fixed")
-    if last:
+    result = ("unreadable" if read["state"] == "unread"
+              or (read["state"] == "pass" and s["state"] == "unreadable")
+              else "failed")
+    if last and not confirm_repeats(last, result):
         try:
-            result = ("unreadable" if read["state"] == "unread"
-                      or (read["state"] == "pass" and s["state"] == "unreadable")
-                      else "failed")
-            steplog.record_act(network, d, confirm_copy(last, result, said, time.time()),
+            steplog.record_act(network, d, confirm_copy(last, result, said, time.time(),
+                                                        reads=read.get("reads") or ()),
                                by=last.get("by") or CONFIRM_BY,
                                policy_by=last.get("policy_by") or "", now=time.time())
         except Exception as exc:                      # noqa: BLE001 (said: logged)

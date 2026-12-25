@@ -474,6 +474,12 @@ def remove_connection(network: str, name: str, actor: str, actor_verified: str =
         had = credentials.clear_controller_credential(credential_key(owner, name))
     if had:
         _invalidate_redaction()
+    # C1872: no collection judges a removed connection again, so what fires on it resolves now.
+    from modules.sdn import detect
+
+    gone = detect.forget(network, name)
+    if gone["error"]:
+        log.error("sdn: %s's detections on %s: %s", network, name, gone["error"])
     entry = L._record(network, {"kind": "sdn_connection", "action": "remove", "name": name,
                                 "credentials": "cleared" if had else "none",
                                 "actor": actor, "actor_verified": actor_verified})

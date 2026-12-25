@@ -316,6 +316,25 @@ def test_not_rerouted_when_the_tables_still_send_by_the_failed_link(networks):  
                                    "0000000000000001 port 3")
 
 
+def test_c4128_the_pairs_whose_path_crossed_the_link_are_traced_first(
+        networks, monkeypatch):  # noqa: F811
+    """C4128: the read from before the failure keeps each pair's path, the card's ``before``
+    names the pairs whose path left by an end of the failed link (and keeps no path itself),
+    and a verify that can trace only some of the countable pairs traces those first, never
+    the first in name order, saying so."""
+    before = _before()
+    assert sorted(map(tuple, before["crossed"])) == [(H1, H3), (H3, H1)]
+    assert all("via" not in p for p in before["pairs"])
+    monkeypatch.setattr(LF, "MAX_PAIRS", 1)
+    for crossed, src in ([[H3, H1]], "192.0.2.3"), ([[H1, H3]], "192.0.2.1"):
+        got = LF.verify("Lab", _detection(before=dict(before, crossed=crossed)),
+                        cached=_store(_link_gone), now=NOW, ports=_ports_at())
+        assert [p["source"] for p in got["pairs"]] == [src], got["pairs"]
+        assert all("via" not in p for p in got["pairs"])
+        assert ("(1 of 2 countable pairs checked, the 1 whose path crossed the link first, "
+                "the rest not traced)") in got["words"], got["words"]
+
+
 @pytest.mark.parametrize("ipv6_only,src", [(False, "192.0.2.1"), (True, "2001:db8:8::1")])
 def test_rerouted_when_every_pair_is_delivered_avoiding_the_failed_link(
         networks, ipv6_only, src):  # noqa: F811

@@ -325,6 +325,34 @@ class TestTheGroupSwitch:
                           reason="no Grafana at this site", seen=plan["operands"])
         assert "not that preview's" in str(exc.value)
 
+    @pytest.mark.parametrize("switch", ["group", "mode"])
+    def test_c1092_a_refused_switch_makes_no_folder_and_no_lock(self, store, switch):
+        """C1092: a switch whose preview moved is refused before anything is made: no
+        network folder and no lock file is left by the refusal."""
+        folder = store / "lists" / config.list_slug("Branch")
+        assert not folder.exists()
+        with pytest.raises(L.SwitchRefused):
+            if switch == "group":
+                L.apply_group("Branch", "grafana", L.NA, "0" * 16, "op@example.invalid",
+                              reason="no Grafana at this site")
+            else:
+                L.apply_mode("Branch", "standalone", "0" * 16, "op@example.invalid")
+        assert not folder.exists(), sorted(p.name for p in folder.iterdir())
+
+    def test_c1092_a_deleted_networks_settings_are_refused_and_its_folder_not_made(
+            self, store, monkeypatch):
+        """C1092: a write reaching a deleted network (a job's race) is refused naming why, and
+        its folder is not made again; a live network's write makes it as before."""
+        from modules import network_admin
+        monkeypatch.setattr(network_admin, "is_deleted", lambda name: name == "Branch")
+        gone = store / "lists" / config.list_slug("Branch")
+        got = L.write("Branch", {"grafana_url": "http://192.0.2.20:3000"})
+        assert got["ok"] is False and "Branch was deleted" in got["error"], got
+        assert not gone.exists()
+        got = L.write("Campus", {"grafana_url": "http://192.0.2.20:3000"})
+        assert got["ok"] is True, got
+        assert (store / "lists" / config.list_slug("Campus") / L.STORE).is_file()
+
     def test_not_applicable_needs_a_reason_and_records_who(self, store):
         plan = L.plan_group("Branch", "kea", L.NA, reason="")
         assert plan["confirmable"] is False

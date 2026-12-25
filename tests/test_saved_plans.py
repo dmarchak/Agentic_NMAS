@@ -842,6 +842,46 @@ class TestUnderSelfHealingsMode:
         assert S.with_standing("", {"standing": "why"}) == "why"
         assert S.with_standing("done", {}) == "done"
 
+    def test_c4018_a_persons_run_closes_and_says_why_by_the_same_call(self, store, monkeypatch):
+        """C4018's rest: a person's Run… (`routes/fixit_v2.fix_with_script`) closes through
+        the one call self-healing's run makes (`close_verified`), so its result says why the
+        incident stays open too; a run that sent nothing closes nothing and adds nothing."""
+        import inspect
+        import time
+
+        from modules.heal import errdisable as E
+        from modules.heal import incidents as I
+        from routes import fixit_v2
+
+        e, _seen, _out, _c = self._decided(store, monkeypatch, "cant_fix")
+        now = time.time()
+        iid = I.sight(NET, "s1", {"kind": "alert", "key": "alert:crit", "epoch": now,
+                                  "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+                                  "source": "grafana-alerts",
+                                  "rule": "Critical syslog received",
+                                  "reads_lines": {"window_s": 600, "interval_s": 60},
+                                  "words": "the alert Critical syslog received fired on s1"},
+                      now=now)["incident"]
+
+        def classified(doc):
+            inc = next(i for i in doc["incidents"] if i["id"] == iid)
+            inc[E.FIELD] = {"state": "classified", "port": "GigabitEthernet0/2",
+                            "short": "Gi0/2", "cause": "bpduguard", "epoch": now - 5,
+                            "lines": []}
+            inc["attached"] = [{"device": "s2"}]
+        I._mutate(NET, classified)
+        values = {"device": "s1", "interface": "GigabitEthernet0/2"}
+        sent_nothing = {"id": "run-8", "state": "done", "outcome": "not_needed"}
+        assert S.close_verified(NET, iid, sent_nothing, values, e, "op@example.invalid",
+                                "not needed") == "not needed"
+        done = {"id": "run-9", "kind": "command_plan", "state": "done", "outcome": "done"}
+        words = S.close_verified(NET, iid, done, values, e, "op@example.invalid", "done")
+        assert words.startswith("done; the incident stays open: besides "), words
+        assert "it holds s2, attached, which this fix does not heal" in words, words
+        inc = next(i for i in I.read(NET)["incidents"] if i["id"] == iid)
+        assert inc["state"] == "watching" and not inc.get("fixed"), inc["state"]
+        assert "S.close_verified(" in inspect.getsource(fixit_v2.fix_with_script)
+
 
 class TestAnotherProcessSeesASave:
     def test_a_sync_while_another_thread_walks_the_kinds_never_breaks_its_walk(self):

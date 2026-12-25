@@ -232,14 +232,13 @@ def fix_with_script(incident_id):
                      incident=incident_id,
                      reason=(f"{'built-in fix' if builtin else 'saved script'} "
                              f"{offer['name']} pressed on incident {incident_id}"), **who)
-        if S.run_verified(rec):     # a run that sent nothing closes nothing (C3)
-            S.close_fixed(network, incident_id, {"id": rec.get("id"),
-                                                 "device": offer["values"].get("device"),
-                                                 "interface": offer["values"].get("interface")},
-                          e, who["actor"])
+        words = (CR.OUTCOME_WORDS.get(rec.get("outcome") or "", "")
+                 or str(rec.get("why") or ""))
+        # The close self-healing's run makes, and why the incident stays open when it does
+        # (C4018); a run that sent nothing closes nothing (C3).
         return {"run": rec.get("id"), "state": rec.get("state"),
-                "words": CR.OUTCOME_WORDS.get(rec.get("outcome") or "", "")
-                or str(rec.get("why") or "")}
+                "words": S.close_verified(network, incident_id, rec, offer["values"], e,
+                                          who["actor"], words)}
     # The job's page names the fix that runs (``fix``), so the card draws its stepper alone
     # and names it (`saved_plans.running_on`, C4302).
     capture_job.start(network, f"{offer['name']} on {incident_id}", who["actor"], work,

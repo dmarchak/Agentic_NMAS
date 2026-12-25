@@ -304,6 +304,32 @@ def test_a_top_level_key_nothing_reads_fails_and_an_empty_one_passes(lab, tmp_pa
     assert got.returncode == 0, got.stdout          # empty: renders nothing either way
 
 
+def test_c1229_a_key_in_the_wrong_section_fails_naming_where_it_is_read(lab, tmp_path):
+    """C1229: a block hand-committed under the wrong section (a BGP `asn` under `routing`,
+    which reads it under `routing.bgp`) renders nothing there; the check fails it, naming
+    where the schema reads it, as the editor refuses it. The same key where it belongs
+    passes."""
+    def put(text, where):
+        doc = yaml.safe_load(text)
+        routing = doc.setdefault("routing", {}) or {}
+        doc["routing"] = routing
+        if where == "routing":
+            routing["asn"] = 65001
+        else:
+            routing["bgp"] = dict(routing.get("bgp") or {}, asn=65001)
+        return yaml.safe_dump(doc, sort_keys=True, default_flow_style=False, width=10000)
+
+    original = open(lab["intent"], encoding="utf-8").read()
+    _edit_intent(lab, lambda t: put(t, "routing"))
+    got = _script(lab["repo"], tmp_path=tmp_path)
+    assert got.returncode == 1, got.stdout
+    assert any("'asn' at routing is read under routing.bgp" in f
+               for f in _fail_lines(got.stdout)), got.stdout
+    _edit_intent(lab, lambda t: put(original, "routing.bgp"))
+    got = _script(lab["repo"], tmp_path=tmp_path)
+    assert not any("is read under" in f for f in _fail_lines(got.stdout)), got.stdout
+
+
 def test_the_keys_the_template_names_and_mercurys_own_are_read():
     from modules.nsot import config_check, roundtrip
     reads = config_check.template_reads(roundtrip.TEMPLATE_ROOT, "cisco_iosxe", "base.j2")

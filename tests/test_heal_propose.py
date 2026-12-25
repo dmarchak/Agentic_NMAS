@@ -548,6 +548,31 @@ class TestTheApprovedAct:
         assert want, "floor: the approved act recorded verify steps"
         assert [s["step"] for s in fixed["verify"]] == want, fixed["verify"]
 
+    @pytest.mark.parametrize("beat", [None, 300])
+    def test_c3181_a_proposal_restoring_the_heartbeat_waits_for_it(self, lab, measured,
+                                                                   monkeypatch, beat):
+        """C3181: an approved proposal whose program re-applies the heartbeat applet reads the
+        heartbeat again after the incident's own symptoms, as the act's does (C3164); one that
+        does not reads the incident's own alone."""
+        from modules.heal import act
+
+        seen = []
+
+        class Beats(FakeApproved):
+            def symptom(self, device, triggers, since):
+                seen.append(list(triggers))
+                return super().symptom(device, triggers, since)
+
+        monkeypatch.setattr(act, "restored_heartbeat", lambda units, text, platform: beat)
+        d = proposed()
+        got, _a, _v = run_approved(d, Beats(R8))
+        assert got["outcome"] == "healed", got["words"]
+        (inc,) = I.read("Default")["incidents"]
+        own = list(inc.get("triggers") or [])
+        (asked,) = seen
+        want = own + ([act.heartbeat_trigger("Default", "edge-b", beat)] if beat else [])
+        assert asked == want, asked
+
     def test_c4079_an_apply_that_records_no_save_is_never_told_saved(self, lab, measured):
         """C4079: a deploy whose pipeline skipped its save stage carries no `saved_startup`;
         the approved proposal's end says not saved, as the act's tail does, never "saved"."""

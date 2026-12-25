@@ -244,6 +244,9 @@ def delete(name: str, typed: str, fingerprint: str, actor: str, verified: str) -
     # C1842: its controller connections' credentials go with it, so a new network of its name
     # inherits none (its flow intent moved with its folder).
     cleared = SC.forget_credentials(controller_keys)
+    from modules.sdn import detect
+
+    detect.forget(pv["name"])                        # its detections, resolved (C1872)
     from modules import netbox_guard
     from modules.config import list_slug
 

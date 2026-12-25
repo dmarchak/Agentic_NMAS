@@ -271,6 +271,23 @@ class TestTheClasses:
             {"eth_type": 2048, "ip_proto": 17, "udp_dst": 67, "ipv4_dst": "255.255.255.255/32"}]
         assert dhcp["source"] == "NetBox: r1's config context mercury.protected_flows[0]"
 
+    def test_c2928_a_tagged_service_takes_the_owners_its_context_class_gives(self):
+        entry = {"name": "dhcp", "reason": "leases", "invariant": "must_reach dhcp",
+                 "match": {"eth_type": 0x0800, "ip_proto": 17, "udp_dst": 67},
+                 "owners": ["feature:dhcp-unicast"]}
+        devices = [{"name": "edge1", "primary_ip4": "192.0.2.9/24",
+                    "config_context": {"mercury": {"protected_flows": [entry]}}}]
+        services = [{"name": "dhcp", "parent": "edge1", "protocol": "udp", "ports": [67],
+                     "ipaddresses": [], "tags": [P.TAG]},
+                    {"name": "dns", "parent": "edge1", "protocol": "udp", "ports": [53],
+                     "ipaddresses": [], "tags": [P.TAG]}]
+        got = P.flow_classes(devices, [], services)
+        svc = [c for c in got if c["name"] == "dhcp" and c["source"].startswith(
+            "NetBox: the Service")]
+        assert len(svc) == 1 and svc[0]["owners"] == ["feature:dhcp-unicast"]
+        (dns,) = [c for c in got if c["name"] == "dns"]
+        assert dns["owners"] == []
+
     def test_c4148_a_class_many_devices_carry_names_them_all_not_the_first(self):
         entry = {"name": "dns-up", "reason": "names", "invariant": "untouchable",
                  "match": {"eth_type": 0x0800, "ip_proto": 17, "udp_dst": 53}}

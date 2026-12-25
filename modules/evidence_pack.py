@@ -187,6 +187,9 @@ NOT_REBUILT = {
                 "may differ from then",
     "endpoints": "the endpoint store keeps only its latest read (no endpoint history is kept "
                  "yet); who was attached then was not captured when the alert fired",
+    SDN_SECTION: "the flows and port rates an SDN detection rests on are read in the "
+                 "collection that found it, and kept only in its pack; with no pack kept, they "
+                 "were not captured when the detection fired",
 }
 #: The log window around the onset: 15 minutes each side (the reader's alerts fire from 1 to
 #: 13 minutes after their onset, a heartbeat window being up to 1337 s: the capture of
@@ -2239,7 +2242,17 @@ def build_for_episode(e: dict, *, actor: str, loki=None, prometheus=None,
     pack = build(episode_instance(e), store=e.get("store") or "", value_at="", now=at,
                  loki=loki, prometheus=prometheus, mode="history", trigger=words)
     from modules import redact
+    from modules.sdn import detect
     pack.pop("hash", None)
+    if (e.get("store") or "") == detect.STORE and not any(
+            s.get("name") == SDN_SECTION for s in pack.get("sections") or []):
+        # C1870: an SDN detection's own evidence cannot be rebuilt; said missing, as the
+        # other sections that cannot be, never left out as though it had none.
+        missing = _section(SDN_SECTION, "nothing read: not captured when the detection fired",
+                           at, "absent", "cannot be rebuilt; a later read is never put in its "
+                           "place")
+        mark(missing, "missing", NOT_REBUILT[SDN_SECTION])
+        pack["sections"].append(missing)
     pack["episode"] = e.get("id") or ""
     pack["resolved_at"] = e.get("resolved_at") or ""
     if rebuild_of:

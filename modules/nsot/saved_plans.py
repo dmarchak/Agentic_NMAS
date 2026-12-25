@@ -1884,14 +1884,10 @@ def fire(network: str, key: str, problem, incident: str, *, sources=None,
                               .rstrip(": ") if rec.get("outcome") == CR.NOT_NEEDED else
                               CR.OUTCOME_WORDS.get(rec.get("outcome") or "", "")
                               or str(rec.get("why") or "")))
-            if out["ok"]:
-                # Every verified script run closes its incident Fixed, whichever path fired it
-                # (the heal decision, a re-decide): one close (the operator, 2026-11-16).
-                closed = close_fixed(network, incident, {"id": out["run"],
-                                                         "device": values.get("device"),
-                                                         "interface": values.get("interface")},
-                                     e, e.get("promoted_by") or "")
-                out["words"] = with_standing(out["words"], closed)
+            # Every verified script run closes its incident Fixed, whichever path fired it
+            # (the heal decision, a re-decide): one close (the operator, 2026-11-16).
+            out["words"] = close_verified(network, incident, rec, values, e,
+                                          e.get("promoted_by") or "", out["words"])
     _settle(key, row["id"], ok=out["ok"], sent=out["sent"], hash=out["hash"],
             run=out["run"], words=out["words"][:300], outcome=out.get("outcome") or "")
     return dict(out, state="done")
@@ -2098,6 +2094,21 @@ def standing_words(port: str, left: list) -> str:
     `errdisable.beyond_port`'s words), which that port's fix does not heal (C4018)."""
     return (f"the incident stays open: besides {port} it holds {'; '.join(left)}, which this "
             "fix does not heal, and it ends once they are gone")
+
+
+def close_verified(network: str, incident_id: str, rec: dict, values: dict, e: dict, by: str,
+                   words: str) -> str:
+    """A script run *rec*'s close, for self-healing's run (`fire`) and a person's Run… alike
+    (`routes/fixit_v2.fix_with_script`, C4018): a verified run closes its incident Fixed
+    (`close_fixed`), and its result *words* then say why the incident stays open when it does
+    (`with_standing`); a run that sent nothing closes nothing (C3, `run_verified`)."""
+    if not run_verified(rec):
+        return words
+    closed = close_fixed(network, incident_id, {"id": rec.get("id"),
+                                                "device": values.get("device"),
+                                                "interface": values.get("interface")},
+                         e, by)
+    return with_standing(words, closed)
 
 
 def with_standing(words: str, closed: dict) -> str:

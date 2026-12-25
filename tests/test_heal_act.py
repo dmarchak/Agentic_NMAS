@@ -1520,6 +1520,46 @@ class TestAConfirmationKeepsItsSeconds:
         assert not {"started_at", "started_epoch", "took_s"} & set(rec), rec
 
 
+class TestARepeatedConfirmWritesNoCopy:
+    """C3887: each confirmation that finds no proof appended a copied act row, up to 24 a day
+    per standing incident, each moving the step log's epoch. A result the act's newest row
+    already ends with (its own confirm step, the same result) writes none; a new result, or a
+    first confirmation, writes one as before."""
+
+    def _confirm(self, monkeypatch, last, read_state="fail"):
+        from modules.heal import act, decisions, steplog
+        written = []
+        monkeypatch.setattr(decisions, "find", lambda network, did: {
+            "id": did, "incident": "hi-1", "device": "edge-b"})
+        monkeypatch.setattr(act, "_incident", lambda network, iid: {
+            "id": "hi-1", "state": "standing", "standing": {"act": True, "words": "x"}})
+        monkeypatch.setattr(act, "_tail_step_of", lambda *a: None)
+        monkeypatch.setattr(act, "_confirm_device", lambda *a, **kw: {
+            "fixed": False, "read": {"state": read_state, "words": "edge-b differs", "at": ""},
+            "symptom": {"state": "not read"}, "sym": {"words": "not read"}, "last": last})
+        monkeypatch.setattr(steplog, "record_act", lambda network, d, row, **kw:
+                            written.append(row))
+        got = act.confirm_before_ai("Default", "act:hd-1")
+        assert got["state"] == "not_fixed", got
+        return written
+
+    def test_a_first_confirmation_writes_its_copy(self, monkeypatch):
+        last = {"outcome": "failed", "steps": [{"step": "verify", "result": "failed"}]}
+        (row,) = self._confirm(monkeypatch, last)
+        assert row["steps"][-1]["step"] == "confirm" and row["steps"][-1]["result"] == "failed"
+
+    def test_the_same_result_again_writes_none(self, monkeypatch):
+        from modules.heal import act
+        last = {"outcome": "failed", "steps": [{"step": act.CONFIRM_STEP, "result": "failed"}]}
+        assert self._confirm(monkeypatch, last) == []
+
+    def test_a_new_result_writes_its_copy(self, monkeypatch):
+        from modules.heal import act
+        last = {"outcome": "failed", "steps": [{"step": act.CONFIRM_STEP, "result": "failed"}]}
+        (row,) = self._confirm(monkeypatch, last, read_state="unread")
+        assert row["steps"][-1]["result"] == "unreadable"
+
+
 class TestConfirmFirstsCopyKeepsItsWait:
     """C3882 (the second review of C3870, finding 1): confirm-first's not-fixed path writes a
     newer copy of the act's row; a heal refused by a guard that waits (planned work, a busy

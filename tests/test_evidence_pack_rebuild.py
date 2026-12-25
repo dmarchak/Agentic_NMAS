@@ -345,3 +345,20 @@ def test_build_again_in_a_real_browser(history):
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
+
+
+@pytest.mark.parametrize("store", ["sdn", "grafana-alerts"])
+def test_c1870_a_rebuilt_sdn_pack_says_its_flows_were_not_captured(history, store):  # noqa: F811
+    """C1870: Build evidence on an SDN episode (its pack not kept) cannot rebuild the flows and
+    port rates the detection rested on, so its pack carries the sdn section marked missing,
+    naming why, as the other sections that cannot be rebuilt are; another store's pack has
+    no sdn section."""
+    pack = EP.build_for_episode(dict(_episode(), store=store), actor="operator@example.com")
+    sdn = [s for s in pack["sections"] if s["name"] == EP.SDN_SECTION]
+    if store != "sdn":
+        assert sdn == []
+        return
+    assert len(sdn) == 1 and sdn[0]["state"] == "absent", sdn
+    assert sdn[0]["provenance"] == "missing", sdn[0]
+    assert "not captured when the detection fired" in json.dumps(sdn[0]), sdn[0]
+    assert pack["hash"] == EP.digest({k: v for k, v in pack.items() if k != "hash"})

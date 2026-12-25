@@ -636,3 +636,33 @@ class TestThresholds:
         assert not got["ok"] and "sdn_scan_ports is 'lots'" in got["error"]
         out = D.observe("Default", collect(T0))
         assert not out["ok"] and out["fired"] == []
+
+
+@pytest.mark.usefixtures("lab")
+class TestARemovedConnectionsDetectionsResolve:
+    """C1872: no collection judges a removed connection again, so what fires on it is resolved
+    when it is removed, recorded in the alert history; a deleted network's entry leaves the
+    state whole."""
+
+    def test_removing_the_connection_resolves_what_fires_on_it(self):
+        first = observe(T0, flows=scan_flows(30))
+        assert first["fired"], first
+        assert len(D.firing()["instances"]) == len(first["fired"])
+        before = len([r for r in history() if r.get("state") == "Normal"])
+        C.remove_connection("Default", "ctl-1", "op")
+        assert D.firing()["instances"] == []
+        normal = [r for r in history() if r.get("state") == "Normal"]
+        assert len(normal) - before == len(first["fired"]), normal
+        assert D.read_state()["doc"]["networks"]["default"]["firing"] == {}
+
+    def test_another_connection_s_detections_stay_firing(self):
+        first = observe(T0, flows=scan_flows(30))
+        got = D.forget("Default", "another-ctl")
+        assert got == {"ok": True, "resolved": [], "error": ""}, got
+        assert len(D.firing()["instances"]) == len(first["fired"])
+
+    def test_a_deleted_network_leaves_the_state_whole(self):
+        first = observe(T0, flows=scan_flows(30))
+        got = D.forget("Default")
+        assert got["ok"] and len(got["resolved"]) == len(first["fired"]), got
+        assert "default" not in D.read_state()["doc"]["networks"]

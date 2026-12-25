@@ -354,6 +354,13 @@ def collect_threat_data(network: str, interval: float = DEFAULT_INTERVAL, *,
         entry["switches"].append(_switch(dpid, one, two, interval,
                                          connection=entry["connection"]))
     for entry, drv, dpids in opened:
+        # C2256: a switch that left during the read is no longer the controller's: listed
+        # apart (``left``, kept only when one did, so a collection with none is as before),
+        # never a switch not read whole.
+        left = [s["dpid_hex"] for s in entry["switches"] if s["state"] == LEFT]
+        if left:
+            entry["left"] = left
+            entry["switches"] = [s for s in entry["switches"] if s["state"] != LEFT]
         if drv is not None and not entry["error"]:
             bad = [s for s in entry["switches"] if s["state"] != "ok"]
             unread = [s for s in bad if s["state"] == "unreadable"]
@@ -413,6 +420,13 @@ def _entry(conn: dict) -> dict:
             "own_cookies": conn.get("own_cookies"), "state": "unreadable", "error": "", "switches": []}
 
 
+#: A switch every read of which the controller answered "no such switch" (C2256: Ryu's 404 with
+#: no body, `drivers/ryu.py`'s ``no_switch``): it left between the list and the reads.
+LEFT = "left"
+LEFT_WORDS = ("the controller no longer has this switch: it left between the list and its "
+              "reads (a topology torn down)")
+
+
 def _switch(dpid: int, one: tuple, two: tuple, interval: float, connection: str = "") -> dict:
     from modules.sdn.drivers.base import dpid_hex
 
@@ -458,6 +472,12 @@ def _switch(dpid: int, one: tuple, two: tuple, interval: float, connection: str 
     if errors:
         row["error"] = "; ".join(errors)
         row["state"] = "partial" if flows_ok or ports_ok else "unreadable"
+        reads = (flows_got, first_ports, second_ports) + tuple(one[3:4])
+        if all(not a.get("ok") and a.get("no_switch") for a in reads):
+            # C2256: every read of the switch is the controller saying it has no such switch:
+            # it left between the list and its reads (a topology torn down), an expected
+            # absence, never a read that failed (one read answered: it was there, partial).
+            row.update(state=LEFT, error=LEFT_WORDS)
     return row
 
 

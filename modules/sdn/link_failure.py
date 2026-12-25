@@ -486,22 +486,25 @@ def _trace_pair(fab: dict, network: str, a: dict, b: dict, ends=()) -> dict:
     """One pair traced over *fab* (`trace.over`, the walk `trace.trace` makes over the stored
     read), each host asked by its MAC (unambiguous where a stale entry shares its address; the
     packet's family is IPv4 where both have one, else IPv6, `trace.packet_of`): ``{"source",
-    "destination", "state", "words", "dpids"}``, the ends by address, *state* ``crosses`` when
-    it is delivered by a path leaving by one of *ends* (the failed link's ``(dpid, port)``)."""
+    "destination", "state", "words", "dpids", "via"}``, the ends by address, *state* ``crosses``
+    when it is delivered by a path leaving by one of *ends* (the failed link's ``(dpid, port)``),
+    *via* each ``[dpid, port]`` the delivered path leaves by (kept with a read, so a later
+    failure's verify traces first the pairs whose path crossed its link, C4128)."""
     from modules.sdn import trace
 
     src, dst = _name(a), _name(b)
     t = trace.over(fab, network, _mac(a) or src, _mac(b) or dst)
-    crosses = False
+    crosses, via = False, []
     if t.get("ok") and t.get("state") == "delivered":
         branch = next(x for x in t["branches"] if x["outcome"] == "delivered")
+        via = [[h["dpid"], h["out_port"]] for h in branch["hops"]]
         crosses = any((h["dpid"], h["out_port"]) in ends for h in branch["hops"])
     state = "error" if not t.get("ok") else "crosses" if crosses else t.get("state")
     words = t.get("words") if t.get("ok") else f"not traced: {t.get('error')}"
     if crosses:
         words = f"{words}: it still leaves by an end of the failed link"
     return {"source": src, "destination": dst, "state": state, "words": words,
-            "dpids": t.get("dpids") or []}
+            "dpids": t.get("dpids") or [], "via": via}
 
 
 def _ports_kept(ctl: dict, at: str) -> dict:
@@ -605,7 +608,7 @@ def _record(fab: dict, ctl: dict, ports, network: str, now: float) -> dict:
             "links": sorted((list(k) for k in ctl.get("links") or {}), key=str),
             "hosts": sorted(_mac(h) for h in hosts), "down": down,
             "pairs": [{k: r[k] for k in ("source", "destination", "source_mac",
-                                         "destination_mac", "state")} for r in rows],
+                                         "destination_mac", "state", "via")} for r in rows],
             "total": len(pairs), "traced": len(rows)}
 
 
@@ -728,8 +731,16 @@ def before_for(network: str, d: dict) -> dict:
             f"oldest at {reads[0].get('read_at')}) still listed the link at or before the "
             f"failure detected at {at}")}
     best = max(fits, key=lambda r: _epoch(r.get("read_at")))
-    return {"state": "recorded", **{k: best[k] for k in ("read_at", "pairs", "total", "traced",
-                                                         "hosts", "down") if k in best}}
+    # C4128: the pairs whose path then left by an end of the link, which `verify` traces first
+    # (a read kept before C4128 keeps no path: none named, so its pairs keep their order).
+    crossed = [[p.get("source_mac") or p.get("source"),
+                p.get("destination_mac") or p.get("destination")]
+               for p in best.get("pairs") or []
+               if any(tuple(x) in ends for x in p.get("via") or [])]
+    return {"state": "recorded", "crossed": crossed,
+            **{k: [{f: v for f, v in p.items() if f != "via"} for p in best[k]]
+               if k == "pairs" else best[k]
+               for k in ("read_at", "pairs", "total", "traced", "hosts", "down") if k in best}}
 
 
 def _excluded_words(excluded: list) -> str:
@@ -816,6 +827,14 @@ def verify(network: str, d: dict, *, cached=None, now: float = None, ports=None)
             continue
         excluded.append({"source": _name(a), "destination": _name(b), "state": "excluded",
                          "words": why or _not_before_words(before, then, a, b), "dpids": []})
+    # C4128: a pair whose path crossed the failed link before it is traced first, so the
+    # `MAX_PAIRS` traced are the pairs the failure could break, never the first in name order.
+    crossed = {tuple(x) for x in before.get("crossed") or []}
+    def _crossed(ab):
+        return ((_mac(ab[0]), _mac(ab[1])) in crossed
+                or (_name(ab[0]), _name(ab[1])) in crossed)
+    counted.sort(key=lambda ab: not _crossed(ab))
+    n_crossed = sum(1 for ab in counted if _crossed(ab))
     out["counted"], out["excluded"] = len(counted), len(excluded)
     left = f"; {_excluded_words(excluded)}" if excluded else ""
     if not counted:
@@ -826,6 +845,7 @@ def verify(network: str, d: dict, *, cached=None, now: float = None, ports=None)
     failed, unsure = [], []
     for a, b in counted[:MAX_PAIRS]:
         row = _trace_pair(fab, network, a, b, ends)
+        row.pop("via", None)
         if row["state"] in ("not_delivered", "crosses"):
             # A failure only where both hosts' ports were read up, and lately (C4402's review:
             # a host unplugged while the loop is stopped is not a failed reroute).
@@ -841,8 +861,10 @@ def verify(network: str, d: dict, *, cached=None, now: float = None, ports=None)
             unsure.append(row)
     out["checked"] = len(out["pairs"])
     out["pairs"] += excluded[:MAX_PAIRS]
-    more = (f" ({out['checked']} of {len(counted)} countable pairs checked, the rest not "
-            "traced)" if len(counted) > out["checked"] else "")
+    first = (f", the {min(n_crossed, out['checked'])} whose path crossed the link first"
+             if n_crossed else "")
+    more = (f" ({out['checked']} of {len(counted)} countable pairs checked{first}, the rest "
+            "not traced)" if len(counted) > out["checked"] else "")
     said = f"{more}; {ports_words}{left}"
     if failed:
         f = failed[0]

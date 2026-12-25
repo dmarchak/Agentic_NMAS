@@ -352,6 +352,29 @@ class TestFailures:
         assert sw["state"] == "partial" and "ports: a port read answered no port" in sw["error"]
         assert sw["ports"] == [] and sw["flows"], "the flows still read"
 
+    def test_c2256_a_switch_that_left_during_the_read_is_listed_apart_never_an_error(self):
+        """C2256: at a topology's teardown the controller answers "no such switch" (Ryu's 404
+        with no body) to every read of a switch it listed a moment before: the switch left,
+        an expected absence listed apart, never a switch not read whole; one read failing
+        otherwise is still partial."""
+        save()
+        sess = Sampled(BASE)
+        real = sess.request
+
+        def gone(method, url, **kwargs):
+            if "/stats/" in url and not url.endswith("/stats/switches"):
+                return Response(404, "")
+            return real(method, url, **kwargs)
+        sess.request = gone
+        got, _ = run(sessions={"ctl-1": sess})
+        ctl = got["controllers"][0]
+        assert ctl["switches"] == [] and ctl["left"] == ["0000000000000001"], ctl
+        assert ctl["state"] == "ok" and not ctl["error"], ctl
+        sess = Sampled(BASE, flows=Response(404, ""))
+        got, _ = run(sessions={"ctl-1": sess})
+        ctl = got["controllers"][0]
+        assert "left" not in ctl and ctl["state"] == "partial", ctl
+
     def test_a_switch_with_nothing_read_is_unreadable_and_so_its_controller(self):
         save()
         sess = Sampled(BASE, flows=Response(500, ""))

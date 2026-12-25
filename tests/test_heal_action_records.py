@@ -156,6 +156,14 @@ class TestTheRunsThatEnded:
 
 
 class TestTheChangeRecord:
+    def test_c3153_an_actions_header_says_people_are_named_as_recorded(self):
+        """C3153: an action's change record says in its header that its people are named as
+        recorded, as a heal's does."""
+        from modules.heal import change_record as CR
+        got = CR.build_action(NET, bounce_decision(), act_result("bounced"),
+                              at="2026-11-08T06:00:00Z")
+        assert CR.PEOPLE in got["markdown"].split("## Summary", 1)[0], got["markdown"][:400]
+
     def test_board_crs_sections_in_order_the_program_masked(self):
         from modules.heal import change_record as CR
         d = dict(bounce_decision(), program=BOUNCE + [" description key secret-v4lue"])

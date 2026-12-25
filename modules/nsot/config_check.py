@@ -213,6 +213,21 @@ def _check_intent(run: _Run, rel: str) -> dict:
                 "the known ones does not render, silently", rel,
                 intent_edit._line_of(text, f"{unknown[0][1]}:"), device=device)
         failed = True
+    # C1229: a block committed under the wrong section renders nothing where it is, silently;
+    # a key the schema reads in ANOTHER section is refused whatever a template names, as the
+    # editor refuses it (`hostvars.unknown_keys`). An interface key is said above, and a
+    # top-level one by the template's reads below.
+    said = {(("interfaces", i), k) for i, k in unknown}
+    misplaced = [(path, key, where) for path, key, where in hostvars.unknown_keys(doc)
+                 if where and path and (path, key) not in said]
+    if misplaced:
+        names = "; ".join(
+            f"{key!r} at {'.'.join(map(str, path)) or 'the top level'} is read under "
+            f"{', '.join(w or 'the top level' for w in where)}" for path, key, where in misplaced)
+        run.add("yaml", "fail", f"a key in the wrong section renders nothing there, silently: "
+                f"{names}", rel, intent_edit._line_of(text, f"{misplaced[0][1]}:"),
+                device=device)
+        failed = True
     if "\nsecrets:" in "\n" + text:
         run.add("secrets", "fail", "a `secrets:` mapping: committed intent holds secret_refs "
                 "(names); values live in the credential store", rel,

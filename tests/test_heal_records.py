@@ -619,6 +619,13 @@ class TestTheChangeRecord:
                         policy=policy, golden_before="c0ffee", golden_commit="c" * 40,
                         until="2026-11-04T00:00:00Z", at="2026-11-03T10:00:00Z", **kw), prog
 
+    def test_c3153_its_header_says_people_are_named_as_recorded(self):
+        """C3153: a heal's change record, downloaded as written, says in its header that its
+        people are named as recorded, where History's export names display names."""
+        got, _prog = self._build(ROUTE4)
+        head = got["markdown"].split("## Summary", 1)[0]
+        assert CR.PEOPLE in head and SETTER in got["markdown"], head
+
     @pytest.mark.parametrize("route", [ROUTE4, ROUTE6])
     def test_board_cr_s_sections_in_order_its_rollback_re_adding_the_line(self, route):
         got, prog = self._build(route)

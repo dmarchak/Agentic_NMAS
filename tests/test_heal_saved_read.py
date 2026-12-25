@@ -13,6 +13,7 @@ a keyed fingerprint of the value (`redact.KEYED_PLACEHOLDER`, the operator's rul
 """
 import os
 import re
+import time
 
 import pytest
 
@@ -201,5 +202,65 @@ class TestASecretOnlyDifference:
 
 def test_the_act_opens_no_session_for_it():
     import inspect
-    src = inspect.getsource(act._saved_read) + inspect.getsource(act._engine_answers)
+    src = (inspect.getsource(act._saved_read) + inspect.getsource(act._saved_verdict)
+           + inspect.getsource(act._engine_answers))
     assert "with_temp_connection" not in src and "send_command" not in src
+
+
+def test_c4211_the_save_check_names_its_run_to_open(engine):
+    """C4211: the save check's verdict carries each engine run it made as its step's read, the
+    run's id to open, so the confirm's step names what it rests on."""
+    engine["answers"].update({"show running-config": CONFIG, "show startup-config": CONFIG})
+    got = act._saved_read("Lab", {"hostname": "s1"}, "s1")
+    (r,) = got["reads"]
+    assert (r["read_id"], r["result"], r["command"]) == (
+        "run-1", "pass", "show running-config; show startup-config"), r
+    engine["answers"]["refused"] = "the device is held"
+    assert act._saved_read("Lab", {}, "s1")["reads"] == []
+
+
+class _Src:
+    """The confirm's sources stood in: s1 in the inventory, its golden at its intent, and a
+    clean read at it."""
+    clock, sleep = time.time, staticmethod(lambda s: None)
+
+    def device(self, name):
+        return {"hostname": "s1", "ip": "192.0.2.11"}
+
+    def golden(self, name, dev):
+        return {"state": "at_intent", "commit": "abc1234567"}
+
+    def read_at_golden(self, name, dev):
+        return {"state": "clean"}
+
+
+def test_c4211_the_confirms_reads_are_the_acts_and_its_step_names_the_run(engine, monkeypatch):
+    """C4211: the confirm's save-check reads are kept as the act's run's (`reads.within`: kind,
+    the decision's id, the confirm step), never runs of their own, and the read it rests on
+    rides its proof's intent step."""
+    from modules.nsot import device_ops
+    parts = []
+    run = reads.run
+
+    def kept(*a, **kw):
+        parts.append(reads._part_now())
+        return run(*a, **kw)
+    monkeypatch.setattr(reads, "run", kept)
+    monkeypatch.setattr(act, "_act_began", lambda n, d: (0.0, {}))
+    monkeypatch.setattr(act, "_save_done", lambda n, d: False)
+    monkeypatch.setattr(act, "hold_device", lambda *a, **kw: "")
+    monkeypatch.setattr(device_ops, "release", lambda *a, **kw: None)
+    monkeypatch.setattr(act, "read_symptom", lambda *a, **kw: {
+        "state": "none", "words": "no symptom named", "reads": []})
+    engine["answers"].update({"show running-config": CONFIG, "show startup-config": CONFIG})
+    got = act._confirm_device("Lab", _Src(), {"id": "D1"}, "s1", [])
+    assert got["fixed"], got
+    (part,) = parts
+    assert (part["kind"], part["id"], part["step"]) == (act.KIND, "D1", act.CONFIRM_STEP), part
+    assert reads._part_now() is None
+    (r,) = got["read"]["reads"]
+    assert r["read_id"] == "run-1"
+    proof = act._confirm_proof("D1", "s1", got["read"], got["sym"], "already fixed", 0.0)
+    assert proof["verify"][0]["reads"] == [r]
+    copy = act.confirm_copy({}, "failed", "no proof", 0.0, reads=got["read"]["reads"])
+    assert copy["steps"][-1]["reads"] == [r]

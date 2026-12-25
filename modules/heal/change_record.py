@@ -49,6 +49,12 @@ def _step(steps: list, name: str) -> dict:
     return found[-1] if found else {}
 
 
+#: Who the record names, said in its header (C3153): a downloaded record keeps each person as
+#: recorded, where History's export names display names (`history_export.PEOPLE`).
+PEOPLE = ("People are named as recorded: each by the verified identity the record keeps, not "
+          "a display name.")
+
+
 def markdown(network: str, decision: dict, result: dict, f: dict, *, policy: dict,
              golden_commit: str = "", until: str = "", at: str = "",
              approval: dict = None) -> str:
@@ -72,7 +78,7 @@ def markdown(network: str, decision: dict, result: dict, f: dict, *, policy: dic
     out = [f"# Change record: {host}, {title}", "",
            f"Mercury's record of decision {decision.get('id')}, incident "
            f"{decision.get('incident')}: deterministic, written by Mercury's code, no AI call. "
-           f"Program {f['program_hash'][:12]}: the program is the change.", "",
+           f"Program {f['program_hash'][:12]}: the program is the change. {PEOPLE}", "",
            "## Summary", "",
            (f"Self-healing on {network} found {host} differing from its approved state "
             f"({KIND_WORDS.get(kind, kind) or 'no kind recorded'}"
@@ -248,7 +254,7 @@ def action_markdown(network: str, decision: dict, result: dict, *, approval: dic
            f"Mercury's record of decision {decision.get('id')}, incident "
            f"{decision.get('incident') or '(none)'}: deterministic, written by Mercury's code, "
            f"no AI call. Program {(decision.get('program_hash') or '')[:12]}: the program is the "
-           "action.", "",
+           f"action. {PEOPLE}", "",
            "## Summary", "",
            (f"Self-healing on {network} chose {KIND_WORDS.get(kind, kind)} on {what}"
             + (f", from {'; '.join(t for t in decision.get('triggers') or [] if t)}"

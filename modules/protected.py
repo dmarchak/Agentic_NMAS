@@ -542,6 +542,7 @@ def flow_classes(devices: list, prefixes: list, services: list) -> list:
         out.append({"name": "management", "invariant": "untouchable", "owners": [],
                     "match": alts, "source": "NetBox: the management prefixes " + "; ".join(said),
                     "reason": "the path Mercury reaches every device on"})
+    tagged = []
     for svc in services or []:
         if TAG not in _tags(svc):
             continue
@@ -554,7 +555,7 @@ def flow_classes(devices: list, prefixes: list, services: list) -> list:
                              "class can be stated in (tcp, udp or sctp; a slug)")
         ports = sorted(int(p) for p in svc.get("ports") or [])
         addrs = _service_addresses(svc, by_name)
-        out.append({"name": name, "invariant": f"must_reach {name}", "owners": [],
+        tagged.append({"name": name, "invariant": f"must_reach {name}", "owners": [],
                     "match": _service_alts(PROTOCOLS[proto_word], proto_word, addrs, ports),
                     "source": f"NetBox: the Service {svc.get('name')} on {parent}, tagged {TAG}",
                     "reason": f"{svc.get('name')} ({proto_word} "
@@ -577,6 +578,16 @@ def flow_classes(devices: list, prefixes: list, services: list) -> list:
                 out.append(c)
             if _name(d) not in carriers.setdefault(key, []):
                 carriers[key].append(_name(d))
+    # C2928: a tagged Service's class takes the owners a config-context class of its name
+    # gives (one class declared two ways, one of them unowned, refused its owner's own flows:
+    # DHCP steering's reply drop under a `dhcp` Service tagged protected).
+    owned = {}
+    for c in seen.values():
+        owned.setdefault(c["name"], [])
+        owned[c["name"]] += [o for o in c.get("owners") or [] if o not in owned[c["name"]]]
+    for c in tagged:
+        c["owners"] = list(owned.get(c["name"]) or [])
+    out += tagged
     # A class more than one device's context carries (a context NetBox applies to many, or to
     # all) is cited by every device carrying it, never by the first one read (C4148).
     for key, c in seen.items():

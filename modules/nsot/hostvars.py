@@ -1161,12 +1161,22 @@ def _rolled_back_path(repo: str) -> str:
     return os.path.join(repo, ROLLED_BACK_REL)
 
 
+def _lock_beside(repo: str, name: str):
+    """A cross-process lock for *repo*'s record *name*, its lock file BESIDE the repository
+    (``<repo>.<name>.lock``), never inside its working tree, as the repository lock is
+    (C1184: `.nsot/rolled_back.json.lock` and `.nsot/retry_log.json.lock` were left untracked
+    in the working tree after a retry and a revert)."""
+    from modules.filestore import PathLock
+
+    where = os.path.abspath(repo)
+    return PathLock(os.path.join(os.path.dirname(where), f"{os.path.basename(where)}.{name}"))
+
+
 def _rolled_back_lock(repo: str):
     """Serialises every read-modify-write of *repo*'s record, across processes
     (C158): the pipeline records a rollback on its own thread while a person
     authorises a retry, and a CLI can run beside the app."""
-    from modules.filestore import PathLock
-    return PathLock(_rolled_back_path(repo))
+    return _lock_beside(repo, "rolled_back.json")
 
 
 class RolledBackRecordUnreadable(RuntimeError):
@@ -1655,7 +1665,7 @@ def authorise_retry(repo: str, hostname: str, actor: str = "user",
     if not note:
         return {"ok": False, "error": f"'{hostname}' has no rolled-back note"}
 
-    from modules.filestore import PathLock, StoreUnreadable, read_json_for_write, write_atomic
+    from modules.filestore import StoreUnreadable, read_json_for_write, write_atomic
 
     record = {"device": hostname, "actor": actor, "reason": reason,
               "at": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
@@ -1668,7 +1678,7 @@ def authorise_retry(repo: str, hostname: str, actor: str = "user",
 
     path = os.path.join(repo, RETRY_LOG_REL)
     on_db = records_docs.on_database(RETRY_LOG_STORE)
-    with PathLock(path):
+    with _lock_beside(repo, "retry_log.json"):
         try:
             log_entries = (records_docs.load(RETRY_LOG_STORE, records_docs.repo_network(repo), [])
                            if on_db else read_json_for_write(path, empty=[]))

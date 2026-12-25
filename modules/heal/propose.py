@@ -791,8 +791,14 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
         **plan_kw)
     got = next((x for x in report.get("results") or [] if x.get("device") == device), {})
 
+    # C3181: a unit re-applying the heartbeat applet makes the heartbeat a symptom to read
+    # again, after the incident's own, as the act's does (C3164, `act.apply_decision`).
+    beat = act.restored_heartbeat(c["units"], intended["text"], platform)
+    symptoms = list(inc.get("triggers") or []) + (
+        [act.heartbeat_trigger(network, device, beat)] if beat else [])
+
     def symptom():
-        s = src.symptom(device, inc.get("triggers") or [], now)
+        s = src.symptom(device, symptoms, now)
         step("symptom", s["state"], s["words"])
         return s
 
