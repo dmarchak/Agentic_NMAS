@@ -130,7 +130,7 @@ class TestNoPathToDeployable:
 
     def test_routes_expose_no_deploy_action(self):
         """3b renders and previews. Deploy is 3c and lives elsewhere."""
-        import routes.templates as R
+        import modules.nsot.template_inputs as R
         source = inspect.getsource(R)
         for forbidden in ("send_config_set", "ConnectHandler", "deploy(",
                           "push_config", "write_memory"):

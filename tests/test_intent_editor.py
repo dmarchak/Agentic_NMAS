@@ -553,7 +553,7 @@ class TestApprovalIsNotKeyedOnThisDevicesIntent:
     def test_the_verdict_does_not_vary_with_this_devices_intent(self, world,
                                                                 monkeypatch):
         """Behavioural. Two very different documents, one verdict."""
-        from routes.templates import artifact_for
+        from modules.nsot.template_inputs import artifact_for
 
         seen = []
         monkeypatch.setattr("modules.nsot.approval.is_approved",
@@ -574,7 +574,7 @@ class TestApprovalIsNotKeyedOnThisDevicesIntent:
 
     def test_no_stand_in_for_the_bound_set_is_passed(self, world, monkeypatch):
         """A wrong value survives precisely because nothing reads it."""
-        from routes.templates import artifact_for
+        from modules.nsot.template_inputs import artifact_for
 
         seen = []
         monkeypatch.setattr("modules.nsot.approval.is_approved",
@@ -592,7 +592,7 @@ class TestApprovalIsNotKeyedOnThisDevicesIntent:
         """The second build existed only to serve the false coupling."""
         from tests.astcheck import calls_in
 
-        from routes import templates
+        from modules.nsot import template_inputs as templates
 
         assert calls_in(templates.artifact_for, "build_artifact") == 1
 
@@ -825,7 +825,7 @@ class TestNoBackupStore:
         P7-23), and `_captured_golden`, the read it rendered from, reads the golden alone."""
         import inspect
 
-        from routes import templates
+        from modules.nsot import template_inputs as templates
 
         self._backup_only(world)
         assert world["client"].get("/templates/preview/s9").status_code == 404

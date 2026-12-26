@@ -420,7 +420,7 @@ class TestSeedingCommitsItself:
         return path
 
     def _seed(self, list_name, repo):
-        from routes.templates import _seed_and_commit
+        from modules.nsot.template_inputs import _seed_and_commit
         return _seed_and_commit(list_name, repo)
 
     def test_seeding_creates_its_own_commit(self, app_repo):
@@ -513,7 +513,7 @@ class TestSeedCommitKeysOffRepoState:
         return path
 
     def _seed(self, list_name, repo):
-        from routes.templates import _seed_and_commit
+        from modules.nsot.template_inputs import _seed_and_commit
         return _seed_and_commit(list_name, repo)
 
     def test_a_second_seed_still_commits_the_untracked_library(self, already_seeded):
@@ -577,7 +577,7 @@ class TestSeedCommitKeysOffRepoState:
 
     def test_untracked_files_inside_an_untracked_directory_are_found(self, already_seeded):
         """Without -uall, git reports '?? templates/' as one entry."""
-        from routes.templates import _untracked_templates
+        from modules.nsot.template_inputs import _untracked_templates
         untracked, _modified = _untracked_templates(already_seeded)
         assert len(untracked) > 1
         assert all(p.startswith("templates/") for p in untracked)

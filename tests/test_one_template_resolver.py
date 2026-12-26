@@ -5,7 +5,7 @@ network's own library.
 Measured by editing the LIBRARY's IOS-XE template (a real global line r2's
 real config does not carry, `ip tcp synwait-time 12`) and asking each path
 that renders r2: the deploy plan, the editor's and bulk intent's renderer
-(`routes.templates.artifact_for`), `intent_match`, restore validation, and
+(`modules.nsot.template_inputs.artifact_for`), `intent_match`, restore validation, and
 seed. Before the fix only the deploy plan saw the edit. And a scan: every
 render call in the program passes a `template_root`, or is named here with why.
 """
@@ -51,7 +51,7 @@ class TestEveryPathRendersTheLibrary:
 
     def test_the_editor_and_bulk_intents_renderer(self, lab):
         from modules.nsot import hostvars
-        from routes.templates import artifact_for
+        from modules.nsot.template_inputs import artifact_for
 
         intent = hostvars.read_committed(lab["repo"], "r2")
         art = artifact_for("r2", open(R2, encoding="utf-8").read(), lab["repo"], "cisco_iosxe",
@@ -132,7 +132,7 @@ def test_the_resolver_is_called_by_each_render_path():
     import modules.nsot.restore as rs
     import modules.nsot.seed as sd
     import routes.deploy as rd
-    import routes.templates as rt
+    import modules.nsot.template_inputs as rt
 
     for fn in (rd._artifact_for, rt.artifact_for, im._prepared, rs.validate_restored_intent,
                sd.entry_for):

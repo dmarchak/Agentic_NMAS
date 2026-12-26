@@ -157,7 +157,7 @@ def _bulk_inputs(data: dict):
 def _bulk_render_and_eligible(list_name: str, repo: str):
     from modules.device import load_saved_devices
     from modules.nsot import hostvars, manifest, templates_repo
-    from routes.templates import (_captured_golden, _platform_for as _platform_of_host,
+    from modules.nsot.template_inputs import (_captured_golden, _platform_for as _platform_of_host,
                                   artifact_for)
 
     from modules.config import LISTS_DIR
@@ -184,7 +184,7 @@ def _bulk_render_and_eligible(list_name: str, repo: str):
         platform = _platform_of_host(host, list_name)       # this list's row (C495)
         from modules.nsot.platform import UnknownPlatform, is_dialect
         if not is_dialect(platform):
-            from routes.templates import unknown_platform_words
+            from modules.nsot.template_inputs import unknown_platform_words
             raise UnknownPlatform(unknown_platform_words(host, list_name))
         template = templates_repo.template_for_device(repo, host, platform)
         from modules.nsot import profile as _profile

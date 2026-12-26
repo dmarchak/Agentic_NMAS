@@ -329,7 +329,7 @@ def seed():
     shipped library previewed; never overwriting a file; the result in place."""
     from modules import identity
     from modules.nsot import approve_op, templates_repo
-    from routes.templates import _seed_and_commit
+    from modules.nsot.template_inputs import _seed_and_commit
 
     name, refusal = _seed_network()
     if refusal:

@@ -171,7 +171,7 @@ def proof(list_name: str, hostname: str, text: str, committed_text: str, ctx: di
                                ("masked", "The masked lines")):
                 lines[key] = _line(key, False, f"{words} could not be compared: {why}.")
         else:
-            from routes.templates import artifact_for
+            from modules.nsot.template_inputs import artifact_for
 
             def masked_render(doc):
                 return artifact_for(hostname, ctx["capture"], ctx["repo"], ctx["platform"],

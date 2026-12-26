@@ -91,7 +91,7 @@ def _template_reads(list_name: str, hostname: str):
     try:
         from modules.nsot import templates_repo
         from modules.nsot.config_check import template_reads
-        from routes.templates import _platform_for
+        from modules.nsot.template_inputs import _platform_for
 
         platform = _platform_for(hostname, list_name)
         src = templates_repo.render_source(_repo_for(list_name), hostname, platform)
@@ -346,7 +346,7 @@ def render_context(list_name: str, hostname: str) -> dict:
     proof alike: ``{"ok": True, "repo", "capture", "platform", "template", "eff"}`` (*eff*
     gives a document what it inherits from the network's monitoring profile, P.9); ``capture``
     None when no golden is recorded; or the refusal for a platform no dialect renders."""
-    from routes.templates import _captured_golden, _platform_for as _platform_of_host
+    from modules.nsot.template_inputs import _captured_golden, _platform_for as _platform_of_host
     from modules.nsot import templates_repo
 
     repo = _repo_for(list_name)
@@ -361,7 +361,7 @@ def render_context(list_name: str, hostname: str) -> dict:
     platform = _platform_of_host(hostname, list_name)
     from modules.nsot.platform import is_dialect
     if not is_dialect(platform):
-        from routes.templates import unknown_platform_words
+        from modules.nsot.template_inputs import unknown_platform_words
         return {"status": 409, "ok": False, "stage": "render",
                 "error": unknown_platform_words(hostname, list_name)}
     from modules.nsot import profile as _profile
@@ -461,7 +461,7 @@ def preview(list_name: str, hostname: str, text: str, *, vlan_databases: dict = 
 
     # `artifact_for()`, never `build_artifact()` directly, which reports every device as not
     # deployable without consulting the approval store.
-    from routes.templates import artifact_for
+    from modules.nsot.template_inputs import artifact_for
 
     try:
         edited = artifact_for(hostname, capture, repo, platform, template,

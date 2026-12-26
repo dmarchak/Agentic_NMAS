@@ -1,42 +1,43 @@
-"""The template library's shared helpers (Phase 3b). **Nothing here opens a socket to a
-device.** Every comparison is against the device's committed golden, the store deploy and
-restore read (C632: the backup store, and the "Refresh capture" that wrote to it, retired at
-7.8).
+"""What a render of a device's intent is built from, and the template library's seeding: the
+device's committed golden, its platform from its network's inventory, the pairing of a render
+with its template's approval (`artifact_for`), and Seed the library's commit. **Nothing here
+opens a socket to a device.** Every comparison is against the device's committed golden, the
+store deploy and restore read (C632).
 
-Today's template editor and its routes (the library's listing, a file's read and save, the
-render preview, the approval read, Approve and Validate under /templates) left at 7.8 on
-2026-10-17 (P7-23; restore point tag `pre-remove/v1-editors`). Their home is Source of truth ›
-Templates (`routes/templates_v2.py`). Kept, each with its callers: `artifact_for`, the one
-pairing of a render with its approval, with `_captured_golden`, `_platform_for` and
-`unknown_platform_words` (the intent editor's core, `modules/nsot/intent_edit.py`, and bulk
-intent's render, `routes/templatize._bulk_render_and_eligible`); and `_seed_and_commit` (v2's
-Seed the library…, `templates_v2.seed`).
+Moved from `routes/templates.py` (C1144): today's template editor and its routes left at 7.8
+on 2026-10-17 (P7-23), leaving a route file with no blueprint that product modules imported.
+Its callers: the intent editor (`modules/nsot/intent_edit.py`), Normalise
+(`intent_normalise.py`), bulk intent's render (`routes/templatize._bulk_render_and_eligible`)
+and v2's Seed the library… (`routes/templates_v2.seed`). Every read names its network: none
+falls back to the installation's active one (C1140), and an empty name is refused naming it.
 """
 
 import logging
 import os
 
-from flask import request
-
 log = logging.getLogger(__name__)
+
+
+def _named(list_name: str) -> str:
+    """*list_name*, or a refusal naming what was missing (C1140: a read that fell back to the
+    active network read another network's device under the same name)."""
+    name = (list_name or "").strip()
+    if not name:
+        raise ValueError("no network was named: a device's golden and inventory row are read "
+                         "from the network the caller holds, never the active one")
+    return name
 
 
 def _repo_for(list_name: str) -> str:
     from modules.config import get_list_data_dir
-    return os.path.join(get_list_data_dir(list_name), "config_repo")
-
-
-def _active_list(payload=None) -> str:
-    from modules.config import get_current_list_name
-    name = (payload or {}).get("list_name") or request.args.get("list_name") or ""
-    return name.strip() or get_current_list_name()
+    return os.path.join(get_list_data_dir(_named(list_name)), "config_repo")
 
 
 # ---------------------------------------------------------------------------
 # Captured configs — the only inputs. No device contact.
 # ---------------------------------------------------------------------------
 
-def _captured_golden(hostname: str, list_name: str = ""):
+def _captured_golden(hostname: str, list_name: str):
     """The device's current golden config at repo HEAD, or None.
 
     Reads through the NSoT path -- ``repo.golden_at()``, the same function
@@ -45,9 +46,9 @@ def _captured_golden(hostname: str, list_name: str = ""):
 
     It used to locate the entry with `ai_assistant._list_golden_configs()`,
     which lists the deprecated `golden_configs/` directory and takes
-    ``saved_at`` from each file's mtime. Measured on s1: the preview reported
-    "captured 2026-09-15 22:35", exactly that file's mtime, while
-    `config_repo/golden/s1.cfg` had been committed the same day.
+    ``saved_at`` from each file's mtime. Measured on a switch: the preview reported
+    "captured 2026-09-15 22:35", exactly that file's mtime, while the switch's
+    `config_repo/golden/<device>.cfg` had been committed the same day.
 
     The date was provably wrong. Whether the *content* was also stale depended
     on a second lookup -- `_load_golden_config_file()` resolves through the
@@ -69,7 +70,7 @@ def _captured_golden(hostname: str, list_name: str = ""):
     """
     from modules.nsot import repo as _repo
 
-    repo_dir = _repo_for(list_name or _active_list())
+    repo_dir = _repo_for(list_name)
     content = _repo.golden_at(repo_dir, hostname, "HEAD")
     if content is None:
         return None, ""
@@ -77,23 +78,19 @@ def _captured_golden(hostname: str, list_name: str = ""):
     return content, (history[0]["timestamp"] if history else "")
 
 
-def _row_for(hostname: str, list_name: str = "") -> dict:
-    """The device's inventory row in *list_name* (C495: a caller that holds its list passes
-    it; only one with none reads the active list), or ``{}``."""
-    from modules.device import get_current_device_list, load_saved_devices
+def _row_for(hostname: str, list_name: str) -> dict:
+    """The device's inventory row in *list_name* (C495; C1140: never the active list's), or
+    ``{}``."""
+    from modules.device import load_saved_devices
+    from modules.nsot import listref
 
-    if list_name:
-        from modules.nsot import listref
-        csv_path = listref.resolve(list_name).csv_path
-    else:
-        _name, csv_path = get_current_device_list()
-    for dev in load_saved_devices(csv_path):
+    for dev in load_saved_devices(listref.resolve(_named(list_name)).csv_path):
         if dev.get("hostname") == hostname:
             return dev
     return {}
 
 
-def _platform_for(hostname: str, list_name: str = "") -> str:
+def _platform_for(hostname: str, list_name: str) -> str:
     """The device's config dialect — not its Netmiko driver. A device not in
     the list has none: "" (C452), refused by name, never `cisco_ios` by default."""
     from modules.nsot.platform import platform_for_device
@@ -102,18 +99,16 @@ def _platform_for(hostname: str, list_name: str = "") -> str:
     return platform_for_device(row) if row else ""
 
 
-def unknown_platform_words(hostname: str, list_name: str = "") -> str:
+def unknown_platform_words(hostname: str, list_name: str) -> str:
     """Why *hostname*'s platform is refused, naming what was compared: its row's platform and
     device_type when the list holds one; when it holds none, THAT, naming the list read
     (C495: "its inventory row says no platform" was said of a row that was never found)."""
-    from modules.config import get_current_list_name
     from modules.nsot.platform import DIALECTS, unknown_words
 
     row = _row_for(hostname, list_name)
     if row:
         return unknown_words(row)
-    where = list_name or get_current_list_name()
-    return (f"{hostname}: no row in {where}'s inventory, so its platform cannot be read; the "
+    return (f"{hostname}: no row in {list_name}'s inventory, so its platform cannot be read; the "
             f"tool refuses rather than read it as another. The platforms the tool knows: "
             f"{', '.join(sorted(DIALECTS))}")
 

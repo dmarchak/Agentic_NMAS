@@ -37,7 +37,7 @@ REL = "cisco_ios/base.j2"
 def lab(tmp_path, monkeypatch):
     """A list repository with the seeded library committed and three bound devices."""
     from modules.nsot import repo as R
-    from routes import templates as troutes
+    from modules.nsot import template_inputs as troutes
 
     monkeypatch.setattr("modules.settings_schema.get_setting",
                         lambda key, default=None: {
@@ -54,7 +54,6 @@ def lab(tmp_path, monkeypatch):
     for name in ("s1", "s2", "s3"):
         manifest.upsert_device(repo, f"uid:{name}", name, f"203.0.113.2{name[1]}",
                                platform="cisco-ios")
-    monkeypatch.setattr(troutes, "_active_list", lambda *a: "Lab")
     monkeypatch.setattr(troutes, "_repo_for", lambda *_a: repo)
     return repo
 
@@ -122,7 +121,7 @@ class TestNothingOfTheRecordsIsStagedBySeeding:
         assert dirs and all(not d.startswith(os.path.abspath(lab) + os.sep) for d in dirs)
 
     def test_seeding_never_stages_a_file_it_did_not_provide(self, lab):
-        from routes import templates as troutes
+        from modules.nsot import template_inputs as troutes
 
         path = approval.approvals_path(lab)
         with open(path, "w", encoding="utf-8") as fh:

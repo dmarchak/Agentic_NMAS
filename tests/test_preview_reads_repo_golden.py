@@ -82,7 +82,7 @@ class TestItReadsTheRepoNotTheLegacyStore:
         assert "no lldp run" not in REPO_GOLDEN
 
     def test_the_repo_version_is_returned(self, world):
-        from routes.templates import _captured_golden
+        from modules.nsot.template_inputs import _captured_golden
 
         content, _stamp = _captured_golden("s1", "lab")
         assert content is not None
@@ -94,14 +94,14 @@ class TestItReadsTheRepoNotTheLegacyStore:
         """Not the file's mtime. In this repository the commit IS the record:
         the `! Saved:` header was removed so a save would not produce a diff
         on every write."""
-        from routes.templates import _captured_golden
+        from modules.nsot.template_inputs import _captured_golden
 
         _content, stamp = _captured_golden("s1", "lab")
         assert stamp, "no capture date"
         assert stamp[:2] == "20", stamp
 
     def test_an_unknown_device_returns_nothing(self, world):
-        from routes.templates import _captured_golden
+        from modules.nsot.template_inputs import _captured_golden
 
         content, stamp = _captured_golden("never-seen", "lab")
         assert content is None and stamp == ""
@@ -114,7 +114,7 @@ class TestItReadsTheRepoNotTheLegacyStore:
         import inspect
         import textwrap
 
-        from routes import templates as route_module
+        from modules.nsot import template_inputs as route_module
 
         # The CODE, not the prose. The function's docstring explains at
         # length what it used to call, so a substring search over the source
@@ -136,7 +136,7 @@ class TestItReadsTheRepoNotTheLegacyStore:
         one. Three defects in this project had that shape."""
         import inspect
 
-        from routes import templates as route_module
+        from modules.nsot import template_inputs as route_module
 
         assert "list_name" in inspect.signature(
             route_module._captured_golden).parameters

@@ -287,7 +287,7 @@ class TestEveryKeyIsOneIntentReads:
         def unreadable(*_a, **_k):
             raise LookupError("no such network")
 
-        monkeypatch.setattr("routes.templates._platform_for", unreadable)
+        monkeypatch.setattr("modules.nsot.template_inputs._platform_for", unreadable)
         assert intent_edit._template_reads("Nowhere", "r9") is None
         text = "hostname: r9\ninterfaces: []\nrouting:\n  eigrp:\n    as: 1\n"
         got = intent_edit.validate("r9", text, list_name="Nowhere")

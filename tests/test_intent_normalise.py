@@ -85,7 +85,7 @@ def lab(monkeypatch, tmp_path):
         return {**hv, "secrets": values}
     monkeypatch.setattr("modules.nsot.hostvars.hydrate_secrets", hydrate)
     monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(DEVICE)])
-    monkeypatch.setattr("routes.templates._row_for", lambda h, ln="": dict(DEVICE)
+    monkeypatch.setattr("modules.nsot.template_inputs._row_for", lambda h, ln="": dict(DEVICE)
                         if h == "r2" else None)
     # The device page finds r2 in 'Lab', as its inventory row would (test_intent_editor_v2's).
     found = ((SimpleNamespace(name="Lab", repo_dir=repo), dict(DEVICE)), None)
@@ -173,7 +173,7 @@ class TestTheProof:
         """How many lines of r2's masked render (the editor's own) hide a value."""
         from modules.nsot import hostvars, intent_edit
         from modules.nsot.render_artifact import MASK
-        from routes.templates import artifact_for
+        from modules.nsot.template_inputs import artifact_for
         ctx = intent_edit.render_context("Lab", "r2")
         doc = hostvars.from_yaml(_committed(lab))
         art = artifact_for("r2", ctx["capture"], ctx["repo"], ctx["platform"], ctx["template"],
@@ -247,7 +247,7 @@ class TestTheProof:
         with open(path, "a", encoding="utf-8") as fh:
             fh.write("\nsnmp-server community {{ secret('snmp_community_ro') }} RW\n")
         assert R.save_templates("Lab", ["cisco_ios/base.j2"], actor="t", message="ios")["ok"]
-        monkeypatch.setattr("routes.templates._row_for", lambda h, ln="": dict(
+        monkeypatch.setattr("modules.nsot.template_inputs._row_for", lambda h, ln="": dict(
             DEVICE, platform="cisco_ios", device_type="cisco_ios") if h == "r2" else None)
         p = _proof(lab)
         assert p["masked"]["compared"] == self._masked_in_render(lab) >= 2, p["lines"]
