@@ -658,12 +658,15 @@ class TestInARealBrowser:
         b.go(served["srv"].url("/v2/help/about"))
         b.wait_for(f"return {COUNT} && {COUNT}.textContent.trim() === '0'")
         b.wait_for("return window.NMAS && NMAS.live().state === 'connected'")
-        b.js(f"{COUNT}.setAttribute('data-stale-at', '2020-01-01T00:00:00Z'); return 1")
-        b.wait_for(f"return {COUNT}.className.indexOf('count-maybe') >= 0", 5)
+        # Planted again at each poll (C4670, CI #2976): a push from the background store
+        # (`drawPushedBadge`) owns these attributes and can land between a plant and the
+        # one-second tick, putting the real promise back before the mark is drawn.
+        stale = f"{COUNT}.setAttribute('data-stale-at', '2020-01-01T00:00:00Z'); "
+        b.wait_for(f"{stale}return {COUNT}.className.indexOf('count-maybe') >= 0", 5)
         assert "within its promise" in b.js(f"return {COUNT}.title")
         # C2329: the hover names the late source the fragment carries.
-        b.js(f"{COUNT}.setAttribute('data-stale-source', 'Grafana'); return 1")
-        b.wait_for(f"return {COUNT}.title.indexOf('Grafana') >= 0", 5)
+        source = f"{COUNT}.setAttribute('data-stale-source', 'Grafana'); "
+        b.wait_for(f"{stale}{source}return {COUNT}.title.indexOf('Grafana') >= 0", 5)
         b.js(f"{COUNT}.removeAttribute('data-stale-source'); return 1")
         b.js(f"{COUNT}.removeAttribute('data-stale-at'); return 1")
         b.wait_for(f"return {COUNT}.className.indexOf('count-maybe') < 0", 5)
