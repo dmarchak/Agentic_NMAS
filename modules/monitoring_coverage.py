@@ -363,10 +363,14 @@ def _not_applicable_words(section: str, doc: dict, text: str, platform: str,
             f"for {' and '.join(scope) or 'other devices'}")
 
 
-def _ip_sla_words(doc: dict) -> str:
+def _ip_sla_words(doc: dict, host: str = "", intents: dict = None) -> str:
     """IP SLA unconfigured, in the words of the agreed policy (P.9 decision 5):
     a probe measures ONE path, so its target is a per-device choice; the
-    profile's policy decides how targets are suggested."""
+    profile's policy decides how targets are suggested. The IP SLA page is named
+    as holding a suggestion only when the policy names a target for *host*
+    (`ip_sla_policy.targets`, the rule its suggestions take); otherwise the
+    policy's own reason is said (C603: "review the suggested probes" pointed at a
+    page suggesting nothing for that device)."""
     sec = ((doc or {}).get("sections") or {}).get("ip_sla") or {}
     policy = sec.get("policy")
     if not policy:
@@ -374,8 +378,13 @@ def _ip_sla_words(doc: dict) -> str:
                 "on the IP SLA page to add them")
     if policy == "none":
         return "no probes — the profile's IP SLA policy is to probe nothing"
-    return (f"no probes yet — the profile's policy is to {_IP_SLA_POLICY_WORDS[policy]}; "
-            "review the suggested probes on the IP SLA page")
+    lead = f"no probes yet — the profile's policy is to {_IP_SLA_POLICY_WORDS[policy]}"
+    if host and intents is not None and host in intents:
+        from modules.nsot import ip_sla_policy
+        found, why = ip_sla_policy.targets(intents, host, policy)
+        if not found:
+            return f"{lead}, and it suggests no probe for {host}: {why}"
+    return f"{lead}; review the suggested probes on the IP SLA page"
 
 
 def _ip_sla_pending(intent, text) -> list:
@@ -612,7 +621,7 @@ def fleet(ref, devices=None, golden=None, get=None, profile=None, report=None,
                 cell = {"state": "ok", "measured_from": by["prober"],
                         "words": f"measured from {by['prober']} (ip sla {by['id']})"}
             elif key == "ip_sla":
-                cell = {"state": "unused", "words": _ip_sla_words(doc)}
+                cell = {"state": "unused", "words": _ip_sla_words(doc, host, all_intents)}
             elif key not in want:
                 cell = {"state": "unused", "words": _UNUSED_WORDS.get(key) or (
                     f"not used — this network has no {_CONNECTOR_OF[key]} connector")}

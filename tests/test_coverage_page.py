@@ -267,8 +267,12 @@ class TestEveryCellSaysWhy:
 
     @pytest.mark.parametrize("policy,words", [
         ("none", "no probes — the profile's IP SLA policy is to probe nothing"),
-        ("gateway", "no probes yet — the profile's policy is to probe the default gateway; "
-                    "review the suggested probes on the IP SLA page"),
+        # C603: r6's intent has no static default, so the gateway policy suggests no probe for
+        # it, and the cell says why, never pointing at a page that suggests nothing.
+        ("gateway", "no probes yet — the profile's policy is to probe the default gateway, and "
+                    "it suggests no probe for r6: no static default route in its committed "
+                    "intent's global table (its default is learned, or it has none), so the "
+                    "gateway policy names no target"),
         ("peers", "no probes yet — the profile's policy is to probe the routing peers; "
                   "review the suggested probes on the IP SLA page")])
     def test_ip_sla_says_the_profiles_policy(self, lab, policy, words):
@@ -300,3 +304,26 @@ class TestEveryCellSaysWhy:
                              if not l.startswith("logging host"))
         cell = _row(_fleet(lab, golden=golden), "r6")["cells"]["syslog"]
         assert cell == {"state": "unused", "words": "not used — this network has no Loki connector"}
+
+
+def test_c603_the_ip_sla_words_name_the_page_only_where_it_suggests_a_probe():
+    """C603 (the operator's Coverage walk): s1's cell said "review the suggested probes on the
+    IP SLA page" under the gateway policy, and that page suggested nothing for s1 (no static
+    default). The words name the page only when the policy names a target for the device
+    (`ip_sla_policy.targets`, the rule its suggestions take), else the policy's own reason."""
+    from modules import monitoring_coverage as M
+    from modules.nsot import ip_sla_policy
+    doc = {"sections": {"ip_sla": {"policy": "gateway"}}}
+    intents = {"s1": {"static_routes": []},
+               "edge1": {"static_routes": [{"family": "ipv4", "spec": "0.0.0.0 0.0.0.0 192.0.2.1"}]}}
+    for host in intents:
+        found, why = ip_sla_policy.targets(intents, host, "gateway")
+        words = M._ip_sla_words(doc, host, intents)
+        if found:
+            assert words.endswith("review the suggested probes on the IP SLA page"), words
+        else:
+            assert words.endswith(f"it suggests no probe for {host}: {why}"), words
+            assert "review the suggested" not in words
+    # Both branches are taken: s1 has no static default, edge1 has one.
+    assert ip_sla_policy.targets(intents, "s1", "gateway")[0] == []
+    assert ip_sla_policy.targets(intents, "edge1", "gateway")[0] != []

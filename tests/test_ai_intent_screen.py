@@ -889,3 +889,29 @@ def test_an_ipv6_link_s_ospfv3_area_is_judged_by_what_the_draft_does(before, aft
     left as it is said, one the draft changes or creates refused, as on IPv4."""
     got = _judged(R_LINK, before, after)
     assert got["refused"] == refused and [e["said"] for e in got["existing"]] == existing, got
+
+
+def test_c1936_several_links_to_one_device_are_asked_and_the_chosen_one_drafts_both_ends(
+        reads, monkeypatch):
+    """C1936: feature 7's "several links" choice had its code path and no test. s1 has two
+    links to s2 (both seen by LLDP, each far port known): the words ask which one, a button per
+    link; choosing one rewrites the words to name it, and the same draft then names both of its
+    ends."""
+    two = {"ports": {
+        "GigabitEthernet0/2": [{"name": "s2", "role": "switch", "by": "observed (LLDP)",
+                                "port": "GigabitEthernet0/2"}],
+        "GigabitEthernet0/3": [{"name": "s2", "role": "switch", "by": "observed (LLDP)",
+                                "port": "GigabitEthernet0/3"}]}, "said": []}
+    monkeypatch.setitem(LINKS, "s1", two)
+    sentence = "describe both ends of the link to s2 as core"
+    got = intent_names.ends("Lab", "s1", S1, sentence)
+    assert got["kind"] == "two_ended" and "s1 has 2 links that fit the words" in got["question"]
+    assert [c["value"] for c in got["choices"]] == ["port:GigabitEthernet0/2:s2",
+                                                    "port:GigabitEthernet0/3:s2"], got
+    decided = intent_names.decide("Lab", "s1", S1, sentence, "two_ended",
+                                  "port:GigabitEthernet0/3:s2")
+    assert decided["ok"], decided
+    pair = intent_names.ends("Lab", "s1", S1, decided["sentence"])
+    assert pair["kind"] == "pair" and (pair["port"], pair["far"], pair["far_port"]) == (
+        "GigabitEthernet0/3", "s2", "GigabitEthernet0/3"), pair
+    assert pair["sentence"] == "describe s1 GigabitEthernet0/3 and s2 GigabitEthernet0/3 as core"
