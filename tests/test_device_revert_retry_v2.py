@@ -264,9 +264,13 @@ class TestRetry:
         assert hostvars.retry_log(blocked["repo"]) == []
 
     def test_a_confirm_without_its_hash_is_refused(self, blocked):
+        from modules.nsot import hostvars
         r = blocked["client"].post("/v2/device/r2/retry/confirm",
                                    data={"list": "Lab", "reason": "the link was down"})
         assert r.status_code == 400 and "carried no block" in r.get_data(as_text=True)
+        # C2363: refused, and nothing authorised: the block stands and no retry is logged.
+        assert hostvars.rolled_back_note(blocked["repo"], HOST) is not None
+        assert hostvars.retry_log(blocked["repo"]) == []
 
 
 class TestWhenFree:

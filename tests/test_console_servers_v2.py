@@ -154,11 +154,14 @@ class TestAPortRecord:
         assert console_servers.get_port(pid)["state"] == "absent"
 
     def test_a_port_id_that_is_no_number_is_refused(self, lab, client, person):
+        from modules.nsot import console_servers
+        before = console_servers.read()
         r = client.post(f"{TAB}/port", data={"port_id": "x", "driver": "raw_tcp",
                                              "host": "192.0.2.40", "tcp_port": "5001"})
         assert r.status_code == 409
         assert "a console-server port&#39;s NetBox id is a positive number, not &#39;x&#39;" \
             in _text(r)
+        assert console_servers.read() == before, "C2363: the refusal recorded a port"
 
     def test_empty_fields_are_named_by_the_server_never_a_browser_bubble(self, lab, client,
                                                                          person):

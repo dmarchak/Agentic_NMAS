@@ -88,7 +88,10 @@ class TestTheNetworkComesFromTheAddress:
 
 
 class TestAConfirmCarriesItsNetwork:
-    def test_a_confirm_from_a_page_of_another_network_does_nothing(self, twin):
+    def test_a_confirm_from_a_page_of_another_network_does_nothing(self, twin, monkeypatch):
+        # C2363: and it does nothing: no read of the device starts.
+        monkeypatch.setattr("routes.golden.start_capture_preview",
+                            lambda *a, **k: pytest.fail("another network's page started a read"))
         r = twin["client"].post(f"/v2/device/tw-a/capture/start?list={twin['active']}",
                                 data={"list": "Twin"})
         import html as _h

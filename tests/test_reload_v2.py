@@ -983,7 +983,10 @@ class TestTheRoutes:
         card = lab["client"].get("/v2/device/r2/reload").get_data(as_text=True)
         assert 'hx-post="/v2/device/r2/reload/start' in card and 'hx-trigger="load"' in card
 
-    def test_a_write_naming_no_network_is_refused(self, lab):  # noqa: F811
+    def test_a_write_naming_no_network_is_refused(self, lab, monkeypatch):  # noqa: F811
+        """C2363: refused, and no read of the device started."""
+        monkeypatch.setattr(reload_op, "preview_start",
+                            lambda *a, **k: pytest.fail("a start naming no network read"))
         r = lab["client"].post("/v2/device/r2/reload/start", data={})
         assert r.status_code == 400
 

@@ -348,10 +348,12 @@ class TestTheGroupSwitch:
     def test_a_confirm_whose_settings_moved_is_refused_naming_both(self, networks):
         _r, prev = _get(networks, "/v2/settings/network/Lab-3/group/grafana/switch?to=own")
         L.write("Default", {"grafana_url": "http://192.0.2.99:3000"})
+        before = L.load("Lab-3")
         out = networks["client"].post("/v2/settings/network/Lab-3/group/grafana/switch",
                                       data=_form(prev))
         html = out.get_data(as_text=True)
         assert out.status_code == 409 and "Nothing was saved" in html
+        assert L.load("Lab-3") == before, "C2363: the refusal saved something"
         assert "http://192.0.2.10:3000" in html and "http://192.0.2.99:3000" in html
 
     def test_its_own_takes_values_in_the_card_and_an_empty_field_clears(self, networks):

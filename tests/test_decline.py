@@ -192,9 +192,13 @@ class TestTheCard:
         assert "data-decline-busy" not in _card(lab, reason=reason), "nothing holds it now"
 
     def test_a_confirm_without_a_hash_is_refused_by_name(self, lab):
+        """C2363: refused by name, and nothing committed."""
+        from modules.nsot import hostvars
+        before = hostvars.read_committed(lab["repo"], HOST)
         r = lab["client"].post("/v2/monitoring/decline/confirm",
                                data={"list": LIST, "device": HOST, "section": "ip_sla"})
         assert r.status_code == 400 and "carried no preview hash" in r.get_data(as_text=True)
+        assert hostvars.read_committed(lab["repo"], HOST) == before, "the refusal committed"
 
 
 def test_ip_sla_suggests_nothing_for_a_declined_device():

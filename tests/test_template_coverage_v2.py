@@ -18,6 +18,8 @@ import os
 import re
 import subprocess
 
+import pytest
+
 from modules.nsot import capture_job, template_coverage
 from tests.test_device_capture_v2 import lab  # noqa: F401 (the fixture)
 
@@ -123,7 +125,6 @@ def test_an_unreadable_kept_answer_is_its_own_state(lab):  # noqa: F811
 
 
 def test_an_unknown_network_measures_nothing(lab, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(template_coverage, "start", lambda *a, **k: (_ for _ in ()).throw(
-        AssertionError("measured")))
+    monkeypatch.setattr(template_coverage, "start", lambda *a, **k: pytest.fail("measured"))
     r = lab["client"].post("/v2/templates/coverage", data={"list": "Nope"})
     assert r.status_code == 404 and "nothing was measured" in r.get_data(as_text=True)

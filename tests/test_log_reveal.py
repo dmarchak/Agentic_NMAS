@@ -291,9 +291,12 @@ class TestRefused:
         assert not audit.exists()
 
     def test_a_network_that_does_not_exist(self, lab, audit):
+        lab.loki.reads.clear()
         r = _reveal(lab, list="Nowhere")
         assert r.status_code == 404
         assert "there is no network named 'Nowhere'" in unescape(r.get_data(as_text=True))
+        # C2363: refused as its siblings are: nothing read from Loki, nothing recorded.
+        assert lab.loki.reads == [] and not audit.exists()
 
 
 def test_reveal_in_a_browser(lab, audit):

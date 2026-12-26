@@ -142,9 +142,13 @@ class TestChoosing:
         assert listref.active().name == "Default"
 
     def test_an_unknown_network_is_refused_its_name_escaped(self, networks, as_person):
+        from modules import network_choice
+        before = network_choice.of(as_person["actor"])
         r = _choose(networks, "No<b>where</b>")
         body = r.get_data(as_text=True)
         assert r.status_code == 404 and "<b>" not in body and "nothing was chosen" in body
+        # C2363: and nothing was: the person's choice is as it was.
+        assert network_choice.of(as_person["actor"]) == before
 
     def test_an_unreadable_store_refuses_a_choice_and_reads_the_installation_s(self, networks,
                                                                               as_person):

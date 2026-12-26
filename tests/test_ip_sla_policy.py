@@ -325,8 +325,11 @@ class TestThePolicy:
         assert _head(lab) == before
 
     def test_an_unknown_policy_is_refused(self, lab):
+        from modules.nsot import ip_sla_policy as P, listref
+        before = P.policy_view(listref.resolve("Lab"))
         r = _policy(lab, policy="everything")
         assert r.status_code == 409 and "one of" in r.get_json()["error"]
+        assert P.policy_view(listref.resolve("Lab")) == before, "C2363: the refusal committed"
 
 
 class TestTheSuggestionsPage:

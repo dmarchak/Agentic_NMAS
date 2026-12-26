@@ -549,7 +549,10 @@ class TestAbandon:
         assert moved(ok=False) != was, "whether it finishes is not bound"
         assert moved(error="NetBox could not be read") != was, "its error is not bound"
 
-    def test_an_unbound_confirm_is_refused(self, client, person):
+    def test_an_unbound_confirm_is_refused(self, client, person, monkeypatch):
+        """C2363: refused, and nothing abandoned."""
+        monkeypatch.setattr("routes.onboard.abandon_run",
+                            lambda *a, **k: pytest.fail("an unbound confirm abandoned"))
         r = client.post("/v2/onboard/bp1/abandon", data={"list_name": "probe"})
         assert r.status_code == 400 and "no preview fingerprint" in r.get_data(as_text=True)
 

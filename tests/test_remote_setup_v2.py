@@ -109,7 +109,10 @@ class TestConnect:
         r, html = _post(networks, f"{BASE}/connect", GOOD)
         assert r.status_code == 409 and "already has a remote" in html
 
-    def test_a_form_without_a_network_is_refused_its_name_escaped(self, networks):
+    def test_a_form_without_a_network_is_refused_its_name_escaped(self, networks, monkeypatch):
+        """C2363: refused, and nothing recorded for any network."""
+        monkeypatch.setattr("modules.remote_setup.connect",
+                            lambda *a, **k: pytest.fail("a form naming no network connected"))
         r, html = _post(networks, f"{BASE}/connect", dict(GOOD, list="Nowhere<b>x</b>"))
         assert r.status_code == 404 and "there is no network" in html
         assert "<b>x</b>" not in html and "&lt;b&gt;x&lt;/b&gt;" in html
