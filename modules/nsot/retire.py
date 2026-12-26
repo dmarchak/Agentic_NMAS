@@ -680,6 +680,12 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
                          "how": "stays: an approval is of the template, never of its devices"}
                         for tpl in still_approved]
     out["not_doing"] += [f"{w['what']}: {w['how']}" for w in watchers]
+    # C1433: another device's intent naming an address this device was known by (a static
+    # route, a neighbour, an ACL, a server) is still to remove, by a person, on that device:
+    # retire edits no other device's intent, and names each, never silently leaving one.
+    pointing = _intent_naming_addresses(repo, hostname, known)
+    out["survives"] += pointing
+    out["not_doing"] += [f"{w['what']}: {w['how']}" for w in pointing]
     out["not_doing"] += [
         "its running configuration is not changed",
         "a session the app has pooled to it is not closed by this command, "
@@ -711,6 +717,104 @@ def plan(list_name: str, hostname: str, reason: str = "") -> dict:
         "steps": out["steps"], "reason": reason, "files": {
             rel: _blob(os.path.join(repo, rel)) for rel in files},
         "row": bool(row), "identity": identity, "work": work}).encode()).hexdigest()[:16]
+    return out
+
+
+#: Of one device's paths naming the retired device's addresses, how many are named before
+#: "and N more" (a fleet's intent may name a server address on every device).
+POINTING_PATHS_SHOWN = 5
+
+
+def _address_tokens(text: str):
+    """Each IPv4 or IPv6 address a string names, word by word (an address and its mask, an
+    address with its prefix length, a raw line with an address among its words), as
+    `_addr_key` keys."""
+    import ipaddress
+
+    for word in str(text).replace(",", " ").split():
+        word = word.strip("()[];'\"").split("/", 1)[0]
+        if not word or not any(c in word for c in ".:"):
+            continue
+        try:
+            yield ipaddress.ip_address(word).compressed
+        except ValueError:
+            continue
+
+
+def _strings(doc, path=()):
+    """``(path, string)`` for every string value in an intent document, keys included in
+    the path, never as values."""
+    if isinstance(doc, dict):
+        for k, v in doc.items():
+            yield from _strings(v, path + (k,))
+    elif isinstance(doc, list):
+        for i, v in enumerate(doc):
+            yield from _strings(v, path + (i,))
+    elif isinstance(doc, str):
+        yield path, doc
+
+
+def own_addresses(intent: dict, known=()) -> set:
+    """Every address a device was known by, as `_addr_key` keys: *known* (its management
+    addresses) and each address its intent's interfaces hold (``ipv4``, ``ipv6`` and their
+    secondaries, the first word of each value: never a mask). A link-local IPv6 address is
+    left out: it names a link, and every neighbour on one has its own."""
+    import ipaddress
+
+    out = {_addr_key(a) for a in known if a}
+    for iface in (intent or {}).get("interfaces") or []:
+        if not isinstance(iface, dict):
+            continue
+        for key, value in iface.items():
+            if not str(key).startswith(("ipv4", "ipv6")) or key in ("ipv6_enable", "ipv6_nd"):
+                continue
+            for _p, text in _strings(value):
+                first = next(_address_tokens(text.split()[0] if text.split() else ""), "")
+                if first and not ipaddress.ip_address(first).is_link_local:
+                    out.add(first)
+    return {a for a in out if a}
+
+
+def _intent_naming_addresses(repo: str, hostname: str, known) -> list:
+    """C1433: each other device in *repo* whose committed intent names an address *hostname*
+    was known by, as a "survives" entry naming the device, the addresses and where in its
+    intent; and an intent that cannot be read, said. A read: retire edits none of them."""
+    from modules.nsot import hostvars
+
+    try:
+        mine = own_addresses(hostvars.read_committed(repo, hostname) or {}, known)
+    except Exception as exc:                  # noqa: BLE001 (said, never silently skipped)
+        return [{"kind": "survives", "what": f"{hostname}'s own intent",
+                 "how": (f"could not be read ({exc}), so whether another device's intent "
+                         "names its addresses is not known: check before reusing them")}]
+    out = []
+    for other in hostvars.list_committed(repo):
+        if other == hostname or not mine:
+            continue
+        try:
+            doc = hostvars.read_committed(repo, other) or {}
+        except Exception as exc:              # noqa: BLE001
+            out.append({"kind": "survives", "what": f"{other}'s intent",
+                        "how": (f"could not be read ({exc}), so whether it names "
+                                f"{hostname}'s addresses is not known")})
+            continue
+        hits = []
+        for path, text in _strings(doc):
+            named = sorted(set(_address_tokens(text)) & mine)
+            if named:
+                hits.append((hostvars.dotted(path), named))
+        if not hits:
+            continue
+        addrs = sorted({a for _p, named in hits for a in named})
+        where = ", ".join(p for p, _n in hits[:POINTING_PATHS_SHOWN])
+        more = len(hits) - POINTING_PATHS_SHOWN
+        out.append({"kind": "survives",
+                    "what": (f"{other}'s intent naming {', '.join(addrs)} "
+                             f"(at {where}{f' and {more} more' if more > 0 else ''})"),
+                    "how": (f"still to remove: {hostname} was known by "
+                            f"{'that address' if len(addrs) == 1 else 'those addresses'}; "
+                            f"retire edits no other device's intent, so change {other}'s "
+                            "intent and deploy it")})
     return out
 
 
