@@ -93,6 +93,8 @@ VOCABULARY = {
                   "break-glass rows read them)",
     "topology": "the topology graph and its layout (P.11's reader, the brief's redefinition)",
     "logs": "the fleet's syslog counted per day (the Logs view's reader, C652)",
+    "known_noise_rate": "each classified message's count per UTC day by device and interface, "
+                        "for its rate against the 7-day median (C4570's reader)",
     "dhcp": "the network's Kea: subnets, reservations and leases (the DHCP reader, C529)",
     "path_trace": "a Topology path trace (board D): a hop read, or the trace finished, its "
                   "record ready to read by id",

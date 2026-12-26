@@ -1808,7 +1808,32 @@ def _noise_offers(network: str, inc: dict) -> dict:
     if got["state"] != "ok":
         return {"offers": [], "error": f"whether its messages are classified cannot be read "
                                        f"({got['error']})"}
-    return {"offers": known_noise.offers(network, inc, got["records"]), "error": ""}
+    offers = known_noise.offers(network, inc, got["records"])
+    if any(o["held"] for o in offers):
+        rates, why = noise_rates(network, got["records"])
+        for o in offers:
+            o["rates"] = rates.get((o["platform"], o["mnemonic"])) or []
+            o["rates_why"] = why
+    return {"offers": offers, "error": ""}
+
+
+def noise_rates(network: str, records: dict) -> tuple:
+    """``({(platform, mnemonic): [rate, ...]}, why)``: each classification's count today
+    against its 7-day median per device and interface (C4570, C534's section 4: the classified
+    summary shows the rate), from the `known-noise-rate` reader's stored value; *why* says when
+    it has none. Reads no Loki."""
+    from modules import reader_job
+    from modules.readers import known_noise_rate as R
+    from modules.readers import platform_facts
+
+    got = reader_job.read_cached_for(R.READER_NAME, network)
+    good = ((got.get("doc") or {}).get("last_good") or {}) if got["state"] == "ok" else {}
+    value = good.get("value") or {}
+    if not value.get("configured"):
+        return {}, ("its rate is not known: "
+                    + ("no Loki is configured" if value.get("configured") is False
+                       else "the rate has not been read yet"))
+    return R.judge(value, records, platform_facts.facts())["rates"], ""
 
 
 def reopens_of(inc) -> list:

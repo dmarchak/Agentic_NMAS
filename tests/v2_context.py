@@ -6835,6 +6835,22 @@ def _incident_page(client, _lab, _mp):
         with open(paths["incidents"], "w", encoding="utf-8") as fh:
             _json.dump({"version": HI.VERSION, "incidents": noisy}, fh)
         assert 'data-noise="LINK-2-INTVULN"' in get(busy["page"])
+        # C4570: classified, its rate is said beside it (the reader's judgement, as
+        # `incident_page.noise_rates` hands it over; tests/test_known_noise_rate.py reads it).
+        from unittest import mock as _mock
+        held = {("vios_l2", "LINK-2-INTVULN"): {
+            "row": "known-noise:Lab:vios_l2:LINK-2-INTVULN", "event": "GigabitEthernet0/2",
+            "kind": "known_noise", "at": "2026-09-21T13:00:00Z", "by": "op@example.invalid",
+            "why": "a vIOS emulation message, the switch forwards normally"}}
+        rate = {"device": "r3", "interface": "GigabitEthernet0/2", "today": 9, "median": 0,
+                "rising": True, "after_classified": False}
+        with _mock.patch("modules.known_noise.in_force",
+                         lambda network, rows=None: {"state": "ok", "error": "",
+                                                     "records": held}), \
+                _mock.patch("modules.incident_page.noise_rates",
+                            lambda network, records: ({("vios_l2", "LINK-2-INTVULN"): [rate]},
+                                                      "")):
+            assert "Its rate today (UTC): r3 GigabitEthernet0/2 9" in get(busy["page"])
         # C4526: an incident its alert reopened twice and a failed tail once, in the shapes
         # `incidents._reopen_firing` and `incidents.reopen` write, says so.
         gone = {"closed_at": "2026-09-21T13:50:00Z", "closed_why": "the alert resolved",

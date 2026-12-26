@@ -39,6 +39,10 @@
       <span class="modal-actions"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="heal" hx-post="{{ url_for('incident_v2.known_noise', incident_id=p.id, list=p.network) }}" hx-include="#{{ mid }}-f" hx-target="#inc-noise" hx-swap="outerHTML" hx-disabled-elt="this" title="Records the classification with your reason and name, in the acknowledgement record; sends nothing to a device"{{ gate('configure') }}><span class="op-idle">Record</span><span class="op-busy">Recording…</span></button>{{ how('heal', 'known-noise', compact=True, op='classifying a message as known noise') }}</span> <button type="button" class="btn btn-small" data-modal-close>Cancel</button></span>
       </div>
     {%- endcall %}
+  {%- endif %}
+  {%- if o.held %}
+  {%- set rs = (o.rates or []) | sort(attribute='rising', reverse=true) | list %}
+  <span class="inc-noise-rate" title="today's count of the message on each device and interface against its median a day over the 7 days before; well above is more than 3 times the median and at least 5 more, raised once a day in Needs attention">{% if rs %}Its rate today (UTC): {% for r in rs[:5] %}{{ r.device }} {{ r.interface or 'no interface' }} {{ r.today }}{{ ' since it was classified' if r.after_classified }}, 7-day median {{ '%g' | format(r.median) }}{% if r.rising %}, <strong class="warn-text">well above</strong>{% endif %}{{ '; ' if not loop.last }}{% endfor %}{% if rs | length > 5 %}; and {{ rs | length - 5 }} more device and interface count{{ 's' if rs | length - 5 != 1 }}{% endif %}.{% elif o.rates_why %}{{ o.rates_why[:1] | upper }}{{ o.rates_why[1:] }}.{% else %}Not logged on a device of {{ o.platform }} today or in the 7 days before.{% endif %}</span>
   {%- endif %}</div>
 {%- endfor %}
 </div>

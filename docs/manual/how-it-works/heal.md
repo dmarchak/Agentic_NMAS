@@ -505,6 +505,21 @@ adds the interface the same way. A classification is drawn in **History** with t
 acknowledgements, and withdrawn there with a reason; withdrawn, the message opens incidents
 again.
 
+**Its rate.** A classified message opens no incident, so one that starts coming faster would
+go unseen. Mercury counts each classified message's lines per UTC day, by device and interface,
+for today and the 7 days before (its known-noise rate reader, every 5 minutes; pages never wait
+on the log). Under the classification on an incident: "Its rate today (UTC): edge1
+GigabitEthernet0/2 9, 7-day median 0", those well above first. **Well above** is more than 3
+times the median a day over the 7 days before **and** at least 5 more. Each device and
+interface well above is one warning item on **Needs attention**, once a UTC day ("%LINK-2-INTVULN
+on edge1 GigabitEthernet0/2: 9 today, 7-day median 0"), naming who classified it and why. Its
+action opens that device's lines of the message today in Monitoring › Explore's **Syslog by
+device**. If they are still not a fault, acknowledge it with a reason for the day; if they are,
+withdraw the classification in History, and the message opens incidents again. It clears at
+00:00 UTC; the next day raises it again only if that day is again well above. On the day a
+message is classified, only the lines after the classification count, so classifying never
+raises its own item.
+
 ## Held {#held}
 
 A device is **held** from healing when Mercury may not change it: it is observe-only in

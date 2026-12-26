@@ -353,6 +353,8 @@ DECLARED_MODULES: tuple = ("modules.readers.reachability",
                            "modules.readers.endpoints",
                            "modules.readers.topology_graph",
                            "modules.readers.logs_summary",
+                           # C4570: each classified message's rate, per device and interface.
+                           "modules.readers.known_noise_rate",
                            "modules.readers.logs_tail",
                            "modules.heal.detect_read",
                            "modules.readers.loki_labels",
@@ -709,6 +711,9 @@ CHANGE_ONLY = {
     "logs-summary": ("it reads every 300 s and Logs redraws its device table on its "
                      "announcement; the read's time is drawn only on hover: unchanged counts "
                      "redraw nothing (its 1800 s keepalive proves it alive)"),
+    "known-noise-rate": ("it reads every 300 s and its row says the count and the median of the "
+                         "UTC day, never the read's time: unchanged counts redraw nothing (its "
+                         "1800 s keepalive proves it alive)"),
     "logs-tail": ("it reads every 5 s and Logs redraws its lines on its announcement; the page "
                   "says it checks every 5 s and draws the newest line's time, the read's only on "
                   "hover: a window with nothing new redraws nothing (its 300 s keepalive proves "

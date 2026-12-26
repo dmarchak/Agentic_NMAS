@@ -116,6 +116,9 @@ class TestEveryKindSaysHowItClears:
                                      ("host_key_windows", "window"),
                                      # An adjacency's logged drops, within its band (C589).
                                      ("adjacency_log", "flap"),
+                                     # A classified message's day well above its median
+                                     # (C4570): the next day is its own event.
+                                     ("known_noise_rate", "rising"),
                                      # One deploy's lines verify could not read back (C1542).
                                      ("deploys", "read_back"),
                                      # One deploy, restore or command plan that did not

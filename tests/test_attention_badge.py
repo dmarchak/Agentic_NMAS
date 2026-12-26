@@ -151,6 +151,8 @@ class TestARowThatClearsByTime:
         timed = {k for k, (ways, _) in attention.CLEARS.items() if "time" in ways}
         assert timed == {("approvals", "pending"), ("restarts", "unplanned"),
                          ("adjacency_log", "flap"),     # a day after its last drop (C589)
+                         # 00:00 UTC, when the day a classified message is counted ends (C4570).
+                         ("known_noise_rate", "rising"),
                          # The day or month a background AI feature's spend counts ends (C1843).
                          ("ai_spend", "warning"), ("ai_spend", "stopped"),
                          # The day the installation's day cap counts ends (C2056).

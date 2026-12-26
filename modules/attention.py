@@ -232,6 +232,12 @@ ROW_KINDS = {
     ("adjacencies", "rip_unread"): ("RIP adjacencies cannot be judged: the RIP reader could not "
                                     "read the device", "open the device's Neighbours"),
     # C589: a drop between two scrapes, seen only in the device's own log.
+    # C4570 (C534's section 4, approved 2026-10-06): a classified message accelerating.
+    ("known_noise_rate", "rising"): ("a message classified as known noise is logged on a "
+                                     "device and interface well above its 7-day median today",
+                                     "read today's lines of it; acknowledge it for the day if "
+                                     "it is still not a fault, or withdraw the classification "
+                                     "in History"),
     ("adjacency_log", "flap"): ("a managed device logged a routing adjacency going down, "
                                 "outside any planned restart or deploy",
                                 "read the device's logs and neighbours; acknowledge it within "
@@ -694,6 +700,11 @@ CLEARS = {
     ("operations", "interrupted"): (("acknowledge",), "a person acknowledges it with a reason, "
                                     "after reading the devices; the record stays in the network's "
                                     "record of interrupted operations"),
+    ("known_noise_rate", "rising"): (("acknowledge", "time"),
+                                     "a person acknowledges it with a reason for the UTC day, "
+                                     "or at 00:00 UTC, when the day it counts ends; the next "
+                                     "day raises it again only if that day's count is again "
+                                     "well above the median"),
     ("restarts", "unplanned"): (("acknowledge", "time"), "a person acknowledges it with a "
                                 "reason, or 7 days after the restart; History keeps it either "
                                 "way"),
@@ -898,6 +909,9 @@ ACKNOWLEDGED_HERE = frozenset({("restarts", "unplanned"), ("authorisations", "re
                                ("host_key_windows", "window"),
                                # Within its measured band of daily drops (C589, C433's shape).
                                ("adjacency_log", "flap"),
+                               # One UTC day's rate of a classified message (C4570): the
+                               # next day's is its own event.
+                               ("known_noise_rate", "rising"),
                                # The newest call that withheld a line (C2272): a later one
                                # raises the row again.
                                ("ai_withheld", "withheld"),
@@ -7425,6 +7439,89 @@ def _duplicate_rows(v: dict, value_at, names: dict) -> list:
     return out
 
 
+def known_noise_rate_source(cached=None, records=None, known=None) -> dict:
+    """C4570 (C534's section 4, approved by the operator 2026-10-06): a message a person
+    classified as known noise opens no incident, so one that starts accelerating is said here:
+    ONE Warning row per device, interface and UTC day whose count today is more than 3 times
+    its 7-day median AND at least 5 more (`known_noise_rate.judge`; on the classification's own
+    day only the lines after it count). The counts are the `known-noise-rate` reader's; the
+    classifications are the page's network's (`known_noise.in_force`), the platforms each
+    device's sysDescr (`platform_facts`)."""
+    from urllib.parse import urlencode
+
+    from modules import known_noise as KN
+    from modules import reader_job
+    from modules.readers import known_noise_rate as R
+    from modules.readers import platform_facts
+
+    started = time.time()
+    label = "Known noise's rate"
+    lst = _page_network()
+    got = reader_job.read_cached_for(R.READER_NAME, lst) if cached is None else cached
+    doc = got.get("doc") or {}
+    good = doc.get("last_good") or {}
+    took = int((time.time() - started) * 1000)
+    if records is None:
+        held = KN.in_force(lst)
+        if held["state"] == "unreadable":
+            return source_result("known_noise_rate", label, read_at=started, took_ms=took,
+                                 error=f"the classifications could not be read: "
+                                       f"{held['error']}")
+        records = held["records"]
+    if not records:
+        return source_result("known_noise_rate", label, read_at=started, took_ms=took,
+                             checked=f"no message is classified as known noise on {lst}, so "
+                                     "no rate is judged")
+    if got["state"] != "ok" or not good:
+        why = (got.get("why") if got["state"] != "ok" else
+               "the reader has never stored a value; its last attempt: "
+               + ((doc.get("last_attempt") or {}).get("error") or "none recorded"))
+        return source_result("known_noise_rate", label, read_at=started, took_ms=took,
+                             reader=R.READER_NAME, error=f"not read yet: {why}")
+    v = good.get("value") or {}
+    value_at, promise = _ts(good.get("value_at")), doc.get("stale_after_seconds")
+    if v.get("configured") is False:
+        return source_result("known_noise_rate", label, read_at=started, took_ms=took,
+                             value_at=value_at, stale_after_seconds=promise,
+                             reader=R.READER_NAME,
+                             checked="no Loki configured: a classified message's lines are "
+                                     "only in the devices' logs, so its rate cannot be seen")
+    known = platform_facts.facts() if known is None else known
+    judged = R.judge(v, records, known)
+    today = v.get("today") or ""
+    midnight = _ts(f"{today}T00:00:00Z") or 0
+    rows = []
+    for r in judged["rising"]:
+        entry, mn, dev, ifc = r["entry"], r["mnemonic"], r["device"], r["interface"]
+        on = ifc or "no interface"
+        median = f"{r['median']:g}"
+        after = " since it was classified" if r["after_classified"] else ""
+        href = "/v2/history/query/syslog?" + urlencode(
+            {"list": lst, "d": dev, "range": "24h", "sev": "all", "mn": f"%{mn}",
+             "text": ifc})
+        rows.append(row(
+            source="known_noise_rate", kind="rising", key=f"{dev}:{ifc}:{mn}:{today}",
+            level="warning", devices=[dev], event=today, read_at=value_at,
+            clears_at=midnight + 86400 if midnight else None,
+            what=f"%{mn} on {dev} {on}: {r['today']} today{after}, 7-day median {median}",
+            cause=(f"%{mn} is classified as known noise on {r['platform']} by "
+                   f"{entry.get('by') or 'an unrecorded person'} (“{entry.get('why') or ''}”), "
+                   f"so it opens no incident. {dev} logged it on {on} {r['today']} times today "
+                   f"(UTC){after}, more than {R.TIMES} times its median of {median} a day over "
+                   f"the 7 days before and at least {R.MORE_BY} more: a quirk that accelerates "
+                   "may be a fault"),
+            operands={"list": lst, "platform": r["platform"], "mnemonic": mn,
+                      "interface": ifc, "today": r["today"], "median": r["median"]},
+            action={"label": f"Read {dev}'s %{mn} lines today", "href": href}))
+    rated = sum(len(x) for x in judged["rates"].values())
+    return source_result(
+        "known_noise_rate", label, read_at=started, took_ms=took, rows=rows,
+        value_at=value_at, stale_after_seconds=promise, reader=R.READER_NAME,
+        waiting=_still_waiting(doc, "its latest read"),
+        checked=(f"{len(records)} classified message(s) on {lst}: {rated} device and interface "
+                 f"count(s) today against their 7-day medians, {len(rows)} well above"))
+
+
 def adjacency_log_source(cached=None, planned=None, receipts=None) -> dict:
     """C589 (Core 1.0's K2): routing adjacencies a managed device LOGGED going down in the last
     day, which a drop between two scrapes leaves only in the log (the `adjacency-log` reader).
@@ -10454,7 +10551,7 @@ SOURCES = (job_health_source, drift_source, approvals_source, pending_onboarding
            interrupted_source, dashboard_roles_source, template_behind_source,
            records_source, scheduled_rotation_source, host_key_source,
            reload_unverified_source, host_key_window_source, netbox_inventory_source, adjacency_log_source,
-           netbox_lag_source, console_ztp_source, intent_format_source,
+           netbox_lag_source, console_ztp_source, intent_format_source, known_noise_rate_source,
            ai_spend_source, ai_withheld_source, sdn_loop_source, sdn_responses_source,
            sdn_mitigation_source, sdn_controllers_source, notify_source, heal_source,
            controller_python_source, controller_deploy_source, sdn_links_source,
@@ -10503,6 +10600,9 @@ SOURCE_KEYS = {
     "adjacency_source": ("adjacencies",),
     # The adjacency-log reader announces the same key (C589).
     "adjacency_log_source": ("adjacencies",),
+    # Its reader announces its own key (C4570), and a classification recorded or withdrawn
+    # wakes that reader (`reader_wakes`); the page hears an acknowledgement itself.
+    "known_noise_rate_source": ("known_noise_rate",),
     "restart_source": ("restarts",),
     # A hold left by a process that ended is found at the next read; the page's catch-up on
     # reconnect (the process that ended was this app) is what re-reads it.
@@ -11086,6 +11186,8 @@ _ACK_SOURCES = {"restarts": "restart_source", "authorisations": "authorisation_s
                 "operations": "interrupted_source", "grafana": "grafana_source",
                 "host_key_windows": "host_key_window_source",
                 "adjacency_log": "adjacency_log_source", "deploys": "deploy_source",
+                # A classified message's day well above its median (C4570).
+                "known_noise_rate": "known_noise_rate_source",
                 "console_ztp": "console_ztp_source",
                 # Lines withheld as instructions (C2272): its row drew Acknowledge… from the
                 # start, and this map lacked it, so every acknowledgement was refused (C2295).
