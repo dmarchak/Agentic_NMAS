@@ -88,17 +88,12 @@ def _now():
     return max(ns for ns, _l in _lines("r3") + _lines("s3")) / 1e9 + 60
 
 
-def _view(host, loki):
-    from modules import device_logs
-    return device_logs.for_device({"hostname": host}, now=_now())
-
-
 class TestTheLines:
     def test_the_capture_is_real(self):
         assert len(_lines("r3")) == 40 and len(_lines("s3")) == 40
 
-    def test_r3s_lines_newest_first_with_heartbeats_folded(self, loki):
-        v = _view("r3", loki)
+    def test_r3s_lines_newest_first_with_heartbeats_folded(self, loki, view):
+        v = view("r3")
         hb = [ns for ns, l in _lines("r3") if "NMAS-HEARTBEAT: NMAS-HEARTBEAT" in l]
         assert v["heartbeat"]["count"] == len(hb) > 0
         assert all("NMAS-HEARTBEAT" not in l["text"] for l in v["lines"])
@@ -109,36 +104,36 @@ class TestTheLines:
         delayed = next(l for l in v["lines"] if l["mnemonic"] == "%DBAL-4-DELAYED_BATCH")
         assert delayed["kind"] == "warn" and delayed["devts"] == "Oct  1 10:04:08.318 UTC"
 
-    def test_an_error_naming_the_applet_is_listed_never_folded(self, loki):
+    def test_an_error_naming_the_applet_is_listed_never_folded(self, loki, view):
         """C21: the marker in a line is not a heartbeat."""
         loki["corpus"].append((max(ns for ns, _l in loki["corpus"]) + 1, APPLET_ERROR))
-        v = _view("r3", loki)
+        v = view("r3")
         err = next(l for l in v["lines"] if l["mnemonic"] == "%HA_EM-3-FMPD_ERROR")
         assert err["kind"] == "danger" and "NMAS-HEARTBEAT" in err["text"]
         assert v["heartbeat"]["count"] == len([1 for _n, l in _lines("r3")
                                                if "NMAS-HEARTBEAT: NMAS-HEARTBEAT" in l])
 
-    def test_an_unsynchronised_device_clock_is_said(self, loki):
-        v = _view("s3", loki)
+    def test_an_unsynchronised_device_clock_is_said(self, loki, view):
+        v = view("s3")
         assert v["lines"] == [] or all(l["unsync"] for l in v["lines"] if l["devts"])
         loki["corpus"].append((max(ns for ns, _l in loki["corpus"]) + 1,
                                "Oct  1 10:20:14 s3 1039: s3: *Sep 27 22:05:50.854: "
                                "%LINK-3-UPDOWN: Interface GigabitEthernet0/3, changed state to down"))
-        v = _view("s3", loki)
+        v = view("s3")
         line = v["lines"][0]
         assert line["unsync"] and line["devts"] == "Sep 27 22:05:50.854" and v["unsync"] >= 1
         assert line["kind"] == "danger" and line["sev_word"] == "error"
 
-    def test_a_prefix_of_another_name_never_matches(self, loki):
+    def test_a_prefix_of_another_name_never_matches(self, loki, view):
         # "br3:" holds the substring "r3:", so only the anchored stage keeps it out.
         loki["corpus"].append((1, "Oct  1 10:00:00 br3 1: br3: Oct  1 10:00:00.000: %SYS-5-CONFIG_I: "
                                   "Configured from console by br3-only"))
-        assert all("br3-only" not in l["text"] for l in _view("r3", loki)["lines"])
+        assert all("br3-only" not in l["text"] for l in view("r3")["lines"])
 
-    def test_a_cut_list_says_so(self, loki, monkeypatch):
+    def test_a_cut_list_says_so(self, loki, view, monkeypatch):
         from modules import device_logs
         monkeypatch.setattr(device_logs, "LIMIT", 3)
-        v = _view("r3", loki)
+        v = view("r3")
         assert len(v["lines"]) == 3 and v["cut"] is True
 
     def test_a_line_with_no_mnemonic_is_kept_whole(self):
@@ -146,34 +141,32 @@ class TestTheLines:
         p = device_logs.parse("Oct  1 10:00:00 r3 1: r3: something IOS says without one", "r3")
         assert p["mnemonic"] == "" and p["text"] == "something IOS says without one"
 
-    def test_secrets_are_masked_on_the_way_out(self, loki):
+    def test_secrets_are_masked_on_the_way_out(self, loki, view):
         loki["corpus"].append((max(ns for ns, _l in loki["corpus"]) + 1,
                                "Oct  1 10:21:00 r3 2931: r3: Oct  1 10:21:00.000: %PARSER-5-CFGLOG_LOGGEDCMD: "
                                "User:admin  logged command:snmp-server community Planted0Secret RO"))
-        v = _view("r3", loki)
+        v = view("r3")
         assert "Planted0Secret" not in json.dumps(v)
 
     def test_a_name_that_cannot_be_matched_safely_is_refused(self, loki):
         from modules import device_logs
-        v = device_logs.for_device({"hostname": 'r3"} or {job=~".+'})
+        v = device_logs.held_tab("Lab", {"hostname": 'r3"} or {job=~".+'})
         assert v["errors"] and loki["asked"] == []
 
 
 class TestSourcesThatCannotBeRead:
-    def test_loki_not_configured_is_said(self, monkeypatch):
-        from modules import device_logs
+    def test_loki_not_configured_is_said(self, loki, view, monkeypatch):
         from modules.integrations.loki import LokiIntegration
         monkeypatch.setattr(LokiIntegration, "is_configured", lambda self: False)
-        assert device_logs.for_device({"hostname": "r3"})["configured"] is False
+        assert view("r3")["configured"] is False
 
-    def test_loki_unreachable_is_an_error_never_a_quiet_device(self, monkeypatch):
-        from modules import device_logs
+    def test_loki_unreachable_is_an_error_never_a_quiet_device(self, loki, view, monkeypatch):
         from modules.integrations.loki import LokiIntegration
-        monkeypatch.setattr(LokiIntegration, "is_configured", lambda self: True)
         monkeypatch.setattr(LokiIntegration, "_get",
                             lambda self, path, **p: {"ok": False, "error": "Could not connect"})
-        v = device_logs.for_device({"hostname": "r3"})
-        assert v["errors"] == ["Loki could not be asked: Could not connect"] and v["lines"] == []
+        v = view("r3")
+        assert v["lines"] == [] and v["held"]["state"] != "ok", v
+        assert "Could not connect" in v["held"]["failed"], v["held"]
 
 
 # ---------------------------------------------------------------------------
@@ -205,20 +198,38 @@ def fill_buffer(now: float, reads: int = 6) -> dict:
     return v
 
 
-@pytest.fixture
-def page(lab, loki, tmp_path, monkeypatch):
-    from modules import device_page, reader_job
-    from modules.nsot import listref
-    monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (
-        listref.resolve("Lab"), {"hostname": name, "ip": "192.0.2.1", "platform": "cisco_ios"}))
-    # C3166: the tab draws the logs-tail reader's buffer, never Loki; the reader fills it from
-    # this test's fake Loki first (as the host's does in the background), into its own store,
-    # and the buffer is read at the corpus's time.
+def _buffer_in(tmp_path, monkeypatch):
+    """C3166: the tab draws the logs-tail reader's buffer, never Loki; the reader fills it from
+    this test's fake Loki first (as the host's does in the background), into its own store,
+    and the buffer is read at the corpus's time."""
+    from modules import reader_job
     monkeypatch.setattr("modules.reader_job.store_path",
                         lambda name: str(tmp_path / "readers" / f"{name}.json"))
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
     patch_clock(monkeypatch, "modules.logs_buffer", now=_now)
+
+
+@pytest.fixture
+def view(lab, loki, tmp_path, monkeypatch):
+    """The Logs tab's view of a device, as the tab draws it (`device_logs.held_tab`, C3205):
+    from the buffer the logs-tail reader fills from this test's fake Loki first."""
+    from modules import device_logs
+    _buffer_in(tmp_path, monkeypatch)
+
+    def get(host):
+        fill_buffer(_now(), reads=60)
+        return device_logs.held_tab("Lab", {"hostname": host}, now=_now())
+    return get
+
+
+@pytest.fixture
+def page(lab, loki, tmp_path, monkeypatch):
+    from modules import device_page
+    from modules.nsot import listref
+    monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (
+        listref.resolve("Lab"), {"hostname": name, "ip": "192.0.2.1", "platform": "cisco_ios"}))
+    _buffer_in(tmp_path, monkeypatch)
 
     def no_session(*a, **k):
         raise AssertionError("the Logs tab opened a session to a device")
@@ -325,18 +336,20 @@ class TestTheSyslogJobIsMeasured:
         assert not any("network_syslog" in q for _p, q in loki["asked"])
         assert held["measured"] == 1
 
-    def test_the_labs_answer_reads_the_labs_job(self, held, loki):
+    def test_the_labs_answer_reads_the_labs_job(self, held, loki, view):
         """The lab's own answer, unedited: the tab reads `network_syslog`, as it did."""
         held["jobs"] = ["network_syslog"]
-        v = _view("r3", loki)
+        v = view("r3")
         assert v["errors"] == [] and v["lines"], v
-        assert any(q.startswith('{job="network_syslog"} |= "r3:"') for _p, q in loki["asked"])
+        # The logs-tail reader asks the job's lines (the job's measure, `sum by (job)`, apart).
+        lines = [q for _p, q in loki["asked"] if not q.startswith("sum by (job)")]
+        assert lines and all(q.startswith('{job="network_syslog"}') for q in lines), lines
 
-    def test_two_jobs_are_both_read(self, held, loki):
+    def test_two_jobs_are_both_read(self, held, loki, view):
         from modules import device_logs
         held["jobs"] = ["alpha_syslog", "site_syslog"]
         assert device_logs.job_matcher() == 'job=~"alpha_syslog|site_syslog"'
-        assert _view("r3", loki)["lines"]
+        assert view("r3")["lines"]
 
     def test_loki_not_configured_links_the_networks_integrations(self, page, monkeypatch):
         """Stage 5 step 6: the line said "(Settings > Integrations)" in plain text; it links
@@ -365,13 +378,15 @@ class TestTheSyslogJobIsMeasured:
                 "nothing. Mercury reads them every 5 seconds") in html, html[-1500:]
         assert [q for _p, q in loki["asked"]] == [device_logs.job_query()]
 
-    def test_a_refused_ask_is_said_with_lokis_words(self, held, loki):
+    def test_a_refused_ask_is_said_with_lokis_words(self, held, loki, view):
         held["refuse"] = {"ok": False, "status": 400, "error": "HTTP 400",
                           "detail": "parse error at line 1, col 5: planted"}
-        v = _view("r3", loki)
-        assert v["errors"] == ["The syslog job could not be found: Loki could not be asked which "
-                               "job holds the devices' syslog: HTTP 400 (parse error at line 1, "
-                               "col 5: planted)"], v["errors"]
+        v = view("r3")
+        # The reader's read failed on it, and the tab's view keeps Loki's words whole (the page
+        # draws them: `test_none_found_is_said_and_no_line_is_asked`).
+        assert v["lines"] == [] and v["held"]["failed"] == (
+            "NoSyslogJob: Loki could not be asked which job holds the devices' syslog: HTTP 400 "
+            "(parse error at line 1, col 5: planted)"), v["held"]
 
     def test_asked_once_an_hour_and_a_failed_ask_keeps_the_last_jobs(self, held, loki):
         from modules import device_logs

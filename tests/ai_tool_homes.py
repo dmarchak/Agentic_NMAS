@@ -99,8 +99,8 @@ MISSING = {
                                 "panels, by other code",
     ("own", "metrics"): "C3721: the Monitoring tab draws Grafana's panels; the AI reads "
                         "Prometheus and Loki by its own queries",
-    ("own", "logs"): "C3721: the Logs tab reads `device_logs.for_device`; the AI reads Loki by "
-                     "the evidence pack's own query",
+    ("own", "logs"): "C3721: the Logs tab draws the logs-tail reader's buffer "
+                     "(`device_logs.held_tab`); the AI reads Loki by the evidence pack's own query",
 }
 
 

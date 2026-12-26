@@ -504,8 +504,10 @@ def _held_words(h: dict, kind: str, start: float = None) -> dict:
 
 def held_tab(list_name: str, dev: dict, *, now: float = None) -> dict:
     """The Logs tab's view from the device's buffer, which the `logs-tail` reader keeps (C3166:
-    no page load waits on Loki): `for_device`'s shape, and ``held``, what the buffer is and how
-    old. Never raises and never asks Loki; a buffer not yet read, or one still reading back, is
+    no page load waits on Loki): ``configured``, ``errors``, the newest ``lines`` (at most
+    `LIMIT`, ``cut`` past it), ``heartbeat``, ``window_hours``, ``limit``, ``unsync``, and
+    ``held``, what the buffer is and how old. The tab's one view: no live read of Loki draws it
+    (C3205). Never raises and never asks Loki; a buffer not yet read, or one still reading back, is
     said, never drawn as a quiet device."""
     from modules import logs_buffer
 
@@ -574,69 +576,4 @@ def held_changes(list_name: str, dev: dict, since: float = None, *, now: float =
     view["cut"] = len(rows) > CHANGE_LIMIT or (bool(c.get("full")) and
                                                (c.get("from") or 0) > start)
     view["unsync"] = sum(1 for x in view["lines"] if x["unsync"])
-    return view
-
-
-def for_device(dev: dict, *, now: float = None) -> dict:
-    """The Logs tab's view. Never raises; a source that could not be read is
-    said, never drawn as a quiet device."""
-    from modules.integrations.loki import LokiIntegration
-    from modules.redact import redact_text
-
-    host = dev.get("hostname", "")
-    view = {"configured": True, "errors": [], "lines": [], "cut": False,
-            "heartbeat": None, "window_hours": WINDOW_HOURS, "limit": LIMIT, "unsync": 0}
-    if not _NAME.match(host or ""):
-        view["errors"].append(f"the name {host!r} cannot be matched safely in a log query")
-        return view
-    loki = LokiIntegration()
-    if not loki.is_configured():
-        view["configured"] = False
-        return view
-    now = now if now is not None else time.time()
-    start, end = int((now - WINDOW_HOURS * 3600) * 1e9), int(now * 1e9)
-    try:
-        sel = selector(host, start=now - WINDOW_HOURS * 3600, client=loki)
-    except NoSyslogJob as exc:
-        view["errors"].append(f"The syslog job could not be found: {exc}")
-        return view
-
-    def ask(path, query, **extra):
-        r = loki._get(path, query=query, **extra)
-        if not r.get("ok"):
-            view["errors"].append(f"Loki could not be asked: {r.get('error')}")
-            return None
-        try:
-            return (r["response"].json().get("data") or {}).get("result") or []
-        except ValueError as exc:
-            view["errors"].append(f"Loki's answer could not be read: {exc}")
-            return None
-
-    streams = ask("loki/api/v1/query_range", f"{sel} !~ `{HEARTBEAT_LINE}`",
-                  limit=LIMIT, start=start, end=end, direction="backward")
-    if streams is None:
-        return view
-    rows = []
-    for stream in streams:
-        for ns, line in stream.get("values") or []:
-            row = parse(redact_text(line), host)
-            row.update(ns=int(ns), at_iso=_iso(ns), skew=skew_words(row["devts"], ns))
-            rows.append(row)
-    rows.sort(key=lambda r: r["ns"], reverse=True)
-    view["lines"] = rows[:LIMIT]
-    view["cut"] = len(rows) >= LIMIT
-    view["unsync"] = sum(1 for r in view["lines"] if r["unsync"])
-
-    last = ask("loki/api/v1/query_range", f"{sel} |~ `{HEARTBEAT_LINE}`",
-               limit=1, start=start, end=end, direction="backward")
-    count = ask("loki/api/v1/query",
-                f"sum(count_over_time({sel} |~ `{HEARTBEAT_LINE}` [{WINDOW_HOURS}h]))",
-                time=end)
-    if last is not None and count is not None:
-        stamps = [int(ns) for s in last for ns, _l in s.get("values") or []]
-        try:
-            n = int(float(count[0]["value"][1])) if count else 0
-        except (KeyError, IndexError, ValueError, TypeError):
-            n = 0
-        view["heartbeat"] = {"count": n, "last_iso": _iso(max(stamps)) if stamps else ""}
     return view

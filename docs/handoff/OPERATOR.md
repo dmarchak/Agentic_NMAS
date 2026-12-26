@@ -18,6 +18,15 @@ and the next session unblocks the item and moves the entry to Answered.
   and `agent_network` to Sandbox, as your 2026-11-14 words say; (b) leave both empty.
   **Recommendation:** (a), after C3596.
 
+### c2175-routing-cpu-alerts
+
+- **Asked (2026-12-26 ~02:3x UTC):** C2175 (B) wants OSPF, BGP and CPU alert rules. The series
+  exist in Prometheus (read today: `ospfNbrState`, `cbgpPeer2State`, `cpmCPUTotal1minRev`), and a
+  generator would follow `scripts/nmas-telemetry-rules`. But a new live rule fires into Explain,
+  incidents and self-healing, whose mode is yours, so its install is not taken unattended.
+- **Options:** (a) build the generator and rules, installed by its host step at an attended
+  session; (b) build them, install later; (c) leave C2175. **Recommendation:** (a).
+
 ### claude-md-c-rows-worked
 
 - **Asked (2026-12-23 ~21:1x UTC):** your message of 2026-12-23 ("Go back to closing every
