@@ -162,6 +162,11 @@
         zone (`day_heading`); *prev_day* is the day the page before this one ended on, so a
         page Load more appends heads only a new day. -#}
     {%- set ns = namespace(day=prev_day) %}
+    {#- C3440: each page groups its own rows, so a run the page above ended on and this page
+        goes on with is drawn as two; the appended page says so where it joins. -#}
+    {%- if appended and h.continues and h.events %}
+    <p class="muted small tl-cont" data-key="tl-cont-{{ h.events[0].id }}">The first row here goes on from the last row above: one run across the two pages.</p>
+    {%- endif %}
     {%- for run in h.events | history_runs %}
     {%- if days %}{% set d = run[0].at | day_heading %}{% if d and d != ns.day %}
     <h3 class="hist-day" data-day="{{ d }}" data-key="day-{{ run[0].at | day_of }}">{{ d }}</h3>{% set ns.day = d %}{% endif %}{% endif %}

@@ -369,6 +369,50 @@ class TestTheDayIsTheViewers:
                 browser.close_socketio_sessions()
 
 
+def _alike_across(boundary_alike=True):
+    """60 rows of one store, the last twenty alike (a run): with *boundary_alike*, rows 40 to
+    59, so the first page's last row (49) and the next page's first (50) are one run; else
+    rows 50 to 59 alone, so the page boundary falls between rows that differ."""
+    a = _rows("a", 60)
+    for i in range(40 if boundary_alike else 50, 60):
+        a[i] = {"at": a[i]["at"], "what": "Show commands run"}
+    return Store(a, kind="show_commands", devices=["r3"], who="alex")
+
+
+class TestARunAcrossThePageEdge:
+    """C3440: each page groups its own rows (`runs`), so a run the page above ended on and
+    Load more's page goes on with is two runs; the page that goes on with it says so."""
+
+    def test_c3440_the_next_page_says_its_first_row_goes_on_from_the_run_above(self, stores):
+        stores(a=_alike_across())
+        first = HS.timeline(None, members=[])
+        assert first["continues"] is False, "the first page has no page above"
+        h = HS.timeline(None, members=[], before=HS.parse_cursor(first["next"])[0])
+        assert h["events"][0]["what"] == "Show commands run" and h["continues"] is True
+
+    def test_c3440_a_page_edge_between_rows_that_differ_says_nothing(self, stores):
+        stores(a=_alike_across(boundary_alike=False))
+        first = HS.timeline(None, members=[])
+        h = HS.timeline(None, members=[], before=HS.parse_cursor(first["next"])[0])
+        assert h["events"][0]["what"] == "Show commands run" and h["continues"] is False
+
+    def test_c3440_load_more_draws_it_where_the_pages_join(self, lab, stores):
+        store = _alike_across()
+        stores(a=store)
+        _r, html = _get(lab, "/v2/history?since=")
+        assert "goes on from the last row above" not in html, "the first page says nothing"
+        asked = len(store.reads)
+        _r, more = _get(lab, _attr(_more(html), "hx-get"))
+        # No read added for it: Load more's one read, a page and the row its place names.
+        assert store.reads[asked:] == [51], store.reads
+        assert "The first row here goes on from the last row above: one run across the two " \
+               "pages." in more
+        stores(a=_alike_across(boundary_alike=False))
+        _r, html = _get(lab, "/v2/history?since=")
+        _r, more = _get(lab, _attr(_more(html), "hx-get"))
+        assert "goes on from the last row above" not in more
+
+
 class TestTheCursor:
     def test_a_cursor_is_a_time_with_its_zone_and_an_id(self):
         assert HS.parse_cursor("2026-10-20T10:00:00Z~r-0123456789abcdef") == (

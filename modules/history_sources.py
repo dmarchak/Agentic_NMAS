@@ -4706,8 +4706,15 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
             if ctx["refs"] is None:
                 ctx["refs"] = _refs(repo_dir) if repo_dir else ""
             reads[name] = _read(name, SOURCES[name], dict(ctx, limit=asked[name]))
+        # C3440: kept whole first (the people and counts are the same either way), so the row
+        # the place names, the last the page above showed and which a read at or before the
+        # place returns too, says whether this page's first run goes on from the run above.
         events, people, counts = _kept(reads, ctx, device, person, wanted, unverified, call,
-                                       before, reused)
+                                       None, reused)
+        above = next((e for e in events if e["id"] == before[1]
+                      and epoch(e["at"]) == before[0]), None) if before else None
+        if before:
+            events = after(events, before)
         page = events[:limit]
         # Below the page's last row (a full page), or the Since bound, a source's unread rows
         # cannot change the page; above it, they can.
@@ -4741,6 +4748,9 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
                           + (f" ({UNPAGED[n]})" if n in UNPAGED else "") for n in unreached],
             "more": bool(more and page),
             "next": f"{page[-1]['at']}~{page[-1]['id']}" if more and page else "",
+            # C3440: this page's first row is alike the row its place names, so Load more's
+            # rows go on with the run the page above ended on (each page groups its own rows).
+            "continues": bool(above and page and _alike(above, page[0])),
             "people": people, "counts": counts, "identity": identity(events),
             "read_at": {n: {"at": reads[n].get("read_at") or "", "words": store_words(n)}
                         for n in names}}
