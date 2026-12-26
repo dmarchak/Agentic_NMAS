@@ -47,6 +47,13 @@ def recent(list_name: str, now: float) -> tuple:
                      "outcome": r.get("outcome", ""), "at": r.get("at", ""),
                      "actor": r.get("actor", ""), "reason": r.get("reason", ""),
                      "commit_state": r.get("commit_state", "")})
+    if rows:
+        # C4533: a receipt names its device by name, so one from at or before that name's
+        # retirement is the retired device's, never a new device's of that name: left out, as
+        # the readers that act for the device now leave it (C1334); History keeps it. A
+        # retirement writes no receipt, so its own result is never among these. Read only
+        # when something finished recently, so the chip's usual empty answer costs nothing.
+        rows = receipts.current_rows(list_name, rows)
     return rows, "ok"
 
 

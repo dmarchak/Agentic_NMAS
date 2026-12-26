@@ -2459,3 +2459,40 @@ class TestCheckAgain:
                                  "20 run(s), 1.1 s')"])
         assert got.startswith("No answer after 3 s, longer than this check has taken here "
                               "(2.5x the slowest of its last 20 run(s), 1.1 s)")
+
+
+class TestTheRecordIsLocked:
+    """C1328: the update requests' record appended with no lock, while every line store
+    appends under its file's cross-process lock. Each line goes through
+    `records_migrate.file_append` now, written while the file's `PathLock` is held."""
+
+    def test_a_line_is_written_under_the_files_lock(self, tmp_path, monkeypatch):
+        import os
+        import stat
+
+        from modules import filestore, update_op
+
+        _no_writes(tmp_path, monkeypatch)
+        path = update_op.AUDIT
+        seen = []
+
+        def lines():
+            return open(path).read().splitlines() if os.path.exists(path) else []
+
+        class Watching:
+            def __init__(self, p, *a, **k):
+                self.p = p
+
+            def __enter__(self):
+                seen.append(("enter", self.p, len(lines())))
+                return self
+
+            def __exit__(self, *exc):
+                seen.append(("exit", self.p, len(lines())))
+                return False
+
+        monkeypatch.setattr(filestore, "PathLock", Watching)
+        update_op._audit({"event": "stopped", "by": "p@example.invalid"})
+        assert seen == [("enter", path, 0), ("exit", path, 1)]
+        assert json.loads(lines()[0]) == {"event": "stopped", "by": "p@example.invalid"}
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600

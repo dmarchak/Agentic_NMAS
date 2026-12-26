@@ -1327,3 +1327,42 @@ def test_the_labels_made_from_keys_read_in_words():
     assert label["proxmox_backup_vmids"] == "VMs whose backups are checked"
     assert label["flask_host"] == "Listen address"
     assert not set(label.values()) & {"Verify TLS", "Bind", "Auth scheme", "Backup VMs"}
+
+
+class TestTheRecordIsLocked:
+    """C1328: the installation's settings record appended with `O_APPEND` and no lock, while
+    every line store appends under its file's cross-process lock: the protection counts only
+    across processes. It appends through `records_migrate.file_append` now, the line written
+    while the file's `PathLock` is held, owner-only."""
+
+    def test_the_line_is_written_under_the_files_lock(self, networks, monkeypatch):
+        import os
+        import stat
+
+        from modules import filestore
+        from modules import installation_settings as IS
+
+        path = str(networks["dir"] / "settings_record.jsonl")
+        seen = []
+
+        class Watching:
+            def __init__(self, p, *a, **k):
+                self.p = p
+
+            def __enter__(self):
+                seen.append(("enter", self.p, os.path.exists(self.p)))
+                return self
+
+            def __exit__(self, *exc):
+                seen.append(("exit", self.p, len(_record(networks))))
+                return False
+
+        monkeypatch.setattr(filestore, "PathLock", Watching)
+        got = IS._record({"kind": "records_db", "actor": "ops@example.com"})
+        assert got["recorded"] is True
+        assert seen == [("enter", path, False), ("exit", path, 1)], \
+            "nothing written before the lock, the line written before it is let go"
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+        (row,) = _record(networks)
+        assert (row["kind"], row["actor"], row["scope"]) == (
+            "records_db", "ops@example.com", "installation")

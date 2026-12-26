@@ -95,6 +95,48 @@ class TestTheRoute:
         assert d["not_recorded"].endswith("its record, in the network's History.")
         assert "Git tab" not in d["not_recorded"]
 
+    def test_c4533_a_retired_devices_result_is_not_listed_under_a_new_device_of_its_name(
+            self, client, monkeypatch):
+        """C4533: r2 retired 5 minutes ago and a new r2 onboarded since: the retired one's
+        restore (10 minutes ago) is not the new device's, so it is left out (History keeps
+        it); the new r2's own deploy (1 minute ago) and another device's result stay."""
+        c, receipts = client
+        now = 2_000_000_000
+        stamp = lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+        with open(receipts, "w") as fh:
+            for dev, action, t in (("r2", "restore", now - 600), ("r1", "deploy", now - 500),
+                                   ("r2", "deploy", now - 60)):
+                fh.write(json.dumps({"device": dev, "action": action, "outcome": "deployed",
+                                     "at": stamp(t), "actor": "ops@example.com"}) + "\n")
+        asked = []
+
+        def cut(list_name):
+            asked.append(list_name)
+            return {"r2": {"name": "r2", "sha": "a" * 40, "at": stamp(now - 300),
+                           "epoch": now - 300}}
+
+        monkeypatch.setattr("modules.nsot.retire.retirements", cut)
+        d = c.get("/operations/in_flight").get_json()
+        assert [(r["device"], r["action"]) for r in d["recent"]] == [
+            ("r2", "deploy"), ("r1", "deploy")]
+        assert asked == ["lab"]
+
+    def test_c4533_nothing_recent_reads_no_retirement(self, client, monkeypatch):
+        """The chip's usual answer, nothing finished in 30 minutes (a receipt from two hours
+        ago), reads no history."""
+        c, receipts = client
+        with open(receipts, "w") as fh:
+            fh.write(json.dumps({"device": "r2", "action": "deploy", "outcome": "deployed",
+                                 "at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                                     time.gmtime(2_000_000_000 - 7200)),
+                                 "actor": "ops@example.com"}) + "\n")
+        asked = []
+        monkeypatch.setattr("modules.nsot.retire.retirements",
+                            lambda ln: asked.append(ln) or {})
+        d = c.get("/operations/in_flight").get_json()
+        assert d["recent"] == [] and d["recent_state"] == "ok"
+        assert asked == [], "no retirement read for an empty list"
+
     def test_a_failed_read_is_an_error_not_an_empty_list(self, client, monkeypatch):
         c, _r = client
         monkeypatch.setattr(D, "in_flight", lambda *a, **k: 1 / 0)

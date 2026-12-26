@@ -1030,8 +1030,7 @@ def _write_request(p: dict, ack: list, actor: str, back: bool = False) -> dict:
     write_atomic(staged, json.dumps(doc, sort_keys=True))
     os.replace(staged, os.path.join(REQUEST_DIR, f"{rid}.json"))
     try:
-        with config.open_secure(AUDIT, "a") as fh:
-            fh.write(json.dumps(dict(doc, preview_hash=p["hash"]), sort_keys=True) + "\n")
+        _append_audit(dict(doc, preview_hash=p["hash"]))
     except OSError as exc:
         log.error("update: the request %s could not be recorded in %s: %s", rid, AUDIT, exc)
     log.info("update: %s requested %s -> %s (request %s)", actor, doc["from"][:10],
@@ -1092,10 +1091,17 @@ def stop_waiting(actor: str) -> dict:
     return {"ok": True}
 
 
+def _append_audit(row: dict) -> None:
+    """One line on the update requests' record, owner-only and under the file's cross-process
+    lock (C1328: it appended with no lock, while every line store takes one)."""
+    from modules import records_migrate
+
+    records_migrate.file_append(AUDIT, row)
+
+
 def _audit(row: dict) -> None:
     try:
-        with config.open_secure(AUDIT, "a") as fh:
-            fh.write(json.dumps(row, sort_keys=True) + "\n")
+        _append_audit(row)
     except OSError as exc:
         log.error("update: %s could not be recorded in %s: %s", row, AUDIT, exc)
 

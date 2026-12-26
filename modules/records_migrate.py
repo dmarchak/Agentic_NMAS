@@ -856,15 +856,22 @@ def store_append(store: str, path: str, row: dict, network: str = ""):
     record's offsets, `calls.find` one seek), or None on the records database."""
     from modules import records_db
 
-    line = json.dumps(row, sort_keys=True)
     if records_db.backend(store) == records_db.POSTGRES:
-        append_lines("", [line], store=store, network=network)
+        append_lines("", [json.dumps(row, sort_keys=True)], store=store, network=network)
         return None
+    return file_append(path, row)
+
+
+def file_append(path: str, row: dict) -> tuple:
+    """Append *row* as one line to the file *path*, owner-only and under its cross-process
+    lock (C1328): `store_append`'s file half, and the whole of it for a line file kept on the
+    host alone (the installation's settings record). Raises naming why when it could not be
+    written. ``(offset, length)``: the bytes the row's line holds, read under the lock."""
     from modules.config import open_secure
     from modules.filestore import PathLock
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    data = line + "\n"
+    data = json.dumps(row, sort_keys=True) + "\n"
     with PathLock(path):
         with open_secure(path, "a", encoding="utf-8") as fh:
             # Under the lock no other writer moves the end: the file's size is where it starts.

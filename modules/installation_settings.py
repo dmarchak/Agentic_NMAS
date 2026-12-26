@@ -90,7 +90,7 @@ def _path(name: str) -> str:
 def _record(entry: dict) -> dict:
     """Append *entry* to the installation's settings record, owner-only. What it records is
     already done when this runs: a record that cannot be written says so."""
-    from modules.config import open_secure
+    from modules import records_migrate
     from modules.inventory_edit import actor_label
 
     now = _now()
@@ -98,8 +98,8 @@ def _record(entry: dict) -> dict:
                  actor_label=actor_label(entry.get("actor", ""),
                                          entry.get("actor_verified", "")))
     try:
-        with open_secure(_path(RECORD), "a") as fh:
-            fh.write(json.dumps(entry, sort_keys=True) + "\n")
+        # C1328: under the file's cross-process lock, as every line store appends.
+        records_migrate.file_append(_path(RECORD), entry)
         entry["recorded"] = True
     except OSError as exc:
         log.error("installation settings: %s done and NOT recorded: %s", entry.get("kind"), exc)
