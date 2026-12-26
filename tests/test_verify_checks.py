@@ -74,6 +74,20 @@ class TestTheRows:
         assert _rows(commands=program)["BGP to 198.51.100.1"]["read"] == \
             "to its hold time, 30 s after the push", "the neighbour's own timers"
 
+    def test_c1200_each_neighbour_the_program_adds_is_named_with_what_verify_does(self,
+                                                                                 windows):
+        """C1200: the card says verify judges each added neighbour by name at its hold time,
+        and what follows when it is not up; a neighbour already configured is not one."""
+        program = ["router bgp 65001", " neighbor 2001:DB8::2 remote-as 65003",
+                   " neighbor 2001:DB8::2 timers 10 45", " neighbor 198.51.100.1 timers 10 30",
+                   "exit"]
+        rows = _rows(commands=program)
+        added = [r for r in rows.values() if "which this change adds" in r["check"]]
+        assert [r["check"] for r in added] == ["BGP neighbour 2001:DB8::2, which this change adds"]
+        assert added[0]["read"] == "to its hold time, 45 s after the push"
+        assert added[0]["expects"].startswith("Established; if not, verify does not pass")
+        assert not any("which this change adds" in c for c in _rows())
+
     def test_a_change_to_ospf_s_hellos_is_read_again_past_the_dead_interval(self, windows):
         """C1958: said before the confirm, with the longer interval this change itself sets; a
         change no hello carries says the settle window alone."""

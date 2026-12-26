@@ -808,6 +808,16 @@ def verify_checks(effects: dict, *, commands, list_name: str, captured: str = ""
                 read += (f", and again past the dead interval, {dead['dead']} s after the push "
                          "(this change can stop its hellos)")
         rows.append({"check": offer_words(e), "expects": "held", "read": read})
+    # C1200: each neighbour the program adds, judged by name in that same read
+    # (`pipeline._added_neighbours_up`); none when the captured config is unknown.
+    from modules.pipeline import _bgp_address
+    had = {_bgp_address(n) for n in bgp_hold_times(captured or "")["peers"]}
+    for nbr, p in sorted((hold.get("peers") or {}).items()):
+        if _bgp_address(nbr) not in had:
+            rows.append({"check": f"BGP neighbour {nbr}, which this change adds",
+                         "expects": "Established; if not, verify does not pass and nothing "
+                                    "is rolled back for it",
+                         "read": f"to its hold time, {p['hold']} s after the push"})
     from modules.pipeline import _ROUTE_RETENTION_MIN     # the floor verify applies
     routes_declared = next((d for d in declared if d.get("kind") == "routes"), None)
     rows.append({"check": "The route table",

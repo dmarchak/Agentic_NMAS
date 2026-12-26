@@ -217,3 +217,73 @@ def test_the_receipt_keeps_the_watch():
                    "post": {}, "bgp_watch": watch}}]},
         list_name="Lab", action="deploy", actor="op", actor_kind="person")
     assert rows[0]["checks"]["bgp_watch"] == watch
+
+
+def _without_ipv4_row(text):
+    """r3's real summary as it reads before its IPv4 neighbour is configured: that row gone."""
+    return "\n".join(l for l in text.splitlines() if not l.startswith("198.51.100.1 ")) + "\n"
+
+
+class TestTheAddedNeighboursEstablish:
+    """C1200: W4's verify said "BGP held" from counts alone (0 before, the same after), which
+    cannot prove a neighbour the program adds came up. Each one is judged by name in the read
+    verify already takes at the hold time: one not up means verify did not pass, and, like a
+    protocol intent declares and the device lacks, nothing is rolled back for it."""
+
+    def _adding_ipv4(self, world, monkeypatch, after_summary):
+        """r3 before: its IPv4 neighbour not configured and not in the table (1 established);
+        after: R3's configuration, which adds it."""
+        before = _snap(monkeypatch, _without_ipv4_row(_summary()))
+        ctx, _clock = world(after_summary)      # the read after the hold: *after_summary*
+        before_cfg = "\n".join(l for l in R3.splitlines() if "198.51.100.1" not in l) + "\n"
+        ctx.pre_snapshots["x"] = {"routing_neighbors": before, "running_config": before_cfg}
+        return ctx
+
+    def test_an_added_neighbour_not_up_is_unmet_and_rolls_nothing_back(self, world,
+                                                                       monkeypatch):
+        ctx = self._adding_ipv4(world, monkeypatch, _summary("Idle"))
+        pipeline._stage_verify(ctx)          # no PipelineStageError: nothing rolled back
+        v = ctx.verify_result["x"]
+        w = v["bgp_watch"]
+        assert (w["before"], w["after"]) == (1, 1), "the count alone held"
+        assert w["added"] == {"198.51.100.1": "Idle"}
+        assert v["ok"] is False and v["issues"] == []
+        assert v["intent_unmet"] == w["added_down"]
+        assert "bgp neighbour 198.51.100.1, which this program adds, is Idle" in \
+            v["intent_unmet"][0]
+
+    def test_an_added_neighbour_that_establishes_passes(self, world, monkeypatch):
+        ctx = self._adding_ipv4(world, monkeypatch, _summary())
+        pipeline._stage_verify(ctx)
+        v = ctx.verify_result["x"]
+        assert v["bgp_watch"]["added"] == {"198.51.100.1": "Established"}
+        assert v["ok"] is True and v["intent_unmet"] == []
+
+    def test_an_added_neighbour_missing_from_the_table_is_named(self, world, monkeypatch):
+        ctx = self._adding_ipv4(world, monkeypatch, _without_ipv4_row(_summary()))
+        pipeline._stage_verify(ctx)
+        v = ctx.verify_result["x"]
+        assert v["bgp_watch"]["added"] == {"198.51.100.1": "not in the session table"}
+        assert v["ok"] is False
+
+    def test_an_ipv6_neighbour_is_matched_whatever_its_spelling(self):
+        """The config writes 2001:DB8:51::2; the table may print it in another case or with
+        zeros: one address, judged established."""
+        snap = {"protocols": {"bgp": {"peers": [
+            {"neighbor": "2001:db8:51:0::2", "established": True}]}}}
+        got = pipeline._added_neighbours_up(
+            {"2001:DB8:51::2": {"hold": 180}, "198.51.100.1": {"hold": 180}},
+            "router bgp 65001\n neighbor 198.51.100.1 remote-as 65002\n", snap, 180, "the push")
+        assert got == {"added": {"2001:DB8:51::2": "Established"}, "added_down": []}
+
+    def test_a_neighbour_already_there_is_never_judged_as_added(self, world):
+        """The fixture's world: the configuration before is unread, and with it read as the
+        same as after, nothing is added; either way the count alone decides, as before."""
+        ctx, _clock = world(_summary())
+        pipeline._stage_verify(ctx)
+        w = ctx.verify_result["x"]["bgp_watch"]
+        assert w["added"] is None and "not read" in w["added_why"]
+        ctx2, _ = world(_summary())
+        ctx2.pre_snapshots["x"]["running_config"] = R3
+        pipeline._stage_verify(ctx2)
+        assert ctx2.verify_result["x"]["bgp_watch"]["added"] == {}

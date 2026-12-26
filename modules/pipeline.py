@@ -1928,12 +1928,13 @@ def _watch_ospf_dead(ctx, ip: str, baselines: dict, held_out: dict, dead: dict) 
     return out
 
 
-def _watch_bgp_hold(ctx, ip: str, baseline: int, config: str) -> dict:
+def _watch_bgp_hold(ctx, ip: str, baseline: int, config: str, pre_config: str = "") -> dict:
     """Read BGP once more, no earlier than the hold time after the push
     (C178). ``{"state", "hold_s", "basis", "watched_s", "before", "after",
-    "issue"?}``: ``converged`` when the established count held, ``failed``
-    (with the issue verify records) when it fell or could not be read,
-    ``skipped`` when the configuration names no BGP neighbor."""
+    "issue"?, "added"?, "added_down"?}``: ``converged`` when the established count held,
+    ``failed`` (with the issue verify records) when it fell or could not be read,
+    ``skipped`` when the configuration names no BGP neighbor. Each neighbour in *config* and
+    not in *pre_config* (the program's) is judged by name in the same read (C1200)."""
     from modules.nsot.convergence import bgp_hold_times
 
     holds = bgp_hold_times(config)
@@ -1965,9 +1966,56 @@ def _watch_bgp_hold(ctx, ip: str, baseline: int, config: str) -> dict:
                         "session did not survive to its hold expiry")
     else:
         out["state"] = _CONVERGED
+    if not unread and after >= 0:
+        out.update(_added_neighbours_up(holds["peers"], pre_config, snap,
+                                        out["watched_s"], since))
     log.info("pipeline[8/verify]: %s bgp watched %s s after %s (hold %s s, %s): %s -> %s",
              ip, out["watched_s"], since, hold, holds["basis"], baseline, after)
     return out
+
+
+def _bgp_address(text: str) -> str:
+    """A neighbour address as one spelling (C1200): the config and the summary may write an
+    IPv6 address in different cases or zero forms; anything not an address, as written."""
+    import ipaddress
+
+    try:
+        return ipaddress.ip_address(str(text).strip()).compressed
+    except ValueError:
+        return str(text).strip().lower()
+
+
+def _added_neighbours_up(peers: dict, pre_config: str, snap: dict, watched_s,
+                         since: str) -> dict:
+    """Each BGP neighbour the program adds, judged by name in the read at the hold time
+    (C1200): the established count alone cannot prove an added one came up (0 before and 1
+    after passes with a pre-existing session that came back and the added one Idle).
+    ``{"added": {neighbour: state}, "added_down": [words]}``; nothing judged, and the record
+    says why, when the configuration before the push was not read."""
+    if not (pre_config or "").strip():
+        return {"added": None,
+                "added_why": "the configuration before the push was not read, so which "
+                             "neighbours the program adds is unknown"}
+    from modules.nsot.convergence import bgp_hold_times
+
+    before = {_bgp_address(n) for n in bgp_hold_times(pre_config)["peers"]}
+    rows = {_bgp_address(p.get("neighbor", "")): p for p in
+            (((snap.get("protocols") or {}).get("bgp") or {}).get("peers") or [])}
+    added, down = {}, []
+    for nbr in sorted(peers):
+        key = _bgp_address(nbr)
+        if key in before:
+            continue
+        row = rows.get(key)
+        state = ("Established" if row and row.get("established")
+                 else (row.get("state") or "not established") if row
+                 else "not in the session table")
+        added[nbr] = state
+        if state != "Established":
+            down.append(f"bgp neighbour {nbr}, which this program adds, is {state} when read "
+                        f"{watched_s} s after {since}: the program's new session is not up, "
+                        "so verify did not pass; nothing was rolled back for it")
+    return {"added": added, "added_down": down}
 
 
 def _read_route_total(conn) -> int:
@@ -2342,10 +2390,15 @@ def _stage_verify(ctx: PipelineContext) -> None:
             # Less the sessions the program drops on purpose (C506 phase 2).
             baseline = (max(0, pre_counts["bgp"] - expected_gone.get("bgp", 0))
                         if pre_counts.get("bgp") else (1 if "bgp" in from_intent else 0))
-            watch = _watch_bgp_hold(ctx, ip, baseline, _hold_config(pre, post))
+            watch = _watch_bgp_hold(ctx, ip, baseline, _hold_config(pre, post),
+                                    (pre or {}).get("running_config") or "")
             record["bgp_watch"] = watch
             if watch.get("issue"):
                 issues.append(watch["issue"])
+            # C1200: an added neighbour not up is intent the program did not meet, like a
+            # declared protocol not up: verify does not pass, and nothing is rolled back for
+            # it (its peer's own side may be the next device in the run).
+            unmet += watch.get("added_down") or []
             if watch.get("unreadable"):
                 cant_read.append(watch["unreadable"])
 

@@ -268,7 +268,10 @@ the run ends. Its stages, in the order the code declares them:
    depends on, and one whose every other
    line is cosmetic (an interface's `description`, an `alias`, `logging buffered`, a banner,
    SNMP's location or contact), which no session can depend on: the result says the hold
-   was not waited and why. A program with any other line waits the whole hold. A change that
+   was not waited and why. A program with any other line waits the whole hold. In that
+   read, each BGP neighbour the program adds is found by its address: one not Established
+   means verify does not pass, and nothing is rolled back for it, as for a protocol intent
+   declares and the device lacks (the preview lists each added neighbour). A change that
    can stop OSPF's hellos matching (an interface's OSPF authentication, timers, area or
    network type; a filter, VLAN or encapsulation on an interface; a key chain) leaves the
    neighbour reading FULL until the dead interval passes, so OSPF and OSPFv3 are read once
