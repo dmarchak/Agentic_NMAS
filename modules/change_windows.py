@@ -3,9 +3,8 @@ change (C1317; the operator, 2026-10-18).
 
 One setting, ``no_change_windows``, the installation's, a list of
 ``{"start": "HH:MM", "end": "HH:MM", "reason": "..."}``, in UTC unless the window names its
-IANA ``zone`` (C2614; read here and by nmas-deploy, written by no screen yet: the card's line
-carries none, so saving the card keeps a window's times and drops a zone set by hand, until the
-card's line takes one in a later release). None by default: an installation
+IANA ``zone`` (C2614; read here and by nmas-deploy, one release before the card's line wrote
+it: ``02:30-03:30 in America/Denver a backup``). None by default: an installation
 with nothing set holds nothing. Set on Settings › Installation › Connections, the No-change
 windows card (C2611), as one line (`text`, `parse`). A window is ``[start, end)``; a start
 after its end wraps past midnight; a start equal to its end holds nothing, and says so in its
@@ -75,10 +74,14 @@ def well_formed(got) -> list:
 
 #: The windows as one line of text, Settings › Installation's card (C2611): each window
 #: ``HH:MM-HH:MM`` and its reason, windows separated by ``;``. `text` writes it, `parse` reads it.
-TEXT_WORDS = ("daily spans in UTC, each HH:MM-HH:MM then its reason, separated by ; "
-              "(such as 01:00-02:00 a backup), or empty for none")
-_SPAN = re.compile(r"(\d{1,2}):(\d{2})\s*(?:-|–|to)\s*(\d{1,2}):(\d{2})(?:\s+(.*))?",
-                   re.IGNORECASE)
+TEXT_WORDS = ("daily spans, each HH:MM-HH:MM, then in its IANA zone if it is not UTC, then its "
+              "reason, separated by ; (such as 01:00-02:00 a backup, or 02:30-03:30 in "
+              "America/Denver a backup), or empty for none")
+#: A span, then ``in <zone>`` (C2614: an IANA name, which holds a ``/``, or UTC), then its
+#: reason; a reason such as "in the morning" names no zone, so it stays the reason.
+_SPAN = re.compile(r"(\d{1,2}):(\d{2})\s*(?:-|–|to)\s*(\d{1,2}):(\d{2})"
+                   r"(?:\s+in\s+(UTC|[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+)+))?"
+                   r"(?:\s+(.*))?", re.IGNORECASE)
 REASON_MAX = 200
 #: Where the card's line separates two windows: the ``;`` before the next window's span, so a
 #: reason may itself hold ``;`` (C4527: a host's one reason did, and splitting on every ``;``
@@ -90,8 +93,9 @@ _BETWEEN = re.compile(r"(?:;\s*)+(?=\d{1,2}:\d{2}\s*(?:-|–|to)\s*\d{1,2}:\d{2}
 
 def text(windows) -> str:
     """*windows* (the setting's list) as the card's one line: ``01:00-02:00 a backup;
-    22:00-23:00 a freeze``; empty for none."""
+    02:30-03:30 in America/Denver a backup``; empty for none."""
     return "; ".join(f"{w.get('start')}-{w.get('end')}"
+                     + (f" in {w['zone']}" if w.get("zone") else "")
                      + (f" {w['reason']}" if w.get("reason") else "")
                      for w in windows or [] if isinstance(w, dict))
 
@@ -110,7 +114,7 @@ def parse(line: str) -> list:
         m = _SPAN.fullmatch(part)
         if not m:
             raise ValueError(f"{part!r} is not HH:MM-HH:MM then its reason")
-        sh, sm, eh, em, reason = m.groups()
+        sh, sm, eh, em, zone, reason = m.groups()
         start, end = f"{int(sh):02d}:{sm}", f"{int(eh):02d}:{em}"
         for t in (start, end):
             if not _HHMM.match(t):
@@ -121,7 +125,13 @@ def parse(line: str) -> list:
         if len(reason) > REASON_MAX:
             raise ValueError(f"{part!r}: its reason is {len(reason)} characters, at most "
                              f"{REASON_MAX}")
-        out.append({"start": start, "end": end, "reason": reason})
+        window = {"start": start, "end": end, "reason": reason}
+        if zone and zone.upper() != "UTC":
+            if _zone(zone) is None:
+                raise ValueError(f"{part!r}: {zone} is no zone this host knows (an IANA name, "
+                                 "such as America/Denver)")
+            window["zone"] = str(_zone(zone).key)
+        out.append(window)
     return out
 
 

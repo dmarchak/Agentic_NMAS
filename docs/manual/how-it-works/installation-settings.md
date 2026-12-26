@@ -49,15 +49,17 @@ when they were removed (Mercury's own transfers serve their files from memory).
 
 ### No-change windows {#windows}
 
-The **No-change windows** card holds the daily spans, in UTC, in which no scheduled change
-starts, on one line: each window `HH:MM-HH:MM` then its reason, the windows separated by `;`,
-such as `01:00-02:00 a backup; 22:00-00:30 a freeze` (a start after its end runs past
-midnight). A `;` separates two windows only where the next window's span follows it, so a
-reason may hold `;` itself. An hour may be one digit; Save writes it as two. Empty is none, the
-default. A part
-that is not a window, a time past 23:59, a window whose start is its end (it would hold
-nothing) or a reason over 200 characters refuses the whole Save, naming it, and nothing is
-written. The scheduled credential rotation reads them: no run starts inside a window, and a
+The **No-change windows** card holds the daily spans in which no scheduled change starts, on
+one line: each window `HH:MM-HH:MM`, then `in` its time zone when it is not UTC, then its
+reason, the windows separated by `;`, such as `01:00-02:00 a backup; 22:00-00:30 a freeze` (a
+start after its end runs past midnight). A window kept in local time names its zone by its
+IANA name, such as `02:30-03:30 in America/Denver a backup`: it then holds 02:30 to 03:30
+local time in summer and in winter, where a window in UTC moves an hour against it twice a
+year. A `;` separates two windows only where the next window's span follows it, so a reason
+may hold `;` itself. An hour may be one digit; Save writes it as two. Empty is none, the
+default. A part that is not a window, a time past 23:59, a zone the host does not know, a
+window whose start is its end (it would hold nothing) or a reason over 200 characters refuses
+the whole Save, naming it, and nothing is written. The scheduled credential rotation reads them: no run starts inside a window, and a
 run that reaches one stops there.
 
 ### Other credentials {#others}

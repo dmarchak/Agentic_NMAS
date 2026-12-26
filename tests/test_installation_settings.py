@@ -1069,7 +1069,7 @@ class TestTheCards:
         assert 'value="01:00-02:00 a backup; 22:00-00:30 a freeze"' in k, "drawn again"
         rec = I.changes(kinds=("card_save",))["rows"][0]
         assert rec["card"] == "windows" and rec["changes"][0]["old"] == []
-        assert ("Windows (UTC) none → 01:00-02:00 a backup; 22:00-00:30 a freeze"
+        assert ("Windows none → 01:00-02:00 a backup; 22:00-00:30 a freeze"
                 in k), k
         _r, again = _card_save(networks, "windows", {
             "no_change_windows": "01:00-02:00 a backup; 22:00-00:30 a freeze"})
@@ -1097,7 +1097,31 @@ class TestTheCards:
             {"start": "01:00", "end": "02:00", "reason": "a"},
             {"start": "03:00", "end": "04:00", "reason": "b"}]
 
+    def test_c2614_a_window_in_its_zone_is_saved_drawn_and_held_in_it(self, networks):
+        """C2614: the card's line names a window's zone after its span (``in``, an IANA name),
+        Save writes it, the card draws it again, and the readers hold the zone's local span;
+        ``in UTC`` is a window with no zone, and a reason such as "in the morning" names none."""
+        from modules import change_windows as CW
+        from modules.settings_schema import get_setting
+        line = "02:30-03:30 in America/Denver a backup; 22:00-23:00 in UTC a freeze"
+        _r, html = _card_save(networks, "windows", {"no_change_windows": line})
+        k = _kcard(html, "windows")
+        assert "Saved" in k, k
+        assert get_setting("no_change_windows") == [
+            {"start": "02:30", "end": "03:30", "reason": "a backup", "zone": "America/Denver"},
+            {"start": "22:00", "end": "23:00", "reason": "a freeze"}]
+        drawn = "02:30-03:30 in America/Denver a backup; 22:00-23:00 a freeze"
+        assert f'value="{drawn}"' in k, "drawn again with its zone"
+        _r, again = _card_save(networks, "windows", {"no_change_windows": drawn})
+        assert "Nothing changed" in _kcard(again, "windows")
+        winter = 1797327000.0                    # 2026-12-15T09:30:00Z, 02:30 MST
+        assert CW.holding(winter) == get_setting("no_change_windows")[0]
+        assert CW.parse("01:00-02:00 in the morning") == [
+            {"start": "01:00", "end": "02:00", "reason": "in the morning"}]
+
     @pytest.mark.parametrize("line, words", [
+        ("01:00-02:00 in Mars/Olympus_Mons a backup",
+         "Mars/Olympus_Mons is no zone this host knows"),
         ("01:00 to nothing", "'01:00 to nothing' is not HH:MM-HH:MM then its reason"),
         ("25:00-26:00 x", "25:00 is not a time of day"),
         ("04:00-04:00 a backup", "its start is its end, so it would hold nothing"),

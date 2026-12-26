@@ -413,7 +413,7 @@ CARDS = {
     # one line of text (`change_windows.text`, `parse`), beside the host's own Server card.
     "windows": {
         "group": "no_change_windows", "title": "No-change windows", "tab": "connections",
-        "fields": (_f("no_change_windows", "Windows (UTC)", "windows"),),
+        "fields": (_f("no_change_windows", "Windows", "windows"),),
         "secret": None, "with_id": None, "integration": None,
         "note": "No scheduled change starts inside a window, and a run that reaches one stops "
                 "there (the scheduled credential rotation today). Times are UTC, every day.",
@@ -1023,7 +1023,8 @@ def _value(f: dict, raw):
         try:
             return _change_windows.parse(text)
         except ValueError as exc:
-            raise Refused(f"{label}: {exc}; each window is HH:MM-HH:MM then its reason, "
+            raise Refused(f"{label}: {exc}; each window is HH:MM-HH:MM, then in its zone if "
+                          "it is not UTC, then its reason, "
                           "separated by ;") from None
     if kind == "expiries":
         if "\n" in text or "\r" in text:
