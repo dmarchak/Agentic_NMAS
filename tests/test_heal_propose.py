@@ -516,6 +516,34 @@ class TestTheApprovedAct:
         (inc,) = I.read("Default")["incidents"]
         assert inc["state"] == "closed" and d["id"] in inc["closed_why"]
 
+    def test_c2477_a_switch_its_controller_manages_is_refused_by_the_authority_rule(
+            self, lab, measured):
+        """C2477: a proposal's Approve names a recorded proposal, never a device, so the
+        route's gate cannot ask the SDN authority; the approved act asks it (the policy act's
+        one path, `act.managed_by_controller`) before it reads, and sends nothing. The device
+        is marked managed only after the approval, so the act's own check is what refuses."""
+        d = proposed()
+
+        class Managed(FakeApproved):
+            managed = False
+
+            def device(self, device):
+                dev = self.d.device(device)
+                return dict(dev, platform="openflow via lab-controller") if self.managed \
+                    else dev
+        src = Managed(R8)
+        _out, started, _v = approve(d, src)
+        ((taken, approval),) = started
+        src.managed = True
+        try:
+            got = P.apply_approved("Default", taken, approval, now=T0 + 3, sources=src)
+        finally:
+            INT.release("Default", d["id"])
+        assert got["outcome"] == "refused" and src.apply_kw is None, got["words"]
+        assert "is managed by its controller, lab-controller" in got["words"], got["words"]
+        assert got["words"].endswith("Nothing was sent") and src.resets == []
+        assert applied(d["id"])["outcome"] == "refused"
+
     def test_the_resets_polls_are_listed_under_its_step(self, lab, measured):
         """C3085: the reset step lists each poll of the adjacencies its send made."""
         polls = [{"at": "2026-12-10T21:00:00Z", "command": "show ip ospf neighbor",

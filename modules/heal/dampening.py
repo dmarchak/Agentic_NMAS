@@ -652,6 +652,12 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
     if why:
         return refuse("stops", why)
     step("stops", "ok", "self-healing on, no halt, no planned work, the kind still proposed")
+    # C2477: the Approve names a recorded proposal, never a device, so the route's gate cannot
+    # ask the SDN authority; the act asks it before intent is edited or anything is sent.
+    from modules.heal.act import managed_by_controller
+    why = managed_by_controller(network, src.device(device) or {}, device)
+    if why:
+        return refuse("read", why)
     why = rollback_refusal(dz.get("dialect") or "", interface)
     if why:
         return refuse("rollback", f"not applied: {why}")

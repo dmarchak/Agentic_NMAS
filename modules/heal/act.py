@@ -1001,7 +1001,8 @@ def managed_by_controller(network: str, dev: dict, device: str) -> str:
     """``""`` when Mercury configures *device* directly, else the authority rule's refusal
     naming the controller that manages it (`modules.sdn.authority.of`, from its inventory row
     *dev*). Every act that sends to a device asks it before anything is sent: the restore, the
-    port bounce, the session clear (C4047) and the command-plan runner (C4005), one code path,
+    port bounce, the session clear (C4047), the command-plan runner (C4005), and a proposal's
+    approved act and a dampening's, whose Approve names no device (C2477), one code path,
     so a controller-managed switch is kept from each by the rule, never by its resemblance."""
     from modules.sdn import authority
 

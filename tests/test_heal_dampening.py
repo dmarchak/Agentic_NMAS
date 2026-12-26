@@ -564,6 +564,24 @@ class TestTheAct:
         assert got["outcome"] == "refused" and "interface.dampening" in got["words"]
         assert src.commits == [] and src.applied == []
 
+    def test_c2477_a_switch_its_controller_manages_commits_nothing(self, stores, measured,
+                                                                 FakeSources):
+        """C2477: the dampening's Approve names a recorded proposal, never a device, so its act
+        asks the SDN authority (`act.managed_by_controller`) before intent is edited: a switch
+        its controller manages is refused, naming the controller; nothing committed or sent."""
+        from modules.heal import decisions
+        src = FakeSources()
+        d = raised(src)["decision"]
+        taken = decisions.take(NET, d["id"], by=f"{PERSON}: approved", now=T0 + 2)
+        plain = src.device
+        src.device = lambda host: dict(plain(host), platform="openflow via lab-controller")
+        got = D().apply_approved(NET, taken, {"by": PERSON, "reason": REASON, "hash": "x",
+                                              "verified": "access", "at": ""},
+                                 now=T0 + 3, sources=src)
+        assert got["outcome"] == "refused", got["words"]
+        assert "is managed by its controller, lab-controller" in got["words"], got["words"]
+        assert src.commits == [] and src.applied == [] and src.put_backs == []
+
 
 # ── The records (H23: History, the change record) ──────────────────────────────────────────
 

@@ -646,6 +646,11 @@ def apply_approved(network: str, decision: dict, approval: dict, *, now: float =
                         "declared")
 
     dev = src.device(device)
+    # C2477: the Approve names a recorded proposal, never a device, so the route's gate cannot
+    # ask the SDN authority; the act asks it, as the policy's act does, before it reads.
+    why = act.managed_by_controller(network, dev, device)
+    if why:
+        return refuse("read", why)
     text, error = src.read(dev)
     if not text:
         return refuse("read", f"the read of {device} at apply could not be made ({error})")
