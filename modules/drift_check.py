@@ -80,7 +80,10 @@ def _state_file(list_name: str = "") -> str:
     """Per list, not per installation. Resolved through the folder accessor, which makes the
     network's folder, and never a DELETED network's (C1074: Needs attention's drift row read
     W2 walk's state 3 s after its delete and made its folder again, empty; the accessor now
-    refuses that, `config.get_list_data_dir`, whoever asks).
+    refuses that, `config.get_list_data_dir`, whoever asks). For a deleted network it is
+    refused (`network_store.NetworkDeleted`, C1092: the atomic write and the lock file made the
+    folder the accessor left unmade), so a write or the lock is refused and a read
+    (`_load_state`) is nothing.
 
     **What this file is, and is not.** It is a record plus two inputs, and
     the two are read at different times:
@@ -168,7 +171,10 @@ def _load_state(list_name: str = "") -> dict:
     from modules import network_store
 
     name = _named(list_name)
-    path = _state_file(name)
+    try:
+        path = _state_file(name)
+    except network_store.NetworkDeleted:
+        return {}                              # a deleted network's: nothing, and nothing made
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)

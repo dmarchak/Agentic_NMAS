@@ -1029,7 +1029,10 @@ def test_changes_in_a_browser(web):  # noqa: F811
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
         b.go(srv.url(url))
-        b.wait_for("return document.querySelector('select[name=oa1]')", 15)
+        # C4659: found is not bound; a change dispatched before htmx has processed the select
+        # is never sent (the page held '?…op=changes%3A1d', the select '7d', 1 run in 3).
+        b.wait_for("var s = document.querySelector('select[name=oa1]');"
+                   " return !!(s && s['htmx-internal-data'])", 15)
         b.js("var s = document.querySelector('select[name=oa1]'); s.value = '7d';"
              "s.dispatchEvent(new Event('change', {bubbles: true})); return 1")
         try:

@@ -284,9 +284,15 @@ class TestNoReadMakesItsFolder:
         from modules import config, network_store
         from modules.nsot import listref
 
-        {"accessor": lambda: config.get_list_data_dir("Branch"),
-         "own_create": lambda: network_store.own("Branch", "x.json", create=True),
-         "resolve": lambda: listref.resolve("Branch")}[ask]()
+        asked = {"accessor": lambda: config.get_list_data_dir("Branch"),
+                 "own_create": lambda: network_store.own("Branch", "x.json", create=True),
+                 "resolve": lambda: listref.resolve("Branch")}[ask]
+        if ask == "own_create":
+            # C1092: a writer is refused outright, so it is never handed the path to write in.
+            with pytest.raises(network_store.NetworkDeleted, match="'Branch' was deleted"):
+                asked()
+        else:
+            asked()
         assert _left(gone) is None, f"{ask} made lists/branch: {_left(gone)}"
 
     def test_a_network_never_deleted_still_gets_its_folder(self, gone):

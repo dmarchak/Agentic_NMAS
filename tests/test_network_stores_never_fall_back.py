@@ -125,6 +125,27 @@ class TestTheDriftStateIsTheNetworksOwn:
         assert not os.path.isdir(os.path.join(two["data"], "drift_runs")), "a lock was made"
 
 
+class TestADeletedNetworksFolderIsNeverMadeAgain:
+    def test_c1092_a_drift_write_for_a_deleted_network_is_refused_and_a_read_makes_nothing(
+            self, two, monkeypatch):
+        """C1092: the accessor leaves a deleted network's folder unmade (C1074), but drift's
+        atomic write and its lock file made it again; a writer is refused now, naming it, a
+        read makes no folder, and a live network writes as before."""
+        from modules import drift_check as D
+        from modules import network_admin, network_store
+
+        monkeypatch.setattr(network_admin, "is_deleted", lambda name: name == "Gone")
+        gone = two["data"] / "lists" / "gone"
+        with pytest.raises(network_store.NetworkDeleted, match="'Gone' was deleted"):
+            D._save_state({"disabled": True}, "Gone")  # noqa: SLF001
+        with pytest.raises(network_store.NetworkDeleted):
+            D.set_disabled(True, actor="op@example.invalid", list_name="Gone")
+        assert D._load_state("Gone") == {}  # noqa: SLF001
+        assert not gone.exists(), sorted(p.name for p in gone.iterdir())
+        D._save_state({"disabled": True}, "Branch")  # noqa: SLF001
+        assert json.loads(two["branch_state"].read_text(encoding="utf-8"))["disabled"] is True
+
+
 class TestThePipelineWritesOnlyToTheNetworkItCarries:
     def test_c1140_a_run_naming_no_network_is_refused_before_any_device(self):
         """C1140: a pipeline run whose context named no network asked the installation's

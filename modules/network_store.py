@@ -34,17 +34,31 @@ class NoNetworkNamed(ValueError):
     """A per-network store was asked for with no network named."""
 
 
+class NetworkDeleted(ValueError):
+    """A writer asked for a deleted network's store (C1092): refused, its folder never made."""
+
+
 def own(list_name: str, filename: str, *, create: bool = False) -> str:
     """*list_name*'s own *filename*, in its own folder. Refuses an empty name: a store is never
     resolved to the active network, or the installation's, by not naming one. *create* makes the
-    folder (a writer); a reader leaves it (C51: a read makes no list)."""
+    folder (a writer); a reader leaves it (C51: a read makes no list). A writer of a DELETED
+    network is refused (`NetworkDeleted`, C1092): the guarded accessor leaves its folder
+    unmade (C1074), and a writer handed the path anyway (an atomic write, a lock file) would
+    make it again."""
     from modules.config import get_list_data_dir, list_data_path
 
     name = str(list_name or "").strip()
     if not name:
         raise NoNetworkNamed(f"no network was named for {filename}: a per-network store is "
                              "never the active network's or the installation's in its place")
-    return os.path.join(get_list_data_dir(name) if create else list_data_path(name), filename)
+    if not create:
+        return os.path.join(list_data_path(name), filename)
+    folder = get_list_data_dir(name)
+    if not os.path.isdir(folder):
+        raise NetworkDeleted(f"the network {name!r} was deleted, so its {filename} is not "
+                             "written: its folder is not made again (its data is under "
+                             "lists_removed/)")
+    return os.path.join(folder, filename)
 
 
 def adopts_installation_file(list_name: str) -> bool:
