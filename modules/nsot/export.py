@@ -12,7 +12,8 @@ the objects a network's features read, each projected to its declared fields (`_
 - ``interfaces`` by device then name: type, enabled, ``mgmt_only``, mode, untagged and tagged
   VLANs, parent, LAG and bridge, tags, custom fields (``openflow_port`` among them),
   addresses, and its ``mac`` only where NetBox records one (C2904; an interface with none
-  carries no key, so an export from before the key reads the same);
+  carries no key, so an export from before the key reads the same), and ``address_tags``
+  (each address's tag slugs) only where an address carries a tag (C2786, the same way);
 - ``vlans`` by site then VID; ``prefixes`` by prefix; ``services`` by parent then name; and
   ``cables`` by their two ends;
 - ``hosts`` by name (C2776, 2026-11-09): every device tagged ``mercury-end-host`` (`HOST_TAG`)
@@ -137,6 +138,13 @@ def _interface(i: dict, device_names: dict) -> dict:
     mac = _mac(i)
     if mac:
         out["mac"] = mac
+    # Each address's own tags, as the MAC: kept only where an address carries one, so an export
+    # with no tagged address is byte-identical to one made before the key (C2786: an address's
+    # own `mercury-protected` tag declares it, `protected._addresses`).
+    tagged = {_address(a): _tags(a) for a in i.get("ip_addresses") or [] if isinstance(a, dict)}
+    tagged = {address: tags for address, tags in tagged.items() if address and tags}
+    if tagged:
+        out["address_tags"] = tagged
     return out
 
 
@@ -384,7 +392,8 @@ def collect(network: str, *, get=None, version=None) -> dict:
     for a in addresses:
         iface = (a.get("assigned_object") or {}).get("id")
         if iface is not None:
-            by_iface.setdefault(iface, []).append({"address": a.get("address", "")})
+            by_iface.setdefault(iface, []).append({"address": a.get("address", ""),
+                                                   "tags": a.get("tags") or []})
     for i in interfaces:
         i["ip_addresses"] = by_iface.get(i.get("id"), [])
     return {"ok": True, "netbox_version": nb_version, "error": "",

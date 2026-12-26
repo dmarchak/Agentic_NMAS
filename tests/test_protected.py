@@ -115,6 +115,28 @@ class TestTheLabsObjects:
         assert got["interfaces"] == {
             "eth3": f"its address {address.split('/')[0]} is tagged {P.TAG}"}
 
+    @pytest.mark.parametrize("address", ["198.51.100.22/24", "2001:db8:5::22/64"])
+    def test_c2786_an_address_tagged_in_netbox_is_protected_through_the_export(self, address):
+        """C2786's export half: the export wrote addresses as strings, so an address's own tag
+        was lost; the interface now carries ``address_tags`` where one is tagged, and the
+        protected set reads it. An interface with no tagged address carries no key, so its
+        export reads byte for byte as before."""
+        from modules.nsot import export as X
+
+        nb = {"name": "eth3", "device": {"name": "sw"},
+              "ip_addresses": [{"address": address,
+                                "tags": [{"id": 1, "name": "Mercury protected",
+                                          "slug": P.TAG}]},
+                               {"address": "192.0.2.9/24", "tags": []}]}
+        got = X._interface(nb, {})  # noqa: SLF001
+        assert got["address_tags"] == {address: [P.TAG]}
+        assert P.device_objects({"name": "sw"}, [got])["interfaces"] == {
+            "eth3": f"its address {address.split('/')[0]} is tagged {P.TAG}"}
+        untagged = dict(nb, ip_addresses=[{"address": address, "tags": []}])
+        plain = X._interface(untagged, {})  # noqa: SLF001
+        assert "address_tags" not in plain
+        assert P.device_objects({"name": "sw"}, [plain])["interfaces"] == {}
+
     def test_a_protected_lag_s_members_and_its_bridge(self):
         ifs = [{"name": "Port-Channel1", "type": "lag", "bridge": {"name": "br-mgmt"},
                 "ip_addresses": [{"address": "2001:db8::5/64"}]},

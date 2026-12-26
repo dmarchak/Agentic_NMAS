@@ -12,10 +12,9 @@ C2589). Deterministic; no AI; reads only (nothing here writes to NetBox or a dev
   ProCurve's port 1 (C2588, C2589), with no NetBox tag;
 - **declared:** the tag ``mercury-protected`` (`TAG`) on an interface, a VLAN, an IP address or
   a prefix (an interface holding an address inside such a prefix is protected). An IP address's
-  own tag is read only where its record carries tags: the live interface read
-  (`nsot.context._fetch_interfaces`) keeps them (C2786), the NSOT export does not yet, so on a
-  network with a committed export tag the prefix or the interface instead (the register's row
-  for it).
+  own tag is read from the live interface read (`nsot.context._fetch_interfaces`) and from the
+  NSOT export's ``address_tags`` (C2786); an export committed before that key carries none, so
+  its network's next export is what declares it.
 
 **Protected flow classes** (`flow_classes`), each a match (alternatives of OpenFlow match fields,
 `CLASS_FIELDS`), an invariant, its owners and its NetBox source:
@@ -144,12 +143,16 @@ def _host(text) -> str:
 
 
 def _addresses(iface: dict) -> list:
-    """``[(address, tags)]`` an interface holds, from NetBox's records or the export's strings."""
+    """``[(address, tags)]`` an interface holds, from NetBox's records (each its own tags) or the
+    export's strings (their tags in the interface's ``address_tags``, C2786; an export made
+    before the key, or with no tagged address, has none)."""
+    held = iface.get("address_tags") or {}
     out = []
     for a in iface.get("ip_addresses") or []:
         host = _host(a)
         if host:
-            out.append((host, _tags(a) if isinstance(a, dict) else set()))
+            out.append((host, _tags(a) if isinstance(a, dict)
+                        else {str(t).lower() for t in held.get(str(a)) or []}))
     return out
 
 
