@@ -993,3 +993,18 @@ class TestThePlan:
         monkeypatch.setattr("modules.connection.with_temp_connection", boom)
         j = RI.plan("Lab", "r2")
         assert not j["ok"] and "TimeoutError: no answer" in j["error"]
+
+
+def test_c4480_a_banner_ends_at_its_close_even_on_a_line_beginning_with_a_banner_keyword():
+    """C4480: `_delimited` stayed in a banner past its end when a body line began with a banner
+    keyword and held its closing `^C`, so a later line's printed `^C` was taken as a delimiter.
+    Inside a banner only its close ends it; the line after is a line as it is."""
+    block = ["banner motd ^C", "banner exec is named here^C", "alias exec x echo ^C"]
+    got = RI._delimited(block)
+    assert got[:2] == ["banner motd \x03", "banner exec is named here\x03"], got
+    assert got[2] == "alias exec x echo ^C", got
+    # A banner opened and closed on one line, and one opened over several, as before.
+    assert RI._delimited(["banner login ^Chi^C", "hostname r"]) == ["banner login \x03hi\x03",
+                                                                   "hostname r"]
+    assert RI._delimited(["banner motd ^C", "text", "more^C", "x ^C"]) == [
+        "banner motd \x03", "text", "more\x03", "x ^C"]

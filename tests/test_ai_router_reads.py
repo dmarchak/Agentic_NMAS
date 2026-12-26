@@ -757,3 +757,22 @@ def test_c4523_spanning_tree_of_a_loopback_and_ios_telemetry_are_never_asked(lab
     sc = scope()
     assert "this form is cisco_iosxe's" in R.other_platform("telemetry_brief", "s1", sc)
     assert R.other_platform("telemetry_brief", "r3", sc) == ""
+
+
+@pytest.mark.parametrize("op,address", [("ping", "198.51.100.7"),
+                                        ("ping6", "2001:db8:ffff::7"),
+                                        ("traceroute", "198.51.100.7"),
+                                        ("traceroute6", "2001:db8:ffff::7")])
+def test_c4441_a_shapes_ping_or_traceroute_takes_the_target_rule_of_its_scope(lab, op, address):
+    """C4441: the shapes' ping and traceroute point at `_target_of` (C4433), and no scope that
+    asked them carried `lookups_beyond`, so their control survived as an equivalent. Kept, and
+    held: the shape takes its scope's target rule, an address beyond the network only for a
+    scope that says `lookups_beyond`, the network's own for every other. IPv4 beside IPv6."""
+    _ready()
+    ask = [{"op": op, "args": {"device": "s1", "address": address}, "why": "reach",
+            "hypothesis": "the far end answers"}]
+    beyond = dict(scope(ping_traceroute=True), lookups_beyond=True)
+    (got,) = RL.check(R.AI_READS, ask, network=NETWORK, scope=beyond)
+    assert got["verdict"] == "allowed" and address in got["requests"][0], got
+    (own,) = RL.check(R.AI_READS, ask, network=NETWORK, scope=scope(ping_traceroute=True))
+    assert own["verdict"] == "refused" and "is not an address of" in own["reason"], own

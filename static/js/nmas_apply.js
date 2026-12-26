@@ -158,8 +158,12 @@
 
   /* PURE. A cap as typed ("$0.50", "1,000") less what was spent: NaN when it is not a positive
      amount or the spend is unknown (settings_view.rooms_of). */
+  /* A typed cap once "$", "," and spaces are dropped: settings_view.CAP_TYPED, the server's
+     rule, so "1_000" or "1e3" is refused on both sides and "1 000" read on both (C3754). */
+  var CAP_TYPED = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
   function typedRoom(text, spent) {
-    var v = Number(String(text || '').replace(/[$,\s]/g, ''));
+    var t = String(text || '').replace(/[$,\s]/g, '');
+    var v = CAP_TYPED.test(t) ? Number(t) : NaN;
     if (!(v > 0) || spent === null || isNaN(spent)) return NaN;
     return Math.max(0, v - spent);
   }

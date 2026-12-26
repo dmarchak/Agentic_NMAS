@@ -43,6 +43,13 @@ BACKGROUND_JOBS = {("modules.heal_notice", "notice"): "heal_analysis",
                    ("modules.heal_notice", "fixit_investigation"): "fixit_auto"}
 #: What each job calls to make its feature's call (the attribute its body names).
 JOB_CALLS = {"heal_analysis": "analyse", "fixit_auto": "troubleshoot"}
+#: The ways in that only an evaluation takes (C2166: found once the scan started at
+#: `gateway.ask_batch` too): an evaluation round's calls as one batch, which the gateway
+#: refuses for any trigger but an evaluation's, so no route, job or person reaches them.
+EVALUATION_ONLY = {
+    ("modules.ai.explain", "explain_packs_batch"): "Explain's evaluation round as one batch",
+    ("modules.sdn.closed_loop", "classify_packs_batch"):
+        "the SDN cases' recorded round as one batch (scripts/nmas-sdn-cases)"}
 
 
 def _methods(func):
@@ -77,7 +84,7 @@ def entry_points(sources: dict, background=None) -> dict:
                 if ep:
                     routes[(mod, f.name)] = {"endpoint": ep, "methods": _methods(f)}
         funcs[(mod, TOP)] = T._resolve(fx["rest"], mod, imports, local, modules)
-    reached = {T.SEED}
+    reached = T.seeds()
     grew = True
     while grew:
         grew = False
@@ -87,7 +94,7 @@ def entry_points(sources: dict, background=None) -> dict:
                 grew = True
     referenced = set().union(*funcs.values())
     return {k: routes.get(k, {"endpoint": None, "methods": None}) for k in reached
-            if k != T.SEED and (k[1] == TOP or k not in referenced)}
+            if k not in T.seeds() and (k[1] == TOP or k not in referenced)}
 
 
 def violations(sources: dict, gates=None) -> list:
@@ -95,6 +102,8 @@ def violations(sources: dict, gates=None) -> list:
     gates = route_gates.GATES if gates is None else gates
     out = []
     for (mod, name), r in sorted(entry_points(sources).items()):
+        if (mod, name) in EVALUATION_ONLY and r["endpoint"] is None:
+            continue
         if r["endpoint"] is None:
             out.append(f"{mod}.{name} reaches the AI gateway and is no route: a background "
                        "path (a reader, a job, a socket handler, a registration)")
@@ -112,7 +121,9 @@ def test_every_way_to_the_gateway_is_a_gated_post():
     assert violations(T._sources()) == []
     import app as APP
     served = {r.endpoint: r.methods - {"HEAD", "OPTIONS"} for r in APP.app.url_map.iter_rules()}
-    for r in found.values():
+    for key, r in found.items():
+        if key in EVALUATION_ONLY:          # no route: `test_c2166_…` holds each exactly
+            continue
         assert served[r["endpoint"]] == {"POST"}, r
         assert route_gates.gate_for(r["endpoint"]) is not None, r
 
@@ -398,3 +409,20 @@ def test_sdn_responses_call_no_model(tmp_path, monkeypatch):
     seen = _count_ai(monkeypatch)
     assert _load_each(APP.app.test_client(), SDN_PAGES) == set(SDN_PAGES)
     assert seen == {"asked": [], "sends": []}
+
+
+def test_c2166_each_evaluation_only_way_in_is_exact():
+    """`EVALUATION_ONLY` excuses only what it names: each is found by the scan (started at
+    both doors), is no route, and reaches the model only through the batch door, never
+    `gateway.ask`; nothing else is excused."""
+    found = entry_points(T._sources())
+    for key in EVALUATION_ONLY:
+        assert key in found and found[key]["endpoint"] is None, key
+    facts = {T._dotted(rel): T.module_facts(rel, text) for rel, text in T._sources().items()}
+    modules = set(facts) | {m.rsplit(".", 1)[0] for m in facts if "." in m}
+    for mod, name in EVALUATION_ONLY:
+        fx = facts[mod]
+        local = {f.name for f, _raw in fx["funcs"]}
+        (raw,) = [raw for f, raw in fx["funcs"] if f.name == name]
+        refs = T._resolve(raw, mod, T._imports(fx["imports"], modules), local, modules)
+        assert T.BATCH in refs and T.SEED not in refs, (mod, name)

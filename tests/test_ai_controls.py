@@ -38,6 +38,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: The one call every AI path ends in.
 SEED = ("modules.ai.gateway", "ask")
+#: The gateway's second door: an evaluation round's calls as one batch, which refuses any
+#: trigger but an evaluation's. The scans seed at both (C2166: they were seeded at `ask`
+#: alone, so a route reaching only the batch was found by the batch's own scan and no other).
+BATCH = ("modules.ai.gateway", "ask_batch")
+
+
+def seeds() -> set:
+    """Every door to the model the scans start from, read when asked, so a test that names
+    one door (`SEED` patched) scans that door."""
+    return {SEED, BATCH}
 
 
 # ------------------------------------------------------------------------- the scan of routes
@@ -198,7 +208,7 @@ def reaching_endpoints(sources: dict) -> set:
                 ep = _endpoint(f, fx["bp"])
                 if ep:
                     endpoints[ep] = (mod, f.name)
-    reached = {SEED}
+    reached = seeds()
     grew = True
     while grew:
         grew = False
@@ -476,3 +486,21 @@ def test_the_spend_is_read_once_a_request_and_no_key_value_is_returned(chain, mo
     assert got[0]["settings_url"] == "/v2/settings/installation?tab=ai#card-ai"
     text = json.dumps(got, default=str)
     assert KEY not in text and "planted-sealed-value" not in text
+
+
+def test_c2166_both_scans_start_at_both_doors_to_the_model():
+    """C2166: the routes' scan and the ways-in scan were seeded at `gateway.ask` alone, so a
+    route reaching the model only through `ask_batch` passed both. Seeded at both doors, a
+    route planted to call the batch is found by each, with nothing patched."""
+    from tests import test_ai_entry_points as E
+    assert seeds() == {SEED, BATCH}
+    head = "from flask import Blueprint\nbp = Blueprint('planted', __name__)\n"
+    planted = head + ("from modules.ai import explain\n"
+                      "@bp.route('/x', methods=['POST'])\n"
+                      "def planted():\n    return explain.explain_packs_batch([], [4], 1, "
+                      "actor='a', trigger={})\n")
+    sources = dict(_sources(), **{os.path.join("routes", "planted_batch.py"): planted})
+    assert "planted.planted" in reaching_endpoints(sources)
+    assert "planted.planted" not in reaching_endpoints(_sources())
+    ways = {r["endpoint"] for r in E.entry_points(sources).values()}
+    assert "planted.planted" in ways, sorted(ways, key=str)

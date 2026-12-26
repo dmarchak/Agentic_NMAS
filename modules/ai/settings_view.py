@@ -23,6 +23,7 @@ drawn above this section); the features a person presses have no switch yet
 (docs/STANDING_APPROVAL_LOG.md, "Settings › AI built").
 """
 import logging
+import re
 import time
 
 log = logging.getLogger(__name__)
@@ -393,10 +394,15 @@ def room_words(fit: dict, rooms, worst: float) -> str:
 
 
 def caps_value(text):
-    """A cap typed in the form: "$0.50", "0.5" or "1,000" as a number; anything else is
-    passed as typed, so `background` refuses it naming what was given."""
-    t = (text or "").strip().replace("$", "").replace(",", "").strip()
-    try:
-        return float(t)
-    except ValueError:
-        return text
+    """A cap typed in the form: "$0.50", "0.5", "1,000" or "1 000" as a number; anything else
+    ("1_000", "1e3", "inf") is passed as typed, so `background` refuses it naming what was
+    given. The browser's `typedRoom` reads a cap by the same rule, `CAP_TYPED` (C3754: Python
+    took "1_000" and refused "1 000", the browser the reverse)."""
+    t = re.sub(r"[$,\s]", "", text or "")
+    return float(t) if CAP_TYPED.fullmatch(t) else text
+
+
+#: A typed cap, once "$", "," and spaces are dropped: digits with an optional fraction and
+#: sign (a negative is read, then refused by `background` as not a positive amount). The
+#: same pattern is `CAP_TYPED` in static/js/nmas_apply.js.
+CAP_TYPED = re.compile(r"-?(?:\d+(?:\.\d+)?|\.\d+)")

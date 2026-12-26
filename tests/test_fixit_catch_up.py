@@ -619,3 +619,25 @@ def test_what_fits_is_said_alike_by_the_server_and_the_browsers_script():
             + " [A.catchUpFitWords(fit, " + str(len(oks)) + "), A.catchUpRoomWords(fit, rooms, "
             + str(worst) + ")]")
         assert list(got) == want, (oks, rooms)
+
+
+@pytest.mark.parametrize("typed,value", [
+    ("$0.50", 0.5), ("0.5", 0.5), ("1,000", 1000.0), ("1 000", 1000.0), (" $2 ", 2.0),
+    (".25", 0.25), ("1_000", None), ("1e3", None), ("inf", None), ("nan", None), ("-1", -1.0),
+    ("ten", None), ("", None)])
+def test_c3754_a_typed_cap_is_read_alike_by_the_server_and_the_browsers_script(typed, value):
+    """C3754: the server took "1_000" (Python's float) and refused "1 000"; the browser's
+    script the reverse, so the room it drew and the cap the server kept could differ. Both
+    read a cap by one rule: "$", "," and spaces dropped, then digits with an optional fraction;
+    anything else is the typed text (refused by name on the server, no room in the browser)."""
+    import dukpy
+    import os
+    from modules.ai import settings_view as V
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "static", "js", "nmas_apply.js"), encoding="utf-8").read()
+    server = V.caps_value(typed)
+    assert server == (typed if value is None else value), server
+    room = dukpy.evaljs("var window = {};\n" + src + "\nvar r = window.NMAS_APPLY.typedRoom("
+                        + json.dumps(typed) + ", 0); isNaN(r) ? null : r")
+    # No room for a cap that is not a positive amount: the server refuses it naming it.
+    assert room == (value if value and value > 0 else None), room

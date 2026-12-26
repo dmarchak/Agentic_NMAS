@@ -514,7 +514,10 @@ def _delimited(block: list) -> list:
         opens = any(line.strip().startswith(p) for p in n._BANNER_OPENERS)
         if opens or in_banner:
             out.append(line.replace("^C", BANNER_DELIMITER))
-            in_banner = (opens and line.count("^C") < 2) or (in_banner and "^C" not in line)
+            # Inside a banner only its closing `^C` ends it, whatever the line begins with
+            # (C4480: a body line beginning with a banner keyword and holding the close kept
+            # the banner open past its end); outside one, an opener without its close opens one.
+            in_banner = ("^C" not in line) if in_banner else line.count("^C") < 2
         else:
             out.append(line)
     return out

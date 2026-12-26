@@ -365,3 +365,44 @@ class TestTheInProgressChip:
         from modules import invalidation as I
         for route in ("onboard_v2.create", "onboard_v2.verify", "onboard_v2.abandon"):
             assert "in_progress" in I.keys_for(route), route
+
+
+def test_c1216_a_real_browser_redraws_the_pending_card_when_pending_is_announced(  # noqa: F811
+        client, monkeypatch):
+    """C1216: no browser test reached the pending page, so its redraw on `pending` (C1193) was
+    unchecked in a real browser. The page is opened with no answer from the device yet; the
+    reader's read moves to answering and `pending` is announced: the card says ready to Verify
+    without a reload."""
+    from tests import browser
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why})")
+    import app as A
+    from modules import invalidation
+    from tests.test_device_seed_v2 import SETTLED
+    monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(ZTP_ROW)])
+    _stored(monkeypatch, _held(ZTP_ROW, "leased_not_fetched"))
+    from routes import device_v2
+    asked = []
+    real_find = device_v2.device_page.find_pending
+    monkeypatch.setattr(device_v2.device_page, "find_pending",
+                        lambda *a, **k: asked.append(a[:1]) or real_find(*a, **k))
+    ready = "return document.querySelector('#pending-progress').textContent"
+    with browser.Served(A.app) as srv, browser.Browser() as b:
+        try:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
+            b.go(srv.url("/v2/device/bp1"))
+            b.wait_for("return !!window.Alpine && window.NMAS && "
+                       "NMAS.live().state === 'connected' && " + SETTLED, 15)
+            b.js("window.__notReloaded = 1; return 1")
+            assert "Reachable: ready to Verify." not in b.js(ready)
+            before = len(asked)
+            _stored(monkeypatch, _held(ZTP_ROW, "fetched_not_reached", ANSWERING))
+            invalidation.announce(("pending",), by="onboarding-progress")
+            b.wait_for("return document.querySelector('#pending-progress').textContent"
+                       ".indexOf('Reachable: ready to Verify.') >= 0 && " + SETTLED, 15)
+            assert b.js("return window.__notReloaded") == 1, "no reload"
+            assert len(asked) > before, "the redraw is the server's fresh read of the fragment"
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
