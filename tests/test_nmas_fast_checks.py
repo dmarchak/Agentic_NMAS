@@ -259,3 +259,29 @@ def test_the_outer_run_goes_through_nmas_control(monkeypatch):
     assert seen["cmd"][:2] == [os.path.join(ROOT, "scripts", "nmas-control"), "--"]
     assert seen["cmd"][-4:] == ["--inside", "--base", "abc123", "modules/a.py"]
     assert seen["cwd"] == ROOT
+
+
+def test_c2511_the_message_reaches_nmas_control_as_a_copy_from_outside_the_checkout(
+        monkeypatch, tmp_path):
+    """C2511: a `--message` file inside an agent's worktree (inside the checkout) was passed to
+    nmas-control as given, which refuses any argument naming the working tree. It is given a
+    copy from outside the checkout, removed once the run ends."""
+    mod = _load()
+    message = tmp_path / "msg.txt"
+    message.write_text("C1: a subject\n", encoding="utf-8")
+    seen = {}
+
+    def fake_run(cmd, cwd=None, **kw):
+        if cmd[0] == "git":
+            return subprocess.CompletedProcess(cmd, 0, stdout="abc123\n", stderr="")
+        given = cmd[cmd.index("--message") + 1]
+        seen.update(given=given, text=open(given, encoding="utf-8").read())
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(mod.sys, "argv", ["nmas-fast-checks", "--message", str(message),
+                                          "modules/a.py"])
+    assert mod.main() == 0
+    assert seen["given"] != str(message) and seen["text"] == "C1: a subject\n", seen
+    assert not os.path.abspath(seen["given"]).startswith(ROOT + os.sep), seen
+    assert not os.path.exists(seen["given"]), "the copy is removed after the run"

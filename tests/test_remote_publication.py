@@ -198,6 +198,17 @@ class TestEachStateFromRealRepositories:
         out = P.read(lists={"Default": "default", "Empty": "empty"})
         assert set(out["lists"]) == {"default"}, "a list with no repository is not read; keyed by its id (C1944)"
 
+    def test_c4552_a_network_is_found_where_the_accessor_places_it(self, lab, monkeypatch):
+        """C4552: the reader joined LISTS_DIR with the registry's slug, a second derivation of
+        a network's folder, so a network the accessor (`config.list_data_path`) places
+        elsewhere had no repository here. It reads the folder where the accessor says."""
+        monkeypatch.setattr("modules.config.LISTS_DIR", str(lab["tmp"] / "elsewhere"))
+        monkeypatch.setattr("modules.config.list_data_path",
+                            lambda name: lab["dir"] if name == "Default" else "/nonexistent")
+        _commit(lab["repo"], "a")
+        out = P.read(lists={"Default": "default"})
+        assert set(out["lists"]) == {"default"}, out
+
 
 class TestTheSentence:
     def test_in_sync_reads_as_pushed(self):

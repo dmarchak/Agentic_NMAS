@@ -211,14 +211,17 @@ def _judge_heads(repo: str, list_dir: str) -> dict:
 def read(lists=None) -> dict:
     """``{"lists": {network id: judge(...)}}``: each network keyed by its id (C1944, C1903's
     rule); `status_for` and Needs attention read it by either spelling."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.nsot import listref
     from modules.nsot.repo import has_repository
 
     names = _lists() if lists is None else lists
     out = {}
-    for name, slug in sorted(names.items()):
-        list_dir = os.path.join(LISTS_DIR, slug)
+    for name, _slug in sorted(names.items()):
+        # The network's folder by the one accessor a read uses (`config.list_data_path`,
+        # which creates nothing, C51), never a second join of LISTS_DIR with the registry's
+        # slug (C4552: a walk placing its network by the accessor was not found here).
+        list_dir = list_data_path(name)
         repo = os.path.join(list_dir, "config_repo")
         # THE test of whether a network has a repository yet (`repo.has_repository`): a `.git`
         # file that does not open is read, and its header says git's error, not "not read".

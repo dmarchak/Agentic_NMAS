@@ -246,9 +246,19 @@ def main():
         return 2
     cmd = [os.path.join(REPO, "scripts", "nmas-control"), "--", "python3",
            "scripts/nmas-fast-checks", "--inside", "--base", base]
+    copy = ""
     if args.message:
-        cmd += ["--message", args.message]
-    return subprocess.run(cmd + list(args.files), cwd=REPO).returncode
+        # nmas-control refuses an argument naming the working tree, an agent's worktree
+        # inside it included (C2511), so it is given a copy of the message from outside.
+        fd, copy = tempfile.mkstemp(prefix="nmas-fast-checks-message-", suffix=".txt")
+        with os.fdopen(fd, "wb") as out, open(args.message, "rb") as src:
+            shutil.copyfileobj(src, out)
+        cmd += ["--message", copy]
+    try:
+        return subprocess.run(cmd + list(args.files), cwd=REPO).returncode
+    finally:
+        if copy:
+            os.unlink(copy)
 
 
 if __name__ == "__main__":
