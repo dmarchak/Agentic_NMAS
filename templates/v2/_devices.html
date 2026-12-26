@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, stamp, how, INTENT_KIND -%}
+{%- from "v2/_macros.html" import icon, badge, stamp, how, info, INTENT_KIND -%}
 {%- from "v2/_setup_steps.html" import setup_step -%}
 {#- The Devices list (NSOT_GUI_BRIEF 3.3), from modules/device_list.listing():
     a fixed number of reads whatever the list's size. The intent state is
@@ -91,8 +91,11 @@
           {#- Select the rows shown (C902's agreed design, R1; the operator's walk, 2026-10-18):
               tri-state, recounted by `deviceSelect`; a pending row has no tick to count. -#}
           <th scope="col" data-col="0">{% if tickable %}<input type="checkbox" id="dev-all" x-ref="all" x-on:change="pickAll" aria-label="Select the {{ tickable }} shown" title="Select the {{ tickable }} shown"{% if whole %} checked{% endif %}>{% else %}<span class="sr-only">Select</span>{% endif %}</th>
-          {%- for col, label, first in (('name', 'Device', 'asc'), ('status', 'Status', 'asc'), ('address', 'Address', 'asc'), ('platform', 'Platform', 'asc'), ('intent', 'Intent', 'asc'), ('startup', 'Startup', 'asc'), ('measured', 'Last measured', 'desc')) %}
-          <th scope="col" data-col="{{ loop.index }}" data-type="num" data-first="{{ first }}" data-sort-key="{{ col }}"><button type="button" class="th-sort" title="Sort by {{ label | lower }}">{{ label }}</button></th>
+          {#- C903: the (i) on Status, Intent and Startup opens the manual's entry for the
+              column: every value it can take, what each means and how it is read (Last
+              measured is told in Intent's). -#}
+          {%- for col, label, first, about in (('name', 'Device', 'asc', ''), ('status', 'Status', 'asc', 'status'), ('address', 'Address', 'asc', ''), ('platform', 'Platform', 'asc', ''), ('intent', 'Intent', 'asc', 'intent'), ('startup', 'Startup', 'asc', 'startup'), ('measured', 'Last measured', 'desc', '')) %}
+          <th scope="col" data-col="{{ loop.index }}" data-type="num" data-first="{{ first }}" data-sort-key="{{ col }}"><button type="button" class="th-sort" title="Sort by {{ label | lower }}">{{ label }}</button>{% if about %}{{ info('devices', about, 'What ' ~ label ~ ' says') }}{% endif %}</th>
           {%- endfor %}
         </tr></thead>
         <tbody>

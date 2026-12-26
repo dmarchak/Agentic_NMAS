@@ -105,12 +105,61 @@ A Save all configs that changed some saved configs before 2026-10-02 named only 
 unchanged device's read in it is not recoverable; its last measurement reads as the save
 before.
 
+## Status {#status}
+
+Whether {{product}} reaches the device now, from the reachability reader's last read: it
+probes every device of every network every few seconds (ICMP, or a TCP connection to port 22
+where ICMP is not permitted), and judges by consecutive misses, so one missed probe is never
+"not reachable". The list draws what the reader last stored; loading it probes nothing.
+
+- **Reachable**: fewer consecutive misses than the threshold; "since" says how long it has
+  held.
+- **Not reachable**: the misses reached the threshold; "since" says when.
+- **not probed yet**: the reader holds no answer for its address yet.
+- **No login**: NetBox lists the device, but {{product}} has nothing to sign in to it with
+  (no management address, or no credential it can use); hover it for which. No probe is
+  made.
+- **Pending onboarding**: an onboarding not yet verified; its Intent cell says where it has
+  got to.
+- **An operation's words**, such as "Reloading": the device is under a planned operation
+  ([Under a planned operation](#planned)), linked to it.
+
+## Intent {#intent}
+
+Whether the device ran its committed intent when it was last **measured**: the newest
+capture or Save all configs that read it records the answer in its commit, and the cell
+draws that answer while nothing it was judged against has moved since. **Last measured**
+says when that was and by what; hover it for when the saved config last changed. The cell
+redraws when a saved config, intent, the monitoring profile or the template library moves;
+it never reads a device.
+
+- **at intent**: the measurement found the running configuration at its committed intent.
+- **differs (+n -m)**: it found lines on the device that intent does not have (+) or lines
+  of intent the device does not run (-); the device page compares it now.
+- **intent changed since measured**: a commit to its intent, the profile or the template
+  library came after the measurement, so its answer may no longer be true; hover for what
+  changed and when.
+- **changed since measured**: the drift check found the device differing from its saved
+  config after the measurement.
+- **at intent when last read**: at intent, but its newest evidence (the measurement or a
+  later clean drift read) is older than 2.5 times the drift check's schedule; drawn grey,
+  never green.
+- **not recorded at capture**: the measurement that read it recorded no answer for it.
+- **no intent**: the device has no committed intent.
+- **no saved config**: no capture of it is in the saved config history read; **no saved
+  config in the last N saved config commits** when that read reached its bound.
+- **pending**: a pending onboarding's row says where its onboarding has got to instead
+  ([The list](#the-list)).
+- **unknown**: what the answer depends on could not be read (the history, intent's
+  commits, or whether intent moved since); hover for which.
+
 ## Startup {#startup}
 
 What the hourly startup check last read of each device: **accounts saved** when every
 `username` line of the running configuration was in startup, **accounts not saved** when one
 was missing (a reload would boot without it), **unknown** when the check could not read the
-device, and **not checked** when the check has not recorded it. The check compares the
+device, **not checked** when the check has not recorded it, and **none** on a pending
+onboarding's row, which is not onboarded yet. The check compares the
 accounts only, so the column never says the whole startup matches running; hover a badge for
 what the check found. An unreadable check record is said above the list.
 

@@ -36,10 +36,16 @@ def _markup(inv):  # noqa: F811
     html = inv["client"].get("/v2/devices").get_data(as_text=True)
     assert '<table class="table dev-table" data-sortable="devices">' in html
     for n, (col, label) in enumerate(zip(COLUMNS, LABELS), 1):
-        assert re.search(rf'<th scope="col" data-col="{n}" data-type="num" data-first="'
-                         rf'(asc|desc)" data-sort-key="{col}"><button type="button" '
-                         rf'class="th-sort" title="Sort by {label.lower()}">{label}'
-                         r'</button></th>', html), label
+        th = re.search(rf'<th scope="col" data-col="{n}" data-type="num" data-first="'
+                       rf'(asc|desc)" data-sort-key="{col}"><button type="button" '
+                       rf'class="th-sort" title="Sort by {label.lower()}">{label}'
+                       r'</button>(.*?)</th>', html, re.S)
+        assert th, label
+        # C903: Status, Intent and Startup carry an (i) opening the manual's entry for the
+        # column (tests/test_devices_columns_explained.py holds the entries); the rest none.
+        about = {"status": "status", "intent": "intent", "startup": "startup"}.get(col)
+        assert (f'data-manual="devices#{about}"' in th.group(2)) if about else (
+            th.group(2) == ""), (label, th.group(2))
     # The tick column holds its place (the script counts headers by position) and takes no sort.
     assert re.search(r'<th scope="col" data-col="0">(?:(?!</th>).)*</th>', html, re.S)
     assert not re.search(r'<th scope="col" data-col="0">(?:(?!</th>).)*th-sort', html, re.S)
