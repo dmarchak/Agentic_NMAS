@@ -151,6 +151,22 @@ class TestACaptureClosesItsOwnNetworksItem:
         assert [e["id"] for e in Q.get_pending("Branch")] == []
         assert [e["id"] for e in Q.get_pending("Default")] == [default]
 
+    def test_c1140_a_queue_with_no_network_named_is_refused_never_the_active_ones(self, two):
+        """C1140: an unnamed queue was the active network's; every caller carries its network,
+        so none named is refused, naming it, and nothing is written to the active one's."""
+        from modules import approval_queue as Q
+
+        default = Q.add_approval(action_type=Q.DRIFT_ACTION, description="drift on r1",
+                                 device_hostname="r1", device_ip="192.0.2.11",
+                                 list_name="Default")
+        for call in (lambda: Q.add_approval(action_type=Q.DRIFT_ACTION, description="x",
+                                            device_hostname="r1", device_ip="192.0.2.11"),
+                     lambda: Q.get_pending(), lambda: Q.read_pending(" "),
+                     lambda: Q.get_all()):
+            with pytest.raises(ValueError, match="no network was named"):
+                call()
+        assert [e["id"] for e in Q.get_all("Default")] == [default]
+
 
 class TestAReadOfAnotherNetworkWritesNothingInTheActiveOne:
     def test_no_legacy_rename_in_the_active_networks_folder(self, two):

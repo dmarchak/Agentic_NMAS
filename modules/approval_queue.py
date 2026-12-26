@@ -35,14 +35,14 @@ QUEUE_FILE = "approval_queue.json"
 
 
 def _queue_path(list_name: str = "") -> str:
-    """The queue of *list_name* when given (a caller that knows its list
-    CARRIES it: a golden commit supersedes items in its own list's queue),
-    else the active list's, as every older caller reads it."""
-    if list_name:
-        from modules.nsot import listref
-        return os.path.join(listref.resolve(list_name).data_dir, QUEUE_FILE)
-    from modules.config import get_current_list_data_dir
-    return os.path.join(get_current_list_data_dir(), QUEUE_FILE)
+    """The queue of *list_name*: a caller CARRIES its network (a golden commit supersedes items
+    in its own network's queue; C491, C487). None named is refused, naming it (C1140: it read
+    the installation's active network's queue, which every caller had stopped reaching)."""
+    if not (list_name or "").strip():
+        raise ValueError("no network was named: an approval queue is read and written in the "
+                         "network the caller holds, never the active one")
+    from modules.nsot import listref
+    return os.path.join(listref.resolve(list_name).data_dir, QUEUE_FILE)
 
 
 # The store's concurrency (CONCURRENCY_AUDIT R4, 2026-10-02). It truncated in place with no
@@ -162,7 +162,7 @@ def add_approval(
       'revert_to_golden'      — restore golden config to device (destructive)
 
     *list_name*: the queue of the device's own list (C491: the drift check of a network that
-    is not active queued its items in the active one's); else the active list's.
+    is not active queued its items in the active one's); none named is refused (C1140).
     """
     with _lock(list_name):
         return _add_locked(action_type, description, device_ip, device_hostname, diff,
@@ -242,7 +242,7 @@ def read_pending(list_name: str = "") -> tuple:
     followed by that write empties the queue (register C159). Here expiry is
     applied in memory only, and unreadable is its own answer, because "no
     approval is waiting" and "the queue could not be read" must not share
-    one. *list_name* is the network the page names (C487), else the active list."""
+    one. *list_name* is the network the page names (C487); none named is refused (C1140)."""
     from modules.filestore import StoreUnreadable
 
     # Through the one read (`_read_path`), so the records database answers once moved (K31).
@@ -262,9 +262,9 @@ def get_pending(list_name: str = "") -> list:
     return [e for e in _expire_old(_read(list_name)) if e.get("status") == "pending"]
 
 
-def get_all(limit: int = 100) -> list:
-    """Return all entries (newest first), including resolved and expired ones. A READ."""
-    return list(reversed(_expire_old(_read())))[:limit]
+def get_all(list_name: str = "", limit: int = 100) -> list:
+    """*list_name*'s entries (newest first), including resolved and expired ones. A READ."""
+    return list(reversed(_expire_old(_read(list_name))))[:limit]
 
 
 # ---------------------------------------------------------------------------

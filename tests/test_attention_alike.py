@@ -485,3 +485,22 @@ def test_open_the_list_and_the_line_in_a_real_browser(tmp_path, monkeypatch):
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
+
+
+def test_c3559_a_subject_with_its_verdict_after_a_colon_leads_with_the_count():
+    """C3559: a template outside the verb map read stiffly grouped, "The last deploy to each of
+    2 devices: failed"; it leads with the count now, the subject read as "each", an acronym's
+    case kept; a subject that ends its sentence keeps "each of"; and "it has" reads "each has"
+    in the "Each of" form too, as it did in the verb map's."""
+    from modules.attention import _SUBJECT, _alike_title
+
+    assert _alike_title(f"The last deploy to {_SUBJECT}: failed", 2, "devices") == \
+        "2 devices: the last deploy to each failed"
+    assert _alike_title(f"BGP to {_SUBJECT}: down since the push", 3, "devices") == \
+        "3 devices: BGP to each down since the push"
+    assert _alike_title(f"'shutdown' has been authorised 3 times on {_SUBJECT}", 2,
+                        "devices") == "'shutdown' has been authorised 3 times on each of 2 devices"
+    assert _alike_title(f"{_SUBJECT} cannot be verified: it has no staged credential", 2,
+                        "devices") == "Each of 2 devices cannot be verified: each has no staged credential"
+    assert _alike_title(f"{_SUBJECT} is not monitored: it has no committed golden", 3,
+                        "devices") == "3 devices are not monitored: each has no committed golden"

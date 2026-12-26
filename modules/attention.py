@@ -8668,14 +8668,22 @@ def _alike_noun(members: list, subjects: list) -> str:
 
 def _alike_title(words: str, n: int, noun: str) -> str:
     """One row's words for *n* alike rows (*words* holding `_SUBJECT` once): "34 readers have
-    never run on this host"; "The last deploy to each of 2 devices: failed"."""
+    never run on this host"; "2 devices: the last deploy to each failed"."""
     if words.startswith(_SUBJECT + " "):
         verb, _sp, rest = words[len(_SUBJECT) + 1:].partition(" ")
+        # "3 devices are not monitored: each has no committed golden", never "it has" (C3559:
+        # in both forms, the verb map's and "Each of").
+        rest = re.sub(r"\bit (has|is|was|does)\b", r"each \1", rest)
         if verb in _PLURAL_VERBS:
-            # "3 devices are not monitored: each has no committed golden", never "it has".
-            rest = re.sub(r"\bit (has|is|was|does)\b", r"each \1", rest)
             return f"{n} {noun} {_PLURAL_VERBS[verb]} {rest}".rstrip()
         return f"Each of {n} {noun} {verb} {rest}".rstrip()
+    before, _s, after = words.partition(_SUBJECT)
+    if after.startswith(": ") and before:
+        # C3559: a subject inside the words with its verdict after a colon ("The last deploy
+        # to <subject>: failed") leads with the count, the subject read as "each": "2 devices:
+        # the last deploy to each failed", never "The last deploy to each of 2 devices: failed".
+        lead = before[0].lower() if before[1:2].islower() else before[0]   # never "bGP"
+        return f"{n} {noun}: {lead}{before[1:]}each {after[2:]}".rstrip()
     return words.replace(_SUBJECT, f"each of {n} {noun}", 1)
 
 

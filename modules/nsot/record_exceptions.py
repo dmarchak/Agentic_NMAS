@@ -87,8 +87,10 @@ def exception_for(sha: str):
 #: that the network was right at that moment, and the newest one is the one
 #: anyone would re-apply. Keyed on the COMMIT, so the record survives the tag's
 #: deletion and the table can say what was there. The restore routes refuse a
-#: withdrawn commit while its tag still exists; once the tag is gone, the
-#: Baselines table draws the deletion in its place.
+#: withdrawn commit while its tag still exists; once the tag is gone there is
+#: nothing to restore, and the Baselines table draws no row for it (C1358:
+#: `readers/baseline_usability.judge` skips a deleted entry); this table keeps
+#: the decision, who and why.
 WITHDRAWN_BASELINES = {
     "e63b2e6d64f7b61dd116e0460b8913644ea2a056": {
         "list": "default", "tag": "baseline/20260927T154517Z", "finding": "C70",

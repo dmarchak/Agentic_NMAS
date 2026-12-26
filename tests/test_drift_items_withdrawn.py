@@ -25,7 +25,11 @@ from tests.test_intent_match import R2
 
 
 def _item(host, ip="203.0.113.12", list_name=""):
-    """A pending drift item, as the drift check queues one."""
+    """A pending drift item, as the drift check queues one, in the queue of the network the
+    run checks (the run names the active one; the queue never reads it, C1140)."""
+    from modules.config import get_current_list_name
+
+    list_name = list_name or get_current_list_name()
     entries = Q._load_queue(list_name)
     entry_id = f"item-{host}-{len(entries)}"
     entries.append({"id": entry_id, "action_type": Q.DRIFT_ACTION, "status": "pending",
@@ -38,7 +42,10 @@ def _item(host, ip="203.0.113.12", list_name=""):
 
 
 def _status(entry_id, list_name=""):
-    return next(e for e in Q._load_queue(list_name) if e["id"] == entry_id)
+    from modules.config import get_current_list_name
+
+    return next(e for e in Q._load_queue(list_name or get_current_list_name())
+                if e["id"] == entry_id)
 
 
 @pytest.fixture

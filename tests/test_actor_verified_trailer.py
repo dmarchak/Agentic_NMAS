@@ -293,10 +293,10 @@ class TestAnApprovalCommitsItsApprover:
         monkeypatch.setattr("modules.nsot.restore._devices_of", lambda ln: [dict(device)])
         monkeypatch.setattr(golden, "_read_running", lambda d, phases=None: (running, ""))
         entry = approval_queue.add_approval(
-            "update_golden_config", "drift on r2", ip, "r2", "", {}, "test")
+            "update_golden_config", "drift on r2", ip, "r2", "", {}, "test", list_name="t")
         entry_id = entry["id"] if isinstance(entry, dict) else entry
         client = app_module.app.test_client()
-        assert approval_queue.get_pending()[0]["id"] == entry_id
+        assert approval_queue.get_pending("t")[0]["id"] == entry_id
 
         pv = run_capture_preview(client, {"devices": ["r2"]}).get_json()
         assert subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"],
@@ -311,4 +311,4 @@ class TestAnApprovalCommitsItsApprover:
         assert "Actor-Verified: access" in msg, msg
         assert "Source: capture" in msg, msg
         assert "ai-agent" not in msg, msg
-        assert not [e for e in approval_queue.get_pending() if e["id"] == entry_id]
+        assert not [e for e in approval_queue.get_pending("t") if e["id"] == entry_id]

@@ -194,7 +194,8 @@ def planted_stores():
         values["backup"] = [_p("BackSec"), _p("BackComm")]
 
         approval_queue.add_approval("update_golden_config", "planted", DEVICE["ip"], "r1",
-                                    diff="+" + _config_body("Queue").replace("\n", "\n+"))
+                                    diff="+" + _config_body("Queue").replace("\n", "\n+"),
+                                    list_name=LIST)
         values["approval_queue"] = [_p("QueueSec"), _p("QueueComm")]
 
         # The trap buffer's file, as the receiver (gone with the AI family, D15) left it.
