@@ -638,6 +638,12 @@ def enforce():
                  refusal.get("outcome"))
         return _refusal_response(refusal)
     g.nmas_identity = ident
+    # C3597: an identity declared as the agent changes only its own network, through its
+    # declared set (modules/agent_role.py); any other write is refused and recorded.
+    from modules import agent_role
+    confined = agent_role.check(request.endpoint, request, ident)
+    if confined is not None:
+        return _refusal_response(confined)
     # PHASE8_PLAN 17.1 S12: a route that configures a device directly refuses one its SDN
     # controller manages, naming the controller (modules/sdn/authority.py).
     from modules.sdn import authority

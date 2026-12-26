@@ -72,6 +72,17 @@
     {%- set ds = acc.service_origins.items() | selectattr('1.state', 'equalto', 'defaulted') | map(attribute='0') | list %}
     {{ record(ds, 'the service token settings') }}
   </section>
+  {#- C3597: who acts as the agent, and the one network it changes (modules/agent_role.py);
+      read-only as the gates are, set in the installation's settings file. -#}
+  <section class="card set-card" id="card-agent" aria-labelledby="h-agent">
+    <div class="card-head"><h2 id="h-agent">The agent</h2>{{ badge('every network', 'neutral') }}</div>
+    <dl class="facts">
+      <div><dt>Acting as the agent</dt><dd>{% if acc.agent.count %}{{ acc.agent.count }} identit{{ 'y' if acc.agent.count == 1 else 'ies' }}{% else %}nobody{% endif %} <span class="set-origin">{{ acc.agent_origins.agent_identities.words }}</span>{{ setting_desc('agent_identities') }}</dd></div>
+      <div><dt>May change</dt><dd>{% if acc.agent.network %}<span class="mono">{{ acc.agent.network }}</span> only, through {{ acc.agent.may }} declared actions; any other write is refused and recorded{% else %}no network: every write the agent makes is refused and recorded{% endif %} <span class="set-origin">{{ acc.agent_origins.agent_network.words }}</span>{{ setting_desc('agent_network') }}</dd></div>
+    </dl>
+    {%- set da = acc.agent_origins.items() | selectattr('1.state', 'equalto', 'defaulted') | map(attribute='0') | list %}
+    {{ record(da, 'the agent settings') }}
+  </section>
   {#- C2611: the two checks every request meets (modules/request_origin.py), read-only as the
       gates are; set in the installation's settings file. -#}
   <section class="card set-card" id="card-requests" aria-labelledby="h-requests">

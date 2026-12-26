@@ -448,6 +448,13 @@ DEFAULTS: dict = {
     #: `credential_rotation` by name — one kind, chosen deliberately, rather
     #: than a flag that opens all of them at once.
     "service_allowed_operations": [],
+    #: C3597 (the operator, 2026-11-14): the identities that act as the agent (a person's
+    #: verified identity or a service token's id), and the one network the agent changes
+    #: (`modules/agent_role.py`). Empty, nobody is the agent: the behaviour before the role.
+    #: Set in the settings file, as every gate setting is; no measurement can say who the
+    #: agent is, so it is declared.
+    "agent_identities": [],
+    "agent_network": "",
     #: Who holds each approval right beyond running a plan (the operator, 2026-11-15, Gate
     #: 1b): ``{"self_healing": [actors], "admin": [actors]}``. A right with no list set (the
     #: default) is every verified person's, the behaviour before rights existed
@@ -1195,6 +1202,8 @@ SCHEMA: dict = {
         "require_person_for_configure": _BOOL,
         "require_person_for_break_glass": _BOOL,
         "service_allowed_operations": {"type": "array", "items": _STR},
+        "agent_identities": {"type": "array", "items": _STR},
+        "agent_network": _STR,
         "access_rights": {"type": "object", "additionalProperties": False,
                           "properties": {"self_healing": {"type": "array", "items": _STR},
                                          "admin": {"type": "array", "items": _STR}}},
@@ -1621,6 +1630,9 @@ DESCRIPTIONS: dict = {
                                     "settings, inventory, credentials or records.",
     "require_person_for_break_glass": "No longer asked: once required a person for the "
                                       "removed terminal.",
+    "agent_identities": "The identities that act as the agent, which changes only its own "
+                        "network; empty, nobody is the agent.",
+    "agent_network": "The one network the agent may change; empty, it changes none.",
     "service_allowed_operations": "Actions a service token may still take where a person is "
                                   "otherwise required; empty allows none.",
     "access_rights": "Who holds the self-healing and admin approval rights; empty means every "

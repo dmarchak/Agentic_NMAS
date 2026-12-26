@@ -1987,6 +1987,8 @@ SETTING_WORDS = {
     "ai_troubleshoot_limits": "AI troubleshooting's spending limits set and their estimate "
                               "acknowledged",
     "ai_troubleshoot_mode": "AI troubleshooting's mode set for a network",
+    # C3597 (modules/agent_role.py): a write by the agent outside its network, refused.
+    "agent_refused": "a write by the agent refused, outside its network or its role",
 }
 
 

@@ -141,6 +141,13 @@ The reasoning:
 - **The AI agent is an author-only principal**, per decision 1 of the feature
   audit. It proposes as ordinary plans and never confirms or approves. Under
   section 5 it is a maker whose checker is always a person.
+- **The agent changes only its own network** (the operator, 2026-11-14; C3597):
+  an identity named in `agent_identities` may press only the writes declared in
+  `modules/agent_role.py`'s `AGENT_MAY`, and only when every network the
+  request names is `agent_network`; any other gated write is refused in
+  `route_gates.enforce`, naming the network asked for and the agent's own, and
+  recorded (`agent_refused`). A request naming no network is refused, so the set
+  fails closed; with `agent_network` empty the agent changes nothing.
 
 ## 5. Separation of duties: yes, but per ARTIFACT, not by role
 

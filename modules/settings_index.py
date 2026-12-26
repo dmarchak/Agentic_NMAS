@@ -58,6 +58,7 @@ KEY_HOMES = {
     "heal_kinds_auto": "heal-kinds", "heal_kinds_propose": "heal-kinds",
     "local_account_enabled": "card-local-account",
     "service_allowed_operations": "card-services", "cf_access_service_labels": "card-services",
+    "agent_identities": "card-agent", "agent_network": "card-agent",
     "platform_default_netmiko_type": "card-platform-map",
 }
 KEY_HOMES.update({k: "card-gates" for k in (

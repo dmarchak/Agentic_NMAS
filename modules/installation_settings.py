@@ -1289,6 +1289,8 @@ ACTION_WORDS = {
 ACCESS_CARD_KEYS = ("cf_access_team_domain", "cf_access_aud", "cf_access_trusted_peers",
                     "cf_access_jwks_ttl")
 SERVICE_CARD_KEYS = ("service_allowed_operations", "cf_access_service_labels")
+#: The agent card's (C3597): read only, as the gates are.
+AGENT_CARD_KEYS = ("agent_identities", "agent_network")
 #: The Requests card's (C2611): the two checks `request_origin` makes of every request, read
 #: only, as the gates are (a session must never lower the check it came through).
 REQUEST_CARD_KEYS = ("allowed_host_names", "require_same_origin_writes")
@@ -1355,7 +1357,7 @@ def access_view(ident) -> dict:
     Access values (shown to a verified person only), the service tokens, the checks every
     request meets (C2611: the host names it may be addressed to, and whether a write must come
     from Mercury's own pages, `request_origin`'s own reads), and the viewer."""
-    from modules import identity, request_origin
+    from modules import agent_role, identity, request_origin
     from modules.settings_schema import DEFAULTS, get_setting, origin_of
 
     person = bool(getattr(ident, "verified", False)) and getattr(ident, "kind", "") == "person"
@@ -1393,6 +1395,10 @@ def access_view(ident) -> dict:
         "labels": [{"id": (f"{cid[:4]}…{cid[-2:]}" if len(cid) > 8 else "…"), "name": name}
                    for cid, name in sorted(labels.items(), key=lambda kv: kv[1])],
         "service_origins": card_origins(SERVICE_CARD_KEYS),
+        # C3597: who acts as the agent and the one network it changes (modules/agent_role.py).
+        "agent": {"count": len(agent_role.identities()), "network": agent_role.network(),
+                  "may": len(agent_role.AGENT_MAY)},
+        "agent_origins": card_origins(AGENT_CARD_KEYS),
         "requests": {"hosts": request_origin.allowed_hosts(),
                      "same_origin": request_origin.same_origin_required()},
         "request_origins": card_origins(REQUEST_CARD_KEYS),

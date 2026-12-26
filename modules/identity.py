@@ -983,7 +983,13 @@ def access_scope() -> str:
     else:
         who = ident.kind or "person"
     allowed = [a for a in GATED_ACTIONS if may(ident, a)[0]]
-    return f"{who}; may {', '.join(allowed) if allowed else 'no gated action'}"
+    scope = f"{who}; may {', '.join(allowed) if allowed else 'no gated action'}"
+    # C3597: the agent's role is confined to one network (modules/agent_role.py), so its
+    # scope is never a person's.
+    from modules import agent_role
+    if agent_role.is_agent(ident):
+        scope += f"; the agent, changing only {agent_role.network() or 'no network'}"
+    return scope
 
 
 def require(request, action: str = "reveal", operation: str = ""):
