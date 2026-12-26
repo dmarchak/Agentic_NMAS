@@ -324,6 +324,74 @@ class TestTheReceipt:
         assert row["new_hardware"] == []
 
 
+def _accepted_row(device="r6"):
+    accepted = [{"interface": "GigabitEthernet4",
+                 "lines": ["interface GigabitEthernet4"] + BLOCKS["GigabitEthernet4"]}]
+    (row,) = receipts.rows_for({"results": [{"device": device, "outcome": "deployed",
+                                             "sent": True, "commands": _program(),
+                                             "new_hardware": accepted}], "golden": {}},
+                               list_name="Lab", action="deploy", actor="p@example.com",
+                               actor_kind="person")
+    return row
+
+
+class TestTheScreensSayIt:
+    """C1385: a deploy the capture guard let new hardware through says so on its result card
+    and on History's receipt row, each interface with its lines, never a bare "deployed"."""
+
+    def test_c1385_the_result_card_names_each_accepted_interface_and_its_lines(self):
+        import re as _re
+
+        from modules import device_actions
+        from modules.preview_confirm import operation_result
+        from tests.test_deploy_result_says_saved import _render
+
+        class Ref:
+            name = "Lab"
+
+        result = operation_result([_accepted_row()], {}, {"ok": True, "written": 1}, "deploy")
+        got = {"state": "done", "payload": {"result": result}}
+        c = device_actions.deploy_job_card(Ref(), "r6", "job1", got)
+        said = [s for s in c["checks"] if "GigabitEthernet4" in s]
+        assert len(said) == 1, c["checks"]
+        assert "accepted GigabitEthernet4 as new hardware" in said[0]
+        assert all(line.strip() in said[0] for line in BLOCKS["GigabitEthernet4"])
+        html = _re.sub(r"\s+", " ", _render("v2/_deploy.html", c=dict(c, back="")))
+        assert "accepted GigabitEthernet4 as new hardware" in html
+
+    def test_c1385_the_batch_result_names_it_too(self):
+        """The batch's card once its job has ended (`_apply_job.html`), the same words."""
+        from modules.preview_confirm import operation_result
+        from tests.payload_render import render_operation_result_v2
+
+        result = operation_result([_accepted_row()], {}, {"ok": True, "written": 1}, "deploy")
+        html = render_operation_result_v2(result)
+        r6 = html[html.index("<summary>r6:"):]
+        assert "accepted GigabitEthernet4 as new hardware" in r6
+        assert all(line.strip() in r6 for line in BLOCKS["GigabitEthernet4"])
+
+    def test_c1385_a_card_with_nothing_accepted_says_nothing_of_it(self):
+        from modules.preview_confirm import operation_result
+
+        row = _accepted_row()
+        row["new_hardware"] = []
+        (target,) = operation_result([row], {}, {"ok": True}, "deploy")["targets"]
+        assert "new_hardware_words" not in target
+
+    def test_c1385_history_s_receipt_row_records_the_accepted_lines(self, lab):  # noqa: F811
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+
+        receipts.write("Lab", [_accepted_row()])
+        (e,) = HS.receipts({"ref": SimpleNamespace(name="Lab", repo_dir="", data_dir=""),
+                            "device": "r6", "limit": 5, "since": None, "until": None,
+                            "members": {"r6"}})["events"]
+        (words,) = [v for k, v in e["record"] if k == "New hardware"]
+        assert "accepted GigabitEthernet4 as new hardware" in words
+        assert all(line.strip() in words for line in BLOCKS["GigabitEthernet4"])
+
+
 class TestTheApplyCarriesIt:
     """The route: the dialect reaches stage 4, and what stage 4 accepted reaches the receipt.
     r6 on test_profile_apply's lab; the pipeline is a fake."""

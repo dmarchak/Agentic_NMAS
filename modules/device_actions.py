@@ -1588,6 +1588,7 @@ def deploy_job_card(ref, host: str, job_id: str, got) -> dict:
                                                          if checks.get("why") else []))
                 + verdict["lines"]                           # C1541
                 + list(target.get("verify_words") or [])     # C1270
+                + list(target.get("new_hardware_words") or [])  # C1385
                 + declared_lines
                 + ([target["not_rolled_back"]] if target.get("not_rolled_back") else []),  # C1283
                 rolled_back=rolled_back, rollback_badge=rollback_badge,

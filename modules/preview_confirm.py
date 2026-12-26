@@ -956,6 +956,9 @@ def build_result(*, action: str, level: str, summary: str, targets: list,
                          **({"saved": t["saved"]} if "saved" in t else {}),
                          # What verify read, in words (C1270), where the operation verifies.
                          **({"verify_words": t["verify_words"]} if "verify_words" in t else {}),
+                         # What the capture guard accepted as new hardware (C1385).
+                         **({"new_hardware_words": t["new_hardware_words"]}
+                            if t.get("new_hardware_words") else {}),
                          # A verify that did not pass with no rollback run, in words (C1283).
                          **({"not_rolled_back": t["not_rolled_back"]}
                             if t.get("not_rolled_back") else {}),
@@ -1207,6 +1210,17 @@ def _nothing_sent(row: dict) -> str:
     return reason or "Nothing was sent."
 
 
+def new_hardware_words(items) -> list:
+    """The interfaces the capture guard ACCEPTED as new hardware (C1383), one sentence each,
+    from a receipt row's ``new_hardware`` (its lines already masked, `receipts.rows_for`): the
+    result card and History's receipt row say what the guard let through (C1385), never a
+    "deployed" with no word of it. None when it accepted nothing."""
+    return [f"The capture guard accepted {n.get('interface') or 'an interface'} as new "
+            f"hardware (its capture lacked it; the platform's default block): "
+            + ("; ".join(n.get("lines") or []) or "no lines recorded")
+            for n in items or []]
+
+
 def operation_result(rows: list, report: dict, receipt_status: dict, action: str) -> dict:
     """A deploy's or restore's result, built FROM THE RECEIPT ROWS the apply
     has just written, so the screen and the record are one computation.
@@ -1254,6 +1268,8 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
                      "actor": r.get("actor", "")},
             "checks": r.get("checks") or {"ran": False, "why": "no check was recorded"},
             "verify_words": verify_words(r.get("checks")),
+            # C1385: what the capture guard let through as new hardware, from the receipt.
+            "new_hardware_words": new_hardware_words(r.get("new_hardware")),
             "not_rolled_back": _not_rolled_back(name, r) if sent else "",
             "rollback": r.get("rollback") or {},
             "saved": _saved_after(r),

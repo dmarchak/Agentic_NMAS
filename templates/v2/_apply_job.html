@@ -93,6 +93,8 @@
     {%- else %}
     <p class="muted">Nothing was verified: {{ c.why }}.</p>
     {%- endif %}
+    {#- C1385: what the capture guard accepted as new hardware, from the receipt. -#}
+    {%- for w in t.new_hardware_words or [] %}<p>{{ w }}</p>{% endfor %}
     {%- if (t.saved or {}).words %}<p{% if t.saved.state == 'not_saved' %} class="apply-refused"{% endif %}>{{ t.saved.words }}.</p>{% endif %}
     {%- if (t.rollback or {}).performed %}<p>Rolled back: {{ t.rollback.state }}{% if t.rollback.detail %} ({{ t.rollback.detail }}){% endif %}.</p>
     {#- C1283: a verify that did not pass with no rollback run (intent unmet, a read not

@@ -932,6 +932,7 @@ def receipts(ctx):
     from modules import plan_engine as PE
     from modules.heal import run_card
     from modules.nsot import follow_up
+    from modules import preview_confirm as PC
     from modules.nsot import receipts as R
     from modules.redact import redact_text
 
@@ -981,6 +982,9 @@ def receipts(ctx):
                            ("Matches what was confirmed", {True: "yes", False: "NO"}.get(
                                r.get("matches_confirmed"))),
                            ("Removed", "; ".join(m(x.get("line")) for x in removals)),
+                           # C1385: what the capture guard let through as new hardware.
+                           ("New hardware", m(" ".join(PC.new_hardware_words(
+                               r.get("new_hardware"))))),
                            ("Authorised", "; ".join(f"{m(a.get('line'))}: {m(a.get('reason'))}"
                                                     for a in r.get("authorised") or [])),
                            ("Rollback", rb.get("state") if rb.get("performed") else ""),
