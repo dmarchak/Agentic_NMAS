@@ -61,6 +61,34 @@ class TestTheFiveSteps:
         assert "Waiting for it: boot it with its bootstrap config" in text
         assert "board serial" not in text, "a serial is a DHCP or ZTP device's question"
 
+    def test_c1297_its_steps_name_the_config_s_lines_and_hash_and_who_confirmed(  # noqa: F811
+            self, client, monkeypatch, tmp_path):
+        """C1297: board M's First-boot config ("23 lines, … hash 7f3a…5d18") and Confirmed
+        ("by <person>"), from what the Create recorded in the manifest (written by the one
+        writer, `manifest.upsert_device`, read by the real `pending_devices`); the page is a
+        read, so the record is as written after it; a device created before the record kept
+        them says who is not recorded and draws no count."""
+        from modules.nsot import manifest
+        fp = "7f3a" + "0" * 56 + "5d18"
+        created = {"by": "op@example.com", "fingerprint": fp, "lines": 23}
+        repo = str(tmp_path)
+        manifest.upsert_device(repo, "uid:x", "bp1", mgmt_ip="203.0.113.31", pending=True,
+                               address_source="static", created=created)
+        real = manifest.pending_devices
+        monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda _r: real(repo))
+        html = client.get("/v2/device/bp1").get_data(as_text=True)
+        text = _text(html)
+        assert "nothing else is sent at first boot: 23 lines, confirmed as 7f3a…5d18" in text
+        assert 'title="The fingerprint of what Create' in html and fp in html
+        assert "Confirmed by op " in text, text[text.find("First-boot config:"):][:600]
+        assert manifest.load(repo)["devices"]["uid:x"]["created"] == created
+        old = dict(P.PENDING)
+        old.pop("created", None)
+        monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(old)])
+        text = _text(client.get("/v2/device/bp1").get_data(as_text=True))
+        assert "nothing else is sent at first boot. Get the bootstrap config" in text
+        assert "Confirmed (by a person not recorded: created before Mercury kept who)" in text
+
     def test_an_out_of_band_device_says_its_console_run_sets_it_up(self, client,  # noqa: F811
                                                                   monkeypatch):
         """C1642 (Lab 9's take, 2026-10-23): a device the one-decision console run onboarded

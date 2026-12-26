@@ -78,6 +78,26 @@ def test_the_manifest_entry_carries_the_mac_the_reservation_and_the_role(strict_
     assert entry["address_source"] == "dhcp" and entry["verified_at"] is None
 
 
+def test_c1297_the_entry_keeps_what_the_create_confirmed_and_the_pending_row_carries_it(
+        strict_lists):
+    """C1297: Create records who confirmed it, the preview's fingerprint its confirm was bound
+    to, and the first-boot config's line count, once, and the pending row carries them, so the
+    pending page can name them; a later write of the entry changes none of them."""
+    from modules.nsot import manifest
+    plan = _dhcp_plan()
+    lines = len(plan.bootstrap_config.splitlines())
+    assert lines > 5, "floor: a first-boot config of several lines"
+    onboard.commit_step(plan, actor=ACTOR)
+    want = {"by": ACTOR, "fingerprint": onboard.plan_fingerprint(onboard.plan_shown(plan)),
+            "lines": lines}
+    assert manifest.find_by_name(strict_lists, "bp-dhcp-a")[1]["created"] == want
+    identity = manifest.find_by_name(strict_lists, "bp-dhcp-a")[0]
+    manifest.upsert_device(strict_lists, identity, "bp-dhcp-a", pending=True,
+                           created={"by": "other@example.com", "fingerprint": "f", "lines": 1})
+    rows = [r for r in manifest.pending_devices(strict_lists) if r["name"] == "bp-dhcp-a"]
+    assert [r["created"] for r in rows] == [want], rows
+
+
 def test_the_bootstrap_record_carries_the_mac_and_the_platform_s_interface(strict_lists):
     from modules.nsot import hostvars
     plan = _dhcp_plan()

@@ -269,3 +269,83 @@ class TestTheUpdatePageAsADocument:
         assert said == (f"Not now: {len(held)} of {len(gates)} checks don't pass "
                         f"({words.series([g['name'] for g in held])}). Checks, below, says why.")
         assert not any(g["detail"] and g["detail"] in said for g in held), said
+
+
+def _docs_repos(tmp_path, changes):
+    """A bare origin and a checkout at c0; origin's c1 changes *changes* (``{path: text}``)."""
+    import subprocess
+
+    from tests.test_update_button import _g
+    origin, work = tmp_path / "origin.git", tmp_path / "work"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True,
+                   capture_output=True)
+    (work / "app.py").write_text("0")
+    _g(work, "add", "-A")
+    _g(work, "commit", "-q", "-m", "c0")
+    c0 = _g(work, "rev-parse", "HEAD")
+    for path, text in changes.items():
+        (work / path).parent.mkdir(parents=True, exist_ok=True)
+        (work / path).write_text(text)
+    _g(work, "add", "-A")
+    _g(work, "commit", "-q", "-m", "c1")
+    _g(work, "push", "-q", "origin", "HEAD:main")
+    _g(work, "reset", "-q", "--hard", c0)
+    return work, c0
+
+
+class TestAnUpdateOfDocumentsAlone:
+    """C1112 (the operator, W3, 2026-10-17: "Update available" offered for a documents-only
+    commit): an update whose commits change only documents the host never reads is no news
+    and never a row for being behind; one that changes the manual (the app serves it) or any
+    program is offered as before."""
+
+    @pytest.mark.parametrize("changes, runs", [
+        ({"docs/NOTES.md": "x", "docs/fidelity/a.md": "y"}, False),
+        ({"docs/NOTES.md": "x", "docs/manual/page.md": "y"}, True),
+        ({"docs/THIRD_PARTY.json": "{}"}, True),
+        ({"docs/NOTES.md": "x", "modules/a.py": "y"}, True),
+    ])
+    def test_the_reader_says_whether_the_update_changes_what_the_host_runs(
+            self, tmp_path, changes, runs):
+        from modules.readers import app_pushed as P
+        work, c0 = _docs_repos(tmp_path, changes)
+        v = P.judge(str(work), c0)
+        out = P.enrich(str(work), v, {}, verdict=lambda r, t: (0, "CI passed"),
+                       jobs=lambda run: {"steps": []})
+        assert out["target"], out
+        assert out["host_runs_changes"] is runs, out
+
+    def test_no_chip_and_no_row_for_being_behind_by_documents_alone(self, monkeypatch):
+        last = {}
+        docs = _value(host_runs_changes=False)
+        assert attention.update_available(docs, last) is None
+        long_behind = _value(behind_since=_iso(attention.BEHIND_TOO_LONG_S + 600))
+        assert attention.pushed_level(long_behind)[0] == "warning", "floor: behind too long"
+        assert attention.pushed_level(dict(long_behind, host_runs_changes=False)) == ("info", "")
+        # Unknown (no target, or the difference unread) is offered as before.
+        assert attention.update_available(_value(host_runs_changes=None), last) is not None
+        assert attention.update_available(_value(host_runs_changes=True), last) is not None
+
+    def test_every_read_of_docs_in_the_product_is_a_served_document(self):
+        """`app_pushed.SERVED_DOCS` names every part of docs/ the product reads: each
+        ``os.path.join(..., "docs", <name>, ...)`` in modules/ and routes/, parsed."""
+        import ast
+
+        from modules.readers import app_pushed as P
+        from tests import source_index
+        reads = []
+        for path in source_index.tracked("modules", "routes", suffix=".py"):
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for node in ast.walk(tree):
+                if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                        and node.func.attr == "join"):
+                    continue
+                parts = [a.value for a in node.args if isinstance(a, ast.Constant)
+                         and isinstance(a.value, str)]
+                if "docs" in parts and parts.index("docs") + 1 < len(parts):
+                    reads.append("docs/" + parts[parts.index("docs") + 1])
+        assert len(reads) >= 2, f"floor: the manual and its third-party list ({reads})"
+        assert all(P.runs_on_host(r) or P.runs_on_host(r + "/") for r in reads), reads
+        assert not P.runs_on_host("docs/OPEN_FINDINGS.md")

@@ -6243,7 +6243,9 @@ def pushed_level(v: dict, now: float = None) -> tuple:
     if state == "behind_unfetched" and v.get("fetch_error"):
         return "warning", f"the new release could not be fetched: {v['fetch_error']}"
     since = _ts(v.get("behind_since"))
-    if since is not None and now - since > BEHIND_TOO_LONG_S:
+    # Behind by documents alone is not behind (C1112): nothing the host runs would change.
+    if (since is not None and now - since > BEHIND_TOO_LONG_S
+            and v.get("host_runs_changes") is not False):
         return "warning", (f"the host has run behind for {int((now - since) // 3600)} h, longer "
                            f"than the {BEHIND_TOO_LONG_S // 3600} h a release here has ever "
                            "waited (2.5x the slowest of 115 measured)")
@@ -6281,6 +6283,10 @@ def update_available(v: dict, last: dict = None, now: float = None):
     if not target:
         return None
     if release_level(v, last, now)[0] != "info":
+        return None
+    if v.get("host_runs_changes") is False:
+        # C1112: an update of documents alone changes nothing the host runs, so it is no
+        # news; the Update page still lists it (`app_pushed.runs_on_host`).
         return None
     n = _upto(v, target)
     behind = (f"{n} commit{'' if n == 1 else 's'} to install" if n is not None

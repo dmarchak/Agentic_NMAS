@@ -147,13 +147,16 @@ def upsert_device(repo: str, identity: str, name: str, mgmt_ip: str = "",
                   address_source: str = "", mgmt_mac: str = "",
                   reserved_address: str = "",
                   mgmt_prefix_len: int = 0, adopted: bool = False,
-                  role: str = "") -> dict:
+                  role: str = "", created: dict = None) -> dict:
     """Record or update a device. Returns its manifest entry.
 
     *pending* marks a device **onboarded but never reached**: it stamps
     ``onboarded_at`` once and sets ``verified_at`` to ``None``. See
     :func:`mark_verified` for the exit, which is the only thing that makes
-    this a state rather than a trap.
+    this a state rather than a trap. *created* is what the Create confirmed
+    (``{"by", "fingerprint", "lines"}``: the verified person, the preview's
+    fingerprint and the first-boot config's line count, C1297), written with
+    ``onboarded_at`` and, like it, once.
 
     **Both timestamps are written once and never touched again**, which is
     what keeps the rule above them intact: there is deliberately no
@@ -207,6 +210,10 @@ def upsert_device(repo: str, identity: str, name: str, mgmt_ip: str = "",
             entry["onboarded_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                                   time.gmtime())
             entry.setdefault("verified_at", None)
+            if created:
+                entry["created"] = {"by": str(created.get("by") or ""),
+                                    "fingerprint": str(created.get("fingerprint") or ""),
+                                    "lines": int(created.get("lines") or 0)}
         data["devices"][identity] = entry
         save(repo, data)
         return entry
@@ -757,6 +764,9 @@ def pending_devices(repo: str) -> list:
                     "mgmt_mac": entry.get("mgmt_mac", ""),
                     "reserved_address": entry.get("reserved_address", ""),
                     "onboarded_at": entry["onboarded_at"],
+                    # What its Create confirmed (C1297), ``{}`` for a device created
+                    # before Mercury kept it.
+                    "created": dict(entry.get("created") or {}),
                     "age_seconds": age, "state": state,
                     # CAN THE STAGED CREDENTIAL BE FOUND?
                     #

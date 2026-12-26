@@ -356,6 +356,35 @@ class TestWhileAFixRuns:
         assert card.index("data-fix-failed") < card.index('class="fix-row"')
         assert 'data-modal-open="fixit-hand-' in card, "Hand over… back too"
 
+    def test_c4018_after_a_verified_run_that_leaves_it_open_the_card_says_why(self, walk):
+        """C4018: a person's Run… that verified on its port while the incident holds more (a
+        second device attached) said why the incident stays open only in its job's result;
+        the card now says it under its status ("… passed at …"; no list is drawn then), read
+        at each draw, and says nothing of the kind while the incident holds only that run's
+        port."""
+        from modules.heal import incidents as HI
+        rid = ran(walk["anyport"])
+        assert "data-fix-standing" not in card_of(page(walk)), "nothing more held, no notice"
+
+        def attached(doc):
+            inc = next(i for i in doc["incidents"] if i["id"] == walk["iid"])
+            inc["attached"] = [{"device": "s2"}]
+        HI._mutate(NET, attached)
+        card = card_of(page(walk))
+        said = re.search(r'data-fix-standing>(.*?)</div></div>', card, re.S)
+        assert said, text(card)[:600]
+        words = text(said.group(1))
+        assert words.startswith(f"{ANY} verified, and the incident stays open: besides "), words
+        assert "it holds s2, attached, which this fix does not heal" in words, words
+        assert rid in said.group(1) and "Open the run" in words, said.group(1)
+        status = card.index('data-bluf="status"')
+        assert status < card.index("data-fix-standing"), "under the status, above Details"
+        assert "passed at" in text(card[status:card.index("data-fix-standing")]), text(card)
+        assert "data-fix-failed" not in card, "a verified run is not a failure"
+        # What it says is the incident's own state: open, never closed Fixed by the run.
+        inc = next(i for i in HI.read(NET)["incidents"] if i["id"] == walk["iid"])
+        assert inc["state"] != "closed" and not inc.get("fixed"), inc["state"]
+
 
 class TestMakeThisFixAutomatic:
     def test_a_manual_fix_matching_a_port_role_offers_it_and_it_promotes_on_the_card(

@@ -188,7 +188,7 @@ def record_of(network: str, keys, track=(), runs=None, capped=False) -> dict:
     """A fix's record: its runs (each run record whose key is one of *keys*, newest first) and
     its track's rows that have no run record (a Dry run's, one held by a guard):
     ``{"rows", "runs", "verified", "dry", "summary", "last", "more"}``, *rows* at most
-    `RECORD_SHOWN`, each ``{"at", "where", "who", "ok", "words", "run", "device"}``."""
+    `RECORD_SHOWN`, each ``{"at", "where", "who", "ok", "words", "run", "device", "interface"}``."""
     from modules.nsot import command_plan_run as CR
     from modules.nsot import saved_plans as S
 
@@ -207,6 +207,7 @@ def record_of(network: str, keys, track=(), runs=None, capped=False) -> dict:
         auto = r.get("actor_kind") == "authority" or bool(r.get("authority"))
         params = r.get("params") or {}
         rows.append({"at": r.get("at") or "", "device": r.get("device") or "",
+                     "interface": str(params.get("interface") or ""),
                      "where": " ".join(x for x in (r.get("device") or "",
                                                    _short(params.get("interface") or "")) if x),
                      "who": "Automatic" if auto else f"run by {_people(r.get('actor'))}",
@@ -220,7 +221,7 @@ def record_of(network: str, keys, track=(), runs=None, capped=False) -> dict:
     places = _incident_places(network, [row.get("incident") for row in loose])
     for row in loose:
         dry = row.get("mode") == "dry_run"
-        rows.append({"at": row.get("at") or "", "device": "",
+        rows.append({"at": row.get("at") or "", "device": "", "interface": "",
                      "where": places.get(row.get("incident") or "", ""),
                      "who": "Dry run" if dry else "Automatic", "ok": bool(row.get("ok")),
                      "refused": not dry and not row.get("sent"), "dry": dry,
@@ -735,7 +736,9 @@ def offered(network: str, offers: list, *, device: str = "", since: str = "") ->
     `RECOMMENDED_WHY`'s rule, *why* that rule's words; *auto* whether Make this fix
     automatic? is offered (`automatic_offer`; `with_automatic` reads the rest). *failed* the newest run of an offered fix on *device* since
     *since* (the incident's opening), when it did not verify: ``{"name", "words", "at", "run",
-    "device"}``, else ``{}``. A read."""
+    "device"}``, else ``{}``; *verified* that newest run when it did verify, with its
+    ``interface`` too (C4018: the card says why its incident stays open), else ``{}``. A
+    read."""
     from modules.nsot import saved_plans as S
 
     runs, capped = _runs(network)
@@ -776,7 +779,13 @@ def offered(network: str, offers: list, *, device: str = "", since: str = "") ->
         failed = {"name": newest[0], "words": newest[1].get("words") or "its verify did not "
                   "pass", "at": newest[1].get("at") or "", "run": newest[1].get("run") or "",
                   "device": newest[1].get("device") or device}
-    return {"rows": rows, "failed": failed}
+    verified = {}
+    if newest is not None and newest[1].get("ok"):
+        verified = {"name": newest[0], "at": newest[1].get("at") or "",
+                    "run": newest[1].get("run") or "",
+                    "device": newest[1].get("device") or device,
+                    "interface": newest[1].get("interface") or ""}
+    return {"rows": rows, "failed": failed, "verified": verified}
 
 
 #: What How it runs (`_fix_how.html`) draws of `page`'s answer: all a press there is answered with.

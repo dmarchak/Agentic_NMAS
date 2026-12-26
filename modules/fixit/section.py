@@ -877,6 +877,12 @@ def _contract(out: dict, network: str, found: dict, inc, rec: dict, tried: dict,
     # its rule, and the failure of the newest run among them stated above them.
     out["fixes"] = _fixes_of(network, offers, inc, found) if offers else {"rows": [],
                                                                           "failed": {}}
+    # C4018: why a verified run left the incident open, under the status, whether the list
+    # is drawn (its newest run verified) or the status says the run passed (no list then).
+    verified = out["fixes"].pop("verified", None) or {}
+    if not verified and state == "passed" and (out.get("stop") or {}).get("run"):
+        verified = _verified_run(network, out["stop"]["run"])
+    out["standing"] = {} if done else _standing_of(verified, found)
     if offer and out["ai_answer"]:
         out["ai_answer"]["outdated"] = f"outdated: a saved script now fixes this ({offer['name']})"
     if done or state == "passed":
@@ -1130,6 +1136,60 @@ def _fixes_of(network: str, offers: list, inc, found: dict) -> dict:
                           "lines": list(o.get("program") or []), "checks": [], "verify": [],
                           "runs": 0, "verified": 0, "last": {}, "recommended": False,
                           "why": "", "auto": {}} for o in offers], "failed": {}}
+
+
+def _verified_run(network: str, run_id: str) -> dict:
+    """The saved fix's run *run_id* as `_standing_of` reads it when it verified (its state and
+    outcome ``done``, `saved_plans.run_verified`): ``{"name", "at", "run", "device",
+    "interface"}``, else ``{}``; an unreadable record is said in the log and reads ``{}``."""
+    from modules import config
+    from modules.nsot import privileged
+    from modules.nsot import saved_plans as S
+
+    try:
+        rec = privileged.get(network, run_id, data_dir=config.list_data_path(network)) or {}
+    except (OSError, ValueError) as exc:
+        log.error("fixit: run %s on %s could not be read: %s", run_id, network, exc)
+        return {}
+    if not S.run_verified(rec):
+        return {}
+    fix = S.fixes(network, deleted=True).get(rec.get("key") or "") or {}
+    return {"name": fix.get("name") or str(rec.get("key") or ""), "at": rec.get("at") or "",
+            "run": run_id, "device": rec.get("device") or "",
+            "interface": str((rec.get("params") or {}).get("interface") or "")}
+
+
+def _standing_of(v: dict, found: dict) -> dict:
+    """Why the incident stays open after the newest fix that verified on it, *v* (C4018: a
+    person's Run… said it only in its job's result, which the card does not draw once the run
+    ends): what the incident still holds besides that run's port, or its device for a run
+    naming none, which the fix does not heal (`errdisable.beyond_port`/`beyond_device`, the
+    close's own check, `saved_plans.close_fixed`), worded by `saved_plans.standing_words`;
+    ``{"name", "words", "at", "run", "device"}``, or ``{}`` when it holds nothing more. Read at
+    each draw from the run records and the incident, so every worker process draws the same.
+    *v* is `fix_page.offered`'s ``verified`` or `_verified_run`'s."""
+    inc = (found or {}).get("incident") or {}
+    if not v or not inc:
+        return {}
+    from modules.heal import errdisable
+    from modules.nsot import saved_plans as S
+
+    port = v.get("interface") or ""
+    where = port or v.get("device") or inc.get("device") or ""
+    try:
+        left = (errdisable.beyond_port(inc, port) if port else
+                errdisable.beyond_device(inc, where))
+    except Exception as exc:                          # noqa: BLE001 (said; nothing drawn)
+        log.error("fixit: what %s holds beyond %s could not be read: %s", inc.get("id"),
+                  where, exc)
+        return {}
+    if not left:
+        return {}
+    said = S.standing_words(where, left)
+    # The card's lead says the incident stays open; the words go on from "besides …".
+    return {"name": v.get("name") or "",
+            "words": said.partition("the incident stays open: ")[2] or said,
+            "at": v.get("at") or "", "run": v.get("run") or "", "device": v.get("device") or ""}
 
 
 def offers_words(offers) -> str:

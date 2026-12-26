@@ -309,6 +309,12 @@
   <div class="simple-status fixit-status{{ ' simple-ai' if C.kind == 'ai' }}{{ ' working-now' if x.working and not C.live }}"{% if C.live and S != 'investigating' %} id="inc-run"{% endif %} data-bluf="status" data-status{% if x.ai_failed %} data-ai-failed{% endif %}{% if C.plan_ready %} data-plan-ready{% endif %}>{% if C.live %}{% with iid=x.id, network=x.network, steps=C.live, said='' %}{% include "v2/_inc_step.html" %}{% endwith %}{% else %}{% if C.plan_ready and C.status %}{{ switch_linked(C.status) }}{% elif x.status %}{% if x.status != STORY_NEXT %}{% if x.status_source %}{{ badge(x.status_source, 'info') }} {% endif %}{{ switch_linked(x.status) }}{% endif %}{% else %}{{ legacy_status() | times }}{% endif %}{% if S == 'investigating' or x.working %} {% with iid=x.id, network=x.network, steps=[], said=('· ' ~ (C.step or x.working_step) if (C.step or x.working_step) else '') %}{% include "v2/_inc_step.html" %}{% endwith %}{% endif %}{% endif %}{% if S == 'running' and not C.live %} <a href="{{ run_href(x.device, x.network, x.stop.run, page=C.run_page or none) }}">Open the run</a>{% endif %}</div>
   {%- if C.run %}{{ ended_run(x, C.run) }}{% endif %}
   {%- endif %}
+  {%- if x.standing %}
+  {#- C4018: a verified run that left its incident open says why, under the status, read at
+      each draw. -#}
+  {%- set ST = x.standing %}
+  <div class="notice" data-fix-standing>{{ icon('info', 16) }}<div><strong>{{ ST.name }} verified, and the incident stays open:</strong> {{ ST.words }}{% if ST.at %} <span class="muted">{{ clock(ST.at) }}</span>{% endif %}{% if ST.run %} · <a href="{{ run_href(ST.device or x.device, x.network, ST.run) }}">Open the run</a>{% endif %}</div></div>
+  {%- endif %}
   {#- The incident's id and span (the page's `page_meta`), under its lines (C). -#}
   {%- if page_meta is defined %}{{ page_meta }}{% endif %}
   {#- The card's ONE Details (R5): everything else, nothing removed (board R5's screen 6). -#}

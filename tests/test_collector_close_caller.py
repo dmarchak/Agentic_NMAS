@@ -188,8 +188,11 @@ def test_no_helper_is_not_installed_and_says_what_to_run(world, monkeypatch, tmp
     (lambda m: open(m.CONFIG_PATH, "w").write("{}"), "could not be read (KeyError"),
     (lambda m: os.rmdir(os.path.dirname(H.config_of(m)["request"])),
      "is absent or not writable by Mercury's user"),
-    (lambda m: os.chmod(os.path.dirname(H.config_of(m)["request"]), 0o500),
-     "is absent or not writable by Mercury's user"),
+    # Root writes a 0o500 folder whatever its mode (C2479: act runs as root).
+    pytest.param(lambda m: os.chmod(os.path.dirname(H.config_of(m)["request"]), 0o500),
+                 "is absent or not writable by Mercury's user",
+                 marks=pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
+                                          reason="chmod does not stop root from writing")),
 ])
 def test_no_configuration_or_request_folder_is_not_installed(world, plant, words):
     m, _run, _calls = world

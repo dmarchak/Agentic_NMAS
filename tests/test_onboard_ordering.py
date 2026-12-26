@@ -452,6 +452,9 @@ class TestTheREALStepsSatisfyTheContract:
                            "owns_ssh": False, "management_interfaces": []}
             reservation_address = ""
             host_vars = {"hostname": "bp-onboard-c"}
+            # What the Create's preview showed with its intent (`onboard.plan_shown`), which
+            # the step records the fingerprint of (C1297).
+            summary = {"hostname": "bp-onboard-c", "list": "probe"}
             bootstrap_config = "hostname bp-onboard-c\n!\nend\n"
             onboardable = True
             blocking_reasons = []

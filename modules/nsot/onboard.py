@@ -1932,7 +1932,13 @@ def commit_step(plan, *, actor: str) -> str:
                            address_source=plan.address_source,
                            mgmt_mac=plan.mgmt_mac,
                            reserved_address=plan.reservation_address,
-                           role=plan.role)
+                           role=plan.role,
+                           # C1297: what this Create confirmed, which its pending page names:
+                           # who, the preview's fingerprint (the hash the confirm was bound
+                           # to; no secret reaches it) and the first-boot config's lines.
+                           created={"by": actor,
+                                    "fingerprint": plan_fingerprint(plan_shown(plan)),
+                                    "lines": len((plan.bootstrap_config or "").splitlines())})
     # THE BOOTSTRAP PARAMETERS ARE COMMITTED AS INTENT.
     #
     # Phase 1's entire product is a config the operator boots the node with,

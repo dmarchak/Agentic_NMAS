@@ -15,6 +15,7 @@ a temporary store.
 """
 
 import json
+import os
 import re
 
 import pytest
@@ -416,6 +417,8 @@ class TestDiagnostics:
         get_checker().record("Default", {"ok": True, "summary": "0 drifted"})
         assert heard == [(("drift",), "drift-check")]
 
+    @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
+                        reason="chmod does not stop root from reading (C2479: act runs as root)")
     def test_the_app_log_reads_its_tail_filtered_and_says_absent_and_unreadable(
             self, networks, monkeypatch, tmp_path):
         from modules import app_log

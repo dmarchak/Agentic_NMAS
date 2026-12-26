@@ -34,6 +34,7 @@ GitHub.
 """
 
 import calendar
+import logging
 import os
 import re
 import time
@@ -41,8 +42,10 @@ import time
 from modules import reader_job
 from modules.readers.remote_publication import LOCAL_GIT_TIMEOUT_S, LS_REMOTE_TIMEOUT_S, _git
 
+log = logging.getLogger(__name__)
+
 INTERVAL_SECONDS = 300
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT =os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BRANCH = "main"
 
 
@@ -159,7 +162,35 @@ def enrich(root: str, v: dict, previous: dict = None, verdict=None, git=_git,
     out["checkout_changes"] = [p for p in text.splitlines() if p][:10] if rc == 0 else None
     out.update(_target(root, [c["sha"] for c in out["commits"]], previous, now,
                        verdict=verdict, jobs=jobs, wanted=wanted))
+    out["host_runs_changes"] = _host_runs_changes(root, running, out.get("target") or "", git)
     return out
+
+
+#: What under docs/ the running app reads: the manual's pages (`manual.MANUAL_DIR`) and its
+#: third-party list (`manual`'s THIRD_PARTY.json). The rest of docs/ is read by people, never
+#: by the program the host runs (tests/test_update_available.py holds the list against every
+#: read of docs/ in the product).
+SERVED_DOCS = ("docs/manual/", "docs/THIRD_PARTY.json")
+
+
+def runs_on_host(path: str) -> bool:
+    """Whether a change to *path* changes what the host runs: anything but docs/, and the
+    parts of docs/ the app serves (`SERVED_DOCS`)."""
+    return not path.startswith("docs/") or path.startswith(SERVED_DOCS)
+
+
+def _host_runs_changes(root, running: str, target: str, git) -> object:
+    """Whether updating from *running* to *target* changes anything the host runs (C1112: an
+    update of documents alone was offered): True or False, or None when there is no target
+    or the difference could not be read (then it is offered as before)."""
+    if not target:
+        return None
+    rc, text, err = git(root, "diff", "--name-only", f"{running}..{target}")
+    if rc != 0:
+        log.error("app-pushed: what %s..%s changes could not be read: %s", running[:10],
+                  target[:10], (err or f"git diff exited {rc}")[:200])
+        return None
+    return any(runs_on_host(p) for p in text.splitlines() if p.strip())
 
 
 #: The most commits between the running commit and the tip that are listed, and so can be

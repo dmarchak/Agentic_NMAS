@@ -84,9 +84,11 @@ def test_an_absent_file_is_named_never_raised(sdk, tmp_path):
                             "switch_quirks 1.0.0"}
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0,
+                    reason="chmod does not stop root from reading (C2479: act runs as root)")
 def test_an_unreadable_file_says_why(sdk, tmp_path):
     # The suite runs as an unprivileged user (scripts/nmas-test, CI's runner), whom mode 0
-    # refuses.
+    # refuses; root reads it whatever its mode, so the case cannot be built as root.
     path = stage(tmp_path, "switch_quirks", "1.0.0", b"{}\n")
     path.chmod(0)
     try:
