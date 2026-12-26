@@ -37,7 +37,7 @@ GLOBAL_DEFAULT = next(l for l in R3.splitlines()
 def writes_on(monkeypatch):
     monkeypatch.setattr(netbox_guard, "writes_allowed", lambda: True)
     monkeypatch.setattr(nc, "_managed_tag_ids", {})
-    monkeypatch.setattr(nc, "excluded_vrfs", lambda: {"clab-mgmt"})
+    monkeypatch.setattr(nc, "excluded_vrfs", lambda *_net: {"clab-mgmt"})
     nc._drain_write_failures()
     yield
     nc._drain_write_failures()

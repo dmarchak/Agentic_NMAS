@@ -273,10 +273,17 @@ def manager_interface_lines(platform: str, *, interface: str, address: str,
             f"management interface in this same config. One interface cannot "
             f"hold two addresses, whatever their source.")
 
+    # C1440: the description says where the manager is. With no gateway it is on this
+    # subnet (the reason no route is given); with one (a relayed device, or a manager on
+    # another segment) it is reached through that gateway, the relay's own address
+    # behind a relay (C1439), and "on this subnet" would be untrue on the device.
+    description = (f" description NMAS management - manager reached through {gateway}"
+                   if gateway else " description NMAS management - manager is on this subnet")
+
     if platform not in LAYER2_PLATFORMS:
         body = [
             f"interface {interface}",
-            " description NMAS management - manager is on this subnet",
+            description,
             (" ip address dhcp" if dhcp else f" ip address {address} {mask}"),
             " negotiation auto",
             " no shutdown",
@@ -290,7 +297,7 @@ def manager_interface_lines(platform: str, *, interface: str, address: str,
         # Mercury served would then hold a line the device never took.
         body = [
             f"interface {interface}",
-            " description NMAS management - manager is on this subnet",
+            description,
         ] + ([] if interface.startswith("Vlan") else [" no switchport"]) + [
             (" ip address dhcp" if dhcp else f" ip address {address} {mask}"),
             " no shutdown",

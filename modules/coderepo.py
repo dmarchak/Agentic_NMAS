@@ -367,7 +367,9 @@ def _git_env() -> dict:
 def _git(dest: str, *args, timeout=None, text=True, extra_env=None, input=None):
     """git in *dest* with the copy's environment (`_git_env`), no hooks and no credential
     helper; *extra_env* adds to it (the draft writer's temporary index and author), *input*
-    is its standard input."""
+    is its standard input. The hooks override is this side's only: a repository a push
+    reaches runs its own hooks (C2906, measured by tests/test_draft_write.py's refusing
+    pre-receive hook, which still refuses with the override in place)."""
     from modules.nsot.repo import run_git
 
     kw = {"env": dict(_git_env(), **(extra_env or {})), "text": text}

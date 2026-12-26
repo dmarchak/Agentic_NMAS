@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c3597-agent-role-settings
+
+- **Asked (2026-12-26 ~00:5x UTC):** C3597's agent role is built (batch 80): identities in
+  `agent_identities` change only `agent_network`; any other write is refused and recorded.
+  Both are empty on the host, so nothing changes until they are set in the host's settings
+  file (Settings › Installation › Access and identity draws them, read-only).
+- **Options:** (a) once C3596 gives the agent an access identity, set `agent_identities` to it
+  and `agent_network` to Sandbox, as your 2026-11-14 words say; (b) leave both empty.
+  **Recommendation:** (a), after C3596.
+
 ### claude-md-c-rows-worked
 
 - **Asked (2026-12-23 ~21:1x UTC):** your message of 2026-12-23 ("Go back to closing every

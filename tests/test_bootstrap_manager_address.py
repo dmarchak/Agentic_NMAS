@@ -314,6 +314,9 @@ class TestTheSpellingIsCheckedAgainstTheSharedTable:
 #: The description as a router that took this stanza reports it back, its ifAlias in SNMP
 #: (tests/fixtures/prometheus/ask_range_per_interface.json, ifDescr GigabitEthernet2).
 DESCRIPTION = " description NMAS management - manager is on this subnet"
+#: The same with a gateway given (C1440): the manager is reached through it, the relay's
+#: own address behind a relay, so "on this subnet" would be untrue on the device.
+THROUGH_GW = " description NMAS management - manager reached through 192.0.2.1"
 
 
 class TestTheStanzaIsExactlyTheseLines:
@@ -329,7 +332,7 @@ class TestTheStanzaIsExactlyTheseLines:
         assert manager_interface_lines(
             "cisco_iosxe", interface="Gi2", address="192.0.2.31", mask="255.255.255.0",
             gateway=self.GW) == [
-            "interface GigabitEthernet2", DESCRIPTION, " ip address 192.0.2.31 255.255.255.0",
+            "interface GigabitEthernet2", THROUGH_GW, " ip address 192.0.2.31 255.255.255.0",
             " negotiation auto", " no shutdown", "!",
             "ip route 0.0.0.0 0.0.0.0 192.0.2.1", "!"]
 
@@ -343,7 +346,7 @@ class TestTheStanzaIsExactlyTheseLines:
         assert manager_interface_lines(
             "cisco_ios", interface="Gi0/1", address="192.0.2.32", mask="255.255.255.0",
             gateway=self.GW) == [
-            "interface GigabitEthernet0/1", DESCRIPTION, " no switchport",
+            "interface GigabitEthernet0/1", THROUGH_GW, " no switchport",
             " ip address 192.0.2.32 255.255.255.0", " no shutdown", "!",
             "ip route 0.0.0.0 0.0.0.0 192.0.2.1", "ip default-gateway 192.0.2.1", "!"]
 
@@ -364,6 +367,18 @@ class TestTheStanzaIsExactlyTheseLines:
             "cisco_iosxe", interface="Gi2", address="192.0.2.31", mask="255.255.255.0",
             gateway=self.GW, gateway_route=False)
         assert router[-2:] == ["ip route 0.0.0.0 0.0.0.0 192.0.2.1", "!"]
+
+
+    def test_c1440_the_description_says_where_the_manager_is(self):
+        """On the subnet with no gateway; through the gateway with one, for every kind."""
+        for platform, interface in (("cisco_iosxe", "Gi2"), ("cisco_ios", "Vlan1")):
+            alone = manager_interface_lines(platform, interface=interface,
+                                            address="192.0.2.31", mask="255.255.255.0")
+            relayed = manager_interface_lines(platform, interface=interface,
+                                              address="192.0.2.31", mask="255.255.255.0",
+                                              gateway=self.GW)
+            assert alone[1] == DESCRIPTION and relayed[1] == THROUGH_GW, (alone, relayed)
+            assert "on this subnet" not in "\n".join(relayed)
 
 
 class TestTheRefusalsSayWhy:

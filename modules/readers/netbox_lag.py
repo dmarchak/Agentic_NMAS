@@ -300,7 +300,6 @@ def read(population=None, ready=None, goldens_for=None, links_for=None,
     ok, why, session, base = (ready or N._nb_ready)()
     if not ok:
         return {"configured": False, "why": why, "networks": {}}
-    skip = N.excluded_vrfs() if excluded is None else excluded
     networks = {}
     for list_name, ref, hosts in (population or lists)():
         goldens, ids, err = (goldens_for or goldens_by_device)(list_name, ref, hosts)
@@ -313,7 +312,10 @@ def read(population=None, ready=None, goldens_for=None, links_for=None,
             continue
         stored = (links_for or N.stored_lldp_links)(list_name)
         networks[listref.network_id(list_name)] = dict(
-            network_lag(list_name, hosts, goldens, held, stored, skip), records=recs)
+            network_lag(list_name, hosts, goldens, held, stored,
+                        # C972: each network's own excluded VRFs.
+                        N.excluded_vrfs(list_name) if excluded is None else excluded),
+            records=recs)
     return {"configured": True, "networks": networks}
 
 

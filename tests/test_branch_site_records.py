@@ -194,7 +194,7 @@ class TestTwoVlan10sEachResolvedByItsOwnSite:
         monkeypatch.setattr(netbox_guard, "_CREATED_IDS_FILE",
                             str(tmp_path / "netbox_created_ids.json"))
         monkeypatch.setattr(nc, "_managed_tag_ids", {})
-        monkeypatch.setattr(nc, "excluded_vrfs", lambda: {"clab-mgmt"})
+        monkeypatch.setattr(nc, "excluded_vrfs", lambda *_net: {"clab-mgmt"})
         nc._drain_write_failures()
         yield
         nc._drain_write_failures()

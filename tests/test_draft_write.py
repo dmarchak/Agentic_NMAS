@@ -326,6 +326,23 @@ def test_a_non_fast_forward_is_refused_by_git_and_recorded(world, tmp_path, monk
     assert leftovers() == []
 
 
+def test_c2906_the_receiving_repositorys_own_hook_runs_on_mercurys_push(world):
+    """A code repository may refuse pushes by its own policy (a pre-receive hook). Mercury's
+    push leaves that hook to run: a refusing one refuses the Draft, its words kept, and the
+    branch does not move. Mercury's own side runs no hook (`--no-verify`)."""
+    hook = world / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'policy: drafts need a ticket' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    base = head(world)
+    done = add(preview())
+    assert done["outcome"] == "refused" and "was refused by git" in done["error"], done
+    assert "pre-receive hook declined" in done["error"], done["error"]
+    assert "the repository said: policy: drafts need a ticket" in done["error"], done["error"]
+    assert head(world) == base, "the repository's hook refused it, so nothing landed"
+    (row,) = R.read_record(NET)["record"]["drafts"]
+    assert row["ok"] is False and "drafts need a ticket" in row["error"]
+
+
 def test_the_throwaway_is_removed_and_mercurys_copy_is_never_built_in(world, monkeypatch):
     made = []
     real = D.tempfile.mkdtemp

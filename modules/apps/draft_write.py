@@ -50,7 +50,7 @@ new version drops and adding each blob, write-tree, commit-tree with the person 
 committer and the ``Actor:`` and ``Actor-Verified:`` trailers Mercury's commits carry); pushed as ``<commit>:refs/heads/<branch>``
 with no force, so git itself refuses anything but a fast-forward; in the copy's git environment
 (`coderepo._git`: no hooks, no credential helper or prompt, only the file and https
-transports); the throwaway removed whatever happened; the write recorded in the code
+transports; a repository the push reaches runs its own hooks, C2906); the throwaway removed whatever happened; the write recorded in the code
 repository's record (``drafts``: who, when, the location, branch, base, new commit, folder and
 each file's hash, whether a new app or a new version, the version it supersedes and each file
 added, changed or removed, a failure with why); then `coderepo.fetch`, so the folder registers as a
@@ -721,8 +721,13 @@ def push(tmp: str, program: dict, commit: str) -> None:
     if proc.returncode != 0:
         said = [ln.split("\t")[-1] for ln in (proc.stdout or "").splitlines()
                 if ln.startswith("!")]
+        # C2906: the receiving repository's own words (its hooks' output, which git prints as
+        # "remote: ..."), so a policy refusal says the policy, not only that a hook declined.
+        remote = [ln[len("remote:"):].strip() for ln in str(proc.stderr or "").splitlines()
+                  if ln.startswith("remote:") and ln[len("remote:"):].strip()]
+        theirs = f" (the repository said: {'; '.join(remote)[:240]})" if remote else ""
         raise Refused(f"{what} was refused by git: "
-                      f"{said[0] if said else coderepo._said(proc)}")    # noqa: SLF001
+                      f"{said[0] if said else coderepo._said(proc)}{theirs}")  # noqa: SLF001
 
 
 def _moved(program: dict, then_base, then_files, confirmed: str) -> str:

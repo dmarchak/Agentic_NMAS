@@ -190,7 +190,7 @@ class TestTheImportNamesARetiredHolder:
         monkeypatch.setattr(netbox_guard, "_MODIFIED_FILE", str(tmp_path / "modified.json"))
         monkeypatch.setattr(netbox_guard, "_CREATED_IDS_FILE", str(tmp_path / "created.json"))
         monkeypatch.setattr(nc, "_managed_tag_ids", {})
-        monkeypatch.setattr(nc, "excluded_vrfs", lambda: {"clab-mgmt"})
+        monkeypatch.setattr(nc, "excluded_vrfs", lambda *_net: {"clab-mgmt"})
         fake, _old, _new = self._fake()
         fake.store["dcim/devices"].pop()                 # the new device is created here
         site = fake.seed("dcim/sites", {"name": "Lab", "slug": "lab"})

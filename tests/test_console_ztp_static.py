@@ -85,7 +85,7 @@ class TestThePlan:
         lines = config.splitlines()
         i = lines.index("interface Vlan1")
         assert lines[i:i + 4] == ["interface Vlan1",
-                                  " description NMAS management - manager is on this subnet",
+                                  f" description NMAS management - manager reached through {GATEWAY}",
                                   f" ip address {ADDRESS} {MASK}", " no shutdown"]
         assert f"ip default-gateway {GATEWAY}" in lines
         assert [l for l in lines if l.startswith("ip route")] == [

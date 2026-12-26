@@ -1199,7 +1199,12 @@ def _ensure_interface(session, base: str, device_id: int,
             update["description"] = payload["description"]
         if (existing.get("type") or {}).get("value") != iface_type:
             update["type"] = iface_type
-        if mac and (existing.get("mac_address") or "").upper() != mac.upper():
+        # C469: an interface that carries `primary_mac_address` is NetBox 4.2's model, where its
+        # `mac_address` is read-only (the MAC is an object of its own, C2565): a PATCH of it is
+        # dropped without an error, so it would be sent again on every sync and never settle.
+        # Judged from the record NetBox returned, never from a version number.
+        if (mac and "primary_mac_address" not in existing
+                and (existing.get("mac_address") or "").upper() != mac.upper()):
             update["mac_address"] = mac.upper()
         if mtu and existing.get("mtu") != mtu:
             update["mtu"] = mtu
@@ -1444,8 +1449,9 @@ class UnscopedAddressLookup(Exception):
     """An address lookup was attempted with no interface to scope it to."""
 
 
-def excluded_vrfs() -> set:
-    """VRF names whose addresses the import does not model, lowercased.
+def excluded_vrfs(list_name: str = "") -> set:
+    """VRF names whose addresses the import does not model, lowercased: *list_name*'s
+    (C972: the network being synced), or the Default network's when none is carried.
 
     `netbox_excluded_vrfs`, empty by default (C663: a network with an emulator's
     management VRF names it). Read at call time, so changing the setting takes
@@ -1460,9 +1466,9 @@ def excluded_vrfs() -> set:
     # first falls back to the declared DEFAULT, the second reads only the
     # file and returns None for a key no install has ever written.
     try:
-        # The Default network's: the sync that asks carries no list down to here yet.
-        from modules.list_settings import default_layer
-        raw = default_layer("netbox_excluded_vrfs")
+        from modules.list_settings import default_layer, value
+        raw = (value(list_name, "netbox_excluded_vrfs", []) if list_name
+               else default_layer("netbox_excluded_vrfs"))
     except Exception as exc:                    # noqa: BLE001
         raise RuntimeError(f"netbox_excluded_vrfs could not be read ({exc}), so which VRFs' "
                            "addresses to leave out is unknown; not modelling any") from exc
@@ -2293,6 +2299,7 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                    mgmt_prefix_len: int = 0,
                    netbox_id: Optional[int] = None,
                    dialect: str = "",
+                   excluded: Optional[set] = None,
                    recorded_netbox_id: Optional[int] = None) -> dict:
     """Create or update a device in NetBox with full DCIM + IPAM data.
 
@@ -2624,7 +2631,8 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
             # five have. The interface is still modelled; its addresses are
             # not. Counted, never silent: a skip nobody can see is the
             # failure mode this stack is most prone to.
-            if vrf_name and vrf_name.lower() in excluded_vrfs():
+            if vrf_name and vrf_name.lower() in (excluded_vrfs() if excluded is None
+                                                 else excluded):
                 ipam_stats["ips_excluded"] = (
                     ipam_stats.get("ips_excluded", 0)
                     + len([c for c in ([intf.get("cidr")]
@@ -2797,7 +2805,7 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
             # ONE exclusion rule for addresses and routes (2026-09-28): the excluded VRF's
             # routes describe the emulator's plumbing, as its addresses do.
             rvrf = route.get("vrf") or ""
-            if rvrf and rvrf.lower() in excluded_vrfs():
+            if rvrf and rvrf.lower() in (excluded_vrfs() if excluded is None else excluded):
                 _skip(ipam_stats, f"static routes in VRF {rvrf}",
                       "the VRF is excluded (netbox_excluded_vrfs): its routes, like its "
                       "addresses, describe the emulator's plumbing, not the network",
@@ -3834,6 +3842,9 @@ def _sync_list_to_netbox_impl(list_name: str, devices: list[dict],
                     netbox_id=result.get("netbox_id"),
                     dialect=result.get("dialect") or "",
                     recorded_netbox_id=result.get("recorded_netbox_id"),
+                    # C972: this network's exclusion, read per device inside the try, so a
+                    # read that fails names the device as failed, as it did.
+                    excluded=excluded_vrfs(list_name),
                 )
                 if outcome["action"] == "created":
                     created += 1
