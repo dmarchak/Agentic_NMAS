@@ -1776,7 +1776,7 @@ def ai_missing(ctx):
     read family does not hold, or a gap no catalog operation fills; what was wanted, why,
     Mercury's reason and the incident or question it was for. Never acted on. The network's own
     rows; a device's tab shows those naming it."""
-    from modules.ai import missing, spend_view
+    from modules.ai import missing, spend_view, triggers
     from modules.redact import redact_text
 
     got = missing.rows()
@@ -1802,6 +1802,12 @@ def ai_missing(ctx):
                     ("Mercury's reason", redact_text(str(r.get("reason") or ""))),
                     ("For", f"{about.get('kind') or '?'} {about.get('id') or '?'}"),
                     ("Feature", r.get("feature")), ("Device", dev)]))
+        # An evaluation's question (C4362; `triggers.evaluation_run_of`, the one test): filed
+        # as one (`filter_kind`), so it is counted apart from what people asked.
+        run = triggers.evaluation_run_of(r)
+        if run:
+            events[-1]["evaluation"] = run
+            events[-1]["record"].append(("Evaluation run", run))
         if len(events) >= ctx["limit"]:
             break
     return _out(events)
@@ -4236,7 +4242,8 @@ KIND_FILTERS = {key: kinds for _h, group in KIND_GROUPS for key, _w, kinds in gr
 #: An AI call an evaluation run made (C1784, the operator's design of 2026-10-26: "hidden from
 #: the default Timeline, with an Evaluations filter"): drawn as the AI call it is (kind
 #: ``ai_call``), filtered by this kind (`filter_kind`), so the Timeline with no kind chosen
-#: leaves it out and "AI evaluation calls" shows it.
+#: leaves it out and "AI evaluation calls" shows it; an evaluation's missing capability is
+#: filed by it too, so its question is never counted as a person's (C4362, `ai_missing`).
 EVALUATION_KIND = "ai_evaluation"
 #: A change of where an endpoint is attached (C1793): a network of many hosts makes many, and
 #: none is an operation's, so the Timeline leaves them out until "Endpoints seen and moved" asks.
@@ -4415,7 +4422,8 @@ SOURCE_KINDS = {
     "controller_deploys": ("controller_deploy",),
     "alert_rule_changes": ("alert_rule",), "secret_values": ("secret_value",),
     "page_stalls": ("stall",), "notifications": ("notification",), "heal": ("heal",),
-    "diagnoses": ("diagnosis",), "ai_reads": ("ai_read",), "ai_missing": ("ai_missing",),
+    "diagnoses": ("diagnosis",), "ai_reads": ("ai_read",),
+    "ai_missing": ("ai_missing", EVALUATION_KIND),
     "reader_restarts": ("reader_restart",),
     "read_account_probes": ("read_account_probe",), "endpoint_moves": ("endpoint",),
 }

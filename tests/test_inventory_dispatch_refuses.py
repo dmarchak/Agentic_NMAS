@@ -171,3 +171,25 @@ class TestTheSurveyThatJustifiedTheRefusal:
         assert offenders == [], (
             "these pass a bare name where a path is wanted, and would now "
             f"raise: {offenders}")
+
+
+class TestLoadDevicesForListReadsItsOwnList:
+    """C972: `inventory.load_devices_for_list` with no path read the installation-wide
+    `DEVICES_FILE` for a local list, so a second network's devices were Default's legacy file."""
+
+    def test_c972_a_local_list_with_no_path_reads_its_own_devices_csv(
+            self, tmp_path, monkeypatch):
+        from modules import inventory
+
+        (tmp_path / "lists" / "branch").mkdir(parents=True)
+        (tmp_path / "lists" / "branch" / "devices.csv").write_text(
+            "hostname,ip\nedge1,192.0.2.11\n", encoding="utf-8")
+        legacy = tmp_path / "Devices.csv"
+        legacy.write_text("hostname,ip\nother,192.0.2.99\n", encoding="utf-8")
+        monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path / "lists"))
+        monkeypatch.setattr(dev, "DEVICES_FILE", str(legacy))
+        monkeypatch.setattr(inventory, "is_netbox_sourced", lambda _n: False)
+        rows = inventory.load_devices_for_list("branch")
+        assert [r["hostname"] for r in rows] == ["edge1"], rows
+        given = inventory.load_devices_for_list("branch", str(legacy))
+        assert [r["hostname"] for r in given] == ["other"], "a given path is read as given"

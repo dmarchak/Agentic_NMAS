@@ -445,6 +445,32 @@ def test_a_grammars_address_is_compared_with_the_network_ipv6_beside_ipv4(lab, g
     assert said in why, (command, why)
 
 
+@pytest.mark.parametrize("area", ["0.0.0.0", "198.51.100.250"])
+def test_c4392_an_area_or_router_id_fills_its_slot_by_its_shape(lab, area):
+    """C4392: on the real IOS-XE grammar, a slot whose help names an OSPF area ID or a router
+    ID ("OSPFv3 area ID in IP address format", "neighbor router ID") takes any IPv4 address's
+    shape, and narrows the answer to that area or neighbour: area 0.0.0.0 (the backbone) and
+    an area or router ID no subnet of the network holds were refused as not an address of the
+    network. The capture walked nothing below the area, so a command through it is now refused
+    past the area, where the walk stopped, and the slots are filled by themselves as captured.
+    An address slot beside them still makes the network's comparison."""
+    why = refusal(f"show ospfv3 1 {area} neighbor")
+    assert f"does not hold what follows `show ospfv3 1 {area} neighbor`" in why, why
+    assert "198.51.100.250 is not an address of" in refusal(
+        "show ip bgp neighbors 198.51.100.250 advertised-routes")
+    with open(os.path.join(ROOT, "modules", "ai", "cli_grammars", "cisco_iosxe__17.6.json"),
+              encoding="utf-8") as fh:
+        ospfv3 = json.load(fh)["tree"]["keywords"]["ospfv3"]["node"]
+    process = next(s for s in ospfv3["slots"] if s["text"] == "<1-65535>")["node"]
+    area_slot = next(s for s in process["slots"] if s["kind"] == "ipv4")
+    rid = next(s for s in ospfv3["keywords"]["request-list"]["node"]["slots"]
+               if s["kind"] == "ipv4")
+    assert (area_slot["help"], rid["help"]) == ("OSPFv3 area ID in IP address format",
+                                                "neighbor router ID")
+    for slot in (area_slot, rid):
+        assert R._fills(slot, area, {}) == (True, "", True), slot["help"]
+
+
 @pytest.mark.parametrize("command", [
     "show ip bgp", "show ip b", "show ip bgp all", "show ip bgp ipv4 unicast",
     "show ip bgp ipv6 unicast", "show bgp ipv6 unicast", "show ip bgp | include 65001",

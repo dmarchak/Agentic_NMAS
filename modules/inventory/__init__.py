@@ -416,11 +416,16 @@ def no_login(list_name: str) -> dict:
 
 
 def load_devices_for_list(list_name: str, csv_path: str = "") -> list:
-    """Devices for *list_name*, from whichever source it is configured to use."""
+    """Devices for *list_name*, from whichever source it is configured to use. A local list
+    with no *csv_path* reads its own ``devices.csv``, never the installation-wide
+    ``DEVICES_FILE`` an empty path falls back to (C972)."""
     if is_netbox_sourced(list_name):
         devices, _skipped, _meta = load_netbox_devices(list_name)
         return devices
     from modules.device import _load_devices_csv
+    if not csv_path:
+        from modules.config import list_data_path
+        csv_path = os.path.join(list_data_path(list_name), "devices.csv")
     return _load_devices_csv(csv_path)
 
 

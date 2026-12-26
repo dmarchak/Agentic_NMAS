@@ -266,6 +266,29 @@ def test_a_board_the_folder_lacks_is_refused_never_shot_as_a_404(tmp_path, monke
             boards.url("Gone.dc.html")
 
 
+def test_c3472_a_page_only_shot_needs_no_boards_folder(monkeypatch):
+    """C3472: with NMAS_BOARD_SHOTS alone the shots module runs (its skip asks only for the
+    out folder), the board server serves nothing, and a board asked for skips its test naming
+    NMAS_BOARDS_DIR, never a 404 shot and never a failure. The module is loaded as a copy of
+    its own, so the suite's import of it keeps its marks."""
+    import importlib.util
+
+    import pytest
+
+    monkeypatch.setenv("NMAS_BOARD_SHOTS", "/nonexistent-out")
+    monkeypatch.delenv("NMAS_BOARDS_DIR", raising=False)
+    spec = importlib.util.spec_from_file_location(
+        "board_shots_page_only", os.path.join(os.path.dirname(__file__), "test_board_shots.py"))
+    B = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(B)
+    (skip,) = [m for m in B.pytestmark if m.name == "skipif"]
+    assert skip.args == (False,), skip
+    with B._Boards() as boards:
+        assert boards.server is None
+        with pytest.raises(pytest.skip.Exception, match="NMAS_BOARDS_DIR is not set"):
+            boards.url("Here.dc.html")
+
+
 def test_a_changed_template_is_refused(tmp_path):
     """The control: a record whose hash no longer matches is found."""
     r = _record(RECORDS["topology.html"])

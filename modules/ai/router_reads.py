@@ -1321,6 +1321,18 @@ def _a_mask_slot(slot: dict) -> bool:
     return slot.get("kind") == "ipv4" and "mask" in str(slot.get("help") or "").lower()
 
 
+#: A grammar slot's own help naming an OSPF area ID or a router ID (C4392): "OSPF area ID in
+#: IP address format", "OSPFv3 area ID in IP address format", "neighbor router ID", as the
+#: captured grammars word them.
+_ID_HELP = re.compile(r"\b(?:area|router) id\b", re.I)
+
+
+def _an_id_slot(slot: dict) -> bool:
+    """A grammar slot taking an OSPF area ID or router ID written as an IPv4 address: an
+    identifier in an address's shape, never an address of the network (C4392)."""
+    return slot.get("kind") == "ipv4" and bool(_ID_HELP.search(str(slot.get("help") or "")))
+
+
 def _fills(slot: dict, token: str, scope: dict = None, before: str = "") -> tuple:
     """``(fits, why, narrows)``: whether *token* has *slot*'s shape; when it has, why its value
     is still refused (``""``: it fills the slot); and whether it narrows the answer
@@ -1330,7 +1342,8 @@ def _fills(slot: dict, token: str, scope: dict = None, before: str = "") -> tupl
     device reads the address's classful network). A prefix, and an IPv4 address *before* with
     its netmask, fills only as `_grammar_prefix` takes it (the third review: never a ``/0``, a
     prefix wider than `GRAMMAR_WIDEST` or a supernet of the network's subnets), and narrows. A
-    slot whose help names a mask takes only a netmask. A name is never one of
+    slot whose help names a mask takes only a netmask; one whose help names an area or router
+    ID takes any IPv4 address's shape, and narrows (`_an_id_slot`, C4392). A name is never one of
     `GRAMMAR_DEEP_LEFT_OUT`'s words; a number, a name or a MAC never narrows."""
     kind = slot.get("kind")
     if kind == "range":
@@ -1360,6 +1373,11 @@ def _fills(slot: dict, token: str, scope: dict = None, before: str = "") -> tupl
             why = _grammar_prefix(ipaddress.ip_network(f"{address}/{token}", strict=False),
                                   scope, f"{before} {token}")
             return True, why, not why
+        if _an_id_slot(slot):
+            # An area or router ID is an identifier in an address's shape (area 0.0.0.0, a
+            # router ID no subnet holds): it fills by its shape and narrows the answer to that
+            # area or neighbour, never looked up as an address of the network (C4392).
+            return True, "", True
         why = _looked_up(str(value), scope)
         masked = kind == "ipv4" and any(_a_mask_slot(s) for s in
                                         (slot.get("node") or {}).get("slots") or ())

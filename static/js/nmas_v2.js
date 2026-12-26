@@ -3019,6 +3019,16 @@
 
   /* What the control would have loaded, in a person's words: its own `data-what` ("the 6-hour
      view"), else what its region is. PURE. */
+  /* C1119: a refusal a retry will not change (a 4xx the server answered with words, never 408,
+     425 or 429, which a retry may pass) is drawn with those words in the card and no Try again;
+     its status code stays on hover. '' for any other answer: a technical failure keeps its
+     reason on hover and its Try again (C409). *said* is failWords'. */
+  function refusalWords(status, said) {
+    if (!(status >= 400 && status < 500) || [408, 425, 429].indexOf(status) >= 0) return '';
+    if (!said || said.indexOf('the server answered ') === 0) return '';
+    return said.replace(/ \(HTTP [^)]*\)$/, '');
+  }
+
   function couldntWords(what, inCard) {
     return "Couldn't load " + (what || (inCard ? 'this card' : 'this view')) + '.';
   }
@@ -3042,7 +3052,7 @@
     }
   }
 
-  function sayCouldnt(target, control, reason) {
+  function sayCouldnt(target, control, reason, refused) {
     if (target && target.ownerDocument && target.ownerDocument.contains(target) &&
         INLINE.test(target.tagName || '') && target.closest &&
         !target.closest('[role=menu], .op-card, .card, section, .tab-body, main')) {
@@ -3076,8 +3086,11 @@
       region.insertBefore(box, holder ? holder.nextSibling : region.firstChild);
     }
     var what = control && control.getAttribute ? control.getAttribute('data-what') : '';
-    box.firstChild.textContent = couldntWords(what, !!(region.closest && region.closest('.op-card, .card')));
+    box.firstChild.textContent = couldntWords(what, !!(region.closest && region.closest('.op-card, .card'))) +
+      (refused ? ' ' + refused : '');
     box.firstChild.title = reason;
+    // A refusal a retry will not change offers no Try again (C1119).
+    box.lastChild.hidden = !!refused;
     box.lastChild.onclick = function () {
       if (box.parentNode) box.parentNode.removeChild(box);
       if (control && doc.contains(control)) control.click();
@@ -3107,7 +3120,8 @@
       // A person's own request still swaps its error, since that answer is what they asked.
       if (!isFragment(body, type) || isLiveUpdate(d)) {
         d.shouldSwap = false;
-        sayCouldnt(target, askedBy(d, e), failWords(xhr.status, xhr.statusText, body, type));
+        var said = failWords(xhr.status, xhr.statusText, body, type);
+        sayCouldnt(target, askedBy(d, e), said, refusalWords(xhr.status, said));
         return;
       }
       d.shouldSwap = true;
@@ -3850,7 +3864,7 @@
                   stallBody: stallBody, drawStale: drawStale, leaving: leaving,
                   LEAVE_GRACE_MS: LEAVE_GRACE_MS,
                   isFragment: isFragment, losesLiveRegion: losesLiveRegion,
-                  failWords: failWords, couldntWords: couldntWords, injectedScripts: injectedScripts,
+                  failWords: failWords, refusalWords: refusalWords, couldntWords: couldntWords, injectedScripts: injectedScripts,
                   rewrittenWords: rewrittenWords, openKeys: openKeys, submitterOf: submitterOf,
                   navigatingControl: navigatingControl,
                   reasonsTyped: reasonsTyped, holdReason: holdReason, pressKey: pressKey,

@@ -1026,6 +1026,22 @@ class TestNeedsAttention:
         assert row["event"] == rec["id"] and row["acknowledge"] is True
         assert row["devices"] == ["edge1"]
 
+    def test_c1575_a_row_opens_its_device_s_page_once_its_create_ran(self, world, monkeypatch):
+        """C1575: a console row named its step and linked nowhere. Once the device's Create ran
+        (it is in its network's manifest, so its page draws the console card) the action opens
+        that page; before Create it names its step alone (Add device is where the card is)."""
+        from modules.nsot import manifest
+        world.survey(answers=[b"\r\nSwitch#"])
+        (row,) = self._rows()
+        assert "href" not in row["action"], row["action"]
+        lst = row["operands"]["list"]
+        real = manifest.load
+        monkeypatch.setattr(manifest, "load", lambda repo: dict(
+            real(repo), devices={"id-1": {"name": "edge1"}}))
+        (row,) = self._rows()
+        assert row["action"]["href"] == f"/v2/device/edge1?list={lst}", row["action"]
+        assert row["action"]["label"].startswith("Return edge1 to its factory state")
+
     def test_an_aborted_kickstart_is_a_danger_row_and_a_good_run_clears_it(self, world):
         world.survey(greeting=PNP, answers=blank_answers())
         assert self._rows() == []

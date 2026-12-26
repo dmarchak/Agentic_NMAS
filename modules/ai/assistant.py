@@ -728,19 +728,20 @@ def no_tool_of(words) -> dict:
             "why": redact.redact_text(why)[:MAX_NO_TOOL]}
 
 
-def record_no_tool(got: dict, *, network: str) -> dict:
+def record_no_tool(got: dict, *, network: str, actor: str = "") -> dict:
     """The chat's job's write (`assistant_turns.work`, beside the manual's gap): an answer that
     said Mercury has no tool for what was asked, recorded as one missing capability for review
     (`missing.wanted` and `missing.record`: an operation Mercury lacks, for the question, keyed
-    by the answering call; masked at rest). ``{"ok", "recorded", "error"}``; nothing for an
-    answer without one."""
+    by the answering call, with whose question it was, *actor*, so an evaluation's is kept
+    apart, C4362; masked at rest). ``{"ok", "recorded", "error"}``; nothing for an answer
+    without one."""
     from modules.ai import missing
 
     if not (got or {}).get("no_tool"):
         return {"ok": True, "recorded": 0, "error": ""}
     rows = missing.wanted(None, (), feature=FEATURE, network=network or "",
                           about=("question", got.get("call_id") or ""),
-                          no_tool=dict(got["no_tool"], reason=NO_TOOL_REASON))
+                          no_tool=dict(got["no_tool"], reason=NO_TOOL_REASON), actor=actor)
     return missing.record(rows[:1])
 
 

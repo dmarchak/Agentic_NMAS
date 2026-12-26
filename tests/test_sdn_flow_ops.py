@@ -168,6 +168,32 @@ def test_a_moved_hash_sends_nothing_naming_both_hashes(ctl):
     assert ctl.writes == []
 
 
+def _team_flow(priority, src, cookie=0x51):
+    return {"table_id": 0, "priority": priority, "cookie": cookie, "idle_timeout": 0,
+            "hard_timeout": 0, "match": {"eth_type": 0x0800, "ipv4_src": src},
+            "actions": [{"type": "OUTPUT", "port": 2}]}
+
+
+def test_c4175_a_flow_the_add_would_shadow_added_after_the_preview_refuses_the_confirm(ctl):
+    """C4175: an add touches no flow, so its hash bound no flow, and a team's flow added
+    between the preview and the Send that the add meets at or under its priority was shadowed
+    for the add's life unrefused. Each flow the add meets is bound: such a flow moves the hash
+    and the confirm sends nothing; one it cannot meet, or one above it, moves nothing."""
+    a = ask(drop(src="198.51.100.7", priority=300))
+    p = O.plan(NET, a, driver=ctl.driver)
+    assert p["ok"], p["error"]
+    ctl.table[1].append(_team_flow(900, "198.51.100.0/24", cookie=0x52))   # above the add
+    ctl.table[1].append(_team_flow(250, "203.0.113.0/24", cookie=0x53))    # disjoint
+    assert O.plan(NET, a, driver=ctl.driver)["hash"] == p["hash"]
+    ctl.table[1].append(_team_flow(300, "198.51.100.0/24"))                # shadowed by it
+    assert O.plan(NET, a, driver=ctl.driver)["hash"] != p["hash"]
+    out = O.apply(NET, a, p["hash"], actor="op@example.com", actor_verified="access",
+                  driver=ctl.driver, sleep=lambda s: None)
+    assert out["outcome"] == "refused" and out["at"] == "hash", out
+    assert "the switch's table or the requests moved since the preview" in out["error"]
+    assert ctl.writes == []
+
+
 def test_c3099_every_caller_says_how_its_actor_was_established(ctl):
     """C3099: `actor_verified` has no default on the apply or a policy's confirm, so a caller
     that leaves it unsaid fails at the call and nothing is sent. Refusing an unverified one

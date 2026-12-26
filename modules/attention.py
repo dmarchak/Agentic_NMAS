@@ -9973,10 +9973,32 @@ def console_ztp_source(found=None) -> dict:
     needs a person: a survey or kick-start that found it not factory-blank, or one that stopped
     before its end (an abort, a closed console, its bound, an unverified end). One row per
     device, about that run (its event is the run's id), until a later run ends well or a person
-    acknowledges it. One file read (the installation's index); an index that cannot be read
-    is this source's error, itself a row."""
+    acknowledges it. One file read (the installation's index), and one manifest read per
+    network a row names; an index that cannot be read is this source's error, itself a row.
+    A row's action opens its device's page once its Create ran (the device is in its
+    network's manifest, so the page draws the console card); before that, it names its step
+    alone, since Devices › Add device… is where the card is (C1575)."""
+    import os
+    from urllib.parse import quote
+
+    from modules.config import get_list_data_dir
     from modules.nsot import console_ztp as Z
+    from modules.nsot import manifest
     from modules.redact import redact_text
+
+    named = {}
+
+    def page_of(lst: str, dev: str) -> dict:
+        if lst not in named:
+            try:
+                entries = manifest.load(os.path.join(get_list_data_dir(lst), "config_repo"))
+                named[lst] = {e.get("name") for e in (entries.get("devices") or {}).values()}
+            except Exception as exc:              # noqa: BLE001 (the label alone, logged)
+                log.warning("attention: %s's manifest could not be read for its console rows "
+                            "(%s)", lst, type(exc).__name__)
+                named[lst] = set()
+        return ({"href": f"/v2/device/{quote(dev, safe='')}?list={quote(lst, safe='')}"}
+                if lst and dev in named[lst] else {})
 
     started = time.time()
     label = "Console surveys and kick-starts"
@@ -10012,7 +10034,7 @@ def console_ztp_source(found=None) -> dict:
                 cause=cause, operands=operands,
                 action={"label": (f"Return {dev} to its factory state (erase its startup "
                                   "configuration and reload it), then survey its console "
-                                  "again")}))
+                                  "again"), **page_of(entry.get("list") or "", dev)}))
         else:
             rows.append(row(
                 source="console_ztp", kind="failed", key=key,
@@ -10024,7 +10046,8 @@ def console_ztp_source(found=None) -> dict:
                                   f"{latest.get('port_id')} and {dev}, then "
                                   + ("onboard it again (Devices › Add device…, Out-of-band "
                                      "(console))" if latest.get("kind") == "onboard"
-                                     else "survey its console again"))}))
+                                     else "survey its console again")),
+                        **page_of(entry.get("list") or "", dev)}))
     return source_result("console_ztp", label, read_at=started, took_ms=took, rows=rows,
                          checked=(f"{len(got['devices'])} device(s) with a console survey or "
                                   f"kick-start, {len(rows)} whose latest run needs a person"))

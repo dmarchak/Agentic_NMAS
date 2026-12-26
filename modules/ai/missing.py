@@ -117,7 +117,7 @@ def for_incident(incident_id: str) -> list:
 
 
 def wanted(answer, records, *, feature: str, network: str, about: tuple,
-           condition: str = "", no_tool: dict = None) -> list:
+           condition: str = "", no_tool: dict = None, actor: str = "") -> list:
     """The rows one checked answer makes: each refused read Mercury lacks (`lacking`), the
     answer's gap, if any, and *no_tool* (the toolbar assistant's "Mercury has no tool for
     this", ``{"wanted", "why", "reason"}``: an operation Mercury lacks, 2026-11-28), if given.
@@ -125,7 +125,9 @@ def wanted(answer, records, *, feature: str, network: str, about: tuple,
     kind one of `ABOUT`. Each row has its stable `row_id`; a gap of an incident whose problem's
     *condition* is known also keeps what it wanted (``wants``: that condition, and the keys
     Mercury could propose then, `capabilities`), so it restarts once when a step that fixes it
-    exists (`available`, C3733)."""
+    exists (`available`, C3733). *actor*, when given, is whose question it answered, kept on
+    each row (an evaluation's ``evaluation:<run>``, `triggers.evaluation_run_of`), so a list
+    keeps an evaluation's rows apart from people's (C4362)."""
     out = []
     for r in records or ():
         if r.get("verdict") != "refused" or not lacking(r.get("reason") or ""):
@@ -149,7 +151,8 @@ def wanted(answer, records, *, feature: str, network: str, about: tuple,
     kind, ident = about
     ab = {"kind": kind, "id": str(ident)}
     return [dict(row, feature=feature, network=network, about=ab,
-                 id=row_id(ab, row["kind"], row["what"])) for row in out[:MOST_PER_ASK]]
+                 id=row_id(ab, row["kind"], row["what"]), **({"actor": actor} if actor else {}))
+            for row in out[:MOST_PER_ASK]]
 
 
 def record(rows, now: float = None) -> dict:

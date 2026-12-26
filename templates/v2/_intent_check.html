@@ -89,6 +89,9 @@
     </ul></div>
   {%- endif %}
   {%- if p.unmodelled and not keeping %}
+  {#- C1949: while the check proves a formatting-only commit, writing lines in would make it a
+      content edit the person did not mean: the section is drawn, its controls disabled. -#}
+  {%- set fmt_only = p.ok and p.proof %}
   {%- set pending = p.unmodelled | rejectattr('acknowledged') | rejectattr('stale') | list %}
   {%- set stale = p.unmodelled | selectattr('stale') | list %}
   <div class="ie-unmodelled"><h3 class="ie-k">Lines intent does not model {{ badge(pending | length ~ ' not acknowledged', 'warn') if pending else (badge('all acknowledged', 'ok') if not stale) }}{% if stale %} {{ badge(stale | length ~ ' stale', 'warn') }}{% endif %}</h3>
@@ -96,10 +99,11 @@
     {%- if stale %}<p class="muted small">{{ 'An acknowledgement names a line' if stale | length == 1 else 'Acknowledgements name lines' }} intent now models or the device no longer holds, so a deploy waits until {{ 'it is' if stale | length == 1 else 'they are' }} dropped: {{ 'it is' if stale | length == 1 else 'they are' }} unticked, and writing the ticked lines drops {{ 'it' if stale | length == 1 else 'them' }}.</p>{% endif %}
     <div class="ie-acks">
       {%- for u in p.unmodelled %}
-      <label class="ie-ack" data-key="ack-{{ u.line }}"><input type="checkbox" name="ack" value="{{ u.line }}" form="ie-ack-form"{% if u.acknowledged %} checked{% endif %}> <span class="mono">{{ u.line }}</span>{% if u.acknowledged %} {{ badge('acknowledged', 'ok') }}{% elif u.stale %} {{ badge('stale', 'warn') }}{% endif %}</label>
+      <label class="ie-ack" data-key="ack-{{ u.line }}"><input type="checkbox" name="ack" value="{{ u.line }}" form="ie-ack-form"{% if u.acknowledged %} checked{% endif %}{% if fmt_only %} disabled{% endif %}> <span class="mono">{{ u.line }}</span>{% if u.acknowledged %} {{ badge('acknowledged', 'ok') }}{% elif u.stale %} {{ badge('stale', 'warn') }}{% endif %}</label>
       {%- endfor %}
     </div>
-    <button type="submit" class="btn btn-small" form="ie-ack-form" hx-disabled-elt="this"><span class="op-idle">Write the ticked lines into the document</span><span class="op-busy">Writing them in…</span></button>
+    {%- if fmt_only %}<p class="muted small" data-ack-waits>This commit changes formatting only, so no line is written in here: commit the formatting first, then acknowledge lines in a commit of their own.</p>{% endif %}
+    <button type="submit" class="btn btn-small" form="ie-ack-form" hx-disabled-elt="this"{% if fmt_only %} disabled{% endif %}><span class="op-idle">Write the ticked lines into the document</span><span class="op-busy">Writing them in…</span></button>
   </div>
   {%- endif %}
 </div>

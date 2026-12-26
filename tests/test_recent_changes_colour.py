@@ -122,3 +122,24 @@ class TestOnHome:
         # naming where a capture's record is.
         assert ("Deploys and restores, from their receipts. A capture's record is its commit, "
                 "in the saved config history.") in part, _text(part)
+
+    def test_c894_a_mode_b_deploy_names_the_lines_it_removed(self, lab):  # noqa: F811
+        """C894 (the operator's walk W1): a Mode B deploy read "deployed · 3 lines" like a
+        merge. Its row names how many lines it removed, as History's row for the receipt says;
+        a merge's row names none."""
+        from tests.test_device_v2 import _get, _text
+        gone = [{"id": f"u{n}", "chain": ["interface Loopback9"], "line": f" description x{n}"}
+                for n in range(2)]
+        rows = [dict(id=f"m{i}", device=dev, action="deploy", batch_id=f"mb{i}",
+                     at=f"2026-12-03T1{i}:00:00Z", actor="a", outcome="deployed",
+                     checks=VERIFIED, matches_confirmed=True, program_lines=3,
+                     program_hash="x", program=["interface Loopback9"], removals=rem)
+                for i, (dev, rem) in enumerate((("edge6", gone), ("edge7", [])))]
+        assert R.write("Lab", rows)["ok"]
+        _r, part = _get(lab, "/v2/recent?list=Lab")
+        line = {dev: _text(part.split(f"Deploy {dev}</strong>", 1)[1].split("</li>", 1)[0])
+                for dev in ("edge6", "edge7")}
+        kept = {r["device"]: r for r in R.read("Lab")["rows"]}
+        assert "3 lines" in line["edge6"], line
+        assert f"{len(kept['edge6']['removals'])} removed" in line["edge6"], (line, kept["edge6"])
+        assert "removed" not in line["edge7"] and not kept["edge7"]["removals"], line

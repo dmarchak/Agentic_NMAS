@@ -328,6 +328,34 @@ class TestTheEditorCheck:
         for value in [CHANGED] + list(SECRETS.values()):
             assert value.split()[-1] not in html
 
+    @pytest.mark.parametrize("formatting", [True, False])
+    def test_c1949_lines_are_not_acknowledged_inside_a_formatting_only_commit(
+            self, lab, monkeypatch, formatting):
+        """C1949 (the operator, walking Normalise): while the check proves a formatting-only
+        commit, "Lines intent does not model" stayed live, so ticking a line and writing it in
+        turned the commit into a content edit unannounced. There its boxes and its button are
+        disabled, saying why; on a data edit they stay as before."""
+        from modules.nsot import hostvars, intent_edit
+        real = intent_edit.preview
+        monkeypatch.setattr(intent_edit, "preview", lambda *a, **k: dict(
+            real(*a, **k), unmodelled=[{"line": "some-construct nobody modelled",
+                                        "acknowledged": False, "stale": False}]))
+        doc = hostvars.from_yaml(_committed(lab))
+        if not formatting:
+            doc["interfaces"][0]["description"] = "changed"
+        before = _committed(lab)
+        text = hostvars.canonical(before) if formatting else hostvars.to_yaml(doc)
+        html = lab["client"].post("/v2/device/r2/intent/check", data={"yaml": text})\
+            .get_data(as_text=True)
+        assert _committed(lab) == before, "the check wrote the committed intent"
+        assert ('data-proof="proved"' in html) is formatting
+        section = html.split('<div class="ie-unmodelled">', 1)[1].split("</button>", 1)[0]
+        box = re.search(r'<input type="checkbox" name="ack"[^>]*>', section).group(0)
+        button = re.search(r'<button type="submit"[^>]*form="ie-ack-form"[^>]*>', section).group(0)
+        for tag in (box, button):
+            assert bool(re.search(r"\sdisabled[\s>]", tag)) is formatting, tag
+        assert ("commit the formatting first, then acknowledge lines" in section) is formatting
+
     def test_a_data_edit_draws_the_commit_as_before(self, lab):
         from modules.nsot import hostvars
         doc = hostvars.from_yaml(_committed(lab))

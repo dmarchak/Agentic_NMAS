@@ -33,6 +33,9 @@ controller connection's control channel (`control_plane`, C2022), the network's 
 classes it does not own, and the protected ports and VLANs a flow names. The set's hash (the
 NSOT export's) is bound with the plan's, and what the guard could not compare is a warning.
 
+**The hash** binds too each flow an add meets at or under its priority (`added_meets`, C4175):
+a flow added between the preview and the confirm that the add would shadow moves it.
+
 **The apply** (`apply`) plans again and compares the hash (a moved table or request is refused,
 naming both hashes; nothing is sent), holds the switch across processes (`device_ops.hold`),
 sends each request through the driver's one send path (`ControllerDriver.apply`, exactly the
@@ -160,21 +163,49 @@ def flow_words(flow: dict) -> str:
 
 
 def plan_hash(network: str, connection: str, dpid: int, steps: list, before: list,
-              protected_sha256: str = "") -> str:
+              protected_sha256: str = "", met=()) -> str:
     """The sha256 a confirm binds to: the switch, every request and its undo (method, path and
-    the exact body), the before-state of every flow the operation touches, and the protected
-    set it was checked against (`protected.for_network`'s hash, when NetBox gives one), so a
-    NetBox change between the preview and the confirm moves it."""
+    the exact body), the before-state of every flow the operation touches, each flow an add
+    meets at or under its priority (*met*, `added_meets`, C4175), and the protected set it was
+    checked against (`protected.for_network`'s hash, when NetBox gives one), so a NetBox
+    change between the preview and the confirm moves it."""
     def req(r):
         return [r.get("method"), r.get("path"), r.get("body")] if r else None
 
     bound = {"network": network, "connection": connection, "dpid": dpid,
              "steps": [[s["role"], req(s["request"]), req(s.get("undo"))] for s in steps],
              "before": before}
+    if met:
+        bound["met"] = list(met)
     if protected_sha256:
         bound["protected"] = protected_sha256
     text = json.dumps(bound, sort_keys=True, default=str)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+#: What of a met flow is bound (`added_meets`): its place, owner and what it does, never its
+#: counters or age, which move on every read.
+MET_KEYS = ("table_id", "priority", "match", "cookie", "actions")
+
+
+def added_meets(steps: list, flows: list) -> list:
+    """Each flow of the switch's read *flows* that an added flow of *steps* meets (a packet may
+    match both, `closed_loop._may_meet`) in its table at or under its priority, so takes
+    traffic from (C4175): an add touches no flow, so without these a flow added between the
+    preview and the confirm that the add would shadow did not move the hash."""
+    from modules.sdn.closed_loop import _may_meet
+
+    out = []
+    for s in steps:
+        if s.get("role") != "add_flow":
+            continue
+        spec = s["expect"]["present"]
+        for f in flows:
+            if (f.get("table_id") or 0) == (spec.get("table_id") or 0) and \
+                    (f.get("priority") or 0) <= (spec.get("priority") or 0) and \
+                    _may_meet(spec.get("match") or {}, f.get("match") or {}):
+                out.append({k: f.get(k) for k in MET_KEYS})
+    return out
 
 
 def settings_of(network: str) -> dict:
@@ -702,7 +733,8 @@ def plan(network: str, ask: dict, *, driver=None, writer: str = None) -> dict:
         out["steps"] = steps
         out["before"] = before
         out["hash"] = plan_hash(network, conn_name, dpid, steps, before,
-                                protected_sha256=pset.get("sha256") or "")
+                                protected_sha256=pset.get("sha256") or "",
+                                met=added_meets(steps, flows))
         out["will_not"].append("No flow but those named above is added, changed or removed: "
                                "every removal is delete-strict, never a wildcard.")
         if response:

@@ -330,8 +330,10 @@ Nothing you click goes quiet. When an answer cannot be drawn (the server refused
 card, did not answer, or answered with nothing for that place), the place it would have
 appeared says what could not be loaded, for example **Couldn't load the 6-hour view.**, and
 keeps what it showed. Point at the words for the technical reason; **Try again** asks once
-more. The notice sits in that place, below the control you used, so the control itself never
-moves.
+more. When the server refused with a reason that asking again will not change (the list it
+named was deleted, say), the notice says that reason after its words and offers no **Try
+again**. The notice sits in that place, below the control you used, so the control itself
+never moves.
 
 Every page also checks that it arrived as the tool sent it. If something between the tool and
 your browser added scripts (a proxy rewriting pages, or a browser extension), the top of the

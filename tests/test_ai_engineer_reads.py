@@ -617,8 +617,36 @@ def test_a_read_mercury_lacks_and_a_gap_are_recorded_for_review_and_listed(lab):
     from modules.ai import spend_view
     assert events[0]["who"] == f"the AI, for {spend_view.feature_words('fixit_troubleshoot')}"
     assert "fixit_troubleshoot" not in events[0]["who"], events[0]["who"]
-    assert HS.SOURCE_KINDS["ai_missing"] == ("ai_missing",)
+    # C4362: an evaluation's rows are filed as an evaluation's (`filter_kind`), counted apart.
+    assert HS.SOURCE_KINDS["ai_missing"] == ("ai_missing", HS.EVALUATION_KIND)
     assert "ai_missing" in HS.KIND_FILTERS["ai_missing"]
+
+
+def test_c4362_an_evaluations_missing_capability_is_counted_apart_from_peoples(lab):
+    """C4362: the press's one write (`assistant_turns.record_outcome`) keeps whose question an
+    answer's "Mercury has no tool for this" was, and History files an evaluation run's row as
+    an evaluation's (hidden from the Timeline with no kind chosen, shown under the evaluation
+    filter, its run in the record), a person's as before."""
+    from modules import history_sources as HS
+    from modules.ai import assistant_turns, cases, missing
+
+    _state_on()
+    for actor, call in (("op@example.com", "c-person"), (cases.EVALUATION + "run-7", "c-eval")):
+        got = {"call_id": call, "state": "answered",
+               "no_tool": {"wanted": f"a site-wide reload ({call})", "why": "asked for it"}}
+        assistant_turns.record_outcome(got, "reload the site", "home", {"network": NETWORK},
+                                       actor)
+    rows = {r["about"]["id"]: r for r in missing.rows()["rows"]}
+    assert rows["c-eval"]["actor"] == cases.EVALUATION + "run-7"
+    assert rows["c-person"]["actor"] == "op@example.com"
+    events = HS.ai_missing({"ref": type("Ref", (), {"name": NETWORK})(), "device": "",
+                            "limit": 50, "since": None, "until": None,
+                            "members": None})["events"]
+    by = {("c-eval" in e["what"]): e for e in events}
+    assert len(events) == 2 and HS.filter_kind(by[True]) == HS.EVALUATION_KIND
+    assert ("Evaluation run", "run-7") in by[True]["record"]
+    assert HS.filter_kind(by[False]) == "ai_missing" and not by[False].get("evaluation")
+    assert HS.EVALUATION_KIND in HS.HIDDEN_UNLESS_ASKED
 
 
 def test_the_investigation_records_what_it_lacked(lab, monkeypatch):

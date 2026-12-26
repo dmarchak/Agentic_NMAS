@@ -74,7 +74,7 @@ def record_outcome(got: dict, question: str, screen: str, place: dict, actor: st
         assistant.record_gap(question, screen=screen, state=got["state"], actor=actor,
                              call_id=got.get("call_id") or "")
     if got.get("no_tool"):
-        kept = assistant.record_no_tool(got, network=place.get("network") or "")
+        kept = assistant.record_no_tool(got, network=place.get("network") or "", actor=actor)
         if not kept.get("ok"):
             log.error("assistant: %s's missing capability was not recorded: %s",
                       about or "an answer", kept.get("error"))

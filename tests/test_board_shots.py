@@ -26,7 +26,9 @@ from tests.fake_clock import patch_clock
 OUT = os.environ.get("NMAS_BOARD_SHOTS", "")
 BOARDS = os.environ.get("NMAS_BOARDS_DIR", "")
 
-pytestmark = [pytest.mark.skipif(not (OUT and BOARDS),
+# C3472: a page-only shot needs no boards folder; a shot beside its board is skipped without
+# one, naming NMAS_BOARDS_DIR (`_Boards.url`).
+pytestmark = [pytest.mark.skipif(not OUT,
                                  reason="board shots run only when asked (NMAS_BOARD_SHOTS, "
                                         "NMAS_BOARDS_DIR)"),
               # C1522: eleven shots write reader stores (topology-graph, dhcp, logs-summary);
@@ -42,10 +44,15 @@ def _full(b, path):
 
 
 class _Boards:
-    """The board files served on loopback (a snap Firefox cannot read the host's /tmp)."""
+    """The board files served on loopback (a snap Firefox cannot read the host's /tmp); with
+    no NMAS_BOARDS_DIR, nothing is served and a board asked for skips its test (C3472)."""
+
+    server = None
 
     def __enter__(self):
         from tests.browser import free_port
+        if not BOARDS:
+            return self
         handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=BOARDS)
         handler.log_message = lambda *a, **k: None
         self.port = free_port()
@@ -58,6 +65,9 @@ class _Boards:
         # record could call a 404 its board (2026-10-26: QueryBuilderLogs3 and
         # QueryBuilderMetrics3 were missing from the copy, and two "compared again" paragraphs
         # rested on 404 shots). Refused here, naming the file.
+        if not BOARDS:
+            pytest.skip(f"board {name} is asked for and NMAS_BOARDS_DIR is not set: name a copy "
+                        "of the canvas's project/ folder to shoot a page beside its board")
         path = os.path.join(BOARDS, name.split("?", 1)[0].split("#", 1)[0])
         if not os.path.isfile(path):
             raise AssertionError(f"board {name} is not in NMAS_BOARDS_DIR ({BOARDS}): a shot "
@@ -66,8 +76,9 @@ class _Boards:
         return f"http://127.0.0.1:{self.port}/{name}"
 
     def __exit__(self, *exc):
-        self.server.shutdown()
-        self.server.server_close()
+        if self.server is not None:
+            self.server.shutdown()
+            self.server.server_close()
 
 
 def test_dhcp(tmp_path, monkeypatch):

@@ -213,6 +213,25 @@ class TestTheWords:
         assert got == ("500 Internal Server Error "
                        "(HTTP 500 INTERNAL SERVER ERROR)")
         assert _eval("couldntWords('the 6-hour view', false)") == "Couldn't load the 6-hour view."
+
+    @pytest.mark.parametrize("status,said,words", [
+        # A refusal a retry will not change: its words, without the status code (on hover).
+        (409, "'W3 walk' was deleted at 2026-10-17 18:02 UTC (HTTP 409 CONFLICT)",
+         "'W3 walk' was deleted at 2026-10-17 18:02 UTC"),
+        (404, "There is no device list named X. (HTTP 404 NOT FOUND)",
+         "There is no device list named X."),
+        # Anything a retry may change, or with no words of the server's: none.
+        (429, "Too many requests (HTTP 429)", ""),
+        (408, "Request timeout (HTTP 408)", ""),
+        (500, "500 Internal Server Error (HTTP 500 INTERNAL SERVER ERROR)", ""),
+        (503, "the server answered HTTP 503", ""),
+        (409, "the server answered HTTP 409 CONFLICT", ""),
+    ])
+    def test_c1119_a_refusal_says_its_words_and_a_failure_does_not(self, status, said, words):
+        """C1119: a stale tab's refused preview drew "Couldn't load this card" and Try again,
+        the reason ("'W3 walk' was deleted at …") only on hover. A 4xx the server gave words for
+        is a refusal a retry will not change: its words are drawn and Try again is not."""
+        assert _eval(f"refusalWords({status}, {json.dumps(said)})") == words
         assert _eval("couldntWords('', true)") == "Couldn't load this card."
         assert _eval("couldntWords('', false)") == "Couldn't load this view."
         assert _eval("failWords(502, 'Bad Gateway', '', 'text/plain')") == \
@@ -261,9 +280,17 @@ def test_a_real_browser_says_couldnt_load_in_place(page):
             b.wait_for(words + ".indexOf('nothing matching #nothing-here') >= 0", 10)
             assert b.js("return !!document.getElementById('kept')"), "what it showed is kept"
 
+            # The technical failure above keeps Try again; a refusal (C1119) says its words in
+            # the card, its code on hover, and offers no Try again.
+            again = ("var b = document.querySelector('#probe-out [data-couldnt] button');"
+                     "return b ? !b.hidden : null")
+            assert b.js(again) is True
             probe("probe-json")
             b.wait_for(words + ".indexOf('There is no device list named') >= 0", 10)
             assert "HTTP 404" in b.js(words)
+            assert b.js("return document.querySelector('#probe-out [data-couldnt] p')"
+                        ".textContent").startswith("Couldn't load this view. There is no device")
+            assert b.js(again) is False
 
             probe("probe-page")
             b.wait_for(words + ".indexOf(\"Couldn't load\") >= 0", 10)
