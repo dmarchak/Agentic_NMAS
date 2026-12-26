@@ -71,10 +71,12 @@ import json
 import logging
 import time
 
+# The Service naming the server: the export's, which reads its device in (C2926).
+from modules.nsot.export import DHCP_SERVICE as SERVICE
+
 log = logging.getLogger(__name__)
 
 OWNER = "feature:dhcp-unicast"
-SERVICE = "dhcp"
 SERVER_PORT = 67
 CLIENT_PORT = 68
 BROADCAST_MAC = "ff:ff:ff:ff:ff:ff"
@@ -188,7 +190,8 @@ def server_of(export: dict, memo: dict = None) -> dict:
     device = X.device(export, parent)
     if device is None:
         raise Refused(f"the Service {SERVICE!r} names {parent!r}, and the export holds no "
-                      "device of that name (is it in the network's NetBox filter?)")
+                      "device of that name (a device carrying it is read in from the network's "
+                      "sites whatever its filter: is it at one of them?)")
     own = [_host(a) for a in svc.get("ipaddresses") or [] if _host(a)]
     v4 = [a for a in own if ipaddress.ip_address(a).version == 4]
     v6 = [a for a in own if ipaddress.ip_address(a).version == 6]

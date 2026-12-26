@@ -229,3 +229,39 @@ class TestHistory:
         ev = restart()
         assert ev["acknowledged"] is None and "acknowledged" not in ev["marks"]
         assert ev["outcome"] == "crash"
+
+
+class TestAKnownNoiseClassification:
+    """C4570 (3), the board's answer 2: a classification (`modules/known_noise.py`, an
+    acknowledgement of its own kind) is removed with who removed it by History's Withdraw…,
+    the one withdrawal every acknowledgement has (C2971), never a second."""
+
+    def test_history_draws_it_with_its_withdraw_and_the_press_removes_it_naming_who(
+            self, shared):
+        from modules import acknowledgements as ACK
+        from modules import known_noise as KN
+
+        KN.record("Default", "r2", "vios_l2", "%LINK-2-INTVULN", ["GigabitEthernet0/2"],
+                  why="a vIOS emulation message, the switch forwards normally",
+                  by="a@example.invalid", verified="access")
+        held = KN.in_force("Default")["records"]
+        assert list(held) == [("vios_l2", "LINK-2-INTVULN")]
+        w = ACK.handle(held[("vios_l2", "LINK-2-INTVULN")])
+        title = "Acknowledged: %LINK-2-INTVULN on vios_l2 classified as known noise on Default"
+        before = _timeline_of(shared, "Default")
+        assert title in before
+        row = before.split(title, 1)[1].split("</details>")[0]
+        assert "Withdraw…" in row
+        for name in ("row", "event", "at"):
+            assert f'name="{name}" value="{w[name]}"' in row, name
+        pressed = shared["client"].post("/v2/attention/withdraw",
+                                        data={"row": w["row"], "event": w["event"],
+                                              "at": w["at"], "why": WHY})
+        assert pressed.status_code == 200, pressed.get_data(as_text=True)
+        assert KN.in_force("Default")["records"] == {}, "withdrawn, it is in force no more"
+        rec = ACK.read(every=True)["rows"][-1]
+        assert (rec["kind"], rec["by"], rec["why"]) == (
+            ACK.WITHDRAWAL, "test-person@example.invalid", WHY)
+        after = _timeline_of(shared, "Default")
+        assert ("Acknowledgement withdrawn: %LINK-2-INTVULN on vios_l2 classified as known "
+                "noise on Default") in after

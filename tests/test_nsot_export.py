@@ -131,12 +131,50 @@ class TestReads:
             per[path] = per.get(path, 0) + 1
         # 256 devices: three hundred-device chunks for each per-device list.
         assert per["dcim/interfaces/"] == per["ipam/ip-addresses/"] == 3
-        assert per["dcim/cables/"] == 3 and per["ipam/services/"] == 1 + 3
+        # The Services: by name twice (the controllers' openflow, DHCP steering's server's
+        # dhcp; C2926), then by the devices' ids.
+        assert per["dcim/cables/"] == 3 and per["ipam/services/"] == 2 + 3
         # The list's devices, then its one controller outside the filter, by name, then the
         # end hosts at its sites, by their tag (C2776): one read each, never one per device.
         assert per["dcim/devices/"] == 3 and per["ipam/vlans/"] == per["ipam/prefixes/"] == 1
         host_reads = [p for path, p in calls if path == "dcim/devices/" and "tag" in p]
         assert host_reads == [{"tag": X.HOST_TAG, "site_id": host_reads[0]["site_id"]}]
+
+    @staticmethod
+    def _with_server(site: int) -> dict:
+        """The records with a router outside the list's filter (role router) carrying the
+        Service ``dhcp`` on UDP 67, at *site* (C2926: DHCP steering's server)."""
+        records = _records()
+        base = next(d for d in records["devices"] if d["name"] == "controller")
+        router = copy.deepcopy(base)
+        router.update(id=900, name="edge-r1", site=dict(base["site"], id=site),
+                      role=dict(base["role"], slug="router"))
+        records["devices"].append(router)
+        records["services"].append({"device": {"id": 900, "name": "edge-r1"}, "name": "dhcp",
+                                     "protocol": {"value": "udp"}, "ports": [67],
+                                     "ipaddresses": [], "tags": []})
+        return records
+
+    def test_c2926_the_dhcp_server_outside_the_filter_is_read_in_at_the_networks_site(
+            self, netbox_list):
+        from modules.sdn import dhcp_steer
+
+        got, calls = _build(self._with_server(site=1))
+        doc = X.parse(got["bytes"])
+        assert X.device(doc, "edge-r1") is not None, "the server's router is in the export"
+        assert [(s["parent"], s["protocol"], s["ports"])
+                for s in X.services_named(doc, dhcp_steer.SERVICE)] == [("edge-r1", "udp", [67])]
+        assert ("ipam/services/", {"name": "dhcp"}) in calls
+        assert ("dcim/devices/", {"name": "edge-r1", "include": "config_context"}) in calls
+
+    def test_c2926_a_server_at_another_site_never_joins_this_networks_export(
+            self, netbox_list):
+        from modules.sdn import dhcp_steer
+
+        got, _calls = _build(self._with_server(site=2))
+        doc = X.parse(got["bytes"])
+        assert X.device(doc, "edge-r1") is None
+        assert X.services_named(doc, dhcp_steer.SERVICE) == []
 
     def test_a_list_whose_devices_are_local_is_refused(self, monkeypatch):
         monkeypatch.setattr("modules.inventory.source_config.load",

@@ -249,6 +249,49 @@ def test_the_headline_and_table_sum_the_kept_days(web, monkeypatch):
     assert int(every.group(1)) > want
 
 
+def _row_of(html, device):
+    return re.search(rf'<tr class="[^"]*" data-key="lg-{device}">(.*?)</tr>', html, re.S).group(1)
+
+
+def test_c4570_a_message_classified_on_the_platform_is_counted_apart(web, monkeypatch,
+                                                                     tmp_path):
+    """C4570 (2), W2 (2026-10-16: one classified message drowned every other line): a device's
+    lines say how many are known noise, and its Most frequent is of the rest; another platform's
+    device is unchanged."""
+    from modules import known_noise
+
+    _now(monkeypatch)
+    # The acknowledgement record in this test's folder; the reader stores stay where the
+    # fixture wrote them.
+    monkeypatch.setattr("modules.acknowledgements._path",
+                        lambda: str(tmp_path / "acknowledgements.jsonl"))
+    monkeypatch.setattr("modules.readers.platform_facts.facts",
+                        lambda: ({"r4": {"image": "vios"}, "r1": {"image": "c8000v"}}, "", ""))
+    before = _get(web, "&range=7d&sev=all")
+    r4, r1 = _row_of(before, "r4"), _row_of(before, "r1")
+    top, top_n = re.search(r'<span class="mono">(%[^<]+)</span> \((\d+)\)', r4).groups()
+    assert "known noise" not in before
+    known_noise.record("Lab", "r4", "vios", top, [""], why="a vIOS emulation message, not a fault",
+                       by="a@example.invalid", verified="access")
+    after = _get(web, "&range=7d&sev=all")
+    row = _row_of(after, "r4")
+    assert f" · {top_n} known noise</span>" in row and f"{top}: classified" in row
+    assert re.search(r'<span class="mono">(%[^<]+)</span>', row).group(1) != top
+    assert re.search(r"<td>(\d+)<span", row).group(1) == re.search(r"<td>(\d+)<span", r4).group(1)
+    assert _row_of(after, "r1") == r1, "another platform's device is as it was"
+    assert f"{top_n} lines are known noise" in after or (
+        top_n == "1" and "1 line is known noise" in after)
+    # History's Withdraw… removes the classification, and the device's lines are counted as
+    # heard again: the row is as it was before the classification.
+    from modules import acknowledgements as ACK
+    w = ACK.handle(known_noise.in_force("Lab")["records"][("vios", top.lstrip("%"))])
+    pressed = web.post("/v2/attention/withdraw",
+                       data={"row": w["row"], "event": w["event"], "at": w["at"],
+                             "why": "the message is a fault on this device after all"})
+    assert pressed.status_code == 200, pressed.get_data(as_text=True)
+    assert _row_of(_get(web, "&range=7d&sev=all"), "r4") == r4, "withdrawn, counted as heard"
+
+
 def test_the_range_s_unparsed_lines_are_said_at_any_severity(web, monkeypatch):
     """C1367: lines the fields do not match are counted under no device and carry no
     severity, so a fleet whose lines stop parsing would read as quiet unless the count is said.

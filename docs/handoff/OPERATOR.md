@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c1920-ryu-image
+
+- **Asked (2026-12-26 ~13:3x UTC):** C1920's fix to the lab's Ryu application is committed:
+  `lab/sdn/ryu/l4_switch_13.py` no longer learns a ping or ARP as a pair-wide L2 flow, so a
+  later SYN scan between that pair is seen per port. The running controller still has the old
+  application until its image is rebuilt and its container restarted on the NMAS host.
+- **Options:** (a) rebuild and restart it before the next SDN lab walk (`docker build` from
+  `lab/sdn/ryu/`, then the run its Dockerfile's header names); (b) leave it until the SDN lab
+  runs again. **Recommendation:** (b); nothing runs it until then.
+
 ### c3597-agent-role-settings
 
 - **Asked (2026-12-26 ~00:5x UTC):** C3597's agent role is built (batch 80): identities in

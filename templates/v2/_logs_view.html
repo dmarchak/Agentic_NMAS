@@ -62,9 +62,9 @@
     {%- set opened = g.s.d == r.device %}
     <tr class="{{ 'open' if opened }}" data-key="lg-{{ r.device }}">
       <th scope="row">{{ go(g, {'d': '' if opened else r.device, 'mn': '', 'text': '', 'from': '', 'to': '', 'before': ''}, r.device ~ (' ▾' if opened else ' ▸'), 'btn btn-small mono lg-dev', none, ('Close ' if opened else 'Open ') ~ r.device ~ "'s lines") }}</th>
-      <td>{{ r.lines }}<span class="lg-unit"> lines</span></td>
+      <td>{{ r.lines }}<span class="lg-unit"> lines</span>{% if r.noise %}<span class="faint small" title="{{ r.noise_mn | join(', ') }}: classified as known noise on {{ r.device }}'s platform"> · {{ r.noise }} known noise</span>{% endif %}</td>
       <td>{% if r.newest %}{{ stamp(r.newest) }}{% elif r.newest_day %}<span title="the last day its lines at this severity were counted; the time is known for lines seen since the reader began watching">{{ r.newest_day }}</span>{% else %}<span class="muted" title="no line at this severity seen since the reader began watching; its lines are counted in the last 24 h">—</span>{% endif %}</td>
-      <td><span class="mono">{{ r.top }}</span> ({{ r.top_n }})</td>
+      <td><span class="mono">{{ r.top }}</span> ({{ r.top_n }}){% if r.top_noise %}<span class="faint small"> · known noise</span>{% endif %}</td>
     </tr>
     {%- if opened and g.open %}{% set o = g.open %}
     <tr class="lg-open" data-key="lg-open-{{ r.device }}"><td colspan="4">
@@ -128,6 +128,8 @@
   {%- endif %}
   {%- if g.open and not g.open.row %}<div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>{% if g.open.errors %}{{ g.open.errors | join('; ') }}{% else %}{{ g.s.d }} sent nothing at {{ g.sev_words.split(' (')[0] }} in the last {{ g.range_words }}{% endif %}.</p></div>{% endif %}
   {%- if g.quiet %}<p class="faint small">Nothing at {{ g.sev_words.split(' (')[0] }} from {{ g.quiet | join(', ') }}.</p>{% endif %}
+  {%- if g.noise %}<p class="faint small">{{ g.noise }} line{{ 's' if g.noise != 1 }} {{ 'is' if g.noise == 1 else 'are' }} known noise: a message a person classified as not a fault on the device's platform (recorded in History, and withdrawn there), counted in each device's lines on any interface and left out of its Most frequent.</p>{% endif %}
+  {%- if g.noise_why %}<p class="faint small">Known noise is not counted apart: {{ g.noise_why }}.</p>{% endif %}
   {%- if g.others %}<p class="faint small">{{ g.others }} line{{ 's' if g.others != 1 }} from names that are not devices of {{ g.list }} (another network sharing this Loki, or a name a device announces differently).</p>{% endif %}
   {%- if g.unparsed %}<p class="faint small">{{ g.unparsed }} line{{ 's' if g.unparsed != 1 }} in the last {{ g.range_words }} could not be read as a device's syslog line (no device name or mnemonic found), so no row counts {{ 'it' if g.unparsed == 1 else 'them' }}, at any severity.</p>{% endif %}
   <p class="faint small">A line's time is when the collector received it, never the device's clock. The heartbeat lines are left out.</p>

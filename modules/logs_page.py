@@ -96,6 +96,35 @@ def stored(list_name: str) -> dict:
             "failed": failed}
 
 
+def _noise(list_name: str) -> dict:
+    """``{"by_device": {device: {mnemonic}}, "why"}``: the messages each device's lines carry
+    that a person classified as known noise on its platform (`known_noise.in_force`, C4570):
+    by the platform the device names in its sysDescr (`platform_facts`, the reader's stored
+    answer, read once), the mnemonic without its ``%``. A count cannot tell interfaces apart,
+    so a classified message counts as noise on any interface. *why* says what could not be read
+    (then nothing is counted apart), or ""."""
+    from modules import known_noise
+    from modules.readers import platform_facts
+
+    held = known_noise.in_force(list_name)
+    if held["state"] != "ok":
+        return {"by_device": {}, "why": f"the classifications could not be read: {held['error']}"}
+    if not held["records"]:
+        return {"by_device": {}, "why": ""}
+    known = platform_facts.facts()
+    by_platform: dict = {}
+    for platform, mnemonic in held["records"]:
+        by_platform.setdefault(platform, set()).add(mnemonic)
+    if known[2]:
+        return {"by_device": {}, "why": f"the devices' platforms could not be read: {known[2]}"}
+    by_device = {}
+    for dev in known[0]:
+        platform, _basis = platform_facts.measured(dev, known)
+        if platform in by_platform:
+            by_device[dev] = by_platform[platform]
+    return {"by_device": by_device, "why": ""}
+
+
 def view(list_name: str, values, now: float = None) -> dict:
     """Everything the Logs view draws for one network and question."""
     s = ask(values)
@@ -121,6 +150,7 @@ def view(list_name: str, values, now: float = None) -> dict:
         span = [(d, c) for d, c in (v.get("days") or {}).items() if start_day <= d <= today]
         unparsed = sum(int(n or 0) for d, n in (v.get("unparsed") or {}).items()
                        if start_day <= d <= today)
+    noise = _noise(list_name)
     table, others = {}, 0
     for day, by_dev in span:
         for dev, mns in by_dev.items():
@@ -131,14 +161,23 @@ def view(list_name: str, values, now: float = None) -> dict:
                 if dev not in mine:
                     others += n
                     continue
-                row = table.setdefault(dev, {"device": dev, "lines": 0, "mn": {}, "days": {}})
+                row = table.setdefault(dev, {"device": dev, "lines": 0, "mn": {}, "days": {},
+                                             "noise": 0, "noise_mn": set()})
                 row["lines"] += n
                 row["mn"][mn] = row["mn"].get(mn, 0) + n
+                if mn.lstrip("%") in noise["by_device"].get(dev, ()):
+                    row["noise"] += n
+                    row["noise_mn"].add(mn)
                 if day:
                     row["days"].setdefault(day, {})[mn] = row["days"].get(day, {}).get(mn, 0) + n
     rows = []
     for dev, row in table.items():
-        top = max(row["mn"].items(), key=lambda kv: (kv[1], kv[0]))
+        # C4570 (W2, 2026-10-16: one classified message drowned every other line): the most
+        # frequent is of the messages not classified, while the device sent any.
+        heard = {mn: n for mn, n in row["mn"].items() if mn not in row["noise_mn"]}
+        top = max((heard or row["mn"]).items(), key=lambda kv: (kv[1], kv[0]))
+        row["top_noise"] = not heard
+        row["noise_mn"] = sorted(row["noise_mn"])
         # Newest at the severity asked: the exact time when the reader saw it, else the last day
         # the counts hold a line at it (the board's "2 Oct"), never a line of another severity.
         seen = [iso for sev, iso in ((v.get("newest") or {}).get(dev) or {}).items()
@@ -154,6 +193,7 @@ def view(list_name: str, values, now: float = None) -> dict:
     # Lines the reader's fields do not match (no device name or mnemonic) are counted under no
     # device and carry no severity, so a fleet whose lines stop parsing would read as quiet
     # unless their count is said (C1367; measured 0 to 36 a day on the lab's host).
+    out.update(noise=sum(r["noise"] for r in rows), noise_why=noise["why"])
     out.update(rows=rows, total=sum(r["lines"] for r in rows), others=others, unparsed=unparsed,
                quiet=sorted(mine - set(table)), range_words=words,
                sev_words=SEVERITIES[s["sev"]][0])

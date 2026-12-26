@@ -65,6 +65,10 @@ KINDS = ("devices", "interfaces", "vlans", "prefixes", "services", "cables", "ho
 #: as an optional key (expand, then contract): a document from before has no ``hosts`` key, which
 #: `hosts_of` answers as None (not recorded), never as "no hosts".
 HOST_TAG = "mercury-end-host"
+#: The Service naming DHCP steering's server (`modules/sdn/dhcp_steer.SERVICE`, C2926): its
+#: device is read in even outside the list's filters, as a controller is, but only at one of the
+#: network's sites, so another network's server never joins this one's export.
+DHCP_SERVICE = "dhcp"
 #: NetBox's list filters take many ids at once; this many per request.
 CHUNK = 100
 
@@ -317,9 +321,10 @@ def _chunks(ids: list):
 def collect(network: str, *, get=None, version=None) -> dict:
     """*network*'s records from NetBox, read only: ``{"ok", "records", "netbox_version",
     "error"}``. The devices are the list's own (its source's filters, `source_config`), plus
-    each device an ``openflow`` Service names as its parent (a controller outside the filter).
-    *get* (``get(path, **params) -> list``) and *version* (``() -> str``) replace the NetBox
-    client in tests."""
+    each device an ``openflow`` Service names as its parent (a controller outside the filter),
+    and each device a ``dhcp`` Service names (`DHCP_SERVICE`, DHCP steering's server; C2926)
+    that is at one of those devices' sites. *get* (``get(path, **params) -> list``) and
+    *version* (``() -> str``) replace the NetBox client in tests."""
     from modules.inventory import source_config
     cfg = source_config.load(network)
     if cfg.get("source") != source_config.SOURCE_NETBOX:
@@ -347,6 +352,14 @@ def collect(network: str, *, get=None, version=None) -> dict:
         for parent in sorted({_service_parent(s) for s in services} - known - {""}):
             devices += list(get("dcim/devices/", name=parent, include="config_context"))
         sites = sorted({(d.get("site") or {}).get("id") for d in devices} - {None})
+        # DHCP steering's server (C2926): a router outside the list's filters carrying the
+        # Service, read by name as a controller is, kept only at the network's own sites; its
+        # Service then comes with the per-device reads below.
+        known = {_name(d) for d in devices}
+        served = {_service_parent(s) for s in get("ipam/services/", name=DHCP_SERVICE)}
+        for parent in sorted(served - known - {""}):
+            devices += [d for d in get("dcim/devices/", name=parent, include="config_context")
+                        if (d.get("site") or {}).get("id") in sites]
         # The end hosts (C2776): tagged, at the network's sites, whatever the list's filters.
         hosts = list(get("dcim/devices/", tag=HOST_TAG, site_id=sites)) if sites else []
         # A host the list's own filter also returned stays among the raw devices; `body_of`

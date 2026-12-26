@@ -80,7 +80,14 @@ most 30 days at a time. A line is the device's when it names the device in its o
 (as the device page's Logs tab matches it); a line from a name that is not one of this
 network's devices is counted apart, below the table, and a line whose fields name no device or
 no mnemonic is counted apart too, below the table, at any severity ("could not be read as a
-device's syslog line"), so a fleet whose lines stop parsing never reads as quiet. The heartbeat lines are left out. When nothing has been counted yet
+device's syslog line"), so a fleet whose lines stop parsing never reads as quiet. The heartbeat lines are left out.
+A message someone classified as **known noise** on a device's platform (see
+[Self-healing's known noise](heal#known-noise)) is still counted in the
+device's lines, which then say how many were known noise ("· 32 known noise", the messages on
+hover), and **Most frequent** is of the other messages, so one message the team has judged
+harmless cannot hide the rest. A count cannot tell interfaces apart, so a classified message is
+counted as known noise whatever interface it names. A line below the table says what known
+noise is; the classification is withdrawn in History. When nothing has been counted yet
 (**Syslog by device: not counted yet**; Mercury counts every 5 minutes), or no log store is
 configured for the network (**Syslog by device can't be shown**, with a link to its Settings ›
 Integrations), the sentence under the title says so and no counts are drawn; when what Mercury

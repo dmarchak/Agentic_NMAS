@@ -997,7 +997,14 @@ the rails (one heal per device per hour, six per network per hour), never on s3,
 
 **Row 8 (I5) is revised in the amendment, for review:** bounced once, still flapping, dampening
 proposed (section 19.6), a draft sheet until the operator's lab-host trial is measured; row 8
-stands as written until then. Row 7 (C4) gains an on-demand diagnosis there too.
+stands as written until then. Row 7 (C4) gains an on-demand diagnosis there too. **What the
+code makes of today's sheet is not row 8's "r3 physical, r4 held"** (C2391, read from the code
+on 2026-12-26): r4's CONFIG_I is a change, so when it arrives on the watching incident r3's
+"Interface down" opened, the incident is promoted to r4, its cause the change, and r3 is
+attached as the device that only showed a symptom (`modules/heal/incidents.py` `sight`, the
+promote branch); if r4's line comes first it opens the incident and r3 attaches to it, so the
+order does not matter. One incident, r4's, with r3 under it: section 19.6's reading ("r4 Gi4
+administratively down, by a person on r4"), which it calls the right answer on this sheet.
 
 **The video's beats** (Nov 20 to 22): two heals (C3 and M6), with History's step log and the
 golden re-check; the R8 proposal and its approval; C4 won't fix, its row and email with the AI
