@@ -251,7 +251,7 @@ def _read_json(path: str):
 def _write_json(path: str, value) -> None:
     from modules import filestore
 
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    # its folder made by the write, never a deleted network's (`filestore.make_dirs`, C1092)
     filestore.write_atomic(path, json.dumps(value, sort_keys=True, indent=1, default=str))
 
 

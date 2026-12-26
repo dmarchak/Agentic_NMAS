@@ -101,7 +101,7 @@ class PathLock:
             try:
                 import fcntl
                 lock_path = path + ".lock"
-                os.makedirs(os.path.dirname(lock_path) or ".", exist_ok=True)
+                make_dirs(os.path.dirname(lock_path) or ".")
                 fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
                 fcntl.flock(fd, fcntl.LOCK_EX)
             except ImportError:
@@ -153,6 +153,33 @@ def file_ident(path: str):
     return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
 
 
+def make_dirs(directory: str) -> None:
+    """Make *directory* and its parents for a writer, never a DELETED network's folder (C1092).
+
+    The folder accessor leaves a deleted network's folder unmade (`config.get_list_data_dir`,
+    C1074), but a store handed the path anyway made it again here, in its lock or its atomic
+    write: the reads engine's records, the SDN analyst's, privileged runs' and others. A
+    folder under ``lists/`` whose network was deleted (`network_admin.folder_deleted`) is
+    refused (`network_store.NetworkDeleted`, naming it); anything else is made as before. Asked
+    only when *directory* is absent, so a live store's every write costs one `isdir`."""
+    if os.path.isdir(directory):
+        return
+    from modules import config
+
+    lists = os.path.abspath(config.LISTS_DIR)
+    where = os.path.abspath(directory)
+    if where.startswith(lists + os.sep):
+        from modules import network_admin, network_store
+
+        folder = os.path.join(lists, os.path.relpath(where, lists).split(os.sep)[0])
+        if network_admin.folder_deleted(folder):
+            raise network_store.NetworkDeleted(
+                f"the network whose folder was {os.path.basename(folder)!r} was deleted, so "
+                f"nothing is written under it ({os.path.relpath(where, lists)}): its folder is "
+                "not made again (its data is under lists_removed/)")
+    os.makedirs(directory, exist_ok=True)
+
+
 def write_atomic(path: str, text: str, *, newline: str = None, tmp_dir: str = None) -> None:
     """Replace *path* with *text*: a temp file per write, 0600, fsynced.
 
@@ -160,7 +187,7 @@ def write_atomic(path: str, text: str, *, newline: str = None, tmp_dir: str = No
     atomic): a store inside a git repository keeps its temp out of the repository, where a
     stager would see an untracked file (C345)."""
     directory = os.path.dirname(path) or "."
-    os.makedirs(directory, exist_ok=True)
+    make_dirs(directory)
     fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".tmp-",
                                dir=tmp_dir or directory)
     try:

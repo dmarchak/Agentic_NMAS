@@ -316,6 +316,29 @@ class TestNoReadMakesItsFolder:
         with R.repo_lock(live):
             assert os.path.exists(live + ".lock.holder")
 
+    def test_c1092_no_store_write_or_lock_makes_its_folder_again(self, gone):
+        """C1092: a per-network store makes its folder through `filestore`'s lock or atomic
+        write (the reads engine's records, the SDN analyst's, privileged runs' and others), and
+        either made the deleted network's folder again; both refuse now, naming it, a real
+        writer (a read run's record) is refused, and a live network's are made as before."""
+        from modules import config, filestore, network_store
+        from modules.nsot import reads
+
+        target = str(gone["folder"] / "store" / "x.json")
+        with pytest.raises(network_store.NetworkDeleted, match="'branch' was deleted"):
+            filestore.write_atomic(target, "{}")
+        with pytest.raises(network_store.NetworkDeleted, match="'branch' was deleted"):
+            with filestore.PathLock(target):
+                pass
+        with pytest.raises(network_store.NetworkDeleted, match="'branch' was deleted"):
+            reads.begin("Branch", "20261226T000000000000Z-" + "0" * 32, ["192.0.2.1"],
+                        ["show version"], "op@example.invalid")
+        assert _left(gone) is None, f"a store write made lists/branch: {_left(gone)}"
+        live = os.path.join(config.list_data_path("Lab-3"), "store", "x.json")
+        with filestore.PathLock(live):
+            filestore.write_atomic(live, "{}")
+        assert os.path.isfile(live)
+
 
 class TestAFolderLeftAtItsPath:
     """The host's state after C1074: `lists/w2_walk/` made again, empty. It must not bring the

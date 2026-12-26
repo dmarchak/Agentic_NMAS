@@ -343,7 +343,7 @@ def _path(list_name: str, run_id: str) -> str:
 
 def _write(list_name: str, record: dict) -> None:
     from modules.filestore import write_atomic
-    os.makedirs(_dir(list_name), exist_ok=True)
+    # its folder made by the write, never a deleted network's (`filestore.make_dirs`, C1092)
     write_atomic(_path(list_name, record["id"]), json.dumps(record, indent=1, sort_keys=True))
 
 
