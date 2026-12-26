@@ -283,7 +283,9 @@ def test_in_a_browser_the_netbox_pages_card_holds_a_preview_and_adds_the_host(no
     ui = no_controller
     compare(ui)
     lands = "document.body.dispatchEvent(new CustomEvent('nmas:sdn', {bubbles: true}))"
-    heading = "return document.querySelector('#netbox-hosts h2').textContent === "
+    # The card's heading may be absent for a moment while Close swaps the card back (CI #2973):
+    # read as not yet, so a wait polls it again; an absent heading never equals a title.
+    heading = "return document.querySelector('#netbox-hosts h2')?.textContent === "
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b.go(srv.url(f"/v2/netbox?list={NET}"))
