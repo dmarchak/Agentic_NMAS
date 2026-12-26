@@ -423,8 +423,9 @@ class TestTheAnswer:
         q = _logs_asked(web)[0]
         assert q["query"].startswith('{job="snmptrapd"}')
         assert "IF-MIB::linkDown" in html and ">snmptrapd</td>" in html
-        row = re.search(r"<tr><td class=\"lq-nw mono\"><time [^>]*>[^<]*</time></td>"
-                        r"<td class=\"mono\">s1</td>"
+        # A line's row is keyed by its time and device (C2842, C3525).
+        row = re.search(r"<tr data-key=\"lq-line-\d+-s1\"><td class=\"lq-nw mono\"><time [^>]*>"
+                        r"[^<]*</time></td><td class=\"mono\">s1</td>"
                         r"<td>(.*?)</td>", html)
         assert row and "—" in row.group(1) and "notice" not in row.group(1)
 
@@ -1153,3 +1154,89 @@ class TestALongCountIsAskedADayAtATime:
         loki = DefinedLoki(self._lines(self.DAY))
         got = Q._count(loki, '{job="network_syslog"}', {"seconds": self.DAY, "end": self.END})
         assert loki.asked == [(self.END - self.DAY, self.END)] and got == 4, loki.asked
+
+
+class TestALineRepeatedIsOneRow:
+    """C3525: Ask logs' Lines table drew one row per line; a device's identical adjacent lines,
+    or alike but for their numbers, are one row now, ×N, opening to each line at its own time
+    with its own Reveal… (the Logs tab's grouping, `log_runs`). Two devices' lines are never
+    one run, and a line said once is drawn as before."""
+
+    def _asked(self, web, added):
+        """The answer's region as sent (its fields escaped), with *added* lines ``(device, ns,
+        raw)`` in Loki, which also answers a reveal's read as Loki does
+        (tests/test_log_reveal.py's `plant` and `_lines`)."""
+        from types import SimpleNamespace
+
+        from tests.test_log_reveal import _lines, plant
+
+        plant(web.loki)
+        streams = {s["stream"]["device"]: s for s in web.loki.body["data"]["result"]}
+        for dev, ns, raw in added:
+            streams[dev]["values"].insert(0, [str(ns), raw])
+        Q.forget()
+        return _lines(SimpleNamespace(client=web))
+
+    def test_a_devices_alike_lines_are_one_row_each_line_revealing_itself(
+            self, web, tmp_path, monkeypatch):
+        from tests.test_log_reveal import REASON, _form
+
+        (tmp_path / "own-data").mkdir()
+        monkeypatch.setattr("modules.config.DATA_DIR", str(tmp_path / "own-data"))
+        cmd = ("Oct 15 08:24:5{i} {dev} 9{i}: {dev}: Oct 15 08:24:5{i}: %PARSER-5-CFGLOG_LOGGEDCMD:"
+               " User:a  logged command:username admin password 0 Sup3rSecret{i}")
+        at = [1792052699000000000 - i * 1000000000 for i in range(3)]
+        added = [("s1", at[i], cmd.format(i=i, dev="s1")) for i in range(3)]
+        added.append(("s2", 1792052695000000000, cmd.format(i=5, dev="s2")))
+        sent = self._asked(web, added)
+        html = unescape(sent)
+        assert "Sup3rSecret" not in html
+        runs = re.findall(r'<tr data-key="lq-run-([^"]+)" class="lg-run">(.*?)</tr>', html, re.S)
+        mine = [(k, r) for k, r in runs if k.startswith("s1-")]
+        assert len(mine) == 1, [k for k, _ in runs]
+        _key, row = mine[0]
+        # Masked, the three read alike to the letter (the number is in the masked value).
+        assert '<td class="mono">s1</td>' in row and '<span class="lg-run-n"> ×3</span>' in row
+        lines = re.findall(r"<li>(.*?)</li>", row, re.S)
+        assert len(lines) == 3
+        assert all(l.count("Reveal…") == 1 and 'class="lq-rv-out"' in l for l in lines)
+        # s2's line, the same words, is its own row with its own Reveal…, never in s1's run.
+        # Keyed by its time and device (C2842: its Reveal… is a person's state in a live table).
+        single = re.search(r'<tr data-key="lq-line-1792052695000000000-s2"><td class="lq-nw mono">'
+                           r'<time [^>]*>[^<]*</time></td><td class="mono">s2</td>(.*?)</tr>',
+                           html, re.S)
+        assert single and "CFGLOG_LOGGEDCMD" in single.group(1)
+        assert single.group(1).count("Reveal…") == 1
+        assert "is one row, ×N, opening to each with its own Reveal…" in html
+        # Pressed, the middle line's Reveal… inside the run shows that line and no other, and
+        # the record names that line: s1's, at its own time.
+        in_run = re.search(r'<tr data-key="lq-run-s1-[^"]+" class="lg-run">(.*?)</tr>', sent,
+                           re.S).group(1)
+        form = _form(in_run, str(at[1]))
+        r = web.post("/v2/history/query/ask/logs/reveal", data=dict(form, reason=REASON))
+        shown = unescape(r.get_data(as_text=True))
+        assert r.status_code == 200, shown
+        assert "password 0 Sup3rSecret1" in shown
+        assert "Sup3rSecret0" not in shown and "Sup3rSecret2" not in shown
+        recs = [json.loads(l) for l in
+                (tmp_path / "own-data" / "reveal_audit.jsonl").read_text().splitlines()]
+        assert [(x["target"], x["ns"]) for x in recs] == [("s1", str(at[1]))], recs
+
+    def test_the_real_capture_folds_each_devices_repeats_and_counts_stay_lines(self):
+        """The captured answer (r2's logins and its delayed batches, alike but for their
+        numbers), grouped as the Lines table groups it (`line_runs`, the filter `log_runs`):
+        each run one device's, its key that device's, and every line in exactly one run, in
+        order, so the table's counts stay counts of lines."""
+        from modules import device_logs
+
+        got = Q.lines("Lab", {"before": "", "at": ""}, {"log_query": '{job="network_syslog"}'},
+                      {"start": NOW - 3600, "end": NOW}, FakeLoki(), NOW)
+        rows = got["rows"]
+        runs = device_logs.line_runs(rows)
+        assert [l for run in runs for l in run["lines"]] == rows
+        folded = [run for run in runs if run["n"] >= 2]
+        assert folded, "the capture holds repeats"
+        for run in folded:
+            devs = {l["device"] for l in run["lines"]}
+            assert len(devs) == 1 and run["n"] == len(run["lines"]), devs
+            assert run["key"].startswith(devs.pop() + "-"), run["key"]

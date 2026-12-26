@@ -439,7 +439,11 @@ def _shape(text) -> str:
 
 
 def _line_key(line: dict) -> tuple:
-    return tuple(_shape(line.get(f)) if f == "text" else line.get(f) for f in LINE_FIELDS)
+    key = tuple(_shape(line.get(f)) if f == "text" else line.get(f) for f in LINE_FIELDS)
+    # A table whose lines name their device as ``device`` (History › Query's Ask logs, C3525:
+    # every device's lines in one table) never runs two devices' lines together; a table whose
+    # lines carry none keeps its key as it was.
+    return key + (line["device"],) if "device" in line else key
 
 
 def same_line(a: dict, b: dict) -> bool:
@@ -479,7 +483,7 @@ def line_runs(lines: list, across: bool = False) -> list:
         # Its sameness (`_line_key`: digits masked), so the run keeps its key whichever of
         # its alike lines is the oldest still in the window.
         words = "\n".join(str(v) for v in _line_key(old))
-        key = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{old.get('dev') or ''}"
+        key = re.sub(r"[^A-Za-z0-9_.-]+", "-", f"{old.get('dev') or old.get('device') or ''}"
                      f"-{zlib.crc32(words.encode('utf-8')):08x}").strip("-")
         seen[key] = seen.get(key, 0) + 1
         # ``alike``: its lines' words differ in their numbers (C3522), so the row says so.

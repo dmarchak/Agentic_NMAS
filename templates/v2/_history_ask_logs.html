@@ -28,6 +28,10 @@
   </form>
 </details>
 {%- endmacro %}
+{#- A line as the table draws it: its masked values marked (`masked_parts`). -#}
+{%- macro masked_line(text) -%}
+<span data-verbatim="the device's log line">{%- for piece, masked in text | masked_parts %}{% if masked %}<span class="lq-mask">{{ piece }}</span>{% else %}{{ piece }}{% endif %}{% endfor -%}</span>
+{%- endmacro %}
 {%- set code_range = q.code_range %}
 <div id="lq" class="lq">
 {%- with source='logs', mode='builder', code_href=url_for('v2.history_query_metric', key='ask', lang='logql', range=code_range, q=b.query, list=q.list) %}{% include "v2/_history_ask_head.html" %}{% endwith %}
@@ -215,8 +219,18 @@
   <div class="lq-top"><strong title="{{ q.answer_title }}">{{ q.answer_what }}, {{ clock(q.answer_span[0], 'date') }} to {{ clock(q.answer_span[1], 'date') }}</strong><span class="faint">{% if a.total is not none %}{{ '{:,}'.format(a.total) }} line{{ 's' if a.total != 1 }} · {% endif %}answered in {{ a.took_ms }} ms · read {{ clock(a.read_at) }}</span></div>
   <div class="table-wrap"><table class="table lq-lines">
     <thead><tr><th scope="col">Time</th><th scope="col">Device</th><th scope="col">Severity</th><th scope="col">Kind</th><th scope="col">Line (masked)</th><th scope="col"><span class="sr">Reveal</span></th></tr></thead>
-    <tbody>{% for r in a.rows %}<tr><td class="lq-nw mono">{{ clock(r.iso, 'date-seconds') }}</td><td class="mono">{{ r.device or '—' }}</td><td>{% if r.sev is not none %}<span class="lq-sev{{ ' s3' if r.sev <= 3 else ' s4' if r.sev == 4 }}">{{ r.sev }} {{ r.sev_word }}</span>{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono small lq-nw">{{ r.kind }}</td><td class="lq-l">{% for piece, masked in r.text | masked_parts %}{% if masked %}<span class="lq-mask">{{ piece }}</span>{% else %}{{ piece }}{% endif %}{% endfor %}{% if r.reveal %}<div class="lq-rv-out" id="{{ r.reveal.slot }}"></div>{% endif %}</td><td class="lq-rv">{% if r.reveal %}{{ reveal_form(r) }}{% endif %}</td></tr>{% endfor %}</tbody>
+    {#- C3525: a device's identical adjacent lines, or alike but for their numbers, are one row,
+        ×N, opening to each line at its own time with its own Reveal… (`log_runs`, the Logs
+        tab's grouping); the row's time is the newest line's. -#}
+    {%- set qruns = a.rows | log_runs %}
+    {#- Every row keyed (C2842): a single line's Reveal… is a person's state too, keyed by its
+        time and device. -#}
+    <tbody>{% for run in qruns %}{% set r = run.lines[0] %}{% set many = run.n > 1 %}<tr data-key="{{ ('lq-run-' ~ run.key) if many else ('lq-line-' ~ r.ns ~ '-' ~ r.device) }}"{% if many %} class="lg-run"{% endif %}><td class="lq-nw mono">{{ clock(r.iso, 'date-seconds') }}</td><td class="mono">{{ r.device or '—' }}</td><td>{% if r.sev is not none %}<span class="lq-sev{{ ' s3' if r.sev <= 3 else ' s4' if r.sev == 4 }}">{{ r.sev }} {{ r.sev_word }}</span>{% else %}<span class="muted">—</span>{% endif %}</td><td class="mono small lq-nw">{{ r.kind }}</td>
+    {%- if run.n > 1 %}<td class="lq-l"><details class="lg-run-d" data-keep="lq-run-{{ run.key }}"><summary>{{ masked_line(r.text) }}<span class="lg-run-n"> ×{{ run.n }}{% if run.alike %} alike (numbers differ){% endif %}</span><span class="lg-run-span"> · {{ clock(run.lines[-1].iso, 'date-seconds') }} to {{ clock(r.iso, 'date-seconds') }}</span></summary>
+      <ol class="lg-run-lines" aria-label="The {{ run.n }} lines, newest first">{% for l in run.lines %}<li>{{ clock(l.iso, 'date-seconds') }} {{ masked_line(l.text) }}{% if l.reveal %} {{ reveal_form(l) }}<div class="lq-rv-out" id="{{ l.reveal.slot }}"></div>{% endif %}</li>{% endfor %}</ol></details></td><td class="lq-rv"></td>
+    {%- else %}<td class="lq-l">{{ masked_line(r.text) }}{% if r.reveal %}<div class="lq-rv-out" id="{{ r.reveal.slot }}"></div>{% endif %}</td><td class="lq-rv">{% if r.reveal %}{{ reveal_form(r) }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
   </table></div>
+  {%- if qruns | length < a.rows | length %}<p class="muted small">A device's line repeated beside itself, or alike but for its numbers, is one row, ×N, opening to each with its own Reveal…; every count here is of lines.</p>{% endif %}
   <div class="lq-foot"><span class="muted">Lines {{ a.at + 1 }} to {{ a.at + a.rows | length }}{% if a.total is not none %} of {{ '{:,}'.format(a.total) }}{% endif %}, newest first. A line's time is when the collector received it, never the device's clock.</span>
     <span class="lq-line">{% if a.at %}{{ go({'ask': '1', 'before': '', 'at': ''}, '‹ Newest', 'btn btn-small') }}{% endif %}{% if a.more %}{{ go({'ask': '1', 'before': a.next_before, 'at': a.at + a.rows | length}, 'Older ›', 'btn btn-small') }}{% endif %}</span></div>
   <span class="lq-hint">Reveal… asks for a reason, then reads that one line from Loki again and shows it unmasked, to you only; who, when, which line and why are recorded in History, never the value.</span>

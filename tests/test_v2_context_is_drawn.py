@@ -603,13 +603,11 @@ EMPTY_IN_FIXTURE = {
     "v2/_drift_detail.html g.lines": "the drift detail's syslog lines since the golden: no Loki answers the walk, so no line is drawn",
     "v2/_history_ask_logs.html a.refusals": _LOGS_ASK,
     "v2/_history_ask_logs.html a.refusals #2": _LOGS_ASK,
-    "v2/_history_ask_logs.html a.rows": _LOGS_ASK,
     "v2/_history_ask_logs.html a.series": _LOGS_ASK,
     "v2/_history_ask_logs.html extra.items()": _LOGS_ASK,
     "v2/_history_ask_logs.html fixes": _LOGS_ASK,
     "v2/_history_ask_logs.html q.errors": _LOGS_ASK,
     "v2/_history_ask_logs.html q.roles": _LOGS_ASK,
-    "v2/_history_ask_logs.html r.text | masked_parts": _LOGS_ASK,
     "v2/_history_ask_logs.html rest[…]": _LOGS_ASK,
     "v2/_history_ask_logs.html rest[…] #2": _LOGS_ASK,
     "v2/_history_ask_logs.html s.dev": _LOGS_ASK,
@@ -874,7 +872,7 @@ EMPTY_IN_FIXTURE = {
 #: `c.sent` is gone.
 #: -2 2026-12-24: C1985, the lab reads `platform_map` as its schema default, so Add device's
 #: and Adopt's platform lists draw.
-EMPTY_IN_FIXTURE_CEILING = 307
+EMPTY_IN_FIXTURE_CEILING = 305
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

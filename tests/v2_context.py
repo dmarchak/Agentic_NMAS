@@ -2461,6 +2461,19 @@ def _logs_builder_leftovers(client, _lab, _mp):
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "not seen in this range" in html \
             and "cannot match together" in html, r.status_code
+        # C3525: an Ask's Lines over the captured answer, whose repeats (r2's logins) are
+        # drawn one row each, ×N, opening to each line; the answer's slot followed as a
+        # browser does (the page asks Loki nothing, C3204).
+        import re
+        from html import unescape
+
+        page = client.get("/v2/history/query/ask/logs?list=Lab&range=1h&ask=1",
+                          headers={"Accept": "text/html"}).get_data(as_text=True)
+        slot = re.search(r'<div id="lq-answer" class="lq-answer" hx-get="([^"]+)"', page)
+        assert slot, "an address that asks draws the answer's slot"
+        region = client.get(unescape(slot.group(1)), headers={"Accept": "text/html"})
+        assert region.status_code == 200 and 'class="lg-run"' in region.get_data(
+            as_text=True), region.status_code
     finally:
         mp.undo()
         Q.forget()
