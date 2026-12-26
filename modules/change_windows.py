@@ -2,7 +2,10 @@
 change (C1317; the operator, 2026-10-18).
 
 One setting, ``no_change_windows``, the installation's, a list of
-``{"start": "HH:MM", "end": "HH:MM", "reason": "..."}``. None by default: an installation
+``{"start": "HH:MM", "end": "HH:MM", "reason": "..."}``, in UTC unless the window names its
+IANA ``zone`` (C2614; read here and by nmas-deploy, written by no screen yet: the card's line
+carries none, so saving the card keeps a window's times and drops a zone set by hand, until the
+card's line takes one in a later release). None by default: an installation
 with nothing set holds nothing. Set on Settings › Installation › Connections, the No-change
 windows card (C2611), as one line (`text`, `parse`). A window is ``[start, end)``; a start
 after its end wraps past midnight; a start equal to its end holds nothing, and says so in its
@@ -39,19 +42,34 @@ def windows() -> list:
     return well_formed(get_setting("no_change_windows", []) or [])   # SETTING, the installation's
 
 
+def _zone(name):
+    """The IANA zone *name* names, or None when it names none this host's zone database holds."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        return ZoneInfo(str(name))
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+
+
 def well_formed(got) -> list:
     """*got* (the setting's value, as stored or as `scripts/nmas-no-change-windows show` prints
     it) as its well-formed windows, a malformed entry left out and logged: the one filter the
-    setting's reader (`windows`) and nmas-deploy's read of it share (C1681)."""
+    setting's reader (`windows`) and nmas-deploy's read of it share (C1681). A window may name
+    the IANA ``zone`` its times are in (C2614: a window kept in local time holds the same local
+    span in both seasons); one naming a zone this host cannot load is malformed too."""
     out = []
     for w in got if isinstance(got, list) else []:
         if (isinstance(w, dict) and _HHMM.match(str(w.get("start", "")))
-                and _HHMM.match(str(w.get("end", "")))):
-            out.append({"start": w["start"], "end": w["end"],
-                        "reason": str(w.get("reason") or "")})
+                and _HHMM.match(str(w.get("end", "")))
+                and (not w.get("zone") or _zone(w["zone"]) is not None)):
+            kept = {"start": w["start"], "end": w["end"], "reason": str(w.get("reason") or "")}
+            if w.get("zone"):
+                kept["zone"] = str(w["zone"])
+            out.append(kept)
         else:
-            log.warning("no_change_windows: %r is not {start, end} as HH:MM; it holds nothing",
-                        w)
+            log.warning("no_change_windows: %r is not {start, end} as HH:MM (with a zone this "
+                        "host knows, if it names one); it holds nothing", w)
     return out
 
 
@@ -108,9 +126,17 @@ def parse(line: str) -> list:
 
 
 def covers(window: dict, now=None) -> bool:
-    """Is *now* (epoch seconds; the clock when None) inside *window*, in UTC?"""
-    t = time.gmtime(time.time() if now is None else float(now))
-    minute = t.tm_hour * 60 + t.tm_min
+    """Is *now* (epoch seconds; the clock when None) inside *window*, in its ``zone`` (UTC when
+    it names none)?"""
+    now = time.time() if now is None else float(now)
+    if window.get("zone"):
+        from datetime import datetime
+
+        t = datetime.fromtimestamp(now, _zone(window["zone"]))
+        minute = t.hour * 60 + t.minute
+    else:
+        t = time.gmtime(now)
+        minute = t.tm_hour * 60 + t.tm_min
     start, end = _minute(window["start"]), _minute(window["end"])
     if start < end:
         return start <= minute < end
@@ -134,8 +160,12 @@ def _iso(t: float) -> str:
 
 def occurrence(window: dict, now=None) -> tuple:
     """``(start, end)``, epoch seconds: the day's span of *window* holding *now*, else the next
-    one to begin (a window set in UTC is the same instants for every viewer; C3290)."""
+    one to begin (a window set in UTC is the same instants for every viewer; C3290). A window in
+    a ``zone`` (C2614) spans its local times on each local day, so it is an hour longer or
+    shorter on a day the zone's clocks change inside it."""
     now = time.time() if now is None else float(now)
+    if window.get("zone"):
+        return _local_occurrence(window, now)
     day = now - now % 86400
     start, end = _minute(window["start"]) * 60, _minute(window["end"]) * 60
     length = (end - start) % 86400
@@ -145,6 +175,27 @@ def occurrence(window: dict, now=None) -> tuple:
     return day + 86400 + start, day + 86400 + start + length
 
 
+def _local_occurrence(window: dict, now: float) -> tuple:
+    """`occurrence` for a window in a zone: its local start on the local day before, of and
+    after *now*'s, its end at the end's local time (the next local day when it wraps)."""
+    from datetime import datetime, timedelta
+    from datetime import time as clock
+
+    zone = _zone(window["zone"])
+    today = datetime.fromtimestamp(now, zone).date()
+    sh, sm = (int(x) for x in window["start"].split(":"))
+    eh, em = (int(x) for x in window["end"].split(":"))
+    wraps = _minute(window["end"]) <= _minute(window["start"])
+    spans = []
+    for d in (today - timedelta(days=1), today, today + timedelta(days=1),
+              today + timedelta(days=2)):
+        start = datetime.combine(d, clock(sh, sm), tzinfo=zone).timestamp()
+        end = datetime.combine(d + timedelta(days=1 if wraps else 0), clock(eh, em),
+                               tzinfo=zone).timestamp()
+        spans.append((start, end))
+    return next(s for s in spans if s[1] > now)
+
+
 def words(window: dict, now=None) -> str:
     """A window as the screens and records say it, by the instants of its span holding *now*
     or next to begin, which a screen draws in its viewer's zone (routes/v2.py `times`, C3290):
@@ -152,7 +203,7 @@ def words(window: dict, now=None) -> str:
     freeze)"; the times as set (in UTC) when it holds nothing."""
     reason = f" ({window['reason']})" if window.get("reason") else ""
     if window["start"] == window["end"]:
-        return (f"the no-change window {window['start']} to {window['end']} UTC, which holds "
-                f"nothing{reason}")
+        return (f"the no-change window {window['start']} to {window['end']} "
+                f"{window.get('zone') or 'UTC'}, which holds nothing{reason}")
     start, end = occurrence(window, now)
     return f"the daily no-change window {_iso(start)} to {_iso(end)}{reason}"

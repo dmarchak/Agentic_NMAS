@@ -95,6 +95,64 @@ class TestAConfiguredWindow:
                                                 "2026-10-12T22:00:00Z to 2026-10-13T02:00:00Z")
 
 
+def _utc(stamp: str) -> float:
+    return calendar.timegm(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ"))
+
+
+class TestAWindowInItsZone:
+    """C2614: a window kept in local time (a backup scheduled in a hypervisor's zone) names its
+    IANA zone and holds the same local span in both seasons, where a UTC window moves an hour
+    against it twice a year."""
+
+    W = {"start": "02:30", "end": "03:30", "reason": "a backup", "zone": "America/Denver"}
+
+    @pytest.mark.parametrize("at,held", [
+        ("2026-07-15T08:29:59Z", False), ("2026-07-15T08:30:00Z", True),    # MDT, UTC-6
+        ("2026-07-15T09:29:59Z", True), ("2026-07-15T09:30:00Z", False),
+        ("2026-12-15T08:45:00Z", False), ("2026-12-15T09:30:00Z", True),    # MST, UTC-7
+        ("2026-12-15T10:29:59Z", True), ("2026-12-15T10:30:00Z", False)])
+    def test_it_holds_its_local_span_in_both_seasons(self, data, at, held):
+        assert _set(self.W)["ok"]
+        assert CW.windows() == [self.W]
+        assert (CW.holding(_utc(at)) is not None) is held
+
+    @pytest.mark.parametrize("at,span", [
+        ("2026-07-15T08:45:00Z", ("2026-07-15T08:30:00Z", "2026-07-15T09:30:00Z")),
+        ("2026-12-15T07:00:00Z", ("2026-12-15T09:30:00Z", "2026-12-15T10:30:00Z"))])
+    def test_its_span_is_the_local_one_holding_now_or_the_next(self, data, at, span):
+        assert CW.occurrence(self.W, _utc(at)) == (_utc(span[0]), _utc(span[1]))
+        assert CW.words(self.W, _utc(at)) == (f"the daily no-change window {span[0]} to "
+                                              f"{span[1]} (a backup)")
+
+    def test_a_wrapping_window_crosses_the_local_midnight(self, data):
+        w = {"start": "23:00", "end": "01:00", "reason": "", "zone": "Europe/Paris"}   # CET
+        assert CW.covers(w, _utc("2026-12-15T23:30:00Z"))       # 00:30 local
+        assert not CW.covers(w, _utc("2026-12-16T00:00:00Z"))   # 01:00 local
+        assert CW.occurrence(w, _utc("2026-12-15T23:30:00Z")) == (
+            _utc("2026-12-15T22:00:00Z"), _utc("2026-12-16T00:00:00Z"))
+
+    def test_a_zone_this_host_cannot_load_holds_nothing_and_is_logged(self, data):
+        import json
+        import logging
+        with open(data / "user_settings.json", "w", encoding="utf-8") as fh:
+            json.dump({"no_change_windows": [dict(self.W, zone="Mars/Olympus_Mons")]}, fh)
+        said = []
+        heard = logging.Handler()
+        heard.emit = lambda record: said.append(record.getMessage())
+        logging.getLogger(CW.__name__).addHandler(heard)
+        try:
+            assert CW.windows() == []
+        finally:
+            logging.getLogger(CW.__name__).removeHandler(heard)
+        assert any("holds nothing" in s for s in said), said
+
+    def test_a_window_without_a_zone_is_utc_as_before(self, data):
+        w = {"start": "08:30", "end": "09:30", "reason": ""}
+        assert _set(w)["ok"] and CW.windows() == [w]
+        assert CW.covers(w, _utc("2026-12-15T08:45:00Z"))
+        assert "zone" not in CW.windows()[0]
+
+
 class TestTheShapeIsHeld:
     @pytest.mark.parametrize("bad", [{"start": "8:30", "end": "09:10"},
                                      {"start": "24:00", "end": "01:00"},

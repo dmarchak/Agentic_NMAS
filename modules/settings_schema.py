@@ -1185,6 +1185,11 @@ SCHEMA: dict = {
                     "start": {"type": "string", "pattern": r"^([01][0-9]|2[0-3]):[0-5][0-9]$"},
                     "end": {"type": "string", "pattern": r"^([01][0-9]|2[0-3]):[0-5][0-9]$"},
                     "reason": _STR,
+                    # C2614: the IANA zone the times are in (UTC when absent), as
+                    # ``America/Denver``; read by change_windows, written by no screen yet
+                    # (expand, then contract: the release before it refused the key).
+                    "zone": {"type": "string",
+                             "pattern": r"^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$"},
                 },
             },
         },
