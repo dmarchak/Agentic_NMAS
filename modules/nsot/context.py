@@ -71,6 +71,10 @@ def _fetch_interfaces(session, base: str, device_id: int) -> list:
                 "vrf":     (addr.get("vrf") or {}).get("name", ""),
                 "status":  (addr.get("status") or {}).get("value", ""),
                 "description": addr.get("description", ""),
+                # Its tags' slugs, so an address's own `mercury-protected` tag declares it
+                # (C2786: the live read kept none, and only a prefix's or interface's tag did).
+                "tags": sorted({str(t.get("slug") or t.get("name") or "") if isinstance(t, dict)
+                                else str(t) for t in addr.get("tags") or []} - {""}),
             })
 
     for iface in interfaces:

@@ -12,9 +12,10 @@ C2589). Deterministic; no AI; reads only (nothing here writes to NetBox or a dev
   ProCurve's port 1 (C2588, C2589), with no NetBox tag;
 - **declared:** the tag ``mercury-protected`` (`TAG`) on an interface, a VLAN, an IP address or
   a prefix (an interface holding an address inside such a prefix is protected). An IP address's
-  own tag is read only where its record carries tags: neither the NSOT export nor the live
-  interface read (`nsot.context._fetch_interfaces`) keeps them yet, so tag the prefix or the
-  interface instead (the register's row for it).
+  own tag is read only where its record carries tags: the live interface read
+  (`nsot.context._fetch_interfaces`) keeps them (C2786), the NSOT export does not yet, so on a
+  network with a committed export tag the prefix or the interface instead (the register's row
+  for it).
 
 **Protected flow classes** (`flow_classes`), each a match (alternatives of OpenFlow match fields,
 `CLASS_FIELDS`), an invariant, its owners and its NetBox source:

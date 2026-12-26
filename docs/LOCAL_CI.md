@@ -499,7 +499,10 @@ steps 1 to 8.
 
 **The command:**
 `sudo systemctl start nmas-local-ci.service`, which runs `nmas-local-ci tick` (main's tip).
-To run one named commit instead:
+To run one named commit after that (C2502: `run` clones the runner's mirror, `mirror.git`,
+which only a tick makes and fetches, and never fetches itself, so on a fresh install it records
+"mirror.git does not exist", and a sha pushed since the last tick is unknown to it; run a tick
+first, then `run` a sha that tick fetched):
 `sudo /usr/bin/env $(cat /etc/nmas/local-ci.env) /usr/bin/python3 -I /usr/local/lib/nmas-local-ci/nmas-local-ci run <sha> --before <sha~1>`.
 In a second terminal while it runs: `sudo docker stats --no-stream` once a minute, and
 `free -m`.

@@ -95,6 +95,26 @@ class TestTheLabsObjects:
         assert got["interfaces"] == {"eth3": f"its address {address.split('/')[0]} is in the "
                                              f"prefix {prefix}, tagged mercury-protected"}
 
+    @pytest.mark.parametrize("address", ["198.51.100.21/24", "2001:db8:5::21/64"])
+    def test_c2786_an_address_tagged_in_netbox_is_protected_through_the_live_read(
+            self, monkeypatch, address):
+        """C2786: the live interface read kept no tags on an address, so an address's own
+        `mercury-protected` tag declared nothing; it is kept now, and the address declares."""
+        from modules import netbox_client
+        from modules.nsot import context
+
+        records = {"dcim/interfaces/": [{"id": 7, "name": "eth3"}],
+                   "ipam/ip-addresses/": [
+                       {"address": address, "assigned_object": {"id": 7},
+                        "tags": [{"id": 1, "name": "Mercury protected", "slug": P.TAG}]}]}
+        monkeypatch.setattr(netbox_client, "_nb_get",
+                            lambda _s, _b, path, **_kw: copy.deepcopy(records[path]))
+        ifs = context._fetch_interfaces(None, "https://netbox.invalid", 1)  # noqa: SLF001
+        assert ifs[0]["ip_addresses"][0]["tags"] == [P.TAG]
+        got = P.device_objects({"name": "sw"}, ifs)
+        assert got["interfaces"] == {
+            "eth3": f"its address {address.split('/')[0]} is tagged {P.TAG}"}
+
     def test_a_protected_lag_s_members_and_its_bridge(self):
         ifs = [{"name": "Port-Channel1", "type": "lag", "bridge": {"name": "br-mgmt"},
                 "ip_addresses": [{"address": "2001:db8::5/64"}]},
