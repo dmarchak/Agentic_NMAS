@@ -6431,7 +6431,10 @@ def _sdn_switches(client, _lab, _mp):
             confirmed = device == "arista-sw1"
             return {"ok": True, "device": device, "template": "arista_eos",
                     "family": "Arista EOS", "program": ["openflow", "   no shutdown"],
-                    "lines": [], "undo": ["no openflow"], "hash": "a" * 64,
+                    # Each line with why it is there, and each port taken (C2780).
+                    "lines": [{"text": "openflow", "why": "the switch's OpenFlow section"}],
+                    "takes": [{"port": "Ethernet18", "why": "tagged openflow in NetBox"}],
+                    "undo": ["no openflow"], "hash": "a" * 64,
                     "export_sha256": sha, "different": ["enabled: wanted True"],
                     "changes": changes, "source": source,
                     "unchanged": False, "defaults": ["openflow.fail_mode secure"],
@@ -6446,6 +6449,8 @@ def _sdn_switches(client, _lab, _mp):
         preview = _sdn_through(client, f"{base}/configure/preview", data={
             "list": "Lab", "device": ["arista-sw1", "arista-sw2"]}).get_data(as_text=True)
         assert "Configure OpenFlow on 1 switch" in preview and "Not sent" in preview
+        assert "the switch's OpenFlow section" in unescape(preview) and \
+            "(tagged openflow in NetBox)" in preview
 
         def applied(network, device, h, **kw):
             ok = device == "arista-sw1"

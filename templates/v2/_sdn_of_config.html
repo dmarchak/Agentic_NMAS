@@ -55,7 +55,9 @@
     {%- if p.built %}<dt>Values</dt><dd>{% with b = p.built %}{% include "v2/_sdn_built_from.html" %}{% endwith %}</dd>{% endif %}
     {%- if p.version %}<dt>Release</dt><dd>{{ p.version }}</dd>{% endif %}
     {%- if p.defaults %}<dt>Defaults used</dt><dd>{{ p.defaults | join('; ') }}</dd>{% endif %}
+    {%- if p.takes %}<dt>Takes</dt><dd>{% for t in p.takes %}<span class="mono">{{ t.port }}</span> ({{ t.why }}){{ '; ' if not loop.last }}{% endfor %}</dd>{% endif %}
     {%- if p.excluded %}<dt>Left out</dt><dd>{{ p.excluded | join('; ') }}</dd>{% endif %}
+    {%- if p.lines %}<dt>Why each line</dt><dd><details data-keep="of-why-{{ p.device }}"><summary class="small">{{ p.lines | length }} line{{ 's' if p.lines | length != 1 }}, each with why it is there</summary><table class="table of-why"><tbody>{% for l in p.lines %}<tr><td class="mono small">{{ l.text | trim }}</td><td class="small">{{ l.why }}</td></tr>{% endfor %}</tbody></table></details></dd>{% endif %}
     <dt>Verify</dt><dd>the switch's read-back shows the program's OpenFlow layer; the controller's switch list holds its datapath id within {{ 6 * 2 }} s{% for w in p.verify_also %}; {{ w }}{% endfor %}</dd>
     <dt>Undo if Verify fails</dt><dd>{% if p.undo %}<details data-keep="of-undo-{{ p.device }}"><summary class="small">the before-state put back ({% if p.undo is string %}1 transaction{% else %}{{ p.undo | length }} lines{% endif %})</summary><pre class="mono small">{{ p.undo if p.undo is string else p.undo | join('\n') }}</pre></details>{% else %}nothing to put back{% endif %}</dd>
     <dt>Its hash</dt><dd class="mono">sha256:{{ p.hash[:8] }}…{{ p.hash[-4:] }}</dd>

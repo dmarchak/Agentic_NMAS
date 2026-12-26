@@ -475,6 +475,24 @@ class TestConfigureFromNetBox:
                 "openflow says intent's OpenFlow version is negotiated; the switch's "
                 "own show openflow lists the program's bound interfaces</dd>") in html
 
+    def test_c2780_the_preview_says_why_each_line_is_there_and_every_port_it_takes(
+            self, tab, monkeypatch):
+        """C2780: beside the exact program, each rendered line with why it is there (11b(e),
+        the template's own words) and every port the instance takes, with why (the render's
+        `takes`); the program itself is drawn once, verbatim, and nothing is sent."""
+        _confirm(monkeypatch, "arista-sw1", "arista_eos")
+        sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
+        html = unescape(_through(tab["client"], f"{BASE}/configure/preview", data={
+            "list": LIST, "device": "arista-sw1"}).get_data(as_text=True))
+        assert re.search(r"<dt>Takes</dt><dd><span class=\"mono\">Ethernet18</span> \(tagged "
+                         r"openflow in NetBox\)", html), html[-3000:]
+        why = re.search(r'<table class="table of-why"><tbody>(.*?)</tbody>', html, re.S)
+        assert why and "LLDP off on Ethernet18: the controller discovers links itself" in \
+            why.group(1), html[-3000:]
+        assert "<td class=\"mono small\">bind interface Et18-19</td>" in why.group(1)
+        assert html.count("   bind interface ") == 1, "the program is drawn once, verbatim"
+        assert sw.sets == [] and not sw.saved, "a preview sends the switch nothing"
+
     def test_a_switch_on_a_draft_template_is_previewed_as_not_sent(self, tab):
         sw = SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
         r = _through(tab["client"], f"{BASE}/configure/preview",

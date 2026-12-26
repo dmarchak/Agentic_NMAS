@@ -592,6 +592,12 @@ def configure_preview(network: str, devices: list, *, session=None) -> dict:
                  "changes": p.get("changes") or [], "unchanged": p.get("unchanged"),
                  "built": OC.built_from(network, p.get("source")),
                  "defaults": p.get("defaults") or [], "excluded": p.get("excluded") or [],
+                 # C2780: each rendered line with why it is there (11b(e)), and every port the
+                 # instance takes, with why: the render's own, drawn beside the program.
+                 "lines": [{"text": x.get("text", ""), "why": x.get("why", "")}
+                           for x in p.get("lines") or []],
+                 "takes": [{"port": t.get("port", ""), "why": t.get("why", "")}
+                           for t in p.get("takes") or []],
                  "version": p.get("version", ""),
                  # What Verify checks on this family beyond the two checks the card names
                  # (an Arista's bound interfaces read back, C2779).
