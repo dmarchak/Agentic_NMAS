@@ -22,6 +22,7 @@ been written in 3.3b:
    when 3.3b was written**.
 """
 
+from tests.conftest import active_list
 import pytest
 
 NEW = "bp-onboard-c"
@@ -82,19 +83,19 @@ class TestEnrolmentIsImmediate:
     """Not "when a golden appears" — when the device is in the inventory."""
 
     def test_nine_devices_read_nine_of_nine(self, fleet):
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert (result["inventory"], result["checked"]) == (9, 9)
 
     def test_onboarding_moves_the_denominator_at_once(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert result["inventory"] == 10, (
             "a device in the inventory is drift-covered; it did not have to "
             "wait for a capture to be counted")
 
     def test_the_new_device_lands_in_exactly_one_bucket(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         buckets = ([d["hostname"] for d in result["skipped"]]
                    + [d["hostname"] for d in result["errors"]]
                    + [d["hostname"] for d in result["drifted_devices"]])
@@ -102,7 +103,7 @@ class TestEnrolmentIsImmediate:
 
     def test_every_device_is_still_accounted_for(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert (result["checked"] + len(result["skipped"])
                 + len(result["errors"])) == 10
 
@@ -113,24 +114,24 @@ class TestBeforeTheFirstCaptureItIsNAMED:
 
     def test_the_reason_is_no_golden_config(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         reasons = {d["hostname"]: d["reason"] for d in result["skipped"]}
         assert NEW in reasons
         assert "no saved config" in reasons[NEW]
 
     def test_it_is_not_counted_as_checked(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert result["checked"] == 9
 
     def test_the_summary_states_the_coverage(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert "checked 9 of 10" in result["summary"]
 
     def test_and_names_it(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert NEW in result["summary"]
 
 
@@ -166,25 +167,25 @@ class TestTheScreenNamesItToo:
 
     def test_the_uncaptured_device_is_on_screen(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         html = self._html(result)
         assert NEW in html
         assert "no saved config" in html
 
     def test_the_coverage_is_on_screen(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert "checked 9 of 10" in self._html(result)
 
     def test_it_is_labelled_not_checked_rather_than_omitted(self, fleet):
         fleet["onboard"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert f"{NEW} was not checked for drift" in self._html(result)
 
     def test_a_full_pass_shows_the_full_count(self, fleet):
         fleet["onboard"]()
         fleet["capture"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         html = self._html(result)
         assert "checked 10 of 10" in html
         assert "was not checked for drift" not in html
@@ -195,19 +196,19 @@ class TestOnceCapturedCoverageIsComplete:
     def test_checked_ten_of_ten(self, fleet):
         fleet["onboard"]()
         fleet["capture"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert (result["inventory"], result["checked"]) == (10, 10)
         assert "checked 10 of 10" in result["summary"]
 
     def test_nothing_is_skipped(self, fleet):
         fleet["onboard"]()
         fleet["capture"]()
-        assert fleet["module"].run_drift_check("test")["skipped"] == []
+        assert fleet["module"].run_drift_check("test", list_name=active_list())["skipped"] == []
 
     def test_the_new_device_is_clean(self, fleet):
         fleet["onboard"]()
         fleet["capture"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert result["clean"] == 10
         assert result["drifted"] == 0
 
@@ -217,7 +218,7 @@ class TestOnceCapturedCoverageIsComplete:
         first capture is exactly when that is most likely."""
         fleet["onboard"]()
         fleet["capture_stale"]()
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert result["inventory"] == 10
         assert result["checked"] == 10
         assert [d["hostname"] for d in result["drifted_devices"]] == [NEW]
@@ -258,7 +259,7 @@ class TestThe33bControlAgainstADeviceThatDidNotExistThen:
         fleet["capture"]()
         monkeypatch.setattr("modules.goldens._list_golden_configs",
                             lambda: [])           # the legacy store is empty
-        result = fleet["module"].run_drift_check("test")
+        result = fleet["module"].run_drift_check("test", list_name=active_list())
         assert result["inventory"] == 10
         assert result["checked"] == 10, (
             "the legacy store says nothing and the inventory says ten — the "
@@ -268,10 +269,10 @@ class TestThe33bControlAgainstADeviceThatDidNotExistThen:
                                                           monkeypatch):
         """Why it was invisible: nine of nine is a true sentence about the
         wrong population, and reads identically to nine of ten."""
-        nine = fleet["module"].run_drift_check("test")
+        nine = fleet["module"].run_drift_check("test", list_name=active_list())
         fleet["onboard"]()
         fleet["capture"]()
-        ten = fleet["module"].run_drift_check("test")
+        ten = fleet["module"].run_drift_check("test", list_name=active_list())
         assert "checked 9 of 9" in nine["summary"]
         assert "checked 10 of 10" in ten["summary"]
         assert nine["summary"] != ten["summary"], (

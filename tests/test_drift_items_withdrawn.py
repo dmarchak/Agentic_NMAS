@@ -15,6 +15,7 @@ Two rules, one mechanism (`approval_queue.supersede_drift`, recorded as
   measured unchanged, in ITS list's queue.
 """
 
+from tests.conftest import active_list
 import time
 
 import pytest
@@ -126,7 +127,7 @@ class TestADriftRunUnderTheCurrentRules:
         # The C302 case: the item was queued when a regenerated certificate
         # counted; today's rules find r2 at its golden.
         i = _item("r2")
-        r = drift["module"].run_drift_check("test")
+        r = drift["module"].run_drift_check("test", list_name=active_list())
         assert r["clean"] == 1
         e = _status(i)
         assert e["status"] == "withdrawn" and e["withdrawn_by"] == "drift check"
@@ -137,7 +138,7 @@ class TestADriftRunUnderTheCurrentRules:
         i = _item("r2")
         drift["running"]["203.0.113.12"] = drift["r2"].replace(
             "hostname r2\n", "hostname r2\nip domain lookup source-interface Loopback0\n")
-        assert drift["module"].run_drift_check("test")["drifted"] == 1
+        assert drift["module"].run_drift_check("test", list_name=active_list())["drifted"] == 1
         assert _status(i)["status"] == "pending"
 
 

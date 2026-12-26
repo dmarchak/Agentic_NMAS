@@ -24,6 +24,7 @@ No device, no network, a fake clock; the decision's sources are tests/test_heal_
   cleared, no message, no analysis; a new trigger in the window, and it is told; told once per
   incident however often a standing incident is judged again.
 """
+from tests.conftest import active_list
 import time
 
 import pytest
@@ -373,7 +374,7 @@ class TestEnded:
 
 class TestTheDriftRun:
     def test_a_run_names_each_device_it_read_at_its_golden(self, fleet):
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert [c["hostname"] for c in r["clean_devices"]] == ["r1"]
         assert r["clean_devices"][0]["read_at"] > 0
         assert "r2" in [d["hostname"] for d in r["drifted_devices"]]

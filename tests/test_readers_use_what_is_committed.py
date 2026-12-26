@@ -16,6 +16,7 @@ code. Structural, not incidental: the readers read git objects, so the next
 writer that fails in a new way cannot make its file authoritative.
 """
 
+from tests.conftest import active_list
 import functools
 import json
 import logging
@@ -75,7 +76,7 @@ def _drift(monkeypatch, ip, running):
                         lambda d, pool, lock: d["ip"])
     monkeypatch.setattr("modules.commands.run_device_command", lambda conn, cmd: running)
     monkeypatch.setattr("modules.approval_queue.add_approval", lambda **kw: {"ok": True})
-    return drift_check.run_drift_check("test")
+    return drift_check.run_drift_check("test", list_name=active_list())
 
 
 class TestAnUncommittedEditIsIgnored:
@@ -137,7 +138,7 @@ class TestAGoldenNothingCommittedIsRefusedByName:
                "device_type": "cisco_ios"}
         monkeypatch.setattr("modules.device.get_current_device_list", lambda: ("lab", "lab.csv"))
         monkeypatch.setattr("modules.device.load_saved_devices", lambda path: [dict(dev)])
-        r = drift_check.run_drift_check("test")
+        r = drift_check.run_drift_check("test", list_name=active_list())
         reason = r["skipped"][0]["reason"]
         assert reason.startswith("saved config refused:") and "golden/r9.cfg" in reason
 

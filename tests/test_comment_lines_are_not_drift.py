@@ -14,6 +14,7 @@ text and still counts. Once the rule is in force, the next drift run withdraws t
 item a comment-only difference queued.
 """
 
+from tests.conftest import active_list
 import subprocess
 
 import pytest
@@ -97,19 +98,19 @@ def drift(monkeypatch):
 
 class TestDrift:
     def test_a_missing_comment_alone_is_clean_said_and_queues_nothing(self, drift):
-        r = drift["module"].run_drift_check("test")
+        r = drift["module"].run_drift_check("test", list_name=active_list())
         assert r["drifted"] == 0 and r["clean"] == 1, r["summary"]
         assert drift["queued"] == []
         assert f"{COMMENTS_DIFFER[0].upper()}{COMMENTS_DIFFER[1:]}, not drift: r2." in r["summary"]
 
     def test_the_pending_item_it_queued_is_withdrawn_by_the_next_run(self, drift):
-        drift["module"].run_drift_check("test")
+        drift["module"].run_drift_check("test", list_name=active_list())
         assert drift["superseded"] and drift["superseded"][0][0] == ["r2"]
 
     def test_real_drift_beside_it_is_drawn_with_the_comment_as_one_line(self, drift):
         drift["running"]["203.0.113.12"] = _without_call_home(_r2()).replace(
             "hostname r2\n", "hostname r2\nip domain lookup source-interface Loopback0\n")
-        r = drift["module"].run_drift_check("test")
+        r = drift["module"].run_drift_check("test", list_name=active_list())
         assert r["drifted"] == 1
         diff = drift["queued"][0]["diff"].splitlines()
         assert "+ip domain lookup source-interface Loopback0" in diff

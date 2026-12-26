@@ -27,6 +27,7 @@ Diagnostics, the Drift checks card's Turn off and Turn on
 (`routes/settings_v2.diag_drift_switch`), so that is the path exercised.
 """
 
+from tests.conftest import active_list
 import re
 
 import pytest
@@ -186,7 +187,7 @@ class TestTheRunReportsItsCoverageEveryTime:
         return drift_check
 
     def test_a_fully_clean_run_still_states_the_coverage(self, nine_clean):
-        r = nine_clean.run_drift_check("test")
+        r = nine_clean.run_drift_check("test", list_name=active_list())
         assert r["clean"] == 9
         assert "checked 9 of 9" in r["summary"], r["summary"]
 
@@ -194,7 +195,7 @@ class TestTheRunReportsItsCoverageEveryTime:
                                                                   nine_clean):
         """The panel renders from these; a sentence is not a place to keep
         numbers."""
-        r = nine_clean.run_drift_check("test")
+        r = nine_clean.run_drift_check("test", list_name=active_list())
         assert r["inventory"] == 9 and r["checked"] == 9
         assert r["skipped"] == [] and r["errors"] == []
 

@@ -22,6 +22,7 @@ Measured here:
   (2026-10-15); the card is the screen that shows the same states now.
 """
 
+from tests.conftest import active_list
 import json
 import itertools
 import os
@@ -98,8 +99,8 @@ class TestAnUnreadableStateIsNeverEmpty:
             D._save_state({"last_check_ts": 2}, "R19lab")
         assert open(lab["state"], "rb").read() == before
         assert any(n.startswith("drift_state.json.corrupt-") for n in os.listdir(lab["dir"]))
-        assert D._is_disabled() is True                          # paused, never run
-        status = D.DriftChecker().status()
+        assert D._is_disabled(active_list()) is True                          # paused, never run
+        status = D.DriftChecker().status(active_list())
         assert status["state"] == "unreadable" and "could not be read" in status["unreadable"]
 
     def test_an_absent_state_still_adopts_the_legacy_file_once(self, lab):
@@ -150,11 +151,11 @@ class TestOneRunAtATime:
         try:
             assert child.stdout.readline().strip() == "held"
             with pytest.raises(D.DriftRunning) as exc:
-                D.run_drift_check("manual")
+                D.run_drift_check("manual", list_name=active_list())
             assert exc.value.holder["triggered_by"] == "scheduled"
             assert exc.value.holder["pid"] == child.pid
             assert "did not start" in str(exc.value)
-            status = D.DriftChecker().status()
+            status = D.DriftChecker().status(active_list())
             assert status["state"] == "running" and status["running_run"]["pid"] == child.pid
 
             # Check now (the card's; today's /drift/check/sync until 7.8) refuses, naming it.

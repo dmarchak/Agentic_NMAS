@@ -18,6 +18,7 @@ silence checks -- it is to make the silence say when it started, who started
 it, and what the last thing it saw was.
 """
 
+from tests.conftest import active_list
 import json
 import os
 
@@ -44,13 +45,13 @@ class TestStateIsPerList:
 
     def test_disabling_one_list_does_not_disable_the_other(self, lists):
         d = lists["module"]
-        d.set_disabled(True)
-        assert d._is_disabled() is True
+        d.set_disabled(True, list_name=active_list())
+        assert d._is_disabled(active_list()) is True
         assert bool(d._load_state("beta").get("disabled")) is False
 
     def test_the_file_lands_in_the_list_directory(self, lists):
         d = lists["module"]
-        d.set_disabled(True)
+        d.set_disabled(True, list_name=active_list())
         assert os.path.exists(lists["root"] / "alpha" / "drift_state.json")
         assert not os.path.exists(lists["root"] / "beta" / "drift_state.json")
 
@@ -107,34 +108,34 @@ class TestSavingMergesRatherThanReplaces:
         back on, with no record either way.
         """
         d = lists["module"]
-        d.set_disabled(True)
-        d._save_state({"last_check_ts": 123.0, "last_result": {"summary": "x"}})
-        assert d._is_disabled() is True
+        d.set_disabled(True, list_name=active_list())
+        d._save_state({"last_check_ts": 123.0, "last_result": {"summary": "x"}}, active_list())
+        assert d._is_disabled(active_list()) is True
 
     def test_unrelated_keys_survive(self, lists):
         d = lists["module"]
-        d._save_state({"something_a_later_version_added": 1})
-        d._save_state({"last_check_ts": 5.0})
-        assert d._load_state()["something_a_later_version_added"] == 1
+        d._save_state({"something_a_later_version_added": 1}, active_list())
+        d._save_state({"last_check_ts": 5.0}, active_list())
+        assert d._load_state(active_list())["something_a_later_version_added"] == 1
 
 
 class TestSilenceSaysWhenAndWhoAndWhat:
 
     def test_disabling_records_the_time(self, lists):
         d = lists["module"]
-        d.set_disabled(True)
-        assert d._load_state()["disabled_at"]
+        d.set_disabled(True, list_name=active_list())
+        assert d._load_state(active_list())["disabled_at"]
 
     def test_disabling_records_the_actor(self, lists):
         d = lists["module"]
-        d.set_disabled(True, actor="operator@example.com")
-        assert d._load_state()["disabled_by"] == "operator@example.com"
+        d.set_disabled(True, actor="operator@example.com", list_name=active_list())
+        assert d._load_state(active_list())["disabled_by"] == "operator@example.com"
 
     def test_re_enabling_clears_the_note(self, lists):
         d = lists["module"]
-        d.set_disabled(True, actor="someone")
-        d.set_disabled(False)
-        state = d._load_state()
+        d.set_disabled(True, actor="someone", list_name=active_list())
+        d.set_disabled(False, list_name=active_list())
+        state = d._load_state(active_list())
         assert state["disabled"] is False
         assert state["disabled_at"] is None
 
@@ -142,9 +143,9 @@ class TestSilenceSaysWhenAndWhoAndWhat:
         """What was silenced must stay visible, or nothing prompts a
         re-evaluation when the reason stops holding."""
         d = lists["module"]
-        d._save_state({"last_result": {"summary": "drift on all nine"}})
-        d.set_disabled(True)
-        assert d._load_state()["last_result"]["summary"] == "drift on all nine"
+        d._save_state({"last_result": {"summary": "drift on all nine"}}, active_list())
+        d.set_disabled(True, list_name=active_list())
+        assert d._load_state(active_list())["last_result"]["summary"] == "drift on all nine"
 
 
 class TestStatusDistinguishesOffFromIdle:
@@ -153,22 +154,22 @@ class TestStatusDistinguishesOffFromIdle:
 
     def test_disabled_says_disabled(self, lists):
         d = lists["module"]
-        d.set_disabled(True)
-        assert d.DriftChecker().status()["state"] == "disabled"
+        d.set_disabled(True, list_name=active_list())
+        assert d.DriftChecker().status(active_list())["state"] == "disabled"
 
     def test_enabled_and_waiting_says_idle(self, lists):
         d = lists["module"]
-        d.set_disabled(False)
-        assert d.DriftChecker().status()["state"] == "idle"
+        d.set_disabled(False, list_name=active_list())
+        assert d.DriftChecker().status(active_list())["state"] == "idle"
 
     def test_the_status_names_the_list_it_describes(self, lists):
         d = lists["module"]
-        assert d.DriftChecker().status()["list"] == "alpha"
+        assert d.DriftChecker().status(active_list())["list"] == "alpha"
 
     def test_the_status_carries_the_disabling_note(self, lists):
         d = lists["module"]
-        d.set_disabled(True, actor="operator@example.com")
-        s = d.DriftChecker().status()
+        d.set_disabled(True, actor="operator@example.com", list_name=active_list())
+        s = d.DriftChecker().status(active_list())
         assert s["disabled_by"] == "operator@example.com"
         assert s["disabled_at"]
 
@@ -199,11 +200,11 @@ class TestTheFileRecordsAndMemoryDecides:
 
         d = lists["module"]
         d._save_state({"last_check_ts": time.time() - 10_000,
-                       "next_ts": time.time()})
+                       "next_ts": time.time()}, active_list())
         checker = d.DriftChecker()
         # Built from last_check_ts + interval, not from the stored next_ts.
         assert abs(checker.next_ts("alpha")
-                   - (d._load_state()["last_check_ts"] + d._get_interval())) < 1
+                   - (d._load_state(active_list())["last_check_ts"] + d._get_interval())) < 1
 
     def test_the_scheduler_stops_writing_it(self, lists):
         """A key nothing reads must not be written, or the next operator
@@ -231,20 +232,20 @@ class TestTheFileRecordsAndMemoryDecides:
         """The contrast that makes the file confusing: one key survives a
         restart, the next one down does not exist."""
         d = lists["module"]
-        d._save_state({"last_check_ts": 1_700_000_000.0})
+        d._save_state({"last_check_ts": 1_700_000_000.0}, active_list())
         assert d.DriftChecker().next_ts("alpha") == 1_700_000_000.0 + d._get_interval()
 
     def test_disabled_is_live_not_only_at_construction(self, lists):
         d = lists["module"]
-        d.set_disabled(False)
+        d.set_disabled(False, list_name=active_list())
         checker = d.DriftChecker()
-        d.set_disabled(True)                   # changed AFTER construction
-        assert checker.status()["state"] == "disabled"
+        d.set_disabled(True, list_name=active_list())                   # changed AFTER construction
+        assert checker.status(active_list())["state"] == "disabled"
 
     def test_status_says_where_the_next_run_time_comes_from(self, lists):
         d = lists["module"]
-        d.set_disabled(False)
-        assert d.DriftChecker().status()["next_from"] == "memory"
+        d.set_disabled(False, list_name=active_list())
+        assert d.DriftChecker().status(active_list())["next_from"] == "memory"
 
     def test_re_enabling_pushes_the_next_run_a_full_interval_out(self, lists):
         """What produced the 04:02:55 in the report: not the file, and not the
@@ -253,8 +254,8 @@ class TestTheFileRecordsAndMemoryDecides:
 
         d = lists["module"]
         checker = d.DriftChecker()
-        d._save_state({"last_check_ts": time.time() - 10_000})
-        checker.set_disabled(False)
+        d._save_state({"last_check_ts": time.time() - 10_000}, active_list())
+        checker.set_disabled(False, list_name=active_list())
         assert abs(checker.next_ts("alpha") - (time.time() + d._get_interval())) < 2
 
     def test_trigger_is_the_only_way_to_bring_a_run_forward(self, lists):
@@ -262,7 +263,7 @@ class TestTheFileRecordsAndMemoryDecides:
 
         d = lists["module"]
         checker = d.DriftChecker()
-        checker.trigger()
+        checker.trigger(active_list())
         assert checker.next_ts("alpha") <= time.time() + 1
 
 

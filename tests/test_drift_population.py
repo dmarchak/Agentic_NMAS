@@ -16,6 +16,7 @@ Every device now lands in exactly one bucket, and the totals are checked
 against the inventory size.
 """
 
+from tests.conftest import active_list
 import pytest
 
 
@@ -59,31 +60,31 @@ def fleet(monkeypatch):
 class TestEveryDeviceIsAccountedFor:
 
     def test_the_totals_add_up_to_the_inventory(self, fleet):
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert r["inventory"] == 3
         assert r["checked"] + len(r["skipped"]) + len(r["errors"]) == 3
 
     def test_a_device_with_no_golden_is_named(self, fleet):
         """Previously a bare `return` — no error, no skip, no trace."""
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert [s["hostname"] for s in r["skipped"]] == ["r3"]
         assert "no saved config" in r["skipped"][0]["reason"]
 
     def test_the_summary_states_the_coverage(self, fleet):
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert "checked 2 of 3" in r["summary"], r["summary"]
 
     def test_the_unchecked_device_is_in_the_summary(self, fleet):
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert "r3" in r["summary"], r["summary"]
 
     def test_drift_is_still_detected(self, fleet):
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert r["drifted"] == 1
         assert r["drifted_devices"][0]["hostname"] == "r2"
 
     def test_the_clean_device_is_clean(self, fleet):
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert r["clean"] == 1
 
 
@@ -96,7 +97,7 @@ class TestTheLegacyStoreDoesNotDecideWhoIsChecked:
         # r2 drop out of the run entirely.
         monkeypatch.setattr("modules.goldens._list_golden_configs",
                             lambda: [])
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert r["inventory"] == 3
         assert r["checked"] == 2, (
             "the golden store was empty; the inventory was not")
@@ -104,7 +105,7 @@ class TestTheLegacyStoreDoesNotDecideWhoIsChecked:
 
     def test_an_empty_inventory_is_not_a_clean_fleet(self, fleet, monkeypatch):
         monkeypatch.setattr("modules.device.load_saved_devices", lambda p: [])
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert r["checked"] == 0
         assert "clean" not in r["summary"].lower(), r["summary"]
 
@@ -129,7 +130,7 @@ class TestNoDeviceFallsThroughSilently:
                 return super().map(fn, list(items)[:-1], *a, **kw)
 
         monkeypatch.setattr(concurrent.futures, "ThreadPoolExecutor", _DropsOne)
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
 
         assert r["inventory"] == 3
         assert any("no outcome" in e["reason"] for e in r["errors"]), r["errors"]
@@ -142,7 +143,7 @@ class TestNoDeviceFallsThroughSilently:
         fake = types.ModuleType("modules.inventory")
         fake.is_stale = lambda ip, list_name="": ip == "203.0.113.2"
         monkeypatch.setitem(sys.modules, "modules.inventory", fake)
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         reasons = {s["hostname"]: s["reason"] for s in r["skipped"]}
         assert "NetBox" in reasons["r2"]
         assert r["checked"] + len(r["skipped"]) + len(r["errors"]) == 3
@@ -155,7 +156,7 @@ class TestNoDeviceFallsThroughSilently:
             return fleet["running"][conn]
 
         monkeypatch.setattr("modules.commands.run_device_command", _boom)
-        r = fleet["module"].run_drift_check("test")
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
         assert [e["hostname"] for e in r["errors"]] == ["r1"]
         assert r["checked"] + len(r["skipped"]) + len(r["errors"]) == 3
 
@@ -212,7 +213,7 @@ class TestDevicesOutsideConfigDrift:
 
     def test_a_device_whose_platform_has_no_golden_is_excluded_by_name_never_skipped(
             self, mixed):
-        r = mixed["module"].run_drift_check("test")
+        r = mixed["module"].run_drift_check("test", list_name=active_list())
         excluded = {e["hostname"]: e for e in r["excluded"]}
         assert sorted(excluded) == ["ctl", "gone", "ovs1", "sw-a", "sw-h"]
         assert {h: e["kind"] for h, e in excluded.items()} == {
@@ -230,7 +231,7 @@ class TestDevicesOutsideConfigDrift:
 
     def test_what_can_be_captured_stays_a_skipped_device_and_nothing_is_asked_of_the_rest(
             self, mixed):
-        r = mixed["module"].run_drift_check("test")
+        r = mixed["module"].run_drift_check("test", list_name=active_list())
         skipped = {s["hostname"]: s for s in r["skipped"]}
         assert sorted(skipped) == ["box", "r1", "sw2960"], "each can be given a saved config or a name"
         assert all(skipped[h]["reason"] == "no saved config yet" for h in ("r1", "sw2960"))
@@ -246,7 +247,7 @@ class TestDevicesOutsideConfigDrift:
         """`repo.save_golden` refuses a golden for a platform that is no dialect (C452), so
         the row for a device whose platform nothing names says to name it, and Needs
         attention's row for it offers no Save (its reason is not "no saved config yet")."""
-        r = mixed["module"].run_drift_check("test")
+        r = mixed["module"].run_drift_check("test", list_name=active_list())
         (box,) = [s for s in r["skipped"] if s["hostname"] == "box"]
         assert "its platform is not known: name its platform" in box["reason"]
         assert box["reason"] not in ("no saved config yet", "no golden saved")
@@ -266,7 +267,7 @@ class TestDevicesOutsideConfigDrift:
         row must not read "unchanged at the last run"."""
         from modules import device_page
 
-        r = mixed["module"].run_drift_check("test")
+        r = mixed["module"].run_drift_check("test", list_name=active_list())
         monkeypatch.setattr(device_page, "_drift_last", lambda ref: dict(r, timestamp="t"))
         for host, begins in (("sw-a", "Arista EOS (driver arista_eos)"),
                              ("ctl", "a host: not in config drift")):

@@ -65,6 +65,17 @@ _SKIP_STARTSWITH = (
 # Internal helpers
 # ---------------------------------------------------------------------------
 
+def _named(list_name: str) -> str:
+    """The network a drift read or run is about: the one its caller carried, never the
+    installation's active list (C1140: a run, a state file or a lock guessed from it belongs to
+    whichever network was active, not the one asked about). An empty name is refused, naming
+    it."""
+    if not list_name:
+        raise ValueError("drift: no network named (the list name is empty); every drift read, "
+                         "run and lock is one network's, carried by its caller")
+    return list_name
+
+
 def _state_file(list_name: str = "") -> str:
     """Per list, not per installation. Resolved through the folder accessor, which makes the
     network's folder, and never a DELETED network's (C1074: Needs attention's drift row read
@@ -96,10 +107,8 @@ def _state_file(list_name: str = "") -> str:
     you are looking at.
     """
     from modules import network_store
-    from modules.config import get_current_list_name
 
-    return network_store.own(list_name or get_current_list_name(), _STATE_FILE_NAME,
-                             create=True)
+    return network_store.own(_named(list_name), _STATE_FILE_NAME, create=True)
 
 
 def _legacy_state_file() -> str:
@@ -157,9 +166,8 @@ def _load_state(list_name: str = "") -> dict:
     stored run naming another network is not its own either.
     """
     from modules import network_store
-    from modules.config import get_current_list_name
 
-    name = list_name or get_current_list_name()
+    name = _named(list_name)
     path = _state_file(name)
     try:
         with open(path, encoding="utf-8") as fh:
@@ -190,7 +198,7 @@ def _load_state(list_name: str = "") -> dict:
         if os.path.exists(path):              # another writer created it meanwhile
             return _load_state(list_name)
         log.info("drift_check: adopting installation-wide state for list '%s'",
-                 list_name or "(current)")
+                 list_name)
         legacy["migrated_from"] = _legacy_state_file()
         # `_write_state`, not `_save_state`: the latter merges by loading, and
         # loading is what got us here.
@@ -243,9 +251,9 @@ def _run_lock_path(list_name: str = "") -> str:
     whatever the working directory was."""
     import re as _re
 
-    from modules.config import DATA_DIR, get_current_list_name
+    from modules.config import DATA_DIR
 
-    name = (list_name or get_current_list_name() or "default").lower()
+    name = _named(list_name).lower()
     return os.path.join(DATA_DIR, "drift_runs",
                         (_re.sub(r"[^a-z0-9_.-]", "_", name) or "_") + ".lock")
 
@@ -384,7 +392,7 @@ _UNREADABLE_SAID = set()
 
 
 def _is_disabled(list_name: str = "") -> bool:
-    """*list_name*'s switch (else the active list's). An unreadable state reads as PAUSED
+    """*list_name*'s switch (a name is required, C1140). An unreadable state reads as PAUSED
     (R19): its switch cannot be known, and nothing a run produced could be recorded. Logged
     once per cause."""
     state = _load_state(list_name)
@@ -463,13 +471,11 @@ def answer_by_golden(list_name: str, hosts, why: str) -> list:
 
 
 def run_drift_check(triggered_by: str = "scheduled", list_name: str = "") -> dict:
-    """One drift run of *list_name* (else the active list), and only one at a time per list
-    across processes (CONCURRENCY_AUDIT R19): raises `DriftRunning` naming the run in
-    progress. Every read and write of the run is that list's (C491: its inventory, goldens,
-    stale check and approval queue were the ACTIVE list's)."""
-    from modules.config import get_current_list_name
-
-    name = list_name or get_current_list_name()
+    """One drift run of *list_name*, and only one at a time per list across processes
+    (CONCURRENCY_AUDIT R19): raises `DriftRunning` naming the run in progress. Every read and
+    write of the run is that list's (C491: its inventory, goldens, stale check and approval
+    queue were the ACTIVE list's); a run naming none is refused (C1140)."""
+    name = _named(list_name)
     with _OneRun(_run_lock_path(name), triggered_by):
         result = _run_drift_check(triggered_by, name)
     result["list"] = name
@@ -962,8 +968,7 @@ class DriftChecker:
 
     @staticmethod
     def _name(list_name: str = "") -> str:
-        from modules.config import get_current_list_name
-        return list_name or get_current_list_name()
+        return _named(list_name)
 
     def next_ts(self, list_name: str) -> float:
         """*list_name*'s next run: its last recorded run plus the interval, or the startup
@@ -996,7 +1001,7 @@ class DriftChecker:
             self._thread.join(timeout=5)
 
     def trigger(self, list_name: str = "") -> None:
-        """Request an immediate drift check of *list_name* (else the active list)."""
+        """Request an immediate drift check of *list_name* (a name is required, C1140)."""
         self._next[self._name(list_name)] = time.time()
         self._trigger.set()
 
@@ -1037,7 +1042,7 @@ class DriftChecker:
             log.info("drift_check: %s's run recorded, not announced: %s", list_name, exc)
 
     def status(self, list_name: str = "") -> dict:
-        """What the scheduler will do next for *list_name* (else the active list).
+        """What the scheduler will do next for *list_name* (a name is required, C1140).
 
         ``state`` is the field the panel reads: **disabled**, **idle** (on, nothing due yet)
         or **running**."""

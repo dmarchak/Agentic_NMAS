@@ -11,6 +11,7 @@ whose channel still carried the first command's output. And the gate said
 
 Everything here is built from r2's REAL config and the host's exact shape.
 """
+from tests.conftest import active_list
 import os
 from pathlib import Path
 
@@ -211,7 +212,7 @@ class TestNothingRecordsIt:
         monkeypatch.setattr("modules.connection.close_persistent_connection",
                             lambda ip, p, l: closed.append(ip))
         monkeypatch.setattr("modules.approval_queue.add_approval", lambda **kw: {"ok": True})
-        r = drift_check.run_drift_check("test")
+        r = drift_check.run_drift_check("test", list_name=active_list())
         assert [e["hostname"] for e in r["errors"]] == ["r2"]
         assert "could not be read reliably" in r["errors"][0]["reason"]
         assert not r.get("drifted") and closed == ["203.0.113.12"]

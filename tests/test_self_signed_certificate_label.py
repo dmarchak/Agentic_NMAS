@@ -11,6 +11,7 @@ hex; drift does not count it as drift; a CA-signed trustpoint is never folded;
 and the golden is still recorded VERBATIM, certificate and all.
 """
 
+from tests.conftest import active_list
 import subprocess
 
 import pytest
@@ -118,7 +119,7 @@ def drift(monkeypatch):
 
 class TestDrift:
     def test_a_certificate_alone_is_not_drift_and_is_said(self, drift):
-        r = drift["module"].run_drift_check("test")
+        r = drift["module"].run_drift_check("test", list_name=active_list())
         assert r["drifted"] == 0 and r["clean"] == 1, r["summary"]
         assert drift["queued"] == []
         assert "Regenerated self-signed certificate (expected after a boot), not drift: r2." \
@@ -127,7 +128,7 @@ class TestDrift:
     def test_with_real_drift_the_queued_diff_carries_the_label_not_the_hex(self, drift):
         drift["running"]["203.0.113.12"] = _regenerated(drift["r2"]).replace(
             "hostname r2\n", "hostname r2\nip domain lookup source-interface Loopback0\n")
-        r = drift["module"].run_drift_check("test")
+        r = drift["module"].run_drift_check("test", list_name=active_list())
         assert r["drifted"] == 1
         diff = drift["queued"][0]["diff"].splitlines()
         assert "+ip domain lookup source-interface Loopback0" in diff
@@ -136,5 +137,5 @@ class TestDrift:
 
     def test_the_same_certificate_draws_no_note(self, drift):
         drift["running"]["203.0.113.12"] = drift["r2"]
-        r = drift["module"].run_drift_check("test")
+        r = drift["module"].run_drift_check("test", list_name=active_list())
         assert r["clean"] == 1 and CERT_REGENERATED not in r["summary"].lower()

@@ -14,6 +14,7 @@ the fixture an existing test already built for that route:
   deployable and one blocked, so `commands` is present (C27);
 """
 
+from tests.conftest import active_list
 from tests import deploy_core
 
 
@@ -286,7 +287,7 @@ def _drift_run(mp, tmp):
     # test store (whose guard refuses a file a test left there).
     state = str(tmp / "drift_state.json")
     mp.setattr(D, "_state_file", lambda list_name="": state)
-    result = D.run_drift_check(triggered_by="manual")
+    result = D.run_drift_check(triggered_by="manual", list_name=active_list())
     D._save_state({"last_check_ts": _time.time(), "last_result": result},
                   get_current_list_name())
     return result

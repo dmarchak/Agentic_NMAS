@@ -104,6 +104,26 @@ class TestTheDriftStateIsTheNetworksOwn:
             encoding="utf-8")
         assert _status("Branch")["last_run"] is None
 
+    def test_c1140_drift_with_no_network_named_is_refused_never_the_active_ones(self, two):
+        """C1140: drift's state, its switch, its run lock, a run and the scheduler's status and
+        trigger took the active network when none was named; each is refused now, naming it,
+        and nothing is written in the active network's folder."""
+        from modules import drift_check as D
+
+        default_state = two["data"] / "lists" / "default" / "drift_state.json"
+        before = default_state.read_bytes() if default_state.exists() else None
+        checker = D.DriftChecker()
+        for call in (lambda: D._load_state(""), lambda: D._state_file(),  # noqa: SLF001
+                     lambda: D._run_lock_path(""), lambda: D.running_now(),  # noqa: SLF001
+                     lambda: D.set_disabled(True, actor="op@example.invalid"),
+                     lambda: D.run_drift_check("scheduled"), lambda: checker.status(),
+                     lambda: checker.trigger(), lambda: checker.is_running()):
+            with pytest.raises(ValueError, match="no network named"):
+                call()
+        after = default_state.read_bytes() if default_state.exists() else None
+        assert after == before, "an unnamed drift call wrote in the active network's folder"
+        assert not os.path.isdir(os.path.join(two["data"], "drift_runs")), "a lock was made"
+
 
 class TestThePipelineWritesOnlyToTheNetworkItCarries:
     def test_c1140_a_run_naming_no_network_is_refused_before_any_device(self):
