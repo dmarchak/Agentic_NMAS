@@ -886,7 +886,9 @@ def _intent_check(ref, dev: dict) -> tuple:
     if r["state"] == "unknown" and first_boot(ref.repo_dir, host):
         # Its intent is onboarding's bootstrap (C1188): the next step, never the template's
         # exception (W4: `_common.j2` line 6 and the intent's 34 keys, as the row's words).
+        # The comparison's own words wait one level down (C1213), masked as every line is.
         return {"name": "Intent", "state": "unknown", "text": first_boot_words(host),
+                "details": redact.redact_text(r.get("why") or ""),
                 "on_device": [], "in_intent": [], "commit": (golden.get("commit") or "")[:7]}, r
     on_device =[redact.redact_text(l[2:]) for l in r["lines"] if l.startswith("- ")]
     in_intent = [redact.redact_text(l[2:]) for l in r["lines"] if l.startswith("+ ")]

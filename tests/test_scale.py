@@ -127,7 +127,11 @@ V2_PAGES = {
     "/v2/": (None, 0, 1),
     # C2810 (2026-11-08): each keyed row carries `data-key` for the live merge, measured
     # 28,145 fixed and 983 per device (were 22,610 and 960).
-    "/v2/devices": (28_145, 983, 627),
+    # C704 (2026-12-26): the sortable columns rank every row on the server and draw its place
+    # in each of seven cells, measured 900.6 calls a device (34,378 at 9 and 728,135 at 900
+    # before, 36,472 and 838,931 after); the parent measured 778.6, already drifted from 627
+    # unrecorded (C4672).
+    "/v2/devices": (28_145, 983, 900),
     "/v2/device/cor0000": (33_319, 0, 0),
 }
 

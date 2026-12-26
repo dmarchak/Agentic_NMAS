@@ -45,6 +45,7 @@ live comparison and says which is which.
 
 import logging
 import re
+import socket
 import threading
 import time
 
@@ -776,6 +777,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
              if (not q or q in r["name"].lower() or q in (r["address"] or "").lower())
              and (not state or r["intent"]["state"] == state)
              and (not platform or r["platform"] == platform)]
+    rank(shown)
     return {"list": ref.name, "error": "; ".join(errors), "rows": shown, "total": total,
             "managed": len(inventory),
             "counts": counts, "platforms": platforms, "q": q, "state": state,
@@ -783,6 +785,73 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
             # Asked only of an empty list, whose sentence counts them; else the part below the
             # list loads them itself (`v2.devices_reported`), so the list never waits on it.
             **(_empty_counts(ref.name) if not total else {"reported": 0, "adopted": 0})}
+
+
+#: The order a sorted column puts its values in, those needing a look first (C704).
+STATUS_ORDER = ("danger", "warn", "planned", "unknown", "ok")
+INTENT_ORDER = ("departs", "changed_since_measured", "intent_moved", "unknown", "unrecorded",
+                "no_intent", "no_golden", "pending", "at_intent_old", "at_intent")
+STARTUP_ORDER = ("not_persisted", "unknown", "never", "none", "persisted")
+
+
+_DIGITS = re.compile(r"(\d+)")
+
+
+def _natural(text: str) -> tuple:
+    """*text* in the order a person reads names: a2 before a10."""
+    return tuple([(0, int(p), "") if p.isdigit() else (1, 0, p)
+                  for p in _DIGITS.split((text or "").lower()) if p])
+
+
+def _address_key(text: str) -> tuple:
+    """An address in numeric order, IPv4 before IPv6 and each by its value; anything that is
+    not one address (a pending row's "awaiting DHCP (…)") after them, by its words. Parsed by
+    `socket.inet_pton`, one call a family: the list ranks every row on every draw."""
+    text = (text or "").strip()
+    for family, version in ((socket.AF_INET, 4), (socket.AF_INET6, 6)):
+        try:
+            return (0, version, int.from_bytes(socket.inet_pton(family, text), "big"), "")
+        except OSError:
+            pass
+    return (1, 0, 0, text.lower())
+
+
+#: The Devices table's sortable columns, in its `data-col` order (C704).
+SORT_COLUMNS = ("name", "status", "address", "platform", "intent", "startup", "measured")
+_STATUS_PLACE = {s: n for n, s in enumerate(STATUS_ORDER)}
+_INTENT_PLACE = {s: n for n, s in enumerate(INTENT_ORDER)}
+_STARTUP_PLACE = {s: n for n, s in enumerate(STARTUP_ORDER)}
+
+
+def _keys(r: dict) -> tuple:
+    """*r*'s key in each of `SORT_COLUMNS`, built once (C704): a state's place in its order,
+    those needing a look first and an unknown one after them, ties by name."""
+    name = _natural(r.get("name", ""))
+    platform = r.get("platform") or ""
+    return (name,
+            (_STATUS_PLACE.get((r.get("status") or {}).get("state"), len(STATUS_ORDER)), name),
+            _address_key(r.get("address", "")),
+            (not platform, platform.lower()),
+            (_INTENT_PLACE.get((r.get("intent") or {}).get("state"), len(INTENT_ORDER)), name),
+            (_STARTUP_PLACE.get((r.get("startup") or {}).get("state"), len(STARTUP_ORDER)),
+             name),
+            (r.get("measured") or {}).get("at") or 0)
+
+
+def rank(rows: list) -> None:
+    """Give each row its place in every sortable column (C704: ``row["sort"]``, the column's
+    name to its 0-based position), so the page's sortable table (`nmas_v2.js`, as the Fixes
+    list sorts) orders the drawn rows numerically by a key computed here: names naturally,
+    addresses by value, IPv4 and IPv6 alike, states with those needing a look first. Ties keep
+    the list's order. Each row's keys are built once and each column sorted as (key, index)
+    pairs, so no function runs per comparison."""
+    keys = [_keys(r) for r in rows]
+    places = [[0] * len(SORT_COLUMNS) for _ in rows]
+    for c in range(len(SORT_COLUMNS)):
+        for n, (_key, i) in enumerate(sorted([(k[c], i) for i, k in enumerate(keys)])):
+            places[i][c] = n
+    for r, got in zip(rows, places):
+        r["sort"] = dict(zip(SORT_COLUMNS, got))
 
 
 def _empty_counts(network: str) -> dict:

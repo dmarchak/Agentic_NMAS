@@ -494,6 +494,28 @@ class TestAbandon:
         assert not os.path.exists(os.path.join(repo, "host_vars", "bp1.yml"))
         assert not manifest.find_by_name(repo, "bp1")[0]
 
+    def test_c1275_a_result_that_left_nothing_undone_says_so(self, client, repo, person,
+                                                              monkeypatch):
+        """C1275: a result whose every step was done states its "Nothing: …" sentence (the
+        result's floor, `preview_confirm.build_result`), where the card drew nothing under
+        its summary; and the steps it names ran (the device is gone from the manifest)."""
+        from modules.nsot import manifest
+
+        _onboard(repo)
+        monkeypatch.setattr("modules.netbox_client.remove_device_from_netbox",
+                            lambda *a, **k: {"ok": True, "deleted": [], "skipped": [],
+                                             "message": "none"})
+        pv = client.post("/v2/onboard/bp1/abandon/preview",
+                         data={"list_name": "probe"}).get_data(as_text=True)
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]{64})"', pv).group(1)
+        html = client.post("/v2/onboard/bp1/abandon", data={"list_name": "probe",
+                                                            "fingerprint": fp}).get_data(
+                                                                as_text=True)
+        said = re.search(r'<p class="small" data-did-not-none>(.*?)</p>', html, re.S)
+        assert said, html
+        assert said.group(1) == "Nothing: every step ran and the name is free.", said.group(1)
+        assert not manifest.find_by_name(repo, "bp1")[0]
+
     def test_a_dry_run_that_moved_is_refused_and_removes_nothing(self, client, repo, person,
                                                                  monkeypatch):
         """Shown with NetBox holding nothing; at the confirm NetBox holds an object. The plan

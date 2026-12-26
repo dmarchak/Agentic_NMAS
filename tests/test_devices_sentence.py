@@ -78,4 +78,6 @@ def test_the_platform_column_says_the_platform_in_words_its_key_on_hover(lab):  
     assert keyed, "the fixture's devices name a platform"
     for r in keyed:
         words = FACT_WORDS.get(r["platform"], r["platform"])
-        assert f'<td title="{r["platform"]}">{words}</td>' in html, (r["platform"], words)
+        # C704: the cell carries its row's place in the column for the sort before its hover.
+        assert (f'<td data-v="{r["sort"]["platform"]}" title="{r["platform"]}">{words}</td>'
+                in html), (r["platform"], words)

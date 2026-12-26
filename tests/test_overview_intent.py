@@ -117,6 +117,46 @@ class TestTheIntentRow:
         # The control: a device with its full intent is checked as before.
         assert device_page.intent_check(_ref(), _dev("r2"))["state"] == "ok"
 
+    def test_c1213_a_first_boot_row_keeps_the_comparison_s_words_behind_details(  # noqa: F811
+            self, lab, monkeypatch):
+        """C1213 (C1188's remainder): the Overview's Intent row said the short form only, the
+        comparison's own words nowhere. They wait behind Details, closed, masked; a device
+        whose intent is checked draws no Details."""
+        import re
+
+        from modules import device_page
+        from modules.nsot import hostvars
+        real = hostvars.read_committed
+
+        def committed(repo, host, *a, **k):
+            if host == "r6":
+                return {"hostname": "r6", "bootstrap": {"source": "ztp"},
+                        "secret_refs": {}, "unmodeled": []}
+            return real(repo, host, *a, **k)
+
+        monkeypatch.setattr(hostvars, "read_committed", committed)
+        row = device_page.intent_check(_ref(), _dev("r6"))
+        assert row["state"] == "unknown" and row["details"], row
+        assert row["details"] not in row["text"], row
+        html = _page(lab, monkeypatch)
+        fold = re.search(r'<details class="drift-open" data-keep="intent-details"'
+                         r' data-intent-details([^>]*)>(.*?)</details>', html, re.S)
+        assert fold and " open" not in fold.group(1), html[:800]
+        from markupsafe import escape
+        assert "<summary>Details</summary>" in fold.group(2)
+        assert str(escape(row["details"])) in fold.group(2), fold.group(2)
+        assert "Intent can&#39;t be checked yet" in html or "Intent can't be checked yet" in html
+        # The control: r2's checked intent carries no comparison words to fold.
+        assert not device_page.intent_check(_ref(), _dev("r2")).get("details")
+        assert "data-intent-details" not in _page(lab, monkeypatch, host="r2")
+        # Masked on the way out: comparison words quoting a secret line fold it masked.
+        from modules.nsot import intent_match
+        monkeypatch.setattr(intent_match, "intent_match", lambda *a, **k: {
+            "state": "unknown", "why": "near: snmp-server community examplecomm RO",
+            "lines": [], "classes": [], "vtp_mode": ""})
+        masked = device_page.intent_check(_ref(), _dev("r6"))["details"]
+        assert "examplecomm" not in masked and "<redacted:snmp_community>" in masked, masked
+
 
 class TestTheProfileItInherits:
     def test_the_profile_commit_is_drawn_beside_the_intent_commit(self, lab, monkeypatch):  # noqa: F811

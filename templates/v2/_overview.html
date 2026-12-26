@@ -15,6 +15,11 @@
           {%- if c.in_intent %}<span class="check-lines"><span class="muted">in intent, not on the device:</span>{% for l in c.in_intent %}<span class="check-line"><code>{{ l }}</code>{% if c.in_intent_why %} <span class="muted small">{{ c.in_intent_why[loop.index0] }}</span>{% endif %}</span>{% endfor %}</span>{% endif %}
           </details>
           {%- endif %}
+          {#- C1213: a first-boot intent's row says the short form; the comparison's own words
+              wait behind Details, closed by default and held open across a redraw. -#}
+          {%- if c.details %}
+          <details class="drift-open" data-keep="intent-details" data-intent-details><summary>Details</summary><span class="muted small">{{ c.details }}</span></details>
+          {%- endif %}
           {#- C342 (board C342Drift): a drifted row opens, in place, onto the lines the drift run
               kept (masked), the device's own log about the change, and the three choices.
               Asked once when opened (`device_v2.drift`, a read); kept open across a redraw. -#}

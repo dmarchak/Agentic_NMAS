@@ -80,30 +80,33 @@
     </div>
     {%- if d.rows | length != d.total %}<p class="muted dev-shown">Showing {{ d.rows | length }} of {{ d.total }}.</p>{% endif %}
     <div class="table-wrap">
-      <table class="table dev-table">
+      {#- C704 (NSOT_GUI_BRIEF section 13: sortable columns in place of drag-reorder): a header
+          pressed sorts the drawn rows by its column, as the Fixes list does (`nmas_v2.js`,
+          sortable tables, kept in this browser); each cell's data-v is the row's place in that
+          column (`device_list.rank`: names naturally, addresses by value, IPv4 and IPv6, the
+          states needing a look first). The tick column takes no sort. The list has no pages,
+          so every row that matches is sorted. -#}
+      <table class="table dev-table" data-sortable="devices">
         <thead><tr>
           {#- Select the rows shown (C902's agreed design, R1; the operator's walk, 2026-10-18):
               tri-state, recounted by `deviceSelect`; a pending row has no tick to count. -#}
-          <th scope="col">{% if tickable %}<input type="checkbox" id="dev-all" x-ref="all" x-on:change="pickAll" aria-label="Select the {{ tickable }} shown" title="Select the {{ tickable }} shown"{% if whole %} checked{% endif %}>{% else %}<span class="sr-only">Select</span>{% endif %}</th>
-          <th scope="col">Device</th>
-          <th scope="col">Status</th>
-          <th scope="col">Address</th>
-          <th scope="col">Platform</th>
-          <th scope="col">Intent</th>
-          <th scope="col">Startup</th>
-          <th scope="col">Last measured</th>
+          <th scope="col" data-col="0">{% if tickable %}<input type="checkbox" id="dev-all" x-ref="all" x-on:change="pickAll" aria-label="Select the {{ tickable }} shown" title="Select the {{ tickable }} shown"{% if whole %} checked{% endif %}>{% else %}<span class="sr-only">Select</span>{% endif %}</th>
+          {%- for col, label, first in (('name', 'Device', 'asc'), ('status', 'Status', 'asc'), ('address', 'Address', 'asc'), ('platform', 'Platform', 'asc'), ('intent', 'Intent', 'asc'), ('startup', 'Startup', 'asc'), ('measured', 'Last measured', 'desc')) %}
+          <th scope="col" data-col="{{ loop.index }}" data-type="num" data-first="{{ first }}" data-sort-key="{{ col }}"><button type="button" class="th-sort" title="Sort by {{ label | lower }}">{{ label }}</button></th>
+          {%- endfor %}
         </tr></thead>
         <tbody>
           {%- for r in d.rows %}
+          {%- set s = r.sort %}
           <tr data-key="dev-{{ r.name }}">
             <td>{%- if not r.pending %}<input type="checkbox" name="device" value="{{ r.name }}" id="dev-{{ r.name }}" aria-label="Select {{ r.name }}"{% if r.checked %} checked{% endif %}>{% endif -%}</td>
-            <th scope="row"><a href="{{ url_for('device_v2.device', name=r.name) }}">{{ r.name }}</a>{% if r.role %}<span class="muted"> · {{ r.role }}</span>{% endif %}{% if r.drained %} {{ badge('Drained', 'warn', title=r.drained | times_text) }}{% endif %}</th>
-            <td>{% if r.status.href or r.status.link %}<a class="status-op" href="{{ r.status.href or url_for('device_v2.device', name=r.status.link) }}">{% endif %}{{ badge(r.status.words | times_text, KIND.get(r.status.state, 'muted'), title=r.status.title or '') }}{% if r.status.href or r.status.link %}</a>{% endif %}{% if r.status.since %} <span class="muted">since {{ stamp(r.status.since) }}</span>{% endif %}</td>
-            <td class="mono">{{ r.address }}</td>
-            <td{% if r.platform %} title="{{ r.platform }}"{% endif %}>{{ (r.platform | platform_words) or '—' }}</td>
-            <td data-label="Intent:">{{ badge(r.intent.words, INTENT_KIND.get(r.intent.state, 'muted'), title=(r.intent.why ~ ('; that measurement read ' ~ r.intent.recorded.words if r.intent.recorded else '')) if r.intent.why else '') }}{% if r.measured %} <span class="muted dev-measured">by {{ r.measured.words }}</span>{% endif %}{% if r.progress %} <span class="muted">read {{ stamp(r.progress.at) }}</span>{% endif %}</td>
-            <td data-label="Startup:">{{ badge(r.startup.words, {'persisted': 'ok', 'not_persisted': 'warn'}.get(r.startup.state, 'muted'), title=r.startup.why) }}{% if r.startup.at %} <span class="muted">{{ stamp(r.startup.at) }}</span>{% endif %}</td>
-            <td data-label="Last measured:">{% if r.measured %}{{ stamp(r.measured.iso, note=('the saved config changed in this measurement' if r.measured.changed else 'saved config last changed ' ~ (r.golden_changed.iso if r.golden_changed else 'before the last ' ~ d.bound ~ ' saved config commits') ~ (' (' ~ r.golden_changed.sha ~ ')' if r.golden_changed else '')) ~ '; measurement ' ~ r.measured.sha) }}{% else %}<span class="muted">none</span>{% endif %}</td>
+            <th scope="row" data-v="{{ s['name'] }}"><a href="{{ url_for('device_v2.device', name=r.name) }}">{{ r.name }}</a>{% if r.role %}<span class="muted"> · {{ r.role }}</span>{% endif %}{% if r.drained %} {{ badge('Drained', 'warn', title=r.drained | times_text) }}{% endif %}</th>
+            <td data-v="{{ s['status'] }}">{% if r.status.href or r.status.link %}<a class="status-op" href="{{ r.status.href or url_for('device_v2.device', name=r.status.link) }}">{% endif %}{{ badge(r.status.words | times_text, KIND.get(r.status.state, 'muted'), title=r.status.title or '') }}{% if r.status.href or r.status.link %}</a>{% endif %}{% if r.status.since %} <span class="muted">since {{ stamp(r.status.since) }}</span>{% endif %}</td>
+            <td class="mono" data-v="{{ s['address'] }}">{{ r.address }}</td>
+            <td data-v="{{ s['platform'] }}"{% if r.platform %} title="{{ r.platform }}"{% endif %}>{{ (r.platform | platform_words) or '—' }}</td>
+            <td data-label="Intent:" data-v="{{ s['intent'] }}">{{ badge(r.intent.words, INTENT_KIND.get(r.intent.state, 'muted'), title=(r.intent.why ~ ('; that measurement read ' ~ r.intent.recorded.words if r.intent.recorded else '')) if r.intent.why else '') }}{% if r.measured %} <span class="muted dev-measured">by {{ r.measured.words }}</span>{% endif %}{% if r.progress %} <span class="muted">read {{ stamp(r.progress.at) }}</span>{% endif %}</td>
+            <td data-label="Startup:" data-v="{{ s['startup'] }}">{{ badge(r.startup.words, {'persisted': 'ok', 'not_persisted': 'warn'}.get(r.startup.state, 'muted'), title=r.startup.why) }}{% if r.startup.at %} <span class="muted">{{ stamp(r.startup.at) }}</span>{% endif %}</td>
+            <td data-label="Last measured:" data-v="{{ s['measured'] }}">{% if r.measured %}{{ stamp(r.measured.iso, note=('the saved config changed in this measurement' if r.measured.changed else 'saved config last changed ' ~ (r.golden_changed.iso if r.golden_changed else 'before the last ' ~ d.bound ~ ' saved config commits') ~ (' (' ~ r.golden_changed.sha ~ ')' if r.golden_changed else '')) ~ '; measurement ' ~ r.measured.sha) }}{% else %}<span class="muted">none</span>{% endif %}</td>
           </tr>
           {%- endfor %}
         </tbody>

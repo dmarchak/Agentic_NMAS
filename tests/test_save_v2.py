@@ -822,8 +822,9 @@ class TestTheDevicesPage:
                               "detail": "the startup config does not carry username nmas"},
                              {"list": "Lab", "device": "r3", "state": "persisted"}])
         html = lab["client"].get("/v2/devices").get_data(as_text=True)
-        cells = dict(re.findall(r'<a href="/v2/device/(\w+)\?list=Lab">.*?data-label="Startup:">(.*?)</td>',
-                                html, re.S))
+        # C704: the cell carries its row's place in the column (`data-v`) after its label.
+        cells = dict(re.findall(r'<a href="/v2/device/(\w+)\?list=Lab">.*?data-label="Startup:"'
+                                r'[^>]*>(.*?)</td>', html, re.S))
         assert "accounts not saved" in cells["r2"] and "does not carry username nmas" in cells["r2"]
         assert "accounts saved" in cells["r3"] and "it compares accounts only" in cells["r3"]
         assert "not checked" in cells["r4"]

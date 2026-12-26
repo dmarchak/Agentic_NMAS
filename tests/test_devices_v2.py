@@ -227,6 +227,46 @@ class TestTheListing:
         assert listing(_ref(), platform="cisco_ios")["rows"] == []
 
 
+class TestTheColumnsSort:
+    """C704 (NSOT_GUI_BRIEF section 13, 2026-09-29: drag-reorder removed "in favour of sortable
+    columns", which were never built): each row carries its place in every column
+    (`device_list.rank`), and the table sorts by it as the Fixes list does."""
+
+    def _row(self, name, address, status="ok", intent="at_intent", platform="cisco_ios",
+             at=0):
+        return {"name": name, "address": address, "platform": platform,
+                "status": {"state": status}, "intent": {"state": intent},
+                "startup": {"state": "persisted"},
+                "measured": {"at": at} if at else None}
+
+    def test_names_sort_naturally_and_addresses_by_value_ipv4_and_ipv6(self):
+        from modules import device_list
+        rows = [self._row("r10", "192.0.2.10", at=300),
+                self._row("r2", "192.0.2.9", status="danger", intent="departs", at=100),
+                self._row("s1", "2001:db8::1", platform=""),
+                self._row("r1", "2001:db8::", status="unknown", at=200),
+                self._row("new", "awaiting DHCP (192.0.2.50)", status="warn",
+                          intent="pending")]
+        device_list.rank(rows)
+
+        def by(col):
+            return [r["name"] for r in sorted(rows, key=lambda r: r["sort"][col])]
+        assert by("name") == ["new", "r1", "r2", "r10", "s1"]
+        # By value, never as text ("192.0.2.10" < "192.0.2.9" as text); IPv4, then IPv6, then
+        # what is not an address.
+        assert by("address") == ["r2", "r10", "r1", "s1", "new"]
+        assert by("status") == ["r2", "new", "r1", "r10", "s1"]
+        assert by("intent") == ["r2", "new", "r1", "r10", "s1"]
+        assert by("platform")[-1] == "s1"                 # no platform last
+        # Oldest first, newest last (its header starts descending); ties keep the list order.
+        assert by("measured") == ["s1", "new", "r2", "r1", "r10"]
+        # Every column ranks every row once.
+        for col in device_list.SORT_COLUMNS:
+            assert sorted(r["sort"][col] for r in rows) == list(range(len(rows))), col
+        # The table that draws these places, pressed in a real browser:
+        # tests/test_devices_sort_in_a_browser.py.
+
+
 class TestAPendingRowReadsItsProgress:
     """C1477 (the operator, 2026-10-21, R6's redo): the list said "awaiting DHCP · pending: not
     reached yet" for a ZTP device whose page said "fetched 12 times" and "Answering: ready to
@@ -416,7 +456,9 @@ class TestTheLastMeasurement:
         texts = self._base(inv)
         out = _save_all(inv, texts)
         html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
-        assert '<th scope="col">Last measured</th>' in html and "Last capture" not in html
+        # C704: the header is its sort button, its words unchanged.
+        assert 'title="Sort by last measured">Last measured</button></th>' in html
+        assert "Last capture" not in html
         assert "by Save all configs, no change" in html
         golden_sha = _git(inv["repo"], "log", "-1", "--format=%h", "--", "golden/r6.cfg").strip()
         assert re.search(rf'title="[^"]*saved config last changed [^"]*\({golden_sha}\); measurement '

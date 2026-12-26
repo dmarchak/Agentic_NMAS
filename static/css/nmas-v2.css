@@ -1969,6 +1969,14 @@ section.card.apply.apply-empty > .cov-head { font-size: 16px; font-weight: 400; 
   margin: 0 0 12px; padding: 8px 14px; background: var(--accent-soft); border: 1px solid var(--accent);
   border-radius: var(--r); }
 .dev-bar-acts { display: flex; gap: 10px; align-items: center; }
+/* C918: at phone width the bar wraps, Actions starts the second line at the left, and its
+   right-anchored menu ran off the screen's left edge; there the menu is anchored to the bar,
+   under it at its right edge, so it stays inside the bar and on the screen however the bar
+   wraps. Measured by tests/test_devices_bar_at_phone_width.py. */
+@media (max-width: 640px) {
+  .dev-bar { position: relative; }
+  .dev-bar .menu-wrap { position: static; }
+}
 button.menu-item { width: 100%; border: 0; background: none; font: inherit; font-size: 13px; text-align: left;
   cursor: pointer; display: block; }
 .menu-sub { display: block; font-size: 12px; }
