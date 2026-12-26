@@ -301,6 +301,21 @@ class TestNoReadMakesItsFolder:
         assert os.path.isdir(config.get_list_data_dir("Lab-3"))
         assert os.path.isdir(config.get_list_data_dir("Brand New"))
 
+    def test_c1092_its_repository_lock_is_refused_and_its_folder_never_made(self, gone):
+        """C1092: every repository writer (goldens, intent, the DHCP records) takes the lock
+        first, and the lock file beside the repository made the deleted network's folder
+        again; the lock is refused now, naming it, and a live network's is taken as before."""
+        from modules import config, network_store
+        from modules.nsot import repo as R
+
+        with pytest.raises(network_store.NetworkDeleted, match="'branch' was deleted"):
+            with R.repo_lock(str(gone["folder"] / "config_repo")):
+                pass
+        assert _left(gone) is None, f"the lock made lists/branch: {_left(gone)}"
+        live = os.path.join(config.get_list_data_dir("Lab-3"), "config_repo")
+        with R.repo_lock(live):
+            assert os.path.exists(live + ".lock.holder")
+
 
 class TestAFolderLeftAtItsPath:
     """The host's state after C1074: `lists/w2_walk/` made again, empty. It must not bring the

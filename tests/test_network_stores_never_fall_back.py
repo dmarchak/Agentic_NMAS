@@ -145,6 +145,26 @@ class TestADeletedNetworksFolderIsNeverMadeAgain:
         D._save_state({"disabled": True}, "Branch")  # noqa: SLF001
         assert json.loads(two["branch_state"].read_text(encoding="utf-8"))["disabled"] is True
 
+    def test_c1092_the_line_shape_store_of_a_deleted_network_is_refused_and_never_made(
+            self, two, monkeypatch):
+        """C1092: the line-shape store's lock and atomic write made a deleted network's folder
+        again; a proposal, an approval and a run's measurement are refused now, naming it, and
+        nothing is made, while a live network's proposal is held as before."""
+        from modules import network_admin
+        from modules.nsot import command_policy as CP
+
+        monkeypatch.setattr(network_admin, "is_deleted", lambda name: name == "Gone")
+        gone = two["data"] / "lists" / "gone"
+        shape = "interface {interface} > description {description}"
+        got = CP.propose("Gone", "cisco_ios", shape, by="ai:fixit", why="a fix")
+        assert got["ok"] is False and "'Gone' was deleted" in got["words"], got
+        assert CP.approve("Gone", "cisco_ios", shape, actor="op@example.invalid",
+                          actor_verified="access", person=True, admin=True)["ok"] is False
+        assert CP.record_measurement("Gone", "cisco_ios", [shape], device="edge1", run="r",
+                                     outcome="ok", answer="") == []
+        assert not gone.exists(), sorted(p.name for p in gone.iterdir())
+        assert CP.propose("Branch", "cisco_ios", shape, by="ai:fixit", why="a fix")["ok"]
+
 
 class TestThePipelineWritesOnlyToTheNetworkItCarries:
     def test_c1140_a_run_naming_no_network_is_refused_before_any_device(self):

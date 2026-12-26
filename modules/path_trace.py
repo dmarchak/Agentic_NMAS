@@ -435,9 +435,17 @@ def _path(list_name: str, trace_id: str) -> str:
     return os.path.join(_dir(list_name), f"{trace_id}.json")
 
 
-def _write(list_name: str, record: dict) -> None:
-    folder = _dir(list_name)
+def _made_dir(list_name: str) -> str:
+    """The records' folder, made for a writer; a DELETED network's is refused
+    (`network_store.NetworkDeleted`, C1092), its folder never made again."""
+    from modules import network_store
+    folder = network_store.own(list_name, "paths", create=True)
     os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def _write(list_name: str, record: dict) -> None:
+    _made_dir(list_name)
     path = _path(list_name, record["id"])
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -470,7 +478,7 @@ def _claim(list_name: str, source: str, record: dict):
     ``(None, why)`` naming the trace already running from it: which, who started it, when."""
     import fcntl
 
-    os.makedirs(_dir(list_name), exist_ok=True)
+    _made_dir(list_name)
     path = _running_path(list_name, source)
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     try:
@@ -611,7 +619,11 @@ def start(list_name: str, source: str, dest: str, dest_words: str, actor: str, *
               "dest": dest, "dest_words": dest_words or dest, "state": "running",
               "started_at": time.time(), "finished_at": None, "reading": [source],
               "read": [], "runs": [], "branches": [], "delivered": 0, "error": ""}
-    claim, busy = _claim(list_name, source, record)
+    from modules import network_store
+    try:
+        claim, busy = _claim(list_name, source, record)
+    except network_store.NetworkDeleted as exc:       # C1092: nothing made, nothing asked
+        return {"refused": str(exc)}
     if busy:
         return {"refused": busy}
     _write(list_name, record)

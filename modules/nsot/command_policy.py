@@ -221,15 +221,23 @@ def read_store(network: str) -> dict:
         return {"unreadable": f"{type(exc).__name__}"}
 
 
-def _update(network: str, change) -> dict:
+def _update(network: str, change, refused=None) -> dict:
     """Read-modify-write the store under its lock, replaced atomically; an unreadable store
-    refuses the write (`filestore.read_json_for_write`)."""
+    refuses the write (`filestore.read_json_for_write`). A DELETED network's store is never
+    written (C1092): its folder is not made again, and *refused* (given the reason) is the
+    answer; with none, the refusal is raised."""
     import json
 
-    from modules.config import get_list_data_dir
+    from modules import network_store
     from modules.filestore import PathLock, read_json_for_write, write_atomic
 
-    path = os.path.join(get_list_data_dir(network), STORE)
+    try:
+        path = network_store.own(network, STORE, create=True)
+    except network_store.NetworkDeleted as exc:
+        log.warning("command policy: %s", exc)
+        if refused is None:
+            raise
+        return refused(str(exc))
     with PathLock(path):
         doc = read_json_for_write(path, empty={"shapes": {}})
         doc.setdefault("shapes", {})
@@ -262,7 +270,7 @@ def propose(network: str, dialect: str, shape: str, *, by: str, why: str) -> dic
                             "proposed_by": str(by)[:120], "why": str(why)[:500], "at": at}
         return {"ok": True, "state": "provisional", "words": (
             f"`{shape}` is held provisional until {ADMIN_WORDS} approves adding it")}
-    return _update(network, change)
+    return _update(network, change, lambda why: {"ok": False, "state": "", "words": why})
 
 
 def approve(network: str, dialect: str, shape: str, *, actor: str, actor_verified: str,
@@ -291,7 +299,7 @@ def approve(network: str, dialect: str, shape: str, *, actor: str, actor_verifie
             return {"ok": False, "words": f"`{shape}` is not a provisional shape of {network}"}
         rec.update(state="approved", approved_by=actor, approved_at=at)
         return {"ok": True, "words": f"`{shape}` approved; its first run measures it"}
-    return _update(network, change)
+    return _update(network, change, lambda why: {"ok": False, "words": why})
 
 
 def approve_as(network: str, dialect: str, shape: str, *, actor: str, actor_verified: str,
@@ -363,7 +371,7 @@ def record_measurement(network: str, dialect: str, sent_shapes, *, device: str, 
             rec["measured"] = dict(measured)
             now.append(shape)
         return now
-    return _update(network, change)
+    return _update(network, change, lambda why: [])
 
 
 # ── Net-zero lines: what a saved fix's line editor offers and refuses (the operator, ────────

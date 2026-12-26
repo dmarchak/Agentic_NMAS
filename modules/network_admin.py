@@ -294,6 +294,24 @@ def is_deleted(name: str) -> bool:
     return not (name in registry or list_slug(name) in registry.values())
 
 
+def folder_deleted(folder: str) -> bool:
+    """Is *folder* a deleted network's (C1092): absent, directly under ``lists/``, its folder
+    moved aside under ``lists_removed/`` and no registered network's? `is_deleted` by the
+    folder, for a writer handed a path rather than a name (the repository lock). An existing
+    folder is never one, so a live network's every call costs one `isdir`; creates nothing."""
+    from modules import config, device
+    from modules.nsot import listref
+
+    folder = os.path.abspath(folder)
+    if os.path.isdir(folder) or os.path.dirname(folder) != os.path.abspath(config.LISTS_DIR):
+        return False
+    slug = os.path.basename(folder)
+    if not device.removed_folders(slug):
+        return False
+    registry = listref._registry()
+    return slug not in registry.values() and slug not in {config.list_slug(n) for n in registry}
+
+
 def deletion(name: str) -> dict:
     """``{}``, unless *name* is a network that was DELETED and is not one now (C1029): not
     registered, and its folder moved aside under ``lists_removed/`` (the delete's own act, by

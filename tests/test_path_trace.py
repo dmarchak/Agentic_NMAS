@@ -252,6 +252,19 @@ class TestRecord:
         assert "not an address" in P.refusal("r1", "r5; reload", ["r1"])
         assert not (tmp_path / "paths").exists()
 
+    def test_c1092_a_trace_on_a_deleted_network_is_refused_and_its_folder_never_made(
+            self, net, tmp_path, monkeypatch):
+        """C1092: the guarded accessor leaves a deleted network's folder unmade (C1074), and
+        the trace's claim and record made it again; the trace is refused now, naming it, and
+        nothing is made or asked."""
+        gone = tmp_path / "gone"
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(gone))
+        sent = []
+        got = P.start("Lab", "r1", "198.51.100.1", "", "p", nodes=net["nodes"],
+                      bgp=net["layers"]["bgp"], run_reads=lambda d, c: sent.append(d))
+        assert set(got) == {"refused"} and "'Lab' was deleted" in got["refused"], got
+        assert sent == [] and not gone.exists()
+
     def test_c1033_a_second_trace_from_a_running_source_is_refused_naming_it(
             self, net, tmp_path, monkeypatch):
         """C1033 (the operator, W2): a second Trace from r1 collided with the first, refused by

@@ -110,6 +110,16 @@ class RepoLock:
 
     def __enter__(self):
         first = not self.held()
+        if first:
+            # C1092: the lock file sits beside the repository, in the network's folder, and
+            # taking it made a DELETED network's folder again; its every writer is refused here.
+            from modules import network_admin, network_store
+            folder = os.path.dirname(self.repo)
+            if network_admin.folder_deleted(folder):
+                raise network_store.NetworkDeleted(
+                    f"the network whose folder was {os.path.basename(folder)!r} was deleted, so "
+                    "its repository is not locked or written: its folder is not made again "
+                    "(its data is under lists_removed/)")
         before = self._holder() if first else ""
         started = time.monotonic()
         self._lock.__enter__()
