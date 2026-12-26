@@ -25,6 +25,7 @@ import pytest
 from modules import pipeline
 from modules.nsot.convergence import IOS_BGP_DEFAULT_HOLD, bgp_hold_times
 from tests.test_pipeline_reads_real_output import capture, device
+from tests.conftest import active_list
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 R3 = open(os.path.join(ROOT, "tests", "fixtures", "configs", "fleet", "r3.cfg"),
@@ -80,7 +81,7 @@ def world(monkeypatch):
         assert pipeline._protocol_counts(healthy)["bgp"] == 2    # the fixture can reach it
         later = _snap(monkeypatch, after_summary)
         clock = Clock(now)
-        ctx = pipeline.PipelineContext(
+        ctx = pipeline.PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=["x"], params={}, ip_params_map={},
             selected_devices=[{"ip": "x", "hostname": "r3"}], connections_pool={},
             pool_lock=None, config_id="t", settle_sleep=clock.sleep, settle_clock=clock)
@@ -190,7 +191,7 @@ class TestVerifyWatchesToTheHoldTime:
 class TestThePushTimeIsRecorded:
     def test_the_deploy_stage_stamps_each_pushed_device(self, monkeypatch):
         clock = Clock(4242.0)
-        ctx = pipeline.PipelineContext(
+        ctx = pipeline.PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=["x"], params={}, ip_params_map={},
             selected_devices=[{"ip": "x", "hostname": "r3"}], connections_pool={},
             pool_lock=None, config_id="t", settle_clock=clock)

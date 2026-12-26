@@ -27,6 +27,7 @@ from tests.test_bgp_hold_watch import R3, Clock, _summary
 from tests.test_device_deploy_v2 import _get, _reasons, _vals, deploy  # noqa: F401
 from tests.test_device_deploy_v2 import lab  # noqa: F401 (the fixture)
 from tests.test_pipeline_reads_real_output import capture, device
+from tests.conftest import active_list
 
 #: r2 with a cable move's two interfaces, r1 on Gi3's subnet, and a BGP peer on neither.
 INTENTS = {
@@ -300,7 +301,7 @@ def verify(monkeypatch):
         before = snap(R3_OSPF, _summary())
         after = snap(after_ospf, summary or _summary())
         clock = Clock(1010.0)
-        ctx = pipeline.PipelineContext(
+        ctx = pipeline.PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=["x"], params={}, ip_params_map={},
             selected_devices=[{"ip": "x", "hostname": "r3"}], connections_pool={},
             pool_lock=None, config_id="t", settle_sleep=clock.sleep, settle_clock=clock)

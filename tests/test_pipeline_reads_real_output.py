@@ -20,6 +20,7 @@ import re
 import pytest
 
 from modules import pipeline
+from tests.conftest import active_list
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "operational")
@@ -169,7 +170,7 @@ class TestVerifyComparesEveryProtocol:
         pre = self._snap(monkeypatch, full)
         post = self._snap(monkeypatch, degraded)
         assert pre["protocol"] == "bgp", "the protocol the old check chose"
-        ctx = PipelineContext(config_type="interface", device_ips=["x"], params={},
+        ctx = PipelineContext(list_name=active_list(), config_type="interface", device_ips=["x"], params={},
                               ip_params_map={}, selected_devices=[{"ip": "x", "hostname": "r3"}],
                               connections_pool={}, pool_lock=None, config_id="t",
                               settle_sleep=lambda _s: None)
@@ -185,7 +186,7 @@ class TestVerifyComparesEveryProtocol:
         from modules.pipeline import PipelineContext
 
         snap = self._snap(monkeypatch, capture("r3", "show_ip_ospf_neighbor"))
-        ctx = PipelineContext(config_type="interface", device_ips=["x"], params={},
+        ctx = PipelineContext(list_name=active_list(), config_type="interface", device_ips=["x"], params={},
                               ip_params_map={}, selected_devices=[{"ip": "x", "hostname": "r3"}],
                               connections_pool={}, pool_lock=None, config_id="t",
                               settle_sleep=lambda _s: None)
@@ -256,7 +257,7 @@ class TestVerifyChecksWhatIntentDeclares:
     def _ctx(self, monkeypatch, pre, post, declared, settle=None):
         from modules.pipeline import PipelineContext
 
-        ctx = PipelineContext(config_type="template", device_ips=["x"], params={},
+        ctx = PipelineContext(list_name=active_list(), config_type="template", device_ips=["x"], params={},
                               ip_params_map={}, selected_devices=[{"ip": "x", "hostname": "r1"}],
                               connections_pool={}, pool_lock=None, config_id="t",
                               settle_sleep=lambda _s: None)

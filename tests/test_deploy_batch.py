@@ -23,6 +23,7 @@ from modules.nsot.deploy import (
     CircuitBreaker, plan_batch,
 )
 from modules.nsot.deploy import run_batch as _run_batch
+from tests.conftest import active_list
 
 
 def run_batch(plan, deploy_one, breaker=None, sequential=False):
@@ -996,7 +997,7 @@ class TestARejectedCommandFailsCapturesAndRollsBack:
         import threading
         from modules.pipeline import PipelineContext
 
-        ctx = PipelineContext(
+        ctx = PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=["10.0.0.1"],
             params={}, ip_params_map={},
             selected_devices=[{"ip": "10.0.0.1", "hostname": "s4"}],
@@ -1792,23 +1793,21 @@ class TestTheCommitLandsInTheListTheDeployStartedIn:
             "not passing it puts the pipeline back on the global")
 
     def test_the_pipeline_does_not_consult_the_active_list(self):
-        """One permitted fallback, in one named function, and it logs."""
+        """No fallback at all (C1140): the pipeline never asks the active list."""
         import inspect
         from modules import pipeline as P
 
         source = inspect.getsource(P)
         uses = [l.strip() for l in source.splitlines()
                 if "get_current_list_name" in l and not l.strip().startswith("#:")]
-        # Only _list_of's import and call may remain.
-        assert len(uses) == 2, uses
-        assert "get_current_list_name" in inspect.getsource(P._list_of)
+        assert uses == [], uses
 
-    def test_the_fallback_warns_when_a_caller_supplies_nothing(self, caplog):
-        import logging
+    def test_a_caller_supplying_nothing_is_refused(self):
+        """C1140: a run whose context names no network is refused, naming it, before the
+        pipeline reads or writes anything of a network."""
         from modules import pipeline as P
 
         class _Bare:
             list_name = ""
-        with caplog.at_level(logging.WARNING):
+        with pytest.raises(P.PipelineStageError, match="names no network"):
             P._list_of(_Bare())
-        assert any("no list_name on the context" in r.message for r in caplog.records)

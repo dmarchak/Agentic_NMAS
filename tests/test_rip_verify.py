@@ -16,6 +16,7 @@ from modules import pipeline
 from modules.nsot import convergence
 
 import os
+from tests.conftest import active_list
 
 _FIX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "operational")
 
@@ -110,7 +111,7 @@ class TestNoVacuousPass:
     def test_skipped_is_recorded_distinctly(self):
         from modules.pipeline import PipelineContext
 
-        ctx = PipelineContext(
+        ctx = PipelineContext(list_name=active_list(), 
             config_type="interface", device_ips=["203.0.113.1"], params={},
             ip_params_map={}, selected_devices=[{"ip": "203.0.113.1", "hostname": "S9"}],
             connections_pool={}, pool_lock=None,
@@ -152,7 +153,7 @@ class TestConvergenceOutcomes:
     def _await(self, counts, pre_count=2, sources=None):
         from modules.pipeline import PipelineContext
 
-        ctx = PipelineContext(
+        ctx = PipelineContext(list_name=active_list(), 
             config_type="rip", device_ips=["203.0.113.21"], params={},
             ip_params_map={},
             selected_devices=[{"ip": "203.0.113.21", "hostname": "s1"}],

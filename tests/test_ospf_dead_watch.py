@@ -21,6 +21,7 @@ from modules import pipeline
 from modules.nsot import convergence, paired_deploy, verify_scope
 from tests.test_bgp_hold_watch import R3, Clock, landed
 from tests.test_pipeline_reads_real_output import capture, device
+from tests.conftest import active_list
 
 #: One end's key changed under an OSPF interface: FULL now, down within the dead interval.
 KEY = ["interface GigabitEthernet4", " ip ospf message-digest-key 1 md5 x", "exit"]
@@ -60,7 +61,7 @@ def world(monkeypatch):
         healthy["protocols"].pop("bgp", None)
         later = _snap(monkeypatch, gone)
         clock = Clock(now)
-        ctx = pipeline.PipelineContext(
+        ctx = pipeline.PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=["x"], params={}, ip_params_map={},
             selected_devices=[{"ip": "x", "hostname": "r3"}], connections_pool={},
             pool_lock=None, config_id="t", settle_sleep=clock.sleep, settle_clock=clock)
@@ -202,7 +203,7 @@ class TestTheLinkIsReadAgainToo:
 
     def _ctx(self, pushed, now, config=R3):
         clock = Clock(now)
-        ctx = pipeline.PipelineContext(
+        ctx = pipeline.PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=["x"], params={}, ip_params_map={},
             selected_devices=[{"ip": "x", "hostname": "r3"}], connections_pool={},
             pool_lock=None, config_id="t", settle_clock=clock)

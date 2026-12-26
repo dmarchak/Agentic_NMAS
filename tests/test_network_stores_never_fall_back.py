@@ -105,6 +105,23 @@ class TestTheDriftStateIsTheNetworksOwn:
         assert _status("Branch")["last_run"] is None
 
 
+class TestThePipelineWritesOnlyToTheNetworkItCarries:
+    def test_c1140_a_run_naming_no_network_is_refused_before_any_device(self):
+        """C1140: a pipeline run whose context named no network asked the installation's
+        active list which network it was writing to; it is refused now, naming it."""
+        import threading
+
+        from modules import pipeline as P
+
+        ctx = P.PipelineContext(config_type="template", device_ips=["192.0.2.11"], params={},
+                                ip_params_map={}, selected_devices=[], connections_pool={},
+                                pool_lock=threading.Lock(), config_id="c1140")
+        with pytest.raises(P.PipelineStageError, match="names no network"):
+            P._list_of(ctx)                                           # noqa: SLF001
+        ctx.list_name = "Branch"
+        assert P._list_of(ctx) == "Branch"                            # noqa: SLF001
+
+
 class TestNeedsAttentionReadsThePagesNetwork:
     """Each network holds a device, as C487's did (Default nine): a network with none marks
     its drift check "no devices yet" instead (tests/test_no_devices_yet.py, the operator,

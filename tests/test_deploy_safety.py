@@ -4,6 +4,7 @@ Nothing here opens a socket: transport selection is asserted as a *decision*,
 before any connection is attempted.
 """
 
+from tests.conftest import active_list
 import os
 
 import pytest
@@ -889,7 +890,7 @@ def _ctx(**overrides):
                 pool_lock=threading.Lock(), config_id="t",
                 settle_sleep=lambda _s: None)
     base.update(overrides)
-    return PipelineContext(**base)
+    return PipelineContext(**dict({'list_name': active_list()}, **base))
 
 
 class TestRollbackIsExemptFromTheDangerousGate:

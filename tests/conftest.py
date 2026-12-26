@@ -658,6 +658,16 @@ def _import_the_application_first(_the_store_is_the_test_store):
 TEST_PERSON = "test-person@example.invalid"
 
 
+def active_list() -> str:
+    """The network the test's fixture made the installation's active list: what a test's
+    pipeline context carries as its caller's network where the test names none of its own
+    (C1140: the pipeline refuses a run naming no network, as every production caller names
+    one)."""
+    from modules import config
+
+    return config.get_current_list_name()
+
+
 @pytest.fixture(autouse=True)
 def _a_verified_person_by_default(request, monkeypatch):
     """Every request in a test comes from a verified PERSON, by default.

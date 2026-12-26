@@ -22,6 +22,7 @@ import threading
 import pytest
 
 from modules import config_read, pipeline
+from tests.conftest import active_list
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX = os.path.join(ROOT, "tests", "fixtures", "operational")
@@ -180,7 +181,7 @@ def _ctx(monkeypatch, settle):
     """A one-device verify context; the settle window's re-read answers with
     *settle* (a Device)."""
     from modules.pipeline import PipelineContext
-    ctx = PipelineContext(config_type="interface", device_ips=["x"], params={},
+    ctx = PipelineContext(list_name=active_list(), config_type="interface", device_ips=["x"], params={},
                           ip_params_map={}, selected_devices=[{"ip": "x", "hostname": "r3"}],
                           connections_pool={}, pool_lock=threading.Lock(), config_id="t",
                           settle_sleep=lambda _s: None, settle_clock=lambda: 0.0)
@@ -277,7 +278,7 @@ class TestVerifyNeitherPassesNorFailsOnWhatItCouldNotRead:
 class TestTheDeployRefusesBeforeThePush:
     def _run(self, monkeypatch, device):
         from modules.pipeline import PipelineContext
-        ctx = PipelineContext(config_type="interface", device_ips=["x"], params={},
+        ctx = PipelineContext(list_name=active_list(), config_type="interface", device_ips=["x"], params={},
                               ip_params_map={}, selected_devices=[{"ip": "x", "hostname": "r3"}],
                               connections_pool={}, pool_lock=threading.Lock(), config_id="t")
         monkeypatch.setattr("modules.connection.get_persistent_connection",
@@ -322,7 +323,7 @@ class TestPostPushReadsUseANewSession:
     def _post_snapshot(monkeypatch, fresh):
         from modules.pipeline import PipelineContext
         push_session = Device(prompt="\x00", reread_prompt="\x00")
-        ctx = PipelineContext(config_type="interface", device_ips=["x"], params={},
+        ctx = PipelineContext(list_name=active_list(), config_type="interface", device_ips=["x"], params={},
                               ip_params_map={}, selected_devices=[{"ip": "x", "hostname": "r3"}],
                               connections_pool={"x": push_session},
                               pool_lock=threading.Lock(), config_id="t")

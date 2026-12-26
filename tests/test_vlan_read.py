@@ -18,6 +18,7 @@ from modules import pipeline, readonly_commands
 from modules.nsot import verify_scope as V
 from modules.nsot import vlan_read as R
 from tests.test_bgp_hold_watch import _summary, world  # noqa: F401  (the fixture)
+from tests.conftest import active_list
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "console")
 
@@ -192,7 +193,7 @@ def test_the_post_snapshot_reads_each_vlan_and_names_a_read_that_raised(monkeypa
 
     monkeypatch.setattr("modules.connection.get_persistent_connection", lambda *a, **k: _Conn())
     monkeypatch.setattr("modules.commands.run_device_command", run)
-    ctx = pipeline.PipelineContext(
+    ctx = pipeline.PipelineContext(list_name=active_list(), 
         config_type="template", device_ips=["x"], params={}, ip_params_map={},
         selected_devices=[{"ip": "x", "hostname": "edge"}], connections_pool={},
         pool_lock=None, config_id="t")
@@ -222,7 +223,7 @@ def test_each_read_asks_the_pool_for_this_device_s_session_and_reads_on_it(monke
     monkeypatch.setattr("modules.commands.run_device_command", run)
     pool, lock = {"x": "held"}, object()
     dev = {"ip": "x", "hostname": "edge"}
-    ctx = pipeline.PipelineContext(
+    ctx = pipeline.PipelineContext(list_name=active_list(), 
         config_type="template", device_ips=["x"], params={}, ip_params_map={},
         selected_devices=[dev], connections_pool=pool, pool_lock=lock, config_id="t")
     ctx.rendered_commands = {"x": VLAN10}
@@ -258,7 +259,7 @@ def test_the_post_change_snapshot_carries_the_vlan_reads(monkeypatch):
     monkeypatch.setattr("modules.commands.run_device_command", run)
     monkeypatch.setattr(pipeline, "_session_for", lambda ctx, dev: _Conn())
     monkeypatch.setattr(pipeline, "_capture_operational_snapshot", lambda *a: {})
-    ctx = pipeline.PipelineContext(
+    ctx = pipeline.PipelineContext(list_name=active_list(), 
         config_type="template", device_ips=["x"], params={}, ip_params_map={},
         selected_devices=[{"ip": "x", "hostname": "edge"}], connections_pool={},
         pool_lock=None, config_id="t")
@@ -273,7 +274,7 @@ def test_the_post_change_snapshot_carries_the_vlan_reads(monkeypatch):
 def test_a_program_with_no_vlan_reads_none(monkeypatch):
     monkeypatch.setattr("modules.commands.run_device_command",
                         lambda *a, **k: pytest.fail("read a VLAN"))
-    ctx = pipeline.PipelineContext(
+    ctx = pipeline.PipelineContext(list_name=active_list(), 
         config_type="template", device_ips=["x"], params={}, ip_params_map={},
         selected_devices=[{"ip": "x", "hostname": "edge"}], connections_pool={},
         pool_lock=None, config_id="t")

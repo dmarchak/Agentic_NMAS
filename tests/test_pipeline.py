@@ -8,6 +8,7 @@ exercised through the PipelineRunner interface only.
 Run with:  python -m pytest tests/test_pipeline.py -v
 """
 
+from tests.conftest import active_list
 import threading
 import modules.pipeline as _P  # the run's pre-change reader (C331)
 import pytest
@@ -52,7 +53,7 @@ def _ctx(**overrides) -> PipelineContext:
         settle_sleep     = lambda _seconds: None,
     )
     defaults.update(overrides)
-    return PipelineContext(**defaults)
+    return PipelineContext(**dict({'list_name': active_list()}, **defaults))
 
 
 # ---------------------------------------------------------------------------
@@ -703,7 +704,7 @@ class TestPreRenderedCommandsAreNotOverwritten:
                     connections_pool={},
                     pool_lock=threading.Lock(), config_id="tpl-s4")
         base.update(kw)
-        return PipelineContext(**base)
+        return PipelineContext(**dict({'list_name': active_list()}, **base))
 
     def test_pre_rendered_commands_survive_stage_two(self):
         from modules.pipeline import _stage_template_render

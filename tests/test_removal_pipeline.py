@@ -15,6 +15,7 @@ import pytest
 
 from tests import test_p3_wizard_draws_the_program as W
 from tests import deploy_core
+from tests.conftest import active_list
 
 GI03 = "interface GigabitEthernet0/3"
 CAPTURE = W.CAPTURE.replace("end\n", f"{GI03}\n description retired uplink\n"
@@ -210,7 +211,7 @@ def _ctx(**kw):
                 selected_devices=[{"ip": "10.0.0.1", "hostname": "s4"}], connections_pool={},
                 pool_lock=threading.Lock(), config_id="t", settle_sleep=lambda _s: None)
     base.update(kw)
-    return PipelineContext(**base)
+    return PipelineContext(**dict({'list_name': active_list()}, **base))
 
 
 class TestVerifyReadsItGone:

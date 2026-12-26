@@ -26,6 +26,7 @@ import threading
 import pytest
 
 from tests import deploy_core
+from tests.conftest import active_list
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S3 = open(os.path.join(ROOT, "tests", "fixtures", "configs", "fleet", "s3.cfg"),
@@ -341,7 +342,7 @@ def _ctx(**kw):
                 selected_devices=[{"ip": "192.0.2.31", "hostname": "s3"}], connections_pool={},
                 pool_lock=threading.Lock(), config_id="t", settle_sleep=lambda _s: None)
     base.update(kw)
-    return PipelineContext(**base)
+    return PipelineContext(**dict({'list_name': active_list()}, **base))
 
 
 def _units():

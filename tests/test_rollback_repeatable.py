@@ -19,6 +19,7 @@ before, and the read-back names a pushed line still there beside what was re-sen
 Real captures, minimal edits; the pipeline's own rollback stage runs over a fake device.
 """
 
+from tests.conftest import active_list
 import json
 import os
 import threading
@@ -388,7 +389,7 @@ def run(monkeypatch):
         monkeypatch.setattr(P, "_restore_config", device.restore)
         monkeypatch.setattr(P, "_note_rolled_back_intent", lambda ctx: None)
         monkeypatch.setattr("modules.list_settings.value", lambda _l, _k, d=None: d)
-        ctx = P.PipelineContext(
+        ctx = P.PipelineContext(list_name=active_list(), 
             config_type="template", device_ips=[IP], params={}, ip_params_map={},
             selected_devices=[{"ip": IP, "hostname": hostname, "username": "u",
                                "device_type": device_type, "password": _token(),

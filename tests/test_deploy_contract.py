@@ -28,6 +28,7 @@ from modules.nsot.render_artifact import (
 
 from tests.js_source import read_shipped
 from tests import deploy_core
+from tests.conftest import active_list
 
 FLEET = os.path.join(os.path.dirname(__file__), "fixtures", "configs", "fleet")
 
@@ -388,7 +389,7 @@ class TestTheConfirmedListReachesTheTransport:
         import threading
         from modules.pipeline import PipelineContext
 
-        ctx = PipelineContext(
+        ctx = PipelineContext(list_name=active_list(), 
             config_type="template",
             device_ips=["203.0.113.24"],
             params={}, ip_params_map={},

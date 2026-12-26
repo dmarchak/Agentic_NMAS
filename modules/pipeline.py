@@ -168,21 +168,17 @@ def _why(exc: BaseException) -> str:
 # ---------------------------------------------------------------------------
 
 def _list_of(ctx) -> str:
-    """The device list this run belongs to.
+    """The device list this run belongs to: the one its caller carried, never a guess.
 
-    The **only** place the pipeline may consult global state for it, and only
-    when a caller supplied nothing. Every production caller sets
-    ``ctx.list_name``; the fallback exists for older test contexts and logs
-    loudly, because a deploy that has to guess which network it is writing to
-    is a deploy that can write to the wrong one.
+    Every production caller sets ``ctx.list_name``. A run naming none is refused, naming it
+    (C1140): a deploy that has to guess which network it is writing to is a deploy that can
+    write to the wrong one, so the installation's active list is never asked here.
     """
     if getattr(ctx, "list_name", ""):
         return ctx.list_name
-    from modules.config import get_current_list_name
-    fallback = get_current_list_name()
-    log.warning("pipeline: no list_name on the context — falling back to the "
-                "active list %r. The caller should set ctx.list_name.", fallback)
-    return fallback
+    raise PipelineStageError(
+        "the run names no network (its context's list_name is empty): the pipeline writes "
+        "only to the network its caller carried and never guesses the active one")
 
 
 @dataclass

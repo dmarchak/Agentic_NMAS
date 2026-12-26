@@ -16,6 +16,7 @@ connections stand in for the device; the pipeline's own functions run.
 import threading
 
 import pytest
+from tests.conftest import active_list
 
 PUSHED = ["interface Loopback1", " shutdown", "exit"]
 PRE = ("hostname tw-a\n"
@@ -36,7 +37,7 @@ def _token():
 def _ctx():
     from modules.pipeline import PipelineContext
 
-    ctx = PipelineContext(
+    ctx = PipelineContext(list_name=active_list(), 
         config_type="template", device_ips=[IP], params={}, ip_params_map={},
         selected_devices=[{"ip": IP, "hostname": "tw-a", "username": "u",
                            "device_type": "cisco_xe", "password": _token(), "secret": _token()}],
