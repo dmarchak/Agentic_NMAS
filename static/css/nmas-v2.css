@@ -2573,6 +2573,9 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .set-result { margin: 0; }
 .set-form { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 8px 12px; align-items: center; max-width: 680px; }
 .set-form label { font-size: 13px; color: var(--ink-2); }
+/* C4251: a label whose field leads its column sits on that field's first line, never centred
+   on the column when a description runs under the field (Platforms' Default driver). */
+.set-form > label:has(+ div > :is(input, select, textarea):first-child) { align-self: start; padding-top: 7px; }
 .set-form > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .set-form input, .set-form select, .set-form textarea, .set-reason { font: inherit; font-size: 13px; padding: 6px 9px;
   border: 1px solid var(--field-line); border-radius: var(--r); background: var(--surface); color: var(--ink); width: 100%;

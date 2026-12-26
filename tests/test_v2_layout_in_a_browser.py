@@ -1276,3 +1276,103 @@ class TestCellsSitInsideTheirCards:
              "return 1")
         got, _n = b.js(CELLS_INSIDE_JS)
         assert not any("xxxx" in g for g in got), got
+
+
+#: C4251 (its wider half; C2968's form put a grid label bare beside its textarea, on the field's
+#: bottom line): each drawn label sits ABOVE its control, or BESIDE it on the control's first
+#: line. The pairs: every `label` whose control (`label.control`) is outside it, and every
+#: `.lq-lab` with the first drawn field after it in its row. A label beside its field passes when
+#: its first line's middle is inside the field's first line (the field's top to the lesser of
+#: its height and 36 px, 4 px either side); above when it ends by the field's top. Found on the
+#: first run: Settings › Installation › Platforms' Default driver centred on its column, below
+#: its select, while a description ran under the field (`.set-form`'s align-items: center).
+LABELS_PLACED_JS = """
+var out=[], n=0, seen=new Set();
+// A label drawn for a screen reader alone (`.sr`, a 1 px box) has no place on the screen, and
+// nothing inside a closed disclosure (but its summary) is drawn: Firefox lays it out anyway.
+function shown(e){
+  for (var p=e.parentElement; p; p=p.parentElement)
+    if (p.tagName==='DETAILS' && !p.open && !(e.closest('summary') && p.contains(e.closest('summary'))
+        && e.closest('summary').parentElement===p)) return false;
+  var r=e.getBoundingClientRect(); return e.offsetParent && r.width>1 && r.height>1; }
+function firstLine(e){
+  var g=document.createRange(); g.selectNodeContents(e);
+  var rs=[].slice.call(g.getClientRects()).filter(function(r){return r.height>0 && r.width>0;});
+  return rs.length ? rs[0] : e.getBoundingClientRect();
+}
+function fieldAfter(lab){
+  if (lab.control) return lab.control;
+  var row=lab.closest('.lq-row') || lab.parentElement, after=false, got=null;
+  row.querySelectorAll('*').forEach(function(x){
+    if (x === lab) { after=true; return; }
+    if (after && !got && !lab.contains(x) && x.matches('input:not([type=hidden]), select, textarea')
+        && shown(x)) got=x;
+  });
+  return got;
+}
+function words(e){ return (e.textContent||'').trim().replace(/\\s+/g,' ').slice(0,40); }
+document.querySelectorAll('label, .lq-lab').forEach(function(lab){
+  if (seen.has(lab) || !shown(lab)) return; seen.add(lab);
+  var c=fieldAfter(lab);
+  if (!c || lab.contains(c) || !shown(c)) return;
+  n++;
+  var l=firstLine(lab), f=c.getBoundingClientRect();
+  if (lab.getBoundingClientRect().bottom <= f.top + 2) return;          // above
+  var mid=(l.top+l.bottom)/2, band=Math.min(f.height, 36);
+  if (mid >= f.top-4 && mid <= f.top+band+4) return;                    // beside, its first line
+  out.push('the label "'+words(lab)+'" is neither above its '+c.tagName.toLowerCase()
+    +' nor on its first line: its middle at '+Math.round(mid)+', the field '
+    +Math.round(f.top)+' to '+Math.round(f.bottom));
+});
+return [out, n];
+"""
+
+LABEL_PAGES = PAGES + ["/v2/history/query/ask/metrics", "/v2/history/query/ask/logs",
+                       "/v2/sdn/policies"]
+
+
+class TestEveryLabelSitsAboveOrBesideItsField:
+    @pytest.mark.parametrize("width", [1366, 500])
+    def test_c4251_each_drawn_label_is_above_its_field_or_on_its_first_line(self, served, width):
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
+        problems, pairs, lq = [], 0, 0
+        for page in LABEL_PAGES:
+            b.go(srv.url(page))
+            b.wait_for("return !!window.Alpine && !document.querySelector('.htmx-request')", 10)
+            # Each closed disclosure opened by pressing its summary, as a person would: the
+            # labels inside are drawn, and measured, only once it is open.
+            b.js("document.querySelectorAll('details:not([open]) > summary')"
+                 ".forEach(function(s){s.click()}); return 1")
+            b.wait_for("return !document.querySelector('.htmx-request')", 10)
+            got, n = b.js(LABELS_PLACED_JS)
+            problems += [f"{page} at {width}: {p}" for p in got]
+            pairs += n
+            lq += b.js("return document.querySelectorAll('.lq-lab').length")
+        assert not problems, "\n".join(problems)
+        # Floors: the population read, so pages that drew no form cannot pass by emptiness, and
+        # the presses counted: measured 2026-12-26 at both widths, 53 pairs and 17 `.lq-lab`;
+        # 49 pairs with every disclosure left closed.
+        assert pairs >= 51 and lq >= 15, (pairs, lq)
+
+    def test_c4251_a_label_on_its_textareas_bottom_line_is_named(self, served):
+        """The planted case, C2968's shape: a grid label put bare in a form beside a four-row
+        textarea, inside a closed disclosure, sits on the field's bottom line once the
+        disclosure is pressed open and is named; the same label made a block above the field is
+        not. Closed, it is drawn nowhere and measured not at all."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1366, "height": 1000})
+        b.go(srv.url("/v2/monitoring/coverage"))
+        b.wait_for("return !!window.Alpine && !document.querySelector('.htmx-request')", 10)
+        b.js("var c=document.querySelector('main .card'); var d=document.createElement('details');"
+             "d.id='planted-d'; d.innerHTML='<summary>Describe</summary><form>"
+             "<label class=\"lq-lab\" for=\"planted-t\">Describe it planted</label>"
+             "<textarea id=\"planted-t\" rows=\"4\"></textarea></form>'; c.appendChild(d); return 1")
+        got, _n = b.js(LABELS_PLACED_JS)
+        assert not any("planted" in g for g in got), got
+        b.js("document.querySelector('#planted-d > summary').click(); return 1")
+        got, _n = b.js(LABELS_PLACED_JS)
+        assert any('"Describe it planted"' in g for g in got), got
+        b.js("document.querySelector('label[for=planted-t]').style.display='block'; return 1")
+        got, _n = b.js(LABELS_PLACED_JS)
+        assert not any("planted" in g for g in got), got
