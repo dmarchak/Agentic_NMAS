@@ -615,7 +615,10 @@ class TestACommittedProbeNotOnItsDeviceStaysListed:
 
 
 class TestTheScopeIsCarried:
-    def test_an_unknown_scope_is_refused_never_read_as_the_profile(self, lab):
+    def test_an_unknown_scope_is_refused_never_read_as_the_profile(self, lab, monkeypatch):
+        # C2363: refused, and no batch started.
+        monkeypatch.setattr("modules.deploy_job.start",
+                            lambda *a, **k: pytest.fail("an unknown scope started a batch"))
         r = lab["client"].get("/v2/monitoring/apply?list=Lab&device=r2&scope=<b>x</b>")
         assert r.status_code == 400
         assert "unknown scope" in r.get_data(as_text=True) and "<b>" not in r.get_data(as_text=True)

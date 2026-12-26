@@ -61,7 +61,11 @@ class TestCreate:
         ("Lab 3", "would use the folder lists/lab_3, which &#39;Lab-3&#39; already uses"),
         ("Bad/Name", "can only contain letters"),
     ])
-    def test_a_name_that_cannot_be_a_network_is_refused_naming_why(self, networks, name, said):
+    def test_a_name_that_cannot_be_a_network_is_refused_naming_why(self, networks, name, said,
+                                                                   monkeypatch):
+        # C2363: refused, and no list created.
+        monkeypatch.setattr("modules.device.create_device_list",
+                            lambda *a, **k: pytest.fail("a refused name created a list"))
         _r, pv = _post(networks, "/v2/settings/networks/new/preview", {"name": name})
         assert said in pv and "Create " not in pv.split("<form", 1)[0]
         r, _html = _post(networks, "/v2/settings/networks/new", {"name": name, "fingerprint": "x"})

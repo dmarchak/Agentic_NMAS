@@ -227,6 +227,9 @@ class TestTheScopedDeploy:
 
         # The lab's list is not in the registry (tests/test_profile_apply_v2.py does the same).
         monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+        # C2363: nothing sent is nothing started, whatever the answer draws.
+        monkeypatch.setattr("modules.deploy_job.start",
+                            lambda *a, **k: pytest.fail("an unknown scope started a batch"))
         c = lab["client"]
         r = c.get("/v2/monitoring/apply?scope=everything&list=Lab&device=r6")
         assert r.status_code == 400 and "unknown scope 'everything'" in html_mod.unescape(

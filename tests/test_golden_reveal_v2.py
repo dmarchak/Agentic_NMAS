@@ -55,7 +55,10 @@ def test_no_person_draws_nothing_and_records_nothing(lab, monkeypatch):  # noqa:
 
 @pytest.mark.parametrize("ref,code,words", [("not-a-sha", 400, "is not a commit"),
                                             ("0" * 40, 404, "has no saved config at")])
-def test_a_bad_commit_is_refused_naming_it(lab, ref, code, words):  # noqa: F811
+def test_a_bad_commit_is_refused_naming_it(lab, ref, code, words, monkeypatch):  # noqa: F811
+    from modules import reveal_audit
+    # C2363: refused, and no reveal recorded, as a request from no person records none.
+    monkeypatch.setattr(reveal_audit, "record", lambda **k: pytest.fail("a refusal recorded"))
     r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": ref})
     assert r.status_code == code and words in r.get_data(as_text=True)
 

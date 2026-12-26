@@ -251,7 +251,11 @@ class TestAKey:
         assert r.status_code == 200
         assert credentials.get_ssh_key("console-bridge")["public_key"] != first
 
-    def test_a_path_that_could_carry_a_command_is_refused(self, lab, client, person):
+    def test_a_path_that_could_carry_a_command_is_refused(self, lab, client, person,
+                                                          monkeypatch):
+        # C2363: refused, and no key stored.
+        monkeypatch.setattr("modules.credentials.set_ssh_key",
+                            lambda *a, **k: pytest.fail("a refused path stored a key"))
         r = self._generate(client, wrapper_path="/usr/bin/x; reboot")
         assert r.status_code == 409 and "Not generated: the wrapper path" in _text(r)
 
