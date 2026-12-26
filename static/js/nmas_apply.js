@@ -98,10 +98,11 @@
   var ROOM_TAIL = {day: 'left today', feature_day: 'left as typed',
                    feature_month: 'left as typed'};
   function catchUpFit(oks, worst, rooms) {
-    var slots = {}, unknown = [], limit = null, i;
+    var slots = {}, unknown = [], unreadable = [], limit = null, i;
     for (i = 0; i < rooms.length; i++) {
       var c = rooms[i][0], r = rooms[i][1];
       if (r === null) { slots[c] = null; continue; }
+      if (r === 'unreadable') { slots[c] = null; unreadable.push(c); continue; }
       if (typeof r !== 'number' || isNaN(r)) { slots[c] = null; unknown.push(c); continue; }
       slots[c] = Math.max(0, Math.floor(r / worst + 1e-9));
       if (limit === null || slots[c] < limit) limit = slots[c];
@@ -119,13 +120,17 @@
       }
     }
     return {start: start, refused_incident: ri, refused_cap: rc, binding: binding,
-            slots: slots, unknown: unknown};
+            slots: slots, unknown: unknown, unreadable: unreadable};
   }
 
   /* PURE. settings_view.fit_words, word for word. */
   function catchUpFitWords(fit, n) {
     if (fit.unknown.length) {
       return "Type this feature's day and month caps to see how many fit under them.";
+    }
+    if (fit.unreadable && fit.unreadable.length) {
+      return "This feature's spend could not be read, so how many fit under its day and " +
+             'month caps is not known.';
     }
     if (!n) return 'None listed: nothing starts.';
     if (!fit.refused_incident && !fit.refused_cap) {
@@ -149,6 +154,7 @@
     for (var i = 0; i < rooms.length; i++) {
       var c = rooms[i][0], r = rooms[i][1];
       if (r === null) said.push('no limit under ' + FIT_LABELS[c] + ' (none is set)');
+      else if (r === 'unreadable') said.push(FIT_LABELS[c] + ': its spend could not be read');
       else if (typeof r !== 'number' || isNaN(r)) said.push(FIT_LABELS[c] + ': type it');
       else said.push(fit.slots[c] + ' under ' + FIT_LABELS[c] + ' (' + usd(r) + ' ' +
                      ROOM_TAIL[c] + ')');
@@ -157,14 +163,16 @@
   }
 
   /* PURE. A cap as typed ("$0.50", "1,000") less what was spent: NaN when it is not a positive
-     amount or the spend is unknown (settings_view.rooms_of). */
+     amount, 'unreadable' when it is and the spend could not be read (settings_view.rooms_of,
+     C3754). */
   /* A typed cap once "$", "," and spaces are dropped: settings_view.CAP_TYPED, the server's
      rule, so "1_000" or "1e3" is refused on both sides and "1 000" read on both (C3754). */
   var CAP_TYPED = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
   function typedRoom(text, spent) {
     var t = String(text || '').replace(/[$,\s]/g, '');
     var v = CAP_TYPED.test(t) ? Number(t) : NaN;
-    if (!(v > 0) || spent === null || isNaN(spent)) return NaN;
+    if (!(v > 0)) return NaN;
+    if (spent === null || isNaN(spent)) return 'unreadable';     /* typed, its spend unread */
     return Math.max(0, v - spent);
   }
 

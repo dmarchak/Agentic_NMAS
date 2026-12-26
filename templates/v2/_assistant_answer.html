@@ -52,7 +52,17 @@
       newest answer's card loads at once; an older one's when it scrolls into view (C4331: a
       conversation of 20 planned answers previewed all 20 on every open of the panel). -#}
   {%- set pid = 'plan-card-' ~ (got.call_id or 'none') %}
-  <div id="{{ pid }}" class="asst-handoff" data-plan-proposed aria-busy="true" hx-get="{{ url_for('plans_v2.preview', list=got.plan.list, answer=got.call_id, card=pid) if got.plan.plan == 'change' else url_for('plans_v2.preview', list=got.plan.list, plan=got.plan.plan, params=got.plan.params | tojson, answer=got.call_id or none, card=pid) }}" hx-trigger="{{ 'intersect once' if older | default(false) else 'load' }}" hx-swap="outerHTML"><p class="small"><strong>Proposed for your approval:</strong> {{ got.plan.title }}, on {{ got.plan.list }}. <span class="faint">Previewing {% set n = (got.plan.params or {}).get('steps') | length if (got.plan.params or {}).get('steps') is not none else 0 %}{{ 'each step' if not n else (n ~ ' step' ~ ('' if n == 1 else 's')) }}…</span>{{ how('plans', compact=True, op='a plan') }}</p></div>
+  {#- C4338: every plan of an answer the conversation kept is asked by the answer's id (a named
+      plan's parameters too, so none reaches the access proxy's address limit); an answer it
+      could not keep (`got.kept`, the keep's error) cannot be read back by its id, so a named
+      plan's few parameters travel in its address, and a change says why it is not previewed
+      rather than asking for a card its answer cannot be found for. -#}
+  {%- set by_answer = got.call_id and not got.kept %}
+  {%- if got.plan.plan == 'change' and not by_answer %}
+  <div id="{{ pid }}" class="asst-handoff" data-plan-proposed data-plan-not-kept><p class="small"><strong>Proposed for your approval:</strong> {{ got.plan.title }}, on {{ got.plan.list }}. Not previewed: a change is read back from your conversation to be previewed, and {{ 'your conversation could not keep this answer (' ~ got.kept ~ ')' if got.kept else 'this answer has no id to read it back by' }}. Ask again to preview it.{{ how('plans', compact=True, op='a plan') }}</p></div>
+  {%- else %}
+  <div id="{{ pid }}" class="asst-handoff" data-plan-proposed aria-busy="true" hx-get="{{ url_for('plans_v2.preview', list=got.plan.list, answer=got.call_id, card=pid) if by_answer else url_for('plans_v2.preview', list=got.plan.list, plan=got.plan.plan, params=got.plan.params | tojson, answer=got.call_id or none, card=pid) }}" hx-trigger="{{ 'intersect once' if older | default(false) else 'load' }}" hx-swap="outerHTML"><p class="small"><strong>Proposed for your approval:</strong> {{ got.plan.title }}, on {{ got.plan.list }}. <span class="faint">Previewing {% set n = (got.plan.params or {}).get('steps') | length if (got.plan.params or {}).get('steps') is not none else 0 %}{{ 'each step' if not n else (n ~ ' step' ~ ('' if n == 1 else 's')) }}…</span>{{ how('plans', compact=True, op='a plan') }}</p></div>
+  {%- endif %}
   {%- endif %}
   {%- if got.handoff %}
   {#- A change handed to its gated flow (stage 2): the flow opened pre-filled, nothing started;

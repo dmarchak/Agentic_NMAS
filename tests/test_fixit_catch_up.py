@@ -598,7 +598,34 @@ FIT_CASES = [
     ([True], 0.2502, [["day", 1.0], ["feature_day", 1.0], ["feature_month", 1.0]]),
     ([], 0.2502, [["day", 1.0], ["feature_day", 1.0], ["feature_month", 1.0]]),
     ([True], 0.2502, [["day", 1.0], ["feature_day", "unknown"], ["feature_month", 1.0]]),
+    # C3754: typed, its spend unread: said as unread, never as not typed.
+    ([True], 0.2502, [["day", 1.0], ["feature_day", "unreadable"],
+                      ["feature_month", "unreadable"]]),
 ]
+
+
+def test_c3754_a_typed_cap_whose_spend_is_unread_is_said_unread_not_untyped():
+    """C3754: a feature whose spend could not be read said "Type this feature's day and month
+    caps" though both were typed; typed and unread is its own state, in the server's room and
+    the browser's script alike, and a cap not typed still asks to be typed."""
+    import dukpy
+    import os
+    from modules.ai import settings_view as V
+    unread = {"day": 1.0, "feature_day_spent": None, "feature_month_spent": None}
+    rooms = V.rooms_of(unread, "$2", "10")
+    assert rooms == [("day", 1.0), ("feature_day", "unreadable"),
+                     ("feature_month", "unreadable")], rooms
+    fit = V.catch_up_fit([True], 0.25, rooms)
+    assert V.fit_words(fit, 1) == V.SPEND_UNREAD and "Type" not in V.fit_words(fit, 1)
+    assert "this feature's day cap: its spend could not be read" in V.room_words(fit, rooms,
+                                                                                0.25)
+    assert V.rooms_of(unread, "", "10")[1] == ("feature_day", "unknown"), "not typed: type it"
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "static", "js", "nmas_apply.js"), encoding="utf-8").read()
+    assert dukpy.evaljs("var window = {};\n" + src
+                        + "\nwindow.NMAS_APPLY.typedRoom('$2', null)") == "unreadable"
+    assert dukpy.evaljs("var window = {};\n" + src
+                        + "\nisNaN(window.NMAS_APPLY.typedRoom('', null))") is True
 
 
 def test_what_fits_is_said_alike_by_the_server_and_the_browsers_script():

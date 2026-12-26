@@ -319,12 +319,14 @@ def catch_up_room(network: str) -> dict:
 
 def rooms_of(room: dict, day_typed, month_typed) -> list:
     """``[(cap, room)]`` for `catch_up_fit`: the day cap's room, and the feature's day and month
-    caps as typed less its spend (``"unknown"`` when not typed as a positive amount, or its
-    spend cannot be read)."""
+    caps as typed less its spend: ``"unknown"`` when not typed as a positive amount, and
+    ``"unreadable"`` when it was but the feature's spend cannot be read (C3754: the two were
+    one, and a typed cap was said as not typed)."""
     def typed(v, spent):
         v = caps_value(v) if isinstance(v, str) else v
-        ok = isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
-        return max(0.0, float(v) - spent) if ok and spent is not None else "unknown"
+        if not (isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0):
+            return "unknown"
+        return "unreadable" if spent is None else max(0.0, float(v) - spent)
     return [("day", room["day"]), ("feature_day", typed(day_typed, room["feature_day_spent"])),
             ("feature_month", typed(month_typed, room["feature_month_spent"]))]
 
@@ -332,15 +334,17 @@ def rooms_of(room: dict, day_typed, month_typed) -> list:
 def catch_up_fit(oks, worst: float, rooms) -> dict:
     """How many of the ticked fit (C3745), in tick order: *oks* each ticked one's own cap
     (True when its incident's cap allows it), *rooms* ``[(cap, room)]``, a room None for no cap
-    or ``"unknown"`` (not typed). ``{"start", "refused_incident", "refused_cap", "binding",
-    "slots", "unknown"}``: a start counts against every shared cap, so each cap holds
-    ``floor(room / worst)`` starts; the later ones past the smallest are refused at it
-    (*binding*). The arithmetic `heal_notice.start_catch_up` refuses by, and nmas_apply.js's
-    `catchUpFit` draws by."""
+    or ``"unknown"`` (not typed) or ``"unreadable"`` (typed, its spend unread). ``{"start",
+    "refused_incident", "refused_cap", "binding", "slots", "unknown", "unreadable"}``: a start
+    counts against every shared cap, so each cap holds ``floor(room / worst)`` starts; the
+    later ones past the smallest are refused at it (*binding*). The read-only list's words
+    (the start itself judges each investigation at its caps again, `heal_notice.start_catch_up`);
+    nmas_apply.js's `catchUpFit` is the same arithmetic, held equal by a test."""
     import math
 
     unknown = [c for c, r in rooms if r == "unknown"]
-    slots = {c: (None if r is None or r == "unknown" else
+    unreadable = [c for c, r in rooms if r == "unreadable"]
+    slots = {c: (None if r is None or r in ("unknown", "unreadable") else
                  max(0, int(math.floor(float(r) / float(worst) + 1e-9)))) for c, r in rooms}
     limit = min([s for s in slots.values() if s is not None], default=None)
     start = ri = rc = 0
@@ -353,7 +357,12 @@ def catch_up_fit(oks, worst: float, rooms) -> dict:
             rc += 1
     binding = next((c for c, _r in rooms if slots[c] == limit), "") if rc else ""
     return {"start": start, "refused_incident": ri, "refused_cap": rc, "binding": binding,
-            "slots": slots, "unknown": unknown}
+            "slots": slots, "unknown": unknown, "unreadable": unreadable}
+
+
+#: What the list says when the feature's caps are typed but its spend cannot be read (C3754).
+SPEND_UNREAD = ("This feature's spend could not be read, so how many fit under its day and "
+                "month caps is not known.")
 
 
 def fit_words(fit: dict, n: int) -> str:
@@ -361,6 +370,8 @@ def fit_words(fit: dict, n: int) -> str:
     `catchUpFitWords`, word for word."""
     if fit["unknown"]:
         return "Type this feature's day and month caps to see how many fit under them."
+    if fit.get("unreadable"):
+        return SPEND_UNREAD
     if not n:
         return "None listed: nothing starts."
     if not fit["refused_incident"] and not fit["refused_cap"]:
@@ -387,6 +398,8 @@ def room_words(fit: dict, rooms, worst: float) -> str:
             said.append(f"no limit under {FIT_LABELS[cap]} (none is set)")
         elif room == "unknown":
             said.append(f"{FIT_LABELS[cap]}: type it")
+        elif room == "unreadable":
+            said.append(f"{FIT_LABELS[cap]}: its spend could not be read")
         else:
             said.append(f"{fit['slots'][cap]} under {FIT_LABELS[cap]} ({usd(room)} "
                         f"{ROOM_TAIL[cap]})")

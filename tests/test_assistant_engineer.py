@@ -567,6 +567,48 @@ def test_a_no_tool_reason_is_drawn_as_its_own_sentence():
             "of Mercury's installs software on a device.</p>") in html, html[-500:]
 
 
+class TestAPlanCardOfAnAnswerKeptOrNot:
+    """C4338: a named plan's parameters travelled in its card's address (past the access
+    proxy's limit, a bare HTTP 414), and a change of an answer the conversation could not keep
+    asked for its card by an id nothing could read back, whose refusal said, untrue, "no answer
+    of yours in this conversation proposed that plan"."""
+
+    PLAN = {"plan": "describe-link", "list": "Lab", "title": "Describe the link",
+            "params": {"a": "s1", "b": "r2"}}
+
+    def _drawn(self, **got):
+        import app as APP
+        from flask import render_template
+        got = dict({"state": "answered", "answer": "Here is the plan.",
+                    "call_id": "ai-0123456789abcdef"}, **got)
+        with APP.app.test_request_context("/v2/"):
+            return unescape(render_template("v2/_assistant_answer.html", got=got))
+
+    def test_a_kept_answer_asks_every_plan_by_its_id_never_its_parameters(self):
+        for plan in (self.PLAN, dict(self.PLAN, plan="change", params={"steps": STEPS})):
+            html = self._drawn(plan=plan)
+            loads = [q for _a, m, _p, q, t in _urls(html) if t == "load"]
+            assert len(loads) == 1 and loads[0]["answer"] == ["ai-0123456789abcdef"], loads
+            assert "params" not in loads[0] and "plan" not in loads[0], (plan["plan"], loads)
+
+    def test_an_unkept_change_says_why_it_is_not_previewed_and_asks_nothing(self):
+        html = self._drawn(plan=dict(self.PLAN, plan="change", params={"steps": STEPS}),
+                           kept="OSError: No space left on device")
+        card = re.search(r'<div id="plan-card-ai-0123456789abcdef"[^>]*>', html).group(0)
+        assert "data-plan-not-kept" in card and "hx-get" not in card, card
+        assert not [q for _a, _m, p, q, _t in _urls(html) if p.startswith("/v2/plans")], html
+        assert ("Not previewed: a change is read back from your conversation to be previewed, "
+                "and your conversation could not keep this answer (OSError: No space left on "
+                "device). Ask again to preview it.") in html, html[-900:]
+        assert "no answer of yours" not in html
+
+    def test_an_unkept_named_plan_carries_its_few_parameters_as_before(self):
+        html = self._drawn(plan=self.PLAN, kept="OSError: No space left on device")
+        loads = [q for _a, m, _p, q, t in _urls(html) if t == "load"]
+        assert len(loads) == 1 and loads[0]["plan"] == ["describe-link"], loads
+        assert json.loads(loads[0]["params"][0]) == {"a": "s1", "b": "r2"}
+
+
 class TestADroppedPlanSaysWhichStep:
     """C4332: a plan Mercury dropped said only its rule ("… and a list was given"), though the
     steps' check had named the step; the refusal now carries the check's own words, never a
