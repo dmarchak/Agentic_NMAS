@@ -98,7 +98,9 @@ def _reasons(dz="the link is being retired"):
 
 
 class TestTheCard:
-    def test_the_program_the_dangerous_line_the_residue_and_no_confirm_yet(self, deploy):
+    def test_the_program_the_dangerous_line_the_residue_and_no_confirm_yet(self, deploy,
+                                                                          monkeypatch):
+        reached = _spy(monkeypatch)
         r, card = _get(deploy, "/v2/device/r2/deploy")
         assert r.status_code == 200
         assert "Deploy committed intent to r2" in card and 'id="device-op"' in card
@@ -109,6 +111,10 @@ class TestTheCard:
         assert "op-confirm" not in card, "no confirm until every reason is given"
         assert "waits on your stated reason" in card
         assert "default-src" in r.headers.get("Content-Security-Policy", "")
+        # Its Deploy pressed anyway, the dangerous line's reason empty: nothing is applied.
+        out = _press(deploy, "r2", card, {}).get_data(as_text=True)
+        assert "Deploying to r2" not in out, out[:600]
+        assert reached == [], "a line waiting on its reason reached the device"
 
     def test_c984_a_drifted_device_is_said_before_the_plan_with_its_capture_beside_it(
             self, deploy):

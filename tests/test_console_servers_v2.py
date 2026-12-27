@@ -113,12 +113,20 @@ class TestTheTab:
         form = _text(client.get(f"{TAB}/port/form"))
         assert 'name="port_id" type="text" inputmode="numeric"' in form
 
-    def test_the_store_unreadable_is_said(self, lab, client):
+    def test_the_store_unreadable_is_said(self, lab, client, person):
         from modules.nsot import console_servers
         with open(console_servers.path(), "w", encoding="utf-8") as fh:
             fh.write("{")
         html = _text(client.get(TAB))
         assert "The console-server store could not be read:" in html
+        # A port's record saved onto it anyway: refused, and the store left as it was (an
+        # unreadable store refuses writes).
+        r = client.post(f"{TAB}/port", data={"port_id": str(lab.ports[1]["id"]),
+                                             "driver": "raw_tcp", "host": "192.0.2.40",
+                                             "tcp_port": "5001"})
+        assert r.status_code == 409 and "Not saved:" in _text(r), _text(r)[:400]
+        with open(console_servers.path(), encoding="utf-8") as fh:
+            assert fh.read() == "{", "a write landed on an unreadable store"
 
 
 # ── A port's record ────────────────────────────────────────────────────────────────────────

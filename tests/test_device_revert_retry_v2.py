@@ -104,6 +104,13 @@ class TestTheMenu:
         menu = _menu(page)
         assert "the rollback record could not be read" in menu
         assert "no rollback block stands" not in menu
+        # A retry confirmed anyway: refused, and the torn record left as it was.
+        out = page["client"].post("/v2/device/r2/retry/confirm", data={
+            "list": "Lab", "hash": "0" * 16,
+            "reason": "the link was down for maintenance"}).get_data(as_text=True)
+        assert "op-ok" not in out, out[:600]
+        with open(path, encoding="utf-8") as fh:
+            assert fh.read() == '{"r2": {"at": ', "a write landed on the torn record"
 
 
 class TestRevert:
@@ -219,6 +226,18 @@ class TestRevert:
         assert _git(blocked["repo"], "rev-parse", "HEAD") == head
 
 
+def _retry_pressed_without_a_reason(blocked, reason):
+    """The confirm the card withholds, posted anyway with *reason* and the hash a stated
+    reason's card carries: refused, the block still stands, and no retry is logged."""
+    from modules.nsot import hostvars
+    _r, good = _get(blocked, "/v2/device/r2/retry?reason=the link was down for maintenance")
+    out = blocked["client"].post("/v2/device/r2/retry/confirm",
+                                 data=dict(_vals(good), reason=reason)).get_data(as_text=True)
+    assert "op-ok" not in out, out[:600]
+    assert hostvars.rolled_back_note(blocked["repo"], HOST) is not None, "the block was lifted"
+    assert hostvars.retry_log(blocked["repo"]) == [], "a retry was logged"
+
+
 class TestRetry:
     def test_the_blocked_program_and_no_confirm_until_a_reason(self, blocked):
         r, card = _get(blocked, "/v2/device/r2/retry")
@@ -226,6 +245,7 @@ class TestRetry:
         for line in FAILED:
             assert html_mod.escape(line, quote=False) in card
         assert "op-confirm" not in card and "waits on your reason" in card
+        _retry_pressed_without_a_reason(blocked, "")
 
     def test_what_it_will_not_do_never_contradicts_itself(self, blocked):
         """C508 (the operator, 2026-10-05, Part 6): the card said "this changes intent and
@@ -238,6 +258,7 @@ class TestRetry:
     def test_a_reason_not_in_the_shape_of_one_says_so(self, blocked):
         _r, card = _get(blocked, "/v2/device/r2/retry?reason=ok")
         assert "op-confirm" not in card and "Not yet a reason:" in card
+        _retry_pressed_without_a_reason(blocked, "ok")
 
     def test_a_stated_reason_lifts_the_block_and_records_the_person_and_it(self, blocked):
         why = "the link was down for maintenance"
