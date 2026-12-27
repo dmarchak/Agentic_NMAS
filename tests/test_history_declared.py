@@ -104,6 +104,15 @@ def _history(lab):  # noqa: F811
     return _get(lab, "/v2/device/r3/history")[1]
 
 
+def _bytes(*paths):
+    """Each record's bytes, by path: History reads its sources and writes none of them."""
+    out = {}
+    for path in paths:
+        with open(path, "rb") as fh:
+            out[path] = fh.read()
+    return out
+
+
 class TestEachSourceReachesTheTab:
     def test_a_persist_and_a_rotation(self, lab):  # noqa: F811
         from modules.nsot import credential_rotation as cr
@@ -114,7 +123,9 @@ class TestEachSourceReachesTheTab:
                                      "steps": [{"name": "push", "ok": True},
                                                {"name": cr.VERIFY, "ok": False,
                                                 "error": "the fresh login was refused"}]}, list_name="Lab")
+        kept = _bytes(cr._rotation_record_path())
         html = _history(lab)
+        assert _bytes(*kept) == kept, "drawing History wrote the rotation record"
         assert "Persisted: the startup config carries the running credential" in html
         assert "Rotation: reverted" in html and "stopped at verify" in html
         assert re.search(r'badge-danger[^>]*>[^<]*rotation', html), "a failed rotation is danger"
@@ -131,7 +142,9 @@ class TestEachSourceReachesTheTab:
             fh.write(json.dumps({"device": "r3", "at": _now(), "actor": "alex@example.com",
                                  "kind": "verify", "ok": True, "promoted": True,
                                  "golden_commit": "abc123", "steps": ["rotate", "persist"]}) + "\n")
+        kept = _bytes(path, _onboard.runs_path(lab["repo"]))
         html = _history(lab)
+        assert _bytes(*kept) == kept, "drawing History wrote a record it read"
         assert "Retry authorised after a rollback" in html
         assert "the neighbour was down for maintenance" in html
         assert "Onboarding verify: done" in html
@@ -143,7 +156,9 @@ class TestEachSourceReachesTheTab:
             fh.write(json.dumps({"at": _now(), "actor": "alex@example.com", "fingerprint": "f",
                                  "path": "/tmp/nmas-heartbeat.yaml", "changes": 2,
                                  "windows": {"r3": 767, "elsewhere-9": 800}}) + "\n")
+        kept = _bytes(hw._record_path())
         html = _history(lab)
+        assert _bytes(*kept) == kept, "drawing History wrote the heartbeat record"
         assert "Heartbeat windows re-measured: 2 changed" in html
         assert "767 s" in html and "elsewhere-9" not in html, "only this device's window"
 
@@ -168,7 +183,9 @@ class TestEachSourceReachesTheTab:
                                     what=f"planted {key}", devices=["r3"], **band)
             planted.append(key)
         assert len(planted) >= 3, planted
+        kept = _bytes(acknowledgements._path())
         html = _history(lab)
+        assert _bytes(*kept) == kept, "drawing History wrote an acknowledgement"
         missing = [k for k in planted if f"planted {k}" not in html]
         assert not missing, f"acknowledged kinds History does not draw: {missing}"
         assert "Acknowledged within its band: planted grafana/series" in html
@@ -181,7 +198,9 @@ class TestEachSourceReachesTheTab:
                                 why="known issue", by="alex@example.com", verified="person",
                                 kind="grafana/series", what="Interface output discards on r3",
                                 band=3.24, value=3.19)
+        kept = _bytes(acknowledgements._path())
         assert "Acknowledged within its band: Interface output discards on r3" in _history(lab)
+        assert _bytes(*kept) == kept, "finding the device by address rewrote the acknowledgement"
 
     def test_a_scheduled_job_s_acknowledgement_is_the_installation_s_history(self, lab):  # noqa: F811
         """C3140: a scheduled job's failed run, acknowledged on Needs attention, names no
@@ -240,7 +259,10 @@ class TestEachSourceReachesTheTab:
             fh.write(json.dumps({"at": time.time(), "list": "Lab", "actor": "alex@example.com",
                                  "via": "browser", "devices": {"r3": "d1"},
                                  "key_fingerprint": "fp"}) + "\n")
+        kept = _bytes(os.path.join(config.DATA_DIR, "breakglass_exports.jsonl"),
+                      acknowledgements._path())
         html = _history(lab)
+        assert _bytes(*kept) == kept, "drawing History wrote a record it read"
         assert "Planned-restart window declared" in html and "IOS-XE upgrade" in html
         assert "Acknowledged: shutdown authorised 3 times" in html
         assert "Emergency access backup exported (1 device)" in html
@@ -263,7 +285,9 @@ class TestEachSourceReachesTheTab:
                         "status": "approved", "created_at": "2026-10-03 01:00:00",
                         "resolved_at": time.strftime("%Y-%m-%d %H:%M:%S"),
                         "resolved_by": "alex@example.com", "context": "drift answered"}], fh)
+        kept = _bytes(os.path.join(folder, "interrupted.jsonl"), qpath)
         html = _history(lab)
+        assert _bytes(*kept) == kept, "drawing History cleared the hold or moved the approval"
         assert "A deploy was cut off: its process ended" in html
         assert "Revert to golden: approved" in html
 
@@ -273,7 +297,9 @@ class TestEachSourceReachesTheTab:
                             "golden: measured\n\nSource: save_all\nActor: alex@example.com\n"
                             "Devices-Measured: r3, r9\nIntent-Match: yes (2 of 2)")
         assert rc == 0, err
+        head = R.git(lab["repo"], "rev-parse", "HEAD")[1]
         assert "Measured, saved config unchanged (save_all)" in _history(lab)
+        assert R.git(lab["repo"], "rev-parse", "HEAD")[1] == head, "drawing History committed"
 
 
 class TestPersistEndToEnd:
