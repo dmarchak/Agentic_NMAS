@@ -438,11 +438,14 @@ def test_a_running_trace_is_busy_on_its_button(web, monkeypatch):
                               "dest": "198.51.100.1", "dest_words": "198.51.100.1",
                               "reading": ["r3", "r4"], "read": ["r1"], "runs": [],
                               "branches": [], "started_at": 1760000000.0})
+    asked = _fake_reads(monkeypatch)
     html = _get(web, f"&a=r1&b=198.51.100.1&trace={'a' * 32}")
     assert '<button type="button" class="btn btn-small" data-op="path-trace" disabled aria-busy="true">Tracing… ' \
            'reading r3, r4</button>' in html
     assert "Reading r3, r4 now" in _section(html, "topo-trace-h")
     assert "Trace again" not in html
+    # The page draws the running trace's record: it starts no read and leaves it running.
+    assert asked == [] and path_trace.get("Lab", "a" * 32)["state"] == "running"
 
 
 def test_a_trace_is_listed_by_in_progress_and_its_page_reopens_it(web, monkeypatch):
@@ -499,7 +502,8 @@ def test_a_refused_trace_names_both_sides_and_asks_nothing(web, monkeypatch):
     assert not (web["dir"] / "paths").exists()
 
 
-def test_a_trace_id_with_no_record_and_an_unreadable_one_say_so(web):
+def test_a_trace_id_with_no_record_and_an_unreadable_one_say_so(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = _get(web, f"&trace={'b' * 32}")
     assert "There is no recorded trace" in _section(html, "topo-trace-h")
     (web["dir"] / "paths").mkdir()
@@ -507,13 +511,18 @@ def test_a_trace_id_with_no_record_and_an_unreadable_one_say_so(web):
     html = _get(web, f"&trace={'c' * 32}")
     assert "The trace's record cannot be read" in _section(html, "topo-trace-h")
     assert "There is no recorded trace" in _section(_get(web, "&trace=../x"), "topo-trace-h")
+    # Drawing a trace's record reads no device and leaves the torn record as it was.
+    assert asked == []
+    assert (web["dir"] / "paths" / ("c" * 32 + ".json")).read_text() == "{"
 
 
-def test_a_what_if_names_who_loses_the_rest(web):
+def test_a_what_if_names_who_loses_the_rest(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     panel = _section(_get(web, "&out=s3"), "topo-wi-h")
     assert "Mercury loses every device" in panel and "nothing was sent to a device" in panel
     panel = _section(_get(web, "&out=r6"), "topo-wi-h")
     assert "Nothing is cut off" in panel
+    assert asked == [], "a what-if is worked out from the model: no device is read"
 
 
 def test_find_rings_what_matches_and_hides_nothing(web):
@@ -1404,6 +1413,9 @@ def test_an_unreadable_store_draws_nothing(web):
     html = _get(web)
     assert "What Mercury last read of the topology cannot be read" in html \
         and "<svg class=\"topo-map" not in html
+    # The read leaves the torn store as it found it.
+    with open(reader_job.store_path("topology-graph"), encoding="utf-8") as fh:
+        assert fh.read() == "{not json"
 
 
 GONE = {"name": "Gone", "folder": "lists_removed/gone-20261205T120000Z", "by": "",
