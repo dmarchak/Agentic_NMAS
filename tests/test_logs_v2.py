@@ -377,12 +377,14 @@ def test_a_device_opened_draws_its_filters_trend_and_lines(web, monkeypatch):
 
 def test_a_refused_filter_says_why_and_asks_nothing(web, monkeypatch):
     _now(monkeypatch)
+    asked = []
     monkeypatch.setattr("modules.integrations.loki.LokiIntegration._get",
-                        lambda *a, **k: pytest.fail("Loki was asked"))
+                        lambda *a, **k: asked.append(a) or pytest.fail("Loki was asked"))
     assert "the text may not hold a quote, a backtick" in _get(web, "&d=r4&text=a%60b")
     assert "is not a mnemonic" in _get(web, "&d=r4&mn=nope")
     assert "is not a time this reads" in _get(web, "&d=r4&from=yesterday")
     assert "is not a device of Lab" in _get(web, "&d=r9")
+    assert asked == [], "a refused filter asked Loki"
 
 
 @pytest.mark.parametrize("value,ok,words", [

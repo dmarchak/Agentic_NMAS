@@ -244,6 +244,9 @@ class TestTheRow:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write('{"last_result": {"drifted_devices": [')
         row = _drift_row(_overview(lab))
+        # The read leaves the torn record as it found it, never rewritten as clean.
+        with open(path, encoding="utf-8") as fh:
+            assert fh.read() == '{"last_result": {"drifted_devices": ['
         text = _text(row)
         assert "check-unreadable" in row and 'class="check-unread"' in row
         assert "unreadable" in text and "the drift record could not be read" in text

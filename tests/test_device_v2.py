@@ -564,16 +564,23 @@ class TestMonitoringStates:
         assert "1 of the 5 Grafana holds" in _text(html)
 
     def test_a_dashboard_with_no_device_variable_draws_nothing_and_says_why(self, lab):
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring?dashboard=rcn-lab-overview")
         text = _text(html)
         assert "cannot be filtered to one device" in text and "None are drawn" in text
         assert "data-panel-src" not in html
+        # None drawn, none asked for.
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked
 
     def test_no_dashboard_set_names_the_setting(self, lab):
         lab["settings"]["grafana_device_dashboard_uid"] = ""
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "No device dashboard is set for Lab" in html
         assert "Device dashboard UID" in html
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked
 
     def test_a_uid_grafana_does_not_hold_is_named_on_its_live_answer(self, lab):
         """Grafana's own 404, asked by the dashboards reader; the page asks nothing (C3166)."""
@@ -607,11 +614,15 @@ class TestMonitoringStates:
         lab["fake"].unanswered = {"maybe-uid"}
         lab["settings"]["grafana_device_dashboard_uid"] = "maybe-uid"
         _reread_dashboards(lab)
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Grafana holds no dashboard" not in html
         assert "could not be asked about it" in html and "Whether it exists is not known" in html
         code, body = _get_json(lab, "/v2/device/r3/panel/maybe-uid/2")
         assert code == 503 and "could not be asked about it" in body["error"]
+        # The page and the panel draw the reader's "unknown": neither asks Grafana again.
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked
 
     def test_a_found_answer_the_release_before_held_is_unchecked_never_unreachable(self, lab):
         """The release before kept a found UID's state and not its model: until the reader
@@ -643,8 +654,12 @@ class TestMonitoringStates:
 
     def test_dashboards_not_read_yet_is_its_own_state(self, lab):
         _unstore("grafana-dashboards")
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "have not been read yet" in html and "data-panel-src" not in html
+        # Not read yet is said, never fetched by the page itself (C3166).
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked
 
     def test_a_variable_listing_nothing_is_c232_named_never_a_blank(self, lab):
         lab["fake"].label_values = []

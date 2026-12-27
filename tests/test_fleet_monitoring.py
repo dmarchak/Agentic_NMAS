@@ -39,7 +39,10 @@ def _elsewhere(html):
 
 class TestTheFleetPage:
     def test_with_no_fleet_dashboard_set_it_says_so_and_offers_every_dashboard(self, lab):
+        lab["fake"].gets.clear()
         r, html = _get(lab, "/v2/monitoring")
+        # The offer is the dashboards reader's list: the page asks Grafana for none (C3166).
+        assert _dashboard_gets(lab) == [], _dashboard_gets(lab)
         assert r.status_code == 200
         text = _text(html)
         assert "No fleet dashboard is set for Lab." in text
@@ -304,12 +307,15 @@ class TestTheTabsAndTheSidebar:
 
     def test_a_range_past_the_limit_is_refused_at_the_control(self, lab):
         own_fleet(lab, FLEET)
+        before = len(lab["fake"].queries)
         _r, html = _get(lab, "/v2/monitoring?range=last+120d")
         form = re.search(r'<form class="range-custom".*?</form>', html, re.S).group(0)
         assert 'value="last 120d" aria-invalid="true"' in form
         assert ("Refused: the live store keeps 90 days, and no history store is set "
                 "(grafana_history_datasource_uid); this range is 120 days.") in _text(form)
         assert _panels(html) == [] and "notice-warn" not in html
+        # A refused range asks Grafana for nothing.
+        assert len(lab["fake"].queries) == before
 
     def test_monitoring_has_exactly_the_signed_off_tabs(self, lab):
         """The operator, 2026-10-02: a new screen needs a mockup and a sign-off
