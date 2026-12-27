@@ -97,6 +97,8 @@ class TestThePreview:
 
     def test_an_edited_copy_is_not_offered(self, stale):
         from modules.nsot import repo as R
+        shipped = _hidden(stale["client"].get("/v2/templates/bring?list=Lab&path=_common.j2")
+                          .get_data(as_text=True), "shipped_blob")
         path = os.path.join(stale["repo"], "templates", "_common.j2")
         with open(path, "a", encoding="utf-8") as fh:
             fh.write("{#- a local note -#}\n")
@@ -104,6 +106,16 @@ class TestThePreview:
         html = html_mod.unescape(stale["client"].get(
             "/v2/templates/bring?list=Lab&path=_common.j2").get_data(as_text=True))
         assert "a merge a person makes" in html and 'name="copy_blob"' not in html
+        # Brought in anyway, bound to the edited copy as it is now: refused, and the local
+        # edit is kept (no commit).
+        head = R.git(stale["repo"], "rev-parse", "HEAD")[1]
+        edited = R.git(stale["repo"], "rev-parse", "HEAD:templates/_common.j2")[1]
+        r = stale["client"].post("/v2/templates/bring", data={
+            "list": "Lab", "path": "_common.j2", "copy_blob": edited, "shipped_blob": shipped})
+        assert r.status_code == 409, (r.status_code, r.get_data(as_text=True)[:400])
+        assert R.git(stale["repo"], "rev-parse", "HEAD")[1] == head
+        with open(path, encoding="utf-8") as fh:
+            assert fh.read().endswith("{#- a local note -#}\n"), "the local edit was overwritten"
 
 
 class TestTheConfirm:

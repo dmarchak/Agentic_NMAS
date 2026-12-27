@@ -160,7 +160,8 @@ class TestTheChooser:
 
 
 class TestThePreview:
-    def test_the_program_the_reason_it_waits_on_and_what_stays(self, history):
+    def test_the_program_the_reason_it_waits_on_and_what_stays(self, history, monkeypatch):
+        reached = _spy(monkeypatch)
         r, card = _get(history, f"/v2/device/r2/restore/preview?chosen={history['middle']}")
         assert r.status_code == 200, card[:400]
         assert f"Re-apply {history['middle']} to r2" in card
@@ -169,6 +170,18 @@ class TestThePreview:
         assert "load-interval 30" in card and "will NOT be removed" in card
         assert "<h3>Details</h3>" in card and ">Acts on<" in card and ">Checks<" in card
         assert "op-confirm" not in card, "no confirm until the reason is given"
+        # The confirm a reasoned card carries, posted with its reason taken away: nothing is
+        # sent to the device.
+        from modules.nsot import capture_job
+        _r, reasoned = _get(history, f"/v2/device/r2/restore/preview?moment={history['middle']}"
+                            + _reason())
+        r = history["client"].post("/v2/device/r2/restore/confirm",
+                                   data=dict(_vals(reasoned), authorise="[]"))
+        job = re.search(r"/restore/job/([0-9a-f]+)", r.get_data(as_text=True)).group(1)
+        assert capture_job.wait(job, 20)
+        assert reached == [], "a dangerous line went without its reason"
+        _r, out = _get(history, f"/v2/device/r2/restore/job/{job}")
+        assert "refused" in out and "op-ok" not in out, out[:600]
 
     def test_c1455_c1456_the_chooser_and_the_preview_name_the_later_save_taken_back(
             self, history):

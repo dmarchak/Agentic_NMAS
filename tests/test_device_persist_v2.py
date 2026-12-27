@@ -111,9 +111,17 @@ class TestThePreview:
         checks = html[html.index("Checks"):]
         assert "badge-danger" in checks and "its platform driver is recorded" in checks
         assert "op-confirm" not in html and "Not available:" in html
+        # Confirmed anyway, bound to its own plan: refused, nothing sent or recorded.
+        from modules.nsot import persist_op
+        r = lab["client"].post("/v2/device/s9/persist/confirm", data={
+            "list": "Lab", "hash": persist_op.plan("Lab", "s9")["hash"]})
+        assert "op-ok" not in r.get_data(as_text=True), r.get_data(as_text=True)[:400]
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_a_held_device_fails_its_check_by_name(self, lab):  # noqa: F811
-        from modules.nsot import device_ops
+        import threading
+
+        from modules.nsot import device_ops, persist_op
         device_ops.acquire("Lab", "r2", "deploy", "alex@example.invalid")
         try:
             html = _card(lab)
@@ -121,6 +129,26 @@ class TestThePreview:
             device_ops.release("Lab", "r2")
         assert "alex@example.invalid" in html[html.index("Checks"):]
         assert "op-confirm" not in html and "Nothing is queued" in html
+        # Confirmed anyway while another operation (another thread) holds r2, bound to its
+        # plan: refused by the hold, nothing sent or recorded.
+        held, done = threading.Event(), threading.Event()
+
+        def other():
+            with device_ops.hold("Lab", "r2", "deploy", "alex@example.invalid"):
+                held.set()
+                done.wait(10)
+        t = threading.Thread(target=other)
+        t.start()
+        try:
+            assert held.wait(10)
+            out = lab["client"].post("/v2/device/r2/persist/confirm", data={
+                "list": "Lab", "hash": persist_op.plan("Lab", "r2")["hash"]}) \
+                .get_data(as_text=True)
+        finally:
+            done.set()
+            t.join(10)
+        assert "op-ok" not in out and "alex@example.invalid" in out, out[:600]
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_a_viewer_who_may_not_confirm_gets_no_confirm(self, lab, monkeypatch):  # noqa: F811
         from modules import identity

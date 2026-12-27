@@ -737,12 +737,16 @@ class TestPanelData:
         assert code == 200 and p["series"] == []
 
     def test_a_panel_that_does_not_select_the_device_is_refused(self, lab):
+        asked = len(lab["fake"].queries)
         code, p = self._panel(lab, 101)
         assert code == 404 and "not a device panel" in p["error"]
+        assert len(lab["fake"].queries) == asked, "Grafana was asked for a panel refused"
 
     def test_a_refused_range_and_a_grafana_failure_each_say_so(self, lab):
+        asked = len(lab["fake"].queries)
         code, p = self._panel(lab, 2, "last+200d")
         assert code == 400 and "90 days" in p["error"]
+        assert len(lab["fake"].queries) == asked, "Grafana was asked for a refused range"
         lab["fake"].fail_query = "HTTP 500 from Grafana"
         code, p = self._panel(lab, 2)
         assert code == 502 and "HTTP 500 from Grafana" in p["error"]

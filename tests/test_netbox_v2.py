@@ -632,16 +632,24 @@ class TestRemoveNeedsWhatTheDeletesTake:
         """C932 as it was registered: a preview that says "cannot be confirmed" because a
         recorded object could not be read drew Remove."""
         import modules.netbox_client as nbc
-        monkeypatch.setattr(nbc, "remove_list_from_netbox", lambda name, **k: {
+        calls = []
+        monkeypatch.setattr(nbc, "remove_list_from_netbox", lambda name, **k: calls.append(k) or {
             "ok": True, "list": name, "skipped": [], "complete": True, "dry_run": True,
             "deleted": [{"endpoint": "dcim/devices", "id": 7, "name": "r9"}], "cascade": PROVEN,
             "failed": [{"endpoint": "dcim/interfaces", "id": 8, "name": "Gi1",
                         "reason": "NetBox answered 500"}]})
-        _job, card = _remove_card(networks)
+        job, card = _remove_card(networks)
         assert "This removal cannot be confirmed" in card
         assert REMOVE_BUTTON not in card
         assert ("Remove is not offered:</strong> every object Mercury recorded for Branch must "
                 "be read from NetBox, and 1 could not be (not gone, and not forgotten).") in card
+        # A confirm posted without the card is refused, and the removal is never run for real.
+        nb["switch"]["on"] = True
+        previews = len(calls)
+        r, html = _post(networks, f"/v2/netbox/job/{job}/confirm")
+        assert r.status_code == 409, html
+        assert not [k for k in calls[previews:] if not k.get("dry_run", False)], calls
+        assert tracked["fake"].deletes == []
 
 
 @pytest.fixture

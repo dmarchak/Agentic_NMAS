@@ -147,6 +147,10 @@ def from_stepper(rows: list) -> list:
                 note += f" (last done: {s['last'].replace('_', ' ')})"
         out.append(step(s.get("key", ""), s.get("words", ""), s.get("state", "waiting"),
                         took_s=s.get("took_s"), note=note, since=s.get("since", "")))
+        if s.get("began"):
+            # A finished step's own start (C4597), carried so `_timed` reads it and never
+            # rebuilds it from whole seconds, a second late (C4678).
+            out[-1]["began"] = s["began"]
     return out
 
 

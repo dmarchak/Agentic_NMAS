@@ -434,6 +434,20 @@ class TestAStageBeginsWhenItsFirstStepDid:
         assert RS._epoch(timed[0]["began"]) == 1_797_799_303
         assert timed[1]["at"] == rows[2]["since"]
 
+    def test_the_card_s_own_path_keeps_the_second_too(self):
+        """C4678 (CI run 3014): the card reaches `_timed` through `single` and `from_stepper`,
+        which dropped each step's `began`, so the stage was rebuilt a second late again."""
+        steps = (("one", "One", "", ("a",)), ("two", "Two", "", ("b",)),
+                 ("three", "Three", "", ("c",)))
+        rows = DA.stepper(steps, {"trail": [["a", 1_797_799_303.995],
+                                            ["b", 1_797_799_304.0003]]},
+                          now=1_797_799_310.0)
+        assert [s.get("began") for s in RS.from_stepper(rows)][:2] == \
+            [r["began"] for r in rows[:2]]
+        model = RS.single(rows, "r2", "Progress", now=1_797_799_310.0)
+        (row,) = model["rows"]
+        assert RS._epoch(row["steps"][0]["began"]) == 1_797_799_303, row["steps"][0]
+
     def test_a_step_without_its_start_is_timed_back_from_the_next(self):
         rows = [{"key": "one", "words": "One", "state": "done", "took_s": 4},
                 {"key": "two", "words": "Two", "state": "running",

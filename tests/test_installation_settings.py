@@ -605,8 +605,11 @@ class TestPlatformsAndRoles:
         _section(html, "card-role-map")
 
     def test_a_driver_change_previews_each_device_it_moves(self, networks, netbox_branch):
+        from modules.settings_schema import get_setting
+        before = get_setting("platform_map")
         _r, html = _post(networks, "/v2/settings/installation/platforms/preview",
                          _platform_form(driver=["cisco_ios", "cisco_ios"]))
+        assert get_setting("platform_map") == before, "a preview saved the platform map"
         pv = re.sub(r"<[^>]+>", "", _section(html, "card-platforms-preview"))
         assert "1 device changes" in pv and "nb1" in pv and "cisco_xe → cisco_ios" in pv
         assert "nb2" not in pv.split("The devices")[1].split("</table>")[0]
@@ -649,10 +652,12 @@ class TestPlatformsAndRoles:
         assert '<span class="mono">linux</span>' in _section(again, "card-platform-map")
 
     def test_adding_a_platform_loads_what_was_skipped(self, networks, netbox_branch):
+        from modules.settings_schema import get_setting
         _r, html = _post(networks, "/v2/settings/installation/platforms/preview",
                          _platform_form(new_slug="nexus", new_driver="cisco_ios",
                                         new_dialect="cisco_ios", new_transport="ssh"))
         assert "loaded after this: 1" in _section(html, "card-platforms-preview")
+        assert "nexus" not in get_setting("platform_map"), "a preview added the platform"
 
     def test_removing_a_platform_in_use_and_an_unsupported_driver_are_refused(
             self, networks, netbox_branch):
