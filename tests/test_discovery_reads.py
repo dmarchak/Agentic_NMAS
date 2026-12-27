@@ -9,9 +9,12 @@ never on IOS (C2530); each answer is a capture named by device, command and run.
 `open_ssh` and its guard run for real; the reads engine runs for real with its session faked at
 its one seam, as tests/test_reads_engine.py does.
 
-The masking cases are line SHAPES measured against `redact_text` on 2026-11-05, not captures:
-no switch of these families has been read yet. Each is replaced by a real capture's line once
-the sitting has read one (the register's row for it).
+The masking cases (C2531): EOS's `username` line and ProCurve's `snmp-server community` line are
+the lab's real captures' lines (tests/fixtures/lab9_captures/2026-11-06/, arista-sw1.txt and
+procurve-sw.txt), each with a fake secret where the capture holds `<redacted>`. The rest are line
+SHAPES measured against `redact_text` on 2026-11-05: no capture can give them, since the
+ProCurve capture's `password` line was masked whole (`<redacted:line_password>`, its shape
+lost), and no lab switch runs AOS-CX or Comware or sets an EOS `enable secret`.
 """
 
 import os
@@ -229,13 +232,17 @@ class TestNoDeviceChangingOperation:
 
 # --------------------------------------------------------------------------- the reads engine
 
-#: Credential lines in these platforms' shapes, each measured to pass `redact_text` with its
-#: secret whole or in part on 2026-11-05 (module docstring). The secret parts are fakes.
+#: Credential lines, two from the lab's real captures and the rest in these platforms' shapes
+#: (module docstring), each measured to pass `redact_text` with its secret whole or in part. The
+#: secret parts are fakes.
 SECRETS = ("6$abcdefgh$FAKEhashFAKEhash", "0123456789abcdef0123456789abcdef01234567",
-           "AQBapFAKEciphertext==", "plainFAKE99")
+           "AQBapFAKEciphertext==", "plainFAKE99", "FAKEcomm77")
 CONFIG = "\n".join([
     "hostname sw1",
+    # arista-sw1.txt line 371, its `<redacted>` a fake hash.
     f"username admin privilege 15 role network-admin secret sha512 ${SECRETS[0]}",
+    # procurve-sw.txt line 190, its `<redacted>` a fake community.
+    f"snmp-server community {SECRETS[4]} unrestricted",
     f"enable secret sha512 ${SECRETS[0]}",
     f'password manager user-name "admin" sha1 "{SECRETS[1]}"',
     f"user admin group administrators password ciphertext {SECRETS[2]}",
