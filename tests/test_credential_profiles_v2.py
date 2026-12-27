@@ -56,6 +56,13 @@ def test_the_tab_says_the_order_and_that_none_is_set(store):
             in html)
     assert "No profile is set (the store does not exist yet)" in html
     assert "Add a profile…" in html
+    # C2363: none set is the store's state: a profile added through the tab's form is held,
+    # and the tab no longer says none is set.
+    assert _add(store).status_code == 200
+    from modules import credentials
+    assert [p["name"] for p in credentials.list_profiles()] == ["role:router"]
+    html = store["client"].get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    assert "No profile is set" not in html
 
 
 def test_the_answer_leads_and_the_order_is_one_level_down(store):
@@ -158,6 +165,11 @@ def test_an_unreadable_store_is_its_own_state(store):
     (store["dir"] / "credential_profiles.json").write_text("{not json")
     html = store["client"].get("/v2/credentials/profiles/region").get_data(as_text=True)
     assert "The profiles cannot be read" in html and "Add a profile…" not in html
+    # C2363: unreadable is what the store does too: a save posted anyway is refused, and the
+    # file is left as it was (an unreadable store refuses writes).
+    r = _add(store)
+    assert r.status_code != 200 or "Saved" not in r.get_data(as_text=True)
+    assert (store["dir"] / "credential_profiles.json").read_text() == "{not json"
 
 
 @pytest.mark.real_identity

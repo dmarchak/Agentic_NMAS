@@ -121,8 +121,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_coverage_selection_survives.py::TestTheRouteKeepsTheSelection::test_a_redraw_keeps_what_was_ticked",
     "tests/test_coverage_selection_survives.py::TestTheRouteKeepsTheSelection::test_a_redraw_with_nothing_ticked_keeps_it_unticked",
     "tests/test_credential_profiles_v2.py::test_a_name_the_resolver_never_reads_says_so",
-    "tests/test_credential_profiles_v2.py::test_an_unreadable_store_is_its_own_state",
-    "tests/test_credential_profiles_v2.py::test_the_tab_says_the_order_and_that_none_is_set",
     "tests/test_credentials_v2.py::TestACredentialTheKeyCannotOpen::test_it_is_named_and_the_export_refused",
     "tests/test_credentials_v2.py::TestTheExportCard::test_open_export_draws_the_real_preview_revealing_no_value",
     "tests/test_credentials_v2.py::TestTheExportCard::test_the_card_alone_for_the_records_button",
