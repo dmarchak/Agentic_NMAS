@@ -236,6 +236,24 @@ class TestTheArchive:
         assert bounce.archive_path({"archive": {"path": path}, "unmodeled": []}) == path
         assert bounce.archive_path(_parse(_cfg(device), platform)) == ""
 
+    def test_c2746_intent_held_before_h22_renders_and_reads_as_the_modelled_form(self, device):
+        """Both forms stay readable, and no stored document is migrated (C2746, the recommended
+        option, docs/STANDING_APPROVAL_LOG.md): intent committed before H22 holds the archive as
+        an unmodelled block, and it renders the same stanza, reads the same path and is no
+        problem, as the modelled ``archive.path`` does."""
+        from modules.heal import bounce
+        platform, path, _a = ARCHIVE[device]
+        hv = _parse(_with_archive(device), platform)
+        modelled = hostvars.from_yaml(hostvars.to_yaml(hv))
+        modelled["secrets"] = hv["secrets"]
+        before = dict(modelled, unmodeled=list(modelled["unmodeled"])
+                      + [{"line": "archive", "children": [f" path {path}"]}])
+        del before["archive"]
+        assert _stanza(_render(before)) == _stanza(_render(modelled)) == [
+            ["archive", f" path {path}"]]
+        assert bounce.archive_path(before) == bounce.archive_path(modelled) == path
+        assert hostvars.archive_problems(before) == hostvars.archive_problems(modelled) == []
+
 
 class TestTheArchiveHeldTwice:
     """The case H22 makes possible: a document whose archive is the unmodelled block (r4's and

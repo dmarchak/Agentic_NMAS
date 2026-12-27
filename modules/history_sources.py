@@ -2739,7 +2739,8 @@ def netbox(ctx):
 #: new one included, is drawn by `reveals` (who, when, which object; never a value).
 REVEALS_ELSEWHERE = {
     "breakglass_record": "the break-glass export: History's `breakglass` source draws it from "
-                         "the export's own log, with its download verdicts",
+                         "the export's own log, with its download verdicts, under Reveals too "
+                         "(C849)",
     "bootstrap_config_refused": "a TFTP request the ZTP responder refused: nothing was served, "
                                 "so nothing was revealed (a pending device's page reads it, "
                                 "modules/nsot/ztp.py)",
@@ -4262,7 +4263,9 @@ KIND_GROUPS = (
                                ("layout", "Topology layouts", ("layout",)),
                                ("views", "Saved views", ("view",)),
                                ("fixes", "Saved fixes deleted or restored", ("fix",)),
-                               ("reveals", "Reveals", ("reveal",)),
+                               # C849: the one Reveals view draws the break-glass export
+                               # too (every secret, the largest reveal), from its own source.
+                               ("reveals", "Reveals", ("reveal", "breakglass")),
                                ("hostkeys", "SSH host keys", ("hostkey",)),
                                ("secret_values", "Secret values set", ("secret_value",)),
                                ("decisions", "Fleet snapshot decisions", ("decision",)),

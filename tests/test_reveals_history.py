@@ -170,3 +170,20 @@ class TestNetworksAndOtherSources:
         got = HS.reveals(_ctx())
         assert got["events"] == [] and got["errors"][0].startswith(
             "the reveal record could not be read:")
+
+
+def test_c849_the_one_reveals_view_draws_the_break_glass_export_too(tmp_path, monkeypatch):
+    """The break-glass export (every secret sealed, the largest reveal) is drawn under Reveals
+    too, from its own source and its own log; under Break-glass exports as before."""
+    import time
+    from modules import config
+    from modules import history_sources as HS
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    with open(tmp_path / "breakglass_exports.jsonl", "w") as fh:
+        fh.write(json.dumps({"at": time.time(), "list": "Lab", "actor": WHO, "via": "browser",
+                             "devices": {"r2": "d1"}, "key_fingerprint": "fp"}) + "\n")
+    ref = SimpleNamespace(name="Lab", repo_dir=str(tmp_path), data_dir=str(tmp_path))
+    for view in ("reveals", "breakglass"):
+        got = HS.timeline(ref, kinds=[view])
+        assert [(e["kind"], e["what"]) for e in got["events"]] == [
+            ("breakglass", "Emergency access backup exported (1 device)")], view
