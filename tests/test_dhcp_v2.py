@@ -392,7 +392,9 @@ def relayed(web, tmp_path):
 def test_a_relayed_ztp_subnet_mercury_holds_draws_edit_and_remove(relayed):
     """C1377: the subnet Mercury's Add wrote for ZTP behind a relay is Mercury's (Edit… and
     Remove…), still marked ZTP; the directly attached ZTP subnet is still ZTP's posture."""
+    asked = kea_never_asked(relayed["monkeypatch"])
     html = _get(relayed)
+    assert asked == [], "who holds a subnet was asked of Kea"
     row = _row(html, RELAYED_ZTP)
     assert re.search(re.escape(RELAYED_ZTP) + r" <span[^>]*>ZTP</span>", row), row[:300]
     assert '<dd class="small">Mercury</dd>' in row, row
@@ -523,11 +525,13 @@ def test_leases_grouped_collapsed_and_flagged(web):
 
 
 def test_a_filter_or_a_search_shows_a_subset_and_says_so(web):
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, "&tab=lea&show=shared")
     assert "Showing 3 of 9 leases, sharing an identity." in html and "Show all" in html
     html = _get(web, "&tab=lea&q=10.10.20.101")
     assert "Showing 1 of 9 leases matching 10.10.20.101." in html
     assert "10.10.20.101" in html and "10.10.10.100" not in html
+    assert asked == [], "a filter or a search asked Kea"
 
 
 def test_a_device_in_the_inventory_is_linked_and_its_own_lease_pending(web):
@@ -537,7 +541,9 @@ def test_a_device_in_the_inventory_is_linked_and_its_own_lease_pending(web):
     value = _value()
     value["families"]["dhcp4"]["leases"][0]["hostname"] = "r9"
     _store(value)
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, f"&tab=lea&q={first['address']}")
+    assert asked == [], "the device's lease was asked of Kea"
     assert '<a href="/v2/device/r9?list=Lab">r9</a>' in html
     assert "pending: reading the device’s own lease is designed, not built" in html
 
@@ -645,10 +651,12 @@ def test_reservations_kea_holds_outside_a_subnet_are_drawn(web):
                                                    "ip-address": "10.10.10.150"}]
         return result
     _store(_value(kea=FakeKea(plant=off)))
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, "&tab=res")
     assert "Kea does not use it: reservations-global is off in every subnet" in html
     assert "Kea does not use it: reservations-in-subnet is off for this subnet" in html
     assert "2 reservations Kea does not use" in _get(web)
+    assert asked == [], "the reservations Kea holds elsewhere were asked of Kea"
 
 
 def test_exclusions_say_what_kea_cannot_do(web):
@@ -786,6 +794,20 @@ ADD = {"list": "Lab", "op": "add", "where": "IPv4:20", "key": "hw-address",
        "identity": "aa:c1:ab:5d:20:9e", "address": "10.10.20.150", "hostname": "h5"}
 
 
+def _files(web):
+    """Every subnet's reservations file of Mercury's, by path, as bytes."""
+    return {path: open(path, "rb").read() for path in web["files"].values()}
+
+
+def _wrote_nothing(web, before):
+    """A form or a preview: no file of Kea's written, nothing recorded, and nothing sent to
+    Kea but reads (its configuration, its leases)."""
+    assert _files(web) == before, "a file of Kea's was written"
+    assert web["recorded"] == [], web["recorded"]
+    assert [c for c, _svc in web["kea"].sent if not c.endswith("-get") and
+            not c.endswith("-get-all")] == [], web["kea"].sent
+
+
 def _card(web, **args):
     from urllib.parse import urlencode
     return web["client"].get("/v2/dhcp/reservation?" + urlencode(args))
@@ -824,7 +846,9 @@ def test_the_tab_offers_add_and_each_row_edit_and_remove(web):
 
 
 def test_the_form_offers_every_subnet_but_ztp_s(board_b):
+    before = _files(board_b)
     html = _card(board_b, list="Lab", op="add").get_data(as_text=True)
+    _wrote_nothing(board_b, before)
     assert 'id="dh-op"' in html and "Reserve an address" in html
     subnets = re.findall(r'<option value="(IPv[46]:\d+)"', html)
     assert subnets == ["IPv4:10", "IPv4:20", "IPv6:10", "IPv6:20", "IPv6:30"]
@@ -832,7 +856,9 @@ def test_the_form_offers_every_subnet_but_ztp_s(board_b):
 
 
 def test_the_preview_draws_the_change_its_checks_and_its_hash(board_b):
+    before = _files(board_b)
     html = _card(board_b, **ADD).get_data(as_text=True)
+    _wrote_nothing(board_b, before)
     assert "Reserve an address on 10.10.20.0/24" in html
     assert "+ reservation h5: hw-address aa:c1:ab:5d:20:9e, " \
            "address 10.10.20.150" in html

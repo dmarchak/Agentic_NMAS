@@ -180,8 +180,12 @@ class TestOffAndSave:
 
 
 class TestReplace:
-    def test_the_form_states_the_rotation_order_first(self, networks):
+    def test_the_form_states_the_rotation_order_first(self, networks, monkeypatch):
+        from modules import records_db
+        opened = []
+        monkeypatch.setattr(records_db, "connect", lambda *a, **k: opened.append(a) or None)
         _r, html = _get(networks, "/v2/settings/installation/records/replace")
+        assert opened == [], "opening Replace's form opened the records database"
         text = re.sub(r"\s+", " ", html)
         assert text.index("On the server first:") < text.index("Then here:")
         assert "scripts/host-steps/postgres-rotate.sh" in text and "Replace and Test" in text
@@ -433,10 +437,12 @@ class TestDiagnostics:
         assert "does not exist yet" in card
         log.write_text("".join(f"line {i} {'WARNING' if i % 2 else 'INFO'}\n"
                                for i in range(600)))
+        written = log.read_bytes()
         card = _section(_get(networks, "/v2/settings/installation/diagnostics/log?lines=200"
                                        "&contains=warning")[1], "diag-log")
         assert "100 of the last 200 lines contain \"warning\"" in card
         assert "line 599 WARNING" in card and "line 598 INFO" not in card
+        assert log.read_bytes() == written, "reading the tail changed the log"
         log.chmod(0)
         try:
             card = _section(_get(networks, "/v2/settings/installation/diagnostics/log")[1],
@@ -561,7 +567,10 @@ class TestAccessAndIdentity:
         from modules import identity
         monkeypatch.setattr(identity, "jwks_ttl",
                             lambda: (3600, "cf_access_jwks_ttl 0 is outside 300 to 86400 seconds"))
+        built = []
+        monkeypatch.setattr(identity, "_get_jwks_client", lambda: built.append(1))
         card = _section(_get(networks, "/v2/settings/installation?tab=access")[1], "card-access")
+        assert built == [], "drawing the tab fetched the access proxy's keys"
         assert "the stored value is not used" in card and "0 is outside 300 to 86400" in card
 
 
