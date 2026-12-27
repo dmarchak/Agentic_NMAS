@@ -819,11 +819,25 @@ class TestVerifyAgain:
         assert first["state"] == "done" and first["took_s"] is not None
         assert "run-stages" not in again and 'data-step="verify"' in again
 
-    def test_a_device_with_nothing_unverified_offers_nothing(self, run_lab):
+    def test_a_device_with_nothing_unverified_offers_nothing(self, run_lab, monkeypatch):
         page = run_lab["client"].get("/v2/device/r2?op=reload_verify&list=Lab") \
             .get_data(as_text=True)
         assert "there is nothing to verify again" in page
         assert 'hx-post="/v2/device/r2/reload/verify' not in page
+        # C4677: Verify again posted anyway reads nothing and records no row.
+        from modules.nsot import capture_job
+        read = []
+        monkeypatch.setattr(reload_op, "read_device", lambda d: read.append(d) or {})
+        before = reload_op.read_records(reload_op._repo("Lab"))["rows"]  # noqa: SLF001
+        r = run_lab["client"].post("/v2/device/r2/reload/verify", data={"list": "Lab"})
+        job = re.search(r"/reload/job/([0-9a-f]+)", r.get_data(as_text=True)).group(1)
+        assert capture_job.wait(job, 10)
+        got = capture_job.get(job)["payload"]
+        assert "there is nothing to verify again" in got["error"], got
+        card = run_lab["client"].get(f"/v2/device/r2/reload/job/{job}").get_data(as_text=True)
+        assert "there is nothing to verify again" in card, card[:1500]
+        assert read == [], "a device was read with nothing to verify"
+        assert reload_op.read_records(reload_op._repo("Lab"))["rows"] == before  # noqa: SLF001
 
     def test_the_actions_menu_offers_verify_again_only_while_a_reload_is_unverified(
             self, run_lab):

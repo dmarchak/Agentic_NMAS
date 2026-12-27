@@ -718,6 +718,17 @@ def verify_again(list_name: str, host: str, *, actor: str, reader=None, clock=No
     if device is None:
         out["error"] = f"{host} is not in {list_name}'s inventory"
         return out
+    # Only after a reload that ended not verified, the one fact the card and the Actions menu
+    # offer it on (C4677): a POST they never send reads nothing and records no row claiming one.
+    try:
+        pending = any(r.get("device") == host for r in unverified(list_name))
+    except (OSError, ValueError) as exc:
+        out["error"] = f"the reload record could not be read ({exc}). Nothing was read"
+        return out
+    if not pending:
+        out["error"] = (f"{host}'s newest reload record did not end not verified: there is "
+                        "nothing to verify again. Nothing was read")
+        return out
     try:
         with device_ops.hold(list_name, host, "reload", actor or "unknown"):
             tried = _verify_read(lambda: (reader or read_device)(device),

@@ -527,10 +527,17 @@ def test_the_preview_draws_the_lease_its_checks_and_its_confirm(page):
     assert page["kea"].dels == []
 
 
-def test_a_refused_preview_says_why_and_offers_no_confirm(page):
+def test_a_refused_preview_says_why_and_offers_no_confirm(page, monkeypatch):
     html = _preview(page, family="IPv4", address="10.10.10.199").get_data(as_text=True)
     assert "Not released" in html and "Kea holds no lease on 10.10.10.199 now" in html
     assert 'name="hash"' not in html
+    # The release confirmed anyway, as a verified person: refused, and Kea is asked to delete
+    # nothing.
+    _as_person(monkeypatch)
+    r = page["client"].post("/v2/dhcp/lease?list=Lab", data=dict(
+        family="IPv4", address="10.10.10.199", hash="0" * 64, reason="gone"))
+    assert r.status_code == 409, (r.status_code, r.get_data(as_text=True)[:300])
+    assert page["kea"].dels == []
 
 
 @pytest.mark.real_identity

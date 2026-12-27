@@ -242,6 +242,13 @@ class TestThePage:
         html = _page(lab, "r4", "s9")
         assert "op-confirm" not in html
         assert "Nothing in the selection can be saved now" in html
+        # Save confirmed anyway for those two, bound to their own plan: nothing is sent to a
+        # device or recorded.
+        from modules.nsot import save_op
+        planned = save_op.plan("Lab", ["r4", "s9"])["hash"]
+        status, out = _run(lab, form={"list": "Lab", "hash": planned, "device": ["r4", "s9"]})
+        assert status == 409 and "nothing in the selection can be saved now" in out, out[:400]
+        assert lab["sent"] == [] and lab["records"] == [], lab["sent"]
 
     def test_every_device_and_none(self, lab):
         html = _page(lab, all=1)

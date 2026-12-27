@@ -823,6 +823,11 @@ def test_a_refused_preview_names_both_operands_and_offers_no_confirm(board_b):
                      r'[^>]*>[^<]+</time>\. Read just now', html), \
         html[html.find("Not reserved"):][:600]
     assert 'name="hash"' not in html
+    # The reservation confirmed anyway: refused, naming the lease, and nothing is written.
+    r = board_b["client"].post("/v2/dhcp/reservation?list=Lab", data=dict(
+        ADD, address="10.10.20.101", hash="0" * 64, reason="printer"))
+    assert r.status_code == 409 and "leased to another client" in r.get_data(as_text=True)
+    assert open(board_b["files"][("dhcp4", 20)], encoding="utf-8").read() == "[]\n"
 
 
 @pytest.mark.real_identity
