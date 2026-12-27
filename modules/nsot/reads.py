@@ -423,7 +423,8 @@ def get(list_name: str, run_id: str):
 
 
 def runs(list_name: str, device: str = "", actor: str = "", limit: int = 50,
-         data_dir: str = "", part: bool = None, current_device: bool = False) -> dict:
+         data_dir: str = "", part: bool = None, current_device: bool = False,
+         until: float = None) -> dict:
     """``{"runs": [...newest first], "unreadable": [names]}``: an unreadable file is named,
     never skipped in silence (a subset says so). *data_dir* is the network's directory when the
     caller holds its ref (History): read from it, nothing is created. *part* False keeps only
@@ -433,37 +434,27 @@ def runs(list_name: str, device: str = "", actor: str = "", limit: int = 50,
     operation's reads never crowd a person's runs out of the newest N. *current_device* (with
     *device*) keeps only the runs of the device holding the name now: one started at or before
     the name's cut (`retire.of_an_earlier_device`: its retirement, an abandoned onboarding, the
-    current device's Create) was an earlier device's (C1476)."""
-    out, bad = [], []
+    current device's Create) was an earlier device's (C1476). *until*: an epoch, only the runs
+    started at or before it (History's place, C1768; `run_records.newest`)."""
+    from modules import run_records
+
     cuts = {}
-    folder = os.path.join(data_dir, "reads") if data_dir else _dir(list_name)
-    try:
-        names = sorted(os.listdir(folder), reverse=True)
-    except FileNotFoundError:
-        names = []
-    for name in names:
-        if not name.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                r = json.load(fh)
-        except (OSError, ValueError):
-            bad.append(name)
-            continue
+
+    def keep(r):
         if device and device not in (r.get("devices") or []):
-            continue
+            return False
         if actor and actor != r.get("actor"):
-            continue
+            return False
         if part is not None and bool(r.get("part_of")) != part:
-            continue
+            return False
         if current_device and device:
             from modules.nsot import retire
             if retire.of_an_earlier_device(device, r.get("started_at") or "", list_name, cuts):
-                continue
-        out.append(r)
-        if len(out) >= limit:
-            break
-    return {"runs": out, "unreadable": bad}
+                return False
+        return True
+
+    folder = os.path.join(data_dir, "reads") if data_dir else _dir(list_name)
+    return run_records.newest(folder, keep, limit, until)
 
 
 # --------------------------------------------------------------------------- the run

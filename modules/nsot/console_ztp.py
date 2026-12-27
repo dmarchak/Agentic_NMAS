@@ -650,28 +650,16 @@ def job_end(rec: dict) -> dict:
     return {"run": rec["id"], "state": "ended", **run_end(rec)}
 
 
-def runs(list_name: str, device_id=None, limit: int = 50) -> dict:
+def runs(list_name: str, device_id=None, limit: int = 50, until: float = None) -> dict:
     """``{"runs": [newest first], "unreadable": [names]}``: the network's console runs (a
-    retired device's are not among them), creating nothing."""
-    out, bad = [], []
-    folder = _folder(list_name)
-    try:
-        names = sorted((n for n in os.listdir(folder) if n.endswith(".json")), reverse=True)
-    except FileNotFoundError:
-        names = []
-    for name in names:
-        try:
-            with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                r = json.load(fh)
-        except (OSError, ValueError):
-            bad.append(name)
-            continue
-        if device_id is not None and r.get("device_id") != device_id:
-            continue
-        out.append(r)
-        if len(out) >= limit:
-            break
-    return {"runs": out, "unreadable": bad}
+    retired device's are not among them), creating nothing. *until*: an epoch, only the runs
+    started at or before it (History's place, C1768; `run_records.newest`)."""
+    from modules import run_records
+
+    def keep(r):
+        return device_id is None or r.get("device_id") == device_id
+
+    return run_records.newest(_folder(list_name), keep, limit, until)
 
 
 def _announce() -> None:

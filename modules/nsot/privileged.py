@@ -387,34 +387,21 @@ def get(list_name: str, run_id: str, data_dir: str = ""):
 
 
 def runs(list_name: str, device: str = "", limit: int = 50, data_dir: str = "",
-         plans: bool = False) -> dict:
+         plans: bool = False, until: float = None) -> dict:
     """``{"runs": [newest first], "unreadable": [names]}``; *data_dir* reads without creating.
     With *plans*, *device*'s runs are also the approved plans a step of which acts on it: their
-    records name no device of their own (`plan_engine.devices_of`, C4594)."""
+    records name no device of their own (`plan_engine.devices_of`, C4594). *until*: an epoch,
+    only the runs started at or before it (History's place, C1768; `run_records.newest`)."""
+    from modules import run_records
+
     if device and plans:
         from modules.plan_engine import devices_of
 
-    out, bad = [], []
+    def keep(r):
+        return not device or r.get("device") == device or (plans and device in devices_of(r))
+
     folder = os.path.join(data_dir, DIRNAME) if data_dir else _dir(list_name)
-    try:
-        names = sorted(os.listdir(folder), reverse=True)
-    except FileNotFoundError:
-        names = []
-    for name in names:
-        if not name.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                r = json.load(fh)
-        except (OSError, ValueError):
-            bad.append(name)
-            continue
-        if device and r.get("device") != device and not (plans and device in devices_of(r)):
-            continue
-        out.append(r)
-        if len(out) >= limit:
-            break
-    return {"runs": out, "unreadable": bad}
+    return run_records.newest(folder, keep, limit, until)
 
 
 def record(list_name: str, rec: dict) -> dict:

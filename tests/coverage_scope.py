@@ -100,6 +100,7 @@ EXCEPTIONS = {
     "modules/reveal_audit.py": (SUPPORT, "the audit of revealed values"),
     "modules/route_gates.py": (SUPPORT, "every mutating route's gate declaration"),
     "modules/run_stepper.py": (SUPPORT, "the one progress display's model"),
+    "modules/run_records.py": (SUPPORT, "the one-file-a-run stores' newest runs, read the one way"),
     "modules/save_page.py": (SUPPORT, "the Save page's model"),
     "modules/saved_views.py": (SUPPORT, "saved views on the pages"),
     "modules/settings_page.py": (SUPPORT, "the Settings page's model"),

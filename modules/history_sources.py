@@ -2834,7 +2834,8 @@ def show_commands(ctx):
     row, as it was recorded."""
     from modules.nsot import reads
     got = reads.runs(ctx["ref"].name, device=ctx["device"], limit=ctx["limit"],
-                     data_dir=getattr(ctx["ref"], "data_dir", ""), part=False)
+                     data_dir=getattr(ctx["ref"], "data_dir", ""), part=False,
+                     until=ctx.get("until"))
     errors = ([f"{len(got['unreadable'])} Show commands record(s) could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
@@ -2915,7 +2916,8 @@ def privileged(ctx):
     from modules.nsot import privileged as P
     from modules import plan_engine as PE
     got = P.runs(ctx["ref"].name, device=ctx["device"], limit=ctx["limit"],
-                 data_dir=getattr(ctx["ref"], "data_dir", ""), plans=True)
+                 data_dir=getattr(ctx["ref"], "data_dir", ""), plans=True,
+                 until=ctx.get("until"))
     errors = ([f"{len(got['unreadable'])} Tier 2 record(s) could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
@@ -3877,7 +3879,7 @@ def console_ztp(ctx):
     network's folder is the network's (never filtered by its members); a device's History
     keeps its own."""
     from modules.nsot import console_ztp as Z
-    got = Z.runs(ctx["ref"].name, limit=max(ctx["limit"], 1))
+    got = Z.runs(ctx["ref"].name, limit=max(ctx["limit"], 1), until=ctx.get("until"))
     errors = ([f"{len(got['unreadable'])} console run record(s) could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
@@ -4480,9 +4482,6 @@ SOURCE_KINDS = {
 #: back as the place is.
 UNPAGED = {
     "updates": "the updater's record (`update_op.history`) returns its newest N lines",
-    "show_commands": "the runs' reader (`reads.runs`) stops at its newest N run files",
-    "privileged": "the Tier 2 runs' reader (`privileged.runs`) stops at its newest N run files",
-    "console_ztp": "the console runs' reader (`console_ztp.runs`) stops at its newest N files",
 }
 #: At most this many reads of one source for one load (the first, and three asking for more).
 ROUNDS = 4
