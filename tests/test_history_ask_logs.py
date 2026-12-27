@@ -238,6 +238,24 @@ class FakeLoki:
         return {"ok": True, "response": _Resp(body)}
 
 
+def fill_labels():
+    """The loki-labels reader's store filled from the stand-in Loki `history_logq._client`
+    answers with, as the host's reader fills it in the background (C3166: the builder draws
+    Loki's labels and bounds from this store, and its answer is "Couldn't load" until it is
+    read). The caller patches `modules.reader_job.store_path` to its own folder.
+    (tests/test_board_shots.py's logs builder shots fill it too, C4038.)"""
+    from modules import reader_job
+    from modules.readers import loki_labels
+    Q.forget()
+    value = loki_labels.read("Lab", clock=lambda: NOW)
+    path = reader_job.store_path(loki_labels.READER_NAME)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"last_attempt": {"at": Q._iso(NOW), "ok": True},
+                   "last_good": {"value": value, "value_at": Q._iso(NOW)}}, fh)
+    Q.forget()
+
+
 @pytest.fixture
 def web(tmp_path, monkeypatch):
     from types import SimpleNamespace
@@ -257,7 +275,6 @@ def web(tmp_path, monkeypatch):
     Q.forget()
     import app as A
     from modules import reader_job
-    from modules.readers import loki_labels
     client = A.app.test_client()
     client.loki = loki
     client.asked = loki.asked
@@ -271,17 +288,7 @@ def web(tmp_path, monkeypatch):
                         lambda name: str(tmp_path / "readers" / f"{name}.json"))
     monkeypatch.setattr("modules.reader_job.read_cached_for",
                         lambda name, list_name: reader_job.read_cached(name))
-
-    def fill():
-        Q.forget()
-        value = loki_labels.read("Lab", clock=lambda: NOW)
-        path = reader_job.store_path(loki_labels.READER_NAME)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
-            json.dump({"last_attempt": {"at": Q._iso(NOW), "ok": True},
-                       "last_good": {"value": value, "value_at": Q._iso(NOW)}}, fh)
-        Q.forget()
-
+    fill = fill_labels
     real_get = client.get
 
     def get(*args, **kwargs):

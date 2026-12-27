@@ -1111,7 +1111,9 @@ def test_history_ask_logs(tmp_path, monkeypatch):
     loki = F.FakeLoki()
     monkeypatch.setattr("modules.history_logq._client", lambda list_name, wait=65.0: loki)
     from modules import history_logq
-    history_logq.forget()
+    # The loki-labels reader read before the page is served, as the host's background reads
+    # it (C4038: the answer is "Couldn't load" until it has, C3166).
+    F.fill_labels()
     base = "/v2/history/query/ask/logs?list=Lab"
     counts = (base + "&dev=r1&dev=s1&sev=5&mn=%25OSPF-5-ADJCHG&has=Neighbor&show=counts"
               "&every=1h&ask=1&hl=count")
