@@ -109,6 +109,8 @@ class TestTheFleetPage:
     def test_a_panel_grafana_draws_links_to_it_where_grafanas_address_is_known(self, lab):
         own_fleet(lab, FLEET)
         lab["settings"].update(grafana_url="http://grafana.example.invalid:3000")
+        lab["fake"].gets.clear()
+        asked = len(lab["fake"].queries)
         _r, html = _get(lab, "/v2/monitoring")
         for pid in NOT_DRAWN_HERE:
             assert f'href="http://grafana.example.invalid:3000/d/{FLEET}?viewPanel={pid}"' in html
@@ -116,13 +118,20 @@ class TestTheFleetPage:
         lab["settings"]["grafana_url"] = ""
         _r, html = _get(lab, "/v2/monitoring")
         assert "viewPanel" not in html and html.count("Grafana draws it, this page does not.") == 4
+        # A link to Grafana's own panel, never a read of it by the page (C3166).
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_a_filtering_dashboard_chosen_here_draws_what_a_device_page_leaves_out(self, lab):
         """FILTERING, named as such: the fixture's 8 panels, 4 selecting a device."""
+        lab["fake"].gets.clear()
+        asked = len(lab["fake"].queries)
         _r, html = _get(lab, f"/v2/monitoring?dashboard={FILTERING_FIXTURE}")
         _r, dev = _get(lab, "/v2/device/r3/monitoring")
         assert len(_panels(html)) + len(_elsewhere(html)) == 8 and len(_panels(dev)) == 4
         assert "4 panels left out" in _text(dev) and "left out" not in _text(html)
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_choosing_a_dashboard_changes_the_view_never_the_setting(self, lab):
         own_fleet(lab, FLEET)
@@ -258,8 +267,13 @@ class TestThePageCarriesItsNetwork:
         assert "Lab" in label and "<h1>Monitoring · Lab" in html
 
     def test_a_network_nobody_has_is_refused_naming_it(self, lab):
+        lab["fake"].gets.clear()
+        asked = len(lab["fake"].queries)
         r, _html = _get(lab, "/v2/monitoring?list=Nowhere")
         assert r.status_code == 404 and b"Nowhere" in r.data
+        # Refused before any source is asked.
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
 
 class _Unreachable:

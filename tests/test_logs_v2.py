@@ -235,7 +235,9 @@ def test_syslog_by_device_is_history_s_and_the_sidebar_s_logs_is_the_tail(web):
 
 
 def test_the_headline_and_table_sum_the_kept_days(web, monkeypatch):
+    from tests.test_logs_tail import _loki_asked
     _now(monkeypatch)
+    asked = _loki_asked(monkeypatch)
     html = _get(web, "&range=7d")
     days = [d for d in DAYS]
     want = sum(_sum(d, 3) for d in days)
@@ -247,6 +249,8 @@ def test_the_headline_and_table_sum_the_kept_days(web, monkeypatch):
     assert html.count('class="btn btn-small mono lg-dev"') == int(m.group(2))
     every = re.search(r"<strong>(\d+) lines? at every severity", _get(web, "&range=7d&sev=all"))
     assert int(every.group(1)) > want
+    # Summed from the logs reader's kept days: the page asked Loki nothing (C3166).
+    assert asked == [], asked
 
 
 def _row_of(html, device):
@@ -318,20 +322,26 @@ def test_the_range_s_unparsed_lines_are_said_at_any_severity(web, monkeypatch):
 
 
 def test_the_range_says_what_it_can_hold(web, monkeypatch):
+    from tests.test_logs_tail import _loki_asked
     _now(monkeypatch)
+    asked = _loki_asked(monkeypatch)
     html = _get(web, "&range=120d")
     assert "Part of this range holds nothing yet" in html
     assert "this network keeps logs 730 days" in html
     assert re.search(r"the first \d+ days of this 120-day range were never kept", html)
     assert "still being counted" in html
     assert "Part of this range" not in _get(web, "&range=24h")
+    assert asked == [], "what a range can hold is said from what was kept, never asked"
 
 
 def test_loki_holding_more_than_the_setting_says_is_said(web, monkeypatch):
     _now(monkeypatch)
+    from tests.test_logs_tail import _loki_asked
     _store(_read(retention=10))
+    asked = _loki_asked(monkeypatch)
     html = _get(web, "&range=7d")
     assert "older than this network's Logs retention (10 days) says" in html
+    assert asked == [], asked
 
 
 def test_a_device_opened_draws_its_filters_trend_and_lines(web, monkeypatch):
