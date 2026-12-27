@@ -680,10 +680,13 @@ class TestTheAnswer:
         highs = sorted((max(float(v) for _t, v in r["values"]) for r in result), reverse=True)
         assert a["series_total"] == len(result) and len(a["series"]) == 20
         assert [s["high"] for s in a["series"]] == highs[:20]
+        before = len(_ranges(web))
         html = _page(web, m="ifHCInOctets", op=["rate:5m", "bits"], range="custom",
                      within="15 minutes", ask="1")
         assert f"{len(result)} series answer: the 20 highest in range are drawn; the other " \
                f"{len(result) - 20} are counted, not drawn" in html
+        # Drawn and counted from the one answer the press asked for.
+        assert len(_ranges(web)) == before + 1, _ranges(web)
 
     def test_a_window_shorter_than_two_scrapes_is_refused_naming_both(self, web):
         yml = web.prom.config["data"]["yaml"].replace("scrape_interval: 30s", "scrape_interval: 1m")
@@ -802,6 +805,9 @@ class TestTheAnswer:
                          r'\d\d:\d\d:\d\d UTC">[^<]+</time> \(90 days\)', html), \
             html[html.find("Prometheus holds ifHCInOctets"):][:300]
         assert "This is not the same as a zero." in html and "Start the range at 17 Jul" in html
+        # Said against what was sent: the one range asked is the month the words name.
+        (q,) = _ranges(web)
+        assert (float(q["start"]), float(q["end"])) == (1780293600, 1782885600), q
 
 
 # ---------------------------------------------------------------------------- the page

@@ -452,6 +452,8 @@ class TestTheAnswer:
         web.loki._get = _get
         html = _page(web, ask="1", range="1h")
         assert "Sup3rSecret" not in html and "CFGLOG_LOGGEDCMD" in html
+        # The line came back from the one read asked, secret and all: masked on the way out.
+        assert len(_logs_asked(web)) == 1, _logs_asked(web)
 
     def test_a_range_longer_than_loki_s_ask_is_refused_naming_both(self, web):
         html = _page(web, range="custom", **{"from": "2026-08-31 08:25", "to": "2026-10-15 08:25"},
@@ -497,10 +499,16 @@ class TestTheAnswer:
         assert "Drop the text filter" in html
         assert "inside what Loki keeps (2 years)." in html
         assert "an answer, not a gap" not in html
+        # The zero rests on the text that was sent: the one read carried it.
+        (q,) = _logs_asked(web)
+        assert "Neighbor" in q["query"], q
 
     def test_older_pages_carry_where_they_start(self, web):
         html = _page(web, ask="1", range="1h")
         assert "Lines 1 to " in html and "newest first" in html
+        # The first page is one backward read over the hour the words name.
+        (q,) = _logs_asked(web)
+        assert int(q["end"]) - int(q["start"]) == 3600 * 10 ** 9, q
 
 
 class TestThePage:

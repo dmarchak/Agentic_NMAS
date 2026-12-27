@@ -56,6 +56,14 @@ def _pack_page(world):  # noqa: F811
     return unescape(r.get_data(as_text=True))
 
 
+def _kept_rows():
+    """The answers kept with their packs, as the store holds them (each test its own file)."""
+    from modules.ai import explain_answers
+    got = explain_answers.read()
+    assert got["state"] != "unreadable", got
+    return got["rows"]
+
+
 def _three(pack):
     """An answer with three hypotheses, most likely first, each citing what the pack holds."""
     logs = _refs(pack, "logs")
@@ -99,6 +107,8 @@ def test_an_answer_with_three_hypotheses_is_most_likely_then_the_others_collapse
     others = re.search(r'<details class="answer-others"[^>]*>', card).group(0)
     assert " open" not in others, others
     assert card.index("The interface's cabling") > card.index("<summary>Other possibilities")
+    # One press, one call to the model, and its answer kept with the pack (C1853).
+    assert len(world.sent) == 1 and len(_kept_rows()) == 1, world.sent
 
 
 def test_one_hypothesis_draws_no_other_possibilities(world):  # noqa: F811
@@ -106,6 +116,8 @@ def test_one_hypothesis_draws_no_other_possibilities(world):  # noqa: F811
     assert ">Most likely cause<" in html and "A configuration change on r1" in html
     assert "Other possibilities" not in html and "answer-others" not in html
     assert 'data-part="needs-a-person"' not in html, "the answer did not ask for a person"
+    # One press, one call to the model, and its answer kept with the pack (C1853).
+    assert len(world.sent) == 1 and len(_kept_rows()) == 1, world.sent
 
 
 def test_no_fault_found_draws_what_was_checked_in_the_place_of_a_cause(world):  # noqa: F811
@@ -116,6 +128,8 @@ def test_no_fault_found_draws_what_was_checked_in_the_place_of_a_cause(world):  
                   'data-part="needs-a-person"', "Something in the pack could not be read.",
                   "Was this right?", "Explain again"])
     assert "Most likely cause" not in card and "Other possibilities" not in card
+    # One press, one call to the model, and its answer kept with the pack (C1853).
+    assert len(world.sent) == 1 and len(_kept_rows()) == 1, world.sent
 
 
 def test_a_needs_a_person_mercury_set_is_drawn_as_mercury_s(world):  # noqa: F811
@@ -125,6 +139,8 @@ def test_a_needs_a_person_mercury_set_is_drawn_as_mercury_s(world):  # noqa: F81
                   "needs a person", "set by Mercury", "The model found no fault",
                   "Was this right?", "Explain again"])
     assert "Something in the pack could not be read." not in card
+    # One press, one call to the model, and its answer kept with the pack (C1853).
+    assert len(world.sent) == 1 and len(_kept_rows()) == 1, world.sent
 
 
 def test_a_refusal_and_ai_off_draw_no_card_and_the_primary_explain(world):  # noqa: F811
@@ -570,3 +586,6 @@ def test_explain_again_is_a_secondary_button_busy_on_itself(world):  # noqa: F81
     card = re.search(r'<article class="answer-card".*?</article>', html, re.S).group(0)
     assert card.index("Was this right?") < card.index('class="explain-ask explain-again"') \
         > card.index('<footer class="answer-foot">')
+    # Pressed, it is what it says: a new call, and the answer before it stays kept.
+    _press(world, _three(world.pack), again=True)
+    assert len(world.sent) == 2 and len(_kept_rows()) == 2, world.sent
