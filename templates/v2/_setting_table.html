@@ -1,0 +1,20 @@
+{#- A setting drawn as a table (C1052; `settings_page.TABLE_KEYS`): a check per row, its timings
+    per column, each cell whole seconds. Each cell is sent as <key>.<row>.<column>, and the
+    server makes them the one value the setting's field would have sent (`form_value`). An empty
+    cell is not set, and verify reads the built-in drawn in it. *value* is the setting's JSON as
+    drawn or typed; *first_id* the id its label points at. -#}
+{%- macro setting_table(f, value, first_id, focus=False) -%}
+{%- set rows = value | setting_table(f.key) %}
+<table class="table set-table" data-setting-table="{{ f.key }}">
+  <thead><tr><th scope="col">Check</th>{% for c in rows[0].cells %}<th scope="col">{{ c.words }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {%- for r in rows %}{% set outer = loop %}
+    <tr><th scope="row">{{ r.words }}</th>
+      {%- for c in r.cells %}
+      <td><input{% if outer.first and loop.first %} id="{{ first_id }}"{% if focus %} autofocus{% endif %}{% endif %} class="mono" type="number" min="0" step="1" name="{{ c.name }}" value="{{ c.value }}" placeholder="{{ c.builtin }}" aria-label="{{ r.words }}: {{ c.words }}" title="Empty: the built-in, {{ c.builtin }} s"></td>
+      {%- endfor %}</tr>
+    {%- endfor %}
+  </tbody>
+</table>
+<span class="set-origin">An empty cell is not set: verify reads the built-in drawn in it.</span>
+{%- endmacro %}

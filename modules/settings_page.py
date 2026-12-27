@@ -21,6 +21,7 @@ refused by `routes/list_param`, before this runs).
 
 import json
 import logging
+import re
 
 from modules.words import series
 
@@ -212,6 +213,75 @@ def mode_since(list_name: str) -> dict:
     return {}
 
 
+#: The settings drawn as a table (C1052, the operator, W2: "a table" for Verify settle
+#: windows' raw JSON): a check per row, its timings per column, each cell whole seconds. The
+#: form sends each cell as ``<key>.<row>.<column>``; `form_value` makes them the one value the
+#: other fields send, so the card's drawn value, its R17 comparison and its validation are
+#: the same. An empty cell is not set: verify reads the built-in drawn in it
+#: (`convergence.window_for`).
+TABLE_KEYS = ("verify_settle_windows",)
+TABLE_COLUMNS = (("initial_wait", "First wait (s)"), ("timeout", "Wait at most (s)"),
+                 ("interval", "Read every (s)"))
+TABLE_ROW_WORDS = {"ospf": "OSPF", "rip": "RIP", "bgp": "BGP", "eigrp": "EIGRP",
+                   "isis": "IS-IS", "interfaces": "Interfaces", "routes": "Routes",
+                   "unexpected": "An untouched interface down"}
+_TABLE_ROW = re.compile(r"[a-z0-9_]{1,40}")
+_WHOLE = re.compile(r"[0-9]{1,9}")
+
+
+def _table_builtins() -> dict:
+    """Each check verify knows and its built-in timings: the consumer's own table, its
+    fallback for an unnamed check left out (no check is called "default")."""
+    from modules.nsot.convergence import DEFAULT_WINDOWS
+
+    return {k: v for k, v in DEFAULT_WINDOWS.items() if k != "default"}
+
+
+def table_rows(key: str, value) -> list:
+    """The table *value* draws: every check verify knows, then any other the value holds,
+    each ``{"row", "words", "cells": [{"name", "col", "words", "value", "builtin"}]}``. A cell
+    the value does not set is drawn empty over its built-in. *value* is the setting, or its
+    JSON as the form drew or a person typed it; a value that is not a table draws empty."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value) if value.strip() else {}
+        except ValueError:
+            value = {}
+    value = value if isinstance(value, dict) else {}
+    built = _table_builtins()
+    names = list(built) + sorted(k for k in value if k not in built)
+    out = []
+    for r in names:
+        have = value.get(r) if isinstance(value.get(r), dict) else {}
+        out.append({"row": r, "words": TABLE_ROW_WORDS.get(r, r), "cells": [
+            {"name": f"{key}.{r}.{c}", "col": c, "words": words,
+             "value": "" if have.get(c) is None else str(have[c]),
+             "builtin": (built.get(r) or {}).get(c, "")} for c, words in TABLE_COLUMNS]})
+    return out
+
+
+def form_value(form, key: str):
+    """What the form sent for *key*: its field, or a table's cells as the one JSON value the
+    field would have sent (C1052), keys sorted as the card draws a value, an empty cell left
+    out and a cell that is not a whole number kept as typed, so the schema refuses it naming
+    the setting. None when the form sent neither."""
+    if key not in TABLE_KEYS:
+        return form.get(key)
+    prefix, cols = key + ".", {c for c, _w in TABLE_COLUMNS}
+    out, sent = {}, False
+    for name in form:
+        if not name.startswith(prefix):
+            continue
+        row, _dot, col = name[len(prefix):].partition(".")
+        if not _TABLE_ROW.fullmatch(row) or col not in cols:
+            continue
+        sent = True
+        raw = (form.get(name) or "").strip()
+        if raw:
+            out.setdefault(row, {})[col] = int(raw) if _WHOLE.fullmatch(raw) else raw
+    return json.dumps(out, sort_keys=True) if sent else None
+
+
 def form_fields(list_name: str, group: str) -> list:
     """The inputs of a group's "its own" card (boards B and I): each key, its kind, and the
     value it starts from: today's (the network's own, or Default's it inherits, so a person
@@ -228,8 +298,8 @@ def form_fields(list_name: str, group: str) -> list:
         value, origin = L.resolve(list_name, k)
         d = DEFAULTS.get(k)
         kind = ("secret" if k in SECRET_KEYS else "switch" if isinstance(d, bool) else
-                "number" if isinstance(d, int) else "json" if isinstance(d, (list, dict))
-                else "text")
+                "number" if isinstance(d, int) else "table" if k in TABLE_KEYS else
+                "json" if isinstance(d, (list, dict)) else "text")
         start, note = "", ""
         if kind == "secret":
             if L.is_default(list_name):
@@ -245,7 +315,7 @@ def form_fields(list_name: str, group: str) -> list:
         elif kind == "number":
             start = "" if value in (None, "") else str(value)
         elif value not in (None, "", [], {}):
-            raw = json.dumps(value, sort_keys=True) if kind == "json" else str(value)
+            raw = json.dumps(value, sort_keys=True) if kind in ("json", "table") else str(value)
             if L.shown(k, value) != raw:
                 note = "it holds a credential, so it is not shown: enter it again"
             else:

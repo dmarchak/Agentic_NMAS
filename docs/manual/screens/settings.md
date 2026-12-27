@@ -42,6 +42,13 @@ list.
 - **Its mode**, on the banner: it inherits from Default, or it is standalone and takes nothing from Default, with who made it so and when. The banner's button opens the switch's preview (see [Inherit or stand alone](settings-switch)).
 - **Self-healing**, a third tab, is the network's own heal policy and who is told about it (see [Self-healing](#self-healing)).
 - **One card per group**, on two tabs (Integrations: Grafana, Grafana dashboards, Prometheus, Loki, Kea, Monitoring profile and S3 archive; Network: Verify settle windows, Deploy workers, Deploy failure limit, Saved config tags kept, Configuration read timeout, NetBox excluded VRFs, the three Show commands settings (answer cap in KiB, devices read at once, answers kept in days), SDN: incident escalation (minutes), how long an SDN incident may go unanswered before it is escalated (15 unless set; see [SDN](sdn#responses)), and the Inventory source card). Each card says where its values come from: *set here*, *inherited from Default*, *not configured for this network*, *not applicable here*, or *unset everywhere*; and every field shows its value with where it came from, and what it does. A secret shows as "set", never its value.
+- **Verify settle windows is a table**: a row for each check verify waits on (OSPF, RIP, BGP,
+  EIGRP, IS-IS, interfaces, an untouched interface down, routes), and a column each for the
+  first wait, the longest wait and how often it reads again, in whole seconds. An empty cell
+  is not set: verify reads the built-in drawn faintly in it. The table is one setting: Save
+  writes it when a cell changed, and is refused, naming both values, if someone else changed
+  it since the card was drawn. A cell that is not a whole number is refused, naming the
+  setting, with what you typed kept.
 - **Who last changed each setting, and when**, at the foot of each card: the newest change in one
   line, and each setting's own when you open it. A value taken from Default names the person
   who changed it on Default. "No change recorded" means no Save or switch in Mercury's record

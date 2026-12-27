@@ -38,7 +38,15 @@ def _unread(html: str, reads: set) -> tuple:
     names = []
     for form in _SAVES.findall(html):
         names += re.findall(r'<(?:input|select|textarea)\b[^>]*\bname="([^"]+)"', form)
-    return names, sorted({n for n in names if n not in reads})
+    return names, sorted({n for n in names if n not in reads and not _a_table_cell_read(n)})
+
+
+def _a_table_cell_read(name: str) -> bool:
+    """A table setting's cell (C1052: Verify settle windows): read when the Save's own reader,
+    `settings_page.form_value`, takes it into the setting's one value; a name it leaves out
+    (a row or column it does not read) is unread like any other."""
+    from modules.settings_page import TABLE_KEYS, form_value
+    return any(form_value({name: "1"}, k) not in (None, "{}") for k in TABLE_KEYS)
 
 
 def _saves_read() -> set:
@@ -83,6 +91,15 @@ class TestEverySettingsControlIsRead:
         assert planted != pages
         _names, unread = _unread(planted, _saves_read())
         assert unread == ["plantedDeadSwitch"]
+        # C1052: a table's cells count as read only as its reader takes them; a cell in a
+        # column it does not read, planted beside the drawn ones, is unread.
+        names, unread = _unread(pages, _saves_read())
+        assert "verify_settle_windows.ospf.timeout" in names and unread == []
+        planted = pages.replace(first, first.replace(
+            '<input type="hidden" name="loaded"',
+            '<input name="verify_settle_windows.ospf.hold"><input type="hidden" name="loaded"',
+            1), 1)
+        assert _unread(planted, _saves_read())[1] == ["verify_settle_windows.ospf.hold"]
 
 
 # TestBootstrapLoadsOnce (C227: today's base supplied Bootstrap once) and

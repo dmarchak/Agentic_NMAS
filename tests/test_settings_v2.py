@@ -577,6 +577,107 @@ def served(networks, live_browser):
 SETTLED = "!document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')"
 
 
+def _cells(card):
+    """A table setting's cells as the browser sends them (C1052): every one, empty or not."""
+    import html as html_mod
+    return {f"verify_settle_windows.{r}.{c}": html_mod.unescape(v) for r, c, v in re.findall(
+        r'name="verify_settle_windows\.([a-z_]+)\.([a-z_]+)" value="([^"]*)"', card)}
+
+
+class TestTheSettleWindowsTable:
+    """C1052 (the operator, W2, 2026-10-17: Verify settle windows was a raw JSON textarea; a
+    table asked for): a check per row, its three timings per column, an empty cell drawn over
+    the built-in verify reads for it; the cells saved as the one value the field sent."""
+
+    GROUP = "/v2/settings/network/Default/group/verify_settle_windows"
+
+    def test_saving_one_cell_writes_it_and_an_emptied_cell_reads_the_built_in(self, networks):
+        from modules.nsot import convergence
+        _r, card = _get(networks, self.GROUP)
+        cells = _cells(card)
+        assert "<textarea" not in card and 'data-setting-table="verify_settle_windows"' in card
+        rows = re.findall(r'<th scope="row">([^<]+)</th>', card)
+        assert rows[:4] == ["OSPF", "RIP", "BGP", "EIGRP"] and "An untouched interface down" in rows
+        assert cells["verify_settle_windows.ospf.timeout"] == "45", "the schema's default drawn"
+        assert cells["verify_settle_windows.eigrp.timeout"] == "", "not set: drawn empty"
+        assert 'name="verify_settle_windows.eigrp.timeout" value="" placeholder="45"' in card
+        assert 'for="f-verify_settle_windows-verify_settle_windows"' in card
+        assert 'id="f-verify_settle_windows-verify_settle_windows" class="mono" type="number"' \
+            in card, "the label names the first cell"
+
+        changed = dict(cells, **{"verify_settle_windows.ospf.timeout": "99",
+                                 "verify_settle_windows.rip.interval": "",
+                                 "verify_settle_windows.eigrp.initial_wait": "7"})
+        r, html = _save(networks, "Default", "verify_settle_windows", changed)
+        assert r.status_code == 200 and "saved" in html, html
+        stored = L.resolve("Default", "verify_settle_windows")[0]
+        assert stored["ospf"] == {"initial_wait": 5, "timeout": 99, "interval": 5}
+        assert stored["rip"] == {"initial_wait": 15, "timeout": 90}, "an emptied cell is unset"
+        assert stored["eigrp"] == {"initial_wait": 7}
+        assert convergence.window_for("rip", "Default")["interval"] == 15, "the built-in read"
+        assert convergence.window_for("eigrp", "Default") == {
+            "initial_wait": 7, "timeout": 45, "interval": 5}
+        _r, again = _get(networks, self.GROUP)
+        assert _cells(again)["verify_settle_windows.ospf.timeout"] == "99", "drawn as saved"
+
+    def test_an_unchanged_table_writes_nothing(self, networks):
+        _r, card = _get(networks, self.GROUP)
+        assert len(_cells(card)) == 24, "eight checks, three timings each, every cell sent"
+        before = L.changes("Default")["rows"]
+        r, _html = _save(networks, "Default", "verify_settle_windows", _cells(card))
+        assert r.status_code == 200
+        assert L.changes("Default")["rows"] == before, "cells as drawn are the value as drawn"
+
+    def test_an_untouched_table_is_not_a_change_another_persons_save_meets(self, networks):
+        """R17: cells sent as drawn are the value as drawn, so a Save of another field's card
+        (or this one untouched) never refuses over a table another person changed since."""
+        import html as html_mod
+        _r, card = _get(networks, self.GROUP)
+        assert len(_cells(card)) == 24, "every cell sent, untouched"
+        loaded = loaded_of(card)
+        assert L.write("Default", {"verify_settle_windows": {"ospf": {"timeout": 77}}})["ok"]
+        r = networks["client"].post(f"{self.GROUP}/save", data=dict(_cells(card), loaded=loaded))
+        html = html_mod.unescape(r.get_data(as_text=True))
+        assert r.status_code == 200 and "Nothing changed" in html, html
+        assert L.resolve("Default", "verify_settle_windows")[0] == {"ospf": {"timeout": 77}}
+
+    def test_a_cell_that_is_not_whole_seconds_is_refused_and_kept_as_typed(self, networks):
+        _r, card = _get(networks, self.GROUP)
+        bad = dict(_cells(card), **{"verify_settle_windows.bgp.timeout": "1.5"})
+        r, html = _save(networks, "Default", "verify_settle_windows", bad)
+        assert r.status_code == 409 and "verify_settle_windows" in html, html
+        assert _cells(html)["verify_settle_windows.bgp.timeout"] == "1.5", "what was typed kept"
+        assert L.resolve("Default", "verify_settle_windows")[0]["bgp"]["timeout"] == 60
+
+    def test_making_it_a_networks_own_takes_the_table_as_typed(self, networks):
+        """The switch's preview to its own draws the same table, and its confirm takes the
+        cells as the one value (`group_switch`, through `form_value`)."""
+        _r, prev = _get(networks,
+                        "/v2/settings/network/Branch/group/verify_settle_windows/switch?to=own")
+        cells = _cells(prev)
+        assert "<textarea" not in prev and cells["verify_settle_windows.rip.timeout"] == "90"
+        form = dict(_form(prev), **cells)
+        form["verify_settle_windows.rip.timeout"] = "120"
+        out = networks["client"].post(
+            "/v2/settings/network/Branch/group/verify_settle_windows/switch", data=form)
+        assert out.status_code == 200, out.get_data(as_text=True)
+        value, origin = L.resolve("Branch", "verify_settle_windows")
+        assert origin == L.SET_HERE and value["rip"] == {
+            "initial_wait": 15, "timeout": 120, "interval": 15}, value
+        assert L.resolve("Default", "verify_settle_windows")[0]["rip"]["timeout"] == 90
+
+    def test_the_form_value_reads_only_the_tables_cells(self):
+        from modules.settings_page import form_value
+        form = {"verify_settle_windows.ospf.timeout": " 30 ",
+                "verify_settle_windows.ospf.nonsense": "1",
+                "verify_settle_windows.Bad Row.timeout": "2",
+                "verify_settle_windows.rip.interval": "",
+                "deploy_max_workers": "3"}
+        assert form_value(form, "verify_settle_windows") == '{"ospf": {"timeout": 30}}'
+        assert form_value({}, "verify_settle_windows") is None, "no table drawn, nothing sent"
+        assert form_value(form, "deploy_max_workers") == "3", "any other field as sent"
+
+
 class TestInARealBrowser:
     def test_a_groups_switch_and_the_mode_as_a_person_clicks_them(self, served):
         b = served["b"]
@@ -630,6 +731,51 @@ class TestInARealBrowser:
         assert [(t, c) for t, c, _w in after] == [("On", False), ("Off", True)], after
         assert int(before[0][2]) > int(before[1][2]), ("On drawn chosen", before)
         assert int(after[1][2]) > int(after[0][2]), ("Off drawn chosen", after)
+
+    def test_the_settle_windows_table_fits_a_phone_and_saves_a_typed_cell(self, served,
+                                                                           monkeypatch):
+        """C1052 in a real browser: the table stays inside its card at 320 and 390 px, and a
+        cell typed and saved is the setting, the others as they were."""
+        from modules import csp
+        monkeypatch.setattr(csp, "STRICT_POLICY", csp.STRICT_POLICY.replace(
+            "frame-ancestors 'none'", "frame-ancestors 'self'"))
+        b = served["b"]
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        page = "/v2/settings/network/Default?tab=network"
+        b.go(served["srv"].url(page))
+        b.wait_for("return !!window.Alpine && " + SETTLED, 15)
+        for width in (320, 390):
+            b.js("var o=document.getElementById('phone'); if (o) o.remove();"
+                 "var f=document.createElement('iframe'); f.id='phone';"
+                 f"f.width='{width}'; f.height='800'; f.style.position='fixed';"
+                 "f.style.left='0'; f.style.top='0'; f.style.border='0'; f.style.zIndex='9999';"
+                 f"f.src=location.origin + '{page}';"
+                 "document.documentElement.appendChild(f); return 1")
+            b.wait_for("var d=document.getElementById('phone').contentDocument;"
+                       "return d && d.querySelector('[data-setting-table]')", 15)
+            got = b.js(
+                "var w=document.getElementById('phone').contentWindow, d=w.document;"
+                "var t=d.querySelector('[data-setting-table]');"
+                "var cells=t.querySelectorAll('tbody input');"
+                "var last=cells[cells.length - 1].getBoundingClientRect();"
+                "var c=d.getElementById('card-verify_settle_windows').getBoundingClientRect();"
+                "return {inner: w.innerWidth, right: last.right, card: c.right,"
+                " clipped: t.scrollWidth - t.clientWidth};")
+            assert got["inner"] == width, got
+            assert got["right"] <= min(got["card"], width) + 0.5 and got["clipped"] <= 0, \
+                ("every cell inside its card and the screen", width, got)
+        b.js("document.getElementById('phone').remove(); return 1")
+        b.js("var i=document.querySelector('input[name=\"verify_settle_windows.bgp.timeout\"]');"
+             "i.scrollIntoView({block: 'center'}); i.value='75'; return 1")
+        b.click("#card-verify_settle_windows button[type=submit]")
+        b.wait_for("var c=document.getElementById('card-verify_settle_windows');"
+                   "return c && c.querySelector('.set-result') && " + SETTLED, 15)
+        assert "Verify settle windows saved" in b.js(
+            "return document.querySelector('#card-verify_settle_windows .set-result')"
+            ".textContent")
+        stored = L.resolve("Default", "verify_settle_windows")[0]
+        assert stored["bgp"] == {"initial_wait": 10, "timeout": 75, "interval": 10}, stored
+        assert stored["ospf"] == {"initial_wait": 5, "timeout": 45, "interval": 5}, stored
 
     def test_at_phone_width_nothing_runs_past_the_screen(self, served, monkeypatch):
         from modules import csp

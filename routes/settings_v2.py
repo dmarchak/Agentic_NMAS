@@ -1403,6 +1403,15 @@ def group_preview(list_name, group):
                      confirm=preview_confirm.confirm_part(request, "configure"))
 
 
+@bp.app_template_filter("setting_table")
+def setting_table(value, key: str) -> list:
+    """A table setting's rows and cells as drawn from *value*, the setting's JSON as the card
+    drew it or a person typed it (C1052; `settings_page.table_rows`)."""
+    from modules.settings_page import table_rows
+
+    return table_rows(key, value)
+
+
 @bp.route("/network/<list_name>/group/<group>/switch", methods=["POST"])
 def group_switch(list_name, group):
     """Make the group's switch as confirmed: bound to the preview's fingerprint, its typed
@@ -1419,14 +1428,16 @@ def group_switch(list_name, group):
     # is stored, because a secret is never drawn back into the form to be sent again.
     values = {}
     if to == L.OWN:
+        from modules.settings_page import form_value
         for k in group_keys(group):
-            if k not in form:
+            sent = form_value(form, k)       # a table's cells as its one value (C1052)
+            if sent is None:
                 continue
-            if (form.get(k) or "") == "":
+            if sent == "":
                 if k not in SECRET_KEYS:
                     values[k] = None
                 continue
-            values[k] = form.get(k)
+            values[k] = sent
     try:
         seen = json.loads(form.get("seen") or "null")
     except ValueError:
@@ -1464,7 +1475,9 @@ def group_save(list_name, group):
     if loaded is None:
         # A form that never said what it drew is not a person's input to keep: reopen it.
         return _group_refused(409, list_name, group, NOT_LOADED)
-    values = {k: form.get(k) for k in group_keys(group) if (form.get(k) or "") != ""}
+    # A table's cells are sent as its one value (C1052), compared and validated as any field.
+    sent = {k: settings_page.form_value(form, k) for k in group_keys(group)}
+    values = {k: v for k, v in sent.items() if (v or "") != ""}
     # C1048: a refused value draws the card again, its title and what was typed kept (never a
     # secret), the refusal in it; the bare "Not saved" card replaced it and lost both.
     typed = {k: v for k, v in values.items() if k not in SECRET_KEYS}

@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import badge, how, setting_desc, op_details_rows -%}
+{%- from "v2/_setting_table.html" import setting_table -%}
 {#- One group's switch, previewed in place of its card (boards B, C and J2): what changes,
     each setting today and after (a secret only as set or unset), what is removed and where
     it survives, and the confirm. "Its own" takes the group's values here (B, I) and "not
@@ -20,6 +21,8 @@
     <div>
       {%- if f.kind == 'switch' %}
       <select id="f-{{ f.key }}" name="{{ f.key }}"{% if f.key == focus %} autofocus{% endif %}><option value="on"{% if f.value == 'on' %} selected{% endif %}>on</option><option value="off"{% if f.value == 'off' %} selected{% endif %}>off</option></select>
+      {%- elif f.kind == 'table' %}
+      {{- setting_table(f, f.value, 'f-' ~ f.key, f.key == focus) }}
       {%- elif f.kind == 'json' %}
       <textarea id="f-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2"{% if f.key == focus %} autofocus{% endif %}>{{ f.value }}</textarea>
       {%- else %}

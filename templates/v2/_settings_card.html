@@ -1,4 +1,5 @@
 {%- from "v2/_macros.html" import icon, badge, how, stamp, setting_desc -%}
+{%- from "v2/_setting_table.html" import setting_table -%}
 {#- One settings group's card (boards A, D, G and I; settings-inherited). A network's card says
     the group's state; Override on a value it takes from Default, or one of its other choices
     at its foot, opens that switch's preview in place of the card (_settings_switch.html), and
@@ -82,6 +83,8 @@
         <label class="seg-btn"><input id="f-{{ g }}-{{ f.key }}" type="radio" name="{{ f.key }}" value="on"{% if v == 'on' %} checked{% endif %}>On</label>
         <label class="seg-btn"><input type="radio" name="{{ f.key }}" value="off"{% if v == 'off' %} checked{% endif %}>Off</label>
       </span>
+      {%- elif f.kind == 'table' %}
+      {{- setting_table(f, v, 'f-' ~ g ~ '-' ~ f.key) }}
       {%- elif f.kind == 'json' %}
       <textarea id="f-{{ g }}-{{ f.key }}" name="{{ f.key }}" class="mono" rows="2">{{ v }}</textarea>
       {%- elif f.kind == 'secret' and f.note.startswith('set') %}
