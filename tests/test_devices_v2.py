@@ -373,8 +373,13 @@ class TestAPendingRowReadsItsProgress:
 
     def test_the_fragment_draws_the_words_and_the_values_age(self, inv, monkeypatch):
         self._pending(monkeypatch, self.R7)
-        self._stored(monkeypatch, [self.R7])
+        asked = self._stored(monkeypatch, [self.R7])
+        from modules.readers import onboarding_progress as OP
+        judged = []
+        monkeypatch.setattr(OP, "judge", lambda *a, **k: judged.append(a) or {})
         html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
+        assert len(asked) == 1 and judged == [], \
+            ("one read of the stored progress, the device probed by nobody here", asked, judged)
         assert "reachable: ready to Verify" in html and "awaiting ZTP (192.0.2.17)" in html
         assert f'read <time class="stamp" datetime="{self.VALUE_AT}"' in html
         assert "nmas:pending from:body" in re.search(r'hx-trigger="([^"]*)"', html).group(1)
@@ -482,14 +487,31 @@ class TestTheLastMeasurement:
         assert f"measurement {out['commit'][:7]}" in html
 
 
+def _reads_counted(monkeypatch):
+    """Every git read of the network's repository, by its command, and every device session
+    opened: the Devices list draws from fixed reads, never one per device (the scale rule)."""
+    from modules import connection
+    from modules.nsot import repo as R
+    real, calls = R.git, []
+
+    def counting(*a, **k):
+        calls.append(a[1] if len(a) > 1 else "")
+        return real(*a, **k)
+    monkeypatch.setattr(R, "git", counting)
+    monkeypatch.setattr(connection, "open_ssh", lambda *a, **k: calls.append("ssh"))
+    return calls
+
+
 class TestThePage:
     def _get(self, lab, url):
         r = lab["client"].get(url)
         return r, r.get_data(as_text=True)
 
-    def test_the_page_draws_each_row_with_its_link(self, inv):
+    def test_the_page_draws_each_row_with_its_link(self, inv, monkeypatch):
         from modules import csp
+        calls = _reads_counted(monkeypatch)
         r, html = self._get(inv, "/v2/devices")
+        assert calls == ["log", "log", "ls-tree", "log", "rev-list"], calls
         assert r.status_code == 200 and r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         assert not re.search(r"\sstyle=|\son[a-z]+=", html)
         for host in ("r2", "r6"):
@@ -513,8 +535,11 @@ class TestThePage:
         _r, html = self._get(inv, "/v2/devices/table")
         assert 'class="status-op"' not in html, "released, the row is as it was"
 
-    def test_a_search_says_how_many_it_shows(self, inv):
+    def test_a_search_says_how_many_it_shows(self, inv, monkeypatch):
+        calls = _reads_counted(monkeypatch)
         _r, html = self._get(inv, "/v2/devices/table?q=r6")
+        assert calls == ["log", "log", "ls-tree", "log", "rev-list"], \
+            ("a search reads what the whole list reads, then filters", calls)
         assert html.lstrip().startswith('<section class="card devices" id="devices"')
         assert "Showing 1 of 2." in html and "/v2/device/r2" not in html
         _r, html = self._get(inv, "/v2/devices/table?q=nothing")
@@ -611,7 +636,13 @@ class TestAPendingDevicesPage:
     def test_the_pending_page_says_where_it_is_and_what_is_next(self, inv, monkeypatch):
         from modules import csp
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(self.PENDING)])
+        from modules.nsot import onboard
+        acted = []
+        for name in ("verify_device", "abandon_onboarding", "mint_bootstrap_credential",
+                     "stage_bootstrap_credential"):
+            monkeypatch.setattr(onboard, name, lambda *a, _n=name, **k: acted.append(_n))
         r, html = self._get(inv, "/v2/device/r7")
+        assert acted == [], "drawing the pending page verified, abandoned or minted"
         assert r.status_code == 200 and r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         assert not re.search(r"\sstyle=|\son[a-z]+=", html)
         assert "Pending onboarding: pending" in html

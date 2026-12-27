@@ -375,6 +375,20 @@ class TestTheSidebar:
         assert words == " ".join(s for s in SIDEBAR if s != "—").split(), words
 
 
+def _comparisons_asked(monkeypatch):
+    """A list recording every live comparison of the running commit with what was pushed (the
+    app-pushed reader's own read and judgement, and a run asked of it): About and its card draw
+    the reader's stored answer, and only Check again asks for a new one (C3166)."""
+    from modules import reader_job
+    from modules.readers import app_pushed
+    asked = []
+    monkeypatch.setattr(app_pushed, "read", lambda *a, **k: asked.append("read") or {})
+    monkeypatch.setattr(app_pushed, "judge", lambda *a, **k: asked.append("judge") or {})
+    monkeypatch.setattr(reader_job, "request_run",
+                        lambda *a, **k: asked.append(("run", a)) or {})
+    return asked
+
+
 class TestHelpAbout:
     def test_about_draws_each_fact_from_its_one_source(self, monkeypatch):
         from routes import health
@@ -386,7 +400,9 @@ class TestHelpAbout:
             "ci": {"state": "verified", "sentence": "run 412 passed", "value_at": "2026-09-30T09:50:00Z"}})
         monkeypatch.setattr("modules.reader_job.read_cached", lambda name: _cached(
             {"running": "a" * 40, "tip": "b" * 40, "state": "behind", "behind": 2}))
+        asked = _comparisons_asked(monkeypatch)
         text = _text(_client().get("/v2/help/about").get_data(as_text=True))
+        assert asked == [], "About compared the commit with what was pushed itself"
         assert "aaaaaaaaaa" in text and "run 412 passed" in text
         assert "when last asked, the host ran 2 commits behind what was pushed" in text
         assert "Check again" in text               # always offered (the operator, 2026-09-30)
@@ -400,8 +416,10 @@ class TestHelpAbout:
         top = html.split('<header class="topbar">')[1].split("</header>")[0]
         assert (health._COMMIT or "zzzz")[:7] not in top
 
-    def test_the_installation_card_refetches_on_its_readers(self):
+    def test_the_installation_card_refetches_on_its_readers(self, monkeypatch):
+        asked = _comparisons_asked(monkeypatch)
         html = _client().get("/v2/help/installation").get_data(as_text=True)
+        assert asked == [], "the card compared the commit with what was pushed itself"
         for key in ("ci_verdict", "app_version", "job_health"):
             assert f"nmas:{key} from:body" in html
 
@@ -436,7 +454,9 @@ class TestHelpAbout:
         monkeypatch.setattr(health, "version_facts", lambda: {
             "running": "a" * 40, "started_at": "2026-09-30T09:41:00.000Z",
             "version": version, "ci": dict(ci, value_at="2026-09-30T09:50:00Z")})
+        asked = _comparisons_asked(monkeypatch)
         html = _client().get("/v2/help/about").get_data(as_text=True)
+        assert asked == [], "About compared the commit with what was pushed itself"
         for words in said:
             assert words in html, (words, version, ci)
         if version["state"] != "mixed_version":
