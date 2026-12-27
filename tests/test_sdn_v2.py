@@ -206,6 +206,7 @@ class TestControllers:
     def test_the_summary_and_a_card_per_connection(self, lab, monkeypatch):
         from modules import csp
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         r, html = get(lab, "/v2/sdn")
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert re.search(r'class="nav-item nav-sub active" href="/v2/sdn\?list=Default"', html)
@@ -236,6 +237,8 @@ class TestControllers:
         assert html.count('href="/v2/sdn/flows?q=00000000000000') == 12, "twelve named"
         assert re.search(r'and 3 more: <a href="/v2/sdn/switches\?list=Default" '
                          r'data-all-switches>all 15 on SDN › Switches</a>', html), html[-2000:]
+        # Both drawn from the stored read (C3166).
+        assert len(lab["sessions"]["session"].sent) == sent, "the page asked the controller"
 
     def test_a_connection_not_answering_says_since_when(self, lab):
         store_read()
@@ -377,16 +380,20 @@ class TestFlows:
 
     def test_the_controller_s_own_hidden_by_default_and_shown_when_asked(self, lab):
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn/flows")
         assert "7 the controller's own (hidden)" in html and "OUTPUT:CONTROLLER" not in html
         _r, html = get(lab, "/v2/sdn/flows?own=show")
         assert "OUTPUT:CONTROLLER" in html and "(hidden)" not in html
+        # Shown or hidden, from what was read: the controller is not asked again.
+        assert len(lab["sessions"]["session"].sent) == sent, "the page asked the controller"
 
     def test_each_flow_s_owner_and_its_remove_and_edit_open_the_editor(self, lab):
         """S16 (C1912): Remove… on every flow and Edit… on Mercury's open the editor in place,
         naming the flow by its table, priority, match and cookie; the unauthorised flow has no
         Edit…, since edit is for Mercury's own flows."""
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn/flows")
         row = re.search(r'<tr class="sdn-f-unauthorised">.*?</tr>', html, re.S).group(0)
         assert "unauthorised" in row and "0x4d45524300000001" in row
@@ -402,6 +409,7 @@ class TestFlows:
         assert "do=edit" in ours and "do=remove" in ours
         missing = re.search(r'<tr class="sdn-r-missing">.*?</tr>', html, re.S).group(0)
         assert "Mercury&#39;s, missing" in missing and "not installed" in missing
+        assert len(lab["sessions"]["session"].sent) == sent, "the page asked the controller"
 
     def test_c2257_an_expired_record_is_a_count_never_a_row(self, lab):
         """C2257: Mercury's flow removed by its own hard timeout, as asked, stood as a row of
@@ -420,10 +428,13 @@ class TestFlows:
 
     def test_the_filter(self, lab):
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn/flows?q=METER")
         assert "METER:1" in html and "0x4d45524300000001" not in html
         _r, html = get(lab, "/v2/sdn/flows?q=nothing-matches-this")
         assert 'No switch or flow matches "nothing-matches-this"' in html
+        # A filter narrows what was read; it asks the controller nothing.
+        assert len(lab["sessions"]["session"].sent) == sent, "the page asked the controller"
 
     def test_the_meters(self, lab):
         store_read()

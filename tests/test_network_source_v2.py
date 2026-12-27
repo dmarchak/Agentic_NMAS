@@ -88,10 +88,15 @@ class TestPreview:
         assert r.status_code == 409 and said in html and netbox["asked"] == []
 
     def test_netbox_not_answering_is_said(self, networks, monkeypatch):
+        asked = []
         monkeypatch.setattr("modules.inventory.netbox_source.fetch_netbox_devices",
-                            lambda f: {"ok": False, "error": "connection refused", "devices": []})
+                            lambda f: asked.append(f) or {"ok": False, "error": "connection refused",
+                                                          "devices": []})
+        before = _source_json(networks)
         _r, html = _post(networks, "/v2/settings/network/Branch/source/preview", TO_NETBOX)
         assert "NetBox could not be read with these filters: connection refused" in html
+        # Asked once with the filters typed; a preview saves no source.
+        assert len(asked) == 1 and _source_json(networks) == before, asked
 
 
 class TestApply:
@@ -319,10 +324,15 @@ class TestRefresh:
     def test_a_netbox_network_is_read_now(self, networks, monkeypatch):
         from modules.inventory.source_config import save
         save("Branch", {"source": "netbox", "filters": {"site": "lab"}})
-        monkeypatch.setattr("modules.inventory.refresh_list", lambda name: {
+        read = []
+        # The card drawn after the press finds no inventory held (refresh_list is a stand-in
+        # here) and asks a background refresh; that one is not the press's read.
+        monkeypatch.setattr("modules.inventory.refresh_async", lambda name: None)
+        monkeypatch.setattr("modules.inventory.refresh_list", lambda name: read.append(name) or {
             "ok": True, "device_count": 2, "skipped": [{"name": "r9"}], "warnings": []})
         r, html = _post(networks, "/v2/settings/network/Branch/source/refresh")
         assert r.status_code == 200 and "Read from NetBox now:</strong> 2 devices, 1 skipped" in html
+        assert read == ["Branch"], "the press read another network, or none"
 
 
 class TestTheFindNarrowsWhatIsLeftOut:
