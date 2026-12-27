@@ -2577,6 +2577,39 @@ def saved_views(ctx):
                  for r in reversed(got["rows"]) if _recent(ctx, r.get("at"))])
 
 
+def remote_verifies(ctx):
+    """Each Verify of the network's remote (C1075): who, when, the read-only checks or every
+    check with the write probe, and each failed check with its remedy, as the remote card
+    draws the latest. The network's; no device's History lists them."""
+    from modules.nsot import remote as R
+    from modules.redact import redact_text
+    if ctx.get("device"):
+        return _out()
+    got = R.verify_history(getattr(ctx["ref"], "data_dir", ""))
+    if got["error"]:
+        return _out(errors=[f"the remote's record could not be read: {got['error']}"])
+    events = []
+    for v in reversed(got["rows"]):
+        if not _recent(ctx, v.get("at")):
+            continue
+        which = "every check, the write probe among them" if v.get("write_probe") else \
+            "the read-only checks"
+        # Each failed check's words are the check's, masked on the way out as the card's are.
+        failed = [{k: redact_text(str(f.get(k) or "")) for k in ("name", "detail", "fix")}
+                  for f in v.get("failed") or [] if isinstance(f, dict)]
+        said = "Remote verified: every check passed" if v.get("ok") else \
+            "Remote verify failed: " + ", ".join(f["name"] or "?" for f in failed)
+        events.append(_event(
+            v.get("at"), "remote_verify", said, [],
+            who=v.get("by", ""), detail=which, outcome="ok" if v.get("ok") else "failed",
+            record=[("Checks", which)] + [
+                (f"Failed: {f['name'] or '?'}",
+                 " ".join(x for x in (f["detail"], f"To fix: {f['fix']}" if f["fix"] else "")
+                          if x))
+                for f in failed]))
+    return _out(events)
+
+
 def _netbox_import(name, j):
     """One import's row (B8) from its job record (`netbox_jobs.history`): its result as the
     NetBox page's card draws it, read from the job, never recomputed."""
@@ -4127,6 +4160,7 @@ SOURCES = {
     "reloads": reloads, "console_ztp": console_ztp, "credential_profiles": credential_profiles,
     "topology_expected": topology_expected, "topology_layout": topology_layout,
     "saved_views": saved_views, "saved_fixes": saved_fixes, "reveals": reveals,
+    "remote_verifies": remote_verifies,
     "host_keys": host_keys, "netbox": netbox, "grafana_writes": grafana_writes, "heartbeat_windows": heartbeat_windows,
     "ai_calls": ai_calls, "installation_settings": installation_settings,
     "network_settings": network_settings, "heal_halts": heal_halts,
@@ -4157,6 +4191,7 @@ ANNOUNCED = {
     "reloads": ("reload",), "console_ztp": ("console_ztp",),
     "credential_profiles": ("credentials",), "topology_expected": ("topology",),
     "topology_layout": ("topology",), "saved_views": ("saved_views",),
+    "remote_verifies": ("remote",),
     "saved_fixes": ("saved_plans",), "reveals": ("reveals",), "host_keys": ("host_keys",),
     "netbox": ("netbox",), "grafana_writes": ("restarts", "alerts"), "ai_calls": ("ai_calls",),
     "installation_settings": ("settings",), "network_settings": ("settings",),
@@ -4185,7 +4220,8 @@ KIND_GROUPS = (
     ("The repository", (("golden", "Saved configs", ("golden",)),
                         ("intent", "Intent", ("intent",)),
                         ("commits", "Commits (saved config, intent, profile)", ("golden", "intent", "commit")),
-                        ("measured", "Measured, unchanged", ("measured",)))),
+                        ("measured", "Measured, unchanged", ("measured",)),
+                        ("remote_verifies", "Remote verifies", ("remote_verify",)))),
     ("What ran on a device", (("receipts", "Deploys and restores", ("receipt",)),
                               ("rotations", "Rotations", ("rotation",)),
                               ("persists", "Persists", ("persist",)),
@@ -4416,6 +4452,7 @@ SOURCE_KINDS = {
     "privileged": ("privileged",),
     "reloads": ("reload",), "console_ztp": ("console",), "credential_profiles": ("credential",),
     "topology_expected": ("expected",), "topology_layout": ("layout",), "saved_views": ("view",),
+    "remote_verifies": ("remote_verify",),
     "saved_fixes": ("fix",), "reveals": ("reveal",), "host_keys": ("hostkey",), "netbox": ("netbox",),
     "grafana_writes": ("grafana",), "heartbeat_windows": ("heartbeat",),
     "ai_calls": ("ai_call", EVALUATION_KIND),

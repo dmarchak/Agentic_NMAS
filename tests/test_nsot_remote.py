@@ -938,6 +938,62 @@ class TestTheWriteProbeIsNotAReadOnlyCheck:
         rec = R.load_remote("default")["last_verify"]
         assert (rec["ok"], rec["by"], rec["failed"]) == (True, "c@d", [])
 
+    def test_each_verify_is_kept_and_history_draws_it(self, lab, monkeypatch):
+        """C1075: the next Verify overwrote who verified before and what it found. Each is
+        kept, newest last and bounded, and History's source draws each with who, which checks
+        ran and each failed check's remedy; the card keeps drawing the latest."""
+        from types import SimpleNamespace
+
+        from modules import history_sources as HS
+        self._config(lab)
+        monkeypatch.setattr(R, "check_key_scope", lambda c: {"ok": True, "name": "key"})
+        monkeypatch.setattr(R, "check_read", lambda c: {"ok": False, "name": "read_works",
+                                                        "detail": "ls-remote failed",
+                                                        "fix": "the key cannot read it."})
+        monkeypatch.setattr(R, "check_private", lambda c: {"ok": True, "name": "private"})
+        monkeypatch.setattr(R, "check_right_repository", lambda *a: {"ok": True, "name": "right"})
+        monkeypatch.setattr(R, "check_write_probe", lambda c: {"ok": True, "name": "write"})
+        R.verify("default", "/tmp/x", actor="a@b")
+        monkeypatch.setattr(R, "check_read", lambda c: {"ok": True, "name": "read_works"})
+        R.verify("default", "/tmp/x", actor="c@d", with_write_probe=True)
+        saved = R.load_remote("default")
+        assert [(v["by"], v["ok"], v["write_probe"]) for v in saved.get("verifies") or []] == [
+            ("a@b", False, False), ("c@d", True, True)], "the earlier one kept, oldest first"
+        assert saved["last_verify"] == saved["verifies"][-1], "the card's is the latest"
+
+        ctx = {"device": "", "ref": SimpleNamespace(data_dir=str(lab / "default")),
+               "since": None, "until": None}
+        events = HS.remote_verifies(ctx)["events"]
+        assert [(e["kind"], e["who"], e["what"], e["outcome"]) for e in events] == [
+            ("remote_verify", "c@d", "Remote verified: every check passed", "ok"),
+            ("remote_verify", "a@b", "Remote verify failed: read_works", "failed")]
+        assert events[0]["detail"] == "every check, the write probe among them"
+        assert events[1]["record"] == [
+            ("Checks", "the read-only checks"),
+            ("Failed: read_works", "ls-remote failed To fix: the key cannot read it.")]
+        assert HS.remote_verifies(dict(ctx, device="r1"))["events"] == [], "the network's"
+        assert "remote_verifies" in HS.SOURCES
+
+        for _ in range(R.VERIFIES_KEPT + 3):
+            R.verify("default", "/tmp/x", actor="e@f")
+        kept = R.load_remote("default")["verifies"]
+        assert len(kept) == R.VERIFIES_KEPT and {v["by"] for v in kept} == {"e@f"}, \
+            "bounded: the oldest leave first"
+
+    def test_a_record_from_before_verifies_were_kept_gives_its_last(self, lab):
+        """Expand, then contract: a record written by the release before keeps `last_verify`
+        alone, and History draws that one; no record is no rows, and the read creates
+        nothing; an unreadable one is said."""
+        folder = lab / "default"
+        (folder / R.REMOTE_FILE).write_text(json.dumps({"last_verify": {
+            "at": "2026-10-17T23:05:22Z", "by": "a@b", "ok": True, "write_probe": True,
+            "failed": []}}))
+        assert [v["by"] for v in R.verify_history(str(folder))["rows"]] == ["a@b"]
+        assert R.verify_history(str(lab / "absent")) == {"rows": [], "error": ""}
+        assert not (lab / "absent").exists(), "a read creates nothing"
+        (folder / R.REMOTE_FILE).write_text("{")
+        assert R.verify_history(str(folder))["error"] == "remote.json: JSONDecodeError"
+
     def test_the_write_probe_route_is_gated(self):
         """History › Remote set-up…'s Run the write probe (today's /remote/verify-write until
         7.8, 2026-10-17): gated publish_remote before input, and the probe is its act."""

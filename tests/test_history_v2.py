@@ -206,6 +206,36 @@ class TestThePage:
         assert 'data-manual="history#timeline"' in html and 'data-manual="history"' in html
         assert COMMUNITY not in html
 
+    def test_each_remote_verify_pressed_is_a_row_masked(self, client, repo, monkeypatch):
+        """C1075: Verify the remote pressed twice, the first failing and the second passing, is
+        two Timeline rows under their own kind, the earlier failure kept beside the later pass,
+        its remedy masked on the way out (the next Verify overwrote it)."""
+        from modules import redact
+        from modules.nsot import remote as NR
+        real = redact.redact_text
+        monkeypatch.setattr(redact, "redact_text",
+                            lambda text, values=None: real(text).replace("hunter2", "<redacted>"))
+        monkeypatch.setattr("modules.config.get_list_data_dir",
+                            lambda name: os.path.dirname(repo))
+        NR.adopt("Lab", ssh_alias="a", owner="o", repo="r")
+        monkeypatch.setattr(NR, "check_key_scope", lambda c: {
+            "ok": False, "name": "key_scope", "detail": "unauthenticated",
+            "fix": "the key hunter2 is not the deploy key."})
+        assert client.post("/remote/verify", json={"list": "Lab"}).get_json()["ok"] is False
+        monkeypatch.setattr(NR, "check_key_scope", lambda c: {"ok": True, "name": "key_scope"})
+        for name in ("check_read", "check_private"):
+            monkeypatch.setattr(NR, name, lambda c: {"ok": True, "name": "x"})
+        monkeypatch.setattr(NR, "check_right_repository", lambda *a: {"ok": True, "name": "y"})
+        assert client.post("/remote/verify", json={"list": "Lab"}).get_json()["ok"] is True
+        html = client.get("/v2/history?since=&kind=remote_verifies").get_data(as_text=True)
+        summaries, details = _rows(html)
+        assert len(summaries) == 2, summaries
+        assert sum("Remote verified: every check passed" in s for s in summaries) == 1
+        failed = [d for s, d in zip(summaries, details) if "Remote verify failed: key_scope" in s]
+        assert len(failed) == 1, summaries
+        assert "unauthenticated To fix: the key <redacted> is not the deploy key." in failed[0]
+        assert "hunter2" not in html, "masked on the way out"
+
     def test_every_filter_is_in_the_address(self, client):
         html = client.get("/v2/history?since=&device=s4&kind=commits").get_data(as_text=True)
         summaries, _d = _rows(html)

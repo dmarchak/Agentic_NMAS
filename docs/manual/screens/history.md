@@ -31,7 +31,10 @@ is configured) opens the network's remote card in place ([Publish to a remote](p
 Under it, from the network's own record, so they stay whatever redraws the card:
 - the last failed push: when, who and why. A successful push clears it.
 - the last Verify: when, who, and whether every check passed or which failed, each failed
-  check with **To fix:** and what to do.
+  check with **To fix:** and what to do. Every Verify is also a line in the Timeline (kind
+  **Remote verifies**, under The repository), so an earlier one is kept when the next is run:
+  who, whether it ran the read-only checks or the write probe too, and each failed check with
+  its remedy. The network keeps its newest 200.
 
 When that record cannot be read, the card says so ("The list's remote record cannot be read"),
 naming why.

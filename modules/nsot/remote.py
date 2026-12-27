@@ -34,6 +34,11 @@ log = logging.getLogger(__name__)
 
 REMOTE_FILE = "remote.json"
 
+#: The Verifies a network's record keeps, newest last (C1075). Each is under 1 KB (its failed
+#: checks' words are cut at 200 and 400 characters), so the record stays under about 200 KB;
+#: a person verifies before a first push and after a change of key, a handful a year.
+VERIFIES_KEPT = 200
+
 #: Secret-bearing config shapes, and whether the value is recoverable from it.
 #: The patterns are deliberately the same shapes `redact._POSITIONAL` masks —
 #: a value this project considers worth hiding in a log is a value worth
@@ -659,6 +664,11 @@ def verify(list_name: str, repo_dir: str = "", actor: str = "",
             "failed": [{"name": c.get("name", ""), "detail": str(c.get("detail") or "")[:200],
                         "fix": str(c.get("fix") or "")[:400]}
                        for c in checks if not c["ok"]]}
+        # And each one kept, newest last (C1075: the next Verify overwrote who verified before
+        # and what it found); History draws them (`verify_history`). `last_verify` stays the
+        # card's, so a release before this one still reads the record (expand, then contract).
+        kept = [v for v in stored.get("verifies") or [] if isinstance(v, dict)]
+        stored["verifies"] = (kept + [stored["last_verify"]])[-VERIFIES_KEPT:]
     # Onto the record as stored NOW (R18): the checks take seconds, and a push recorded
     # meanwhile is kept.
     config = update_remote(list_name, change)[0] or config
@@ -668,6 +678,26 @@ def verify(list_name: str, repo_dir: str = "", actor: str = "",
             "note": ("" if with_write_probe else
                      "the write probe was NOT run — it pushes to the remote, "
                      "so it is a separate, gated step")}
+
+
+def verify_history(data_dir: str) -> dict:
+    """Every Verify the network's record keeps, oldest first (C1075): ``{"rows", "error"}``.
+    Read from the network's folder as it is, creating nothing (a read writes nothing; the
+    record's own path, `remote_path`, makes the folder). No record is no rows; a record
+    written before `verifies` was kept gives its `last_verify` alone; an unreadable one is the
+    error, naming why."""
+    path = os.path.join(data_dir, REMOTE_FILE) if data_dir else ""
+    if not path or not os.path.exists(path):
+        return {"rows": [], "error": ""}
+    try:
+        with open(path, encoding="utf-8") as fh:
+            config = json.load(fh)
+    except (OSError, ValueError) as exc:
+        return {"rows": [], "error": f"{REMOTE_FILE}: {type(exc).__name__}"}
+    if not isinstance(config, dict):
+        return {"rows": [], "error": f"{REMOTE_FILE} holds a {type(config).__name__}"}
+    rows = config.get("verifies") or [config.get("last_verify")]
+    return {"rows": [r for r in rows if isinstance(r, dict)], "error": ""}
 
 
 # ---------------------------------------------------------------------------

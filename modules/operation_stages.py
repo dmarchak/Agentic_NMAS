@@ -1028,6 +1028,9 @@ WRITTEN_ELSEWHERE = {
                           "alerts reader's after-store step from the ruler (modules/"
                           "alert_rule_changes.py, C1886): no Mercury operation writes it",
     "breakglass": "the break-glass export, a reveal route (routes/breakglass.py)",
+    "remote_verifies": "each Verify of a network's remote (`remote.verify`), from History's "
+                       "Verify the remote (a read-only check) and the set-up card's write probe; "
+                       "neither changes a device or its record",
     "ai_reads": "each read the heal analysis's loop sent, written by the send log "
                 "(modules/ai/read_log.py) before pass 2 is asked, whoever's analysis it was; no "
                 "route writes it (board H, H26)",
