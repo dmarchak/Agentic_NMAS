@@ -22,7 +22,10 @@
   {%- if d.error %}
   <div class="notice notice-warn">{{ icon('warn') }}<p>{{ d.error | times }}.</p></div>
   {%- endif %}
-  {%- if not d.total %}
+  {%- if not d.total and d.unread %}
+  {#- C1880: an inventory not read yet is never drawn as an empty network. -#}
+  <p class="cov-head">{{ icon('info') }} {{ d.list }}'s devices are not drawn: {{ d.unread }}. The list draws here when NetBox's inventory is read.</p>
+  {%- elif not d.total %}
   {#- A network whose controllers report switches is not empty (C1989): the part below names
       them, so the sentence counts them and never says there is nothing; nor does one whose
       OpenFlow switches Mercury reads through a controller only (part 3). -#}

@@ -104,6 +104,18 @@ def _load_devices_csv(filename: str | None = None) -> list[dict[str, Any]]:
 PRESENCE_STATES = ("none", "some", "unreadable")
 
 
+def netbox_unread(meta: dict) -> str:
+    """Why a NetBox-sourced list's empty inventory is not known to be empty, from the *meta*
+    `inventory.load_netbox_devices` returns with it: never read yet (its first refresh is
+    running), or its last read failed; ``""`` when the inventory was read. The one wording
+    `presence` and Devices (C1880) both say."""
+    if meta.get("never_loaded"):
+        return "its NetBox inventory has not been read yet"
+    if meta.get("error"):
+        return f"its NetBox inventory's last read failed: {meta['error']}"
+    return ""
+
+
 def presence(list_name: str) -> dict:
     """Whether the network *list_name* holds any device: ``{"state", "why"}``, *state* one of
     `PRESENCE_STATES` (the operator, 2026-11-05: a network with no devices marks its
@@ -144,11 +156,9 @@ def presence(list_name: str) -> dict:
             devices, _skipped, meta = load_netbox_devices(list_name)
             if devices:
                 return {"state": "some", "why": f"NetBox's inventory holds {len(devices)}"}
-            if meta.get("never_loaded") or meta.get("error"):
-                return {"state": "unreadable",
-                        "why": ("its NetBox inventory has not been read yet"
-                                if meta.get("never_loaded") else
-                                f"its NetBox inventory's last read failed: {meta['error']}")}
+            unread = netbox_unread(meta)
+            if unread:
+                return {"state": "unreadable", "why": unread}
             inventory = "its NetBox inventory holds no device"
     except Exception as exc:                           # noqa: BLE001 - said, never "none"
         return {"state": "unreadable",

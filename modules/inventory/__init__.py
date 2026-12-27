@@ -287,6 +287,29 @@ def refresh_list(list_name: str, block: bool = True) -> dict:
             "warnings": warnings}
 
 
+def _names(entry) -> list:
+    return [(d.get("hostname"), d.get("ip")) for d in (entry or {}).get("devices") or []]
+
+
+def _announce_if_moved(list_name: str, before, after) -> bool:
+    """Announce `inventory` when a background refresh moved what a list draws (C1880): its
+    first read landed (a page drawing "not read yet" then draws the devices), or its devices'
+    names or addresses changed. A refresh that found the same devices announces nothing, so
+    the every-few-minutes refresh wakes no page. A process with no socket has nobody to tell.
+    Whether it announced."""
+    if after is None or (before is not None and _names(before) == _names(after)):
+        return False
+    from modules import invalidation
+    try:
+        invalidation.announce(["inventory"], by="inventory-refresh", ok=True)
+        return True
+    except RuntimeError:                       # no socket in this process
+        return False
+    except Exception as exc:                   # noqa: BLE001 (the refresh stands)
+        log.warning("inventory: the refresh of '%s' was not announced: %s", list_name, exc)
+        return False
+
+
 def refresh_async(list_name: str) -> None:
     """Refresh in the background, one refresh per list at a time."""
     with _lock:
@@ -296,7 +319,12 @@ def refresh_async(list_name: str) -> None:
 
     def _run():
         try:
+            with _lock:
+                before = _memory.get(list_name)
             refresh_list(list_name)
+            with _lock:
+                after = _memory.get(list_name)
+            _announce_if_moved(list_name, before, after)
         except Exception as exc:              # noqa: BLE001
             log.error("inventory: background refresh failed for '%s': %s", list_name, exc)
         finally:
@@ -344,6 +372,18 @@ def load_netbox_devices(list_name: str, use_cache: bool = True) -> tuple:
             "stale_reason": entry.get("stale_reason", ""),
             "warnings": entry.get("warnings", []), "never_loaded": False}
     return copy.deepcopy(entry["devices"]), list(entry.get("skipped", [])), meta
+
+
+def read_state(list_name: str) -> dict:
+    """Whether a NetBox-sourced *list_name*'s inventory has been read, as `load_netbox_devices`'s
+    meta says it (``never_loaded``, ``error``), from the cache alone: the in-memory entry, else
+    the persisted last good one (`last_good`). Starts no refresh and creates nothing; for
+    Devices saying an unread inventory is unread, never empty (C1880)."""
+    with _lock:
+        entry = _memory.get(list_name)
+    if entry is None:
+        return {"never_loaded": not last_good(list_name), "error": ""}
+    return {"never_loaded": False, "error": entry.get("error", "")}
 
 
 def cached_row(list_name: str, hostname: str):

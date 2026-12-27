@@ -1236,3 +1236,84 @@ class TestTheReadsAreHeldAtOneHead:
         held["calls"].clear()
         device_list.listing(_ref())
         assert held["calls"] == ["log", "log", "ls-tree", "log", "rev-list"], held["calls"]
+
+
+# C1880: an empty NetBox inventory not read yet is unread, never an empty network; the
+# background refresh's first read announces `inventory`, so the list draws without a reload.
+
+def _empty_netbox(inv):
+    mp = inv["monkeypatch"]
+    del inv["rows"][:]
+    mp.setattr("modules.inventory.source_config.is_netbox_sourced", lambda name: name == "Lab")
+    import modules.inventory as I
+    mp.setattr(I, "_memory", {})
+    # No background refresh lands under the test (it would reach no NetBox and record a failure).
+    mp.setattr(I, "refresh_async", lambda name: None)
+    return mp, I
+
+
+def test_c1880_an_inventory_not_read_yet_is_said_and_never_drawn_as_no_devices(inv):
+    mp, I = _empty_netbox(inv)
+    html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
+    assert ("Lab's devices are not drawn: its NetBox inventory has not been read yet. The "
+            "list draws here when NetBox's inventory is read.") in html
+    assert "has no devices yet" not in html
+    from modules import device_list
+    assert device_list.listing(_ref())["unread"] == "its NetBox inventory has not been read yet"
+    assert I.read_state("Lab") == {"never_loaded": True, "error": ""}
+    # Read and empty (the persisted last good inventory holds none): an empty network.
+    mp.setattr(I, "last_good", lambda name: {"fetched_at": 1, "devices": [], "skipped": {}})
+    html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
+    assert "Lab has no devices yet" in html and "are not drawn" not in html
+    assert device_list.listing(_ref())["unread"] == ""
+
+
+def test_c1880_a_failed_first_read_says_why(inv):
+    _mp, I = _empty_netbox(inv)
+    I._memory["Lab"] = {"devices": [], "error": "NetBox answered 503", "fetched_at": 0}
+    html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
+    assert "its NetBox inventory&#39;s last read failed: NetBox answered 503" in html
+    assert "has no devices yet" not in html
+    assert I.read_state("Lab") == {"never_loaded": False, "error": "NetBox answered 503"}
+
+
+def test_c1880_a_local_list_with_no_devices_is_an_empty_network(inv):
+    del inv["rows"][:]
+    html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
+    assert "Lab has no devices yet" in html and "are not drawn" not in html
+    from modules import device_list
+    got = device_list.listing(_ref())
+    assert (got["total"], got["unread"]) == (0, ""), "a local list is never unread"
+
+
+def test_c1880_the_refresh_announces_a_first_read_and_moved_devices_only(monkeypatch):
+    import modules.inventory as I
+    said = []
+    monkeypatch.setattr("modules.invalidation.announce",
+                        lambda keys, by, ok=True: said.append((list(keys), by)))
+    one = {"devices": [{"hostname": "a", "ip": "192.0.2.1"}]}
+    assert I._announce_if_moved("N", None, one) is True, "the first read landed"
+    assert I._announce_if_moved("N", one, {"devices": [dict(one["devices"][0])]}) is False
+    assert I._announce_if_moved("N", one, {"devices": [{"hostname": "a", "ip": "2001:db8::1"}]})
+    assert I._announce_if_moved("N", one, None) is False, "nothing read: nothing to draw"
+    assert said == [(["inventory"], "inventory-refresh")] * 2
+
+
+def test_c1880_a_background_refresh_announces_when_it_lands(monkeypatch):
+    import threading
+    import modules.inventory as I
+    monkeypatch.setattr(I, "_memory", {})
+    monkeypatch.setattr(I, "_refreshing", set())
+    said = []
+    monkeypatch.setattr("modules.invalidation.announce",
+                        lambda keys, by, ok=True: said.append((list(keys), by)))
+
+    def refresh(name):
+        I._memory[name] = {"devices": [{"hostname": "a", "ip": "192.0.2.1"}]}
+        return {"ok": True}
+    monkeypatch.setattr(I, "refresh_list", refresh)
+    I.refresh_async("N")
+    for t in threading.enumerate():
+        if t.name == "inventory-refresh-N":
+            t.join(10)
+    assert said == [(["inventory"], "inventory-refresh")]

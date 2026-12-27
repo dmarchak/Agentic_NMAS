@@ -780,6 +780,9 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
     rank(shown)
     return {"list": ref.name, "error": "; ".join(errors), "rows": shown, "total": total,
             "managed": len(inventory),
+            # C1880: an empty NetBox inventory not yet read (or whose read failed) is unread,
+            # never "no devices yet"; asked only of an empty list.
+            "unread": "" if inventory else _netbox_unread(ref.name),
             "counts": counts, "platforms": platforms, "q": q, "state": state,
             "platform": platform, "bound": LOG_BOUND,
             # Asked only of an empty list, whose sentence counts them; else the part below the
@@ -852,6 +855,18 @@ def rank(rows: list) -> None:
             places[i][c] = n
     for r, got in zip(rows, places):
         r["sort"] = dict(zip(SORT_COLUMNS, got))
+
+
+def _netbox_unread(network: str) -> str:
+    """Why *network*'s empty inventory is unread (`device.netbox_unread`), or ``""``: a local
+    list, or a NetBox inventory read and empty. The cache alone: no NetBox I/O, and it starts
+    no refresh (`load_saved_devices` started the one the list needs)."""
+    from modules.inventory.source_config import is_netbox_sourced
+    if not is_netbox_sourced(network):
+        return ""
+    from modules.device import netbox_unread
+    from modules.inventory import read_state
+    return netbox_unread(read_state(network))
 
 
 def _empty_counts(network: str) -> dict:

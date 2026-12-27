@@ -289,6 +289,9 @@ ANNOUNCERS = {
     "run-progress": ("device_progress",),
     # modules/host_keys.py (C906): a device's key kept, refused or replaced, by any session.
     "host-keys": ("host_keys",),
+    # modules/inventory/__init__.py (C1880): a background NetBox refresh whose first read landed
+    # or whose devices moved, so Devices draws them without a reload.
+    "inventory-refresh": ("inventory",),
     # modules/nsot/console_ztp.py (O6a): a console survey's or kick-start's end; the console
     # card (O6b, templates/v2/_console_ztp.html) hears its own key.
     "console-ztp": ("device_state", "pending", "console_ztp"),

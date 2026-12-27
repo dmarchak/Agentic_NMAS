@@ -74,6 +74,10 @@ def test_a_large_fabric_is_one_folded_line(page):
 
 def test_an_empty_network_says_how_many_its_controllers_report(page, monkeypatch):
     monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [])
+    # Read and empty, as an empty network's NetBox inventory is: one never read is unread,
+    # never "no devices yet" (C1880).
+    monkeypatch.setattr("modules.inventory.read_state",
+                        lambda name: {"never_loaded": False, "error": ""})
     page["switches"] += [_switch(0x998), _switch(0x999)]
     html = page["client"].get("/v2/devices/table").get_data(as_text=True)
     assert "has no devices yet, and its controllers report 2 switches, listed below." in html
