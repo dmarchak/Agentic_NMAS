@@ -163,9 +163,15 @@ class TestThePropose:
         assert git(lab["repo"], "log", "-1", "--format=%s")[1].startswith("profile:")
 
     def test_the_apply_needs_its_list_and_a_hash(self, lab, monkeypatch):
+        from modules.nsot import profile
+        from modules.nsot.repo import git
         c = self._v2(lab, monkeypatch)
+        head = git(lab["repo"], "rev-parse", "HEAD")[1]
         assert c.post("/v2/monitoring/profile/propose", data={"hash": "x"}).status_code == 400
         assert c.post("/v2/monitoring/profile/propose", data={"list": "Lab"}).status_code == 400
+        # Each refusal commits nothing: no profile, and the repository's head where it was.
+        assert git(lab["repo"], "rev-parse", "HEAD")[1] == head
+        assert profile.read_committed(lab["repo"]) is None, "a profile landed"
 
 
 def _commit_proposal():

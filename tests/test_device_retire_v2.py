@@ -281,10 +281,24 @@ class TestTheCard:
         assert "op-confirm" not in card
         assert "Refused until the emergency access backup holds r5" in card
         assert 'href="/v2/credentials?list=Lab&amp;open=export"' in card
+        _pressed_anyway(page, REASON)
 
     def test_an_empty_reason_offers_no_confirm(self, exported):
         _r, card = _card(exported, reason="")
         assert "op-confirm" not in card and "a reason is given" in card
+        _pressed_anyway(exported, "")
+
+
+def _pressed_anyway(lab, reason):
+    """The confirm the card withholds, posted anyway with the plan's own hash: refused, and
+    nothing in the list's folder or the settings moves."""
+    from modules.nsot import retire as retire_op
+    planned = retire_op.plan("Lab", "r5", reason)
+    before = _state(lab)
+    out = lab["client"].post("/v2/device/r5/retire/confirm", data={
+        "list": "Lab", "hash": planned["hash"], "reason": reason}).get_data(as_text=True)
+    assert "r5 is retired" not in out, out[:600]
+    assert _state(lab) == before, "a refused retire wrote"
 
 
 class TestTheConfirm:

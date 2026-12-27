@@ -92,12 +92,25 @@ def test_the_preview_draws_the_plan_and_never_the_password(lab, planned):  # noq
 def test_a_blocked_plan_draws_every_reason_and_offers_no_confirm(lab, monkeypatch):  # noqa: F811
     gates = [{"name": "role", "state": "fail", "detail": "no role was given"},
              {"name": "credential", "state": "fail", "detail": "the login was refused"}]
-    monkeypatch.setattr(adopt, "plan", lambda *a, **k: _plan(
+    blocked = (lambda *a, **k: _plan(
         gates=gates, blocking=[g["detail"] for g in gates], fingerprint=""))
+    monkeypatch.setattr(adopt, "plan", blocked)
     html = lab["client"].post("/v2/adopt/preview", data=FORM).get_data(as_text=True)
     assert "2 reasons it cannot be adopted" in html
     assert "no role was given" in html and "the login was refused" in html
     assert "/v2/adopt/confirm" not in html
+    # The confirm pressed anyway: the apply plans again from the device, finds it blocked,
+    # and stops at its first step with both reasons, nothing after it run.
+    from modules.nsot import capture_job
+    monkeypatch.setattr(adopt, "_plan", blocked)
+    out = lab["client"].post("/v2/adopt/confirm", data=dict(FORM, fingerprint=FP)) \
+        .get_data(as_text=True)
+    job = re.search(r'hx-get="/v2/adopt/job/([0-9a-f]+)', out).group(1)
+    assert capture_job.wait(job, 30)
+    got = capture_job.get(job)["payload"]
+    assert got["ok"] is False and "refused, and nothing was sent" in got["reason"], got
+    assert "no role was given" in got["reason"] and "the login was refused" in got["reason"]
+    assert not [s for s in got["steps"] if s["ok"]], "a step ran on a blocked plan"
 
 
 def test_a_preview_naming_no_network_is_refused(lab, planned):  # noqa: F811

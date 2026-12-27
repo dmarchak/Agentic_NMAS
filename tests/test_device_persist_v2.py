@@ -129,6 +129,13 @@ class TestThePreview:
         html = _card(lab)
         assert "<strong>You are a verified person</strong>" in html
         assert "op-confirm" not in html
+        # The confirm posted anyway by that viewer, with the plan's own hash: refused, and
+        # nothing is sent to the device or recorded.
+        from modules.nsot import persist_op
+        r = lab["client"].post("/v2/device/r2/persist/confirm", data={
+            "list": "Lab", "hash": persist_op.plan("Lab", "r2")["hash"]})
+        assert r.status_code in (401, 403), (r.status_code, r.get_data(as_text=True)[:300])
+        assert lab["sent"] == [] and lab["records"] == []
 
 
 class TestTheConfirm:

@@ -138,6 +138,12 @@ class TestThePreview:
         html = _preview(rot)
         assert "badge-danger" in html and "TCP connection to device failed" in html
         assert "op-confirm" not in html and "Not available:" in html
+        # The confirm pressed anyway, with the plan's fingerprint: refused, nothing rotated.
+        r = rot["client"].post("/v2/device/r2/rotate/confirm", data={
+            "list": "Lab", "fingerprint": rot["rot"]["plan"].get("fingerprint") or "f" * 64})
+        assert r.status_code == 409
+        assert "Refused before anything was sent" in r.get_data(as_text=True)
+        assert rot["rot"]["calls"] == [], "a failing preflight rotated"
 
     def test_a_held_device_fails_by_name_and_reads_again_when_freed(self, rot):
         from modules.nsot import device_ops

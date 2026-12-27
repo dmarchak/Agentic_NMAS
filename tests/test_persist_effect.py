@@ -188,9 +188,19 @@ class TestPersistsPreview:
         assert "r2 could not be read: OSError: TCP connection to device failed." in words, words
         assert "Common causes" not in words and "Wrong TCP port" not in words, words
 
-    def test_a_plan_that_cannot_run_asks_for_no_read(self, lab):  # noqa: F811
+    def test_a_plan_that_cannot_run_asks_for_no_read(self, lab, monkeypatch):  # noqa: F811
         card = lab["client"].get("/v2/device/s9/persist").get_data(as_text=True)
         assert "Persist s9" in card and "persist/read" not in card
+        # C4675: the read pressed anyway opens no session and says the plan's refusal.
+        dialled = []
+        monkeypatch.setattr("modules.connection.with_temp_connection",
+                            lambda dev, fn: dialled.append(dev.get("hostname")))
+        r = lab["client"].post("/v2/device/s9/persist/read", data={"list": "Lab"})
+        get = _h.unescape(re.search(r'hx-get="([^"]+)"', r.get_data(as_text=True)).group(1))
+        assert capture_job.wait(get.split("?", 1)[0].rsplit("/", 1)[1], 10)
+        words = _words(lab["client"].get(get).get_data(as_text=True))
+        assert dialled == [], dialled
+        assert "s9 has no device_type" in words and "Nothing was read" in words, words
 
 
 class TestTheOneComparison:

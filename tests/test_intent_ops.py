@@ -265,10 +265,16 @@ class TestRevertApply:
         """v2's card for a device the list does not hold is never drawn: the device page
         answers 404 naming it (today's POST /templatize/revert/preview answered 404 "not in
         Lab's inventory" until it left, P7-24)."""
+        head = _git(lab["repo"], "rev-parse", "HEAD")
         for kind in ("revert", "retry"):
             r = lab["client"].get(f"/v2/device/r9/{kind}")
             assert r.status_code == 404 and "r9" in r.get_data(as_text=True), kind
             assert "op-confirm" not in r.get_data(as_text=True), kind
+            # Its confirm pressed anyway: refused naming r9, and no commit lands.
+            r = lab["client"].post(f"/v2/device/r9/{kind}/confirm", data={
+                "list": LIST, "hash": "0" * 64, "sha": lab["a"][:12], "reason": "pressed"})
+            assert r.status_code == 404 and "r9" in r.get_data(as_text=True), kind
+        assert _git(lab["repo"], "rev-parse", "HEAD") == head, "nothing was committed"
 
 
 class TestRetry:

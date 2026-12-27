@@ -169,6 +169,16 @@ class TestRetireForgetsTheKey:
         _r, card = _card(exported)
         assert "op-confirm" not in card
         assert "could not be read" in html_mod.unescape(card)
+        # Pressed anyway, with the plan's own hash: the confirm refuses and nothing moves.
+        from modules.nsot import retire as retire_op
+        planned = retire_op.plan("Lab", "r5", REASON)
+        assert not planned["ok"], planned
+        out = html_mod.unescape(exported["client"].post("/v2/device/r5/retire/confirm", data={
+            "list": "Lab", "hash": planned["hash"], "reason": REASON}).get_data(as_text=True))
+        assert "r5 is retired" not in out and "could not be read" in out, out
+        with open(HK.path(), encoding="utf-8") as fh:
+            assert fh.read() == "{torn", "the unreadable record was left as it was"
+        assert exported["client"].get("/v2/device/r5").status_code == 200, "r5 stays"
 
 
 # ---------------------------------------------------------------------------

@@ -226,6 +226,11 @@ def read_effect(list_name: str, hostname: str, *, reader=None) -> dict:
     device = reload_op._device(list_name, hostname)
     if device is None:
         return {"ok": False, "error": f"{hostname} is not in {list_name}'s inventory"}
+    # The card asks for no read when the plan refuses (C4675): a POST it never sends opens
+    # no session either, so a device whose driver is unrecorded is never dialled.
+    planned = plan(list_name, hostname)
+    if not planned["ok"]:
+        return {"ok": False, "error": "; ".join(planned["refusals"]) + ". Nothing was read"}
     try:
         reads = (reader or (lambda d: with_temp_connection(
             d, lambda conn: reload_op.read_boot_pair(conn, hostname))))(device)

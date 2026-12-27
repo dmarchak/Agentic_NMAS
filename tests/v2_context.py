@@ -1701,10 +1701,15 @@ def _persist_read(client, _lab, mp):
                                       "\nlogging trap informational\n")
     mp.setattr("modules.connection.with_temp_connection",
                lambda dev, fn: fn(PE.Device(running, pair["startup"])))
-    r = client.post("/v2/device/r3/persist/read", data={"list": "Lab"})
-    assert r.status_code == 200, r.status_code
-    get = unescape(re.search(r'hx-get="([^"]+)"', r.get_data(as_text=True)).group(1))
-    assert capture_job.wait(get.split("?", 1)[0].rsplit("/", 1)[1], 10)
+    from unittest import mock
+    # The lab's r3 holds no credential, so its plan refuses and its card asks for no read
+    # (C4675); for this read only, r3's credential opens, as a managed device's does.
+    with mock.patch("modules.device.open_stored", lambda row: ("walk-credential", "")):
+        assert "persist/read" in client.get("/v2/device/r3/persist").get_data(as_text=True)
+        r = client.post("/v2/device/r3/persist/read", data={"list": "Lab"})
+        assert r.status_code == 200, r.status_code
+        get = unescape(re.search(r'hx-get="([^"]+)"', r.get_data(as_text=True)).group(1))
+        assert capture_job.wait(get.split("?", 1)[0].rsplit("/", 1)[1], 10)
     r = client.get(get)
     assert r.status_code == 200, r.status_code
 
