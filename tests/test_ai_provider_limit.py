@@ -543,6 +543,8 @@ def test_the_chip_returns_to_the_spend_after_the_moment(spend, clock):
     clock.t = MOMENT
     c = _chip(_get(spend, CHIP)[1])
     assert c["state"] == "on" and c["text"].endswith("today · 0 background on")
+    # C2363: the hold has ended at its moment, which the chip follows.
+    assert provider_limit.holding() is None
 
 
 def test_ai_off_is_still_ai_off(spend, clock):
@@ -551,6 +553,8 @@ def test_ai_off_is_still_ai_off(spend, clock):
     assert write_settings({"ai_hosted": {}})["ok"]
     c = _chip(_get(spend, CHIP)[1])
     assert (c["state"], c["text"]) == ("off", "AI off")
+    # C2363: the hold still stands; off is drawn over it, not because it went.
+    assert provider_limit.holding()["until"] == "2026-11-01T00:00:00Z"
 
 
 def test_the_panel_says_it_above_what_was_spent(spend, clock):

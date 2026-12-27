@@ -40,8 +40,6 @@ PRESENCE_ONLY = frozenset({
     "tests/test_ai_nl_query.py::test_the_page_draws_ask_in_words_with_its_model_and_its_manual",
     "tests/test_ai_nl_query.py::test_the_words_form_draws_the_timezone_inputs_on_both_builders",
     "tests/test_ai_nl_query.py::test_with_no_usable_timezone_today_is_utc_s_and_said",
-    "tests/test_ai_provider_limit.py::test_ai_off_is_still_ai_off",
-    "tests/test_ai_provider_limit.py::test_the_chip_returns_to_the_spend_after_the_moment",
     "tests/test_ai_spend_v2.py::test_a_day_cap_row_draws_open_the_spend_panel_and_how_it_clears",
     "tests/test_ai_spend_v2.py::test_ai_off_is_said_on_the_panel_and_what_was_spent_still_drawn",
     "tests/test_ai_spend_v2.py::test_an_unreadable_record_is_red_and_unknown_never_zero",
