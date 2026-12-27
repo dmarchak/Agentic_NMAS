@@ -345,6 +345,8 @@ class TestDiscovered:
         assert "capped at 100GiB" in html and "stops at 2 min" in html
         assert "50,000,000 samples" in html
         assert "max_query_length 30d1h" in html, "the logs builder's row, from Loki's /config"
+        # The page asks nothing (C3166); its builder's slot asks Prometheus's flags once.
+        assert [path for path, _ in web.asked].count("api/v1/status/flags") == 1, web.asked
         web.prom.flags = copy.deepcopy(FLAGS)
         web.prom.flags["data"]["storage.tsdb.retention.time"] = "15d"
         P.forget()
@@ -874,6 +876,8 @@ class TestThePage:
 
     def test_a_metric_or_device_the_range_does_not_hold_is_kept_and_marked(self, web):
         html = _page(web, m="noSuchMetric", dev="r1")
+        assert not any(path == "api/v1/query_range" for path, _ in web.asked), \
+            "a choice the range does not hold was asked for its data"
         assert re.search(r'>noSuchMetric ×</a><span class="lq-unseen">not seen in this range'
                          r'</span>', html)
         assert 'name="m" value="noSuchMetric"' in html, "dropped from the address"
@@ -892,6 +896,8 @@ class TestThePage:
     def test_a_start_from_chip_sets_its_choices_and_is_marked(self, web):
         html = _page(web, **BOARD)
         assert re.search(r'class="lq-chip on"[^>]*aria-current="true">Bytes in, per role', html)
+        assert not any(path == "api/v1/query_range" for path, _ in web.asked), \
+            "a chip sets the choices; only Ask asks for the data"
 
     def test_code_mode_takes_the_query_formed_and_its_builder_switch_comes_back(self, web):
         html = _page(web, **BOARD)
@@ -952,8 +958,14 @@ class TestThePage:
         from modules import saved_views
         addr = "/v2/history/query/ask/metrics" + P.qs(P.ask(BOARD)[0], over={"ask": "1"})
         assert saved_views.save("Lab", "Bytes in per role, bits", addr, "operator")["ok"]
+        with open(saved_views._path("Lab"), "rb") as fh:
+            kept = fh.read()
         html = _page(web)
         assert "Bytes in per role, bits" in html and ROLE["query"] in html and "Run ›" in html
+        assert not any(path == "api/v1/query_range" for path, _ in web.asked), \
+            "a saved query drawn beside the builder was run"
+        with open(saved_views._path("Lab"), "rb") as fh:
+            assert fh.read() == kept, "drawing the saved queries changed them"
 
 
 # ---------------------------------------------------------------------------- in a browser

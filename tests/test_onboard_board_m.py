@@ -36,7 +36,10 @@ class TestTheFiveSteps:
             "stage": "leased_not_fetched", "summary": "leased 192.0.2.60; it has not asked yet",
             "onboarded_at": row["onboarded_at"], "answering": None,
             "read_at": "2026-10-10T09:04:50Z"}, ""))
+        live = []
+        monkeypatch.setattr("modules.nsot.ztp.progress", lambda entry, **_k: live.append(entry))
         html = client.get("/v2/device/bp1").get_data(as_text=True)
+        assert live == [], "the page read ZTP's progress itself, not the reader's stored read"
         text = _text(html)
         assert "bp1 onboarding progress" in text          # its title since C1193
         # On THE stepper (2026-10-12): three done, waiting for it running with the ZTP stage as
@@ -110,18 +113,20 @@ class TestTheFiveSteps:
     def test_a_ztp_device_keeps_its_serial_note(self, client, monkeypatch):  # noqa: F811
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [
             dict(P.PENDING, address_source="ztp", mgmt_ip="", mgmt_mac="aa:bb:cc:00:02:60")])
-        monkeypatch.setattr("modules.nsot.ztp.progress", lambda entry, **_k: {
+        live = []
+        monkeypatch.setattr("modules.nsot.ztp.progress", lambda entry, **_k: live.append(entry) or {
             "stage": "leased_not_fetched", "summary": "leased; it has not asked yet"})
         text = _text(client.get("/v2/device/bp1").get_data(as_text=True))
+        assert live == [], "the page read ZTP's progress itself, not the reader's stored read"
         assert "a virtual C8000v's board serial changes at every boot" in text
 
 
-def _verify(client, monkeypatch, nxt):  # noqa: F811
+def _verify(client, monkeypatch):  # noqa: F811
+    """Verify pressed, its run answering success; the test stands in for the next step."""
     from routes import onboard
     monkeypatch.setattr(onboard, "verify_run", lambda name, data, ident: ({"ok": True, "result": {
         "level": "success", "happened": {"summary": "bp1 is onboarded"},
         "did_not": {"items": []}}}, 200))
-    monkeypatch.setattr("routes.onboard_v2._next_intent", lambda list_name, name: nxt)
     return client.post("/v2/onboard/bp1/verify", data={
         "list_name": "probe", "fingerprint": "f" * 64}).get_data(as_text=True)
 
@@ -130,7 +135,11 @@ class TestTheNextStep:
 
     def test_intent_that_says_more_is_deployed_as_an_ordinary_deploy(self, client, person,  # noqa: F811
                                                                       monkeypatch):
-        page = _verify(client, monkeypatch, {"state": "deploy", "adds": 119, "why": ""})
+        judged, nxt = [], {"state": "deploy", "adds": 119, "why": ""}
+        monkeypatch.setattr("routes.onboard_v2._next_intent",
+                            lambda list_name, name: judged.append((list_name, name)) or nxt)
+        page = _verify(client, monkeypatch)
+        assert judged == [("probe", "bp1")], "the next step judged once, for what was verified"
         text = _text(page)
         assert "Next, its intent." in text and "119 lines it does not run" in text
         assert 'href="/v2/device/bp1?list=probe&amp;op=deploy"' in page
@@ -140,7 +149,11 @@ class TestTheNextStep:
             self, client, person, monkeypatch):
         # "write" is a full intent the device already runs: a first-boot intent is "seed"
         # (C1188), so this one no longer calls itself the first-boot config.
-        text = _text(_verify(client, monkeypatch, {"state": "write", "adds": 0, "why": ""}))
+        judged, nxt = [], {"state": "write", "adds": 0, "why": ""}
+        monkeypatch.setattr("routes.onboard_v2._next_intent",
+                            lambda list_name, name: judged.append((list_name, name)) or nxt)
+        text = _text(_verify(client, monkeypatch))
+        assert judged == [("probe", "bp1")], judged
         assert "bp1 already runs everything its committed intent says" in text
         assert "Write what it should run first" in text and "Deploy its intent…" not in text
         assert "first-boot config" not in text
@@ -151,7 +164,11 @@ class TestTheNextStep:
 
     def test_a_first_boot_intent_names_seed_intent_with_its_detail_behind_a_toggle(  # noqa: F811
             self, client, person, monkeypatch):
-        page = _verify(client, monkeypatch, {"state": "seed", "adds": 0, "why": self.RAW})
+        judged, nxt = [], {"state": "seed", "adds": 0, "why": self.RAW}
+        monkeypatch.setattr("routes.onboard_v2._next_intent",
+                            lambda list_name, name: judged.append((list_name, name)) or nxt)
+        page = _verify(client, monkeypatch)
+        assert judged == [("probe", "bp1")], judged
         text = _text(page)
         assert ("Intent can't be checked yet: bp1's intent is its first-boot config. "
                 "Next: More › Start intent from saved config…") in text, text
@@ -164,8 +181,12 @@ class TestTheNextStep:
             detail), detail
 
     def test_not_known_says_why(self, client, person, monkeypatch):  # noqa: F811
-        text = _text(_verify(client, monkeypatch, {"state": "unknown", "adds": 0,
-                                                   "why": "no golden is recorded for it yet"}))
+        judged, nxt = [], {"state": "unknown", "adds": 0,
+                           "why": "no golden is recorded for it yet"}
+        monkeypatch.setattr("routes.onboard_v2._next_intent",
+                            lambda list_name, name: judged.append((list_name, name)) or nxt)
+        text = _text(_verify(client, monkeypatch))
+        assert judged == [("probe", "bp1")], judged
         assert "could not be read (no golden is recorded for it yet)" in text
 
 
