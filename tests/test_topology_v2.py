@@ -140,14 +140,16 @@ def test_each_link_names_the_neighbourship_between_its_two_ends(web):
     assert {c for c, _t in chips} == {"ok"}
 
 
-def test_ripng_not_read_is_said_not_read(web):
+def test_ripng_not_read_is_said_not_read(web, monkeypatch):
     """No RIP read stored (or one past its promise): the RIP and RIPng adjacencies committed
     intent implies (r1-s1 and r2-s2 both; s1-s2 RIPng on its VLAN interfaces) are chipped "?",
-    not read, never up and never missing."""
+    not read, never up and never missing; and the page reads no device to fill them."""
     _store(_value(rip={}))
+    asked = _fake_reads(monkeypatch)
     chips = _chips(_get(web))
     assert sorted(t for c, t in chips if c == "unread") == ["RIP ?"] * 2 + ["RIPng ?"] * 3
     assert not [t for _c, t in chips if t.startswith("RIP") and not t.endswith("?")]
+    assert asked == [], "the page read a device for RIP"
 
 
 def test_a_2way_where_full_is_intended_is_flagged_by_name(web):
@@ -606,11 +608,14 @@ def test_an_accepted_weak_point_warns_again_when_what_it_cuts_off_changes(web):
     (web["dir"] / "topology_expected.json").write_text(json.dumps({"islands": {"spof:s3": {
         "reason": "the course topology: one management switch", "by": "p@example.invalid",
         "at": "2026-10-21T07:00:00Z", "holds": ["r1", "r2"]}}}))
+    accepted = (web["dir"] / "topology_expected.json").read_bytes()
     html = _get(web)
     att = _section(html, "topo-att-h")
     assert ">SPOF</text>" in html and "Weak points (2)" in att
     assert ("when it cut off r1, r2; it now cuts off r1, r2, r3, r4, s1, s2, s4, so it warns "
             "again") in att
+    # Warning again changes no acceptance: only a person accepts what it now cuts off.
+    assert (web["dir"] / "topology_expected.json").read_bytes() == accepted
 
 
 def test_accepting_what_is_not_a_weak_point_is_refused_naming_it(web):
@@ -791,6 +796,8 @@ def test_today_s_layout_file_is_not_this_page_s_and_never_breaks_it(web):
         assert r.status_code == 200, path
     html = _get(web)
     assert _places(html) == generated and "cannot be read" not in html
+    # Not read and never written: today's file is as it was left.
+    assert (web["dir"] / "topology_positions.json").read_text() == json.dumps(V1_LAYOUT)
 
 
 def test_odd_saved_places_draw_the_generated_layout_and_say_why(web, monkeypatch):
@@ -1375,7 +1382,10 @@ def test_a_value_stored_before_the_layout_still_draws(web):
     value = _value()
     del value["networks"]["Lab"]["layout"]
     _store(value)
+    stored = open(reader_job.store_path("topology-graph"), "rb").read()
     assert len(_ports(_get(web))) == 24
+    # Drawn as stored: the page never rewrites the old value with a layout.
+    assert open(reader_job.store_path("topology-graph"), "rb").read() == stored
 
 
 def test_c4419_a_network_s_page_draws_its_own_errors_and_never_another_s(web):

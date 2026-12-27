@@ -551,17 +551,25 @@ class TestMonitoringStates:
         assert panels.uses_variable('x{device=~"$device"}', "device")
 
     def test_the_rest_are_listed_with_why(self, lab):
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         text = _text(html)
         assert "panels left out: their queries do not select by device" in text
         for title in ("Devices online", "Devices offline", "LinkDown Logs"):
             assert title in text
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_the_selector_offers_only_dashboards_with_the_variable(self, lab):
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         offered = re.findall(r'role="option"[^>]*>\s*<span class="grow">([^<]+)', html)
         assert offered == ["RCN Lab 1 - SNMP per device"]
         assert "1 of the 5 Grafana holds" in _text(html)
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_a_dashboard_with_no_device_variable_draws_nothing_and_says_why(self, lab):
         del lab["fake"].gets[:]
@@ -664,30 +672,48 @@ class TestMonitoringStates:
     def test_a_variable_listing_nothing_is_c232_named_never_a_blank(self, lab):
         lab["fake"].label_values = []
         hold_checks()   # the device-folds reader reads Grafana's new answer (C3166)
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         text = _text(html)
         assert "lists no devices at all" in text and "its address. Fix it in Grafana" in text
         assert "data-panel-src" in html            # the panels still try
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_a_device_the_variable_does_not_list_is_named(self, lab):
         lab["fake"].label_values = ["r1", "r2"]
         hold_checks()   # the device-folds reader reads Grafana's new answer (C3166)
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Prometheus holds no series for r3" in _text(html)
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_a_listed_device_draws_no_warning(self, lab):
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "notice-warn" not in html
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_no_note_sits_under_the_range_controls(self, lab):
         """2026-10-02: retention and step are on the controls' hover and behind the (i)."""
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring")
         assert "Prometheus serves up to" not in html and "Dashboards read" not in html
         assert re.search(r'<div class="seg" role="group" aria-label="Time range" '
                          r'title="The live store keeps 90 days\. Step \d+ s for ', html)
         assert 'data-manual="monitoring#time-range"' in html
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_a_range_past_the_limit_is_refused_naming_it_never_trimmed(self, lab):
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring?range=last+120d")
         # Said AT the control where it was typed (2026-10-02), naming the limit and the range.
         form = re.search(r'<form class="range-custom".*?</form>', html, re.S).group(0)
@@ -695,11 +721,19 @@ class TestMonitoringStates:
         assert re.search(r'<p class="range-refused" id="range-in-err" role="alert">.*?'
                          r"Refused: the live store keeps 90 days, and no history store is set \(grafana_history_datasource_uid\); this range is 120 days\.", form, re.S)
         assert "data-panel-src" not in html and "notice-warn" not in html
+        # Refused, never trimmed and never asked: no range reaches Prometheus.
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
     def test_a_custom_range_is_carried_into_every_panel_url(self, lab):
+        del lab["fake"].gets[:]
+        asked = len(lab["fake"].queries)
         _, html = _get(lab, "/v2/device/r3/monitoring?range=last+3d")
         srcs = re.findall(r'data-panel-src="([^"]+)"', html)
         assert srcs and all("range=last+3d" in s or "range=last%203d" in s for s in srcs)
+        # Carried into the panels' addresses, asked only when each panel asks.
+        assert lab["fake"].gets == [] and len(lab["fake"].queries) == asked, \
+            "the page asked Grafana or Prometheus"
 
 
 class TestPanelData:
