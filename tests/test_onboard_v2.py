@@ -135,13 +135,17 @@ class TestAddDevice:
     def test_a_review_carries_the_binding_and_the_create(self, client, person, monkeypatch):
         from modules.nsot import onboard as O
 
-        monkeypatch.setattr(O, "build_plan", lambda **k: _plan())
+        built, ran = [], []
+        monkeypatch.setattr(O, "build_plan", lambda **k: built.append(k) or _plan())
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: ran.append(plan))
         html = client.post("/v2/onboard/preview", data=FORM).get_data(as_text=True)
         shown = O.plan_shown(_plan())
         assert f'name="fingerprint" value="{O.plan_fingerprint(shown)}"' in html
         assert 'name="shown" value="' in html and "Change the fields" in html
         assert "hostname r6" in html                           # the config it will boot
         assert 'hx-post="/v2/onboard/create?list=Default"' in html
+        # Reviewed: planned once, and nothing created until Create is pressed.
+        assert len(built) == 1 and ran == []
 
     def test_a_clean_review_draws_the_create_button(self, client, person, monkeypatch):
         """C1148: the review drew its summary and Change the fields, never Create, because the
@@ -149,9 +153,12 @@ class TestAddDevice:
         (above) cannot say a person can press anything."""
         from modules.nsot import onboard as O
 
+        ran = []
         monkeypatch.setattr(O, "build_plan", lambda **k: _plan())
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: ran.append(plan))
         html = client.post("/v2/onboard/preview", data=FORM).get_data(as_text=True)
         assert '<span class="op-idle">Create r6</span>' in html
+        assert ran == [], "the review created the device"
 
     def test_a_blocked_review_draws_no_create_button(self, client, person, monkeypatch):
         """The control: a plan with a blocking reason is not selectable, so no Create."""
@@ -342,10 +349,13 @@ class TestAPendingDevice:
         monkeypatch.setattr(onboard, "verify_preview_of", lambda name, data, req: (
             {"ok": False, "error": "bp1 did not answer at 203.0.113.31",
              "causes": [{"text": "it has not booted"}]}, 409))
+        ran = []
+        monkeypatch.setattr(onboard, "verify_run", lambda *a, **k: ran.append(a) or ({}, 200))
         r = client.post("/v2/onboard/bp1/verify/preview", data={"list_name": "probe"})
         html = r.get_data(as_text=True)
         assert r.status_code == 409 and "Not verified:" in html
         assert "did not answer" in html and "it has not booted" in html
+        assert ran == [], "a refused preview ran Verify"
 
     def test_a_settling_key_s_times_are_said_by_the_clock(self, client, monkeypatch):
         """C3290: a ZTP device's key-settle refusal (`onboard.ztp_key_settling`) says when it

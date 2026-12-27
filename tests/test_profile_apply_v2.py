@@ -87,7 +87,9 @@ class TestNothingToSend:
     the profile supplies reads "nothing to send", leaves the rollout order and
     the confirm, and a batch where every device has nothing has no confirm."""
 
-    def test_a_device_with_nothing_to_send_leaves_the_order_and_the_confirm(self, idle):
+    def test_a_device_with_nothing_to_send_leaves_the_order_and_the_confirm(self, idle,
+                                                                             monkeypatch):
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(idle)                         # r6 receives; r2, as the lab holds it, does not
         assert _order(page) == ["r6"]
         body = _body(page)
@@ -97,12 +99,15 @@ class TestNothingToSend:
         assert "nothing to send" in nothing.group(1)
         assert 'aria-label="Move r2' not in page and 'aria-label="Leave r2 out' not in page
         assert "Apply to 1 device(s) in this order" in page
+        assert reached == [], "a preview deployed to a device"
 
-    def test_every_device_with_nothing_to_send_offers_no_confirm(self, idle):
+    def test_every_device_with_nothing_to_send_offers_no_confirm(self, idle, monkeypatch):
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(idle, devices=("r2",))
         assert 'id="apply-confirm"' not in page and _body(page) is None
         assert "Nothing to apply: every device chosen already has every line the profile supplies." in page
         assert "Rollout order" not in page
+        assert reached == [], "a preview deployed to a device"
 
 
 class TestThePreview:
@@ -148,10 +153,11 @@ class TestThePreview:
         for v in _secret_values(ready):
             assert v not in page
 
-    def test_the_rollout_order_is_the_order_the_form_carries(self, ready):
+    def test_the_rollout_order_is_the_order_the_form_carries(self, ready, monkeypatch):
         """A re-plan (a Leave out, a ticked line, a reason) is planned in the order the form's
         devices carry, which the page's moves keep (C888); `move` is Coverage's combined
         deploy's, still planned here."""
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(ready, devices=("r2", "r6"))
         assert _order(page) == ["r2", "r6"] and _body(page)["order"] == ["r2", "r6"]
         _r, page = _page(ready, extra="&move=down:r6")
@@ -160,6 +166,8 @@ class TestThePreview:
         assert _order(page) == ["r2", "r6"]
         _r, page = _page(ready, extra="&drop=r2")
         assert _order(page) == ["r6"] and _body(page)["order"] == ["r6"]
+        # Four plans, each a preview: none reached a device.
+        assert reached == [], "a preview deployed to a device"
 
     def test_earlier_and_later_ask_the_server_nothing(self, ready):
         """C888: a move plans nothing, so its buttons carry no request; Leave out still plans
@@ -184,14 +192,18 @@ class TestThePreview:
         assert off(last) == {"up": False, "down": True}
         assert 'id="rollout-said" aria-live="polite"' in page
 
-    def test_the_rollout_order_says_why_it_matters(self, ready):
+    def test_the_rollout_order_says_why_it_matters(self, ready, monkeypatch):
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(ready)
         assert "One device at a time, in this order." in page
         assert "the first devices are the ones a bad change would reach" in page
+        assert reached == [], "a preview deployed to a device"
 
-    def test_no_device_chosen_says_where_to_choose(self, ready):
+    def test_no_device_chosen_says_where_to_choose(self, ready, monkeypatch):
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _get(ready, "/v2/monitoring/apply?list=Lab")
         assert "No device was chosen" in page and 'id="apply-confirm"' not in page
+        assert reached == [], "a preview deployed to a device"
 
     def test_no_device_chosen_is_the_page_s_sentence_with_no_box(self, ready):
         """Stage 5 step 6 (the survey's Deploy and Apply lines: "unbox the empty state and make
