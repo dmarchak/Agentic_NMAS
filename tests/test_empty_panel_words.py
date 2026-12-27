@@ -226,6 +226,34 @@ class TestTheWordsDrawn:
             == ["Memory isn't available over SNMP on vIOS.",
                 'No series matched cempMemPoolUsed{device="s3"} in the last 1 h.']
 
+    def test_c338_with_nothing_asked_it_names_the_panels_device_or_none(self):
+        """C338: the last fallback named "this device" on the fleet page, which is about none;
+        it names the device the grid marks, and no device where none is marked."""
+        got = _js("[window.NMAS_PANELS.emptyWords({range: '1 h', device: 'r2'}), "
+                  "window.NMAS_PANELS.emptyWords({range: '1 h'})]")
+        assert got == ["Grafana answered with no data for r2 over 1 h. The query ran; nothing "
+                       "matched it.",
+                       "Grafana answered with no data over 1 h. The query ran; nothing matched "
+                       "it."]
+
+    def test_c338_a_panel_s_device_is_the_one_its_address_names(self):
+        """The device a panel is about comes from its data address, as the app builds it: a
+        device page's panel names its device (`device_v2.panel`), the fleet page's names none
+        (`v2.monitoring_panel`), and the renderer takes it from the section's address."""
+        import app as A
+        from flask import url_for
+        with A.app.test_request_context():
+            device = url_for("device_v2.panel", name="r2", uid="nmas-device", panel_id=3,
+                             range="1h")
+            fleet = url_for("v2.monitoring_panel", uid="rcn-lab-overview", panel_id=3,
+                            list="Lab", range="1h")
+        got = _js(f"[window.NMAS_PANELS.panelDevice({json.dumps(device)}), "
+                  f"window.NMAS_PANELS.panelDevice({json.dumps(fleet)}), "
+                  "window.NMAS_PANELS.panelDevice('')]")
+        assert got == ["r2", "", ""]
+        src = open(os.path.join(ROOT, "static", "js", "nmas_panels.js"), encoding="utf-8").read()
+        assert "p.device = panelDevice(section.getAttribute('data-panel-src'));" in src
+
     def test_the_renderer_reads_the_cells_mark(self):
         src = open(os.path.join(ROOT, "static", "js", "nmas_panels.js"), encoding="utf-8").read()
         assert "p.limit = section.getAttribute('data-panel-limit') === '1';" in src

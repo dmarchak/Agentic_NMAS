@@ -939,11 +939,14 @@ def receipts(ctx):
     def m(value):
         return redact_text(str(value)) if value not in (None, "") else ""
 
-    got = R.read(ctx["ref"].name, device=ctx["device"], limit=ctx["limit"])
+    # Read whole (as the reader parses the file either way) and kept to the read's window
+    # BEFORE the newest-N cut (`_recent`), so a page's place reaches any depth (C1768: read by
+    # count only, a page past the newest 3,200 receipts could not be reached).
+    got = R.read(ctx["ref"].name, device=ctx["device"], limit=None)
     if got["state"] == "unreadable":
         return _out(errors=[f"the deploy receipts could not be read: {got.get('error', '')}"])
     events = []
-    for r in got.get("rows") or []:
+    for r in [r for r in got.get("rows") or [] if _recent(ctx, r.get("at"))][:ctx["limit"]]:
         if not _mine(ctx, r.get("device", "")):
             continue
         pending = R.is_pending(r)
@@ -4476,7 +4479,6 @@ SOURCE_KINDS = {
 #: place (`_recent`, or git's ``--until``) BEFORE its newest-N cut, so one read reaches as far
 #: back as the place is.
 UNPAGED = {
-    "receipts": "the receipts' reader (`receipts.read`) returns its newest N rows",
     "updates": "the updater's record (`update_op.history`) returns its newest N lines",
     "show_commands": "the runs' reader (`reads.runs`) stops at its newest N run files",
     "privileged": "the Tier 2 runs' reader (`privileged.runs`) stops at its newest N run files",

@@ -165,6 +165,14 @@
     return '';
   }
 
+  // The device a panel's data address names (`device_v2.panel`, /v2/device/<name>/panel/...),
+  // or '' for a panel about no one device (the fleet's, History's metric).
+  function panelDevice(src) {
+    var m = /^\/v2\/device\/([^\/?#]+)\/panel\//.exec(src || '');
+    if (!m) return '';
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+  }
+
   function emptyWords(p) {
     // A stopped stream is the failure itself, in the server's words.
     if (p.no_value_kind === 'danger') return p.no_value;
@@ -180,8 +188,10 @@
     // them: it knows why its query can be empty for a device (the operator:
     // a panel says what it means, never a bare blank).
     if (p.no_value) return p.no_value;
-    return 'Grafana answered with no data for this device over ' + p.range
-      + '. The query ran; nothing matched it.';
+    // The device a panel is about, when it is one device's (its address names it, C338); a
+    // fleet's or History's panel is about none, so it names none.
+    return 'Grafana answered with no data' + (p.device ? ' for ' + p.device : '') + ' over '
+      + p.range + '. The query ran; nothing matched it.';
   }
 
   // ----------------------------------------------------------------- DOM
@@ -513,6 +523,7 @@
     section.__nmasLast = p;
     // The page marks a panel a declared platform limit explains (C429).
     p.limit = section.getAttribute('data-panel-limit') === '1';
+    p.device = panelDevice(section.getAttribute('data-panel-src'));
     clear(body);
     var empty = p.series ? p.series.length === 0 : (p.rows ? p.rows.length === 0 : p.value === null);
     if (p.errors && p.errors.length) body.appendChild(el('p', 'panel-error', p.errors.join('; ')));
@@ -657,7 +668,7 @@
     });
   }
 
-  root.NMAS_PANELS = {statText: statText, palette: palette, duration: duration, emptyWords: emptyWords, mapValue: mapValue, colourKind: colourKind, formatValue: formatValue, alignSeries: alignSeries, thresholdKind: thresholdKind,
+  root.NMAS_PANELS = {statText: statText, palette: palette, duration: duration, emptyWords: emptyWords, panelDevice: panelDevice, mapValue: mapValue, colourKind: colourKind, formatValue: formatValue, alignSeries: alignSeries, thresholdKind: thresholdKind,
                       chartHeight: chartHeight, hoverRows: hoverRows,
                       windowData: windowData, windowIdx: windowIdx, whenWords: whenWords,
                       windowed: windowed, drawnData: drawnData,

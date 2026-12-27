@@ -6024,7 +6024,10 @@ def _resubscribe(client, _lab, _mp):
             # C3087's card half: each read the engine kept links its stored answer.
             assert 'href="/v2/show-commands/run/r-1?list=Lab"' in failed, failed[:400]
             # C3087: History's row of that run opens its verify step's newest stored read.
-            hist = client.get("/v2/history?list=Lab&since=").get_data(as_text=True)
+            # Filtered to its kind: the walk's other records share its second and fill the
+            # newest page (C1280: they are all Lab's now its folder is one folder).
+            hist = client.get("/v2/history?list=Lab&since=&kind=privileged").get_data(
+                as_text=True)
             assert "Open the verify step's last read" in hist, hist[:400]
         # A receiver the run left removed: the danger and Re-add the receiver lead the card.
         state["src"] = lab_src(box=T.Box(readd_fails=2))

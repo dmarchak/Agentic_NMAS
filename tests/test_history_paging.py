@@ -468,6 +468,22 @@ class TestTheRealSources:
         # The population's floor: the planted lab reaches most of the sources.
         assert sum(1 for n in found.values() if n) >= 8, found
 
+    def test_c1768_the_receipts_reach_a_place_past_their_newest_read(self, planted):  # noqa: F811
+        """C1768: the receipts were read by count only, so a place older than their newest
+        `MAX_READ` rows held none of them. Asked at a place behind that many newer receipts,
+        the source returns the rows at or before it, newest first, `limit` of them."""
+        from modules.nsot import receipts as R
+        now = time.time()
+        rows = [{"id": f"c1768-{i}", "at": HS.iso(now - 7200 - 10 * i), "device": "r3",
+                 "action": "deploy", "outcome": "success"}
+                for i in range(HS.MAX_READ + 60)]
+        assert R.write(planted.name, rows[::-1])["ok"]
+        until = HS.epoch(rows[HS.MAX_READ + 5]["at"])
+        got = HS.receipts(_ctx(planted, until))["events"]
+        times = [HS.epoch(e["at"]) for e in got]
+        assert len(got) == 50 and max(times) == until and all(t <= until for t in times)
+        assert times == sorted(times, reverse=True)
+
     def test_a_paged_source_returns_nothing_newer_than_the_place(self, planted):  # noqa: F811
         until = time.time() - 3600                   # every planted record is newer
         asked, unpaged_later = [], []
@@ -482,8 +498,14 @@ class TestTheRealSources:
             asked.append(name)
             assert not later, (name, later[:2])
         assert len(asked) >= 6, asked              # the floor: paged sources holding rows
-        # The control: an unpaged store, asked the same way, still returns its newer rows.
-        assert "receipts" in unpaged_later, unpaged_later
+        # The control, by a path apart from the sources (C1768: receipts, the store this used,
+        # is paged now, and no unpaged store holds a planted row): the receipts' own reader
+        # returns rows newer than the place, so the receipts source's empty answer above is
+        # its window, never an empty store.
+        from modules.nsot import receipts as R
+        assert "receipts" in asked and not unpaged_later, (asked, unpaged_later)
+        assert any(HS.epoch(r.get("at")) > until
+                   for r in R.read(planted.name, limit=None)["rows"])
 
 
 # ---------------------------------------------------------------------------- the screens

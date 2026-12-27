@@ -153,6 +153,11 @@ def lab_setup(tmp_path, monkeypatch):
     list_dir = tmp_path / "lab"
     os.makedirs(list_dir / "config_repo", exist_ok=True)
     monkeypatch.setattr("modules.config.get_list_data_dir", lambda name: str(list_dir))
+    # The lists folder is this one, so the resolver that only asks (`config.list_data_path`)
+    # names Lab's folder too: with only the creating one patched, a store written through one
+    # was read through the other (C1280: source_config saved here and loaded the store's own
+    # lists/lab).
+    monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path))
     monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Lab")
     # Registered, as an installation's active list is: a page's address names it (P.8 step 8),
     # and a read naming a list nobody registered is refused (list_param).
@@ -164,12 +169,6 @@ def lab_setup(tmp_path, monkeypatch):
     # lists reaches (`modules.device.get_device_lists`).
     for bound in ("modules.device", "modules.inventory", "modules.inventory.source_config"):
         monkeypatch.setattr(f"{bound}.get_list_data_dir", lambda name: str(list_dir))
-    # Lab's own settings (`own_fleet`) in Lab's folder: the store resolves its path by
-    # `config.list_data_path`, which names the store's lists folder, not this one.
-    from modules import list_settings
-    real_path = list_settings.path
-    monkeypatch.setattr(list_settings, "path", lambda name: (
-        str(list_dir / list_settings.STORE) if name == "Lab" else real_path(name)))
     monkeypatch.setattr("modules.nsot.hooks.run_post_commit", lambda ctx: None)
     settings = dict(SETTINGS)
     # As the product reads a setting: the stored value, else the schema's declared default,
@@ -280,6 +279,19 @@ def test_the_lab_reads_an_unlisted_setting_as_the_product_does(lab):
     assert S.get_setting(key, "caller's") == S.DEFAULTS[key]
     assert S.get_setting("no_such_setting", "caller's") == "caller's"
     assert S.get_setting("grafana_device_variable") == "device"
+
+
+def test_c1280_the_lab_s_list_folder_is_one_folder_to_a_writer_and_a_reader(lab):
+    """C1280: a store written through the resolver that creates a list's folder is read back
+    through the one that only asks: the source config saved for Lab loads as saved, from the
+    folder the lab's goldens are in."""
+    from modules import config
+    from modules.inventory import source_config
+
+    assert source_config.load("Lab")["source"] == "local"
+    source_config.save("Lab", {"source": "netbox"})
+    assert source_config.load("Lab")["source"] == "netbox"
+    assert config.list_data_path("Lab") == os.path.dirname(lab["repo"])
 
 
 class TestTheLabsDeviceDashboard:

@@ -30,6 +30,14 @@ R6 = {"hostname": "r6", "ip": "203.0.113.16", "device_type": "cisco_xe",
 def inv(lab, monkeypatch):
     rows = [dict(R2), dict(R6)]
     monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [dict(r) for r in rows])
+    # Lab registered, as an installation's current list is (C1080): the page's network
+    # rewriter (routes/page_network) then writes Lab into every request these pages carry, as
+    # on a host; unregistered, it wrote nothing. Its folder is the lab's own, to both list
+    # folder resolvers (C1280).
+    from tests.registered_networks import register
+    lists = os.path.dirname(os.path.dirname(lab["repo"]))
+    register(monkeypatch, lists, "Lab")
+    monkeypatch.setattr("modules.config.LISTS_DIR", lists)
     lab["rows"] = rows
     lab["monkeypatch"] = monkeypatch
     return lab
@@ -485,9 +493,10 @@ class TestThePage:
         assert r.status_code == 200 and r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         assert not re.search(r"\sstyle=|\son[a-z]+=", html)
         for host in ("r2", "r6"):
-            assert f'<a href="/v2/device/{host}">{host}</a>' in html
+            assert f'<a href="/v2/device/{host}?list=Lab">{host}</a>' in html
         assert "<h1>Devices <span class=\"muted\">· 2</span>" in html
-        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/devices" aria-current="page">', html)
+        assert re.search(r'<a class="nav-item nav-sub active" href="/v2/devices\?list=Lab" '
+                         r'aria-current="page">', html)
 
     def test_a_held_device_s_row_reads_as_its_operation_linked(self, inv):
         # Board PS (C2274): the row names the operation and its step (the person on hover, by
@@ -497,7 +506,7 @@ class TestThePage:
         with D.hold("Lab", "r2", "deploy", "ops@example.com"):
             D.note("verify")
             _r, html = self._get(inv, "/v2/devices/table")
-        assert ('<a class="status-op" href="/v2/device/r2"><span class="badge badge-warn" '
+        assert ('<a class="status-op" href="/v2/device/r2?list=Lab"><span class="badge badge-warn" '
                 'title="Deploying, by ops: its card is on r2&#39;s page">'
                 'Deploying · step ') in html, html
         assert html.count('class="status-op"') == 1
@@ -532,7 +541,8 @@ class TestThePage:
         """The deploy is the Actions menu's first row (C593, board A), on v2 since 2026-10-10
         (board B): the bar's form sends the ticked devices to Devices › Plan a deploy."""
         _r, html = self._get(inv, "/v2/devices")
-        form = re.search(r'<form method="get" action="/v2/devices/deploy" class="dev-form"[^>]*>'
+        form = re.search(r'<form method="get" action="/v2/devices/deploy\?list=Lab" '
+                         r'class="dev-form"[^>]*>'
                          r'(.*?)</form>', html, re.S)
         assert form and 'name="device" value="r6"' in form.group(1)
         assert "data-todays-page" not in form.group(0) and "(today's page)" not in form.group(1)
@@ -594,7 +604,7 @@ class TestAPendingDevicesPage:
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(self.PENDING)])
         _r, html = self._get(inv, "/v2/devices/table")
         links = re.findall(r'<a href="(/v2/device/[^"]+)">', html)
-        assert "/v2/device/r7" in links and len(links) == 3
+        assert "/v2/device/r7?list=Lab" in links and len(links) == 3
         for url in links:
             assert inv["client"].get(url).status_code == 200, url
 
@@ -610,9 +620,9 @@ class TestAPendingDevicesPage:
         for words, route in (("Verify…", "/v2/onboard/r7/verify/preview"),
                              ("Get the bootstrap config…", "/v2/onboard/r7/bootstrap"),
                              ("Abandon…", "/v2/onboard/r7/abandon/preview")):
-            assert words in html and f'hx-post="{route}"' in html, words
+            assert words in html and f'hx-post="{route}?list=Lab"' in html, words
         assert 'data-todays-page="onboard"' not in html
-        assert '<a href="/v2/devices">Devices</a>' in html
+        assert '<a href="/v2/devices?list=Lab">Devices</a>' in html
 
     def test_a_credential_that_cannot_be_found_says_re_create(self, inv, monkeypatch):
         row = dict(self.PENDING, credential_findable=False, state="overdue")
