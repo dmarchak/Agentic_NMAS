@@ -300,10 +300,16 @@ def test_in_a_browser_the_netbox_pages_card_holds_a_preview_and_adds_the_host(no
             assert b.js(heading + "'Add 1 host to NetBox'"), "the redraw took the preview away"
             b.click("#netbox-hosts button[type=submit].btn-primary")
             b.wait_for(heading + "'Added 1 host to NetBox'", 30)
+            # The write's announcement wakes the hosts-found reader (`reader_wakes`), whose
+            # read after the write may land before Close or not (CI #2997: it did, and the
+            # card said 1 host where this waited for the 2 read before it). The read the wake
+            # makes is made here, so Close draws the comparison after the write either way:
+            # the host added is in NetBox, and the one seen since is not.
+            compare(ui)
             b.js("Array.from(document.querySelectorAll('#hosts-found .apps-acts a'))"
                  ".find(a => a.textContent === 'Close').click()")
             b.wait_for(heading + "'Hosts found' && document.querySelector('#netbox-hosts')"
-                                 ".textContent.includes('2 hosts on Default are not')", 20)
+                                 ".textContent.includes('1 host on Default is not in NetBox')", 20)
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()
