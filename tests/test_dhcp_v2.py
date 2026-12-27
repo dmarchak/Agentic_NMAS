@@ -733,6 +733,9 @@ def test_an_unreadable_store_draws_nothing(web):
     html = _get(web)
     assert "What Mercury last read of the DHCP server cannot be read" in html \
         and "<table" not in html
+    # The read leaves the torn store as it found it, never rewritten or emptied.
+    with open(web["path"], encoding="utf-8") as fh:
+        assert fh.read() == "{not json"
 
 
 # ---- Board B (C529 step 2): a reservation's add, change and remove, in place of the tab.

@@ -161,6 +161,15 @@ class TestAddDevice:
                             lambda **k: _plan(blocking_reasons=["192.0.2.6 is in use"]))
         html = client.post("/v2/onboard/preview", data=FORM).get_data(as_text=True)
         assert '<span class="op-idle">Create r6</span>' not in html
+        # Pressed anyway, bound to the blocked plan's own review: refused, nothing run.
+        ran = []
+        monkeypatch.setattr(O, "real_steps", lambda repo, actor="": {})
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: ran.append(plan))
+        shown = O.plan_shown(_plan(blocking_reasons=["192.0.2.6 is in use"]))
+        r = client.post("/v2/onboard/create", data=dict(
+            FORM, shown=shown, fingerprint=O.plan_fingerprint(shown)))
+        assert r.status_code == 409 and ran == []
+        assert "192.0.2.6 is in use" in r.get_data(as_text=True)
 
     def test_a_refused_review_says_why_and_keeps_the_fields(self, client):
         html = client.post("/v2/onboard/preview",
@@ -210,9 +219,15 @@ class TestAddDevice:
         assert r.status_code == 409 and "no preview fingerprint" in r.get_data(as_text=True)
 
     @pytest.mark.real_identity
-    def test_create_needs_a_person(self, client):
+    def test_create_needs_a_person(self, client, monkeypatch):
+        from modules.nsot import onboard as O
+
+        built, ran = [], []
+        monkeypatch.setattr(O, "build_plan", lambda **k: built.append(k) or _plan())
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: ran.append(plan))
         r = client.post("/v2/onboard/create", data=FORM)
         assert r.status_code in (401, 403)
+        assert built == [] and ran == []
 
 
 class TestTheFormAndThePlanReadTheSameFields:
@@ -591,11 +606,21 @@ class TestTheBootstrapReveal:
         assert "hostname bp1" in html and "Revealed to a@b and recorded" in html
 
     @pytest.mark.real_identity
-    def test_a_refused_reveal_shows_no_config(self, client, repo):
+    def test_a_refused_reveal_shows_no_config(self, client, repo, monkeypatch):
+        from modules import reveal_audit
+        from modules.nsot import onboard as O
+
         _onboard(repo)
+        read, recorded = [], []
+        real_artifact = O.bootstrap_artifact
+        monkeypatch.setattr(O, "bootstrap_artifact",
+                            lambda *a, **k: read.append(a) or real_artifact(*a, **k))
+        monkeypatch.setattr(reveal_audit, "record", lambda **k: recorded.append(k) or {})
         r = client.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe"})
         html = r.get_data(as_text=True)
         assert r.status_code in (401, 403) and "<pre" not in html
+        # The artefact is never read for a refused viewer, and no reveal is recorded.
+        assert read == [] and recorded == []
 
     def test_the_route_is_the_core_s(self):
         """Parsed: v2's reveal calls the one reveal, which gates and records."""

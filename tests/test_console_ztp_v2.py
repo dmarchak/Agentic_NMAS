@@ -252,7 +252,7 @@ class TestTheSurvey:
         assert world.server.accepted == 0, "a preview contacts no console"
         assert sorted(os.listdir(tmp_path / "data")) == before, "a preview writes nothing"
 
-    def test_a_refused_preview_draws_each_gate_and_no_confirm(self, world, client):
+    def test_a_refused_preview_draws_each_gate_and_no_confirm(self, world, client, person):
         from modules.nsot import console_servers
         console_servers.remove_port(world.sport["id"], actor=PERSON)
         r = client.post(_url(world, "/survey/preview"),
@@ -263,6 +263,14 @@ class TestTheSurvey:
         assert f"console-server port {world.sport['id']} (cons-1 port 5) has no record" in html
         assert "Settings › Installation › Console servers" in html
         assert "Survey edge1&#39;s console" not in html and 'name="hash"' not in html
+        # Confirmed anyway with the refused preview's own hash: refused, nothing reaches the
+        # console server.
+        pv = Z.survey_preview(LIST, world.dev["id"], profile="cisco_ios_switch")
+        r = client.post(_url(world, "/survey"),
+                        data={"list_name": LIST, "step": "survey", "profile": "cisco_ios_switch",
+                              "hash": pv.get("hash") or "0" * 64})
+        assert r.status_code == 409 and "has no record" in _text(r), _text(r)[:400]
+        assert world.server.accepted == 0
 
     def test_a_confirm_whose_hash_moved_names_both_and_sends_nothing(self, world, client,
                                                                      person):
@@ -698,11 +706,13 @@ class TestTheKickstart:
         (repo / ".nsot").mkdir(parents=True)
         monkeypatch.setattr(listref, "resolve",
                             lambda name: types.SimpleNamespace(repo_dir=str(repo)))
+        contacted = world.server.accepted
         r = client.post(_url(world, "/kickstart/preview"),
                         data={"list_name": LIST, "step": "kickstart",
                               "param_interface": "GigabitEthernet0/1", "param_vlan": "10"})
         assert r.status_code == 409
         assert "edge1 is not in console-o6 yet: Create it in Add device first" in _text(r)
+        assert world.server.accepted == contacted, "a refused preview asks no console"
         manifest.upsert_device(str(repo), manifest.new_device_uid(), "edge1")
         r = client.post(_url(world, "/kickstart/preview"),
                         data={"list_name": LIST, "step": "kickstart",
@@ -712,6 +722,13 @@ class TestTheKickstart:
     def test_without_a_survey_it_is_refused(self, world, client):
         html = _text(client.get(_url(world, f"?list_name={LIST}&step=kickstart")))
         assert "has no console survey in console-o6: survey its console first" in html
+        # Previewed anyway, with every field the form would carry: refused, no console asked.
+        r = client.post(_url(world, "/kickstart/preview"),
+                        data={"list_name": LIST, "step": "kickstart",
+                              "param_interface": "GigabitEthernet0/1", "param_vlan": "10"})
+        assert r.status_code == 409, r.status_code
+        assert "has no console survey in console-o6" in _text(r)
+        assert 'name="hash"' not in _text(r) and world.server.accepted == 0
 
     def test_the_preview_draws_the_exact_lines_with_netbox_s_hostname(self, world, client,
                                                                       monkeypatch):

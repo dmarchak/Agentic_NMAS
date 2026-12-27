@@ -326,6 +326,8 @@ class TestTheNoGoldenScope:
                 "repository): nothing to save, and no device was asked.") in said, said
         assert "op-confirm" not in html and 'class="save-ft"' not in html
         assert re.search(r'<a class="btn" href="/v2/devices(\?[^"]*)?">Back</a>', html), html
+        # As it says: no device was asked and nothing recorded.
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_an_unknown_scope_is_refused_naming_the_one_there_is(self, lab):
         r = lab["client"].get("/v2/devices/save?list=Lab&scope=everything")
@@ -334,6 +336,8 @@ class TestTheNoGoldenScope:
         assert ("the scope 'everything' is not one Save knows; the one it knows is "
                 "'no_golden' (the devices with no committed saved config). Nothing was planned.") \
             in said, said
+        assert 'class="save-ft"' not in r.get_data(as_text=True)
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_the_confirm_never_reaches_a_device_left_out(self, lab):
         """The scoped plan's own form confirmed: r2, left out for its golden, is never sent to

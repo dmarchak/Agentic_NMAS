@@ -308,9 +308,13 @@ class TestWhatNetBoxLeftOut:
 
 
 class TestRefresh:
-    def test_a_local_network_is_refused(self, networks):
+    def test_a_local_network_is_refused(self, networks, monkeypatch):
+        read = []
+        monkeypatch.setattr("modules.inventory.netbox_source.fetch_netbox_devices",
+                            lambda filters: read.append(filters) or {"ok": True, "devices": []})
         r, html = _post(networks, "/v2/settings/network/Branch/source/refresh")
         assert r.status_code == 409 and "is not a NetBox-sourced list" in html
+        assert read == [], "a local network is never read from NetBox"
 
     def test_a_netbox_network_is_read_now(self, networks, monkeypatch):
         from modules.inventory.source_config import save

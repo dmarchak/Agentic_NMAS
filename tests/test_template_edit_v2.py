@@ -227,8 +227,12 @@ class TestTheCommit:
 
     @pytest.mark.real_identity
     def test_it_needs_a_person(self, tl):  # noqa: F811
+        from modules.nsot import templates_repo
+
+        before = templates_repo.read_template(tl["repo"], REL)
         r = _commit(tl, "x", "")
         assert r.status_code in (401, 403)
+        assert templates_repo.read_template(tl["repo"], REL) == before != "x"
 
 
 def test_a_shared_file_is_checked_through_each_template_importing_it(tl):  # noqa: F811

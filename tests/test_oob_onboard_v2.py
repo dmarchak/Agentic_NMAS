@@ -172,12 +172,19 @@ class TestTheReview:
         html = _text(client.post("/v2/onboard/preview", data=ADD))
         assert f'ssh-ed25519 <span class="fp" data-fingerprint>{FINGERPRINT}</span>' in html
 
-    def test_a_refused_review_draws_its_checks_and_no_button(self, world, client):
+    def test_a_refused_review_draws_its_checks_and_no_button(self, world, client, person):
         r = client.post("/v2/onboard/preview", data=dict(ADD, role="router"))
         html = _text(r)
         assert r.status_code == 409
         assert "The role:</strong> the out-of-band static path is built for a switch" in html
         assert "through its console</span>" not in html
+        # Pressed anyway: the switch's own review, sent with the router's role, is refused at
+        # the confirm and no console is asked.
+        form = _hidden(_text(client.post("/v2/onboard/preview", data=ADD)))
+        r = client.post("/v2/onboard/oob/confirm", data=dict(form, role="router",
+                                                              reason="new switch"))
+        assert r.status_code == 409, r.status_code
+        assert world.server.accepted == 0
 
     def test_an_uplink_netbox_does_not_cable_is_asked_in_the_card(self, world, client):
         world.uncable()

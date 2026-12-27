@@ -255,12 +255,35 @@ class TestThePreview:
         assert "ticked on Coverage" not in page
 
     def test_a_device_that_cannot_receive_it_says_why_and_is_not_confirmed(self, ready, monkeypatch):
-        from modules.nsot import device_ops
+        from modules.nsot import capture_job, device_ops
+        _r, free = _page(ready)
+        both = _body(free)                       # r6's confirm, drawn while it was free
+        assert sorted(both["order"]) == ["r2", "r6"]
         monkeypatch.setattr(device_ops, "busy_text",
                             lambda ln, host: "held by a deploy since 01:00" if host == "r6" else "")
         _r, page = _page(ready)
         assert "held by a deploy since 01:00" in page
         assert _body(page)["order"] == ["r2"]
+        # Pressed anyway with r6's earlier confirm while r6 is held (by another thread, as
+        # another operation holds it): r6 is never reached, r2 is.
+        import threading
+        reached = TestTheConfirm._spy(None, monkeypatch)
+        held, release = threading.Event(), threading.Event()
+
+        def holder():
+            with device_ops.hold("Lab", "r6", "deploy", "other@example.invalid"):
+                held.set()
+                release.wait(20)
+        t = threading.Thread(target=holder)
+        t.start()
+        try:
+            assert held.wait(10)
+            out = _out(_confirm(ready, both))
+            assert capture_job.wait(out["job"], 20)
+        finally:
+            release.set()
+            t.join(20)
+        assert [name for name, _scope in reached] == ["r2"], reached
 
 
 def _confirm(lab, body):
