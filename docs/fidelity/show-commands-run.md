@@ -9,7 +9,8 @@ at the connection seam answering from real captures): `show clock` and `show ip 
 (alike and not); C2's OSPF captures (r9's IPv6 answer empty) as opened, with Dead Time ticked
 through the real route, and against r3 with only the differences; r3 and r9 side by side; a run
 with r3's `show ip interface` failing (planted, a TimeoutError), its `show logging` past the cap
-(s1's real capture repeated past 32 KiB) and r9 held by another operation (a real hold); and a
+(s1's real capture repeated past 32 KiB) and r9 held by another operation (a real hold, which
+since C3832 a read runs beside, so r9 answers; C4501); and a
 logging-path test with board F's Loki stand-in (r3's line arrives, r9's never; the wait
 shortened to 1 s). Two devices where the boards draw five or nine. Read beside them: the
 operator's W1 capture 07 (the logging path on 2 devices, done, "2 received", r1 after 0.4 s and
@@ -144,7 +145,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | A group's summary | a badge (neutral grey, C578) and its devices, then what the answer says ("synchronised to 192.0.2.10, stratum 2", "5 neighbours on GigabitEthernet2") | the same neutral badge and devices, then the answer's line count | **later** C2's structured parsers (each command's summary and volatile fields, "come later, measured") |
 | A group's answer and actions | the answer; Compare r1 with (a select), Side by side, Open r1 (C2) | the answer; each device a chip opening its Ask tab with this run; Compare r3 with (a select) and Side by side | **same** |
 | An empty answer (C579) | "No output (empty answer). r6 answered, and its answer was empty …", apart from a failure | the same words | **same** |
-| Failed and skipped | red "failed" with why; amber "skipped" with who holds the device and since when | the same: "TimeoutError: did not answer in 120 s"; "r9 is being deployed to by operator@example.com, started …" | **same** |
+| Failed and skipped | red "failed" with why; amber "skipped" with who holds the device and since when | red "failed": "TimeoutError: did not answer in 120 s"; since C3832 a read runs beside a hold, so r9, held for a deploy, is answered, never skipped (shot `show-commands-run-failed-page-1440`, compared again 2026-12-27, C4501) | **deviation** (log: Ask the device: a read beside a hold is answered, so the board's held notice is not drawn (C3832, C4501)) |
 | An answer cut at the cap | its own card (region 9), "cut at 64 kB", Close, and how to narrow it | in its group: "cut at the cap" and "N bytes, longer than one answer's cap: this is its start, never the whole" (the network's cap, 32 KiB here) | **deviation** (log: Show commands run: an answer cut at the cap is said in its group) |
 | Side by side (D) | Left and Right selects, Close; each side's lines the other lacks marked | "r3 and r9, side by side: show ip interface", the two answers with the lines only one has marked; the pair is chosen on a group, and there is no Close | **deviation** (log: Show commands run: side by side has no Close (a defect, register C650 follow-up)) |
 | Only the differences (C2 8t, D 11) | against your choice, "differs from r1: 2 lines only r1 has, 2 only r3 has", + and − lines, ignored columns as dots | against your choice, + and − lines; the summary names the reference ("against r3, your choice") without the line counts, which the grouped view's summary carries | **deviation** (log: Show commands run: Only the differences names the reference without the line counts) |

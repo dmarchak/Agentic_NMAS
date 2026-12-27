@@ -2409,6 +2409,8 @@ def test_tab_ask(tmp_path, monkeypatch):
     reads.run("Lab", ["r3"], ["show ip ospf neighbor"], who, session=dev)
     dev.answers["show ip ospf neighbor"] = ospf
     done = reads.run("Lab", ["r3"], ["show ip ospf neighbor"], who, session=dev)["id"]
+    # A read asked while r3 is held: since C3832 it runs beside the hold and is answered, so
+    # `tab-ask-held` draws an answer where the board draws a held notice (C4501).
     with device_ops.hold("Lab", "r3", "deploy", "a-person@example.com", detail="a deploy"):
         held = reads.run("Lab", ["r3"], ["show ip interface brief"], who, session=dev)["id"]
     base = "/v2/device/r3?tab=ask"
@@ -3968,6 +3970,8 @@ def test_show_commands_run(tmp_path, monkeypatch):
         logging_ = T._cap("s1__show_logging__after_clear_logging.txt")
         ans["r3"]["show logging"] = logging_ * (40 * 1024 // len(logging_) + 1)
         ans["r3"]["show ip interface"] = TimeoutError("did not answer in 120 s")
+        # r9 held: since C3832 a read runs beside the hold, so r9 answers and nothing is
+        # skipped (C4501).
         with device_ops.hold("Lab", "r9", "deploy", "operator@example.com",
                              detail="a deploy, for this shot"):
             _r, failed = T._run(sc, ["show clock", "show ip interface", "show logging"])
