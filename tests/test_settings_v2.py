@@ -760,8 +760,11 @@ class TestInARealBrowser:
                 "var last=cells[cells.length - 1].getBoundingClientRect();"
                 "var c=d.getElementById('card-verify_settle_windows').getBoundingClientRect();"
                 "return {inner: w.innerWidth, right: last.right, card: c.right,"
-                " clipped: t.scrollWidth - t.clientWidth};")
+                " clipped: t.scrollWidth - t.clientWidth,"
+                " scroll: d.documentElement.scrollWidth};")
             assert got["inner"] == width, got
+            # C4673: the whole tab too (the Inventory source card's action ran it 56 px wide).
+            assert got["scroll"] <= width, ("the tab inside the screen", width, got)
             assert got["right"] <= min(got["card"], width) + 0.5 and got["clipped"] <= 0, \
                 ("every cell inside its card and the screen", width, got)
         b.js("document.getElementById('phone').remove(); return 1")

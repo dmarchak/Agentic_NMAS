@@ -2410,6 +2410,9 @@ select { max-width: 100%; }
   flex-wrap: wrap; }
 .op-note { margin: 0; font-size: 12.5px; color: var(--ink-2); max-width: 520px; }
 .op-act { display: inline-flex; align-items: center; }
+/* Where a button and its "How does this work?" cannot share a narrow line, the link goes
+   under the button (C4673: the Inventory source card ran a 320 px screen 56 px wide). */
+.op-act { flex-wrap: wrap; row-gap: 4px; max-width: 100%; }
 /* Update's "It is done" (C850): its form sits in the step's line, as its button did. */
 .update-step-done { display: inline; }
 /* Busy on itself until the answer arrives (htmx marks the requesting control). Keyed on the
