@@ -77,5 +77,10 @@ def test_a_shipped_library_changed_since_the_preview_is_refused(bare):
 
 @pytest.mark.real_identity
 def test_seeding_needs_a_person(bare):
-    r = bare["client"].post("/v2/templates/seed", data={"list": "Lab", "signature": "x"})
+    from modules.nsot import templates_repo
+
+    html = bare["client"].get("/v2/templates/seed?list=Lab").get_data(as_text=True)
+    sig = re.search(r'name="signature" value="([^"]*)"', html).group(1)
+    r = bare["client"].post("/v2/templates/seed", data={"list": "Lab", "signature": sig})
     assert r.status_code in (401, 403)
+    assert not templates_repo.list_templates(bare["repo"]), "a viewer seeded the library"

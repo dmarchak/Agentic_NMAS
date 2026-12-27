@@ -115,6 +115,8 @@ def test_a_prerequisite_is_refused_naming_the_field(lab):
         "priority": "200", "match": "in_port=1, eth_type=0x0800, tcp_dst=22", "actions": "drop"})
     html = unescape(r.get_data(as_text=True))
     assert r.status_code == 409 and "tcp_dst needs ip_proto 6" in html
+    # Refused before anything reaches the controller, and no confirm is bound to it.
+    assert lab["fake"].writes == [] and "hash" not in form_fields(html)
 
 
 def test_a_response_awaiting_a_person_previews_confirms_and_closes(lab):

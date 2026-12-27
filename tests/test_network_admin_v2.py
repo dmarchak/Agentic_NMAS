@@ -158,9 +158,19 @@ class TestDelete:
         html = networks["client"].get("/v2/settings/network/Branch?tab=network").get_data(as_text=True)
         assert 'id="network-delete"' in html and "Delete this network…" in html
 
-    def test_default_is_never_deleted(self, networks):
+    def test_default_is_never_deleted(self, networks, monkeypatch):
         _r, html = _post(networks, "/v2/settings/network/Default/delete/preview")
         assert "it is never deleted" in html and 'name="typed"' not in html
+        # Pressed anyway, its name typed and the preview's own (empty) fingerprint: refused,
+        # nothing moved and nothing recorded.
+        from modules import device
+        moved = []
+        monkeypatch.setattr(device, "delete_device_list",
+                            lambda name: moved.append(name) or (True, ""))
+        r, html = _post(networks, "/v2/settings/network/Default/delete",
+                        {"typed": "Default", "fingerprint": ""})
+        assert r.status_code == 409 and "it is never deleted" in html, (r.status_code, html)
+        assert moved == [] and _record(networks) == []
 
     def test_preview_counts_and_says_the_data_survives(self, networks):
         from modules import device

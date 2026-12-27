@@ -166,8 +166,15 @@ class TestTheApply:
 
     @pytest.mark.real_identity
     def test_it_needs_a_person(self, alt):
-        r = alt["client"].post("/v2/templates/bindings", data=_form(summary="x"))
+        from modules.nsot import templates_repo
+
+        before = _git(alt["repo"], "rev-parse", "HEAD")
+        r = alt["client"].post("/v2/templates/bindings", data=_form(
+            summary="x", add_device="s2", add_template=ALT))
         assert r.status_code in (401, 403)
+        # Nothing bound and nothing committed.
+        assert templates_repo.template_for_device(alt["repo"], "s2", "cisco_ios") == REL
+        assert _git(alt["repo"], "rev-parse", "HEAD") == before
 
 
 def test_c1063_an_override_has_a_remove_beside_it_previewed_with_the_rest(alt):

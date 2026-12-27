@@ -49,6 +49,13 @@ def _fill(rule):
     return url + f"?list_name={UNKNOWN}&list={UNKNOWN}"
 
 
+def _unknown_list_dir_exists():
+    """Whether the unknown list's folder is in the store: what a refused read must never
+    leave (C51)."""
+    from modules import config
+    return os.path.exists(os.path.join(config.LISTS_DIR, config.list_slug(UNKNOWN)))
+
+
 def _remove_store(store):
     """Remove the worker's store before restoring it, and if something wrote into it
     DURING the removal, fail naming what was left and every live thread (C163's
@@ -193,6 +200,7 @@ class TestTheRefusal:
         assert r.status_code == 404
         assert body["ok"] is False and body["unknown_list"] == UNKNOWN
         assert UNKNOWN in body["error"] and "not the same as an empty list" in body["error"]
+        assert not _unknown_list_dir_exists(), "the refused read created the list's folder"
 
     def test_the_path_converter_form_is_refused_too(self, client):
         # A v2 settings path names its network by the converter (today's /inventory/source/<list>
@@ -200,11 +208,13 @@ class TestTheRefusal:
         assert _resolves(f"/v2/settings/network/{UNKNOWN}")
         r = client.get(f"/v2/settings/network/{UNKNOWN}")
         assert r.status_code == 404 and r.get_json()["unknown_list"] == UNKNOWN
+        assert not _unknown_list_dir_exists(), "the refused read created the list's folder"
 
     def test_the_list_parameter_form_is_refused_too(self, client):
         assert _resolves("/v2/onboard/planned")
         r = client.get(f"/v2/onboard/planned?list={UNKNOWN}")
         assert r.status_code == 404 and r.get_json()["unknown_list"] == UNKNOWN
+        assert not _unknown_list_dir_exists(), "the refused read created the list's folder"
 
     def test_a_real_list_still_reads(self, client):
         """The control that the refusal is not a closed gate: the default

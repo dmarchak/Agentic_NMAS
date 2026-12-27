@@ -268,10 +268,14 @@ class TestTheCores:
         assert any(p.get("dialect") == "cisco_ios" for p in platforms), platforms
 
     @pytest.mark.real_identity
-    def test_create_requires_a_person(self):
+    def test_create_requires_a_person(self, monkeypatch):
         import app as nmas
+        from modules.nsot import onboard as O
 
+        ran = []
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: ran.append(plan))
         assert nmas.app.test_client().post("/v2/onboard/create", data={}).status_code == 403
+        assert ran == []
 
     def test_create_refuses_a_plan_it_has_rebuilt_and_found_blocked(self, monkeypatch):
         """**Rebuilt at confirm, not carried from the review.** The stores can
@@ -323,17 +327,23 @@ class TestTheTargetListIsCarriedNeverDerived:
         assert "target list" in body.get("error", "").lower()
 
     @pytest.mark.real_identity
-    def test_create_refuses_before_it_even_looks_at_the_list(self):
+    def test_create_refuses_before_it_even_looks_at_the_list(self, monkeypatch):
         """**403, not 400, and that ordering is correct.**
 
         Create is the path that writes, so the identity gate runs
         before input validation — an unauthenticated caller is refused
         without the route parsing their payload at all."""
         import app as nmas
+        from routes import onboard
 
+        looked = []
+        real = onboard._target_list
+        monkeypatch.setattr(onboard, "_target_list",
+                            lambda data, action: looked.append(action) or real(data, action))
         r = nmas.app.test_client().post("/v2/onboard/create",
                                         data={"hostname": "r6", "platform": "cisco-ios-xe"})
         assert r.status_code == 403, r.status_code
+        assert looked == [], "the list was looked at before the identity gate"
 
     def test_the_refusal_itself_is_unit_tested(self):
         """Because the HTTP path above never reaches it."""
