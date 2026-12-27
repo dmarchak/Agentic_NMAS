@@ -96,10 +96,14 @@ def test_the_coverage_reads_nothing_per_device(web, monkeypatch):  # noqa: F811
     """A read of settings and one stored value: no device is asked."""
     from modules import connection
 
+    opened = []
+
     def refuse(*a, **k):
+        opened.append(a)
         raise AssertionError("the Query tab opened a device session")
     monkeypatch.setattr(connection, "open_ssh", refuse)
     assert "What the history holds" in _tab(web)
+    assert opened == []
 
 
 # ---------------------------------------------------------------------------
@@ -412,8 +416,12 @@ class TestTheLastThreeQuestions:
         from modules import history_query as H
         r = web.get(f"/v2/history/query/metric/{key}/data?d=r3&range=24h")
         assert r.status_code == 200, r.get_json()
-        assert r.get_json()["asked"] == [e for e, _l in H.metric_exprs(
-            key, {"d": "r3", "i": "", "range": "24h"})]
+        exprs = [e for e, _l in H.metric_exprs(key, {"d": "r3", "i": "", "range": "24h"})]
+        assert r.get_json()["asked"] == exprs
+        # What it says it asked is what reached Grafana, each expression once.
+        import json as _json
+        sent = _json.dumps(grafana.asked)
+        assert all(_json.dumps(e)[1:-1] in sent for e in exprs), (exprs, grafana.asked)
         html = web.get(f"/v2/history/query/metric/{key}?d=r3").get_data(as_text=True)
         assert f">Query</a> › {H.METRICS[key]['title']}" in html and 'name="i"' not in html
         assert "<strong>Covers:</strong>" in html
@@ -496,8 +504,12 @@ class TestYourOwnQuery:
         mine = "sum by (device) (rate(ifInErrors[$__rate_interval]))"
         r = web.get("/v2/history/query/metric/errors/data", query_string={"q": mine})
         assert r.status_code == 200 and r.get_json()["asked"] == [mine]
+        # Grafana was asked the edited query itself, and the page then asks it nothing.
+        import json as _json
+        assert [mine in _json.dumps(b) for b in grafana.asked] == [True], grafana.asked
         html = web.get("/v2/history/query/metric/errors", query_string={"q": mine}) \
             .get_data(as_text=True)
+        assert len(grafana.asked) == 1, "drawing the page asked Grafana"
         assert '<span class="chip">edited</span>' in html
         assert "The chart draws your query, not the question's." in html
         assert "Back to the question's own query" in html

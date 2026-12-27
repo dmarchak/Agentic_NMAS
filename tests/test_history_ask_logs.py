@@ -473,12 +473,17 @@ class TestTheAnswer:
         html = _page(web, ask="1")
         assert "Couldn't load: Loki did not answer within 1 min (its query_timeout" in html
         assert "Nothing is drawn from an earlier answer" in html and "Ask again" in html
+        # Asked once, as the press asked: never retried behind the person's back.
+        assert len(_logs_asked(web)) == 1, _logs_asked(web)
 
     def test_an_empty_answer_is_said_against_what_was_sent(self, web):
         web.loki.empty = True
         html = _page(web, ask="1", range="1h")
         assert "No lines match over the last 1 h." in html
         assert "inside what Loki keeps (2 years), so this is an answer, not a gap" in html
+        # Said against what was sent: the hour asked is the hour the words name.
+        (q,) = _logs_asked(web)
+        assert int(q["end"]) - int(q["start"]) == 3600 * 10 ** 9, q
 
     def test_an_empty_answer_resting_on_free_text_is_never_called_an_answer(self, web):
         """C1804 (the operator's walk, 2026-10-26): "reboot", which IOS never logs, read as no
@@ -1096,6 +1101,9 @@ class TestAnyCase:
         web.loki.empty = True
         html = unescape(_page(web, ask="1", has="neighbor", anycase="1", range="1h"))
         assert "No line contains “neighbor”, in any case: this may not match" in html
+        # What was sent matched in any case, as the words say.
+        (q,) = _logs_asked(web)
+        assert "(?i)neighbor" in q["query"], q["query"]
 
     def test_an_excluded_text_a_text_in_any_case_need_not_hold_is_no_clash(self):
         spec, _e = Q.ask({"has": "neighbor down", "anycase": "1", "not": "down"})

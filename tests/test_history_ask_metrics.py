@@ -745,12 +745,17 @@ class TestTheAnswer:
         assert "Couldn't load: Prometheus did not answer within 2 min (its query.timeout" in html
         assert "Nothing is drawn from an earlier answer" in html and "Ask again" in html
         assert "Prometheus not answering" in html
+        # The range was asked once, as pressed: never retried behind the person's back.
+        assert len(_ranges(web)) == 1, _ranges(web)
 
     def test_a_query_prometheus_refuses_is_said_in_its_own_words(self, web):
         html = _page(web, m="ifHCInOctets", f=["ifDescr =~ ("], ask="1")
         assert "Couldn't load: Prometheus refused the query: invalid parameter" in html
         assert "missing closing )" in html and ">Prometheus refused the query</span>" in html
         assert "Needs attention" not in html.split('id="lq-answer"')[1]
+        # Its words are about the query sent: the filter as typed reached Prometheus.
+        assert any('ifDescr=~"("' in p.get("query", "").replace(" ", "")
+                   for p in _ranges(web)), _ranges(web)
 
     def test_prometheus_s_own_words_travel_with_its_refusal(self, monkeypatch):
         """The integration client's one GET keeps the service's `error` when it refuses (its
