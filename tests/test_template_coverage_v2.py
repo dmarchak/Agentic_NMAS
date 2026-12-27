@@ -122,6 +122,9 @@ def test_an_unreadable_kept_answer_is_its_own_state(lab):  # noqa: F811
         fh.write("{not json")
     html = lab["client"].get("/v2/templates/coverage/card?list=Lab").get_data(as_text=True)
     assert "The last measurement is unreadable" in html and "Not measured" not in html
+    # The card's read leaves the torn answer as it found it, never replaced by a new one.
+    with open(path, encoding="utf-8") as fh:
+        assert fh.read() == "{not json"
 
 
 def test_an_unknown_network_measures_nothing(lab, monkeypatch):  # noqa: F811

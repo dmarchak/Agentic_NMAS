@@ -639,6 +639,8 @@ class TestTheTab:
         monkeypatch.setattr(EP, "_path", lambda: str(pack_lab["tmp"] / "packs-dir"))
         html = pack_lab["client"].get("/v2/monitoring/alerts").get_data(as_text=True)
         assert "The evidence packs cannot be read." in html
+        # The page's read writes nothing where the store should be: it stays as found.
+        assert sorted((pack_lab["tmp"] / "packs-dir").iterdir()) == []
 
     def test_a_needs_attention_alert_row_opens_its_card(self, pack_lab):
         from modules import attention as A

@@ -316,6 +316,8 @@ class TestTheSource:
         assert "SDN detection could not be read. sdn_detect.json could not be read" in html
         assert "What it has found is not known, so no SDN detection is listed." in html
         assert "Grafana's alerts (sdn)" not in html
+        # The list's read leaves the torn record as it found it.
+        assert (detect_lab / D.STATE_FILE).read_text(encoding="utf-8") == "{torn"
 
     def test_an_earlier_pack_names_its_switch(self, monkeypatch):
         TD.observe(TD.T0)

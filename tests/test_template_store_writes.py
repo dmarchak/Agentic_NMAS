@@ -100,3 +100,6 @@ def test_the_listing_says_the_bindings_are_unreadable(tmp_path, monkeypatch):
     assert "Couldn&#39;t load the templates:" in html or "Couldn't load the templates:" in html
     assert "bindings.yml could not be read" in html
     assert 'data-op="approve-template"' not in html
+    # The listing leaves the torn bindings as it found them.
+    with open(T.bindings_path(repo), encoding="utf-8") as fh:
+        assert fh.read() == "platforms: [\n"

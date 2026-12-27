@@ -241,9 +241,12 @@ class TestControllers:
         store_read()
         lab["sessions"]["session"] = Down()
         store_read(clock=lambda: T0 + 40)
+        tried = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn")
         assert "not answering" in html and "Not answering since" in html
         assert "1 read in a row" in html and "1 at the last good read" in html
+        # The reader's failure is drawn: the page does not try the controller again.
+        assert len(lab["sessions"]["session"].sent) == tried
 
     def test_c2912_the_region_refuses_a_tab_it_does_not_draw_naming_it(self, lab):
         """C2912: Switches and Policies have routes of their own, so the region asked for
@@ -263,6 +266,8 @@ class TestControllers:
     def test_saved_and_not_read_yet(self, lab):
         _r, html = get(lab, "/v2/sdn")
         assert "Not read yet" in html and "SDN controllers have not been read yet" in html
+        # Not read yet is said: the page never reads the controller itself (C3166).
+        assert lab["sessions"]["session"].sent == []
 
     def test_the_empty_state_is_the_board_s(self, lab):
         _r, html = get(lab, "/v2/sdn?list=Branch")
@@ -335,10 +340,12 @@ class TestControllers:
 class TestFlows:
     def test_the_summary_by_owner_and_the_switch_open(self, lab):
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn/flows")
         text = words(html)
         assert "1 switch · 9 flows : 1 Mercury's · 7 the controller's own · 1 unauthorised · " \
                "1 of Mercury's missing · 1 meter" in text
+        assert len(lab["sessions"]["session"].sent) == sent, "Flows asked the controller"
         assert re.search(r'<details class="sdn-sw" data-keep="sw-0000000000000001" open>', html)
         assert "s1 · lab-controller" in text
 
