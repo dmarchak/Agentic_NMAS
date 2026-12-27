@@ -93,6 +93,12 @@ class TestTheRefusalSaysTheWayThrough:
         assert ("Remove from NetBox… cannot delete them here: what NetBox takes with a delete "
                 "of dcim/regions, dcim/sites, ipam/vrfs has not been measured") in text
         assert 'name="typed"' not in pv, "still refused: no confirm is offered"
+        # Pressed anyway, the name typed: refused, NetBox untouched, the record kept whole.
+        r, html = _post(nb, "/v2/settings/network/Branch/delete",
+                        {"typed": "Branch", "fingerprint": _fp(pv) or "x"})
+        assert r.status_code == 409, r.status_code
+        assert "Branch" in _registry(nb) and nb["netbox"] == []
+        assert json.loads(nb["record"].read_text()) == W4_RECORD
 
     def test_measured_types_keep_remove_as_a_way(self, nb):
         """The control: a record of devices and interfaces only (cascades measured) names

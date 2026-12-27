@@ -180,6 +180,9 @@ class TestDelete:
         _r, html = _post(networks, "/v2/settings/network/Branch/delete/preview")
         assert "It holds 2 devices, 0 committed saved configs and 0 commits" in html
         assert "Its data survives" in html and "lists_removed/branch-" in html
+        # A preview deletes nothing: still registered, its folder and devices where they were.
+        assert "Branch" in _registry(networks) and _record(networks) == []
+        assert (networks["dir"] / "lists" / "branch" / "devices.csv").exists()
 
     def test_networks_taking_their_logins_from_it_are_named(self, networks):
         """C645: a NetBox network inheriting this one's credential list loses its devices'

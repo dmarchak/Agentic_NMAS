@@ -371,6 +371,8 @@ class TestTheEditorsCheck:
         r = host["client"].post("/v2/device/r2/intent/commit",
                                 data={"yaml": text, "base": base, "summary": "add guests"})
         assert r.status_code == 409
+        from modules.nsot import intent_edit
+        assert intent_edit.open_doc("Lab", "r2")["base"] == base, "the refused edit committed"
 
     def test_the_tab_draws_a_pass_and_the_commit_is_offered(self, host,  # noqa: F811
                                                            monkeypatch):

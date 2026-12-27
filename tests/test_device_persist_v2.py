@@ -197,6 +197,9 @@ class TestTheConfirm:
         # not reached as a success.
         assert re.findall(r'class="run-step run-step-(\w+)" data-step="(\w+)"', out) == [
             ("done", "save"), ("failed", "read_back"), ("not_reached", "record")]
+        # Sent once, and recorded as what the read-back found: not persisted, never persisted.
+        assert len(lab["sent"]) == 1
+        assert [r["state"] for r in lab["records"]] == ["not_persisted"], lab["records"]
 
     def test_a_plan_that_moved_is_refused_with_nothing_sent(self, lab):  # noqa: F811
         out = _confirm(lab, _card(lab), hash="0000000000000000").get_data(as_text=True)

@@ -277,10 +277,13 @@ class TestRefusals:
     def test_a_preview_that_cannot_start_is_refused(self, networks, nb, data, said):
         r, html = _post(networks, "/v2/netbox/preview", data)
         assert r.status_code == 404 and said in html
+        # No preview job is started and nothing is sent to NetBox.
+        assert "/v2/netbox/job/" not in html and nb["sent"] == []
 
     def test_a_network_with_no_devices_says_so_in_its_card(self, networks, nb):
         _r, card = _post(networks, "/v2/netbox/preview", {"operation": "import", "list": "Lab-3"})
         assert "has no devices" in card
+        assert "/v2/netbox/job/" not in card and nb["sent"] == []
 
     def test_the_core_never_falls_back_to_the_active_network(self, networks, nb):
         """A write path carries its list (CLAUDE.md): an import named for no network is

@@ -290,6 +290,8 @@ class TestCommitting:
                         summary="mine")
         assert r.status_code == 409 and "with your edit on it" not in html
         assert "Your whole document, to copy from" in html
+        # The committed document is theirs, whole: mine was neither merged nor committed.
+        assert intent_edit.open_doc("lab", "s4")["yaml"] == theirs
 
 
 class TestDroppingTheManagementPath:

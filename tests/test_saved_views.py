@@ -148,9 +148,15 @@ class TestTheRoutes:
         assert SV.read("Lab")["views"] == []
 
     def test_an_unknown_view_is_refused_with_no_change_declared(self, web):
+        kept = SV.save("Lab", "Core CPU", "/v2/history/query/metric/cpu?range=180d", ME)
+        assert kept["ok"]
+        before = (web["dir"] / SV.STORE).read_text()
         r = web["client"].post("/v2/history/query/views/nope/remove", data={"list": "Lab"})
         assert r.status_code == 409 and "X-NMAS-Invalidates" not in r.headers
         assert "no saved view &#39;nope&#39;" in r.get_data(as_text=True)
+        # The view there is kept, the store as it was.
+        assert (web["dir"] / SV.STORE).read_text() == before
+        assert [v["title"] for v in SV.read("Lab")["views"]] == ["Core CPU"]
 
     def test_board_b_and_board_c_offer_save_this_view(self, web, monkeypatch):
         from tests.test_history_query import _Grafana
