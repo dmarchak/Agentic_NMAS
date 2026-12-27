@@ -151,6 +151,9 @@ def test_the_card_draws_the_no_cap_choice_beside_the_field_unticked(networks, no
                      r' value="on"( checked)?>', card)
     assert tick and not tick.group(1), "No cap is drawn, unticked while a cap is set"
     assert "No cap is set" not in card
+    # C2363: unticked is a cap: Save pressed as drawn keeps the cap and changes nothing.
+    r, html = _save(networks, "1.50")
+    assert r.status_code == 200 and "Nothing changed" in html and _cap() == 1.5
 
 
 # ---------------------------------------------------------------------------- History

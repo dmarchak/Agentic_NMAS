@@ -75,6 +75,11 @@ def test_the_card_draws_off_by_default(networks, no_send):
     assert 'name="ai_cap_usd_per_day"' in card and 'value="1.50"' in card
     assert '<span class="in-usd"><input id="f-ai-ai_cap_usd_per_day"' in card, "the $ is the field's"
     assert "Spent today" in card and "$0.00" in card and "in 0 calls today" in card
+    # C2363: off is what the card does, not only what it says: its Test is pressed, nothing is
+    # sent (`no_send`), the card says the test was not sent, and it reads off after it.
+    r, html = _post(networks, "/v2/settings/installation/card/ai/test")
+    assert r.status_code == 200 and "Test not sent" in _card(html)
+    assert ">off<" in _card(_page(networks))
 
 
 def test_the_card_draws_each_task_s_pinned_model_and_prices_read_only(networks, no_send):
@@ -105,6 +110,9 @@ def test_the_card_says_when_the_prices_are_older_than_90_days(networks, no_send,
     monkeypatch.setattr(profiles, "table", lambda today=None: real(today=later))
     card = unescape(_card(_page(networks)))
     assert "99 days ago, older than 90; read the page again and update the table" in card
+    # C2363: the words are the table's own judgement, which the card draws.
+    got = profiles.table()
+    assert (got["age_days"], got["stale"], got["stale_days"]) == (99, True, 90)
 
 
 def test_replace_stores_the_key_never_draws_it_and_its_test_is_refused_while_off(networks,
