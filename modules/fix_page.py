@@ -1173,12 +1173,6 @@ def _matching(network: str, f: dict, matches=None, state: str = "") -> list:
     return out
 
 
-def _intent_subs(intent: dict) -> list:
-    """The telemetry subscription ids a device's committed intent declares, in its order."""
-    return [str(s.get("subscription")) for s in (intent or {}).get("telemetry") or []
-            if isinstance(s, dict) and s.get("subscription") not in (None, "")]
-
-
 def builtin_port(t) -> dict:
     """How Run… on a chosen device fills built-in command plan *t*: `saved_plans.port_form`,
     the one reader a saved fix's port is offered by too (C3904)."""
@@ -1346,11 +1340,12 @@ def run_card(network: str, key: str, *, incident: str = "", device: str = "",
             + (f"Run… on a chosen port fills a device, an interface and choices, and this fix "
                f"also takes {', '.join(others) or 'more'}: it runs as a step of a plan a person "
                "approves")))
-    # A subscription parameter (a built-in's) is chosen from the device's committed intent.
+    # A subscription parameter (a built-in's) is chosen from the device's committed intent,
+    # by the plans' one walk of it (`command_plan.declared_subscriptions`).
     subs = list(porting.get("subs") or [])
     access_only = bool((t.parameters.get("interface") or {}).get("access_port"))
     eligible = {n: (_intent_ports(i, access_only) if iface else [],
-                    _intent_subs(i) if subs else [])
+                    [s for s, _x in CP.declared_subscriptions(i)] if subs else [])
                 for n, i in sorted((intents or {}).items())}
     names = [n for n, (ports, held) in eligible.items()
              if (ports or not iface) and (held or not subs)]

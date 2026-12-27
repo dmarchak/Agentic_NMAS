@@ -1701,3 +1701,30 @@ class TestALineThatCanRestartTheDevice:
         t = CP.builtin()[self.RECREATE]
         assert "unaffected" not in t.title + t.words + rung["impact"]
         assert "untouched" not in t.words + rung["impact"]
+
+
+class TestTheDeclaredSubscriptions:
+    """C3904: intent's subscriptions are walked once (`command_plan.declared_subscriptions`),
+    by a subscription's lines, its receiver's group and Run…'s choice of one
+    (`fix_page.run_card`), so an entry with no id is none of them on every path."""
+
+    INTENT = {"telemetry": [
+        {"subscription": 101, "settings": ["receiver ip address 192.0.2.9 57500 protocol grpc-tcp"]},
+        {"settings": ["receiver ip address 192.0.2.9 57500 protocol grpc-tcp"]},
+        {"subscription": "", "settings": []},
+        "not a subscription",
+        {"subscription": "102", "settings": ["receiver ip address 2001:db8::9 57500 protocol grpc-tcp"]}]}
+
+    def test_each_declared_subscription_in_intents_order_and_no_entry_without_an_id(self):
+        got = CP.declared_subscriptions(self.INTENT)
+        assert [s for s, _x in got] == ["101", "102"]
+        assert got[1][1] == ["receiver ip address 2001:db8::9 57500 protocol grpc-tcp"]
+        assert CP.declared_subscriptions({}) == [] == CP.declared_subscriptions(None)
+
+    def test_a_refusal_names_only_the_subscriptions_declared(self):
+        group, why = CP.receiver_group(self.INTENT, "103")
+        assert group == []
+        assert why == "it declares no telemetry subscription 103 (it declares 101, 102)", why
+        assert CP.subscription_lines(self.INTENT, "None") is None
+        assert CP.subscription_lines(self.INTENT, 101) == [
+            "receiver ip address 192.0.2.9 57500 protocol grpc-tcp"]

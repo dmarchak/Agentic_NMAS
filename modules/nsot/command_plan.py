@@ -542,13 +542,23 @@ def validate(network: str, t: Template, values, *, sources=None) -> dict:
 _LEAVES = re.compile(r"^\s*(exit|end|quit)\b", re.I)
 
 
+def declared_subscriptions(intent: dict) -> list:
+    """``[(id, settings)]``: every telemetry subscription *intent* (a device's committed host
+    vars) declares, in intent's order, each with its settings as committed; an entry with no
+    id declares none. The one walk of intent's subscriptions the plans read: a subscription's
+    lines, its receiver's group, and Run…'s choice of one (`fix_page.run_card`; C3904)."""
+    return [(str(s.get("subscription")), s.get("settings") or [])
+            for s in (intent or {}).get("telemetry") or []
+            if isinstance(s, dict) and s.get("subscription") not in (None, "")]
+
+
 def subscription_lines(intent: dict, sub: str):
     """Subscription *sub*'s lines in *intent* (a device's committed host vars), stripped, in
     intent's order, as `templates/cisco_iosxe/base.j2` renders them under ``telemetry ietf
     subscription <sub>``; None when intent declares no such subscription."""
-    for s in (intent or {}).get("telemetry") or []:
-        if isinstance(s, dict) and str(s.get("subscription")) == str(sub):
-            return [str(x).strip() for x in s.get("settings") or []]
+    for s, settings in declared_subscriptions(intent):
+        if s == str(sub):
+            return [str(x).strip() for x in settings]
     return None
 
 
@@ -584,8 +594,7 @@ def receiver_group(intent: dict, sub: str) -> tuple:
     ``([], why)``."""
     from modules.heal.diagnose_stream import receiver_of
 
-    declared = [(str(s.get("subscription")), s.get("settings") or [])
-                for s in (intent or {}).get("telemetry") or [] if isinstance(s, dict)]
+    declared = declared_subscriptions(intent)
     mine = next((settings for s, settings in declared if s == str(sub)), None)
     if mine is None:
         return [], (f"it declares no telemetry subscription {sub} (it declares "
