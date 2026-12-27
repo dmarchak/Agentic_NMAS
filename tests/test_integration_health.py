@@ -114,11 +114,15 @@ class TestTheRoute:
         from modules.integrations.prometheus import PrometheusIntegration
         stored()
         monkeypatch.setattr(PrometheusIntegration, "is_configured", lambda self: True)
+        asked = []
         monkeypatch.setattr(PrometheusIntegration, "test_connection",
-                            lambda self: {"ok": True, "message": "asked live"})
+                            lambda self: asked.append(1) or {"ok": True, "message": "asked live"})
         r = client.post("/v2/settings/network/Default/group/prometheus/test")
         assert r.status_code == 200, r.get_data(as_text=True)
         assert "Test: passed.</strong> Asked live" in r.get_data(as_text=True)
+        # Each press asks Prometheus again: never an answer kept from the last.
+        client.post("/v2/settings/network/Default/group/prometheus/test")
+        assert len(asked) == 2, asked
 
 
 class TestTheSource:

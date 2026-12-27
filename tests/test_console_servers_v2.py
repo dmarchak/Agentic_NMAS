@@ -364,10 +364,15 @@ class TestRekey:
         assert r.status_code == 409 and "Nothing was kept; preview again" in _text(r)
         assert HK.held(host)["fingerprint"] == held
 
-    def test_a_raw_console_with_no_jump_host_has_no_key_to_re_key(self, lab, client):
+    def test_a_raw_console_with_no_jump_host_has_no_key_to_re_key(self, lab, client, person):
+        from modules import host_keys as HK
         pid = lab.ports[1]["id"]
         _set(pid, driver="raw_tcp", host="192.0.2.30", tcp_port=5000)
         r = client.post(f"{TAB}/port/{pid}/rekey/preview")
         assert r.status_code == 409
         assert "the raw_tcp driver with no jump host speaks no SSH" in _text(r)
         assert 'name="hash"' not in _text(r)
+        # Pressed anyway by a person: refused, and no key is kept for the host.
+        r = client.post(f"{TAB}/port/{pid}/rekey", data={"hash": "0" * 16})
+        assert r.status_code == 409, r.status_code
+        assert HK.held("192.0.2.30") is None

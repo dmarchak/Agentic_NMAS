@@ -123,6 +123,8 @@ class TestACrashIsNotARedirect:
                                 RuntimeError("disk on fire")))
         r, _html = _post(live, SWITCH.format(to="off"))
         assert "disk on fire" in r.get_json()["error"]
+        from modules.drift_check import _load_state
+        assert not _load_state("Branch").get("disabled"), "a crashed save turned drift off"
 
     def test_an_unhandled_exception_anywhere_answers_json(self, live, monkeypatch):
         """The global handler, not this route's own try/except."""
@@ -133,6 +135,8 @@ class TestACrashIsNotARedirect:
         assert r.status_code == 500
         assert r.headers["Content-Type"].startswith("application/json")
         assert r.get_json()["ok"] is False
+        from modules.drift_check import _load_state
+        assert not _load_state("Branch").get("disabled"), "a crashed save turned drift off"
 
     def test_a_v2_navigation_says_couldn_t_load_in_place(self, live, monkeypatch):
         """A request that wants HTML on a v2 path is answered on v2 with the failure and its
@@ -142,6 +146,8 @@ class TestACrashIsNotARedirect:
                                 RuntimeError("disk on fire")))
         r, html = _post(live, SWITCH.format(to="off"), accept="text/html")
         assert r.status_code == 500 and "Couldn't load" in html and "disk on fire" in html
+        from modules.drift_check import _load_state
+        assert not _load_state("Branch").get("disabled"), "a crashed save turned drift off"
 
     def test_a_browser_navigation_gets_a_page(self, live):
         """A page is right for a page load and wrong for a fetch. Only

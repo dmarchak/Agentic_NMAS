@@ -171,11 +171,16 @@ class TestAddDevice:
         assert r.status_code == 409 and ran == []
         assert "192.0.2.6 is in use" in r.get_data(as_text=True)
 
-    def test_a_refused_review_says_why_and_keeps_the_fields(self, client):
+    def test_a_refused_review_says_why_and_keeps_the_fields(self, client, monkeypatch):
+        from modules.nsot import onboard as O
+
+        built = []
+        monkeypatch.setattr(O, "build_plan", lambda **k: built.append(k) or _plan())
         html = client.post("/v2/onboard/preview",
                            data=dict(FORM, list_name="")).get_data(as_text=True)
         assert "Not created:" in html and "no target list was sent" in html
         assert 'value="192.0.2.6"' in html
+        assert built == [], "a review with no target list planned against some list"
 
     def test_create_runs_on_the_plan_reviewed(self, client, person, monkeypatch, tmp_path):
         from modules.nsot import onboard as O
