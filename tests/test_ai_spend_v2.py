@@ -189,15 +189,19 @@ def test_the_chip_says_ai_off_never_blank(spend, monkeypatch):
     assert c["text"] == "AI off" and c["title"].startswith("Hosted AI is off:")
     # Where an admin allows it: the card's one home, the AI tab (C1953, decision 1).
     assert "Settings › Installation › AI, the AI (hosted) card" in c["title"]
+    # Drawing the chip twice recorded no call: the record of AI calls was never begun.
+    assert not (spend.dir / "ai_calls.jsonl").exists(), "drawing the chip recorded a call"
 
 
 def test_with_no_day_cap_the_chip_is_neutral_and_says_no_cap(spend):
     from modules.settings_schema import write_settings
     assert write_settings({"ai_cap_usd_per_day": None})["ok"]
     _spent(40.0)
+    before = (spend.dir / "ai_calls.jsonl").read_bytes()
     c = _chip(_get(spend, CHIP)[1])
     assert c["level"] == "neutral" and c["no_cap"] and c["text"] == "$40.00 today · 0 background on"
     assert "with no day cap set (an admin chose no cap)" in c["title"]
+    assert (spend.dir / "ai_calls.jsonl").read_bytes() == before, "the chip wrote the record"
 
 
 def test_an_unreadable_record_is_red_and_unknown_never_zero(spend, monkeypatch):
@@ -390,10 +394,12 @@ def test_the_panel_stays_inside_the_screen_and_the_page_scrolls_in_a_real_browse
 def test_ai_off_is_said_on_the_panel_and_what_was_spent_still_drawn(spend, monkeypatch):
     from modules import secrets_store
     _spent(0.40)
+    before = (spend.dir / "ai_calls.jsonl").read_bytes()
     monkeypatch.setattr(secrets_store, "is_set", lambda key: False)
     text = _text(_get(spend, PANEL)[1])
     assert "no provider key is set" in text and "what was spent before is below" in text
     assert "of the day cap $1.50 · 27% · 1 call" in text
+    assert (spend.dir / "ai_calls.jsonl").read_bytes() == before, "the panel wrote the record"
 
 
 def test_an_unreadable_record_is_said_on_the_panel_with_turn_off_kept(spend, monkeypatch):

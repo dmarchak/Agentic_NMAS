@@ -94,10 +94,14 @@ class TestThePage:
 
 
 class TestOffAndSave:
-    def test_off_says_every_store_is_on_its_files(self, networks):
+    def test_off_says_every_store_is_on_its_files(self, networks, monkeypatch):
+        from modules import records_db
+        opened = []
+        monkeypatch.setattr(records_db, "connect", lambda *a, **k: opened.append(a) or None)
         card = _card(_get(networks, "/v2/settings/installation")[1])
         assert "off: every store on its files" in card and "none yet: every store on its files" in card
         assert "Test needs a host and a password." in card
+        assert opened == [], "drawing the card opened the records database"
 
     def test_save_works_with_the_database_down_and_is_recorded_as_the_person(self, networks,
                                                                              monkeypatch):
@@ -443,14 +447,19 @@ class TestDiagnostics:
 
     def test_in_flight_reads_every_network(self, networks, monkeypatch):
         from modules.nsot import device_ops
-        monkeypatch.setattr(device_ops, "in_flight", lambda name, now: [
-            {"device": "r2", "operation": "deploy", "words": "deploy", "actor": "op@x",
-             "step_words": "verify", "held_for_s": 125, "stalled": False}]
-            if name == "Branch" else [])
+        read = []
+
+        def in_flight(name, now):
+            read.append(name)
+            return [{"device": "r2", "operation": "deploy", "words": "deploy", "actor": "op@x",
+                     "step_words": "verify", "held_for_s": 125, "stalled": False}] \
+                if name == "Branch" else []
+        monkeypatch.setattr(device_ops, "in_flight", in_flight)
         card = _section(_get(networks, "/v2/settings/installation/diagnostics/inflight")[1],
                         "diag-inflight")
         assert "1 running" in card and "r2" in card and "Branch" in card and "2 min 5 s" in card
         assert "could not be read" not in card, "a network with no receipts yet is not unread"
+        assert set(read) == {"Default", "Branch", "Lab-3", "Remote"}, read
 
 
 class TestAccessAndIdentity:
@@ -680,6 +689,8 @@ class TestPlatformsAndRoles:
         text = html_mod.unescape(re.sub(r"<[^>]+>", "", html))
         assert "roles are NetBox's" in text and "mercury_kind" in text
         assert 'id="card-platforms-preview"' not in html
+        # Refused: nothing is refreshed and nothing is recorded.
+        assert netbox_branch == [] and _record(networks) == []
 
     def test_the_confirm_is_bound_writes_records_and_refreshes(self, networks, netbox_branch):
         from modules import installation_settings as I

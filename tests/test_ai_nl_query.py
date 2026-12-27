@@ -414,6 +414,8 @@ def test_a_refusal_redraws_the_builder_as_it_was_with_the_reason(site):
     assert r.status_code == 200 and "HX-Push-Url" not in r.headers
     assert "Not filled: the answer chose 'sysUpTime'" in html
     assert "rate(ifHCInOctets" in html, "the builder was not drawn as the form carried it"
+    # The refused answer is never run: no range is asked of Prometheus.
+    assert not any(p == "api/v1/query_range" for p, _ in site.asked), "it ran the answer"
 
 
 @pytest.mark.parametrize("address", ["192.0.2.10", "2001:db8::10"])
@@ -447,6 +449,9 @@ def test_a_question_with_nothing_to_mask_says_nothing_of_masking(site):
     r, html = _words(site, "input errors per interface on 2001:db8::10, the top 5")
     assert "Filled from your words" in html and "masked before sending" not in html
     assert 'value="input errors per interface on 2001:db8::10, the top 5"' in html
+    # Nothing to mask: the model was sent the words as typed, the address among them.
+    (call,) = site.world.sent
+    assert "input errors per interface on 2001:db8::10, the top 5" in call["bytes"]
 
 
 #: What is wider than the window, and the window: the evidence a sideways scroll leaves.
@@ -546,6 +551,9 @@ def test_a_question_back_is_drawn_as_information_with_the_words_kept(site):
     assert "One question first: Which device, or one line per device?" in html
     assert "notice-warn" not in html.split("One question first", 1)[0].rsplit("<div", 1)[-1]
     assert 'value="average cpu usage over the past 7 days"' in html, "the words are kept"
+    # One call made, and a question back runs nothing against Prometheus.
+    assert len(site.world.sent) == 1, site.world.sent
+    assert not any(p == "api/v1/query_range" for p, _ in site.asked), "it ran a query"
 
 
 def test_a_form_naming_another_network_than_its_address_is_refused(site):
@@ -742,6 +750,7 @@ def test_the_filled_notice_says_whose_midnight_today_began(site, form, said):
                                   to_utc="2026-10-15 09:48"), **form)
     note = html.split("Filled from your words", 1)[1].split("</p>", 1)[0]
     assert said in note, note
+    assert not any(p == "api/v1/query_range" for p, _ in site.asked), "filling ran a query"
 
 
 @pytest.mark.parametrize("form,said", [
@@ -761,12 +770,14 @@ def test_with_no_usable_timezone_today_is_utc_s_and_said(site, form, said):
                                   to_utc="2026-10-15 09:48"), **form)
     note = html.split("Filled from your words", 1)[1].split("</p>", 1)[0]
     assert said in note, note
+    assert not any(p == "api/v1/query_range" for p, _ in site.asked), "filling ran a query"
 
 
 def test_a_range_not_today_s_says_nothing_of_midnight(site):
     _r, html = _words_tz(site, "input errors per interface, the top 5", _choices(),
                          tz="America/New_York", tz_off="-240")
     assert "Filled from your words" in html and "'Today' runs" not in html
+    assert not any(p == "api/v1/query_range" for p, _ in site.asked), "filling ran a query"
 
 
 def test_the_words_form_draws_the_timezone_inputs_on_both_builders(site):
