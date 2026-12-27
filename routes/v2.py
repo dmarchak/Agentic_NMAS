@@ -524,13 +524,17 @@ def times_text(text: str) -> str:
     from datetime import datetime
 
     raw = str(text or "")
-    tz = viewer_zone()
+    zone = []                     # the viewer's zone, read at the first instant found (C4672:
+                                  # Devices draws every row's status through here, most with none)
 
     def said(m):
         iso = _moment_iso(m)
         at = instant(iso)
         if at is None:
             return m.group(0)
+        if not zone:
+            zone.append(viewer_zone())
+        tz = zone[0]
         d = datetime.fromtimestamp(at, tz) if tz is not None else datetime.fromtimestamp(
             at).astimezone()
         got = clock_words(iso, sentence_mode(d, _now(tz)), named=True)

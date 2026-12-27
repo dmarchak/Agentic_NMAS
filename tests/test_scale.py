@@ -131,7 +131,12 @@ V2_PAGES = {
     # in each of seven cells, measured 900.6 calls a device (34,378 at 9 and 728,135 at 900
     # before, 36,472 and 838,931 after); the parent measured 778.6, already drifted from 627
     # unrecorded (C4672).
-    "/v2/devices": (28_145, 983, 900),
+    # C4672 (2026-12-27): the drift bisected along main, step by step: each step a feature
+    # drawing more in every row (intent state, select-all, leased addresses, planned
+    # operations, platform profiles, live-merge keys, run links, the one sentence, platforms
+    # in words, the status words' times), none a pass over the fleet per device; the status
+    # words' `times_text` now asks the viewer's zone only at an instant, measured 883.6.
+    "/v2/devices": (28_145, 983, 884),
     "/v2/device/cor0000": (33_319, 0, 0),
 }
 

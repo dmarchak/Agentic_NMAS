@@ -432,6 +432,28 @@ class TestMomentsSaidInUtc:
         with zone("America/Denver"), A.app.test_request_context("/v2/"):
             assert str(times(said)) == said and times_text(said) == said
 
+    def test_c4672_words_with_no_instant_never_ask_the_viewer_s_zone(self, monkeypatch):
+        """C4672: Devices draws every row's status words through `times_text`, nearly all with
+        no instant in them, and each asked the viewer's zone (17 of the page's 900.6 Python
+        calls a device). The zone is asked where an instant is drawn, never for words that
+        hold none."""
+        import app as A
+        from routes.v2 import times_text
+        asked = []
+
+        def counted():
+            asked.append(1)
+            return None
+        monkeypatch.setattr("routes.v2.viewer_zone", counted)
+        monkeypatch.setattr("routes.v2._now", lambda tz: _at("2026-11-02T12:00:00Z", tz))
+        with zone("America/Denver"), A.app.test_request_context("/v2/"):
+            assert times_text("Reachable") == "Reachable"
+            assert times_text("") == ""
+            assert asked == []
+            got = times_text("from 2026-11-01T00:00:00Z until 2026-11-01T02:00:00Z")
+        assert asked, "words with an instant are drawn in the viewer's zone"
+        assert got.startswith("from Oct 31 ") and " until Oct 31 " in got, got
+
 
 # ── The viewer's kept zone (modules/time_zones.py, routes/settings_v2.time_zone) ─────────────
 
