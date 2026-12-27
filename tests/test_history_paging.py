@@ -484,6 +484,29 @@ class TestTheRealSources:
         assert len(got) == 50 and max(times) == until and all(t <= until for t in times)
         assert times == sorted(times, reverse=True)
 
+    def test_c1768_the_updates_reach_a_deploy_older_than_the_audit_s_tail(self, tmp_path,
+                                                                          monkeypatch):
+        """C1768: the updates read the updater's newest N and `nmas-deploy`'s audit by its last
+        256 KB (measured on the host 2026-12-27: 141 of 1,168 restarting deploys), so an older
+        deploy was on no page and none said so. Asked at a place behind 2,000 newer deploys,
+        the source returns the deploys at or before it, newest first, `limit` of them."""
+        import json as _json
+        from modules import update_op
+        audit = tmp_path / "deploy_audit.jsonl"
+        now = time.time()
+        rows = [{"to": f"{i:040x}", "from": "0" * 40, "exit": 0, "user": "op", "verdict": "x" * 400,
+                 "restart_issued_at": HS.iso(now - 7200 - 60 * i),
+                 "ended_at": HS.iso(now - 7200 - 60 * i)} for i in range(2000)]
+        audit.write_text("".join(_json.dumps(r) + "\n" for r in rows[::-1]), encoding="utf-8")
+        assert audit.stat().st_size > 2 * update_op.AUDIT_TAIL_BYTES
+        monkeypatch.setattr(update_op, "DEPLOY_AUDIT", str(audit))
+        monkeypatch.setattr(update_op, "STATE_DIR", str(tmp_path / "updater"))
+        until = HS.epoch(rows[1900]["ended_at"])
+        got = HS.updates(dict(_ctx(None, until), device=""))["events"]
+        times = [HS.epoch(e["at"]) for e in got]
+        assert len(got) == 50 and max(times) == until and all(t <= until for t in times)
+        assert times == sorted(times, reverse=True)
+
     def test_a_paged_source_returns_nothing_newer_than_the_place(self, planted):  # noqa: F811
         until = time.time() - 3600                   # every planted record is newer
         asked, unpaged_later = [], []

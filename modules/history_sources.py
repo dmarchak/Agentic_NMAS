@@ -1534,11 +1534,16 @@ def updates(ctx):
     from modules import update_op
     if ctx["device"]:
         return _out()
-    got = update_op.history(limit=ctx["limit"])
+    # Both records read whole and kept to the read's window BEFORE the newest-N cut (C1768:
+    # read by count, and the audit by its last 256 KB, a page held only the newest updates).
+    got = update_op.history(limit=None)
     errors = ([f"the updater's record could not be read: {got.get('error', '')}"]
               if got["state"] == "unreadable" else [])
     rows = [dict(o, route="updater") for o in got.get("rows") or [] if isinstance(o, dict)]
-    rows += update_op.terminal_moves()[-ctx["limit"]:]
+    rows += update_op.terminal_moves(update_op.audit_rows_whole())
+    rows = sorted((o for o in rows if _recent(ctx, o.get("ended_at") or o.get("at"))),
+                  key=lambda o: epoch(o.get("ended_at") or o.get("at")),
+                  reverse=True)[:ctx["limit"]]
     return _out([_event(o.get("ended_at") or o.get("at"), "update",
                         f"The app updated to {(o.get('to') or '')[:10] or '?'}: "
                         f"{str(o.get('outcome', '?')).replace('_', ' ')}", [],
@@ -4479,10 +4484,9 @@ SOURCE_KINDS = {
 #: times as many, at most `ROUNDS` reads a load, never past `MAX_READ` rows), and a page that
 #: needed more than that says so by name. Every other source keeps its rows at or before the
 #: place (`_recent`, or git's ``--until``) BEFORE its newest-N cut, so one read reaches as far
-#: back as the place is.
-UNPAGED = {
-    "updates": "the updater's record (`update_op.history`) returns its newest N lines",
-}
+#: back as the place is. None since C1768 (2026-12-27: the receipts, the updates and the three
+#: one-file-a-run stores each take the place now); kept for a store that cannot.
+UNPAGED = {}
 #: At most this many reads of one source for one load (the first, and three asking for more).
 ROUNDS = 4
 #: Each further read asks for this many times the rows of the one before.

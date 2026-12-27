@@ -170,13 +170,15 @@ def outcome() -> dict:
 
 
 def history(limit: int = 10) -> dict:
+    """The updater's records, newest first: its newest *limit* (None: every one)."""
     path = os.path.join(STATE_DIR, "history.jsonl")
     if not os.path.exists(path):
         return {"state": "absent", "rows": []}
     try:
         with open(path, encoding="utf-8") as fh:
             lines = fh.readlines()
-        return {"state": "ok", "rows": [json.loads(l) for l in lines[-limit:] if l.strip()][::-1]}
+        kept = lines if limit is None else lines[-limit:]
+        return {"state": "ok", "rows": [json.loads(l) for l in kept if l.strip()][::-1]}
     except (OSError, ValueError) as exc:
         return {"state": "unreadable", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
 
@@ -553,6 +555,21 @@ def _audit_tail(path: str) -> list:
         if isinstance(row, dict):
             out.append(row)
     return out
+
+
+def audit_rows_whole() -> list:
+    """Every row of `nmas-deploy`'s audit that parses, oldest first, kept in this process: a
+    read parses only the lines appended since the last (`records_migrate.file_rows_kept`).
+    History's updates read it, to reach any depth (C1768: the tail `last_deployed` reads held
+    141 of the host's 1,168 restarting deploys, measured 2026-12-27, so History drew the newest
+    141 and said nothing of the rest). [] when it cannot be read."""
+    from modules import records_migrate
+
+    try:
+        rows = records_migrate.file_rows_kept(DEPLOY_AUDIT, skip_unparsable=True)
+    except OSError:
+        return []
+    return [r for r in rows if isinstance(r, dict)]
 
 
 def epoch_of(text) -> float:
