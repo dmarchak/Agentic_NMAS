@@ -142,7 +142,9 @@ class TestTheCard:
         assert drift_check._load_state("Lab")["last_result"]["drifted_devices"] == [  # noqa: SLF001
             {"hostname": "r2", "changed_lines": 3}], "the card's read wrote the drift record"
 
-    def test_a_reason_plans_again_and_offers_the_confirm_bound_to_that_program(self, deploy):
+    def test_a_reason_plans_again_and_offers_the_confirm_bound_to_that_program(self, deploy,
+                                                                                monkeypatch):
+        reached = _spy(monkeypatch)
         _r, card = _get(deploy, "/v2/device/r2/deploy?back=overview" + _reasons())
         vals = _vals(card)
         assert vals["list"] == "Lab" and vals["capture_hash"] and vals["command_hash"]
@@ -150,8 +152,11 @@ class TestTheCard:
                                                    "reason": "the link is being retired"}]
         assert json.loads(vals["remove"]) == []
         assert 'data-op="deploy"' in card[card.index("op-confirm") - 200:]
+        # Planned again and offered: the confirm deploys, the plan never does.
+        assert reached == [], "planning the card deployed"
 
-    def test_a_ticked_line_is_removed_with_its_own_reason_in_the_hash(self, deploy):
+    def test_a_ticked_line_is_removed_with_its_own_reason_in_the_hash(self, deploy, monkeypatch):
+        reached = _spy(monkeypatch)
         _r, plain = _get(deploy, "/v2/device/r2/deploy?" + _reasons()[1:])
         rid = _residue_id(plain)
         _r, ticked = _get(deploy, f"/v2/device/r2/deploy?rm={rid}" + _reasons())
@@ -165,12 +170,14 @@ class TestTheCard:
         assert vals["command_hash"] != before["command_hash"]
         assert {"reason": "left over from the old design"} .items() <= next(
             a for a in json.loads(vals["authorise"]) if "load-interval" in a["line"]).items()
+        assert reached == [], "planning the card deployed"
 
-    def test_a_freed_card_keeps_what_its_person_entered(self, deploy):
+    def test_a_freed_card_keeps_what_its_person_entered(self, deploy, monkeypatch):
         """C473 (2026-10-05): a card refused because another operation held the device redraws
         when the hold ends, and it drew the card from its start, empty: the ticked removal and
         every typed reason gone. Its redraw now sends the card's form, and `when_free` plans
         from it, the same program and hash as the card had."""
+        reached = _spy(monkeypatch)
         _r, plain = _get(deploy, "/v2/device/r2/deploy?" + _reasons()[1:])
         rid = _residue_id(plain)
         q = f"rm={rid}&why::{rid}=left+over+from+the+old+design" + _reasons()
@@ -178,6 +185,7 @@ class TestTheCard:
         _r, freed = _get(deploy, f"/v2/device/r2/when-free?op=deploy&back=overview&{q}")
         assert "no load-interval 30" in freed, "the ticked removal survived"
         assert _vals(freed)["command_hash"] == _vals(direct)["command_hash"]
+        assert reached == [], "planning the card deployed"
 
     def test_every_held_card_with_fields_sends_its_form_when_freed(self):
         """The shape: each held card whose form a person fills (deploy, restore, retry) includes

@@ -113,6 +113,7 @@ class TestTheOption:
         assert re.search(r"data-oob-state=\"ok\" title=\"As NetBox's Planned devices were "
                          r"read, \d{4}-", html), "when it was read, on hover (C3166)"
         assert "<select" not in html, "the options alone: the select keeps its own attributes"
+        assert world.server.accepted == 0, "choosing a source reached the console server"
 
     def test_a_port_with_no_record_is_disabled_with_its_reason_and_fix(self, world, client):
         from modules.nsot import console_servers
@@ -144,6 +145,8 @@ class TestTheReview:
         assert 'id="onboard-add"' in html and 'id="oob-card"' in html
         assert 'id="ob-create"' not in html, "no Create button: the run creates"
         assert html.count("Onboard edge1 through its console</span>") == 1
+        # A review reaches no console: the run, once confirmed, does.
+        assert world.server.accepted == 0
         prog = html.split("data-oob-program>")[1].split("</pre>")[0]
         for line in ("hostname edge1", " ip address 192.0.2.14 255.255.255.252",
                      "ip default-gateway 192.0.2.13", "read back: show interfaces Vlan1",
@@ -171,6 +174,8 @@ class TestTheReview:
             "type": "ssh-ed25519", "fingerprint": FINGERPRINT, "kept_at": "2026-10-23T02:46Z"})
         html = _text(client.post("/v2/onboard/preview", data=ADD))
         assert f'ssh-ed25519 <span class="fp" data-fingerprint>{FINGERPRINT}</span>' in html
+        # The fingerprint drawn is the one kept: the review asked the console server nothing.
+        assert world.server.accepted == 0
 
     def test_a_refused_review_draws_its_checks_and_no_button(self, world, client, person):
         r = client.post("/v2/onboard/preview", data=dict(ADD, role="router"))

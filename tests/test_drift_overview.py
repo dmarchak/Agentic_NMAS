@@ -49,6 +49,15 @@ def _running():
     return ACCOUNT.sub(lambda m: m.group(1) + m.group(2) + "Edited9", text, count=1)
 
 
+def _devices_asked(monkeypatch):
+    """What the page asks any device from here on, recorded: the overview draws the drift run's
+    record and asks no device (C3166; a per-device question is a job)."""
+    asked = []
+    monkeypatch.setattr("modules.commands.run_device_command",
+                        lambda conn, cmd: asked.append((conn, cmd)) or "")
+    return asked
+
+
 def _drift(monkeypatch, running=None):
     """The real drift run of the lab's network, r3 answering with *running*; recorded as the
     scheduler records it. Returns the run's result."""
@@ -213,11 +222,17 @@ def _at_the_corpus(monkeypatch):
 
 class TestTheRow:
     def test_at_its_golden_there_is_nothing_to_open(self, lab, monkeypatch):  # noqa: F811
+        from modules import drift_check
         result = _drift(monkeypatch, running=_golden())
         assert result["clean"] == 1 and not result["drifted_devices"], result
+        asked = _devices_asked(monkeypatch)
+        record = open(drift_check._state_file("Lab"), "rb").read()  # noqa: SLF001
         row = _drift_row(_overview(lab))
         assert "unchanged at the last run" in row and "check-ok" in row
         assert "<details" not in row and "/drift" not in row
+        # Drawn from the run's record: no device asked, the record as the run left it.
+        assert asked == []
+        assert open(drift_check._state_file("Lab"), "rb").read() == record  # noqa: SLF001
 
     def test_drifted_the_row_is_closed_and_asks_for_its_lines_once(self, lab, monkeypatch):  # noqa: F811
         result = _drift(monkeypatch)
@@ -225,7 +240,9 @@ class TestTheRow:
         d = result["drifted_devices"][0]
         n = d["changed_lines"]
         assert 0 < n < d["diff_lines"], d
+        asked = _devices_asked(monkeypatch)
         row = _drift_row(_overview(lab))
+        assert asked == [], "the overview asked a device for what the run recorded"
         assert f"changed: differs from its saved config by {n} changed line(s)" in row and \
             "check-warn" in row
         details = re.search(r"<details [^>]*>", row)
@@ -277,10 +294,12 @@ class TestTheRow:
         result["clean_devices"].append({"hostname": "r3", "read_at": 1.0})
         assert device_page.drift_row(None, "r3")["state"] != "unknown"
 
-    def test_a_network_never_checked_says_so(self, lab):  # noqa: F811
+    def test_a_network_never_checked_says_so(self, lab, monkeypatch):  # noqa: F811
+        asked = _devices_asked(monkeypatch)
         row = _drift_row(_overview(lab))
         assert "no drift run recorded for this list" in row
         assert "check-unreadable" not in row and "<details" not in row
+        assert asked == [], "never checked is said, never checked by the page"
 
 
 # ---------------------------------------------------------------------------- what it opens onto
