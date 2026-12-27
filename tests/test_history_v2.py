@@ -267,6 +267,8 @@ class TestThePage:
 
     def test_the_baselines_tab_draws_the_stored_judgement(self, client, monkeypatch):
         from modules import reader_job
+        ran = []
+        monkeypatch.setattr(reader_job, "request_run", lambda *a, **k: ran.append(a))
         monkeypatch.setattr(reader_job, "read_cached", lambda name: {"doc": {"last_good": {
             "value_at": "2026-10-02T03:00:00Z", "value": {"lists": {"Lab": {"baselines": [
                 {"tag": "baseline/20261001T235242Z", "created": "2026-10-01T23:52:42Z",
@@ -280,6 +282,7 @@ class TestThePage:
         html = client.get("/v2/history?tab=baselines").get_data(as_text=True)
         assert 'data-baseline="baseline/20261001T235242Z"' in html
         assert "it records r2 broken by hand" in html and "predates a credential change on s1" in html
+        assert ran == [], "the tab ran a reader to draw what it holds"
         assert "not recorded" in html
         # One line per baseline; its reasons open UNDER it (the operator, 2026-10-02: they had
         # squeezed the tag and the action into narrow cells).
@@ -313,9 +316,13 @@ class TestThePage:
 
     def test_the_baselines_tab_before_any_read_says_so(self, client, monkeypatch):
         from modules import reader_job
-        monkeypatch.setattr(reader_job, "read_cached", lambda name: {})
+        ran, asked = [], []
+        monkeypatch.setattr(reader_job, "request_run", lambda *a, **k: ran.append(a))
+        monkeypatch.setattr(reader_job, "read_cached", lambda name: asked.append(name) or {})
         assert "have not been read yet" in client.get("/v2/history?tab=baselines").get_data(
             as_text=True)
+        # Not read yet is said from the store, never read by the page itself (C3166).
+        assert "baseline-usability" in asked and ran == [], (asked, ran)
 
     def test_the_authorisations_tab_is_gone_and_its_link_opens_the_timeline(self, client):
         """C708 (the operator, 2026-10-12: "What is this tab for? If not needed, remove it"). It

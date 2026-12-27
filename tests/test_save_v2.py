@@ -224,6 +224,8 @@ class TestThePage:
         assert "whether the rest of startup differs is not measured" in said
         assert "startup differs" not in said.replace("the rest of startup differs", "")
         assert "Recording without saving is not offered here" in said
+        # A plan, drawn: nothing was sent to a device and nothing recorded.
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_the_confirm_is_bound_and_busy_on_itself(self, lab):
         html = _page(lab, "r2", "r4")
@@ -254,6 +256,8 @@ class TestThePage:
         html = _page(lab, all=1)
         assert "Save 4 devices" in html and _form(html)["device"] == ["r2", "r3", "r4", "s9"]
         assert "No device chosen" in _page(lab)
+        # A plan, drawn: nothing was sent to a device and nothing recorded.
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_with_no_device_chosen_the_title_names_the_task_not_a_count(self, lab):
         """Stage 5 step 6 (the survey's Save line: "Title 'Save 0 devices' reads oddly; name
@@ -307,6 +311,8 @@ class TestTheNoGoldenScope:
         left = _said(left[left.index("<summary>"):left.index("</details>")])
         assert left.startswith("1 already has a committed saved config: left out"), left
         assert "r2 its saved config committed" in left, left
+        # A plan, drawn: nothing was sent to a device and nothing recorded.
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_decided_from_git_never_from_the_file_on_disk(self, lab):
         """r2's golden file removed from the working tree is still committed: still left out."""
@@ -317,6 +323,8 @@ class TestTheNoGoldenScope:
         html = _page(lab, scope="no_golden")
         assert 'class="save-ft"' in html, _said(html)[-300:]
         assert _form(html)["device"] == ["r3", "r4", "s9"]
+        # A plan, drawn: nothing was sent to a device and nothing recorded.
+        assert lab["sent"] == [] and lab["records"] == []
 
     def test_nothing_to_save_says_what_was_looked_at(self, lab):
         lab["rows"][:] = lab["rows"][:1]                     # r2, with its golden, is all

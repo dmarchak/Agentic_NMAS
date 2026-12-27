@@ -132,8 +132,11 @@ class TestThePage:
         assert "(standalone)" in loki
 
     def test_a_list_nobody_has_is_refused(self, networks):
+        lists = sorted(p.name for p in (networks["dir"] / "lists").iterdir())
         r, _html = _get(networks, "/v2/settings/network/Nope")
         assert r.status_code == 404
+        # A read creates no list: the lists folder holds what it held.
+        assert sorted(p.name for p in (networks["dir"] / "lists").iterdir()) == lists
 
 
 def _sentence(html):
@@ -434,6 +437,8 @@ class TestTheModeSwitch:
     def test_the_default_network_has_no_mode(self, networks):
         r, html = _get(networks, "/v2/settings/network/Default/mode?to=standalone")
         assert r.status_code == 409 and "base layer" in html
+        # Refused: Default holds no network settings file, so no mode was written anywhere.
+        assert not (networks["dir"] / "lists" / "default" / "settings.json").exists()
 
 
 def loaded_of(html) -> str:
@@ -536,11 +541,17 @@ class TestSaveAndTest:
 
     def test_test_draws_the_integrations_answer_in_the_card(self, networks, monkeypatch):
         from modules.integrations.grafana import GrafanaIntegration
+        tested = []
         monkeypatch.setattr(GrafanaIntegration, "test_connection",
-                            lambda self: {"ok": False, "error": "HTTP 401 from Grafana"})
+                            lambda self: tested.append(self) or {"ok": False,
+                                                                 "error": "HTTP 401 from Grafana"})
+        stored = (networks["dir"] / "user_settings.json").read_bytes()
         r = networks["client"].post("/v2/settings/network/Default/group/grafana/test")
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "Test: failed." in html and "HTTP 401 from Grafana" in html
+        # One press, one test of Grafana; a Test saves nothing.
+        assert len(tested) == 1
+        assert (networks["dir"] / "user_settings.json").read_bytes() == stored
 
     def test_the_s3_archives_test_draws_its_four_steps(self, networks, monkeypatch):
         from modules.integrations.s3_archive import S3ArchiveIntegration
