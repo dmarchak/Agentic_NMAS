@@ -573,7 +573,7 @@ class TestTheHistoryPage:
         assert 'class="op-busy">Reading more…' in html and "c 49" in _whats(html)
 
     def test_the_fragment_is_the_next_rows_and_the_next_foot(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         _r, html = _get(lab, self.URL)
         r, more = _get(lab, _attr(_more(html), "hx-get"))
         assert r.status_code == 200 and "<section" not in more and 'class="tl-foot"' in more
@@ -581,9 +581,11 @@ class TestTheHistoryPage:
         r, last = _get(lab, _attr(_more(more), "hx-get"))
         assert _whats(last) == [f"c {i}" for i in range(100, 120)]
         assert "tl-more-btn" not in last and "No older record than these." in last
+        # Each page one read of its store, each asking a page's rows, never the whole store.
+        assert len(c.reads) == 3 and max(c.reads) < len(c.rows), c.reads
 
     def test_the_pushed_address_returns_to_the_same_place(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         _r, html = _get(lab, self.URL)
         r, page = _get(lab, _attr(_more(html), "hx-push-url"))
         assert r.status_code == 200
@@ -592,13 +594,17 @@ class TestTheHistoryPage:
         card = re.search(r'<section class="card hist-timeline" id="hist-timeline"\s+hx-get="([^"]+)"',
                          page).group(1)
         assert "before=" in card and "identity=unverified" in card, "its redraw keeps the place"
+        # Opened at its place, the page reads one page there, never every row before it.
+        assert len(c.reads) == 2 and max(c.reads) < len(c.rows), c.reads
 
     def test_a_place_that_is_not_one_is_not_applied_and_said(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         _r, html = _get(lab, "/v2/history?since=&before=yesterday&on=someday")
         assert "Not applied: the place &#39;yesterday&#39; is not a time and a row" in html
         assert "the day &#39;someday&#39; is not a date" in html
         assert _whats(html)[0] == "c 0", "the newest page, every row there"
+        # Not applied: one read of the newest page, as with no place at all.
+        assert len(c.reads) == 1 and c.reads[0] < len(c.rows), c.reads
 
     def test_jump_to_is_a_field_of_the_filters(self, lab, stores):
         stores(c=_fleet())
@@ -609,7 +615,7 @@ class TestTheHistoryPage:
 
 class TestTheDeviceTab:
     def test_load_more_on_the_tab_appends_the_device_s_next_rows(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         _r, html = _get(lab, "/v2/device/r3?tab=history")
         assert len(_whats(html)) == 50
         tag = _more(html)
@@ -621,6 +627,8 @@ class TestTheDeviceTab:
         r, page = _get(lab, push)
         assert r.status_code == 200 and _whats(page)[:1] == ["c 50"]
         assert "Back to the newest" in page
+        # The tab, Load more and the pushed address: one bounded read each.
+        assert len(c.reads) == 3 and max(c.reads) < len(c.rows), c.reads
 
     def test_jump_to_on_the_tab(self, lab, stores):
         stores(c=_fleet())

@@ -372,6 +372,7 @@ class TestTheCpuQuestion:
         assert 'name="i"' not in html and "choose a device to ask by interface" not in html
         assert "<strong>Covers:</strong> CPU on every device" in html
         assert "r1: percent busy and percent of memory used</h3>" in html
+        assert grafana.asked == [], "the CPU question's page asked Grafana"
 
     def test_the_data_route_asks_both_series(self, web, grafana):  # noqa: F811
         r = web.get("/v2/history/query/metric/cpu/data?d=r1&range=24h")
@@ -494,6 +495,8 @@ class TestTheRestartRecord:
                          r'data-clock="day" title="2026-09-01 [0-9:]+ UTC">[A-Z][a-z]{2} \d{1,2} '
                          r'2026</time>', html), html[html.find("The record begins"):][:300]
         assert "a fall the chart shows with no row here is one Mercury did not record" in html
+        # The record is drawn from Mercury's own store; the chart beside it asks Grafana later.
+        assert grafana.asked == [], "the restart question's page asked Grafana"
 
 
 class TestYourOwnQuery:
