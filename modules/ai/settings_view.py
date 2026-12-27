@@ -270,8 +270,8 @@ def catch_up_view(network: str, day_typed=None, month_typed=None) -> dict:
             "basis": est["basis"],
             "incident_cap": P.money(cap["usd"]) if cap["state"] == "ok" else "",
             "day_cap": P.money(day) if day is not None else "",
-            # How many fit under each cap (C3745), redrawn by the browser as the ticks and the
-            # typed caps change (nmas_apply.js `catchUpFit`, the same arithmetic).
+            # How many fit under each cap (C3745), drawn by the server alone: the list is
+            # read-only, with nothing to tick or type that would change it (C4253, C4671).
             "least": worst, "room": room,
             "fit_words": fit_words(fit, len(items)), "room_words": room_words(fit, rooms, worst)}
 
@@ -338,8 +338,7 @@ def catch_up_fit(oks, worst: float, rooms) -> dict:
     "refused_incident", "refused_cap", "binding", "slots", "unknown", "unreadable"}``: a start
     counts against every shared cap, so each cap holds ``floor(room / worst)`` starts; the
     later ones past the smallest are refused at it (*binding*). The read-only list's words
-    (the start itself judges each investigation at its caps again, `heal_notice.start_catch_up`);
-    nmas_apply.js's `catchUpFit` is the same arithmetic, held equal by a test."""
+    (the start itself judges each investigation at its caps again, `heal_notice.start_catch_up`)."""
     import math
 
     unknown = [c for c, r in rooms if r == "unknown"]
@@ -366,8 +365,7 @@ SPEND_UNREAD = ("This feature's spend could not be read, so how many fit under i
 
 
 def fit_words(fit: dict, n: int) -> str:
-    """The list's line of what fits under the caps (C3745): mirrored by nmas_apply.js's
-    `catchUpFitWords`, word for word."""
+    """The list's line of what fits under the caps (C3745)."""
     if fit["unknown"]:
         return "Type this feature's day and month caps to see how many fit under them."
     if fit.get("unreadable"):
@@ -388,8 +386,7 @@ def fit_words(fit: dict, n: int) -> str:
 
 
 def room_words(fit: dict, rooms, worst: float) -> str:
-    """What is left under each shared cap, and how many starts that holds (C3745): mirrored by
-    nmas_apply.js's `catchUpRoomWords`."""
+    """What is left under each shared cap, and how many starts that holds (C3745)."""
     from modules.money import usd
 
     said = []
@@ -409,13 +406,11 @@ def room_words(fit: dict, rooms, worst: float) -> str:
 def caps_value(text):
     """A cap typed in the form: "$0.50", "0.5", "1,000" or "1 000" as a number; anything else
     ("1_000", "1e3", "inf") is passed as typed, so `background` refuses it naming what was
-    given. The browser's `typedRoom` reads a cap by the same rule, `CAP_TYPED` (C3754: Python
-    took "1_000" and refused "1 000", the browser the reverse)."""
+    given, by one rule, `CAP_TYPED` (C3754: Python took "1_000" and refused "1 000")."""
     t = re.sub(r"[$,\s]", "", text or "")
     return float(t) if CAP_TYPED.fullmatch(t) else text
 
 
 #: A typed cap, once "$", "," and spaces are dropped: digits with an optional fraction and
-#: sign (a negative is read, then refused by `background` as not a positive amount). The
-#: same pattern is `CAP_TYPED` in static/js/nmas_apply.js.
+#: sign (a negative is read, then refused by `background` as not a positive amount).
 CAP_TYPED = re.compile(r"-?(?:\d+(?:\.\d+)?|\.\d+)")

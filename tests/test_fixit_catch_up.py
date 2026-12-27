@@ -26,7 +26,6 @@ Each test holds one purpose:
 - the AI is told the hold and its guard;
 - in a real browser, the ticks change the total.
 """
-import json
 from html import unescape
 
 import pytest
@@ -571,26 +570,8 @@ class TestInABrowser:
                 browser.close_socketio_sessions()
 
 
-def test_the_words_are_the_browsers_own():
-    """The component's words as the browser computes them (duktape), against the server's."""
-    import dukpy
-    import os
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "static", "js", "nmas_apply.js"), encoding="utf-8").read()
-    js = ("var window = {};\n" + src
-          + "\n[window.NMAS_APPLY.catchUpWords(4, 0.5), window.NMAS_APPLY.catchUpWords(1, "
-            "0.0011), window.NMAS_APPLY.catchUpWords(0, 0), window.NMAS_APPLY.usd(1234.5)]")
-    assert json.loads(json.dumps(dukpy.evaljs(js))) == [
-        "Starts on these 4 open incidents, about $0.50",
-        "Starts on this open incident, about $0.0011",
-        "Starts on none of these open incidents: each keeps Start AI troubleshooting",
-        "$1,234.50"]
-
-
-
-
-#: Cases the list's words are drawn for, in Python and in the browser's script alike (C3745):
-#: ``(oks, worst, rooms)``, a room None for no cap and "unknown" when not typed.
+#: Cases the list's words are drawn for (C3745): ``(oks, worst, rooms)``, a room None for no
+#: cap and "unknown" when not typed.
 FIT_CASES = [
     ([True, True, True], 0.2502, [["day", 1.0], ["feature_day", 0.51], ["feature_month", 10.0]]),
     ([True, False, True], 0.2502, [["day", None], ["feature_day", 5.0], ["feature_month", 5.0]]),
@@ -606,10 +587,8 @@ FIT_CASES = [
 
 def test_c3754_a_typed_cap_whose_spend_is_unread_is_said_unread_not_untyped():
     """C3754: a feature whose spend could not be read said "Type this feature's day and month
-    caps" though both were typed; typed and unread is its own state, in the server's room and
-    the browser's script alike, and a cap not typed still asks to be typed."""
-    import dukpy
-    import os
+    caps" though both were typed; typed and unread is its own state in the server's room, and
+    a cap not typed still asks to be typed."""
     from modules.ai import settings_view as V
     unread = {"day": 1.0, "feature_day_spent": None, "feature_month_spent": None}
     rooms = V.rooms_of(unread, "$2", "10")
@@ -620,51 +599,59 @@ def test_c3754_a_typed_cap_whose_spend_is_unread_is_said_unread_not_untyped():
     assert "this feature's day cap: its spend could not be read" in V.room_words(fit, rooms,
                                                                                 0.25)
     assert V.rooms_of(unread, "", "10")[1] == ("feature_day", "unknown"), "not typed: type it"
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "static", "js", "nmas_apply.js"), encoding="utf-8").read()
-    assert dukpy.evaljs("var window = {};\n" + src
-                        + "\nwindow.NMAS_APPLY.typedRoom('$2', null)") == "unreadable"
-    assert dukpy.evaljs("var window = {};\n" + src
-                        + "\nisNaN(window.NMAS_APPLY.typedRoom('', null))") is True
 
 
-def test_what_fits_is_said_alike_by_the_server_and_the_browsers_script():
-    import dukpy
-    import os
+#: What the list says for each of FIT_CASES, worked by hand from the caps (C4671): each cap holds
+#: floor(room / 0.2502) starts, and the starts past the smallest are refused at it.
+FIT_WORDS = [
+    ("2 of the 3 fit under the caps; the later 1 would pass this feature's day cap: refused "
+     "before anything starts, each page naming the cap.",
+     "Room, each start at least $0.25: 3 under the day cap ($1.00 left today), 2 under this "
+     "feature's day cap ($0.51 left as typed), 39 under its month cap ($10.00 left as typed)."),
+    ("2 of the 3 fit under the caps; 1 would pass its incident's cap: refused before anything "
+     "starts, each page naming the cap.",
+     "Room, each start at least $0.25: no limit under the day cap (none is set), 19 under this "
+     "feature's day cap ($5.00 left as typed), 19 under its month cap ($5.00 left as typed)."),
+    ("1 of the 2 fit under the caps; the later 1 would pass the day cap: refused before "
+     "anything starts, each page naming the cap.",
+     "Room, each start at least $0.25: 1 under the day cap ($0.30 left today), 19 under this "
+     "feature's day cap ($5.00 left as typed), 19 under its month cap ($5.00 left as typed)."),
+    ("The one listed fits under every cap.",
+     "Room, each start at least $0.25: 3 under the day cap ($1.00 left today), 3 under this "
+     "feature's day cap ($1.00 left as typed), 3 under its month cap ($1.00 left as typed)."),
+    ("None listed: nothing starts.",
+     "Room, each start at least $0.25: 3 under the day cap ($1.00 left today), 3 under this "
+     "feature's day cap ($1.00 left as typed), 3 under its month cap ($1.00 left as typed)."),
+    ("Type this feature's day and month caps to see how many fit under them.",
+     "Room, each start at least $0.25: 3 under the day cap ($1.00 left today), this feature's "
+     "day cap: type it, 3 under its month cap ($1.00 left as typed)."),
+    ("This feature's spend could not be read, so how many fit under its day and month caps is "
+     "not known.",
+     "Room, each start at least $0.25: 3 under the day cap ($1.00 left today), this feature's "
+     "day cap: its spend could not be read, its month cap: its spend could not be read."),
+]
+
+
+@pytest.mark.parametrize("case,words", list(zip(FIT_CASES, FIT_WORDS)))
+def test_what_fits_is_said_in_words_worked_by_hand(case, words):
+    """The list's two lines for each case (C3745), against words worked out by hand from the
+    caps, not from the code (C4671: the browser's copy of this arithmetic, which these cases
+    were held equal to, was called by no page and is gone)."""
     from modules.ai import settings_view as V
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "static", "js", "nmas_apply.js"), encoding="utf-8").read()
-    for oks, worst, rooms in FIT_CASES:
-        py = [(c, r) for c, r in rooms]
-        fit = V.catch_up_fit(oks, worst, py)
-        want = [V.fit_words(fit, len(oks)), V.room_words(fit, py, worst)]
-        js_rooms = json.dumps([[c, "NaN" if r == "unknown" else r] for c, r in rooms]).replace(
-            '"NaN"', "NaN")
-        got = dukpy.evaljs(
-            "var window = {};\n" + src + "\nvar A = window.NMAS_APPLY, rooms = " + js_rooms
-            + ", fit = A.catchUpFit(" + json.dumps(oks) + ", " + str(worst) + ", rooms);"
-            + " [A.catchUpFitWords(fit, " + str(len(oks)) + "), A.catchUpRoomWords(fit, rooms, "
-            + str(worst) + ")]")
-        assert list(got) == want, (oks, rooms)
+    oks, worst, rooms = case
+    py = [(c, r) for c, r in rooms]
+    fit = V.catch_up_fit(oks, worst, py)
+    assert (V.fit_words(fit, len(oks)), V.room_words(fit, py, worst)) == words
 
 
 @pytest.mark.parametrize("typed,value", [
     ("$0.50", 0.5), ("0.5", 0.5), ("1,000", 1000.0), ("1 000", 1000.0), (" $2 ", 2.0),
     (".25", 0.25), ("1_000", None), ("1e3", None), ("inf", None), ("nan", None), ("-1", -1.0),
     ("ten", None), ("", None)])
-def test_c3754_a_typed_cap_is_read_alike_by_the_server_and_the_browsers_script(typed, value):
-    """C3754: the server took "1_000" (Python's float) and refused "1 000"; the browser's
-    script the reverse, so the room it drew and the cap the server kept could differ. Both
-    read a cap by one rule: "$", "," and spaces dropped, then digits with an optional fraction;
-    anything else is the typed text (refused by name on the server, no room in the browser)."""
-    import dukpy
-    import os
+def test_c3754_a_typed_cap_is_read_by_one_rule(typed, value):
+    """C3754: the server took "1_000" (Python's float) and refused "1 000". A cap is read by
+    one rule: "$", "," and spaces dropped, then digits with an optional fraction; anything
+    else is the typed text, refused by name (`background`)."""
     from modules.ai import settings_view as V
-    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                            "static", "js", "nmas_apply.js"), encoding="utf-8").read()
     server = V.caps_value(typed)
     assert server == (typed if value is None else value), server
-    room = dukpy.evaljs("var window = {};\n" + src + "\nvar r = window.NMAS_APPLY.typedRoom("
-                        + json.dumps(typed) + ", 0); isNaN(r) ? null : r")
-    # No room for a cap that is not a positive amount: the server refuses it naming it.
-    assert room == (value if value and value > 0 else None), room
