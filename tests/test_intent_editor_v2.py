@@ -80,6 +80,13 @@ class TestOpening:
                             lambda r: identity.Identity(peer="198.51.100.7"))
         html = ed["client"].get("/v2/device/s4/intent/edit").get_data(as_text=True)
         assert "op-confirm" not in html and "Nothing can be committed from here" in html
+        # An edit committed anyway by this viewer: refused, and s4's intent is unchanged.
+        opened = intent_edit.open_doc("lab", "s4")
+        text = opened["yaml"].replace("description: uplink", "description: core uplink")
+        r, _html = _post(ed, "/v2/device/s4/intent/commit", yaml=text, base=opened["base"],
+                         summary="a viewer's edit")
+        assert r.status_code in (401, 403), (r.status_code, _html[:300])
+        assert intent_edit.open_doc("lab", "s4")["yaml"] == opened["yaml"]
 
 
 class TestChecking:

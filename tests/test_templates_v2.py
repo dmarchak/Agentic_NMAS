@@ -165,10 +165,19 @@ class TestTheConfirm:
     def test_a_viewer_who_may_not_approve_gets_no_confirm(self, tl, monkeypatch):
         from modules import identity
         _ack_s1(tl)
+        _r, card = _check(tl)
+        held = {"list": "Lab", "path": REL, "fingerprint": _hidden(card, "fingerprint"),
+                "seen": _hidden(card, "seen")}
+        head = _git(tl["repo"], "rev-parse", "HEAD")
         monkeypatch.setattr(identity, "identify",
                             lambda r: identity.Identity(peer="198.51.100.7"))
         _r, html = _check(tl)
         assert "op-confirm" not in html and "Nothing can be approved from here" in html
+        # A person's approval, posted by this viewer: refused, nothing approved or committed.
+        r = tl["client"].post("/v2/templates/approve", data=held)
+        assert r.status_code in (401, 403), (r.status_code, r.get_data(as_text=True)[:300])
+        assert not approval.is_approved(tl["repo"], REL)
+        assert _git(tl["repo"], "rev-parse", "HEAD") == head
 
 
 class TestRevoke:

@@ -405,10 +405,18 @@ class TestTheGroupSwitch:
     def test_a_viewer_who_may_not_confirm_gets_no_confirm(self, networks, monkeypatch):
         from modules import identity
 
+        _r, as_person = _get(networks,
+                             "/v2/settings/network/Branch/group/grafana/switch?to=inherit")
+        before = L.resolve("Branch", "grafana_url")
         monkeypatch.setattr(identity, "identify",
                             lambda r: identity.Identity(peer="198.51.100.7"))
         _r, prev = _get(networks, "/v2/settings/network/Branch/group/grafana/switch?to=inherit")
         assert "op-confirm" not in prev and "You may not confirm" in prev
+        # The switch a person's preview carries, posted by this viewer: refused, nothing moves.
+        r = networks["client"].post("/v2/settings/network/Branch/group/grafana/switch",
+                                    data=_form(as_person))
+        assert r.status_code in (401, 403), (r.status_code, r.get_data(as_text=True)[:300])
+        assert L.resolve("Branch", "grafana_url") == before
 
 
 class TestTheModeSwitch:

@@ -235,7 +235,13 @@ class TestTheConfirm:
 
     def test_a_viewer_who_may_not_confirm_gets_no_confirm(self, world, monkeypatch):
         from modules import identity
+        as_person = _card(world)
+        before = HK.held(IP)
         monkeypatch.setattr(identity, "identify",
                             lambda r: identity.Identity(peer="198.51.100.7"))
         html = _card(world)
         assert "op-confirm" not in html
+        # A person's confirm, posted by this viewer: refused, and the held key is unchanged.
+        r = _confirm(world, as_person)
+        assert r.status_code in (401, 403), (r.status_code, r.get_data(as_text=True)[:300])
+        assert HK.held(IP) == before

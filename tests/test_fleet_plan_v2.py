@@ -126,7 +126,9 @@ class TestPlanTheChange:
         assert "data-fc-nothing-sent" in html and 'class="table fc-run-rows"' not in html, html
         assert sent == [] and _head(r2["repo"]) != head
 
-    def test_a_form_with_no_setting_is_refused(self, page):
+    def test_a_form_with_no_setting_is_refused(self, page, monkeypatch):
+        from modules.nsot import capture_job
+        monkeypatch.setattr(capture_job, "start", lambda *a, **k: pytest.fail("a plan started"))
         r = _plan(page, "tag-blind-lab", "", "", "")
         assert r.status_code == 400 and "the change has no setting" in r.get_data(as_text=True)
 

@@ -113,6 +113,9 @@ class TestACrashIsNotARedirect:
         r, _html = _post(live, SWITCH.format(to="off"))
         assert r.status_code == 500
         assert r.get_json()["ok"] is False
+        # The save that crashed left the switch as it was: drift checks stay on.
+        from modules.drift_check import _load_state
+        assert not _load_state("Branch").get("disabled"), "a crashed save turned drift off"
 
     def test_the_reason_reaches_the_caller(self, live, monkeypatch):
         monkeypatch.setattr("modules.drift_check.set_disabled",
