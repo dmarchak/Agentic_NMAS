@@ -128,6 +128,15 @@ def _get(web, query=""):
     return web["client"].get(f"/v2/logs/tail?list=Lab{query}").get_data(as_text=True)
 
 
+def _loki_asked(monkeypatch):
+    """Every ask of Loki's HTTP API, recorded: the page draws the logs-tail reader's window
+    and asks Loki nothing itself (C3166: the Logs tab once waited 5 to 15 s on Loki)."""
+    asked = []
+    monkeypatch.setattr("modules.integrations.loki.LokiIntegration._get",
+                        lambda self, *a, **k: asked.append(a) or {"ok": False, "error": "asked"})
+    return asked
+
+
 def _rows(html):
     """Each line's received time (the one clock's: the viewer's zone, its UTC on the hover,
     the zone named once) and device."""
@@ -159,9 +168,11 @@ class TestThePage:
         assert 'hx-trigger="nmas:logs from:body"' in html and 'id="logs-tail"' in html
         assert "Live · checked every 5 s" in html and "Pause</a>" in html
 
-    def test_the_window_s_counts_come_first_and_lines_newest_first(self, web):
+    def test_the_window_s_counts_come_first_and_lines_newest_first(self, web, monkeypatch):
         v = _read()
+        asked = _loki_asked(monkeypatch)
         html = _get(web)
+        assert asked == []
         assert f"<strong>{len(v['lines'])}</strong> lines in the last 15 minutes" in html
         errors = sum(1 for l in v["lines"] if l["sev"] is not None and l["sev"] <= 3)
         assert f"{errors} error or worse" in html and "from 2 devices" in html
@@ -169,8 +180,10 @@ class TestThePage:
         assert rows and _drawn(html) == min(len(v["lines"]), 200)
         assert rows[0][1] == v["lines"][0]["dev"]
 
-    def test_each_filter_narrows_and_says_how_many_match(self, web):
+    def test_each_filter_narrows_and_says_how_many_match(self, web, monkeypatch):
+        asked = _loki_asked(monkeypatch)
         html = _get(web, "&d=s3")
+        assert asked == [], "a filter narrows the reader's window: Loki is not asked"
         assert set(_devices(html)) == {"s3"} and " lines match." in html
         html = _get(web, "&sev=error")
         assert "error or worse (0 to 3)</option>" in html
@@ -268,9 +281,11 @@ class TestThePage:
                          r'data-set-integration>Settings › Lab › Integrations</a>\.</p>', html)
         assert "notice-warn" not in html and "Loki card in Settings" not in html
 
-    def test_a_failed_read_draws_the_last_window_with_its_error(self, web):
+    def test_a_failed_read_draws_the_last_window_with_its_error(self, web, monkeypatch):
         web["store"](_read(), ok=False, error="Loki could not be asked: connection refused")
+        asked = _loki_asked(monkeypatch)
         html = _get(web)
         assert re.search(r'The log store did not answer at <time class="clock" [^>]*title="'
                          r'\d{4}-\d\d-\d\d 18:20:17 UTC">', html) and "connection refused" in html
         assert _rows(html)
+        assert asked == [], "the last window is drawn, never fetched again by the page"
