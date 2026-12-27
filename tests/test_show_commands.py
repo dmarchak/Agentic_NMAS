@@ -146,6 +146,7 @@ class TestThePick:
     def test_a_write_typed_says_why(self, sc):
         _r, html = _get(sc, "/v2/show-commands/check?command=reload&i=0")
         assert "refused: " in html and "Tier 3" in html and 'id="sc-check-0"' in html
+        assert sc["fleet"].sent == [], "a check sent the typed text to a device"
 
 
 class TestARun:
@@ -1098,6 +1099,7 @@ class TestAReasonForLevelsZeroToThree:
         assert "Level 2 is <strong>critical (2)</strong>" in html
         assert "The line says TEST, which it must." in html
         assert "disabled" in _run_button(html)[0], "Run stays off"
+        assert sc["fleet"].sent == [], "a check sent the typed text to a device"
 
     def test_typing_the_reason_redraws_the_verdicts_and_run_never_the_field(self, sc):
         _r, html = _get(sc, f"/v2/show-commands/reason?list=Lab&command={URGENT}"
@@ -1112,16 +1114,19 @@ class TestAReasonForLevelsZeroToThree:
                             "&reason=just testing")
         assert ">needs a reason</span>" in html
         assert "disabled" in _run_button(html)[0]
+        assert sc["fleet"].sent == [], "a check sent the typed text to a device"
 
     def test_a_line_without_test_is_said_not_a_test(self, sc):
         _r, html = _get(sc, "/v2/show-commands/reason?list=Lab&command=send log 2 MERCURY "
                             f"alert rule check&reason={REASON}")
         assert ">not a test: " in html
         assert "send log at level 2 must mark its line as a test" in html
+        assert sc["fleet"].sent == [], "a check sent the typed text to a device"
 
     def test_levels_4_to_7_never_show_the_field(self, sc):
         _r, html = _get(sc, "/v2/show-commands/check?list=Lab&i=0&command=send log 5 hello")
         assert "Why send at level" not in html and ">needs a reason<" not in html
+        assert sc["fleet"].sent == [], "a check sent the typed text to a device"
 
     def test_the_run_sends_with_the_reason_and_records_it(self, sc):
         _r, target = _run(sc, [URGENT], reason=REASON)

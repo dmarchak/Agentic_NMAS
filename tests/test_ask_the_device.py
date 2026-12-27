@@ -132,10 +132,13 @@ class TestCheckedAsTyped:
         _r, html = _get(ask, "/v2/device/r3/ask/check?command=sh tech")
         assert "runs for minutes and loads the device's CPU" in html
         assert "disabled" not in _run_button(html)[0]
+        # Its cost is said before anything runs: the check sends nothing.
+        assert ask["device"].sent == []
 
     def test_a_read_says_read_only(self, ask):
         _r, html = _get(ask, "/v2/device/r3/ask/check?command=show ip route")
         assert "read-only" in html and "disabled" not in _run_button(html)[0]
+        assert ask["device"].sent == [], "the check judged the text and sent nothing"
 
 
 def _run_button(html: str) -> tuple:

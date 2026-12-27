@@ -88,11 +88,14 @@ def _region(web, query=""):
 
 class TestTheStates:
 
-    def test_never_read_says_so(self, web):
+    def test_never_read_says_so(self, web, monkeypatch):
         """Stage 5 step 6, the survey's Discovered line ("banner only"): the page's sentence
         under its tabs says it, never a box."""
+        from tests.test_dhcp_v2 import kea_never_asked
         store(None, ok=False, error="Kea (dhcp4) could not be asked: refused")
+        asked = kea_never_asked(monkeypatch)
         text = _page(web)
+        assert asked == [], "not read yet is said: the page never asks Kea itself"
         said = re.search(r'<p class="doc-summary" data-said data-not-read>(.*?)</p>', text, re.S)
         assert said and said.start() > text.index('aria-label="Onboard devices"'), "under the tabs"
         assert said.group(1).startswith(
@@ -131,9 +134,12 @@ class TestTheStates:
 
 class TestTheGroups:
 
-    def test_the_counts_lead_and_each_group_has_its_columns(self, web):
+    def test_the_counts_lead_and_each_group_has_its_columns(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
         store(value())
+        asked = kea_never_asked(monkeypatch)
         text = _region(web)
+        assert asked == [], "the counts are the discovery reader's, never a live ask"
         assert "<strong>3</strong> asking now" in text
         assert "not listed: 1 MAC already reserved, 1 pending onboarding" in text
         assert '<details class="card dv-grp" id="dv-asking" data-keep="dv-asking" open>' in text

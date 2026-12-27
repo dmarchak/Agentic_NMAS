@@ -71,9 +71,10 @@ def _get(web, query=""):
     return web["client"].get(f"/v2/dhcp/view?list=Lab{query}").get_data(as_text=True)
 
 
-def _kea_never_asked(web):
-    """A list that records every use of a Kea client: the page draws from the DHCP reader's
-    stored read and asks Kea nothing itself (CLAUDE.md, no page load waits on a source)."""
+def kea_never_asked(monkeypatch):
+    """A list that records every use of a Kea client: a page draws from the DHCP readers'
+    stored reads and asks Kea nothing itself (CLAUDE.md, no page load waits on a source).
+    Shared with tests/test_onboard_discovered_v2.py."""
     asked = []
 
     class _Kea:
@@ -83,7 +84,7 @@ def _kea_never_asked(web):
         def __getattr__(self, name):
             asked.append(name)
             raise AssertionError(f"the page asked Kea {name}")
-    web["monkeypatch"].setattr("modules.integrations.kea.KeaIntegration", _Kea)
+    monkeypatch.setattr("modules.integrations.kea.KeaIntegration", _Kea)
     return asked
 
 
@@ -121,7 +122,7 @@ def test_the_sidebar_opens_it_under_source_of_truth(web):
 
 
 def test_the_header_counts_and_the_read(web):
-    asked = _kea_never_asked(web)
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web)
     assert asked == [], "the header's counts are the reader's, never a live ask"
     assert "network: Lab" in html and "/v2/help/dhcp" in html
@@ -660,7 +661,7 @@ def test_exclusions_say_what_kea_cannot_do(web):
 
 
 def test_a_family_not_answered_is_drawn_as_last_read_with_its_error(web):
-    asked = _kea_never_asked(web)
+    asked = kea_never_asked(web["monkeypatch"])
     good = _value()
     _store(_value(kea=FakeKea(fail={("dhcp6", "lease6-get-all")}), previous=good))
     kept = _kept(web["path"])
