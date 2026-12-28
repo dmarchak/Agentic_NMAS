@@ -588,6 +588,51 @@ def test_ai_spend(settings_ai, monkeypatch):
                widths=((1440, 1.0), (390, 2.0)), settled=chip)
 
 
+def test_history_ai_gaps(settings_ai, monkeypatch):
+    """C1780: History › AI calls's What the answers lacked beside board ai-context-gaps
+    (docs/boards/ai-context-gaps.html, copied into NMAS_BOARDS_DIR; A at 1280, C at 390), in
+    Settings › AI's world with a key set: three calls with needs rounds through the real record
+    (`calls.record`, `calls.record_use` as `needs.run` writes it), one of them a need refused,
+    the fold opened by its summary."""
+    import datetime
+
+    from modules import secrets_store
+    from modules.ai import calls
+    from tests import browser
+    from tests.conftest import TEST_PERSON
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    monkeypatch.setattr(secrets_store, "is_set", lambda key: key == "anthropic_api_key")
+    now = datetime.datetime.now(datetime.timezone.utc)
+    found, missed = "fulfilled", "unfulfilled"
+    rounds = (("explain", [("interface_state", found), ("interface_state", found)]),
+              ("nl_query", [("neighbour", found), ("neighbour", missed)]),
+              ("explain", [("endpoint_location", missed), ("route", missed)]))
+    for n, (feature, needs) in enumerate(rounds):
+        cid = calls.new_id()
+        at = (now - datetime.timedelta(minutes=10 * n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        assert calls.record({"id": cid, "at": at, "feature": feature, "actor": TEST_PERSON,
+                             "trigger": {"kind": "person", "by": TEST_PERSON},
+                             "network": "default", "model": "m", "verdict": "ok",
+                             "cost_usd": 0.004})["recorded"]
+        calls.record_use(cid, "needs round", actor=TEST_PERSON,
+                         needs=[{"kind": k, "subject": "r1 Gi1", "state": s, "why": ""}
+                                for k, s in needs]
+                         + ([{"refused": "need 2: the kind 'arp' is not one Mercury looks up"}]
+                            if n == 2 else []))
+    fold = "document.querySelector('#hist-ai-gaps')"
+
+    def opened(b):
+        b.js("document.querySelector('.hist-ai-gaps > summary').click(); return 1")
+        b.wait_for(f"return !!{fold} && {fold}.textContent.includes('asked for more context')",
+                   15)
+    import app as A
+    with browser.Served(A.app) as served:
+        _shoot("history-ai-gaps", "ai-context-gaps.html", lambda w: "/v2/history?kind=ai_calls",
+               served, widths=((1280, 1.0), (390, 2.0)), act=opened)
+
+
 def test_onboard_discovered(tmp_path, monkeypatch):
     """Board L (ZtpDiscovery, 1440) beside Onboard devices › Discovered, fed the discovery
     reader's value with all three groups (tests/test_onboard_discovered_v2.py's), and a Pick's

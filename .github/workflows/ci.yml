@@ -356,6 +356,12 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
           NMAS_REQUIRE_PG: "1"
+          # The parent's run of every changed test is one nmas-test session: without this it
+          # took nmas-test's 300 s default, and aa6d7a3b's ~730 changed tests ran past it twice
+          # (run #3040, 2026-12-28: exit 124, COULD NOT ASK, ~348 s after the step began; the
+          # same tests took 341 s for all 3751 in the step above). The tests step's own bound
+          # (C4681; the operator, 2026-12-28: "Add the time limit").
+          NMAS_TEST_TIMEOUT: "1470"
         run: |
           if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
             RANGE="HEAD~1..HEAD"

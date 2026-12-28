@@ -106,7 +106,10 @@ EXPECTED = {"phase3-step1.sh", "phase3-step2.sh", "c584-loki-writer.sh",
             "p6-controller-apply-install.sh",
             # C3078: on Mercury's host, the collector's close helper, its root-owned configuration
             # (the listener and the peers) and its one sudoers line, proved by two dry runs.
-            "c3078-collector-close-install.sh"}
+            "c3078-collector-close-install.sh",
+            # C2513: Grafana's, Loki's and Alloy's calls home off on Mercury's host, each proved
+            # in the running process or Loki's effective configuration (2026-12-28).
+            "c2513-phone-homes-off.sh"}
 # minio-4d-4e.sh (pip into the app's interpreter) was removed on 2026-10-08: the operator
 # decided on boto3, the host's apt package, so nothing is installed and the lock is
 # regenerated from the host, read-only, once the release importing it is deployed.

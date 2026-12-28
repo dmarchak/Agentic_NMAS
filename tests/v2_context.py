@@ -4383,11 +4383,27 @@ def _ai_spend(client, _lab, _mp):
         # unreadable.
         cost = client.get("/v2/history/ai-spend?every=1", headers=hx).get_data(as_text=True)
         assert "The planted loop" in cost and "Evaluations" in cost, cost
+        # What the answers lacked, beside it (board ai-context-gaps, C1780): a person's call
+        # with a needs round, one need found, one not, one refused.
+        asked = calls.new_id()
+        assert calls.record({"id": asked, "feature": "explain", "actor": "operator@example.com",
+                             "model": "m", "verdict": "ok", "cost_usd": 0.01,
+                             "trigger": {"kind": "person",
+                                         "by": "operator@example.com"}})["recorded"]
+        calls.record_use(asked, "needs round", actor="operator@example.com", needs=[
+            {"kind": "interface_state", "subject": "r1 Gi1", "state": "fulfilled", "why": ""},
+            {"kind": "route", "subject": "r1 0.0.0.0/0", "state": "unfulfilled",
+             "why": "no route table is read"},
+            {"refused": "need 2: the kind 'arp' is not one Mercury looks up"}])
+        lacked = client.get("/v2/history/ai-gaps?every=1", headers=hx).get_data(as_text=True)
+        assert "An interface&#39;s state" in lacked and "A route" in lacked, lacked
         kept = calls.kept_all
         mp.setattr(calls, "kept_all", lambda copies=True: {"state": "unreadable", "rows": [],
                                                            "error": "planted by the walk"})
         cost = client.get("/v2/history/ai-spend", headers=hx).get_data(as_text=True)
         assert "planted by the walk" in cost and "never $0" in cost, cost
+        lacked = client.get("/v2/history/ai-gaps", headers=hx).get_data(as_text=True)
+        assert "planted by the walk" in lacked and "never none" in lacked, lacked
         mp.setattr(calls, "kept_all", kept)
         real = calls.rows_since
         mp.setattr(calls, "rows_since", lambda start: {"state": "unreadable", "rows": [],

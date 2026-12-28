@@ -285,24 +285,17 @@ def history(network: str = "", days: int = 30, zone=None, now=None, rows=None) -
     through the download's own (`history_export.calls`), which masks every field of every row
     (1.6 s for 1,391 calls on the host, 2026-12-20)."""
     from modules import history_export as E
-    from modules.ai import calls
 
     days = days if days in HISTORY_DAYS else HISTORY_DAYS[-1]
     out = {"state": "ok", "error": "", "days": days, "total": {"usd": 0.0, "calls": 0},
            "features": {"rows": [], "more": 0}, "who": {"rows": [], "more": 0}, "by_day": [],
            "quiet_days": days}
-    got = rows if rows is not None else calls.kept_all(copies=False)
+    got, counted = _counted_calls(network, days, zone, now, rows)
     if got["state"] == "unreadable":
         return dict(out, state="unreadable", error=got.get("error") or "no reason given")
-    now = now or datetime.datetime.now(datetime.timezone.utc)
-    today = now.astimezone(zone).date()
-    rng = E.parse_range((today - datetime.timedelta(days=days - 1)).isoformat(),
-                        today.isoformat(), now.timestamp(), zone)
-    slug = E._slug(network) if network else ""
     by = {"feature": {}, "who": {}, "day": {}}
     for r in got.get("rows") or []:
-        if "use_of" in r or r.get("joined") or not E._in(E._instant(r.get("at")), rng) \
-                or (slug and E.call_network(r) != slug):
+        if not counted(r):
             continue
         usd = float(r.get("cost_usd") or 0)
         out["total"]["usd"] += usd
@@ -329,3 +322,76 @@ def history(network: str = "", days: int = 30, zone=None, now=None, rows=None) -
     out["quiet_days"] = days - len(out["by_day"])
     return dict(out, features=ranked(by["feature"], lambda k: {"feature": k}),
                 who=ranked(by["who"], lambda k: {"kind": k[0], "name": k[1]}))
+
+
+def _counted_calls(network, days, zone, now, rows):
+    """``(got, counted)``: the record of AI calls as kept (*rows*, or `calls.kept_all`), and
+    whether one of its rows is a call the spend history counts: a call, not a use row, that
+    joined no other's answer, made within the last *days* of *zone*'s days, today included,
+    on *network* ("" every network's)."""
+    from modules import history_export as E
+    from modules.ai import calls
+
+    got = rows if rows is not None else calls.kept_all(copies=False)
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    today = now.astimezone(zone).date()
+    rng = E.parse_range((today - datetime.timedelta(days=days - 1)).isoformat(),
+                        today.isoformat(), now.timestamp(), zone)
+    slug = E._slug(network) if network else ""
+
+    def counted(r) -> bool:
+        return not ("use_of" in r or r.get("joined")
+                    or not E._in(E._instant(r.get("at")), rng)
+                    or (slug and E.call_network(r) != slug))
+    return got, counted
+
+
+#: The newest needs rounds `gaps` lists, each a link to its call; the rest are counted.
+NEWEST_ROUNDS = 5
+
+
+def gaps(network: str = "", days: int = 30, zone=None, now=None, rows=None) -> dict:
+    """What the answers lacked (board ai-context-gaps; C1780, PHASE8_PLAN 15.15 item 3): the
+    needs rounds (`needs.run`, each recorded as its call's use row "needs round") of the calls
+    `history` counts over the same *days*, *zone* and *network*, by need kind: how many were
+    asked, found and not found; the needs refused (a kind Mercury does not look up); and the
+    newest `NEWEST_ROUNDS` rounds, each its call's id, time, feature and the kinds it lacked.
+    ``{"state": "ok" | "unreadable", "error", "days", "rounds", "kinds", "refused", "newest",
+    "more"}``. The record of AI calls alone: no provider request."""
+    from modules.ai import needs
+
+    days = days if days in HISTORY_DAYS else HISTORY_DAYS[-1]
+    out = {"state": "ok", "error": "", "days": days, "rounds": 0, "kinds": [], "refused": 0,
+           "newest": [], "more": 0}
+    got, counted = _counted_calls(network, days, zone, now, rows)
+    if got["state"] == "unreadable":
+        return dict(out, state="unreadable", error=got.get("error") or "no reason given")
+    kept = got.get("rows") or []
+    calls_in = {r.get("id"): r for r in kept if counted(r)}
+    by, rounds, refused = {}, [], 0
+    for u in kept:
+        call = calls_in.get(u.get("use_of")) if u.get("use") == "needs round" else None
+        if call is None:
+            continue
+        lacked = {}
+        for n in u.get("needs") or []:
+            if not isinstance(n, dict):
+                continue
+            if "refused" in n:
+                refused += 1
+                continue
+            kind = str(n.get("kind") or "")
+            cell = by.setdefault(kind, {"asked": 0, "found": 0, "not_found": 0})
+            cell["asked"] += 1
+            cell["found" if n.get("state") == "fulfilled" else "not_found"] += 1
+            lacked[kind] = lacked.get(kind, 0) + 1
+        rounds.append({"call": call.get("id"), "at": call.get("at"),
+                       "feature": str(call.get("feature") or ""),
+                       "lacked": ", ".join(needs.kind_words(k).lower()
+                                           + (f" ×{c}" if c > 1 else "")
+                                           for k, c in lacked.items())})
+    rounds.sort(key=lambda r: str(r["at"] or ""), reverse=True)
+    kinds = sorted(by, key=lambda k: (-by[k]["asked"], k))
+    return dict(out, rounds=len(rounds), refused=refused,
+                kinds=[dict(by[k], kind=k, words=needs.kind_words(k)) for k in kinds],
+                newest=rounds[:NEWEST_ROUNDS], more=max(0, len(rounds) - NEWEST_ROUNDS))

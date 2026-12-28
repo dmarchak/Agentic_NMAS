@@ -1985,6 +1985,24 @@ def history_ai_spend():
                              request.args.get("days", 30, type=int), zone=viewer_zone())))
 
 
+@bp.route("/history/ai-gaps", methods=["GET"])
+def history_ai_gaps():
+    """What the answers lacked, by kind (board ai-context-gaps; C1780), drawn when its fold on
+    History's AI calls is opened and again on `ai_calls`: the needs rounds of this network's
+    calls, or every network's (`every`), over the last `days` of the viewer's own days, as
+    What it cost counts them. A read of the record of AI calls."""
+    from flask import request
+
+    from modules.ai import spend_view
+    from modules.nsot import listref
+
+    name, every = listref.active().name, request.args.get("every") == "1"
+    return _strict(render_template(
+        "v2/_history_ai_gaps.html", network=name, every=every, ranges=spend_view.HISTORY_DAYS,
+        g=spend_view.gaps("" if every else name, request.args.get("days", 30, type=int),
+                          zone=viewer_zone())))
+
+
 @bp.route("/history/ai-call/<call_id>", methods=["GET"])
 def history_ai_call(call_id):
     """One AI call's prompt as sent and answer as received, masked (15.14), drawn when a

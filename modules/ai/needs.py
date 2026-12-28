@@ -35,6 +35,21 @@ class NeedKind(str, Enum):
     route = "route"
 
 
+#: Each kind in a person's words, as History counts what the answers lacked (C1780).
+KIND_WORDS = {NeedKind.endpoint_location: "Where an endpoint is",
+              NeedKind.interface_state: "An interface's state",
+              NeedKind.neighbour: "A device's neighbours",
+              NeedKind.route: "A route"}
+
+
+def kind_words(kind) -> str:
+    """*kind*'s words (`KIND_WORDS`), or the kind as recorded when it is none of them."""
+    try:
+        return KIND_WORDS[NeedKind(kind)]
+    except ValueError:
+        return str(kind or "not recorded")
+
+
 class Need(StrictModel):
     """One thing an answer lacked: its kind, and what it is about (an endpoint's name, address
     or MAC; a device; a device and an interface as ``device interface``)."""

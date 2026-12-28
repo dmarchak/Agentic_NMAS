@@ -754,9 +754,14 @@ only), Docker Hub (by default), and Cloudflare (the Access certificate URL and t
 
 #### Table B: the bundled stack's phone-homes
 
-None of these is set in this repository. Each product's own settings file lives on the host, so
-every default below is the product's documented default, read from its documentation and not
-from a file, to be confirmed against the installed version.
+Each product's own settings file lives on the host, so every default below is the product's
+documented default, read from its documentation and not from a file, to be confirmed against the
+installed version. **Since 2026-12-28 (C2513) the repository turns off Grafana's, Loki's and
+Alloy's rows** on the NMAS host through one host step, scripts/host-steps/c2513-phone-homes-off.sh:
+Grafana's six by the drop-in deploy/grafana/no-phone-home.conf (with its feedback links), Loki's
+by `analytics.reporting_enabled: false` in its file, Alloy's by `--disable-reporting`; the step
+checks each in the running process or its effective configuration. NetBox's rows are set only in
+the laptop kit's compose; the host's NetBox is still at its defaults.
 
 | Product | Setting | Contacts | Default |
 |---|---|---|---|

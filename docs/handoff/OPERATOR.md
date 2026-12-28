@@ -8,21 +8,6 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
-### c4681-red-green-bound
-
-- **Asked (2026-12-28 ~19:1x UTC):** CI #3040 (aa6d7a3b, C2363's 725 conversions) went red in
-  job a. Red-green ran the parent's ~730 changed tests in one nmas-test run, under its default
-  300 s bound, which CI's red-green step doesn't raise. It ran out of time and said it "could
-  not ask", which is the right way to fail, not a pass. Nothing failed, and the gate's red-green
-  on the laptop passed the same commit. ci.yml is a protected guard.
-- **Options:**
-  - (a) Add `NMAS_TEST_TIMEOUT: "900"` to the env of ci.yml's step "Every new or changed test
-    is red on its parent". Approve with your words, for example "Approve the C4681 ci.yml line".
-  - (b) Leave it, and keep conversion commits under about 150 changed tests.
-- **Recommendation:** (a). Meanwhile, batches stay small.
-- **BLOCKED** on your words. Main goes green again with the next commit's run (#3041, on
-  226abc86), which checks only its own range.
-
 ### c2363-presence-remainder
 
 - **Asked (2026-12-28 ~04:4x UTC):** C2363's list of presence-only UI tests went from 742 to
@@ -502,6 +487,21 @@ and the next session unblocks the item and moves the entry to Answered.
   may send, Device state, **Turn on…** with a reason. Nothing else waits on it.
 
 ## Answered
+
+### c4681-red-green-bound
+
+- **Asked (2026-12-28 ~19:1x UTC):** CI #3040 (aa6d7a3b, C2363's 725 conversions) went red in
+  job a. Red-green ran the parent's ~730 changed tests in one nmas-test run, under its default
+  300 s bound, which CI's red-green step doesn't raise. It ran out of time and said it "could
+  not ask", which is the right way to fail, not a pass. Nothing failed, and the gate's red-green
+  on the laptop passed the same commit. ci.yml is a protected guard.
+- **Options:**
+  - (a) Add `NMAS_TEST_TIMEOUT: "900"` to the env of ci.yml's step "Every new or changed test
+    is red on its parent". Approve with your words, for example "Approve the C4681 ci.yml line".
+  - (b) Leave it, and keep conversion commits under about 150 changed tests.
+- **Recommendation:** (a). Meanwhile, batches stay small.
+- **ANSWERED 2026-12-28 21:00 UTC:** "Add the time limit" (after the rerun of #3040's job a failed the same way, 20:54 UTC). Built: `NMAS_TEST_TIMEOUT: "1470"`, the tests step's own bound, on that step, its commit quoting those words. Was BLOCKED on your words. Main goes green again with the next commit's run (#3041, on
+  226abc86), which checks only its own range.
 
 ### ci-log-token
 

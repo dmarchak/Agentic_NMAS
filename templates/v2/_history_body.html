@@ -95,6 +95,9 @@
 <details class="card hist-ai-spend" data-keep="hist-ai-spend"><summary>What it cost, by feature, by who asked and by day</summary>
   <div hx-get="{{ url_for('v2.history_ai_spend') }}" hx-trigger="toggle once from:closest details" hx-swap="innerHTML"><p class="small muted" role="status">Reading the record of AI calls…</p></div>
 </details>
+<details class="card hist-ai-gaps" data-keep="hist-ai-gaps"><summary>What the answers lacked, by kind</summary>
+  <div hx-get="{{ url_for('v2.history_ai_gaps') }}" hx-trigger="toggle once from:closest details" hx-swap="innerHTML"><p class="small muted" role="status">Reading the record of AI calls…</p></div>
+</details>
 {%- endif %}
 {% include "v2/_history_timeline.html" %}
 {%- elif tab == 'query' and metric %}

@@ -366,6 +366,26 @@ again when an AI call is recorded while the fold is open. If the record cannot b
 says what was spent is unknown, never $0. What a background feature was estimated to cost,
 beside what it does cost, is in [the spend panel](getting-started#ai-spend).
 
+## What the answers lacked {#ai-gaps}
+
+An AI answer may say what context it lacked: an interface's state, a device's neighbours, where
+an endpoint is, or a route. Mercury looks each one up once, in what it already holds, and asks
+the model once more with what it found; History draws that second call as the first one's
+follow-up, with the two calls' cost together. With only **AI calls** chosen under Kind, **What
+the answers lacked, by kind** stands under What it cost, closed. Open it to read:
+
+- **how many answers** asked for more context in the range;
+- **By kind:** each kind of context, how many times it was asked for, found and not found. Not
+  found means Mercury holds no such read (routes are not collected yet) or the thing asked about
+  is not in it. A need of a kind Mercury does not look up is counted under the table as refused;
+- **The newest rounds:** the five newest, each with its time, feature and what it lacked. The
+  time opens that call on its own, with its follow-up.
+
+A kind asked for often and seldom found is context worth collecting or giving the feature. The
+range and the network are chosen as in What it cost, and a round counts in the range and the
+network of the call it followed. If the record cannot be read, the fold says so; it never says
+nothing was lacking.
+
 ## Reveal a version {#reveal}
 
 A saved config row (on a device's History tab, or on History when the commit is one device's) offers

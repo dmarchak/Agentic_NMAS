@@ -1,0 +1,43 @@
+{%- from "v2/_macros.html" import icon, clock -%}
+{#- History › AI calls, What the answers lacked (board ai-context-gaps; C1780): asked when its
+    fold is opened and again on `ai_calls` while it is drawn (`spend_view.gaps`, the record of AI
+    calls alone). Each kind of context an answer asked for (`needs`), how often, found or not;
+    the newest rounds, each opening its call, whose row names its follow-up. -#}
+<div id="hist-ai-gaps" hx-get="{{ url_for('v2.history_ai_gaps', days=g.days, every=every or None) }}" hx-trigger="nmas:ai_calls from:body delay:2s" hx-swap="outerHTML">
+  <div class="hist-chips">
+    <div class="seg" role="group" aria-label="Days">
+      {%- for d in ranges %}
+      <button type="button" class="seg-btn{{ ' on' if d == g.days }}" aria-pressed="{{ 'true' if d == g.days else 'false' }}" hx-get="{{ url_for('v2.history_ai_gaps', days=d, every=every or None) }}" hx-target="#hist-ai-gaps" hx-swap="outerHTML">Last {{ d }} days</button>
+      {%- endfor %}
+    </div>
+    <div class="seg" role="group" aria-label="Networks">
+      <button type="button" class="seg-btn{{ ' on' if not every }}" aria-pressed="{{ 'false' if every else 'true' }}" hx-get="{{ url_for('v2.history_ai_gaps', days=g.days) }}" hx-target="#hist-ai-gaps" hx-swap="outerHTML" title="{{ network }}">This network</button>
+      <button type="button" class="seg-btn{{ ' on' if every }}" aria-pressed="{{ 'true' if every else 'false' }}" hx-get="{{ url_for('v2.history_ai_gaps', days=g.days, every=1) }}" hx-target="#hist-ai-gaps" hx-swap="outerHTML">Every network</button>
+    </div>
+  </div>
+  {%- if g.state == 'unreadable' %}
+  <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>Couldn't read the record of AI calls: {{ g.error }}. What the answers lacked is unknown, never none.</p></div>
+  {%- elif not g.rounds %}
+  <p class="muted">No answer {{ 'on any network' if every else 'on ' ~ network }} asked for more context in the last {{ g.days }} days.</p>
+  {%- else %}
+  <p><strong>{{ g.rounds }} answer{{ '' if g.rounds == 1 else 's' }}</strong> asked for more context in the last {{ g.days }} days, today included: Mercury looked each need up once and asked once more with what it found.</p>
+  <div class="hist-export-cols">
+    <section class="card" aria-label="By kind"><h3 class="set-label">By kind</h3>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">What was lacking</th><th scope="col" class="num">Asked</th><th scope="col" class="num">Found</th><th scope="col" class="num">Not found</th></tr></thead><tbody>
+      {%- for k in g.kinds %}
+      <tr data-key="aig-{{ k.kind }}"><td title="{{ k.kind }}">{{ k.words }}</td><td class="num">{{ k.asked }}</td><td class="num">{{ k.found }}</td><td class="num">{{ k.not_found }}</td></tr>
+      {%- endfor %}
+      </tbody></table></div>
+      <p class="small muted">Not found: Mercury holds no such read (routes are not collected), or the subject is not in it.{% if g.refused %} {{ g.refused }} need{{ ' was' if g.refused == 1 else 's were' }} refused: a kind Mercury does not look up.{% endif %}</p>
+    </section>
+    <section class="card" aria-label="The newest rounds"><h3 class="set-label">The newest rounds</h3>
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">When</th><th scope="col">Feature</th><th scope="col">Lacked</th></tr></thead><tbody>
+      {%- for r in g.newest %}
+      <tr data-key="aigr-{{ r.call }}"><td><a href="{{ url_for('v2.history_page', call=r.call) }}">{{ clock(r.at) }}</a></td><td title="{{ r.feature }}">{{ r.feature | ai_feature or 'not recorded' }}</td><td>{{ r.lacked or 'nothing named' }}</td></tr>
+      {%- endfor %}
+      </tbody></table></div>
+      <p class="small muted">{% if g.more %}{{ g.more }} more in the range. {% endif %}Each opens its call, with its follow-up and the round's cost.</p>
+    </section>
+  </div>
+  {%- endif %}
+</div>
