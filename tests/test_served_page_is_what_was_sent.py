@@ -84,7 +84,10 @@ class TestThePremise:
 def test_the_served_live_word_never_claims_live(page):
     """C390: before a script runs, the dot's word is "Connecting"; "Live" is drawn only once
     the channel connects (nmas_v2.js, liveWords)."""
+    from tests.test_credentials_v2 import _store
+    kept = _store(page)
     html = page["client"].get("/v2/credentials?list=Lab").get_data(as_text=True)
+    assert _store(page) == kept, "drawing the page wrote to the store"
     m = re.search(r'id="nmas-live" data-live="([a-z_]+)">.*?<span class="live-word">([^<]*)<',
                   html, re.S)
     assert m and m.group(1) == "unknown" and m.group(2) == "Connecting", m and m.groups()
@@ -185,6 +188,8 @@ def test_a_real_browser_says_when_the_page_arrived_changed(page):
     funcs.insert(0, rewrite)     # runs LAST (after_request runs in reverse): the proxy's place
     notice = "return (document.querySelector('[data-rewritten]') || {}).textContent || ''"
     try:
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         with browser.Served(A.app) as srv, browser.Browser() as b:
             try:
                 b.go(srv.url("/v2/credentials?list=Lab"))
@@ -199,6 +204,7 @@ def test_a_real_browser_says_when_the_page_arrived_changed(page):
                 assert "https://static.cloudflareinsights.com/beacon.min.js" in words
                 assert b.js("return document.querySelector('main').firstElementChild"
                             ".hasAttribute('data-rewritten')"), "at the top of the page"
+                assert _wrote_in_a_browser() == kept, 'either page wrote the store or started a job'
             finally:
                 b.go("about:blank")
                 browser.close_socketio_sessions()

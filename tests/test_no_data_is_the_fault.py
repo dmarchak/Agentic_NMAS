@@ -225,7 +225,10 @@ class TestThePack:
         assert t["counts"]["firing"] == 1 and t["counts"]["packed"] == 1
         [card] = t["groups"][0]["cards"]
         assert card["state"] == "Alerting (NoData)" and card["device"] == "r3"
+        from tests.test_evidence_pack import _kept
+        kept = _kept(pack_lab)
         html = unescape(pack_lab["client"].get("/v2/monitoring/alerts").get_data(as_text=True))
+        assert _kept(pack_lab) == kept, 'drawing Alerts rebuilt a pack or asked Loki'
         assert "1 firing</strong> · 1 with its evidence pack" in html
         assert f'data-keep="pack-{EP.alert_key(EP.firing(value)[0])}"' in html
         pid = card["pack"]["id"]

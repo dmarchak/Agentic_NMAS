@@ -32,6 +32,8 @@ reader opened a session beside a deploy's own, and the deploy's sign-in timed ou
 (2026-10-22). A batch's own device moves wake nothing since C4233, but a commit or another
 operation's end still does while a deploy runs. While any device is held, the reader's burst
 stays open (`SIGNS_IN`, `_waits_for_a_hold`), and it reads once the last hold is released.
+Its own schedule waits the same way, at the same poll and bound (`wait_for_holds`, from
+`reader_job._loop`, 2026-12-28): a scheduled run beside an operation was the part left.
 
 **Readers that sign in take turns** (C1513): two of them started together opened two sessions
 to every device in the same seconds, all crossing the device the rest are reached through, and
@@ -256,6 +258,33 @@ def sign_in_turn(name: str):
     finally:
         if held:
             _TURN.release()
+
+
+def wait_for_holds(name: str, stop, clock=None) -> float:
+    """C1513: before a SCHEDULED run, a reader that signs in to devices waits while an
+    operation holds one, as a woken one does (`_waits_for_a_hold`): it asks again every
+    `HOLD_POLL_S` on *stop* (the scheduler's event, so stopping ends the wait) and reads anyway
+    after `HOLD_BOUND_S`, saying so; holds that cannot be read put nothing off. The seconds
+    waited, by *clock* (`_clock` when none is given)."""
+    clock = clock or _clock
+    since = clock()
+    if name not in SIGNS_IN:
+        return 0.0
+    while not stop.is_set():
+        try:
+            from modules.nsot import device_ops
+            held = device_ops.held_anywhere()
+        except Exception as exc:                          # noqa: BLE001
+            log.warning("reader %s: does not wait for the devices held (%s)", name, exc)
+            break
+        if not held:
+            break
+        if clock() - since >= HOLD_BOUND_S:
+            log.warning("reader %s: waited %.0f s and %d device(s) are still held; it reads "
+                        "beside them", name, HOLD_BOUND_S, len(held))
+            break
+        stop.wait(HOLD_POLL_S)
+    return clock() - since
 
 
 def _reader(name: str):

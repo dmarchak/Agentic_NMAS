@@ -267,7 +267,10 @@ class TestEveryReaderDrawsPending:
         from tests import payload_providers as P
 
         receipts.write("Default", [_pending(device="s4")])
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = P._client().get("/v2/").get_data(as_text=True)
+        assert _wrote() == kept, "drawing Home wrote the store or started a job"
         recent = html[html.index("Recent changes"):]
         assert "commit pending" in recent and "badge-warn" in recent
 

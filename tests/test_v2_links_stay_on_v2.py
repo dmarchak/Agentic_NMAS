@@ -12,6 +12,7 @@ is `test_page_requests_resolve`'s). A target is v1 when it resolves to a route o
 and is not a static file; an external URL (Grafana, a documentation link) is neither.
 """
 
+import logging
 import os
 import re
 
@@ -220,7 +221,12 @@ def test_the_sidebar_s_logs_and_dhcp_say_what_is_there():
     queryable logs, the network's syslog by device, never Mercury's own log (that stays in
     Settings › Installation › Diagnostics). C529: DHCP opens its v2 page, moved to SOURCE OF
     TRUTH after NetBox (the operator, 2026-10-06)."""
+    import pathlib
+
     import app as A
+    from modules import config
+    from tests.test_explain_beta import _files
+    kept = _files(pathlib.Path(config.DATA_DIR))
     # Premise corrected (C4452, docs/UX_FORK.md): Logs is a page of Monitoring and DHCP the
     # first of Services, each drawn beneath its destination on that destination's pages, and
     # Services itself opens DHCP.
@@ -244,6 +250,13 @@ def test_the_sidebar_s_logs_and_dhcp_say_what_is_there():
         side.index("<span>SDN</span>")
     assert "not built yet" not in side
     assert "today's page" not in side and "today&#39;s page" not in side
+    assert _files(pathlib.Path(config.DATA_DIR)) == kept, "drawing a page wrote in the store"
+
+
+def _logged(caplog, words):
+    """The log's lines naming the failure (`handle_exception`'s ERROR line): what failed is
+    in the log a person reads afterwards, not only on the screen that drew it."""
+    return [r.levelname for r in caplog.records if words in r.getMessage()]
 
 
 class TestAFailedV2RequestStaysOnV2:
@@ -260,9 +273,11 @@ class TestAFailedV2RequestStaysOnV2:
         A.app.config["PROPAGATE_EXCEPTIONS"] = False
         return A.app.test_client()
 
-    def test_a_navigation_is_answered_on_v2_with_its_status(self, failing):
+    def test_a_navigation_is_answered_on_v2_with_its_status(self, failing, caplog):
+        caplog.set_level(logging.ERROR)
         r = failing.get("/v2/monitoring/coverage", headers={"Accept": "text/html"})
         html = r.get_data(as_text=True)
+        assert _logged(caplog, "planted") == ["ERROR"], "the failure is in no log"
         assert r.status_code == 500, (r.status_code, r.headers.get("Location"))
         assert "Location" not in r.headers
         assert "Couldn't load: GET /v2/monitoring/coverage failed with an unexpected " \
@@ -270,10 +285,12 @@ class TestAFailedV2RequestStaysOnV2:
         assert 'href="/v2/?list=Default"' in html   # the page's network (W2's A1)
         assert "'unsafe-inline'" not in r.headers["Content-Security-Policy"]
 
-    def test_an_htmx_part_gets_the_notice_alone(self, failing):
+    def test_an_htmx_part_gets_the_notice_alone(self, failing, caplog):
+        caplog.set_level(logging.ERROR)
         r = failing.get("/v2/monitoring/coverage/table",
                         headers={"Accept": "text/html", "HX-Request": "true"})
         html = r.get_data(as_text=True)
+        assert _logged(caplog, "planted") == ["ERROR"], "the failure is in no log"
         assert r.status_code == 500 and html.startswith('<div class="notice notice-danger"')
 
     def test_any_navigation_that_fails_is_answered_on_v2(self, failing, monkeypatch):

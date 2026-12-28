@@ -322,7 +322,9 @@ class TestTheLines:
         _drift(monkeypatch)
         old, new = _password(_golden()), _password(_running())
         assert old != new and len(old) >= 4
+        asked = _devices_asked(monkeypatch)
         html = _detail(lab)
+        assert asked == [], "the drift row's detail asked a device as it drew"
         # Each value in its position (r2's old value is also a word elsewhere in the line).
         assert f"password 0 {old}" not in html and new not in html
         assert html.count("username admin privilege 15 password 0 &lt;redacted:user_password&gt;") == 2
@@ -362,7 +364,9 @@ class TestTheLines:
         _drift(monkeypatch)
         item = next(e for e in Q.get_pending("Lab") if e["device_hostname"] == "r3")
         assert Q.withdraw(item["id"], "a test withdrew it", by="test", list_name="Lab")["ok"]
+        asked = _devices_asked(monkeypatch)
         text = _text(_detail(lab))
+        assert asked == [], "the drift row's detail asked a device as it drew"
         assert "Not kept: the drift item for r3 was withdrawn: a test withdrew it" in text
         assert "Save running config's preview reads r3" in text
 
@@ -401,7 +405,9 @@ class TestTheLog:
         _at_the_corpus(monkeypatch)
         monkeypatch.setattr("modules.device_page._epoch", lambda iso: None)
         from html import unescape
+        asked = _devices_asked(monkeypatch)
         html = _detail(lab)
+        assert asked == [], "the drift row's detail asked a device as it drew"
         for ns, raw in _config_lines():
             # The one clock's (docs/UI_RULES.md "One time zone per screen"): the receive time
             # in the viewer's zone, its UTC instant and the device's own time on the hover.
@@ -415,7 +421,9 @@ class TestTheLog:
     def test_loki_not_answering_is_couldnt_load_never_no_lines(self, lab, monkeypatch, loki):  # noqa: F811
         _drift(monkeypatch)
         loki["fail"] = "connection refused"
+        asked = _devices_asked(monkeypatch)
         text = _text(_detail(lab))
+        assert asked == [], "the drift row's detail asked a device as it drew"
         # C3166: the logs-tail reader's read failed on it; the part says so in Loki's words.
         assert ("Couldn't load: the logs reader could not read Loki yet: RuntimeError: Loki "
                 "could not be asked (loki/api/v1/query_range): connection refused") in text
@@ -427,7 +435,9 @@ class TestTheLog:
 class TestTheChoices:
     def test_three_choices_each_opening_its_card_in_this_network_with_its_help(self, lab, monkeypatch, loki):  # noqa: F811
         _drift(monkeypatch)
+        asked = _devices_asked(monkeypatch)
         html = _detail(lab)
+        assert asked == [], "the drift row's detail asked a device as it drew"
         want = {
             "capture": ("Save running config", "/v2/device/r3/capture?back=overview&amp;list=Lab",
                         "/v2/device/r3?tab=overview&amp;op=capture&amp;list=Lab"),
@@ -465,5 +475,7 @@ class TestTheChoices:
         def broken(ref, dev, now=None):
             raise OSError("the queue's disk went away")
         monkeypatch.setattr("modules.device_page.drift_detail", broken)
+        asked = _devices_asked(monkeypatch)
         text = _text(_detail(lab))
+        assert asked == [], "the drift row's detail asked a device as it drew"
         assert "Couldn't load: OSError: the queue's disk went away." in text

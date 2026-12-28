@@ -273,7 +273,21 @@ def test_history_s_header_names_uncommitted_paths_never_today_s_git_tab(networks
                             capture_output=True, text=True, check=True).stdout.splitlines()
     assert len(status) >= 7 and got["dirty"] == len(status)
     assert got["dirty_paths"] == [line[3:] for line in status][:5]
+    # Every first git touch of a repository, read or write, brings its `.gitignore` up to date
+    # (`repo.ensure_repo_hygiene`, by design); this one was made by a raw `git init`, so it is
+    # brought there first, and the page is held to writing nothing beyond it (measured: the
+    # draw's one write was that `.gitignore`).
+    from modules.nsot import repo as R
+    from tests.test_invalidation_map import _wrote
+    R.ensure_repo_hygiene(ref.repo_dir)
+    status = subprocess.run(["git", "-C", ref.repo_dir, "status", "--porcelain"],
+                            capture_output=True, text=True, check=True).stdout.splitlines()
+    kept = _wrote()
     _r, page = _get(networks, "/v2/history")
+    assert _wrote() == kept, "drawing History wrote the store, the tree or started a job"
+    assert subprocess.run(["git", "-C", ref.repo_dir, "status", "--porcelain"],
+                          capture_output=True, text=True, check=True).stdout.splitlines() == \
+        status, "drawing History moved the tree's uncommitted paths"
     assert "today&#39;s Git tab" not in page and "today's Git tab" not in page
 
 

@@ -260,7 +260,10 @@ class TestTheRowIsDrawn:
         monkeypatch.setattr("modules.attention.needs_attention", lambda sources=None: page)
         monkeypatch.setattr("modules.nsot.receipts.read",
                             lambda list_name, device="", limit=50: {"state": "absent", "rows": []})
+        from tests.test_update_button import _left
+        kept = _left()
         html = A.app.test_client().get("/v2/").get_data(as_text=True)
+        assert _left() == kept, "drawing Home's CI row requested or deferred an update"
         assert (f'<a class="btn btn-small btn-outline" href="{URL}" target="_blank" '
                 f'rel="noopener noreferrer">Open run #373 on GitHub</a>') in html
         assert "CI failed on the newest commit, bbbbbbb" in html
@@ -277,5 +280,8 @@ class TestTheRowIsDrawn:
         monkeypatch.setattr("modules.attention.needs_attention", lambda sources=None: page)
         monkeypatch.setattr("modules.nsot.receipts.read",
                             lambda list_name, device="", limit=50: {"state": "absent", "rows": []})
+        from tests.test_update_button import _left
+        kept = _left()
         html = A.app.test_client().get("/v2/").get_data(as_text=True)
+        assert _left() == kept, "drawing Home's CI row requested or deferred an update"
         assert "javascript:alert" not in html and "on GitHub" not in html

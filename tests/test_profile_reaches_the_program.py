@@ -132,7 +132,10 @@ class TestCoverageShowsTheSection:
         from tests.test_coverage_grid import _cell, _table
         _propose_management(lab)
         _stale_common(lab)
+        from tests.test_committed_before_p1 import _left
+        kept = _left(lab)
         html = _table(lab, monkeypatch)
+        assert _left(lab) == kept, "drawing Coverage committed, wrote the tree or started"
         cell = html_mod.unescape(_cell(html, "r2", "Mgmt sources"))
         assert 'data-state="not_rendered"' in cell
         assert 'href="/v2/templates?list=Lab"' in cell
@@ -147,5 +150,9 @@ class TestCoverageShowsTheSection:
             "\nend", "\nip ssh source-interface Loopback0\nip tftp source-interface Loopback0"
                      "\nend", 1), "203.0.113.12", platform="cisco_iosxe")],
                     source="capture", actor="t", baseline=False)
-        cell = _cell(_table(lab, monkeypatch), "r2", "Mgmt sources")
+        from tests.test_committed_before_p1 import _left
+        kept = _left(lab)
+        html = _table(lab, monkeypatch)
+        assert _left(lab) == kept, "drawing Coverage committed, wrote the tree or started"
+        cell = _cell(html, "r2", "Mgmt sources")
         assert 'data-state="ok"' in cell

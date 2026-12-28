@@ -305,8 +305,11 @@ class TestTheRoutes:
             "answered": False, "state": "did_not_answer", "error": "no <answer> on 22",
             "causes": [{"cause": "the management interface", "why": "w",
                         "command": "show ip int"}]})
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         r = routed["client"].post("/v2/onboard/r7/verify/preview", data={"list_name": "Lab"})
         html = r.get_data(as_text=True)
+        assert _wrote() == kept, "a preview that did not verify wrote the store or started"
         assert r.status_code == 409
         assert "<strong>Not verified:</strong> no &lt;answer&gt; on 22" in html, html[-1500:]
         # Each cause drawn in words, with what settles it (today's wizard drew these; the

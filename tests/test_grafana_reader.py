@@ -481,6 +481,19 @@ class TestSilences:
         assert s["matchers"] == ["device=~s.*", "severity!=info"]
 
 
+def _quiet(monkeypatch):
+    """What drawing v2's Needs attention must leave as it was: every file of the store
+    (test_explain_beta's `_files` over `config.DATA_DIR`) and Grafana unasked, the reader's
+    `read` recording each call made while the panel draws from the value it holds."""
+    import pathlib
+
+    from tests.test_explain_beta import _files
+    calls = []
+    real = G.read
+    monkeypatch.setattr(G, "read", lambda *a, **k: calls.append(a) or real(*a, **k))
+    return lambda: (_files(pathlib.Path(config.DATA_DIR)), list(calls))
+
+
 class TestASilenceStaysARow:
     def test_the_row_keeps_its_level_and_says_who_silenced_it_until_when(self, inventory):
         view, am = silenced_syslog()
@@ -528,7 +541,10 @@ class TestASilenceStaysARow:
         value = G.parse(load("ruler"), view, am, READ_AT, silences=[SILENCE])
         monkeypatch.setattr(A, "SOURCES", (lambda: A.grafana_source(cached=cached(value)),))
         import app as APP
+        left = _quiet(monkeypatch)
+        kept = left()
         html = APP.app.test_client().get("/v2/attention").get_data(as_text=True)
+        assert left() == kept, "drawing Needs attention wrote in the store or asked Grafana"
         members = html[html.index('<ul class="att-members">'):]
         members = members[:members.index("</ul>")]
         # Board E2a: the silence's author by display name, the part before the "@".
@@ -548,7 +564,10 @@ class TestASilenceStaysARow:
         value = G.parse(load("ruler"), view, am, READ_AT, silences=[])
         monkeypatch.setattr(A, "SOURCES", (lambda: A.grafana_source(cached=cached(value)),))
         import app as APP
+        left = _quiet(monkeypatch)
+        kept = left()
         html = APP.app.test_client().get("/v2/attention").get_data(as_text=True)
+        assert left() == kept, "drawing Needs attention wrote in the store or asked Grafana"
         assert ("<strong>silenced in Grafana</strong> by silence gone, whose author and end "
                 "Grafana did not return") in html, html
 
@@ -559,5 +578,8 @@ class TestASilenceStaysARow:
         value = G.parse(load("ruler"), view, am, READ_AT, silences=[SILENCE])
         monkeypatch.setattr(A, "SOURCES", (lambda: A.grafana_source(cached=cached(value)),))
         import app as APP
+        left = _quiet(monkeypatch)
+        kept = left()
         html = APP.app.test_client().get("/v2/attention").get_data(as_text=True)
+        assert left() == kept, "drawing Needs attention wrote in the store or asked Grafana"
         assert '<ul class="att-members">' in html and "silenced in Grafana" not in html

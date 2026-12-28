@@ -175,7 +175,9 @@ class TestTheFleetPage:
         assert len(lab["fake"].queries) == before
 
     def test_the_fragment_redraws_on_the_dashboards_key(self, lab):
+        lab["fake"].gets.clear()
         _r, html = _get(lab, "/v2/monitoring/dashboard")
+        assert _dashboard_gets(lab) == [], "the page read a dashboard from Grafana as it drew"
         assert html.lstrip().startswith('<div class="monitoring" id="fleet"')
         assert 'hx-trigger="nmas:dashboards from:body"' in html
 
@@ -209,7 +211,9 @@ class TestThePageCarriesItsNetwork:
 
     def test_the_title_and_every_link_name_the_network(self, lab):
         own_fleet(lab, FLEET)
+        lab["fake"].gets.clear()
         _r, html = _get(lab, "/v2/monitoring")
+        assert _dashboard_gets(lab) == [], "the page read a dashboard from Grafana as it drew"
         assert len(_panels(html)) == 10, "the panels' own requests are among the links"
         assert "<h1>Monitoring · Lab" in html
         fleet = html.split('id="fleet"', 1)[1]
@@ -290,7 +294,9 @@ class _Unreachable:
 
 class TestTheTabsAndTheSidebar:
     def test_monitoring_opens_on_dashboards_with_coverage_beside_it(self, lab):
+        lab["fake"].gets.clear()
         _r, html = _get(lab, "/v2/monitoring")
+        assert _dashboard_gets(lab) == [], "the page read a dashboard from Grafana as it drew"
         assert re.search(r'<a class="tab on" href="/v2/monitoring\?list=Lab" aria-current="page">Dashboards</a>', html)
         assert '<a class="tab" href="/v2/monitoring/coverage?list=Lab">Coverage</a>' in html
         # The sidebar's first Monitoring page opens the Overview (the fork's step 10a), current
@@ -303,7 +309,9 @@ class TestTheTabsAndTheSidebar:
             "list": "Lab", "columns": [], "profile": {"committed": False, "error": "",
                                                       "sections": []},
             "devices": [], "covered": 0, "total": 0})
+        lab["fake"].gets.clear()
         _r, html = _get(lab, "/v2/monitoring/coverage")
+        assert _dashboard_gets(lab) == [], "the page read a dashboard from Grafana as it drew"
         assert re.search(r'<a class="tab on" href="/v2/monitoring/coverage\?list=Lab" aria-current="page">Coverage</a>', html)
         assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring/overview\?list=Lab" aria-current="page">', html)
 
@@ -311,7 +319,9 @@ class TestTheTabsAndTheSidebar:
         """The operator, 2026-10-02: the retention and step note under the range controls
         crowded the dashboard selector. They are on the controls' hover and behind the (i)."""
         own_fleet(lab, FLEET)
+        lab["fake"].gets.clear()
         _r, html = _get(lab, "/v2/monitoring")
+        assert _dashboard_gets(lab) == [], "the page read a dashboard from Grafana as it drew"
         assert '<p class="limits">' not in html and "Prometheus serves up to" not in html
         assert re.search(r'<div class="seg" role="group" aria-label="Time range" '
                          r'title="The live store keeps 90 days\. Step 15 s for 1 hour: the step '
@@ -345,7 +355,9 @@ class TestTheTabsAndTheSidebar:
         tabs = "templates/v2/_monitoring_tabs.html"
         labels = re.findall(r'class="tab[^"]*"[^>]*>([^<]+)</a>', open(tabs, encoding="utf-8").read())
         assert labels == want
+        lab["fake"].gets.clear()
         _r, html = _get(lab, "/v2/monitoring")
+        assert _dashboard_gets(lab) == [], "the page read a dashboard from Grafana as it drew"
         nav = html.split('aria-label="Monitoring">', 1)[1].split("</nav>", 1)[0]
         assert re.findall(r">([^<]+)</a>", nav) == want
 
@@ -354,6 +366,8 @@ class TestTheTabsAndTheSidebar:
         for url in ("/v2/monitoring", "/v2/monitoring/dashboard", "/v2/monitoring/profile",
                     "/v2/monitoring/profile/table", "/v2/monitoring/profile/rows",
                     "/v2/monitoring/profile/propose", "/v2/monitoring/profile?propose=1"):
+            lab["fake"].gets.clear()
             r, html = _get(lab, url)
+            assert _dashboard_gets(lab) == [], f"{url} read a dashboard from Grafana as it drew"
             assert r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY, url
             assert not re.search(r"\sstyle=|\son[a-z]+=", html), url

@@ -62,6 +62,17 @@ def store(v, ok=True, error=""):
         json.dump(doc, fh)
 
 
+def _left():
+    """What drawing Discovered or the onboarding form must leave as it was: the network's
+    folder by its files (test_explain_beta's `_files`) and the discovery reader's stored
+    record by its bytes."""
+    from modules import config
+    from tests.test_explain_beta import _files
+    path = reader_job.store_path(Z.READER_NAME)
+    return (_files(config.get_list_data_dir("Lab")),
+            open(path, "rb").read() if os.path.exists(path) else None)
+
+
 @pytest.fixture
 def web(tmp_path, monkeypatch):
     (tmp_path / "lab").mkdir()
@@ -125,11 +136,14 @@ class TestTheStates:
         with open(path, "rb") as fh:
             assert fh.read() == kept, "drawing it wrote nothing"
 
-    def test_a_range_kea_does_not_run_says_so_first(self, web):
+    def test_a_range_kea_does_not_run_says_so_first(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
         v = value()
         v["range"] = dict(v["range"], state="off", pools=[], problem="")
         store(v)
+        asked = kea_never_asked(monkeypatch)
         assert "Kea runs no discovery range:" in _region(web)
+        assert asked == [], "the range's state is the reader's: the region asked Kea"
 
 
 class TestTheGroups:
@@ -148,43 +162,61 @@ class TestTheGroups:
         assert "Stopped asking 1 h 42 min ago" in text
         assert ">r9</a>" in text and "Not taken yet:" in text
 
-    def test_next_request_is_the_device_s_own_cadence(self, web):
+    def test_next_request_is_the_device_s_own_cadence(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
         store(value())
+        asked = kea_never_asked(monkeypatch)
         text = _region(web)
+        assert asked == [], "the cadence is the reader's gaps: the region asked Kea"
         assert "within 4 min" in text, "the plain device's one gap: 300 s ago, then 60 s ago"
         v = value()
         v["devices"][0]["gaps"] = []
         store(v)
         assert "one request seen: its cadence is not known yet" in _region(web)
 
-    def test_pick_opens_add_device_with_the_mac_and_the_ztp_way(self, web):
+    def test_pick_opens_add_device_with_the_mac_and_the_ztp_way(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
         store(value())
+        asked = kea_never_asked(monkeypatch)
         text = _region(web)
         assert f'hx-get="/v2/onboard/new?list=Lab&mac={PNP}"' in text
         form = html.unescape(web["client"].get(f"/v2/onboard/new?list=Lab&mac={PNP}")
                              .get_data(as_text=True))
         assert f'value="{PNP}"' in form
         assert '<option value="ztp" selected>' in form
+        assert asked == [], "Pick and the form it opens asked Kea"
 
-    def test_a_mac_that_is_not_one_is_dropped(self, web):
+    def test_a_mac_that_is_not_one_is_dropped(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
+        asked, kept = kea_never_asked(monkeypatch), _left()
         form = web["client"].get("/v2/onboard/new?list=Lab&mac=x\"><b>").get_data(as_text=True)
+        assert (asked, _left()) == ([], kept), "drawing the form asked Kea or wrote"
         assert "<b>" not in form and '<option value="static" selected>' in form
 
 
 class TestTheFilter:
 
-    def test_a_vendor_narrows_every_group_and_says_so(self, web):
+    def test_a_vendor_narrows_every_group_and_says_so(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
         store(value())
+        asked = kea_never_asked(monkeypatch)
         text = _region(web, "&vendor=ciscopnp")
+        assert asked == [], "a filter narrows the reader's read: it asked Kea"
         assert "Showing 3 of 5: vendor class ciscopnp." in text, "two asking and the picked one"
         assert PLAIN not in text and QUIET not in text
 
-    def test_the_search_finds_a_client_id(self, web):
+    def test_the_search_finds_a_client_id(self, web, monkeypatch):
+        from tests.test_dhcp_v2 import kea_never_asked
         store(value())
+        asked = kea_never_asked(monkeypatch)
         text = _region(web, "&q=0cd1.9e44")
+        assert asked == [], "a search reads the reader's read: it asked Kea"
         assert "Showing 1 of 5: matching “0cd1.9e44”." in text and OTHER in text
 
 
-def test_the_region_redraws_on_the_reader_s_announcement(web):
+def test_the_region_redraws_on_the_reader_s_announcement(web, monkeypatch):
+    from tests.test_dhcp_v2 import kea_never_asked
     store(value())
+    asked, kept = kea_never_asked(monkeypatch), _left()
     assert 'hx-trigger="nmas:ztp_discovery from:body"' in _page(web)
+    assert (asked, _left()) == ([], kept), "drawing the page asked Kea or wrote"

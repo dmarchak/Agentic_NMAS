@@ -36,6 +36,13 @@ def page(r2, lab, monkeypatch):  # noqa: F811
     return lab["client"]
 
 
+def _left(r2):  # noqa: F811
+    """The repository's head (the file's `_head`) and the plans started (`capture_job`'s
+    jobs): opening FC2's form or its controls commits nothing and plans nothing."""
+    from modules.nsot import capture_job
+    return _head(r2["repo"]), sorted(capture_job._jobs)
+
+
 def _plan(client, layer, path, before, after):
     return client.post("/v2/intent/change/plan", data={
         "list": "Lab", "layer": layer, "path": path, "before": before, "after": after})
@@ -44,21 +51,27 @@ def _plan(client, layer, path, before, after):
 class TestFC2sControls:
     def test_edit_add_a_value_and_add_a_layer_open_the_form(self, page, r2):  # noqa: F811
         _commit_layer(r2["repo"], "tag-blind-lab.yml", "domain_name: corp.example\n")
+        kept = _left(r2)
         html = page.get("/v2/intent?list=Lab&layer=tag-blind-lab").get_data(as_text=True)
+        assert _left(r2) == kept, "drawing the layer's controls commits and plans nothing"
         assert 'href="/v2/intent/change?list=Lab&amp;layer=tag-blind-lab&amp;path=domain_name"' \
             in html and ">Edit…</a>" in html
         assert ">Add a value…</a>" in html and ">Add shared settings…</a>" in html
 
     def test_edit_prefills_what_the_layer_holds(self, page, r2):  # noqa: F811
         _commit_layer(r2["repo"], "tag-blind-lab.yml", "domain_name: corp.example\n")
+        kept = _left(r2)
         r = page.get("/v2/intent/change?list=Lab&layer=tag-blind-lab&path=domain_name")
+        assert _left(r2) == kept, "opening Edit… commits and plans nothing"
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and 'id="fc-plan"' in html
         assert 'name="before" type="text" class="mono" value="corp.example"' in html
         assert 'name="layer" value="tag-blind-lab"' in html
 
-    def test_add_a_layer_asks_its_rank_and_slug(self, page):
+    def test_add_a_layer_asks_its_rank_and_slug(self, page, r2):  # noqa: F811
+        kept = _left(r2)
         html = page.get("/v2/intent/change?list=Lab").get_data(as_text=True)
+        assert _left(r2) == kept, "opening Add shared settings… commits and plans nothing"
         assert 'name="rank"' in html and 'name="slug"' in html and 'name="layer"' not in html
 
 
@@ -132,7 +145,9 @@ class TestPlanTheChange:
         r = _plan(page, "tag-blind-lab", "", "", "")
         assert r.status_code == 400 and "the change has no setting" in r.get_data(as_text=True)
 
-    def test_an_unknown_job_says_so(self, page):
+    def test_an_unknown_job_says_so(self, page, r2):  # noqa: F811
+        kept = _left(r2)
         html = page.get("/v2/intent/change/job/nosuchjob?list=Lab&layer=tag-blind-lab") \
             .get_data(as_text=True)
+        assert _left(r2) == kept, "an unknown plan is said, never started again"
         assert "This server has no record of that plan" in html

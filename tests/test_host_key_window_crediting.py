@@ -198,7 +198,10 @@ class TestTheWindowIsDrawnByItsTimes:
         assert wid not in row["operands"]["window"] and wid not in row["cause"]
         # The page a person reads: the id is the row's key and event (attributes), never text;
         # the window's times in the viewer's zone, UTC on hover, never "UTC" in the sentence.
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = net["client"].get("/v2/attention").get_data(as_text=True)
+        assert _wrote() == kept, "drawing Needs attention wrote the store or started a job"
         assert re.search(rf'from <time class="clock" datetime="{w2["from"]}"[^>]*>[^<]+</time> '
                          rf'until <time class="clock" datetime="{w2["until"]}"', html), \
             "the window drawn by the clock"

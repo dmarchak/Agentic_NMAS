@@ -150,6 +150,16 @@ def near(ctx, monkeypatch):  # noqa: F811
     return ctx
 
 
+def _quiet(near):
+    """What drawing a kept pack must leave as it was: the packs' store by its bytes
+    (`EP._path`), what Loki was asked (`near.loki.asked`) and what History was asked for a
+    neighbour (`near.asked_history`): a kept pack is drawn as it was built, never rebuilt."""
+    import os
+    path = EP._path()
+    return ((open(path, "rb").read() if os.path.exists(path) else None),
+            len(near.loki.asked), list(near.asked_history))
+
+
 def _walk_event(i, at):
     """Walk 2's History piece *i* (1 first) as History's reader returns it, moved to *at*."""
     p = next(x for s in WALK["sections"] if s["name"] == "history" for x in s["pieces"]
@@ -562,9 +572,11 @@ def test_a_secret_in_a_neighbours_line_never_reaches_the_pack_store_or_bytes(nea
 def test_the_card_draws_each_piece_naming_its_neighbour(near):
     pack = _neighbour_pack(near)
     assert EP.record(pack)["ok"]
+    kept = _quiet(near)
     r = near.lab["client"].get(f"/v2/monitoring/alerts/pack/{pack['id']}",
                                headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    assert _quiet(near) == kept, "drawing the pack rebuilt it or asked Loki or History"
     assert r.status_code == 200, html[:400]
     assert EP.SECTION_WORDS["neighbour_events"] in html
     sec = _section(pack, "neighbour_events")
@@ -581,9 +593,11 @@ def test_a_pack_of_schema_7_is_drawn_as_it_is_and_says_it_lacks_them(near):
     old = _older(_build(_alerts(V6)))
     assert EP.intact(old)
     assert EP.record(old)["ok"]
+    kept = _quiet(near)
     r = near.lab["client"].get(f"/v2/monitoring/alerts/pack/{old['id']}",
                                headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    assert _quiet(near) == kept, "drawing the old pack rebuilt it or asked Loki or History"
     assert r.status_code == 200, html[:400]
     assert "Kept with schema 7; this release builds schema 8." in html
     assert "It holds nothing of what its one-hop neighbours logged and recorded" in html

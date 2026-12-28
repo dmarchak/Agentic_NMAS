@@ -30,6 +30,18 @@ def store(tmp_path, monkeypatch):
     return tmp_path
 
 
+def _untouched():
+    """What drawing Update or its preview must leave as it was: the steps recorded done or
+    declined (`host_steps.DONE`, by its bytes) and test_update_button's `_left` (the update
+    requests waiting, the wait in force, the app-pushed reader's record)."""
+    import os
+
+    from modules import host_steps
+    from tests.test_update_button import _left
+    path = host_steps.DONE
+    return (open(path, "rb").read() if os.path.exists(path) else None), _left()
+
+
 class TestTheTrailers:
     def test_each_kind_and_check_is_read(self):
         from modules import host_steps
@@ -127,7 +139,9 @@ class TestTheBeforeGate:
                    after_steps=[{"sha": "e" * 40, "step": "after one", "check": "", "when": "after"}])
         real = update_op.plan
         monkeypatch.setattr(update_op, "plan", lambda **kw: real(**_plan_kw(value=v)))
+        kept = _untouched()
         html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _untouched() == kept, "drawing the preview recorded a step or requested an update"
         assert "Before the update" in html and "After the update" in html
         assert 'data-host-step="d' in html and 'data-host-step="c' not in html
         assert "checked: read fine" in html and "never hold the update back" in html
@@ -177,8 +191,10 @@ class TestWhatTheRunningReleaseOwes:
         from tests.test_local_times import zone
         # A viewer outside UTC (the host's zone, none kept): on a runner in UTC the clock
         # itself says "04:02 UTC" (CI #2669), which is the viewer's zone there, not Python's.
+        kept = _untouched()
         with zone("America/Denver"):
             html = A.app.test_client().get("/v2/update").get_data(as_text=True)
+        assert _untouched() == kept, "drawing Update recorded a step or requested an update"
         card = html.split('id="update-checked-done"')[1].split("</section>")[0]
         assert "a link flap sends the trap" in card and "[trap-label]" in card
         # Said by the one clock, in the viewer's zone, its UTC on the hover (C3290).

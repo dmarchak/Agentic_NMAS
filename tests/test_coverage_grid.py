@@ -40,6 +40,13 @@ def _table(lab, monkeypatch, report=None):
     return r.get_data(as_text=True)
 
 
+def _head(lab):
+    """The network's repository head: drawing the grid reads the coverage reader's held
+    grid and commits nothing (a deploy of missing templates is its own confirm's)."""
+    from modules.nsot import repo as R
+    return R.git(lab["repo"], "rev-parse", "HEAD")[1]
+
+
 def _cell(html, host, column):
     """One cell's markup, found by the words its title starts with."""
     for td in re.findall(r'<td class="gc" data-state="[^"]+">.*?</td>|<td class="gc" '
@@ -75,7 +82,9 @@ def r2_snmp_down(read):
 class TestTheCells:
     def test_each_state_is_its_icon_with_its_why_in_words(self, lab, monkeypatch, r2_snmp_down):
         _commit_proposal()
+        before = _head(lab)
         html = _table(lab, monkeypatch, r2_snmp_down)
+        assert _head(lab) == before, "drawing the grid committed"
         # Configured: a tick, "configured" for a screen reader, the arrival on hover.
         ok = _cell(html, "r2", "Syslog")
         assert '<span class="sr-only">configured</span><span class="m-ok"' in ok
@@ -98,7 +107,9 @@ class TestTheCells:
                    and '<span class="m-na" aria-hidden="true">n/a</span>' in td for td in na), na[:2]
 
     def test_not_configured_that_the_profile_cannot_supply_offers_no_deploy(self, lab, monkeypatch):
+        before = _head(lab)
         html = _table(lab, monkeypatch)
+        assert _head(lab) == before, "drawing the grid committed"
         gap = _cell(html, "r6", "SNMP")
         assert 'data-state="gap_open"' in gap and "Select the device" not in gap
         assert "no monitoring profile yet" in gap
@@ -108,7 +119,9 @@ class TestTheSelection:
     def test_the_bar_names_the_ticked_devices_and_their_missing_templates(self, lab, monkeypatch,
                                                                           r2_snmp_down):
         _commit_proposal()
+        before = _head(lab)
         html = _table(lab, monkeypatch, r2_snmp_down)
+        assert _head(lab) == before, "drawing the grid committed"
         bar = re.search(r'<div class="cov-bar" id="cov-bar"([^>]*)>(.*?)</div>', html, re.S)
         assert bar and "hidden" not in bar.group(1).replace('x-bind:hidden="nonePicked"', "")
         assert ">1 device selected</strong>" in bar.group(2)
@@ -120,7 +133,9 @@ class TestTheSelection:
         assert 'x-ref="all" x-on:change="pickAll"' in html
 
     def test_nothing_offered_draws_no_bar_and_no_header_box(self, lab, monkeypatch):
+        before = _head(lab)
         html = _table(lab, monkeypatch)
+        assert _head(lab) == before, "drawing the grid committed"
         assert 'id="cov-bar"' not in html and 'x-ref="all"' not in html
         assert _why(html, "r6") == "Nothing to deploy: the network has no monitoring profile yet"
         assert 'id="cov-nothing"' not in html, "no profile: the notice above says why instead"
@@ -177,7 +192,9 @@ class TestNtpAndLldp:
     row); an absent `lldp run` is LLDP off only where the platform's default is MEASURED off."""
 
     def test_configured_and_what_is_not_read_said(self, lab, monkeypatch):
+        before = _head(lab)
         html = _table(lab, monkeypatch)
+        assert _head(lab) == before, "drawing the grid committed"
         ntp, lldp = _cell(html, "r2", "NTP"), _cell(html, "r2", "LLDP")
         assert 'data-state="unknown"' in _cell(html, "r6", "LLDP")
         assert 'data-state="ok"' in ntp and "configured; whether it synchronises is not read here" in ntp
@@ -189,7 +206,9 @@ class TestNtpAndLldp:
     def test_an_absent_lldp_run_where_the_default_is_not_measured_is_unknown(self, lab, monkeypatch):
         """r6 in its real shape carries no `lldp run`; IOS-XE's default is not measured."""
         _commit_proposal()
+        before = _head(lab)
         html = _table(lab, monkeypatch)
+        assert _head(lab) == before, "drawing the grid committed"
         cell = _cell(html, "r6", "LLDP")
         assert 'data-state="unknown"' in cell
         assert ("unknown — its configuration has no `lldp run`, and whether LLDP runs without it "
@@ -228,7 +247,9 @@ class TestNtpAndLldp:
         planted.write_text(json.dumps({"by_dialect": {"cisco_iosxe": {"lldp run": {"state": "off"}}}}))
         monkeypatch.setattr(profile_propose, "DEFAULTS_FILE", str(planted))
         _commit_proposal()
+        before = _head(lab)
         html = _table(lab, monkeypatch)
+        assert _head(lab) == before, "drawing the grid committed"
         cell = _cell(html, "r6", "LLDP")
         assert 'data-state="gap"' in cell and "missing — the profile supplies it" in cell
         assert 'data-missing="2"' in _box(html, "r6")

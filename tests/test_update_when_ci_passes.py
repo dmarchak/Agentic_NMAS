@@ -38,6 +38,18 @@ def store(tmp_path, monkeypatch):
     return tmp_path
 
 
+def _kept(store):
+    """What an update leaves in *store*: its requests, its audit, the wait and the wait's
+    outcome, as bytes by name. Drawing the panel is a read and leaves each as it was."""
+    out = {}
+    for rel in ("audit.jsonl", "deferred.json", "deferred_outcome.json"):
+        path = store / rel
+        out[rel] = path.read_bytes() if path.exists() else None
+    req = store / "requests"
+    out["requests"] = sorted(os.listdir(req)) if req.exists() else []
+    return out
+
+
 def _kw(ci=None, **over):
     kw = _plan_kw(value=_value(ci=dict(ci or PENDING), **over))
     kw["holder"] = ""
@@ -72,7 +84,9 @@ class TestTheOffer:
         from modules import update_op
         real = update_op.plan
         monkeypatch.setattr(update_op, "plan", lambda **kw: real(**_kw()))
+        kept = _kept(store)
         html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _kept(store) == kept, "drawing the panel requested or recorded"
         assert '"when": "ci"' in html and "when CI passes</span>" in html
         assert "CI is still checking this release" in html
         assert 'title="PENDING: CI run #120' in html          # the cause, on hover
@@ -407,7 +421,9 @@ class TestAFailedReleaseReadsAsAFailure:
                          ({"tip": "b" * 40, "state": "could_not_ask", "sentence": "x"},
                           ">not asked<")):
             monkeypatch.setattr(update_op, "plan", lambda ci=ci, **kw: real(**_kw(ci=ci)))
+            kept = _kept(store)
             html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+            assert _kept(store) == kept, "drawing the panel requested or recorded"
             assert word in html
             assert "could_not_ask" not in html.replace('data-', '')
 
@@ -460,7 +476,9 @@ class TestTheLastUpdateByEitherRoute:
         real = update_op.plan
         monkeypatch.setattr(update_op, "plan",
                             lambda **kw: real(**{**_kw(), "now_outcome": self.BUTTON}))
+        kept = _kept(store)
         html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _kept(store) == kept, "drawing the panel requested or recorded"
         last = html[html.index('id="update-last"'):]
         last = last[:last.index("</section>")]
         assert "1954ce7" in last and "a terminal deploy (nmas-deploy) by op" in last
@@ -533,7 +551,9 @@ class TestARedrawAfterTheReleaseKeepsTheStepper:
         from modules import update_op
         real = update_op.plan
         monkeypatch.setattr(update_op, "plan", lambda **kw: dict(real(**_kw()), following="r1"))
+        kept = _kept(store)
         html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _kept(store) == kept, "drawing the panel requested or recorded"
         assert 'data-follow-id="r1"' in html
         monkeypatch.setattr(update_op, "plan", lambda **kw: real(**_kw()))
         assert "data-follow-id" not in A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
@@ -568,7 +588,9 @@ class TestAnEndedWaitForAnotherReleaseIsHistory:
         real = update_op.plan
         monkeypatch.setattr(update_op, "plan",
                             lambda **kw: real(**_kw(ci=newer, tip="e" * 40)))
+        kept = _kept(store)
         html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _kept(store) == kept, "drawing the panel requested or recorded"
         assert 'id="update-wait-ended"' not in html
         earlier = html[html.index('id="update-history"'):]
         assert 'id="update-wait-ended-earlier"' in earlier and "bbbbbbbbbb" in earlier
@@ -595,7 +617,9 @@ class TestAnEndedWaitIsWordedNowNeverFromItsStoredSentence:
             assert ended["words"].startswith("CI failed for this release: it will not be "
                                              "installed. A fix needs a new release")
             assert ended["words"].endswith("nothing was updated (asked for 9fd781bcbf)")
+        kept = _kept(store)
         html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _kept(store) == kept, "drawing the panel requested or recorded"
         assert "next release fixes it" not in html
 
     def test_a_new_ending_records_its_fact_and_draws_its_run(self, store):

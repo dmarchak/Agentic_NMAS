@@ -197,6 +197,18 @@ class TestPromotionOnlyOnAnAnswer:
 # spelling, never against the device, said on Add device's form.
 # ---------------------------------------------------------------------------
 
+def _acted(monkeypatch):
+    """A list recording what a draw must never do: open a device session
+    (`connection.open_ssh`, `connection.with_temp_connection`), verify, promote or abandon
+    an onboarding (`onboard.verify_device`, `verify_and_promote`, `abandon_onboarding`)."""
+    acted = []
+    for target in ("modules.connection.open_ssh", "modules.connection.with_temp_connection",
+                   "modules.nsot.onboard.verify_device", "modules.nsot.onboard.verify_and_promote",
+                   "modules.nsot.onboard.abandon_onboarding"):
+        monkeypatch.setattr(target, lambda *a, _t=target, **k: acted.append(_t))
+    return acted
+
+
 class TestAPendingDeviceOnV2:
 
     @staticmethod
@@ -208,8 +220,11 @@ class TestAPendingDeviceOnV2:
         ref = types.SimpleNamespace(name="probe", repo_dir=str(tmp_path))
         monkeypatch.setattr("modules.device_page.find_pending",
                             lambda name, ref=None, _r=(ref, row): _r)
+        acted = _acted(monkeypatch)
         r = nmas.app.test_client().get("/v2/device/" + row["name"])
         assert r.status_code == 200, r.status_code
+        assert (acted, os.listdir(tmp_path)) == ([], []), \
+            "drawing a pending device reads, verifies, abandons or writes nothing"
         return r.get_data(as_text=True)
 
     @staticmethod
@@ -226,7 +241,9 @@ class TestAPendingDeviceOnV2:
         def boom(repo):
             raise ValueError("manifest unreadable")
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", boom)
+        acted = _acted(monkeypatch)
         html = nmas.app.test_client().get("/v2/devices/table").get_data(as_text=True)
+        assert acted == [], "a failed read is said, never answered by asking a device"
         assert "pending onboardings could not be read (manifest unreadable)" in html
 
     def test_a_readable_empty_read_says_nothing_of_the_sort(self, monkeypatch):
@@ -234,7 +251,9 @@ class TestAPendingDeviceOnV2:
         import app as nmas
 
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [])
+        acted = _acted(monkeypatch)
         html = nmas.app.test_client().get("/v2/devices/table").get_data(as_text=True)
+        assert acted == [], "drawing the list asks no device and moves no onboarding"
         assert "pending onboardings could not be read" not in html
 
     @pytest.mark.parametrize("state,age", [("in_flight", 60), ("overdue", 90000),

@@ -370,13 +370,21 @@ class TestSyslogByDevice:
         from modules import logs_buffer
         store(fill(FakeLoki(web.corpus), now=web.now))
         week_url = "/v2/history/query/syslog?list=Lab&range=7d&sev=all&d=r3"
-        older = re.search(r'<tbody id="lg-older" hx-get="([^"]+)" hx-trigger="load"',
-                          web.get(week_url).get_data(as_text=True))
-        assert older, "the range reaches before the buffer"
-        answer = web.get(older.group(1).replace("&amp;", "&")).get_data(as_text=True)
-        assert re.match(r'\s*<tbody id="lg-older" data-live-part>', answer), answer[:200]
-        asked = list(counted)
-        again = web.get(week_url).get_data(as_text=True)
+        # C4680: the boundary is the buffer's horizon, 24 h before the real clock, on the next
+        # whole minute, so a minute turning between the first draw and the redraw moves it by
+        # design (coverage-nightly #92). The draws are taken again, once, when it turned: the
+        # second run starts just after a turn, and the draws take well under a minute.
+        for _try in range(2):
+            minute = time.time() // 60
+            older = re.search(r'<tbody id="lg-older" hx-get="([^"]+)" hx-trigger="load"',
+                              web.get(week_url).get_data(as_text=True))
+            assert older, "the range reaches before the buffer"
+            answer = web.get(older.group(1).replace("&amp;", "&")).get_data(as_text=True)
+            assert re.match(r'\s*<tbody id="lg-older" data-live-part>', answer), answer[:200]
+            asked = list(counted)
+            again = web.get(week_url).get_data(as_text=True)
+            if time.time() // 60 == minute:
+                break
         assert counted == asked, "the region's redraw asked Loki"
         part = re.search(r'<tbody id="lg-older"[^>]*>', again).group(0)
         assert part == '<tbody id="lg-older" data-live-part>', part

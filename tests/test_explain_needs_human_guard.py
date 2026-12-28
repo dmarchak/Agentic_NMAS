@@ -175,9 +175,13 @@ def test_the_card_draws_set_by_mercury_with_its_reason(world):  # noqa: F811
 
 def test_the_card_says_something_could_not_be_read_when_the_model_asked(world):  # noqa: F811
     world.answer = _no_fault(world.pack, needs_human=True)
+    from tests.test_explain_beta import _done
+    done = _done(world)
     r = world.lab["client"].post(f"/v2/monitoring/alerts/pack/{world.pack['id']}/explain",
                                  headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    assert _done(world) == (done[0] + 1, done[1] + 2, done[2] + 1), \
+        "the press is one request, its call and use rows in the ledger, one answer kept"
     assert "Something in the pack could not be read." in html
     assert "explain-mercury-needs-human" not in html
 

@@ -356,7 +356,10 @@ class TestTheGrid:
 
         patch_product_clock(monkeypatch, now=lambda: r2_down["read_at"])
         monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (r2_down, "", ""))
+        from tests.test_committed_before_p1 import _left
+        kept = _left(lab)
         r, html = _page(lab, monkeypatch, "/v2/monitoring/coverage/table")
+        assert _left(lab) == kept, "drawing Coverage committed, wrote the tree or started"
         assert r.status_code == 200
         cell = re.search(r'<td class="gc" data-state="not_reporting"><a class="nr-link" '
                          r'href="/v2/device/r2\?tab=monitoring" title="([^"]*)"', html)

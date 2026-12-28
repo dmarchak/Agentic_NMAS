@@ -25,6 +25,7 @@ import pytest
 
 #: A live redraw merges into its region and keeps its node (C2810): a redraw is counted.
 from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
+from tests.test_v2_pages import _comparisons_asked
 
 #: C1522: its tests write reader stores, or wake readers that do; each test keeps them
 #: in its own folder.
@@ -1287,8 +1288,10 @@ class TestThePage:
         from modules import update_op
         fixed = _plan()
         monkeypatch.setattr(update_op, "plan", lambda: fixed)
+        asked, kept = _comparisons_asked(monkeypatch), _left()
         r = A.app.test_client().get("/v2/update")
         html = r.get_data(as_text=True)
+        assert (asked, _left()) == ([], kept), "drawing the preview asked or started nothing"
         assert r.status_code == 200 and "script-src 'self'" in r.headers["Content-Security-Policy"]
         assert "b" * 10 in html and "install python3-foo" in html and 'data-host-step="' + "c" * 40 in html
         # The confirm (C850): htmx posts the preview's hash, and a selectable plan draws it
@@ -1313,7 +1316,7 @@ class TestThePage:
         # Today's Needs attention panel (`nmas_attention.js`) linked the same row to /v2/update
         # until it left with today's index at 7.8 (P7-27).
 
-    def test_about_says_when_a_host_behind_becomes_a_row(self):
+    def test_about_says_when_a_host_behind_becomes_a_row(self, monkeypatch):
         """The operator's walk (2026-10-18): the footer said "a host behind what is pushed …
         is a row on Needs attention", and none appeared with the host 3 commits behind. The
         row is right to be absent (a release on offer is information, the operator,
@@ -1321,7 +1324,9 @@ class TestThePage:
         a row, its hours read from the code's own bound."""
         import app as A
         from modules import attention
+        asked, kept = _comparisons_asked(monkeypatch), _left()
         html = A.app.test_client().get("/v2/help/about").get_data(as_text=True)
+        assert (asked, _left()) == ([], kept), "drawing About asked or started nothing"
         foot = re.search(r'<p class="card-foot">(.*?)</p>', html, re.S).group(1)
         assert "a host behind what is pushed, or" not in foot, foot
         assert f"more than {attention.BEHIND_TOO_LONG_S // 3600} hours" in foot, foot
@@ -2241,6 +2246,14 @@ def scripted_reader(monkeypatch):
     hold.set()                                   # never leave a held read behind
 
 
+def _left():
+    """What drawing a page must leave as it was: the update requests waiting
+    (`update_op.pending`), the one deferred (`update_op.deferred`), and the
+    app-pushed reader's stored record."""
+    from modules import reader_job, update_op
+    return update_op.pending(), update_op.deferred(), reader_job.read_cached("app-pushed")
+
+
 def _wait_until(pred, bound=10):
     import time
     end = time.monotonic() + bound
@@ -2395,23 +2408,28 @@ class TestCheckAgain:
         assert "request" not in _without_attributes(page)
         assert 'data-running-for=""' in page
 
-    def test_a_failed_check_is_said_beside_the_answer_before_it(self, scripted_reader):
+    def test_a_failed_check_is_said_beside_the_answer_before_it(self, scripted_reader,
+                                                                 monkeypatch):
         import app as A
         from modules import reader_job
         reader_job.run_once(scripted_reader["reader"])
         scripted_reader["value"] = "not a mapping"
         reader_job.run_once(scripted_reader["reader"],
                             trigger={"kind": "request", "by": "test-person@example.invalid", "run": "x"})
+        asked, kept = _comparisons_asked(monkeypatch), _left()
         page = A.app.test_client().get("/v2/help/installation").get_data(as_text=True)
+        assert (asked, _left()) == ([], kept), "drawing the card checked again by itself"
         assert "The last check, " in page and "checked on your request" not in _without_attributes(page)
         assert "failed: the read returned str, not a mapping" in page
         assert "What is shown is the answer before it" in page
 
-    def test_the_update_page_says_it_too(self, scripted_reader):
+    def test_the_update_page_says_it_too(self, scripted_reader, monkeypatch):
         import app as A
         from modules import reader_job
         reader_job.run_once(scripted_reader["reader"])
+        asked, kept = _comparisons_asked(monkeypatch), _left()
         page = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert (asked, _left()) == ([], kept), "drawing the panel checked again by itself"
         assert 'x-data="check"' in page and "scheduled check" not in _without_attributes(page)
         assert re.search(r'title="[^"]* · the scheduled check', page)
 

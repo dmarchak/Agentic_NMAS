@@ -269,6 +269,12 @@ def _dashboard_gets(lab):
     return [p for p, _q in lab["fake"].gets if p.startswith("api/dashboards/")]
 
 
+def _asked(lab):
+    """What Grafana has been sent so far, by the fake's own log: (reads, queries). A page or
+    fragment drawn from what the readers hold (C3166) leaves both where they were."""
+    return len(lab["fake"].gets), len(lab["fake"].queries)
+
+
 def test_the_lab_reads_an_unlisted_setting_as_the_product_does(lab):
     """C1985: a setting the lab does not list reads as its schema default, as
     `settings_schema.get_setting` reads it, never None; a listed one reads its value."""
@@ -336,7 +342,10 @@ class TestThePolicyIsStrict:
 
     def test_no_inline_script_or_style_or_handler_is_rendered(self, lab):
         for url in self.URLS:
+            before = _asked(lab)
             _, html = _get(lab, url)
+            if "monitoring" not in url.split("?")[0]:
+                assert _asked(lab) == before, f"{url} asked Grafana as it drew"
             assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html), url
             assert not re.search(r"\sstyle=", html), url
             assert not re.search(r"\son[a-z]+=", html), url
@@ -349,7 +358,9 @@ class TestThePolicyIsStrict:
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", '<script defer src="/a.js"></script>')
 
     def test_every_script_and_stylesheet_the_page_loads_is_served_by_the_app(self, lab):
+        before = _asked(lab)
         _, html = _get(lab, "/v2/device/r3")
+        assert _asked(lab) == before, "the page asked Grafana as it drew"
         refs = re.findall(r'(?:src|href)="(/static/[^"?]+)', html)
         assert len(refs) >= 8
         for ref in refs:
@@ -360,7 +371,9 @@ class TestThePolicyIsStrict:
 
 class TestThePage:
     def test_it_names_the_device_its_status_and_the_built_tabs(self, lab):
+        before = _asked(lab)
         r, html = _get(lab, "/v2/device/r3")
+        assert _asked(lab) == before, "the page asked Grafana as it drew"
         assert r.status_code == 200
         text = _text(html)
         assert "r3" in text and "Reachable" in text and "10.255.1.13" in text
@@ -401,16 +414,22 @@ class TestThePage:
         assert srcs and all("range=last+3d" in s or "range=last%203d" in s for s in srcs)
 
     def test_an_unknown_device_is_a_404_naming_it_and_the_list(self, lab):
+        before = _asked(lab)
         r, html = _get(lab, "/v2/device/nope")
+        assert _asked(lab) == before, "an unknown device's page asked Grafana"
         assert r.status_code == 404
         assert "no device named 'nope' in the list 'Lab'" in html_mod.unescape(html)
 
     def test_a_name_is_matched_exactly_never_by_prefix(self, lab):
+        before = _asked(lab)
         assert _get(lab, "/v2/device/r")[0].status_code == 404
+        assert _asked(lab) == before, "a prefix's page asked Grafana"
         assert _get(lab, "/v2/device/R3")[0].status_code == 200
 
     def test_the_status_refetches_on_the_reachability_announcement(self, lab):
+        before = _asked(lab)
         _, html = _get(lab, "/v2/device/r3/status")
+        assert _asked(lab) == before, "the status asked Grafana as it drew"
         # And on a hold ending, an operation's step and a window declared: the planned state
         # (board PS, C2274) moves with each.
         assert ('hx-trigger="nmas:reachability from:body, nmas:device_holds from:body, '
@@ -425,6 +444,8 @@ class TestThePage:
             for step in ("read", "window", "reload"):
                 D.note(step)
             _, html = _get(lab, "/v2/device/r3/status")
+            # Drawing the status reads the hold; it neither ends it nor moves its step.
+            assert D.holder("Lab", "r3")["progress"]["step"] == "reload"
         assert '<a class="status-op" href="/v2/device/r3?list=Lab">' in html, html
         assert "Reloading · by ops · step 4 of 6 (wait)" in html
         assert "badge-warn" in html and "Reachable" not in html
@@ -433,7 +454,11 @@ class TestThePage:
         assert "Reachable" in html and "status-op" not in html
 
     def test_a_device_the_reader_has_no_row_for_is_not_probed_yet(self, lab):
+        from modules import reader_job
+        before = open(reader_job.store_path("reachability"), encoding="utf-8").read()
         _, html = _get(lab, "/v2/device/r9/status")
+        # The status says what the reader holds: drawing it adds no row for r9.
+        assert open(reader_job.store_path("reachability"), encoding="utf-8").read() == before
         assert "Not probed yet" in html and "Reachable" not in html
 
 
@@ -469,7 +494,9 @@ class TestOverview:
         assert "none committed · nothing declares what it should look like" in text
 
     def test_each_check_is_drawn_and_an_absent_source_is_unknown_never_a_pass(self, lab):
+        before = _asked(lab)
         _, html = _get(lab, "/v2/device/r3/overview")
+        assert _asked(lab) == before, "the Overview asked Grafana as it drew"
         for name in ("Since last capture", "Reboot-safe", "Alerts"):
             assert f"<strong>{name}</strong>" in html
         # Oxidized freshness was switched off (2026-10-08, reader_job.RETIRED): not drawn.
@@ -487,7 +514,9 @@ class TestOverview:
             {"list": "Lab", "device": "r3", "state": "unknown", "detail":
              "could not ask: ReadTimeout: \n\nPattern not detected: 'terminal width 511' "
              "in output.\n\nThings you might try to fix this:\n1. Explicitly set ..."}]})
+        before = _asked(lab)
         text = _text(_get(lab, "/v2/device/r3/overview")[1])
+        assert _asked(lab) == before, "the Overview asked Grafana as it drew"
         assert "the hourly check could not read it" in text
         assert "it reads it again at the next run" in text
         assert "Things you might try" not in text
@@ -521,13 +550,18 @@ class TestOverview:
         _store("grafana-alerts", {"instances": [
             {"kind": "condition", "rule": "Device unreachable", "address": "10.255.1.13"},
             {"kind": "condition", "rule": "Another device's", "device": "r1"}]})
+        before = _asked(lab)
         _, html = _get(lab, "/v2/device/r3/overview")
+        # The alert drawn is the stored one: Grafana is not asked for its alerts again.
+        assert _asked(lab) == before, "the Overview asked Grafana as it drew"
         assert html.count("check check-danger") == 1
         assert "a change nobody approved" not in html and "Device unreachable" in html
         assert "Another device" not in html
 
     def test_it_refetches_when_a_reader_it_draws_from_announces(self, lab):
+        before = _asked(lab)
         _, html = _get(lab, "/v2/device/r3/overview")
+        assert _asked(lab) == before, "the Overview asked Grafana as it drew"
         for key in ("reachability", "alerts", "drift"):
             assert f"nmas:{key} from:body" in html
 
@@ -742,7 +776,9 @@ class TestPanelData:
         return r.status_code, r.get_json()
 
     def test_a_time_series_is_drawn_from_the_real_answer(self, lab):
+        reads, queries = _asked(lab)
         code, p = self._panel(lab, 2)
+        assert _asked(lab) == (reads, queries + 1), "not one query, and no dashboard read"
         assert code == 200 and p["ok"] and p["type"] == "timeseries" and p["unit"] == "bps"
         assert p["series"] and all(len(s["times"]) == len(s["values"]) for s in p["series"])
         # The dashboard's own legend ("in  {{ifName}}  {{ifAlias}}") filled from the labels.
@@ -763,7 +799,9 @@ class TestPanelData:
         """Drawn as Grafana draws it: the panel's own `organize` step drops
         the columns it excludes and renames the rest (Value is State), and the
         State column carries the panel's value mapping (1 up, 2 down)."""
+        reads, queries = _asked(lab)
         code, p = self._panel(lab, 3)
+        assert _asked(lab) == (reads, queries + 1), "not one query, and no dashboard read"
         assert code == 200 and p["type"] == "table" and p["rows"]
         assert p["columns"] == ["Description", "Interface", "State"]
         state = p["column_mappings"][2]
@@ -782,7 +820,9 @@ class TestPanelData:
 
     def test_an_empty_answer_is_an_empty_series_list_the_page_names(self, lab):
         lab["fake"].answers = {"rate(ifHCInOctets": _fixture("dsquery", "empty_device.json")["answer"]}
+        reads, queries = _asked(lab)
         code, p = self._panel(lab, 2)
+        assert _asked(lab) == (reads, queries + 1), "an empty answer was asked again"
         assert code == 200 and p["series"] == []
 
     def test_a_panel_that_does_not_select_the_device_is_refused(self, lab):
@@ -1170,11 +1210,17 @@ def access(monkeypatch, signing_key):
     class _Key:
         key = signing_key.public_key()
 
+    verified = []
+
     class _Client:
         def get_signing_key_from_jwt(self, token):
+            verified.append(token)
             return _Key()
 
     monkeypatch.setattr(identity, "_get_jwks_client", lambda: _Client())
+    # The assertions sent to verification, in order: read by the tests, never by identity
+    # (which asks `_setting` for its three keys alone).
+    values["verified"] = verified
     return values
 
 
@@ -1201,7 +1247,10 @@ class TestTheViewerIsTheVerifiedIdentity:
     def test_the_page_and_a_fragment_draw_the_verified_person(self, lab, access, signing_key):
         token = _assertion(signing_key)
         for url in ("/v2/device/r3", "/v2/who"):
+            del access["verified"][:]
             html = self._ask(lab, url, token)
+            # The person drawn is the assertion verified: the token sent reached the key.
+            assert access["verified"] and set(access["verified"]) == {token}, url
             assert 'data-identified="yes"' in html, url
             # Board E2a: the verified person, by display name (the part before the "@").
             assert ">operator<" in html and "unauthenticated" not in html, url
@@ -1212,17 +1261,24 @@ class TestTheViewerIsTheVerifiedIdentity:
         status = lab["client"].get("/identity/status", headers={"Cf-Access-Jwt-Assertion": token},
                                    environ_base={"REMOTE_ADDR": TUNNEL}).get_json()
         assert status["is_identified"] and status["actor"] == "second@example.com"
+        assert set(access["verified"]) == {token}, "the status read another assertion"
         # Board E2a: the chip draws that same person by display name.
+        del access["verified"][:]
         assert ">second<" in self._ask(lab, "/v2/who", token)
+        assert set(access["verified"]) == {token}, "the chip drew an assertion it did not verify"
 
     def test_no_assertion_is_refused_and_says_why(self, lab, access):
         for url in ("/v2/device/r3", "/v2/who"):
             html = html_mod.unescape(self._ask(lab, url))
+            assert access["verified"] == [], f"{url}: a signing key was asked with nothing to verify"
             assert 'data-identified="no"' in html and "Not identified" in html, url
             assert "carried no Cf-Access-Jwt-Assertion header" in html, url
 
     def test_a_valid_assertion_from_an_untrusted_peer_is_refused(self, lab, access, signing_key):
-        html = self._ask(lab, "/v2/who", _assertion(signing_key), peer="192.0.2.99")
+        token = _assertion(signing_key)
+        html = self._ask(lab, "/v2/who", token, peer="192.0.2.99")
+        # The signature is good (the key verified it): the refusal is the peer's alone.
+        assert set(access["verified"]) == {token}
         assert 'data-identified="no"' in html and "operator@example.com" not in html
 
     def test_the_recorded_actor_agrees_with_the_viewer_on_an_ungated_request(
@@ -1266,7 +1322,9 @@ class TestTheModelAndPlatform:
 
         rows = [dict(r, platform="cisco_iosxe") for r in device_mod.load_saved_devices("x")]
         monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: rows)
+        before = _asked(lab)
         text = html_mod.unescape(_get(lab, "/v2/device/r3")[1])
+        assert _asked(lab) == before, "the page asked Grafana as it drew"
         assert "C8000V" in text and "cisco_iosxe" in text
         assert "from the saved config's Chassis type line" in text and "from the inventory" in text
 
@@ -1292,7 +1350,11 @@ class TestTheModelAndPlatform:
         assert next(r for r in rows if r["hostname"] == "r3")["platform"] == "cisco_iosxe"
 
     def test_a_device_with_no_golden_says_so(self, lab):
+        from modules.nsot import repo as R
+        head = R.git(lab["repo"], "rev-parse", "HEAD")[1]
         text = html_mod.unescape(_get(lab, "/v2/device/r9/overview")[1])
+        # Saying so commits nothing for r9.
+        assert R.git(lab["repo"], "rev-parse", "HEAD")[1] == head
         assert "no committed saved config to read it from" in text
 
 
@@ -1326,7 +1388,10 @@ class TestThePanelsFollowTheDashboardsLayout:
             if p["id"] == 3:
                 p["gridPos"] = {"x": 0, "y": 17, "w": 24, "h": 15}
         json.dump(doc, open(path, "w", encoding="utf-8"))
+        del lab["fake"].gets[:]
         html = _get(lab, "/v2/device/r3/monitoring")[1]
+        # The layout drawn is the stored one: no dashboard is read from Grafana for it.
+        assert _dashboard_gets(lab) == []
         order = [(int(i), x, w) for x, w, i in re.findall(
             r'class="panel gx-(\d+) gw-(\d+)"[^>]*panel/rcn-lab1-snmp/(\d+)', html)]
         assert order == [(102, "12", "12"), (2, "0", "12"), (4, "12", "12"), (3, "0", "24")]
@@ -1355,7 +1420,9 @@ class TestThePanelsFollowTheDashboardsLayout:
 
 class TestTheSelectorSaysWhyItOffersOne:
     def test_the_count_is_said_beside_it_and_the_rest_are_listed_with_why(self, lab):
+        del lab["fake"].gets[:]
         text = html_mod.unescape(_text(_get(lab, "/v2/device/r3/monitoring")[1]))
+        assert _dashboard_gets(lab) == [], "the count was read from Grafana, not the store"
         assert "1 of 5 dashboards can show a single device" in text
         assert "Not offered: 4 dashboards that cannot show a single device" in text
         assert text.count("no variable named device") == 4

@@ -97,6 +97,15 @@ def host(monkeypatch, tmp_path):
     return {"client": A.app.test_client(), "app": A.app, "repo": repo}
 
 
+def _left(host):
+    """What drawing Coverage or the deploy's preview must leave as it was: test_device_seed_v2's
+    `_left` (the repository's head and status: nothing committed, nothing written in the tree)
+    and the jobs started (`capture_job`'s)."""
+    from modules.nsot import capture_job
+    from tests.test_device_seed_v2 import _left as _repo_left
+    return _repo_left(host), sorted(capture_job._jobs)
+
+
 def _rows(host, *devices):
     """Coverage's combined deploy, as the form a ticked selection sends asks for it."""
     from flask import request
@@ -145,11 +154,13 @@ class TestTheWalksPreview:
         from tests import starting_slot   # the file collects on its parent
         import re
 
+        kept = _left(host)
         page = host["client"].get("/v2/monitoring/apply?list=Lab&scope=templates&picked=1"
                                   "&device=s1").get_data(as_text=True)
         # C3166: the page draws at once; its preview region plans once the page has drawn.
         html = host["client"].get(starting_slot.url(page, starting_slot.APPLY)).get_data(
             as_text=True)
+        assert _left(host) == kept, "drawing the preview committed, wrote the tree or started"
         assert 'id="apply-s1"' in html and 'id="apply-r2"' not in html
         assert "Not sent:" not in html
         program = html[html.index('id="apply-s1"'):].split('<pre class="apply-program" data-program>', 1)[1]
@@ -216,7 +227,9 @@ class TestCoverageAfterTheWalk:
 
     def test_the_page_draws_and_the_cell_reads_configured(self, after):
         import re
+        kept = _left(after)
         r = after["client"].get("/v2/monitoring/coverage", headers={"Accept": "text/html"})
+        assert _left(after) == kept, "drawing Coverage committed, wrote the tree or started"
         assert r.status_code == 200, (r.status_code, r.headers.get("Location"))
         html = r.get_data(as_text=True)
         for d in DEVICES:

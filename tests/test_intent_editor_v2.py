@@ -45,6 +45,14 @@ def _base(html):
     return re.search(r'name="base" value="([0-9a-f]+)"', html).group(1)
 
 
+def _repo(w):
+    """The repository's head and its status (`repo.git`): opening the editor or checking an
+    edit commits nothing and leaves nothing written in the tree; the commit is its own
+    confirm's."""
+    from modules.nsot import repo as R
+    return R.git(w["repo"], "rev-parse", "HEAD")[1], R.git(w["repo"], "status", "--porcelain")[1]
+
+
 def _post(w, path, **form):
     r = w["client"].post(path, data=form)
     return r, r.get_data(as_text=True)
@@ -53,7 +61,9 @@ def _post(w, path, **form):
 class TestOpening:
     def test_edit_opens_the_committed_document_at_its_blob(self, ed):
         from modules import csp
+        kept = _repo(ed)
         r = ed["client"].get("/v2/device/s4/intent/edit")
+        assert _repo(ed) == kept, "opening the editor commits and writes nothing"
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert "Editing s4's intent" in html
@@ -66,7 +76,9 @@ class TestOpening:
         committed view and the deploy 715e3cc14b): opened at the commit, as they name it, and
         the document's own id labelled beside it, never alone."""
         from modules.nsot import hostvars
+        kept = _repo(ed)
         html = ed["client"].get("/v2/device/s4/intent/edit").get_data(as_text=True)
+        assert _repo(ed) == kept, "opening the editor commits and writes nothing"
         last = hostvars.last_intent_commit(ed["repo"], "s4")
         base = intent_edit.open_doc("lab", "s4")["base"]
         assert re.search(r'opened at commit <span class="mono" title="[0-9a-f]+">'
@@ -91,13 +103,17 @@ class TestOpening:
 
 class TestChecking:
     def test_an_error_names_its_line_and_column(self, ed):
+        kept = _repo(ed)
         _r, html = _post(ed, "/v2/device/s4/intent/check", yaml="hostname: s4\ninterfaces: [\n  bad\n")
+        assert _repo(ed) == kept, "a check commits and writes nothing"
         assert re.search(r"<strong>Line \d+(, column \d+)?:</strong>", html), html
         assert "The commit waits until the document is valid" in html
 
     def test_a_valid_edit_draws_its_diffs_checks_and_unmodelled_lines(self, ed):
         text = intent_edit.open_doc("lab", "s4")["yaml"]
+        kept = _repo(ed)
         _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=text)
+        assert _repo(ed) == kept, "a check commits and writes nothing"
         assert "What your edit changes in s4" in html and "What a deploy would send" in html
         assert "some-construct nobody modelled" in html
         assert "1 not acknowledged" in html

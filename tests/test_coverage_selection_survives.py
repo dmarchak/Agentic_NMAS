@@ -15,7 +15,8 @@ left ticked stays ticked.
 import pytest
 
 from tests.test_coverage_deploy import r6_probe_unsent  # noqa: F401 (the fixture)
-from tests.test_coverage_grid import r2_snmp_down  # noqa: F401 (the fixture)
+from tests.test_coverage_grid import _head, r2_snmp_down  # noqa: F401 (the fixture)
+from tests.test_declared_effects import _starts
 from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
 from tests.test_coverage_reporting import read  # noqa: F401 (r2_snmp_down's fixture)
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
@@ -83,9 +84,11 @@ def test_an_untick_survives_another_person_s_change(coverage, keys):
 class TestTheRouteKeepsTheSelection:
     """The server's half, with no browser: the redraw's own query decides each box."""
 
-    def _boxes(self, lab, monkeypatch, r2_snmp_down, query):  # noqa: F811
-        import re
-
+    def _ready(self, monkeypatch, r2_snmp_down):  # noqa: F811
+        """Lab active with r2 and r6, and the coverage reader's read of them (C3166). A test
+        reads what the redraw leaves as it was (the deploys started,
+        tests/test_declared_effects.py's `_starts`; the head, test_coverage_grid's `_head`)
+        between this and its draw."""
         from modules.nsot import listref
         from tests.test_coverage_page import R2, R6
         monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
@@ -93,22 +96,34 @@ class TestTheRouteKeepsTheSelection:
                             lambda *a, **k: [dict(R2), dict(R6)])
         monkeypatch.setattr("modules.device_page._cached", lambda name, *_l: (r2_snmp_down, "", ""))
         coverage_held.read(monkeypatch, "Lab")
+
+    def _boxes(self, lab, query):  # noqa: F811
+        import re
+
         page = lab["client"].get("/v2/monitoring/coverage/table" + query).get_data(as_text=True)
         return {m.group(1): ' checked' in m.group(0) for m in re.finditer(
             r'<input type="checkbox" name="device" value="([^"]+)"[^>]*>', page)}
 
     def test_a_first_draw_ticks_every_offered_row(self, lab, monkeypatch, r6_probe_unsent,  # noqa: F811
                                                   r2_snmp_down):  # noqa: F811
-        assert self._boxes(lab, monkeypatch, r2_snmp_down, "") == {"r6": True}
+        self._ready(monkeypatch, r2_snmp_down)
+        started, head = _starts(monkeypatch), _head(lab)
+        assert self._boxes(lab, "") == {"r6": True}
+        assert (started, _head(lab)) == ([], head), "the table deploys and commits nothing"
 
     def test_a_redraw_with_nothing_ticked_keeps_it_unticked(self, lab, monkeypatch,
                                                             r6_probe_unsent, r2_snmp_down):  # noqa: F811
-        assert self._boxes(lab, monkeypatch, r2_snmp_down, "?picked=1") == {"r6": False}
+        self._ready(monkeypatch, r2_snmp_down)
+        started, head = _starts(monkeypatch), _head(lab)
+        assert self._boxes(lab, "?picked=1") == {"r6": False}
+        assert (started, _head(lab)) == ([], head), "the redraw deploys and commits nothing"
 
     def test_a_redraw_keeps_what_was_ticked(self, lab, monkeypatch, r6_probe_unsent,  # noqa: F811
                                             r2_snmp_down):  # noqa: F811
-        assert self._boxes(lab, monkeypatch, r2_snmp_down,
-                           "?picked=1&device=r6") == {"r6": True}
+        self._ready(monkeypatch, r2_snmp_down)
+        started, head = _starts(monkeypatch), _head(lab)
+        assert self._boxes(lab, "?picked=1&device=r6") == {"r6": True}
+        assert (started, _head(lab)) == ([], head), "the redraw deploys and commits nothing"
 
 
 def test_a_ticked_box_stays_ticked(coverage):

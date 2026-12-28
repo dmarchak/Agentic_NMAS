@@ -120,7 +120,10 @@ class TestTheTemplate:
     def test_every_tab_carries_one_hidden_note_its_moment_and_its_reload(self, lab, path,
                                                                          reload):
         before = time.time()
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = lab["client"].get(path).get_data(as_text=True)
+        assert _wrote() == kept, 'drawing the tab wrote the store or started a job'
         found = NOTE.findall(_region(html))
         assert len(found) == 1, (path, found)
         stale_at, promise = found[0]

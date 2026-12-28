@@ -218,8 +218,10 @@ def landing(monkeypatch):
 
 
 class TestTheLanding:
-    def test_nothing_wrong_is_one_positive_line_and_the_evidence_one_level_down(self, landing):
+    def test_nothing_wrong_is_one_positive_line_and_the_evidence_one_level_down(self, landing, monkeypatch):
+        asked = _comparisons_asked(monkeypatch)
         r = _client().get("/v2/")
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         html = r.get_data(as_text=True)
         assert r.status_code == 200
         text = _text(html)
@@ -231,13 +233,15 @@ class TestTheLanding:
         page = _client().get("/v2/system-health").get_data(as_text=True)
         assert "9 devices probed" in _text(page)
 
-    def test_a_row_draws_its_level_cause_devices_and_one_action(self, landing):
+    def test_a_row_draws_its_level_cause_devices_and_one_action(self, landing, monkeypatch):
         landing["page"] = _page([attention.row(
             source="reachability", kind="not-answering", key="s3", level="danger",
             what="s3 is not answering",
             cause="Three probes in a row missed it.", devices=["s3"], since=1790000000,
             action={"label": "Check the device's console", "command": "nmas-host clab -- uptime"})])
+        asked = _comparisons_asked(monkeypatch)
         html = _client().get("/v2/").get_data(as_text=True)
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         text = _text(html)
         assert "Critical" in text and "s3 is not answering" in text and "Three probes" in text
         # s3 is in no network's inventory: its button opens it in the page's (W2's A1).
@@ -245,22 +249,28 @@ class TestTheLanding:
         assert 'x-data="copy" data-label="Copy" data-copy="nmas-host clab -- uptime"' in html
         assert 'class="att att-danger"' in html
 
-    def test_an_action_with_no_known_remedy_is_drawn_as_such(self, landing):
+    def test_an_action_with_no_known_remedy_is_drawn_as_such(self, landing, monkeypatch):
         landing["page"] = _page([attention.row(
             source="drift", kind="unreachable", key="k", level="unknown", what="W", cause="C",
             action={"label": "Check the device answers", "known": False})])
+        asked = _comparisons_asked(monkeypatch)
         assert 'class="att-label muted"' in _client().get("/v2/").get_data(as_text=True)
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
 
-    def test_a_source_that_could_not_be_read_is_named(self, landing):
+    def test_a_source_that_could_not_be_read_is_named(self, landing, monkeypatch):
         landing["page"] = _page([], unreadable=["Grafana's alerts"])
+        asked = _comparisons_asked(monkeypatch)
         assert "1 could not be read: Grafana's alerts" in _text(_client().get("/v2/").get_data(as_text=True))
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
 
-    def test_a_secret_a_row_quotes_is_masked(self, landing):
+    def test_a_secret_a_row_quotes_is_masked(self, landing, monkeypatch):
         landing["page"] = _page([attention.row(
             source="job_health", kind="job", key="k", level="warning", what="a job failed",
             cause="its output: snmp-server community Pl4ntedC0mmunity RO",
             action={"label": "read it"})])
+        asked = _comparisons_asked(monkeypatch)
         html = _client().get("/v2/").get_data(as_text=True)
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         assert "Pl4ntedC0mmunity" not in html and "snmp-server community" in html
 
     def test_the_list_refetches_on_every_reader_it_draws_from(self, landing):
@@ -281,7 +291,9 @@ class TestTheLanding:
             "state": "ok", "rows": [{"device": "r6", "action": "deploy", "outcome": "deployed",
                                      "at": "2026-09-30T04:10:00Z", "actor": "operator@example.com",
                                      "program_lines": 4}]})
+        asked = _comparisons_asked(monkeypatch)
         text = _text(_client().get("/v2/").get_data(as_text=True))
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         # Board E2a: who deployed, by display name (the part before the "@").
         # Premise corrected (the UX fork's step 5c, board recent-changes): the outcome is a
         # coloured label before the change's words, never a word after them.
@@ -292,8 +304,10 @@ class TestTheLanding:
         assert "could not be read. This is not the same as no changes" in \
             _text(_client().get("/v2/").get_data(as_text=True))
 
-    def test_the_sidebar_leads_to_the_landing_and_help(self, landing):
+    def test_the_sidebar_leads_to_the_landing_and_help(self, landing, monkeypatch):
+        asked = _comparisons_asked(monkeypatch)
         html = _client().get("/v2/").get_data(as_text=True)
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         assert re.search(r'class="nav-item active" href="/v2/\?list=Default" aria-current="page"',
                          html)
         # Help opens the manual (2026-10-02); About is a page within it.
@@ -347,12 +361,16 @@ class TestTheSidebar:
         nav = html.split('<nav class="sidebar" aria-label="Main"', 1)[1].split("</nav>", 1)[0]
         return nav.split(">", 1)[1]                    # the rest of its own opening tag
 
-    def test_its_items_and_headings_in_order(self, landing):
+    def test_its_items_and_headings_in_order(self, landing, monkeypatch):
+        asked = _comparisons_asked(monkeypatch)
         got = tuple(m.group(1) or m.group(2) or "—" for m in _SIDEBAR_PART.finditer(self._nav()))
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         assert got == SIDEBAR
 
-    def test_it_says_nothing_but_its_items_and_headings(self, landing):
+    def test_it_says_nothing_but_its_items_and_headings(self, landing, monkeypatch):
+        asked = _comparisons_asked(monkeypatch)
         nav = self._nav()
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         nav = re.sub(r'<div class="brand">.*?</div>\s*</div>', "", nav, count=1, flags=re.S)
         nav = re.sub(r'<span id="attention-count".*?</span>', "", nav, count=1, flags=re.S)
         # Board T's items carry no chip and no row of tabs: Needs attention's count is the one
@@ -409,10 +427,12 @@ class TestHelpAbout:
         assert "the checkout's commit" in text and "Who you are" in text
         assert "the top bar carries no commit" in text
 
-    def test_the_top_bar_carries_no_commit(self, landing):
+    def test_the_top_bar_carries_no_commit(self, landing, monkeypatch):
         from routes import health
 
+        asked = _comparisons_asked(monkeypatch)
         html = _client().get("/v2/").get_data(as_text=True)
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         top = html.split('<header class="topbar">')[1].split("</header>")[0]
         assert (health._COMMIT or "zzzz")[:7] not in top
 
@@ -465,10 +485,12 @@ class TestHelpAbout:
 
 class TestThePolicy:
     @pytest.mark.parametrize("url", ["/v2/", "/v2/attention", "/v2/help/about", "/v2/help/installation"])
-    def test_strict_and_no_inline_script_or_style(self, url, landing):
+    def test_strict_and_no_inline_script_or_style(self, url, landing, monkeypatch):
         from modules import csp
 
+        asked = _comparisons_asked(monkeypatch)
         r = _client().get(url)
+        assert asked == [], "the page ran a reader or compared the commit as it drew"
         html = r.get_data(as_text=True)
         assert r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html)

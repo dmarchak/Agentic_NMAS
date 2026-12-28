@@ -465,10 +465,12 @@ class TestTheLastMeasurement:
         assert rows["r6"]["measured"]["words"].startswith("Save all configs, saved config changed")
         assert rows["r6"]["golden_changed"]["sha"] == out["commit"][:7]
 
-    def test_the_page_draws_last_measured_with_the_golden_change_on_hover(self, inv):
+    def test_the_page_draws_last_measured_with_the_golden_change_on_hover(self, inv, monkeypatch):
         texts = self._base(inv)
         out = _save_all(inv, texts)
+        calls = _reads_counted(monkeypatch)
         html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
+        assert "ssh" not in calls, "drawing it opened a device session"
         # C704: the header is its sort button, its words unchanged.
         assert 'title="Sort by last measured">Last measured</button></th>' in html
         assert "Last capture" not in html
@@ -478,11 +480,13 @@ class TestTheLastMeasurement:
                          rf'{out["commit"][:7]}"', html), html
 
     @pytest.mark.usefixtures("reader_stores_in_tmp")
-    def test_the_overview_says_when_it_was_last_measured(self, inv):
+    def test_the_overview_says_when_it_was_last_measured(self, inv, monkeypatch):
         texts = self._base(inv)
         out = _save_all(inv, texts)
         hold(inv["monkeypatch"], _ref(), inv["rows"])     # the Overview as its reader holds it
+        calls = _reads_counted(monkeypatch)
         html = inv["client"].get("/v2/device/r2").get_data(as_text=True)
+        assert "ssh" not in calls, "drawing it opened a device session"
         assert "<dt>Last measured</dt>" in html and "by Save all configs, no change" in html
         assert f"measurement {out['commit'][:7]}" in html
 
@@ -520,14 +524,16 @@ class TestThePage:
         assert re.search(r'<a class="nav-item nav-sub active" href="/v2/devices\?list=Lab" '
                          r'aria-current="page">', html)
 
-    def test_a_held_device_s_row_reads_as_its_operation_linked(self, inv):
+    def test_a_held_device_s_row_reads_as_its_operation_linked(self, inv, monkeypatch):
         # Board PS (C2274): the row names the operation and its step (the person on hover, by
         # display name: C3838, c4948c2c); it opens the page whose card is the operation's. The
         # other row is as it was.
         from modules.nsot import device_ops as D
         with D.hold("Lab", "r2", "deploy", "ops@example.com"):
             D.note("verify")
+            # Drawing the row reads the hold; it neither ends it nor moves its step.
             _r, html = self._get(inv, "/v2/devices/table")
+            assert D.holder("Lab", "r2")["progress"]["step"] == "verify"
         assert ('<a class="status-op" href="/v2/device/r2?list=Lab"><span class="badge badge-warn" '
                 'title="Deploying, by ops: its card is on r2&#39;s page">'
                 'Deploying · step ') in html, html
@@ -545,9 +551,11 @@ class TestThePage:
         _r, html = self._get(inv, "/v2/devices/table?q=nothing")
         assert 'No device of 2 matches "nothing".' in html
 
-    def test_it_redraws_on_keys_v2_relays(self, inv):
+    def test_it_redraws_on_keys_v2_relays(self, inv, monkeypatch):
         from modules import invalidation
+        calls = _reads_counted(monkeypatch)
         _r, html = self._get(inv, "/v2/devices/table")
+        assert "ssh" not in calls, "drawing it opened a device session"
         keys = re.findall(r"nmas:(\w+) from:body", re.search(r'hx-trigger="([^"]*)"', html).group(1))
         src = open(os.path.join(ROOT, "static", "js", "nmas_v2.js"), encoding="utf-8").read()
         # inventory: a drained mark; intent and templates: what an intent state is judged
@@ -562,10 +570,12 @@ class TestThePage:
         for k in keys:
             assert k in invalidation.VOCABULARY and f"NMAS.subscribe('{k}'" in src
 
-    def test_the_selection_opens_v2_s_deploy_for_the_ticked_devices(self, inv):
+    def test_the_selection_opens_v2_s_deploy_for_the_ticked_devices(self, inv, monkeypatch):
         """The deploy is the Actions menu's first row (C593, board A), on v2 since 2026-10-10
         (board B): the bar's form sends the ticked devices to Devices › Plan a deploy."""
+        calls = _reads_counted(monkeypatch)
         _r, html = self._get(inv, "/v2/devices")
+        assert "ssh" not in calls, "drawing it opened a device session"
         form = re.search(r'<form method="get" action="/v2/devices/deploy\?list=Lab" '
                          r'class="dev-form"[^>]*>'
                          r'(.*?)</form>', html, re.S)
@@ -611,6 +621,17 @@ class TestThePage:
         assert got["scope"] == ""
 
 
+def _onboard_acts(monkeypatch):
+    """Each onboarding act a pending device's page offers (Verify, Abandon, the bootstrap
+    credential's mint and stage), recorded: drawing a page starts none of them."""
+    from modules.nsot import onboard
+    acted = []
+    for name in ("verify_device", "abandon_onboarding", "mint_bootstrap_credential",
+                 "stage_bootstrap_credential"):
+        monkeypatch.setattr(onboard, name, lambda *a, _n=name, **k: acted.append(_n))
+    return acted
+
+
 class TestAPendingDevicesPage:
     """The brief's pending page (3.3): a device onboarded and not yet reached
     is in no inventory by design, so its row's link must not lead to a 404
@@ -627,20 +648,20 @@ class TestAPendingDevicesPage:
 
     def test_every_rows_link_answers(self, inv, monkeypatch):
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(self.PENDING)])
+        calls = _reads_counted(monkeypatch)
         _r, html = self._get(inv, "/v2/devices/table")
+        assert "ssh" not in calls, "drawing it opened a device session"
         links = re.findall(r'<a href="(/v2/device/[^"]+)">', html)
         assert "/v2/device/r7?list=Lab" in links and len(links) == 3
+        acted = _onboard_acts(monkeypatch)
         for url in links:
             assert inv["client"].get(url).status_code == 200, url
+        assert acted == [], "a row's page started an onboarding act"
 
     def test_the_pending_page_says_where_it_is_and_what_is_next(self, inv, monkeypatch):
         from modules import csp
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(self.PENDING)])
-        from modules.nsot import onboard
-        acted = []
-        for name in ("verify_device", "abandon_onboarding", "mint_bootstrap_credential",
-                     "stage_bootstrap_credential"):
-            monkeypatch.setattr(onboard, name, lambda *a, _n=name, **k: acted.append(_n))
+        acted = _onboard_acts(monkeypatch)
         r, html = self._get(inv, "/v2/device/r7")
         assert acted == [], "drawing the pending page verified, abandoned or minted"
         assert r.status_code == 200 and r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
@@ -658,12 +679,16 @@ class TestAPendingDevicesPage:
     def test_a_credential_that_cannot_be_found_says_re_create(self, inv, monkeypatch):
         row = dict(self.PENDING, credential_findable=False, state="overdue")
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [row])
+        acted = _onboard_acts(monkeypatch)
         _r, html = self._get(inv, "/v2/device/r7")
+        assert acted == [], "drawing the pending page started an onboarding act"
         assert "Abandon and re-create it: nothing has reached the device" in html
 
     def test_a_name_neither_in_the_inventory_nor_pending_is_still_a_404(self, inv, monkeypatch):
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(self.PENDING)])
+        acted = _onboard_acts(monkeypatch)
         assert inv["client"].get("/v2/device/r99").status_code == 404
+        assert acted == [], "drawing the pending page started an onboarding act"
 
 
 NTP = "ntp server 192.0.2.123"
@@ -835,7 +860,9 @@ class TestOneIntentState:
         _ntp_into_intent(inv, "r6")
         _ntp_into_intent(inv, "r2")
         monkeypatch.setattr(device_list, "INTENT_BOUND", 1)
+        calls = _reads_counted(monkeypatch)
         r6, page6, _html = self._both(inv, "r6")
+        assert "ssh" not in calls, "drawing it opened a device session"
         assert r6 == page6 and r6["state"] == "unknown", r6
         assert "is not established: the read of intent commits reaches back 1 commits" in r6["why"]
         r2, _page, _html = self._both(inv, "r2")

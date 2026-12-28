@@ -20,7 +20,7 @@ import subprocess
 import pytest
 
 from modules.nsot import intent_edit
-from tests.test_intent_editor_v2 import _post, ed  # noqa: F401 (the fixture)
+from tests.test_intent_editor_v2 import _post, _repo, ed  # noqa: F401 (the fixture)
 from tests.test_intent_editor import world  # noqa: F401 (the fixture)
 
 DEVICE = ("hostname r3\nntp server 192.0.2.9\n"
@@ -246,7 +246,9 @@ class TestTheCard:
         return _edit(text, "description: uplink", "description: core uplink to r1")
 
     def test_differing_diffs_draw_both_and_label_the_pending_line(self, ed):  # noqa: F811
-        _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=self._desc_edit(ed))
+        edit, kept = self._desc_edit(ed), _repo(ed)
+        _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=edit)
+        assert _repo(ed) == kept, "checking the edit committed or wrote in the tree"
         assert "What your edit changes in s4's intent" in html
         assert "What a deploy would send to s4, after this commit" in html
         assert "From this edit: 1 line" in html and "not from this edit" in html
@@ -266,7 +268,9 @@ class TestTheCard:
                           {"kind": "add", "text": "description b"}],
             "edit_changes": True, "not_removed": [], "from_edit_rows": [], "from_edit": 1,
             "not_from": [], "masked": 0})
-        _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=self._desc_edit(ed))
+        edit, kept = self._desc_edit(ed), _repo(ed)
+        _r, html = _post(ed, "/v2/device/s4/intent/check", yaml=edit)
+        assert _repo(ed) == kept, "checking the edit committed or wrote in the tree"
         assert "and what a deploy would send" in html and "the same" in html
         assert "A deploy would send exactly this change: 1 line, merge-only" in html
         assert html.count('class="ie-diff') == 1 and "From this edit" not in html

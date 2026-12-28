@@ -13,6 +13,7 @@ import re
 import pytest
 
 from modules import identity
+from tests.test_settings_v2 import _stored
 from tests.test_settings_v2 import networks  # noqa: F401 (the fixture: a temporary store)
 
 ANA, BEN = "ana@example.invalid", "ben@example.invalid"
@@ -40,6 +41,16 @@ def _choose(n, name, nxt="/v2/settings"):
                             headers={"HX-Request": "true"})
 
 
+def _choice(n):
+    """What opening, searching or drawing the picker must leave as it was: the person's own
+    choice (`network_choice.of`, ANA's, as `as_person` names her), the installation's
+    network, the record of choices (`_current_records`) and every settings file
+    (tests/test_settings_v2.py's `_stored`)."""
+    from modules import network_choice
+    from modules.nsot import listref
+    return network_choice.of(ANA), listref.active().name, _current_records(n), _stored()
+
+
 def _shown(html):
     m = re.search(r'<details class="net net-pick menu-wrap"[^>]*>.*?<strong[^>]*>(.*?)</strong>',
                   html)
@@ -49,6 +60,7 @@ def _shown(html):
 
 class TestThePicker:
     def test_every_page_s_top_bar_has_it_naming_the_network(self, networks, as_person):
+        kept = _choice(networks)
         for path in ("/v2/", "/v2/devices", "/v2/history", "/v2/settings/installation"):
             _r, html = _get(networks, path)
             assert _shown(html) == "Default", path
@@ -57,9 +69,12 @@ class TestThePicker:
             r, opened = _get(networks, f"/v2/network/picker?next={path}&shown=Default")
             assert r.status_code == 200 and 'class="net-pick-items"' in opened, path
             assert f"next={path}" in opened.replace("&amp;", "&"), path
+        assert _choice(networks) == kept, "drawing and opening the picker chose nothing"
 
     def test_it_lists_every_network_with_its_mode(self, networks, as_person):
+        kept = _choice(networks)
         _r, html = _get(networks, "/v2/network/picker?next=/v2/devices")
+        assert _choice(networks) == kept, "opening the picker chose nothing"
         rows = re.findall(r'<span class="grow">(.*?)</span><span class="muted small">(.*?)</span>', html)
         assert dict(rows) == {"Default": "the base", "Branch": "differs from Default",
                               "Lab-3": "inherits", "Remote": "standalone"}
@@ -67,9 +82,11 @@ class TestThePicker:
         assert "changes no one else's pages" in html
 
     def test_search_narrows_the_list(self, networks, as_person):
+        kept = _choice(networks)
         _r, html = _get(networks, "/v2/network/picker/items?q=re&next=/v2/")
         assert re.findall(r'<span class="grow">(.*?)</span>', html) == ["Remote"]
         _r, html = _get(networks, "/v2/network/picker/items?q=zzz&next=/v2/")
+        assert _choice(networks) == kept, "one match is not chosen by searching"
         assert "No network's name holds that." in html
 
 
@@ -79,6 +96,7 @@ class TestTheOpenedListHearsIt:
     (`active_list`)."""
 
     def test_the_list_listens_for_both_keys_and_carries_the_search(self, networks, as_person):
+        kept = _choice(networks)
         for path in ("/v2/network/picker?next=/v2/devices",
                      "/v2/network/picker/items?q=re&next=/v2/devices"):
             _r, html = _get(networks, path)
@@ -91,6 +109,7 @@ class TestTheOpenedListHearsIt:
         r, again = _get(networks, "/v2/network/picker/items?next=/v2/devices&shown=Default")
         assert r.status_code == 200 and 'id="net-pick-items"' in again
         assert 'hx-trigger="nmas:lists from:body, nmas:active_list from:body"' in again
+        assert _choice(networks) == kept, "reading the list again chose nothing"
 
     def test_a_choice_announces_active_list_and_the_list_read_again_marks_it(self, networks,
                                                                           as_person):

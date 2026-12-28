@@ -51,6 +51,15 @@ def _episode(rule=RULE):
     return e
 
 
+def _untouched(lab):
+    """What drawing History must leave as it was: test_explain_card's `_held` (the packs'
+    store, what Loki was asked, the history's bytes) and the jobs started (`capture_job`'s,
+    where Read Grafana's past in would start)."""
+    from modules.nsot import capture_job
+    from tests.test_explain_card import _held
+    return _held(lab), sorted(capture_job._jobs)
+
+
 def _marks(pack):
     return {s["name"]: s["provenance"] for s in pack["sections"]}
 
@@ -205,8 +214,10 @@ class TestExplainReadsTheMarkedFrozenPack:
 class TestTheHistoryTab:
     def test_history_lists_past_alerts_grouped_with_build_evidence(self, history):
         c = history["client"]
+        kept = _untouched(history)
         r = c.get("/v2/monitoring/alerts/history?range=all")
         html = unescape(r.get_data(as_text=True))
+        assert _untouched(history) == kept, "drawing History built a pack, wrote it or read"
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
         # An alert's end is "cleared" (the operator's order of 2026-10-29, C2173).
         assert "fired and cleared" in html and "Build evidence" in html
@@ -286,7 +297,9 @@ class TestTheHistoryTab:
     def test_an_unreadable_history_is_said_never_a_quiet_list(self, history, monkeypatch):
         monkeypatch.setattr(H, "read", lambda: {"state": "unreadable", "rows": [],
                                                 "error": "PermissionError: denied"})
+        kept = _untouched(history)
         html = unescape(history["client"].get("/v2/monitoring/alerts/history")
                         .get_data(as_text=True))
+        assert _untouched(history) == kept, "drawing an unreadable History wrote or read"
         assert "The alert history cannot be read." in html and "PermissionError" in html
         assert "No alert fired" not in html

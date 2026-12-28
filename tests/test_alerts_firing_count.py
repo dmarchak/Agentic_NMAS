@@ -29,7 +29,10 @@ def test_the_list_s_redraw_carries_the_tab_s_count_out_of_band(world, monkeypatc
         return got
     monkeypatch.setattr(evidence_pack, "tab", tab)
     c = world.lab["client"]
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     page = unescape(c.get("/v2/monitoring/alerts").get_data(as_text=True))
+    assert _wrote() == kept, "drawing Alerts wrote the store or started a job"
     (oob_page, on_page), = re.findall(COUNT, page)
     assert oob_page == "", "the page draws the count in place"
     firing["n"] = int(on_page) + 2                      # two more began since the page drew

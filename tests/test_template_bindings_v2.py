@@ -19,7 +19,7 @@ import subprocess
 import pytest
 
 from tests.test_approvals_record import REL, lab  # noqa: F401 (the fixture)
-from tests.test_templates_v2 import _get, _hidden, tl  # noqa: F401 (the fixture)
+from tests.test_templates_v2 import _get, _hidden, _kept, tl  # noqa: F401 (the fixture)
 
 ALT = "cisco_ios/alt.j2"
 
@@ -56,6 +56,7 @@ def _apply(tl, html, summary="s2 renders through alt for the trial", **over):  #
 
 class TestTheView:
     def test_the_page_offers_bindings_and_the_card_draws_both_maps(self, alt):
+        kept = _kept(alt)
         _r, page = _get(alt, "/v2/templates?list=Lab")
         assert 'hx-get="/v2/templates/bindings?list=Lab"' in page and "Bindings…" in page
         _r, html = _get(alt, "/v2/templates/bindings?list=Lab")
@@ -63,6 +64,7 @@ class TestTheView:
         assert f'<option value="{ALT}">' in html and f'<option value="{REL}" selected>' in html
         assert "None: every device renders through its platform's template." in html
         assert 'name="add_device"' in html and '<option value="s2">' in html
+        assert _kept(alt) == kept, "opening Bindings… commits and approves nothing"
 
     def test_c938_bindings_link_opens_the_card_without_javascript(self, alt):
         _r, page = _get(alt, "/v2/templates?list=Lab")
@@ -105,7 +107,9 @@ class TestThePreview:
         ({"add_device": "s2"}, "needs both a device and a template"),
     ])
     def test_a_wrong_binding_is_refused_naming_it(self, alt, extra, words):
+        kept = _kept(alt)
         r = _preview(alt, **extra)
+        assert _kept(alt) == kept, "a refused binding commits and approves nothing"
         assert r.status_code == 400 and words in r.get_data(as_text=True)
 
 
@@ -199,7 +203,9 @@ def test_c1063_an_override_has_a_remove_beside_it_previewed_with_the_rest(alt):
 
 
 def test_hidden_fields_carry_the_change_and_the_binding(alt):
+    kept = _kept(alt)
     html = _preview(alt, add_device="s2", add_template=ALT).get_data(as_text=True)
+    assert _kept(alt) == kept, "the preview commits and approves nothing"
     assert _hidden(html, "add_device") == "s2" and _hidden(html, "add_template") == ALT
     assert re.fullmatch(r"[0-9a-f]{64}", _hidden(html, "fingerprint") or "")
     assert _hidden(html, "base") is not None

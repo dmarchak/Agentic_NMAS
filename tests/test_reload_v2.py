@@ -21,7 +21,8 @@ import re
 import pytest
 
 from modules.nsot import blast_radius, reload_op
-from tests.test_device_capture_v2 import lab  # noqa: F401 (the fixture)
+from tests.test_device_capture_v2 import _left, lab  # noqa: F401 (the fixture)
+from tests.test_rekey_v2 import _kept as _host_keys
 
 
 def _hv(*ifaces):
@@ -745,7 +746,10 @@ class TestVerifyAgain:
             "kind": "reload", "state": "done",
             "payload": {"outcome": "host_key_changed", "ok": False, "steps": []}})
         assert c["chip"] == "Back with a new SSH host key"
+        kept = (_left(run_lab), list(run_lab["sent"]), _host_keys())
         card = run_lab["client"].get("/v2/device/r2/reload/job/j?list=Lab").get_data(as_text=True)
+        assert (_left(run_lab), list(run_lab["sent"]), _host_keys()) == kept, \
+            "reading the result reloaded, started a read or replaced the host key"
         assert "Review the new key" in card and 'hx-get="/v2/device/r2/rekey' in card
         # C938: What happened names the step as the stepper does, never by its key.
         assert "<span>Verify: offered X</span>" in card and "verify: offered X" not in card
@@ -992,10 +996,13 @@ def test_the_wait_asks_until_it_answers_within_the_bound():
 
 class TestTheRoutes:
     def test_the_menu_offers_reload_and_the_card_starts_its_own_read(self, lab):  # noqa: F811
+        kept = _left(lab)
         html = lab["client"].get("/v2/device/r2/actions").get_data(as_text=True)
         assert 'hx-get="/v2/device/r2/reload' in html and "Reload…" in html
         card = lab["client"].get("/v2/device/r2/reload").get_data(as_text=True)
         assert 'hx-post="/v2/device/r2/reload/start' in card and 'hx-trigger="load"' in card
+        # The card starts its read once drawn (its `load`), never as it is served.
+        assert _left(lab) == kept, "serving the menu or the card started a read or committed"
 
     def test_a_write_naming_no_network_is_refused(self, lab, monkeypatch):  # noqa: F811
         """C2363: refused, and no read of the device started."""

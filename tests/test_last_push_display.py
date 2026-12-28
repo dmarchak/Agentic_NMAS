@@ -34,6 +34,12 @@ def render(networks, last_push):  # noqa: F811
     return card.split("<dt>Last push</dt><dd>", 1)[1].split("</dd>", 1)[0]
 
 
+def stored():
+    """The Last push as Branch's remote record keeps it once the card is drawn: the card reads
+    the record and never rewrites it (an old record stays as recorded, drawn "unknown")."""
+    return (R.load_remote("Branch") or {}).get("last_push")
+
+
 def text_of(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip()
 
@@ -55,20 +61,24 @@ class TestItSaysWhatWasPublished:
         """The case that showed only a timestamp and an actor."""
         out = text_of(render(networks, MANUAL_COMMIT))
         assert "commit 24438924" in out, out
+        assert stored() == MANUAL_COMMIT
 
     def test_a_tag_only_push_says_tag_only_and_names_the_tag(self, networks):  # noqa: F811
         out = text_of(render(networks, AUTO_TAG_ONLY))
         assert "tag only: baseline/20260922T172405Z" in out, out
+        assert stored() == AUTO_TAG_ONLY
 
     def test_a_commit_push_also_names_its_tags(self, networks):  # noqa: F811
         out = text_of(render(networks, AUTO_COMMIT))
         assert "commit abcdef12 + golden/s1/20260922T100000Z" in out, out
+        assert stored() == AUTO_COMMIT
 
     def test_a_commit_with_no_tags_says_nothing_about_tags(self, networks):  # noqa: F811
         """A host_vars commit creates no tags by design; an empty list must not render as an
         empty addition."""
         out = text_of(render(networks, MANUAL_COMMIT))
         assert out.endswith("commit 24438924"), out
+        assert stored()["tags"] == [], "the empty list is kept as recorded"
 
 
 class TestItSaysHowItWasPublished:
@@ -77,14 +87,18 @@ class TestItSaysHowItWasPublished:
 
     def test_a_person_reads_as_manual(self, networks):  # noqa: F811
         assert '<span class="badge badge-neutral">Manual</span>' in render(networks, MANUAL_COMMIT)
+        assert stored() == MANUAL_COMMIT
 
     def test_the_hook_reads_as_auto(self, networks):  # noqa: F811
         assert '<span class="badge badge-neutral">Auto</span>' in render(networks, AUTO_TAG_ONLY)
+        assert stored() == AUTO_TAG_ONLY
 
     def test_the_actor_is_still_named(self, networks):  # noqa: F811
         # By display name (board E2a), never the address.
         said = text_of(render(networks, MANUAL_COMMIT))
         assert "by operator:" in said and "operator@example.com" not in said
+        # The display name is the card's alone: the record keeps the address.
+        assert stored()["by"] == "operator@example.com"
 
 
 class TestEdges:
@@ -97,10 +111,13 @@ class TestEdges:
         """Older records predate 1.2b. They must not render as a confident blank."""
         out = render(networks, {"at": "2026-09-21T19:57:47Z", "by": "operator@example.com"})
         assert "2026-09-21T19:57:47Z" in out and text_of(out).endswith(": unknown"), out
+        # Drawn unknown, and never filled in: the record stays as old as it is.
+        assert stored() == {"at": "2026-09-21T19:57:47Z", "by": "operator@example.com"}
 
     @pytest.mark.parametrize("payload", (MANUAL_COMMIT, AUTO_TAG_ONLY, AUTO_COMMIT))
     def test_the_timestamp_is_always_shown(self, networks, payload):  # noqa: F811
         assert payload["at"] in render(networks, payload)
+        assert stored() == payload
 
     def test_values_are_escaped(self, networks):  # noqa: F811
         """The actor comes from a verified claim, but the tag list comes from the repository
@@ -109,3 +126,5 @@ class TestEdges:
                                 "commit": "deadbeef", "tags": ["<t>"]})
         assert "<script>" not in out and "<t>" not in out
         assert "a&lt;script&gt;b" in out and "&lt;t&gt;" in out
+        # Escaped on the way out only: the record keeps the values as given.
+        assert stored()["by"] == "a<script>b" and stored()["tags"] == ["<t>"]

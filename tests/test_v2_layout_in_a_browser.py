@@ -266,6 +266,8 @@ class TestTheFilterBarIsOneHeight:
         filter fields beside it"): every control in it stands the same height, their bottoms
         aligned. Since C4459 the bar applies at once and has no Show button; its fields and
         Kind's menu are what stand side by side."""
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         srv, b = served
         b.go(srv.url("/v2/history"))
         b.wait_for("return document.querySelector('form.dev-filters[data-apply-at-once] select')"
@@ -281,6 +283,7 @@ class TestTheFilterBarIsOneHeight:
         assert len(got) >= 5, got                    # with Jump to (15.14 part B)
         assert len(heights) == 1, f"the bar's controls differ in height: {got}"
         assert max(bottoms) - min(bottoms) <= 1, f"their bottoms do not align: {got}"
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
     def test_c1046_kind_is_drawn_like_the_fields_beside_it(self, served):
         """C1046 (the operator, W2, 2026-10-17, screenshot 30): History's Kind (a menu, its
@@ -443,6 +446,8 @@ class TestALongLineShapeKeepsItsApprove:
 class TestNoOneLineRowOverflows:
     @pytest.mark.parametrize("width", [1366, 500])
     def test_every_cell_ends_inside_its_row(self, served, width):
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         srv, b = served
         b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
         problems = []
@@ -464,10 +469,13 @@ class TestNoOneLineRowOverflows:
                 "return out;")
             problems += [f"{page} at {width}: {p}" for p in got]
         assert not problems, "\n".join(problems)
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
     def test_a_long_decision_stays_one_line_with_the_whole_of_it_under_its_row(self, served):
         """The timeline's line is one line (C369): a denied decision's 80-character words run to
         the What cell's edge and no further; the whole decision opens under the row."""
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         srv, b = served
         b.go(srv.url("/v2/history"))
         b.wait_for("return document.querySelector('.hist-tl .hist-sum')", 10)
@@ -477,6 +485,7 @@ class TestNoOneLineRowOverflows:
         assert b.js("return document.querySelectorAll('.hist-tl .hist-sum')[1]"
                     ".querySelector('.hist-dev').textContent.trim()") == "9 devices"
         assert DENIED in b.js("return document.querySelector('.hist-row .hist-detail').textContent")
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
     def test_a_devices_own_history_tab_has_no_device_column_and_its_cells_line_up(self, served):
         """The operator, 2026-11-13: "no Device column on a device's own History tab". The tab
@@ -1105,6 +1114,8 @@ def test_every_settings_grid_fills_its_width_on_a_wide_screen(served):
     cards, then a card-wide gap; "ensure all settings pages/tabs fill in empty space"). On
     every settings page and tab at 2560, each card grid's last card reaches the grid's right
     edge: no empty column. `auto-fill` kept the empty track; `auto-fit` collapses it."""
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = _wrote_in_a_browser()
     srv, b = served
     b._call("POST", f"/session/{b.session}/window/rect", {"width": 2560, "height": 1400})
     gaps, seen = [], 0
@@ -1120,6 +1131,7 @@ def test_every_settings_grid_fills_its_width_on_a_wide_screen(served):
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
     assert seen >= 3, f"the scan found {seen} settings grids: it is not looking"
     assert gaps == [], gaps
+    assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
 
 def test_an_operation_card_fills_the_tab_on_a_wide_screen(served):
@@ -1128,6 +1140,8 @@ def test_an_operation_card_fills_the_tab_on_a_wide_screen(served):
     card (`.op-card`: deploy, capture, restore, reload, rotate and the rest) spans the device
     tab's width at 2560, and its stepper's twelve steps sit in one row; it was held to 860 px,
     and the deploy's steps wrapped onto three rows."""
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = _wrote_in_a_browser()
     srv, b = served
     b._call("POST", f"/session/{b.session}/window/rect", {"width": 2560, "height": 1400})
     try:
@@ -1152,6 +1166,7 @@ def test_an_operation_card_fills_the_tab_on_a_wide_screen(served):
     assert tab > 1600, f"the tab is {tab} px wide at 2560: the window did not widen"
     assert card >= tab - 2, f"the operation card is {card} px in a {tab} px tab"
     assert rows == 1, f"the stepper's twelve steps sit on {rows} rows"
+    assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
 
 def test_the_context_rule_fails_each_way_on_a_planted_page(served):
@@ -1180,6 +1195,8 @@ def test_the_context_rule_fails_each_way_on_a_planted_page(served):
 
 class TestEveryHelpLinkSitsBesideItsControl:
     def test_the_nearest_drawn_control_is_the_one_its_page_documents(self, served):
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         srv, b = served
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1366, "height": 1000})
         problems, links = [], 0
@@ -1191,12 +1208,15 @@ class TestEveryHelpLinkSitsBesideItsControl:
             links += n
         assert not problems, "\n".join(problems)
         assert links >= 5, links
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
     def test_an_empty_library_s_seed_link_follows_the_rule(self, served, monkeypatch, tmp_path):
         """C657: Templates on a network with no committed template draws Seed the library… in a
         notice, outside any card, so its help link is in words. PAGES above draw the ACTIVE
         list, which exists only when an earlier test in the process made its folder; here it
         is made, in a lists folder of this test's own."""
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         from modules import config
         srv, b = served
         monkeypatch.setattr(config, "LISTS_DIR", str(tmp_path / "lists"))
@@ -1209,6 +1229,7 @@ class TestEveryHelpLinkSitsBesideItsControl:
         problems, links = measure_help_links(b, "/v2/templates (empty)")
         assert not problems, "\n".join(problems)
         assert links >= 1, links
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
 
 def measure_layout(b, page_label):
@@ -1224,6 +1245,8 @@ def measure_layout(b, page_label):
 class TestTablesAndControlsSitInsideTheirCards:
     @pytest.mark.parametrize("width", [1366, 500])
     def test_every_first_column_is_padded_and_every_control_ends_inside(self, served, width):
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         srv, b = served
         b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
         problems, tables, controls = [], 0, 0
@@ -1237,6 +1260,7 @@ class TestTablesAndControlsSitInsideTheirCards:
         assert not problems, "\n".join(problems)
         # Floors: the population read, so a page that drew nothing cannot pass by emptiness.
         assert tables >= 3 and controls >= 14, (tables, controls)   # measured 2026-10-06: 3, 14
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
 
 class TestCellsSitInsideTheirCards:
@@ -1244,6 +1268,8 @@ class TestCellsSitInsideTheirCards:
     `pre` wrap, or scroll inside their own scroller, and never run past the card."""
 
     def test_every_cell_and_pre_ends_inside_its_card(self, served):
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         srv, b = served
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1366, "height": 1000})
         problems, cells = [], 0
@@ -1257,6 +1283,7 @@ class TestCellsSitInsideTheirCards:
             cells += n
         assert not problems, "\n".join(problems)
         assert cells >= 70, cells            # a floor; measured 2026-10-07: 77
+        assert _wrote_in_a_browser() == kept, 'drawing these pages in a browser wrote the store or started a job'
 
     def test_the_check_finds_a_planted_overflow(self, served):
         """The planted case: a `pre` with one long unbreakable line, put in a card with no

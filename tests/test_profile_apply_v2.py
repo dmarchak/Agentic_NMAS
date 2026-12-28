@@ -128,11 +128,13 @@ class TestThePreview:
         assert r6 and any(c.startswith("snmp-server") for c in r6)
         assert "&lt;redacted:" in page and '<span class="apply-pos">1.</span> r6' in page
 
-    def test_every_gate_and_operand_has_words(self, ready):
+    def test_every_gate_and_operand_has_words(self, ready, monkeypatch):
         """C296 (the operator, 2026-10-01: ten empty bullets per device). Every
         gate drawn names its check and says its state in words, and every
         operand names itself and carries a value, on every device's preview."""
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(ready)
+        assert reached == [], "a preview deployed to a device"
         lists = re.findall(r'<ul class="apply-gates">(.*?)</ul>', page, re.S)
         assert len(lists) == 2
         states = "passes|FAILS|does not apply|checked again at apply|not reached"
@@ -147,9 +149,11 @@ class TestThePreview:
             assert len(pairs) >= 6
             assert all(n.strip() and v.strip() for n, v in pairs), pairs
 
-    def test_no_stored_secret_value_leaves_in_the_page(self, ready):
+    def test_no_stored_secret_value_leaves_in_the_page(self, ready, monkeypatch):
         from tests.test_profile_apply import _secret_values
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(ready)
+        assert reached == [], "a preview deployed to a device"
         for v in _secret_values(ready):
             assert v not in page
 
@@ -169,10 +173,12 @@ class TestThePreview:
         # Four plans, each a preview: none reached a device.
         assert reached == [], "a preview deployed to a device"
 
-    def test_earlier_and_later_ask_the_server_nothing(self, ready):
+    def test_earlier_and_later_ask_the_server_nothing(self, ready, monkeypatch):
         """C888: a move plans nothing, so its buttons carry no request; Leave out still plans
         again (it changes what is confirmed). The grip is drawn on every row (C905)."""
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(ready)
+        assert reached == [], "a preview deployed to a device"
         rows = re.findall(r'<li class="rollout-item" data-device="[^"]+">(.*?)</li>', page, re.S)
         assert len(rows) == 2
         for row in rows:
@@ -249,11 +255,13 @@ class TestThePreview:
         assert plans and plans[0] == ["r6", "r2"], plans
         assert 'id="apply-confirm"' in drawn and "Planning 2 devices" not in drawn
 
-    def test_the_fragment_replans_under_the_strict_policy(self, ready):
+    def test_the_fragment_replans_under_the_strict_policy(self, ready, monkeypatch):
         from modules import csp
+        reached = TestTheConfirm._spy(None, monkeypatch)
         for url in ("/v2/monitoring/apply?list=Lab&device=r6",
                     "/v2/monitoring/apply/preview?list=Lab&device=r6"):
             r, html = _get(ready, url)
+            assert reached == [], f"replanning at {url} deployed to a device"
             assert r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY, url
             assert not re.search(r"\sstyle=|\son[a-z]+=|<script(?![^>]*\ssrc=)", html), url
         r, frag = _get(ready, "/v2/monitoring/apply/preview?list=Lab&device=r6")
@@ -513,8 +521,12 @@ class TestTheConfirm:
         assert r.status_code == 400 and "the field confirmations is not readable JSON" in \
             r.get_data(as_text=True)
 
-    def test_an_unknown_job_says_so(self, ready):
+    def test_an_unknown_job_says_so(self, ready, monkeypatch):
+        from modules.nsot import capture_job
+        reached, jobs = self._spy(monkeypatch), sorted(capture_job._jobs)
         r, frag = _get(ready, "/v2/monitoring/apply/job/nope")
+        # Asked of a batch nobody started: none is started, nothing reaches a device.
+        assert reached == [] and sorted(capture_job._jobs) == jobs, (reached, jobs)
         assert r.status_code == 404 and "no record of that batch" in frag
         # C1130: the receipts are on each device's Activity tab; no page has a Changes tab.
         assert "in its receipts, on each device's Activity tab, and in its saved config" \
@@ -535,11 +547,13 @@ class TestTheConfirm:
         else:
             monkeypatch.setattr(capture_job, "get", lambda job: {
                 "state": "done", "elapsed_s": 1, "payload": None, "error": ""})
+        reached, jobs = self._spy(monkeypatch), sorted(capture_job._jobs)
         try:
             r, frag = _get(ready, "/v2/monitoring/apply/job/j1")
         except KeyError as exc:                       # the app propagates under test
             pytest.fail(f"a record naming no network raised KeyError {exc}")
         assert r.status_code == 409, (r.status_code, frag[:300])
+        assert reached == [] and sorted(capture_job._jobs) == jobs, (reached, jobs)
         assert frag.startswith("Couldn&#x27;t load: the batch j1 has a record that names no "
                                "network"), frag[:300]
 
@@ -654,13 +668,16 @@ class TestASupersededLine:
         assert m, "the superseded line is offered with its box"
         return m.group(1)
 
-    def test_it_is_offered_and_never_removed_unticked(self, old):
+    def test_it_is_offered_and_never_removed_unticked(self, old, monkeypatch):
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(old, devices=("r6",))
+        assert reached == [], "a preview deployed to a device"
         self._id(page)
         assert "OLDCOMMUNITY" not in page and "snmp-server community &lt;redacted:" in page
         assert "<strong>will be removed</strong>" not in page and not _body(page).get("remove")
 
-    def test_ticked_it_waits_on_a_reason_then_carries_it(self, old):
+    def test_ticked_it_waits_on_a_reason_then_carries_it(self, old, monkeypatch):
+        reached = TestTheConfirm._spy(None, monkeypatch)
         _r, page = _page(old, devices=("r6",))
         rid = self._id(page)
         _r, ticked = _page(old, devices=("r6",), extra=f"&rm::r6={rid}")
@@ -673,6 +690,8 @@ class TestASupersededLine:
         (auth,) = body["authorise"]["r6"]
         assert auth["reason"] == "the old collector is retired" and "OLDCOMMUNITY" not in auth["line"]
         assert body["command_hashes"]["r6"] != _body(page)["command_hashes"]["r6"]
+        # Three plans, ticked and reasoned: each a preview, none reached r6.
+        assert reached == [], "a preview deployed to a device"
 
     def test_the_confirmed_removal_reaches_the_device_path(self, old, monkeypatch):
         import routes.deploy as rd

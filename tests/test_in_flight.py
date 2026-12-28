@@ -327,7 +327,10 @@ class TestTheChip:
         assert d["ok"] is True and d["running"] == [], "today's JSON is unchanged"
 
     def test_every_v2_page_asks_for_it_and_hears_every_change(self, chip):
+        from tests.test_device_rotate_v2 import _quiet
+        kept = _quiet(chip)
         page = chip["client"].get("/v2/devices").get_data(as_text=True)
+        assert _quiet(chip) == kept, "drawing Devices ran or started an operation or wrote"
         slot = page[page.index('id="nmas-in-progress"') - 60:page.index('id="nmas-in-progress"') + 400]
         assert 'hx-get="/operations/in_flight"' in slot
         for key in ("in_progress", "device_holds", "device_progress"):
@@ -476,5 +479,9 @@ class TestC540TheConfirmNamesWhatExists:
         assert "in-flight panel" in today and "In progress chip" not in today
 
     def test_the_v2_card_says_it(self, chip):
+        from tests.test_device_rotate_v2 import _quiet
+        kept = _quiet(chip)
         html = _preview(chip)
+        assert (_quiet(chip), D.holder("Lab", "r2")) == (kept, None), \
+            "the preview rotated, started a job, wrote or still holds r2"
         assert "In progress chip in the top bar" in html and "in-flight panel" not in html

@@ -77,6 +77,12 @@ def page(c, pack) -> str:
     return r.get_data(as_text=True)
 
 
+def kept():
+    """What drawing a pack leaves as it was: the packs recorded and SDN detection's state
+    (a pack is built and recorded by the detection; its card only reads)."""
+    return EP.read()["rows"], D.read_state()["doc"]
+
+
 def section_html(html: str) -> str:
     """The ``sdn`` section's own HTML (a collapsed `<details>` since board AlertsExplain's
     revision of 2026-10-29, "the answer card first")."""
@@ -150,7 +156,9 @@ class TestThePiecesInWords:
     @pytest.mark.parametrize("src,dst", [(TD.V4_L4, "192.0.2.2"), (TD.V6_L4, "2001:db8::2")])
     def test_a_scan_s_flows_are_drawn_with_their_match_as_written(self, src, dst):
         pack = scan_pack(src)
+        before = kept()
         got = pieces(page(client(), pack))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         flows = [w for w in got.values() if re.match(r"sdn:\d+ Flow (cited|,)", w)]
         assert len(flows) == 26, "every flow kept is drawn"
         family = "ipv6" if ":" in src[0] else "ipv4"
@@ -175,7 +183,9 @@ class TestThePiecesInWords:
         """IPv4 (the IPv6 flow taken away) and IPv6 (the IPv4 one taken away, the controller
         reached over IPv6), as test_sdn_detect's flood test."""
         pack = flood_pack(family, url)
+        before = kept()
         got = pieces(page(client(), pack))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         port = drawn(got.values(), r"^sdn:\d+ Port 1 ")
         assert "Port 1 cited by the detection : received 2,000.0 packets/s (" in port, port
         assert re.search(r"sent [\d,.]+ packets/s \([\d,.]+ bytes/s\); dropped [\d,]+ received, "
@@ -191,13 +201,18 @@ class TestThePiecesInWords:
     def test_no_sdn_piece_is_a_bare_reference(self):
         """The C1867 defect: every piece of the section drew its reference alone."""
         pack = scan_pack(TD.V4_L4)
+        before = kept()
         got = pieces(page(client(), pack))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         assert len(got) == len(EP.resolve(pack, "sdn")["pieces"]) >= 28
         bare = {ref: w for ref, w in got.items() if len(w.split()) < 6}
         assert not bare, bare
 
     def test_the_coverage_piece_says_the_switch_s_granularity(self):
-        got = pieces(page(client(), scan_pack(TD.V4_L4)))
+        pack = scan_pack(TD.V4_L4)
+        before = kept()
+        got = pieces(page(client(), pack))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         cov = drawn(got.values(), r"^sdn:\d+ Flow granularity")
         assert re.search(r"Flow granularity on this switch: L4 \(\d+ L2, \d+ L3, \d+ L4, \d+ "
                          r"none\): flows match transport ports", cov), cov
@@ -206,7 +221,9 @@ class TestThePiecesInWords:
 class TestTheWalk:
     def test_a_displaced_flow_names_its_response_and_when_installed(self, networks):  # noqa: F811
         pack = walk_pack("walk-unauthorised-s1")
+        before = kept()
         got = pieces(page(client(), pack))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         moved = drawn(got.values(), r"^sdn:\d+ Mercury.s flow, displaced")
         assert "missing" in moved and "cited by the detection" in moved
         assert "match eth_type=0x0800, ipv4_dst=192.0.2.3, ipv4_src=192.0.2.1 ; actions " \
@@ -220,7 +237,10 @@ class TestTheWalk:
         assert "476 packets, 749,908 bytes; installed 7 s before the read; no timeout" in flow
 
     def test_a_port_read_by_the_walk(self, networks):  # noqa: F811
-        got = pieces(page(client(), walk_pack("walk-flood-1-s1")))
+        pack = walk_pack("walk-flood-1-s1")
+        before = kept()
+        got = pieces(page(client(), pack))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         port = drawn(got.values(), r"^sdn:\d+ Port ")
         assert re.search(r"received [\d,.]+ packets/s \([\d,.]+ bytes/s\), sent ", port), port
 
@@ -236,8 +256,11 @@ class TestTheWalk:
         old.pop("hash")
         old["hash"] = EP.digest(old)
         assert EP.record(old)["ok"]
+        before = kept()
         for p in (pack, old):
             html = V.words(page(client(), p))
+            # The old pack is drawn as SDN detection and kept as recorded, never rewritten.
+            assert kept() == before, "drawing the pack rewrote a pack or the detection's state"
             assert "SDN detection: the alert as Mercury recorded it, read" in html
             assert "sdn reader" not in html and "Grafana" not in html
 
@@ -246,7 +269,9 @@ class TestTheWalk:
 
 class TestTheSwitchAndItsMeters:
     def test_the_switch_by_dpid_and_name_and_the_meter_as_the_reader_read_it(self, reader_lab):
+        before = kept()
         html = page(reader_lab["client"], reader_lab["pack"])
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         text = V.words(section_html(html))
         assert "Switch 0000000000000001 , s1 (the name it reports, as the SDN reader last read " \
                "it) , on controller lab-controller ." in text, text
@@ -279,8 +304,10 @@ class TestTheSwitchAndItsMeters:
             edit(got["value"]["controllers"][0]["switches"][0])
             return got
         monkeypatch.setattr(sdn_page, "stored", stored)
+        before = kept()
         html = V.words(page(reader_lab["client"], reader_lab["pack"]))
         assert said in html, html
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
 
     @pytest.mark.parametrize("state,said", [
         ({"state": "never", "failed": ""}, "the SDN reader has not read this network yet"),
@@ -289,7 +316,9 @@ class TestTheSwitchAndItsMeters:
     ])
     def test_a_reader_with_nothing_to_say_names_why(self, reader_lab, monkeypatch, state, said):
         monkeypatch.setattr(sdn_page, "stored", lambda network: state)
+        before = kept()
         html = V.words(page(reader_lab["client"], reader_lab["pack"]))
+        assert kept() == before, "drawing the pack wrote a pack or the detection's state"
         assert f"Switch 0000000000000001 , on controller lab-controller , its name not known: " \
                f"{said} ." in html, html
         assert f"Meter 1, named by sdn:3 (METER:1): not read: {said}." in html
@@ -304,7 +333,9 @@ class TestTheSwitchAndItsMeters:
 class TestTheSource:
     def test_the_tab_names_the_source_sdn_detection_and_the_card_its_switch(self):
         TD.observe(TD.T0)
+        before = kept()
         html = V.words(client().get("/v2/monitoring/alerts/list").get_data(as_text=True))
+        assert kept() == before, "drawing the list wrote a pack or the detection's state"
         assert "SDN detection Mercury's SDN detections as last judged" in html, html
         assert "switch 0000000000000001 on ctl-1 in Default · SDN unauthorised flow SDN " \
                "detection" in html

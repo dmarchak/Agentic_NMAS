@@ -55,6 +55,14 @@ def ask(lab, monkeypatch):  # noqa: F811
     return lab
 
 
+def _quiet(lab):  # noqa: F811
+    """What drawing Ask must leave as it was: every command the device was sent (the fake's
+    `sent`) and test_device_capture_v2's `_left` (the repository's head, the reads started):
+    only Run sends."""
+    from tests.test_device_capture_v2 import _left
+    return list(lab["device"].sent), _left(lab)
+
+
 def _get(lab, url):  # noqa: F811
     r = lab["client"].get(url)
     return r, html_mod.unescape(r.get_data(as_text=True))
@@ -83,7 +91,9 @@ def _run(lab, command, hold=False):  # noqa: F811
 
 class TestTheTab:
     def test_it_is_built_and_drawn_under_the_strict_policy(self, ask):
+        kept = _quiet(ask)
         r, html = _get(ask, "/v2/device/r3?tab=ask")
+        assert _quiet(ask) == kept, "drawing the tab sent, started or committed"
         assert r.status_code == 200 and "'unsafe-inline'" not in r.headers["Content-Security-Policy"]
         assert 'id="ask"' in html and "Ask r3" in html
         assert "show ip interface brief" in html and "None yet." in html
@@ -110,7 +120,9 @@ class TestTheTab:
         assert ask["device"].sent == [], "opening the tab sent nothing"
 
     def test_a_picked_command_is_filled_and_checked(self, ask):
+        kept = _quiet(ask)
         _r, html = _get(ask, "/v2/device/r3/ask?command=show ip route")
+        assert _quiet(ask) == kept, "filling the command sent, started or committed"
         assert 'value="show ip route"' in html and "read-only" in html
         attrs, words = _run_button(html)
         assert attrs.get("type") == "submit" and "disabled" not in attrs, attrs
@@ -243,5 +255,7 @@ class TestRun:
         assert capture_job.wait(job, 30)          # its record is written inside this test's store
 
     def test_an_unknown_job_says_so(self, ask):
+        kept = _quiet(ask)
         _r, html = _get(ask, "/v2/device/r3/ask?job=" + "0" * 32)
         assert "This server has no record of that run" in html
+        assert _quiet(ask) == kept, "reading an unknown run sent, started or committed"

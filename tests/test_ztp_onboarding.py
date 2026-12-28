@@ -408,11 +408,17 @@ class TestThePendingPageDrawsZtpProgress:
 
     def test_a_progress_that_raised_is_drawn_as_unknown_with_its_reason(self, monkeypatch,
                                                                        tmp_path):
+        asked = []
+
         def boom(row, **_k):
+            asked.append(row["name"])
             raise OSError("Kea down")
         row = dict(ENTRY, age_seconds=10, state="in_flight", onboarded_at="2026-10-01T09:00:00Z")
         _read_by_the_reader(monkeypatch, row, boom)
+        # The live seam the reader asks by default, recorded too: the page asks neither.
+        monkeypatch.setattr("modules.nsot.ztp.progress", boom)
         html = _pending_page(monkeypatch, tmp_path, row)
+        assert asked == ["bp-ztp-a"], "the page asked for the progress again as it drew"
         assert "unknown" in html and "its progress could not be read: OSError: Kea down" in html
 
 
@@ -697,43 +703,49 @@ class TestTheVerifyResultStaysOnScreen:
         who = types.SimpleNamespace(actor="p@example.com", kind="person", peer="192.0.2.5",
                                     is_identified=True)
         monkeypatch.setattr("modules.identity.require", lambda *a, **k: (who, None))
-        monkeypatch.setattr(core, "verify_run", lambda name, data, ident: (payload, status))
+        ran = []
+        monkeypatch.setattr(core, "verify_run", lambda name, data, ident: ran.append(
+            (name, data.get("fingerprint"), ident.actor)) or (payload, status))
         r = nmas.app.test_client().post("/v2/onboard/bp-ztp-a/verify", data={
             "list_name": "ztp-a", "fingerprint": "a1b2c3d4e5f60718"})
-        return " ".join(_h.unescape(r.get_data(as_text=True)).split())
+        return " ".join(_h.unescape(r.get_data(as_text=True)).split()), ran
 
     def test_a_failure_is_left_on_screen_with_its_reason(self, monkeypatch):
-        html = self._run(monkeypatch, self._payload({
+        html, ran = self._run(monkeypatch, self._payload({
             "ok": False, "reason": "did not answer", "steps": [
                 {"step": "verify", "ok": False, "detail": "did_not_answer"}],
             "verify": {"state": "did_not_answer", "error": "tcp/22 refused", "causes": [
                 {"cause": "not booted", "why": "nothing answers", "where": "console",
                  "command": "show version"}]}}))
+        assert ran == [("bp-ztp-a", "a1b2c3d4e5f60718", "p@example.com")], ran
         assert "did not answer" in html and "nothing about it has changed" in html, html[-2000:]
         assert "tcp/22 refused" in html and "not booted" in html
         assert "is onboarded" not in html
 
     def test_a_stop_after_verify_names_the_step_and_the_reason(self, monkeypatch):
-        html = self._run(monkeypatch, self._payload({
+        html, ran = self._run(monkeypatch, self._payload({
             "ok": False, "reason": "the capture timed out", "steps": [
                 {"step": "verify", "ok": True, "detail": "answered"},
                 {"step": "capture", "ok": False, "detail": "timeout"}],
             "verify": {"state": "answered"}}))
+        assert ran == [("bp-ztp-a", "a1b2c3d4e5f60718", "p@example.com")], ran
         assert "stopped at capture" in html and "the capture timed out" in html
         assert "nothing about it has changed" not in html
 
     def test_a_success_is_drawn_and_left_too(self, monkeypatch):
         from modules.nsot.onboard import PHASE_TWO_STEPS
 
-        html = self._run(monkeypatch, self._payload({
+        html, ran = self._run(monkeypatch, self._payload({
             "ok": True, "golden": {"commit": "0123456789ab"},
             "steps": [{"step": st, "ok": True, "detail": ""} for st in PHASE_TWO_STEPS],
             "verify": {"state": "answered"}}), status=200)
+        assert ran == [("bp-ztp-a", "a1b2c3d4e5f60718", "p@example.com")], ran
         assert "is onboarded" in html and "Open bp-ztp-a's page" in html
 
     def test_no_result_is_a_refusal_with_its_reason_never_a_blank(self, monkeypatch):
-        html = self._run(monkeypatch, {"ok": False, "error": "requires a verified person"},
-                         status=403)
+        html, ran = self._run(monkeypatch, {"ok": False, "error": "requires a verified person"},
+                              status=403)
+        assert ran == [("bp-ztp-a", "a1b2c3d4e5f60718", "p@example.com")], ran
         assert "<strong>Not verified:</strong> requires a verified person" in html
 
 

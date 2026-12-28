@@ -149,6 +149,7 @@ def audit(tmp_path, monkeypatch):
 class TestTheLinesView:
     def test_a_masked_line_offers_reveal_and_a_clean_one_does_not(self, lab):
         html = _lines(lab)
+        assert lab.loki.reads == [], "drawing the lines made a reveal's read"
         assert PLANTED not in html
         assert html.count("<summary class=\"btn btn-small\">Reveal…</summary>") == 1, \
             "only the planted line holds a masked value"
@@ -274,9 +275,15 @@ class TestRefused:
 
     def test_a_record_that_cannot_be_written_shows_nothing(self, lab, audit, monkeypatch):
         from modules import reveal_audit
-        monkeypatch.setattr(reveal_audit, "record", lambda **k: dict(k, recorded=False))
+        asked = []
+        monkeypatch.setattr(reveal_audit, "record",
+                            lambda **k: asked.append(k) or dict(k, recorded=False))
         r = _reveal(lab)
         html = unescape(r.get_data(as_text=True))
+        # The reveal asked to be recorded, once, for this line and with the line nowhere in
+        # it; the record failing, the line is not shown.
+        assert [(a["what"], a["extra"]["ns"]) for a in asked] == [("log_line", lab.ns)], asked
+        assert PLANTED not in json.dumps(asked), "the record would have held the line"
         assert r.status_code == 503 and PLANTED not in html
         assert "a log line is never revealed unrecorded" in html
 

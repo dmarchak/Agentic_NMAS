@@ -122,7 +122,9 @@ class TestTheRoutes:
         a = SV.save("Lab", "Older", "/v2/history/query/metric/cpu", ME)["view"]
         SV.save("Lab", "Newer", "/v2/history/query/syslog?d=r4", ME)
         SV.pin("Lab", a["id"], True, ME)
+        kept = SV.read("Lab")
         html = web["client"].get("/v2/history?tab=query&list=Lab").get_data(as_text=True)
+        assert SV.read("Lab") == kept, "listing the saved views changed them"
         assert re.findall(r'<a href="[^"]+"><strong>([^<]+)</strong></a>', html)[:2] == \
             ["Older", "Newer"]
         assert 'href="/v2/history/query/syslog?d=r4&amp;list=Lab"' in html
@@ -165,6 +167,7 @@ class TestTheRoutes:
             {"datasources": [{"uid": "prom", "type": "prometheus", "isDefault": True}]},
             "2026-10-11T09:00:00Z", ""))
         monkeypatch.setattr(device_page, "grafana_client", lambda list_name: _Grafana())
+        kept = SV.read("Lab")
         html = web["client"].get("/v2/history/query/metric/errors?d=s3&list=Lab") \
             .get_data(as_text=True)
         link = re.search(r'<a class="btn" href="(/v2/history/query/views/save\?address=[^"]+)"',
@@ -172,6 +175,7 @@ class TestTheRoutes:
         assert link and "d%3Ds3" in link.group(1) and ">Save this view…</a>" in html
         ask = web["client"].get("/v2/history/query/metric/ask").get_data(as_text=True)
         assert "Save this view…" not in ask, "nothing asked, nothing to save"
+        assert SV.read("Lab") == kept, "offering Save this view saved one"
 
     def test_the_title_is_asked_in_a_modal_and_every_answer_drawn_inside_it(self, web,
                                                                              monkeypatch):

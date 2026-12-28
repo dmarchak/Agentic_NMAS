@@ -12,6 +12,8 @@ a shape the core never returns. Today's wizard drew them in words (its
 import html as html_mod
 import re
 
+from tests.test_onboard_phase2 import _acted
+
 
 def _refused(monkeypatch, causes):
     import app as nmas
@@ -31,7 +33,9 @@ class TestTheVerifyRefusalDrawsItsCauses:
             {"cause": "the <credential> was rotated", "why": "", "where": "", "command": ""}]
 
     def test_a_real_cause_is_drawn_in_words_with_what_settles_it(self, monkeypatch):
+        acted = _acted(monkeypatch)
         page = _refused(monkeypatch, self.REAL)
+        assert acted == [], "a refused verify opens no session and moves no onboarding"
         text = " ".join(html_mod.unescape(re.sub(r"<[^>]+>", "", page)).split())
         assert "{'cause'" not in text and "'why':" not in text, text[-1200:]
         assert ("the management interface is shut: nothing answers on 22. Settled by "
@@ -39,10 +43,14 @@ class TestTheVerifyRefusalDrawsItsCauses:
         assert "Not verified: r7 did not answer at 192.0.2.7" in text
 
     def test_a_cause_with_nothing_more_is_its_words_alone_and_escaped(self, monkeypatch):
+        acted = _acted(monkeypatch)
         page = _refused(monkeypatch, self.REAL)
+        assert acted == [], "a refused verify opens no session and moves no onboarding"
         assert "<li>the &lt;credential&gt; was rotated</li>" in page, page[-1200:]
 
     def test_a_cause_given_as_text_is_still_drawn(self, monkeypatch):
         """The control: the shape the card already drew keeps drawing."""
+        acted = _acted(monkeypatch)
         page = _refused(monkeypatch, [{"text": "it has not booted"}])
+        assert acted == [], "a refused verify opens no session and moves no onboarding"
         assert "<li>it has not booted</li>" in page

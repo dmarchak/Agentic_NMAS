@@ -50,7 +50,10 @@ def _save(tl, content, base, summary="an edit"):  # noqa: F811
 
 class TestTheSaveIsBoundToWhatWasOpened:
     def test_the_base_is_heads_blob_and_the_text_is_that_blob(self, tl):  # noqa: F811
+        from tests.test_committed_before_p1 import _left
+        kept = _left(tl)
         text, base = _opened(tl)
+        assert _left(tl) == kept, "opening the editor committed, wrote the tree or started"
         assert base == _git(tl["repo"], "rev-parse", f"HEAD:templates/{REL}").strip()
         assert text == _git(tl["repo"], "show", f"HEAD:templates/{REL}")
 

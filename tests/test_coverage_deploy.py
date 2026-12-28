@@ -19,6 +19,7 @@ import pytest
 
 from tests.test_coverage_grid import _box, _cell, _table, r2_snmp_down  # noqa: F401
 from tests.test_coverage_reporting import read  # noqa: F401 (the fixture)
+from tests.test_declared_effects import _starts
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
 from tests import coverage_held, deploy_core
 from tests.fake_clock import patch_product_clock
@@ -173,18 +174,22 @@ class TestOneChangeRolledBackAsOne:
 class TestCoverageOffersIt:
     def test_a_probe_committed_and_not_sent_is_missing_and_supplied(self, lab, monkeypatch,
                                                                      r6_probe_unsent):
+        started = _starts(monkeypatch)
         html = _table(lab, monkeypatch)
         cell = _cell(html, "r6", "IP SLA")
         assert 'data-state="gap"' in cell
         assert "missing — 1 probe committed to its intent, not yet sent" in html_mod.unescape(cell)
         # SNMP and IP SLA: LLDP reads unknown in Coverage (IOS-XE's default is not measured).
         assert 'data-missing="2"' in _box(html, "r6")
+        assert started == [], "drawing it started a deploy"
 
     def test_the_form_asks_for_the_combined_deploy(self, lab, monkeypatch, r6_probe_unsent):
+        started = _starts(monkeypatch)
         html = _table(lab, monkeypatch)
         form = re.search(r'<form method="get" action="/v2/monitoring/apply"[^>]*>(.*?)</form>',
                          html, re.S)
         assert form and '<input type="hidden" name="scope" value="templates">' in form.group(1)
+        assert started == [], "drawing it started a deploy"
 
 
 def _page(lab, monkeypatch, report, devices=("r6", "r2")):
@@ -248,6 +253,7 @@ class TestThePage:
             in region and 'id="apply-r6"' in region
 
     def test_drawn_as_the_board(self, lab, monkeypatch, r6_probe_unsent, r2_snmp_down):
+        started = _starts(monkeypatch)
         r, page = _page(lab, monkeypatch, r2_snmp_down)
         assert r.status_code == 200, page[:400]
         assert "Content-Security-Policy" in r.headers
@@ -281,12 +287,14 @@ class TestThePage:
         from tests.v2_confirm import confirm_body
         body = confirm_body(page)
         assert body["scope"] == "templates" and body["order"] == ["r6"]
+        assert started == [], "drawing it started a deploy"
 
     def test_a_not_reporting_template_on_a_device_that_sends_is_named_on_its_card(
             self, lab, monkeypatch, r6_probe_unsent, read):
         """r6 sends its missing templates; its configured telemetry (r2's, in r6's real
         shape), its stream stopped, is named on its card and never part of the program. (Its
         syslog cannot be judged without a heartbeat: unproven, never not reporting.)"""
+        started = _starts(monkeypatch)
         from tests.test_coverage_reporting import _capture
         cap = _capture()
         # r6's telemetry stopped arriving 40 minutes before the capture (the one edit).
@@ -310,15 +318,18 @@ class TestThePage:
         prog = re.sub(r"<[^>]+>", "", re.search(r'<pre class="apply-program"[^>]*>(.*?)</pre>',
                                                 card, re.S).group(1))
         assert not any(l.startswith("telemetry") for l in prog.splitlines())
+        assert started == [], "drawing it started a deploy"
 
     def test_moving_a_device_plans_again_in_the_new_order(self, lab, monkeypatch, r6_probe_unsent,
                                                           r2_snmp_down):
+        started = _starts(monkeypatch)
         r, page = _page(lab, monkeypatch, r2_snmp_down)
         r = lab["client"].get("/v2/monitoring/apply/preview?list=Lab&scope=templates&device=r6"
                               "&device=r2&drop=r6")
         part = r.get_data(as_text=True)
         assert r.status_code == 200 and 'id="apply-r6"' not in part
         assert "Nothing to deploy" in html_mod.unescape(part) or 'id="apply-r2"' in part
+        assert started == [], "drawing it started a deploy"
 
 
 class TestTheProfileRowsDeploy:

@@ -258,6 +258,8 @@ class TestEveryKindSaysHowItClears:
     def test_both_pages_draw_it(self, store, monkeypatch):
         _restarts_cached(monkeypatch, _read(now=time.time()))
         _only(monkeypatch, "restart_source")
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = _client().get("/v2/attention").get_data(as_text=True)
         assert "Clears when a person acknowledges it with a reason, or 7 days after the " \
                "restart; History keeps it either way" in html
@@ -271,6 +273,7 @@ class TestEveryKindSaysHowItClears:
         # redraw). Today's panel (`static/js/nmas_attention.js`), the second page this read
         # until P7-27, left with today's index.
         landing = _client().get("/v2/").get_data(as_text=True)
+        assert _wrote() == kept, 'drawing a restart row wrote the store or started a job'
         assert "Clears when a person acknowledges it with a reason, or 7 days after the " \
                "restart; History keeps it either way" in landing
 

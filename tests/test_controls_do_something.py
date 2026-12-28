@@ -115,10 +115,16 @@ class TestTheEmptyListNamesAControlThatExists:
         so, names no control, and the page's head carries the way to add one, Add device…
         (onboarding). Today's empty list, held beside it until today's index left (7.8, P7-27),
         named v2's Add device… too."""
-        monkeypatch.setattr("modules.device.load_saved_devices", lambda path=None: [])
+        from tests.test_device_capture_v2 import _left
+        asked = []
+        monkeypatch.setattr("modules.device.load_saved_devices",
+                            lambda path=None: asked.append(path) or [])
+        kept = _left(lab)
         r = lab["client"].get("/v2/devices")
         html = r.get_data(as_text=True)
         assert r.status_code == 200
+        assert asked, "the page drew an empty list without reading the inventory"
+        assert _left(lab) == kept, "drawing the empty list started a read or committed"
         notice = re.search(r'<p class="cov-head">(.*?)</p>', html, re.S)
         assert notice and "Lab has no devices yet." in notice.group(1), notice
         assert "below" not in notice.group(1) and "above" not in notice.group(1)

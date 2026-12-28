@@ -26,6 +26,8 @@ def test_a_plain_line_is_one_line_and_a_badge_never_overlaps_its_text():
         pytest.skip(browser.available()[1])
     import app as A
 
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = _wrote_in_a_browser()
     with browser.Served(A.app) as srv:
         with browser.Browser() as b:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
@@ -45,6 +47,7 @@ def test_a_plain_line_is_one_line_and_a_badge_never_overlaps_its_text():
                 "return {plain_h: li.getBoundingClientRect().height, line_h: lh,"
                 "        plain_w: li.getBoundingClientRect().width, rows: rows}")
             b.go("about:blank")
+            assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'
     # One line of about 75 characters at 1280 px: never a word per line.
     assert got["plain_h"] <= 2.2 * got["line_h"], got
     for text, badge_right, text_left, scroll_w, client_w in got["rows"]:

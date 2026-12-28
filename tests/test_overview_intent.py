@@ -12,6 +12,7 @@ given `cdp run`, the line r6 holds on the host.
 import pytest
 
 from tests.overview_held import hold
+from tests.test_onboard_phase2 import _acted
 from tests.test_profile_apply import lab  # noqa: F401  (the fixture)
 
 pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
@@ -27,16 +28,27 @@ def _dev(host):
             "platform": "cisco_iosxe", "device_type": "cisco_xe"}
 
 
-def _page(lab, monkeypatch, host="r6", held=True):  # noqa: F811
-    """The real Overview route, the device found in the lab's list (whose
-    inventory the lab holds in memory, not in a devices.csv), after the
-    device-overview reader has read the lab as it stands (C3166; *held* False
-    draws whatever the reader last held)."""
+def _ready(monkeypatch, held=True):
+    """The device found in the lab's list (whose inventory the lab holds in memory, not in a
+    devices.csv), after the device-overview reader has read the lab as it stands (C3166;
+    *held* False draws whatever the reader last held)."""
     from modules import device_page
     if held:
         hold(monkeypatch, _ref(), [_dev(h) for h in ("r2", "r6")])
     monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (_ref(), _dev(name)))
+
+
+def _page(lab, monkeypatch, host="r6", held=True):  # noqa: F811
+    """The real Overview route, after `_ready`."""
+    _ready(monkeypatch, held)
     return lab["client"].get(f"/v2/device/{host}/overview").get_data(as_text=True)
+
+
+def _head(lab):  # noqa: F811
+    """The network's repository head (`repo.git`): the Overview draws what is committed and
+    commits nothing."""
+    from modules.nsot import repo as R
+    return R.git(lab["repo"], "rev-parse", "HEAD")[1]
 
 
 def _give_r6(lab, line):  # noqa: F811
@@ -64,7 +76,10 @@ class TestTheIntentRow:
 
     def test_drift_clean_and_intent_differing_are_both_drawn(self, lab, monkeypatch):  # noqa: F811
         _give_r6(lab, "cdp run\n")
-        html = _page(lab, monkeypatch)
+        _ready(monkeypatch)
+        acted, head = _acted(monkeypatch), _head(lab)
+        html = lab["client"].get("/v2/device/r6/overview").get_data(as_text=True)
+        assert (acted, _head(lab)) == ([], head), "drawing the departure reads no device and commits nothing"
         assert "on the device, not in intent:" in html and "<code>cdp run</code>" in html
 
     def test_the_lines_are_one_level_down_closed_and_counted(self, lab, monkeypatch):  # noqa: F811
@@ -165,7 +180,10 @@ class TestTheProfileItInherits:
         assert pp.apply("Lab", pp.propose("Lab")["hash"], "op@example.invalid")["outcome"] == "committed"
         rec = device_page.records(_ref(), _dev("r6"))
         assert rec["intent"]["sha"] and rec["profile"]["sha"] and rec["profile"]["sha"] != rec["intent"]["sha"]
-        html = _page(lab, monkeypatch)
+        _ready(monkeypatch)
+        acted, head = _acted(monkeypatch), _head(lab)
+        html = lab["client"].get("/v2/device/r6/overview").get_data(as_text=True)
+        assert (acted, _head(lab)) == ([], head), "drawing the profile's commit reads no device and commits nothing"
         assert "Inherits" in html and rec["profile"]["sha"] in html
 
     def test_an_inherited_profile_is_drawn_as_its_network_s(self, lab, monkeypatch):  # noqa: F811
@@ -195,5 +213,8 @@ class TestTheProfileItInherits:
     def test_no_profile_draws_no_inherits_line(self, lab, monkeypatch):  # noqa: F811
         from modules import device_page
         assert device_page.records(_ref(), _dev("r6"))["profile"] == {}
-        html = _page(lab, monkeypatch)
+        _ready(monkeypatch)
+        acted, head = _acted(monkeypatch), _head(lab)
+        html = lab["client"].get("/v2/device/r6/overview").get_data(as_text=True)
+        assert (acted, _head(lab)) == ([], head), "drawing the Overview reads no device and commits nothing"
         assert "<dt>Inherits</dt>" not in html

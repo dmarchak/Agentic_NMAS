@@ -109,6 +109,8 @@ class TestTheInstallationCards:
 
     def test_the_card_sends_what_it_drew(self, networks):
         from modules import installation_settings as I
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         pages = {}
         for name in I.CARDS:
             # Each card on its own tab (C1953: the AI card is on Settings › AI).
@@ -118,6 +120,7 @@ class TestTheInstallationCards:
                                   + (f"?tab={tab}" if tab else ""))[1]
             drawn = _card(pages[tab], name)
             assert json.loads(loaded_of(drawn)) == I.card(name)["loaded"], name
+        assert _wrote() == kept, "drawing the cards wrote the store or started a job"
 
 
 class TestTheNetworkCards:

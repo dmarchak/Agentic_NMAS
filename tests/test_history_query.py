@@ -25,8 +25,9 @@ def _logql_part(web, asked, args):  # noqa: F811
     return web.get(unescape(slot.group(1))).get_data(as_text=True)
 
 
-def test_the_tab_sits_between_timeline_and_baselines(web):  # noqa: F811
+def test_the_tab_sits_between_timeline_and_baselines(web, grafana):  # noqa: F811
     html = _tab(web)
+    assert grafana.asked == [], "the page asked Grafana as it drew"
     tabs = re.findall(r'<a class="tab[^"]*" href="/v2/history\?tab=(\w+)"', html)
     # C708: Authorisations removed; Lab 9 B5 (board lab9-sdn H): Export after Baselines, and
     # since C4459 a button in the page's head, not a tab.
@@ -59,8 +60,9 @@ def test_query_opens_on_its_question_with_no_repo_header(web, monkeypatch, path)
     assert len(reads) == 1 and 'id="hist-remote"' in timeline, "the Timeline keeps its header"
 
 
-def test_the_six_questions_in_the_board_s_order_and_only_the_built_one_links(web):  # noqa: F811
+def test_the_six_questions_in_the_board_s_order_and_only_the_built_one_links(web, grafana):  # noqa: F811
     html = _tab(web)
+    assert grafana.asked == [], "the page asked Grafana as it drew"
     titles = re.findall(r'class="hq-q(?: hq-later)?"[^>]*><strong>([^<]+)</strong>', html)
     assert titles == ["Interface errors and discards over time", "CPU and memory trend",
                       "Routing neighbour changes", "Syslog by device", "Restarts",
@@ -75,7 +77,7 @@ def test_the_six_questions_in_the_board_s_order_and_only_the_built_one_links(web
     assert "not built yet" not in html
 
 
-def test_what_the_history_holds_comes_from_the_settings_and_the_reader(web, monkeypatch):  # noqa: F811
+def test_what_the_history_holds_comes_from_the_settings_and_the_reader(web, grafana, monkeypatch):  # noqa: F811
     from modules import history_query
     real = history_query._setting
     monkeypatch.setattr(history_query, "_setting", lambda l, k, d: {
@@ -83,6 +85,7 @@ def test_what_the_history_holds_comes_from_the_settings_and_the_reader(web, monk
         "grafana_history_datasource_uid": "thanos"}.get(k, real(l, k, d)))
     text = re.sub(r"<[^>]+>", "", _tab(web))
     assert "Metrics: the last 45 days at full detail, older from the long-term store" in text
+    assert grafana.asked == [], "the page asked Grafana as it drew"
     assert "Logs: kept 730 days" in text
     monkeypatch.setattr(history_query, "_setting", lambda l, k, d: {
         "grafana_history_datasource_uid": ""}.get(k, d))
@@ -177,6 +180,7 @@ class TestTheMetricQuestion:
 
     def test_the_page_draws_the_question_and_the_chart_island(self, web, grafana):  # noqa: F811
         html = web.get("/v2/history/query/metric/errors?d=s3&range=7d").get_data(as_text=True)
+        assert grafana.asked == [], "the page asked Grafana before its chart did"
         assert ">Query</a> › Interface errors and discards over time" in html
         assert 'data-panel-src="/v2/history/query/metric/errors/data?' in html
         assert "d=s3" in html.split('data-panel-src="')[1].split('"')[0]
@@ -184,10 +188,11 @@ class TestTheMetricQuestion:
         assert re.findall(r'class="seg-btn[^"]*"[^>]*>([^<]+)</a>', html) == \
             ["24 h", "7 d", "30 d", "180 d", "1 y"]
 
-    def test_an_unknown_question_is_not_found(self, web):  # noqa: F811
+    def test_an_unknown_question_is_not_found(self, web, grafana):  # noqa: F811
         assert web.get("/v2/history/query/metric/nope").status_code == 404
         assert web.get("/v2/history/query/metric/nope/names?d=s3").status_code == 404
         assert web.get("/v2/history/query/metric/nope/logql").status_code == 404
+        assert grafana.asked == [], "an unknown question asked Grafana"
 
     def test_the_page_asks_grafana_nothing_and_its_part_lists_the_interfaces(self, web,  # noqa: F811
                                                                             grafana):
@@ -223,7 +228,7 @@ class TestTheMetricQuestion:
                 "the reader has not run") in unescape(part)
 
 
-def test_ask_your_own_fits_half_a_screen_in_a_browser(web):  # noqa: F811
+def test_ask_your_own_fits_half_a_screen_in_a_browser(web, grafana):  # noqa: F811
     """C720 (the operator, with a shot of a half-screen window: Run not displayed, the help
     past the right edge, the query box too small): at 960 px, Run and the help sit inside the
     query card, and the box takes most of the card's width."""
@@ -245,6 +250,7 @@ def test_ask_your_own_fits_half_a_screen_in_a_browser(web):  # noqa: F811
             "return [c.left, c.right, run.left, run.right, p.right, t.width / c.width,"
             " document.documentElement.scrollWidth <= window.innerWidth]", 15)
     left, right, run_l, run_r, p_r, share, no_side_scroll = got
+    assert grafana.asked == [], "a LogQL question asked Grafana"
     assert left <= run_l and run_r <= right, ("Run off the card", got)
     assert p_r <= right + 1, ("the help runs past the card", got)
     assert share >= 0.8, ("the query box is too small", got)
@@ -523,6 +529,7 @@ class TestYourOwnQuery:
 
     def test_an_unedited_question_offers_its_own_query_to_edit(self, web, grafana):  # noqa: F811
         html = web.get("/v2/history/query/metric/errors?d=s3").get_data(as_text=True)
+        assert grafana.asked == [], "the page asked Grafana before its chart did"
         assert "<strong>The query (PromQL), editable</strong>" in html
         assert re.search(r'<textarea name="q"[^>]*>sum by \(ifName\) \(rate\(ifInDiscards', html)
         assert "edited</span>" not in html
@@ -543,6 +550,7 @@ class TestYourOwnQuery:
         default; Code mode, board B's layout with no question, is one click away on its Mode
         switch."""
         html = _tab(web)
+        assert grafana.asked == [], "the page asked Grafana as it drew"
         m = re.search(r'<a class="hq-q hq-own" href="(/v2/history/query/ask/metrics[^"]*)">'
                       r'<strong>Ask your own \(PromQL or LogQL\)…</strong>', html)
         assert m, "the card does not open the metrics builder"

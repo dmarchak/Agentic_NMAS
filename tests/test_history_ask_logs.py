@@ -320,6 +320,15 @@ def _page(web, **qs):
     return html[:start] + unescape(region.get_data(as_text=True))
 
 
+def _data_asked(web):
+    """Each ask of Loki for lines or counts (its query endpoints), never the labels and first
+    lines the loki-labels reader asks for: a page that is not asked draws from the reader's
+    store and asks Loki for no data (C3166, C3204)."""
+    return [(path, p) for path, p in web.asked
+            if path.endswith("/query")
+            or (path.endswith("query_range") and p.get("direction") != "forward")]
+
+
 def _logs_asked(web):
     return [p for path, p in web.asked
             if path.endswith("query_range") and p.get("direction") == "backward"]
@@ -328,6 +337,7 @@ def _logs_asked(web):
 class TestDiscovered:
     def test_the_jobs_and_devices_offered_are_loki_s(self, web):
         html = _page(web)
+        assert _data_asked(web) == [], _data_asked(web)
         for job in LABELS["values"]["job"]["data"]:
             assert f">{job}</a>" in html, job
         assert "all 9" in html and 'value="r6"' in html
@@ -339,6 +349,7 @@ class TestDiscovered:
         renamed["values"]["device"]["data"] = ["edge-1"]
         web.loki.labels = renamed
         html = _page(web)
+        assert _data_asked(web) == [], _data_asked(web)
         assert ">alpha</a>" in html and ">beta</a>" in html and "network_syslog</a>" not in html
         assert "all 1" in html
 
@@ -367,6 +378,7 @@ class TestDiscovered:
 
     def test_the_page_says_how_each_is_matched(self, web):
         html = _page(web, dev="r1", sev="5", range="7d")
+        assert _data_asked(web) == [], _data_asked(web)
         assert "matched by its own name before the line" in html
         assert "By the digit in each line" in html
         html = _page(web, dev="r1", sev="5", range="1h")
@@ -375,6 +387,7 @@ class TestDiscovered:
 
     def test_the_bounds_are_loki_s_own_read_from_its_config(self, web):
         html = _page(web)
+        assert _data_asked(web) == [], _data_asked(web)
         assert "max_query_length 30d1h" in html and "30 days 1 hour" in html
         assert "1 min an ask" in html and "5,000 lines" in html and "500 series" in html
         assert "retention_period 2y" in html and "2 years" in html
@@ -387,6 +400,8 @@ class TestDiscovered:
             html = _page(web, range="30d")
         finally:
             os.remove(reader_job.store_path("logs-summary"))
+        # The mnemonics are the logs reader's store, never a count asked of Loki here.
+        assert _data_asked(web) == [], _data_asked(web)
         assert "DBAL-4-DELAYED_BATCH</a>" in html and "Mercury's logs reader counted" in html
 
 
@@ -516,6 +531,7 @@ class TestThePage:
         from modules import csp
         r = web.get("/v2/history/query/ask/logs?list=Lab")
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
+        assert _data_asked(web) == [], _data_asked(web)
         html = r.get_data(as_text=True)
         assert 'data-manual="history#ask-logs"' in html and "<script>" not in html
         # The UX fork's step 10b (board monitoring-explore): the builder is drawn under
@@ -548,6 +564,8 @@ class TestThePage:
                     query_string={"list": "Lab", "dev": "r1", "hl": "dev"},
                     headers={"HX-Request": "true"})
         assert r.status_code == 200
+        # A choice redraws the builder; only Ask (ask=1) asks Loki for lines.
+        assert _data_asked(web) == [], _data_asked(web)
         assert r.headers["HX-Push-Url"].startswith("/v2/history/query/ask/logs?list=Lab&dev=r1")
         body = r.get_data(as_text=True)
         assert body.lstrip().startswith('<div id="lq"') and "<html" not in body
@@ -556,6 +574,7 @@ class TestThePage:
         """The frame turns htmx's inheritance off (C409): a request with no target of its own
         swaps the control it sits on, the region drawn inside itself."""
         html = _page(web, show="counts", ask="1")
+        assert len(_data_asked(web)) == 1, "one count query for the press, its windows Loki's"
         region = html[html.index('<div id="lq"'):]
         tags = re.findall(r"<(?:a|form|select|input|button)\b[^>]*\bhx-get=\"/v2/history/query/"
                           r"ask/logs/region[^>]*>", region)
@@ -565,22 +584,26 @@ class TestThePage:
 
     def test_the_last_choice_is_marked_and_said(self, web):
         html = _page(web, sev="5", hl="sev")
+        assert _data_asked(web) == [], _data_asked(web)
         assert re.search(r'<mark>\|~ "%\[A-Za-z0-9_\]\+', html), "the severity stage is marked"
         assert "the last choice:" in html and "or worse, read from the line" in html
 
     def test_a_start_from_chip_sets_its_choices_and_is_marked(self, web):
         html = _page(web, mn="%OSPF-5-ADJCHG", show="counts", by="device", every="5m")
+        assert _data_asked(web) == [], _data_asked(web)
         assert re.search(r'class="lq-chip on"[^>]*aria-current="true">OSPF adjacency changes', html)
         assert "OSPF adjacency changes per 5 minutes, every device" not in html  # not asked yet
 
     def test_code_mode_takes_the_query_formed(self, web):
         html = _page(web, dev="r1", range="1h")
         assert "/v2/history/query/metric/ask?" in html and "lang=logql" in html
+        assert _data_asked(web) == [], _data_asked(web)
 
     def test_edit_as_code_from_counts_ends_in_the_chart(self, web):
         """C819: Counts over time's query, handed to Code mode, is drawn there as series by
         the same chart (Loki answering with the counts capture); it was refused before."""
         html = _page(web, dev="r1", show="counts", every="1h", ask="1")
+        assert len(_data_asked(web)) == 1, "the builder's Ask: one count query"
         href = re.search(r'<a href="(/v2/history/query/metric/ask\?[^"]+)">Edit as code</a>',
                          html).group(1)
         assert "lang=logql" in href and "count_over_time" in href
@@ -593,6 +616,8 @@ class TestThePage:
         assert "Couldn't load" not in code and "not lines" not in code
         asked = [p for path, p in web.asked if path.endswith("query_range") and p.get("step")]
         assert asked and "count_over_time" in asked[-1]["query"]
+        # The builder's counts, then Code mode's one count query: Code mode's page asked none.
+        assert len(_data_asked(web)) == 2, [path for path, _p in _data_asked(web)]
 
     def test_nothing_is_written(self, web, tmp_path):
         from modules import config
@@ -801,6 +826,7 @@ class TestLokisOwnWords:
     def test_the_page_says_lokis_reason_masked(self, web, monkeypatch):
         web.loki.refuse = _refused(monkeypatch)
         html = _page(web, ask="1")
+        assert len(_data_asked(web)) == 1, "the refused ask is asked once, never retried"
         assert "Couldn't load: Loki refused the query: HTTP 400: parse error : stage " in html, \
             html[html.find("Couldn't load"):][:400]
         assert "error parsing regexp: missing closing )" in html
@@ -888,6 +914,8 @@ class TestACountIsDrawnOverTheWindowItCounts:
         monkeypatch.setattr("modules.history_logq._client", lambda list_name, wait=65.0: loki)
         monkeypatch.setattr("modules.history_logq._now", lambda: WALK_NOW)
         html = _page(web, show="counts", every="1d", range="7d", ask="1")
+        # The walk's Loki asked once for the week's counts, its windows the step's.
+        assert len([p for path, p in loki.asked if p.get("step")]) == 1, loki.asked
         assert re.search(r'<td><time class="clock" datetime="2026-10-22T00:00:00Z" '
                          r'data-clock="date" title="2026-10-22 00:00:00 UTC">[^<]+</time> to '
                          r'<time class="clock" datetime="2026-10-23T00:00:00Z" data-clock="date" '
@@ -989,6 +1017,8 @@ class TestFiltersThatCannotMatchTogether:
 
     def test_the_page_warns_with_the_one_click_that_drops_the_leftover(self, web):
         html = _page(web, mn="%LINK-3-UPDOWN", has="OSPF-5-ADJCHG", show="counts")
+        # Warned before anything is asked: no count is asked of Loki for filters that clash.
+        assert _data_asked(web) == [], _data_asked(web)
         box = html[html.index("cannot match together"):]
         href = re.search(r'<a class="btn btn-small btn-primary" href="([^"]+)"', box).group(1)
         assert "has=OSPF-5-ADJCHG" in href and "mn=" not in href, href
@@ -1002,6 +1032,7 @@ class TestScopeFirst:
 
     def test_the_rows_run_range_kind_devices_then_the_choices(self, web):
         html = _page(web)
+        assert _data_asked(web) == [], _data_asked(web)
         rows = re.findall(r'<div class="lq-row(?: lq-acts)?"><(?:span|label)[^>]*class="lq-lab"'
                           r'[^>]*>([^<]*)<', html)
         assert [r for r in rows if r] == ["Start from", "Range", "Kind", "Devices", "Severity",
@@ -1009,6 +1040,8 @@ class TestScopeFirst:
 
     def test_a_kind_and_a_device_the_range_does_not_hold_are_kept_and_marked(self, web):
         html = _page(web, job="no-such-kind", dev="r99")
+        # Kept and marked from the reader's store, never checked against Loki on the request.
+        assert _data_asked(web) == [], _data_asked(web)
         assert re.search(r'>no-such-kind ×</a>', html) and re.search(
             r'>r99 ×</a><span class="lq-unseen">not seen in this range</span>', html)
         assert 'name="job" value="no-such-kind"' in html and 'name="dev" value="r99"' in html

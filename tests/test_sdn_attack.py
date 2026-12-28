@@ -73,7 +73,10 @@ def test_the_attack_is_one_row_on_needs_attention_and_said_on_each_member(lab): 
     assert row["what"] == ("SDN flood on 192.0.2.2 on Default, from 3 sources (192.0.2.1, "
                            "192.0.2.3, 192.0.2.4), one attack in 4 incidents, awaits a person")
     assert len(row["operands"]["incidents"]) == 4
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     page = unescape(lab["client"].get("/v2/sdn/responses?list=Default").get_data(as_text=True))
+    assert _wrote() == kept, 'drawing Responses wrote the store or started a job'
     assert page.count('Part of the attack on <span class="mono">192.0.2.2</span> with 3 other '
                       "incidents (3 sources: ") == 4
 

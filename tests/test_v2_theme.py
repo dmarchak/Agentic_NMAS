@@ -141,7 +141,10 @@ class TestThePage:
         from app import app
 
         with app.test_client() as c:
+            from tests.test_invalidation_map import _wrote
+            kept = _wrote()
             html = c.get("/v2/help/about").get_data(as_text=True)
+            assert _wrote() == kept, 'drawing About wrote the store or started a job'
         assert html.count('role="menuitemradio"') == 3
         for words in ("System", "Light", "Dark", "Kept in this browser only."):
             assert words in html

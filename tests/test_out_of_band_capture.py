@@ -177,7 +177,10 @@ class TestNoCheckReadsClean:
         from modules import device_page
         monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (_ref(), _dev()))
         hold(monkeypatch, _ref(), [_dev()])
+        from tests.test_committed_before_p1 import _left
+        kept = _left(walked)
         html = walked["client"].get("/v2/device/r2/overview").get_data(as_text=True)
+        assert _left(walked) == kept, "drawing Overview committed, wrote the tree or started"
         rows = re.findall(r'<li class="check (check-\w+)[^"]*">.*?<strong>([^<]+)</strong>', html,
                           re.S)
         states = dict((name, kind) for kind, name in rows)
@@ -231,7 +234,10 @@ class TestTheGoldensHistoryMarksIt:
     def test_the_device_history_tab_draws_the_mark(self, walked, monkeypatch):
         from modules import device_page
         monkeypatch.setattr(device_page, "find_device", lambda name, ref=None: (_ref(), _dev()))
+        from tests.test_committed_before_p1 import _left
+        kept = _left(walked)
         html = walked["client"].get("/v2/device/r2/history").get_data(as_text=True)
+        assert _left(walked) == kept, "drawing History committed, wrote the tree or started"
         assert "captured, differs from intent (1 line in intent not on the device, 1 line on the device not in intent); changed out-of-band, by console per " \
                "SYS-5-CONFIG_I" in html, html[:400]
 

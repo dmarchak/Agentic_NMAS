@@ -81,8 +81,17 @@ def _ids(answer: str) -> set:
     return set(re.findall(r'\bid="([^"]+)"', answer))
 
 
+def _left(lab):  # noqa: F811
+    """What drawing a page or a swap's answer must leave as it was: test_device_capture_v2's
+    `_left` (the repository's head, the jobs started) and every file of the store
+    (test_explain_beta's `_files` over `config.DATA_DIR`)."""
+    from modules import config
+    from tests.test_device_capture_v2 import _left as _head_and_jobs
+    from tests.test_explain_beta import _files
+    return _head_and_jobs(lab), _files(config.DATA_DIR)
+
+
 def _survey(lab):  # noqa: F811
-    own_fleet(lab, FLEET)
     problems, checked = [], 0
     for page_url in PAGES:
         r = lab["client"].get(page_url)
@@ -114,12 +123,17 @@ def _survey(lab):  # noqa: F811
 
 
 def test_every_swap_fits_its_own_answer(lab):  # noqa: F811
+    own_fleet(lab, FLEET)
+    kept = _left(lab)
     problems, checked = _survey(lab)
+    assert _left(lab) == kept, "drawing the pages or their swaps' answers wrote or started"
     assert checked >= 40, f"the population is too small to mean anything ({checked})"
     assert problems == [], "\n".join(f"{p}: {u}: {why}" for p, u, why in problems)
 
 
 def test_the_page_turns_inheritance_off(lab):  # noqa: F811
+    kept = _left(lab)
     page = lab["client"].get("/v2/devices").get_data(as_text=True)
+    assert _left(lab) == kept, "drawing Devices wrote or started"
     assert _config(page).get("disableInheritance") is True, \
         "inheritance on: a control takes the swap its container set for itself"

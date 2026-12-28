@@ -177,8 +177,12 @@ class TestTheTabDrawsIt:
 
     def test_it_keeps_the_base_it_opened_and_sends_it(self, world, monkeypatch):
         _text, base = _opened(world)
-        html = self._client(world, monkeypatch).get("/v2/device/s4/intent/edit").get_data(
-            as_text=True)
+        from tests.test_invalidation_map import _wrote
+        client = self._client(world, monkeypatch)
+        before = _head(world), _git(world["repo"], "status", "--porcelain"), _wrote()
+        html = client.get("/v2/device/s4/intent/edit").get_data(as_text=True)
+        assert (_head(world), _git(world["repo"], "status", "--porcelain"), _wrote()) == before, \
+            "opening the editor committed, wrote the tree or the store, or started a job"
         assert f'name="base" value="{base}"' in html
 
     def test_it_says_nothing_was_committed_for_an_unchanged_save(self, world, monkeypatch):

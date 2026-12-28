@@ -104,6 +104,12 @@ def test_every_form_that_redraws_the_region_is_refused_beside_itself(lab):
     assert _renders_the_answer_itself(fns["_refused_beside"])
 
 
+def _kept():
+    """Default's responses as recorded and its loop log: a refused control, and a draw of the
+    region, resolve no response, record nothing and write no log line."""
+    return LP.responses_record("Default"), LP.run_log("Default")
+
+
 def _beside(r, status, words):
     body = r.get_data(as_text=True)
     assert r.status_code == status, body
@@ -113,13 +119,17 @@ def _beside(r, status, words):
 
 def test_a_refused_dismiss_is_drawn_beside_its_form(lab):
     row = LP.propose("Default", _det("k-a", "192.0.2.1"), "drop_source", "low", why="HITL")
+    kept = _kept()
     r = lab["client"].post(f"/v2/sdn/response/{row['id']}/dismiss",
                            data={"list": "Default", "reason": ""})
+    assert _kept() == kept, "the refused dismiss changed the record"
     _beside(r, 409, "names its reason")
 
 
 def test_a_refused_classify_is_drawn_beside_its_form(lab):
+    kept = _kept()
     r = lab["client"].post("/v2/sdn/response/resp-gone/classify", data={"list": "Default"})
+    assert _kept() == kept, "the refused classify changed the record"
     _beside(r, 404, "no response resp-gone is awaiting a person")
 
 
@@ -131,7 +141,9 @@ def test_a_refused_auto_is_drawn_beside_its_form(lab):
 
 
 def test_a_refused_stop_is_drawn_beside_its_form(lab):
+    kept = _kept()
     r = lab["client"].post("/v2/sdn/loop", data={"list": "Default", "run": "stop"})
+    assert _kept() == kept, "the refused stop changed the record"
     _beside(r, 409, "no loop is running on Default")
 
 
@@ -150,7 +162,9 @@ def test_a_loop_pass_proposing_a_response_announces_a_key_the_region_relays(lab,
                                                   changed=True),
                       driver=lambda n, c: {"ok": False, "error": "unused"})
     assert out["proposed"], out
+    kept = _kept()
     html = lab["client"].get("/v2/sdn/responses?list=Default").get_data(as_text=True)
+    assert _kept() == kept, "drawing the region changed the record"
     region = re.search(r'<div id="sdn"[^>]*\shx-trigger="([^"]+)"', html)
     assert region, "the region draws its listener"
     listens = set(re.findall(r"nmas:([a-z_]+) from:body", region.group(1)))

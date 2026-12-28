@@ -24,6 +24,7 @@ import time
 import pytest
 
 from modules import history_sources as HS
+from tests.test_explain_beta import _files
 from tests.test_settings_v2 import networks  # noqa: F401 (the fixture: a temporary store)
 
 NOW = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -62,14 +63,18 @@ def _timeline_of(n, network, path="/v2/history/timeline"):
 class TestAnEmptyNetworkKeepsNoneOfAnother_s:
     def test_the_records_are_default_s_where_its_devices_are(self, shared):
         """The control: the planted records are drawn where they belong."""
+        kept = _files(shared["dir"])
         html = _timeline_of(shared, "Default")
+        assert _files(shared["dir"]) == kept, "drawing History wrote in the store it read"
         for words in SHARED_WORDS:
             assert words in html, words
 
     @pytest.mark.parametrize("path", ["/v2/history", "/v2/history/timeline"])
     def test_a_network_with_no_devices_draws_none_of_them(self, shared, path):
         """W2's B6: W2 walk (0 devices) drew Default's persists and rotations."""
+        kept = _files(shared["dir"])
         html = _timeline_of(shared, "Branch", path)
+        assert _files(shared["dir"]) == kept, "drawing History wrote in the store it read"
         drawn = [w for w in SHARED_WORDS if w in html]
         assert drawn == [], f"Branch, with no devices, drew another network's records: {drawn}"
 
@@ -85,7 +90,9 @@ class TestAnEmptyNetworkKeepsNoneOfAnother_s:
                 raise OSError("devices.csv: permission denied")
             return real(path, *a, **kw)
         monkeypatch.setattr(device, "load_saved_devices", broken)
+        kept = _files(shared["dir"])
         html = _timeline_of(shared, "Branch")
+        assert _files(shared["dir"]) == kept, "drawing History wrote in the store it read"
         assert "inventory could not be read" in html and "permission denied" in html
         assert [w for w in SHARED_WORDS if w in html] == []
 

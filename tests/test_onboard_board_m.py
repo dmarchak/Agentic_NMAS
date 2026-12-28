@@ -16,6 +16,7 @@ import html as _h
 import pytest
 
 from tests.test_onboard_v2 import TestAPendingDevice as P
+from tests.test_onboard_phase2 import _acted
 from tests.test_onboard_v2 import client, person  # noqa: F401 (the fixtures)
 
 
@@ -58,7 +59,9 @@ class TestTheFiveSteps:
     def test_a_static_device_by_its_address(self, client, monkeypatch):  # noqa: F811
         monkeypatch.setattr("modules.nsot.manifest.pending_devices",
                             lambda repo: [dict(P.PENDING)])
+        acted = _acted(monkeypatch)
         text = _text(client.get("/v2/device/bp1").get_data(as_text=True))
+        assert acted == [], "drawing the pending page opened a session or moved the onboarding"
         assert "Identity: by its address, 203.0.113.31" in text
         assert "committed, its one-time credential staged" in text
         assert "Waiting for it: boot it with its bootstrap config" in text
@@ -99,7 +102,9 @@ class TestTheFiveSteps:
         serial; its console run types its first-boot lines and copies its bootstrap."""
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [
             dict(P.PENDING, address_source="ztp_console")])
+        acted = _acted(monkeypatch)
         text = _text(client.get("/v2/device/bp1").get_data(as_text=True))
+        assert acted == [], "drawing the pending page opened a session or moved the onboarding"
         assert ("Waiting for it: its console run types its first-boot lines on its console, "
                 "copies its bootstrap config and waits for it to answer") in text, text
         # Premise corrected (C3969): the console run says "reachable: ready to Verify"

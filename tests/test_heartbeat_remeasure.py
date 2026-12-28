@@ -66,6 +66,13 @@ def lab(monkeypatch, tmp_path):
     return {"H": H, "HW": HW, "written": written, "installed": installed, "state": state}
 
 
+def _untouched(lab):
+    """What drawing the page must leave as it was: the rules written (`written`, absent until
+    a confirm), the installed rules by their bytes, and what Loki was asked (`queries`)."""
+    return (lab["written"].exists(), lab["installed"].read_bytes(),
+            list(lab["state"]["queries"]))
+
+
 def _plan(lab):
     return lab["HW"].plan(lab["H"], str(lab["installed"]))
 
@@ -168,8 +175,10 @@ class TestThePage:
     def test_the_page_draws_rows_and_the_confirm_under_the_strict_policy(self, lab):
         import app as A
         _held()
+        kept = _untouched(lab)
         r = A.app.test_client().get("/v2/monitoring/heartbeat")
         page = r.get_data(as_text=True)
+        assert _untouched(lab) == kept, "drawing the page wrote the rules or asked Loki"
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
         assert 'id="hb-s3"' in page and 'id="hb-s9"' in page and "1337 s" in page
         assert 'id="hb-confirm"' in page
@@ -402,7 +411,9 @@ class TestATickedWrite:
             return p
         monkeypatch.setattr(HW, "plan", plan)
         _held()
+        kept = _untouched(lab)
         page = A.app.test_client().get("/v2/monitoring/heartbeat").get_data(as_text=True)
+        assert _untouched(lab) == kept, "drawing the page wrote the rules or asked Loki"
         s3 = re.search(r'<input[^>]*id="hb-pick-s3"[^>]*>', page).group(0)
         s9 = re.search(r'<input[^>]*id="hb-pick-s9"[^>]*>', page).group(0)
         assert "checked" not in s3 and "checked" in s9, (s3, s9)

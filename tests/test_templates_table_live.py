@@ -16,6 +16,7 @@ import pytest
 
 from tests.test_approvals_record import REL, lab  # noqa: F401 (the fixture)
 from tests.test_templates_v2 import _ack_s1, _check, _get, _git, _hidden, tl  # noqa: F401
+from tests.test_templates_v2 import _kept
 
 
 def _approve_elsewhere(tl):
@@ -31,7 +32,9 @@ def _approve_elsewhere(tl):
 class TestTheTableIsItsOwnFragment:
 
     def test_the_page_re_reads_the_table_on_templates_apart_from_the_card(self, tl):
+        kept = _kept(tl)
         _r, html = _get(tl, "/v2/templates?list=Lab")
+        assert _kept(tl) == kept, "drawing the page approves and commits nothing"
         m = re.search(r'<div id="tpl-table" ([^>]*)>', html)
         assert m, "the table has its own container"
         attrs = m.group(1)
@@ -53,7 +56,9 @@ class TestTheTableIsItsOwnFragment:
         assert _git(tl["repo"], "rev-parse", "HEAD") == head, "a read commits nothing"
 
     def test_an_unknown_network_is_refused_naming_it(self, tl):
+        kept = _kept(tl)
         r, html = _get(tl, "/v2/templates/rows?list=Nowhere")
+        assert _kept(tl) == kept, "a refusal reads, approves and commits nothing"
         assert r.status_code == 404 and "Nowhere" in html and "Nothing was read" in html
 
 
@@ -136,6 +141,8 @@ def test_the_table_s_first_column_is_inside_its_card(tl, width):
     import app as A
     from tests.test_device_seed_v2 import SETTLED
     from tests.test_v2_layout_in_a_browser import measure_help_links, measure_layout
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = _wrote_in_a_browser()
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
@@ -145,6 +152,7 @@ def test_the_table_s_first_column_is_inside_its_card(tl, width):
             problems += measure_help_links(b, f"templates at {width}")[0]
             assert not problems, "\n".join(problems)
             assert tables >= 1 and controls >= 3, (tables, controls)
+            assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()

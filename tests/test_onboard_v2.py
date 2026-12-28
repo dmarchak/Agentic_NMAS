@@ -21,6 +21,7 @@ import types
 
 import pytest
 
+from tests.test_devices_v2 import _onboard_acts
 from tests.test_onboard_abandon import _onboard, repo  # noqa: F401  (the fixture)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,6 +57,16 @@ def _plan(**over):
         bootstrap_config="hostname r6\nend", onboardable=not summary["blocking_reasons"],
         blocking_reasons=summary["blocking_reasons"], hostname="r6",
         address_source="static", mgmt_ip=summary["mgmt_ip"], mgmt_mac="")
+
+
+def _planned(monkeypatch):
+    """Each onboarding plan built and each onboarding run, recorded: drawing Add device's form
+    builds neither (the plan is the Review's, the run the Create's)."""
+    from modules.nsot import onboard as O
+    got = []
+    monkeypatch.setattr(O, "build_plan", lambda **k: got.append("plan"))
+    monkeypatch.setattr(O, "run_onboarding", lambda *a, **k: got.append("run"))
+    return got
 
 
 FORM = {"list_name": "Default", "hostname": "r6", "platform": "cisco-ios-xe", "role": "router",
@@ -113,18 +124,22 @@ class TestTheBinding:
 
 class TestAddDevice:
 
-    def test_devices_opens_add_device_on_v2(self, client):
+    def test_devices_opens_add_device_on_v2(self, client, monkeypatch):
+        planned = _planned(monkeypatch)
         html = client.get("/v2/devices").get_data(as_text=True)
+        assert planned == [], "drawing Devices built a plan or ran an onboarding"
         m = re.search(r'<a class="btn" data-op="onboard" href="(/v2/onboard/new\?list=[^"]+)" '
                       r'hx-get="[^"]+" hx-target="#onboard-add"', html)
         assert m, "Add device… does not open v2's card"
         assert 'id="onboard-add"' in html and "Add device (today" not in html
 
-    def test_the_form_carries_its_network_and_every_field(self, client):
+    def test_the_form_carries_its_network_and_every_field(self, client, monkeypatch):
         from modules import csp
         from routes.onboard_v2 import FIELDS
 
+        planned = _planned(monkeypatch)
         r = client.get("/v2/onboard/new?list=Default")
+        assert planned == [], "drawing the form built a plan or ran an onboarding"
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert '<input type="hidden" name="list_name" value="Default">' in html
@@ -285,7 +300,9 @@ class TestAPendingDevice:
     def test_the_page_draws_its_three_actions(self, client, monkeypatch):
         monkeypatch.setattr("modules.nsot.manifest.pending_devices",
                             lambda repo: [dict(self.PENDING)])
+        acted = _onboard_acts(monkeypatch)
         html = client.get("/v2/device/bp1").get_data(as_text=True)
+        assert acted == [], "drawing the pending page started an onboarding act"
         assert 'id="pending-actions"' in html
         for route in ("verify/preview", "bootstrap", "abandon/preview"):
             assert f'hx-post="/v2/onboard/bp1/{route}?list=Default"' in html, route
@@ -311,7 +328,9 @@ class TestAPendingDevice:
              "actor": "operator@example.invalid", "ok": False, "mgmt_ip": "192.0.2.60",
              "steps": [{"step": "verify", "ok": False, "detail": "no answer"}],
              "verify": {"state": "did_not_answer", "error": "no answer", "causes": []}}]})
+        acted = _onboard_acts(monkeypatch)
         html = client.get("/v2/device/bp1").get_data(as_text=True)
+        assert acted == [], "drawing the pending page started an onboarding act"
         assert "reserved not leased" in html and "reserved; no lease yet" in html
         assert "Last verify" in html and "bp1 did not answer at 192.0.2.60" in html
         monkeypatch.setattr(O, "read_runs", lambda repo: {"state": "unreadable",
@@ -338,8 +357,10 @@ class TestAPendingDevice:
         assert "select_data" not in pv["targets"][0]       # the shape the route must read
         monkeypatch.setattr(onboard, "verify_preview_of",
                             lambda name, data, req: ({"ok": True, "preview": pv}, 200))
+        acted = _onboard_acts(monkeypatch)
         html = client.post("/v2/onboard/bp1/verify/preview",
                            data={"list_name": "probe"}).get_data(as_text=True)
+        assert acted == [], "Verify's preview verified"
         assert f'name="fingerprint" value="{"f" * 64}"' in html
         assert 'hx-post="/v2/onboard/bp1/verify?list=Default"' in html and "Verify bp1" in html
 
@@ -614,10 +635,12 @@ class TestTheBootstrapReveal:
     def test_it_reveals_through_the_core_to_a_person(self, client, monkeypatch):
         from routes import onboard
 
-        monkeypatch.setattr(onboard, "bootstrap_reveal", lambda name, data, req: (
-            {"ok": True, "config": "hostname bp1\nend", "revealed_by": "a@b"}, 200))
+        seen = []
+        monkeypatch.setattr(onboard, "bootstrap_reveal", lambda name, data, req: seen.append(
+            name) or ({"ok": True, "config": "hostname bp1\nend", "revealed_by": "a@b"}, 200))
         html = client.post("/v2/onboard/bp1/bootstrap",
                            data={"list_name": "probe"}).get_data(as_text=True)
+        assert seen == ["bp1"], "the reveal did not go through the core once, for bp1"
         assert "hostname bp1" in html and "Revealed to a@b and recorded" in html
 
     @pytest.mark.real_identity
@@ -721,11 +744,14 @@ class TestCreateDrawsWhatItCreated:
         monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(tmp_path))
         monkeypatch.setattr(O, "build_plan", lambda **k: _plan())
         monkeypatch.setattr(O, "real_steps", lambda repo, actor="": {})
-        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: {
-            "ok": True, "completed": ["credentials", "commit", "render"], "commit": "a" * 40})
+        ran = []
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: ran.append(
+            plan.hostname) or {"ok": True, "completed": ["credentials", "commit", "render"],
+                               "commit": "a" * 40})
         shown = O.plan_shown(_plan())
         r = client.post("/v2/onboard/create", data=dict(
             FORM, shown=shown, fingerprint=O.plan_fingerprint(shown)))
+        assert ran == ["r6"], "Create did not run the onboarding once, for r6"
         html = " ".join(r.get_data(as_text=True).split())
         assert r.status_code == 200 and "PENDING" in html
         created = re.search(r"What was created \(on no device\)</h3> "

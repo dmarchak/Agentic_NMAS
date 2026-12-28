@@ -71,6 +71,14 @@ def world(pack_lab, monkeypatch, tmp_path):
     return w
 
 
+def _done(world):
+    """tests/test_explain_beta.py's `_done`: the requests sent, the calls recorded in the AI
+    ledger and the answers kept with their packs (imported when asked: that file imports
+    this one)."""
+    from tests.test_explain_beta import _done as done
+    return done(world)
+
+
 def _refs(pack, section):
     return [p["ref"] for p in _section(pack, section)["pieces"]]
 
@@ -208,9 +216,12 @@ def test_hosted_ai_off_sends_nothing_and_the_pack_still_draws(world):
     c = world.lab["client"]
     html = unescape(c.get(f"/v2/monitoring/alerts/pack/{world.pack['id']}").get_data(as_text=True))
     assert "Explain" in html and 'data-op="alert-evidence"' in html
+    kept = _done(world)
     r = c.post(f"/v2/monitoring/alerts/pack/{world.pack['id']}/explain",
                headers={"HX-Request": "true"})
     assert "hosted AI is off until it is allowed" in unescape(r.get_data(as_text=True))
+    # Nothing sent and nothing kept; the gateway's refusal is the ledger's one new row.
+    assert _done(world) == (0, kept[1] + 1, 0), "Explain with hosted AI off sent, kept or hid"
 
 
 def test_explain_is_an_ai_control_and_the_pack_stays_drawn(world, monkeypatch):
@@ -256,6 +267,9 @@ def test_a_couldnt_analyse_shows_none_of_the_answer(world):
     r = world.lab["client"].post(f"/v2/monitoring/alerts/pack/{world.pack['id']}/explain",
                                  headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    # One request; the ledger's call row and its use row (refused by validation); the
+    # refusal kept with the pack.
+    assert _done(world) == (1, 2, 1), "the refused answer was not sent, recorded and kept once"
     assert "Not explained: couldn't analyse" in html
     assert "A configuration change on r1" not in html
 
@@ -828,6 +842,8 @@ def test_no_fault_found_is_drawn_with_what_it_checked(world):
     r = world.lab["client"].post(f"/v2/monitoring/alerts/pack/{world.pack['id']}/explain",
                                  headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    # One request; the ledger's call row and its use row; the answer kept with the pack.
+    assert _done(world) == (1, 2, 1), "the answer was not sent, recorded and kept once"
     assert r.status_code == 200 and "no fault found" in html
     assert "r1's log lines show nothing wrong." in html
     for ref in _health_or_logs(world.pack):

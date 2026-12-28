@@ -97,7 +97,10 @@ def inventory(monkeypatch):
 @pytest.mark.parametrize("endpoint", sorted(A.DIRECT))
 def test_each_direct_route_refuses_a_controller_managed_device_naming_it(inventory, endpoint):
     app = _app()
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     resp = _post(app.test_client(), app, endpoint, MANAGED["hostname"])
+    assert _wrote() == kept, 'a refused managed device wrote the store or started a job'
     assert resp.status_code == 409, (endpoint, resp.status_code)
     got = resp.get_json()
     assert got["outcome"] == "controller_managed" and got["controller"] == "lab-ctl"
@@ -109,7 +112,10 @@ def test_each_direct_route_refuses_a_controller_managed_device_naming_it(invento
 @pytest.mark.parametrize("endpoint", sorted(A.DIRECT))
 def test_each_direct_route_lets_a_direct_device_through_to_its_view(inventory, endpoint):
     app = _app()
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     resp = _post(app.test_client(), app, endpoint, DIRECT_DEV["hostname"])
+    assert _wrote() == kept, 'a direct device let through wrote the store or started a job'
     assert resp.status_code == 418 and inventory == [endpoint]
 
 

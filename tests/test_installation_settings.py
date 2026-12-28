@@ -64,11 +64,20 @@ def _record(n):
     return [json.loads(line) for line in p.read_text().splitlines()] if p.exists() else []
 
 
+def _kept(n):
+    """The installation's settings and its settings record as they stand: a tab or card drawn
+    is a read, so both stay as they were (the records-stores browser test's own check)."""
+    from modules import config
+    return config.load_user_settings(), _record(n)
+
+
 class TestThePage:
     def test_it_draws_under_the_strict_policy_with_installation_current(self, networks):
         from modules import csp
 
+        before = _kept(networks)
         r, html = _get(networks, "/v2/settings/installation")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         # The heading names Mercury and the menu's item, the item marked in Settings' side
         # menu (the UX fork's step 11a; it replaced the scope bar's Installation).
         assert r.status_code == 200 and "<h1>Mercury · Connections" in html
@@ -83,11 +92,15 @@ class TestThePage:
         from modules import installation_settings as I
         assert set(I.BUILT_TABS) == {key for key, _label in I.TABS}
         for key, _label in I.TABS:
+            before = _kept(networks)
             _r, tab = _get(networks, f"/v2/settings/installation?tab={key}")
+            assert _kept(networks) == before, "drawing it wrote a setting"
             assert 'data-todays-page' not in tab.split('id="tab-body"')[1], key
 
     def test_a_network_s_page_links_installation_here_now(self, networks):
+        before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/network/Branch")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         # Settings' side menu's Mercury group (the UX fork's step 11a) opens each of its pages.
         assert '<a class="set-menu-i" href="/v2/settings/installation?tab=connections">' \
                'Connections</a>' in html
@@ -310,7 +323,9 @@ class TestDiagnostics:
     and the app's log, nothing on the tab sending a person to today's page."""
 
     def test_the_tab_draws_its_four_cards_and_no_link_to_today_s_page(self, networks):
+        before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/installation?tab=diagnostics")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         for sid in ("diag-redaction", "diag-drift", "diag-inflight", "diag-log"):
             _section(html, sid)
         assert 'data-todays-page' not in html.split('id="tab-body"')[1]
@@ -320,7 +335,9 @@ class TestDiagnostics:
         check's Last column says how long ago; what the run found is on hover, and a failed run
         says "failed" with its words on hover."""
         from modules import installation_diagnostics as D
+        before = _kept(networks)
         html = _get(networks, "/v2/settings/installation?tab=diagnostics")[1]
+        assert _kept(networks) == before, "drawing it wrote a setting"
         assert '<section class="card set-card" id="diag-log"' in html
         words = "3 devices drifted: r1 (2 sections), r2 (1 section), s1 (4 sections); see Needs"
         for ok in (True, False):
@@ -473,7 +490,9 @@ class TestAccessAndIdentity:
     (ratify) the one control, writing the value in force and recorded (C625)."""
 
     def test_the_tab_draws_the_twelve_gates_and_nothing_to_change_them(self, networks):
+        before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/installation?tab=access")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         gates = _section(html, "card-gates")
         assert "12 of 12 on" in gates and gates.count(">on<") == 12
         for sid in ("card-access", "card-services", "card-requests", "card-you"):
@@ -533,7 +552,9 @@ class TestAccessAndIdentity:
     def test_a_gate_turned_off_is_said_and_chosen(self, networks):
         from modules.settings_schema import write_settings
         write_settings({"require_person_for_configure": False}, actor="test")
+        before = _kept(networks)
         gates = _section(_get(networks, "/v2/settings/installation?tab=access")[1], "card-gates")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         assert "1 gate off" in gates and ">OFF<" in gates and "chosen: differs" in gates
 
     def test_the_requests_card_says_both_checks_read_only(self, networks):
@@ -614,7 +635,9 @@ class TestPlatformsAndRoles:
 
     def test_the_tab_offers_only_supported_drivers_and_known_dialects(self, networks):
         from modules import platform_maps as P
+        before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/installation?tab=platforms")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         card = _section(html, "card-platform-map")
         assert not re.search(r'<input[^>]*name="(new_)?driver"', card), "a driver is never typed"
         for d in P.supported_drivers():
@@ -970,7 +993,9 @@ class TestTheCards:
             assert m, "no tab body"
             return m.group(1)
 
+        before = _kept(networks)
         _r, conn = _get(networks, "/v2/settings/installation")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         for name in ("netbox", "proxmox", "author"):
             _kcard(conn, name)
         assert 'id="records-db"' in conn
@@ -992,7 +1017,9 @@ class TestTheCards:
         from modules.secrets_store import set_secret
         set_secret("netbox_token", "nb-token-SECRET-123456")
         set_secret("proxmox_token_secret", "px-secret-SECRET-654321")
+        before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/installation")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         nb, px = _kcard(html, "netbox"), _kcard(html, "proxmox")
         for key in ("netbox_url", "netbox_auth_scheme", "netbox_verify_tls"):
             assert f'name="{key}"' in nb
@@ -1300,7 +1327,9 @@ class TestTheCards:
         its card the on/off only, and still no agent card."""
         from modules import installation_settings as I
         assert dict(I.TABS)["ai"] == "AI" and "ai" in I.BUILT_TABS
+        before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/installation?tab=ai")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         card = html[html.index('id="card-assistant"'):]
         card = card[:card.index("</section>")]
         assert "/v2/settings/installation/card/assistant/save" in card, card
@@ -1363,7 +1392,9 @@ class TestTheCards:
             f"Settings › Installation › {dict(I.TABS)['notifications']}, Proxmox")
 
     def test_an_unknown_card_is_a_404_naming_the_cards(self, networks):
+        before = _kept(networks)
         r, html = _get(networks, "/v2/settings/installation/card/tftp")
+        assert _kept(networks) == before, "drawing it wrote a setting"
         assert r.status_code == 404 and "netbox, proxmox, author, server" in html
 
 

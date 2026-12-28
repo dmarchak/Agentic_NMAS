@@ -165,6 +165,21 @@ def _page(client, monkeypatch, row, stage=None, stored=None):  # noqa: F811
     return client.get(f"/v2/device/{row['name']}").get_data(as_text=True)
 
 
+def _live(monkeypatch):
+    """A list recording every live read the page could make itself (ZTP's progress, the
+    reachability probe, a device session): the page draws the onboarding-progress reader's
+    stored read and judgement (one owner, C1467), and asks the device nothing ("sent nothing:
+    no login was tried")."""
+    from modules import connection
+    from modules.nsot import ztp
+    from modules.readers import reachability
+    live = []
+    monkeypatch.setattr(ztp, "progress", lambda *a, **k: live.append("ztp") or {})
+    monkeypatch.setattr(reachability, "probe", lambda *a, **k: live.append("probe") or (False, ""))
+    monkeypatch.setattr(connection, "open_ssh", lambda *a, **k: live.append("ssh"))
+    return live
+
+
 ZTP_ROW = dict(P.PENDING, address_source="ztp", mgmt_ip="", mgmt_mac="aa:bb:cc:00:02:60",
                reserved_address="192.0.2.60")
 ANSWERING = {"answering": True, "claim": "accepted a TCP connection on port 22 within 2 s",
@@ -176,7 +191,9 @@ class TestThePage:
 
     def test_it_is_titled_with_its_way_and_re_reads_itself_on_pending(  # noqa: F811
             self, client, monkeypatch):
+        live = _live(monkeypatch)
         html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched")
+        assert live == [], "the page read ZTP, probed or logged in itself"
         assert re.search(r'<h2 id="ob-steps-h">bp1 onboarding progress</h2>\s*'
                          r'<span class="badge badge-info">ZTP</span>', html), html
         wrap = re.search(r'<div id="pending-progress"[^>]*>', html).group(0)
@@ -186,7 +203,9 @@ class TestThePage:
         assert '<span class="badge badge-info">static</span>' in static
 
     def test_answering_after_its_fetch_says_ready_to_verify(self, client, monkeypatch):  # noqa: F811
+        live = _live(monkeypatch)
         html = _page(client, monkeypatch, ZTP_ROW, "fetched_not_reached", ANSWERING)
+        assert live == [], "the page probed or logged in to the device itself"
         assert "Reachable: ready to Verify." in html
         assert "accepted a TCP connection on port 22 within 2 s" in html
         assert "sent nothing: no login was tried" in html
@@ -195,6 +214,7 @@ class TestThePage:
 
     def test_no_answer_yet_says_so_and_before_its_fetch_says_nothing(  # noqa: F811
             self, client, monkeypatch):
+        live = _live(monkeypatch)
         html = _page(client, monkeypatch, ZTP_ROW, "fetched_not_reached",
                      dict(ANSWERING, answering=False,
                           claim="answered neither ICMP nor TCP 22 within 2 s each"))
@@ -205,6 +225,7 @@ class TestThePage:
                      dict(ANSWERING, answering=None, stage="leased_not_fetched"))
         assert ("Reachable: ready" not in html and "Not reachable yet" not in html
                 and "Not probed yet" not in html)
+        assert live == [], "an unprobed or unanswering device was probed by the page"
 
     def test_c1509_an_earlier_creates_answer_is_never_this_devices(  # noqa: F811
             self, client, monkeypatch):
@@ -225,7 +246,9 @@ class TestThePage:
         assert words == "pending: not read yet", words
 
     def test_the_wait_counts_from_its_create(self, client, monkeypatch):  # noqa: F811
+        live = _live(monkeypatch)
         html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched")
+        assert live == [], "the page counted the wait from a live read"
         waiting = html[html.index('data-step="waiting"'):]
         waiting = waiting[:waiting.index("</li>")]
         assert f'data-run-since="{P.PENDING["onboarded_at"]}"' in waiting, waiting
@@ -235,6 +258,7 @@ class TestThePage:
     def test_the_stop_rule_fires_fifteen_minutes_on_with_no_fetch(  # noqa: F811
             self, client, monkeypatch):
         # C1467: the page draws the reader's judgement (one owner), with when it asked.
+        live = _live(monkeypatch)
         html = _page(client, monkeypatch, ZTP_ROW, "leased_not_fetched",
                      stored={"stop": True, "asked_at": "2026-10-10T08:40:00Z"})
         assert "<strong>No fetch 15 minutes after boot: stop.</strong>" in html
@@ -245,16 +269,19 @@ class TestThePage:
         assert "<strong>No fetch 15 minutes" not in html
         html = _page(client, monkeypatch, late, "fetched_not_reached")
         assert "<strong>No fetch 15 minutes" not in html
+        assert live == [], "the page judged the stop rule itself"
 
     def test_its_fragment_draws_alone_and_says_when_it_is_no_longer_pending(  # noqa: F811
             self, client, monkeypatch):
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [dict(ZTP_ROW)])
         _stored(monkeypatch, _held(ZTP_ROW, "fetched_not_reached", ANSWERING))
+        live = _live(monkeypatch)
         frag = client.get("/v2/device/bp1/pending/progress").get_data(as_text=True)
         assert frag.lstrip().startswith('<div id="pending-progress"')
         assert "Reachable: ready to Verify." in frag and "<html" not in frag
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [])
         gone = client.get("/v2/device/bp1/pending/progress").get_data(as_text=True)
+        assert live == [], "the fragment read ZTP, probed or logged in itself"
         assert "bp1 is no longer pending" in gone and 'id="pending-progress"' in gone
 
     def test_c1443_the_pending_header_dates_its_create_and_a_promotion_reloads_it(  # noqa: F811

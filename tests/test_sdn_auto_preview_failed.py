@@ -139,7 +139,10 @@ def test_the_failure_is_drawn_on_its_card(lab, monkeypatch):  # noqa: F811
     auto_on()
     run(monkeypatch, flow_named(gone(lab)))
     row = one_awaiting()
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     html = unescape(lab["client"].get(f"/v2/sdn/responses?list={NET}").get_data(as_text=True))
+    assert _wrote() == kept, 'drawing Responses wrote the store or started a job'
     assert row["id"] in html and row["auto_failed"] in html
 
 

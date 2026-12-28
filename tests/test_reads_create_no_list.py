@@ -56,6 +56,16 @@ def _unknown_list_dir_exists():
     return os.path.exists(os.path.join(config.LISTS_DIR, config.list_slug(UNKNOWN)))
 
 
+def _lists():
+    """Every list's folder, by name and by its files (test_explain_beta's `_files` over
+    `config.LISTS_DIR`): a read makes no list, not even an empty folder, and writes into none."""
+    from modules import config
+    from tests.test_explain_beta import _files
+    if not os.path.isdir(config.LISTS_DIR):
+        return None
+    return sorted(os.listdir(config.LISTS_DIR)), _files(config.LISTS_DIR)
+
+
 def _remove_store(store):
     """Remove the worker's store before restoring it, and if something wrote into it
     DURING the removal, fail naming what was left and every live thread (C163's
@@ -220,11 +230,15 @@ class TestTheRefusal:
         """The control that the refusal is not a closed gate: the default
         list, by display name AND by slug, answers normally."""
         for name in ("Default", "default"):
+            kept = _lists()
             r = client.get(f"/v2/devices?list={name}")
             assert r.status_code == 200, (name, r.get_data(as_text=True)[:300])
+            assert _lists() == kept, f"reading ?list={name} made or wrote a list"
 
     def test_no_argument_reads_the_active_list(self, client):
+        kept = _lists()
         assert client.get("/v2/devices").status_code == 200
+        assert _lists() == kept, "reading the active list made or wrote a list"
 
     def test_a_write_is_not_this_hooks_business(self):
         """A POST naming a list is judged by its own route (onboarding refuses

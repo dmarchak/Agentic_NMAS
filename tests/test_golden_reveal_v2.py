@@ -64,7 +64,10 @@ def test_a_bad_commit_is_refused_naming_it(lab, ref, code, words, monkeypatch): 
 
 
 def test_a_golden_row_offers_the_reveal(lab):  # noqa: F811
+    from tests.test_committed_before_p1 import _left
+    kept = _left(lab)
     html = lab["client"].get("/v2/device/r2/history").get_data(as_text=True)
+    assert _left(lab) == kept, "drawing History committed, wrote the tree or started"
     m = re.search(r'hx-post="/v2/device/r2/golden/reveal[^"]*" hx-vals=\'\{&#34;ref&#34;: '
                   r'&#34;([0-9a-f]{40})&#34;\}\'', html) or \
         re.search(r'hx-post="/v2/device/r2/golden/reveal[^"]*" hx-vals=\'\{"ref": "([0-9a-f]{40})"\}\'',

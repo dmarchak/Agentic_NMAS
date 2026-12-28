@@ -60,7 +60,10 @@ class TestOneCount:
         # Settings › System health on the UX fork (C4452, step 5a): the count is Home's rows.
         state["jobs"] = [{"unit": "updater", "state": "writable", "detail": "writable"},
                          {"unit": "monitoring:edge-a", "state": "failing", "detail": "failing"}]
+        from modules import attention_store
+        before = attention_store.reads()
         count = _client().get("/v2/attention-count").get_data(as_text=True)
+        assert attention_store.reads() == before + 1, "the badge reads the held value once"
         page = _client().get("/v2/attention").get_data(as_text=True)
         assert "monitoring:edge-a is failing" in page and "updater" not in page
         assert re.search(r">\s*2\s*</span>", count), count
@@ -75,10 +78,14 @@ class TestOneCount:
         assert b["n"] == 1 and b["level"] == "unknown"
 
     def test_a_warning_only_list_is_amber_and_nothing_is_zero(self, state):
+        from modules import attention_store
         state["steps"] = [STEP]
+        before = attention_store.reads()
         assert "count-warning" in _client().get("/v2/attention-count").get_data(as_text=True)
+        assert attention_store.reads() == before + 1, "the badge reads the held value once"
         state["steps"] = []
         html = _client().get("/v2/attention-count").get_data(as_text=True)
+        assert attention_store.reads() == before + 2, "the badge reads the held value once"
         assert "count-zero" in html and re.search(r">\s*0\s*</span>", html)
 
 
@@ -512,6 +519,17 @@ def live_browser():
         yield browser, srv, b
 
 
+def _quiet():
+    """tests/test_invalidation_map.py's `_wrote_in_a_browser`, less what the store's
+    background worker keeps of each recompute by design (the fixture runs it, as production
+    does, C3166): its held value under `attention_store.HELD_DIR`."""
+    from modules import attention_store
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    files, jobs = _wrote_in_a_browser()
+    held = attention_store.HELD_DIR + "/"
+    return {k: v for k, v in files.items() if not k.startswith(held)}, jobs
+
+
 @pytest.fixture
 def served(state, live_browser, monkeypatch):
     """The served app with Needs attention's store as in production (C3166): nothing computed
@@ -552,6 +570,7 @@ def _wait(b, script, timeout=10):
 class TestInARealBrowser:
     def test_the_count_follows_a_row_appearing_and_clearing_without_a_reload(self, served):
         b, st = served["b"], served["state"]
+        kept = _quiet()
         b.go(served["srv"].url("/v2/help/about"))            # NOT the Needs attention page
         b.wait_for(f"return {COUNT} && {COUNT}.textContent.trim() === '0'")
         b.wait_for("return window.NMAS && NMAS.live().state === 'connected'")
@@ -569,6 +588,7 @@ class TestInARealBrowser:
         invalidation.announce(["app_version", "job_health"], "test", True)
         _wait(b, f"return {COUNT}.textContent.trim() === '0'")
         assert b.js("return window.__notReloaded") == 1      # no reload happened
+        assert _quiet() == kept, 'the badge in a browser wrote the store or started a job'
 
     def test_each_push_the_page_hears_is_a_line_of_its_live_record(self, served):
         """C4648: the push that moved the count is in the live client's own record (the
@@ -655,6 +675,7 @@ class TestInARealBrowser:
         (a quiet mark, its title saying why); the channel coming back clears it."""
         from tests import browser
         b = served["b"]
+        kept = _quiet()
         b.go(served["srv"].url("/v2/help/about"))
         b.wait_for(f"return {COUNT} && {COUNT}.textContent.trim() === '0'")
         b.wait_for("return window.NMAS && NMAS.live().state === 'connected'")
@@ -678,6 +699,7 @@ class TestInARealBrowser:
         b.js("window.__nmasSocket.connect(); return 1")           # and comes back
         _wait(b, "return NMAS.live().state === 'connected'", 15)
         _wait(b, f"return {COUNT}.className.indexOf('count-maybe') < 0", 5)
+        assert _quiet() == kept, 'the badge in a browser wrote the store or started a job'
 
     def test_a_push_while_the_count_is_loading_is_not_lost(self, served, monkeypatch):
         """The race, forced (C3166): the count's one load is held open with the value held
@@ -707,6 +729,7 @@ class TestInARealBrowser:
 
     def test_the_count_equals_the_pages_own_count(self, served):
         b, st = served["b"], served["state"]
+        kept = _quiet()
         st["steps"] = [STEP]
         # A network job's danger row (the updater's is Mercury's own on the UX fork, C4452).
         st["jobs"] = [{"unit": "monitoring:edge-a", "state": "failing", "detail": "failing"}]
@@ -719,3 +742,4 @@ class TestInARealBrowser:
         _wait(b, f"return {strong} && {strong}.textContent.indexOf('items') > 0")
         page = b.js(f"return {strong}.textContent")
         assert page == f"{b.js(f'return {COUNT}.textContent.trim()')} items"
+        assert _quiet() == kept, 'the badge in a browser wrote the store or started a job'

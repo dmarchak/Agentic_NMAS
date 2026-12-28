@@ -103,8 +103,11 @@ def pending(repo, monkeypatch):  # noqa: F811
 
 class TestTheBootstrapConfig:
     def test_v2_unrecorded_shows_nothing_and_answers_503(self, pending, unwritable):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         r = pending.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe"})
         page = r.get_data(as_text=True)
+        assert _wrote() == kept, "an unrecorded reveal wrote the store or started a job"
         assert BOOT_SECRET not in page, "a bootstrap config was revealed unrecorded"
         assert r.status_code == 503, (r.status_code, page[:300])
         assert "the reveal could not be recorded, so nothing is shown" in H.unescape(page)

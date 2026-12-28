@@ -46,20 +46,25 @@ def test_devices_actions_offer_change_across_the_ticked():
 
 class TestTheForm:
     def test_the_ticked_devices_are_carried_and_each_devices_own_intent_is_the_default(
-            self, page):  # noqa: F811
+            self, page, r2, sent):  # noqa: F811
+        head = _head(r2["repo"])
         html = page.get("/v2/intent/change?list=Lab&device=r2").get_data(as_text=True)
+        assert (_head(r2["repo"]), sent["calls"]) == (head, []), "drawing the form wrote or sent"
         assert "Change across the 1 ticked" in html and "data-fc-where" in html
         assert '<input type="hidden" name="device" value="r2">' in html
         assert 'name="target" value="devices" checked' in html
         assert "No shared settings reach every ticked device" in html
 
-    def test_add_a_setting_keeps_what_was_typed_and_draws_one_more(self, page):  # noqa: F811
+    def test_add_a_setting_keeps_what_was_typed_and_draws_one_more(self, page, r2,  # noqa: F811
+                                                                    sent):
         """Bulk intent's Add a setting, on the change's own form: the rows typed are kept, one
         empty row follows, and the ticked devices and the Where chosen ride along."""
+        head = _head(r2["repo"])
         r = page.get("/v2/intent/change?list=Lab&device=r2&target=devices&more=1"
                      "&path=ntp_servers&before=%5B%5D&after=%5B192.0.2.123%5D",
                      headers={"HX-Request": "true"})
         html = r.get_data(as_text=True)
+        assert (_head(r2["repo"]), sent["calls"]) == (head, []), "drawing the form wrote or sent"
         assert r.status_code == 200 and html.lstrip().startswith("<section"), html[:200]
         assert html.count('name="path"') == 2 and 'value="ntp_servers"' in html
         assert 'value="[192.0.2.123]"' in html
@@ -67,14 +72,19 @@ class TestTheForm:
         assert 'name="target" value="devices" checked' in html
         assert ">Add a setting</button>" in html
 
-    def test_add_a_setting_on_a_new_layer_keeps_its_rank_and_slug(self, page):  # noqa: F811
+    def test_add_a_setting_on_a_new_layer_keeps_its_rank_and_slug(self, page, r2,  # noqa: F811
+                                                                  sent):
+        head = _head(r2["repo"])
         html = page.get("/v2/intent/change?list=Lab&more=1&rank=tag&slug=blind-lab&path=x",
                         headers={"HX-Request": "true"}).get_data(as_text=True)
+        assert (_head(r2["repo"]), sent["calls"]) == (head, []), "drawing the form wrote or sent"
         assert '<option value="tag" selected>' in html and 'value="blind-lab"' in html, html
 
-    def test_a_layer_every_ticked_device_takes_is_offered(self, page, r2):  # noqa: F811
+    def test_a_layer_every_ticked_device_takes_is_offered(self, page, r2, sent):  # noqa: F811
         _commit_layer(r2["repo"], "tag-blind-lab.yml", "domain_name: corp.example\n")
+        head = _head(r2["repo"])
         html = page.get("/v2/intent/change?list=Lab&device=r2").get_data(as_text=True)
+        assert (_head(r2["repo"]), sent["calls"]) == (head, []), "drawing the form wrote or sent"
         assert 'name="target" value="layer:tag-blind-lab"' in html, html
         assert "Tag blind-lab" in html and "reaches 1 device" in html
 
@@ -106,10 +116,12 @@ class TestThePlanAndTheApproval:
         assert "192.0.2.123" in hostvars.committed_at_head(own["repo"], "r2")[0]
         assert _head(own["repo"]) != head
 
-    def test_no_device_ticked_is_refused(self, page):  # noqa: F811
+    def test_no_device_ticked_is_refused(self, page, r2, sent):  # noqa: F811
+        head = _head(r2["repo"])
         r = page.post("/v2/intent/change/plan", data={
             "list": "Lab", "target": "devices", "path": "ntp_servers", "before": "[]",
             "after": "[192.0.2.123]"})
+        assert (_head(r2["repo"]), sent["calls"]) == (head, []), "the refusal wrote or sent"
         assert r.status_code == 400 and "no device is ticked" in r.get_data(as_text=True)
 
 

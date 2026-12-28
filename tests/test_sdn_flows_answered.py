@@ -46,10 +46,33 @@ from tests.test_sdn_v2 import store_read
 
 
 def page(q=SW):
+    store_read(NET, clock=time.time)
+    return _get(q)
+
+
+def _get(q=SW):
     import app as APP
 
-    store_read(NET, clock=time.time)
     return APP.app.test_client().get(f"/v2/sdn/flows?list=Default&q={q}").get_data(as_text=True)
+
+
+def _kept(fake):
+    """What drawing the flows tab must leave as it was: every request sent to the switch's
+    controller, its flow and meter tables, and the network's pending responses."""
+    from modules.sdn import loop as LP
+
+    return (len(fake.sent), {d: [dict(f) for f in t] for d, t in fake.table.items()},
+            {d: dict(m) for d, m in fake.meter.items()}, LP.responses_record(NET))
+
+
+def shown(fake, q=SW):
+    """The tab drawn from the reader's stored value, asserting the GET asked the controller
+    nothing, changed no switch and wrote no response."""
+    store_read(NET, clock=time.time)
+    kept = _kept(fake)
+    html = _get(q)
+    assert _kept(fake) == kept, "drawing the tab asks, changes or writes nothing"
+    return html
 
 
 def answered_line(html, key):
@@ -147,7 +170,7 @@ def test_the_operation_is_drawn_beside_a_response_id(lab, monkeypatch):
         return dict(got, id="resp-1a2b3c4d5e") if got else got
 
     monkeypatch.setattr(RA, "answered_by", with_id)
-    line = text(answered_line(page(), old["id"]))
+    line = text(answered_line(shown(lab), old["id"]))
     assert f"response resp-1a2b3c4d5e (operation {new['id']})," in line
 
 
@@ -209,7 +232,7 @@ def test_nothing_newer_draws_not_in_force_with_re_apply_as_c2018_did(lab):
     at = now_less(100)
     old = drop(at=at)
     lab.restart()
-    html = page()
+    html = shown(lab)
     (form,) = lost_forms(html)
     assert f'name="key" value="{old["id"]}"' in form and "Re-apply…" in form
     assert "Not in force" in form and "of its hard timeout left" in unescape(form)
@@ -222,7 +245,7 @@ def test_a_newer_response_for_another_source_leaves_it_not_in_force(lab):
     old = drop(at=at)
     lab.restart()
     respond(dict(detection(), source="192.0.2.9", key="k-192.0.2.9"), at + 30)
-    html = page()
+    html = shown(lab)
     (form,) = lost_forms(html)
     assert f'value="{old["id"]}"' in form and "sdn-answered" not in html
 
@@ -251,9 +274,9 @@ def test_a_controller_not_answering_since_leaves_it_not_in_force(lab, monkeypatc
     old = drop(at=at)
     fake.restart()
     respond(detection(), at + 30)
-    assert answered_line(page(), old["id"]), "premise: answered, as read"
+    assert answered_line(shown(fake), old["id"]), "premise: answered, as read"
     fake.down = True
-    html = page()
+    html = shown(fake)
     assert "as last read" in html, "premise: the read is carried"
     assert answered_line(html, old["id"]) == ""
     (form,) = lost_forms(html)

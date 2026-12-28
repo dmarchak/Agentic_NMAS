@@ -24,6 +24,7 @@ import pytest
 from modules.nsot import credential_rotation as cr
 from modules.nsot import onboard as _onboard
 from modules.nsot import record_exceptions as X
+from tests.test_device_history_v2 import _kept
 from tests.test_device_v2 import _get, lab  # noqa: F401 (the fixture)
 
 #: The real recorder, taken before a lab replaces it with a spy.
@@ -221,7 +222,11 @@ class TestTheHostsRowsAreCorrected:
         from tests.test_persist_screen import lab as persist_lab
         built = persist_lab.__wrapped__(tmp_path, monkeypatch)
         _plant(HOST_ROWS)
+        with open(cr._rotation_record_path(), "rb") as fh:
+            kept = fh.read()
         html = built["client"].get("/v2/device/r2/history").get_data(as_text=True)
+        with open(cr._rotation_record_path(), "rb") as fh:
+            assert fh.read() == kept, "drawing History wrote the rotation record it read"
         items = re.findall(r'<details class="hist-row tl-row"[^>]*>(.*?)</details>', html, re.S)
         line = lambda item: re.search(r'<summary class="hist-sum">(.*?)</summary>', item,  # noqa: E731
                                       re.S).group(1)
@@ -245,6 +250,8 @@ def test_a_golden_commits_known_exception_is_drawn(lab, monkeypatch):  # noqa: F
     from modules.nsot import repo as R
     sha = R.golden_history(lab["repo"], "r3")[0]["sha"]
     monkeypatch.setitem(X.EXCEPTIONS, sha, dict(next(iter(X.EXCEPTIONS.values()))))
+    kept = _kept(lab)
     html = _get(lab, "/v2/device/r3/history")[1]
+    assert _kept(lab) == kept, "drawing History wrote a receipt or moved the head"
     assert "record known wrong" in html
     assert "this commit is a credential rotation" in html

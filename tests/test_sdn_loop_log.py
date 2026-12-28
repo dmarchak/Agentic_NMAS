@@ -27,6 +27,12 @@ def a_run(network="Default", t0=T0, passes=40, by="op@example.com"):
     return job
 
 
+def _logged():
+    """Default's loop log as the loop reads it (the newest run, and every run's count): the
+    panel and Download draw it, and write no line to it, nor start or stop the loop."""
+    return LP.run_log("Default")
+
+
 @pytest.fixture
 def client(networks):  # noqa: F811 - the fixture, used
     import app as A
@@ -50,7 +56,9 @@ def test_a_run_is_its_start_line_and_every_line_to_the_next_start(networks):  # 
 
 def test_the_panel_draws_the_whole_run_in_a_box_that_scrolls(client):
     job = a_run(passes=60)                       # 122 lines, four times the old 30
+    logged = _logged()
     html = client.get("/v2/sdn/responses?list=Default").get_data(as_text=True)
+    assert _logged() == logged, "drawing the log wrote to it"
     box = re.search(r'<pre class="mono sdn-log"[^>]*>(.*?)</pre>', html, re.S).group(1)
     lines = [ln for ln in box.splitlines() if ln.strip()]
     assert len(lines) == 122, len(lines)
@@ -68,6 +76,7 @@ def test_the_panel_draws_the_whole_run_in_a_box_that_scrolls(client):
 def test_an_earlier_run_is_reachable_by_its_job_id(client):
     first = a_run(t0=T0, passes=2)
     second = a_run(t0=T0 + 600, passes=5)
+    logged = _logged()
     html = client.get("/v2/sdn/responses?list=Default").get_data(as_text=True)
     assert re.search(f'<option value="{second}" selected title="[^"]+ UTC">', html) and \
         re.search(f'<option value="{first}" title="[^"]+ UTC">', html)
@@ -79,13 +88,16 @@ def test_an_earlier_run_is_reachable_by_its_job_id(client):
     gone = client.get("/v2/sdn/log?list=Default&run=sdn-loop-default-19700101T000000Z")
     assert "Couldn't load: no run sdn-loop-default-19700101T000000Z is in Default&#39;s " \
            "loop log" in gone.get_data(as_text=True)
+    assert _logged() == logged, "drawing the log wrote to it"
 
 
 def test_a_run_longer_than_the_panel_says_how_many_it_draws(client, monkeypatch):
     from modules import sdn_ops_page
     monkeypatch.setattr(sdn_ops_page, "LOG_PANEL_LINES", 10)
     a_run(passes=20)                             # 42 lines
+    logged = _logged()
     html = client.get("/v2/sdn/responses?list=Default").get_data(as_text=True)
+    assert _logged() == logged, "drawing the log wrote to it"
     box = re.search(r'<pre class="mono sdn-log"[^>]*>(.*?)</pre>', html, re.S).group(1)
     assert len([ln for ln in box.splitlines() if ln.strip()]) == 10
     assert "The newest 10 of this run's 42 lines, newest first: Download log has every " \
@@ -118,7 +130,9 @@ def test_download_log_is_the_run_as_text_named_for_the_network_and_the_run(clien
 
 def test_download_of_a_run_not_in_the_log_names_it(client):
     a_run(passes=1)
+    logged = _logged()
     r = client.get("/v2/sdn/log/download?list=Default&run=sdn-loop-default-19700101T000000Z")
+    assert _logged() == logged, "drawing the log wrote to it"
     assert r.status_code == 404 and r.mimetype == "text/plain"
     assert "no run sdn-loop-default-19700101T000000Z is in Default's loop log, which holds " \
            "1 run(s)" in r.get_data(as_text=True)

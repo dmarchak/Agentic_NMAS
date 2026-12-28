@@ -19,7 +19,8 @@ from markupsafe import escape as html_escape
 
 from modules import brand
 from tests import source_index
-from tests.test_device_v2 import lab  # noqa: F401 (the fixture)
+from tests.test_device_v2 import _asked, lab  # noqa: F401 (the fixture)
+from tests.test_v2_pages import _comparisons_asked
 from tests.test_swaps_in_a_browser import READY, served  # noqa: F401
 
 
@@ -29,7 +30,9 @@ def _sidebar(html):
 
 class TestTheLockup:
     def test_the_sidebar_draws_the_mark_and_the_name_from_one_place(self, lab):  # noqa: F811
+        asked = _asked(lab)
         html = lab["client"].get("/v2/").get_data(as_text=True)
+        assert _asked(lab) == asked, "drawing Home asked Grafana"
         head = _sidebar(html)[:2000]
         assert 'class="mercury-mark"' in head and f'aria-label="{brand.PRODUCT_SHORT}"' in head
         assert f'<span class="brand-name">{brand.PRODUCT_SHORT}</span>' in head
@@ -42,7 +45,9 @@ class TestTheLockup:
         assert css.count("--brand: #1D9E75;") == 3, "fixed in the light and both dark blocks"
 
     def test_no_close_button_on_the_drawer(self, lab):  # noqa: F811
+        asked = _asked(lab)
         html = lab["client"].get("/v2/").get_data(as_text=True)
+        assert _asked(lab) == asked, "drawing Home asked Grafana"
         assert "Close the menu" not in html and "drawer-close" not in html
 
 
@@ -116,20 +121,26 @@ def _png(path):
 
 class TestThePages:
     def test_the_head_links_the_icons_and_they_are_served(self, lab):  # noqa: F811
+        asked = _asked(lab)
         html = lab["client"].get("/v2/").get_data(as_text=True)
+        assert _asked(lab) == asked, "drawing Home asked Grafana"
         for rel, name in (("icon", "favicon.svg"), ("apple-touch-icon", "apple-touch-icon.png")):
             m = re.search(rf'<link rel="{rel}" href="([^"]*{re.escape(name)}[^"]*)"', html)
             assert m, rel
             assert lab["client"].get(m.group(1)).status_code == 200
 
     def test_the_phone_top_bar_draws_the_32_px_mark_and_the_short_name(self, lab):  # noqa: F811
+        asked = _asked(lab)
         html = lab["client"].get("/v2/").get_data(as_text=True)
+        assert _asked(lab) == asked, "drawing Home asked Grafana"
         bar = re.search(r'<span class="topbar-brand">.*?</span></span>', html, re.S).group(0)
         assert "mercury-mark-small" in bar and "mk-hi" not in bar and 'cy="26"' not in bar
         assert f'<span class="topbar-name">{brand.PRODUCT_SHORT}</span>' in bar
 
-    def test_the_about_page_carries_the_product_card(self, lab):  # noqa: F811
+    def test_the_about_page_carries_the_product_card(self, lab, monkeypatch):  # noqa: F811
+        compared = _comparisons_asked(monkeypatch)
         html = lab["client"].get("/v2/help/about").get_data(as_text=True)
+        assert compared == [], "drawing About compared the running commit again"
         card = re.search(r'<section class="card product-card" id="product">.*?</section>', html,
                          re.S).group(0)
         for words in (brand.PRODUCT_NAME, brand.PRODUCT_LINE, brand.NAME_ORIGIN.replace("'", "&#39;"),

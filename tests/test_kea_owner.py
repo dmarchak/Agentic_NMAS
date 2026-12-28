@@ -250,6 +250,13 @@ def _serve(nets, kea, monkeypatch):
         os.remove(path)
 
 
+def _untouched(w):
+    """What a DHCP page or preview must leave as it was: what Kea was sent (the fake's
+    `sent`) and each of Mercury's reservation files by its bytes (`files`, kea_dir's)."""
+    files = w["kea"].files
+    return list(w["kea"].sent), {k: open(p, "rb").read() for k, p in sorted(files.items())}
+
+
 BOTH = re.compile(r"Branch uses Default(&#39;|')s Kea \(Branch inherits Kea from Default\): a "
                   r"change to it is made on Default(&#39;|')s DHCP page")
 
@@ -279,7 +286,9 @@ def test_a_confirm_from_an_inheriting_network_is_refused_naming_both(web, what):
 @pytest.mark.parametrize("what", sorted(CONFIRMS))
 def test_a_preview_from_an_inheriting_network_offers_no_confirm(web, what):
     from urllib.parse import urlencode
+    kept = _untouched(web)
     r = web["client"].get(f"/v2/dhcp/{what}?" + urlencode(dict(CONFIRMS[what], list="Branch")))
+    assert _untouched(web) == kept, "the preview sends Kea nothing and writes no file"
     html = r.get_data(as_text=True)
     assert BOTH.search(html), html[-3000:]
     assert 'name="hash"' not in html
@@ -294,7 +303,9 @@ def _write_links(html):
 def test_an_inheriting_network_s_page_is_read_only_and_links_to_the_owner(web, tab):
     """C1181's page: Branch inherits Default's Kea, so its DHCP page draws Kea's data with no
     Add, Edit or Remove, and says whose Kea it is, linking to the owner's page."""
+    kept = _untouched(web)
     html = web["client"].get(f"/v2/dhcp?list=Branch&tab={tab}").get_data(as_text=True)
+    assert _untouched(web) == kept, "the page sends Kea nothing and writes no file"
     assert re.search(r"Branch uses Default(&#39;|')s Kea", html), html[:3000]
     assert 'href="/v2/dhcp?list=Default"' in html
     assert _write_links(html) == []
@@ -319,7 +330,9 @@ def test_why_it_inherits_is_the_owner_line_s_hover_said_once(web):
 def test_the_owner_s_page_draws_its_controls_and_no_owner_line(web, tab):
     """Control: Default's own page draws its Add (the fixture holds no Mercury subnet, so the
     subnets tab has none to draw) and no "uses <owner>'s Kea"."""
+    kept = _untouched(web)
     html = web["client"].get(f"/v2/dhcp?list=Default&tab={tab}").get_data(as_text=True)
+    assert _untouched(web) == kept, "the owner's page sends Kea nothing and writes no file"
     assert not re.search(r"uses \w+(&#39;|')s Kea", html), "no owner line"
     assert [u for u in _write_links(html) if "op=add" in u], _write_links(html)
 

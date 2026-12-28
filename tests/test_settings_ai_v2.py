@@ -173,7 +173,10 @@ def test_turn_on_draws_the_estimate_labelled_with_the_digest_the_form_sends(ai):
 
 def test_an_unknown_frequency_is_said_unknown_and_offers_no_caps(ai):
     ai.freq["per_day"] = None
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     _r, html = _get(ai, f"{BASE}/{NET}/fake_loop/on")
+    assert _wrote() == kept, "drawing the turn-on form wrote the store or started a job"
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
     assert "Calls a day unknown" in text and "unknown: the caps below are the bound" in text
     assert "Turn on with no measured estimate" in text

@@ -112,7 +112,9 @@ def _summary(html, prefix):
 def test_the_sidebar_opens_it_under_source_of_truth(web):
     # Premise corrected (C4452, docs/UX_FORK.md): DHCP is the first page of Services, the
     # network services Mercury drives, drawn beneath it before SDN; it is the current item.
+    asked = kea_never_asked(web["monkeypatch"])
     html = web["client"].get("/v2/dhcp?list=Lab").get_data(as_text=True)
+    assert asked == [], "the page asked Kea as it drew"
     side = html[html.index('aria-label="Main"'):html.index("</nav>")]
     assert side.index(">Services<") < side.index(">DHCP<") < side.index(">SDN<")
     assert re.search(r'class="nav-item nav-sub active" href="/v2/dhcp\?list=Lab" '
@@ -135,7 +137,9 @@ def test_the_header_counts_and_the_read(web):
 
 
 def test_subnets_as_kea_runs_them(web):
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web)
+    assert asked == [], "the page asked Kea as it drew"
     assert "10.10.10.100 – 10.10.10.200" in html and "2001:db8:30::/64" in html
     # The lab's lease times are set once, globally (measured): never "inherited".
     assert html.count("the same as Kea's global") == 6 and "inherited" not in html
@@ -217,7 +221,9 @@ def test_computed_timers_and_the_classes_lifetimes_are_said(web):
     """E19: once Kea computes renew and rebind, the cell says the shares, never a blank; the
     note under the table names each lifetime class and whom it serves."""
     _store(_value(kea=FakeKea(plant=_e19)))
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web)
+    assert asked == [], "the page asked Kea as it drew"
     assert "365 d · – · renew at 50% · rebind at 80% of each lease" in html
     assert "365 d · 365 d · renew at 50% · rebind at 80% of each lease" in html
     assert "182.5 d" not in html
@@ -230,7 +236,9 @@ def test_computed_timers_and_the_classes_lifetimes_are_said(web):
 
 
 def test_no_lifetime_class_draws_no_note(web):
+    asked = kea_never_asked(web["monkeypatch"])
     assert "data-lifetime-classes" not in _get(web)
+    assert asked == [], "the page asked Kea as it drew"
 
 
 def _subnet(value, prefix):
@@ -252,7 +260,9 @@ def test_a_pool_s_description_is_drawn_under_its_range(web):
     value = _value()
     _subnet(value, "10.10.10.0/24")["pool_notes"] = ["lab hosts, VLAN 10"]
     _store(value)
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web)
+    assert asked == [], "the page asked Kea as it drew"
     assert ('10.10.10.100 – 10.10.10.200<br><span class="dh-pool-note">lab hosts, VLAN 10'
             '</span>') in html, html[html.find("10.10.10.100"):][:300]
     assert html.count('class="dh-pool-note"') == 1
@@ -265,7 +275,9 @@ def test_a_pool_mercury_holds_without_a_description_says_how_to_add_one(web):
     value["families"]["dhcp4"]["held"] = {"10": "mercury", "20": "kea-file"}
     _subnet(value, "10.10.10.0/24")["pool_notes"] = [""]
     _store(value)
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web)
+    assert asked == [], "the page asked Kea as it drew"
     assert ('10.10.10.100 – 10.10.10.200<br><span class="dh-pool-note faint">no description: '
             'Edit… adds one</span>') in html, html[html.find("10.10.10.100"):][:300]
     assert html.count("no description: Edit… adds one") == 1
@@ -298,7 +310,9 @@ def test_board_c_s_columns_gateway_against_intent_dns_and_who_holds_it(web):
     value["intent"] = dict(_s1_intent(), error="")
     value["families"]["dhcp4"]["held"] = {"10": "mercury", "20": "mercury", "255": "ztp"}
     _store(value)
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web)
+    assert asked == [], "the page asked Kea as it drew"
     row10 = _row(html, "10.10.10.0/24")
     assert '<span class="mono">10.10.10.1</span>' in row10 and "matches intent" in row10
     assert 'title="intent: s1 Vlan10"' in row10
@@ -407,7 +421,9 @@ def test_a_relayed_ztp_subnet_s_leases_are_said_by_what_they_are(relayed):
     """C1377: Discovered lists only clients the discovery classes match (giaddr 0, no
     reservation), never a relayed one: a relayed ZTP subnet's leases are its reserved ones and
     the others, never "asking"; the directly attached ZTP subnet keeps its words."""
+    asked = kea_never_asked(relayed["monkeypatch"])
     html = _get(relayed)
+    assert asked == [], "the page asked Kea as it drew"
     row = _row(html, RELAYED_ZTP)
     assert '<span class="dh-used">1 reserved, 1 other</span>' in row, row
     assert "asking" not in row
@@ -479,7 +495,9 @@ def test_c1381_a_reserved_onboarding_device_on_the_ztp_subnet_is_never_counted_a
 def test_an_ipv6_subnet_carrying_the_mark_is_not_drawn_as_ztp(relayed):
     """IPv6's twin: ZTP is IPv4 only (C1245), so the same mark on a DHCPv6 subnet is a plain
     subnet of Mercury's."""
+    asked = kea_never_asked(relayed["monkeypatch"])
     html = _get(relayed)
+    assert asked == [], "the page asked Kea as it drew"
     row = _row(html, "2001:db8:40::/64")
     assert "ZTP" not in row and "reserved," not in row and "asking" not in row
     assert 'aria-label="Edit 2001:db8:40::/64"' in row
@@ -494,7 +512,9 @@ def test_intent_s_facts_read_from_committed_host_vars():
 
 
 def test_leases_grouped_collapsed_and_flagged(web):
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, "&tab=lea")
+    assert asked == [], "the page asked Kea as it drew"
     groups = re.findall(r'<details class="dh-grp"[^>]*>', html)
     assert len(groups) == 6
     # IPv6 subnet 10: four leases, three to one DUID (h1's drift, board A), so it opens.
@@ -614,7 +634,9 @@ def test_reservations_say_what_each_does_now(web):
         dict(l, hostname="h2") if l["address"] == "10.10.20.101" else l
         for l in value["families"]["dhcp4"]["leases"]]
     _store(value)
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, "&tab=res")
+    assert asked == [], "the page asked Kea as it drew"
     assert "in use by it" in html and "no request yet" in html
     assert ("no client has asked with this MAC; a client named h2 asked as "
             f"{leases['10.10.20.101']['mac']} and was given 10.10.20.101 from the pool") in html
@@ -662,7 +684,9 @@ def test_reservations_kea_holds_outside_a_subnet_are_drawn(web):
 def test_exclusions_say_what_kea_cannot_do(web):
     """Board D's tab with nothing recorded: no conflict in the lab (its SVIs sit below the
     pools), nothing excluded, Add an exclusion…, and what Kea cannot do."""
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, "&tab=exc")
+    assert asked == [], "the page asked Kea as it drew"
     assert "Kea has no excluded-address setting" in html and "Nothing is excluded." in html
     assert "None found: no static address committed intent assigns" in html
     assert ">Add an exclusion…</a>" in html
@@ -690,7 +714,9 @@ def test_a_family_not_answered_is_drawn_as_last_read_with_its_error(web):
 ])
 def test_each_state_has_its_words(web, value, words):
     _store(value)
+    asked = kea_never_asked(web["monkeypatch"])
     assert words in _get(web)
+    assert asked == [], "the page asked Kea as it drew"
 
 
 @pytest.mark.parametrize("tab", ["sub", "lea", "res", "exc"])
@@ -826,7 +852,9 @@ def test_the_tab_offers_add_and_each_row_edit_and_remove(web):
                                                    "ip-address": "10.10.10.150", "hostname": "h9"}]
         return result
     _store(_value(kea=FakeKea(plant=plant)))
+    asked = kea_never_asked(web["monkeypatch"])
     html = _get(web, "&tab=res")
+    assert asked == [], "the page asked Kea as it drew"
     assert ">Add a reservation…</a>" in html and "Kea's file, by hand" in html
     assert html.count(">Edit…</a>") == html.count(">Remove…</a>") == 1
     edit = re.search(r"href=\"([^\"]*op=edit[^\"]*)\"", html).group(1)

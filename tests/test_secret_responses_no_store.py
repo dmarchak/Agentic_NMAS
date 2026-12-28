@@ -146,7 +146,10 @@ def _population_static():
 def test_its_answer_says_no_store(flask_app, ep):
     url, method = _url(flask_app, ep)
     client = flask_app.test_client()
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     r = client.post(url, data={}) if method == "POST" else client.get(url)
+    assert _wrote() == kept, 'a reveal asked with nothing to act on wrote the store or started a job'
     from modules.outbound import NO_STORE
     assert r.status_code < 500, (ep, r.status_code, r.get_data(as_text=True)[:300])
     # Exactly the view's own header: a JSON answer's default (`no-store` alone) would pass a
@@ -157,9 +160,13 @@ def test_its_answer_says_no_store(flask_app, ep):
 
 class TestTheHookIsADefault:
     def test_an_ordinary_page_keeps_the_default(self, flask_app):
+        from modules import config
+        from tests.test_explain_beta import _files
         client = flask_app.test_client()
         for path in ("/", "/v2/help/credentials/panel"):
+            kept = _files(config.DATA_DIR)
             r = client.get(path)
+            assert _files(config.DATA_DIR) == kept, f"drawing {path} wrote to the store"
             assert r.mimetype == "text/html", path
             assert r.headers.get("Cache-Control") == "no-cache, must-revalidate, no-transform", \
                 (path, r.headers.get("Cache-Control"))

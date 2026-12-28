@@ -35,7 +35,10 @@ def bare(tmp_path, monkeypatch):
 
 
 def test_an_empty_library_is_said_and_seeding_offered(bare):
+    from tests.test_committed_before_p1 import _left
+    kept = _left(bare)
     html = bare["client"].get("/v2/templates?list=Lab").get_data(as_text=True)
+    assert _left(bare) == kept, 'drawing an empty library seeded, committed or started'
     assert "has no committed configuration template" in html
     assert 'hx-get="/v2/templates/seed?list=Lab"' in html and "Seed the library…" in html
     assert "today&#39;s Templates page" not in html and "today's Templates page" not in html

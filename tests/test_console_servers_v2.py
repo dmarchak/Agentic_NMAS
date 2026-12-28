@@ -67,6 +67,15 @@ def _text(r) -> str:
     return r.get_data(as_text=True)
 
 
+def _untouched(lab):
+    """What drawing the tab or its form must leave as it was: NetBox written nothing (the
+    fake's `posts`, `patches`, `deletes`) and every file of the store by its bytes
+    (test_explain_beta's `_files`: the console-server records, the credentials)."""
+    from tests.test_explain_beta import _files
+    return (list(lab.fake.posts), list(lab.fake.patches), list(lab.fake.deletes),
+            _files(lab.data))
+
+
 def _set(port_id, **record):
     from modules.nsot import console_servers
     got = console_servers.set_port(port_id, record, actor=PERSON)
@@ -81,8 +90,10 @@ class TestTheTab:
         from modules import csp
         _set(lab.ports[0]["id"], driver="command_bridge", host="2001:db8::20", ssh_port=22,
              container="edge-a", credential_ref="console-bridge")
+        kept = _untouched(lab)
         r = client.get("/v2/settings/installation?tab=console")
         html = _text(r)
+        assert _untouched(lab) == kept, "drawing the tab wrote NetBox or the store"
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         # Marked in Settings' side menu (the UX fork's step 11a), its tabs' home now.
         assert '<a class="set-menu-i on" href="/v2/settings/installation?tab=console"' in html
@@ -105,6 +116,7 @@ class TestTheTab:
         monkeypatch.setattr("modules.netbox_client._nb_ready",
                             lambda: (False, "NetBox URL and API token are not configured",
                                      None, ""))
+        kept = _untouched(lab)
         html = _text(client.get(TAB))
         assert "NetBox's console-server ports could not be read:" in html
         assert "NetBox is not reachable: NetBox URL and API token are not configured" in html
@@ -112,6 +124,7 @@ class TestTheTab:
         assert "In NetBox, with no record" not in html
         form = _text(client.get(f"{TAB}/port/form"))
         assert 'name="port_id" type="text" inputmode="numeric"' in form
+        assert _untouched(lab) == kept, "drawing the tab or its form wrote NetBox or the store"
 
     def test_the_store_unreadable_is_said(self, lab, client, person):
         from modules.nsot import console_servers

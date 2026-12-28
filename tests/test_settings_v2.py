@@ -58,6 +58,16 @@ def _get(n, path):
     return r, r.get_data(as_text=True)
 
 
+def _stored():
+    """Every settings file of the temporary store, by path, as bytes: drawing Settings or
+    testing a connection writes none (the Grafana Test's own check, at every page)."""
+    from pathlib import Path
+
+    from modules import config
+    return {str(p): p.read_bytes() for p in sorted(Path(config.DATA_DIR).rglob("*settings*"))
+            if p.is_file()}
+
+
 def _card(html, group):
     m = re.search(rf'<section class="card set-card[^"]*" id="card-{group}".*?</section>', html, re.S)
     assert m, f"no card for {group}"
@@ -78,7 +88,9 @@ class TestThePage:
     def test_it_draws_under_the_strict_policy_from_the_sidebar(self, networks):
         from modules import csp
 
+        kept = _stored()
         r, html = _get(networks, "/v2/settings")
+        assert _stored() == kept, "drawing it wrote a setting"
         # The heading names the network and the menu's item (the UX fork's step 11a).
         assert r.status_code == 200 and "<h1>Default · Integrations" in html, \
             "opens on the active list"
@@ -89,7 +101,9 @@ class TestThePage:
         assert 'data-manual="settings"' in html
 
     def test_each_card_says_where_its_values_come_from_and_never_a_secret(self, networks):
+        kept = _stored()
         _r, html = _get(networks, "/v2/settings/network/Branch")
+        assert _stored() == kept, "drawing it wrote a setting"
         grafana = _card(html, "grafana")
         assert "its own" in grafana and "http://192.0.2.60:3000" in grafana
         loki = _card(html, "loki")
@@ -104,7 +118,9 @@ class TestThePage:
         assert 'type="password" value=""' in token
 
     def test_a_standalone_networks_page_says_so(self, networks):
+        kept = _stored()
         _r, html = _get(networks, "/v2/settings/network/Remote")
+        assert _stored() == kept, "drawing it wrote a setting"
         assert "Remote is standalone: it takes nothing from Default." in html
         grafana = _card(html, "grafana")
         assert "not configured for this network" in grafana
@@ -114,7 +130,9 @@ class TestThePage:
         assert "Change to inheriting from Default…" in html
 
     def test_the_picker_leads_with_the_standalone_networks(self, networks):
+        kept = _stored()
         _r, html = _get(networks, "/v2/settings/network/Lab-3")
+        assert _stored() == kept, "drawing it wrote a setting"
         menu = html[html.index('class="scope-menu"'):]
         assert menu.index("Standalone · 1") < menu.index("Inherit, with their own values · 1") \
             < menu.index("Inherit everything from Default · 1")
@@ -122,7 +140,9 @@ class TestThePage:
         assert "own: Prometheus" in menu and "not configured: " in menu
 
     def test_defaults_cards_count_only_who_chose_to_inherit(self, networks):
+        kept = _stored()
         _r, html = _get(networks, "/v2/settings/network/Default")
+        assert _stored() == kept, "drawing it wrote a setting"
         grafana = _card(html, "grafana")
         assert "inherited by 1" in grafana            # Lab-3 only
         assert "own Grafana in 1" in grafana          # Branch
@@ -464,7 +484,9 @@ class TestSaveAndTest:
     built before the MinIO walk)."""
 
     def test_defaults_card_takes_its_fields_with_save_and_test(self, networks):
+        kept = _stored()
         _r, html = _get(networks, "/v2/settings/network/Default")
+        assert _stored() == kept, "drawing it wrote a setting"
         grafana = _card(html, "grafana")
         assert 'name="grafana_url"' in grafana and 'value="http://192.0.2.10:3000"' in grafana
         assert ">Save</span>" in grafana and ">Test</span>" in grafana
@@ -560,13 +582,17 @@ class TestSaveAndTest:
         monkeypatch.setattr(S3ArchiveIntegration, "is_configured", lambda self: True)
         monkeypatch.setattr(S3ArchiveIntegration, "test_connection",
                             lambda self: {"ok": True, "steps": steps, "message": "reachable"})
+        kept = _stored()
         html = networks["client"].post(
             "/v2/settings/network/Default/group/s3_archive/test").get_data(as_text=True)
+        assert _stored() == kept, "a Test saved a setting"
         assert "Test: passed." in html
         assert all(f"{n}: {n} ok" in html for n in ("bucket", "put", "get", "stat"))
 
     def test_a_group_with_no_integration_has_no_test(self, networks):
+        kept = _stored()
         r = networks["client"].post("/v2/settings/network/Default/group/deploy_max_workers/test")
+        assert _stored() == kept, "a Test refused wrote a setting"
         assert r.status_code == 404 and "configures no integration to test" in r.get_data(
             as_text=True)
 
@@ -805,8 +831,10 @@ class TestInARealBrowser:
             "frame-ancestors 'none'", "frame-ancestors 'self'"))
         b = served["b"]
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        kept = _stored()
         b.go(served["srv"].url("/v2/settings/network/Remote"))
         b.wait_for("return !!window.Alpine", 10)
+        assert _stored() == kept, "drawing it wrote a setting"
         b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
              "f.height='800'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
              "f.style.border='0'; f.style.zIndex='9999';"

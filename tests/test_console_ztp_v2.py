@@ -91,6 +91,15 @@ def _url(world, path=""):
 
 # ── The offer (O7) ─────────────────────────────────────────────────────────────────────────
 
+def _untouched(world):
+    """What drawing the pending page, its console part or a run's outcome must leave as it
+    was: the console reached (`server.accepted`), NetBox written (the fake's `posts`,
+    `patches`, `deletes`) and the jobs started (`capture_job`'s)."""
+    from modules.nsot import capture_job
+    return (world.server.accepted, list(world.fake.posts), list(world.fake.patches),
+            list(world.fake.deletes), sorted(capture_job._jobs))
+
+
 def _held():
     """The Planned devices' reader run once against the test's NetBox, as it runs on its
     interval: the offer is drawn from what it holds (C3166)."""
@@ -332,11 +341,13 @@ class TestTheSurvey:
         run = "20261022T000000000000Z-" + "a" * 32
         monkeypatch.setattr(capture_job, "get", lambda job: {
             "state": "failed", "error": "Refused: the survey changed since the preview"})
+        kept = _untouched(world)
         html = _text(client.get(_url(world, f"?list_name={LIST}&run={run}&job={'b' * 32}")))
         assert "The run ended before its record did: Refused: the survey changed" in html
         monkeypatch.setattr(capture_job, "get", lambda job: None)
         html = _text(client.get(_url(world, f"?list_name={LIST}&run={run}&job={'b' * 32}")))
         assert "This server has no record of the run's job" in html
+        assert _untouched(world) == kept, "drawing an ended run reached, wrote or started"
 
 
     @pytest.mark.parametrize("held", ["console survey", "console kick-start", "deploy", None])
@@ -403,7 +414,9 @@ class TestThePendingPage:
                                                                         pending):
         pending(netbox_id=world.dev["id"])
         world.survey(answers=[b"\r\nSwitch#"])
+        reached = world.server.accepted
         html = self._actions(client)
+        assert world.server.accepted == reached, "drawing the actions reached the console"
         assert "Survey edge1's console again…" in html
         assert "Kick-start edge1" not in html
         assert re.search(r'hx-get="/v2/onboard/console/\d+\?[^"]*step=survey[^"]*'
@@ -415,6 +428,7 @@ class TestThePendingPage:
         here as it reads on its interval; the page asks for it as it draws, never waits."""
         pending(netbox_id=world.dev["id"])
         _held()
+        kept = _untouched(world)
         html = self._actions(client)
         lazy = re.search(r'id="ob-console" aria-busy="true" hx-get="([^"]+)" hx-trigger="load"',
                          html)
@@ -427,10 +441,17 @@ class TestThePendingPage:
         _held()
         got = _text(client.get(lazy.group(1).replace("&amp;", "&")))
         assert 'hidden data-console-absent="no_path"' in got and "No console" not in got
+        assert _untouched(world) == kept, "drawing the page reached, wrote or started"
 
-    def test_no_survey_and_no_netbox_record_draws_nothing(self, world, client, pending):
+    def test_no_survey_and_no_netbox_record_draws_nothing(self, world, client, pending,
+                                                         monkeypatch):
         pending()
+        read = []
+        monkeypatch.setattr("modules.nsot.console_path.read_console_path",
+                            lambda *a, **k: read.append(a) or {})
         html = self._actions(client)
+        assert read == [] and world.server.accepted == 0, \
+            "with no record to ask about, the page asked NetBox or reached the console"
         assert 'id="ob-console"' not in html and 'id="pending-actions"' in html
 
 
@@ -500,6 +521,7 @@ class TestAnOutOfBandDeviceHasNoStandaloneConsole:
         html = _text(client.get(_url(world, f"?list_name={LIST}&step=survey&hostname=edge1"
                                             "&profile=cisco_ios_switch")))
         assert "Refused:" not in html and "Preview the survey" in html
+        assert world.server.accepted == 0, "offering the survey reached the console"
 
     def test_its_page_names_its_run_and_offers_neither(self, world, client, onboarded,
                                                       monkeypatch):
@@ -509,7 +531,9 @@ class TestAnOutOfBandDeviceHasNoStandaloneConsole:
         monkeypatch.setattr(O, "latest_run", lambda l, h: {
             "id": "r1", "outcome": "done", "started_at": "2026-10-23T23:53:23Z",
             "finished_at": "2026-10-23T23:56:17Z"} if (l, h) == (LIST, "edge1") else None)
+        reached = world.server.accepted
         html = self._actions(client)
+        assert world.server.accepted == reached, "drawing its run's outcome reached the console"
         assert "Onboarded out of band: its console run" in html, html
         assert "onboarded, reachable: ready to Verify" in html  # c4948c2c: "Answering" is "Reachable"
         assert re.search(r'href="/v2/[^"]*run\?list=' + LIST + r'&amp;device=edge1"', html), html
@@ -529,6 +553,7 @@ class TestAnOutOfBandDeviceHasNoStandaloneConsole:
         monkeypatch.setattr(O, "latest_run", broken)
         assert ("its console run could not be read: OSError: the run records are unreadable"
                 in self._actions(client))
+        assert world.server.accepted == 0, "a run not recorded or unreadable reached the console"
 
 
 def _steps(html: str) -> list:

@@ -60,6 +60,14 @@ def _vals(card):
     return json.loads(html_mod.unescape(m.group(1)))
 
 
+def _kept(lab):
+    """The intent repository's head, r2's rollback block and the retry log: a card drawn is a
+    preview, and commits, lifts and logs nothing."""
+    from modules.nsot import hostvars
+    return (_git(lab["repo"], "rev-parse", "HEAD"), hostvars.rolled_back_note(lab["repo"], HOST),
+            hostvars.retry_log(lab["repo"]))
+
+
 def _menu(lab):
     _r, body = _get(lab, "/v2/device/r2")
     return body[body.index('role="menu"'):body.index('class="tabs"')]
@@ -69,6 +77,7 @@ class TestTheMenu:
     def test_no_block_offers_neither_and_says_why_on_each(self, page):
         """Revert undoes any recent intent commit, so it needs no block (C2739): it is how a
         change whose save is held is rolled back."""
+        kept = _kept(page)
         menu = _menu(page)
         assert "/v2/device/r2/retry" not in menu
         row = menu[menu.index("Retry rolled-back change…") - 300:][:500]
@@ -78,8 +87,10 @@ class TestTheMenu:
         _r, card = _get(page, "/v2/device/r2/revert?back=overview&list=Lab")
         assert "Revert a change to r2" in card and _vals(card)["sha"] == page["b"][:12], \
             "with no block the newest intent commit is chosen"
+        assert _kept(page) == kept, "drawing the menu or the card changed intent or the record"
 
     def test_a_standing_block_offers_both_here_and_without_script(self, blocked):
+        kept = _kept(blocked)
         menu = _menu(blocked)
         assert 'hx-get="/v2/device/r2/revert?back=overview&amp;list=Lab"' in menu
         assert 'hx-get="/v2/device/r2/retry?back=overview&amp;list=Lab"' in menu
@@ -93,6 +104,7 @@ class TestTheMenu:
         _r, body = _get(blocked, "/v2/device/r2?op=retry")
         body = body[body.index('id="tab-body"'):]
         assert 'id="device-op"' in body and "Retry the blocked change on r2" in body
+        assert _kept(blocked) == kept, "drawing the menu or a card changed intent or the record"
 
     def test_an_unreadable_record_is_said_never_no_block(self, page):
         import os
@@ -146,7 +158,9 @@ class TestRevert:
         assert any("192.0.2.123" in l for l in removed), entry["diff"]
 
     def test_choosing_another_commit_plans_again(self, blocked):
+        kept = _kept(blocked)
         _r, card = _get(blocked, f"/v2/device/r2/revert?sha={blocked['b'][:12]}")
+        assert _kept(blocked) == kept, "planning again changed intent or the record"
         assert _vals(card)["sha"] == blocked["b"][:12]
         assert "192.0.2.123" in card
 
@@ -250,7 +264,9 @@ class TestRetry:
     def test_what_it_will_not_do_never_contradicts_itself(self, blocked):
         """C508 (the operator, 2026-10-05, Part 6): the card said "this changes intent and
         the record only" and then "Intent is not changed". A retry changes the record only."""
+        kept = _kept(blocked)
         _r, card = _get(blocked, "/v2/device/r2/retry")
+        assert _kept(blocked) == kept, "drawing the retry card lifted or logged something"
         assert "changes the record only (the block is lifted)" in card
         assert "changes intent and the record" not in card
         assert "Intent is not changed" in card
@@ -298,7 +314,9 @@ class TestWhenFree:
     @pytest.mark.parametrize("op, title", [("revert", "Revert a change to r2"),
                                            ("retry", "Retry the blocked change on r2")])
     def test_a_free_device_draws_the_card_again(self, blocked, op, title):
+        kept = _kept(blocked)
         _r, out = _get(blocked, f"/v2/device/r2/when-free?op={op}&back=history")
+        assert _kept(blocked) == kept, "the card drawn again changed intent or the record"
         assert title in out and 'id="device-op"' in out
 
 
@@ -376,6 +394,7 @@ def test_a_long_commit_subject_stays_inside_the_revert_card(blocked, width):
 
     _edit(blocked["repo"], lambda doc: doc.update(ntp_servers=list(
         doc.get("ntp_servers") or []) + ["192.0.2.124"]), LONG_SUBJECT)
+    kept = _kept(blocked)
     with browser.Served(A.app) as srv, browser.Browser() as b:
         try:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
@@ -390,6 +409,7 @@ def test_a_long_commit_subject_stays_inside_the_revert_card(blocked, width):
             assert controls >= 3, controls
             assert b.js("return document.documentElement.scrollWidth <= window.innerWidth + 1"), \
                 "the page scrolls sideways"
+            assert _kept(blocked) == kept, "drawing the card changed intent or the record"
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()

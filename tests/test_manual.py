@@ -140,13 +140,19 @@ class TestEverySidebarDestinationHasItsPage:
         return labels
 
     def test_floor(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         labels = self._sidebar()
         assert len(labels) >= 11, labels
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_each_has_a_screens_page(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         for label in self._sidebar():
             assert label in manual.SCREENS, f"the sidebar's {label!r} has no manual page"
             assert manual.page(manual.SCREENS[label])["group"] == "Screens"
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_a_destination_without_a_page_is_found(self):
         """The control: a sidebar label the manual does not declare."""
@@ -227,6 +233,8 @@ class TestEveryInfoLinkResolves:
 
     def test_the_panel_answers_each_sub_section_link(self):
         """The five links that answered 404 before K33, each through the panel's route."""
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         c = _client()
         for slug, sec in (("monitoring-templates", "arrival"),
                           ("onboard", "static-a-person-applies-it"),
@@ -234,6 +242,7 @@ class TestEveryInfoLinkResolves:
                           ("publish-remote", "auto-push")):
             r = c.get(f"/v2/help/{slug}/panel?section={sec}")
             assert r.status_code == 200, (slug, sec)
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_every_v2_page_carries_one(self):
         texts = _templates()
@@ -261,6 +270,8 @@ class TestEveryInfoLinkResolves:
 
 class TestTheRoutes:
     def test_every_page_is_served_under_the_strict_policy(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         from modules import csp
         c = _client()
         for slug, title, _g, _f in manual.PAGES:
@@ -270,6 +281,7 @@ class TestTheRoutes:
             html = r.get_data(as_text=True)
             assert f'aria-current="page"><span>{title}</span>' in html.replace("&#39;", "'"), slug
             assert not re.search(r"<script(?! defer src)|\son[a-z]+=", html.split("<main", 1)[1])
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_every_page_s_title_is_a_summary_its_heading_the_same(self):
         """C3543 (UI_RULES, "a title is a summary of at most 70 characters"): one page's title
@@ -281,9 +293,14 @@ class TestTheRoutes:
             assert head.startswith("# ") and len(head) - 2 <= 70, (slug, f, head)
 
     def test_an_unknown_page_is_404(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         assert _client().get("/v2/help/no-such-page").status_code == 404
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_the_panel_draws_the_section_alone(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         r = _client().get("/v2/help/deploy/panel?section=the-run-stage-by-stage")
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and "ci_gate" in html
@@ -291,12 +308,18 @@ class TestTheRoutes:
         assert 'href="/v2/help/deploy#the-run-stage-by-stage">Open in the manual' in html
         # The brief 10b as signed off: the diagram first, then the steps.
         assert html.index('<figure class="diagram">') < html.index("ci_gate")
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_an_unknown_section_is_404_saying_so(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         r = _client().get("/v2/help/deploy/panel?section=nope")
         assert r.status_code == 404 and "defect to report" in r.get_data(as_text=True)
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_an_info_link_opens_the_panel_and_falls_back_to_the_page(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = _client().get("/v2/update").get_data(as_text=True)
         link = re.search(r'<a class="info-link"[^>]*>', html).group(0)
         assert 'href="/v2/help/update"' in link and 'hx-get="/v2/help/update/panel"' in link
@@ -307,10 +330,14 @@ class TestTheRoutes:
         panel = r.get_data(as_text=True)
         assert r.status_code == 200 and 'href="/v2/help/update">Open in the manual' in panel
         assert "<html" not in panel, "the panel's part, never the whole page"
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_the_sidebar_help_opens_the_manual(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = _client().get("/v2/").get_data(as_text=True)
         assert 'href="/v2/help/getting-started"' in html
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
 
 class TestTheInfoLinkInARealBrowser:
@@ -406,6 +433,13 @@ class TestEveryActionHasItsLink:
         ops = [c for t in texts.values() for c in A.controls(t) if c["op"]]
         assert len(ops) >= 20, len(ops)
 
+    def test_c2146_an_alpine_arrow_in_an_attribute_does_not_end_the_tag(self):
+        """C2146: an Alpine ``() => x`` holds a ">"; the opening tag is read whole, so the
+        control's name is its words, never the rest of the attribute."""
+        text = ('<button class="btn" data-op="deploy" x-on:click="() => go()">Deploy…</button>'
+                "{{ how('deploy') }}")
+        assert [(c["label"], c["op"]) for c in A.controls(text)] == [("Deploy…", "deploy")]
+
     def test_every_action_is_linked_or_declared(self):
         assert A.problems(_templates()) == []
 
@@ -437,6 +471,8 @@ class TestEveryActionHasItsLink:
     def test_the_rendered_page_draws_the_words_and_opens_the_panel(self):
         # The Devices page draws Add device whatever the store holds (Update's actions
         # depend on the updater's record, which an earlier test may leave).
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = _client().get("/v2/devices").get_data(as_text=True)
         links = [m.group(0) for m in re.finditer(r'<a class="how-link"[^>]*>.*?</a>', html, re.S)]
         worded = [l for l in links if "How does this work?</span>" in l]
@@ -447,6 +483,7 @@ class TestEveryActionHasItsLink:
         r = _client().get("/v2/help/onboard/panel")
         panel = r.get_data(as_text=True)
         assert r.status_code == 200 and 'href="/v2/help/onboard">Open in the manual' in panel
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
 
 # Today's onboarding wizard and pending banner, whose "How does this work?" links the class
@@ -457,6 +494,8 @@ class TestEveryActionHasItsLink:
 
 class TestTheIndexListsEverything:
     def test_every_page_is_in_the_index_and_today_s_app_is_marked(self):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         slugs = {p["slug"] for g in manual.nav() for p in g["pages"]}
         assert slugs == {s for s, _t, _g, _f in manual.PAGES}
         assert manual.ON_TODAYS_APP <= slugs
@@ -470,15 +509,19 @@ class TestTheIndexListsEverything:
         assert not re.search(r"Check drift</span><span class=\"helpnav-mark\"", nav)
         assert not re.search(r"Onboard a device</span><span class=\"helpnav-mark\"", nav)
         assert not re.search(r"Update the app</span><span class=\"helpnav-mark\"", nav)
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_a_page_in_the_set_is_marked(self, monkeypatch):
         """The mark still draws, now the set is empty (P7-19): a page planted in it is
         marked in the index, and only that page."""
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         monkeypatch.setattr(manual, "ON_TODAYS_APP", frozenset(("dhcp",)))
         html = _client().get("/v2/help/onboard").get_data(as_text=True)
         nav = html.split('class="helpnav"', 1)[1].split("</nav>", 1)[0]
         assert nav.count("helpnav-mark") == 1
         assert re.search(r"DHCP</span><span class=\"helpnav-mark\"", nav)
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_no_screen_marked_as_today_s_app_is_a_v2_sidebar_destination(self):
         """Logs and DHCP stayed marked after their v2 screens were built (P7-19, 2026-10-15):
@@ -486,6 +529,8 @@ class TestTheIndexListsEverything:
         whose sidebar item v2 draws is on v2."""
         # Premise corrected (C4452, docs/UX_FORK.md): a destination's pages are drawn beneath
         # it on its own pages, so the sidebar is read on each destination's page.
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         drawn = set()
         for path in ("/v2/", "/v2/devices", "/v2/incidents", "/v2/monitoring", "/v2/intent",
                      "/v2/dhcp", "/v2/settings"):
@@ -496,6 +541,7 @@ class TestTheIndexListsEverything:
         on_v2 = {slug for label, slug in manual.SCREENS.items() if label in drawn}
         assert len(on_v2) >= 10 and {"logs", "dhcp"} <= on_v2, sorted(on_v2)
         assert not manual.ON_TODAYS_APP & on_v2, sorted(manual.ON_TODAYS_APP & on_v2)
+        assert _wrote() == kept, 'reading the manual wrote the store or started a job'
 
     def test_no_page_marked_as_today_s_app_has_a_v2_control(self):
         """C644: a page leaves ON_TODAYS_APP in the commit that builds its v2 control; twelve

@@ -9,6 +9,7 @@ stubbed at `remove_list_from_netbox`, the confirm's one-shot check passed, and d
 page's own templates.
 """
 
+import os
 import re
 
 import pytest
@@ -45,6 +46,7 @@ def removal(networks, monkeypatch, tmp_path):
     state = {}
 
     def remove(list_name, dry_run=False, forget_only=False, **k):
+        state.setdefault("asked", []).append((list_name, dry_run, forget_only))
         if dry_run:
             return {"ok": True, "list": list_name, "deleted": [_obj(1)], "skipped": [],
                     "failed": [], "complete": True, "dry_run": True, "cascade": PROVEN}
@@ -64,6 +66,13 @@ def _confirmed(networks):
     r = networks["client"].post(f"/v2/netbox/job/{job}/confirm", headers=headers)
     assert r.status_code == 200, r.get_data(as_text=True)[:400]
     return re.sub(r"\s+", " ", r.get_data(as_text=True)).replace("&#39;", "'")
+
+
+def _left(state):
+    """What reading the removals must leave as it was: every removal NetBox was asked for
+    (the fixture's stand-in, ``asked``) and whether the removal record exists on disk."""
+    from modules import netbox_guard
+    return list(state.get("asked", [])), os.path.exists(netbox_guard._REMOVALS_FILE)
 
 
 def _removals(networks):
@@ -117,21 +126,32 @@ class TestTheResultIsDrawnFromTheRecord:
 class TestTheRemovalsRead:
     def test_a_failed_read_is_not_none_recorded(self, networks, removal, monkeypatch):
         from modules import netbox_guard
-        monkeypatch.setattr(netbox_guard, "read_removals", lambda name: {
+        read = []
+        monkeypatch.setattr(netbox_guard, "read_removals", lambda name: read.append(name) or {
             "state": "unreadable", "rows": [], "error": "unreadable"})
+        kept = _left(removal)
         html = _removals(networks)
         assert "The removal record cannot be read: unreadable" in html
         assert "None recorded" not in html
+        assert read == ["Branch"], "the removals read did not ask for the network named"
+        assert _left(removal) == kept, "reading the removals asked NetBox or wrote the record"
 
     def test_never_written_says_none_recorded(self, networks, removal):
+        kept = _left(removal)
         assert "None recorded." in _removals(networks)
+        assert _left(removal) == kept == ([], False), \
+            "reading the removals asked NetBox or wrote the record"
 
     def test_every_value_is_escaped(self, networks, removal, monkeypatch):
         from modules import netbox_guard
-        monkeypatch.setattr(netbox_guard, "read_removals", lambda name: {
+        read = []
+        monkeypatch.setattr(netbox_guard, "read_removals", lambda name: read.append(name) or {
             "state": "ok", "error": "", "rows": [
                 {"at": "2026-10-17T00:00:00Z", "actor": "<i>x</i>", "list": "Branch",
                  "ok": True, "deleted": [{"endpoint": "dcim/devices", "id": 1,
                                           "name": "<b>t</b>"}], "complete": True}]})
+        kept = _left(removal)
         html = _removals(networks)
         assert "<i>x</i>" not in html and "&lt;i&gt;x&lt;/i&gt;" in html
+        assert read == ["Branch"], "the removals read did not ask for the network named"
+        assert _left(removal) == kept, "reading the removals asked NetBox or wrote the record"

@@ -66,6 +66,13 @@ def _fingerprint(lab, query=""):  # noqa: F811
     return re.search(r'name="fingerprint" value="([0-9a-f]+)"', html).group(1)
 
 
+def _asked(lab):  # noqa: F811
+    """What drawing must leave as it was: what the fleet was sent and the runs started
+    (`capture_job`'s jobs)."""
+    from modules.nsot import capture_job
+    return list(lab["fleet"].sent), sorted(capture_job._jobs)
+
+
 def _run(lab, commands, fingerprint=None, **fields):  # noqa: F811
     from modules.nsot import capture_job
     data = {"list": "Lab", "command": commands, **fields,
@@ -106,7 +113,9 @@ class TestInProgressListsARun:
 
 class TestThePick:
     def test_the_page_is_under_the_strict_policy_with_the_sidebar_item(self, sc):
+        kept = _asked(sc)
         r, html = _get(sc, "/v2/show-commands?list=Lab")
+        assert _asked(sc) == kept == ([], kept[1]), "drawing the page asks no device"
         assert r.status_code == 200 and "'unsafe-inline'" not in r.headers["Content-Security-Policy"]
         assert re.search(r'class="nav-item active"[^>]*href="/v2/show-commands"[^>]*>', html) \
             or 'aria-current="page"' in html
@@ -133,14 +142,18 @@ class TestThePick:
         assert sc["fleet"].sent == [], "drawing the page asks no device"
 
     def test_a_filter_narrows_the_devices_and_the_fingerprint_moves(self, sc):
+        kept = _asked(sc)
         _r, html = _get(sc, "/v2/show-commands/pick?list=Lab&q=r3")
+        assert _asked(sc) == kept == ([], kept[1]), "a filter asks no device and runs nothing"
         assert "1 device" in html and ">r3<" in html and ">r9<" not in html
         assert _fingerprint(sc) != _fingerprint(sc, "&q=r3")
 
     def test_add_and_remove_a_command_row(self, sc):
+        kept = _asked(sc)
         _r, html = _get(sc, "/v2/show-commands/pick?list=Lab&command=show+clock&add=1")
         assert html.count('name="command"') == 2
         _r, html = _get(sc, "/v2/show-commands/pick?list=Lab&command=show+clock&command=x&remove=1")
+        assert _asked(sc) == kept == ([], kept[1]), "a row added or removed sends nothing"
         assert html.count('name="command"') == 1 and 'value="show clock"' in html
 
     def test_a_write_typed_says_why(self, sc):
@@ -1102,8 +1115,10 @@ class TestAReasonForLevelsZeroToThree:
         assert sc["fleet"].sent == [], "a check sent the typed text to a device"
 
     def test_typing_the_reason_redraws_the_verdicts_and_run_never_the_field(self, sc):
+        kept = _asked(sc)
         _r, html = _get(sc, f"/v2/show-commands/reason?list=Lab&command={URGENT}"
                             f"&reason={REASON}")
+        assert _asked(sc) == kept == ([], kept[1]), "a reason allowed sends nothing yet"
         assert 'id="sc-check-0" aria-live="polite" hx-swap-oob="true"' in html
         assert ">allowed, with your reason</span>" in html
         assert 'id="sc-reason"' not in html, "the field being typed in is never replaced (C573)"

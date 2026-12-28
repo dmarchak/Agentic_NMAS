@@ -67,6 +67,14 @@ def rot(lab, monkeypatch):  # noqa: F811
     return dict(lab, rot=state)
 
 
+def _quiet(rot):
+    """What drawing the menu, the rotate card or a job's card must leave as it was: no
+    rotation or persist run (the fixture's `calls`), no job started (`capture_job`), and
+    test_device_persist_v2's `_left` (nothing saved or recorded, every store file as it was)."""
+    from tests.test_device_persist_v2 import _left
+    return list(rot["rot"]["calls"]), sorted(capture_job._jobs), _left(rot)
+
+
 def _preview(rot, back="history"):
     c = rot["client"]
     start = c.get(f"/v2/device/r2/rotate?back={back}").get_data(as_text=True)
@@ -96,6 +104,7 @@ def _finish(rot, rotating_html):
 
 class TestTheMenu:
     def test_rotate_runs_here(self, rot):
+        kept = _quiet(rot)
         html = rot["client"].get("/v2/device/r2").get_data(as_text=True)
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         row = menu[menu.index('data-op="rotate"') - 200:menu.index('data-op="rotate"') + 1500]
@@ -109,6 +118,7 @@ class TestTheMenu:
         assert "Every action runs here." not in menu
         page = rot["client"].get("/v2/device/r2?op=rotate").get_data(as_text=True)
         assert 'hx-post="/v2/device/r2/rotate/preview?list=Lab"' in page[page.index('id="tab-body"'):]
+        assert _quiet(rot) == kept, "drawing the menu or the rotate card ran, started or wrote"
 
 
 class TestThePreview:
@@ -234,8 +244,10 @@ class TestTheConfirm:
         assert rot["rot"]["calls"] == []
 
     def test_an_unknown_job_says_so(self, rot):
+        kept = _quiet(rot)
         out = rot["client"].get("/v2/device/r2/rotate/job/0123abcd").get_data(as_text=True)
         assert "This server has no record of that rotation" in out
+        assert _quiet(rot) == kept, "reading an unknown rotation ran, started or wrote"
 
 
 class TestTheHoldsRelease:

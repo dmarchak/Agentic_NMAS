@@ -36,7 +36,7 @@ from tests.test_dhcp_leases import LeaseKea, _as_person, _recorder
 from tests.test_dhcp_reader import FakeKea as ReaderKea
 from tests.test_dhcp_reservations import kea_dir  # noqa: F401 (the fixture)
 from tests.test_dhcp_subnets import moved  # noqa: F401 (the fixture)
-from tests.test_dhcp_v2 import _store, _value, web  # noqa: F401 (the fixture)
+from tests.test_dhcp_v2 import _store, _value, kea_never_asked, web  # noqa: F401 (the fixture)
 
 #: C1522: its tests write reader stores; each test keeps them in its own folder.
 pytestmark = pytest.mark.usefixtures("reader_stores_in_tmp")
@@ -121,7 +121,11 @@ class TestTheReader:
 
 def _leases_tab(web, query=""):  # noqa: F811 (the fixture imported above)
     _store(_value(kea=DelegatingKea()))
-    return web["client"].get(f"/v2/dhcp/view?list=Lab&tab=lea{query}").get_data(as_text=True)
+    asked = kea_never_asked(web["monkeypatch"])
+    html = web["client"].get(f"/v2/dhcp/view?list=Lab&tab=lea{query}").get_data(as_text=True)
+    # The tab draws from the DHCP reader's stored read: it asks Kea nothing as it draws.
+    assert asked == [], "the Leases tab asked Kea as it drew"
+    return html
 
 
 def _cells(html, group):
@@ -291,6 +295,7 @@ def _card(page, values):
 def test_the_card_names_the_prefix_where_it_names_the_lease(page, monkeypatch):
     _as_person(monkeypatch)
     html = _card(page, PD)
+    assert page["kea"].dels == [], "drawing the card released a lease"
     assert f'<h2 id="dh-op-h">Release {SHOWN}</h2>' in html
     assert f"- lease {SHOWN} (IPv6, DUID " in html
     assert f'<span class="op-idle">Release {SHOWN}</span>' in html
@@ -301,6 +306,7 @@ def test_the_card_names_the_prefix_where_it_names_the_lease(page, monkeypatch):
 def test_an_address_s_card_is_as_before(page, monkeypatch):
     _as_person(monkeypatch)
     html = _card(page, NA)
+    assert page["kea"].dels == [], "drawing the card released a lease"
     assert '<h2 id="dh-op-h">Release 2001:db8:10::103</h2>' in html
     assert '<span class="op-idle">Release 2001:db8:10::103</span>' in html
     assert "/56" not in html and "IA_PD" not in html

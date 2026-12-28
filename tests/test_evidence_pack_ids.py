@@ -400,7 +400,11 @@ class TestARebuiltPackIsOfNow:
         pack = kinds.packs["history"]
         assert EP.record(pack)["ok"]
         c = kinds.lab["client"]
+        from tests.test_evidence_pack import _kept
+        from tests.test_explain_beta import _done
+        kept = _kept(kinds.lab)
         page = unescape(c.get(f"/v2/monitoring/alerts/pack/{pack['id']}").get_data(as_text=True))
+        assert _kept(kinds.lab) == kept, "drawing the pack rebuilt it or asked Loki"
         assert "Other alerts in the network around the onset" in page
         r3 = _by(pack)[(RULE, "r3")]
         assert f'id="{pack["id"]}-{r3["ref"]}"' in page, "each other alert has its anchor"
@@ -413,9 +417,12 @@ class TestARebuiltPackIsOfNow:
             "claim": "A cause shared with r3 and r4.", "evidence_refs": [
                 r3["ref"], _by(pack)[(RULE, "r4")]["ref"]],
             "confirm_with": "show logging"}])
+        done = _done(kinds)
         r = c.post(f"/v2/monitoring/alerts/pack/{pack['id']}/explain",
                    headers={"HX-Request": "true"})
         html = unescape(r.get_data(as_text=True))
+        assert _done(kinds) == (done[0] + 1, done[1] + 2, done[2] + 1), \
+            "the press is one request, its call and use rows in the ledger, one answer kept"
         assert r.status_code == 200 and "A cause shared with r3 and r4." in html, html
         assert f'href="#{pack["id"]}-{r3["ref"]}"' in html
         assert "The network sent with the pack is the network model as it is now" in html

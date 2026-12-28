@@ -103,7 +103,10 @@ def test_add_saves_records_and_resolves_without_a_value_returned(store):
 def test_a_name_the_resolver_never_reads_says_so(store):
     from modules import credentials
     credentials.save_profile("lab-admins", username="x", password=PW)
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     html = store["client"].get("/v2/credentials/profiles/region").get_data(as_text=True)
+    assert _wrote() == kept, "drawing the profiles wrote the store or started a job"
     row = re.search(r'<th scope="row" class="mono">lab-admins</th>.*?</tr>', html, re.S).group(0)
     assert "read by nothing" in row
 

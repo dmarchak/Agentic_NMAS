@@ -59,6 +59,12 @@ def _ack_s1(tl):
     _commit_intent(tl["repo"], "s1", _ack_doc("s1", lines))
 
 
+def _kept(tl):
+    """The template repository's head and whether the template is approved: the page and the
+    check are a read, and approve and commit nothing (only the confirm does)."""
+    return _git(tl["repo"], "rev-parse", "HEAD").strip(), approval.is_approved(tl["repo"], REL)
+
+
 def _git(repo, *args):
     import subprocess
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True).stdout
@@ -67,7 +73,9 @@ def _git(repo, *args):
 class TestThePage:
     def test_the_templates_with_their_approvals(self, tl):
         from modules import csp
+        kept = _kept(tl)
         r, html = _get(tl, "/v2/templates?list=Lab")
+        assert _kept(tl) == kept, "drawing it approved or committed something"
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert "Templates · Lab" in html and REL in html and "IOS-XE" in html
         # Stage 5 step 6 (plain words): the subtitle says "approved", never in capitals.
@@ -80,7 +88,9 @@ class TestThePage:
         assert 'aria-current="page"' in html.split("Templates</span>")[0][-400:]
 
     def test_the_deep_link_opens_the_check_on_the_page(self, tl):
+        kept = _kept(tl)
         _r, html = _get(tl, f"/v2/templates?list=Lab&approve={REL}")
+        assert _kept(tl) == kept, "drawing it approved or committed something"
         assert f"Approve {REL} for Lab" in html and 'id="templates"' in html
 
     def test_the_deep_link_checks_once_the_page_has_drawn(self, tl, monkeypatch):
@@ -108,7 +118,9 @@ class TestThePage:
 
 class TestApproveRefusesNamingTheLine:
     def test_the_unacknowledged_line_is_named_with_where_to_clear_it(self, tl):
+        kept = _kept(tl)
         r, html = _check(tl)
+        assert _kept(tl) == kept, "drawing it approved or committed something"
         assert r.status_code == 200
         assert "quantum-tunnel profile ALPHA" in html and "not acknowledged" in html
         assert "/v2/device/s1?tab=intent&amp;edit=1" in html
@@ -118,7 +130,9 @@ class TestApproveRefusesNamingTheLine:
 
     def test_a_committed_acknowledgement_lets_it_pass(self, tl):
         _ack_s1(tl)
+        kept = _kept(tl)
         _r, html = _check(tl)
+        assert _kept(tl) == kept, "drawing it approved or committed something"
         assert "unmodelled, acknowledged" in html and "not acknowledged" not in html
         assert 'data-op="approve-template"' in html and "op-confirm" in html
         assert _hidden(html, "fingerprint") and _hidden(html, "seen")
@@ -296,7 +310,9 @@ def test_a_shared_file_is_a_row_with_its_importers_and_edit(tl):
     assert shared["kind"] == "shared" and shared["status"] == {}
     assert sorted(shared["importers"]) == ["cisco_ios/base.j2", "cisco_iosxe/base.j2"]
     assert by_path[REL]["kind"] == "template"
+    kept = _kept(tl)
     _r, html = _get(tl, "/v2/templates?list=Lab")
+    assert _kept(tl) == kept, "drawing the page approved or committed something"
     row = html[html.index(">_common.j2"):]
     row = row[:row.index("</tr>")]
     assert "no approval of its own: imported by 2 templates" in row

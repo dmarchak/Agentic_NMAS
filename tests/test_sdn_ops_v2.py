@@ -381,8 +381,11 @@ def test_the_stage_route_records_who_from_to_and_why_and_redraws_the_card(lab):
 
 
 def test_the_settings_card_draws_the_stage_and_its_form(lab):
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     html = unescape(lab["client"].get(CARD).get_data(as_text=True))
     stage = html[html.index('id="sdn-stage"'):html.index('class="sdn-set-body"')]
+    assert _wrote() == kept, 'drawing the SDN card wrote the store or started a job'
     assert "Default is not marked." in stage
     assert re.findall(r'<option value="([a-z]+)"', stage) == ["lab", "pilot", "production"]
     assert 'name="reason" required' in stage and 'name="loaded" value=""' in stage

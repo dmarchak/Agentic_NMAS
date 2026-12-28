@@ -28,6 +28,16 @@ import pytest
 from tests.test_persist_screen import lab  # noqa: F401 (the fixture)
 
 
+def _left(lab):  # noqa: F811
+    """What drawing the menu or the persist card must leave as it was: nothing saved on the
+    device (the fixture's `sent`), no persist recorded (`records`), and every file of the
+    store by its bytes (test_explain_beta's `_files`)."""
+    import pathlib
+
+    from tests.test_explain_beta import _files
+    return list(lab["sent"]), list(lab["records"]), _files(pathlib.Path(lab["data"]))
+
+
 def _card(lab, device="r2", back="history"):  # noqa: F811
     r = lab["client"].get(f"/v2/device/{device}/persist?back={back}")
     assert r.status_code == 200, r.get_data(as_text=True)[:400]
@@ -41,6 +51,7 @@ def _confirm(lab, html, device="r2", **over):  # noqa: F811
 
 class TestTheMenu:
     def test_persist_runs_here_after_rotate(self, lab):  # noqa: F811
+        kept = _left(lab)
         html = lab["client"].get("/v2/device/r2").get_data(as_text=True)
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         row = menu[menu.index('data-op="persist"') - 200:menu.index('data-op="persist"') + 1500]
@@ -54,11 +65,14 @@ class TestTheMenu:
         assert "Every action runs here." not in menu
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
         assert labels.index("Rotate credential…") + 1 == labels.index("Persist")
+        assert _left(lab) == kept, "drawing the menu or the persist card saved or wrote"
 
     def test_without_script_the_page_draws_the_card(self, lab):  # noqa: F811
+        kept = _left(lab)
         html = lab["client"].get("/v2/device/r2?op=persist").get_data(as_text=True)
         body = html[html.index('id="tab-body"'):]
         assert 'id="device-op"' in body and "Persist r2" in body and "op-confirm" in body
+        assert _left(lab) == kept, "drawing the page with the persist card saved or wrote"
 
 
 class TestThePreview:
@@ -298,6 +312,8 @@ class TestInARealBrowser:
         monkeypatch.setattr(csp, "STRICT_POLICY", csp.STRICT_POLICY.replace(
             "frame-ancestors 'none'", "frame-ancestors 'self'"))
         b = served["b"]
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        files, jobs = _wrote_in_a_browser()
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
         b.go(served["srv"].url("/v2/devices"))
         b.wait_for("return !!window.Alpine", 10)
@@ -313,3 +329,12 @@ class TestInARealBrowser:
                    "return {inner: w.innerWidth, scroll: d.documentElement.scrollWidth,"
                    " button: Math.round(btn.right)};")
         assert got["inner"] == 390 and got["scroll"] <= 390 and got["button"] <= 390, got
+        # Opening the preview reads the device once, as a job, holding an SSH slot (its
+        # lock file stays); nothing else is written or started (measured).
+        now_files, now_jobs = _wrote_in_a_browser()
+        new = sorted(set(now_files) - set(files))
+        changed = sorted(k for k in files if now_files.get(k) != files[k])
+        assert (len(set(now_jobs) - set(jobs)), changed) == (1, []), \
+            ('opening the persist preview did not start exactly its one read', now_jobs, changed)
+        assert all(n.startswith("ssh_slots/") and n.endswith(".lock") for n in new), \
+            ('opening the persist preview wrote more than its SSH slot', new)

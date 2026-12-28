@@ -13,6 +13,7 @@ import re
 
 import pytest
 
+from tests.test_declared_effects import _starts
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
 
 # The page draws the coverage reader's held grid, read into the test's own store (C3166).
@@ -143,13 +144,28 @@ class TestTheCells:
         assert "telemetry" not in _row(c, "r6")["gaps"]
 
 
-def _page(lab, monkeypatch, path="/v2/monitoring/coverage"):
-    """The page as drawn after the coverage reader's read of what the test set up (C3166)."""
+def _head(lab):
+    """tests/test_coverage_grid.py's `_head`, the repository's head (imported when asked:
+    that file imports this one)."""
+    from tests.test_coverage_grid import _head as head
+    return head(lab)
+
+
+def _ready(monkeypatch):
+    """Lab active with r2 and r6, and the coverage reader's read of what the test set up
+    (C3166): what the page draws. A test reading what drawing leaves as it was (the head,
+    tests/test_coverage_grid.py's `_head`; the deploys started,
+    tests/test_declared_effects.py's `_starts`) reads it between this and its GET."""
     from modules.nsot import listref
     from tests import coverage_held
     monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
     monkeypatch.setattr("modules.device.load_saved_devices", lambda *a, **k: [dict(R2), dict(R6)])
     coverage_held.read(monkeypatch, "Lab")
+
+
+def _page(lab, monkeypatch, path="/v2/monitoring/coverage"):
+    """The page as drawn after the coverage reader's read of what the test set up (C3166)."""
+    _ready(monkeypatch)
     r = lab["client"].get(path)
     return r, r.get_data(as_text=True)
 
@@ -171,7 +187,11 @@ class TestThePage:
             {R2["platform"], R6["platform"]}
 
     def test_before_a_profile_it_says_propose_and_offers_no_apply(self, lab, monkeypatch):
-        r, html = _page(lab, monkeypatch)
+        _ready(monkeypatch)
+        started, head = _starts(monkeypatch), _head(lab)
+        r = lab["client"].get("/v2/monitoring/coverage")
+        html = r.get_data(as_text=True)
+        assert (started, _head(lab)) == ([], head), "drawing it deploys and commits nothing"
         assert r.status_code == 200 and "script-src" in r.headers["Content-Security-Policy"]
         # The redraw (artboard A): the answer first, how many are fully covered.
         assert re.search(r'1 of 2 devices fully covered\s*<span class="muted">· 1 template '
@@ -184,7 +204,11 @@ class TestThePage:
 
     def test_the_form_takes_the_ticked_devices_to_the_batch_preview(self, lab, monkeypatch):
         _commit_proposal()
-        r, html = _page(lab, monkeypatch)
+        _ready(monkeypatch)
+        started, head = _starts(monkeypatch), _head(lab)
+        r = lab["client"].get("/v2/monitoring/coverage")
+        html = r.get_data(as_text=True)
+        assert (started, _head(lab)) == ([], head), "drawing the form deploys and commits nothing"
         assert "missing — the profile supplies it" in html
         form = re.search(r'<form method="get" action="([^"]*)" class="cov-form"[^>]*>(.*?)</form>',
                          html, re.S)
@@ -204,14 +228,22 @@ class TestThePage:
 
     def test_the_table_refreshes_on_keys_the_vocabulary_holds(self, lab, monkeypatch):
         from modules.invalidation import VOCABULARY
-        r, html = _page(lab, monkeypatch, "/v2/monitoring/coverage/table")
+        _ready(monkeypatch)
+        started, head = _starts(monkeypatch), _head(lab)
+        r = lab["client"].get("/v2/monitoring/coverage/table")
+        html = r.get_data(as_text=True)
+        assert (started, _head(lab)) == ([], head), "the table deploys and commits nothing"
         assert r.status_code == 200 and html.lstrip().startswith("<section")
         trig = re.search(r'hx-trigger="([^"]*)"', html).group(1)
         keys = re.findall(r"nmas:(\w+) from:body", trig)
         assert keys and set(keys) <= set(VOCABULARY) and {"goldens", "intent"} <= set(keys)
 
     def test_the_sidebar_monitoring_item_opens_it(self, lab, monkeypatch):
-        _r, html = _page(lab, monkeypatch)
+        _ready(monkeypatch)
+        started, head = _starts(monkeypatch), _head(lab)
+        r = lab["client"].get("/v2/monitoring/coverage")
+        html = r.get_data(as_text=True)
+        assert (started, _head(lab)) == ([], head), "drawing it deploys and commits nothing"
         # Monitoring's first page opens on its Overview (the UX fork's step 10a); Coverage is
         # one of its tabs, so that item is current here.
         assert re.search(r'<a class="nav-item nav-sub active" href="/v2/monitoring/overview" '

@@ -96,6 +96,14 @@ def lab(monkeypatch, tmp_path):
     return {"client": A.app.test_client(), "app": A.app, "repo": repo, "plant": plant}
 
 
+def _left(lab):
+    """What drawing the Intent tab must leave as it was: test_intent_editor_v2's `_repo` (the
+    head and the tree's status); the offer normalises nothing until its own route is asked,
+    and that writes nothing either."""
+    from tests.test_intent_editor_v2 import _repo
+    return _repo(lab)
+
+
 def _committed(lab):
     from modules.nsot import hostvars
     return hostvars.committed_at_head(lab["repo"], "r2")[0]
@@ -443,8 +451,10 @@ class TestEveryWritePathCommitsCanonical:
 
 class TestTheOffer:
     def test_the_whole_page_draws_the_offer(self, lab):
+        kept = _left(lab)
         r = lab["client"].get("/v2/device/r2?tab=intent")
         html = r.get_data(as_text=True)
+        assert _left(lab) == kept, "drawing the tab normalised, committed or wrote"
         assert r.status_code == 200, html[:600]
         assert "data-normalise" in html and "Normalise the formatting" in html
 
@@ -471,8 +481,10 @@ class TestTheOffer:
     def test_a_canonical_document_is_not_offered(self, lab):
         from modules.nsot import hostvars
         TestTheCommit()._commit(lab, hostvars.canonical(_committed(lab)))
+        kept = _left(lab)
         html = lab["client"].get("/v2/device/r2/intent").get_data(as_text=True)
         assert "Normalise the formatting" not in html
+        assert _left(lab) == kept, "drawing the tab committed or wrote"
 
 
 def test_a_real_browser_normalises_and_a_planted_mismatch_disables_the_commit(lab):

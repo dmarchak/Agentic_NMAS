@@ -96,7 +96,10 @@ class TestTheDeclaration:
         def boom(ctx):
             raise ValueError("planted")
         monkeypatch.setitem(HS.SOURCES, "rotation", boom)
+        from tests.test_committed_before_p1 import _left
+        kept = _left(lab)
         text = _text(_get(lab, "/v2/device/r3/history")[1])
+        assert _left(lab) == kept, "drawing History committed, wrote the tree or started"
         assert "the rotation record could not be read (ValueError: planted)" in text
 
 

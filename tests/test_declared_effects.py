@@ -116,6 +116,14 @@ def card(deploy, monkeypatch):  # noqa: F811
     return deploy
 
 
+def _starts(monkeypatch):
+    """Every deploy job started from here on: the card plans again with each declaration, and
+    only its confirm starts the job (as the confirm test spies on it)."""
+    started = []
+    monkeypatch.setattr("modules.deploy_job.start", lambda *a, **k: started.append(a) or "job-x")
+    return started
+
+
 def _q(**fields):
     from urllib.parse import urlencode
     return urlencode(fields)
@@ -127,7 +135,8 @@ def _part(page):
 
 
 class TestTheCard:
-    def test_the_three_choices_and_what_each_offers(self, card):
+    def test_the_three_choices_and_what_each_offers(self, card, monkeypatch):
+        started = _starts(monkeypatch)
         _r, page = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:])
         part = _part(page)
         for words in fx.DECLARE_WORDS.values():
@@ -137,8 +146,10 @@ class TestTheCard:
         assert '<option value="GigabitEthernet4"' in part
         assert 'value="bgp:198.51.100.1"' in part
         assert "Declared by you" not in part
+        assert started == [], "planning the card started a deploy"
 
-    def test_a_move_declared_is_drawn_carried_and_in_the_confirm_s_hash(self, card):
+    def test_a_move_declared_is_drawn_carried_and_in_the_confirm_s_hash(self, card, monkeypatch):
+        started = _starts(monkeypatch)
         _r, plain = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:])
         _r, page = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:] + "&" + _q(
             mv_id=MOVE["id"], mv_to="GigabitEthernet4", mv_why=WHY))
@@ -152,8 +163,10 @@ class TestTheCard:
         assert json.loads(vals["declare"]) == [MOVE]
         assert vals["command_hash"] != _vals(plain)["command_hash"]
         assert 'value=""' in part.split('name="mv_why"')[1][:40], "the new form is cleared"
+        assert started == [], "planning the card started a deploy"
 
-    def test_a_carried_declaration_is_planned_again_and_removed_by_its_box(self, card):
+    def test_a_carried_declaration_is_planned_again_and_removed_by_its_box(self, card, monkeypatch):
+        started = _starts(monkeypatch)
         carried = json.dumps(MOVE, sort_keys=True)
         _r, kept = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:] + "&" + _q(decl=carried))
         assert json.loads(_vals(kept)["declare"]) == [MOVE]
@@ -162,8 +175,10 @@ class TestTheCard:
         _r, plain = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:])
         assert "Declared by you" not in _part(gone)
         assert _vals(gone)["command_hash"] == _vals(plain)["command_hash"]
+        assert started == [], "planning the card started a deploy"
 
-    def test_a_reason_too_short_keeps_it_pending_and_declares_nothing(self, card):
+    def test_a_reason_too_short_keeps_it_pending_and_declares_nothing(self, card, monkeypatch):
+        started = _starts(monkeypatch)
         _r, plain = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:])
         _r, page = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:] + "&" + _q(
             mv_id=MOVE["id"], mv_to="GigabitEthernet4", mv_why="move"))
@@ -172,14 +187,17 @@ class TestTheCard:
         assert 'value="move"' in part and "open>" in part.split("mv_id")[0][-400:], "kept, and left open"
         assert "Declared by you" not in part
         assert _vals(page)["command_hash"] == _vals(plain)["command_hash"]
+        assert started == [], "planning the card started a deploy"
 
-    def test_a_session_ends_and_routes_change(self, card):
+    def test_a_session_ends_and_routes_change(self, card, monkeypatch):
+        started = _starts(monkeypatch)
         _r, page = _get(card, "/v2/device/r2/deploy?" + _reasons()[1:] + "&" + _q(
             end_id=END["id"], end_why=END["reason"]) + "&" + _q(rt_why=ROUTES["reason"]))
         part = _part(page)
         assert "BGP to 198.51.100.1 ends: its loss is expected" in part
         assert "The route table is expected to change: a smaller route table is recorded" in part
         assert {d["kind"] for d in json.loads(_vals(page)["declare"])} == {"ends", "routes"}
+        assert started == [], "planning the card started a deploy"
 
     def test_the_confirm_hands_the_declarations_to_the_job(self, card, monkeypatch):
         from modules import deploy_job

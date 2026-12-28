@@ -162,6 +162,26 @@ def client():
     return A.app.test_client()
 
 
+def _wrote():
+    """What a refused or a Nothing route must leave as it was: every file of the store
+    (test_explain_beta's `_files` over `config.DATA_DIR`) and the jobs started
+    (`capture_job`'s): a response announcing no invalidation changed nothing."""
+    from modules import config
+    from modules.nsot import capture_job
+    from tests.test_explain_beta import _files
+    return _files(config.DATA_DIR), sorted(capture_job._jobs)
+
+
+def _wrote_in_a_browser():
+    """`_wrote`, less the one write a real browser makes by design: on a person's first
+    visit the page names the browser's time zone, kept in `time_zones.FILENAME` only while
+    none is stored (modules/time_zones.py, "Who sets it"), with its lock file beside it."""
+    from modules import time_zones
+    files, jobs = _wrote()
+    own = {time_zones.FILENAME, time_zones.FILENAME + ".lock"}
+    return {k: v for k, v in files.items() if k not in own}, jobs
+
+
 def _push_answers(monkeypatch):
     """Push now (`POST /remote/push`, History's header): a mutating route with one key and a JSON
     answer, its push replaced at its edge (today's /remote/auto-push was the example until it
@@ -194,7 +214,9 @@ class TestTheResponseCarriesIt:
         happen (found when the payload check's fixture was refused and its
         refusal carried `invalidates`)."""
         # A confirm that sends to a device (today's /deploy/apply until 7.8, 2026-10-17).
+        kept = _wrote()
         r = client.post("/v2/device/s1/deploy/confirm", data={})
+        assert _wrote() == kept, "a refused confirm wrote the store or started a job"
         assert r.status_code == 403
         assert I.HEADER not in r.headers
         assert "invalidates" not in (r.get_json() or {})
@@ -202,7 +224,9 @@ class TestTheResponseCarriesIt:
     def test_a_nothing_route_carries_no_header(self, client):
         # Add device's review (a POST declared Nothing: it builds a plan and creates nothing);
         # the fleet coverage report this used went at 7.8 (2026-10-11).
+        kept = _wrote()
         r = client.post("/v2/onboard/preview", data={})
+        assert _wrote() == kept, "a route declared Nothing wrote the store or started a job"
         assert I.HEADER not in r.headers
 
     def test_a_read_carries_no_header(self, client):

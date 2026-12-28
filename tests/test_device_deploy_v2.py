@@ -195,12 +195,16 @@ class TestTheCard:
             held = [line for line in text.splitlines() if "device_v2.when_free" in line]
             assert held and all('hx-include="find .op-form"' in line for line in held), name
 
-    def test_the_header_opens_the_card_and_the_page_draws_it_without_script(self, deploy):
+    def test_the_header_opens_the_card_and_the_page_draws_it_without_script(self, deploy,
+                                                                             monkeypatch):
+        reached = _spy(monkeypatch)
         _r, page = _get(deploy, "/v2/device/r2")
         head = page[page.index('data-op="deploy"') - 40:page.index("Plan a deploy")]
         assert 'hx-get="/v2/device/r2/deploy' in head
         _r, page = _get(deploy, "/v2/device/r2?op=deploy")
         assert "Deploy committed intent to r2" in page
+        # Opening the card deploys nothing: only its confirm, by hash, does.
+        assert reached == [], "planning the card deployed"
 
     def test_the_page_opened_to_deploy_plans_once_it_has_drawn(self, deploy, monkeypatch):
         """C3166: Deploy's plan renders intent and reads the captures (0.5 to 1.7 s a device on
@@ -284,11 +288,13 @@ class TestTheAttribution:
     today's wizard drew it (static/js/nmas_preview_confirm.js): the edit's commit and subject,
     its warning, the profile's lines apart, this edit's, and those already pending."""
 
-    def test_this_edits_line_and_the_pending_one_each_under_its_count(self, deploy):
+    def test_this_edits_line_and_the_pending_one_each_under_its_count(self, deploy, monkeypatch):
         from modules.nsot import repo as R
         sha, subject = R.git(deploy["repo"], "log", "-1", "--format=%H %s", "--",
                              "host_vars/r2.yml")[1].strip().split(" ", 1)
+        reached = _spy(monkeypatch)
         _r, card = _get(deploy, "/v2/device/r2/deploy")
+        assert reached == [], "planning the card deployed"
         a = _attribution(card)
         assert card.index("<div data-attribution>") < card.index("Expected effects")
         assert "Where the added lines come from" in a["part"]
@@ -307,9 +313,11 @@ class TestTheAttribution:
                 "They are sent too.") in g["pending"] and _pre(g["pending"]) == []
         assert a["warn"] is None
 
-    def test_the_profiles_lines_are_drawn_apart_from_the_edits(self, profiled):
+    def test_the_profiles_lines_are_drawn_apart_from_the_edits(self, profiled, monkeypatch):
         sha, subject = profiled["edit"]().strip().split(" ", 1)
+        reached = _spy(monkeypatch)
         _r, card = _get(profiled, "/v2/device/r6/deploy")
+        assert reached == [], "planning the card deployed"
         a = _attribution(card)
         assert a["edit"] == f"This edit: <code>{sha[:8]}</code> {subject}"
         g = a["groups"]
@@ -331,8 +339,11 @@ class TestTheAttribution:
         grouped = inherited + _pre(g["edit"]) + _pre(g["departure"]) + _pre(g["pending"])
         assert sorted(html_mod.unescape(s) for s in sent) == sorted(grouped)
 
-    def test_a_first_intent_commit_warns_and_attributes_nothing_to_the_edit(self, profiled):
+    def test_a_first_intent_commit_warns_and_attributes_nothing_to_the_edit(self, profiled,
+                                                                            monkeypatch):
+        reached = _spy(monkeypatch)
         _r, card = _get(profiled, "/v2/device/r6/deploy")
+        assert reached == [], "planning the card deployed"
         a = _attribution(card)
         assert a["warn"] and a["warn"].startswith("First committed intent for this device")
         assert a["warn"].endswith("."), a["warn"]
@@ -342,16 +353,18 @@ class TestTheAttribution:
         assert _pre(g["departure"]) == ["ip ssh maxstartups 128"] and _pre(g["pending"]) == []
         assert "lldp run" in _pre(g["profile"])
 
-    def test_devices_plan_a_deploy_draws_the_same_attribution(self, deploy):
+    def test_devices_plan_a_deploy_draws_the_same_attribution(self, deploy, monkeypatch):
         """C878: Devices › Plan a deploy (the batch preview, `_apply_preview.html`) carried the
         attribution note whole and drew only its title; it draws it through the one macro."""
         from modules.nsot import repo as R
         sha, subject = R.git(deploy["repo"], "log", "-1", "--format=%H %s", "--",
                              "host_vars/r2.yml")[1].strip().split(" ", 1)
         from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
+        reached = _spy(monkeypatch)
         r, page = _get(deploy, "/v2/devices/deploy?device=r2")
         assert r.status_code == 200
         page = starting_slot.drawn(deploy["client"], page, starting_slot.APPLY)
+        assert reached == [], "the batch preview deployed"
         assert "Where the added lines come from" in page
         assert "<div data-attribution>" in page, "the batch preview draws only the note's title"
         i = page.index("<div data-attribution>")
@@ -595,7 +608,9 @@ class TestTheWalksRemoval:
     def _spy_pipeline(self, monkeypatch):
         return _spy_pipeline(monkeypatch)[0]
 
-    def test_ticked_without_its_why_offers_no_deploy_and_names_the_line(self, out_of_band):
+    def test_ticked_without_its_why_offers_no_deploy_and_names_the_line(self, out_of_band,
+                                                                         monkeypatch):
+        seen = self._spy_pipeline(monkeypatch)
         _r, plain = _get(out_of_band, "/v2/device/r2/deploy?focus=removal")
         rid = _residue_id(plain, "load-interval 30")
         assert 'name="dz::' not in plain, "no dangerous line in this program"
@@ -613,18 +628,23 @@ class TestTheWalksRemoval:
         assert button and " disabled" in button.group(0) and "op-confirm" not in classes \
             and re.search(r"Deploy \d+ line\(s\) to r2", ticked), \
             "Deploy drawn disabled, never offered"
+        assert seen == [], "a plan waiting on its Why reached the pipeline"
 
     def test_the_regions_the_why_decides_are_drawn_for_the_page_to_draw_again(self,
-                                                                              out_of_band):
+                                                                              out_of_band,
+                                                                              monkeypatch):
         """C1847 (the operator's Mode B re-walk, 2026-10-27): the page plans again as a Why is
         typed and draws again only the checks, the operands and the authorisation note, so
         each is drawn with its id in both plans, the reason's check marked: failing with
         "authorised lines 0" before the Why, passing with 1 after it, the note gone."""
+        seen = self._spy_pipeline(monkeypatch)
         _r, plain = _get(out_of_band, "/v2/device/r2/deploy?focus=removal")
         rid = _residue_id(plain, "load-interval 30")
         _r, waiting = _get(out_of_band, f"/v2/device/r2/deploy?rm={rid}")
         _r, given = _get(out_of_band, f"/v2/device/r2/deploy?rm={rid}"
                          f"&why::{rid}=left+over+from+the+old+design")
+        # Three plans as the Why is typed: each a preview, none reaching the pipeline.
+        assert seen == [], seen
 
         def drawn(card):
             gate = re.search(r'<li data-gate="(\w+)" data-reason-gate>', card)

@@ -273,7 +273,9 @@ class TestControllers:
         assert lab["sessions"]["session"].sent == []
 
     def test_the_empty_state_is_the_board_s(self, lab):
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn?list=Branch")
+        assert len(lab["sessions"]["session"].sent) == sent, "a view asked the controller"
         assert "No SDN controller is connected to this network." in html
         assert ">Add one in Settings › Integrations</a>." in html
         assert "sdn-sum" not in html and "sdn-ctl" not in html, "and nothing else drawn"
@@ -317,6 +319,7 @@ class TestControllers:
         """C2325 (the operator's walk, 2026-11-03: SDN opened on a network with no controller
         drew an empty loop): Branch has none and Default has one, a click away, on the same
         tab; the Responses tab says so above its empty loop too."""
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn?list=Branch")
         assert ("No SDN controller is connected to this network. 1 other network has one: "
                 '<a class="sdn-elsewhere" href="/v2/sdn?list=Default">Open Default\'s SDN</a>.'
@@ -327,6 +330,7 @@ class TestControllers:
         assert 'href="/v2/sdn/responses?list=Default">Open Default\'s SDN</a>' in html
         _r, html = get(lab, "/v2/sdn?list=Default")
         assert "sdn-elsewhere" not in html, "a network with its own names no other"
+        assert len(lab["sessions"]["session"].sent) == sent, "a view asked the controller"
 
     def test_test_connection_answers_in_place(self, lab):
         r = lab["client"].post("/v2/sdn/controller/lab-controller/test?list=Default")
@@ -438,7 +442,9 @@ class TestFlows:
 
     def test_the_meters(self, lab):
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn/flows")
+        assert len(lab["sessions"]["session"].sent) == sent, "a view asked the controller"
         meters = re.search(r'<section class="card sdn-meters".*?</section>', html, re.S).group(0)
         assert "meters supported on 1 of 1 switch" in meters
         assert "1,000 kbit/s, drop above" in meters and "1,200" in meters
@@ -488,7 +494,9 @@ class TestFlows:
                  if not set(f["match"]) - {"in_port", "dl_dst", "dl_src"}]
         lab["sessions"]["session"] = Captured(flows=flows)
         store_read()
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/sdn/flows")
+        assert len(lab["sessions"]["session"].sent) == sent, "a view asked the controller"
         assert "Flows on <span title=\"0000000000000001\">s1</span> match L2 only " \
                "(eth_dst, eth_src, in_port)" in html
         assert "cannot show a per-port scan" in html
@@ -531,7 +539,9 @@ def _form(**kw):
 
 class TestTheSettingsCard:
     def test_drawn_per_network_with_each_driver_and_its_status(self, lab):
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/settings/network/Default")
+        assert len(lab["sessions"]["session"].sent) == sent, "a view asked the controller"
         card = _card(html)
         assert "SDN controllers" in card and "network Default" in card
         assert "lab-controller" in card and "Ryu (ofctl_rest)" in card
@@ -605,7 +615,9 @@ class TestTheSettingsCard:
         assert "branch-ctl" not in [x["name"] for x in C.connections("Default")["connections"]]
 
     def test_edit_draws_its_values_and_keeps_its_name(self, lab):
+        sent = len(lab["sessions"]["session"].sent)
         _r, html = get(lab, "/v2/settings/network/Default/sdn/edit/lab-controller")
+        assert len(lab["sessions"]["session"].sent) == sent, "a view asked the controller"
         assert "Edit lab-controller" in html
         assert re.search(r'<input id="sdn-name" name="name" type="text" value="lab-controller" '
                          r'readonly', html)

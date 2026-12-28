@@ -34,7 +34,7 @@ from modules import evidence_pack as EP
 from tests.test_ai_explain import _answer, _refs, world  # noqa: F401 (the fixture)
 from tests.test_alert_history_packs import history  # noqa: F401 (the fixture)
 from tests.test_device_v2 import _store, lab  # noqa: F401 (the fixture)
-from tests.test_evidence_pack import V4, _alerts, _with_packs, pack_lab  # noqa: F401
+from tests.test_evidence_pack import V4, _alerts, _kept, _with_packs, pack_lab  # noqa: F401
 from tests.test_explain_needs_human_guard import _no_fault
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -300,7 +300,9 @@ def _fleet():
 def test_the_kinds_are_counted_over_everything_firing_and_each_filters(pack_lab):  # noqa: F811
     _store("grafana-alerts", _fleet(), at="2026-10-15T08:24:00Z")
     c = pack_lab["client"]
+    kept = _held(pack_lab)
     html = unescape(c.get("/v2/monitoring/alerts").get_data(as_text=True))
+    assert _held(pack_lab) == kept, "drawing Alerts built a pack, asked Loki or wrote a record"
     assert "900 firing</strong>" in html
     nav = re.search(r'<nav class="alert-kinds".*?</nav>', html, re.S).group(0)
     chips = re.findall(r'<a class="kind-chip[^"]*" href="([^"]+)" data-kind="([^"]+)"[^>]*>'
@@ -489,6 +491,15 @@ def _pack_html(pack):
             section_counts={s["ref"]: EP.section_count(s) for s in pack["sections"]})
 
 
+def _held(lab):
+    """What drawing Alerts, a pack or the alert history must leave as it was:
+    test_evidence_pack's `_kept` (the packs' store and what Loki was asked) and the alert
+    history's record by its bytes (`alert_history._path`)."""
+    from modules import alert_history as H
+    path = H._path()
+    return _kept(lab), (open(path, "rb").read() if os.path.exists(path) else None)
+
+
 def _views(lab):
     """Every view on Monitoring › Alerts that draws an alert's state, as (name, html as served,
     whether it is the view of what fires now)."""
@@ -510,10 +521,12 @@ def _views(lab):
 def test_nothing_that_has_stopped_firing_is_red(history):  # noqa: F811
     views = _views(history)
     others = views[-1][1]
+    kept = _held(history)
     for show in ("fired", "all"):
         page = history["client"].get(f"/v2/monitoring/alerts/history?range=all"
                                      f"&show={show}").get_data(as_text=True)
         views.append((f"history, {show}", page[page.index('id="alert-history"'):], False))
+    assert _held(history) == kept, "drawing the alert history built a pack or wrote a record"
     # The floor: the view of what fires now draws red, every past firing is drawn somewhere.
     assert re.search(r'badge-danger">2 firing<|badge-danger">1 firing<', views[0][1])
     fired = views[-2][1]
@@ -546,9 +559,11 @@ def drawn_words(html: str) -> str:
 
 def test_no_alert_s_end_is_drawn_as_resolved(history):  # noqa: F811
     views = _views(history)
+    kept = _held(history)
     for url in ("/v2/monitoring/alerts/history?range=all&show=all",
                 "/v2/monitoring/alerts/history?range=all&show=fired"):
         views.append((url, history["client"].get(url).get_data(as_text=True), False))
+    assert _held(history) == kept, "drawing the alert history built a pack or wrote a record"
     joined = " ".join(drawn_words(h) for _n, h, _f in views)
     # The floor: the ends are drawn, as cleared.
     # Its end's moment drawn by the clock, in the viewer's zone (C3290).

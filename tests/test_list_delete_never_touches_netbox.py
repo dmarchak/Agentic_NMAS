@@ -105,9 +105,18 @@ class TestTheRefusalSaysTheWayThrough:
         Remove from NetBox… as the first way, Stop tracking as the other."""
         nb["record"].write_text(json.dumps(
             {"branch": {"dcim/devices": [{"id": 14, "name": "probe-r1a"}]}}))
+        from tests.test_invalidation_map import _wrote
+
+        def stored():
+            """`_wrote` without lock files: the preview takes the list registry's lock, whose
+            empty file is the lock's own (measured: `device_lists.json.lock`, its one new file)."""
+            files, jobs = _wrote()
+            return {k: v for k, v in files.items() if not k.endswith(".lock")}, jobs
+        kept = stored()
         _r, pv = _post(nb, "/v2/settings/network/Branch/delete/preview")
         text = re.sub(r"<[^>]+>", " ", pv)
         assert "cannot delete them here" not in text and "the way through is Stop" not in text
+        assert stored() == kept, "the delete's preview wrote the store or started a job"
         assert "remove them first on Source of truth › NetBox (Branch&#39;s Remove from " \
                "NetBox…)" in pv, pv
         assert "or forget them there with Stop tracking instead…" in text

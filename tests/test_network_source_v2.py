@@ -55,8 +55,11 @@ def _source_json(n, slug="branch"):
 
 class TestTheCard:
     @pytest.mark.parametrize("name", ["Default", "Branch"])
-    def test_every_network_s_network_tab_draws_it(self, networks, name):
+    def test_every_network_s_network_tab_draws_it(self, networks, name, netbox):
         html = networks["client"].get(f"/v2/settings/network/{name}?tab=network").get_data(as_text=True)
+        # Drawing the card reads no NetBox, starts no refresh and writes no source.
+        assert netbox == {"asked": [], "refreshed": []}, netbox
+        assert _source_json(networks, name.lower()) is None
         card = _card(html)
         assert "Its devices are its own list on this host" in card
         assert "Preview the change" in card and "Refresh now" not in card
@@ -187,7 +190,7 @@ def nb_branch(networks, monkeypatch):
     assert inventory.refresh_list("Branch")["ok"]
     nb.delete(f"http://netbox.example.invalid/api/dcim/devices/{gone['id']}/")
     assert inventory.refresh_list("Branch")["ok"]
-    yield dict(networks, nb=nb, site=site)
+    yield dict(networks, nb=nb, site=site, reads=_netbox_reads(nb, monkeypatch))
     inventory.invalidate()
 
 
@@ -195,6 +198,19 @@ def _source_card(n):
     r = n["client"].get("/v2/settings/network/Branch/source", headers={"HX-Request": "true"})
     assert r.status_code == 200, r.status_code
     return r.get_data(as_text=True)
+
+
+def _netbox_reads(nb, monkeypatch):
+    """Every read of the fake NetBox from here on: the card draws from the inventory's stored
+    status and reads NetBox nothing as it draws."""
+    reads = []
+    real = nb.get
+
+    def get(url, params=None, timeout=None):
+        reads.append(str(url))
+        return real(url, params=params, timeout=timeout)
+    monkeypatch.setattr(nb, "get", get)
+    return reads
 
 
 def _closed(html):
@@ -209,6 +225,7 @@ class TestWhatNetBoxLeftOut:
 
     def test_the_counts_lead(self, nb_branch):
         card = _card(_source_card(nb_branch))
+        assert nb_branch["reads"] == [], "the card read NetBox as it drew"
         assert "2 devices" in card, card
         assert "2 skipped" in card and "1 with a warning" in card, card
         assert "1 no longer in NetBox" in card, card
@@ -253,6 +270,7 @@ class TestWhatNetBoxLeftOut:
     def test_every_group_is_collapsed(self, nb_branch):
         """Nothing is named before a group is opened: the names are one level down."""
         card = _card(_source_card(nb_branch))
+        assert nb_branch["reads"] == [], "the card read NetBox as it drew"
         rest = _closed(card)
         for name in ("br-noaddr", "br-arista", "br-edge", "br-r2"):
             assert name in card, f"{name} is not drawn"
@@ -261,6 +279,7 @@ class TestWhatNetBoxLeftOut:
     def test_the_network_tab_draws_the_same(self, nb_branch):
         html = nb_branch["client"].get("/v2/settings/network/Branch?tab=network").get_data(
             as_text=True)
+        assert nb_branch["reads"] == [], "the network tab read NetBox as it drew"
         card = _card(html)
         for name in ("br-noaddr", "br-arista", "br-edge", "br-r2"):
             assert name in card, name
@@ -275,7 +294,9 @@ class TestWhatNetBoxLeftOut:
         for i in range(60):
             _nb_device(nb, site, f"acc{i:04d}", None)
         assert inventory.refresh_list("Branch")["ok"]
+        del nb_branch["reads"][:]
         card = _card(_source_card(nb_branch))
+        assert nb_branch["reads"] == [], "the card read NetBox as it drew"
         assert "62 skipped" in card, card
         assert expanded_devices("<body>" + card) == set()
         assert "acc0042" in card, "the group does not hold the devices"
@@ -302,7 +323,9 @@ class TestWhatNetBoxLeftOut:
         inventory.invalidate()
         try:
             assert inventory.refresh_list("Branch")["ok"]
+            reads = _netbox_reads(nb, monkeypatch)
             card = _card(_source_card(networks))
+            assert reads == [], "the card read NetBox as it drew"
         finally:
             inventory.invalidate()
         assert "1 device, 0 skipped" in card and "<details" not in card, card

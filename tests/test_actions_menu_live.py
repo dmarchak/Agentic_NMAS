@@ -18,7 +18,7 @@ import re
 
 import pytest
 
-from tests.test_device_revert_retry_v2 import _get, blocked, page  # noqa: F401
+from tests.test_device_revert_retry_v2 import _get, _kept, blocked, page  # noqa: F401
 from tests.test_intent_ops import _note, classify, lab  # noqa: F401
 
 
@@ -54,15 +54,19 @@ class TestTheMenuListens:
 class TestTheFragment:
     def test_no_block_greys_both(self, page):  # noqa: F811
         from modules import csp
+        kept = _kept(page)
         r, html = _get(page, "/v2/device/r2/actions")
+        assert _kept(page) == kept, "drawing the menu changed intent, the block or the log"
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert 'role="menu"' in html and "/v2/device/r2/retry" not in html
         assert "/v2/device/r2/revert" in html
         assert 'aria-disabled="true"' in html
 
     def test_a_standing_block_offers_both(self, blocked):  # noqa: F811
+        kept = _kept(blocked)
         _r, html = _get(blocked, "/v2/device/r2/actions")
         assert "/v2/device/r2/revert" in html and "/v2/device/r2/retry" in html
+        assert _kept(blocked) == kept, "drawing the menu lifted the block or logged a retry"
 
 
 def test_a_real_browser_offers_revert_and_retry_without_a_reload(page):  # noqa: F811
@@ -82,11 +86,14 @@ def test_a_real_browser_offers_revert_and_retry_without_a_reload(page):  # noqa:
             b.js("window.__notReloaded = 1; return 1")
             assert not b.js("return !!document.querySelector('#actions-menu a[href*=\"op=retry\"]')")
             _note(page, "blocking")                          # the rollback recorded
+            from tests.test_invalidation_map import _wrote_in_a_browser
+            kept = _wrote_in_a_browser()
             invalidation.announce(("rolled_back",), by="deploy-job")
             b.wait_for("return !!document.querySelector('#actions-menu a[href*=\"op=revert\"]')"
                        " && !!document.querySelector('#actions-menu a[href*=\"op=retry\"]') && "
                        + SETTLED, 15)
             assert b.js("return window.__notReloaded") == 1, "no reload"
+            assert _wrote_in_a_browser() == kept, 'redrawing the menu wrote the store or started a job'
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()

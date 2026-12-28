@@ -103,6 +103,15 @@ def _head(repo):
                           text=True).stdout.strip()
 
 
+def _untouched(lab):
+    """What only a confirmed Save changes: the saves sent to devices, the persist records,
+    the repository's head and the jobs this process holds. A page that offers or plans Save
+    leaves them all as they were."""
+    from modules.nsot import capture_job
+    return (list(lab["sent"]), list(lab["records"]), _head(lab["repo"]),
+            sorted(capture_job._jobs))
+
+
 def _message(repo, ref="HEAD"):
     return subprocess.run(["git", "-C", repo, "log", "-1", "--format=%B", ref],
                           capture_output=True, text=True).stdout
@@ -228,7 +237,10 @@ class TestThePage:
         assert lab["sent"] == [] and lab["records"] == []
 
     def test_the_confirm_is_bound_and_busy_on_itself(self, lab):
+        before = _untouched(lab)
         html = _page(lab, "r2", "r4")
+        # The plan and its confirm: nothing sent, recorded, committed or started.
+        assert _untouched(lab) == before, (before, _untouched(lab))
         form = _form(html)
         assert form["list"] == "Lab" and form["device"] == ["r2", "r4"]
         from modules.nsot import save_op
@@ -271,7 +283,9 @@ class TestThePage:
         assert lab["sent"] == [] and lab["records"] == [], "nothing was asked of a device"
 
     def test_an_unknown_network_is_said(self, lab):
+        before = _untouched(lab)
         r = lab["client"].get("/v2/devices/save?list=Elsewhere&device=r2")
+        assert _untouched(lab) == before, (before, _untouched(lab))
         assert r.status_code == 404 and "There is no device list named 'Elsewhere'" in \
             r.get_data(as_text=True)
 
@@ -364,7 +378,9 @@ class TestTheNoGoldenScope:
         from modules.nsot import listref
 
         monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
+        before = _untouched(lab)
         html = lab["client"].get("/v2/devices").get_data(as_text=True)
+        assert _untouched(lab) == before, (before, _untouched(lab))
         bar = html[html.index('id="dev-bar"'):html.index('class="table-wrap"')]
         assert 'href="/v2/devices/save?list=Lab&amp;scope=no_golden"' in bar, bar
         at = bar.index('href="/v2/devices/save?list=Lab&amp;scope=no_golden"')
@@ -663,7 +679,10 @@ class TestTheRun:
         assert lab["sent"] == []
 
     def test_an_unknown_job_is_said(self, lab):
+        before = _untouched(lab)
         html = lab["client"].get("/v2/devices/save/job/0123abcd?list=Lab").get_data(as_text=True)
+        # Asked of a job nobody started, no job is started in its place.
+        assert _untouched(lab) == before, (before, _untouched(lab))
         assert "This server has no record of that Save" in html
 
     @pytest.mark.parametrize("devices,level,words,drawn", [
@@ -822,7 +841,9 @@ class TestTheDevicesPage:
         from modules.nsot import listref
 
         monkeypatch.setattr(listref, "active", lambda: listref.resolve("Lab"))
+        before = _untouched(lab)
         html = lab["client"].get("/v2/devices").get_data(as_text=True)
+        assert _untouched(lab) == before, (before, _untouched(lab))
         bar = html[html.index('id="dev-bar"'):html.index('class="table-wrap"')]
         assert 'x-data="deviceSelect"' in html
         assert 'formaction="/v2/devices/save?list=Lab"' in bar and 'data-op="save"' in bar
@@ -840,7 +861,13 @@ class TestTheDevicesPage:
         _startup_check(lab, [{"list": "Lab", "device": "r2", "state": "not_persisted",
                               "detail": "the startup config does not carry username nmas"},
                              {"list": "Lab", "device": "r3", "state": "persisted"}])
+        before = _untouched(lab)
+        kept = open(os.path.join(lab["data"], "startup_check.json"), encoding="utf-8").read()
         html = lab["client"].get("/v2/devices").get_data(as_text=True)
+        # The column draws the startup check's record and never checks a device itself.
+        assert _untouched(lab) == before, (before, _untouched(lab))
+        assert open(os.path.join(lab["data"], "startup_check.json"),
+                    encoding="utf-8").read() == kept
         # C704: the cell carries its row's place in the column (`data-v`) after its label.
         cells = dict(re.findall(r'<a href="/v2/device/(\w+)\?list=Lab">.*?data-label="Startup:"'
                                 r'[^>]*>(.*?)</td>', html, re.S))
@@ -975,6 +1002,8 @@ class TestInARealBrowser:
         # For the frame the page is measured in, and nothing else (as the layout test does).
         monkeypatch.setattr(csp, "STRICT_POLICY", csp.STRICT_POLICY.replace(
             "frame-ancestors 'none'", "frame-ancestors 'self'"))
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         b = served["b"]
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
         b.go(served["srv"].url("/v2/devices"))
@@ -989,6 +1018,7 @@ class TestInARealBrowser:
         got = b.js("var w=document.getElementById('phone').contentWindow, d=w.document;"
                    "return {inner: w.innerWidth, scroll: d.documentElement.scrollWidth};")
         assert got["inner"] == 390 and got["scroll"] <= 390, got
+        assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'
 
 
 def _unsteady_r2(**record):

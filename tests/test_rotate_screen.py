@@ -183,7 +183,10 @@ class TestTheApplyIsAJob:
     def test_a_job_this_server_does_not_know_points_at_the_record(self, lab):
         """v2's job card for a job this server has no record of (today's GET
         /rotate/result/<job> said the same until it left, P7-24)."""
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = lab["client"].get("/v2/device/r2/rotate/job/0123abcd").get_data(as_text=True)
+        assert _wrote() == kept, "drawing an unknown job wrote the store or started one"
         assert "restarted" in html and "rotation row" in html
 
 

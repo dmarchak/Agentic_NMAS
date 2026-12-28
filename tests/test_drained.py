@@ -319,6 +319,17 @@ def _measured(monkeypatch, verdicts):
     monkeypatch.setattr(D, "measure", on_a_request)
 
 
+def _held():
+    """The drained reader's stored file by its bytes, or None (`reader_job.store_path`): the
+    header and Devices draw it and never run the reader or measure (C3166)."""
+    import os
+
+    from modules import reader_job
+    from modules.readers import drained_state
+    path = reader_job.store_path(drained_state.READER.name)
+    return open(path, "rb").read() if os.path.exists(path) else None
+
+
 @pytest.mark.usefixtures("reader_stores_in_tmp")
 class TestTheScreens:
     """The header and Devices draw what the drained reader holds (C3166), never measure."""
@@ -331,9 +342,11 @@ class TestTheScreens:
         from tests.test_local_times import zone
         # A viewer in a zone other than UTC (the host's, no zone kept), so the zone's words and
         # a written "UTC" differ on any runner.
+        held = _held()
         with zone("America/Denver"):
             page = lab["client"].get("/v2/device/r2").get_data(as_text=True)
             listing = lab["client"].get("/v2/devices").get_data(as_text=True)
+        assert _held() == held is not None, "the pages draw what the reader holds"
         head = page[page.index('class="title-row"'):page.index('class="sub"')]
         # The badge's time is the one clock's (C3290): the viewer's zone, UTC on its hover.
         assert re.search(r'Drained: no host traffic on Gi3 \(in 0\.0/s, out 0\.0/s\) since '
@@ -362,16 +375,20 @@ class TestTheScreens:
 
     def test_the_control_not_drained_draws_no_badge(self, lab, monkeypatch):  # noqa: F811
         _measured(monkeypatch, {})
+        held = _held()
         page = lab["client"].get("/v2/device/r2").get_data(as_text=True)
+        assert _held() == held is not None, "the header draws what the reader holds"
         assert "Drained" not in page[page.index('class="title-row"'):page.index('class="sub"')]
 
     def test_an_unmeasurable_network_draws_no_badge_and_the_list_says_so(
             self, lab, monkeypatch):  # noqa: F811
         _measured(monkeypatch, RuntimeError(
             "Prometheus could not be asked for interface states: refused"))
+        held = _held()
         page = lab["client"].get("/v2/device/r2").get_data(as_text=True)
         assert "Drained" not in page[page.index('class="title-row"'):page.index('class="sub"')]
         listing = lab["client"].get("/v2/devices").get_data(as_text=True)
+        assert _held() == held is not None, "a failed measurement is drawn, never retried here"
         assert "whether a device is drained could not be measured" in listing
         assert "interface states: refused" in listing
 
@@ -393,9 +410,11 @@ class TestTheScreens:
         assert set(D.held("Lab")["verdicts"]) == {"r2"}
 
     def test_nobody_sets_it(self, lab):  # noqa: F811
+        held = _held()
         page = lab["client"].get("/v2/device/r2").get_data(as_text=True)
         assert 'data-op="drained"' not in page and "Mark drained" not in page
         assert lab["client"].post("/v2/device/r2/drained/confirm").status_code in (404, 405)
+        assert _held() == held, "nothing a person presses writes a drained verdict"
 
 
 class TestNeedsAttention:

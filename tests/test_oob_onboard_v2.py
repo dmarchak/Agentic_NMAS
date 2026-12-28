@@ -24,6 +24,8 @@ import pytest
 from modules.nsot import console_ztp as Z
 from modules.nsot import oob_onboard as O
 from tests.test_console_ztp import LIST
+from tests.test_devices_v2 import _reads_counted
+from tests.test_onboard_v2 import _planned
 from tests.test_oob_onboard import FAST, FIELDS, OobWorld, _held, answers
 
 PERSON = "operator@example.invalid"
@@ -71,6 +73,14 @@ def _text(r) -> str:
     return r.get_data(as_text=True)
 
 
+def _untouched(world):
+    """What the world records of a run reaching anything: the console's accepted connections,
+    the devices created and undone, the MACs recorded and the addresses probed. Drawing a
+    page or a source line adds to none of them."""
+    return (world.server.accepted, list(world.created), list(world.undone), list(world.macs),
+            list(world.probes))
+
+
 def _hidden(html: str) -> dict:
     form = html.rsplit('hx-post="/v2/onboard/oob/confirm"', 1)[1].split("</form>")[0]
     return dict(re.findall(r'<input type="hidden" name="([a-z_]+)" value="([^"]*)"', form))
@@ -90,9 +100,12 @@ ADD = dict(FIELDS, address_source="ztp_console", mgmt_ip="", mgmt_mask="", mgmt_
 
 @pytest.mark.usefixtures("reader_stores_in_tmp")
 class TestTheOption:
-    def test_the_form_draws_four_sources_the_fourth_waiting_for_a_name(self, client):
+    def test_the_form_draws_four_sources_the_fourth_waiting_for_a_name(self, client,
+                                                                       monkeypatch):
         from modules import csp
+        planned = _planned(monkeypatch)
         r = client.get("/v2/onboard/new?list=Default")
+        assert planned == [], "drawing the form built a plan or ran an onboarding"
         html = _text(r)
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         field = html.split('<select id="f-ob-source"')[1].split("</div>")[0]
@@ -119,7 +132,9 @@ class TestTheOption:
         from modules.nsot import console_servers
         console_servers.remove_port(world.sport["id"], actor=PERSON)
         _held()
+        before = _untouched(world)
         html = _text(client.get(f"/v2/onboard/oob/source?list_name={LIST}&hostname=edge1"))
+        assert _untouched(world) == before, "drawing the source line reached something"
         assert '<option value="ztp_console" disabled>' in html
         assert "has no record in Mercury, so Mercury does not know how to reach it." in html
         assert '<a href="/v2/settings/installation?tab=console">Open Console servers</a>' in html
@@ -128,7 +143,9 @@ class TestTheOption:
         world.fake.store["dcim/cables"] = [c for c in world.fake.store["dcim/cables"]
                                            if c["id"] != world.cable["id"]]
         _held()
+        before = _untouched(world)
         html = _text(client.get(f"/v2/onboard/oob/source?list_name={LIST}&hostname=edge1"))
+        assert _untouched(world) == before, "drawing the source line reached something"
         assert "No console path in NetBox for edge1" in html
         assert (f'<a href="http://nb.invalid/dcim/devices/{world.dev["id"]}/" target="_blank" '
                 'rel="noopener">Open edge1 in NetBox</a>') in html
@@ -295,7 +312,9 @@ class TestTheConfirm:
 
 class TestTheRunPage:
     def test_a_device_with_no_run_says_so(self, world, client):
+        before = _untouched(world)
         html = _text(client.get(f"/v2/onboard/oob/run?list={LIST}&device=nosuch"))
+        assert _untouched(world) == before, "drawing the run page reached something"
         assert "Nothing to show: nosuch has no console run in" in html
 
     def test_no_device_named_reads_as_a_sentence_never_no_this_in_no_that(self, world, client,
@@ -323,7 +342,11 @@ class TestTheRunPage:
         Z.record(LIST, rec)
         with device_ops.hold(LIST, "edge1", O.OP, PERSON):
             device_ops.note("onboard: kick-start")
+            before = _untouched(world)
             html = _text(client.get(f"/v2/onboard/oob/run?list={LIST}&device=edge1"))
+            # Drawn from the hold: the step is the run's, and the page reached nothing.
+            assert device_ops.holder(LIST, "edge1")["progress"]["step"] == "onboard: kick-start"
+            assert _untouched(world) == before
         assert 'aria-busy="true"' in html and "Safe to leave this page" in html
         assert 'class="run-step run-step-running" data-step="kickstart"' in html
 
@@ -389,8 +412,10 @@ class TestInProgress:
                                  headers={"HX-Request": "true"}))
         assert 'id="h-ip-panel"' not in panel
 
-    def test_devices_asks_for_its_in_progress_list_live(self, client):
+    def test_devices_asks_for_its_in_progress_list_live(self, client, monkeypatch):
+        calls = _reads_counted(monkeypatch)
         html = _text(client.get("/v2/devices"))
+        assert "ssh" not in calls, "drawing Devices opened a device session"
         assert ('id="ip-panel" hx-get="/operations/in_flight?view=panel" hx-trigger="load, '
                 "nmas:in_progress from:body, nmas:device_holds from:body, nmas:device_progress "
                 'from:body"') in html
@@ -405,7 +430,9 @@ class TestTheFingerprintAndLeaving:
                        container="edge-a", credential_ref="console-bridge", tcp_port=None)
         monkeypatch.setattr("modules.host_keys.held", lambda ip: {
             "type": "ssh-ed25519", "fingerprint": FINGERPRINT})
+        before = _untouched(world)
         html = _text(client.get("/v2/settings/installation?tab=console"))
+        assert _untouched(world) == before, "drawing Console servers reached the console"
         row = html.split(f'id="cs-port-{world.sport["id"]}"')[1].split("</tr>")[0]
         assert f'ssh-ed25519 <span class="fp" data-fingerprint>{FINGERPRINT}</span>' in row
         assert "…" not in row.split("data-fingerprint>")[1].split("</span>")[0]

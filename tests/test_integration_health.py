@@ -203,12 +203,24 @@ class TestTheSource:
         assert res["state"] == "unreadable" and "not probed yet" in res["rows"][0]["cause"]
 
 
-def strip_html(client, ago=0.0, registry=REG):
-    """The top bar's strip (`/v2/strip`) over a value the reader stored *ago* seconds ago."""
+def stored_ago(ago=0.0, registry=REG):
+    """The integrations reader's value over *registry*, stored *ago* seconds ago."""
     import dataclasses
     R.run_once(dataclasses.replace(IH.READER, read=lambda: IH.read(registry)),
                clock=lambda: time.time() - ago)
+
+
+def strip_html(client, ago=0.0, registry=REG):
+    """The top bar's strip (`/v2/strip`) over a value the reader stored *ago* seconds ago."""
+    stored_ago(ago, registry)
     return client.get("/v2/strip").get_data(as_text=True)
+
+
+def _store():
+    """The integrations reader's stored file, or None: the strip draws what the reader stored
+    and never runs the reader (nor probes an integration) as it draws."""
+    path = R.store_path(IH.READER.name)
+    return open(path, "rb").read() if os.path.exists(path) else None
 
 
 class TestTheStrip:
@@ -223,25 +235,37 @@ class TestTheStrip:
         return Ap.app.test_client()
 
     def test_a_down_integration_is_named_in_words(self, client):
-        html = strip_html(client)
+        stored_ago()
+        before = _store()
+        html = client.get("/v2/strip").get_data(as_text=True)
+        assert _store() == before, "the strip ran the integrations reader as it drew"
         assert "Integrations 1 of 2 · Grafana down" in html and 'class="strip-item warn"' in html
         assert "Grafana: Could not connect" in html, "the detail is on hover"
 
     def test_all_up_is_one_answer_and_the_unconfigured_are_named(self, client):
-        html = strip_html(client, registry={k: REG[k] for k in ("prometheus", "s3")})
+        stored_ago(registry={k: REG[k] for k in ("prometheus", "s3")})
+        before = _store()
+        html = client.get("/v2/strip").get_data(as_text=True)
+        assert _store() == before, "the strip ran the integrations reader as it drew"
         assert "Integrations 1 of 1" in html and 'class="strip-item ok"' in html
         assert "not configured: S3 archive" in html
 
     def test_past_its_promise_the_strip_says_stale_never_green(self, client):
-        html = strip_html(client, ago=IH.READER.interval_seconds * 3 + 60,
-                          registry={"prometheus": REG["prometheus"]})
+        stored_ago(ago=IH.READER.interval_seconds * 3 + 60,
+                   registry={"prometheus": REG["prometheus"]})
+        before = _store()
+        html = client.get("/v2/strip").get_data(as_text=True)
+        assert _store() == before, "the strip ran the integrations reader as it drew"
         assert 'data-strip="stale"' in html and "Integrations: stale" in html, html
         assert "older than the 180 s its reader promises" in html
         assert 'class="strip-item ok"' not in html
 
     def test_within_its_promise_it_is_not_stale(self, client):
         """The control: a fresh value is drawn as what it says."""
-        html = strip_html(client, ago=30, registry={"prometheus": REG["prometheus"]})
+        stored_ago(ago=30, registry={"prometheus": REG["prometheus"]})
+        before = _store()
+        html = client.get("/v2/strip").get_data(as_text=True)
+        assert _store() == before, "the strip ran the integrations reader as it drew"
         assert 'class="strip-item ok"' in html and "stale" not in html
 
     def test_c812_a_page_left_open_reads_the_strip_again_once_at_its_promise_and_turns_stale(
@@ -278,6 +302,7 @@ class TestTheStrip:
 
     def test_a_failed_read_is_never_drawn_as_all_up(self, client):
         html = client.get("/v2/strip").get_data(as_text=True)
+        assert _store() is None, "the strip ran the integrations reader as it drew"
         assert "Integrations not probed yet" in html and 'class="strip-item ok"' not in html
 
     def test_every_v2_page_carries_it(self):

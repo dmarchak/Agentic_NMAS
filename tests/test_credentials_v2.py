@@ -42,6 +42,13 @@ def _get(lab, path):
     return r, r.get_data(as_text=True)
 
 
+def _store(lab):  # noqa: F811
+    """Every file in the lab's store, by path and bytes: a draw of the page or its card is a
+    read, and writes no export, verdict or drill record (nor anything else)."""
+    root = lab["dir"]
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
 def _cached(jobs, at):
     return {"state": "ok", "doc": {"last_good": {"value_at": at, "value": {"health": {
         "jobs": jobs}}}}}
@@ -50,7 +57,9 @@ def _cached(jobs, at):
 class TestThePage:
     def test_it_draws_under_the_strict_policy_from_the_sidebar(self, page):
         from modules import csp
+        kept = _store(page)
         r, html = _get(page, f"/v2/credentials?list={LIST}")
+        assert _store(page) == kept, "drawing the page wrote to the store"
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert re.search(rf'class="nav-item nav-sub active" href="/v2/credentials\?list={LIST}"', html)
         assert 'data-manual="credentials"' in html
@@ -58,7 +67,9 @@ class TestThePage:
         assert 'id="bg-export"' not in html, "the export opens only when asked"
 
     def test_a_name_that_is_no_list_is_refused_naming_it(self, page):
+        kept = _store(page)
         r, html = _get(page, "/v2/credentials?list=Nope")
+        assert _store(page) == kept, "refusing the name wrote to the store"
         assert r.status_code == 404 and "no device list named" in html and "Nope" in html
         assert 'id="bg-record"' not in html
 
@@ -91,7 +102,9 @@ class TestThePage:
 
 class TestTheExportCard:
     def test_open_export_draws_the_real_preview_revealing_no_value(self, page):
+        kept = _store(page)
         r, html = _get(page, f"/v2/credentials?list={LIST}&open=export")
+        assert _store(page) == kept, "drawing the export card wrote to the store"
         assert r.status_code == 200
         card = html[html.index('id="bg-export"'):]
         assert not [v for v in VALUES if v in html], "the card reveals no value"
@@ -102,7 +115,9 @@ class TestTheExportCard:
         assert 'class="btn btn-danger op-confirm" data-op="breakglass-export"' in card
 
     def test_the_card_alone_for_the_records_button(self, page):
+        kept = _store(page)
         r, html = _get(page, f"/v2/credentials/export?list={LIST}")
+        assert _store(page) == kept, "drawing the export card wrote to the store"
         assert r.status_code == 200 and html.lstrip().startswith('<section class="op-card op-danger" id="bg-export"')
         r, html = _get(page, "/v2/credentials/export?list=Nope")
         assert r.status_code == 404 and "Nope" in html
@@ -120,8 +135,10 @@ class TestTheRecordHearsTheLog:
     job health's next judgement (`job_health`, which it also hears)."""
 
     def test_the_card_listens_for_both_keys(self, page):
+        kept = _store(page)
         head = re.search(r'<section [^>]*id="bg-record"[^>]*>',
                          _get(page, f"/v2/credentials?list={LIST}")[1]).group(0)
+        assert _store(page) == kept, "drawing the record card wrote to the store"
         assert 'hx-trigger="nmas:job_health from:body, nmas:breakglass from:body"' in head
         assert f'hx-get="/v2/credentials?list={LIST}"' in head and 'hx-select="#bg-record"' in head
 
@@ -225,8 +242,10 @@ class TestACredentialTheKeyCannotOpen:
             BE.list_devices(LIST)
         plan = BE.export_plan(LIST)
         assert plan["ok"] is False and "r9 (InvalidToken)" in plan["refusals"][0]
+        kept = _store({"dir": tmp_path})
         r = A.app.test_client().get(f"/v2/credentials?list={LIST}&open=export")
         html = r.get_data(as_text=True)
+        assert _store({"dir": tmp_path}) == kept, "the refused export wrote to the store"
         assert r.status_code == 200 and "r9 (InvalidToken)" in html and "Not available" in html
 
 

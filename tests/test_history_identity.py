@@ -147,7 +147,10 @@ def test_kinds_that_show_no_commit_draw_no_identity_line(lab):  # noqa: F811
     """The overnight brief, 2026-11-01, item 6: "No commit shown (kinds: ai_calls)…" counted
     nothing a person could act on; such a line is not drawn."""
     _plant(lab["repo"])
+    from tests.test_committed_before_p1 import _left
+    kept = _left(lab)
     _r, page = _get(lab, "/v2/history?kind=ai_calls")
+    assert _left(lab) == kept, "drawing History committed, wrote the tree or started"
     assert 'id="hist-identity"' not in page and "no identity to count" not in _text(page)
     # The planted commits touch profile/: the fleet's own commits, kind `commits`.
     _r, page = _get(lab, "/v2/history?kind=commits")

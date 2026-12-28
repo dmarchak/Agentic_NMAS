@@ -34,8 +34,16 @@ def _record(n):
     return [json.loads(l) for l in p.read_text().splitlines()] if p.exists() else []
 
 
+def _kept(n):
+    """What drawing a network's or the installation's page, its scope bar or New network…'s
+    form must leave as it was: the registry, the settings record and the store's folders
+    (where a network created or deleted would appear or go)."""
+    return _registry(n), _record(n), sorted(p.name for p in n["dir"].rglob("*") if p.is_dir())
+
+
 class TestCreate:
     def test_the_scope_bar_offers_it(self, networks):
+        kept = _kept(networks)
         html = networks["client"].get("/v2/settings/network/Branch").get_data(as_text=True)
         assert 'hx-get="/v2/settings/networks/new"' in html and "New network…" in html
         # Pressed (C2364): it opens the form whose preview the next test posts.
@@ -43,6 +51,7 @@ class TestCreate:
         form = r.get_data(as_text=True)
         assert r.status_code == 200 and "/v2/settings/networks/new/preview" in form, form
         assert 'name="name"' in form
+        assert _kept(networks) == kept, "opening the form creates nothing"
 
     def test_preview_then_create(self, networks):
         _r, pv = _post(networks, "/v2/settings/networks/new/preview", {"name": "Site East"})
@@ -108,6 +117,7 @@ class TestTheScopeBarHearsIt:
 
     def test_the_bar_listens_on_each_scope_naming_where_it_is(self, networks):
         # The installation's own page names the viewer's network, Default in this world.
+        kept = _kept(networks)
         for path, at, on in (("/v2/settings/network/Branch", "Branch", "integrations"),
                              ("/v2/settings/network/Default", "Default", "integrations"),
                              ("/v2/settings/installation", "Default",
@@ -117,9 +127,11 @@ class TestTheScopeBarHearsIt:
             assert 'hx-trigger="nmas:lists from:body"' in head, path
             assert f'hx-get="/v2/settings/scope?at={at}&amp;on={on}"' in head, (path, head)
             assert 'hx-disinherit="*"' in head, "its New network… link keeps its own target"
+        assert _kept(networks) == kept, "drawing the pages creates or records nothing"
 
     def test_the_bar_alone_is_the_bar_the_page_draws(self, networks):
         from modules import csp
+        kept = _kept(networks)
         for path in ("/v2/settings/network/Branch", "/v2/settings/network/Default",
                      "/v2/settings/installation"):
             page = _scope(networks["client"].get(path).get_data(as_text=True))
@@ -127,6 +139,7 @@ class TestTheScopeBarHearsIt:
             r = networks["client"].get(again)
             assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
             assert _scope(r.get_data(as_text=True)) == page, path
+        assert _kept(networks) == kept, "drawing the bar creates or records nothing"
 
     def test_create_announces_lists_and_the_bar_read_again_counts_it(self, networks):
         from modules import invalidation as I
@@ -153,9 +166,11 @@ class TestTheScopeBarHearsIt:
 
 class TestDelete:
     def test_default_s_page_has_no_delete_and_a_network_s_does(self, networks):
+        kept = _kept(networks)
         html = networks["client"].get("/v2/settings/network/Default?tab=network").get_data(as_text=True)
         assert 'id="network-delete"' not in html
         html = networks["client"].get("/v2/settings/network/Branch?tab=network").get_data(as_text=True)
+        assert _kept(networks) == kept, "drawing Delete this network… deletes nothing"
         assert 'id="network-delete"' in html and "Delete this network…" in html
 
     def test_default_is_never_deleted(self, networks, monkeypatch):

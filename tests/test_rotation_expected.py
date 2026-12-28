@@ -180,7 +180,10 @@ def test_the_profiles_page_draws_it_in_its_own_column(data, monkeypatch):
     monkeypatch.setattr(SR, "runs", lambda: {"state": "ok", "rows": [LAST_RUN], "error": ""})
     monkeypatch.setattr(SR, "_now", lambda now=None: NOW if now is None else float(now))
     import app as A
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     body = A.app.test_client().get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    assert _wrote() == kept, "drawing the profiles wrote the store or started a job"
     assert "<th scope=\"col\">The timer rotates it</th>" in body
     cell = re.search(r'<td data-rotation-expected="r6"[^>]*>.*?</td>', body, re.S)
     assert cell, "the r6 row's estimate cell is drawn"

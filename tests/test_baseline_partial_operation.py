@@ -30,6 +30,7 @@ from modules import attention as A
 from modules import history_sources as HS
 from modules.nsot.repo import GoldenItem, not_targeted_only, save_golden
 from tests.registered_networks import register
+from tests.test_declared_effects import _starts
 from tests.test_intent_match import _broken, lab  # noqa: F401 (the fixture)
 
 #: The walk's nine, r2 among them (the lab's one device with a golden here).
@@ -75,6 +76,15 @@ def _drawn(client) -> str:
     return " ".join(_h.unescape(re.sub(r"<[^>]+>", " ", r.get_data(as_text=True))).split())
 
 
+def _left(repo):
+    """What drawing Needs attention must leave as it was: the repository's head and status
+    (the row offers Save all configs; only pressing it saves and commits)."""
+    import subprocess
+    return tuple(subprocess.run(["git", "-C", repo, *args], capture_output=True,
+                                text=True).stdout for args in (("rev-parse", "HEAD"),
+                                                               ("status", "--porcelain")))
+
+
 def _usable_none(monkeypatch):
     value = {"usable": "", "count": 1, "baselines": [
         {"tag": "baseline/20260925T201032Z", "withdrawn": False, "stale": ["s1"]}]}
@@ -100,8 +110,8 @@ class TestAPartialOperation:
         assert re.search(r"^Baseline: denied: 8 device\(s\) not targeted: \['r1', 'r3', ",
                          body, re.M), body
 
-    def test_the_row_says_what_it_was_and_offers_save_all(self, nine, client):
-        _repo, captured = nine
+    def test_the_row_says_what_it_was_and_offers_save_all(self, nine, client, monkeypatch):
+        repo, captured = nine
         out = _deploy_to_r2(captured)
         (r,) = A.baseline_source()["rows"]
         assert r["what"] == ("The last commit earned no fleet snapshot: a deploy to r2 did not "
@@ -112,13 +122,15 @@ class TestAPartialOperation:
                 "fleet snapshot: Save all configs takes one.") in r["cause"]
         assert "Resolve each departure" not in r["action"]["label"]
         assert r["action"]["label"].startswith("Save all configs takes one")
+        started, kept = _starts(monkeypatch), _left(repo)
         words = _drawn(client)
+        assert (started, _left(repo)) == ([], kept), "drawing the row deployed or committed"
         assert "a deploy to r2 did not cover the network" in words
         assert "Resolve each departure" not in words and "Save all configs was denied" not in words
 
     def test_with_no_baseline_usable_the_usability_row_says_the_same(self, nine, client,
                                                                      monkeypatch):
-        _repo, captured = nine
+        repo, captured = nine
         _deploy_to_r2(captured)
         _usable_none(monkeypatch)
         (r,) = A.baseline_source()["rows"]
@@ -126,7 +138,9 @@ class TestAPartialOperation:
         assert "the last Save all configs was denied" not in r["cause"]
         assert "a deploy to r2" in r["cause"] and "Save all configs takes one." in r["cause"]
         assert r["action"]["label"].startswith("Take a current fleet snapshot: Save all configs")
+        started, kept = _starts(monkeypatch), _left(repo)
         words = _drawn(client)
+        assert (started, _left(repo)) == ([], kept), "drawing the row deployed or committed"
         assert "refused again" not in words and "Resolve each departure" not in words
         assert "a new one cannot be earned" not in words.lower()
 
@@ -200,7 +214,7 @@ class TestTheStateDecides:
 class TestTheControls:
     def test_a_save_all_denied_for_departures_keeps_its_remedy(self, nine, client,
                                                               monkeypatch):
-        _repo, captured = nine
+        repo, captured = nine
         _save_all(_broken(captured))
         (r,) = A.baseline_source()["rows"]
         assert "r2 does not match its committed intent" in r["cause"]
@@ -209,7 +223,9 @@ class TestTheControls:
         (r,) = A.baseline_source()["rows"]
         assert "the last Save all configs was denied" in r["cause"]
         assert "will be refused again while it differs" in r["action"]["label"]
+        started, kept = _starts(monkeypatch), _left(repo)
         assert "refused again" in _drawn(client)
+        assert (started, _left(repo)) == ([], kept), "drawing the row deployed or committed"
 
     def test_a_deploy_that_failed_on_a_device_is_a_denial(self, nine):
         _repo, captured = nine

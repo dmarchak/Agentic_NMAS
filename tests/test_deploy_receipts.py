@@ -442,6 +442,12 @@ class TestTheRestorePathWritesThemToo:
         assert body.index("_commit_batch_golden(") < body.index("_write_receipts(")
 
 
+def _kept():
+    """Lab's receipts as stored, every one: a page drawing them is a read, and writes, marks
+    or completes none."""
+    return receipts.read("Lab", limit=None)
+
+
 class TestTheReceiptsReadBack:
     """7.1 step 3: a deploy's receipt is read again LATER, on the device's v2 History tab
     (`history_sources.receipts`), on test_device_v2's lab. Today's device page's Changes tab
@@ -454,7 +460,9 @@ class TestTheReceiptsReadBack:
         fp = command_fingerprint(PROGRAM, AUTHORISED)
         rows = _rows([_sent(), _sent(device="r9")], command_hashes={"r3": fp, "r9": fp})
         assert receipts.write("Lab", rows)["ok"]
+        kept = _kept()
         _r, html = _get(lab, "/v2/device/r3/history")
+        assert _kept() == kept, "drawing the receipts changed them"
         text = _text(html)
         assert "Deployed: deployed" in text and "Matches what was confirmed yes" in text
         assert "shutdown: planned maintenance, port unused" in text
@@ -481,7 +489,9 @@ class TestTheReceiptsReadBack:
                "removals": [{"id": "u1", "chain": [], "line": line}],
                "checks": {"ran": False, "why": "planted"}, "rollback": {}}
         assert receipts.write("Lab", [row])["ok"]
+        kept = _kept()
         _r, html = _get(lab, "/v2/device/r3/history")
+        assert _kept() == kept, "drawing the receipts changed them"
         assert "verify failed after snmp-server community" in html, "the row is drawn"
         assert "PLANTEDREC99" not in html
         assert "snmp-server community &lt;redacted:snmp_community&gt; RO" in html
@@ -497,7 +507,9 @@ class TestTheReceiptsReadBack:
                "program_hash": "x", "matches_confirmed": None, "program": [line],
                "checks": {"ran": False, "why": "planted"}, "rollback": {}}
         assert receipts.write("Lab", [row])["ok"]
+        kept = _kept()
         _r, html = _get(lab, "/v2/?list=Lab")
+        assert _kept() == kept, "drawing the receipts changed them"
         assert "verify failed after snmp-server community" in html, "the row is drawn"
         assert "PLANTEDREC98" not in html
 
@@ -535,7 +547,9 @@ class TestRecentChangesShowsTheDeployItMissed:
         assert 'hx-trigger="nmas:deploy_job from:body"' in card.group(0), card.group(0)
         url = re.search(r'hx-get="([^"]+)"', card.group(0)).group(1).replace("&amp;", "&")
         self._deploy()
+        kept = _kept()
         _r, part = _get(lab, url)
+        assert _kept() == kept, "drawing the receipts changed them"
         assert "deployed Deploy r3 · 4 lines" in _text(part), _text(part)
         assert "by test-person" in _text(part)           # by display name (board E2a)
         assert "test-person@example.invalid" not in _text(part)
@@ -599,7 +613,9 @@ class TestRecentChangesShowsTheDeployItMissed:
         receipt, as Needs attention's list did on W4)."""
         from tests.test_device_v2 import _get, _text
         self._deploy()
+        kept = _kept()
         _r, html = _get(lab, "/v2/?list=Lab")
+        assert _kept() == kept, "drawing the receipts changed them"
         assert "deployed Deploy r3 · 4 lines" in _text(html)
 
 

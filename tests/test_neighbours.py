@@ -574,6 +574,8 @@ def test_the_protocols_columns_line_up_in_a_browser(page):
     import app as A
 
     page.read()                  # the adjacencies reader's value the tab draws (C3166)
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = _wrote_in_a_browser()
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
         b.go(srv.url("/v2/device/r3?tab=neighbours"))
@@ -584,6 +586,7 @@ def test_the_protocols_columns_line_up_in_a_browser(page):
         b.go("about:blank")
     assert len(lefts) == 3 and all(len(cols) == 5 for cols in lefts), lefts
     assert all(cols == lefts[0] for cols in lefts), lefts
+    assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'
 
 
 class TestThePage:

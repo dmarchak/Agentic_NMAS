@@ -50,6 +50,19 @@ def saves(lab, monkeypatch):  # noqa: F811
     return lab
 
 
+def _asked(monkeypatch):
+    """The kinds each timeline read was asked for, the real reader still answering: the
+    filter is the reader's, applied before its newest-N cut, never a page's after it."""
+    from modules import history_sources as HS
+    real, asked = HS.timeline, []
+
+    def timeline(*a, **k):
+        asked.append(list(k.get("kinds") or []))
+        return real(*a, **k)
+    monkeypatch.setattr(HS, "timeline", timeline)
+    return asked
+
+
 def _whats(html):
     """Each timeline row's What, in order (a row's own `hist-what`, never the identity line)."""
     return re.findall(r'<span class="hist-what"><strong>([^<]+)</strong>', html)
@@ -81,21 +94,27 @@ class TestTheReader:
 
 
 class TestTheDeviceTab:
-    def test_without_a_filter_the_golden_is_not_in_the_first_page(self, saves):
+    def test_without_a_filter_the_golden_is_not_in_the_first_page(self, saves, monkeypatch):
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/device/r3/history")
+        assert asked == [[]], asked
         assert GOLDEN not in _whats(html)
         assert re.search(r"Showing the newest 50 of \d+", _text(html))
 
     @pytest.mark.parametrize("url", ["/v2/device/r3/history?kind=golden",
                                      "/v2/device/r3?tab=history&kind=golden"])
-    def test_under_the_golden_filter_the_golden_is_drawn(self, saves, url):
+    def test_under_the_golden_filter_the_golden_is_drawn(self, saves, url, monkeypatch):
+        asked = _asked(monkeypatch)
         r, html = _get(saves, url)
         assert r.status_code == 200
+        assert asked == [["golden"]], asked
         assert _whats(html) == [GOLDEN]
 
-    def test_the_control_is_drawn_and_each_choice_links_its_address(self, saves):
+    def test_the_control_is_drawn_and_each_choice_links_its_address(self, saves, monkeypatch):
         from modules import history_sources as HS
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/device/r3?tab=history&kind=golden&list=Lab")
+        assert asked == [["golden"]], asked
         group = re.search(r'<div class="seg hist-quick" role="group" aria-label="Kind">(.*?)</div>',
                           html, re.S)
         assert group, "the tab draws the Kind choices"
@@ -108,40 +127,53 @@ class TestTheDeviceTab:
         pressed = [w for on, p, _h, w in links if on and p == "true"]
         assert pressed == ["Saved configs"]
 
-    def test_the_redraw_and_the_links_out_keep_the_filter(self, saves):
+    def test_the_redraw_and_the_links_out_keep_the_filter(self, saves, monkeypatch):
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/device/r3/history?kind=golden&list=Lab")
+        assert asked == [["golden"]], asked
         section = re.search(r'<section class="card history" id="history" hx-get="([^"]+)"', html)
         assert section.group(1).replace("&amp;", "&") == "/v2/device/r3/history?kind=golden&list=Lab"
         assert "/v2/history?device=r3&amp;since=&amp;kind=golden&amp;list=Lab" in html
 
-    def test_a_filter_with_nothing_says_which_kind(self, lab):  # noqa: F811
+    def test_a_filter_with_nothing_says_which_kind(self, lab, monkeypatch):  # noqa: F811
+        asked = _asked(monkeypatch)
         _r, html = _get(lab, "/v2/device/r3/history?kind=restarts")
+        assert asked == [["restarts"]], asked
         text = _text(html)
         assert "No record of the kind chosen (Restarts) for r3" in text
         assert "Nothing is recorded for r3 yet" not in text
 
-    def test_an_unknown_kind_is_ignored_and_said_by_name(self, saves):
+    def test_an_unknown_kind_is_ignored_and_said_by_name(self, saves, monkeypatch):
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/device/r3/history?kind=bogus")
+        assert asked == [[]], "an unknown kind reaches the reader as no filter"
         assert "Not applied: the kind filter &#39;bogus&#39; is not a kind History records" in html
         assert re.search(r"Showing the newest 50 of \d+", _text(html))   # every kind drawn
 
 
 class TestTheHistoryPage:
-    def test_without_a_filter_the_golden_is_not_in_the_first_page(self, saves):
+    def test_without_a_filter_the_golden_is_not_in_the_first_page(self, saves, monkeypatch):
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/history?since=")
+        assert asked == [[]], asked
         assert "Measured, saved config unchanged (save_all)" in _whats(html)
         assert GOLDEN not in _whats(html)
 
     @pytest.mark.parametrize("url", ["/v2/history?since=&kind=golden",
                                      "/v2/history?since=&device=r3&kind=golden",
                                      "/v2/history/timeline?since=&kind=golden"])
-    def test_under_the_golden_filter_the_golden_is_drawn(self, saves, url):
+    def test_under_the_golden_filter_the_golden_is_drawn(self, saves, url, monkeypatch):
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, url)
         assert _whats(html) == [GOLDEN]
+        assert asked == [["golden"]], asked
 
-    def test_the_control_is_drawn_and_each_choice_keeps_the_other_filters(self, saves):
+    def test_the_control_is_drawn_and_each_choice_keeps_the_other_filters(self, saves,
+                                                                            monkeypatch):
         from modules import history_sources as HS
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/history?since=30&device=r3&kind=golden&list=Lab")
+        assert asked == [["golden"]], asked
         group = re.search(r'<div class="seg hist-quick" role="group" aria-label="Kind">(.*?)</div>',
                           html, re.S)
         assert group, "the page draws the Kind choices"
@@ -155,7 +187,9 @@ class TestTheHistoryPage:
         # The full menu names the one kind chosen.
         assert 'name="kind" value="golden" checked' in html
 
-    def test_an_unknown_kind_is_ignored_and_said_by_name(self, saves):
+    def test_an_unknown_kind_is_ignored_and_said_by_name(self, saves, monkeypatch):
+        asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/history?since=&kind=bogus")
+        assert asked == [[]], "an unknown kind reaches the reader as no filter"
         assert "Not applied: the kind filter &#39;bogus&#39; is not a kind History records" in html
         assert "Measured, saved config unchanged (save_all)" in _whats(html)   # every kind drawn

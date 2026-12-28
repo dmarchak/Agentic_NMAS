@@ -11,6 +11,7 @@ import re
 
 import pytest
 
+from tests.test_intent_editor_v2 import _repo
 from tests.test_profile_apply import _commit_proposal, lab  # noqa: F401 (the fixture)
 
 R2 = {"hostname": "r2", "ip": "203.0.113.12", "device_type": "cisco_xe",
@@ -112,10 +113,12 @@ class TestTheIntentTab:
 
     def test_the_deep_link_opens_the_editor_on_the_page(self, lab, page):
         """`?tab=intent&edit=1` (seeding's and the Templates refusal's link) lands in it."""
+        kept = _repo(lab)
         html = lab["client"].get("/v2/device/r2?tab=intent&edit=1").get_data(as_text=True)
         assert "Editing r2's intent" in html and 'id="ie-text"' in html
         plain = lab["client"].get("/v2/device/r2?tab=intent").get_data(as_text=True)
         assert 'id="ie-text"' not in plain
+        assert _repo(lab) == kept, "opening the editor committed or wrote in the tree"
 
     def test_the_intent_editor_needs_no_ai(self, lab, page, monkeypatch):
         """Offline parity (PHASE8_PLAN 15.13): the intent editor is the path beside the intent
@@ -131,6 +134,7 @@ class TestTheIntentTab:
 
         def controls(html):
             return AIC.CONTROL_TAG.findall(html)
+        kept = _repo(lab)
         with monkeypatch.context() as m:
             AIC.set_state(m, "ready")
             ready = controls(get())
@@ -142,3 +146,4 @@ class TestTheIntentTab:
             with monkeypatch.context() as m:
                 AIC.set_state(m, kind)
                 assert controls(get()) == ready, f"{kind}: the editor changed with AI's state"
+        assert _repo(lab) == kept, "opening the editor committed or wrote in the tree"

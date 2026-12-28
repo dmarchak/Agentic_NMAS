@@ -87,7 +87,11 @@ def test_the_card_draws_each_task_s_pinned_model_and_prices_read_only(networks, 
     million tokens → the page and the date; each task's cap from its pin."""
     from modules.ai import profiles
     from modules.money import usd
-    card = unescape(_card(_page(networks)))
+    from tests.test_explain_beta import _files
+    kept = _files(networks["dir"])
+    html = _page(networks)
+    assert _files(networks["dir"]) == kept, "drawing the AI card wrote to the store"
+    card = unescape(_card(html))
     for name, t in profiles.TASKS.items():
         p = profiles.MODELS[t["model"]]["price"]
         row = re.search(r'<tr data-task="' + name + r'"><td>' + re.escape(t["words"])

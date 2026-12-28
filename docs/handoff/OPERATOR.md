@@ -8,6 +8,21 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c2363-presence-remainder
+
+- **Asked (2026-12-28 ~04:4x UTC):** C2363's list of presence-only UI tests went from 742 to
+  17 tonight (one commit, waiting for the gate). Twelve of the 17 belong to scans: eleven
+  plant the case their scan must find (or pass the real page), and one is the Settings
+  controls scan itself. The other five are tests the parse cannot decide, because they hold
+  their path in a variable. All five now also assert they write nothing.
+- **Options:**
+  - (a) Close C2363. Its list stays as the ratchet that only shrinks, and each of the 17 is
+    named in the row with why.
+  - (b) Keep it open until those five are rewritten so the parse can read them. That means
+    changing the tests to suit the parser.
+- **Recommendation:** (a). Board TI item 4 is the decision this row blocks, so this is yours.
+- **BLOCKED** on your answer; nothing else waits on it.
+
 ### c1920-ryu-image
 
 - **Asked (2026-12-26 ~13:3x UTC):** C1920's fix to the lab's Ryu application is committed:
@@ -279,6 +294,26 @@ and the next session unblocks the item and moves the entry to Answered.
   readable without you.
 - **2026-12-19 18:44 UTC, 11:44 Denver:** "We still have 11 days, we'll renew it closer to time". Open until it is
   renewed.
+- **2026-12-27 23:34 UTC, 16:34 Denver: GitHub now refuses it (401), three days early**
+  (`scripts/nmas-ci-log runs`, twice, 20 s apart). The work continues: CI's run list and
+  verdicts are read with the dispatch token (`scripts/nmas-ci-dispatch runs ci.yml`, green
+  through #3038), and deploys go on the gate's verdict. What waits: a failing run's LOG
+  (a red CI or a scheduled job's failure). Until it's renewed, a red run is reported here
+  with its number, for you to open on GitHub. **Recommendation:** renew it now, option (a).
+- **BLOCKED, 2026-12-27 23:5x UTC (16:5x Denver): every commit now waits on it.** The gate's
+  first step reads CI's verdict on main through `nmas-ci-log`, and refused b163 there: "CI's
+  verdict on main could not be read (... 401 ...): a push waits until it can". The gate is a
+  protected guard, so the agent does not take the `ci/` branch path around its refusal (that
+  path is for low memory). Main's CI is green through #3038 (read with the dispatch token),
+  and everything pushed is deployed (860ee7e1, 23:28 UTC). Until it is renewed, finished
+  batches wait in the working tree, each with its tests and controls run. Once you have typed
+  the new token where the current one is kept, the next gate takes them.
+- **2026-12-28 about 03:25 UTC (20:25 Denver on the 27th): you regenerated the token.** The
+  steps for putting it in place were given in the session (`read -s` into
+  `~/.config/nmas/github-actions-read.token`, mode 600, its folder 700, then
+  `scripts/nmas-ci-log runs --limit 1`). At 04:02 UTC the file still held the old one. A
+  background check sees the new one within 5 minutes of it landing, and the waiting gate
+  runs then.
 
 ### repo-history-read
 

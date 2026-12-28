@@ -296,7 +296,10 @@ class TestThePlanSaysIt:
         import routes.deploy as rd
         monkeypatch.setattr(rd, "_expected_effects", lambda *a, **k: fx.for_device(
             INTENTS, "r3", ["interface Loopback1", " shutdown", "exit"]))
+        from tests.test_committed_before_p1 import _left
+        kept = _left(deploy)
         _r, card = _get(deploy, "/v2/device/r2/deploy")
+        assert _left(deploy) == kept, "drawing the deploy card committed, wrote or started"
         part = card.split('id="expected"')[1].split("</div></div>")[0]
         assert "Expected effects" in part
         assert "BGP to 198.51.100.1 drops: it is sourced from Loopback1" in part

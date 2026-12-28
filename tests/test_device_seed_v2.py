@@ -52,6 +52,12 @@ def _git(repo, *args):
                           text=True).stdout.strip()
 
 
+def _left(lab):
+    """What drawing the seed card must leave as it was: the repository's head and its status
+    (nothing committed, nothing written in the tree; the seed is its confirm's)."""
+    return _git(lab["repo"], "rev-parse", "HEAD"), _git(lab["repo"], "status", "--porcelain")
+
+
 def _get(lab, url):
     r = lab["client"].get(url)
     return r, r.get_data(as_text=True)
@@ -70,6 +76,7 @@ def _part(card, title):
 
 class TestTheMenu:
     def test_the_row_runs_here_after_capture_and_without_script_opens_the_page(self, lab):
+        kept = _left(lab)
         _r, page = _get(lab, "/v2/device/r2")
         menu = page[page.index('role="menu"'):page.index('class="tabs"')]
         assert 'hx-get="/v2/device/r2/seed?back=overview&amp;list=Lab"' in menu
@@ -87,6 +94,7 @@ class TestTheMenu:
         _r, page = _get(lab, "/v2/device/r2?op=seed")
         body = page[page.index('id="tab-body"'):]
         assert 'id="device-op"' in body and "Seed r2's intent from its saved config" in body
+        assert _left(lab) == kept, "drawing the menu or the seed card committed or wrote"
 
 
 class TestTheCard:
@@ -114,7 +122,9 @@ class TestTheCard:
     def test_a_line_the_template_does_not_model_is_named_and_still_offered(
             self, tmp_path, monkeypatch):
         lab = _serve(build_seed_lab(monkeypatch, tmp_path, unmodelled=UNMODELLED), monkeypatch)
+        kept = _left(lab)
         _r, card = _get(lab, "/v2/device/r2/seed")
+        assert _left(lab) == kept, "drawing the seed card committed or wrote"
         rep = _part(card, "Reproduced")
         assert "does not fully model r2" in rep and f"unmodelled: {UNMODELLED}" in rep
         assert "stays blocked" in rep and "op-confirm" in card
@@ -331,8 +341,10 @@ class TestTheReadOnlyAccount:
 
 
 def test_a_free_device_draws_the_card_again(lab):
+    kept = _left(lab)
     _r, out = _get(lab, "/v2/device/r2/when-free?op=seed&back=history")
     assert "Seed r2's intent from its saved config" in out and 'id="device-op"' in out
+    assert _left(lab) == kept, "drawing the seed card again committed or wrote"
 
 
 #: The card, and htmx at rest (a swapped-in control binds while it settles).

@@ -50,8 +50,11 @@ def planned(monkeypatch):
     return seen
 
 
-def test_devices_offers_adopt_with_its_how_link(lab):  # noqa: F811
+def test_devices_offers_adopt_with_its_how_link(lab, planned):  # noqa: F811
+    from tests.test_device_capture_v2 import _left
+    kept = _left(lab)
     html = lab["client"].get("/v2/devices?list=Lab").get_data(as_text=True)
+    assert (planned, _left(lab)) == ([], kept), "drawing Devices planned an adoption or read"
     m = re.search(r'<a class="btn" data-op="adopt" href="/v2/adopt/new\?list=Lab"[^>]*>'
                   r'Adopt a device…</a>\{?', html)
     assert m, "Devices offers no Adopt a device…"
@@ -61,8 +64,11 @@ def test_devices_offers_adopt_with_its_how_link(lab):  # noqa: F811
                      r'Discovered devices</a>', html), html
 
 
-def test_the_form_draws_password_fields_with_no_value(lab):  # noqa: F811
+def test_the_form_draws_password_fields_with_no_value(lab, planned):  # noqa: F811
+    from tests.test_device_capture_v2 import _left
+    kept = _left(lab)
     html = lab["client"].get("/v2/adopt/new?list=Lab").get_data(as_text=True)
+    assert (planned, _left(lab)) == ([], kept), "drawing the form planned an adoption or read"
     for name in ("supplied_password", "supplied_enable"):
         tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html).group(0)
         assert 'type="password"' in tag and "value=" not in tag, tag

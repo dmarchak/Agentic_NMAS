@@ -575,12 +575,23 @@ def _with_packs(lab):
     return value
 
 
+def _kept(lab):
+    """What drawing Alerts or a pack must leave as it was: the packs' store by its bytes
+    (`EP._path`) and Loki's record of what it was asked: the tab draws the packs the trigger
+    built and builds none (C3166)."""
+    import os
+    path = EP._path()
+    return (open(path, "rb").read() if os.path.exists(path) else None), list(lab["loki"].asked)
+
+
 class TestTheTab:
     def test_one_card_per_firing_alert_and_the_earlier_pack(self, pack_lab):
         from modules import csp
 
         value = _with_packs(pack_lab)
+        kept = _kept(pack_lab)
         r = pack_lab["client"].get("/v2/monitoring/alerts")
+        assert _kept(pack_lab) == kept, "drawing the tab builds no pack and asks Loki nothing"
         html = r.get_data(as_text=True)
         assert r.status_code == 200
         assert r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
@@ -599,7 +610,9 @@ class TestTheTab:
         value = _with_packs(pack_lab)
         six = next(i for i in EP.firing(value) if i["labels"]["instance"] == V6)
         pid = EP.pack_id(EP.alert_key(six))
+        kept = _kept(pack_lab)
         r = pack_lab["client"].get(f"/v2/monitoring/alerts/pack/{pid}")
+        assert _kept(pack_lab) == kept, "opening the pack rebuilds nothing"
         html = r.get_data(as_text=True)
         assert r.status_code == 200
         pack, _state, _err = EP.find(pid)
@@ -613,15 +626,19 @@ class TestTheTab:
     def test_an_opened_card_from_its_address_and_a_pack_not_kept(self, pack_lab):
         value = _with_packs(pack_lab)
         key = EP.alert_key(EP.firing(value)[0])
+        kept = _kept(pack_lab)
         html = pack_lab["client"].get(f"/v2/monitoring/alerts?open={key}").get_data(as_text=True)
         assert re.search(rf'<details class="pack-card" data-keep="pack-{key}" open', html)
         r = pack_lab["client"].get("/v2/monitoring/alerts/pack/ep-0000")
         assert r.status_code == 404
         assert "Couldn't load: no evidence pack ep-0000 is kept" in r.get_data(as_text=True)
+        assert _kept(pack_lab) == kept, "a pack not kept is said, never built on the request"
 
     def test_the_filter_narrows_and_says_so(self, pack_lab):
         _with_packs(pack_lab)
+        kept = _kept(pack_lab)
         html = pack_lab["client"].get("/v2/monitoring/alerts?q=r1").get_data(as_text=True)
+        assert _kept(pack_lab) == kept, "a filter builds no pack and asks Loki nothing"
         assert "1 of 2 firing match" in html and html.count('class="pack-card"') == 1
 
     def test_a_reader_that_never_read_and_a_store_that_cannot_be_read_are_said(self, pack_lab,

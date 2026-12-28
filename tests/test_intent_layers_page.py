@@ -63,7 +63,10 @@ class TestNoLayer:
         assert "Lab has no shared settings" in html
 
     def test_an_unknown_network_says_so(self, page, lab):
+        from tests.test_reads_create_no_list import _lists
+        kept = _lists()
         r = lab["client"].get("/v2/intent?list=Nowhere")
+        assert _lists() == kept, "naming a network that is none made or wrote a list"
         assert "Nowhere" in r.get_data(as_text=True) and "data-layers" not in \
             r.get_data(as_text=True), "a network that is not one is said, never another's layers"
 

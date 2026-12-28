@@ -126,9 +126,12 @@ class TestTheTopBar:
 
     def test_an_installable_update_is_a_neutral_link_to_the_update_page(self, monkeypatch,
                                                                         running):
+        from modules import update_op
         self._offerable(monkeypatch)
+        before = update_op.pending()
         r = self._get(monkeypatch, _value())
         body = r.get_data(as_text=True)
+        assert update_op.pending() == before, "drawing the pill asked for an update"
         assert r.status_code == 200 and 'class="update-pill"' in body
         assert 'href="/v2/update"' in body and "Update" in body and "available" in body
         assert 'title="3 commits to install from origin/main' in body
@@ -152,8 +155,12 @@ class TestTheTopBar:
         script's gates, the pill names the commit it would install and is drawn held, saying
         why; it still opens the Update page, whose gates refuse its Confirm."""
         import html as _h
+
+        from modules import update_op
         self._offerable(monkeypatch, gates=gates, loops=loops)
+        before = update_op.pending()
         body = _h.unescape(self._get(monkeypatch, _value()).get_data(as_text=True))
+        assert update_op.pending() == before, "drawing the pill asked for an update"
         assert 'class="update-pill update-pill-held"' in body and 'href="/v2/update"' in body
         assert f"Update to {TIP[:7]}: not offered: {words}" in body, body[:900]
         assert f" to {TIP[:7]} (held)" in body
@@ -201,15 +208,24 @@ class TestTheTopBar:
         (_value(), FAILED_UPDATE),
         (_value(state="at_tip", tip=RUN, behind=0), NO_UPDATE_ASKED)])
     def test_nothing_is_drawn_otherwise(self, monkeypatch, running, value, last):
+        from modules import update_op
+        before = update_op.pending()
         assert "update-pill" not in self._get(monkeypatch, value, last).get_data(as_text=True)
+        assert update_op.pending() == before, "drawing the pill asked for an update"
 
     def test_a_comparison_for_another_commit_draws_nothing(self, monkeypatch, running):
+        from modules import update_op
+        before = update_op.pending()
         body = self._get(monkeypatch, _value(running="c" * 40)).get_data(as_text=True)
+        assert update_op.pending() == before, "drawing the pill asked for an update"
         assert "update-pill" not in body
 
     def test_every_page_carries_the_slot_and_it_redraws_when_the_reader_runs(self):
         import app as A
+        from modules import update_op
+        before = update_op.pending()
         page = A.app.test_client().get("/v2/").get_data(as_text=True)
+        assert update_op.pending() == before, "drawing Home asked for an update"
         slot = page[page.index('id="nmas-update"') - 60:page.index('id="nmas-update"') + 200]
         assert 'hx-get="/v2/update-available"' in slot
         assert "nmas:app_version from:body" in slot

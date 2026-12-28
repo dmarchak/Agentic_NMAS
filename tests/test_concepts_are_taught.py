@@ -312,7 +312,10 @@ class TestEachIsTaughtOnV2:
         (the operator: without it the newer scheme reads as weaker than the old)."""
         import html as _h
         from modules.nsot import approval
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         _url, html = _approve_card(request)
+        assert _wrote() == kept, 'drawing the approval card wrote the store or started a job'
         said = " ".join(_h.unescape(_element(html, "approval-binds-the-template")[1]).split())
         assert approval.DOES_NOT_COVER[:40] in said, said
 

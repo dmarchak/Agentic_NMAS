@@ -204,6 +204,13 @@ def web(tmp_path, monkeypatch):
     os.remove(reader_job.store_path("logs-summary"))
 
 
+def _stored(name="logs-summary"):
+    """The reader's stored value by its bytes (`reader_job.store_path`): the page draws what
+    the logs reader holds and runs no read of its own (C3166)."""
+    with open(reader_job.store_path(name), "rb") as fh:
+        return fh.read()
+
+
 def _get(web, query=""):
     return web.get(f"/v2/logs/view?list=Lab{query}").get_data(as_text=True)
 
@@ -216,6 +223,7 @@ def test_syslog_by_device_is_history_s_and_the_sidebar_s_logs_is_the_tail(web):
     """C667: Syslog by device lives at its board's home, History › Query, History active, and
     every link in it leads to the home. C675: the sidebar's Logs is the live tail
     (tests/test_logs_tail.py), Logs active."""
+    kept = _stored()
     tail = web.get("/v2/logs?list=Lab").get_data(as_text=True)
     assert re.search(r'<a class="nav-item nav-sub active" href="/v2/logs\?list=Lab"', tail)
     assert 'id="logs-tail"' in tail and "<h2>Syslog by device" not in tail
@@ -232,6 +240,7 @@ def test_syslog_by_device_is_history_s_and_the_sidebar_s_logs_is_the_tail(web):
         assert 'hx-trigger="nmas:logs from:body"' in html
         copy = html.split("data-copy=")[1][:120]
         assert "/v2/history/query/syslog" in copy and "range=" not in copy[:80]
+    assert _stored() == kept, "drawing Logs or Syslog by device ran the logs reader"
 
 
 def test_the_headline_and_table_sum_the_kept_days(web, monkeypatch):
@@ -403,7 +412,9 @@ def test_a_refused_filter_says_why_and_asks_nothing(web, monkeypatch):
 ])
 def test_each_state_has_its_words(web, value, ok, words):
     _store(value, ok)
+    kept = _stored()
     assert words in _get(web)
+    assert _stored() == kept, "drawing the state ran the logs reader"
 
 
 def test_with_nothing_to_count_its_sentence_says_why_under_the_title(web):

@@ -405,7 +405,10 @@ class TestExplainReadsIt:
         from html import unescape
         pack = self._pack(world, monkeypatch)
         c = world.lab["client"]
+        from tests.test_evidence_pack import _kept
+        kept = _kept(world.lab)
         page = unescape(c.get(f"/v2/monitoring/alerts/pack/{pack['id']}").get_data(as_text=True))
+        assert _kept(world.lab) == kept, "drawing the pack rebuilt it or asked Loki"
         assert "The monitoring side over the window" in page
         assert f'id="{pack["id"]}-observer:job:cisco_8000v"' in page
         assert "cisco_8000v</strong> job: 34 of 204 scrapes failed, on 6 of its 6 targets" in page

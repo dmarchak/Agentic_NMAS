@@ -233,8 +233,11 @@ def test_the_card_says_the_threat_is_no_longer_active_and_links_the_refused_answ
     world.answer = answer(evidence_refs=["flow:not-sent"])
     live_pass(world)
     live_pass(world, capture="l2_only_s1.json", at=T0 + 120)
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     html = unescape(APP.app.test_client().get(f"/v2/sdn/responses?list={NET}")
                     .get_data(as_text=True))
+    assert _wrote() == kept, 'drawing Responses wrote the store or started a job'
     (call,) = rows()
     assert "Threat no longer active since" in html and "awaits your approval or dismissal" in html
     assert "AI classification refused: it cites flow:not-sent" in html

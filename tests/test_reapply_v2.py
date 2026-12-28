@@ -42,11 +42,20 @@ PLAN = {"ok": True, "devices": [
 ], "skipped": [{"hostname": "r9", "not_at_ref": True}]}
 
 
+def _restores(monkeypatch):
+    """Every restore job started from here on: the page and its preview are a plan, and start
+    none (only the confirm does)."""
+    started = []
+    monkeypatch.setattr("modules.deploy_job.start_restore",
+                        lambda *a, **k: started.append(a[:2]) or "job-never")
+    return started
+
+
 @pytest.fixture
 def planned(lab, monkeypatch):  # noqa: F811
     monkeypatch.setattr("routes.golden.restore_plan", lambda *a, **k: json.loads(
         json.dumps(PLAN)))
-    return lab
+    return dict(lab, started=_restores(monkeypatch))
 
 
 def _page(lab, tag=TAG):  # noqa: F811
@@ -91,6 +100,7 @@ def test_the_page_draws_at_once_and_its_preview_plans_once_it_has_drawn(lab, mon
 
 def test_each_device_falls_in_one_state_the_counts_first(planned):
     r, html = _page(planned)
+    assert planned["started"] == [], "drawing the re-apply started a restore"
     assert r.status_code == 200
     counts = html[html.index('class="tpl-counts"'):html.index("</p>", html.index("tpl-counts"))]
     assert "will be restored <strong>2</strong>" in counts                 # r1, r6
@@ -110,6 +120,7 @@ def test_each_device_falls_in_one_state_the_counts_first(planned):
 
 def test_the_confirm_carries_only_the_devices_that_can_go(planned):
     _r, html = _page(planned)
+    assert planned["started"] == [], "drawing the re-apply started a restore"
     from tests.v2_confirm import confirm_body
     body = confirm_body(html)
     assert set(body["confirmations"]) == {"r1", "r6"}
@@ -119,6 +130,7 @@ def test_the_confirm_carries_only_the_devices_that_can_go(planned):
 
 def test_what_is_drawn_is_masked(planned):
     _r, html = _page(planned)
+    assert planned["started"] == [], "drawing the re-apply started a restore"
     assert "snmp-server community" in html and PLANTED not in html
 
 
@@ -129,6 +141,7 @@ def test_a_name_that_is_no_baseline_is_said(planned, tag, words):
     as "nothing is not a baseline"): a wrong tag is named as no baseline, no tag says none was
     chosen, and each links the Baselines tab a re-apply starts from."""
     _r, html = _page(planned, tag)
+    assert planned["started"] == [], "drawing the re-apply started a restore"
     assert words in html and 'id="apply-confirm"' not in html
     assert "nothing is not a fleet snapshot" not in html
     assert re.search(r'<a href="/v2/history\?[^"]*tab=baselines[^"]*" data-choose-baseline>', html)
@@ -141,7 +154,9 @@ def test_a_withdrawn_baseline_is_said(lab, monkeypatch):  # noqa: F811
         raise WithdrawnBaseline({"tag": TAG, "decided": "2026-10-02", "by": "ana",
                                  "why": "a device was not at intent"})
     monkeypatch.setattr("routes.golden.restore_plan", withdrawn)
+    started = _restores(monkeypatch)
     _r, html = _page(lab)
+    assert started == [], "a withdrawn fleet snapshot started a restore"
     assert "is withdrawn" in html and "a device was not at intent" in html
     assert "Nothing was planned or sent" in html and 'id="apply-confirm"' not in html
 

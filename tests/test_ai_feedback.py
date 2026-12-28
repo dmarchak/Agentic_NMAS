@@ -288,5 +288,8 @@ def test_the_review_leads_with_counts_and_pages_collapsed_rows_reading_no_call(f
 
 
 def test_the_settings_ai_tab_draws_the_review(fb):
+    from tests.test_explain_beta import _files
+    kept = _files(fb.dir)
     r, html = _get(fb, "/v2/settings/installation?tab=ai")
+    assert _files(fb.dir) == kept, "drawing the review wrote the calls record or the store"
     assert r.status_code == 200 and 'id="ai-feedback"' in html and "Answers said wrong" in html

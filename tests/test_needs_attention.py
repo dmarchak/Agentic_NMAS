@@ -352,7 +352,9 @@ class TestThePageAndThePanel:
         def boom(*_a, **_k):
             raise RuntimeError("timeout")
         monkeypatch.setattr(attention_store, "read", boom)
+        kept = _decided()
         r = nmas.app.test_client().get("/v2/attention", headers={"HX-Request": "true"})
+        assert _decided() == kept, "a failed read resolved or acknowledged nothing"
         body = r.get_data(as_text=True)
         assert r.status_code >= 500 and "timeout" in body
         assert "Nothing needs attention" not in body
@@ -376,7 +378,9 @@ class TestThePageAndThePanel:
         r = nmas.app.test_client().get("/v2/system-health/list")
         assert r.status_code == 200
         assert f"{U} is failing" in r.get_data(as_text=True)
+        kept = _decided()
         home = nmas.app.test_client().get("/v2/attention").get_data(as_text=True)
+        assert _decided() == kept, "drawing the list resolved or acknowledged nothing"
         assert f"{U} is failing" not in home and 'data-mercury-line="' in home
 
     def test_the_landing_view_includes_the_panel_and_loads_its_script(self, monkeypatch):
@@ -384,7 +388,9 @@ class TestThePageAndThePanel:
         list is drawn in it and re-fetched from its own route."""
         import app as nmas
         monkeypatch.setattr(A, "SOURCES", (lambda: A.job_health_source(_health(_ok(NOW - 60))),))
+        kept = _decided()
         html = nmas.app.test_client().get("/v2/").get_data(as_text=True)
+        assert _decided() == kept, "drawing the landing resolved or acknowledged nothing"
         assert 'id="attention"' in html and 'hx-get="/v2/attention' in html
         assert "Nothing needs attention" in html
 
@@ -676,8 +682,20 @@ class TestApprovalsAsASource:
                        description="snmp-server community Pl4ntedC0mmunity RO")
         monkeypatch.setattr(A, "SOURCES", (lambda: A.approvals_source(
             lambda: ([secret], None)),))
+        kept = _decided()
         body = nmas.app.test_client().get("/v2/attention").get_data(as_text=True)
+        assert _decided() == kept, "drawing the row resolved or acknowledged nothing"
         assert "Pl4ntedC0mmunity" not in body and "redacted" in body
+
+
+def _decided():
+    """What drawing Needs attention must leave as it was: every acknowledgement, withdrawn and
+    expired ones included (`acknowledgements.read(every=True)`), and every pending approval
+    of the network drawn (`approval_queue.read_pending`): a row drawn is never acknowledged or
+    resolved."""
+    from modules import acknowledgements, approval_queue, config
+    return (acknowledgements.read(every=True),
+            approval_queue.read_pending(config.get_current_list_name()))
 
 
 # ---------------------------------------------------------------------------

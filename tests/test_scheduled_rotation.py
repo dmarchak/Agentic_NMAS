@@ -589,6 +589,13 @@ def test_a_blank_cap_is_no_cap_and_says_so(data):
 
 # ---------------------------------------------------------------------------- the policy
 
+def _files(data):
+    """Every file of the temporary store by path and bytes (the profiles, the policies, the
+    settings and the runs record): a form, a card or the page drawn writes none of them, and
+    no run starts as it draws."""
+    return {str(p): p.read_bytes() for p in sorted(data.rglob("*")) if p.is_file()}
+
+
 def _profile(name="role:router"):
     from modules import credentials
     credentials.save_profile(name, username="netops", password="Prof-Pass-5531")
@@ -1002,12 +1009,14 @@ def test_the_forms_and_cards_draw(client, data):
     """The policy form, the preview with nothing due, and a run this server has no record
     of each draw their words in place."""
     _profile()
+    kept = _files(data)
     html = client.get("/v2/credentials/profiles/policy?name=role:router").get_data(as_text=True)
     assert "Rotation policy for role:router" in html and 'name="days"' in html
     html = client.get("/v2/credentials/profiles/rotate-due").get_data(as_text=True)
     assert "Nothing is due now" in html
     html = client.get("/v2/credentials/profiles/rotate-due/job/nope?run=nope").get_data(
         as_text=True)
+    assert _files(data) == kept, "the forms and cards write nothing and start no run"
     assert "no record of that run" in html
     html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
     assert "Scheduled rotation" in html and "Rotation policy…" in html
@@ -1035,11 +1044,15 @@ def test_c1676_the_policy_cell_names_the_device_it_leaves_out(client, data, monk
 def test_the_profiles_page_names_each_window_set(client, data):
     """C1317: the summary says which window holds runs, and says none when none is set."""
     _profile()
+    kept = _files(data)
     html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    assert _files(data) == kept, "drawing the page writes nothing"
     assert "Scheduled rotation" in html, "floor: the rotation part is drawn"
     assert "No run starts inside" not in html
     _set_window(WINDOW)
+    kept = _files(data)
     html = client.get("/v2/credentials/profiles?list=Lab").get_data(as_text=True)
+    assert _files(data) == kept, "drawing the page with a window writes nothing"
     # Drawn by the clock in the viewer's zone, each instant's UTC on its hover (C3290).
     assert re.search(r"No run starts inside the daily no-change window <time [^>]*datetime=\""
                      r"[^\"]*T08:30:00Z\"[^>]*>[^<]+</time> to <time [^>]*datetime=\"[^\"]*"
@@ -1159,7 +1172,9 @@ def test_the_run_is_drawn_on_the_one_stepper_in_place(client, data, monkeypatch)
     from modules.nsot import capture_job
     monkeypatch.setattr(capture_job, "get", lambda job: {
         "state": "done", "payload": {"result": SR.runs()["rows"][-1]}})
+    kept = _files(data)
     html = client.get("/v2/credentials/profiles/rotate-due/job/j1?run=t1").get_data(as_text=True)
+    assert _files(data) == kept, "drawing a run's card records nothing again"
     assert "data-run-stepper" in html and 'data-row="r2"' in html and 'data-row="r1"' in html
     assert "1 rotated, 1 skipped; r1 failed at verify_new_credential" in html
     assert "off its intent: 1 line" in html

@@ -497,7 +497,10 @@ def test_the_card_draws_the_picker_one_host_named_and_none_with_no_preview(lab):
     nothing, _c, _s = walk_flood("walk-flood-1-s1", stored(edit=without_h2), small=True)
     none = LP.propose("Default", dict(nothing, key="k-none", connection="lab-controller",
                                       network="Default"), "drop_source", "low", why="HITL")
+    from tests.test_invalidation_map import _wrote
+    kept = _wrote()
     page = c.get("/v2/sdn/responses?list=Default").get_data(as_text=True)
+    assert _wrote() == kept, 'drawing Responses wrote the store or started a job'
     pick = _row_html(page, several["id"])
     # The proposal's Preview and the policy's other action's (the flood rule's rate limit
     # beside the drop, the operator, 2026-11-20) each carry the picker.

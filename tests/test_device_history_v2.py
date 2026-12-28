@@ -42,10 +42,26 @@ def _r2():
     return R2
 
 
+def _kept(lab):
+    """What the History tab reads and must leave as it was: the list's deploy receipts, byte
+    for byte, and its repository's head (a read writes nothing, CLAUDE.md)."""
+    from modules.nsot import receipts
+    from modules.nsot import repo as R
+    path = receipts.path_for("Lab")
+    try:
+        with open(path, "rb") as fh:
+            kept = fh.read()
+    except FileNotFoundError:
+        kept = None
+    return kept, R.git(lab["repo"], "rev-parse", "HEAD")[1]
+
+
 class TestTheTimeline:
     def test_the_golden_capture_is_there_with_its_workflow_and_person(self, lab):
+        before = _kept(lab)
         r, html = _get(lab, "/v2/device/r3/history")
         assert r.status_code == 200
+        assert _kept(lab) == before, "drawing the timeline wrote a receipt or a commit"
         text = _text(html)
         assert "Saved config recorded (capture)" in text
         summary = _text(re.search(r'<summary class="hist-sum">(.*?)</summary>', html, re.S).group(1))
@@ -65,7 +81,8 @@ class TestTheTimeline:
         full wording expands UNDER it at full width."""
         from modules import device_page
         long_note = "the redeploy was planned; the tool could not record a window until 30c2fd4"
-        monkeypatch.setattr(device_page, "history", lambda ref, dev, limit=None, kinds=None, before=None: {
+        asked = []
+        monkeypatch.setattr(device_page, "history", lambda ref, dev, limit=None, kinds=None, before=None: asked.append(dev["hostname"]) or {
             "events": [{"at": "2026-10-01T16:58:00Z", "kind": "restart",
                         "what": "Restarted as planned", "marks": ["corrected"],
                         "who": "alex (host login, not a verified identity)",
@@ -74,6 +91,7 @@ class TestTheTimeline:
                         "sha": "", "outcome": "planned"}],
             "errors": [], "cut": [], "limit": 50})
         r, html = _get(lab, "/v2/device/r3/history")
+        assert asked == ["r3"], asked
         summary = _text(re.search(r'<summary class="hist-sum">(.*?)</summary>', html, re.S).group(1))
         assert summary.strip().endswith("Restarted as planned · corrected alex"), summary
         assert long_note not in summary and "host login" not in summary
@@ -92,7 +110,9 @@ class TestTheTimeline:
         time.sleep(1.1)                      # the intent commit is a second later than the golden
         _intent_commit(lab)
         _receipt()
+        before = _kept(lab)
         _r, html = _get(lab, "/v2/device/r3/history")
+        assert _kept(lab) == before, "drawing the timeline wrote a receipt or a commit"
         whats = re.findall(r"<strong>([^<]+)</strong>", html)
         # An intent line names its Source: trailer since C359 (2026-10-03).
         assert whats[:3] == ["Deployed: deployed", "Intent committed (extraction)",
@@ -162,14 +182,19 @@ class TestTheTimeline:
 
     def test_a_failed_deploy_is_drawn_as_one(self, lab):
         _receipt(outcome="rolled_back", reason="verify failed: OSPF neighbour lost")
+        before = _kept(lab)
         _r, html = _get(lab, "/v2/device/r3/history")
+        assert _kept(lab) == before, "drawing the failed deploy wrote a receipt or a commit"
         assert re.search(r'badge-danger[^>]*>[^<]*receipt', html)
         assert "Deployed: rolled back" in html and "verify failed: OSPF neighbour lost" in html
 
     def test_an_unreadable_record_is_said_never_a_shorter_timeline(self, lab, monkeypatch):
+        before = _kept(lab)
         monkeypatch.setattr("modules.nsot.receipts.read", lambda *a, **k: {
             "state": "unreadable", "rows": [], "error": "line 3 is not JSON"})
         _r, html = _get(lab, "/v2/device/r3/history")
+        # An unreadable store is said, never rewritten or replaced by the read.
+        assert _kept(lab) == before, "an unreadable record was written over"
         text = _text(html)
         assert "the deploy receipts could not be read: line 3 is not JSON" in text
         assert "not the same as nothing having happened" in text
@@ -179,7 +204,9 @@ class TestTheTimeline:
         from modules import device_page
         monkeypatch.setattr(device_page, "HISTORY_LIMIT", 1)
         _receipt()                           # a second record beside the golden
+        before = _kept(lab)
         _r, html = _get(lab, "/v2/device/r3/history")
+        assert _kept(lab) == before, "cutting the timeline wrote a receipt or a commit"
         # The one timeline (C369): the newest of how many, and where the rest are.
         assert re.search(r"Showing the newest 1 of \d+", html), html
 
@@ -203,7 +230,10 @@ class TestTheTimeline:
         assert [r["at"] for r in receipts.read("Lab")["rows"] if r.get("device") == "r3"] == [at]
 
     def test_nothing_recorded_says_so(self, lab):
+        before = _kept(lab)
         _r, html = _get(lab, "/v2/device/r9/history")
+        # Asking about a device with nothing recorded records nothing for it.
+        assert _kept(lab) == before, "an empty timeline wrote a receipt or a commit"
         assert "Nothing is recorded for r9 yet" in _text(html)
 
 

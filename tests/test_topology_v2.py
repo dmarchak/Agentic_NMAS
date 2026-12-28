@@ -97,8 +97,10 @@ def _section(html, ident):
     return re.search(rf'aria-labelledby="{ident}".*?</section>', html, re.S).group(0)
 
 
-def test_the_page_its_sidebar_and_header(web):
+def test_the_page_its_sidebar_and_header(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = web["client"].get("/v2/topology?list=Lab").get_data(as_text=True)
+    assert asked == [], "the map read a device as it drew"
     assert 'aria-current="page"' in html and "<span>Map</span>" in html  # C4452: the sidebar and (12a) the heading name it Map
     # Premise corrected (C3543, "a title is a summary of at most 70 characters": the h1 held
     # the list's counts and their reading time, past 70 on the walk): the heading is Map, the
@@ -116,15 +118,17 @@ def test_the_page_its_sidebar_and_header(web):
             'nmas:device_progress from:body throttle:5s, nmas:restarts from:body"') in html
 
 
-def test_every_link_names_the_port_at_each_end(web):
+def test_every_link_names_the_port_at_each_end(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     ports = _ports(_get(web))
+    assert asked == [], "the map read a device as it drew"
     # Eleven LLDP links and Mercury's own: two ports each.
     assert len(ports) == 24
     for p in ("Gi4", "Gi2", "Gi3", "Gi0/2", "Gi1/0", "Gi0/3", "Gi1/1", "eth1"):
         assert p in ports, p
 
 
-def test_each_link_names_the_neighbourship_between_its_two_ends(web):
+def test_each_link_names_the_neighbourship_between_its_two_ends(web, monkeypatch):
     """C658, the board's chips: "OSPF FULL", "BGP Estab": the protocol and the state of the
     neighbourship between the link's two ends, one chip per protocol; no area, AS or count. The
     lab's twelve links, measured on the captures: r3-r4 OSPF and OSPFv3 FULL; r3-s3 and r4-s4
@@ -133,7 +137,9 @@ def test_each_link_names_the_neighbourship_between_its_two_ends(web):
     up, heard both ways (C662, the devices' own answers); s1-s2 RIPng up (three VLAN interfaces'
     adjacencies, one chip). Each VLAN 100 trunk also carries seven adjacencies between OTHER
     devices, all as intended: no chip (the live page repeated them on every trunk)."""
+    asked = _fake_reads(monkeypatch)
     chips = _chips(_get(web))
+    assert asked == [], "the map read a device as it drew"
     texts = sorted(t for _c, t in chips)
     assert texts == sorted(["OSPF FULL"] * 3 + ["OSPFv3 FULL"] + ["OSPF 2WAY"] * 3 +
                            ["BGP Estab"] * 2 + ["RIP up"] * 2 + ["RIPng up"] * 3)
@@ -152,7 +158,7 @@ def test_ripng_not_read_is_said_not_read(web, monkeypatch):
     assert asked == [], "the page read a device for RIP"
 
 
-def test_a_2way_where_full_is_intended_is_flagged_by_name(web):
+def test_a_2way_where_full_is_intended_is_flagged_by_name(web, monkeypatch):
     """The board's "OSPF 2WAY, intended FULL": r1's adjacency with r3, the segment's DR, stuck in
     2WAY. It passes over r1-s3 and r3-s3 (VLAN 100), so each gets its own chip naming both
     devices, the lines turn "not as intended", and Needs attention says what was intended."""
@@ -164,14 +170,18 @@ def test_a_2way_where_full_is_intended_is_flagged_by_name(web):
         if row["metric"].get("ospfNbrIpAddr", "").endswith(".11"):
             row["value"] = [row["value"][0], "4"]
     _store(_value(res, up))
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     assert _chips(html).count(("warn", "OSPF r1–r3 2WAY")) == 2
     att = _section(html, "topo-att-h")
     assert "OSPF area 0 r1 to r3: 2WAY, intended FULL" in att
 
 
-def test_lines_say_how_each_link_compares_with_intent(web):
+def test_lines_say_how_each_link_compares_with_intent(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     classes = re.findall(r'<path class="topo-line topo-(\w+)[^"]*" d=', html)
     # 12 drawn on the map, 12 again in the zoomed-out view; r1-s1 and r2-s2, which only r1's
     # and r2's LLDP reports, are confirmed by RIP and RIPng heard both ways (C671).
@@ -188,8 +198,10 @@ def test_lines_say_how_each_link_compares_with_intent(web):
         assert words in legend, words
 
 
-def test_devices_are_icons_by_class(web):
+def test_devices_are_icons_by_class(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     assert html.count('href="#ti-router"') >= 5 and 'href="#ti-cloud"' in html
     assert 'href="#ti-server"' in html and '<symbol id="ti-switch"' in html
     # s3 and s4 route (OSPF on their VLAN interfaces), and s1 and s2 (RIP on their routed
@@ -199,7 +211,7 @@ def test_devices_are_icons_by_class(web):
     assert re.search(r'<text class="topo-name"[^>]*>Mercury</text>', html)
 
 
-def test_the_board_s_other_classes_come_from_the_role_s_own_word(web):
+def test_the_board_s_other_classes_come_from_the_role_s_own_word(web, monkeypatch):
     """C658: the board's legend has nine classes; firewall, access point and controller are each
     our own icon, and a device is one only when its role names it; never a guess."""
     from modules.topology_layout import node_class
@@ -208,13 +220,17 @@ def test_the_board_s_other_classes_come_from_the_role_s_own_word(web):
     assert node_class("x", {"role": "wlan-controller"}) == "controller"
     assert node_class("x", {"role": "app-server"}) == "server"
     assert node_class("x", {"role": "load-balancer"}) == "unknown"
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     for name in ("firewall", "access-point", "controller"):
         assert f'<symbol id="ti-{name}"' in html, name
 
 
-def test_needs_attention_names_what_is_wrong_and_the_weak_points(web):
+def test_needs_attention_names_what_is_wrong_and_the_weak_points(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     att = _section(_get(web), "topo-att-h")
+    assert asked == [], "the map read a device as it drew"
     # r1-s1 and r2-s2 have their second witness: not listed.
     assert "Up, not as intended" not in att and "r1 Gi3 ↔ s1 Gi0/2" not in att
     assert "12 as intended" in att
@@ -232,9 +248,11 @@ def test_needs_attention_names_what_is_wrong_and_the_weak_points(web):
     assert "9 as intended" in att and "r5" not in att
 
 
-def test_a_group_or_a_filter_shows_a_subset_and_says_so(web):
+def test_a_group_or_a_filter_shows_a_subset_and_says_so(web, monkeypatch):
     _store(_value(rip={}))
+    asked = _fake_reads(monkeypatch)
     att = _section(_get(web, "&show=weak"), "topo-att-h")
+    assert asked == [], "the map read a device as it drew"
     assert "r1 Gi3" not in att and "s3" in att
     assert "the counts are the whole" in att and "Show all" in att
     att = _section(_get(web, "&f=s2"), "topo-att-h")
@@ -242,8 +260,10 @@ def test_a_group_or_a_filter_shows_a_subset_and_says_so(web):
     assert "what matches s2" in att
 
 
-def test_each_link_has_a_hover_card_and_a_selected_one_its_sheet(web):
+def test_each_link_has_a_hover_card_and_a_selected_one_its_sheet(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     cards = re.findall(r'<foreignObject class="topo-card".*?</foreignObject>', html, re.S)
     assert len(cards) == 12
     card = next(c for c in cards if "r3 Gi4 ↔ r4 Gi4" in c)
@@ -271,8 +291,10 @@ def test_each_link_has_a_hover_card_and_a_selected_one_its_sheet(web):
     assert "not measured" in sheet and "confirmed by" not in sheet
 
 
-def test_the_protocol_toggles_change_what_the_links_carry(web):
+def test_the_protocol_toggles_change_what_the_links_carry(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = _get(web, "&p=bgp")
+    assert asked == [], "the map read a device as it drew"
     texts = [t for _c, t in _chips(html)]
     assert texts == ["BGP Estab"] * 2
     assert re.search(r'aria-pressed="false">OSPF</a>', html)
@@ -284,8 +306,10 @@ def test_the_protocol_toggles_change_what_the_links_carry(web):
     assert 'aria-disabled="true" title="Mercury does not read EIGRP">EIGRP<' in tools
 
 
-def test_ports_labels_and_zoom(web):
+def test_ports_labels_and_zoom(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     assert 'topo-ports-auto' in _get(web) and 'topo-ports-off' in _get(web, "&ports=off")
+    assert asked == [], "the map read a device as it drew"
     assert _ports(_get(web, "&labels=off")) == [] and _chips(_get(web, "&labels=off")) == []
     # Labels auto: shown at Fit and closer, hidden zoomed out (C661: drawn, and hidden by the
     # browser's `topo-far` as the map is zoomed, so a zoom in the browser needs no redraw).
@@ -301,10 +325,12 @@ def _snap_button(html):
                      r'aria-pressed="(true|false)"[^>]*>Snap to grid</a>', html)
 
 
-def test_snap_to_grid_is_a_switch_off_by_default(web):
+def test_snap_to_grid_is_a_switch_off_by_default(web, monkeypatch):
     """C691, board E: Snap to grid is a toolbar switch in the page's address, off by default; on,
     the map carries its step and draws the grid and the landing outline; off, neither."""
+    asked = _fake_reads(monkeypatch)
     off = _get(web)
+    assert asked == [], "the map read a device as it drew"
     btn = _snap_button(off)
     assert btn and btn.group(3) == "false" and "snap=1" in btn.group(2), btn
     assert "data-snap" not in off and "topo-grid" not in off and "topo-snapmark" not in off
@@ -332,13 +358,15 @@ def test_snap_lands_on_the_nearest_grid_point_never_the_edge():
     assert got == [40, 80, 80, 40, 40], got
 
 
-def test_a_down_link_is_thick_red_chipped_and_names_its_end(web):
+def test_a_down_link_is_thick_red_chipped_and_names_its_end(web, monkeypatch):
     res, up = _capture()
     for row in res["r1"]["ifOperStatus"]:
         if row["metric"]["ifName"] == "Gi2":
             row["value"] = [row["value"][0], "2"]
     _store(_value(res, up))
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     assert ("bad", "down") in _chips(html)
     att = _section(html, "topo-att-h")
     assert "Down, or an intended neighbour missing (1)" in att
@@ -371,8 +399,10 @@ def _trace_post(web, a="r1", b="198.51.100.1", hx=True):
     return r
 
 
-def test_path_offers_the_routing_devices_and_r5_by_each_peering(web):
+def test_path_offers_the_routing_devices_and_r5_by_each_peering(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     form = _get(web)
+    assert asked == [], "the map read a device as it drew"
     to = re.search(r'<select id="topo-b"[^>]*>(.*?)</select>', form, re.S).group(1)
     assert '<option value="198.51.100.1">r5 (outside, AS 65002): 198.51.100.1, r3&#39;s peering' \
         in to
@@ -527,8 +557,10 @@ def test_a_what_if_names_who_loses_the_rest(web, monkeypatch):
     assert asked == [], "a what-if is worked out from the model: no device is read"
 
 
-def test_find_rings_what_matches_and_hides_nothing(web):
+def test_find_rings_what_matches_and_hides_nothing(web, monkeypatch):
+    asked = _fake_reads(monkeypatch)
     html = _get(web, "&q=Gi1/0")
+    assert asked == [], "the map read a device as it drew"
     assert "Found, ringed on the map:" in html and "topo-match" in html
     assert html.count('<g class="topo-n') == len(MANAGED) + 2       # r5 and Mercury too
     assert "Found, ringed on the map: r1" in _get(web, "&q=" + _r1_address())
@@ -655,13 +687,16 @@ def _places(html):
             re.findall(r'data-node="([^"]+)" data-x="([\d.]+)" data-y="([\d.]+)"', html)}
 
 
-def test_no_bands_and_a_seeded_layout_a_refresh_does_not_move(web):
+def test_no_bands_and_a_seeded_layout_a_refresh_does_not_move(web, monkeypatch):
     """C661: no Access, Edge, Core or Management section on the map; the generated layout is the
     cabling's springs from a fixed seed, every device on the frame and none on another."""
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     assert "topo-bandrule" not in html and 'class="topo-band"' not in html
     first = _places(html)
     assert len(first) >= 10 and first == _places(_get(web))
+    assert not (web["dir"] / "topology_layout.json").exists(), "a draw stored a layout"
     for (a, pa) in first.items():
         assert pa[0] >= 20 and pa[1] >= 20
         for b, pb in first.items():
@@ -1295,7 +1330,7 @@ def test_the_drag_guard_s_far_rule_and_the_map_s_step():
         == topology_page.GRID == 40
 
 
-def test_a_map_taller_than_its_box_opens_whole_at_100_with_its_labels(web):
+def test_a_map_taller_than_its_box_opens_whole_at_100_with_its_labels(web, monkeypatch):
     """C661's walk on the host: the host's layout is taller than the map's box, the fit is set
     by the height, and the first view read 93% (widths alone), hiding Labels Auto. Planted: the
     captures' devices placed down a tall column."""
@@ -1309,6 +1344,7 @@ def test_a_map_taller_than_its_box_opens_whole_at_100_with_its_labels(web):
                                    for i, n in enumerate(names)},
                      "width": 880, "height": 80 + len(names) * 140 + 90, "placed": []}
     _store(value)
+    asked = _fake_reads(monkeypatch)
     import app as A
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
@@ -1318,6 +1354,7 @@ def test_a_map_taller_than_its_box_opens_whole_at_100_with_its_labels(web):
             == "100%"
         assert not b.js("return document.querySelector('svg.topo-map')"
                         ".classList.contains('topo-far')")
+        assert asked == [], "the map read a device as it drew"
 
 
 def test_a_selected_link_s_card_closes_and_is_smaller_in_a_browser(web):
@@ -1368,13 +1405,15 @@ def test_no_person_declares_nothing(web):
     assert not (web["dir"] / "topology_expected.json").exists()
 
 
-def test_a_device_announced_name_is_escaped(web):
+def test_a_device_announced_name_is_escaped(web, monkeypatch):
     res, up = _capture()
     row = json.loads(json.dumps(res["s1"]["lldpRemEntry"][0]))
     row["metric"]["lldpRemEntry"] = "<img src=x onerror=alert(1)>"
     res["s1"]["lldpRemEntry"].append(row)
     _store(_value(res, up))
+    asked = _fake_reads(monkeypatch)
     html = _get(web)
+    assert asked == [], "the map read a device as it drew"
     assert "<img src=x" not in html and "&lt;img src=x onerror=alert(1)&gt;" in html
 
 
@@ -1412,9 +1451,11 @@ def test_c4419_a_network_s_page_draws_its_own_errors_and_never_another_s(web):
      "Prometheus is not configured"),
     ({"configured": True, "networks": {}, "errors": []}, True, "Lab was not in the reader"),
 ])
-def test_each_state_has_its_words(web, value, ok, words):
+def test_each_state_has_its_words(web, value, ok, words, monkeypatch):
     _store(value, ok)
+    asked = _fake_reads(monkeypatch)
     assert words in _get(web)
+    assert asked == [], "the map read a device as it drew"
 
 
 def test_an_unreadable_store_draws_nothing(web):
@@ -1516,7 +1557,7 @@ def _with_mercury_on_r6(value):
 
 
 @pytest.mark.parametrize("case", ["captures", "mercury-on-r6"])
-def test_no_link_is_drawn_across_a_device_or_label_it_does_not_join(web, case):
+def test_no_link_is_drawn_across_a_device_or_label_it_does_not_join(web, case, monkeypatch):
     """C659: on the host, Mercury's link to r6 was bowed through r5's cloud and name, reading as
     r5 joined to Mercury. Measured in a real browser on what it drew, at the desktop board's
     width, Weak points on (their tags are labels too)."""
@@ -1527,12 +1568,14 @@ def test_no_link_is_drawn_across_a_device_or_label_it_does_not_join(web, case):
     if case == "mercury-on-r6":
         value = _with_mercury_on_r6(value)
     _store(value)
+    asked = _fake_reads(monkeypatch)
     import app as A
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1440, "height": 1000})
         b.go(srv.url("/v2/topology?list=Lab"))
         b.wait_for("return !!document.querySelector('svg.topo-map g.topo-n')", 10)
         crossings, n_nodes, n_paths = b.js(CROSSINGS_JS)
+        assert asked == [], "the map read a device as it drew"
     assert n_nodes == len(MANAGED) + 2 and n_paths >= 12, (n_nodes, n_paths)
     assert not crossings, "\n".join(sorted(set(crossings)))
 

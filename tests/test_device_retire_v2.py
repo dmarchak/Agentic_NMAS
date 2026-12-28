@@ -84,6 +84,7 @@ def _targets(monkeypatch, tmp_path, devices):
 
 class TestTheMenu:
     def test_the_row_runs_here_and_every_action_does(self, page):
+        kept = _state(page)
         _r, body = _get(page, "/v2/device/r5")
         menu = body[body.index('role="menu"'):body.index('class="tabs"')]
         assert 'hx-get="/v2/device/r5/retire?back=overview&amp;list=Lab"' in menu
@@ -96,6 +97,7 @@ class TestTheMenu:
         assert "Every action runs here." not in menu
         _r, body = _get(page, "/v2/device/r5?op=retire")
         assert "Retire r5 from management" in body[body.index('id="tab-body"'):]
+        assert _state(page) == kept, "drawing the menu or the retire card wrote"
 
     def test_the_page_opened_to_retire_plans_once_it_has_drawn(self, page, monkeypatch):
         """C3166: Retire's plan asks NetBox, Kea and Prometheus, so the device page opened with
@@ -387,8 +389,10 @@ class TestTheConfirm:
 
 
 def test_a_free_device_draws_the_card_again(exported):
+    kept = _state(exported)
     _r, out = _get(exported, "/v2/device/r5/when-free?op=retire&back=history")
     assert "Retire r5 from management" in out and 'id="device-op"' in out
+    assert _state(exported) == kept, "drawing the card again wrote"
 
 
 def test_a_held_card_keeps_the_reason_typed_when_it_reads_again(exported):
@@ -400,9 +404,11 @@ def test_a_held_card_keeps_the_reason_typed_when_it_reads_again(exported):
                encoding="utf-8").read()
     (held,) = [l for l in src.splitlines() if "when_free" in l and "op='retire'" in l]
     assert 'hx-include="find .op-form"' in held and "reason=" not in held, held
+    kept = _state(exported)
     _r, out = _get(exported, "/v2/device/r5/when-free?op=retire&back=history"
                              "&reason=returned+to+the+provider")
     assert 'value="returned to the provider"' in out
+    assert _state(exported) == kept, "the held card reading again wrote"
 
 
 class TestARevokedApprovalIsNotSaidToStay:

@@ -401,6 +401,12 @@ WAITS = {
         "AFTER_BOUND_S, 2.5 times the slowest reader's measured run (8 to 9 s, 2026-09-28) "
         "rounded up to a minute",
         "measured", True, ("AFTER_BOUND_S",)),
+    "modules/reader_wakes.py::wait_for_holds": _w(
+        "an operation's held devices to be released before a scheduled run of a reader that "
+        "signs in to devices, asked every HOLD_POLL_S (C1513)",
+        "HOLD_BOUND_S, 2.5 times the longest of ten heal batches measured on the host (197 s, "
+        "2026-12-19), the bound a woken one keeps; past it the reader reads beside them",
+        "measured", True, ("HOLD_POLL_S", "HOLD_BOUND_S")),
     # ── The AI ───────────────────────────────────────────────────────────────────────────
     "modules/ai/anthropic_adapter.py::send": _w(
         "the provider's asked wait before a retry",

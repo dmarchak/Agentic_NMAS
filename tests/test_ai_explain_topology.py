@@ -248,9 +248,13 @@ def test_a_hypothesis_citing_the_subgraph_is_shown(topo):
     assert got["answer"]["hypotheses"][0]["cites"] == [
         {"ref": _refs(topo.pack, "logs")[0], "in_pack": True},
         {"ref": s3, "in_pack": False}, {"ref": core, "in_pack": False}]
+    from tests.test_explain_beta import _done
+    kept = _done(topo)
     r = topo.lab["client"].post(f"/v2/monitoring/alerts/pack/{topo.pack['id']}/explain",
                                 headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    assert _done(topo) == (kept[0] + 1, kept[1] + 2, kept[2] + 1), \
+        "the press is one request, its call and use rows in the ledger, one answer kept"
     assert f'<code class="topo-ref" data-ref="{s3}"' in html
     assert f'href="#{topo.pack["id"]}-{s3}"' not in html
     assert "or the network around r1" in html

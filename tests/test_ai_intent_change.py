@@ -218,6 +218,12 @@ def test_on_a_tab_an_answer_changing_the_device_named_in_words_is_refused(world)
 WALK = "Set the description on the host port to 'walk F7 test'"
 
 
+def _left(host):  # noqa: F811
+    """What drafting from words must leave as it was: the repository's head and status (a
+    draft is previewed; only its confirm commits)."""
+    return _git(host, "rev-parse", "HEAD"), _git(host, "status", "--porcelain")
+
+
 def _post(host, data):  # noqa: F811
     from html import unescape
     r = host["client"].post("/v2/device/s1/intent/words?list=Lab", data=data,
@@ -286,7 +292,9 @@ def test_a_draft_that_changes_no_configuration_line_says_already_so(world, host)
     """C1771: "bring Gi0/1 up" on an interface already up drafts an explicit `no shutdown`,
     which no configuration line shows: already so, and no check offered."""
     world.answer = _answer(("s1", [_op("no_shutdown", interface="GigabitEthernet0/1")]))
+    kept = _left(host)
     r, html = _post(host, {"words": "bring Gi0/1 up"})
+    assert (len(world.sent), _left(host)) == (1, kept), "one request, and nothing committed"
     assert "Already so:" in html and "nothing to commit" in html, html[:800]
     assert 'class="ie-col"' not in html, "the editor's check is not offered"
 
@@ -884,10 +892,12 @@ def test_ends_that_would_not_match_are_refused_naming_it(world, routed_pair, hos
     assert not got.get("previews")
     (use,) = calls.uses()[got["call_id"]]
     assert use["use"] == "refused: the ends would not match"
+    sent, kept = len(world.sent), _left(host)
     r = host["client"].post("/v2/device/r2/intent/words?list=Lab", data={"words": ROUTED_WORDS},
                             headers={"HX-Request": "true"})
     from html import unescape
     html = unescape(r.get_data(as_text=True))
+    assert (len(world.sent), _left(host)) == (sent + 1, kept), "one request, nothing committed"
     assert f"Not drafted: the two ends would not match.</strong> {words}" in html, html[-800:]
     assert "Commit both devices' intent" not in html
 
@@ -910,7 +920,9 @@ def test_a_mismatch_already_committed_is_said_beside_the_draft_which_is_offered(
     assert got["pair"]["existing"] == [{"said": said, "bears": False, "fact": "trunk_vlans"}]
     (use,) = calls.uses()[got["call_id"]]
     assert use["use"] == "previewed in the intent editor" and said in use["detail"], use
+    sent, kept = len(world.sent), _left(host)
     r, html = _post(host, {"words": PAIR_WORDS})
+    assert (len(world.sent), _left(host)) == (sent + 1, kept), "one request, nothing committed"
     assert f"The ends already differ:</strong> {said}." in html, html[-1500:]
     assert "Commit both devices' intent" in html and "Not drafted" not in html
 

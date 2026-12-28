@@ -1286,7 +1286,13 @@ _stop = threading.Event()
 def _loop(reader: Reader, announce, stop=None) -> None:
     """*stop* is the event that ends it and is waited on between runs (the module's own)."""
     stop = _stop if stop is None else stop
+    from modules.reader_wakes import wait_for_holds
+
     while not stop.is_set():
+        # C1513: one that signs in to devices reads after the operations holding them.
+        wait_for_holds(reader.name, stop)
+        if stop.is_set():
+            break
         doc = None
         try:
             doc = run_once(reader, announce=announce)

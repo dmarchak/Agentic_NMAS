@@ -368,9 +368,11 @@ class TestTheRatifyRouteRequiresAPerson:
         nmas.app.config["TESTING"] = False
         return nmas.app.test_client()
 
-    def test_an_unverified_caller_is_refused(self, client):
+    def test_an_unverified_caller_is_refused(self, client, store):
+        kept = dict(store)
         r = client.post(self.RECORD, data={"keys": ["require_person_for_reveal"]})
         assert r.status_code == 403
+        assert store == kept, "the refused record wrote some setting"
 
     def test_the_refusal_does_not_write(self, client, store):
         client.post(self.RECORD, data={"keys": ["require_person_for_reveal"]})
@@ -382,8 +384,10 @@ class TestTheRatifyRouteRequiresAPerson:
 
         import app as nmas
 
+        kept = dict(store)
         page = nmas.app.test_client().get("/v2/settings/installation?tab=access") \
             .get_data(as_text=True)
+        assert store == kept, "drawing the tab wrote a setting"
         flat = re.sub(r"\s+", " ", page)
         assert self.RECORD in flat and "Record this decision" in flat
 

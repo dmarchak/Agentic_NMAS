@@ -206,14 +206,20 @@ REFUSED_WITHOUT_IDENTITY = [
 class TestRefusedBeforeInput:
     @pytest.mark.parametrize("path", REFUSED_WITHOUT_IDENTITY)
     def test_no_identity_is_403_before_validation(self, path):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         resp = _app().test_client().post(path, json={})
         body = resp.get_json(silent=True) or {}
         assert resp.status_code == 403, (path, resp.status_code, body)
+        assert _wrote() == kept, 'a refused or validating press wrote the store or started a job'
         assert body.get("requires_identity") is True, (path, body)
 
     def test_a_not_device_route_is_not_refused_by_the_gate(self):
         # Add device's review (today's /deploy/plan was the example until 7.8, P7-25).
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         resp = _app().test_client().post("/v2/onboard/preview", data={})
+        assert _wrote() == kept, 'a refused or validating press wrote the store or started a job'
         assert resp.status_code != 403, resp.get_data(as_text=True)[:300]
 
     def test_an_undeclared_route_is_refused_at_run_time(self):
@@ -275,6 +281,8 @@ class TestEveryGatedEndpointRefusesWithoutIdentity:
         for endpoint in list(app.view_functions):
             monkeypatch.setitem(app.view_functions, endpoint,
                                 (lambda ep: (lambda *a, **k: (reached.append(ep) or ("", 599))))(endpoint))
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         client = app.test_client()
         wrong = []
         for method, url, endpoint, kind in _gated_requests(app):
@@ -284,6 +292,7 @@ class TestEveryGatedEndpointRefusesWithoutIdentity:
                 wrong.append((method, url, kind, resp.status_code))
         assert not wrong, wrong
         assert not reached, reached
+        assert _wrote() == kept, 'a refused request wrote the store or started a job'
 
 
 class TestAPersonPasses:
@@ -291,7 +300,10 @@ class TestAPersonPasses:
         """The default harness identity is a verified person: the gate lets
         the request through, and the route's own input check answers (the device page's
         Deploy confirm; today's /deploy/apply until 7.8, P7-25)."""
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         resp = _app().test_client().post("/v2/device/s1/deploy/confirm", data={})
+        assert _wrote() == kept, 'a refused or validating press wrote the store or started a job'
         assert resp.status_code != 403, resp.get_data(as_text=True)[:300]
 
 
@@ -306,9 +318,12 @@ class TestAServiceIsNotAPerson:
                                 outcome="ok", peer="198.51.100.7",
                                 peer_trusted=True, header_present=True, verification="access")
         monkeypatch.setattr(identity, "identify", lambda _r: svc)
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         resp = _app().test_client().post(path, json={})
         body = resp.get_json(silent=True) or {}
         assert resp.status_code == 403, (path, body)
+        assert _wrote() == kept, 'a refused or validating press wrote the store or started a job'
         assert body.get("requires_person") is True, body
 
 

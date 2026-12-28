@@ -507,10 +507,13 @@ def _as_person(monkeypatch):
     monkeypatch.setattr(identity, "request_actor", lambda: who.actor)
 
 
-def test_each_lease_row_offers_release_lease(web):  # noqa: F811
-    from tests.test_dhcp_v2 import FakeKea as ReaderKea, _store, _value
+def test_each_lease_row_offers_release_lease(web, monkeypatch):  # noqa: F811
+    from tests.test_dhcp_v2 import FakeKea as ReaderKea, _store, _value, kea_never_asked
+    from tests.test_invalidation_map import _wrote
     _store(_value(kea=ReaderKea()))
+    asked, kept = kea_never_asked(monkeypatch), _wrote()
     html = web["client"].get("/v2/dhcp/view?list=Lab&tab=lea").get_data(as_text=True)
+    assert (asked, _wrote()) == ([], kept), "drawing Leases asked Kea, wrote or started a job"
     links = re.findall(r'href="(/v2/dhcp/lease\?[^"]+)"', html)
     assert len(links) == html.count(">Release lease…</a>") >= 9, len(links)
     assert any("family=IPv4" in u and "address=10.10.10.102" in u for u in links)

@@ -323,6 +323,82 @@ class TestReadersThatSignInTakeTurns:
         W._TURN.release()                                                    # noqa: SLF001
 
 
+class _Stop:
+    """The scheduler's stop event, its waits counted on a clock of its own (`W._clock`)."""
+
+    def __init__(self, stop_after=None):
+        self.now, self.waits, self.stop_after = 1000.0, [], stop_after
+
+    def is_set(self):
+        return self.stop_after is not None and len(self.waits) >= self.stop_after
+
+    def wait(self, seconds):
+        self.waits.append(seconds)
+        self.now += seconds
+
+
+class TestAScheduledRunWaitsForTheHolds:
+    """C1513's last part: the readers' own schedule signed in to devices beside an operation
+    holding one (only a woken run waited for the holds)."""
+
+    def test_one_that_signs_in_waits_while_a_device_is_held(self, monkeypatch):
+        from modules.nsot import device_ops
+        looks = [[{"device": "edge1"}], [{"device": "edge1"}], []]
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: looks.pop(0))
+        stop = _Stop()
+        assert W.wait_for_holds("rip", stop, clock=lambda: stop.now) == 2 * W.HOLD_POLL_S
+        assert stop.waits == [W.HOLD_POLL_S] * 2 and looks == []
+
+    def test_one_that_signs_in_to_nothing_never_asks(self, monkeypatch):
+        from modules.nsot import device_ops
+        asked = []
+        monkeypatch.setattr(device_ops, "held_anywhere",
+                            lambda: asked.append(1) or [{"device": "edge1"}])
+        stop = _Stop()
+        assert W.wait_for_holds("dhcp", stop, clock=lambda: stop.now) == 0.0
+        assert asked == [] and stop.waits == [], "a reader that opens no session asks nothing"
+
+    @pytest.mark.parametrize("why", ["past the bound", "unreadable", "stopped"])
+    def test_it_never_waits_for_ever(self, monkeypatch, why):
+        from modules.nsot import device_ops
+        monkeypatch.setattr(device_ops, "held_anywhere", lambda: [{"device": "edge1"}])
+        stop = _Stop(stop_after=3 if why == "stopped" else None)
+        if why == "unreadable":
+            monkeypatch.setattr(device_ops, "held_anywhere", lambda: 1 / 0)
+        waited = W.wait_for_holds("endpoints", stop, clock=lambda: stop.now)
+        expected = {"past the bound": W.HOLD_BOUND_S, "unreadable": 0.0,
+                    "stopped": 3 * W.HOLD_POLL_S}[why]
+        assert waited == expected and len(stop.waits) == int(expected / W.HOLD_POLL_S)
+
+    def test_the_scheduler_reads_after_the_hold_is_released(self, tmp_path, monkeypatch):
+        """Through `reader_job._loop`: the read comes after the last look found nothing held,
+        and a stop during the wait reads nothing."""
+        from modules.nsot import device_ops
+        monkeypatch.setattr(reader_job, "store_path", lambda n: str(tmp_path / f"{n}.json"))
+        seen = []
+        looks = [[{"device": "edge1"}], []]
+
+        def held():
+            seen.append("look")
+            return looks.pop(0)
+        monkeypatch.setattr(device_ops, "held_anywhere", held)
+
+        def read():
+            seen.append("read")
+            return {"read": True}
+        r = reader_job.Reader(name="rip", what="w", endpoints=("e",), interval_seconds=300,
+                              interval_basis="b", invalidates=(), read=read)
+        stop = _Stop()
+        stop.is_set = lambda: 300 in stop.waits              # ends after the one run's wait
+        reader_job._loop(r, announce=False, stop=stop)
+        assert seen == ["look", "look", "read"] and stop.waits == [W.HOLD_POLL_S, 300]
+        seen.clear()
+        looks[:] = [[{"device": "edge1"}]] * 5
+        late = _Stop(stop_after=1)
+        reader_job._loop(r, announce=False, stop=late)
+        assert "read" not in seen and late.waits == [W.HOLD_POLL_S]
+
+
 class TestARotationMidJobRaisesNoRow:
     """C542: `rotation_rows` read the record regardless of the hold; a read between rotate and
     persist (one hold, seconds apart) drew "persistence NOT ATTEMPTED" Critical."""

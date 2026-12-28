@@ -107,8 +107,10 @@ def _reason(i=0, why="the port is unused since the circuit was cancelled"):
 
 
 class TestTheChooser:
-    def test_every_moment_newest_first_with_its_credential_state(self, history):
+    def test_every_moment_newest_first_with_its_credential_state(self, history, monkeypatch):
+        reached = _spy(monkeypatch)
         r, card = _get(history, "/v2/device/r2/restore")
+        assert reached == [], "drawing the restore card reached the device"
         assert r.status_code == 200 and "Restore r2 from a moment" in card
         refs = re.findall(r'name="chosen" value="([^"]+)"', card)
         assert refs[0] == "HEAD" and history["middle"] in refs
@@ -140,11 +142,15 @@ class TestTheChooser:
         head = next(i for i in items if 'value="HEAD"' in i)
         assert "op-moment-msg" not in head and "its golden now" not in head
 
-    def test_ticking_a_moment_names_it_on_the_button(self, history):
+    def test_ticking_a_moment_names_it_on_the_button(self, history, monkeypatch):
+        reached = _spy(monkeypatch)
         _r, card = _get(history, f"/v2/device/r2/restore?chosen={history['middle']}")
+        assert reached == [], "drawing the restore card reached the device"
         assert f">Preview {history['middle']}<" in card
 
-    def test_the_menu_row_runs_here_and_without_script_opens_the_page_with_it(self, history):
+    def test_the_menu_row_runs_here_and_without_script_opens_the_page_with_it(self, history,
+                                                                              monkeypatch):
+        reached = _spy(monkeypatch)
         _r, page = _get(history, "/v2/device/r2")
         menu = page[page.index('role="menu"'):page.index('class="tabs"')]
         row = menu[menu.index('data-op="restore"') - 50:menu.index('data-op="restore"') + 600]
@@ -156,6 +162,7 @@ class TestTheChooser:
         assert "open on today" not in menu.split("Restore")[0][-200:]
         _r, page = _get(history, "/v2/device/r2?op=restore")
         body = page[page.index('id="tab-body"'):]
+        assert reached == [], "drawing the restore card reached the device"
         assert 'id="device-op"' in body and "Restore r2 from a moment" in body
 
 
@@ -204,9 +211,12 @@ class TestThePreview:
         assert said in what and newest in what, what
         assert git(history["repo"], "rev-parse", "HEAD")[1] == before, "the reads commit nothing"
 
-    def test_a_reason_plans_again_and_offers_the_confirm_bound_to_it(self, history):
+    def test_a_reason_plans_again_and_offers_the_confirm_bound_to_it(self, history,
+                                                                      monkeypatch):
+        reached = _spy(monkeypatch)
         _r, card = _get(history, f"/v2/device/r2/restore/preview?moment={history['middle']}"
                         + _reason())
+        assert reached == [], "drawing the restore card reached the device"
         vals = _vals(card)
         assert vals["list"] == "Lab" and vals["moment"] == history["middle"]
         assert vals["capture_hash"] and vals["command_hash"]
@@ -214,8 +224,10 @@ class TestThePreview:
             "line": "shutdown", "reason": "the port is unused since the circuit was cancelled"}]
         assert 'data-op="restore"' in card[card.index("op-confirm") - 200:]
 
-    def test_a_moment_before_onboarding_asks_leave_it_or_un_onboard_it(self, history):
+    def test_a_moment_before_onboarding_asks_leave_it_or_un_onboard_it(self, history,
+                                                                        monkeypatch):
         from modules.nsot.repo import git
+        reached = _spy(monkeypatch)
         first = git(history["repo"], "tag", "--list", "golden/r2/*",
                     "--sort=creatordate")[1].split()[0]
         assert first != history["middle"]
@@ -224,6 +236,7 @@ class TestThePreview:
         assert 'name="un_onboard" value="0"' in card and 'name="un_onboard" value="1"' in card
         assert "Leave r2 as it is" in card and "op-confirm" not in card
         _r, card = _get(history, f"/v2/device/r2/restore/preview?moment={first}&un_onboard=1")
+        assert reached == [], "drawing the restore card reached the device"
         assert "Re-apply" in card and 'name="un_onboard" value="1"' in card
 
 

@@ -11,7 +11,11 @@ so it fails the check rather than shipping without its link.
 
 import re
 
-_OPEN = re.compile(r"<(button|a)\b([^>]*)>", re.S)
+from tests.manual_controls import _ATTRS
+
+#: An opening tag read whole by tests/manual_controls.py's `_ATTRS` (a quoted value whole), so
+#: an Alpine ``() => x`` in an attribute never ends the tag at its ">" (C2146).
+_OPEN = re.compile(r"<(button|a)\b" + _ATTRS + ">", re.S)
 _JINJA = re.compile(r"\{[{%#].*?[}%#]\}", re.S)
 _HOW = re.compile(r"\{\{\s*how\(\s*(?:'([a-z0-9-]+)'|([a-z_]+))")
 

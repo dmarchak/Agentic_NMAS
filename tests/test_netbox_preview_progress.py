@@ -132,7 +132,10 @@ class TestTheRoutes:
         assert got["finished_at"]
 
     def test_an_unknown_job_is_unknown_never_not_running(self, page):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = page.get("/v2/netbox/job/" + "f" * 32).get_data(as_text=True)
+        assert _wrote() == kept, "drawing an unknown job wrote the store or started one"
         assert "This job is not known here" in html and "preview again" in html
 
     def test_the_in_flight_panel_lists_it(self, page):

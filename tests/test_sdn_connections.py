@@ -431,7 +431,10 @@ class TestTheIntegrationsTotal:
                  "controllers": [{"name": "sdn:default/c", "label": "SDN controller c",
                                   "state": "down", "message": "could not connect"}]}
         with mock.patch.object(device_page, "_cached", return_value=(value, None, "")):
+            from tests.test_invalidation_map import _wrote
+            kept = _wrote()
             html = client.get("/v2/strip").get_data(as_text=True)
+            assert _wrote() == kept, "drawing the strip wrote the store or started a job"
         assert "Integrations 1 of 2" in html and "SDN controller c down" in html
 
     def test_no_controllers_leaves_the_value_as_it_was(self, monkeypatch):

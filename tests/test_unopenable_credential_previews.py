@@ -55,7 +55,10 @@ class TestPersistsPreview:
 
     def test_the_card_answers_and_names_the_device(self, lab):  # noqa: F811
         self._break(lab)
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         r = lab["client"].get("/v2/device/r2/persist?back=history")
+        assert _wrote() == kept, 'drawing the persist card wrote the store or started a job'
         html = r.get_data(as_text=True)
         assert r.status_code == 200, html[:400]
         assert "r2&#39;s stored password could not be opened with this host&#39;s key " \

@@ -84,6 +84,7 @@ class TestThePage:
     def test_it_draws_every_network_under_the_strict_policy(self, networks, nb):
         from modules import csp
         r = networks["client"].get("/v2/netbox")
+        assert nb["sent"] == [] and not nb["switch"]["on"], "drawing the page imports nothing"
         html = re.sub(r"\s+", " ", r.get_data(as_text=True))
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert re.search(r'class="nav-item nav-sub active" href="/v2/netbox\?list=Default" aria-current="page"',
@@ -141,10 +142,13 @@ class TestThePage:
         source_config.save("Remote", {"source": "netbox"})
         assert not (networks["dir"] / "lists" / "remote" / "devices.csv").exists()
         served = [{"hostname": f"nb{i}", "ip": f"192.0.2.{20 + i}"} for i in range(3)]
+        asked = []
         monkeypatch.setattr("modules.inventory.load_netbox_devices",
-                            lambda name, use_cache=True: (list(served), [], {})
-                            if name == "Remote" else ([], [], {}))
+                            lambda name, use_cache=True: asked.append(use_cache) or
+                            ((list(served), [], {}) if name == "Remote" else ([], [], {})))
         html = re.sub(r"\s+", " ", networks["client"].get("/v2/netbox").get_data(as_text=True))
+        assert asked and set(asked) == {True}, "the count reads the inventory cache, never NetBox"
+        assert nb["sent"] == [] and not nb["switch"]["on"], "drawing the page imports nothing"
         rows = dict(re.findall(r"<tr> <td>([^<]+)</td> <td>(.*?)</td>.*?</tr>", html))
         assert rows["Branch"] == "1", rows
         assert rows["Remote"] == '3 <span class="muted small">from NetBox</span>', rows
@@ -158,6 +162,7 @@ class TestThePage:
 
     def test_the_sidebar_no_longer_sends_netbox_to_today_s_page(self, networks, nb):
         html = networks["client"].get("/v2/devices").get_data(as_text=True)
+        assert nb["sent"] == [] and not nb["switch"]["on"], "drawing Devices imports nothing"
         assert 'data-todays-page="netbox"' not in html
 
 

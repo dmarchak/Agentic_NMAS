@@ -38,6 +38,14 @@ def stale(lab, monkeypatch):  # noqa: F811
     return lab
 
 
+def _left(lab):  # noqa: F811
+    """The network's repository head and status (`repo.git`): the preview and the Templates
+    page bring nothing in and commit nothing; only the confirm does."""
+    from modules.nsot import repo as R
+    return (R.git(lab["repo"], "rev-parse", "HEAD")[1],
+            R.git(lab["repo"], "status", "--porcelain")[1])
+
+
 def _hidden(html, name):
     m = re.search(rf'name="{name}" value="([^"]*)"', html)
     return m.group(1) if m else None
@@ -51,7 +59,9 @@ class TestTheRow:
         assert row["kind"] == "shared" and row["shipped"]["state"] == "stale"
         assert sorted(row["importers"]) == ["cisco_ios/base.j2", "cisco_iosxe/base.j2"]
         assert lib["behind"] == 1
+        kept = _left(stale)
         html = stale["client"].get("/v2/templates?list=Lab").get_data(as_text=True)
+        assert _left(stale) == kept, "drawing the row brings in nothing"
         assert "1 behind the shipped version" in html
         assert 'href="/v2/templates?list=Lab&amp;bring=_common.j2"' in html
         assert "no approval of its own: imported by 2 templates" in html
@@ -80,8 +90,10 @@ class TestThePreview:
         assert "Bring in the shipped" in card and "source_interfaces" in html_mod.unescape(card)
 
     def test_it_shows_the_diff_and_what_r2_gains(self, stale):
+        kept = _left(stale)
         html = html_mod.unescape(stale["client"].get(
             "/v2/templates/bring?list=Lab&path=_common.j2").get_data(as_text=True))
+        assert _left(stale) == kept, "the preview brings in and commits nothing"
         assert "Bring in the shipped" in html and "source_interfaces" in html
         assert re.search(r"r2</a>: gains 2, loses 0", html), html[html.find("On the devices"):][:600]
         for line in LINES:
@@ -90,8 +102,10 @@ class TestThePreview:
 
     def test_a_current_copy_is_not_offered(self, lab, monkeypatch):  # noqa: F811
         monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+        kept = _left(lab)
         html = lab["client"].get("/v2/templates/bring?list=Lab&path=_common.j2").get_data(
             as_text=True)
+        assert _left(lab) == kept, "a current copy is left as it is"
         assert "is already the shipped version: nothing to bring in" in html
         assert 'name="copy_blob"' not in html
 

@@ -62,6 +62,13 @@ def _confirm(world, html, device="r2", **over):
     return world["client"].post(f"/v2/device/{device}/rekey/confirm", data={**vals, **over})
 
 
+def _kept():
+    """The host keys' store by its bytes, or None (`HK.path`): the preview names what a
+    re-key would replace and replaces nothing; only the confirm does."""
+    import os
+    return open(HK.path(), "rb").read() if os.path.exists(HK.path()) else None
+
+
 def _held():
     rec = HK.held(IP)
     assert rec is not None, "no key is held for r2's address"
@@ -139,22 +146,27 @@ class TestThePreview:
 
     def test_the_same_key_has_nothing_to_re_key(self, world):
         world["now"][0] = HK.offered(world["keys"][0])
+        kept = _kept()
         html = _card(world)
+        assert _kept() == kept, "the same key is left as it is"
         assert "there is nothing to re-key" in html and "op-confirm" not in html
 
     def test_no_key_held_has_nothing_to_replace(self, world):
         import os
         os.remove(HK.path())
         html = _card(world)
+        assert _kept() is None, "with no key held, the preview keeps none"
         assert "Mercury holds no key for r2" in html and "op-confirm" not in html
 
     def test_a_held_device_fails_its_check_by_name(self, world):
         from modules.nsot import device_ops
         device_ops.acquire("Lab", "r2", "deploy", "alex@example.invalid")
+        kept = _kept()
         try:
             html = _card(world)
         finally:
             device_ops.release("Lab", "r2")
+        assert _kept() == kept, "a held device's preview replaces no key"
         assert "alex@example.invalid" in html[html.index("Checks"):]
         assert "op-confirm" not in html
 

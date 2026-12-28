@@ -28,6 +28,7 @@ from modules.readers import topology_graph as T
 from modules.sdn import topology as SDN
 from tests.test_sdn_topology import BASE, TOPO, _driver, _graph
 from tests.test_sdn_topology import _controller as _plain_controller
+from tests.test_sdn_topology import _watch
 
 
 def _controller(**kw):
@@ -250,6 +251,13 @@ def sdn_value(controllers):
     return value
 
 
+def _drawn(query=""):
+    """The map as served, its stored graph left in place for a test to read after the draw
+    (one using conftest's `reader_stores_in_tmp`, whose folder takes the store away)."""
+    import app as A
+    return A.app.test_client().get(f"/v2/topology/map?list=Lab{query}").get_data(as_text=True)
+
+
 def _page(query=""):
     import app as A
     from modules import reader_job
@@ -260,10 +268,13 @@ def _page(query=""):
         os.remove(reader_job.store_path("topology-graph"))
 
 
-def test_the_page_names_hosts_by_address_counts_them_and_groups_them_closed(tmp_path,
-                                                                            monkeypatch):
+def test_the_page_names_hosts_by_address_counts_them_and_groups_them_closed(
+        tmp_path, monkeypatch, reader_stores_in_tmp):
     _web(tmp_path, monkeypatch, [_controller()])
-    html = _page("&tab=dev")
+    left = _watch(monkeypatch, str(tmp_path / "lab"))
+    kept = left()
+    html = _drawn("&tab=dev")
+    assert left() == kept, "drawing the map read a device or the controller, or wrote"
     head = re.search(r'<span class="topo-sub">(.*?)</span>', html, re.S).group(1)
     assert "2 switches, 6 hosts" in head
     names = re.findall(r'<text class="topo-name"[^>]*>([^<]*)</text>', html)
@@ -280,9 +291,12 @@ def test_the_page_names_hosts_by_address_counts_them_and_groups_them_closed(tmp_
 
 
 def test_the_page_after_a_teardown_draws_the_controller_and_the_count_never_a_host(
-        tmp_path, monkeypatch):
+        tmp_path, monkeypatch, reader_stores_in_tmp):
     _web(tmp_path, monkeypatch, [_teardown()])
-    html = _page("&labels=on")
+    left = _watch(monkeypatch, str(tmp_path / "lab"))
+    kept = left()
+    html = _drawn("&labels=on")
+    assert left() == kept, "drawing the map read a device or the controller, or wrote"
     assert 'data-node="ctl:c1"' in html and f'data-node="{T.MANAGER}"' in html
     assert re.search(r'<text class="topo-sdnline"[^>]*>connected, 0 switches</text>', html)
     assert 'data-node="host:' not in html

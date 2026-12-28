@@ -110,6 +110,17 @@ def _commit(w, old, new, summary):
     return body
 
 
+def _landed(w):
+    """The repository's head and s1's committed intent at it (`hostvars.committed_at_head`):
+    a commit pressed moves the head once, and the document it committed is the one typed."""
+    import subprocess
+
+    from modules.nsot import hostvars
+    head = subprocess.run(["git", "-C", w["repo"], "rev-parse", "HEAD"], capture_output=True,
+                          text=True).stdout.strip()
+    return head, hostvars.committed_at_head(w["repo"], "s1")[0]
+
+
 def _words(html: str) -> str:
     return " ".join(_h.unescape(re.sub(r"<[^>]+>", " ", html)).split())
 
@@ -141,8 +152,12 @@ def test_the_device_holds_what_its_intent_renders_before_any_edit(s1):
 
 class TestAnEditThatOnlyDeletes:
     def test_it_is_headed_by_the_departure_and_mode_b_is_the_action(self, s1):
+        before = _landed(s1)
         html = _commit(s1, "description: spare port", "description: ''",
                        "W1 walk: Gi0/1 back to no description")
+        head, committed = _landed(s1)
+        assert head != before[0] and "description: spare port" in before[1], before
+        assert "description: spare port" not in committed, "Commit did not commit the edit"
         words = _words(html)
         assert "How s1 now differs from its intent" in words
         assert "What a deploy would send now" not in words
@@ -217,8 +232,12 @@ class TestAnEditThatDeletesAndAdds:
 
 class TestAnEditThatOnlyAdds:
     def test_the_control_plan_a_deploy_and_no_mode_b(self, s1):
+        before = _landed(s1)
         html = _commit(s1, "description: h1 - VLAN 10", "description: h1 - VLAN 10 users",
                        "adds")
+        head, committed = _landed(s1)
+        assert head != before[0] and "description: h1 - VLAN 10 users" in committed, \
+            "Commit did not commit the edit typed"
         words = _words(html)
         assert "What a deploy would send now" in words
         assert "How s1 now departs" not in words and "Remove lines (Mode B)" not in words

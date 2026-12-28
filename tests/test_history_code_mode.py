@@ -247,6 +247,8 @@ def test_a_count_query_is_drawn_in_a_browser(web, loki):  # noqa: F811
     loki["answer"] = COUNTS["answer"]
     url = ("/v2/history/query/metric/ask?list=Lab&lang=logql&range=24h&q="
            "sum+by+%28device%29+%28count_over_time%28%7Bjob%3D~%22.%2B%22%7D+%5B1h%5D%29%29")
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = _wrote_in_a_browser()
     with browser.Served(A.app) as srv, browser.Browser() as b:
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 1000})
         b.go(srv.url(url))
@@ -256,3 +258,4 @@ def test_a_count_query_is_drawn_in_a_browser(web, loki):  # noqa: F811
         wide = b.js("return document.documentElement.scrollWidth <= window.innerWidth")
         b.go("about:blank")
     assert legend >= 9 and not wait and wide, (legend, wait, wide)
+    assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'

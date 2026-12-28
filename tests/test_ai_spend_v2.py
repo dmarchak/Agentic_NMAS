@@ -35,7 +35,7 @@ from modules.ai import background as B
 from modules.ai import calls, profiles
 from tests.conftest import TEST_PERSON
 from tests.test_settings_ai_v2 import NET, _call, _post, _record, _turn_on, ai  # noqa: F401
-from tests.test_settings_v2 import networks  # noqa: F401 (the fixture: a temporary store)
+from tests.test_settings_v2 import _stored, networks  # noqa: F401 (the fixture: a temporary store)
 
 CHIP = "/v2/ai/chip"
 PANEL = "/v2/ai/spend"
@@ -72,6 +72,15 @@ def _spent(cost, actor="someone@example.com", trigger=None, **extra):
     assert calls.record(row)["recorded"]
 
 
+def _kept():
+    """The record of AI calls, as bytes, and every settings file: the chip, the panel and the
+    pages carrying them draw the record and write neither (a spend figure is a read)."""
+    import os
+    path = calls._path()
+    ledger = open(path, "rb").read() if os.path.exists(path) else None
+    return ledger, _stored()
+
+
 def _text(html):
     """What a person reads: the tags out, the spaces they leave collapsed."""
     text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
@@ -94,7 +103,9 @@ def _chip(html):
 @pytest.mark.parametrize("page", ["/v2/", "/v2/devices", "/v2/history",
                                   "/v2/settings/installation?tab=ai", "/v2/help/getting-started"])
 def test_every_page_carries_the_chip_and_its_panel(spend, page):
+    before = _kept()
     r = spend.client.get(page)
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert r.status_code == 200, page
     html = r.get_data(as_text=True)
     summary = re.search(r'<summary id="nmas-ai"[^>]*>', html)
@@ -139,7 +150,9 @@ def test_the_chip_and_the_panel_are_read_by_their_keys_never_by_a_timer():
 def test_the_chip_says_todays_spend_coloured_by_its_share_of_the_day_cap(spend, usd, level):
     if usd:
         _spent(usd)
+    before = _kept()
     r, html = _get(spend, CHIP)
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert r.status_code == 200
     c = _chip(html)
     assert c["state"] == "on" and c["level"] == level, c
@@ -207,7 +220,9 @@ def test_with_no_day_cap_the_chip_is_neutral_and_says_no_cap(spend):
 def test_an_unreadable_record_is_red_and_unknown_never_zero(spend, monkeypatch):
     monkeypatch.setattr(calls, "rows_since", lambda start: {"state": "unreadable", "rows": [],
                                                             "error": "a torn line"})
+    before = _kept()
     c = _chip(_get(spend, CHIP)[1])
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert (c["state"], c["level"], c["text"], c["short"]) == (
         "unreadable", "red", "AI spend unknown", "unknown")
     assert "(a torn line)" in c["title"] and "never drawn as $0" in c["title"]
@@ -266,7 +281,9 @@ def test_a_feature_stopped_by_its_cap_is_said_with_how_it_resumes(spend):
 
 
 def test_with_no_feature_on_the_panel_says_where_one_is_turned_on(spend):
+    before = _kept()
     text = _text(_get(spend, PANEL)[1])
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert "None. A background feature is turned on only in Settings › AI, after its estimate." \
         in text
 
@@ -316,7 +333,9 @@ def test_each_background_feature_on_is_named_with_its_network(spend):
 
 
 def test_with_none_on_the_chip_names_none_and_the_panel_says_none_on(spend):
+    before = _kept()
     c = _chip(_get(spend, CHIP)[1])
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert c["text"] == "$0.00 today · 0 background on" and "background on:" not in c["title"]
     text = _text(_get(spend, PANEL)[1])
     assert "Background, none on $0.00" in text
@@ -456,7 +475,9 @@ def test_a_service_is_refused_in_the_panel_and_nothing_is_written(spend, monkeyp
 
 @pytest.mark.parametrize("path", [CHIP, PANEL])
 def test_both_fragments_are_under_the_strict_policy(spend, path):
+    before = _kept()
     r = spend.client.get(path, headers={"HX-Request": "true"})
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
 
 
@@ -477,7 +498,9 @@ def _ai_rows(html):
 
 def test_a_day_cap_row_draws_open_the_spend_panel_and_how_it_clears(spend):
     _spent(1.25)
+    before = _kept()
     r, html = _get(spend, "/v2/attention")
+    assert _kept() == before, "drawing it recorded a call or wrote a setting"
     assert r.status_code == 200
     (body,) = _ai_rows(html).values()
     text = _text(body)

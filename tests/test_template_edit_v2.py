@@ -32,6 +32,13 @@ def _git(repo, *args):
     return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True).stdout
 
 
+def _repo(tl):  # noqa: F811
+    """The repository as git sees it, its working tree and its head: opening the editor and
+    checking an edit write nothing there (the commit, as the person, is the one write)."""
+    return (_git(tl["repo"], "status", "--porcelain", "--untracked-files=all"),
+            _git(tl["repo"], "rev-parse", "HEAD"))
+
+
 def _open(tl, path=REL):  # noqa: F811
     r, html = _get(tl, f"/v2/templates/edit?list=Lab&path={path}")
     assert r.status_code == 200, html[:400]
@@ -61,6 +68,7 @@ class TestOpen:
         from modules import csp
         from modules.nsot import templates_repo
 
+        before = _repo(tl)
         r, page = _get(tl, "/v2/templates?list=Lab")
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert f'hx-get="/v2/templates/edit?list=Lab&amp;path={REL.replace("/", "%2F")}"' in page \
@@ -70,20 +78,28 @@ class TestOpen:
         assert base and base == templates_repo.committed_blob(tl["repo"], REL)
         assert _text(html) == templates_repo.read_template(tl["repo"], REL)
         assert "3 devices through" in html and "Commit cisco_ios/base.j2" in html
+        assert _repo(tl) == before, "opening the editor wrote in the repository"
 
     def test_a_deep_link_opens_the_editor_on_the_page(self, tl):  # noqa: F811
+        before = _repo(tl)
         _r, page = _get(tl, f"/v2/templates?list=Lab&edit={REL}")
         assert '<textarea id="te-text"' in page
+        assert _repo(tl) == before, "the deep link wrote in the repository"
 
     def test_an_unknown_template_is_refused(self, tl):  # noqa: F811
+        before = _repo(tl)
         r, html = _get(tl, "/v2/templates/edit?list=Lab&path=cisco_ios/nope.j2")
         assert r.status_code == 404 and "there is no template" in html
+        # Refused, and nothing created under the name asked for.
+        assert _repo(tl) == before, "the refusal wrote in the repository"
 
 
 class TestTheCheck:
     def test_a_syntax_error_is_named_with_its_line(self, tl):  # noqa: F811
+        before = _repo(tl)
         html = _check(tl, "hostname {{ hostname }\n")
         assert "Does not parse:" in html and "line 1" in html
+        assert _repo(tl) == before, "the check wrote in the repository"
 
     def test_the_edit_is_rendered_for_each_device_against_its_golden(self, tl):  # noqa: F811
         """s1 has a golden: its result is drawn with the failing lines; s2 and s3 have none and
@@ -91,7 +107,9 @@ class TestTheCheck:
         from modules.nsot import templates_repo
 
         text = templates_repo.read_template(tl["repo"], REL)
+        before = _repo(tl)
         html = _check(tl, text)
+        assert _repo(tl) == before, "the check wrote in the repository"
         assert "parses" in html and "0 of 1 reproduce" in html
         assert "quantum-tunnel profile ALPHA" in html                # the unmodelled block
         for d in ("s2", "s3"):
@@ -104,7 +122,9 @@ class TestTheCheck:
         text = templates_repo.read_template(tl["repo"], REL)
         loop = "{%- for i in vars.interfaces %}\n{{ c.interface(i) }}\n{%- endfor %}\n"
         assert loop in text, "the shipped template's interface loop moved: update this test"
+        before = _repo(tl)
         html = _check(tl, text.replace(loop, ""))
+        assert _repo(tl) == before, "the check wrote in the repository"
         assert "Not reproduced by the render:" in html
         assert re.search(r"(?m)^interface \S", html), "no interface named as missing"
 
@@ -119,7 +139,9 @@ class TestTheCheck:
         """A line the render misses is the golden's line, verbatim: the check masks it."""
         tl["caps"]["s1"] += f"key chain K1\n key 1\n  key-string {PLANTED}\n"
         from modules.nsot import templates_repo
+        before = _repo(tl)
         html = _check(tl, templates_repo.read_template(tl["repo"], REL))
+        assert _repo(tl) == before, "the check wrote in the repository"
         assert "key-string" in html, "the planted line is not drawn at all, so this proves nothing"
         assert PLANTED not in html
 
@@ -242,7 +264,9 @@ def test_a_shared_file_is_checked_through_each_template_importing_it(tl):  # noq
                    if t["path"].split("/")[-1].startswith("_")), None)
     # C1172: the floor, asserted: a seeded library with no shared file is a broken fixture.
     assert shared, "the seeded library has a shared file (the case this test checks)"
+    before = _repo(tl)
     html = _check(tl, templates_repo.read_template(tl["repo"], shared), path=shared)
+    assert _repo(tl) == before, "checking the shared file wrote in the repository"
     assert f"Through <span class=\"mono\">{REL}</span>" in html
 
 

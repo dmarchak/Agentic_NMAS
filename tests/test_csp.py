@@ -99,8 +99,11 @@ class TestTheHeader:
         on an HTML response with none of its own (the throwaway app below drives that)."""
         import app as A
 
+        from tests.test_invalidation_map import _wrote
         c = A.app.test_client()
+        kept = _wrote()
         page = c.get("/v2/")
+        assert _wrote() == kept, "drawing Needs attention wrote the store or started a job"
         assert page.status_code == 200 and page.mimetype == "text/html"
         assert page.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         js = c.get("/identity/status")

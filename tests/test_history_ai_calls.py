@@ -26,6 +26,12 @@ from tests.test_device_v2 import lab  # noqa: F401 (the fixture)
 from tests.test_evidence_pack import pack_lab  # noqa: F401 (the fixture)
 
 
+def _ledger():
+    """The AI call ledger's bytes (`calls._path()`): History draws it and appends nothing."""
+    with open(calls._path(), "rb") as fh:
+        return fh.read()
+
+
 def _call(world):  # noqa: F811
     world.answer = _answer(world.pack)
     got = _explain(world)
@@ -241,7 +247,9 @@ def test_a_large_part_folds_and_says_its_size(world, monkeypatch):  # noqa: F811
     view = HS.ai_call(call_id)
     big = [p for p in view["sent"] if p["fold"]]
     assert big and all(p["size"] > 50 for p in big)
+    sent, kept = len(world.sent), _ledger()
     html = world.lab["client"].get(f"/v2/history/ai-call/{call_id}").get_data(as_text=True)
+    assert len(world.sent) == sent and _ledger() == kept, "opening the call asked or recorded"
     assert f"({big[0]['size']} characters, folded)" in html
 
 
@@ -258,7 +266,10 @@ def test_a_planted_secret_is_never_in_the_stored_prompt_or_the_drawn_one(world, 
     call_id = _call(world)
     (row,) = calls.read()["rows"]
     assert stored not in json.dumps(row)
+    from tests.test_explain_beta import _done
+    kept = _ledger(), _done(world)
     html = world.lab["client"].get(f"/v2/history/ai-call/{call_id}").get_data(as_text=True)
+    assert (_ledger(), _done(world)) == kept, "drawing the call sent, recorded or kept one"
     assert stored not in html
 
 
@@ -266,8 +277,11 @@ def test_a_call_refused_before_it_was_sent_says_nothing_was_sent(world):  # noqa
     world.settings.pop("ai_hosted")
     got = _explain(world)
     assert got["error"] == "ai_off"
+    kept = _ledger()
     html = world.lab["client"].get(f"/v2/history/ai-call/{got['call_id']}").get_data(
         as_text=True)
+    assert world.sent == [], "a refused call sent a request"
+    assert _ledger() == kept, "opening the refused call recorded something"
     assert "Nothing was sent: the call was refused (ai off) before its request was built" in html
 
 
@@ -303,6 +317,7 @@ def test_an_answer_cut_at_max_tokens_says_so_and_is_drawn_failed(world, monkeypa
     for row in rows:
         assert dict(HS.ai_call(row["id"])["meta"])["Stopped"].startswith("cut off at the most")
     html = world.lab["client"].get("/v2/history?kind=ai_calls&since=").get_data(as_text=True)
+    assert len(world.sent) == 2, "the call and its one retry sent, and drawing History none"
     assert re.search(r'badge-danger[^>]*>[^<]*AI call', html), "a cut-off answer is danger"
 
 
@@ -316,12 +331,15 @@ def test_an_answer_refused_by_validation_is_drawn_failed(world):  # noqa: F811
     assert e["outcome"] == "refused_by_validation"
     html = world.lab["client"].get("/v2/history?kind=ai_calls&since=").get_data(as_text=True)
     assert re.search(r'badge-danger[^>]*>[^<]*AI call', html)
+    assert len(world.sent) == 1, "drawing History sent a request"
 
 
 def test_an_answer_shown_is_drawn_in_its_kind_s_colour(world):  # noqa: F811
     import re
     _call(world)
+    kept = _ledger()
     html = world.lab["client"].get("/v2/history?kind=ai_calls&since=").get_data(as_text=True)
+    assert len(world.sent) == 1 and _ledger() == kept, "drawing History asked or recorded"
     assert re.search(r'badge-muted[^>]*>[^<]*AI call', html), "the control: a shown answer"
     assert "ai_call<" not in html, "the kind in words, not its code name"
 
@@ -330,6 +348,9 @@ def test_a_malformed_or_unknown_id_says_so(world):  # noqa: F811
     c = world.lab["client"]
     assert "is not an AI call&#39;s id" in c.get("/v2/history/ai-call/nope").get_data(
         as_text=True)
+    import os
+    assert world.sent == [] and not os.path.exists(calls._path()), \
+        "an id that is no call's asked the provider or started a ledger"
     assert "no AI call ai-0000000000000000 is recorded" in c.get(
         "/v2/history/ai-call/ai-0000000000000000").get_data(as_text=True)
 

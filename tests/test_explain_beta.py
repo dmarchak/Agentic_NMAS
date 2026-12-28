@@ -24,6 +24,7 @@ to rely on, or a figure on a screen that no longer matches what was measured.
   (a scan of the Jinja AST, with a planted template that lacks it).
 """
 import os
+import pathlib
 import re
 from html import unescape
 
@@ -51,6 +52,24 @@ def _press(world, answer):
                                  headers={"HX-Request": "true"})
     assert r.status_code == 200
     return unescape(r.get_data(as_text=True))
+
+
+def _done(world):
+    """What pressing Explain leaves: the requests sent to the model, the calls recorded in the
+    AI ledger, and the answers kept with their packs."""
+    from modules.ai import calls, explain_answers
+    try:
+        with open(calls._path(), encoding="utf-8") as fh:
+            recorded = len(fh.read().splitlines())
+    except FileNotFoundError:
+        recorded = 0
+    return len(world.sent), recorded, len(explain_answers.read()["rows"])
+
+
+def _files(root):
+    """Every file under *root*, by its bytes: a page that only draws leaves them all."""
+    return {str(f.relative_to(root)): f.read_bytes()
+            for f in sorted(pathlib.Path(root).rglob("*")) if f.is_file()}
 
 
 def _parts(html):
@@ -92,6 +111,8 @@ def test_every_answer_is_a_card_with_the_label_in_its_header(world, kind):  # no
               "no_fault_found": lambda p: _no_fault(p, needs_human=True),
               "no_fault_found_set_by_mercury": lambda p: _no_fault(p)}[kind](world.pack)
     html = _press(world, answer)
+    # One press, one request to the model, its call and its use recorded, its answer kept.
+    assert _done(world) == (1, 2, 1), _done(world)
     form, drawn = _parts(html)
     labels = _labels(drawn)
     assert len(labels) == 1, labels
@@ -108,6 +129,9 @@ def test_every_answer_is_a_card_with_the_label_in_its_header(world, kind):  # no
 def test_a_refusal_draws_no_label_and_its_control_the_whole_label(world):  # noqa: F811
     html = _press(world, _answer(world.pack, hypotheses=[{
         "claim": "A cause.", "evidence_refs": ["logs:999"], "confirm_with": "show version"}]))
+    # Asked once; the answer Mercury could not use is still kept (couldnt_analyse is an
+    # answer: the card draws it again), its call and its refused use recorded.
+    assert _done(world) == (1, 2, 1), _done(world)
     form, drawn = _parts(html)
     assert "Not explained: couldn't analyse" in drawn
     assert not _labels(drawn) and "answer-card" not in html
@@ -120,6 +144,8 @@ def test_a_card_opened_with_no_answer_draws_the_whole_label_beside_explain(world
     r = world.lab["client"].get(f"/v2/monitoring/alerts/pack/{world.pack['id']}")
     html = unescape(r.get_data(as_text=True))
     assert r.status_code == 200 and 'data-op="alert-evidence"' in html
+    # Opening the card asks the model nothing: Explain is a person's press.
+    assert _done(world) == (0, 0, 0), _done(world)
     form, drawn = _parts(html)
     labels = _labels(form)
     assert len(labels) == 1
@@ -128,8 +154,11 @@ def test_a_card_opened_with_no_answer_draws_the_whole_label_beside_explain(world
 
 
 def test_a_past_alert_with_no_pack_draws_the_whole_label_beside_its_explain(history):  # noqa: F811
+    before = _files(history["tmp"])
     html = unescape(history["client"].get("/v2/monitoring/alerts/history?range=all&show=all")
                     .get_data(as_text=True))
+    # Drawing the history builds no pack and records nothing: "build it first" is a press.
+    assert _files(history["tmp"]) == before, sorted(set(_files(history["tmp"])) ^ set(before))
     rows = re.findall(r'<form class="explain-ask".*?</form>', html, re.S)
     assert rows and all("Build evidence" in f and "build it first" in f for f in rows)
     for f in rows:
@@ -146,6 +175,7 @@ def test_the_page_follows_the_record(world, monkeypatch):  # noqa: F811
     monkeypatch.setattr(explain, "MEASURED", dict(explain.MEASURED, at="2026-11-02", cases=24,
                                                    reliable=22, runs=5, round="msgbatch_test"))
     html = _press(world, _answer(world.pack))
+    assert _done(world) == (1, 2, 1), _done(world)
     body = _labels(_parts(html)[1])[0][1]
     assert "92% of recorded cases reliable in measurement (2026-11-02, 24 cases, 5 runs)." in body
     assert FIGURE not in html and "81%" not in html
@@ -241,6 +271,7 @@ def test_every_field_of_the_record_is_drawn_on_the_chips_hover(world):  # noqa: 
              "blind": "The blind held-out set is not yet measured"}
     assert set(drawn) == set(m), sorted(set(drawn) ^ set(m))
     html = _press(world, _answer(world.pack))
+    assert _done(world) == (1, 2, 1), _done(world)
     hover = re.search(r'<span class="badge badge-info" title="([^"]+)">Advisory \(beta\)', html)
     assert hover
     for key, words in drawn.items():

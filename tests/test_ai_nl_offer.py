@@ -158,7 +158,11 @@ def test_mercury_s_answer_leaves_the_builder_marked_and_ask_off_until_kept(site)
     the previous question's query with Ask on, so Ask answered the wrong question. It is now
     marked left from the previous question, Ask is off, and one click keeps the choices (the
     region drawn again without the words, Ask on)."""
+    from tests.test_ai_nl_query import _ranges
+    kept = len(site.world.sent), len(_ranges(site))
     r, html = _words(site, "Show me the network", m="ifHCInOctets")
+    assert (len(site.world.sent), len(_ranges(site))) == kept, \
+        "Mercury's own answer asked the model or a series"
     assert "Mercury answered this itself" in html
     assert "Left from your previous question" in html and "lq-leftmark" in html
     assert " disabled" in re.search(r'<button id="lq-ask"[^>]*>', html).group(0)

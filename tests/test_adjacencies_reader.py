@@ -224,7 +224,10 @@ class TestDrawn:
         monkeypatch.setattr("modules.attention.needs_attention", lambda sources=None: _page(rows))
         monkeypatch.setattr("modules.nsot.receipts.read",
                             lambda list_name, device="", limit=50: {"state": "absent", "rows": []})
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = _client().get("/v2/").get_data(as_text=True)
+        assert _wrote() == kept, 'drawing a neighbour row wrote the store or started a job'
         assert "OSPF between r3 and r4 is not up" in html
         assert '<a class="btn btn-small btn-outline" href="/v2/device/r3?tab=neighbours&amp;list=Default">Open…</a>' in html
 

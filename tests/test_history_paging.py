@@ -29,6 +29,7 @@ it produced (15.14).
 
 import calendar
 import html as _h
+import os
 import re
 import time
 from datetime import timezone
@@ -560,8 +561,9 @@ class TestTheHistoryPage:
            "&on=2030-01-01")
 
     def test_load_more_carries_every_filter_and_pushes_the_page_s_address(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         _r, html = _get(lab, self.URL)
+        assert len(c.reads) == 1, "one read of the store, of one page, for the filtered page"
         assert len(_whats(html)) == 50
         tag = _more(html)
         get, push = _attr(tag, "hx-get"), _attr(tag, "hx-push-url")
@@ -607,8 +609,9 @@ class TestTheHistoryPage:
         assert len(c.reads) == 1 and c.reads[0] < len(c.rows), c.reads
 
     def test_jump_to_is_a_field_of_the_filters(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         _r, html = _get(lab, "/v2/history?since=&on=2026-09-01")
+        assert len(c.reads) == 1, "one read of the store, of one page, for the jump"
         form = re.search(r'<form class="dev-filters".*?</form>', html, re.S).group(0)
         assert re.search(r'<input type="date" name="on" value="2026-09-01"', form)
 
@@ -631,14 +634,16 @@ class TestTheDeviceTab:
         assert len(c.reads) == 3 and max(c.reads) < len(c.rows), c.reads
 
     def test_jump_to_on_the_tab(self, lab, stores):
-        stores(c=_fleet())
+        c = stores(c=_fleet())["c"]
         day = time.strftime("%Y-%m-%d", time.gmtime(BASE))        # every fake row's day
         r, html = _get(lab, f"/v2/device/r3?tab=history&on={day}")
+        assert len(c.reads) == 1, "one read of the store, of one page, for the jump"
         assert r.status_code == 200 and _whats(html)[:1] == ["c 0"]
         assert re.search(r'<form class="hist-jump"[^>]*>', html)
         assert f'<input type="date" name="on" value="{day}"' in html
         before = time.strftime("%Y-%m-%d", time.gmtime(BASE - 86400))
         _r, html = _get(lab, f"/v2/device/r3?tab=history&on={before}")
+        assert len(c.reads) == 2, "one read more for the second jump, never a walk back"
         assert not _whats(html)
         assert f"Nothing is recorded for r3 on or before {before}" in _h.unescape(html)
         assert "Back to the newest" in html
@@ -765,8 +770,13 @@ class TestLinksBothWays:
                 'produced</a>') in html
         assert "One AI call, " + ids[0] in html
 
-    def test_an_id_that_is_not_a_call_s_is_said(self, lab):
+    def test_an_id_that_is_not_a_call_s_is_said(self, lab, monkeypatch):
+        from modules.ai import calls
+        reads, real = [], HS.SOURCES["ai_calls"]
+        monkeypatch.setitem(HS.SOURCES, "ai_calls", lambda ctx: reads.append(ctx) or real(ctx))
         _r, html = _get(lab, "/v2/history?call=x%3Cy")
+        assert [r.get("call") for r in reads] == [""], "a refused id is never asked for"
+        assert not os.path.exists(calls._path()), "drawing it records no AI call"
         assert "Not applied: the call &#39;x&lt;y&#39; is not an AI call&#39;s id" in html
 
     @pytest.mark.parametrize("links,want", [

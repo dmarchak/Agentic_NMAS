@@ -293,8 +293,11 @@ def _retune_keys(page_html):
 
 class TestThePolicy:
     def test_with_no_policy_the_page_says_choose_one_and_suggests_nothing(self, lab):
+        before = _head(lab)
         r, page = _page(lab)
         assert r.status_code == 200
+        # No policy is chosen for the person: the page commits none.
+        assert _head(lab) == before, "drawing the page committed"
         assert "The profile has no IP SLA policy yet" in page
         assert "Choose a policy above" in page and not _keys(page)
         assert "Content-Security-Policy" in r.headers
@@ -867,7 +870,9 @@ class TestTheWayIn:
     def test_the_page_is_drawn_under_coverage_and_is_no_tab(self, lab):
         """The operator, 2026-10-02: IP SLA was a tab nobody signed off. It is
         reached from Coverage's cells until it folds into the profile."""
+        before = _head(lab)
         _r, page = _page(lab)
+        assert _head(lab) == before, "drawing the page committed"
         assert re.search(r'<a class="tab on" href="/v2/monitoring/coverage\?list=Lab" '
                          r'aria-current="page">Coverage</a>', page), (
             "drawn under Coverage, where it is reached")
@@ -876,9 +881,11 @@ class TestTheWayIn:
     def test_no_monitoring_page_carries_an_ip_sla_tab(self, lab, monkeypatch):
         _coverage_inventory(monkeypatch)
         coverage_held.read(monkeypatch, "Lab")
+        before = _head(lab)
         for path in ("/v2/monitoring/coverage", "/v2/monitoring"):
             page = lab["client"].get(path).get_data(as_text=True)
             assert "Coverage" in _nav(page) and "IP SLA" not in _nav(page), path
+            assert _head(lab) == before, f"drawing {path} committed"
 
     def test_opened_from_the_tab_it_shows_every_device_without_a_probe(self, lab):
         assert _policy(lab).status_code == 200
@@ -889,9 +896,14 @@ class TestTheWayIn:
         assert _keys(page) == ["r2:2"]
 
     def test_with_every_device_probing_it_says_so(self, lab, monkeypatch):
-        monkeypatch.setattr("modules.nsot.ip_sla_policy.without_probes", lambda ref: ([], ""))
+        asked = []
+        monkeypatch.setattr("modules.nsot.ip_sla_policy.without_probes",
+                            lambda ref: asked.append(ref.name) or ([], ""))
+        before = _head(lab)
         page = lab["client"].get("/v2/monitoring/ip-sla?list=Lab").get_data(as_text=True)
         assert "already has an IP SLA probe in its intent: nothing to suggest" in page
+        # Asked once, of Lab, and nothing committed for a fleet with nothing to suggest.
+        assert asked == ["Lab"] and _head(lab) == before, (asked, before, _head(lab))
 
     def test_coverage_s_ip_sla_cell_is_itself_the_link(self, lab, monkeypatch):
         _coverage_inventory(monkeypatch)
@@ -940,7 +952,9 @@ class TestADisabledBoxLooksDisabled:
     def test_coverage_draws_no_box_it_cannot_tick_and_says_why(self, lab, monkeypatch):
         _coverage_inventory(monkeypatch)
         coverage_held.read(monkeypatch, "Lab")
+        before = _head(lab)
         page = lab["client"].get("/v2/monitoring/coverage/table").get_data(as_text=True)
+        assert _head(lab) == before, "drawing the grid committed"
         # C377: no box is drawn where nothing can be deployed (nine faded boxes on the host
         # looked usable, as C298's did); each such row says why on hover instead.
         # C1101: a checkbox carrying `disabled` in any attribute order.
@@ -958,6 +972,8 @@ class TestADisabledBoxLooksDisabled:
         import app as A
         _coverage_inventory(monkeypatch)
         coverage_held.read(monkeypatch, "Lab")
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         with browser.Served(A.app) as srv, browser.Browser() as b:
             try:
                 b.go(srv.url("/v2/monitoring/coverage"))
@@ -968,6 +984,7 @@ class TestADisabledBoxLooksDisabled:
                              "x.disabled=true;document.querySelector('#coverage').appendChild(x);"
                              "var s=getComputedStyle(x);return [s.opacity, s.cursor]")
                 assert float(style[0]) <= 0.5 and style[1] == "not-allowed", style
+                assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'
             finally:
                 b.go("about:blank")
                 browser.close_socketio_sessions()

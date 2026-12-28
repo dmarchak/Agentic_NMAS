@@ -128,6 +128,14 @@ class Session:
         return self.sends.get(text, "r3#")
 
 
+def _touched(t2):
+    """What drawing the card must leave as it was: what the device session sent and read
+    (the fake's `sent` and `calls`) and the runs started (`capture_job`'s jobs)."""
+    from modules.nsot import capture_job
+    s = t2["session"]
+    return list(s.sent), dict(s.calls), sorted(capture_job._jobs)
+
+
 COUNTERS_BEFORE = _cap(OPS, "r2__show_interfaces_Loopback0.txt").replace("Loopback0", "GigabitEthernet2")
 COUNTERS_AFTER = _cap(OPS, "r2__show_interfaces_Loopback0__after_clear_counters.txt").replace(
     "Loopback0", "GigabitEthernet2")
@@ -357,6 +365,7 @@ class TestTheCard:
         return html_mod.unescape(r.get_data(as_text=True))
 
     def test_the_menu_row_and_the_choose_card(self, t2):
+        kept = _touched(t2)
         page = self._get(t2, "/v2/device/r3/actions")
         assert re.search(r'data-op="privileged"[^>]*>Run a privileged command…</a>', page)
         html = self._get(t2, "/v2/device/r3/privileged?list=Lab")
@@ -365,6 +374,7 @@ class TestTheCard:
         assert "<option>Loopback0</option>" not in html
         assert "Loopback0 carries the address Mercury reaches it on, and is never offered" in html
         assert re.search(r'value="clear-bgp-soft" disabled', html)
+        assert _touched(t2) == kept, "the menu and the choose card send and start nothing"
 
     def test_a_job_that_ends_between_the_card_s_two_reads_is_drawn_done(self, t2, monkeypatch):
         """C642: the card read the run's record, then the job. A job that finished between the
@@ -385,9 +395,11 @@ class TestTheCard:
                     "verify": {"words": "cleared"}}
         monkeypatch.setattr(capture_job, "get", job)
         monkeypatch.setattr(P2, "get", record)
+        kept = _touched(t2)
         html = self._get(t2, "/v2/device/r3/privileged?list=Lab&key=clear-counters"
                              "&arg=GigabitEthernet2&result=20261010T000000000000Z-" + "0" * 32
                              + "&job=" + "1" * 32)
+        assert _touched(t2) == kept, "drawing a result sends, reads and starts nothing"
         assert "done, verified" in html and ">running<" not in html, html[:400]
 
     def test_preview_then_confirm_then_the_result(self, t2):
@@ -472,6 +484,8 @@ def test_the_card_in_a_real_browser_stays_inside_itself(t2, width, state):
         query += f"&result={rec['id']}"
     import app as A
     with browser.Served(A.app) as srv, browser.Browser() as b:
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        kept = _wrote_in_a_browser()
         try:
             b._call("POST", f"/session/{b.session}/window/rect", {"width": width, "height": 1000})
             b.go(srv.url(f"/v2/device/r3?{query}"))
@@ -481,6 +495,7 @@ def test_the_card_in_a_real_browser_stays_inside_itself(t2, width, state):
             assert not got, "\n".join(got)
             wide = b.js("return document.documentElement.scrollWidth - window.innerWidth")
             assert wide <= 1, f"the page scrolls sideways by {wide}px at {width}px"
+            assert _wrote_in_a_browser() == kept, 'drawing it in a browser wrote the store or started a job'
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()

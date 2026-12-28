@@ -270,6 +270,8 @@ class TestTheTimelineWithNoRepository:
         card = _timeline_card(old_r1["client"].get("/v2/history/timeline?list=Old"))
         assert f"Until then {FLEET_UNBORN} have nothing to show." in card, card[-1200:]
         assert "could not be read" not in card
+        assert not (old_r1["repo"] / ".git").exists(), "a read made the repository"
+        assert old_r1["state"]() == old_r1["before"]
 
     def test_a_device_s_history_tab_says_it_naming_its_own_records(self, old_r1):
         r = old_r1["client"].get("/v2/device/r1?list=Old&tab=history")
@@ -278,6 +280,8 @@ class TestTheTimelineWithNoRepository:
         assert ("No repository yet: the network's first commit makes it. Until then "
                 f"{DEVICE_UNBORN} have nothing to show.") in tab, tab[-1200:]
         assert "could not be read" not in tab and "has no .git" not in tab, tab[-1200:]
+        assert not (old_r1["repo"] / ".git").exists(), "a read made the repository"
+        assert old_r1["state"]() == old_r1["before"]
 
     def test_an_unreadable_repository_keeps_its_errors(self, old_r1):
         """The control: a `.git` that git cannot read is not "no repository yet"; each source

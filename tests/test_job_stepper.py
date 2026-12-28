@@ -266,7 +266,10 @@ class TestEveryJobCard:
             for n in ("preflight", "confirmation", "generate", "stage",
                       "invalidate_redaction_cache", "original_session"):
                 device_ops.note(n)
+            from tests.test_invalidation_map import _wrote
+            kept = _wrote()
             html = rot["client"].get("/v2/device/r2/rotate/job/x").get_data(as_text=True)
+            assert _wrote() == kept, "drawing the job's card wrote the store or started a job"
         finally:
             device_ops.release("Lab", "r2")
         # THE stepper (2026-10-12; tests/test_one_stepper.py), drawn as rotate's stages

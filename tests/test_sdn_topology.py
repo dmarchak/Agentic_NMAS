@@ -408,7 +408,7 @@ def web(tmp_path, monkeypatch):
     _store(value)
     import app as A
     from modules import reader_job
-    yield {"client": A.app.test_client()}
+    yield {"client": A.app.test_client(), "dir": tmp_path / "lab"}
     os.remove(reader_job.store_path("topology-graph"))
 
 
@@ -416,8 +416,30 @@ def _map(web, query=""):
     return web["client"].get(f"/v2/topology/map?list=Lab{query}").get_data(as_text=True)
 
 
-def test_the_view_draws_the_sdn_symbol_in_the_controller_s_colour(web):
+def _watch(monkeypatch, folder):
+    """What drawing the map must leave as it was: no device read (the reads engine, faked by
+    tests/test_topology_v2.py's recorder), no controller read, the stored graph's bytes and
+    the list's folder (where the expected topology would be written). Returns a reading of
+    them to compare after the draw."""
+    from modules import reader_job
+    from tests.test_topology_v2 import _fake_reads
+
+    devices, controllers = _fake_reads(monkeypatch), []
+    real = R.read
+    monkeypatch.setattr(R, "read", lambda *a, **kw: controllers.append(a) or real(*a, **kw))
+    path = reader_job.store_path("topology-graph")
+
+    def now():
+        return (list(devices), list(controllers), open(path, "rb").read(),
+                sorted(os.listdir(folder)))
+    return now
+
+
+def test_the_view_draws_the_sdn_symbol_in_the_controller_s_colour(web, monkeypatch):
+    left = _watch(monkeypatch, web["dir"])
+    kept = left()
     html = _map(web)
+    assert left() == kept, "drawing the map read nothing live and wrote nothing"
     assert '<symbol id="ti-sdn-switch"' in html and '<symbol id="ti-host"' in html
     assert html.count('href="#ti-sdn-switch"') >= 2
     assert re.search(r'class="topo-n topo-c-sdn[^"]*" data-node="of:0000000000000001"', html)
@@ -425,8 +447,11 @@ def test_the_view_draws_the_sdn_symbol_in_the_controller_s_colour(web):
     assert "DPID 0000000000000001 · discovered via controller c1, read" in html
 
 
-def test_each_link_says_its_source_on_hover_in_the_list_and_on_the_map(web):
+def test_each_link_says_its_source_on_hover_in_the_list_and_on_the_map(web, monkeypatch):
+    left = _watch(monkeypatch, web["dir"])
+    kept = left()
     html = _map(web, "&labels=on")
+    assert left() == kept, "drawing the map read nothing live and wrote nothing"
     chips = re.findall(r'<text class="topo-st-t topo-st-src"[^>]*>([^<]*)</text>', html)
     assert "controller" in chips and "LLDP + controller" in chips and "LLDP" in chips
     assert re.search(r'class="topo-line topo-ok topo-src-ctl"', html)
@@ -436,8 +461,11 @@ def test_each_link_says_its_source_on_hover_in_the_list_and_on_the_map(web):
         re.search(r"to r6 [a-z]+ · LLDP \+ controller", html)
 
 
-def test_the_strip_names_each_source_and_the_legend_both_symbols(web):
+def test_the_strip_names_each_source_and_the_legend_both_symbols(web, monkeypatch):
+    left = _watch(monkeypatch, web["dir"])
+    kept = left()
     html = _map(web)
+    assert left() == kept, "drawing the map read nothing live and wrote nothing"
     strip = re.search(r'<div class="topo-cov small".*?</div>', html, re.S).group(0)
     assert "LLDP · the Topology reader, read" in strip
     # The read's instant is drawn by the clock since C3290 (its datetime the reader's, the
@@ -460,8 +488,11 @@ def test_a_network_with_no_controller_has_no_strip_and_no_source_chips(tmp_path,
     import app as A
     from modules import reader_job
     try:
+        left = _watch(monkeypatch, tmp_path / "lab")
+        kept = left()
         html = A.app.test_client().get("/v2/topology/map?list=Lab&labels=on").get_data(
             as_text=True)
+        assert left() == kept, "drawing the map read nothing live and wrote nothing"
     finally:
         os.remove(reader_job.store_path("topology-graph"))
     assert 'class="topo-cov' not in html and "topo-st-src" not in html

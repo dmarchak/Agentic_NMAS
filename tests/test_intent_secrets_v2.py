@@ -12,6 +12,7 @@ network `lab`, device s4), its intent given an account `lab` here and its own cr
 - The tab itself carries the card; the device page opens the form without script.
 """
 
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -19,6 +20,7 @@ import pytest
 from modules import credentials
 from modules.nsot import secret_refs as SR
 from tests.test_intent_editor import world  # noqa: F401 (the fixture)
+from tests.test_intent_editor_v2 import _repo
 
 TYPED = "Lab-Not-Real-9"
 INTENT = {"users": [{"name": "nmas", "privilege": 15, "secret_ref": "user_nmas_secret"},
@@ -41,6 +43,17 @@ def _get(w, path):
     return r, r.get_data(as_text=True)
 
 
+def _kept(w):
+    """What drawing the card, its form or the tab must leave as it was: the network's
+    repository (test_intent_editor_v2's `_repo`, head and status), the credential store's
+    bytes (absent is None) and each reference's stored kind (`template_secret_kind`)."""
+    path = credentials._FILE
+    stored = open(path, "rb").read() if os.path.exists(path) else None
+    kinds = [credentials.template_secret_kind(
+        credentials.template_secret_key("lab", "s4", u["secret_ref"])) for u in INTENT["users"]]
+    return _repo(w), stored, kinds
+
+
 def _set(w, **form):
     r = w["client"].post("/v2/device/s4/intent/secrets/set", data=form)
     return r, r.get_data(as_text=True)
@@ -48,7 +61,9 @@ def _set(w, **form):
 
 def test_the_card_names_each_reference_and_offers_set_value_but_for_mercury_s_own(sr):
     from modules import csp
+    kept = _kept(sr)
     r, html = _get(sr, "/v2/device/s4/intent/secrets")
+    assert _kept(sr) == kept, "drawing the card committed, wrote or stored a value"
     assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
     assert "Secret references" in html and "user_lab_secret" in html
     assert "the account Mercury signs in with" in html and "changes by Rotate only" in html
@@ -60,7 +75,9 @@ def test_the_card_names_each_reference_and_offers_set_value_but_for_mercury_s_ow
 @pytest.mark.parametrize("ref,opens", [("user_lab_secret", True), ("user_nmas_secret", False),
                                        ("user_ghost_secret", False)])
 def test_set_opens_the_form_only_for_a_reference_it_may_set(sr, ref, opens):
+    kept = _kept(sr)
     _r, html = _get(sr, f"/v2/device/s4/intent/secrets?set={ref}")
+    assert _kept(sr) == kept, "opening the form committed, wrote or stored a value"
     assert ('id="sr-form"' in html) is opens
     if opens:
         assert f'name="ref" value="{ref}"' in html and 'type="password"' in html
@@ -105,7 +122,9 @@ def test_the_intent_tab_carries_the_card_and_the_page_opens_the_form_without_scr
         sr, monkeypatch):
     ref = SimpleNamespace(name="lab", repo_dir=SR._repo("lab"))
     monkeypatch.setattr("routes.device_v2._device_or_404", lambda name: ((ref, DEV), None))
+    kept = _kept(sr)
     _r, html = _get(sr, "/v2/device/s4/intent")
     assert 'id="intent-secrets"' in html and 'id="sr-form"' not in html
     _r, html = _get(sr, "/v2/device/s4?tab=intent&set_secret=user_lab_secret")
     assert 'id="sr-form"' in html
+    assert _kept(sr) == kept, "the tab or the page with its form committed, wrote or stored"

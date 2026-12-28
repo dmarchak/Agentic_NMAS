@@ -46,6 +46,14 @@ def _head(repo):
                           text=True).stdout.strip()
 
 
+def _left(lab):
+    """The repository's head (`_head`) and the reads started (`capture_job`'s jobs): opening
+    the card, or a job it no longer holds, starts no read and commits nothing; the read is
+    the card's own start."""
+    from modules.nsot import capture_job
+    return _head(lab["repo"]), sorted(capture_job._jobs)
+
+
 def _preview_card(lab):
     """The card as a person meets it: the menu's request, the card's own start, then the
     job's card once it has announced."""
@@ -114,6 +122,7 @@ def test_the_reading_card_draws_the_one_stepper():
 
 class TestTheMenu:
     def test_capture_runs_here_and_the_others_open_on_today_s_page(self, lab):
+        kept = _left(lab)
         html = lab["client"].get("/v2/device/r2").get_data(as_text=True)
         # Premise corrected (the UX fork's step 7a, board device-header): Save running config
         # is a button beside More, with its How does this work?, and the menu holds the rest.
@@ -126,6 +135,7 @@ class TestTheMenu:
         start = start.get_data(as_text=True)
         assert 'hx-post="/v2/device/r2/capture/start?list=Lab"' in start
         assert '"back": "overview"' in start
+        assert _left(lab) == kept, "the page and the card's opening start no read"
         # Its help is in words (the layout rule: a control outside any card or menu).
         assert "<span>How does saving the running config work?</span>" in row
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
@@ -140,7 +150,9 @@ class TestTheMenu:
                           "Declare a fault drill…", "Retire…"], labels
 
     def test_without_script_the_row_opens_the_page_with_the_card(self, lab):
+        kept = _left(lab)
         html = lab["client"].get("/v2/device/r2?op=capture").get_data(as_text=True)
+        assert _left(lab) == kept, "the page with the card open starts no read"
         body = html[html.index('id="tab-body"'):]
         assert 'id="device-op"' in body and 'hx-post="/v2/device/r2/capture/start?list=Lab"' in body
 
@@ -331,7 +343,9 @@ class TestTheConfirm:
         assert _head(lab["repo"]) == before
 
     def test_an_unknown_job_says_so(self, lab):
+        kept = _left(lab)
         out = lab["client"].get("/v2/device/r2/capture/job/0123abcd").get_data(as_text=True)
+        assert _left(lab) == kept, "an unknown read is said, never started again"
         assert "This server has no record of that read" in out and "Preview it again" in out
 
 
@@ -560,6 +574,8 @@ class TestInARealBrowser:
             "frame-ancestors 'none'", "frame-ancestors 'self'"))
         b, lab = served["b"], served["lab"]
         lab["running"]["r2"] = _broken(lab["captured"])
+        from tests.test_invalidation_map import _wrote_in_a_browser
+        files, jobs = _wrote_in_a_browser()
         b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
         b.go(served["srv"].url("/v2/devices"))           # a page with nothing to start
         b.wait_for("return !!window.Alpine", 10)
@@ -577,6 +593,15 @@ class TestInARealBrowser:
         assert got["inner"] == 390, got
         assert got["scroll"] <= 390, ("the page scrolls sideways at phone width", got)
         assert got["button"] <= 390, ("the confirm runs past the screen", got)
+        # Opening the preview reads the device once, as a job, holding an SSH slot (its
+        # lock file stays); nothing else is written or started (measured).
+        now_files, now_jobs = _wrote_in_a_browser()
+        new = sorted(set(now_files) - set(files))
+        changed = sorted(k for k in files if now_files.get(k) != files[k])
+        assert (len(set(now_jobs) - set(jobs)), changed) == (1, []), \
+            ('opening the capture preview did not start exactly its one read', now_jobs, changed)
+        assert all(n.startswith("ssh_slots/") and n.endswith(".lock") for n in new), \
+            ('opening the capture preview wrote more than its SSH slot', new)
 
 
 class TestTheRecordIsAJob:

@@ -193,9 +193,13 @@ def test_the_card_says_a_line_was_withheld(near):
     pack = _build(_alerts(V6))
     assert EP.record(pack)["ok"]
     near.answer = _answer(pack)
+    from tests.test_explain_beta import _done
+    kept = _done(near)
     r = near.lab["client"].post(f"/v2/monitoring/alerts/pack/{pack['id']}/explain",
                                 headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    assert _done(near) == (kept[0] + 1, kept[1] + 2, kept[2] + 1), \
+        "the press is one request, its call and use rows in the ledger, one answer kept"
     assert r.status_code == 200 and "1 line of the pack read as instructions to the model, " \
         "so it was withheld from the request: read it in the pack below." in html, html
 

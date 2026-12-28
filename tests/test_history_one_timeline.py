@@ -324,6 +324,8 @@ class TestOneReaderTheSameRows:
                 return f"with {int(named.split()[0]) - 1} other devices"
             return "with " + ", ".join(n for n in named.split(", ") if n != d)
 
+        from tests.test_committed_before_p1 import _left
+        kept = _left(lab)
         marked = 0
         for d in DEVICES:
             tab = rows(_get(lab, f"/v2/device/{d}/history")[1], also)
@@ -333,6 +335,7 @@ class TestOneReaderTheSameRows:
             assert [mark for _, mark in tab] == [beyond(named, d) for _, named in page], d
             assert all(named for _, named in page), "the page names each row's devices"
             marked += sum(1 for _, mark in tab if mark)
+        assert _left(lab) == kept, "drawing History or a tab committed, wrote or started"
         # The lab reaches rows of more than one device (a Save All, a fleet's window).
         assert marked >= 2, marked
 

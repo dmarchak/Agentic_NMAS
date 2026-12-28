@@ -359,11 +359,16 @@ def test_a_cap_saved_keeps_no_reason_and_ends_the_no_cap_record(networks, no_sen
 
 
 def test_the_card_says_who_chose_no_cap_is_not_recorded_or_not_known(networks, no_send):
+    from tests.test_explain_beta import _files
     _set(networks, None)
+    kept = _files(networks["dir"])
     card = re.sub(r"\s+", " ", unescape(_page(networks)))
+    assert _files(networks["dir"]) == kept, "drawing the AI card wrote to the store"
     assert "Who chose it is not recorded: no Save of this card set it." in card
     (networks["dir"] / "settings_record.jsonl").write_text("{torn\n")
+    kept = _files(networks["dir"])
     card = re.sub(r"\s+", " ", unescape(_page(networks)))
+    assert _files(networks["dir"]) == kept, "drawing the AI card over a torn record wrote"
     assert ("Who chose it is not known: the installation's settings record could not be read "
             "(JSONDecodeError") in card
 

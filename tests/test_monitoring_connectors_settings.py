@@ -52,7 +52,10 @@ class TestTheCard:
 
     def test_every_key_the_client_owns_is_drawn(self, networks):
         from modules.integrations.monitoring_profile import MonitoringProfileIntegration
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         card = _card(networks)
+        assert _wrote() == kept, "drawing the profile card wrote the store or started a job"
         drawn = set(re.findall(r'<(?:input|select|textarea)\b[^>]*\bname="([a-z0-9_]+)"', card))
         # The form's own state, never a setting: what it drew (`loaded`) and each field's origin
         # as drawn (`drawn_origins`, C1049: a moved field names both origins).

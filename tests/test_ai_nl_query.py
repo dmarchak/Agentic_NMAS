@@ -22,7 +22,7 @@ from modules.ai import triggers
 from tests.ai_person import pressed_by
 from modules.ai import anthropic_adapter as A
 from modules.ai import calls, gateway, nl_query, profiles, schemas
-from tests.test_history_ask_metrics import NOW, FakeProm, web  # noqa: F401 (the fixture)
+from tests.test_history_ask_metrics import NOW, FakeProm, _ranges, web  # noqa: F401
 
 KEY = "sk-planted-test-key-0123456789"
 
@@ -370,6 +370,7 @@ def test_the_page_draws_ask_in_words_with_its_model_and_its_manual(site):
     # The builder is drawn by its region, which the page's starting slot asks (C3166).
     html = unescape(site.get("/v2/history/query/ask/metrics/region?list=Lab"
                              ).get_data(as_text=True))
+    assert (site.world.sent, _ranges(site)) == ([], []), "drawing it asked the model or a series"
     assert 'name="words"' in html and "Fill the builder" in html
     assert "Claude Sonnet 5.5, claude-sonnet-5-5" in html
     assert 'data-op="ask-in-words"' in html and 'data-manual="ask-in-words"' in html
@@ -517,6 +518,8 @@ def test_ask_in_words_with_hosted_ai_off_in_a_browser(site, monkeypatch):
     AIC.set_state(monkeypatch, "ai_off")
     shots = _os.environ.get("NMAS_AI_SHOTS", "")
     got = {}
+    from tests.test_invalidation_map import _wrote_in_a_browser
+    kept = (_wrote_in_a_browser(), len(site.world.sent))
     with browser.Served(APP.app) as srv, browser.Browser() as b:
         try:
             for width in (1440, 390):
@@ -537,6 +540,8 @@ def test_ask_in_words_with_hosted_ai_off_in_a_browser(site, monkeypatch):
                     b.screenshot(_os.path.join(shots, f"ask-in-words-off-{width}.png"))
         finally:
             b.go("about:blank")
+    assert (_wrote_in_a_browser(), len(site.world.sent)) == kept, \
+        'the row with hosted AI off wrote the store, started a job or asked the model'
     for width, g in got.items():
         assert g["box"] is True and g["fill"] is True and g["ask"] is False, (width, g)
         assert g["shown"] is True and "hosted AI is off" in g["words"] and g["link"], (width, g)
@@ -790,6 +795,8 @@ def test_the_words_form_draws_the_timezone_inputs_on_both_builders(site):
         builder = path.split("/")[0]
         html = unescape(site.get(f"/v2/history/query/ask/{path}?list=Lab").get_data(
             as_text=True))
+        assert (site.world.sent, _ranges(site)) == ([], []), \
+            f"drawing the {builder} builder asked the model or a series"
         form = re.search(r'<form class="lq-row lq-words".*?</form>', html, re.S).group(0)
         assert '<input type="hidden" name="tz" value="" data-lq-tz="name">' in form, builder
         assert '<input type="hidden" name="tz_off" value="" data-lq-tz="offset">' in form, \

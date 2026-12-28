@@ -162,8 +162,10 @@ def _drawn(html):
 
 
 class TestThePage:
-    def test_the_sidebar_s_logs_is_the_tail(self, web):
+    def test_the_sidebar_s_logs_is_the_tail(self, web, monkeypatch):
+        asked = _loki_asked(monkeypatch)
         html = web["client"].get("/v2/logs?list=Lab").get_data(as_text=True)
+        assert asked == [], "the page asked Loki as it drew"
         assert re.search(r'<a class="nav-item nav-sub active" href="/v2/logs\?list=Lab"', html)
         assert 'hx-trigger="nmas:logs from:body"' in html and 'id="logs-tail"' in html
         assert "Live · checked every 5 s" in html and "Pause</a>" in html
@@ -192,7 +194,7 @@ class TestThePage:
         assert all(d for _t, d in _rows(_get(web, f"&mn={mn}")))
         assert "No line in the window matches these filters." in _get(web, "&text=zz-none-zz")
 
-    def test_pause_holds_the_window_and_counts_what_arrived(self, web):
+    def test_pause_holds_the_window_and_counts_what_arrived(self, web, monkeypatch):
         import calendar
         import time
         v = _read()
@@ -200,7 +202,9 @@ class TestThePage:
         # The pause holds at a whole second (the address carries the read's second).
         held = calendar.timegm(time.strptime(at, "%Y-%m-%dT%H:%M:%SZ"))
         later = sum(1 for l in v["lines"] if l["ts"] > held)
+        asked = _loki_asked(monkeypatch)
         html = _get(web, f"&paused={at}")
+        assert asked == [], "the page asked Loki as it drew"
         assert f"{later} new line{'s' if later != 1 else ''} since" in html and "Resume</a>" in html
         held_lines = sum(1 for l in v["lines"] if l["ts"] <= held)
         assert _drawn(html) == min(held_lines, 200)
@@ -220,13 +224,17 @@ class TestThePage:
         assert re.search(r"^\.lt-acts > a\.btn \{[^}]*min-width: [\d.]+em", css, re.M)
         assert re.search(r'^\.lg-filters select\[name="mn"\] \{[^}]*width: \d+ch', css, re.M)
 
-    def test_from_history_query_it_arrives_filtered_and_says_so(self, web):
+    def test_from_history_query_it_arrives_filtered_and_says_so(self, web, monkeypatch):
+        asked = _loki_asked(monkeypatch)
         html = _get(web, "&d=s3&sev=error&text=Gi0%2F3&from=query")
+        assert asked == [], "the page asked Loki as it drew"
         assert "Filtered as you came from History › Query: device" in html
         assert "Clear filters</a> to see every line." in html
 
-    def test_older_lines_go_back_to_history_query_with_the_filters(self, web):
+    def test_older_lines_go_back_to_history_query_with_the_filters(self, web, monkeypatch):
+        asked = _loki_asked(monkeypatch)
         html = _get(web, "&d=s3&sev=warning")
+        assert asked == [], "the page asked Loki as it drew"
         older = re.search(r'Older than 15 minutes: <a href="([^"]+)"', html).group(1)
         assert older.startswith("/v2/history/query/syslog?") and "d=s3" in older
         assert "sev=warning" in older
@@ -246,9 +254,11 @@ class TestThePage:
         (None, True, "Live device logs have not been read yet"),
         ({"configured": False}, True, "no log store is configured for this network"),
     ])
-    def test_each_state_has_its_words(self, web, value, ok, words):
+    def test_each_state_has_its_words(self, web, value, ok, words, monkeypatch):
         web["store"](value, ok)
+        asked = _loki_asked(monkeypatch)
         assert words in _get(web)
+        assert asked == [], "the page asked Loki as it drew"
 
     def test_with_nothing_to_draw_its_sentence_says_why_under_the_title(self, web):
         """Stage 5 step 6, the survey's Logs line ("banner only, no sentence"): never read, or

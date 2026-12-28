@@ -308,6 +308,7 @@ class TestOneTokenEach:
 class TestDiscovered:
     def test_the_metrics_offered_are_prometheus_s_with_their_help(self, web):
         html = _page(web, mq="octets")
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         assert "ifHCInOctets</span> The total number of octets received on the interface" in html
         assert "1.3.6.1.2.1" not in html.split('class="pq-pick"')[1].split("</div>")[0]
         assert f"{len(NAMES['data']):,} over the last 24 h" in html
@@ -316,6 +317,7 @@ class TestDiscovered:
     def test_renamed_in_the_capture_the_page_follows(self, web):
         web.prom.names = {"status": "success", "data": ["alpha_total", "beta"]}
         html = _page(web)
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         assert "alpha_total" in html and "ifHCInOctets" not in html.split('id="pq-mq"')[1]
         assert "2 over the last 24 h" in html
         # A Start-from chip whose metric Prometheus does not hold is no link.
@@ -324,6 +326,7 @@ class TestDiscovered:
 
     def test_devices_roles_and_interfaces_are_the_label_values(self, web):
         html = _page(web, m="ifHCInOctets")
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         vals = LABELS["values"]["ifHCInOctets"]
         assert f"all {len(vals['device']['data'])}" in html
         for role in vals["role"]["data"]:
@@ -446,6 +449,7 @@ class TestChanges:
 
     def test_the_operations_row_offers_it_for_a_gauge_only(self, web):
         g = _page(web, m=GAUGE, op=["changes:1d"])
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         assert '<option value="changes" selected>changes: times the value changed</option>' in g
         win = re.search(r'<select name="oa1"[^>]*>(.*?)</select>', g, re.S).group(1)
         assert re.findall(r'<option value="([^"]+)"', win) == list(P.CHANGES_WINDOWS)
@@ -820,6 +824,7 @@ class TestThePage:
         r = web.get("/v2/history/query/ask/metrics?list=Lab")
         assert r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         html = _page(web)                   # the builder, asked by the page's starting slot
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         assert 'data-manual="history#ask-metrics"' in html and "<script>" not in html
         # The UX fork's step 10b (board monitoring-explore): the builder is drawn under
         # Monitoring's tabs, Explore current, at the same address.
@@ -849,6 +854,7 @@ class TestThePage:
                                   "oa1": "1h", "ok2": "sum", "oa2": "role", "hl": "op2"},
                     headers={"HX-Request": "true"})
         assert r.status_code == 200
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         push = r.headers["HX-Push-Url"]
         assert push.startswith("/v2/history/query/ask/metrics?list=Lab&m=ifHCInOctets")
         assert "op=increase%3A1h&op=sum%3Arole" in push and "ok1" not in push
@@ -857,6 +863,7 @@ class TestThePage:
 
     def test_every_request_names_its_own_target(self, web):
         html = _page(web, ask="1", fe="1", fl="ifDescr", top="5", **BOARD)
+        assert len(_ranges(web)) == 1, "Ask asked for its series once"
         region = html[html.index('<div id="lq"'):]
         tags = re.findall(r"<(?:a|form|select|input|button)\b[^>]*\bhx-get=\"/v2/history/query/"
                           r"ask/metrics/region[^>]*>", region)
@@ -868,6 +875,7 @@ class TestThePage:
         """The operator's design note, 2026-10-26: the metrics and their labels are read over
         the range, so Range comes before What and Devices."""
         html = _page(web, **BOARD)
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         # A row the question's sentence opens carries its id (the UX fork's step 10b).
         rows = re.findall(r'<div class="lq-row(?: lq-acts)?"(?: id="pq-row-\w+")?><(?:span|label)'
                           r'[^>]*class="lq-lab"[^>]*>([^<]*)<', html)
@@ -889,6 +897,7 @@ class TestThePage:
 
     def test_the_last_choice_is_marked_and_said(self, web):
         html = _page(web, hl="op3", **BOARD)
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         assert "<mark>sum by (role)</mark>" in html and "the last choice:" in html
         assert "adds up the series into one line per role" in html
         assert "The whole query reads: ifHCInOctets" in html and "in bits per second." in html
@@ -901,6 +910,7 @@ class TestThePage:
 
     def test_code_mode_takes_the_query_formed_and_its_builder_switch_comes_back(self, web):
         html = _page(web, **BOARD)
+        assert _ranges(web) == [], "a draw asked Prometheus for a series before Ask"
         assert "/v2/history/query/metric/ask?" in html and "lang=promql" in html
         code = web.get("/v2/history/query/metric/ask?list=Lab&lang=promql").get_data(as_text=True)
         assert 'href="/v2/history/query/ask/metrics?list=Lab"' in code and "lq-later" not in code
@@ -910,6 +920,7 @@ class TestThePage:
         field's name); the operations' selects send ok<i> and oa<i>."""
         html = _page(web, ask="1", fe="1", fl="ifDescr", fo="!~", fv="Loopback.*", top="5",
                      mq="octets", **dict(BOARD, op=["rate:5m", "bits", "sum:role", "ne:0"]))
+        assert len(_ranges(web)) == 1, "Ask asked for its series once"
         names = set(re.findall(r'\bname="([^"]+)"', html))
         for href in re.findall(r'(?:href|hx-get)="/v2/history/query/ask/metrics[^"?]*\?([^"]*)"',
                                html):

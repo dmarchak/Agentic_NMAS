@@ -251,9 +251,12 @@ class TestTheCores:
         assert [p["reason"] for p in blocked] == \
             ["planted: a measurement this test pretends is owed"], blocked
         import app as nmas
+        from tests.test_invalidation_map import _wrote
 
+        kept = _wrote()
         html = nmas.app.test_client().get("/v2/onboard/new?list=Default").get_data(
             as_text=True)
+        assert _wrote() == kept, "drawing Add device wrote the store or started a job"
         # Premise corrected (C1985): an option carries its dialect on its hover (`title`), so
         # the option is matched by its value and `disabled`, whatever attributes sit between.
         assert re.search(r'<option value="%s"[^>]* disabled[ >][^<]*\(not yet: planted: a '

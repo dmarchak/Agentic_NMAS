@@ -420,8 +420,11 @@ def test_a_policy_that_cannot_be_read_proposes_nothing_in_the_loop_and_says_so(
     assert resp["action"] == "" and resp["why"] == LP.NOT_CLASSIFIED_WHY
     assert resp["classified"].startswith("no action proposed: Default's sdn_response_policy")
     import app as A
+    from tests.test_invalidation_map import _wrote
+    kept = (_wrote(), list(world.sent))
     html = unescape(A.app.test_client().get(f"/v2/sdn/responses?list={NET}")
                     .get_data(as_text=True))
+    assert (_wrote(), list(world.sent)) == kept, 'Responses with an unreadable policy wrote or sent'
     assert "The response policy cannot be read" in html and "No action is proposed" in html
     # C1984: no button offers to preview an action nobody proposed ("Preview the …").
     assert "Preview the …" not in html and "Preview the  " not in html, html

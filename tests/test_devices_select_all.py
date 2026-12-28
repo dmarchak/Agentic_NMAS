@@ -41,6 +41,14 @@ def _names(q="", platform=""):
                   and (not platform or d["platform"] == platform))
 
 
+def _left(lab):
+    """What a page that only draws leaves as it was: the network's repository head and the
+    jobs this process holds (a Save or a Change starts only from its confirm, by hash)."""
+    from modules.nsot import capture_job
+    from modules.nsot import repo as R
+    return R.git(lab["repo"], "rev-parse", "HEAD")[1], sorted(capture_job._jobs)
+
+
 @pytest.fixture
 def scale(fleet, monkeypatch):  # noqa: F811
     """test_scale's 900 devices as the network Lab, whose name the action routes accept."""
@@ -84,12 +92,17 @@ class TestTheServerResolvesAllMatching:
         devices the search matches, at 900; the names sent beside it are ignored."""
         client = scale["client"]
         sent = "".join(f"&device={n}" for n in ("cor0000", "acc0002", "dis0003"))
+        before = _left(scale)
         html = client.get(f"/v2/devices/save?list=Lab&match=1&q=edg{sent}").get_data(as_text=True)
         assert sorted(HIDDEN_DEVICES.findall(html)) == _names(q="edg")
+        # The plan is a preview: nothing committed, no Save started for the matching devices.
+        assert _left(scale) == before, (before, _left(scale))
 
     def test_save_with_no_search_or_filter_is_the_network_s_devices(self, scale):
+        before = _left(scale)
         html = scale["client"].get("/v2/devices/save?list=Lab&match=1").get_data(as_text=True)
         assert sorted(HIDDEN_DEVICES.findall(html)) == sorted(d["hostname"] for d in FLEET)
+        assert _left(scale) == before, (before, _left(scale))
 
     def test_plan_a_deploy_orders_exactly_the_matching_devices(self, scale, monkeypatch):
         seen = {}
@@ -110,16 +123,21 @@ class TestTheServerResolvesAllMatching:
         assert sorted(seen["order"]) == _names(q="cor01")
 
     def test_change_across_the_ticked_names_exactly_the_matching_devices(self, scale):
+        before = _left(scale)
         html = scale["client"].get("/v2/intent/change?list=Lab&match=1&platform=cisco_iosxe"
                                    "&device=edg0001").get_data(as_text=True)
         assert sorted(HIDDEN_DEVICES.findall(html)) == _names(platform="cisco_iosxe")
+        # Opening Change commits no intent: the change is its own confirm's.
+        assert _left(scale) == before, (before, _left(scale))
 
     def test_without_match_the_ticked_names_are_the_selection(self, scale):
+        before = _left(scale)
         r = scale["client"].get("/v2/devices/save?list=Lab&q=edg&device=cor0000"
                                 "&device=acc0002")
         html = r.get_data(as_text=True)
         assert r.status_code == 200, html[html.find("<main"):][:1500]
         assert sorted(HIDDEN_DEVICES.findall(html)) == ["acc0002", "cor0000"]
+        assert _left(scale) == before, (before, _left(scale))
 
 
 # ------------------------------------------------ the drawn controls
@@ -142,7 +160,9 @@ def _carried(html):
 
 class TestTheDrawnControls:
     def test_the_head_box_names_the_rows_shown_and_ticks_them(self, inv):  # noqa: F811
+        before = _left(inv)
         html = inv["client"].get("/v2/devices").get_data(as_text=True)
+        assert _left(inv) == before, "drawing the list committed or started something"
         box = _head_box(html)
         assert box, "no select-all box in the table's head"
         assert 'type="checkbox"' in box.group(0) and 'name=' not in box.group(0)
@@ -155,10 +175,14 @@ class TestTheDrawnControls:
         monkeypatch.setattr("modules.nsot.manifest.pending_devices", lambda repo: [{
             "name": "r7", "mgmt_ip": "", "reserved_address": "203.0.113.17",
             "state": "in_flight"}])
+        before = _left(inv)
         html = inv["client"].get("/v2/devices").get_data(as_text=True)
         assert 'aria-label="Select the 2 shown"' in _head_box(html).group(0)
+        # The pending row is drawn, never onboarded or committed by the draw.
+        assert _left(inv) == before, "drawing the pending row committed or started something"
 
     def test_the_form_carries_the_search_and_filters_only_when_all_are_ticked(self, inv):  # noqa: F811
+        before = _left(inv)
         html = inv["client"].get("/v2/devices").get_data(as_text=True)
         assert _carried(html) == {"match": ("1", True), "q": ("", True), "state": ("", True),
                                   "platform": ("", True)}
@@ -172,6 +196,8 @@ class TestTheDrawnControls:
         assert re.search(r'<strong x-text="summary">All 1 matching selected</strong>', html)
         html = inv["client"].get("/v2/devices/table?device=r6").get_data(as_text=True)
         assert _carried(html)["match"] == ("1", True)
+        # Ticking redraws the table only: four draws, nothing committed or started.
+        assert _left(inv) == before, (before, _left(inv))
 
     @pytest.mark.parametrize("names, whole, summary", [
         (["r2", "r3"], "", "2 selected"),

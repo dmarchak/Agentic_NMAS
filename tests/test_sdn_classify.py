@@ -609,9 +609,13 @@ def test_the_card_says_a_severity_the_floor_raised_and_the_model_s_own(world, mo
     row = LP.propose(NET, detection_of(REDIRECT), "remove_flow", "medium", why="HITL",
                      classified="no AI classification (planted)")
     world.answer = _redirect_answer(model)
+    from tests.test_explain_beta import _done
+    kept = _done(world)
     r = APP.app.test_client().post(f"/v2/sdn/response/{row['id']}/classify",
                                    data={"list": NET}, headers={"HX-Request": "true"})
     html = _html(r)
+    assert _done(world)[:2] == (kept[0] + 1, kept[1] + 2), \
+        "the press is one request and its call and use rows in the ledger"
     assert r.status_code == 200, html
     assert "A threat: unauthorised flow</strong>, severity high" in html
     said = f"(raised in code from the model's {model}: the flow's effect sets the floor)"

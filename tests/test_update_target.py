@@ -253,7 +253,10 @@ class TestTheWords:
         real = update_op.plan
         kw = dict(_plan_kw(value=dict(v, running=c0)), running=c0, holder="", waiting={})
         import unittest.mock as M
+        from tests.test_update_button import _left
+        kept = _left()
         with M.patch.object(update_op, "plan", lambda **k: real(**kw)):
             html = A.app.test_client().get("/v2/update/panel").get_data(as_text=True)
+        assert _left() == kept, "drawing the preview requested or deferred an update"
         assert "1 newer: 1 running CI" in html and f"Update to {c1[:10]}" in html
         assert f"Update to {c2[:10]}" not in html

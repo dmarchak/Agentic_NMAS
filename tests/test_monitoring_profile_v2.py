@@ -36,6 +36,14 @@ def prof(lab, monkeypatch):  # noqa: F811
     return lab
 
 
+def _committed(prof):
+    """The network's repository head and its committed profile: a Propose card is a preview,
+    and a preview commits nothing (the confirm, by hash, is the one write)."""
+    from modules.nsot import profile
+    from modules.nsot import repo as R
+    return R.git(prof["repo"], "rev-parse", "HEAD")[1], profile.read_committed(prof["repo"])
+
+
 def _get(prof, url):
     """*url* drawn after the coverage reader's read of what the test set up: Profile's counts
     are its held grid (C4554), as its schedule and its after-commit wake would leave them."""
@@ -53,7 +61,9 @@ def _hidden(html, name):
 class TestThePage:
     def test_the_tab_draws_the_committed_sections(self, prof):
         _propose_management(prof)
+        kept = _committed(prof)
         r, html = _get(prof, "/v2/monitoring/profile")
+        assert _committed(prof) == kept, "drawing the tab committed or changed the profile"
         assert r.status_code == 200
         assert 'aria-current="page">Profile</a>' in html
         assert re.search(r'<tr data-section="management">.*?Management sources', html, re.S)
@@ -63,7 +73,9 @@ class TestThePage:
     def test_a_section_the_template_drops_reads_not_rendered(self, prof):
         _propose_management(prof)
         _stale_common(prof)
+        kept = _committed(prof)
         _r, html = _get(prof, "/v2/monitoring/profile")
+        assert _committed(prof) == kept, "drawing the tab committed or changed the profile"
         row = re.search(r'<tr data-section="management">(.*?)</tr>', html, re.S).group(1)
         assert ": not rendered" in row and "Bring in the shipped version on Templates" in row
 
@@ -115,7 +127,9 @@ class TestTheCountsAreHeld:
 class TestPropose:
     def test_the_card_names_the_new_section_and_who_would_not_receive_it(self, prof):
         _stale_common(prof)
+        before = _committed(prof)
         r, html = _get(prof, "/v2/monitoring/profile?propose=1")
+        assert _committed(prof) == before, "drawing the proposal committed"
         assert r.status_code == 200
         assert "Propose the profile from the connectors" in html
         row = re.search(r'<th scope="row">Management sources[^<]*</th>(.*?)</tr>', html,
@@ -138,7 +152,9 @@ class TestPropose:
         # The expectation, from the repository rather than from the card's code.
         assert [h for h in ("r2", "r6", "r9")
                 if hostvars.read_committed(prof["repo"], h) is not None] == ["r2", "r6"]
+        before = _committed(prof)
         r, html = _get(prof, "/v2/monitoring/profile/propose")
+        assert _committed(prof) == before, "drawing the proposal committed"
         assert r.status_code == 200
         part = html[html.index("<h3>On the devices</h3>"):html.index("<h3>Details</h3>")]
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", part))
@@ -151,7 +167,9 @@ class TestPropose:
 
     def test_with_every_device_read_nothing_is_said_skipped(self, prof):
         """The control: r2 and r6 both carry committed intent, so nothing is skipped."""
+        before = _committed(prof)
         _r, html = _get(prof, "/v2/monitoring/profile/propose")
+        assert _committed(prof) == before, "drawing the proposal committed"
         part = html[html.index("<h3>On the devices</h3>"):html.index("<h3>Details</h3>")]
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", part))
         assert "Cross-checked against the committed intent of 2 devices." in said
@@ -219,7 +237,9 @@ class TestChoosingAVersion:
         _two_versions(prof, monkeypatch)
         versions = _versions(prof)
         assert sorted(versions) == [("r1",), ("r2",)], versions
+        before = _committed(prof)
         r, html = _get(prof, "/v2/monitoring/profile/propose?list=Lab")
+        assert _committed(prof) == before, "offering the versions committed"
         assert r.status_code == 200
         row = _snmp_row(html)
         assert "not on v2 yet" not in html
@@ -233,8 +253,10 @@ class TestChoosingAVersion:
     def test_the_chosen_version_is_previewed_with_who_changes_and_how(self, prof, monkeypatch):
         _two_versions(prof, monkeypatch)
         vid = _versions(prof)[("r2",)]
+        before = _committed(prof)
         _r, plain = _get(prof, "/v2/monitoring/profile/propose?list=Lab")
         r, html = _get(prof, f"/v2/monitoring/profile/propose?list=Lab&choose=snmp:{vid}")
+        assert _committed(prof) == before, "previewing a chosen version committed it"
         assert r.status_code == 200
         said = _words(_snmp_row(html))
         assert f"You chose the version held by r2 ({vid})" in said, said
@@ -277,7 +299,9 @@ class TestChoosingAVersion:
     def test_a_version_the_devices_do_not_hold_is_said_and_never_applied(self, prof,
                                                                         monkeypatch):
         _two_versions(prof, monkeypatch)
+        before = _committed(prof)
         r, html = _get(prof, "/v2/monitoring/profile/propose?list=Lab&choose=snmp:0000beef")
+        assert _committed(prof) == before, "a version no device holds was committed"
         assert r.status_code == 200
         said = _words(html)
         assert ("Not applied: no device holds version 0000beef of SNMP now; choose one of the "

@@ -382,9 +382,12 @@ def test_the_pack_card_draws_the_lines_and_who_committed(pack_lab, monkeypatch):
     _differs(monkeypatch)
     pack = _build(_alerts(heartbeat=True))
     EP.record(pack)
+    from tests.test_evidence_pack import _kept
+    kept = _kept(pack_lab)
     r = pack_lab["client"].get(f"/v2/monitoring/alerts/pack/{pack['id']}",
                                headers={"HX-Request": "true"})
     html = unescape(r.get_data(as_text=True))
+    assert _kept(pack_lab) == kept, "drawing the pack rebuilt it or asked Loki"
     assert r.status_code == 200, html[:400]
     assert "The lines, masked:" in html and "username admin privilege 15 secret 0 <redacted:" \
         in html

@@ -241,8 +241,11 @@ class TestPausedAfterTheCanary:
         assert sent["calls"] == [["r2"], ["r3"]]
 
     def test_an_unknown_run_says_so(self, page):
+        from tests.test_invalidation_map import _wrote
+        kept = _wrote()
         html = page.get("/v2/intent/change/run/nosuchjob?list=Lab&layer=tag-blind-lab") \
             .get_data(as_text=True)
+        assert _wrote() == kept, "drawing an unknown run wrote the store or started a job"
         assert "This server has no record of that run" in html
 
 

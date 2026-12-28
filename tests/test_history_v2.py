@@ -182,6 +182,15 @@ def client(repo, monkeypatch, tmp_path):
     return A.app.test_client()
 
 
+def _quiet(monkeypatch, repo):
+    """What drawing History may not do: run a reader (it draws what they hold, C3166) or move
+    the repository's head (a read). Answers both, to compare before and after a draw."""
+    from modules import reader_job
+    ran = []
+    monkeypatch.setattr(reader_job, "request_run", lambda *a, **k: ran.append(a))
+    return lambda: (list(ran), R.head(repo))
+
+
 def _rows(html):
     """Each History list row's one-line summary and the detail under it, as text."""
     import html as _h
@@ -193,9 +202,12 @@ def _rows(html):
 
 
 class TestThePage:
-    def test_the_page_draws_the_rows_under_the_strict_policy(self, client):
+    def test_the_page_draws_the_rows_under_the_strict_policy(self, client, repo, monkeypatch):
         from modules import csp
+        left = _quiet(monkeypatch, repo)
+        before = left()
         r = client.get("/v2/history?since=")
+        assert left() == before, "drawing History ran a reader or moved the head"
         html = r.get_data(as_text=True)
         assert r.status_code == 200 and r.headers["Content-Security-Policy"] == csp.STRICT_POLICY
         assert 'data-kind="golden"' in html and 'data-kind="decision"' in html
@@ -236,33 +248,48 @@ class TestThePage:
         assert "unauthenticated To fix: the key <redacted> is not the deploy key." in failed[0]
         assert "hunter2" not in html, "masked on the way out"
 
-    def test_every_filter_is_in_the_address(self, client):
+    def test_every_filter_is_in_the_address(self, client, repo, monkeypatch):
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history?since=&device=s4&kind=commits").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         summaries, _d = _rows(html)
         assert summaries and all("s4" in s for s in summaries)
         assert 'name="kind" value="commits" checked' in html
         assert "Commits (saved config, intent, profile)" in html     # the kind's summary
         assert "kind=commits" in html                         # the refresh keeps the view
 
-    def test_the_old_commits_tab_opens_the_timeline_on_commits(self, client):
+    def test_the_old_commits_tab_opens_the_timeline_on_commits(self, client, repo, monkeypatch):
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history?tab=commits&since=").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         assert 'name="kind" value="commits" checked' in html
         summaries, _d = _rows(html)
         assert summaries and not any("Baseline earned" in s for s in summaries)
 
-    def test_a_filter_that_is_not_a_name_is_refused_and_said(self, client):
+    def test_a_filter_that_is_not_a_name_is_refused_and_said(self, client, repo, monkeypatch):
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history?since=&device=r2;%20rm%20-rf").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         assert "the device filter &#39;r2; rm -rf&#39; is not a name" in html
 
-    def test_the_timeline_fragment_redraws_alone(self, client):
+    def test_the_timeline_fragment_redraws_alone(self, client, repo, monkeypatch):
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history/timeline?since=&kind=commits").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         assert html.lstrip().startswith('<section class="card hist-timeline"')
         assert "nmas:history from:body" in html and "Saved config recorded" in html
 
-    def test_the_commit_fragment_is_masked(self, client, repo):
+    def test_the_commit_fragment_is_masked(self, client, repo, monkeypatch):
         sha = next(e["sha"] for e in _timeline(repo)["events"]
                    if e["what"] == "Saved config recorded (rotation)")
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get(f"/v2/history/commit/{sha}").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         assert "snmp-server community" in html and COMMUNITY not in html
 
     def test_the_baselines_tab_draws_the_stored_judgement(self, client, monkeypatch):
@@ -292,7 +319,7 @@ class TestThePage:
         assert "it records r2 broken by hand" in details[1]
         assert "predates a credential change on s1" in details[2]
 
-    def test_the_baselines_tab_draws_each_claim_never_the_stronger(self, client, monkeypatch):
+    def test_the_baselines_tab_draws_each_claim_never_the_stronger(self, client, monkeypatch, repo):
         """Register E7: a baseline without an operational snapshot claims "configured" and is
         drawn as that, saying it does not say the network was working; one that claims
         "configured and working" says so and no more. Today's Baselines panel drew it as a
@@ -307,8 +334,11 @@ class TestThePage:
                 {"tag": "baseline/20261001T000000Z", "created": "2026-10-01T00:00:00Z",
                  "decision": "earned", "usable": True, "withdrawn": False, "stale": [],
                  "claim": gs.CONFIGURED, "claim_detail": "configuration only"}]}}}}}})
+        left = _quiet(monkeypatch, repo)
+        before = left()
         _summaries, details = _rows(client.get("/v2/history?tab=baselines").get_data(
             as_text=True))
+        assert left() == before, "drawing History ran a reader or moved the head"
         assert f"It claims: {gs.WORKING}." in details[0]
         assert "does not say the network was working" not in details[0]
         assert "It claims: configuration only." in details[1]
@@ -324,17 +354,23 @@ class TestThePage:
         # Not read yet is said from the store, never read by the page itself (C3166).
         assert "baseline-usability" in asked and ran == [], (asked, ran)
 
-    def test_the_authorisations_tab_is_gone_and_its_link_opens_the_timeline(self, client):
+    def test_the_authorisations_tab_is_gone_and_its_link_opens_the_timeline(self, client, repo, monkeypatch):
         """C708 (the operator, 2026-10-12: "What is this tab for? If not needed, remove it"). It
         showed only the retired Oxidized freshness gate's authorisations, which nothing has
         written since Phase 3, and the host held none. An old link opens the Timeline."""
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history?tab=authorisations").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         assert "Authorisations" not in re.sub(r"<script.*?</script>", "", html, flags=re.S)
         assert 'id="hist-auth"' not in html and "Oxidized divergence" not in html
         assert "Timeline" in html
 
-    def test_the_remote_header_says_the_sentence(self, client):
+    def test_the_remote_header_says_the_sentence(self, client, repo, monkeypatch):
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history/remote").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         # Before the reader's first read (C3166: the header draws the held answer), whether
         # anything is uncommitted is said to be not read yet, never "Everything is committed".
         assert 'id="hist-remote"' in html and "Everything is committed" not in html
@@ -342,7 +378,7 @@ class TestThePage:
         assert "Whether anything is uncommitted is not read yet" in html
         assert "remote-push-failed" not in html and "remote-last-verify" not in html
 
-    def test_the_header_draws_the_one_sentence_its_level_and_escapes(self, client, monkeypatch):
+    def test_the_header_draws_the_one_sentence_its_level_and_escapes(self, client, monkeypatch, repo):
         """C223: the one sentence `remote_publication.describe` makes, drawn as made, its level
         the server's, the evidence on hover, every value escaped; a level the header does not
         know is never drawn as in sync. Today's Git tab and Remote card drew it until they left
@@ -355,7 +391,10 @@ class TestThePage:
                "oldest_sha": "7a72258", "oldest_at": time.time() - 300, "asked_at": time.time(),
                "value_at": "2026-10-17T05:00:00Z"}
         monkeypatch.setattr(P, "status_for", lambda name: pub)
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history/remote").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         words = re.search(r'<p class="hist-remote-words">(.*?)</p>', html, re.S).group(1)
         assert '<span class="badge badge-warn">not pushed</span>' in words, words
         assert "1 commit(s) not pushed to a/&lt;b&gt;" in words and "a/<b>" not in html
@@ -367,7 +406,7 @@ class TestThePage:
         assert "badge-ok" not in words and "in sync" not in words, words
 
     def test_the_card_draws_the_last_failed_push_and_verify_from_the_record(
-            self, client, monkeypatch):
+            self, client, monkeypatch, repo):
         """The operator, 2026-10-05: a push's own answer announces `remote`, which redraws this
         card, so "Not pushed: <why>" held only in the browser vanished as it arrived. The card
         draws the last failure and the last Verify from the list's record, so any redraw keeps
@@ -386,7 +425,10 @@ class TestThePage:
                             "write_probe": False,
                             "failed": [{"name": "read_works", "detail": "ls-remote failed",
                                         "fix": "the key hunter2 cannot read the repository."}]}})
+        left = _quiet(monkeypatch, repo)
+        before = left()
         html = client.get("/v2/history/remote").get_data(as_text=True)
+        assert left() == before, "drawing History ran a reader or moved the head"
         failed = re.search(r'<p class="hist-remote-said bad" id="remote-push-failed">(.*?)</p>',
                            html, re.S).group(1)
         # Board E2a: who pushed is drawn by display name, the part before the "@".

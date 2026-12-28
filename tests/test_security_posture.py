@@ -25,6 +25,7 @@ import json
 import pytest
 
 from modules.identity import Identity
+from tests.test_settings_v2 import _stored
 
 
 @pytest.fixture
@@ -244,22 +245,31 @@ class TestItShipsWithItsEntryPoint:
     › Installation › Access and identity, drawn here as a page."""
 
     @pytest.fixture
-    def tab(self, client):
+    def before(self, client):
+        """Every settings file before the tab is drawn (tests/test_settings_v2.py's
+        `_stored`): a tab drawn is a read, so each test reads them again after."""
+        return _stored()
+
+    @pytest.fixture
+    def tab(self, client, before):
         import re
 
         html = client.get("/v2/settings/installation?tab=access").get_data(as_text=True)
         return re.sub(r"\s+", " ", html)
 
-    def test_the_tab_draws_the_gates(self, tab):
+    def test_the_tab_draws_the_gates(self, tab, before):
+        assert _stored() == before, "drawing the tab wrote a settings file"
         assert 'id="card-gates"' in tab and 'id="card-access"' in tab
 
-    def test_the_reason_is_written_not_implied(self, tab):
+    def test_the_reason_is_written_not_implied(self, tab, before):
         """A disabled input says "you can't" and never says why (whitespace-normalised: a
         phrase that wraps across a source line looked absent once)."""
+        assert _stored() == before, "drawing the tab wrote a settings file"
         assert "Why read-only" in tab and "lower its own gate" in tab
 
     @pytest.mark.real_identity
-    def test_the_values_are_withheld_saying_so(self, tab):
+    def test_the_values_are_withheld_saying_so(self, tab, before):
+        assert _stored() == before, "drawing the tab wrote a settings file"
         assert "shown to a verified person only" in tab
 
     def test_a_read_failure_does_not_read_as_the_defaults(self, client, monkeypatch):
@@ -267,7 +277,9 @@ class TestItShipsWithItsEntryPoint:
         the settings layer could not read: every gate is then its default, said so."""
         monkeypatch.setattr("modules.config.settings_read_health",
                             lambda: {"unreadable": True, "error": "boom"})
+        before = _stored()
         html = client.get("/v2/settings/installation?tab=access").get_data(as_text=True)
+        assert _stored() == before, "an unreadable file is not written over by a draw"
         assert "The settings file could not be read" in html
         assert "nothing on this tab may be assumed" in html
 

@@ -16,7 +16,7 @@ import re
 
 import pytest
 
-from tests.test_devices_v2 import inv  # noqa: F401 (the fixture)
+from tests.test_devices_v2 import _onboard_acts, _reads_counted, inv  # noqa: F401
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 from tests.test_swaps_in_a_browser import MARK_REDRAW, redrawn
 
@@ -30,14 +30,18 @@ def _ticked(html):
 
 
 class TestTheRedrawKeepsTheTicks:
-    def test_a_redraw_ticks_exactly_what_it_was_sent(self, inv):  # noqa: F811
+    def test_a_redraw_ticks_exactly_what_it_was_sent(self, inv, monkeypatch):  # noqa: F811
+        calls, acted = _reads_counted(monkeypatch), _onboard_acts(monkeypatch)
         html = inv["client"].get("/v2/devices/table?device=r6").get_data(as_text=True)
         assert _ticked(html) == ["r6"], _ticked(html)
         html = inv["client"].get("/v2/devices/table").get_data(as_text=True)
         assert _ticked(html) == [], "rows start unticked"
+        assert "ssh" not in calls and acted == [], "a redraw opened a session or onboarded"
 
-    def test_the_section_sends_its_form_when_it_redraws(self, inv):  # noqa: F811
+    def test_the_section_sends_its_form_when_it_redraws(self, inv, monkeypatch):  # noqa: F811
+        calls, acted = _reads_counted(monkeypatch), _onboard_acts(monkeypatch)
         html = inv["client"].get("/v2/devices").get_data(as_text=True)
+        assert "ssh" not in calls and acted == [], "drawing Devices opened a session or onboarded"
         section = re.search(r'<section class="card devices" id="devices"[^>]*>', html).group(0)
         assert 'hx-include="find .dev-form"' in section, section
 

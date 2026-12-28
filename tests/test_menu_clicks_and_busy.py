@@ -27,7 +27,7 @@ import time
 import pytest
 
 from tests.test_device_restore_v2 import history  # noqa: F401 (the fixture)
-from tests.test_device_deploy_v2 import deploy  # noqa: F401 (the fixture)
+from tests.test_device_deploy_v2 import _spy_pipeline, deploy  # noqa: F401 (the fixture)
 from tests.test_profile_apply import lab  # noqa: F401 (the fixture)
 
 #: How long the served app holds Alpine back: long enough that a click lands before it runs.
@@ -300,8 +300,11 @@ class TestC400:
 
 
 class TestC401C402:
-    def test_a_moment_already_matched_says_one_thing_and_names_the_device(self, matched):
+    def test_a_moment_already_matched_says_one_thing_and_names_the_device(self, matched,
+                                                                           monkeypatch):
+        seen = _spy_pipeline(monkeypatch)[0]
         r = matched["client"].get("/v2/device/r2/restore/preview?moment=HEAD&back=overview")
+        assert seen == [], "opening the card reached the device"
         card = html_mod.unescape(r.get_data(as_text=True))
         assert "r2 already holds every line of saved config now: nothing to send." in card, re.sub(r"<[^>]+>", " ", card)[:900]
         assert "Nothing to send, so nothing to confirm: r2 already matches saved config now." in card
@@ -337,8 +340,11 @@ def matched(lab, monkeypatch):  # noqa: F811
 class TestC403:
     URL = "/v2/device/r2/deploy?back=overview&focus=removal"
 
-    def test_with_lines_to_remove_the_row_opens_the_deploy_at_them(self, deploy):  # noqa: F811
+    def test_with_lines_to_remove_the_row_opens_the_deploy_at_them(self, deploy,  # noqa: F811
+                                                                   monkeypatch):
+        seen = _spy_pipeline(monkeypatch)[0]
         r, card = _hx_get(deploy, self.URL)
+        assert seen == [], "opening the card reached the device"
         assert r.headers.get("HX-Retarget") == "#tab-body"
         assert r.headers.get("HX-Reswap") == "innerHTML show:#removal:top"
         assert r.headers.get("HX-Trigger") == "nmas-close-menu"
@@ -348,12 +354,18 @@ class TestC403:
                 "anything intent adds is sent with them.") in part
         assert 'name="focus" value="removal"' in card, "re-plans keep the focus"
 
-    def test_a_re_plan_from_the_card_keeps_the_focus_and_is_only_redrawn(self, deploy):  # noqa: F811
+    def test_a_re_plan_from_the_card_keeps_the_focus_and_is_only_redrawn(self, deploy,  # noqa: F811
+                                                                           monkeypatch):
+        seen = _spy_pipeline(monkeypatch)[0]
         r, card = _hx_get(deploy, self.URL, target="device-op")
+        assert seen == [], "opening the card reached the device"
         assert "HX-Retarget" not in r.headers and "op-focus" in card
 
-    def test_with_nothing_removable_the_row_says_so_and_opens_nothing(self, matched):
+    def test_with_nothing_removable_the_row_says_so_and_opens_nothing(self, matched,
+                                                                       monkeypatch):
+        seen = _spy_pipeline(monkeypatch)[0]
         r, row = _hx_get(matched, self.URL)
+        assert seen == [], "opening the card reached the device"
         assert "HX-Retarget" not in r.headers and 'id="device-op"' not in row
         assert 'aria-disabled="true"' in row
         assert "Nothing to remove: r2 holds no line its committed intent lacks." in row
@@ -362,14 +374,17 @@ class TestC403:
         _r, in_menu = _hx_get(matched, self.URL + "&menu=1")
         assert '<span role="menuitem" class="menu-item" aria-disabled="true"' in in_menu
 
-    def test_the_page_without_script_draws_the_focused_card(self, deploy):  # noqa: F811
+    def test_the_page_without_script_draws_the_focused_card(self, deploy,  # noqa: F811
+                                                            monkeypatch):
         from tests import starting_slot  # noqa: PLC0415 (the file collects on its parent)
+        seen = _spy_pipeline(monkeypatch)[0]
         _r, page = _hx_get(deploy, "/v2/device/r2?op=deploy&focus=removal")
         # C3166: the page draws the card's starting slot, planning nothing; the browser asks
         # it once the page has drawn, scrolling to the lines, and the focused card answers.
         tag = starting_slot.slot(page)
         assert tag and 'id="removal"' not in page and "show:#removal:top" in tag, tag
         _r, page = starting_slot.follow(deploy["client"], page)
+        assert seen == [], "opening the card reached the device"
         assert "op-focus" in page and 'id="removal"' in page
 
     def test_in_a_real_browser_the_row_opens_the_card_at_the_lines(self, deploy):  # noqa: F811
