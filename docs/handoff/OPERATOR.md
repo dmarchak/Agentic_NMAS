@@ -51,6 +51,16 @@ and the next session unblocks the item and moves the entry to Answered.
   incidents and self-healing, whose mode is yours, so its install is not taken unattended.
 - **Options:** (a) build the generator and rules, installed by its host step at an attended
   session; (b) build them, install later; (c) leave C2175. **Recommendation:** (a).
+- **2026-12-28 ~18:4x UTC:** the series were measured. The rules are designed in
+  docs/designs/C2175-routing-and-cpu-rules.md: a BGP peer started and not established
+  (critical), and five-minute CPU at or above 90 % for 10 minutes (warning). The threshold
+  is set from a measured idle of 61 to 68 %, so a common 80 % would fire on idle routers.
+  OSPF is left out of the first build: two-way is normal, and a lost neighbour leaves the
+  table, so it needs an expected set. **Built the same evening** (both (a) and (b) build it):
+  `scripts/nmas-routing-rules`, and the install step's `routing` kind. **BLOCKED on your
+  install.** On the host, run `scripts/nmas-routing-rules`, then
+  `bash scripts/host-steps/c1419-install-alert-rules.sh routing`. The two rules then open
+  incidents and self-healing on their first firing.
 
 ### claude-md-c-rows-worked
 
@@ -314,6 +324,10 @@ and the next session unblocks the item and moves the entry to Answered.
   `scripts/nmas-ci-log runs --limit 1`). At 04:02 UTC the file still held the old one. A
   background check sees the new one within 5 minutes of it landing, and the waiting gate
   runs then.
+- **ANSWERED, 2026-12-28 17:56 UTC (10:56 Denver): the new token is in place, and
+  `scripts/nmas-ci-log runs` answers.** The waiting gate (b163) started at 18:00 UTC, and
+  `scripts/nmas-scheduled-failures` ran again. Its one new failure, coverage-nightly #92, was a
+  test that assumed no minute turns mid-test (C4680, fixed). Nothing more is needed here.
 
 ### repo-history-read
 

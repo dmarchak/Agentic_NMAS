@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+"""Grafana alert rules for routing peers and a busy control plane (C2175; the design and its
+measurements: docs/designs/C2175-routing-and-cpu-rules.md).
+
+**Why it exists.** An adjacency loss opened a Needs attention row and self-healing but no
+alert, so Explain (alerts) had no evidence pack for a routing change, and a CPUHOG line is
+severity 3, below Critical syslog's 0 to 2. Peer-down and CPU rules are the first alerts
+established monitoring tools ship enabled; here each instance names its device (the series'
+own `device` label) and lands in an incident with its evidence.
+
+**The rules** (one group, `nmas-routing`, one multi-dimensional rule per kind; Grafana makes
+an instance per series, so the population is the series themselves):
+
+- ``nmas-rt-bgp-peer``: a peer administratively started (``cbgpPeer2AdminStatus`` 2) and not
+  established (``cbgpPeer2State`` not 6), as 1 per such peer and 0 for every other. A peer's
+  row stays in the table when it drops, so the loss is its state; a peer a person shut
+  (admin stop) never fires. Any address family: the rule reads the peer's label, never its
+  address. Held ``BGP_FOR`` (three scrapes of a 30 s job).
+- ``nmas-rt-cpu-busy``: five-minute CPU at or above ``CPU_PERCENT`` for ``CPU_FOR``.
+
+OSPF is not here: two-way is a healthy steady state and a lost neighbour leaves the table, so
+it needs an expected set (the design note). Both expressions yield 0 or 1 and fire above 0,
+so no Grafana evaluator differs between versions. NoData is OK: a network with no BGP has no
+series; `--check` names a device whose committed configuration declares ``router bgp`` and
+whose peers Prometheus holds no series of (the state in which the rule is wrong and quiet).
+
+    nmas-routing-rules            # write the file; the Prometheus datasource read from Grafana
+    nmas-routing-rules --check    # 0 it ran (what it found is a FINDING line each),
+                                  # 1 no rules file at all, 2 unproven
+
+Generated on the host and never committed (it carries the datasource UID); installed by
+``scripts/host-steps/c1419-install-alert-rules.sh routing``, which is the operator's: a
+firing rule opens an incident, Explain and self-healing.
+"""
+
+import argparse
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+EXIT_OK, EXIT_STALE, EXIT_UNPROVEN = 0, 1, 2
+OUT = os.path.join(ROOT, "deploy", "grafana", "provisioning", "alerting", "nmas-routing.yaml")
+GROUP = "nmas-routing"
+FOLDER = "NMAS"
+UID_PREFIX = "nmas-rt-"
+#: Three scrapes of the BGP job (30 s, read from Prometheus's loaded configuration
+#: 2026-12-28), so one missed scrape never fires; the router itself declares a peer lost only
+#: after its hold time (180 s by default).
+BGP_FOR = "90s"
+#: The lab's routers idle at 61 to 68 % five-minute CPU (62 to 78 % one-minute), measured
+#: 2026-12-28: 90 sits 22 points above the highest idle reading, where a common 80 sits
+#: inside the one-minute idle range.
+CPU_PERCENT = 90
+#: Ten minutes of the five-minute average: one busy poll never fires.
+CPU_FOR = "10m"
+#: Severity follows impact on service (the operator, 2026-11-10): a lost peer loses every
+#: route it carried; a busy control plane still forwards.
+SEVERITY = {"bgp-peer": "critical", "cpu-busy": "warning"}
+BGP_DECLARED = re.compile(r"^router bgp \d+\s*$", re.M)
+
+EXPR = {
+    "bgp-peer": ("(cbgpPeer2State != bool 6) * on(device, cbgpPeer2RemoteAddr) "
+                 "(cbgpPeer2AdminStatus == bool 2)"),
+    "cpu-busy": f"cpmCPUTotal5minRev >= bool {CPU_PERCENT}",
+}
+FOR = {"bgp-peer": BGP_FOR, "cpu-busy": CPU_FOR}
+TITLE = {"bgp-peer": "NMAS BGP peer not established",
+         "cpu-busy": "NMAS control plane busy"}
+SUMMARY = {
+    "bgp-peer": "{{ $labels.device }}: a BGP peer it started is not established",
+    "cpu-busy": f"{{{{ $labels.device }}}}: five-minute CPU at or above {CPU_PERCENT} %",
+}
+DESCRIPTION = {
+    "bgp-peer": (f"The peer is administratively started and has not been established for "
+                 f"{BGP_FOR} (three scrapes); the router declares a peer lost only after its "
+                 "hold time. A peer a person shut does not fire. The rule sees only the peers "
+                 "Prometheus holds series of."),
+    "cpu-busy": (f"The device's five-minute CPU average has been at or above {CPU_PERCENT} % for "
+                 f"{CPU_FOR}, so one busy poll does not fire it. The control plane is busy: "
+                 "routing protocols, management sessions and polling share what is left."),
+}
+
+
+def rule_for(kind: str, datasource_uid: str) -> dict:
+    return {
+        "uid": UID_PREFIX + kind,
+        "title": TITLE[kind],
+        "condition": "C",
+        "data": [
+            {"refId": "A", "datasourceUid": datasource_uid,
+             "relativeTimeRange": {"from": 600, "to": 0},
+             "model": {"refId": "A", "expr": EXPR[kind], "instant": True, "range": False}},
+            {"refId": "B", "datasourceUid": "__expr__",
+             "model": {"refId": "B", "type": "reduce", "expression": "A", "reducer": "last"}},
+            {"refId": "C", "datasourceUid": "__expr__",
+             "model": {"refId": "C", "type": "threshold", "expression": "B",
+                       "conditions": [{"evaluator": {"type": "gt", "params": [0]}}]}},
+        ],
+        # No series is no peer or no CPU reading: not a fault of this rule's (the check names
+        # a device declaring BGP with no peer series).
+        "noDataState": "OK",
+        "execErrState": "Alerting",
+        "for": FOR[kind],
+        "labels": {"nmas": "routing", "severity": SEVERITY[kind]},
+        "annotations": {"summary": SUMMARY[kind], "description": DESCRIPTION[kind]},
+    }
+
+
+def build(datasource_uid: str) -> dict:
+    if not datasource_uid:
+        raise ValueError("no Prometheus datasource UID")
+    return {"apiVersion": 1, "groups": [{
+        "orgId": 1, "name": GROUP, "folder": FOLDER, "interval": "1m",
+        "rules": [rule_for(k, datasource_uid) for k in sorted(EXPR)]}]}
+
+
+def render(doc: dict) -> str:
+    import yaml
+    head = ("# GENERATED by scripts/nmas-routing-rules: a BGP peer not established and a busy\n"
+            "# control plane, one rule each. Do not edit; regenerate.\n")
+    return head + yaml.safe_dump(doc, sort_keys=False, width=100)
+
+
+def _rules(doc) -> dict:
+    return {r.get("uid"): r for g in (doc or {}).get("groups", []) for r in g.get("rules", [])
+            if isinstance(r, dict)}
+
+
+def _shape(rule: dict) -> tuple:
+    """What makes a rule this generator's: its expression, hold and severity."""
+    expr = next((d.get("model", {}).get("expr") for d in rule.get("data", [])
+                 if d.get("refId") == "A"), None)
+    return expr, rule.get("for"), (rule.get("labels") or {}).get("severity")
+
+
+def check(have_doc: dict, want_doc: dict) -> list:
+    """One line per rule, current or not: MISSING, EXTRA, or CHANGED naming what differs."""
+    have, want = _rules(have_doc), _rules(want_doc)
+    lines = []
+    for uid in sorted(set(have) | set(want)):
+        if uid not in have:
+            lines.append(f"MISSING    {uid}: generated, not in the file")
+        elif uid not in want:
+            lines.append(f"EXTRA      {uid}: in the file, no longer generated")
+        elif _shape(have[uid]) != _shape(want[uid]):
+            diffs = [f"its {n} is {a!r}, generated {b!r}" for n, a, b in
+                     zip(("expression", "hold", "severity"), _shape(have[uid]), _shape(want[uid]))
+                     if a != b]
+            lines.append(f"CHANGED    {uid}: " + "; ".join(diffs))
+        else:
+            lines.append(f"current    {uid}")
+    return lines
+
+
+def declared_bgp(population=None, golden=None) -> tuple:
+    """``(devices whose committed configuration declares router bgp, errors)``."""
+    from modules.prometheus_targets import inventory, read_golden
+
+    population, golden = population or inventory, golden or read_golden
+    out, errors = set(), []
+    for ref, dev in population():
+        host = dev.get("hostname") or ""
+        try:
+            if BGP_DECLARED.search(golden(ref, host) or ""):
+                out.add(host)
+        except Exception as exc:                   # noqa: BLE001
+            errors.append(f"{host}: its committed golden could not be read ({exc})")
+    return out, errors
+
+
+def series_devices(metric: str, prom=None) -> set:
+    """The devices Prometheus holds a *metric* series of now. Raises when it cannot be asked."""
+    from modules.integrations.prometheus import PrometheusIntegration
+
+    prom = prom or PrometheusIntegration()
+    got = prom._get("api/v1/query", query=f"count by (device) ({metric})")  # noqa: SLF001
+    if not got.get("ok"):
+        raise RuntimeError(f"Prometheus could not be asked for {metric}: {got.get('error')}")
+    res = (got["response"].json().get("data") or {}).get("result") or []
+    return {(s.get("metric") or {}).get("device") for s in res} - {None, ""}
+
+
+def coverage(bgp_declared: set, bgp_series: set, cpu_series: set, population: set) -> list:
+    """What the rules can see: a device declaring BGP with no peer series is a FINDING (its
+    peers' loss would not fire); the devices with no CPU series are said, not found (a
+    platform whose CPU is not polled)."""
+    lines = [f"FINDING    {h}: its committed configuration declares router bgp and Prometheus "
+             "holds no cbgpPeer2State series of it, so a lost peer of its would not fire"
+             for h in sorted(bgp_declared - bgp_series)]
+    lines.append(f"BGP peers seen for {len(bgp_series & bgp_declared)} of the "
+                 f"{len(bgp_declared)} device(s) declaring router bgp")
+    quiet = sorted(population - cpu_series)
+    lines.append(f"CPU read for {len(cpu_series & population)} of {len(population)} device(s)"
+                 + (f"; no CPU series for {', '.join(quiet)}" if quiet else ""))
+    return lines
+
+
+def reported(lines: list) -> list:
+    """The lines a check that RAN prints (C1791: what it found is a finding, the run ends ok)."""
+    bad = [l for l in lines if l.split()[0] in ("MISSING", "EXTRA", "CHANGED", "FINDING")]
+    head = (f"FOUND: {len(bad)} line(s) need a person" if bad else
+            "routing rules current, and every device declaring BGP has peer series")
+    return [head] + [f"FINDING {l}" if l in bad and not l.startswith("FINDING") else l
+                     for l in lines]
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--datasource-uid", default=os.environ.get("NMAS_GRAFANA_PROM_UID", ""))
+    ap.add_argument("--check", action="store_true",
+                    help="compare the generated rules file (--out) with what is generated, and "
+                         "say what the rules can see")
+    ap.add_argument("--out", default=OUT)
+    args = ap.parse_args(argv)
+    if args.check:
+        import yaml
+        try:
+            with open(args.out, encoding="utf-8") as fh:
+                have = yaml.safe_load(fh)
+        except FileNotFoundError:
+            print(f"STALE: {args.out} does not exist")
+            return EXIT_STALE
+        try:
+            from modules.prometheus_targets import inventory
+            declared, errors = declared_bgp()
+            if errors:
+                print("UNPROVEN: " + "; ".join(errors))
+                return EXIT_UNPROVEN
+            population = {d.get("hostname") for _r, d in inventory()} - {None, ""}
+            lines = check(have, build("unread")) + coverage(
+                declared, series_devices("cbgpPeer2State"), series_devices("cpmCPUTotal5minRev"),
+                population)
+        except Exception as exc:                   # noqa: BLE001
+            print(f"UNPROVEN: {type(exc).__name__}: {exc}")
+            return EXIT_UNPROVEN
+        print("\n".join(reported(lines)))
+        return EXIT_OK
+    try:
+        uid = args.datasource_uid
+        if not uid:
+            from modules.telemetry_rules import _script
+            uid, said = _script().grafana_datasource()
+            print(said)
+        doc = build(uid)
+    except ValueError as exc:
+        print(f"UNPROVEN: {exc}")
+        return EXIT_UNPROVEN
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, "w", encoding="utf-8") as fh:
+        fh.write(render(doc))
+    print(f"wrote {len(_rules(doc))} rule(s) to {args.out}")
+    from modules import grafana_rule_deletes as GD
+    for line in GD.write_beside(doc, UID_PREFIX, args.out, "routing"):
+        print(line)
+    return EXIT_OK
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

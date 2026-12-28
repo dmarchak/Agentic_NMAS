@@ -2,7 +2,7 @@
 # C1419's install step (the real fix after the stopgap, 2026-10-20), for one generated rules
 # file and its delete file: Grafana keeps a provisioned alert rule its file has dropped unless a
 # file names it under `deleteRules`, so each generator (`nmas-heartbeat-rules`,
-# `nmas-telemetry-rules`, and Retire's and the re-measure's heartbeat writes) writes, beside its
+# `nmas-telemetry-rules`, `nmas-routing-rules` (C2175), and Retire's and the re-measure's heartbeat writes) writes, beside its
 # rules file, `<rules>-delete.yaml` naming the rules in its own uid range that Grafana or the
 # installed file held and the new file no longer generates (modules/grafana_rule_deletes.py).
 # This step, the stopgap's measured shape made general:
@@ -15,7 +15,7 @@
 #      of the same uid generated again (a device onboarded again under the name).
 # A failure puts the dated copy back, removes the installed delete file and restarts Grafana.
 # Run on the NMAS host, as the operator's own user (sudo asked for the copy and the install):
-#     bash <checkout>/scripts/host-steps/c1419-install-alert-rules.sh <heartbeat|telemetry> \
+#     bash <checkout>/scripts/host-steps/c1419-install-alert-rules.sh <heartbeat|telemetry|routing> \
 #         [written rules file] [installed rules file]
 . "$(dirname "$0")/lib.sh"
 
@@ -23,7 +23,8 @@ KIND=${1:-}
 case "$KIND" in
     heartbeat) PREFIX=nmas-hb- ;;
     telemetry) PREFIX=nmas-tel- ;;
-    *) echo "REFUSED: name the rules: bash $0 <heartbeat|telemetry> [written] [installed] (got '${KIND}')"
+    routing) PREFIX=nmas-rt- ;;
+    *) echo "REFUSED: name the rules: bash $0 <heartbeat|telemetry|routing> [written] [installed] (got '${KIND}')"
        exit 2 ;;
 esac
 WRITTEN=${2:-$CHECKOUT/deploy/grafana/provisioning/alerting/nmas-$KIND.yaml}
