@@ -2097,6 +2097,36 @@ class TestTheGatesVerdict:
         assert len(slept) == 2 and f"tried {mod.NOTES_LOCK_TRIES} times" in words, words
         assert "cannot lock ref" in words
 
+    def test_c4676_the_deploys_own_fetch_lost_to_another_is_tried_again(self):
+        # C4676: `_deploy`'s fetch of origin lost refs/remotes/origin/main's lock to another
+        # fetch on the host (2026-12-27, b135), and the deploy ended in a traceback.
+        mod, made, slept = _script(), [], []
+
+        def run(repo, *args):
+            made.append(args)
+            if len(made) == 1:
+                raise RuntimeError("git fetch --quiet origin: error: cannot lock ref "
+                                   "'refs/remotes/origin/main': is at e66b22a8 but expected "
+                                   "eb9f794c")
+            return ""
+        assert mod.fetch_retrying("/repo", sleep=slept.append, run=run) is None
+        assert made == [("fetch", "--quiet", "origin")] * 2 and slept == [mod.NOTES_LOCK_WAIT_S]
+
+    def test_c4676_a_deploy_whose_fetch_fails_is_refused_by_name_and_moves_nothing(
+            self, world, nostore, capsys):
+        sha = world.advance({"app.py": "v = 2\n"})
+        before = _head(world)
+
+        def gone(mod):
+            os.rename(world.origin, world.origin + ".gone")
+        code, restarted, _calls = _run(world, {sha: _run_entry(sha)}, store=nostore,
+                                       setup=gone)
+        out = capsys.readouterr()
+        assert code == _script().COULD_NOT_ASK and not restarted, (code, out.out)
+        assert "origin could not be fetched (" in out.out + out.err
+        assert "nothing moved" in out.out + out.err and _head(world) == before
+        assert "Traceback" not in out.err
+
     def test_a_fetch_that_failed_otherwise_is_not_tried_again(self, monkeypatch):
         mod, made = self._fetching(monkeypatch, ["fatal: unable to access origin: timed out"])
         slept = []

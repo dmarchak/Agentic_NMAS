@@ -8,6 +8,21 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c4681-red-green-bound
+
+- **Asked (2026-12-28 ~19:1x UTC):** CI #3040 (aa6d7a3b, C2363's 725 conversions) went red in
+  job a. Red-green ran the parent's ~730 changed tests in one nmas-test run, under its default
+  300 s bound, which CI's red-green step doesn't raise. It ran out of time and said it "could
+  not ask", which is the right way to fail, not a pass. Nothing failed, and the gate's red-green
+  on the laptop passed the same commit. ci.yml is a protected guard.
+- **Options:**
+  - (a) Add `NMAS_TEST_TIMEOUT: "900"` to the env of ci.yml's step "Every new or changed test
+    is red on its parent". Approve with your words, for example "Approve the C4681 ci.yml line".
+  - (b) Leave it, and keep conversion commits under about 150 changed tests.
+- **Recommendation:** (a). Meanwhile, batches stay small.
+- **BLOCKED** on your words. Main goes green again with the next commit's run (#3041, on
+  226abc86), which checks only its own range.
+
 ### c2363-presence-remainder
 
 - **Asked (2026-12-28 ~04:4x UTC):** C2363's list of presence-only UI tests went from 742 to
@@ -284,6 +299,8 @@ and the next session unblocks the item and moves the entry to Answered.
   **Needed:** paste this line and press Save (names and days only, no value):
   `2026-12-30 CI log token @ the code host's token page; 2027-01-19 CI dispatch token @ the code
   host's token page`. **Recommendation:** do it; the first is a warning at once, 10 days ahead.
+- **2026-12-28:** the CI-log token was renewed that day. In the line above, replace
+  2026-12-30 with the new token's expiry date, from the code host's token page.
 
 ### c2973-netbox-permissions
 
@@ -293,41 +310,6 @@ and the next session unblocks the item and moves the entry to Answered.
   NetBox** (Admin › Permissions): add **MAC address** to `nmas-view` and to `nmas-add`, and
   **cable** to `nmas-change` (docs/SERVICE_ACCOUNTS.md 1.3). Until then the card compares and
   lists the hosts, and writes nothing. **Recommendation:** grant the three.
-
-### ci-log-token
-
-- **Asked (2026-12-16 06:35 UTC, 23:35 Denver on the 15th):** the CI-log token that
-  `scripts/nmas-ci-log` reads expires 2026-12-30; it warns at every run. A new read-only token
-  (Actions: read on the repository), typed by you where the current one is kept; the agent
-  never sees its value. **Options:** (a) renew it before 2026-12-30; (b) let it lapse, and a failing
-  run's log then needs you to open it on GitHub. **Recommendation:** (a), so a red CI's log stays
-  readable without you.
-- **2026-12-19 18:44 UTC, 11:44 Denver:** "We still have 11 days, we'll renew it closer to time". Open until it is
-  renewed.
-- **2026-12-27 23:34 UTC, 16:34 Denver: GitHub now refuses it (401), three days early**
-  (`scripts/nmas-ci-log runs`, twice, 20 s apart). The work continues: CI's run list and
-  verdicts are read with the dispatch token (`scripts/nmas-ci-dispatch runs ci.yml`, green
-  through #3038), and deploys go on the gate's verdict. What waits: a failing run's LOG
-  (a red CI or a scheduled job's failure). Until it's renewed, a red run is reported here
-  with its number, for you to open on GitHub. **Recommendation:** renew it now, option (a).
-- **BLOCKED, 2026-12-27 23:5x UTC (16:5x Denver): every commit now waits on it.** The gate's
-  first step reads CI's verdict on main through `nmas-ci-log`, and refused b163 there: "CI's
-  verdict on main could not be read (... 401 ...): a push waits until it can". The gate is a
-  protected guard, so the agent does not take the `ci/` branch path around its refusal (that
-  path is for low memory). Main's CI is green through #3038 (read with the dispatch token),
-  and everything pushed is deployed (860ee7e1, 23:28 UTC). Until it is renewed, finished
-  batches wait in the working tree, each with its tests and controls run. Once you have typed
-  the new token where the current one is kept, the next gate takes them.
-- **2026-12-28 about 03:25 UTC (20:25 Denver on the 27th): you regenerated the token.** The
-  steps for putting it in place were given in the session (`read -s` into
-  `~/.config/nmas/github-actions-read.token`, mode 600, its folder 700, then
-  `scripts/nmas-ci-log runs --limit 1`). At 04:02 UTC the file still held the old one. A
-  background check sees the new one within 5 minutes of it landing, and the waiting gate
-  runs then.
-- **ANSWERED, 2026-12-28 17:56 UTC (10:56 Denver): the new token is in place, and
-  `scripts/nmas-ci-log runs` answers.** The waiting gate (b163) started at 18:00 UTC, and
-  `scripts/nmas-scheduled-failures` ran again. Its one new failure, coverage-nightly #92, was a
-  test that assumed no minute turns mid-test (C4680, fixed). Nothing more is needed here.
 
 ### repo-history-read
 
@@ -478,22 +460,6 @@ and the next session unblocks the item and moves the entry to Answered.
   **Refuse changes from other pages**. It turns the check on only if your own press would pass
   it, and says why when it would not. It is yours to press or leave.
 
-### c1476-halt-retired
-
-- **Asked (2026-12-14 ~00:0x UTC, 2026-12-13 17:0x Denver):** C1476's member (4). Scheduled
-  rotation's timer halts when a run stops on a device's failure, and the halt clears only by
-  your rules of 2026-10-18 (C1168): a later clean run, or (before a second strike) a rotation
-  commit on that device after the stop. If that device is then retired, the halt stands and
-  its link opens whichever device holds the name next, which inherits nothing else now
-  (members 2, 3, 5 and 7 cut today). **Options:** (a) the halt stands as it is, its words
-  naming the retired device as retired and its link going to History, not to a device page;
-  (b) the device's retirement after the stop clears the halt as its rotation commit would,
-  first strike only; (c) leave it. **Recommendation:** (a): it changes no rule of yours, only
-  what the row says and where it links.
-- **Taken as recommended, (a), under the Phase 7 standing approval (2026-12-14, logged in
-  docs/STANDING_APPROVAL_LOG.md):** built with C1476's next commit. Say if you want (b)
-  instead; (b) changes when a halt clears, so it would wait for your words.
-
 ### c4546-gate-own-scope
 
 - **Asked (2026-12-15 ~17:3x UTC, 10:3x Denver):** C4546. The gate caps the systemd scope it
@@ -536,6 +502,59 @@ and the next session unblocks the item and moves the entry to Answered.
   may send, Device state, **Turn on…** with a reason. Nothing else waits on it.
 
 ## Answered
+
+### ci-log-token
+
+- **Asked (2026-12-16 06:35 UTC, 23:35 Denver on the 15th):** the CI-log token that
+  `scripts/nmas-ci-log` reads expires 2026-12-30; it warns at every run. A new read-only token
+  (Actions: read on the repository), typed by you where the current one is kept; the agent
+  never sees its value. **Options:** (a) renew it before 2026-12-30; (b) let it lapse, and a failing
+  run's log then needs you to open it on GitHub. **Recommendation:** (a), so a red CI's log stays
+  readable without you.
+- **2026-12-19 18:44 UTC, 11:44 Denver:** "We still have 11 days, we'll renew it closer to time". Open until it is
+  renewed.
+- **2026-12-27 23:34 UTC, 16:34 Denver: GitHub now refuses it (401), three days early**
+  (`scripts/nmas-ci-log runs`, twice, 20 s apart). The work continues: CI's run list and
+  verdicts are read with the dispatch token (`scripts/nmas-ci-dispatch runs ci.yml`, green
+  through #3038), and deploys go on the gate's verdict. What waits: a failing run's LOG
+  (a red CI or a scheduled job's failure). Until it's renewed, a red run is reported here
+  with its number, for you to open on GitHub. **Recommendation:** renew it now, option (a).
+- **BLOCKED, 2026-12-27 23:5x UTC (16:5x Denver): every commit now waits on it.** The gate's
+  first step reads CI's verdict on main through `nmas-ci-log`, and refused b163 there: "CI's
+  verdict on main could not be read (... 401 ...): a push waits until it can". The gate is a
+  protected guard, so the agent does not take the `ci/` branch path around its refusal (that
+  path is for low memory). Main's CI is green through #3038 (read with the dispatch token),
+  and everything pushed is deployed (860ee7e1, 23:28 UTC). Until it is renewed, finished
+  batches wait in the working tree, each with its tests and controls run. Once you have typed
+  the new token where the current one is kept, the next gate takes them.
+- **2026-12-28 about 03:25 UTC (20:25 Denver on the 27th): you regenerated the token.** The
+  steps for putting it in place were given in the session (`read -s` into
+  `~/.config/nmas/github-actions-read.token`, mode 600, its folder 700, then
+  `scripts/nmas-ci-log runs --limit 1`). At 04:02 UTC the file still held the old one. A
+  background check sees the new one within 5 minutes of it landing, and the waiting gate
+  runs then.
+- **ANSWERED, 2026-12-28 17:56 UTC (10:56 Denver): the new token is in place, and
+  `scripts/nmas-ci-log runs` answers.** The waiting gate (b163) started at 18:00 UTC, and
+  `scripts/nmas-scheduled-failures` ran again. Its one new failure, coverage-nightly #92, was a
+  test that assumed no minute turns mid-test (C4680, fixed). Nothing more is needed here.
+
+### c1476-halt-retired
+
+- **Asked (2026-12-14 ~00:0x UTC, 2026-12-13 17:0x Denver):** C1476's member (4). Scheduled
+  rotation's timer halts when a run stops on a device's failure, and the halt clears only by
+  your rules of 2026-10-18 (C1168): a later clean run, or (before a second strike) a rotation
+  commit on that device after the stop. If that device is then retired, the halt stands and
+  its link opens whichever device holds the name next, which inherits nothing else now
+  (members 2, 3, 5 and 7 cut today). **Options:** (a) the halt stands as it is, its words
+  naming the retired device as retired and its link going to History, not to a device page;
+  (b) the device's retirement after the stop clears the halt as its rotation commit would,
+  first strike only; (c) leave it. **Recommendation:** (a): it changes no rule of yours, only
+  what the row says and where it links.
+- **Taken as recommended, (a), under the Phase 7 standing approval (2026-12-14, logged in
+  docs/STANDING_APPROVAL_LOG.md):** built with C1476's next commit. Say if you want (b)
+  instead; (b) changes when a halt clears, so it would wait for your words.
+- **Done:** built and closed with C1476 (2026-12-14); moved here 2026-12-28.
+
 
 ### claude-md-0330-resume
 

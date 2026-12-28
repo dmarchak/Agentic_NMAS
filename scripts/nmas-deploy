@@ -746,23 +746,38 @@ NOTES_LOCK_TRIES = 3
 NOTES_LOCK_WAIT_S = 2.5
 
 
+def fetch_retrying(repo, *refspec, sleep=time.sleep, run=None) -> None:
+    """``git fetch --quiet origin <refspec>``, tried again when it could not lock a ref because
+    another fetch held it: the app's readers fetch into the same checkout (C4612: the gate's
+    notes; C4676: the deploy's own fetch of origin lost `refs/remotes/origin/main`'s lock).
+    NOTES_LOCK_TRIES in all, NOTES_LOCK_WAIT_S apart. Raises the last failure, its words naming
+    how often it was tried when that was more than once. *run* is the git call (tests)."""
+    run = run or git
+    for attempt in range(1, NOTES_LOCK_TRIES + 1):
+        try:
+            run(repo, "fetch", "--quiet", "origin", *refspec)
+            return
+        except RuntimeError as exc:
+            if "cannot lock ref" in str(exc).lower() and attempt < NOTES_LOCK_TRIES:
+                sleep(NOTES_LOCK_WAIT_S)
+                continue
+            if attempt > 1:
+                raise RuntimeError(f"{exc}, tried {attempt} times") from exc
+            raise
+
+
 def fetch_gate_notes(repo, sleep=time.sleep) -> tuple:
     """``(state, words)``: origin's GATE_NOTES_REF fetched into this checkout (forced: origin's
     is the record). *state* is ``fetched``, ``absent`` (origin holds none: no gate has recorded
     a verdict) or ``error`` (it could not be fetched: never a pass). A fetch that could not lock
-    the ref, because another fetch held it, is tried again (NOTES_LOCK_TRIES)."""
-    for attempt in range(1, NOTES_LOCK_TRIES + 1):
-        try:
-            git(repo, "fetch", "--quiet", "origin", f"+{GATE_NOTES_REF}:{GATE_NOTES_REF}")
-        except RuntimeError as exc:
-            if "couldn't find remote ref" in str(exc).lower():
-                return "absent", f"origin holds no {GATE_NOTES_REF}"
-            if "cannot lock ref" in str(exc).lower() and attempt < NOTES_LOCK_TRIES:
-                sleep(NOTES_LOCK_WAIT_S)
-                continue
-            tried = f", tried {attempt} times" if attempt > 1 else ""
-            return "error", f"origin's {GATE_NOTES_REF} could not be fetched ({exc}{tried})"
-        return "fetched", ""
+    the ref, because another fetch held it, is tried again (`fetch_retrying`)."""
+    try:
+        fetch_retrying(repo, f"+{GATE_NOTES_REF}:{GATE_NOTES_REF}", sleep=sleep)
+    except RuntimeError as exc:
+        if "couldn't find remote ref" in str(exc).lower():
+            return "absent", f"origin holds no {GATE_NOTES_REF}"
+        return "error", f"origin's {GATE_NOTES_REF} could not be fetched ({exc})"
+    return "fetched", ""
 
 
 def _gate_note(repo, sha) -> dict:
@@ -1950,7 +1965,10 @@ def _deploy(args, repo, row, finish, get, run, restart, health, clock, sleep, un
                                      f"(first: {foreign}): run `sudo chown -R "
                                      f"{getpass.getuser()}: {repo}/.git`. Refused.")
 
-    git(repo, "fetch", "--quiet", "origin")
+    try:
+        fetch_retrying(repo)
+    except RuntimeError as exc:
+        return finish(COULD_NOT_ASK, f"origin could not be fetched ({exc}); nothing moved")
     head, tip = git(repo, "rev-parse", "HEAD"), git(repo, "rev-parse", "origin/main")
     target = tip
     if args.to:
