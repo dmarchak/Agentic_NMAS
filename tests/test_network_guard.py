@@ -156,6 +156,27 @@ class TestEveryProcessATestStarts:
         tried = guard.take()
         assert len(tried) == 1 and "192.0.2.211" in tried[0], tried
 
+    def test_c865_a_child_a_test_starts_writes_no_tier_records(self, monkeypatch, tmp_path):
+        """C865: a nested pytest run inherited `NMAS_TEST_TIERS` and wrote its planted tests'
+        ids into the parent's tiers folder. A child a test starts (its own environment or one
+        copied from os.environ) runs without the parent's folder; a child the test names a
+        folder of its own for (the mutation run's `_measure_children`) keeps that one; a child
+        started outside a test (an xdist worker) keeps the parent's, so the workers still
+        write their own."""
+        monkeypatch.setenv("NMAS_TEST_TIERS", str(tmp_path))
+        code = "import os; print(os.environ.get('NMAS_TEST_TIERS', 'unset'))"
+        for env in (None, dict(os.environ)):
+            out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                                 env=env, timeout=30)
+            assert out.stdout.strip() == "unset", (env is None, out)
+        own = str(tmp_path / "child-tiers")
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                             env=dict(os.environ, NMAS_TEST_TIERS=own), timeout=30)
+        assert out.stdout.strip() == own, out
+        guard = network_guard.spawn_guard()
+        monkeypatch.setattr(guard, "current", "")
+        assert guard.child_env(None).get("NMAS_TEST_TIERS") == str(tmp_path)
+
     def test_a_name_is_not_resolved_in_a_child(self):
         guard = network_guard.spawn_guard()
         out = subprocess.run([sys.executable, "-c",

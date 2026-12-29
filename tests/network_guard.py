@@ -339,6 +339,14 @@ class SpawnGuard:
         # environment the test gave it. A child started outside a test (an xdist worker) is not.
         if os.environ.get(CHILD_COVERAGE_ENV) and self.current:
             env["COVERAGE_PROCESS_START"] = os.environ[CHILD_COVERAGE_ENV]
+        # C865: a pytest run a TEST starts (a nested run of planted tests) writes no tier
+        # records into the parent's tiers folder, whose ids are the parent's tests. Only the
+        # parent's own folder, inherited, is dropped: a test that names a folder of its own
+        # for its child (the mutation run's `_measure_children`) keeps it, and an xdist
+        # worker, started outside a test, still writes the parent's.
+        inherited = os.environ.get("NMAS_TEST_TIERS")
+        if self.current and inherited and env.get("NMAS_TEST_TIERS") == inherited:
+            env.pop("NMAS_TEST_TIERS")
         return env
 
     def attempts(self, start=0):

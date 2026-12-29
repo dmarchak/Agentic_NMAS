@@ -220,7 +220,7 @@ def test_sdn(tmp_path, monkeypatch):
                      source="2001:db8:8::3", dpid=2, dpid_hex="0000000000000002",
                      words="port 1 of switch 0000000000000002 (lab-controller) received 912 "
                            "packets a second, at or above 5x its baseline of 12 (60), for 30 s")
-        LP.propose("Default", flood, "rate_limit_source", "low",
+        flood_row = LP.propose("Default", flood, "rate_limit_source", "low",
                    why="HITL: a person confirms each response",
                    incident=INC.record(INC.group([flood], {"sdn_flood_window_seconds": 30})[0],
                                        INC.ingress("Default", INC.group(
@@ -234,6 +234,17 @@ def test_sdn(tmp_path, monkeypatch):
                                       "call, one response")
         _shoot("sdn-responses", "SdnResponses.dc.html",
                lambda w: f"/v2/sdn/responses?list=Default&incident={shot_row['id']}", served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+        # C1999's three fidelity shots: the flood's incident opened, its ingress not told (the
+        # topology not read); the table filtered by a search; and Needs attention with the
+        # incidents, one row per incident, never per detection.
+        _shoot("sdn-responses-ingress-unknown", "SdnResponses.dc.html",
+               lambda w: f"/v2/sdn/responses?list=Default&incident={flood_row['id']}", served,
+               widths=((1440, 1.0), (390, 2.0)))
+        _shoot("sdn-responses-filtered", "SdnResponses.dc.html",
+               lambda w: "/v2/sdn/responses?list=Default&q=2001%3Adb8%3A8%3A%3A3", served,
+               widths=((1440, 1.0), (390, 2.0)))
+        _shoot("sdn-attention-incident", "", lambda w: "/v2/", served,
                widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
 
         # C2003: the page past its promise with no redraw (its stale moment set in the past,
@@ -302,6 +313,9 @@ def test_sdn(tmp_path, monkeypatch):
         # reason); this one is AUTO turned on while marked lab, then the network marked
         # production: the Mode card says AUTO is suspended. No board draws a stage.
         from modules.sdn import modes as MD
+        from tests.test_sdn_modes_loop import approve_rules
+        # AUTO answers only the rules approved for it (C2013), each with its dry run (C2014).
+        approve_rules("Default")
         MD.set_stage("Default", "lab", actor="op@example.com", actor_verified="access",
                      reason="the lab's network")
         MD.turn_on("Default", actor="op@example.com", actor_verified="access",

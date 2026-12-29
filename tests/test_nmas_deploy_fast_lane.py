@@ -81,6 +81,25 @@ def test_inside_the_backup_window_it_is_refused_and_nothing_moves(world, capsys)
     assert "inside the hypervisor's nightly backup window" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("extra", [("--fast-lane", TESTS), ("--revert",)])
+def test_c4078_a_missing_window_helper_is_a_recorded_refusal(world, capsys, tmp_path, extra):
+    """C4078: with `nmas-tier2-probe` (the backup window's one definition) missing beside the
+    deploy, a fast-lane deploy or a revert raised out of `_deploy`, and the deploy record held
+    no row of the attempt. It is refused, naming the file, nothing moved, and recorded."""
+    world.advance({"app.py": "v = 2\n"})
+    gone = str(tmp_path / "gone" / "nmas-tier2-probe")
+
+    def missing(mod):
+        mod._probe_path = lambda: gone
+    code, restarted, _calls = _run(world, {}, extra=extra, smoke=_green, setup=missing)
+    assert code == 4 and not restarted
+    assert _git(world.host, "rev-parse", "HEAD") == world.base
+    err = capsys.readouterr().err
+    assert "the nightly backup window could not be read from " + gone in err, err
+    last = _record(world)[-1]
+    assert gone in json.dumps(last), last
+
+
 def test_a_red_smoke_puts_the_previous_release_back(world, capsys):
     world.advance({"app.py": "v = 2\n"})
     code, restarted, _calls = _run(world, {}, extra=("--fast-lane", TESTS),

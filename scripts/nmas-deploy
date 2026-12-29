@@ -1446,6 +1446,10 @@ def fast_lane_mode(now=None) -> tuple:
 SMOKE_BOUND_S = 150
 
 
+def _probe_path():
+    return os.path.join(os.path.dirname(os.path.realpath(__file__)), "nmas-tier2-probe")
+
+
 def _probe_helpers():
     """`nmas-tier2-probe`'s helpers, loaded from its file: the hypervisor's nightly backup
     window is defined there once (02:30 to 03:30 America/Denver, the zone read at the instant
@@ -1454,7 +1458,7 @@ def _probe_helpers():
     from importlib.machinery import SourceFileLoader
     # The file's own folder, the symlink resolved (C3851): installed as ~/bin/nmas-deploy, a
     # symlink to the checkout's copy, its helper is beside the copy, not beside the link.
-    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "nmas-tier2-probe")
+    path = _probe_path()
     loader = SourceFileLoader("nmas_tier2_probe", path)
     spec = importlib.util.spec_from_file_location(loader.name, path, loader=loader)
     mod = importlib.util.module_from_spec(spec)
@@ -1938,9 +1942,19 @@ def _deploy(args, repo, row, finish, get, run, restart, health, clock, sleep, un
             windows=None):
     fast = getattr(args, "fast_lane", None) is not None
     back = bool(getattr(args, "revert", False))
-    if (fast or back) and in_backup_window(clock()):
-        return finish(LOCAL_REFUSED, "refused: inside the hypervisor's nightly backup window, "
-                                     f"{backup_window_words(clock())}; nothing moved")
+    if fast or back:
+        # C4078: the window's one definition is a file beside this one; a file missing or
+        # broken is a refusal naming it, in the deploy record, never a traceback with no row.
+        try:
+            inside = in_backup_window(clock())
+        except (OSError, ImportError, SyntaxError) as exc:
+            return finish(LOCAL_REFUSED, (
+                f"refused: the nightly backup window could not be read from {_probe_path()} "
+                f"({type(exc).__name__}: {exc}), and a fast-lane deploy or a revert is refused "
+                "when it cannot be; nothing moved"))
+        if inside:
+            return finish(LOCAL_REFUSED, "refused: inside the hypervisor's nightly backup "
+                                         f"window, {backup_window_words(clock())}; nothing moved")
     if not back:
         now = clock()
         held, unread = (windows or no_change_window)(repo, now)

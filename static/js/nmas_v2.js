@@ -789,10 +789,12 @@
 
   /* C4456: an intent's section list scrolls in its own column (nmas-v2.css), so a section
      chosen far down it would draw with the list at its top and the chosen one out of sight.
-     The list scrolls itself, never the page, to show the chosen one. */
+     The list scrolls itself, never the page, to show the chosen one. C4682: a tab strip is
+     the same case sideways (`.tabs` scrolls across at phone width, and a chosen tab past
+     the screen's edge was drawn out of view), so it scrolls itself across the same way. */
   function showChosenSection(scope) {
-    var lists = (scope && scope.querySelectorAll ? scope : root.document)
-      .querySelectorAll('.intent-sec-list');
+    var from = scope && scope.querySelectorAll ? scope : root.document;
+    var lists = from.querySelectorAll('.intent-sec-list');
     for (var i = 0; i < lists.length; i++) {
       var on = lists[i].querySelector('.intent-sec-link.on');
       if (!on || lists[i].scrollHeight <= lists[i].clientHeight) continue;
@@ -800,6 +802,16 @@
         + lists[i].scrollTop;
       if (top < lists[i].scrollTop || top + on.offsetHeight > lists[i].scrollTop + lists[i].clientHeight) {
         lists[i].scrollTop = Math.max(0, top - (lists[i].clientHeight - on.offsetHeight) / 2);
+      }
+    }
+    var strips = root.document.querySelectorAll('.tabs');
+    for (var j = 0; j < strips.length; j++) {
+      var tab = strips[j].querySelector('.tab.on');
+      if (!tab || strips[j].scrollWidth <= strips[j].clientWidth) continue;
+      var left = tab.getBoundingClientRect().left - strips[j].getBoundingClientRect().left
+        + strips[j].scrollLeft;
+      if (left < strips[j].scrollLeft || left + tab.offsetWidth > strips[j].scrollLeft + strips[j].clientWidth) {
+        strips[j].scrollLeft = Math.max(0, left - (strips[j].clientWidth - tab.offsetWidth) / 2);
       }
     }
   }

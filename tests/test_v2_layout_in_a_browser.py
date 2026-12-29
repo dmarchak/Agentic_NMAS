@@ -129,6 +129,15 @@ def served(reader_stores_in_tmp, lab, monkeypatch, tmp_path):  # noqa: F811
     # Coverage draws the coverage reader's held grid (C3166): its one read of the lab.
     from tests import coverage_held
     coverage_held.read(monkeypatch, "Lab")
+    # C4683: r2's Monitoring tab opens its collector sessions, which read THIS host's kernel
+    # tables (`ss`) and journal (`journalctl`), each bounded at 5 s; under a gate's load they
+    # took 11.9 s and a page measured here waited past its 10 s. The lab's host answers as
+    # an idle one does: no session on the receivers' ports, and no journal entries.
+    from modules.heal import diagnose_stream as DS
+    monkeypatch.setattr(DS, "run_ss_ports", lambda ports: ("", ""))
+    journal = DS.collector_journal
+    monkeypatch.setattr(DS, "collector_journal", lambda unit, since, **kw: journal(
+        unit, since, run=lambda argv: (0, "-- No entries --\n", ""), **kw))
     # For the frame the top bar is measured in, and nothing else (the module docstring).
     monkeypatch.setattr(csp, "STRICT_POLICY", csp.STRICT_POLICY.replace(
         "frame-ancestors 'none'", "frame-ancestors 'self'"))
@@ -387,6 +396,42 @@ class TestTheTemplatesTableStacksAtPhoneWidth:
         assert got["blocks"] == got["rows"] == got["labelled"], got
         assert got["scroll"] <= got["client"] + 1, got
         assert got["broken"] == [], f"words broken across lines: {got['broken']}"
+
+
+class TestTheChosenTabIsInView:
+    def test_c4682_a_strip_wider_than_the_phone_scrolls_to_its_chosen_tab(self, served):
+        """C4682 (seen in C1999's shots, 2026-12-28): at 390 px SDN's six tabs are wider than
+        the screen, and the strip drew from its first tab, so Responses, the tab open, was
+        out of view. Controllers open, Responses pressed: the strip is wider than its box (the
+        case is reached), and the chosen tab ends inside the strip's box, the page itself not
+        scrolled to show it."""
+        srv, b = served
+        # The phone's width as the top bar's tests draw it: the page in a 390 px frame (a
+        # browser window has a minimum width wider than a phone).
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        b.go(srv.url("/v2/sdn?list=Lab"))
+        b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
+             "f.height='700'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
+             "f.style.maxWidth='none'; f.style.border='0'; f.style.zIndex='9999';"
+             "f.src=location.href; document.documentElement.appendChild(f);")
+        ready = ("var d=document.getElementById('phone').contentDocument;"
+                 "return d && d.readyState === 'complete' && !!d.querySelector('.sdn-tabs .tab.on')")
+        b.wait_for(ready + " && d.querySelector('.sdn-tabs .tab.on').textContent.trim() =="
+                   " 'Controllers'", 15)
+        b.js("document.getElementById('phone').contentDocument"
+             ".querySelector('.sdn-tabs a[href*=\"/responses\"]').click(); return 1")
+        b.wait_for(ready + " && d.querySelector('.sdn-tabs .tab.on').textContent.trim() =="
+                   " 'Responses'", 15)
+        got = b.js(
+            "var w=document.getElementById('phone').contentWindow, d=w.document,"
+            " s=d.querySelector('.sdn-tabs'), t=s.querySelector('.tab.on'),"
+            " a=s.getBoundingClientRect(), r=t.getBoundingClientRect();"
+            "return {tab: t.textContent.trim(), scroll: s.scrollWidth, client: s.clientWidth,"
+            " left: r.left - a.left, right: a.right - r.right, pageX: w.scrollX};")
+        assert got["tab"] == "Responses", got
+        assert got["scroll"] > got["client"], f"the strip fits at 390 px, so nothing is tested: {got}"
+        assert got["left"] >= -1 and got["right"] >= -1, f"the chosen tab is out of view: {got}"
+        assert got["pageX"] == 0, got
 
 
 class TestALongLineShapeKeepsItsApprove:
