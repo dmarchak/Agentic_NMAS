@@ -31,6 +31,18 @@ FIXTURE_JOBS = ("switch-links", "arp-guard", "tautology")
 APP = "dns_overrides"
 
 
+@pytest.fixture(autouse=True)
+def _no_container(monkeypatch):
+    """C2728: `mercury app check` asks the container harness to run an app's tests
+    (`test_run.default_runner`); the suite starts no container, so docker answers as absent."""
+    from modules.apps import test_run
+
+    def absent(argv, timeout_s):
+        raise FileNotFoundError(2, "No such file or directory", "docker")
+
+    monkeypatch.setattr(test_run, "default_runner", absent)
+
+
 def _load_cli():
     loader = importlib.machinery.SourceFileLoader("mercury_cli", CLI)
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader("mercury_cli",
@@ -182,15 +194,104 @@ def test_app_check_runs_the_manifest_and_every_job_check_and_waits_for_the_harne
     assert [c.name for c in verdict.checks] == list(app_gate.APP_CHECKS)
     assert [c.name for c in verdict.checks if not c.passed] == [
         "tests", "mutation", "survivors", "reconcile"]
-    for name in ("tests", "mutation", "survivors", "reconcile"):
-        assert verdict.check(name).summary == ("not run: app tests run in the container "
-                                               "harness, which lands with P2a")
+    for name in ("mutation", "survivors", "reconcile"):
+        assert verdict.check(name).summary == ("not run: the container harness runs an app's "
+                                               "tests (the tests check) but not yet its mutants "
+                                               "or its reconcile test")
         assert verdict.check(name).action == app_gate.HARNESS_ACTION
+    # The gate asked for no container run says so; the CLI asks for one, and with docker
+    # absent (the suite's) its tests check fails naming that (C2728).
+    assert verdict.check("tests").summary == app_gate.TESTS_NOT_ASKED
+    assert ("  FAILED  tests      docker is not installed here (no `docker` on PATH), so the "
+            "app's tests cannot run\n") in out, out
     assert out.splitlines()[0].endswith("NOT PASSED: 4 of 9 checks did not pass (tests, "
                                         "mutation, survivors, reconcile)")
     assert verdict.check("static").summary == "1 modules and 1 test files allowed on Python " \
                                               "3.5, 0 egress calls"
     assert verdict.check("asserts").summary == "every one of 5 tests asserts"
+
+
+class TestC2728TheTestsCheckRunsInTheContainer:
+    """C2728: the app gate's `tests` check runs the manifest's listed tests in the container
+    harness on the controller's Python and starts the app, by `test_run.run`, the run
+    Publish's Run its tests makes; asked for no container run, it runs nothing. The container
+    run is a fake here (the suite starts no container); the real run is `mercury app check`
+    on the laptop, Lab 9's dns_blacklist passing its 27 tests on Python 3.5 and starting."""
+
+    def _fake(self, monkeypatch, answer):
+        from modules.apps import test_run
+        calls = []
+
+        def fake_run(folder, python, *, tests, timeout_s, runner=None, boot=""):
+            calls.append({"folder": folder, "python": python, "tests": list(tests),
+                          "timeout_s": timeout_s, "runner": runner, "boot": boot})
+            return dict({"ok": False, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+                         "python_seen": "", "output": "", "started": None,
+                         "start_words": "", "error": ""}, **answer)
+
+        monkeypatch.setattr(test_run, "run", fake_run)
+        return calls
+
+    def test_it_runs_exactly_the_manifests_tests_and_starts_the_app(self, tmp_path,
+                                                                    monkeypatch):
+        from modules.apps import test_run
+        calls = self._fake(monkeypatch, {"ok": True, "passed": 5, "python_seen": "3.5",
+                                         "started": True, "start_words": "DnsOverrides"})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        seam = object()
+        tests = app_gate.check(folder, python=(3, 5), docker_runner=seam).check("tests")
+        assert calls == [{"folder": folder, "python": "3.5", "tests": ["test_app.py"],
+                          "timeout_s": test_run.BOUND_S, "runner": seam,
+                          "boot": "dns_overrides.py"}]
+        assert (tests.passed, tests.summary, tests.details) == (
+            True, "5 tests passed on Python 3.5, and the app started", ("DnsOverrides",))
+
+    def test_a_failed_run_fails_it_with_its_counts_and_its_output(self, tmp_path,
+                                                                  monkeypatch):
+        self._fake(monkeypatch, {"passed": 4, "failed": 1, "python_seen": "3.5",
+                                 "output": "collected 5 items\n\nE   assert 1 == 2\n"
+                                           "==== 1 failed, 4 passed in 0.02s ===="})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        tests = app_gate.check(folder, python=(3, 5), docker_runner=object()).check("tests")
+        assert not tests.passed
+        assert tests.summary == ("its tests did not pass on Python 3.5: 4 passed, 1 failed, "
+                                 "0 errors, 0 skipped")
+        assert tests.details == ("collected 5 items", "E   assert 1 == 2",
+                                 "==== 1 failed, 4 passed in 0.02s ====")
+        assert tests.action == app_gate.TESTS_ACTION
+
+    def test_a_run_that_could_not_start_names_why(self, tmp_path, monkeypatch):
+        self._fake(monkeypatch, {"error": "docker is not installed here (no `docker` on PATH), "
+                                          "so the app's tests cannot run"})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        tests = app_gate.check(folder, python=(3, 5), docker_runner=object()).check("tests")
+        assert (tests.passed, tests.summary, tests.details) == (
+            False, "docker is not installed here (no `docker` on PATH), so the app's tests "
+                   "cannot run", ("0 passed, 0 failed, 0 errors, 0 skipped",))
+
+    def test_nothing_runs_before_static_passes_or_when_no_run_is_asked(self, tmp_path,
+                                                                      monkeypatch):
+        calls = self._fake(monkeypatch, {"ok": True, "passed": 5})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        unknown = app_gate.check(folder, docker_runner=object()).check("tests")
+        assert unknown.summary == ("not run: the static check did not pass, and no app code "
+                                   "runs until it does")
+        assert app_gate.check(folder, python=(3, 5)).check("tests").summary == \
+            app_gate.TESTS_NOT_ASKED
+        assert calls == []
+
+    def test_mercury_app_check_asks_for_the_container_run(self, tmp_path, monkeypatch,
+                                                          capsys):
+        from modules.apps import test_run
+        calls = self._fake(monkeypatch, {"ok": True, "passed": 5, "python_seen": "3.5",
+                                         "started": True, "start_words": "DnsOverrides"})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        code, out, _err = run(capsys, "app", "check", folder, "--python", "3.5")
+        assert code == 1 and len(calls) == 1
+        assert calls[0]["runner"] is test_run.default_runner
+        assert "  passed  tests      5 tests passed on Python 3.5, and the app started\n" in out
+        assert out.splitlines()[0].endswith("NOT PASSED: 3 of 9 checks did not pass (mutation, "
+                                            "survivors, reconcile)")
 
 
 def test_an_app_whose_manifest_names_another_app_is_refused_by_name(tmp_path):
@@ -388,9 +489,11 @@ def test_a_blank_cards_every_open_field_is_refused_by_name(tmp_path, capsys, kin
         "examples[1].fixture"]
     assert all("an open question" in d for d in spec.details)
     tests = verdict.check("tests")
-    # A job's stub tests run and fail; an app's run in the container harness, not here (C2635).
-    assert not tests.passed and tests.summary == ("2 of 2 tests did not pass" if kind == "job"
-                                                  else app_gate.HARNESS_NOT_RUN)
+    # A job's stub tests run and fail; an app's run in the container harness, not here (C2635),
+    # and only once its manifest and static checks pass (C2728).
+    assert not tests.passed and tests.summary == (
+        "2 of 2 tests did not pass" if kind == "job" else
+        "not run: the static check did not pass, and no app code runs until it does")
     assert verdict.check("examples").summary.startswith("not run: the spec card is refused")
     code, _out, _err = run(capsys, kind, "check", folder)
     assert code == 1

@@ -36,6 +36,18 @@ DECLARED = ("verdict_service",)
 PYTHON = (3, 9)
 
 
+@pytest.fixture(autouse=True)
+def _no_container(monkeypatch):
+    """C2728: `mercury app check` asks the container harness to run an app's tests
+    (`test_run.default_runner`); the suite starts no container, so docker answers as absent."""
+    from modules.apps import test_run
+
+    def absent(argv, timeout_s):
+        raise FileNotFoundError(2, "No such file or directory", "docker")
+
+    monkeypatch.setattr(test_run, "default_runner", absent)
+
+
 def sources(code: str = "", test: str = "", module: str = "app") -> runner.Sources:
     """A folder's sources in memory: *code* as `<module>.py`, *test* as `test_app.py`."""
     return runner.Sources(folder="planted", job={module: code} if code else {},
@@ -436,8 +448,11 @@ def test_the_app_gate_runs_no_app_code(tmp_path, monkeypatch, caplog):
     for name in app_gate.HARNESS_CHECKS:
         check = verdict.check(name)
         assert not check.passed and check.summary == app_gate.HARNESS_NOT_RUN
-        assert check.summary == "not run: app tests run in the container harness, which lands " \
-                                "with P2a"
+        assert check.summary == "not run: the container harness runs an app's tests (the tests " \
+                                "check) but not yet its mutants or its reconcile test"
+    # Asked for no container run, the tests check runs nothing and says so (C2728).
+    assert not verdict.check("tests").passed
+    assert verdict.check("tests").summary == app_gate.TESTS_NOT_ASKED
     assert verdict.run is None and verdict.mutation is None and not verdict.passed
 
 
@@ -451,4 +466,5 @@ def test_a_planted_test_that_writes_a_marker_never_writes_it(tmp_path):
     verdict = app_gate.check(folder)
     assert not marker.exists()
     assert not verdict.check("static").passed
-    assert verdict.check("tests").summary == app_gate.HARNESS_NOT_RUN
+    assert verdict.check("tests").summary == ("not run: the static check did not pass, and no "
+                                              "app code runs until it does")

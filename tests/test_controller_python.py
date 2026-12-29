@@ -44,6 +44,18 @@ F_STRING_APP = ('"""An app that formats with an f-string."""\n\n\n'
                 'def label(dpid, port):\n    return f"{dpid}:{port}"\n')
 
 
+@pytest.fixture(autouse=True)
+def _no_container(monkeypatch):
+    """C2728: `mercury app check` asks the container harness to run an app's tests
+    (`test_run.default_runner`); the suite starts no container, so docker answers as absent."""
+    from modules.apps import test_run
+
+    def absent(argv, timeout_s):
+        raise FileNotFoundError(2, "No such file or directory", "docker")
+
+    monkeypatch.setattr(test_run, "default_runner", absent)
+
+
 @pytest.fixture
 def networks(tmp_path, monkeypatch):
     """A data folder of the test's own; `measure(network, answer)` records what the

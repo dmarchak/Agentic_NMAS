@@ -72,7 +72,8 @@ def verdict_of(kind: str, folder: str, network: str = "", python=None):
         from modules.sdn import controller_runtime
         if python is None:
             python = controller_runtime.target(network) if network else None
-        return app_gate.check(folder, python=python)
+        from modules.apps import test_run
+        return app_gate.check(folder, python=python, docker_runner=test_run.default_runner)
     from modules.jobs import gate
     return gate.check(folder)
 

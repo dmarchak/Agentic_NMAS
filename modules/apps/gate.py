@@ -2,8 +2,9 @@
 app's Publish call (the SDN platform design rev. 6, section 11a, item 3, and revision 7,
 section 11c.6; T24: the two cannot drift, because there is one function).
 
-**It runs no app code** (C2635, the operator, 2026-11-07): an app is a Ryu controller app, not
-a job, and its tests run in the container harness, never in Mercury's job sandbox. The checks,
+**It runs no app code in Mercury's own process** (C2635, the operator, 2026-11-07): an app is
+a Ryu controller app, not a job, and its tests run in the container harness, never in
+Mercury's job sandbox. The checks,
 in order (`APP_CHECKS`, the job gate's names with two around them):
 1. `manifest`: `manifest.yml` is valid (`modules/apps/manifest.load_manifest`), its `name` is
    the spec card's, the card's `kind` is `app`, and every test it names is a `test_*.py` file
@@ -18,17 +19,22 @@ in order (`APP_CHECKS`, the job gate's names with two around them):
    each egress call it read and the version it checked against, with where that was
    measured. A version not known (none recorded, unreadable, no network named) is "can't
    tell", and the check FAILS on it, never passes and never assumes one;
-4. `tests`, 7. `mutation`, 8. `survivors`, 9. `reconcile`: they need the app's code run, so
-   each says "not run: app tests run in the container harness, which lands with P2a" and
-   fails until the harness runs them. A check not run is not passed, so an app's verdict
-   cannot pass before then: a pass without them would be a wrong thing looking right;
+4. `tests`: the manifest's listed tests run in the container harness on the controller's
+   Python, and the app is started as ryu-manager loads it, by `modules/apps/test_run.run`,
+   the run Publish's Run its tests makes (`publish_op.run_tests`; C2728). It runs only once
+   `manifest` and `static` pass (`static` passes only on a known Python), and passes only on
+   that run's ``ok``; docker absent or its image not built fails it, naming which;
+7. `mutation`, 8. `survivors`, 9. `reconcile`: the harness does not run an app's mutants or
+   its reconcile test yet, so each says so (`HARNESS_NOT_RUN`) and fails. A check not run is
+   not passed, so an app's verdict cannot pass before then: a pass without them would be a
+   wrong thing looking right;
 5. `examples` and 6. `asserts`: the job gate's, read from the source (`@covers` and the
    asserts), over the app's tests wherever they sit.
 """
 
 import os
 
-from modules.apps import allowlist
+from modules.apps import allowlist, python_versions, test_run
 from modules.apps.manifest import MANIFEST, load_manifest
 from modules.discovery import PYTHON_READ
 from modules.jobs import gate as job_gate, runner, spec as spec_card
@@ -38,8 +44,9 @@ from modules.jobs.base import ContractError
 #: name is compared by `manifest` (C2628).
 APP_CHECKS = ("manifest",) + tuple(c for c in job_gate.CHECKS if c != "meta") + ("reconcile",)
 #: The checks that need the app's code run, and what each says until the harness runs it.
-HARNESS_CHECKS = ("tests", "mutation", "survivors", "reconcile")
-HARNESS_NOT_RUN = ("not run: app tests run in the container harness, which lands with P2a")
+HARNESS_CHECKS = ("mutation", "survivors", "reconcile")
+HARNESS_NOT_RUN = ("not run: the container harness runs an app's tests (the tests check) but "
+                   "not yet its mutants or its reconcile test")
 
 RULES = {
     "manifest": f"{MANIFEST} is valid, names the app the spec card names, lists each test as "
@@ -60,8 +67,9 @@ RULES = {
               "no network, process, file or interpreter module; the network reached only by "
               f"{allowlist.SDK}.egress, its destination a string literal the manifest "
               "declares; and the job allowlist's builtin, dunder and except rules.",
-    "tests": "The app's tests pass in the container harness, on the controller's Python; "
-             "never in the job sandbox.",
+    "tests": "The tests the manifest lists pass in the container harness, on the "
+             "controller's Python, and the app starts as ryu-manager loads it; never in the "
+             "job sandbox.",
     "mutation": "The app's code is mutated and every mutant run, in the container harness.",
     "survivors": "Every mutant the app's tests did not notice is killed by a new test, or "
                  "marked equivalent by the reviewer, a person, with a reason.",
@@ -70,15 +78,25 @@ RULES = {
                  "adds or removes only the difference.",
 }
 #: What clears a check the harness runs, until it is installed.
-HARNESS_ACTION = ("Run `mercury app check` again once the container harness (P2a) is "
-                  "installed: an app's code runs there, never in the job sandbox, and until "
-                  "it runs, the app's verdict cannot pass.")
+HARNESS_ACTION = ("Nothing an author can do yet: Mercury does not mutate an app's code or run "
+                  "its reconcile test in the container harness, and until it does, the app's "
+                  "verdict cannot pass.")
+#: The `tests` check when its caller gave no docker seam: only `scripts/mercury` starts a
+#: container, so no other caller (a test of the gate) reaches docker by accident.
+TESTS_NOT_ASKED = ("not run: this check was asked for no container run (`mercury app check` "
+                   "asks for one)")
+#: What clears a failed `tests` check.
+TESTS_ACTION = ("Make each failed test pass, and the app start (the output names what stopped "
+                "it), on the controller's Python; the run needs docker and the harness's app "
+                "test image on this machine (`scripts/nmas-harness up --python <version>` "
+                "builds it).")
 ACTIONS = {
     "manifest": f"Correct each field named in {MANIFEST}.",
     **{k: v for k, v in job_gate.ACTIONS.items() if k in APP_CHECKS},
     "static": f"Remove each use named: an app imports ryu, {allowlist.SDK} and the standard "
               "library's data modules, and reaches the network only by "
               f"{allowlist.SDK}.egress(\"<a destination {MANIFEST} declares>\", ...).",
+    "tests": TESTS_ACTION,
     **{name: HARNESS_ACTION for name in HARNESS_CHECKS},
 }
 #: What clears a `static` check that cannot tell which Python to check against.
@@ -150,12 +168,44 @@ def _static_check(sources, manifest, python):
                           tuple(found.egress) + (f"checked against {found.target.words}",))
 
 
-def check(folder, *, python=None, marks=(), changed_lines: dict = None) -> job_gate.Verdict:
+def _tests_check(folder: str, manifest, python, by_name: dict,
+                 docker_runner=None) -> job_gate.Check:
+    """The `tests` check: the manifest's tests run, and the app started, in the container
+    harness on *python* (`test_run.run`, as Publish's Run its tests; C2728), once `manifest`
+    and `static` passed. *docker_runner* is test_run's docker seam (`test_run.default_runner`
+    from `scripts/mercury`); None runs nothing, and the check says so."""
+    for first in ("manifest", "static"):
+        if not by_name[first].passed:
+            return job_gate.not_run("tests", f"the {first} check did not pass, and no app code "
+                                             "runs until it does", first)
+    if docker_runner is None:
+        return job_gate.Check("tests", False, TESTS_NOT_ASKED, TESTS_ACTION)
+    version = ".".join(str(n) for n in python_versions.as_target(python).version[:2])
+    kw = {"tests": list(manifest.tests), "timeout_s": test_run.BOUND_S,
+          "boot": f"{manifest.name}.py"}
+    got = test_run.run(folder, version, runner=docker_runner, **kw)
+    seen = got.get("python_seen") or version
+    if got.get("ok"):
+        return job_gate.Check("tests", True, f"{got['passed']} tests passed on Python {seen}, "
+                                             f"and the app started", "",
+                              tuple(w for w in (got.get("start_words"),) if w))
+    counts = (f"{got.get('passed', 0)} passed, {got.get('failed', 0)} failed, "
+              f"{got.get('errors', 0)} errors, {got.get('skipped', 0)} skipped")
+    summary = got.get("error") or f"its tests did not pass on Python {seen}: {counts}"
+    details = [counts] if got.get("error") else []
+    tail = [line for line in (got.get("output") or "").splitlines() if line.strip()][-12:]
+    return job_gate.Check("tests", False, summary[:300], TESTS_ACTION,
+                          tuple(details + tail))
+
+
+def check(folder, *, python=None, marks=(), changed_lines: dict = None,
+          docker_runner=None) -> job_gate.Verdict:
     """The app gate's verdict on *folder* (see the module's docstring). *python* is the
     controller's Python to check against (`python_versions.as_target`'s: the network's
     `controller_runtime.target`, or `(3, 5)`); None, the default, is not known, so `static`
     says "can't tell" and fails. *marks* and *changed_lines* are the job gate's, kept for
-    Publish's one call: they are the mutation step's, which the harness runs."""
+    Publish's one call: they are the mutation step's, which the harness runs. *docker_runner*
+    is `test_run.run`'s docker seam, for the `tests` check."""
     del marks, changed_lines                # the harness's, once it lands
     folder = str(folder)
     manifest, manifest_check = _manifest_check(folder)
@@ -177,6 +227,7 @@ def check(folder, *, python=None, marks=(), changed_lines: dict = None) -> job_g
             tests.extend(found)
         by_name["examples"] = job_gate.examples_check(card, tests)
         by_name["asserts"] = job_gate.asserts_check(sources, len(tests))
+    by_name["tests"] = _tests_check(folder, manifest, python, by_name, docker_runner)
     for name in HARNESS_CHECKS:
         by_name[name] = _harness(name)
     return job_gate.Verdict(folder, [by_name[name] for name in APP_CHECKS], {})

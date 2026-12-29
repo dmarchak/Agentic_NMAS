@@ -107,10 +107,11 @@ def gate_checks_markdown() -> str:
                       f"   > To clear it: {gate.FOLDER_ACTION}", ""]
     lines += ["A check that cannot run because an earlier one failed says \"not run\", and:", "",
               f"> To clear it: {gate.NOT_RUN_ACTION.format(first='<earlier>')}", "",
-              "An app's verdict (`mercury app check`) runs no app code: it has `manifest` "
-              "first and `reconcile` last, and its `static` check is the app allowlist's, not "
-              "the job's:", ""]
-    for name in ("manifest", "static"):
+              "An app's verdict (`mercury app check`) runs no app code in Mercury's own "
+              "process: it has `manifest` first and `reconcile` last, its `static` check is "
+              "the app allowlist's, not the job's, and its `tests` run in the container "
+              "harness:", ""]
+    for name in ("manifest", "static", "tests"):
         lines += [f"- **`{name}`.** {app_gate.RULES[name]}", "",
                   f"  > To clear it: {app_gate.ACTIONS[name]}", ""]
         if name == "static":
@@ -120,8 +121,8 @@ def gate_checks_markdown() -> str:
     named = ", ".join(f"`{n}`" for n in harness[:-1]) + f" and `{harness[-1]}`"
     lines += [f"- **`reconcile`.** {app_gate.RULES['reconcile']}", "",
               f"- {named} need the app's code run, in the container harness, never in the job "
-              f"sandbox: until the harness lands each says \"{app_gate.HARNESS_NOT_RUN}\", so "
-              "an app's verdict does not pass yet.", "",
+              f"sandbox: until the harness runs them each says \"{app_gate.HARNESS_NOT_RUN}\", "
+              "so an app's verdict does not pass yet.", "",
               f"  > To clear it: {app_gate.HARNESS_ACTION}", "",
               "- `spec`, `examples` and `asserts` are the job gate's, read from the source.", "",
               CHECKS_END]
@@ -299,8 +300,8 @@ def app_stub(name: str, summary: str) -> str:
         f'"""{_docline(summary) or "The app " + name + "."}',
         "",
         "Written by `mercury app new`. The app's logic, as plain functions over plain data, so",
-        "its tests can test it without a controller (pytest, and Publish's plain test run in",
-        "the container harness; `mercury app check` runs no app code): a decision per packet",
+        "its tests can test it without a controller (pytest, and the plain test run Publish",
+        "and `mercury app check` make in the container harness): a decision per packet",
         'or event, given the config its manifest\'s config_schema declares. AUTHORING.md says',
         'more."""',
         "",

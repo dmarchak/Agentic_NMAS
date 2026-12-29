@@ -210,10 +210,12 @@ destination that is not a string literal, and `egress` passed, stored or wrapped
 for the reviewer.
 
 **An app's tests run in the container harness, never in the job sandbox.** `mercury app check`
-runs no app code: its `spec`, `manifest`, `static`, `examples` and `asserts` checks read the
-source, and the checks that need the code run (`tests`, `mutation`, `survivors`, `reconcile`)
-say "not run" until the harness runs them, so an app's verdict does not pass before then.
-There, they run on the controller's Python: `mercury_app.testing` and the app's fixed
+runs no app code in Mercury's own process: its `spec`, `manifest`, `static`, `examples` and
+`asserts` checks read the source; its `tests` check runs the manifest's tests in the
+container harness and starts the app as ryu-manager loads it, as Publish's Run its tests does
+(it needs docker and the harness's app test image on the machine); and `mutation`,
+`survivors` and `reconcile` say "not run" until the harness runs them, so an app's verdict
+does not pass before then. There, the tests run on the controller's Python: `mercury_app.testing` and the app's fixed
 `conftest.py` are written for 3.5, and give a test parameter named `ryu` the recorded Ryu and
 one named `netbox` NetBox's records of the same network, or the objects the test gives
 (`netbox(objects={...})`); an app
@@ -342,7 +344,7 @@ A check that cannot run because an earlier one failed says "not run", and:
 
 > To clear it: Clear the <earlier> check first.
 
-An app's verdict (`mercury app check`) runs no app code: it has `manifest` first and `reconcile` last, and its `static` check is the app allowlist's, not the job's:
+An app's verdict (`mercury app check`) runs no app code in Mercury's own process: it has `manifest` first and `reconcile` last, its `static` check is the app allowlist's, not the job's, and its `tests` run in the container harness:
 
 - **`manifest`.** manifest.yml is valid, names the app the spec card names, lists each test as a test_*.py file at the folder's root or in tests/, and declares every network destination the app reaches (egress), which the check lists.
 
@@ -356,11 +358,15 @@ An app's verdict (`mercury app check`) runs no app code: it has `manifest` first
 
   > To clear it: Name the app's network (`mercury app check <folder> --network <network>`). Its controller's Python is the network's record, measured by the controller host's interpreter read (`/opt/<folder>/bin/python --version`); a network whose record holds none cannot be checked until that read records it.
 
+- **`tests`.** The tests the manifest lists pass in the container harness, on the controller's Python, and the app starts as ryu-manager loads it; never in the job sandbox.
+
+  > To clear it: Make each failed test pass, and the app start (the output names what stopped it), on the controller's Python; the run needs docker and the harness's app test image on this machine (`scripts/nmas-harness up --python <version>` builds it).
+
 - **`reconcile`.** The reconcile test (T16) passes in the container harness: the app is connected, disconnected and reconnected with another owner's flows, and adds or removes only the difference.
 
-- `tests`, `mutation`, `survivors` and `reconcile` need the app's code run, in the container harness, never in the job sandbox: until the harness lands each says "not run: app tests run in the container harness, which lands with P2a", so an app's verdict does not pass yet.
+- `mutation`, `survivors` and `reconcile` need the app's code run, in the container harness, never in the job sandbox: until the harness runs them each says "not run: the container harness runs an app's tests (the tests check) but not yet its mutants or its reconcile test", so an app's verdict does not pass yet.
 
-  > To clear it: Run `mercury app check` again once the container harness (P2a) is installed: an app's code runs there, never in the job sandbox, and until it runs, the app's verdict cannot pass.
+  > To clear it: Nothing an author can do yet: Mercury does not mutate an app's code or run its reconcile test in the container harness, and until it does, the app's verdict cannot pass.
 
 - `spec`, `examples` and `asserts` are the job gate's, read from the source.
 

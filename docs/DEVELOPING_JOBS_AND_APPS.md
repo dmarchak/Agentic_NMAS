@@ -230,10 +230,13 @@ card, and with three differences in its verdict (`modules/apps/gate.py`):
   sit, and lists each network destination it declares, for the reviewer) and `reconcile` (the
   reconcile test);
 - its `static` check is the app allowlist's (below), not the job's;
-- **it runs no app code.** An app's tests run in the container harness, never in the job
-  sandbox, so its `tests`, `mutation`, `survivors` and `reconcile` checks say "not run" until
-  the harness runs them, and an app's verdict cannot pass before then. Its `spec`, `manifest`,
-  `static`, `examples` and `asserts` checks read the source.
+- **it runs no app code in Mercury's own process.** An app's tests run in the container
+  harness, never in the job sandbox: its `tests` check runs the manifest's tests there on the
+  controller's Python and starts the app as ryu-manager loads it (`modules/apps/test_run.py`,
+  the run Publish's Run its tests makes; C2728), and its `mutation`, `survivors` and
+  `reconcile` checks say "not run" until the harness runs them, so an app's verdict cannot
+  pass before then. Its `spec`, `manifest`, `static`, `examples` and `asserts` checks read the
+  source.
 
 ## A controller app
 

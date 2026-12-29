@@ -31,7 +31,8 @@ Each check's rule in words is `RULES[name]`, and the action it prints when it fa
 `ACTIONS[name]`: one table, which the gate uses and the authoring guide quotes
 (`modules/jobs/scaffold.py`). A controller app's verdict (`modules/apps/gate.py`) has the same
 check names with two around them, but no `meta` (an app declares no `JobMeta`; its card's
-name is the `manifest` check's), its own allowlist, and runs no app code (C2635).
+name is the `manifest` check's), its own allowlist, and runs no app code in Mercury's process (C2635): its tests run in the
+container harness (C2728).
 
 The verdict's `details` and `summary` hold no timings, so the same folder at the same revision
 gives the same verdict, check by check, however loaded the host; the times are in `timings`.
