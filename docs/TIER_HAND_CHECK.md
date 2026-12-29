@@ -7120,3 +7120,29 @@ passed).
 | the fit said nowhere | killed (1) | the result's `fitted` empty |
 
 **The result: 3 mutants with the canary, all killed.**
+
+## 2026-12-29: pass 1's retry trims the standard reads when the feature's own evidence is spent (C3893), by hand
+
+**What changed in the tier:** data off the host. When the provider refuses pass 1 as too long
+and the feature has nothing more of its own evidence to cut (`refit_first` answers nothing),
+`read_loop.run`'s pass-1 `refit` now cuts the standard reads gathered before pass 1 to the
+provider's count (`_within_room`, the C3890 rule), logs each cut read again as now sent (a new
+reads row, its sent size and digest the cut one's) before the retry is asked, and asks pass 1
+once more. The change only shortens what leaves the host; masking is untouched (the reads are
+masked before this point). With no standard reads, or none that can be cut, there is no retry,
+as before.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (6c4c2e03), run 15:06 UTC, against
+tests/test_ai_read_loop.py's `TestPassOnesRetryTrimsTheStandardReads` (3 tests; the baseline 3
+passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| no trim of the standard reads (the canary) | killed (1) | no retry asked |
+| the cut reads not logged again | killed (1) | no second reads row with the cut size |
+| the trim kept off what is sent | killed (1) | the read sent whole on the retry |
+| the reads trimmed before the feature's own cut | killed (1) | the feature's cut not taken first |
+| the trim said nowhere | killed (1) | the result's `fitted` words |
+
+**The result: 4 mutants with the canary, all killed.**

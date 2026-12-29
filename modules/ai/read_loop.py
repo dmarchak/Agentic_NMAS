@@ -1552,10 +1552,25 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
 
         def refit(chars):
             got_ = feature.refit_first(chars)
-            if not got_:
+            if got_:
+                fresh["data"], fresh["ctx"], words = got_
+                return words
+            # Nothing more of the feature's own evidence to cut (its halvings used, C3893): the
+            # standard reads pass 1 carries, which the feature's fit does not count, trimmed
+            # instead, newest first, the cut ones logged as now sent before anything of them is
+            # sent (a later pass's own rule, below).
+            trial = [dict(r) for r in pre]
+            if not trial or not _within_room(trial, _sent_chars(trial) - int(chars), trial):
                 return ""
-            fresh["data"], fresh["ctx"], words = got_
-            return words
+            resent = [t for t, r in zip(trial, pre) if t.get("answer") != r.get("answer")]
+            if _log_sending(out, family, feature, resent, network=network, subject=subject,
+                            trigger=trigger):
+                return ""
+            pre[:] = trial
+            fresh["data"], fresh["ctx"] = data, dict(context or {})
+            over = overshoot_chars(got)
+            return (f"standard reads trimmed to fit the context window by {over['what']} "
+                    f"({over['tokens']:,} over {over['bound']:,})")
 
         def resend():
             p_ = first_request(feature, fresh["data"], fresh["ctx"], reads_context,

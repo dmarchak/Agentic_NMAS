@@ -866,3 +866,81 @@ class TestPassTwoFitsTheRoomPassOneLeaves:
         gw, got = self._go(monkeypatch, 1000 + RL.COUNT_MARGIN_TOKENS + 500, how="estimated")
         (read,) = json.loads(gw.calls[1]["parts"]["mercury_reads"])
         assert read["answer"] == self.TEXT and "fitted" not in got
+
+
+# ── C3893: pass 1's retry trims the standard reads when its own evidence is cut out ──────────
+
+class RefusedFirstGateway(FakeGateway):
+    """Pass 1 refused over the context window, with its size as the gateway measured it
+    (`gateway.count_of`: its tokens, its characters, the most it may be); the rest answered."""
+
+    def __init__(self, *answers, tokens=3000, chars=12000, bound=2000):
+        super().__init__({"error": "prompt_too_long"}, *answers)
+        self.size = (tokens, chars, bound)
+
+    def ask(self, task, prompt, schema, parts, **kw):
+        got = super().ask(task, prompt, schema, parts, **kw)
+        if len(self.calls) == 1:
+            tokens, chars, bound = self.size
+            got.update(prompt_tokens=tokens, prompt_bound=bound,
+                       prompt_count={"chars": chars, "how": "counted"})
+        return got
+
+
+class TestPassOnesRetryTrimsTheStandardReads:
+    """C3893: an iterative feature's pass 1 carries the standard reads, which its own fit does
+    not count; refused over the context window with nothing more of its own evidence to cut
+    (`refit_first` answering None, its halvings used), the retry trims those reads by what the
+    refusal says it was over, logs the cut ones as now sent, and asks once more; with no
+    standard reads there is nothing to trim and no retry, as before."""
+
+    TEXT = "flow table 0 priority 10 packets 900 bytes 1200\n" * 200       # 9,800 characters
+
+    def _feature(self, refit=lambda chars: None):
+        return _feature(again=(("ping", 1), First), iterative=True, max_reads=9, wall_s=240.0,
+                        refit_first=refit)
+
+    def test_the_standard_reads_are_trimmed_and_pass_1_asked_once_more(self):
+        gw = RefusedFirstGateway(_first())
+        got = _run(gw, family=_family(run=Runner({"topology": self.TEXT})),
+                   feature=self._feature(), pregather=[_ask("topology")])
+        assert len(gw.calls) == 2, got
+        (read,) = json.loads(gw.calls[1]["parts"]["mercury_reads"])
+        assert read["cut"] is True and read["answer"].endswith(RL.ROOM_CUT)
+        # Over by 3,000 - 2,000 + the 540 margin = 1,540 tokens, at 4 characters a token.
+        assert RL._sent_chars(got["reads"]) <= RL._sent_chars(
+            [dict(got["reads"][0], answer=self.TEXT)]) - 1540 * 4
+        assert got["reads"][0]["sent_bytes"] == len(read["answer"].encode("utf-8"))
+        # The cut read logged as now sent, in its own reads row, before the retry was asked.
+        from modules.ai import read_log
+        assert len(got["loops"]) == 2, got["loops"]
+        (row,) = [r for r in read_log.read()["rows"]
+                  if r.get("loop") == got["loops"][-1] and r.get("row") == "reads"]
+        (entry,) = row["reads"]
+        assert entry["sent_bytes"] == len(read["answer"].encode("utf-8")) < entry["bytes"]
+        assert got["first_refused"]["error"] == "prompt_too_long"
+        (said,) = got["fitted"]
+        assert said == ("pass 1's standard reads trimmed to fit the context window by the "
+                        "provider's count (3,000 over 2,000)"), said
+        assert got["ok"] is True and got["state"] == "answered", got
+
+    def test_the_features_own_cut_comes_first(self):
+        cut = []
+
+        def refit(chars):
+            cut.append(chars)
+            return {"pack": "the pack, cut"}, {}, "evidence trimmed by 9,000 characters"
+        gw = RefusedFirstGateway(_first())
+        got = _run(gw, family=_family(run=Runner({"topology": self.TEXT})),
+                   feature=self._feature(refit), pregather=[_ask("topology")])
+        assert cut == [1540 * 4] and len(gw.calls) == 2
+        (read,) = json.loads(gw.calls[1]["parts"]["mercury_reads"])
+        assert read["answer"] == self.TEXT, "the reads whole: the feature's own cut sufficed"
+        assert got["fitted"] == ["pass 1's evidence trimmed by 9,000 characters"]
+
+    def test_with_no_standard_reads_nothing_is_trimmed_and_pass_1_is_not_asked_again(self):
+        gw = RefusedFirstGateway(_first())
+        got = _run(gw, family=_family(run=Runner({"topology": self.TEXT})),
+                   feature=self._feature())
+        assert len(gw.calls) == 1 and got["ok"] is False, got
+        assert got["error"] == "prompt_too_long" and "fitted" not in got
