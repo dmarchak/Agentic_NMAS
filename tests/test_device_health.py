@@ -229,6 +229,60 @@ class TestInARealBrowser:
         assert b.js("return location.search") == "?tab=neighbours&list=Lab"
         assert b.js(ON) == ["Overview"]
 
+    def test_c4707_a_row_s_header_takes_its_row_s_rule_and_top_line(self, served):
+        """C4707 (C1302's shot `tab-neighbours-page-1280`): each Neighbours row drew its rule
+        darker under the neighbour's name than under the rest, and the name a few pixels
+        below the address (a row header styled as a column header). The Neighbours tile
+        pressed: in every row the header cell's rule and alignment are its cells'."""
+        b = served["b"]
+        # One adjacency drawn, as the reader holds an OSPF neighbour (C706's row shape).
+        _store("adjacencies", {"configured": True, "views": {"Lab:r3": {
+            "protocols": [{"proto": "ospf", "words": "OSPF", "measured": True, "rows": [
+                {"peer": "r1", "managed": True, "address": "192.0.2.11",
+                 "via": "GigabitEthernet3", "state": "full", "words": "full"}]}],
+            "counts": {"up": 1, "down": 0, "not_seen": 0, "unexpected": 0}}}})
+        from modules import device_page
+        device_page._VALUES_CACHE.clear()
+        b.wait_for(f"return {SETTLED} && !!document.querySelector('[data-tile=neighbours]')", 10)
+        b.click('[data-tile="neighbours"]')
+        b.wait_for(f"return !!document.querySelector('#tab-body #neighbours') && {SETTLED}", 10)
+        rows = b.js("return Array.from(document.querySelectorAll('#neighbours .nb-table tbody tr'))"
+                    ".map(function (r) { var h = r.querySelector('th'), c = r.querySelector('td');"
+                    " if (!h || !c) return null; var a = getComputedStyle(h),"
+                    " z = getComputedStyle(c); return [a.borderBottomColor, z.borderBottomColor,"
+                    " a.verticalAlign, z.verticalAlign]; })")
+        rows = [r for r in rows if r]
+        assert rows, "the adjacencies drew no row with a header cell"
+        apart = [r for r in rows if r[0] != r[1] or r[2] != r[3]]
+        assert not apart, f"a row's header is styled apart from its cells: {apart}"
+
+    def test_c4708_a_dashboard_s_uid_never_breaks_at_a_phone_s_widths(self, served):
+        """C4708 (C1302's shot `tab-monitoring-page-390-first`): at phone width the tab's line
+        naming whose dashboard it draws broke the UID at its hyphen ("nmas- / device"). In a
+        phone-wide frame, Performance pressed: at every width from 320 to 420 px the UID in
+        that line is one piece."""
+        b = served["b"]
+        # The page refuses a frame (frame-ancestors 'none'), so the window itself is phone-wide.
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 390, "height": 800})
+        b.go(served["srv"].url("/v2/device/r3"))
+        tab = "a.tab[href*='tab=monitoring']"
+        b.wait_for(f"return !!window.htmx && {SETTLED} && !!document.querySelector(\"{tab}\")", 15)
+        b.click(tab)
+        b.wait_for("return !!document.querySelector('#monitoring .tab-help .mono')", 15)
+        # Firefox keeps a window some 490 px wide at least, so the line is held to what a
+        # phone's width leaves it (the page's 16 px gutters off each side).
+        pieces = {}
+        for width in range(320, 421, 10):
+            pieces[width] = b.js("var h=document.querySelector('#monitoring .tab-help');"
+                                 f"h.style.maxWidth='{width - 32}px';"
+                                 "var u=h.querySelector('.mono');"
+                                 "return [u.textContent, u.getClientRects().length,"
+                                 " Math.round(h.getBoundingClientRect().width)];")
+        assert all(p[2] <= w - 32 for w, p in pieces.items()), pieces
+        assert all(p[0] == "rcn-lab1-snmp" for p in pieces.values()), pieces
+        broken = {w: p for w, p in pieces.items() if p[1] != 1}
+        assert not broken, f"the UID broke over lines at: {broken}"
+
     def test_the_tiles_redraw_when_the_adjacencies_reader_announces(self, served):
         b = served["b"]
         b.wait_for(f"return {SETTLED} && !!document.querySelector('[data-tile=neighbours]')", 10)

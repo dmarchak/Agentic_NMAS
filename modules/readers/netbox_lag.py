@@ -338,8 +338,15 @@ def stored_for(list_name: str, host: str, cached=None) -> dict:
         net = None
     at = good.get("value_at", "")
     if not v.get("configured") or net is None or net.get("error") or not net.get("in_netbox"):
+        # C4706: a network with no site and none of its devices held by NetBox id is not
+        # judged, but its device's record may still be found by its exact name (`records`),
+        # and the tab draws it: say what was compared, never that no record exists.
+        found = (((net or {}).get("records") or {}).get(host) or {}).get("state") == "held"
+        absent = (f"NetBox has no site for {list_name} and holds none of its devices by NetBox "
+                  f"id, so nothing is compared; {host}'s record here was found by its name "
+                  "alone") if found else f"{list_name} is not in NetBox (no site or device record)"
         why = (v.get("why") if not v.get("configured") else (net or {}).get("error")
-               or f"{list_name} is not in NetBox (no site or device record)")
+               or absent)
         return {"state": "not_judged", "lag": None, "value_at": at, "why": why or ""}
     lag = (net.get("devices") or {}).get(host)
     return {"state": "behind" if lag else "level", "lag": lag, "value_at": at, "why": "",

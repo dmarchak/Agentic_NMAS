@@ -221,6 +221,29 @@ class TestTheLagIsCounted:
         net = _lag(world)["networks"][NID]
         assert not net["in_netbox"] and net["devices"] == {}
 
+    def test_c4706_a_record_found_by_name_alone_is_never_called_absent(self, world):
+        """C4706 (C1302's shot `tab-netbox-page-1280`): a network with no site in NetBox and
+        none of its devices held by NetBox id is not judged, but a device's record found by
+        its exact name (in another network's site) is still read for its tab; the tab then
+        said "<network> is not in NetBox (no site or device record)" under that record. The
+        real reader over the fake NetBox: the record is held, and the tab's words say what
+        was compared and that the record was found by its name alone."""
+        from modules.readers import netbox_lag
+        world.fake.store["dcim/sites"] = []
+        value = _lag(world)
+        net = value["networks"][NID]
+        assert not net["in_netbox"], "no site and no NetBox id: the network is not judged"
+        assert net["records"]["r3"]["state"] == "held", net["records"]["r3"]
+        got = netbox_lag.stored_for(LIST, "r3", cached=_cached(value))
+        assert got["state"] == "not_judged", got
+        assert "no site or device record" not in got["why"], got["why"]
+        assert got["why"] == (f"NetBox has no site for {LIST} and holds none of its devices by "
+                              "NetBox id, so nothing is compared; r3's record here was found "
+                              "by its name alone"), got["why"]
+        world.fake.store["dcim/devices"] = []
+        bare = netbox_lag.stored_for(LIST, "r3", cached=_cached(_lag(world)))
+        assert bare["why"] == f"{LIST} is not in NetBox (no site or device record)", bare
+
 
 class TestTheRow:
     def test_the_row_names_the_counts_and_the_scoped_import(self, world):

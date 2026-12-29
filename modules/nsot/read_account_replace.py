@@ -222,10 +222,34 @@ def preview_start(profile: str, actor: str) -> str:
     from modules.nsot.read_account import page_of
 
     def work(_job):
-        return {"profile": profile, "plan": _masked(plan(profile))}
+        return preview_ended(profile, _masked(plan(profile)))
     return capture_job.start("", f"Preview carrying {profile}'s new read-only password", actor,
                              work, kind=PREVIEW_KIND, announce_keys=fleet_change.ANNOUNCE_KEYS,
                              announcer=fleet_change.ANNOUNCER, page=page_of(""))
+
+
+def preview_ended(profile: str, planned: dict) -> dict:
+    """The preview job's payload, naming its own end for In progress
+    (`in_flight.page_finished_row`; C4696: the plan's ``ok`` sat inside ``plan``, so every
+    preview read as failed)."""
+    if planned.get("ok"):
+        n = len(planned.get("devices") or [])
+        return {"profile": profile, "plan": planned, "level": "ok",
+                "words": f"previewed: {n} device(s), waits for your confirm"}
+    return {"profile": profile, "plan": planned, "level": "danger",
+            "words": "refused: " + (planned.get("error") or "no reason was recorded")[:120]}
+
+
+def run_ended(got: dict) -> dict:
+    """The run's end in In progress's terms (C4696: its ``ok`` sat inside ``result``, so a carry
+    that worked read as failed): done, stopped part way, or nothing sent."""
+    if got.get("ok"):
+        return {"level": "ok", "words": "carried, the new password made current"
+                if got.get("promoted") else "carried"}
+    why = (got.get("error") or "no reason was recorded")[:120]
+    if got.get("results"):
+        return {"level": "warn", "words": "stopped part way: " + why}
+    return {"level": "danger", "words": "not sent: " + why}
 
 
 def run_start(profile: str, confirmed: str, actor: str, verified: str) -> str:
@@ -237,6 +261,7 @@ def run_start(profile: str, confirmed: str, actor: str, verified: str) -> str:
     def work(_job):
         got = run(profile, confirmed, actor=actor, verified=verified)
         out = {"profile": profile, "confirmed": confirmed, "result": _masked(got)}
+        out.update(run_ended(got))
         if not got["results"] and not got["ok"]:
             out["plan"] = _masked(plan(profile))
         return out

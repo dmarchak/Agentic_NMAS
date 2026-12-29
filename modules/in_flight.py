@@ -212,7 +212,20 @@ OPERATION_NAMES = {
     "port bounce": "Port bounce", "session clear": "BGP session clear",
     # Restore intent's run (`restore_intent.KIND`), its device held for the whole run.
     "restore intent": "Restore intent",
+    # Jobs a page started, named in their own case (C4698: "Nsot export preview"): the NSOT
+    # export's (`export_op.PREVIEW_KIND`, `KIND`) and SDN › Switches' configure
+    # (`sdn_switches_page.PREVIEW_KIND`, `APPLY_KIND`).
+    "nsot export preview": "NSOT export preview", "nsot export": "NSOT export",
+    "openflow configure preview": "OpenFlow configure preview",
+    "openflow configure": "OpenFlow configure",
 }
+
+
+def job_name(kind: str) -> str:
+    """A job's kind as the In progress list names it: its name in `OPERATION_NAMES`, else the
+    kind with its first letter capitalised and its underscores spaces (C4698: one home for both
+    of a page job's rows; a heal batch read "Heal_batch")."""
+    return OPERATION_NAMES.get(kind) or (kind[:1].upper() + kind[1:]).replace("_", " ")
 #: The cards whose row is named by the card, never by the hold's operation (`heal.run_card`).
 RUN_CARDS = ("heal_run", "resubscribe")
 #: Such a card's run, in the words of "is being …" (`merge`'s row for a job with no hold).
@@ -324,7 +337,7 @@ def running_row(row: dict, viewer: str) -> dict:
     if row.get("page_url"):
         what = row.get("operation") or row.get("kind") or "an operation"
         return {"device": row.get("device") or what, "list": row.get("net", ""),
-                "name": what[:1].upper() + what[1:],
+                "name": job_name(what),
                 "step": row.get("step_words") or row.get("step") or "started",
                 "who": _who(row.get("actor", ""), viewer),
                 "since": _clock(row.get("started", "")), "card": False, "page": False,
@@ -491,7 +504,7 @@ def page_finished_row(job: dict, viewer: str):
         level, words = "ok", "ready to read"
     else:
         level, words = "danger", "refused: " + (payload.get("error") or "no reason")[:120]
-    return {"device": what[:1].upper() + what[1:], "list": job["list"], "card": "",
+    return {"device": job_name(what), "list": job["list"], "card": "",
             "name": "its result waits on its page", "level": level,
             "outcome": OUTCOMES[level], "words": words,
             "at": _clock(at), "who": _who(job.get("actor", ""), viewer), "run": "",

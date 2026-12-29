@@ -715,10 +715,23 @@ def configure_preview_start(network: str, devices: list, actor: str) -> str:
     from modules.outbound import mask_payload
 
     def work(_job):
-        return mask_payload(configure_preview(network, devices))
+        return mask_payload(preview_ended(configure_preview(network, devices)))
     return capture_job.start(network, f"Preview OpenFlow on {len(devices)} switch(es)", actor,
                              work, kind=PREVIEW_KIND, announce_keys=ANNOUNCE_KEYS,
                              announcer=ANNOUNCER, page=page_of(network))
+
+
+def preview_ended(card: dict) -> dict:
+    """*card* naming its own end for In progress (`in_flight.page_finished_row`; C4696: a preview
+    that drew its plans read as failed, its card naming no `state`, `level` or `ok`)."""
+    n = len(card.get("plans") or [])
+    if card.get("state_card") == "preview":
+        return dict(card, level="ok", words=f"previewed: {n} switch(es), waits for your "
+                                            "Configure")
+    if card.get("state_card") == "nothing":
+        return dict(card, level="ok", words="previewed: nothing to configure")
+    return dict(card, level="danger",
+                words="not run: " + (card.get("error") or "no reason was recorded")[:120])
 
 
 def configure_apply_start(network: str, pairs: list, confirmed: str, *, actor: str,

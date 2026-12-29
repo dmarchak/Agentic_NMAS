@@ -485,3 +485,68 @@ class TestC540TheConfirmNamesWhatExists:
         assert (_quiet(chip), D.holder("Lab", "r2")) == (kept, None), \
             "the preview rotated, started a job, wrote or still holds r2"
         assert "In progress chip in the top bar" in html and "in-flight panel" not in html
+
+
+class TestC4696APageJobSaysHowItEnded:
+    """C4696 (the survey of every page job's end against `in_flight.page_finished_row`): three
+    page jobs ended with payloads naming no `state`, `level` or top-level `ok`, so In progress
+    drew their success "failed · refused: no reason": SDN › Switches' OpenFlow preview and the
+    read-only password's preview and carry. Each payload now names its own end; the real
+    reader of In progress draws each at that level."""
+
+    @staticmethod
+    def _row(monkeypatch, payload, kind):
+        from modules import in_flight
+        from modules.nsot import capture_job
+        monkeypatch.setattr(capture_job, "get",
+                            lambda job: {"state": "done", "payload": payload})
+        return in_flight.page_finished_row({"job": "j1", "list": "Lab", "kind": kind,
+                                            "page": "/v2/sdn/switches", "finished_at": 0},
+                                           "someone")
+
+    def test_the_openflow_preview(self, monkeypatch):
+        from modules import sdn_switches_page as P
+        plans = {"state_card": "preview", "plans": [{"device": "sw1", "hash": "h"}],
+                 "hash": "x"}
+        row = self._row(monkeypatch, P.preview_ended(plans), P.PREVIEW_KIND)
+        assert (row["outcome"], row["words"]) == (
+            "done", "previewed: 1 switch(es), waits for your Configure"), row
+        none = self._row(monkeypatch, P.preview_ended({"state_card": "nothing", "plans": []}),
+                         P.PREVIEW_KIND)
+        assert none["outcome"] == "done", none
+        refused = self._row(monkeypatch, P.preview_ended(
+            {"state_card": "refused", "error": "no switch is named"}), P.PREVIEW_KIND)
+        assert (refused["outcome"], refused["words"]) == (
+            "failed", "not run: no switch is named"), refused
+
+    def test_the_read_only_password_s_preview_and_carry(self, monkeypatch):
+        from modules.nsot import read_account_replace as R
+        row = self._row(monkeypatch, R.preview_ended("lab-read", {"ok": True, "devices": [
+            {"device": "r1"}, {"device": "r2"}]}), R.PREVIEW_KIND)
+        assert (row["outcome"], row["words"]) == (
+            "done", "previewed: 2 device(s), waits for your confirm"), row
+        row = self._row(monkeypatch, R.preview_ended("lab-read", {"ok": False,
+                                                                   "error": "no new password"}),
+                        R.PREVIEW_KIND)
+        assert (row["outcome"], row["words"]) == ("failed", "refused: no new password"), row
+        carried = {"ok": True, "results": [{"device": "r1"}], "promoted": True}
+        row = self._row(monkeypatch, dict({"result": carried}, **R.run_ended(carried)),
+                        R.RUN_KIND)
+        assert (row["outcome"], row["words"]) == (
+            "done", "carried, the new password made current"), row
+        part = {"ok": False, "results": [{"device": "r1"}], "error": "r2 refused it"}
+        row = self._row(monkeypatch, R.run_ended(part), R.RUN_KIND)
+        assert (row["outcome"], row["words"]) == ("partial", "stopped part way: r2 refused it")
+
+    def test_c4709_a_heal_batch_is_drawn_as_it_ended(self, monkeypatch):
+        """C4709 (raised by the same survey): the heal batch's payload was ``{"ok": True}``
+        whatever the batch did, so a batch whose every device failed was drawn "done · ready to
+        read". Each outcome is drawn at its own level, with the batch's own words, the job
+        named "Heal batch" (it read "Heal_batch", its kind with no name of its own)."""
+        from modules.heal import batch as B
+        for outcome, drawn in (("fixed", "done"), ("partial", "partial"),
+                               ("failed", "failed"), ("refused", "failed")):
+            result = {"outcome": outcome, "words": f"the batch's words for {outcome}"}
+            row = self._row(monkeypatch, B.batch_ended(result), B.KIND)
+            assert (row["device"], row["outcome"], row["words"]) == (
+                "Heal batch", drawn, f"{outcome}: the batch's words for {outcome}"), row

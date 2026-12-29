@@ -562,9 +562,8 @@ def press(network: str, shown: str, *, actor: str, verified: str, ident, ai_item
                         named=named, seen=seen,
                         moved_from=(shown or "none") if (shown or "") != p["hash"] else "")
            if switch else None)
-    work = (lambda _job: {"ok": True, "result": run(network, p, actor=actor,
-                                                    verified=verified, person=True,
-                                                    named=named, pre=pre)})
+    work = (lambda _job: batch_ended(run(network, p, actor=actor, verified=verified,
+                                         person=True, named=named, pre=pre)))
     job = (starter or capture_job.start)(
         network, label, actor, work, kind=KIND, announce_keys=DONE_KEYS, announcer=ANNOUNCER,
         page=(f"{SWITCH_PAGE}?list={quote(network)}#control-strip" if switch
@@ -614,6 +613,21 @@ def begin_switch(network: str, p: dict, *, actor: str, verified: str, person: bo
             raise TurnedOn(f"self-healing turned on in Auto, and {got['refused']}")
         raise Refused(got["refused"])
     return dict(got, steps=steps, batch=out["batch"], devices=list(out["devices"]))
+
+
+#: A batch's outcome as In progress draws its level (`in_flight.page_finished_row`).
+BATCH_LEVELS = {"fixed": "ok", "partial": "warn", "failed": "danger", "refused": "danger"}
+
+
+def batch_ended(result: dict) -> dict:
+    """The batch job's payload: its result, naming its own level and words for In progress
+    (C4709: it was ``{"ok": True}`` whatever the batch did, so a batch whose every device
+    failed read "done · ready to read", green over a failure)."""
+    outcome = result.get("outcome") or ""
+    return {"ok": outcome == "fixed", "result": result,
+            "level": BATCH_LEVELS.get(outcome, "danger"),
+            "words": (outcome or "ended") + ": " + (result.get("words") or
+                                                    "no reason was recorded")[:120]}
 
 
 def run(network: str, p: dict, *, actor: str, verified: str, person: bool,

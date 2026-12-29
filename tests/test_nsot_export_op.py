@@ -361,6 +361,35 @@ def test_c4689_in_progress_counts_a_preview_and_a_commit_done_never_failed(lab):
     assert row["words"].startswith("not committed: "), row
 
 
+def test_c4698_in_progress_names_an_export_job_in_its_own_case(lab):
+    """C4698 (the row C4689's control printed): In progress named a finished export job
+    "Nsot export preview", the kind with its first letter raised. Preview and Commit pressed:
+    each finished row names its job "NSOT export preview" and "NSOT export", from the one
+    table of names (`in_flight.OPERATION_NAMES`), as the running row does."""
+    import re
+    from html import unescape
+
+    from modules import in_flight
+
+    def row_of(got, kind):
+        url = unescape(re.search(r'id="nsot-export"[^>]*hx-get="([^"]+)"',
+                                 got.posted.get_data(as_text=True)).group(1))
+        job = re.search(r"[?&]job=([0-9a-f]{32})", url).group(1)
+        return in_flight.page_finished_row({"job": job, "list": NET,
+                                            "kind": kind, "page": "/v2/sdn/apps",
+                                            "finished_at": 0}, "someone")
+    c = _client()
+    row = row_of(_answer(c, "/v2/sdn/export/preview", {"list": NET}), OP.PREVIEW_KIND)
+    assert row["device"] == "NSOT export preview", row
+    p = OP.preview(NET)
+    form = {"list": NET, "hash": p["hash"], "sha256": p["sha256"], "base_blob": ""}
+    row = row_of(_answer(c, "/v2/sdn/export/confirm", form), OP.KIND)
+    assert (row["device"], row["words"]) == ("NSOT export", "committed"), row
+    running = in_flight.running_row({"page_url": "/v2/sdn/apps", "kind": OP.KIND,
+                                     "net": NET, "started": ""}, "someone")
+    assert running["name"] == "NSOT export", running
+
+
 def test_c4697_the_preview_s_table_stacks_by_its_labels_at_phone_width(lab):
     """C4697 (seen in C2858's shot at 390: four squeezed columns, "Interface / s" broken): the
     preview's table is one of the tables drawn stacked at phone width (`stack-table`, its rule

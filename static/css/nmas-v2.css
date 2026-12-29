@@ -841,6 +841,9 @@ time.clock { white-space: nowrap; }
 .table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 8px 12px 8px 0;
   border-bottom: 1px solid var(--line); }
 .table td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line-2); vertical-align: top; overflow-wrap: anywhere; }
+/* C4707: a row's header cell (`th scope="row"`) takes its row's rule and its row's top line,
+   where it drew the column headers' darker rule and sat in the middle of a taller row. */
+.table tbody th { border-bottom-color: var(--line-2); vertical-align: top; }
 /* C566 (the operator, 2026-10-07): a long template or config line never runs past its card:
    a cell wraps (above, breaking long tokens), a pre scrolls in place.
    tests/test_v2_layout_in_a_browser.py CELLS_INSIDE_JS measures it. */
@@ -1561,6 +1564,9 @@ body.asst-resizing { user-select: none; cursor: col-resize; }
 .help-panel-page { font-size: 12px; color: var(--ink-2); margin: 0 0 4px; display: flex; justify-content: space-between; gap: 8px; }
 .help-panel-more { font-size: 13px; margin-top: 14px; }
 .tab-help { grid-column: 1 / -1; margin: 0 0 -4px; text-align: right; }
+/* C4708: a name in code type in a tab's help line (a dashboard's UID) is one piece; on a phone
+   it broke at its hyphen ("nmas- / device"). */
+.tab-help .mono { white-space: nowrap; }
 /* History (routes/v2.history_page). */
 .hist-remote-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .hist-remote-words { margin: 0; }
