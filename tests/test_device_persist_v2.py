@@ -322,8 +322,13 @@ class TestInARealBrowser:
              "f.style.border='0'; f.style.zIndex='9999';"
              "f.src=location.origin + '/v2/device/r2?op=persist';"
              "document.documentElement.appendChild(f); return 1")
+        # The confirm is drawn at once; the read starts from the effect part's own POST on load
+        # (`hx-post`, replaced once its job has started), so wait for both (C4712: CI #3054
+        # counted the jobs between the two).
         b.wait_for("var d=document.getElementById('phone').contentDocument;"
-                   "return d && d.querySelector('#device-op .op-confirm')", 15)
+                   "return d && d.querySelector('#device-op .op-confirm')"
+                   " && d.querySelector('#persist-effect')"
+                   " && !d.querySelector('#persist-effect[hx-post]')", 15)
         got = b.js("var w=document.getElementById('phone').contentWindow, d=w.document;"
                    "var btn=d.querySelector('#device-op .op-confirm').getBoundingClientRect();"
                    "return {inner: w.innerWidth, scroll: d.documentElement.scrollWidth,"
