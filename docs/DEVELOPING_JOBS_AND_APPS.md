@@ -233,9 +233,10 @@ card, and with three differences in its verdict (`modules/apps/gate.py`):
 - **it runs no app code in Mercury's own process.** An app's tests run in the container
   harness, never in the job sandbox: its `tests` check runs the manifest's tests there on the
   controller's Python and starts the app as ryu-manager loads it (`modules/apps/test_run.py`,
-  the run Publish's Run its tests makes; C2728), and its `mutation`, `survivors` and
-  `reconcile` checks say "not run" until the harness runs them, so an app's verdict cannot
-  pass before then. Its `spec`, `manifest`, `static`, `examples` and `asserts` checks read the
+  the run Publish's Run its tests makes; C2728), its `mutation` check runs every mutant's
+  tests there, each in its own container from a copy of the folder, `MUTANT_WORKERS` at once,
+  `survivors` is the job gate's rule (`job_gate.report_checks`), and `reconcile` says "not
+  run" until the harness runs it, so an app's verdict cannot pass before then. Its `spec`, `manifest`, `static`, `examples` and `asserts` checks read the
   source.
 
 ## A controller app

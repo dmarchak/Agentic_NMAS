@@ -109,20 +109,17 @@ def gate_checks_markdown() -> str:
               f"> To clear it: {gate.NOT_RUN_ACTION.format(first='<earlier>')}", "",
               "An app's verdict (`mercury app check`) runs no app code in Mercury's own "
               "process: it has `manifest` first and `reconcile` last, its `static` check is "
-              "the app allowlist's, not the job's, and its `tests` run in the container "
-              "harness:", ""]
-    for name in ("manifest", "static", "tests"):
+              "the app allowlist's, not the job's, and its `tests` and `mutation` run in the "
+              "container harness:", ""]
+    for name in ("manifest", "static", "tests", "mutation", "survivors"):
         lines += [f"- **`{name}`.** {app_gate.RULES[name]}", "",
                   f"  > To clear it: {app_gate.ACTIONS[name]}", ""]
         if name == "static":
             lines += ["  When the controller's Python is not known (\"can't tell\"):", "",
                       f"  > To clear it: {app_gate.PYTHON_ACTION}", ""]
-    harness = [n for n in app_gate.APP_CHECKS if n in app_gate.HARNESS_CHECKS]
-    named = ", ".join(f"`{n}`" for n in harness[:-1]) + f" and `{harness[-1]}`"
-    lines += [f"- **`reconcile`.** {app_gate.RULES['reconcile']}", "",
-              f"- {named} need the app's code run, in the container harness, never in the job "
-              f"sandbox: until the harness runs them each says \"{app_gate.HARNESS_NOT_RUN}\", "
-              "so an app's verdict does not pass yet.", "",
+    lines += [f"- **`reconcile`.** {app_gate.RULES['reconcile']} Until the harness runs it, "
+              f"it says \"{app_gate.HARNESS_NOT_RUN}\", so an app's verdict does not pass yet.",
+              "",
               f"  > To clear it: {app_gate.HARNESS_ACTION}", "",
               "- `spec`, `examples` and `asserts` are the job gate's, read from the source.", "",
               CHECKS_END]

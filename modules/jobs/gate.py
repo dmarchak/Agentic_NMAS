@@ -482,6 +482,15 @@ def _mutation_checks(prepared, run, marks, changed_lines, timings):
     report = mutate.run_mutants(prepared, run.seconds, changed_lines=changed_lines)
     timings.update({"mutation_seconds": report.seconds, "mutant_bound": report.mutant_bound,
                     "step_bound": report.step_bound})
+    return report, report_checks(report, marks,
+                                 ACTIONS["mutation"].format(ceiling=report.ceiling))
+
+
+def report_checks(report, marks, mutation_action: str) -> list:
+    """`[mutation, survivors]` from a mutation step's *report* (`mutate.Report`): the step
+    passes when every mutant ran to an outcome, and `survivors` when each survivor carries a
+    person's `EquivalenceMark` from *marks*; *mutation_action* is what clears an incomplete
+    step. The job gate's step and the app gate's (C2728) share it: one rule for survivors."""
     counts = report.counts()
     summary = (f"{len(report.results)} mutants: {counts['killed']} killed, "
                f"{counts['survived']} survived, {counts['stopped']} stopped at their bound, "
@@ -492,8 +501,7 @@ def _mutation_checks(prepared, run, marks, changed_lines, timings):
         mutation = Check("mutation", True, summary, "", details)
     else:
         why = report.step_fired or report.of("not run")[0].message
-        mutation = Check("mutation", False, summary,
-                         ACTIONS["mutation"].format(ceiling=report.ceiling),
+        mutation = Check("mutation", False, summary, mutation_action,
                          details + (f"not run: {why}",))
     marked = {}
     for mark in marks:
@@ -518,7 +526,7 @@ def _mutation_checks(prepared, run, marks, changed_lines, timings):
         survivors = Check("survivors", True, f"{len(report.survivors)} survivors, each marked "
                                              "equivalent by a person" if report.survivors
                           else "no survivors", "", tuple(lines))
-    return report, [mutation, survivors]
+    return [mutation, survivors]
 
 
 def check(folder, *, marks=(), changed_lines: dict = None) -> Verdict:

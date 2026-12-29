@@ -92,6 +92,10 @@ class Mutant:
     change: str
     quoted: str
     code: object = field(compare=False, repr=False)
+    #: The mutated module's source (`ast.unparse`), kept only when `generate` is asked for it
+    #: (*with_source*): the app gate writes it into a copy of the app's folder, whose tests run
+    #: in a container rather than this process (C2728).
+    source: str = field(default="", compare=False, repr=False)
 
     @property
     def words(self) -> str:
@@ -232,9 +236,11 @@ def _sites(node, text: str, docstrings: set):
         yield "early exit", f"`{old}` became `{said}`", partial(_put, new=new)
 
 
-def generate(prepared: "runner.Prepared", changed_lines: dict = None) -> Generated:
+def generate(prepared: "runner.Prepared", changed_lines: dict = None, *,
+             with_source: bool = False) -> Generated:
     """Every counted mutant of *prepared*'s job modules (see the module's docstring). With
-    *changed_lines* (`{module: {line, ...}}`), those lines' mutants come first."""
+    *changed_lines* (`{module: {line, ...}}`), those lines' mutants come first. *prepared*
+    needs only `sources` and `trees`. *with_source* keeps each mutant's module source."""
     mutants, uncounted = [], 0
     by_operator = {op: 0 for op in OPERATORS}
     for module, tree in prepared.trees.items():
@@ -268,7 +274,8 @@ def generate(prepared: "runner.Prepared", changed_lines: dict = None) -> Generat
                                      .encode("utf-8")).hexdigest()[:16]
                 quoted = lines[line - 1].strip() if 0 < line <= len(lines) else ""
                 mutants.append(Mutant(key, module, name, line, column, operator, change,
-                                      quoted, code))
+                                      quoted, code,
+                                      ast.unparse(mutated) if with_source else ""))
                 by_operator[operator] += 1
     mutants.sort(key=lambda m: (m.module, m.line, m.column))
     if changed_lines:

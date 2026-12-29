@@ -194,11 +194,13 @@ def test_app_check_runs_the_manifest_and_every_job_check_and_waits_for_the_harne
     assert [c.name for c in verdict.checks] == list(app_gate.APP_CHECKS)
     assert [c.name for c in verdict.checks if not c.passed] == [
         "tests", "mutation", "survivors", "reconcile"]
-    for name in ("mutation", "survivors", "reconcile"):
-        assert verdict.check(name).summary == ("not run: the container harness runs an app's "
-                                               "tests (the tests check) but not yet its mutants "
-                                               "or its reconcile test")
-        assert verdict.check(name).action == app_gate.HARNESS_ACTION
+    assert verdict.check("reconcile").summary == ("not run: the container harness runs an "
+                                                  "app's tests and its mutants but not yet its "
+                                                  "reconcile test")
+    assert verdict.check("reconcile").action == app_gate.HARNESS_ACTION
+    for name in ("mutation", "survivors"):            # C2728: they follow the tests check
+        assert verdict.check(name).summary == ("not run: the tests did not pass on the "
+                                               "unmutated code, or were not run")
     # The gate asked for no container run says so; the CLI asks for one, and with docker
     # absent (the suite's) its tests check fails naming that (C2728).
     assert verdict.check("tests").summary == app_gate.TESTS_NOT_ASKED
@@ -240,9 +242,12 @@ class TestC2728TheTestsCheckRunsInTheContainer:
         folder = copy(tmp_path, os.path.join(APPS, APP))
         seam = object()
         tests = app_gate.check(folder, python=(3, 5), docker_runner=seam).check("tests")
-        assert calls == [{"folder": folder, "python": "3.5", "tests": ["test_app.py"],
-                          "timeout_s": test_run.BOUND_S, "runner": seam,
-                          "boot": "dns_overrides.py"}]
+        assert calls[0] == {"folder": folder, "python": "3.5", "tests": ["test_app.py"],
+                            "timeout_s": test_run.BOUND_S, "runner": seam,
+                            "boot": "dns_overrides.py"}
+        # Then, the tests passed, each of the 21 mutants' runs: no start (C2728's mutation).
+        assert len(calls) == 22 and all(c["boot"] == "" and c["runner"] is seam
+                                        for c in calls[1:])
         assert (tests.passed, tests.summary, tests.details) == (
             True, "5 tests passed on Python 3.5, and the app started", ("DnsOverrides",))
 
@@ -287,11 +292,114 @@ class TestC2728TheTestsCheckRunsInTheContainer:
                                          "started": True, "start_words": "DnsOverrides"})
         folder = copy(tmp_path, os.path.join(APPS, APP))
         code, out, _err = run(capsys, "app", "check", folder, "--python", "3.5")
-        assert code == 1 and len(calls) == 1
-        assert calls[0]["runner"] is test_run.default_runner
+        assert code == 1 and len(calls) == 1 + 21       # the tests, then each of 21 mutants
+        assert {c["runner"] for c in calls} == {test_run.default_runner}
         assert "  passed  tests      5 tests passed on Python 3.5, and the app started\n" in out
-        assert out.splitlines()[0].endswith("NOT PASSED: 3 of 9 checks did not pass (mutation, "
-                                            "survivors, reconcile)")
+        assert out.splitlines()[0].endswith("NOT PASSED: 2 of 9 checks did not pass "
+                                            "(survivors, reconcile)")
+
+
+class TestC2728EveryMutantRunsInItsOwnContainer:
+    """C2728: once `tests` passed, every mutant of the app's modules runs the manifest's tests
+    in its own container, from a copy of the folder holding that one mutated module (no
+    start); failed is killed, passed survived, past its bound stopped, anything else not run;
+    `survivors` is the job gate's rule. The container run is a fake (the suite starts none);
+    the real step ran of_versions' 60 mutants in 34 s on the laptop (20 killed, 40 survived)."""
+
+    def _fake(self, monkeypatch, mutant_answer):
+        """`test_run.run`: the unmutated run (its boot named) passes; each mutant's run answers
+        *mutant_answer(changed)*, *changed* the files of its copy that differ from the app's."""
+        from modules.apps import test_run
+        original = os.path.join(APPS, APP)
+        calls = []
+
+        def fake_run(folder, python, *, tests, timeout_s, runner=None, boot=""):
+            changed = sorted(
+                name for name in os.listdir(folder) if name.endswith(".py") and
+                open(os.path.join(folder, name)).read() !=
+                open(os.path.join(original, name)).read())
+            calls.append({"folder": folder, "boot": boot, "tests": list(tests),
+                          "changed": changed, "python": python})
+            base = {"ok": False, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
+                    "python_seen": python, "output": "", "started": None, "start_words": "",
+                    "error": ""}
+            if boot:
+                return dict(base, ok=True, passed=5, started=True, start_words="DnsOverrides")
+            return dict(base, **mutant_answer(changed))
+
+        monkeypatch.setattr(test_run, "run", fake_run)
+        return calls
+
+    def test_each_mutant_runs_the_tests_on_a_copy_with_its_one_module_changed(
+            self, tmp_path, monkeypatch):
+        calls = self._fake(monkeypatch, lambda changed: {"failed": 1, "passed": 4})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        verdict = app_gate.check(folder, python=(3, 5), docker_runner=object())
+        mutants = [c for c in calls if not c["boot"]]
+        assert len(mutants) == 21 and len(calls) == 22
+        assert all(c["changed"] == ["dns_overrides.py"] and c["folder"] != folder and
+                   c["tests"] == ["test_app.py"] and c["python"] == "3.5" for c in mutants)
+        assert len({c["folder"] for c in mutants}) == 21, "each mutant its own copy"
+        assert verdict.check("mutation").passed
+        assert verdict.check("mutation").summary == ("21 mutants: 21 killed, 0 survived, 0 "
+                                                     "stopped at their bound, 0 not run; 0 "
+                                                     "not counted")
+        assert (verdict.check("survivors").passed,
+                verdict.check("survivors").summary) == (True, "no survivors")
+
+    def test_a_survivor_fails_survivors_until_a_person_marks_it(self, tmp_path, monkeypatch):
+        from modules.jobs import gate as job_gate
+        self._fake(monkeypatch, lambda changed: {"ok": True, "passed": 5})
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        verdict = app_gate.check(folder, python=(3, 5), docker_runner=object())
+        survivors = verdict.check("survivors")
+        assert not survivors.passed and survivors.summary == "21 survivors unmarked of 21"
+        assert all(line.startswith("your tests didn't notice when line ")
+                   for line in survivors.details)
+        keys = [line.rsplit("mutant ", 1)[1].rstrip(")") for line in survivors.details]
+        marks = [job_gate.record_equivalent(k, by="reviewer@example.invalid",
+                                            reason="no test could tell", trigger="person")
+                 for k in keys]
+        marked = app_gate.check(folder, python=(3, 5), marks=marks,
+                                docker_runner=object()).check("survivors")
+        assert (marked.passed, marked.summary) == (
+            True, "21 survivors, each marked equivalent by a person")
+
+    def test_a_run_past_its_bound_is_stopped_and_a_run_docker_refused_is_not_run(
+            self, tmp_path, monkeypatch):
+        answers = iter([{"error": "the test run passed its bound of 5 s: container x killed"},
+                        {"error": "docker could not run the container (exit 125): no"}]
+                       + [{"failed": 1}] * 19)
+        monkeypatch.setattr(app_gate, "MUTANT_WORKERS", 1)
+        self._fake(monkeypatch, lambda changed: next(answers))
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        mutation = app_gate.check(folder, python=(3, 5),
+                                  docker_runner=object()).check("mutation")
+        assert not mutation.passed
+        assert mutation.summary == ("21 mutants: 19 killed, 0 survived, 1 stopped at their "
+                                    "bound, 1 not run; 0 not counted")
+        assert mutation.action == app_gate.MUTATION_ACTION
+        assert mutation.details[-1] == ("not run: docker could not run the container (exit "
+                                        "125): no")
+        assert mutation.details[0].startswith("stopped: your tests didn't notice")
+
+    def test_the_steps_bound_leaves_the_rest_not_run_naming_it(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(app_gate, "MUTANT_WORKERS", 1)
+        monkeypatch.setattr(app_gate, "STEP_S_PER_MUTANT", 0.001)
+
+        def slow(changed):
+            import time
+            time.sleep(0.2)
+            return {"failed": 1}
+
+        calls = self._fake(monkeypatch, slow)
+        folder = copy(tmp_path, os.path.join(APPS, APP))
+        mutation = app_gate.check(folder, python=(3, 5),
+                                  docker_runner=object()).check("mutation")
+        assert not mutation.passed and len([c for c in calls if not c["boot"]]) == 1
+        assert mutation.summary.endswith("1 killed, 0 survived, 0 stopped at their bound, 20 "
+                                         "not run; 0 not counted")
+        assert mutation.details[-1].startswith("not run: the step's bound of ")
 
 
 def test_an_app_whose_manifest_names_another_app_is_refused_by_name(tmp_path):

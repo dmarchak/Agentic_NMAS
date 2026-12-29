@@ -24,29 +24,56 @@ in order (`APP_CHECKS`, the job gate's names with two around them):
    the run Publish's Run its tests makes (`publish_op.run_tests`; C2728). It runs only once
    `manifest` and `static` pass (`static` passes only on a known Python), and passes only on
    that run's ``ok``; docker absent or its image not built fails it, naming which;
-7. `mutation`, 8. `survivors`, 9. `reconcile`: the harness does not run an app's mutants or
-   its reconcile test yet, so each says so (`HARNESS_NOT_RUN`) and fails. A check not run is
-   not passed, so an app's verdict cannot pass before then: a pass without them would be a
-   wrong thing looking right;
+7. `mutation`: once `tests` passed, every mutant of the app's modules (the job gate's
+   engine, `modules/jobs/mutate.generate`, its changed lines first) runs the manifest's tests
+   in its own container, from a copy of the folder holding that one mutated module, by the
+   same `test_run.run` (no start: the step measures the tests), `MUTANT_WORKERS` containers
+   at once (`fanout.read_each`). A run that failed a test or errored is killed, one that
+   passed survived, one past its bound stopped; the step passes when every mutant ran to an
+   outcome (the decision of 2026-12-29, docs/STANDING_APPROVAL_LOG.md: every mutant run, no
+   ceiling, since a real app has 60 to 1,484);
+8. `survivors`: the job gate's rule (`job_gate.report_checks`): each survivor killed by a
+   new test, or marked equivalent by a person;
+9. `reconcile`: the harness does not run an app's reconcile test yet, so it says so
+   (`HARNESS_NOT_RUN`) and fails. A check not run is not passed, so an app's verdict cannot
+   pass before then: a pass without it would be a wrong thing looking right;
 5. `examples` and 6. `asserts`: the job gate's, read from the source (`@covers` and the
    asserts), over the app's tests wherever they sit.
 """
 
+import ast
+import logging
 import os
+import shutil
+import tempfile
+import time
+import types
 
+from modules import fanout
 from modules.apps import allowlist, python_versions, test_run
 from modules.apps.manifest import MANIFEST, load_manifest
 from modules.discovery import PYTHON_READ
-from modules.jobs import gate as job_gate, runner, spec as spec_card
+from modules.jobs import gate as job_gate, mutate, runner, spec as spec_card
 from modules.jobs.base import ContractError
 
 #: The job gate's checks but `meta`: an app declares no `JobMeta` (it is a Ryu app), and its card's
 #: name is compared by `manifest` (C2628).
 APP_CHECKS = ("manifest",) + tuple(c for c in job_gate.CHECKS if c != "meta") + ("reconcile",)
 #: The checks that need the app's code run, and what each says until the harness runs it.
-HARNESS_CHECKS = ("mutation", "survivors", "reconcile")
-HARNESS_NOT_RUN = ("not run: the container harness runs an app's tests (the tests check) but "
-                   "not yet its mutants or its reconcile test")
+HARNESS_CHECKS = ("reconcile",)
+HARNESS_NOT_RUN = ("not run: the container harness runs an app's tests and its mutants but "
+                   "not yet its reconcile test")
+#: How many mutants' containers run at once. Measured 2026-12-29 on the laptop, four at once:
+#: dns_blacklist's 1,484 mutants in 876 s (0.59 s a mutant; each run about 2.4 s side by side,
+#: 2 of them past `test_run.BOUND_S`), of_versions' 60 in 34 s. Four containers of the app test
+#: image sit well inside a laptop's or the host's memory (each under the harness's limits).
+MUTANT_WORKERS = 4
+#: The step's bound, per mutant: about 2.5 times the 0.59 s a mutant measured above, four at
+#: once (dns_blacklist's step bounded at about 37 minutes against its 14.6 measured).
+STEP_S_PER_MUTANT = 1.5
+#: The words a timed-out run's error starts with (`test_run.run`'s bound): such a mutant is
+#: stopped, never a survivor.
+_PAST_BOUND = "the test run passed its bound of "
 
 RULES = {
     "manifest": f"{MANIFEST} is valid, names the app the spec card names, lists each test as "
@@ -70,7 +97,8 @@ RULES = {
     "tests": "The tests the manifest lists pass in the container harness, on the "
              "controller's Python, and the app starts as ryu-manager loads it; never in the "
              "job sandbox.",
-    "mutation": "The app's code is mutated and every mutant run, in the container harness.",
+    "mutation": "The app's code is mutated (the job gate's operators) and every mutant's "
+                "tests run in the container harness, on the controller's Python.",
     "survivors": "Every mutant the app's tests did not notice is killed by a new test, or "
                  "marked equivalent by the reviewer, a person, with a reason.",
     "reconcile": "The reconcile test (T16) passes in the container harness: the app is "
@@ -78,9 +106,12 @@ RULES = {
                  "adds or removes only the difference.",
 }
 #: What clears a check the harness runs, until it is installed.
-HARNESS_ACTION = ("Nothing an author can do yet: Mercury does not mutate an app's code or run "
-                  "its reconcile test in the container harness, and until it does, the app's "
-                  "verdict cannot pass.")
+HARNESS_ACTION = ("Nothing an author can do yet: Mercury does not run an app's reconcile test "
+                  "in the container harness, and until it does, the app's verdict cannot "
+                  "pass.")
+#: What clears an incomplete mutation step.
+MUTATION_ACTION = ("Run `mercury app check` again once docker answers (each mutant not run "
+                   "names why); a mutant stopped at its bound is not a survivor.")
 #: The `tests` check when its caller gave no docker seam: only `scripts/mercury` starts a
 #: container, so no other caller (a test of the gate) reaches docker by accident.
 TESTS_NOT_ASKED = ("not run: this check was asked for no container run (`mercury app check` "
@@ -97,6 +128,8 @@ ACTIONS = {
               "library's data modules, and reaches the network only by "
               f"{allowlist.SDK}.egress(\"<a destination {MANIFEST} declares>\", ...).",
     "tests": TESTS_ACTION,
+    "mutation": MUTATION_ACTION,
+    "survivors": job_gate.ACTIONS["survivors"],
     **{name: HARNESS_ACTION for name in HARNESS_CHECKS},
 }
 #: What clears a `static` check that cannot tell which Python to check against.
@@ -198,15 +231,75 @@ def _tests_check(folder: str, manifest, python, by_name: dict,
                           tuple(details + tail))
 
 
+def _mutant_result(mutant, got: dict, seconds: float) -> "mutate.MutantResult":
+    """One mutant's outcome from its container run's answer *got*."""
+    if got.get("ok"):
+        return mutate.MutantResult(mutant, "survived", seconds)
+    if (got.get("failed") or 0) + (got.get("errors") or 0):
+        return mutate.MutantResult(mutant, "killed", seconds)
+    error = got.get("error") or "the run answered nothing"
+    if error.startswith(_PAST_BOUND):
+        return mutate.MutantResult(mutant, "stopped", seconds, message=error)
+    return mutate.MutantResult(mutant, "not run", seconds, message=error)
+
+
+def _mutation_checks(folder: str, manifest, python, sources, by_name: dict, marks,
+                     changed_lines, docker_runner) -> list:
+    """`[mutation, survivors]`: every mutant's tests run in its own container (see the
+    module's docstring), once `tests` passed."""
+    if not by_name["tests"].passed:
+        why = "the tests did not pass on the unmutated code, or were not run"
+        return [job_gate.not_run("mutation", why, "tests"),
+                job_gate.not_run("survivors", why, "tests")]
+    prepared = types.SimpleNamespace(
+        sources=sources, trees={m: ast.parse(t) for m, t in sources.job.items()})
+    generated = mutate.generate(prepared, changed_lines, with_source=True)
+    version = ".".join(str(n) for n in python_versions.as_target(python).version[:2])
+    tests = list(manifest.tests)
+    step_bound = STEP_S_PER_MUTANT * max(len(generated.mutants), 1)
+    started = time.monotonic()
+    fired = []
+
+    def one(mutant):
+        if time.monotonic() - started > step_bound:
+            fired.append(f"the step's bound of {step_bound:g} s fired")
+            return mutate.MutantResult(mutant, "not run", message=fired[-1])
+        with tempfile.TemporaryDirectory(prefix="nmas-app-mutant-") as root:
+            copy = os.path.join(root, os.path.basename(os.path.normpath(folder)))
+            shutil.copytree(folder, copy, ignore=shutil.ignore_patterns("__pycache__"))
+            with open(os.path.join(copy, mutant.file), "w", encoding="utf-8") as fh:
+                fh.write(mutant.source + "\n")
+            at = time.monotonic()
+            got = test_run.run(copy, version, tests=tests, timeout_s=test_run.BOUND_S,
+                               runner=docker_runner)
+            return _mutant_result(mutant, got, time.monotonic() - at)
+
+    quiet = logging.getLogger(test_run.__name__)
+    level = quiet.level
+    quiet.setLevel(logging.ERROR)           # a killed mutant's run is not a warning
+    try:
+        answers = fanout.read_each(one, generated.mutants, name="app-mutant",
+                                   max_workers=MUTANT_WORKERS)
+    finally:
+        quiet.setLevel(level)
+    results = [a if isinstance(a, mutate.MutantResult) else
+               mutate.MutantResult(m, "not run", message=f"its run raised {a.error}")
+               for m, a in zip(generated.mutants, answers)]
+    report = mutate.Report(results, 0.0, test_run.BOUND_S, step_bound,
+                           time.monotonic() - started, generated.uncounted,
+                           generated.by_operator, ceiling=len(results),
+                           step_fired=fired[0] if fired else None)
+    return job_gate.report_checks(report, marks, MUTATION_ACTION)
+
+
 def check(folder, *, python=None, marks=(), changed_lines: dict = None,
           docker_runner=None) -> job_gate.Verdict:
     """The app gate's verdict on *folder* (see the module's docstring). *python* is the
     controller's Python to check against (`python_versions.as_target`'s: the network's
     `controller_runtime.target`, or `(3, 5)`); None, the default, is not known, so `static`
     says "can't tell" and fails. *marks* and *changed_lines* are the job gate's, kept for
-    Publish's one call: they are the mutation step's, which the harness runs. *docker_runner*
-    is `test_run.run`'s docker seam, for the `tests` check."""
-    del marks, changed_lines                # the harness's, once it lands
+    Publish's one call: they are the mutation step's (`survivors` reads *marks*).
+    *docker_runner* is `test_run.run`'s docker seam, for the `tests` and `mutation` checks."""
     folder = str(folder)
     manifest, manifest_check = _manifest_check(folder)
     card, spec = job_gate.spec_check(folder)
@@ -228,6 +321,10 @@ def check(folder, *, python=None, marks=(), changed_lines: dict = None,
         by_name["examples"] = job_gate.examples_check(card, tests)
         by_name["asserts"] = job_gate.asserts_check(sources, len(tests))
     by_name["tests"] = _tests_check(folder, manifest, python, by_name, docker_runner)
+    # `tests` passes only after `static`, so the folder's sources were read.
+    by_name["mutation"], by_name["survivors"] = _mutation_checks(
+        folder, manifest, python, sources if by_name["tests"].passed else None, by_name,
+        marks, changed_lines, docker_runner)
     for name in HARNESS_CHECKS:
         by_name[name] = _harness(name)
     return job_gate.Verdict(folder, [by_name[name] for name in APP_CHECKS], {})

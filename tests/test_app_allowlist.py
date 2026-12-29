@@ -448,8 +448,11 @@ def test_the_app_gate_runs_no_app_code(tmp_path, monkeypatch, caplog):
     for name in app_gate.HARNESS_CHECKS:
         check = verdict.check(name)
         assert not check.passed and check.summary == app_gate.HARNESS_NOT_RUN
-        assert check.summary == "not run: the container harness runs an app's tests (the tests " \
-                                "check) but not yet its mutants or its reconcile test"
+        assert check.summary == "not run: the container harness runs an app's tests and its " \
+                                "mutants but not yet its reconcile test"
+    for name in ("mutation", "survivors"):
+        assert verdict.check(name).summary == ("not run: the tests did not pass on the "
+                                               "unmutated code, or were not run")
     # Asked for no container run, the tests check runs nothing and says so (C2728).
     assert not verdict.check("tests").passed
     assert verdict.check("tests").summary == app_gate.TESTS_NOT_ASKED
