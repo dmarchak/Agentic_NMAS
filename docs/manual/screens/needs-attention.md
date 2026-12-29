@@ -905,7 +905,12 @@ unreachable (SNMP)"), but an
 alert on a device restarting as planned (or drained) is taken out of the group first and said
 under *What was checked*, so another device's live alert that began at the same moment is a row
 of its own. A silenced alert is never grouped with a live one either: it keeps its level in a
-row of its own, saying who silenced it and until when, each silence said once. The row's list
+row of its own, saying who silenced it and until when, each silence said once. A silence is
+not an acknowledgement: it is set in Grafana and stops Grafana paging anyone, while the alert
+stays a row under its own level, never under **Acknowledged**, which lists only what a person
+acknowledged in Mercury ([Acknowledging an event](#acknowledging)). So "who silenced this
+alert, and until when?" is answered on the alert's own row, and only while a silence stands;
+with none, the row names none. The row's list
 of alerts names, for each, its onset and how that was decided, and on a silenced one "**silenced
 in Grafana** by <who> until <when>" with the silence's comment in quotes; a silence Grafana's
 list did not return is named by its id, its author and end never guessed. Hover an alert for its

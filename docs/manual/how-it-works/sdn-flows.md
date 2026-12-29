@@ -174,7 +174,12 @@ the operation, and the resulting entries as Verify read them back.
 
 ### Where a port's source comes from {#port-source}
 
-A flood, and High packet rate, judge a port, not a source. Their source is
+A flood, and High packet rate, judge a port, not a source, and only the traffic the port
+**receives**: what its attached host sends into the switch, the source's side, which is where
+a response acts. A port's outgoing traffic is not judged, so a flood is seen at the port it
+enters by, never at the victim's port it leaves by: the victim is named as the flood's
+destination wherever the flows entering the port name it (a choice, recorded: judging both directions would add a second
+detection of one flood, at a port no response acts on). Their source is
 the one address the flows entering that port name. Where those flows name none (they match MAC
 addresses only, as the controller's application installs them after a ping), **the detection
 names the host the controller's topology lists on that port** (the SDN reader's stored read of

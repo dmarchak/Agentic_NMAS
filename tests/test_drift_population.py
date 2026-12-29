@@ -16,6 +16,8 @@ Every device now lands in exactly one bucket, and the totals are checked
 against the inventory size.
 """
 
+import threading
+
 from tests.conftest import active_list
 import pytest
 
@@ -275,3 +277,56 @@ class TestDevicesOutsideConfigDrift:
             assert row["state"] == "unknown", row
             assert row["text"].startswith(f"not in config drift, never checked: {begins}")
         assert device_page.drift_row(None, "r1")["text"] == "skipped by the last run"
+
+
+class TestAHeldDeviceIsNotRead:
+    """C1480: a drift run 6 s after a deploy committed r6's golden read it as 78 lines drifted,
+    and the next run found it clean: the run read a device its deploy held, its golden and its
+    running config from either side of the change. A held device is skipped, naming the hold,
+    whether the hold stood before the read or began during it."""
+
+    def test_a_device_held_before_the_read_is_skipped_and_never_read(self, fleet, monkeypatch):
+        from modules.nsot import device_ops
+        read, queued = [], []
+        running = fleet["running"]
+        monkeypatch.setattr("modules.commands.run_device_command",
+                            lambda conn, cmd: read.append(conn) or running[conn])
+        monkeypatch.setattr("modules.approval_queue.add_approval",
+                            lambda **kw: queued.append(kw) or {"ok": True})
+        with device_ops.hold(active_list(), "r2", "deploy", "someone@example.com"):
+            r = fleet["module"].run_drift_check("test", list_name=active_list())
+        assert "203.0.113.2" not in read
+        assert r["drifted"] == 0 and queued == []
+        held = [s for s in r["skipped"] if s["hostname"] == "r2"]
+        assert held and held[0]["reason"].startswith("held by an operation: r2 is being "), held
+        assert "someone@example.com" in held[0]["reason"]
+        assert r["checked"] + len(r["skipped"]) + len(r["errors"]) == 3
+
+    def test_a_device_taken_during_its_read_is_skipped_not_called_drifted(self, fleet,
+                                                                           monkeypatch):
+        from modules.nsot import device_ops
+        running, queued = fleet["running"], []
+        main = threading.get_ident()
+
+        def read(conn, cmd):
+            if conn == "203.0.113.2":
+                # Taken on the run's worker thread, handed to this one to release.
+                device_ops.acquire(active_list(), "r2", "deploy", "someone@example.com")
+                device_ops.hand_over(active_list(), "r2", main)
+            return running[conn]
+
+        monkeypatch.setattr("modules.commands.run_device_command", read)
+        monkeypatch.setattr("modules.approval_queue.add_approval",
+                            lambda **kw: queued.append(kw) or {"ok": True})
+        try:
+            r = fleet["module"].run_drift_check("test", list_name=active_list())
+        finally:
+            device_ops.release(active_list(), "r2")
+        assert r["drifted"] == 0 and queued == []
+        assert [s["hostname"] for s in r["skipped"] if
+                s["reason"].startswith("held by an operation")] == ["r2"]
+
+    def test_with_no_hold_the_same_device_is_drifted(self, fleet):
+        """The control's other side: the fixture's r2 is drifted when nothing holds it."""
+        r = fleet["module"].run_drift_check("test", list_name=active_list())
+        assert [d["hostname"] for d in r["drifted_devices"]] == ["r2"]

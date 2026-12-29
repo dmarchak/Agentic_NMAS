@@ -776,6 +776,17 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
             skip_list.append((hostname, "no saved config yet"))
             return
 
+        # C1480: a device an operation holds is mid-change: its golden and its running config
+        # may stand either side of that change (a run 6 s after a deploy committed its golden
+        # read 78 lines of drift that the next run did not find). It is skipped, naming the
+        # hold, and read by the next run; asked again after the read, since an operation may
+        # take it while the read runs.
+        from modules.nsot import device_ops
+        busy = device_ops.busy_text(list_name, hostname)
+        if busy:
+            skip_list.append((hostname, f"held by an operation: {busy}"))
+            return
+
         from modules import config_read
         try:
             conn    = get_persistent_connection(dev, _pool, _pool_lock)
@@ -796,6 +807,10 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
         except Exception as exc:
             log.warning("drift_check: SSH error on %s: %s", device_ip, exc)
             error_list.append((hostname, f"SSH error: {exc}"))
+            return
+        busy = device_ops.busy_text(list_name, hostname)
+        if busy:
+            skip_list.append((hostname, f"held by an operation: {busy}"))
             return
 
         # The device's own self-signed certificate is regenerated at every

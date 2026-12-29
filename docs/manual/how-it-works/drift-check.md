@@ -27,16 +27,20 @@ network, and its Check now and Turn off or Turn on act on that row's network.
    configuration it parses). See [the buckets](#buckets).
 2. **Set aside what cannot be checked.** Read: whether the device is stale, and its saved config as
    committed in git. Sent: nothing. Recorded: the device and its reason in the run's
-   "not checked" list. Three reasons: no longer in NetBox for this list (a stale device of a
+   "not checked" list. Four reasons: no longer in NetBox for this list (a stale device of a
    NetBox-sourced list, which nothing acts on); the saved config is refused (a file nothing
-   committed, or a commit with no `Source:`); no saved config yet.
+   committed, or a commit with no `Source:`); no saved config yet; held by an operation (a
+   deploy, a restore or another operation is changing the device, so its saved config and
+   its running config may stand either side of that change). A held device is named with
+   what holds it, and the next run reads it.
 3. **Read the device.** Read: one `show running-config` per device, up to six devices at
    once. Sent: that one show command, nothing that changes the device. Recorded: nothing yet.
    The read is judged before it is compared: output that came back stitched together (a
    second `end`, a prompt, an echoed command, another device's hostname, or far larger than
    its saved config) is refused as unreliable, and that session is closed and never read again. A
    device that cannot be read, or whose read is refused, goes to the run's unreachable list
-   with the reason.
+   with the reason. A device an operation took while it was being read is set aside as held
+   (step 2), never compared.
 4. **Compare with the saved config.** Read: nothing new. Sent: nothing. Recorded: nothing yet. Both
    sides lose the lines that change with nobody changing anything, and the device's own
    self-signed certificate (see [What counts as drift](drift#what-counts)); the rest is
