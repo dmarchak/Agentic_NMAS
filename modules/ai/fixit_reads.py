@@ -376,7 +376,7 @@ def _own_read(op: str, host: str, scope: dict, interface: str = ""):
                     if d.get("hostname") == host), {"hostname": host})
         return EP.neighbours_section(ref, dev)
     if op == "history":
-        return EP.history_section(ref, host)
+        return EP.history_section(ref, host, onset=onset)
     if op == "logs":
         return EP.logs_section(ref, host, onset, now)
     return EP.health_section(ref, host, {"ok": False}, onset, now, now)

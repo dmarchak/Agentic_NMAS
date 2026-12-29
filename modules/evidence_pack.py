@@ -451,10 +451,47 @@ def _absent(name: str, source: str, why: str) -> dict:
     return _section(name, source, _now(), "absent", why)
 
 
-def history_section(ref, host: str, until: float = None) -> dict:
+def _drill_windows(ref, host: str, own) -> tuple:
+    """The declared fault drills on *host* (`fault_drills.declared_on`) covering none of the
+    pack's own times *own* (its time, the alert's onset): ``(drills, "")``, or ``([], why)``
+    when the drill record could not be read. An exercise is not the device's own past, as
+    Mercury's recurrence and fight findings already hold (C3842), so the AI's evidence leaves
+    its window out too (C3920); a drill covering the pack's own time is the evidence itself."""
+    from modules import fault_drills as FD
+
+    try:
+        declared = FD.declared_on(ref.name, host)
+    except Exception as exc:                          # noqa: BLE001 (said, never raised)
+        return [], _failed(exc)
+    own = [float(t) for t in own if t is not None]
+    return [d for d in declared if not any(FD.covers(d, t) for t in own)], ""
+
+
+def _in_drill(drills: list, at) -> bool:
+    """Is the instant *at* (epoch seconds, or None when unknown) inside one of *drills*?"""
+    from modules import fault_drills as FD
+
+    return at is not None and any(FD.covers(d, at) for d in drills)
+
+
+def _drill_words(host: str, left: int, why: str) -> str:
+    """What a section's source says of the drills: how many it left out, or that the record
+    could not be read and nothing was left out; ``""`` when there was nothing to say."""
+    if why:
+        return (f"; the fault drill record could not be read ({why}), so nothing inside a "
+                "drill's window is left out")
+    if left:
+        return (f"; {left} inside a declared fault drill's window on {host} left out, a drill "
+                "being an exercise and not the device's own past")
+    return ""
+
+
+def history_section(ref, host: str, until: float = None, onset: float = None) -> dict:
     """The device's recent History: `history_sources.timeline`, the History tab's own reader,
     filtered to deploys and restores, goldens, intent, restarts, reloads and planned windows.
-    *until* (a replay of a past alert) leaves out what History recorded after it, counted."""
+    *until* (a replay of a past alert) leaves out what History recorded after it, counted.
+    What a declared fault drill's window holds is left out, counted, unless that drill covers
+    the pack's own time (*until*, else now) or the alert's *onset* (C3920)."""
     from modules import history_sources as HS
 
     source = (f"History (history_sources.timeline) for {host}: "
@@ -473,6 +510,11 @@ def history_section(ref, host: str, until: float = None) -> dict:
             events = [e for e in events if (e.get("at") or "") <= cut]
             source += (f"; {len(later)} recorded after the alert's time {cut} left out, the "
                        "pack being of that time")
+    drills, unread = _drill_windows(ref, host, (at if until is None else until, onset))
+    kept = [e for e in events if not _in_drill(drills, _epoch_of(e.get("at") or ""))]
+    left = len(events) - len(kept)
+    source += _drill_words(host, left, unread)
+    events = kept
     # How each actor was established (schema 7), where History knows it (a commit's
     # Actor-Verified, a store's record): the key only then, so "not said" is never "".
     pieces = [{"at": e.get("at") or "", "kind": e.get("kind") or "", "what": e.get("what") or "",
@@ -487,6 +529,9 @@ def history_section(ref, host: str, until: float = None) -> dict:
     if not events:
         why = ("; ".join(got.get("unborn") or []) or
                f"nothing of these kinds recorded about {host} in the last {HISTORY_DAYS} days")
+        if left:
+            why = (f"nothing of these kinds about {host} in the last {HISTORY_DAYS} days but "
+                   f"{left} inside a declared fault drill's window, left out")
         return _section("history", source, at, "empty", why, **extra)
     return _section("history", source, at, "ok", pieces=pieces, **extra)
 
@@ -767,6 +812,13 @@ def logs_section(ref, host: str, onset, now: float, client=None) -> dict:
     rows = got.get("rows") or []
     total = got.get("total")
     total = len(rows) if total is None else int(total)
+    # A declared fault drill's lines left out (C3920), unless the drill covers the onset or now.
+    # The total stays the store's, so the section says it shows a subset.
+    drills, unread = _drill_windows(ref, host, (onset, now))
+    kept = [r for r in rows if not _in_drill(drills, r["ns"] / 1e9)]
+    left = len(rows) - len(kept)
+    source += _drill_words(host, left, unread)
+    rows = kept
     near = sorted(rows, key=lambda r: abs(r["ns"] / 1e9 - onset))[:LOG_LINES]
     near.sort(key=lambda r: r["ns"])
     pieces = [{"at": r.get("iso") or "", "device": r.get("device") or "",
@@ -777,7 +829,8 @@ def logs_section(ref, host: str, onset, now: float, client=None) -> dict:
     if not pieces:
         return _section("logs", source, now, "empty",
                         f"Loki holds no line from {host} between {window['from']} and "
-                        f"{window['to']}", **extra)
+                        f"{window['to']}" + (f" but {left} inside a declared fault drill's "
+                                             "window, left out" if left else ""), **extra)
     return _section("logs", source, now, "ok", pieces=pieces, **extra)
 
 
@@ -1528,7 +1581,7 @@ def build(inst: dict, *, store: str, value_at: str, now: float = None, loki=None
                      "observer", "logs", "neighbour_events"):
             sections.append(_absent(name, "", why))
     elif mode == "history":
-        sections.append(history_section(ref, host, until=now))
+        sections.append(history_section(ref, host, until=now, onset=onset))
         try:
             sections.append(intent_section_at(ref, dev, now))
         except Exception as exc:                      # noqa: BLE001 (said, never raised)
@@ -1555,7 +1608,8 @@ def build(inst: dict, *, store: str, value_at: str, now: float = None, loki=None
         sections.append(logs_section(ref, host, onset, now, client=loki))
         sections.append(_neighbour_events(ref, host, cap, onset, now, clock, loki))
     else:
-        sections.append(history_section(ref, host, until=now if replay else None))
+        sections.append(history_section(ref, host, until=now if replay else None,
+                                                onset=onset))
         intent = intent_section(ref, dev)
         if replay:
             intent["source"] += (f"; the committed saved config and intent as they are at "
@@ -1947,7 +2001,7 @@ def _incident_sources(ref, dev: dict, host: str, onset, now: float, clock: float
                 out.append(_section(name, "Prometheus", clock, "unreadable", _failed(exc)))
         return out
 
-    readers = {"history": lambda: [history_section(ref, host)],
+    readers = {"history": lambda: [history_section(ref, host, onset=onset)],
                "intent": lambda: [intent_section(ref, dev)],
                "neighbours": lambda: [neighbours_section(ref, dev, as_of=now)],
                "model": model_side,

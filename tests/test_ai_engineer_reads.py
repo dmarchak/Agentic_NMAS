@@ -564,7 +564,8 @@ def test_mercurys_own_reads_run_through_the_evidence_packs_builders(lab, monkeyp
 
     seen = []
     monkeypatch.setattr(EP, "history_section",
-                        lambda ref, host: seen.append(("history", ref.name, host)) or {"ok": 1})
+                        lambda ref, host, onset=None: seen.append(("history", ref.name, host))
+                        or {"ok": 1})
     monkeypatch.setattr(EP, "logs_section",
                         lambda ref, host, onset, now: seen.append(("logs", host)) or {"ok": 2})
     sc = scope()

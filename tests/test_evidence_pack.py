@@ -781,3 +781,125 @@ def test_c3415_a_pack_kept_before_c3290_draws_its_range_length_never_its_utc_wor
     text = open(os.path.join(here, "..", "templates", "v2", "_evidence_pack.html"),
                 encoding="utf-8").read()
     assert "({{ s.window | window_words }})" in text and "s.window.words" not in text
+
+
+# ---------------------------------------------------------------- C3920: drills are not its past
+
+def _drill(monkeypatch, tmp, rows):
+    """The network's fault drill record holding *rows* (each a declaration as `record` writes
+    one: its id, its device, its from and until), in the test's own folder; *rows* a string is
+    written as it is (an unreadable record)."""
+    from modules import fault_drills as FD
+
+    p = tmp / "fault_drills.jsonl"
+    p.write_text(rows if isinstance(rows, str) else
+                 "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    monkeypatch.setattr(FD, "path", lambda network: str(p))
+
+
+def _line_epochs(logs):
+    return [EP._epoch_of(p["at"]) for p in logs["pieces"]]
+
+
+class TestADrillIsNotTheDevicesOwnPast:
+    """C3920: History events and log lines on the device inside a declared fault drill's
+    window are left out of the AI's evidence, counted and said in the section's source, as
+    Mercury's recurrence and fight findings skip drill incidents (C3842); a drill covering the
+    pack's own time or the onset is the evidence itself and stays; an unreadable drill record
+    leaves nothing out, said."""
+
+    def _a_line_off_the_onset(self, pack):
+        onset = EP._epoch_of(_section(pack, "alert")["pieces"][0]["onset"])
+        logs = _section(pack, "logs")
+        at = next(t for t in _line_epochs(logs) if abs(t - onset) > 2)
+        return logs, onset, at
+
+    def test_a_log_line_inside_an_earlier_drill_is_left_out_and_counted(self, pack_lab,
+                                                                         monkeypatch):
+        logs, onset, at = self._a_line_off_the_onset(_build(_alerts(V4)))
+        assert "fault drill" not in logs["source"], "nothing declared, nothing said"
+        _drill(monkeypatch, pack_lab["tmp"], [
+            {"id": "fd-1", "device": "r2", "from_epoch": at - 1, "until_epoch": at + 1}])
+        after = _section(_build(_alerts(V4)), "logs")
+        assert at not in _line_epochs(after), after["pieces"]
+        gone = len(logs["pieces"]) - len(after["pieces"])
+        assert gone >= 1 and f"{gone} inside a declared fault drill's window on r2 left out" \
+            in after["source"], after["source"]
+        assert after["subset"] is True and after["total"] == logs["total"]
+
+    def test_a_drill_on_another_device_leaves_nothing_out(self, pack_lab, monkeypatch):
+        logs, onset, at = self._a_line_off_the_onset(_build(_alerts(V4)))
+        _drill(monkeypatch, pack_lab["tmp"], [
+            {"id": "fd-1", "device": "r3", "from_epoch": at - 1, "until_epoch": at + 1}])
+        after = _section(_build(_alerts(V4)), "logs")
+        assert after["pieces"] == logs["pieces"] and "fault drill" not in after["source"]
+
+    def test_a_drill_covering_the_onset_is_the_evidence_and_stays(self, pack_lab, monkeypatch):
+        logs, onset, at = self._a_line_off_the_onset(_build(_alerts(V4)))
+        lo, hi = min(at, onset) - 1, max(at, onset) + 1
+        _drill(monkeypatch, pack_lab["tmp"], [
+            {"id": "fd-1", "device": "r2", "from_epoch": lo, "until_epoch": hi}])
+        after = _section(_build(_alerts(V4)), "logs")
+        assert after["pieces"] == logs["pieces"] and "fault drill" not in after["source"]
+
+    def test_an_ended_drill_leaves_out_only_what_came_before_its_end(self, pack_lab,
+                                                                     monkeypatch):
+        logs, onset, at = self._a_line_off_the_onset(_build(_alerts(V4)))
+        _drill(monkeypatch, pack_lab["tmp"], [
+            {"id": "fd-1", "device": "r2", "from_epoch": at - 10, "until_epoch": at + 10},
+            {"ends": "fd-1", "ended_at": "x", "ended_epoch": at - 5}])
+        after = _section(_build(_alerts(V4)), "logs")
+        assert at in _line_epochs(after), "ended before the line: the line is the device's"
+
+    def test_an_unreadable_drill_record_leaves_nothing_out_and_says_so(self, pack_lab,
+                                                                       monkeypatch):
+        logs, onset, at = self._a_line_off_the_onset(_build(_alerts(V4)))
+        _drill(monkeypatch, pack_lab["tmp"], "{not json\n")
+        after = _section(_build(_alerts(V4)), "logs")
+        assert after["pieces"] == logs["pieces"]
+        assert "the fault drill record could not be read" in after["source"], after["source"]
+        assert "nothing inside a drill's window is left out" in after["source"]
+
+    def test_a_history_event_inside_a_drill_is_left_out_and_the_empty_says_why(self, pack_lab,
+                                                                              monkeypatch):
+        hist = _section(_build(_alerts(V6)), "history")
+        (golden,) = hist["pieces"]
+        at = EP._epoch_of(golden["at"])
+        _drill(monkeypatch, pack_lab["tmp"], [
+            {"id": "fd-1", "devices": ["r1", "r2"], "from_epoch": at - 1,
+             "until_epoch": at + 1}])
+        after = _section(_build(_alerts(V6)), "history")
+        assert after["state"] == "empty" and not after.get("pieces"), after
+        assert "1 inside a declared fault drill's window on r1 left out" in after["source"]
+        assert "1 inside a declared fault drill's window, left out" in after["why"], after["why"]
+
+    def test_a_history_event_in_a_drill_covering_the_onset_stays(self, monkeypatch):
+        from types import SimpleNamespace
+        from modules import fault_drills as FD
+        from modules import history_sources as HS
+
+        ev = {"at": "2026-10-15T08:10:00Z", "kind": "restart", "what": "Restarted"}
+        monkeypatch.setattr(HS, "timeline", lambda *a, **k: {"events": [ev], "total": 1})
+        t = EP._epoch_of(ev["at"])
+        monkeypatch.setattr(FD, "_rows", lambda network: [
+            {"id": "fd-1", "device": "r9", "from_epoch": t - 60, "until_epoch": t + 600}])
+        ref = SimpleNamespace(name="Lab")
+        assert not EP.history_section(ref, "r9", until=t + 3600).get("pieces"), "not its own"
+        kept = EP.history_section(ref, "r9", until=t + 3600, onset=t + 300)
+        assert [p["at"] for p in kept["pieces"]] == [ev["at"]], kept
+
+    def test_the_packs_history_keeps_a_drill_covering_its_alerts_onset(self, pack_lab,
+                                                                      monkeypatch):
+        """The pack hands History the alert's onset: a drill ended before the pack's time but
+        covering the onset is the alert's own, its event kept."""
+        from modules import history_sources as HS
+
+        pack = _build(_alerts(V4))
+        onset = EP._epoch_of(_section(pack, "alert")["pieces"][0]["onset"])
+        assert NOW - onset > 180, "the drill below ends before the pack's time"
+        ev = {"at": EP._iso(onset + 30), "kind": "restart", "what": "Restarted"}
+        monkeypatch.setattr(HS, "timeline", lambda *a, **k: {"events": [ev], "total": 1})
+        _drill(monkeypatch, pack_lab["tmp"], [
+            {"id": "fd-1", "device": "r2", "from_epoch": onset - 60, "until_epoch": onset + 90}])
+        hist = _section(_build(_alerts(V4)), "history")
+        assert [p["at"] for p in hist["pieces"]] == [ev["at"]], hist

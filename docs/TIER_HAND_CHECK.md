@@ -7064,3 +7064,35 @@ the other notices' c3504 tests beside it.
 | the action's lead removed (the canary) | killed (1) | the facts-first layout drawn |
 
 **The result: 2 mutants with the canary, all killed.**
+
+## 2026-12-29: the AI's evidence leaves a declared drill's window out (C3920), by hand
+
+**What changed in the tier:** data off the host. The evidence pack's History and logs sections
+(`evidence_pack.history_section`, `logs_section`), which reach the AI provider, now leave out the
+events and lines on the device inside a declared fault drill's window
+(`evidence_pack._drill_windows`, `_in_drill`, `_drill_words`; `fault_drills.declared_on`,
+`covers`). A drill covering the pack's own time or the alert's onset stays. The change only
+removes material from what leaves the host, and adds words naming a count and the drill record's
+read failure (`_failed`'s exception type and message, as every section says one), never a
+configuration line. The danger it guards: an exercise read as the device's own recurrence, and
+a drill's own evidence dropped from the incident it is.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (414644e1), run 13:34 UTC, against
+tests/test_evidence_pack.py's `TestADrillIsNotTheDevicesOwnPast` (8 tests; the baseline 8
+passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| `_in_drill` always False (the canary) | killed (3) | the log line and the History event kept |
+| the pack's own times ignored: every drill left out | killed (3) | a drill covering the onset left out, in logs, History and the pack's History |
+| the logs filter removed | killed (1) | the line inside the drill kept |
+| the History filter removed | killed (2) | the event inside the drill kept |
+| the pack's History not given the onset | killed (1) | the pack's History drops the onset's drill |
+| an unreadable record raises out of the section | killed (1) | the logs section raised |
+| an unreadable record said nowhere | killed (1) | the source silent |
+| the left-out count said nowhere | killed (2) | the sources silent |
+| `declared_on` ignores an exercise's devices | killed (1) | the exercise on r1 and r2 missed |
+| `covers` ignores the drill's end | killed (1) | a line after an ended drill left out |
+
+**The result: 9 mutants with the canary, all killed.**

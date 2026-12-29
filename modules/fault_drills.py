@@ -200,6 +200,19 @@ def covering(network: str, device: str, at: float) -> dict:
     return {}
 
 
+def declared_on(network: str, device: str) -> list:
+    """Every declaration on *device* (its own, or a drill exercise's of which it is one),
+    merged with its end (`_merge`), oldest first: what a reader judging many times against the
+    drills reads once (C3920, the AI's evidence). An unreadable record raises."""
+    return [r for r in _merge(_rows(network)) if _on(r, device)]
+
+
+def covers(d: dict, at: float) -> bool:
+    """Does the merged declaration *d* (one of `declared_on`'s) cover *at*: `covering`'s own
+    judgement, for a reader holding the declarations already."""
+    return _covers(d, at)
+
+
 def open_on(network: str, device: str, now: float = None) -> dict:
     """The drill open on *device* now (declared, not past its until, not ended), or ``{}``:
     the device page's End the fault drill and ``nmas-fault-drill --end`` end this one. An
