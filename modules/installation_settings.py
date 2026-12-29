@@ -655,6 +655,11 @@ def _health(name: str) -> dict:
 HEALTH_WORDS = {"down": "does not answer", "refused": "refuses its credential",
                 "up": "answers", "not_configured": "is not set up",
                 "unread": "has not been read yet"}
+#: The same, said of two or more connections at once (C4701: "NetBox connection and Proxmox
+#: has not been read yet").
+HEALTH_WORDS_MANY = {"down": "do not answer", "refused": "refuse their credentials",
+                     "up": "answer", "not_configured": "are not set up",
+                     "unread": "have not been read yet"}
 ACT_ON = ("down", "refused")
 
 
@@ -675,7 +680,9 @@ def sentence(cards: list) -> dict:
         return {}
 
     def said(states):
-        parts = [f"{series(by[s])} {HEALTH_WORDS.get(s, s)}" for s in states if by.get(s)]
+        parts = [f"{series(by[s])} "
+                 f"{(HEALTH_WORDS_MANY if len(by[s]) > 1 else HEALTH_WORDS).get(s, s)}"
+                 for s in states if by.get(s)]
         return (series(parts) + ".") if parts else ""
     rest_states = [s for s in HEALTH_WORDS if s not in ACT_ON] + \
         [s for s in by if s not in HEALTH_WORDS]

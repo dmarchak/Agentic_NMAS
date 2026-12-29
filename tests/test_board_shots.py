@@ -5865,23 +5865,30 @@ def test_configuration_stack(monkeypatch, tmp_path):
 #: C1302: the eleven signed-off screens no walk touched, each URL in the browser layout test's
 #: world (tests/test_v2_layout_in_a_browser.py `served`), and the boards it is compared with
 #: (a board-less screen, update and reapply, is shot alone and compared with its sign-off's
-#: words). Each: (shot name, board file or "", page URL, widths).
-C1302_PAIRS = (
-    ("monitoring", "redesign/MonitoringCharts.dc.html", "/v2/monitoring",
-     ((1440, 1.0), (1280, 1.0))),
-    ("monitoring", "", "/v2/monitoring", ((390, 2.0),)),
-    ("help", "redesign/PersistRunningHelp.dc.html", "/v2/help/deploy",
-     ((1440, 1.0), (1280, 1.0))),
-    ("help", "", "/v2/help/deploy", ((390, 2.0),)),
-    ("monitoring-profile", "C566Profile.dc.html", "/v2/monitoring/profile",
-     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+#: words). Each: (shot name, board file or "", page URL, widths). Monitoring › Profile's Propose
+#: is shot before the network has a profile (`C1302_BARE`), Coverage's deploy once its management
+#: section is committed (`C1302_COMMITTED`), and Profile and Coverage once the network's
+#: `_common.j2` is the older shipped one that does not render it (`C1302_STALE`), the state
+#: boards C566 A and B draw.
+C1302_BARE = (
     ("monitoring-profile-propose", "", "/v2/monitoring/profile?propose=1",
      ((1280, 1.0), (390, 2.0))),
-    ("coverage", "C566Coverage.dc.html", "/v2/monitoring/coverage",
-     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+)
+C1302_COMMITTED = (
     ("coverage-deploy", "CoverageDeploy.dc.html",
      "/v2/monitoring/apply?list=Lab&scope=templates&device=r6&device=r2",
      ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+)
+C1302_STALE = (
+    ("monitoring-profile", "C566Profile.dc.html", "/v2/monitoring/profile",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+    ("coverage", "C566Coverage.dc.html", "/v2/monitoring/coverage",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+)
+C1302_PAIRS = (
+    ("help", "redesign/PersistRunningHelp.dc.html", "/v2/help/deploy",
+     ((1440, 1.0), (1280, 1.0))),
+    ("help", "", "/v2/help/deploy", ((390, 2.0),)),
     ("update", "", "/v2/update", ((1280, 1.0), (390, 2.0))),
     ("settings-installation", "InstallCards.dc.html", "/v2/settings/installation",
      ((1440, 1.0), (1280, 1.0), (390, 2.0))),
@@ -5897,15 +5904,6 @@ C1302_PAIRS = (
      ((1280, 1.0), (390, 2.0))),
     ("reapply", "", "/v2/history/reapply?list=Lab&tag=baseline/20261001T000000Z",
      ((1280, 1.0), (390, 2.0))),
-    ("tab-monitoring", "redesign/DeviceMonitoring.dc.html", "/v2/device/r2?tab=monitoring",
-     ((1440, 1.0), (1280, 1.0))),
-    ("tab-monitoring", "redesign/PhoneDeviceMonitoring.dc.html",
-     "/v2/device/r2?tab=monitoring", ((390, 2.0),)),
-    ("tab-netbox", "redesign/DeviceNetBox.dc.html", "/v2/device/r2?tab=netbox",
-     ((1440, 1.0), (1280, 1.0))),
-    ("tab-netbox", "", "/v2/device/r2?tab=netbox", ((390, 2.0),)),
-    ("tab-neighbours", "redesign/Device.dc.html", "/v2/device/r2?tab=neighbours",
-     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
 )
 
 
@@ -5927,12 +5925,99 @@ def test_unchecked_screens(tmp_path, monkeypatch):
     RA._restores(monkeypatch)
     world = L.served.__wrapped__(None, lab_, monkeypatch, tmp_path)
     served, _b = next(world)
-    try:
-        for url in sorted({u for _n, _f, u, _w in C1302_PAIRS}):
+    settled = "window.Alpine && !document.querySelector('.htmx-request')"
+
+    def shoot(pairs):
+        for url in sorted({u for _n, _f, u, _w in pairs}):
             got = lab_["client"].get(url)
             assert got.status_code == 200, (url, got.get_data(as_text=True)[:300])
-        settled = "window.Alpine && !document.querySelector('.htmx-request')"
-        for name, board, url, widths in C1302_PAIRS:
+        for name, board, url, widths in pairs:
             _shoot(name, board, lambda w, u=url: u, served, widths=widths, settled=settled)
+
+    try:
+        from tests import coverage_held
+        from tests import test_profile_reaches_the_program as PR
+        shoot(C1302_BARE + C1302_PAIRS)
+        PR._propose_management(lab_)
+        coverage_held.read(monkeypatch, "Lab")
+        shoot(C1302_COMMITTED)
+        PR._stale_common(lab_)
+        coverage_held.read(monkeypatch, "Lab")
+        drawn = lab_["client"].get("/v2/monitoring/profile").get_data(as_text=True)
+        assert ": not rendered" in drawn, \
+            "the shot's data draws the section the template drops, as boards C566 A and B do"
+        shoot(C1302_STALE)
     finally:
         world.close()
+
+
+def test_monitoring_dashboards(tmp_path, monkeypatch):
+    """C1302: Monitoring's Dashboards (monitoring.html) beside the Services mockups'
+    MonitoringCharts, and r3's Monitoring tab beside DeviceMonitoring and PhoneDeviceMonitoring,
+    on test_device_v2's lab: its fake Grafana serving the captured search and models, the real
+    dashboards reader's store; the fleet role's real dashboard `rcn-lab-overview` set as Lab's
+    own, the device role's `nmas-device` (CLAUDE.md, "Standing facts")."""
+    from tests import browser
+    from tests import test_device_v2 as D
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    lab_ = next(D.lab_setup(tmp_path, monkeypatch))
+    D.own_fleet(lab_, "rcn-lab-overview")
+    D._with_nmas_device(lab_)
+    fleet = "/v2/monitoring?list=Lab"
+    tab = "/v2/device/r3?tab=monitoring&list=Lab"
+    _r, html = D._get(lab_, fleet)
+    assert "/v2/monitoring/panel/rcn-lab-overview/" in html, \
+        "the shot's data draws the fleet dashboard's panels, as MonitoringCharts does"
+    import app as A
+    drawn = ("window.Alpine && !document.querySelector('.htmx-request')"
+             " && !document.querySelector('.panel-wait')")
+    with browser.Served(A.app) as served:
+        _shoot("monitoring", "redesign/MonitoringCharts.dc.html", lambda w: fleet, served,
+               widths=((1440, 1.0), (1280, 1.0)), settled=drawn)
+        _shoot("monitoring", "", lambda w: fleet, served, widths=((390, 2.0),), settled=drawn)
+        _shoot("tab-monitoring", "redesign/DeviceMonitoring.dc.html", lambda w: tab, served,
+               widths=((1440, 1.0), (1280, 1.0)), settled=drawn)
+        _shoot("tab-monitoring", "redesign/PhoneDeviceMonitoring.dc.html", lambda w: tab,
+               served, widths=((390, 2.0),), settled=drawn)
+
+
+def test_tab_netbox_and_neighbours(tmp_path, monkeypatch):
+    """C1302: r3's NetBox tab beside the Services mockups' DeviceNetBox (and PhoneNetBox's
+    layout at 390), on tests/test_device_netbox.py's world (NetBox's real records of r3 and r6,
+    captured read-only, the provenance writers' records, the netbox-lag reader's read); and
+    r3's Neighbours tab beside Device (the device tabs as approved), on tests/test_neighbours.py's
+    world (the lab's real captured Prometheus answers, the adjacencies reader's read)."""
+    from tests import browser
+    from tests import test_device_netbox as NB
+    from tests import test_neighbours as NE
+    from tests import test_profile_apply as P
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    lab_ = P.lab.__wrapped__(monkeypatch, tmp_path)
+    NB.records.__wrapped__(tmp_path, monkeypatch, None)
+    fake = NB.nb.__wrapped__(monkeypatch)
+    nb = next(fake)
+    page = NB.page.__wrapped__(lab_, nb, monkeypatch)
+    _r, html = page("/v2/device/r3/netbox")
+    assert "10.255.1.13/32" in html, "the shot's data draws r3's record, as DeviceNetBox does"
+    import app as A
+    try:
+        with browser.Served(A.app) as served:
+            _shoot("tab-netbox", "redesign/DeviceNetBox.dc.html",
+                   lambda w: "/v2/device/r3?tab=netbox", served,
+                   widths=((1440, 1.0), (1280, 1.0)))
+            _shoot("tab-netbox", "redesign/PhoneNetBox.dc.html",
+                   lambda w: "/v2/device/r3?tab=netbox", served, widths=((390, 2.0),))
+    finally:
+        next(fake, None)
+    near = NE.page.__wrapped__(lab_, monkeypatch, None)
+    _r, html = near("/v2/device/r3/neighbours")
+    assert '<h3 class="nb-proto">OSPF</h3>' in html, \
+        "the shot's data draws r3's adjacencies by protocol"
+    with browser.Served(A.app) as served:
+        _shoot("tab-neighbours", "redesign/Device.dc.html",
+               lambda w: "/v2/device/r3?tab=neighbours", served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))

@@ -39,7 +39,8 @@
       <tbody>
       {%- for g in acc.gates %}
       <tr>
-        <td>{{ g.name }}</td><td>{{ g.means }}</td>
+        {#- C4702: the action's one word on one line ("Approv / e" when the table squeezed it). -#}
+        <td class="nowrap">{{ g.name }}</td><td>{{ g.means }}</td>
         {%- for c in g.cells %}<td>{{ badge('on' if c.value else 'OFF', 'ok' if c.value else 'danger') }}{{ setting_desc(c.key) }}</td>{% endfor %}
         <td class="small">{% set w = g.cells | map(attribute='origin_words') | map(attribute='words') | unique | list %}{{ w | join('; ') }}</td>
         <td>{{ record(g.defaulted, 'the ' ~ g.name ~ ' gate') }}</td>

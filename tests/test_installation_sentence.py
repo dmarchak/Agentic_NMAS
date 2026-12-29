@@ -36,6 +36,20 @@ def test_with_nothing_to_act_on_the_states_lead():
     assert I.sentence([{"spec": {"title": "Server"}, "health": None}]) == {}
 
 
+def test_c4701_two_connections_in_one_state_take_the_plural():
+    """C4701 (C1302's shot `settings-installation-page-1440`): "NetBox connection and Proxmox
+    has not been read yet". Two or more connections in one state are said with the plural verb;
+    one alone keeps the singular."""
+    from modules import installation_settings as I
+    for state, many in (("unread", "have not been read yet"), ("down", "do not answer"),
+                        ("refused", "refuse their credentials"), ("up", "answer"),
+                        ("not_configured", "are not set up")):
+        got = I.sentence([_card("NetBox connection", state), _card("Proxmox", state)])
+        assert got["lead"] == f"NetBox connection and Proxmox {many}.", (state, got)
+        one = I.sentence([_card("Proxmox", state)])
+        assert one["lead"] == f"Proxmox {I.HEALTH_WORDS[state]}.", (state, one)
+
+
 def test_connections_draws_the_sentence_of_its_own_cards_and_access_none(networks):  # noqa: F811
     import app as A
     from modules import installation_settings as I

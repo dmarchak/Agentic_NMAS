@@ -98,6 +98,32 @@ def test_the_page_draws_at_once_and_its_preview_plans_once_it_has_drawn(lab, mon
     assert 'class="tpl-counts"' in drawn and 'id="apply-confirm"' in drawn
 
 
+def test_c4700_a_preview_says_what_it_would_send_never_that_it_sent(planned, monkeypatch):
+    """C4700 (C1302's shot `reapply-page-1280`): each device's line said "1 line(s) sent" in a
+    preview, where nothing has been sent, and under "blocked: nothing is sent". A device the
+    re-apply restores says what the confirm would send; one it does not, that its program is
+    not sent by it: pressing the confirm sends exactly the devices whose line says "to send"."""
+    from modules import deploy_job
+    from tests.v2_confirm import confirm_body, post_confirm
+
+    _r, html = _page(planned)
+    summary = {m.group(1): m.group(2) for m in re.finditer(
+        r'<summary><strong>(r\d)</strong>(.*?)</summary>', html, re.S)}
+    assert "line(s) sent" not in html, html
+    assert "1 line(s) to send" in summary["r1"], summary["r1"]          # will be restored
+    for blocked in ("r2", "r3"):                                         # needs a reason; blocked
+        assert "1 line(s) planned, not sent in this re-apply" in summary[blocked], \
+            summary[blocked]
+    got = {}
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda n: n == "Lab")
+    monkeypatch.setattr(deploy_job, "start_restore",
+                        lambda *a, **k: got.update(sent=set(a[2])) or "job9")
+    r = post_confirm(planned["client"], "/v2/history/reapply/confirm", confirm_body(html))
+    assert r.status_code == 202, r.get_data(as_text=True)[:400]
+    to_send = {d for d, words in summary.items() if "line(s) to send" in words}
+    assert got["sent"] == to_send and not got["sent"] & {"r2", "r3"}, (got, to_send)
+
+
 def test_each_device_falls_in_one_state_the_counts_first(planned):
     r, html = _page(planned)
     assert planned["started"] == [], "drawing the re-apply started a restore"

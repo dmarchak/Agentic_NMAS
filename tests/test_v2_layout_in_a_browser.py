@@ -119,6 +119,8 @@ def served(reader_stores_in_tmp, lab, monkeypatch, tmp_path):  # noqa: F811
         "value_at": _iso(60), "value": {
             "running": "a" * 40, "tip": "b" * 40, "state": "behind", "behind": 3,
             "branch": "main", "behind_since": _iso(3600),
+            # The reader writes the basis with every behind_since (`app_pushed`).
+            "behind_since_basis": "first seen by this reader, which asks every 60 s",
             "ci": {"tip": "b" * 40, "state": "verified"},
             # The reader's shape since C436: the target is the newest commit CI passed.
             "verdicts": {"b" * 40: {"tip": "b" * 40, "state": "verified"}},
@@ -635,6 +637,32 @@ class TestWhatAIMaySendStacksOnAPhone:
                    " frame: d.documentElement.clientWidth};")
         assert got["n"] >= 2 and got["frame"] <= 400, got
         assert min(got["widths"]) >= 300, f"a class's words are squeezed: {got}"
+
+
+class TestAGatesActionIsOneLine:
+    def test_c4702_each_action_s_name_stands_on_one_line(self, served):
+        """C4702 (C1302's shot `settings-installation-access-page-1280`): Settings › Access and
+        identity's gates table squeezed its Action column until a word broke inside itself
+        ("Approv / e", "Confir / m"). At 1280, Access and identity pressed in the side menu:
+        each action's name is one line."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/settings/installation"))
+        b.wait_for("return Array.prototype.some.call(document.querySelectorAll('.set-menu-i'),"
+                   " function (a) { return a.textContent.trim() === 'Access and identity'; })",
+                   15)
+        b.js("Array.prototype.filter.call(document.querySelectorAll('.set-menu-i'),"
+             " function (a) { return a.textContent.trim() === 'Access and identity'; })[0]"
+             ".click(); return 1")
+        b.wait_for("return document.querySelectorAll('#card-gates tbody tr').length >= 5", 15)
+        lines = b.js("return Array.prototype.map.call(document.querySelectorAll("
+                     "'#card-gates tbody td:first-child'), function (td) {"
+                     " var r = document.createRange(); r.selectNodeContents(td);"
+                     " var tops = {}; Array.prototype.forEach.call(r.getClientRects(),"
+                     " function (q) { tops[Math.round(q.top)] = 1; });"
+                     " return [td.textContent.trim(), Object.keys(tops).length]; })")
+        assert len(lines) >= 5, lines
+        assert all(n == 1 for _name, n in lines), f"an action's name broke over lines: {lines}"
 
 
 class TestALongLineShapeKeepsItsApprove:

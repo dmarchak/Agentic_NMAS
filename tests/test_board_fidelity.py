@@ -29,6 +29,16 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
            "logs.html": "logs-tail.md", "dhcp.html": "dhcp.md", "onboard.html": "onboard.md",
            # The plan engine's page (2026-11-14): its card whole, where In progress reopens it.
            "plan.html": "plan.md",
+           # C1302: Settings › Installation beside boards F3, F2 and F4 (2026-12-29).
+           "settings_installation.html": "settings-installation.md",
+           # C1302: Re-apply and Update, board-less, beside their sign-off's words (2026-12-29).
+           "reapply.html": "reapply.md", "update.html": "update.md",
+           # C1302: a manual page beside the manual's mockup, PersistRunningHelp (2026-12-29).
+           "help.html": "help.md",
+           # C1302: Monitoring › Profile and Propose beside C566 board A, Coverage beside board
+           # B, and Coverage's combined deploy beside artboard A2 (2026-12-29).
+           "monitoring_profile.html": "monitoring-profile.md", "coverage.html": "coverage.md",
+           "coverage_deploy.html": "coverage-deploy.md",
            # The Fixes pages (C3849; the skip-mode debt pass, 2026-11-18): compared with
            # docs/boards/fix-bpdu-guard.html, fix-manual-controls.html and fixes-list.html.
            "fix.html": "fix.md", "fixes.html": "fixes.md",
@@ -161,7 +171,7 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_activity_days.html": "activity-days.md",
               # Monitoring › Profile's Recommended configurations, board recommended-configs
               # (docs/boards/recommended-configs.html, self-signed 2026-12-06; C4471); the
-              # profile's sections table stays unchecked under monitoring_profile.html.
+              # profile's sections table is read against C566 board A in monitoring-profile.md.
               "_profile_table.html": "recommended-configs.md",
               # SDN › Apps' Hosts found (C2973; the text board host-discovery, self-signed
               # 2026-11-10).
@@ -174,15 +184,16 @@ UNCHECKED = {
     # No walk touches these, so they move to Stage 7's tail: each compared with its boards
     # from board shots, not a sitting. reapply.html was walked in W1 (steps 40 and 41) with no
     # capture taken, so it has nothing to be recorded from.
-    "monitoring.html", "help.html", "monitoring_profile.html", "coverage.html",
-    "coverage_deploy.html", "update.html", "settings_installation.html", "reapply.html",
+    "monitoring.html",
     "tab:monitoring", "tab:neighbours", "tab:netbox",
 }
 #: Only shrinks: 32 until 2026-10-16, when the twelve screens of the operator's walk W1 were
 #: recorded; 20 until 2026-10-17, when the five screens of W2, W3 and W1's batch Apply were
 #: (C650); 15 until 2026-10-18, when Save, the pending page and the retired record were; 12 until
-#: About was, from the operator's screenshot the same day.
-UNCHECKED_CEILING = 11
+#: About was, from the operator's screenshot the same day; 11 until 2026-12-29, when Settings ›
+#: Installation, Re-apply, Update and Help were (C1302); 7 until Monitoring › Profile, Coverage
+#: and Coverage's deploy were, the same day.
+UNCHECKED_CEILING = 4
 
 #: A device-page tab's record compares the template that draws the tab (templates/v2/device.html
 #: includes one per tab); a page's record compares the page's own template.
