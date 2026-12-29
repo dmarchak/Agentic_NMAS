@@ -804,3 +804,65 @@ def test_c4442_an_unbounded_familys_reads_run_sixteen_at_once(monkeypatch, limit
     out = RL.run_reads(family, verdicts, {})
     assert [r["verdict"] for r in out] == ["run"] * n
     assert peak[0] == want, f"at most {peak[0]} reads were in flight at once, not {want}"
+
+
+# ── C3896: a two-pass loop's pass 2 fitted to the room pass 1 leaves ──────────────────────────
+
+class CountedGateway(FakeGateway):
+    """The gateway's answer with pass 1's size as the gateway measures it before sending
+    (`gateway.count_of`: its tokens, its masked body's characters, and how they were counted)."""
+
+    def __init__(self, *answers, tokens=1000, chars=4000, how="counted"):
+        super().__init__(*answers)
+        self.size = (tokens, chars, how)
+
+    def ask(self, task, prompt, schema, parts, **kw):
+        got = super().ask(task, prompt, schema, parts, **kw)
+        if len(self.calls) == 1:
+            tokens, chars, how = self.size
+            got.update(prompt_tokens=tokens, prompt_count={"chars": chars, "how": how})
+        return got
+
+
+class TestPassTwoFitsTheRoomPassOneLeaves:
+    """C3896: in a loop of two passes (heal analysis, the SDN analyst, the assistant) pass 2's
+    reads take the room pass 1's own count leaves inside the context window, as the iterative
+    loop's later passes do (C3890): a read past it is cut, said in its answer, before it is
+    logged; no room at all runs no pass 2, said; an uncounted pass 1 sends them whole as
+    before (nothing over the window is sent: the gateway refuses it)."""
+
+    TEXT = "flow table 0 priority 10 packets 900 bytes 1200\n" * 200       # 9,800 characters
+
+    def _go(self, monkeypatch, bound, **size):
+        monkeypatch.setattr(RL, "_bound_of", lambda task: bound)
+        gw = CountedGateway(_first(_ask("topology")), _second(), **size)
+        got = _run(gw, family=_family(run=Runner({"topology": self.TEXT})))
+        return gw, got
+
+    def test_a_read_past_the_room_is_cut_said_and_logged_as_sent(self, monkeypatch):
+        # Room: (bound - 1,000 tokens - the 540 margin) at 4 characters a token = 2,000.
+        gw, got = self._go(monkeypatch, 1000 + RL.COUNT_MARGIN_TOKENS + 500)
+        assert len(gw.calls) == 2 and got["pass"] == 2, got
+        (read,) = json.loads(gw.calls[1]["parts"]["mercury_reads"])
+        assert read["cut"] is True and read["answer"].endswith(RL.ROOM_CUT)
+        assert RL._sent_chars(got["reads"]) <= 2000
+        assert got["reads"][0]["sent_bytes"] == len(read["answer"].encode("utf-8"))
+        assert read["bytes"] == len(self.TEXT.encode("utf-8")), "the whole size stays as read"
+        (said,) = got["fitted"]
+        assert said.startswith("pass 2's reads cut to the room pass 1 leaves (1,000 of "), said
+
+    def test_no_room_left_runs_no_pass_2_and_says_so(self, monkeypatch):
+        gw, got = self._go(monkeypatch, 1000 + RL.COUNT_MARGIN_TOKENS)
+        assert len(gw.calls) == 1 and got["pass"] == 1, got
+        assert got["words"].endswith("second pass not run: pass 1 leaves its reads no room "
+                                     "inside the context window"), got["words"]
+
+    def test_room_enough_sends_the_read_whole(self, monkeypatch):
+        gw, got = self._go(monkeypatch, 1000 + RL.COUNT_MARGIN_TOKENS + 10_000)
+        (read,) = json.loads(gw.calls[1]["parts"]["mercury_reads"])
+        assert read["answer"] == self.TEXT and read["cut"] is False and "fitted" not in got
+
+    def test_an_estimated_pass_1_leaves_the_reads_whole(self, monkeypatch):
+        gw, got = self._go(monkeypatch, 1000 + RL.COUNT_MARGIN_TOKENS + 500, how="estimated")
+        (read,) = json.loads(gw.calls[1]["parts"]["mercury_reads"])
+        assert read["answer"] == self.TEXT and "fitted" not in got

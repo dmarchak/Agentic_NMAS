@@ -7096,3 +7096,27 @@ passed).
 | `covers` ignores the drill's end | killed (1) | a line after an ended drill left out |
 
 **The result: 9 mutants with the canary, all killed.**
+
+## 2026-12-29: a two-pass loop's pass 2 fitted to the room pass 1 leaves (C3896), by hand
+
+**What changed in the tier:** data off the host. In a loop of two passes (`read_loop.run`'s
+non-iterative branch: heal analysis, the SDN analyst, the assistant), pass 2's reads, which
+reach the AI provider, are cut to the room pass 1's provider count leaves inside the context
+window (`counted_room`, `_within_room`, the iterative loop's own C3890 rule), before they are
+logged. The change only shortens what leaves the host (each cut answer ends in `ROOM_CUT`, its
+sent size and digest the cut one's), or sends no pass 2 when no room is left. Masking is
+untouched: the reads are masked before this point, as before.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (44aa931c), run 14:03 UTC, against
+tests/test_ai_read_loop.py's `TestPassTwoFitsTheRoomPassOneLeaves` (4 tests; the baseline 4
+passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| no fit (the canary) | killed (2) | the read sent whole past the room; pass 2 run with no room |
+| the room the feature's, never pass 1's count | killed (2) | as the canary: a two-pass feature declares no room |
+| no room still runs pass 2 | killed (1) | a pass 2 of cut markers asked |
+| the fit said nowhere | killed (1) | the result's `fitted` empty |
+
+**The result: 3 mutants with the canary, all killed.**

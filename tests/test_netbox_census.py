@@ -534,6 +534,53 @@ class TestTheJournalIsReconciled:
         after = _snapshot(*after_entries, sites=(["a"], []))
         return census.reconcile_journal(before, after, heal or _heal(*steps), until=self.UNTIL)
 
+    def test_c2450_an_entry_of_a_heal_still_acting_is_unproven_never_a_failure(self, census):
+        """C2450: a heal writes its journal entry during its act, and the act row recording it
+        lands when the act ends; a census between the two reads the entry with no step. Its
+        heal still acting, the entry is not yet reconcilable: UNPROVEN, naming it, and a run
+        after the act settles it."""
+        heal = dict(_heal(), acting=[HEAL])
+        findings, unproven, lines = self._rec(census, after_entries=[_entry()], heal=heal)
+        assert findings == [], findings
+        assert "1 entr(ies) added (journal entry 77 (on NetBox device 41" in unproven, unproven
+        assert f"belong to a heal still acting ({HEAL})" in unproven
+        assert "run the census again once it has" in unproven
+        assert any(line.startswith("journal entries not yet reconcilable") for line in lines)
+
+    def test_c2450_a_heal_not_acting_still_fails_and_another_heals_entry_too(self, census):
+        """The bound: only an entry of a heal still acting waits; one of no acting heal, or
+        one a finished step names on another device, fails as before."""
+        heal = dict(_heal(), acting=["hd-ffffffffffff"])
+        (f,) = self._rec(census, after_entries=[_entry()], heal=heal)[0]
+        assert "no heal step record matches it" in f, f
+        heal = dict(_heal(_step(device_id=52)), acting=[HEAL])
+        findings, _, _ = self._rec(census, after_entries=[_entry()], heal=heal)
+        assert any("the step that names it is another device or heal" in x for x in findings)
+        assert self._rec(census, after_entries=[_entry(heal="")],
+                         heal=dict(_heal(), acting=[""]))[0], "a person's entry waits on none"
+
+    def test_c2450_the_command_says_unproven_while_the_heal_acts(self, census, monkeypatch,
+                                                                tmp_path, capsys):
+        code = self._compare(census, monkeypatch, tmp_path, [_entry()],
+                             dict(_heal(), acting=[HEAL]))
+        assert code == census.EXIT_UNPROVEN
+        out = capsys.readouterr().out
+        assert "UNPROVEN - the journal cannot be reconciled" in out and "still acting" in out
+
+    def test_c2450_the_step_log_read_names_the_heals_still_acting(self, census, monkeypatch):
+        from modules.heal import steplog
+
+        rows = [{"row": "started", "id": "hs-1", "decision": "hd-a"},
+                {"row": "started", "id": "hs-2", "decision": "hd-b"},
+                {"row": "act", "id": "hs-3", "decision": "hd-b", "records": {}},
+                {"row": "started", "id": "hs-4", "decision": "hd-c"},
+                {"row": "interrupted", "id": "hs-5", "decision": "hd-c"},
+                {"row": "decision", "id": "hs-6", "decision": "hd-d"}]
+        monkeypatch.setattr("modules.nsot.listref.names", lambda: ["Default"])
+        monkeypatch.setattr(steplog, "read", lambda net: {"state": "ok", "rows": rows,
+                                                          "error": ""})
+        assert census.read_heal_steps()["acting"] == ["hd-a"]
+
     def test_the_exclusion_is_gone(self, census):
         assert "extras/journal-entries" not in census.NOT_COUNTED
         assert census.JOURNAL[1] == "extras/journal-entries/"

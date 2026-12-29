@@ -231,20 +231,27 @@ def read_heal_steps() -> dict:
         return {"state": "unreadable", "steps": [], "networks": 0,
                 "error": f"the network registry could not be read ({type(exc).__name__}: "
                          f"{exc})"}
-    steps = []
+    steps, started, ended = [], set(), set()
     for net in networks:
         got = steplog.read(net)
         if got["state"] == "unreadable":
             return {"state": "unreadable", "steps": [], "networks": len(networks),
                     "error": f"{net}'s heal step log could not be read ({got['error']})"}
         for r in got["rows"]:
+            # A heal still acting (started, no act or interrupted row yet) may have written
+            # its entry already: its act row, which records it, lands when the act ends (C2450).
+            if r.get("decision") and r.get("row") == "started":
+                started.add(r["decision"])
+            elif r.get("decision") and r.get("row") in ("act", "interrupted"):
+                ended.add(r["decision"])
             wrote = (r.get("records") or {}).get("journal") or {}
             if r.get("row") == "act" and wrote.get("state") == "written":
                 steps.append({"step": r.get("id") or "", "network": net,
                               "device": r.get("device") or "", "heal": r.get("decision") or "",
                               "at": r.get("at") or "", "entry": wrote.get("id"),
                               "device_id": wrote.get("device_id")})
-    return {"state": "ok", "steps": steps, "networks": len(networks), "error": ""}
+    return {"state": "ok", "steps": steps, "networks": len(networks), "error": "",
+            "acting": sorted(started - ended)}
 
 
 def _entry_key(e: dict) -> tuple:
@@ -292,7 +299,8 @@ def reconcile_journal(before: dict, after: dict, heal: dict, until: str = "") ->
     held = aj.get("entries") or []
     added = [e for e in held if e.get("id") not in known]
     steps = heal.get("steps") or []
-    findings, used = [], set()
+    acting = set(heal.get("acting") or [])
+    findings, used, pending = [], set(), []
     for e in added:
         fits = [s for s in steps if s["step"] not in used and _step_key(s) == _entry_key(e)
                 and s.get("entry") in (e.get("id"), None)]
@@ -300,6 +308,9 @@ def reconcile_journal(before: dict, after: dict, heal: dict, until: str = "") ->
             used.add(sorted(fits, key=lambda s: s.get("entry") != e.get("id"))[0]["step"])
             continue
         named = [s for s in steps if s.get("entry") == e.get("id")]
+        if not named and e.get("heal") and e.get("heal") in acting:
+            pending.append(e)
+            continue
         if named:
             findings.append(f"journal: {_entry_words(e)} was ADDED, and the step that names it "
                             f"is another device or heal: {_step_words(named[0])}")
@@ -323,6 +334,13 @@ def reconcile_journal(before: dict, after: dict, heal: dict, until: str = "") ->
              f"{len(steps)} heal step(s) wrote the journal across {heal.get('networks', 0)} "
              f"network(s), {len(window)} of them in the window "
              f"({since or 'all time'} to {until or 'now'})"]
+    if pending:
+        heals = ", ".join(sorted({e["heal"] for e in pending}))
+        why = (f"{len(pending)} entr(ies) added ({', '.join(_entry_words(e) for e in pending)}) "
+               f"belong to a heal still acting ({heals}): its step record lands when the act "
+               "ends, so run the census again once it has")
+        lines.append(f"journal entries not yet reconcilable: {why}")
+        return findings, why, lines
     return findings, "", lines
 
 

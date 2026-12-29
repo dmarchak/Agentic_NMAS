@@ -1645,6 +1645,21 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
     records = list(pre) + new
     out["reads"] = records
     summary = _summary(new)
+    # Pass 2's room from pass 1's own count when the provider counted it (C3896, the iterative
+    # loop's C3890): a read that would take pass 2 past the context window is cut, said in its
+    # answer, before it is logged, so the log holds what is sent and pass 1 is never paid for a
+    # pass 2 refused as too long.
+    room = counted_room(feature, got, pre)
+    if room is not None and _within_room(records, room, new):
+        size = counted_size(got)
+        out.setdefault("fitted", []).append(
+            "pass 2's reads cut to the room pass 1 leaves"
+            + (f" ({size[0]:,} of {_bound_of(feature.task):,} inside the context window, less "
+               f"a margin of {margin_tokens():,})" if size else ""))
+        if not _evidence_in(new):
+            out["words"] = (f"AI analysis: {summary}; second pass not run: pass 1 leaves its "
+                            "reads no room inside the context window")
+            return out
     # Every request is logged, and every answer to be sent is logged BEFORE pass 2 is asked
     # (`read_log`, H26): its sizes and digests, never its text. Nothing is sent unlogged (the
     # standard reads were logged before pass 1).
