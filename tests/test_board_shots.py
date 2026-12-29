@@ -978,6 +978,200 @@ def test_sdn_analyse(tmp_path, monkeypatch):
     assert len(sent) == 1 and (AN.view(T.NET)["found"], AN.view(T.NET)["missed"]) == (1, 2)
 
 
+def test_sdn_analyse_tools(tmp_path, monkeypatch):
+    """C2952: SDN › Flows' Analyse with the trace tool card beside board lab9-sdn I (its "I
+    (B4):" regions; docs/boards/lab9-sdn.html) at 1440, 1280 and 390, answered: on
+    tests/test_sdn_analyst_tools.py's world built here (hosted AI allowed with a day cap, the
+    device-state class on, one Ryu connection answered by the lab's recorded Ryu and its planted
+    host table, a fake provider), one planted issue, Analyse this network's answer, then the
+    trace tool's two passes, the first asking one trace, so the card draws its findings, its
+    tool calls and the comparison on the same snapshot."""
+    from html import unescape
+
+    from modules.ai import calls, egress_classes, gateway, triggers
+    from modules.ai import sdn_analyst_tools as AT
+    from modules.sdn import analyst as AN
+    from modules.sdn import connections as C
+    from modules.settings_schema import write_settings
+    from tests import browser
+    from tests import test_sdn_analyst as T
+    from tests import test_sdn_analyst_tools as TT
+    from tests.ai_person import PERSON, pressed_by
+    from tests.test_sdn_connections import make_networks
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    folder = make_networks(tmp_path, monkeypatch)
+    assert write_settings({"ai_hosted": {"by": PERSON, "at": "2026-11-09T00:00:00Z",
+                                         "reason": "the lab's proof of concept"},
+                           "ai_cap_usd_per_day": 1.50})["ok"]
+    assert C.save_connection(T.NET, {"name": "ctl-1", "kind": "ryu", "url": T.BASE_URL},
+                             actor="op@example.com")["ok"]
+    got = egress_classes.turn_on_device_state(T.NET, "the lab's analyst reads its flows",
+                                              actor=PERSON, actor_verified="access",
+                                              person=True)
+    assert got.get("ok") is not False, got
+    monkeypatch.setattr(gateway, "_api_key", lambda: T.KEY)
+    monkeypatch.setattr(calls, "_path", lambda: str(folder / "ai_calls.jsonl"))
+    script, sent = [], []
+
+    def send(body, key, **_kw):
+        sent.append(body)
+        return TT.reply(script.pop(0))
+
+    snap, _session = TT.collected_snapshot()
+    port = f"port:ctl-1:{T.OVS3}:3"
+    assert AN.add_planted(T.NET, "OVS 3's port 3 pulled", port, actor=PERSON)["ok"]
+    script[:] = [{"findings": [T.finding([port])]},
+                 {"findings": [], "reads": [
+                     TT.ask("trace", src="2001:db8::10", dst="2001:db8::20", proto="icmp")]},
+                 {"findings": [T.finding([port], "high", "Port 3 on OVS 3 is down, traced")]}]
+    with pressed_by(PERSON):
+        assert AN.analyse(T.NET, snap["id"], actor=PERSON, trigger=triggers.person(PERSON),
+                          send=send)["ok"]
+        assert AT.analyse(T.NET, snap["id"], actor=PERSON, trigger=triggers.person(PERSON),
+                          send=send)["ok"]
+    import app as A
+    page = f"/v2/sdn/flows?list={T.NET}"
+    drawn = unescape(A.app.test_client().get(page).get_data(as_text=True))
+    assert ("With the trace tool: 1 finding" in drawn and "read:1 trace(" in drawn
+            and "Without tools (B1)" in drawn), \
+        "the shot's data draws the trace tool's answer, its tool calls and the comparison"
+    with browser.Served(A.app) as served:
+        _shoot("sdn-analyse-tools", "lab9-sdn.html", lambda w: page, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+    # Three answers, each asked once: drawing the page asked the provider nothing more.
+    assert len(sent) == 3 and not script
+
+
+def test_sdn_links_and_caps(tmp_path, monkeypatch):
+    """C2941: SDN › Responses' board F regions (docs/boards/lab9-sdn.html; the link card, the
+    capability matrix and the loop's run-for bound) at 1440, 1280 and 390, planted as the v2
+    walk's provider plants them (tests/v2_context.py `_sdn_links_and_caps`): a link down whose
+    hosts behind it are IPv4 and IPv6, its AUTO verify kept (rerouted), a second link card under
+    HITL with no verify yet; and the matrix read through the real driver from the lab's recorded
+    Ryu (the Arista: every column not read) and the harness's recording."""
+    from modules.sdn import capability as CAP
+    from modules.sdn import closed_loop as CL
+    from modules.sdn import link_failure as LF
+    from tests import browser
+    from tests.fixtures.sdn.ryu_recorded import HARNESS, RecordedRyu
+    from tests.test_sdn_connections import make_networks
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    make_networks(tmp_path, monkeypatch)
+    net = "Default"
+    d = {"key": "lk-shot", "rule": "link_down", "network": net, "connection": "lab9-ryu",
+         "dpid": 3, "dpid_hex": "0000000000000003", "port": 2, "confidence": "high",
+         "at": "2026-11-06T20:00:00Z", "words": "link 0000000000000003 port 2 (eno3) to "
+         "0000000000000004 port 2 (eno3) (lab9-ryu) is down",
+         "link": {"key": "k", "how": "down", "since": "2026-11-06T20:00:00Z", "ends": [
+             {"dpid": 3, "dpid_hex": "0000000000000003", "port_no": 2, "name": "eno3"},
+             {"dpid": 4, "dpid_hex": "0000000000000004", "port_no": 2, "name": "eno3"}]},
+         "affected": [{"address": "198.51.100.11", "mac": "02:00:00:00:00:01",
+                       "dpid_hex": "0000000000000003", "port_no": 1},
+                      {"address": "2001:db8:9::2", "mac": "02:00:00:00:00:02",
+                       "dpid_hex": "0000000000000004", "port_no": 1}]}
+    row = LF.open_down(net, d, mode="auto", why="AUTO until 21:00 UTC")
+    LF.record_verify(net, row["id"], {"outcome": "rerouted", "final": True, "words": (
+        "rerouted: all 2 host pairs delivered on paths that avoid the link"),
+        "pairs": [{"source": "198.51.100.11", "destination": "198.51.100.12",
+                   "state": "delivered", "words": "Delivered: 0000000000000003 (in 1, "
+                   "out 1) → 0000000000000004 (in 1, out 3)", "dpids": []}],
+        "checked": 1, "total": 2, "read_at": "2026-11-06T20:00:30Z"},
+        actor="Mercury (AUTO)")
+    LF.open_down(net, dict(d, key="lk-shot-2", affected=[]), mode="hitl",
+                 why="HITL: the default")
+    recorded = {"lab9-ryu": RecordedRyu(), "harness": RecordedRyu(HARNESS)}
+    monkeypatch.setattr(CL, "_connections", lambda n: {"state": "ok", "error": "", "connections": [
+        {"name": name} for name in recorded]})
+    monkeypatch.setattr(CL, "_driver", lambda n, name: {"ok": True,
+                                                        "driver": recorded[name].driver()})
+    assert CAP.read(net)["ok"]
+    import app as A
+    page = f"/v2/sdn/responses?list={net}"
+    drawn = A.app.test_client().get(page).get_data(as_text=True)
+    assert ("Link failures" in drawn and "What each switch can do" in drawn
+            and "run for" in drawn), \
+        "the shot's data draws the link cards, the matrix and the run-for bound"
+    with browser.Served(A.app) as served:
+        _shoot("sdn-links-caps", "lab9-sdn.html", lambda w: page, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+
+
+def test_history_export(tmp_path, monkeypatch):
+    """C2947: History › Export beside board lab9-sdn H (docs/boards/lab9-sdn.html) at 1440, 1280
+    and 390, on tests/test_history_export.py's page built here (test_device_v2's lab, its record
+    of AI calls in the test's folder: a person's call and a background job's on Lab, today; the
+    viewer keeping UTC): the tab as it opens (Lab, the last seven days) and Every network."""
+    from tests import browser
+    from tests import test_device_v2 as D
+    from tests import test_history_export as HE
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    HE._days_of_the_run.__wrapped__()       # its days as this test begins (CI #2618)
+    lab_ = D.lab_setup(tmp_path, monkeypatch)
+    page = HE.page.__wrapped__(next(lab_), tmp_path, monkeypatch)
+    opened = "/v2/history?tab=export&list=Lab"
+    every = f"/v2/history?tab=export&list=Lab&network=*&start={HE.TODAY}&end={HE.TODAY}"
+    _r, html = D._get(page, opened)
+    assert "AI calls and cost" in html and "1 call · " in html, \
+        "the shot's data draws Lab's one call, or the shot would show another state"
+    _r, html = D._get(page, every)
+    assert "2 calls · $0.0120" in html, "Every network draws both calls"
+    import app as A
+    with browser.Served(A.app) as served:
+        _shoot("history-export", "lab9-sdn.html", lambda w: opened, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+        _shoot("history-export-every", "", lambda w: every, served,
+               widths=((1440, 1.0), (390, 2.0)))
+
+
+def test_diagnose(tmp_path, monkeypatch):
+    """C2583: Diagnose…'s card on r3 beside board H's artboards I and J
+    (docs/boards/heal-to-intent.html) at 1280 and 390, on test_device_v2's lab with the fleet's
+    real intent (tests/test_heal_diagnose.py `fleet`, as the v2 walk's `_diagnose` provider
+    reads it): the card as it opens (each adjacency offered, the reads on both ends), then Run
+    the diagnosis pressed and its job's card drawn with the route test's recorded diagnosis
+    (tests/test_heal_diagnose_v2.py `FAKE`)."""
+    from modules.heal import diagnose as DG
+    from tests import browser
+    from tests import test_device_v2 as D
+    from tests import test_heal_diagnose as T
+    from tests.test_heal_diagnose_v2 import FAKE
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    lab_ = D.lab_setup(tmp_path, monkeypatch)
+    lab = next(lab_)
+    model, intents = T.fleet()
+    monkeypatch.setattr(DG, "_sources", lambda network, model_=None, intents_=None,
+                        held=False: (model, intents))
+    monkeypatch.setattr(DG, "run", lambda network, runbook, target, actor: dict(FAKE))
+    page = "/v2/device/r3?op=diagnose&list=Lab"
+    _r, html = D._get(lab, page)
+    assert 'name="fingerprint"' in html and "Run the diagnosis" in html, \
+        "the shot's data draws the card offering a run, or the shot would show another state"
+
+    def ran(b):
+        b.js("document.querySelector('button[data-op=\"diagnose\"]').click(); return 1")
+        for _ in range(150):
+            if b.js("return document.body.textContent.indexOf('Diagnosis:') >= 0"):
+                return
+            time.sleep(0.1)
+        raise AssertionError("the diagnosis was not drawn within 15 s")
+    import app as A
+    with browser.Served(A.app) as served:
+        _shoot("diagnose", "heal-to-intent.html", lambda w: page, served,
+               widths=((1280, 1.0), (390, 2.0)), settled="document.querySelector('"
+               "button[data-op=\"diagnose\"]')")
+        _shoot("diagnose-ran", "", lambda w: page, served, widths=((1280, 1.0), (390, 2.0)),
+               settled="document.querySelector('button[data-op=\"diagnose\"]')",
+               act=ran)
+
+
 def _shoot(name, board_file, page_url_for, served, widths=((1280, 1.0), (390, 2.0)),
            settled="", act=None):
     """*act*: a function of the browser run once the page has loaded, before the shot (a

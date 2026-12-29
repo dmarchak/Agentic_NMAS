@@ -434,6 +434,85 @@ class TestTheChosenTabIsInView:
         assert got["pageX"] == 0, got
 
 
+class TestTwoLabelledFieldsStandApart:
+    def test_c4686_the_loops_every_and_run_for_are_two_words(self, served):
+        """C4686 (seen in C2941's shot, 2026-12-29): SDN › Responses' loop drew "every 10
+        srun for": its two labelled fields in one flex line, the space between them dropped.
+        Controllers open, Responses pressed: the second label starts at least a word's space
+        after the first ends."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/sdn?list=Lab"))
+        b.wait_for("return !!document.querySelector('.sdn-tabs a[href*=\"/responses\"]')", 10)
+        b.js("document.querySelector('.sdn-tabs a[href*=\"/responses\"]').click(); return 1")
+        b.wait_for("return !!document.querySelector('.sdn-loop form label + label')", 15)
+        got = b.js(
+            "var l=document.querySelectorAll('.sdn-loop form label');"
+            "return {first: l[0].textContent.trim(), second: l[1].textContent.trim().slice(0, 7),"
+            " gap: l[1].getBoundingClientRect().left - l[0].getBoundingClientRect().right};")
+        assert got["first"].startswith("every") and got["second"] == "run for", got
+        assert got["gap"] >= 4, f"the two fields run together: {got}"
+
+    def test_c4687_no_rule_s_name_is_broken_inside_a_word(self, served):
+        """C4687 (seen in C2941's shot, 2026-12-29): the detection rules' first column drew
+        "Unauthoris / ed flow" at 1440, a word broken across lines. Controllers open,
+        Responses pressed: every word of every rule's name lies on one line."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/sdn?list=Lab"))
+        b.wait_for("return !!document.querySelector('.sdn-tabs a[href*=\"/responses\"]')", 10)
+        b.js("document.querySelector('.sdn-tabs a[href*=\"/responses\"]').click(); return 1")
+        b.wait_for("return !!document.querySelector('.sdn-rules tbody td')", 15)
+        got = b.js(
+            "var cells=document.querySelectorAll('.sdn-rules tbody tr > td:first-child'),"
+            " broken=[], names=[];"
+            "cells.forEach(function(td){ names.push(td.textContent.trim());"
+            " var walk=document.createTreeWalker(td, NodeFilter.SHOW_TEXT), n;"
+            " while ((n=walk.nextNode())) { n.textContent.split(/(\\s+)/).reduce(function(at, w){"
+            "  if (w.trim()) { var r=document.createRange(); r.setStart(n, at);"
+            "   r.setEnd(n, at + w.length); if (r.getClientRects().length > 1) broken.push(w); }"
+            "  return at + w.length; }, 0); } });"
+            "return {names: names, broken: broken};")
+        assert "Unauthorised flow" in got["names"], got
+        assert got["broken"] == [], f"words broken across lines: {got}"
+
+
+class TestADiagnosisIsInsetInItsCard:
+    def test_c4684_its_when_line_is_inset_and_its_help_mark_stands_apart(self, served):
+        """C4684 (seen in C2583's shot, 2026-12-29): a diagnosis's card drew its when, who and
+        how many commands line against the card's left edge, where every part is inset, and
+        its Run again's help mark touching Open in History (a whitespace-stripping comment
+        between them). The recorded diagnosis (tests/test_heal_diagnose_v2.py `FAKE`) as its
+        job's card, drawn into r2's page by htmx as Diagnose… draws it."""
+        from modules.nsot import capture_job
+        from tests.test_heal_diagnose_v2 import FAKE
+
+        srv, b = served
+        job = capture_job.start("Lab", "diagnosing r2", "operator@example.com",
+                                lambda _j: dict(FAKE), kind="diagnosis")
+        assert capture_job.wait(job, 10)
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/device/r2?list=Lab"))
+        b.wait_for("return !!window.htmx && !!document.getElementById('tab-body')", 10)
+        b.js(f"htmx.ajax('GET', '/v2/device/r2/diagnose/job/{job}?back=overview&list=Lab',"
+             " '#tab-body'); return 1")
+        b.wait_for("return !!document.querySelector('#device-op .op-sub')", 10)
+        got = b.js(
+            "var c=document.getElementById('device-op').getBoundingClientRect(),"
+            " s=document.querySelector('#device-op .op-sub'), r=s.getBoundingClientRect(),"
+            " text=document.createRange(); text.selectNodeContents(s);"
+            "var t=text.getBoundingClientRect(),"
+            " links=Array.from(document.querySelectorAll('#device-op a'))"
+            ".filter(function(a){return a.textContent.trim()==='Open in History';}),"
+            " how=links.length && links[0].previousElementSibling;"
+            "return {inset: t.left - c.left, said: s.textContent.indexOf('device commands') >= 0,"
+            " gap: links.length && how ? links[0].getBoundingClientRect().left"
+            " - how.getBoundingClientRect().right : null};")
+        assert got["said"], got
+        assert got["inset"] >= 16, f"the line is against the card's edge: {got}"
+        assert got["gap"] is not None and got["gap"] >= 2, f"the help mark touches the link: {got}"
+
+
 class TestALongLineShapeKeepsItsApprove:
     @pytest.mark.parametrize("width", [1280, 390])
     def test_c3901_approve_stands_inside_the_card_under_the_shape(self, served, width,

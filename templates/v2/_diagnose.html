@@ -99,7 +99,7 @@
 <section class="op-card{{ ' op-warn' if d.level in ('warn', 'danger') }}" id="device-op" aria-labelledby="op-title">
   <div class="op-hd"><h2 id="op-title">Diagnosis: {{ d.runbook_words }}{{ ', ' ~ d.devices | join(' and ') if d.devices }}</h2>
     <div class="op-hd-actions">{{ badge(d.chip, d.level, title=('In progress counts it ' ~ {'ok': 'done', 'warn': 'partial'}.get(c.level, c.level) ~ ': ' ~ c.words) if c.level else '') }}{{ how('diagnose', 'the-result') }}{{ close_button('Close') }}</div></div>
-  <p class="muted">{{ stamp(d.started_at) }} to {{ stamp(d.finished_at) }} · {{ ('automatic, incident ' ~ d.incident if d.incident else 'on demand by ' ~ (d.actor or 'no one recorded')) | people }} · {{ d.commands }} of at most {{ d.cap }} device commands · diagnosis {{ d.id }}, {{ 'recorded' if d.recorded else 'not recorded' }}</p>
+  <p class="muted op-sub">{{ stamp(d.started_at) }} to {{ stamp(d.finished_at) }} · {{ ('automatic, incident ' ~ d.incident if d.incident else 'on demand by ' ~ (d.actor or 'no one recorded')) | people }} · {{ d.commands }} of at most {{ d.cap }} device commands · diagnosis {{ d.id }}, {{ 'recorded' if d.recorded else 'not recorded' }}</p>
   <div class="op-part op-focus"><h3>What it found</h3><div>
     <p>{{ d.words }}{{ '; ' ~ d.stopped if d.stopped }}</p>
     {%- if d.hypotheses %}
@@ -139,7 +139,9 @@
   <div class="op-part"><h3>Next</h3><div>
     <span class="op-act"><a class="btn btn-small" data-op="diagnose" href="{{ url_for('device_v2.device', name=c.host, tab=c.back, op='diagnose') }}" hx-get="{{ url_for('device_v2.diagnose_card', name=c.host, back=c.back) }}" hx-target="#tab-body" hx-swap="innerHTML"><span class="op-idle">Run again…</span><span class="op-busy">Opening…</span></a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span>
     {#- Open in History (artboard J): the device's History tab on the kind diagnosis and the
-        day it ran, in the diagnosis's own network (History itself reads the active one). -#}
+        day it ran, in the diagnosis's own network (History itself reads the active one).
+        C4684: the comment keeps the space after it, so the help mark before it and this
+        link are two words, never one. #}
     <a href="{{ url_for('device_v2.device', name=c.host, list=c.list, tab='history', kind='diagnoses', on=d.started_at[:10] or none) }}">Open in History</a>
     {%- for r in d.runs %} <a href="{{ url_for('reads_v2.show_commands_result', run_id=r, list=c.list) }}">its reads, run {{ loop.index }}</a>{% endfor %}
   </div></div>

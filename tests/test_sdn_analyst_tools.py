@@ -465,6 +465,22 @@ def test_a_snapshot_changed_since_kept_is_refused(tw):
 
 # ── the route and the region ──────────────────────────────────────────────────────────────────
 
+def test_c4685_a_trace_answer_too_long_for_its_line_is_cut_at_a_mark(tw):
+    """C4685 (seen in C2952's shot, 2026-12-29): a trace's answer longer than the tool calls'
+    line was cut at 200 characters wherever they fell ("… and may i"), unmarked. Cut, it ends
+    "…" (`cut.cut`) within the line, and starts as the trace's own words."""
+    snap, _s = collected_snapshot()
+    port = f"port:ctl-1:{OVS3}:3"
+    tw.script = [{"findings": [], "reads": [
+                     ask("trace", src="2001:db8::10", dst="2001:db8::20", proto="icmp")]},
+                 {"findings": [finding([port], "high", "Port 3 on OVS 3 is down, traced")]}]
+    assert tools(tw, snap)["ok"]
+    (read,) = AN.view(NET)["tools"]["result"]["reads"]
+    short = read["short"]
+    assert short.startswith("Not delivered:") and len(short) <= 200, short
+    assert short.endswith("…"), f"a cut answer is marked: {short!r}"
+
+
 def test_the_press_draws_the_answer_its_tool_calls_and_the_comparison(tw, monkeypatch):
     import app as APP
 

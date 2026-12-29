@@ -310,11 +310,14 @@ def _link_answer(snap: dict, dpid: str, port) -> dict:
 
 
 def _summary(op: str, answer: dict) -> str:
-    """A read's answer in one short line, for the screen's list of tool calls."""
+    """A read's answer in one short line, for the screen's list of tool calls, marked "…" when
+    it is cut (`cut.cut`; C4685: a trace's words ended mid-word, "and may i", unmarked)."""
+    from modules.cut import cut
+
     if "refused" in answer:
-        return f"could not run: {answer['refused']}"[:200]
+        return cut(f"could not run: {answer['refused']}", 200)
     if op == "trace":
-        return answer["words"][:200]
+        return cut(answer["words"], 200)
     if op == "switch_flows":
         return (f"{answer['listed']} of {answer['forwarding_flows']} forwarding flows, "
                 f"{len(answer['drops'])} drop flows")
@@ -326,8 +329,8 @@ def _summary(op: str, answer: dict) -> str:
     said = state if isinstance(state, str) else (
         f"link {'up' if state.get('link_up') else 'DOWN'}, admin "
         f"{'up' if state.get('admin_up') else 'down'}")
-    return f"{said}; {len(answer['links'])} link(s): " + ", ".join(
-        f"{ln['id']} {ln['state']}" for ln in answer["links"])[:160]
+    return f"{said}; {len(answer['links'])} link(s): " + cut(", ".join(
+        f"{ln['id']} {ln['state']}" for ln in answer["links"]), 160)
 
 
 def _run(op: str, args: dict, requests: list, scope: dict):
