@@ -175,11 +175,14 @@ def _wrote():
 def _wrote_in_a_browser():
     """`_wrote`, less the one write a real browser makes by design: on a person's first
     visit the page names the browser's time zone, kept in `time_zones.FILENAME` only while
-    none is stored (modules/time_zones.py, "Who sets it"), with its lock file beside it."""
+    none is stored (modules/time_zones.py, "Who sets it"), with its lock file beside it, and
+    the temp file its atomic replace writes first (`filestore`'s `mkstemp` prefix, C4710: CI
+    #3051 read the store between that write and its rename)."""
     from modules import time_zones
     files, jobs = _wrote()
     own = {time_zones.FILENAME, time_zones.FILENAME + ".lock"}
-    return {k: v for k, v in files.items() if k not in own}, jobs
+    temp = time_zones.FILENAME + ".tmp-"
+    return {k: v for k, v in files.items() if k not in own and not k.startswith(temp)}, jobs
 
 
 def _push_answers(monkeypatch):
@@ -190,6 +193,29 @@ def _push_answers(monkeypatch):
 
     monkeypatch.setattr(R, "push", lambda name, actor="": {"ok": True, "pushed": "main"})
     monkeypatch.setattr(RR, "_reread_publication", lambda: None)
+
+
+def test_c4710_a_browser_s_zone_write_is_excused_whole_and_nothing_else(tmp_path, monkeypatch):
+    """C4710: CI #3051 read the store while the zone's atomic replace held its temp file
+    (`time_zones.json.tmp-<random>`), so a page drawn in a browser read as having written. The
+    zone's file, its lock and its temp file are excused; another file's temp file is not. Each
+    store is read in the middle of filestore's own atomic write, between its temp file and
+    its rename."""
+    from modules import config, filestore, time_zones
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    (tmp_path / (time_zones.FILENAME + ".lock")).write_text("")
+    real, seen = os.replace, []
+
+    def mid_write(src, dst):
+        seen.append(_wrote_in_a_browser()[0])
+        real(src, dst)
+
+    monkeypatch.setattr(filestore.os, "replace", mid_write)
+    filestore.write_atomic(str(tmp_path / time_zones.FILENAME), "{}")
+    filestore.write_atomic(str(tmp_path / "user_settings.json"), "{}")
+    assert seen[0] == {}, "the zone's write, read in its middle, is excused whole"
+    assert [k.split(".tmp-")[0] for k in seen[1]] == ["user_settings.json"], seen[1]
+    assert list(seen[1])[0].startswith("user_settings.json.tmp-"), seen[1]
 
 
 class TestTheResponseCarriesIt:
