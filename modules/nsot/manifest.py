@@ -416,8 +416,9 @@ def clear_pending_rename(repo: str, identity: str, new_name: str,
 # Resolution — the fallback chain
 # ---------------------------------------------------------------------------
 
-def find_by_identity(repo: str, identity: str):
-    return load(repo)["devices"].get(identity)
+def find_by_identity(repo: str, identity: str, devices: dict = None):
+    """The entry keyed *identity*, or None. *devices* is the manifest's, already read."""
+    return (load(repo)["devices"] if devices is None else devices).get(identity)
 
 
 def find_by_netbox_id(repo: str, netbox_id, devices: dict = None):
@@ -440,11 +441,12 @@ def find_by_netbox_id(repo: str, netbox_id, devices: dict = None):
     return found[0] if len(found) == 1 else (None, None)
 
 
-def find_by_ip(repo: str, mgmt_ip: str):
-    """Resolve by management IP. Returns ``(identity, entry)`` or ``(None, None)``."""
+def find_by_ip(repo: str, mgmt_ip: str, devices: dict = None):
+    """Resolve by management IP. Returns ``(identity, entry)`` or ``(None, None)``. *devices*
+    is the manifest's, already read."""
     if not mgmt_ip:
         return None, None
-    for identity, entry in load(repo)["devices"].items():
+    for identity, entry in (load(repo)["devices"] if devices is None else devices).items():
         if entry.get("mgmt_ip") == mgmt_ip:
             return identity, entry
     return None, None

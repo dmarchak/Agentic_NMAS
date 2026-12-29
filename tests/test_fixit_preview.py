@@ -858,3 +858,30 @@ def _found(w, iid):
     from modules.fixit import section
     found = incident_page.resolve(NET, iid)
     return found, section.incident_of(NET, found)["incident"]
+
+
+def test_c3894_a_request_inside_the_bound_but_its_margin_is_never_said_over_it(
+        ai, reads, monkeypatch):  # noqa: F811
+    """C3894 (item 3): the fit works to the bound less its margin (`read_loop.margin_tokens`),
+    so a request it can cut no further may be within the bound and only inside the margin;
+    said apart from one over the bound itself. r4's sized pack, cut as far as the fit goes
+    under a tiny room (over the bound itself), then under a room just above that size."""
+    from modules.ai import fixit_troubleshoot as T
+    from modules.ai import profiles
+    from modules.ai import read_loop as RL
+    _class(monkeypatch, True)
+    _r4_sized(monkeypatch)
+    iid = stopped(ai)
+    monkeypatch.setattr(profiles, "prompt_room", lambda name: 1000)
+    prep = T.request(NET, *_found(ai, iid))
+    assert prep["said"]["fit"][-1] == ("still over the bound by the fallback estimate: the "
+                                       "provider's count decides"), prep["said"]["fit"]
+    least = gateway.tokens_of_chars(T.request_chars(prep))
+    assert least > 1000, "floor: cut as far as the fit goes, still over the tiny room"
+    room = least + RL.margin_tokens() // 2
+    monkeypatch.setattr(profiles, "prompt_room", lambda name: room)
+    prep = T.request(NET, *_found(ai, iid))
+    assert gateway.tokens_of_chars(T.request_chars(prep)) == least
+    assert prep["said"]["fit"][-1] == (
+        f"within the bound by the fallback estimate but inside its margin of "
+        f"{RL.margin_tokens():,} tokens: the provider's count decides"), prep["said"]["fit"]

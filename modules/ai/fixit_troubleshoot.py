@@ -1215,8 +1215,8 @@ def fit(prep: dict, bound: int = None, *, cut_chars: int = 0) -> dict:
     times in all."""
     from modules.ai import explain, profiles
 
-    bound = int(bound or profiles.prompt_room(FEATURE))
-    bound -= RL.margin_tokens(bound)
+    full = int(bound or profiles.prompt_room(FEATURE))
+    bound = full - RL.margin_tokens(full)
     halved = prep.setdefault("_halved", {})
     if cut_chars:
         steps = prep["said"].setdefault("fit", [])
@@ -1248,9 +1248,16 @@ def fit(prep: dict, bound: int = None, *, cut_chars: int = 0) -> dict:
                     if s.get("name") in TRIMMABLE and len(s.get("pieces") or []) > 1
                     and halved.get(s.get("name"), 0) < MOST_HALVINGS]
         if not cuttable:
-            steps.append("still over the bound by the fallback estimate: the provider's count "
-                         "decides" if not cut_chars else
-                         "nothing more of pass 1's evidence to cut")
+            # Over the bound itself, or only inside the fit's margin under it (C3894): said
+            # apart, so a request within the bound is never said to be over it.
+            if cut_chars:
+                steps.append("nothing more of pass 1's evidence to cut")
+            elif gateway.tokens_of_chars(request_chars(prep)) > full:
+                steps.append("still over the bound by the fallback estimate: the provider's "
+                             "count decides")
+            else:
+                steps.append(f"within the bound by the fallback estimate but inside its margin "
+                             f"of {full - bound:,} tokens: the provider's count decides")
             break
         _size, i = max(cuttable)
         s = prep["sections"][i]

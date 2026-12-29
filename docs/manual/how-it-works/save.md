@@ -18,7 +18,7 @@ It is built from two operations that already exist, never a third copy of either
    - **to save**;
    - **not reachable: left out**, when the last reachability reading had it not reachable;
    - **held by another operation: left out**, naming that operation and who runs it;
-   - **cannot be saved from here: left out**, when it is not in the inventory, has no driver recorded or has no stored credential.
+   - **cannot be saved from here: left out**, when it is not in the inventory, has no driver recorded or has no stored credential, or when the network's manifest does not know it (never onboarded or adopted: its saved config would have nothing to attach to). The manifest is read once for the whole selection, so the count you confirm is the count saved.
 
    The summary counts each group. For the devices to save, it says what the hourly startup check last read: whether each one's accounts (its `username` lines) were in startup. That check compares the accounts only, so whether the rest of startup differs from running is not measured; every device to save is saved whatever the check read. A device to save that missed its last probe at the reachability reading, or came back from not answering within five minutes before it, is named: its save may fail in a stall, so it is saved after the rest, one at a time. It is never left out, and the order is not part of the hash.
 
@@ -29,7 +29,7 @@ It is built from two operations that already exist, never a third copy of either
 
 The run is a job: the page can close, and the card redraws in place as each device takes a step and when the run finishes, never on a timer. It is the batch stepper: a row per device showing the step it is in (save to startup, read back, read running, waiting for the commit, recorded) and the time each took, an overall bar of the devices through their turn, and the commit as its own last row, which waits for every device's turn. A device through its turn waits for the commit, still held, and is counted as such, never as running. Under 25 devices every row is drawn; from 25 the rows group (failed, running, waiting, through their turn), the first two open, with Find a device above them.
 
-Before anything is sent, a device the network's manifest does not know (never onboarded or adopted) is left out, named: its saved config would have nothing to attach to. Then each device runs on its own worker, at most six at once (a device the plan named as missing a probe, after the rest, one at a time):
+Before anything is sent, the manifest is asked again: a device whose entry went after the plan (never onboarded or adopted now) is left out, named, its saved config having nothing to attach to. Then each device runs on its own worker, at most six at once (a device the plan named as missing a probe, after the rest, one at a time):
 
 1. **Hold** (`hold`). The device is held for `save`, so no other operation runs on it meanwhile, and it stays held until its record has landed (below). A device another operation took first is left out, named with its holder; the rest go on.
 2. **Save** (`save`). Sent: the device's own save, `write memory`, on a session signed in with the credential the inventory holds.

@@ -23,6 +23,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 
 import pytest
@@ -79,7 +80,21 @@ def lab(tmp_path, monkeypatch):
                         lambda host, out, actor, via, **_k: records.append(
                             {"device": host, "state": out.get("state"), "actor": actor,
                              "via": via}))
+    # r3 onboarded and never saved: in the manifest, with no saved config (C1285: the plan now
+    # leaves out a device the manifest does not know, so a test about one says so, `_forget`).
+    from modules.nsot import manifest
+    manifest.upsert_device(cap["repo"], manifest.new_device_uid(), "r3", "192.0.2.13",
+                           platform="cisco_iosxe")
     return dict(cap, rows=rows, sent=sent, records=records, answers=answers, data=str(data))
+
+
+def _forget(lab, host):
+    """*host* out of the network's manifest: a device never onboarded or adopted."""
+    from modules.nsot import manifest
+    with manifest.lock(lab["repo"]):
+        data = manifest.load(lab["repo"])
+        data["devices"] = {i: e for i, e in data["devices"].items() if e.get("name") != host}
+        manifest.save(lab["repo"], data)
 
 
 def _store(name, value):
@@ -155,14 +170,64 @@ class TestThePlan:
     def test_each_device_is_grouped_with_why(self, lab):
         from modules.nsot import save_op
 
+        # Premise corrected (C1285): r3, which the manifest does not know, is refused in the
+        # plan, named, as the run refuses it; the confirm's count is what is saved.
+        _forget(lab, "r3")
         p = save_op.plan("Lab", ["r2", "r3", "r4", "s9", "nope"])
         groups = {d["host"]: (d["group"], d["why"]) for d in p["devices"]}
-        assert groups["r2"] == ("save", "") and groups["r3"] == ("save", "")
+        assert groups["r2"] == ("save", "")
+        assert groups["r3"] == ("refused", "r3 is not in Lab's manifest, so its saved config "
+                                "has nothing to attach to: onboard or adopt it first. Nothing "
+                                "was sent to it")
         assert groups["r4"] == ("not_answering", "not reachable at the last reachability read")
         assert groups["s9"][0] == "refused" and "no device_type" in groups["s9"][1]
         assert groups["nope"] == ("refused", "nope is not in Lab's inventory")
-        assert p["counts"] == {"save": 2, "not_answering": 1, "held": 0, "refused": 2}
-        assert p["save"] == ["r2", "r3"] and p["fleet"] is False
+        assert p["counts"] == {"save": 1, "not_answering": 1, "held": 0, "refused": 3}
+        assert p["save"] == ["r2"] and p["fleet"] is False
+
+    def test_c1285_the_manifest_is_read_once_whatever_the_selection(self, lab, monkeypatch):
+        """C1285: the plan reads the manifest once for the whole selection (a request may not
+        do per-device work), and resolves each device against what it read."""
+        from modules.nsot import manifest, save_op
+
+        reads = []
+        real = manifest.load
+        monkeypatch.setattr(manifest, "load", lambda repo: reads.append(repo) or real(repo))
+        p = save_op.plan("Lab", ["r2", "r3", "r4", "s9"])
+        assert len(reads) == 1, reads
+        assert p["save"] == ["r2", "r3"], "r3 onboarded, never saved"
+
+    def test_c1285_an_entry_gone_between_the_runs_plan_and_its_send_is_still_left_out(
+            self, lab, monkeypatch):
+        """The run asks the manifest again after its own plan (the same check): r3 leaves the
+        manifest in that instant, planted by the plan itself, and is left out, named, nothing
+        sent to it, the batch kept for r2."""
+        from modules.nsot import save_op
+
+        real = save_op.plan
+
+        def plan_then_forget(list_name, hostnames):
+            got = real(list_name, hostnames)
+            if "r3" in got["save"] and sys._getframe(1).f_code.co_name == "run":
+                _forget(lab, "r3")
+            return got
+        form = _form(_page(lab, "r2", "r3"))
+        monkeypatch.setattr(save_op, "plan", plan_then_forget)
+        lab["running"]["r2"] = _broken(lab["captured"])
+        status, html = _run(lab, form=form)
+        assert status == 200
+        assert [s["ip"] for s in lab["sent"]] == ["203.0.113.12"], "nothing sent to r3"
+        assert "r3 is not in Lab&#39;s manifest" in html
+
+    def test_c1285_a_device_leaving_the_manifest_after_the_confirm_moves_the_plan(self, lab):
+        """What is confirmed is what is sent: r3 confirmed, then gone from the manifest, so the
+        run's plan leaves it out, its hash moves and nothing is sent."""
+        form = _form(_page(lab, "r2", "r3"))
+        _forget(lab, "r3")
+        status, html = _run(lab, form=form)
+        assert status == 409 and lab["sent"] == [] and lab["records"] == []
+        assert "the selection&#39;s plan changed since you saw it" in html
+        assert "Nothing was sent" in html
 
     def test_it_asks_no_device(self, lab, monkeypatch):
         def _never(*a, **k):
@@ -369,10 +434,14 @@ class TestTheNoGoldenScope:
         assert 'class="save-ft"' in html, _said(html)[-300:]
         form = _form(html)
         assert form["device"] == ["r3"]
-        before = _head(lab["repo"])
+        from modules.nsot import save_op
+        before = save_op._golden_sha(lab["repo"], "r2")
+        assert before, "floor: r2's golden is committed"
         status, html = _run(lab, form=form)
-        assert status == 200 and lab["sent"] == [], lab["sent"]
-        assert _head(lab["repo"]) == before
+        # Premise corrected (C1285): r3 is onboarded now (the fixture), so it is saved; r2
+        # still never is, and its golden never moves.
+        assert status == 200 and [s["ip"] for s in lab["sent"]] == ["192.0.2.13"], lab["sent"]
+        assert save_op._golden_sha(lab["repo"], "r2") == before
 
     def test_the_devices_page_offers_it(self, lab, monkeypatch):
         from modules.nsot import listref
@@ -605,6 +674,7 @@ class TestTheRun:
     def test_a_device_the_manifest_does_not_know_never_spoils_the_batch(self, lab):
         """`save_golden` refuses a whole batch for one unknown device: Save leaves it out
         BEFORE anything is sent to it, and records the rest."""
+        _forget(lab, "r3")
         lab["running"]["r2"] = _broken(lab["captured"])
         before = _head(lab["repo"])
         status, html = _run(lab, "r2", "r3")
@@ -701,6 +771,7 @@ class TestTheRun:
         monkeypatch.setattr("modules.nsot.device_ops.in_flight", lambda name, now: [])
         monkeypatch.setattr("modules.seen_runs.is_seen", lambda viewer, job: False)
         if "r3" in devices:
+            _forget(lab, "r3")
             lab["running"]["r2"] = _broken(lab["captured"])   # r3 unknown to the manifest
         r = lab["client"].post("/v2/devices/save/confirm", data=_form(_page(lab, *devices)))
         job = re.search(r"/v2/devices/save/job/([0-9a-f]+)", r.get_data(as_text=True)).group(1)
@@ -1074,6 +1145,7 @@ class TestAnUnsteadyDeviceIsSavedLast:
             return real(ip, *a, **k)
         monkeypatch.setattr(onboard, "persist_on_device", persist)
         lab["running"]["r2"] = _broken(lab["captured"])
+        _forget(lab, "r3")
         status, result = _run(lab, "r2", "r3")
         assert status == 200
         # r3 is in no manifest, so only r2 reaches its save: on the one-at-a-time worker.

@@ -143,17 +143,37 @@ def no_golden_scope(list_name: str) -> dict:
     return {"chosen": chosen, "left_out": left_out, "looked_at": len(chosen) + len(left_out)}
 
 
+def _not_in_manifest(list_name: str, repo_dir: str, host: str, row: dict,
+                     devices: dict = None) -> str:
+    """Why *host* (its inventory *row*) cannot be saved for want of a manifest entry, or
+    ``""``: a device the manifest does not know cannot be recorded, and `save_golden` refuses
+    the WHOLE batch for one. *devices* is the manifest's, read once by the plan (C1285)."""
+    from modules.nsot import repo as R
+
+    item = R.GoldenItem(host, "", row.get("ip", ""), netbox_id=row.get("_netbox_id"),
+                        device_uid=row.get("device_uid", ""))
+    if R.resolve_identity(repo_dir, item, devices):
+        return ""
+    return (f"{host} is not in {list_name}'s manifest, so its saved config has nothing to "
+            "attach to: onboard or adopt it first. Nothing was sent to it")
+
+
 def plan(list_name: str, hostnames: list) -> dict:
     """What Save would do for *hostnames*, from stored records only (no device is asked):
     ``{"devices": [{"host", "group", "why", "startup", "hash"}], "counts", "save", "hash",
     "fleet", "startup_unreadable"}``. A device not in the inventory, without a driver or a
     credential, held by another operation or not reachable at the last reachability read is
-    left out, named with why."""
+    left out, named with why; so is one the manifest does not know, which the run would leave
+    out (C1285: the manifest read once, so the confirm's count is what is saved)."""
     from modules.nsot import device_ops, persist_op
+    from modules.nsot import manifest as M
     from modules.nsot.restore import _devices_of
+    from routes.golden import _repo_for
 
     inventory = [d for d in _devices_of(list_name) if d.get("hostname")]
     by_host = {d["hostname"]: d for d in inventory}
+    repo_dir = _repo_for(list_name)
+    known = M.load(repo_dir)["devices"]
     reach = _reachability(list_name)
     startup = _startup(list_name)
     import time
@@ -175,6 +195,9 @@ def plan(list_name: str, hostnames: list) -> dict:
         elif host in reach and not reach[host].get("answering"):
             entry.update(group="not_answering",
                          why="not reachable at the last reachability read")
+        elif unknown := _not_in_manifest(list_name, repo_dir, host, row, known):
+            # Asked last, of a device that would be saved, as the run asks it (C1285).
+            entry.update(group="refused", why=unknown)
         else:
             entry.update(group="save", why="", unsteady=unsteady(reach.get(host), now))
         out.append(entry)
@@ -298,6 +321,7 @@ def run(list_name: str, hostnames: list, actor: str, confirmed_hash: str, *, job
     from concurrent.futures import ThreadPoolExecutor
 
     from modules.nsot import device_ops
+    from modules.nsot import manifest as M
     from modules.nsot import repo as R
     from modules.nsot.restore import _devices_of
     from routes.golden import _capture_entry, _repo_for
@@ -313,22 +337,18 @@ def run(list_name: str, hostnames: list, actor: str, confirmed_hash: str, *, job
     outcomes = {d["host"]: _outcome(d["host"], d["group"], d["why"])
                 for d in p["devices"] if d["group"] != "save"}
     inventory = {d["hostname"]: d for d in _devices_of(list_name) if d.get("hostname")}
-    # A device the manifest does not know cannot be recorded, and `save_golden` refuses the
-    # WHOLE batch for one: left out here, named, before anything is sent. Here, not in the plan:
-    # each lookup reads the manifest, per-device work the job may do and a request may not.
+    # The plan left out a device the manifest does not know (C1285); asked again here, by the
+    # same check, for one whose entry went between the plan and this run.
     repo_dir = _repo_for(list_name)
+    known = M.load(repo_dir)["devices"]
     to_save = []
     for host in p["save"]:
-        d = inventory[host]
-        if R.resolve_identity(repo_dir, R.GoldenItem(host, "", d.get("ip", ""),
-                                                     netbox_id=d.get("_netbox_id"),
-                                                     device_uid=d.get("device_uid", ""))):
+        unknown = _not_in_manifest(list_name, repo_dir, host, inventory[host], known)
+        if not unknown:
             to_save.append(host)
             _mark(job_id, host, "waiting")
         else:
-            outcomes[host] = _outcome(host, "refused", (
-                f"{host} is not in {list_name}'s manifest, so its saved config has nothing to attach "
-                "to: onboard or adopt it first. Nothing was sent to it"))
+            outcomes[host] = _outcome(host, "refused", unknown)
     # The job's thread, which each device read to record is handed to at the end of its turn,
     # and releases only after the batch's commit (C2030): its whole save, read and record held.
     owner, kept, kept_lock = threading.get_ident(), [], threading.Lock()

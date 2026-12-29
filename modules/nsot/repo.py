@@ -707,8 +707,10 @@ def clear_post_deploy_staging(repo: str, hostnames: list = None) -> None:
             pass
 
 
-def resolve_identity(repo: str, item):
-    """The identity this device **already has**, or ``None``.
+def resolve_identity(repo: str, item, devices: dict = None):
+    """The identity this device **already has**, or ``None``. *devices* is the manifest's,
+    already read (`manifest.load`): a caller resolving many devices reads it once (C1285,
+    Save's plan); the name lookup keeps its own index of the file.
 
     This function cannot create an identity. That is the point, and it is a
     stronger guarantee than checking carefully inside one that can.
@@ -730,18 +732,18 @@ def resolve_identity(repo: str, item):
     if item.identity:
         # Supplied — but only if the manifest actually knows it. A uid that
         # names nothing is not evidence of anything.
-        if _manifest.find_by_identity(repo, item.identity) is not None:
+        if _manifest.find_by_identity(repo, item.identity, devices) is not None:
             return item.identity
         if item.identity.startswith("nb:"):
             # A device onboarded before its network moved to NetBox keeps its uid (C1895).
-            known, _entry = _manifest.find_by_netbox_id(repo, item.identity[3:])
+            known, _entry = _manifest.find_by_netbox_id(repo, item.identity[3:], devices)
             if known:
                 return known
         log.warning("repo: %s supplied identity %s, which the manifest does "
                     "not hold — resolving by address instead",
                     item.hostname, item.identity)
 
-    identity, _entry = _manifest.find_by_ip(repo, item.mgmt_ip)
+    identity, _entry = _manifest.find_by_ip(repo, item.mgmt_ip, devices)
     if not identity:
         identity, _entry = _manifest.find_by_name(repo, item.hostname)
     return identity or None
