@@ -137,7 +137,41 @@ class TestNoCollectorsJobIsNamed:
             {"name": "b", "type": "query", "current": None, "all_value": ""},
             {"name": "c", "type": "query", "current": ["$__all"], "all_value": "x|y"},
             {"name": "d", "type": "query", "current": "one", "all_value": ".+"}]}
-        assert panels.variable_values(dash, "", "") == {"a": ".+", "b": ".*", "c": "x|y", "d": "one"}
+        assert panels.variable_values(dash, "", "") == {"a": ".+", "b": ".+", "c": "x|y", "d": "one"}
+
+    def test_c969_all_with_no_declared_value_never_reads_as_dot_star(self):
+        """Grafana's All selects the values the variable's options hold, so never a series
+        without the label; `.*` was wider, and Loki refuses it as a lone matcher."""
+        from modules import panels
+        for current in ("$__all", None, "", ["$__all"], [], ["a", "$__all"]):
+            dash = {"variables": [{"name": "job", "type": "query", "current": current,
+                                   "all_value": ""}]}
+            assert panels.variable_values(dash, "", "") == {"job": ".+"}, current
+        # A data source variable is never filled with a pattern.
+        dash = {"variables": [{"name": "ds", "type": "datasource", "current": "$__all",
+                               "all_value": ""}]}
+        assert panels.variable_values(dash, "", "") == {}
+
+    def test_c969_several_values_chosen_are_their_alternation_escaped(self):
+        from modules import panels
+        dash = {"variables": [
+            {"name": "node", "type": "query", "current": ["192.0.2.1:9100", "edge1"],
+             "multi": True, "all_value": ""},
+            {"name": "one", "type": "query", "current": ["192.0.2.2:9100"], "multi": True,
+             "all_value": ""}]}
+        got = panels.variable_values(dash, "", "")
+        # Each dot doubly escaped, as Grafana sends it inside a quoted matcher; one value as is.
+        assert got == {"node": "(192\\\\.0\\\\.2\\\\.1:9100|edge1)", "one": "192.0.2.2:9100"}
+        expr = panels.interpolate('up{instance=~"$node"}', got)
+        assert expr == 'up{instance=~"(192\\\\.0\\\\.2\\\\.1:9100|edge1)"}', expr
+        assert ".*" not in expr
+
+    def test_c969_an_ipv6_value_is_escaped_as_an_ipv4_one(self):
+        from modules import panels
+        dash = {"variables": [{"name": "node", "type": "query", "multi": True, "all_value": "",
+                               "current": ["[2001:db8::1]:9100", "[2001:db8::2]:9100"]}]}
+        got = panels.variable_values(dash, "", "")["node"]
+        assert got == "(\\\\[2001:db8::1\\\\]:9100|\\\\[2001:db8::2\\\\]:9100)", got
 
 
 class TestTheOperatorsRules:

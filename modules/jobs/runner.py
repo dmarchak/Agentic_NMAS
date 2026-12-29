@@ -454,6 +454,9 @@ class RunResult:
     #: (C2628, the gate's `meta` check), or None with `meta_problem` saying why it was not read.
     meta: object = None
     meta_problem: str = ""
+    #: Read with `meta`: the Job class's `Inputs` fields as ``{name: type}``, each type as the
+    #: scaffold writes one (`int`, `HostRef`, `list[HostRef]`), for the `meta` check (C4506).
+    inputs: object = None
 
     @property
     def passed(self) -> bool:
@@ -649,35 +652,54 @@ def run(prepared: Prepared, *, job_codes: dict = None, bound: float = FIRST_RUN_
                 results.append(_one(spec, namespace, imports, files, fixture_for))
                 if results[-1].outcome == "stopped":
                     stopped = results[-1].message
-        meta, meta_problem = None, ""
+        meta, meta_problem, inputs = None, "", None
         if read_meta:
             if stopped:
                 meta_problem = f"not read: the run stopped ({stopped})"
             else:
                 try:
-                    meta, meta_problem = _job_meta(imports, files)
+                    meta, meta_problem, inputs = _job_meta(imports, files)
                 except BoundFired as exc:
                     stopped = str(exc)
                     meta_problem = f"not read: {exc}"
     return RunResult(results, time.perf_counter() - started, bound, stopped,
-                     list(prepared.problems), meta, meta_problem)
+                     list(prepared.problems), meta, meta_problem, inputs)
+
+
+def _type_words(annotation) -> str:
+    """An `Inputs` field's type as the scaffold writes one: `int`, `HostRef`, `list[HostRef]`
+    (a `typing.List` read as the built-in `list`)."""
+    import typing
+
+    if typing.get_origin(annotation) is list:
+        inner = typing.get_args(annotation)
+        return f"list[{_type_words(inner[0]) if inner else ''}]"
+    return getattr(annotation, "__name__", None) or str(annotation)
+
+
+def inputs_of(job_class) -> dict:
+    """*job_class*'s `Inputs` as ``{name: type}`` (`_type_words`), in their declared order."""
+    fields = getattr(getattr(job_class, "Inputs", None), "model_fields", None) or {}
+    return {name: _type_words(f.annotation) for name, f in fields.items()}
 
 
 def _job_meta(imports, files) -> tuple:
-    """``(meta, problem)``: the `meta` of the one Job class in the folder's modules (each
-    imported if no test did), found as the fixtures find it (`testing.job_class_in`), or None
-    and why not. Runs inside the run's watch, so a module that spins is stopped by its bound."""
+    """``(meta, problem, inputs)``: the `meta` and `Inputs` (`inputs_of`, C4506) of the one Job
+    class in the folder's modules (each imported if no test did), found as the fixtures find
+    it (`testing.job_class_in`), or None, why not and None. Runs inside the run's watch, so a
+    module that spins is stopped by its bound."""
     from modules.jobs.testing import job_class_in
 
     try:
         own = [imports.module(name) for name in imports.codes]
-        return job_class_in(own).meta, ""
+        cls = job_class_in(own)
+        return cls.meta, "", inputs_of(cls)
     except ContractError as exc:
-        return None, "; ".join(exc.problems)
+        return None, "; ".join(exc.problems), None
     except Exception as exc:
         where = _where(exc.__traceback__, files)
         return None, (f"the job's modules would not import: {type(exc).__name__}: {exc}"
-                      + (f" (at {where})" if where else ""))
+                      + (f" (at {where})" if where else "")), None
 
 
 def _one(spec, namespace, imports, files, fixture_for) -> TestResult:

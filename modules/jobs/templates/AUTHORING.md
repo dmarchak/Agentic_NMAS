@@ -321,9 +321,9 @@ The checks run in this order, and each prints, when it fails, what failed and th
 
    > To clear it: Fix the code or the test named: each failed assertion shows both sides.
 
-4. **`meta`.** The job class's `meta` declares what spec.yml says: the same name, permission and scope (object types and roles), so what a person approves on the card is what runs.
+4. **`meta`.** The job class's `meta` declares what spec.yml says: the same name, permission and scope (object types and roles), and its `Inputs` the card's inputs, each of the type the card names, so what a person approves on the card is what runs.
 
-   > To clear it: Make the job's `JobMeta` and spec.yml say the same for each field named; when the card is what changed, the person who approves it reads it again.
+   > To clear it: Make the job's `JobMeta` and `Inputs` and spec.yml say the same for each field named; when the card is what changed, the person who approves it reads it again.
 
 5. **`examples`.** Every acceptance example is covered by at least one test marked `@covers("<example name>")`, and every `@covers` names an example.
 

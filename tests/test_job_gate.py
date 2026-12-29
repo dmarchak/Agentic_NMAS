@@ -182,7 +182,8 @@ def test_a_scope_in_another_order_is_the_same_scope(tmp_path):
     edit(folder, "job.py", 'roles=["openflow-switch"]', 'roles=["core-router", "openflow-switch"]')
     meta = G.check(folder).check("meta")
     assert meta.passed, meta.details
-    assert meta.summary == "the job's meta says what spec.yml says: switch-links, read, its scope"
+    assert meta.summary == ("the job's meta says what spec.yml says: switch-links, read, its "
+                            "scope and its 1 input(s)")
 
 
 def test_a_meta_the_run_could_not_read_fails_saying_why():
@@ -193,6 +194,66 @@ def test_a_meta_the_run_could_not_read_fails_saying_why():
     card = load_spec(os.path.join(JOBS, "switch-links"))
     got = G.meta_check(card, RunResult([], 0.0, 1.0, meta_problem="found 0 Job classes"))
     assert not got.passed and got.details == ("found 0 Job classes",)
+
+
+# ── C4506: the card's inputs are the job's Inputs ────────────────────────────────────────────
+
+def test_c4506_an_input_the_jobs_inputs_lack_is_refused_naming_it(tmp_path):
+    """The row's case: the card names an input the job's `Inputs` does not declare."""
+    folder = copy(tmp_path, "switch-links")
+    edit(folder, "spec.yml", "outputs:", "  floor: int\noutputs:")
+    meta = G.check(folder).check("meta")
+    assert not meta.passed
+    assert meta.summary == "1 input(s) differ"
+    assert meta.details == ("inputs.floor: spec.yml says 'int', the job's Inputs has no such "
+                            "field",)
+    assert meta.action == G.ACTIONS["meta"]
+
+
+def test_c4506_an_input_of_another_type_and_one_the_card_lacks_are_each_named(tmp_path):
+    folder = copy(tmp_path, "arp-guard")
+    edit(folder, "job.py", "        priority: int\n", "        priority: str\n        extra: bool\n")
+    meta = G.check(folder).check("meta")
+    assert not meta.passed
+    assert meta.details == (
+        "inputs.priority: spec.yml says 'int' (written 'int'), the job's Inputs 'str'",
+        "inputs.extra: spec.yml has no such input, the job's Inputs 'bool'")
+
+
+def test_c4506_fields_and_inputs_that_differ_are_counted_apart(tmp_path):
+    folder = copy(tmp_path, "switch-links")
+    edit(folder, "spec.yml", "permission: read", "permission: write")
+    edit(folder, "job.py", "        busy: int = 2\n", "        busy: float = 2\n")
+    meta = G.check(folder).check("meta")
+    assert meta.summary == "1 of 4 fields differ, 1 input(s) differ"
+    assert meta.details[-1] == ("inputs.busy: spec.yml says 'int' (written 'int'), the job's "
+                                "Inputs 'float'")
+
+
+def test_c4506_the_inputs_compare_as_the_scaffold_writes_them():
+    """A `dpid` is written `str` and a list as `list[...]`, a `typing.List` alike; the sample
+    jobs' cards and classes agree."""
+    from typing import List
+
+    from modules.jobs import HostRef, JobInputs
+    from modules.jobs.runner import inputs_of
+    from modules.jobs.spec import Field, load_spec
+
+    class Job:
+        class Inputs(JobInputs):
+            switch: str
+            hosts: list[HostRef]
+            counts: List[int] = []
+
+    got = inputs_of(Job)
+    assert got == {"switch": "str", "hosts": "list[HostRef]", "counts": "list[int]"}
+    card = load_spec(os.path.join(JOBS, "switch-links")).model_copy(update={"inputs": {
+        "switch": Field(type="dpid"), "hosts": Field(type="list[HostRef]"),
+        "counts": Field(type="list[int]")}})
+    assert G.inputs_differ(card, got) == ()
+    assert G.inputs_differ(card, None) == ("inputs: the job class's Inputs were not read",)
+    for name in ("arp-guard", "switch-links", "tautology"):
+        assert G.check(os.path.join(JOBS, name)).check("meta").passed, name
 
 
 def test_a_failing_test_names_both_operands_and_mutation_waits(tmp_path):

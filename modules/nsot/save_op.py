@@ -126,7 +126,9 @@ def no_golden_scope(list_name: str) -> dict:
 
     Not the same set as today's preview took in one case: a golden whose last commit carries
     no ``Source:`` trailer (committed by hand, not through the save path) counts here as a
-    golden, where today's per-device read counted it as none."""
+    golden, where today's per-device read counted it as none. Kept so (C1284, decided
+    2026-12-29, docs/STANDING_APPROVAL_LOG.md): a golden in git is the record whoever
+    committed it, and capturing over a person's commit would replace it silently."""
     from modules.nsot.repo import list_goldens
     from modules.nsot.restore import _devices_of
 

@@ -437,14 +437,25 @@ def default_datasource(datasources: list, kind: str = "prometheus") -> dict:
     return {"uid": pick["uid"], "type": pick["type"]} if pick else {}
 
 
+def _regex_escaped(value: str) -> str:
+    """*value* as Grafana's Prometheus and Loki sources put one of several chosen values into
+    a regex matcher inside a quoted string: a backslash and each regex character escaped
+    with a doubled backslash, so the string's own escaping leaves one."""
+    value = value.replace("\\", "\\\\\\\\")
+    return re.sub(r"[$^*{}\[\]'+?.()|]", lambda m: "\\\\" + m.group(0), value)
+
+
 def variable_values(dashboard: dict, device_var: str, device_value: str,
                     datasources: list = ()) -> dict:
     """Every variable a device page fills: the device variable with the
     device, a text box with its written default, a data source with its
     current value or the default of its plugin type, and any other with its
     current value. All (`$__all`, or none) is the variable's declared all value, as Grafana
-    sends it, else `.*` (C964: Loki refuses a selector whose only matcher is `.*`, so
-    nmas-device's `syslog_job` declares `.+`)."""
+    sends it (C964), else `.+`: every value the label holds, which is what Grafana's All over
+    the variable's options selects, never a series that lacks the label, and a lone matcher
+    Loki accepts (C969: it was `.*`, wider than All, and Loki refuses it alone). Several
+    values chosen are their alternation, each regex-escaped as Grafana's Prometheus and Loki
+    sources escape one (C969: it was `.*`, every value)."""
     out = {}
     for v in dashboard.get("variables") or []:
         name = v.get("name")
@@ -459,9 +470,15 @@ def variable_values(dashboard: dict, device_var: str, device_value: str,
         else:
             cur = v.get("current")
             if isinstance(cur, list):
-                cur = cur[0] if len(cur) == 1 else ".*"
+                chosen = [str(c) for c in cur if c not in (None, "")]
+                if "$__all" in chosen or not chosen:
+                    cur = "$__all"
+                elif len(chosen) == 1:
+                    cur = chosen[0]
+                else:
+                    cur = "(" + "|".join(_regex_escaped(c) for c in chosen) + ")"
             if cur in (None, "", "$__all"):
-                cur = (v.get("all_value") or ".*") if v.get("type") != "datasource" else ""
+                cur = (v.get("all_value") or ".+") if v.get("type") != "datasource" else ""
             if cur != "":
                 out[name] = str(cur)
     return out

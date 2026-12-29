@@ -76,8 +76,9 @@ RULES = {
     "tests": "The tests pass under Mercury's runner, in one process, with no network; a "
              "failed assertion shows both sides.",
     "meta": f"The job class's `meta` declares what {spec_card.SPEC} says: the same name, "
-            "permission and scope (object types and roles), so what a person approves on the "
-            "card is what runs.",
+            "permission and scope (object types and roles), and its `Inputs` the card's "
+            "inputs, each of the type the card names, so what a person approves on the card "
+            "is what runs.",
     "examples": "Every acceptance example is covered by at least one test marked "
                 "`@covers(\"<example name>\")`, and every `@covers` names an example.",
     "asserts": "Every test asserts something: an assert, a pytest.raises or a refused() "
@@ -95,8 +96,9 @@ ACTIONS = {
     "static": "Remove each use named: a job reaches the world only through ctx, and imports "
               "only its own modules, modules.jobs and the standard library's safe set.",
     "tests": "Fix the code or the test named: each failed assertion shows both sides.",
-    "meta": f"Make the job's `JobMeta` and {spec_card.SPEC} say the same for each field "
-            "named; when the card is what changed, the person who approves it reads it again.",
+    "meta": f"Make the job's `JobMeta` and `Inputs` and {spec_card.SPEC} say the same for "
+            "each field named; when the card is what changed, the person who approves it "
+            "reads it again.",
     "examples": "Mark a test @covers(\"<example>\") for each example named, or correct the "
                 "name that matches no example.",
     "asserts": "Give each test named an assert, a pytest.raises or a refused() block: a test "
@@ -441,11 +443,40 @@ def meta_check(card, run) -> Check:
              ("scope.roles", sorted(card.scope.roles), sorted(meta.scope.roles)))
     differ = tuple(f"{field}: {spec_card.SPEC} says {card_v!r}, the job's meta {meta_v!r}"
                    for field, card_v, meta_v in pairs if card_v != meta_v)
-    if differ:
-        return Check("meta", False, f"{len(differ)} of {len(pairs)} fields differ",
-                     ACTIONS["meta"], differ)
+    inputs = inputs_differ(card, getattr(run, "inputs", None))
+    if differ or inputs:
+        return Check("meta", False,
+                     ", ".join(([f"{len(differ)} of {len(pairs)} fields differ"] if differ
+                                else [])
+                               + ([f"{len(inputs)} input(s) differ"] if inputs else [])),
+                     ACTIONS["meta"], differ + inputs)
     return Check("meta", True, f"the job's meta says what {spec_card.SPEC} says: "
-                               f"{meta.name}, {meta.permission}, its scope", "")
+                               f"{meta.name}, {meta.permission}, its scope and its "
+                               f"{len(card.inputs)} input(s)", "")
+
+
+def inputs_differ(card, job_inputs) -> tuple:
+    """Each input on which *card* and the job class's `Inputs` (*job_inputs*, `{name: type}`
+    as `runner.inputs_of` reads them) disagree, named with both sides (C4506): an input one
+    declares and the other lacks, or a type that is not the one the scaffold writes for the
+    card's (`scaffold._annotation`: a `dpid` is a `str`). Unread inputs are one line, never a
+    pass."""
+    from modules.jobs.scaffold import _annotation
+
+    if job_inputs is None:
+        return ("inputs: the job class's Inputs were not read",)
+    out = []
+    for name, field in card.inputs.items():
+        want = _annotation(field.type)
+        if name not in job_inputs:
+            out.append(f"inputs.{name}: {spec_card.SPEC} says {field.type!r}, the job's "
+                       "Inputs has no such field")
+        elif job_inputs[name] != want:
+            out.append(f"inputs.{name}: {spec_card.SPEC} says {field.type!r} (written "
+                       f"{want!r}), the job's Inputs {job_inputs[name]!r}")
+    out += [f"inputs.{name}: {spec_card.SPEC} has no such input, the job's Inputs "
+            f"{kind!r}" for name, kind in job_inputs.items() if name not in card.inputs]
+    return tuple(out)
 
 
 def examples_check(card, tests) -> Check:
