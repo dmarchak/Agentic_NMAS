@@ -412,7 +412,8 @@ If Prometheus can't be asked, or the collector's service can't be told, it says 
 
 Activity's second view, **Logs** (`?tab=logs`).
 
-The device's syslog for the last 24 hours, from Loki. Heartbeats are folded into a count; an
+The device's syslog for the last 24 hours, from Loki (its SNMP traps are read elsewhere: see
+[Logs](logs)). Heartbeats are folded into a count; an
 error that names the heartbeat is still listed. Identical lines next to each other (the same
 mnemonic, severity and words; their times aside), or lines alike but for the numbers in their
 words, are one row, **×N** (or **×N alike (numbers differ)**) with the first and last

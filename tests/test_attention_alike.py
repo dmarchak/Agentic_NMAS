@@ -504,3 +504,18 @@ def test_c3559_a_subject_with_its_verdict_after_a_colon_leads_with_the_count():
                         "devices") == "Each of 2 devices cannot be verified: each has no staged credential"
     assert _alike_title(f"{_SUBJECT} is not monitored: it has no committed golden", 3,
                         "devices") == "3 devices are not monitored: each has no committed golden"
+
+
+def test_c4713_the_subject_s_possessive_follows_it_into_the_plural():
+    """C4713 (found 2026-12-29 drawing two drifted devices in a real browser): the drift row's
+    "edge1 has drifted from its saved config", grouped, read "2 devices have drifted from its
+    saved config". The subject's own "its" becomes "their" in the clause it governs; after a
+    colon, where "each" is the subject, "its" stays."""
+    from modules.attention import _SUBJECT, _alike_title
+
+    assert _alike_title(f"{_SUBJECT} has drifted from its saved config", 2, "devices") == \
+        "2 devices have drifted from their saved config"
+    assert _alike_title(f"{_SUBJECT} is not monitored: it has lost its golden", 3,
+                        "devices") == "3 devices are not monitored: each has lost its golden"
+    assert _alike_title(f"{_SUBJECT} is not monitored: it has no committed golden", 3,
+                        "devices") == "3 devices are not monitored: each has no committed golden"

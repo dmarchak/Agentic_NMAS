@@ -582,6 +582,14 @@ def offers(intents: dict, host: str, effects: dict) -> dict:
             continue
         item_id = _adj_id(proto, ident)
         if item_id in seen:
+            # C1427: a second adjacency to the same neighbour, over another interface (two
+            # routers over a shared segment and a /31). One end, one declaration (ending it ends
+            # both); its other interfaces are kept, so "What verify checks" names each
+            # adjacency Verify judges (its neighbour count is by row), never one for two.
+            first = next(e for e in ends if e["id"] == item_id)
+            via = "" if proto == "bgp" else canonical(adj.get("via", ""))
+            if via and via != first["via"] and via not in first.get("also", []):
+                first.setdefault("also", []).append(via)
             continue
         seen.add(item_id)
         ends.append({"id": item_id, "proto": proto, "peer": adj.get("peer", ""),
@@ -609,9 +617,12 @@ def words(d: dict) -> str:
 
 
 def offer_words(o: dict) -> str:
-    """An offered adjacency as the card's choice names it."""
-    where = o.get("from") or o.get("via")
-    return _who(o) + (f" over {where}" if where else "")
+    """An offered adjacency as the card's choice names it: each interface it is formed over
+    (C1427: two adjacencies to one neighbour are one end, "over Gi3 and Gi4")."""
+    from modules.words import series
+
+    said = series(w for w in [o.get("from") or o.get("via")] + list(o.get("also") or []) if w)
+    return _who(o) + (f" over {said}" if said else "")
 
 
 def raw_of(d: dict) -> dict:
@@ -807,7 +818,10 @@ def verify_checks(effects: dict, *, commands, list_name: str, captured: str = ""
             if dead and e["proto"] in ("ospf", "ospfv3"):
                 read += (f", and again past the dead interval, {dead['dead']} s after the push "
                          "(this change can stop its hellos)")
-        rows.append({"check": offer_words(e), "expects": "held", "read": read})
+        # C1427: one check per adjacency, each over its own interface, as Verify counts them.
+        for via in [e.get("via", "")] + list(e.get("also") or []):
+            rows.append({"check": offer_words(dict(e, via=via, also=[])), "expects": "held",
+                         "read": read})
     # C1200: each neighbour the program adds, judged by name in that same read
     # (`pipeline._added_neighbours_up`); none when the captured config is unknown.
     from modules.pipeline import _bgp_address

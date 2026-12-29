@@ -7,6 +7,14 @@ heading and tabs; the sidebar's Logs opens it too, for the network you are on
 below. Mercury's own log is in Settings › Installation › Diagnostics, and one device's recent
 lines are also its device page's Logs tab ([the device page](device-page#logs-tab)).
 
+**SNMP traps are not on this page** or on a device's Logs tab: both draw syslog. A trap reaches
+the network's Loki as a kind of its own, `snmptrapd`, labelled at ingest with its device and
+its trap's OID (`trap_oid`), where the host's trap receiver forwards it. Read them in
+Monitoring › Explore's [logs builder](history#ask-logs): **Kind** `snmptrapd`, the device under
+**Devices**, and the range (24 hours for today's). A trap carries no severity, so leave
+**Severity** unchosen: a severity chosen leaves every trap out. Where no trap has arrived in
+the range, `snmptrapd` is not offered under Kind.
+
 ## How the tail is read {#tail-read}
 
 Mercury's logs-tail reader asks the network's Loki every 5 seconds for the last 15 minutes of

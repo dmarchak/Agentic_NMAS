@@ -8778,6 +8778,11 @@ def _alike_title(words: str, n: int, noun: str) -> str:
         # in both forms, the verb map's and "Each of").
         rest = re.sub(r"\bit (has|is|was|does)\b", r"each \1", rest)
         if verb in _PLURAL_VERBS:
+            # C4713: the subject's own possessive follows it into the plural, up to the clause
+            # a colon starts ("2 devices have drifted from their saved config", never "from
+            # its"); after the colon "each" is the subject again, and keeps "its".
+            head, colon, tail = rest.partition(": ")
+            rest = re.sub(r"\bits\b", "their", head) + colon + tail
             return f"{n} {noun} {_PLURAL_VERBS[verb]} {rest}".rstrip()
         return f"Each of {n} {noun} {verb} {rest}".rstrip()
     before, _s, after = words.partition(_SUBJECT)

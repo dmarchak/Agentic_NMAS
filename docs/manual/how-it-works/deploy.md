@@ -240,7 +240,10 @@ the run ends. Its stages, in the order the code declares them:
    Recorded: what it compared, for the receipt (how the interfaces were compared, by name or
    counted; the settle an unexpected loss was given; whether verify failed at once), said in
    words on the result. The card's "What verify checks" lists, before you confirm, each check
-   by the object it reads, what it expects and when it reads. Interfaces are judged first, by name, against
+   by the object it reads, what it expects and when it reads; a device adjacent to one
+   neighbour twice (over a shared segment and a point-to-point link, say) has a check for each
+   adjacency, by its interface, since Verify counts the neighbour table's rows and losing either
+   fails it. Interfaces are judged first, by name, against
    what the program intends: one it shuts going down is its effect, never a loss; one it did not
    touch going down is an unexpected hard failure, given a short settle (10 s by default, one
    installation-wide window networks inherit) and then failed at once, without waiting out the

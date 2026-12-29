@@ -118,6 +118,45 @@ class TestTheRows:
         assert _rows([ROUTES])["The route table"]["expects"] == (
             "declared to change: recorded, not a failure")
 
+    def test_c1427_two_adjacencies_to_one_neighbour_are_two_checks_and_one_end(self, windows):
+        """C1427: r4 and r3 are adjacent twice, over a shared segment and a /31. Verify counts
+        the neighbour table's rows, so losing either fails it; the card named one adjacency
+        for the two. Now each is a check of its own, and the end a person may declare is
+        still one (ending it ends both), naming both interfaces."""
+        intents = {
+            "r2": {"hostname": "r2", "interfaces": [
+                {"name": "GigabitEthernet3", "ipv4": "192.0.2.13 255.255.255.0"},
+                {"name": "GigabitEthernet4", "ipv4": "198.51.100.2 255.255.255.254"}],
+                "routing": {"ospf": [{"networks": ["network 192.0.2.0 0.0.0.255 area 0",
+                                                   "network 198.51.100.2 0.0.0.1 area 0"],
+                                      "settings": ["router-id 10.255.1.12"]}]}},
+            "r1": {"hostname": "r1", "interfaces": [
+                {"name": "GigabitEthernet1", "ipv4": "192.0.2.11 255.255.255.0"},
+                {"name": "GigabitEthernet2", "ipv4": "198.51.100.3 255.255.255.254"}],
+                "routing": {"ospf": [{"networks": ["network 192.0.2.0 0.0.0.255 area 0",
+                                                   "network 198.51.100.2 0.0.0.1 area 0"],
+                                      "settings": ["router-id 10.255.1.11"]}]}},
+        }
+        commands = ["interface GigabitEthernet5", " description spare", "exit"]
+        effects = fx.for_device(intents, "r2", commands)
+        effects["offers"] = fx.offers(intents, "r2", effects)
+        ends = effects["offers"]["ends"]
+        assert [e["id"] for e in ends] == ["ospf:10.255.1.11"]
+        assert fx.offer_words(ends[0]) == ("OSPF to r1 (10.255.1.11) over GigabitEthernet3 "
+                                           "and GigabitEthernet4")
+        effects["declared"] = []
+        rows = {r["check"]: r for r in fx.verify_checks(effects, commands=commands,
+                                                        list_name="Lab", captured="")}
+        held = [c for c, r in rows.items() if c.startswith("OSPF to r1")]
+        assert held == ["OSPF to r1 (10.255.1.11) over GigabitEthernet3",
+                        "OSPF to r1 (10.255.1.11) over GigabitEthernet4"], held
+        assert all(rows[c]["expects"] == "held" for c in held)
+        got, problems = fx.declared_from(
+            [{"kind": "ends", "id": "ospf:10.255.1.11", "reason": "both links to r1 retire"}],
+            effects["offers"])
+        assert problems == [] and [d["kind"] for d in got] == ["ends"]
+        assert "also" not in got[0], "the declaration, which the hash folds in, is unchanged"
+
     def test_a_quick_verify_reads_each_new_line_back_and_holds_no_adjacency(self, windows):
         rows = _rows(commands=["line vty 0 4", " exec-timeout 10 0", "exit"])
         assert "Each new line" in rows and "The route table" not in rows
