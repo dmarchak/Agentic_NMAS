@@ -4,14 +4,19 @@ the files a commit will hold, its new untracked files included.
 
     scripts/nmas-fast-checks [--message FILE] [FILE ...]
 
-FILE ... is the commit's files, as the gate's `--only` takes them; with none, every file that
-differs from HEAD and every untracked file git does not ignore.
+When anything is staged, the commit is the index exactly as staged, as the gate judges it
+(C2457): a file staged in part (`git apply --cached`) is checked as staged, never whole
+(C2459), and a FILE list that is not the staged set is refused, naming both. With nothing
+staged, FILE ... is the commit's files, as the gate's `--only` takes them; with none, every
+file that differs from HEAD and every untracked file git does not ignore.
 
 1. A throwaway worktree of the current state is made by `scripts/nmas-control` (uncommitted
    edits and untracked files copied in); the working tree and its index are never written.
    That worktree stands on nmas-control's snapshot commit, which holds every edit, so its HEAD
    and index are first set back to the checkout's HEAD (`--base`), keeping its files.
-2. There, the commit's files are staged with `git add`, and every other edit and new file is
+2. There, the commit's files are staged with `git add` (or, when the checkout has anything
+   staged, the index's tree, written there by `git write-tree`, is read with `git read-tree
+   -u --reset`; the worktree shares the checkout's objects), and every other edit and new file is
    set back to the base, so the tests run on exactly the tree the gate will test; so the scans that read only what git
    tracks (tests/test_url_userinfo_masked.py, `git ls-files` scans) see a new file as the gate's
    snapshot will. The new files are named explicitly from `git ls-files --others
@@ -106,6 +111,14 @@ def untracked(cwd):
     return [p for p in out.split("\0") if p]
 
 
+def staged(cwd, *only):
+    """The paths the index changes from HEAD (renames as a removal and an addition, as the gate
+    reads them); *only* narrows git's answer, such as `--diff-filter=A` for the new files."""
+    out = git("diff", "--cached", "--no-renames", "--name-only", "-z", *only, "HEAD",
+              cwd=cwd).stdout
+    return sorted(p for p in out.split("\0") if p)
+
+
 def commit_files(cwd, given):
     """The files the commit will hold: *given*, else every changed and every new file."""
     if given:
@@ -188,13 +201,23 @@ def inside(args):
         if r.returncode:
             print(f"nmas-fast-checks: cannot set the worktree to {args.base}: {r.stderr.strip()}")
             return 2
-    files = commit_files(cwd, args.files)
-    new = set(untracked(cwd))
-    print(f"nmas-fast-checks: {len(files)} file(s), {len(new & set(files))} of them new; "
-          "staged in the throwaway worktree only")
-    if git("add", "-A", "--", *files, cwd=cwd).returncode:
-        print("nmas-fast-checks: git add refused the files named")
-        return 2
+    if getattr(args, "tree", None):
+        # C2459: the checkout's index as staged (its tree, written there, shares this
+        # worktree's objects), so a file staged in part is checked as the gate will commit it.
+        if git("read-tree", "-u", "--reset", args.tree, cwd=cwd).returncode:
+            print(f"nmas-fast-checks: the staged tree {args.tree} cannot be read here")
+            return 2
+        files = staged(cwd)
+        print(f"nmas-fast-checks: {len(files)} file(s), {len(staged(cwd, '--diff-filter=A'))} "
+              "of them new; the checkout's index exactly as staged")
+    else:
+        files = commit_files(cwd, args.files)
+        new = set(untracked(cwd))
+        print(f"nmas-fast-checks: {len(files)} file(s), {len(new & set(files))} of them new; "
+              "staged in the throwaway worktree only")
+        if git("add", "-A", "--", *files, cwd=cwd).returncode:
+            print("nmas-fast-checks: git add refused the files named")
+            return 2
     # The throwaway now holds exactly the commit's tree, as the gate's snapshot will: every
     # other edit back to the base, every other new file gone (this worktree only).
     if git("checkout", "-q", "--", ".", cwd=cwd).returncode or \
@@ -231,6 +254,7 @@ def main():
     p.add_argument("--message", help="the commit message file, judged by both hooks")
     p.add_argument("--inside", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--base", help=argparse.SUPPRESS)
+    p.add_argument("--tree", help=argparse.SUPPRESS)
     p.add_argument("files", nargs="*")
     args = p.parse_args()
     if args.message:
@@ -246,6 +270,21 @@ def main():
         return 2
     cmd = [os.path.join(REPO, "scripts", "nmas-control"), "--", "python3",
            "scripts/nmas-fast-checks", "--inside", "--base", base]
+    index = staged(REPO)
+    if index:
+        # The gate judges the index exactly as staged (C2457), so these checks do too (C2459).
+        named = sorted(set(args.files))
+        if named and named != index:
+            print("nmas-fast-checks: the files named are not the files staged, and the gate "
+                  f"judges the index exactly as staged: named {', '.join(named)}; staged "
+                  f"{', '.join(index)}")
+            return 2
+        tree = git("write-tree", cwd=REPO).stdout.strip()
+        if not tree:
+            print("nmas-fast-checks: the index's tree cannot be written (an unmerged path?)")
+            return 2
+        cmd += ["--tree", tree]
+        args.files = []
     copy = ""
     if args.message:
         # nmas-control refuses an argument naming the working tree, an agent's worktree

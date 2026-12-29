@@ -121,7 +121,9 @@ extras (the operator, 2026-11-05).**
   - **One script runs them: `scripts/nmas-fast-checks [--message FILE] [FILE ...]`** (the
     operator, 2026-11-03). It stages the commit's files, its new untracked files named
     explicitly from `git ls-files --others --exclude-standard`, in a throwaway `nmas-control`
-    worktree, never intent-to-add in the working tree (C2348). It then runs the changed tests
+    worktree, never intent-to-add in the working tree (C2348). When anything is staged, it
+    checks the index exactly as staged instead, as the gate judges it, so a file staged in
+    part is checked as staged (C2459). It then runs the changed tests
     and the scans, and judges the message by the parent's hooks and the working tree's own
     (C2396). The operator's local files (the denylist, `data/lab_hosts.json`) are copied into
     the throwaway for the run only, so the publication scan reads them as the gate does (C2452).

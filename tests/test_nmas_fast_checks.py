@@ -56,10 +56,11 @@ def _repo(tmp_path, hook_rc=0):
     return r
 
 
-def _inside(mod, repo, monkeypatch, files=(), message=None, base=None):
+def _inside(mod, repo, monkeypatch, files=(), message=None, base=None, tree=None):
     monkeypatch.chdir(repo)
     monkeypatch.setattr(mod.os, "environ", dict(ENV))
-    args = type("A", (), {"files": list(files), "message": message, "base": base})()
+    args = type("A", (), {"files": list(files), "message": message, "base": base,
+                          "tree": tree})()
     return mod.inside(args)
 
 
@@ -249,7 +250,9 @@ def test_the_outer_run_goes_through_nmas_control(monkeypatch):
 
     def fake_run(cmd, cwd=None, **kw):
         if cmd[0] == "git":
-            return subprocess.CompletedProcess(cmd, 0, stdout="abc123\n", stderr="")
+            # HEAD is abc123, and nothing is staged (C2459: a staged index is checked as such)
+            out = "" if cmd[1:3] == ["diff", "--cached"] else "abc123\n"
+            return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
         seen.update(cmd=cmd, cwd=cwd)
         return subprocess.CompletedProcess(cmd, 0)
 
@@ -273,7 +276,8 @@ def test_c2511_the_message_reaches_nmas_control_as_a_copy_from_outside_the_check
 
     def fake_run(cmd, cwd=None, **kw):
         if cmd[0] == "git":
-            return subprocess.CompletedProcess(cmd, 0, stdout="abc123\n", stderr="")
+            out = "" if cmd[1:3] == ["diff", "--cached"] else "abc123\n"  # nothing staged
+            return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
         given = cmd[cmd.index("--message") + 1]
         seen.update(given=given, text=open(given, encoding="utf-8").read())
         return subprocess.CompletedProcess(cmd, 0)
@@ -285,3 +289,78 @@ def test_c2511_the_message_reaches_nmas_control_as_a_copy_from_outside_the_check
     assert seen["given"] != str(message) and seen["text"] == "C1: a subject\n", seen
     assert not os.path.abspath(seen["given"]).startswith(ROOT + os.sep), seen
     assert not os.path.exists(seen["given"]), "the copy is removed after the run"
+
+
+def _staged_in_part(tmp_path):
+    """A repository whose index holds old.py's first edit only, its working copy a second edit
+    too, and new.py untracked; the committed suite passes only on the staged old.py with no
+    new.py beside it."""
+    repo = _repo(tmp_path)
+    _exe(repo / "scripts" / "nmas-test",
+         'grep -qx "X = 2" modules/old.py && ! grep -q UNSTAGED modules/old.py && '
+         '[ ! -e modules/new.py ] && echo "as staged" && exit 0\n'
+         'echo "not as staged"; exit 1\n')
+    _git(repo, "add", "scripts/nmas-test")
+    _git(repo, "commit", "-q", "-m", "suite")
+    (repo / "modules" / "old.py").write_text("X = 2\n")
+    _git(repo, "add", "modules/old.py")
+    (repo / "modules" / "old.py").write_text("X = 2\nUNSTAGED = 1\n")
+    return repo
+
+
+def _outer(mod, monkeypatch, repo, argv):
+    """main() on *repo* as the checkout, git run for real, nmas-control's call only recorded."""
+    real, seen = subprocess.run, {}
+
+    def fake_run(cmd, cwd=None, **kw):
+        if cmd[0] == "git":
+            return real(cmd, cwd=cwd, **{**kw, "env": ENV})
+        seen.update(cmd=cmd)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    monkeypatch.setattr(mod, "REPO", str(repo))
+    monkeypatch.setattr(mod.subprocess, "run", fake_run)
+    monkeypatch.setattr(mod.sys, "argv", ["nmas-fast-checks", *argv])
+    return mod.main(), seen
+
+
+def test_c2459_a_file_staged_in_part_is_checked_as_staged(tmp_path, monkeypatch, capfd):
+    """C2459: a commit staged in part (`git apply --cached`) was checked as the whole working
+    file. Given the index's tree, the throwaway holds exactly it: the staged edit, not the
+    unstaged one, and no untracked file."""
+    mod = _load()
+    repo = _staged_in_part(tmp_path)
+    tree = _git(repo, "write-tree").strip()
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    assert _inside(mod, repo, monkeypatch, base=base, tree=tree) == 0
+    out = capfd.readouterr().out
+    assert "1 file(s), 0 of them new; the checkout's index exactly as staged" in out
+    assert "as staged" in out and "ok: the tests and scans" in out
+
+
+def test_c2459_the_outer_run_hands_over_the_index_s_tree(tmp_path, monkeypatch):
+    """With anything staged the index's tree goes to the throwaway, never the files' names."""
+    mod = _load()
+    repo = _staged_in_part(tmp_path)
+    rc, seen = _outer(mod, monkeypatch, repo, [])
+    assert rc == 0
+    tree = _git(repo, "write-tree").strip()
+    assert seen["cmd"][-2:] == ["--tree", tree], seen
+
+
+def test_c2459_a_list_that_is_not_the_staged_set_is_refused_naming_both(tmp_path, monkeypatch,
+                                                                         capfd):
+    mod = _load()
+    repo = _staged_in_part(tmp_path)
+    rc, seen = _outer(mod, monkeypatch, repo, ["modules/new.py"])
+    assert rc == 2 and not seen
+    out = capfd.readouterr().out
+    assert "named modules/new.py; staged modules/old.py" in out
+
+
+def test_c2459_with_nothing_staged_the_files_are_handed_over_as_before(tmp_path, monkeypatch):
+    mod = _load()
+    repo = _repo(tmp_path)
+    rc, seen = _outer(mod, monkeypatch, repo, ["modules/new.py"])
+    assert rc == 0
+    assert "--tree" not in seen["cmd"] and seen["cmd"][-1] == "modules/new.py", seen
