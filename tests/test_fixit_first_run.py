@@ -312,6 +312,38 @@ class TestTheErrDisabledPort:
         (row,) = missing.for_incident(s1.iid)
         assert row["overlooked"] == ["errdisable-recover"], "the row says a plan exists"
 
+    def test_c3342_a_gap_says_where_it_was_recorded_and_a_flagged_one_never_says_it_was_not(
+            self, s1, monkeypatch):
+        """C3342: a gap's words say it was recorded for review (History, kind AI missing
+        capabilities), as `record_missing` answered; a flagged gap (C3755) is recorded too,
+        with Mercury's steps beside it, so its words never say it was not; and a store that
+        cannot be written is said."""
+        from modules.ai import fixit_troubleshoot as FT
+        from modules.ai import missing
+        gap = {"what": "no operation recovers an err-disabled port.", "evidence_refs": []}
+
+        def make(body):
+            a = own_answer(body)
+            return dict(a, gap=dict(gap, evidence_refs=a["hypotheses"][0]["evidence_refs"]))
+        got, _found = self.investigate(s1, monkeypatch, make)
+        assert got["state"] == "gap" and got["overlooked"], got["words"]
+        assert "not recorded" not in got["words"].lower(), got["words"]
+        assert ("Recorded for review on History, kind AI missing capabilities, with those "
+                "steps beside it") in got["words"], got["words"]
+        assert len(missing.for_incident(s1.iid)) == 1, "the words say what the store holds"
+        monkeypatch.setattr(FT, "overlooked_steps", lambda *a, **k: [])
+        got, _found = self.investigate(s1, monkeypatch, make)
+        assert got["words"].startswith("No Mercury operation does what the fix needs yet (a "
+                                       "gap): no operation recovers an err-disabled port. "
+                                       "Recorded for review on History, kind AI missing "
+                                       "capabilities."), got["words"]
+        monkeypatch.setattr(missing, "record", lambda rows, now=None: {
+            "ok": False, "recorded": 0, "error": "the missing capabilities store cannot be "
+                                                 "written (OSError)"})
+        got, _found = self.investigate(s1, monkeypatch, make)
+        assert ("Not recorded for review: the missing capabilities store cannot be written "
+                "(OSError).") in got["words"], got["words"]
+
     def test_a_flagged_gaps_line_keeps_its_overlooked_steps_for_the_card(self, s1, monkeypatch):
         """c2448124 (the operator, 2026-11-16): the gap's proposal line keeps the overlooked
         catalog steps' keys, so the card names them from the record (`section._flagged`), not

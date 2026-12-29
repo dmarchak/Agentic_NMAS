@@ -2420,7 +2420,7 @@ def troubleshoot(network: str, found: dict, incident, *, actor: str, actor_verif
     # A gap for a problem a step Mercury has, not yet tried here, fixes is flagged on the card
     # and on its missing-capability row (C3755: the AI composes a plan before it reports one).
     overlooked = overlooked_steps(got.get("answer"), found, incident)
-    record_missing(got, incident, network, found=found, overlooked=overlooked)
+    recorded = record_missing(got, incident, network, found=found, overlooked=overlooked)
     ids = [c for c in got.get("call_ids") or [] if c]
     first = got.get("first") or {}
     out = {"state": "failed", "words": "", "proposal": {}, "checked": None, "call_ids": ids,
@@ -2563,14 +2563,25 @@ def troubleshoot(network: str, found: dict, incident, *, actor: str, actor_verif
     if answer.gap is not None:
         calls.record_use(final_call, "shown: a gap, no operation proposed", actor=actor,
                          detail=answer.gap.what[:200], links=links)
+        # C3342: the words say where the gap was recorded, as `record_missing` answered (its
+        # row on History, kind AI missing capabilities), or that it could not be recorded.
+        kept_row = (recorded or {}).get("ok") and (recorded or {}).get("recorded")
+        where = (" Recorded for review on History, kind AI missing capabilities."
+                 if kept_row else
+                 " Not recorded for review: " + ((recorded or {}).get("error")
+                                                  or "nothing was written") + ".")
         words = (f"No Mercury operation does what the fix needs yet (a gap): "
-                 f"{_cut(answer.gap.what)}" + marked)
+                 f"{_cut(answer.gap.what).rstrip('.')}." + where + marked)
         if overlooked:
-            # C3755: a plan within policy exists for this problem, so the gap is flagged and
-            # never recorded as a missing capability; Ask the AI again asks for the plan.
+            # C3755: a plan within policy exists for this problem, so the gap is flagged; its
+            # row is recorded with those steps beside it (`record_missing`), for a reviewer to
+            # read as a plan the AI did not compose. Ask the AI again asks for the plan.
+            where = (" Recorded for review on History, kind AI missing capabilities, with "
+                     "those steps beside it: a plan the AI did not compose, not a capability "
+                     "Mercury lacks." if kept_row else where)
             words = (f"The AI reported a gap, and Mercury's check flags it: "
-                     f"{overlooked_words(overlooked)}. Its gap is not recorded as a missing "
-                     f"capability. What it said: {_cut(answer.gap.what)}" + marked)
+                     f"{overlooked_words(overlooked)}. What it said: "
+                     f"{_cut(answer.gap.what).rstrip('.')}." + where + marked)
         out.update(state="gap", words=words, proposal=keep(
             words, shown=out["shown"], **({"overlooked": list(overlooked)} if overlooked
                                           else {})))

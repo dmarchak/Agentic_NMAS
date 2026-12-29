@@ -1862,12 +1862,16 @@ input[type="checkbox"]:disabled + label, input[type="radio"]:disabled + label { 
 #cred-profiles > section.card:not(.set-card) > .card-head h2,
 section.card[aria-labelledby="cr-h"] > .card-head h2 { font-size: 19px; font-weight: 700; }
 /* SDN › Apps as C's document (Stage 5 step 6): the NSOT export and Add an app at rest are
-   sections, no boxes; a preview or a form opened in their place keeps its box. */
-section.card.sdn-export:not(.sdn-op), section.card.apps-draft-rest {
+   sections, no boxes; a preview or a form opened in their place keeps its box. DHCP steering
+   at rest too (C4695: it was the one box left at rest on the tab). */
+section.card.sdn-export:not(.sdn-op), section.card.apps-draft-rest,
+section.card.sdn-dhcp:not(.sdn-op) {
   background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0;
   padding: 14px 0 10px; }
-section.card.sdn-export:not(.sdn-op) .sdn-ctl-hd { padding: 0; border-bottom: 0; }
-section.card.sdn-export:not(.sdn-op) .sdn-ctl-hd h2 { font-size: 19px; font-weight: 700; }
+section.card.sdn-export:not(.sdn-op) .sdn-ctl-hd,
+section.card.sdn-dhcp:not(.sdn-op) .sdn-ctl-hd { padding: 0; border-bottom: 0; }
+section.card.sdn-export:not(.sdn-op) .sdn-ctl-hd h2,
+section.card.sdn-dhcp:not(.sdn-op) .sdn-ctl-hd h2 { font-size: 19px; font-weight: 700; }
 /* Deploy and Apply with nothing chosen (Stage 5 step 6): the empty state is the page's sentence,
    no box, in the sentence's weight. */
 section.card.apply.apply-empty { background: none; border: 0; border-radius: 0; padding: 0; }
@@ -2337,6 +2341,9 @@ button.menu-item[disabled]:hover { background: none; }
 .op-part { padding: 14px 20px; border-top: 1px solid var(--line-2); display: grid;
   grid-template-columns: 150px minmax(0, 1fr); gap: 16px; }
 .op-hd + .op-part { border-top: none; }
+/* C4688: a notice standing in the card itself, outside any part (a refused or could-not-plan
+   card), is inset as a part's content is, never against the card's edges. */
+.op-card > .notice { margin: 14px 20px; }
 .op-part h3 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);
   font-weight: 600; }
 .op-part p { margin: 0 0 6px; }
@@ -2435,6 +2442,12 @@ select { max-width: 100%; }
    and its reason drawn on it, never hidden and never only on hover. */
 button[data-refused] { cursor: not-allowed; opacity: 1; }
 button[data-refused]::after { content: " (" attr(data-refused) ")"; font-weight: 400; white-space: normal; }
+/* C4694: the name and its reason read as one sentence from the button's left edge, a long
+   reason wrapping under the name. As flex items they stood as two centred columns, the name
+   broken beside a wrapped reason ("Preview / steering…") and its (i) pushed to its own line. */
+button.btn[data-refused] { display: inline-block; text-align: left; white-space: normal;
+  max-width: 100%; }
+button.btn[data-refused] > .op-idle { white-space: nowrap; }
 /* The AI controls' one mark and their state when hosted AI cannot answer (PHASE8_PLAN 15.13;
    templates/v2/_ai.html): the mark names the task, model and cap on hover; the reason is drawn
    in place, on its own line, never only on hover. */

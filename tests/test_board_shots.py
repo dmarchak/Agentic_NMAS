@@ -1193,10 +1193,18 @@ def test_nsot_export(tmp_path, monkeypatch):
     def preview(b):
         b.js("document.querySelector('button[data-op=\"nsot-export\"]').click(); return 1")
         b.wait_for("return !!document.querySelector('.export-confirm')", 30)
+
+    def at_rest(b):
+        # C4695: every section of the tab at rest has no box, DHCP steering's too.
+        boxed = b.js("return Array.prototype.filter.call(document.querySelectorAll("
+                     "'#nsot-export, #dhcp-steering'), function (s) {"
+                     " return getComputedStyle(s).borderLeftWidth !== '0px'; })"
+                     ".map(function (s) { return s.id; });")
+        assert boxed == [], f"boxed at rest: {boxed}"
     import app as A
     with browser.Served(A.app) as served:
         _shoot("nsot-export", "nsot-export.html", lambda w: page, served,
-               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)), act=at_rest)
         _shoot("nsot-export-preview", "", lambda w: page, served, act=preview)
         _p, done = NX._commit()
         assert done["outcome"] == "committed", done
@@ -5852,3 +5860,79 @@ def test_configuration_stack(monkeypatch, tmp_path):
         and got[2] is True and got[3] is False, got
     assert shown[0] is True and "Override it:" in shown[1] and "r2 (this device)" in shown[1], \
         shown
+
+
+#: C1302: the eleven signed-off screens no walk touched, each URL in the browser layout test's
+#: world (tests/test_v2_layout_in_a_browser.py `served`), and the boards it is compared with
+#: (a board-less screen, update and reapply, is shot alone and compared with its sign-off's
+#: words). Each: (shot name, board file or "", page URL, widths).
+C1302_PAIRS = (
+    ("monitoring", "redesign/MonitoringCharts.dc.html", "/v2/monitoring",
+     ((1440, 1.0), (1280, 1.0))),
+    ("monitoring", "", "/v2/monitoring", ((390, 2.0),)),
+    ("help", "redesign/PersistRunningHelp.dc.html", "/v2/help/deploy",
+     ((1440, 1.0), (1280, 1.0))),
+    ("help", "", "/v2/help/deploy", ((390, 2.0),)),
+    ("monitoring-profile", "C566Profile.dc.html", "/v2/monitoring/profile",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+    ("monitoring-profile-propose", "", "/v2/monitoring/profile?propose=1",
+     ((1280, 1.0), (390, 2.0))),
+    ("coverage", "C566Coverage.dc.html", "/v2/monitoring/coverage",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+    ("coverage-deploy", "CoverageDeploy.dc.html",
+     "/v2/monitoring/apply?list=Lab&scope=templates&device=r6&device=r2",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+    ("update", "", "/v2/update", ((1280, 1.0), (390, 2.0))),
+    ("settings-installation", "InstallCards.dc.html", "/v2/settings/installation",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+    ("settings-installation-records", "RecordsDbCard.dc.html", "/v2/settings/installation",
+     ((1440, 1.0),)),
+    ("settings-installation-diagnostics", "InstallTabs.dc.html",
+     "/v2/settings/installation?tab=diagnostics", ((1440, 1.0), (1280, 1.0))),
+    ("settings-installation-access", "", "/v2/settings/installation?tab=access",
+     ((1280, 1.0),)),
+    ("settings-installation-platforms", "", "/v2/settings/installation?tab=platforms",
+     ((1280, 1.0),)),
+    ("settings-installation-console", "", "/v2/settings/installation?tab=console",
+     ((1280, 1.0), (390, 2.0))),
+    ("reapply", "", "/v2/history/reapply?list=Lab&tag=baseline/20261001T000000Z",
+     ((1280, 1.0), (390, 2.0))),
+    ("tab-monitoring", "redesign/DeviceMonitoring.dc.html", "/v2/device/r2?tab=monitoring",
+     ((1440, 1.0), (1280, 1.0))),
+    ("tab-monitoring", "redesign/PhoneDeviceMonitoring.dc.html",
+     "/v2/device/r2?tab=monitoring", ((390, 2.0),)),
+    ("tab-netbox", "redesign/DeviceNetBox.dc.html", "/v2/device/r2?tab=netbox",
+     ((1440, 1.0), (1280, 1.0))),
+    ("tab-netbox", "", "/v2/device/r2?tab=netbox", ((390, 2.0),)),
+    ("tab-neighbours", "redesign/Device.dc.html", "/v2/device/r2?tab=neighbours",
+     ((1440, 1.0), (1280, 1.0), (390, 2.0))),
+)
+
+
+def test_unchecked_screens(tmp_path, monkeypatch):
+    """C1302: the eleven screens `tests/test_board_fidelity.UNCHECKED` names, each beside its
+    boards (`C1302_PAIRS`), on the browser layout test's world (test_profile_apply's lab:
+    r2's real configuration and r6; the readers' stores it seeds; Coverage's held grid), with
+    the Re-apply page's plan tests/test_reapply_v2.py's (one device of each state)."""
+    from tests import browser
+    from tests import test_profile_apply as P
+    from tests import test_reapply_v2 as RA
+    from tests import test_v2_layout_in_a_browser as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    lab_ = P.lab.__wrapped__(monkeypatch, tmp_path)
+    monkeypatch.setattr("routes.golden.restore_plan",
+                        lambda *a, **k: json.loads(json.dumps(RA.PLAN)))
+    RA._restores(monkeypatch)
+    world = L.served.__wrapped__(None, lab_, monkeypatch, tmp_path)
+    served, _b = next(world)
+    try:
+        for url in sorted({u for _n, _f, u, _w in C1302_PAIRS}):
+            got = lab_["client"].get(url)
+            assert got.status_code == 200, (url, got.get_data(as_text=True)[:300])
+        settled = "window.Alpine && !document.querySelector('.htmx-request')"
+        for name, board, url, widths in C1302_PAIRS:
+            _shoot(name, board, lambda w, u=url: u, served, widths=widths, settled=settled)
+    finally:
+        world.close()

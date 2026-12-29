@@ -513,6 +513,65 @@ class TestADiagnosisIsInsetInItsCard:
         assert got["gap"] is not None and got["gap"] >= 2, f"the help mark touches the link: {got}"
 
 
+class TestADiagnosisNoticeIsInsetInItsCard:
+    def test_c4688_a_card_s_notice_stands_off_the_card_s_edges(self, served):
+        """C4688: Diagnose…'s closing card draws its notice (a job this server no longer holds,
+        a refusal, a failure) straight in the card, outside any part. A job id this server
+        holds no record of, its card drawn into r2's page by htmx as Diagnose… draws it: the
+        notice stands at least 12 px in from the card's left and right edges."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/device/r2?list=Lab"))
+        b.wait_for("return !!window.htmx && !!document.getElementById('tab-body')", 10)
+        b.js("htmx.ajax('GET', '/v2/device/r2/diagnose/job/" + "0" * 32
+             + "?back=overview&list=Lab', '#tab-body'); return 1")
+        b.wait_for("return !!document.querySelector('#device-op > .notice')", 10)
+        got = b.js(
+            "var c=document.getElementById('device-op').getBoundingClientRect(),"
+            " n=document.querySelector('#device-op > .notice'), r=n.getBoundingClientRect();"
+            "return {left: r.left - c.left, right: c.right - r.right,"
+            " said: n.textContent.trim().slice(0, 60)};")
+        assert "diagnosis job" in got["said"], got
+        assert got["left"] >= 12 and got["right"] >= 12, f"the notice is on the card's edge: {got}"
+
+
+class TestARefusedControlReadsAsASentence:
+    def test_c4694_a_long_reason_wraps_under_its_control_s_name(self, served):
+        """C4694 (seen in C2858's shots, 2026-12-29): a refused control's long reason stood as a
+        centred column beside its name. In a 390 px frame, Controllers open and Apps pressed:
+        Add an app as a Draft…, refused with its reason on it, wraps (the case is reached), its
+        name on its first line from the button's left edge, never centred beside the reason."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        b.go(srv.url("/v2/sdn?list=Lab"))
+        b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
+             "f.height='700'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
+             "f.style.maxWidth='none'; f.style.border='0'; f.style.zIndex='9999';"
+             "f.src=location.href; document.documentElement.appendChild(f);")
+        doc = "var d=document.getElementById('phone').contentDocument;"
+        b.wait_for(doc + "return d && d.readyState === 'complete' &&"
+                   " !!d.querySelector('.sdn-tabs a[href*=\"/apps\"]')", 15)
+        b.js(doc + "d.querySelector('.sdn-tabs a[href*=\"/apps\"]').click(); return 1")
+        b.wait_for(doc + "return !!(d && d.querySelector('button[data-refused][data-op]'))", 15)
+        got = b.js(
+            doc + "var btn=Array.prototype.filter.call(d.querySelectorAll('button[data-refused]'),"
+            " function (e) { return /Add an app/.test(e.textContent); })[0];"
+            "if (!btn) return {found: false};"
+            "var walker=d.createTreeWalker(btn, NodeFilter.SHOW_TEXT), n, first=null;"
+            "while ((n=walker.nextNode())) { if (n.textContent.trim() &&"
+            " n.parentElement.offsetParent !== null) { first=n; break; } }"
+            "var r=d.createRange(); r.selectNodeContents(first);"
+            "var rects=r.getClientRects(), t=rects[0], bb=btn.getBoundingClientRect(),"
+            " pad=parseFloat(getComputedStyle(btn).paddingTop);"
+            "return {found: true, name: first.textContent.trim(), lines: rects.length,"
+            " height: bb.height, top: t.top - bb.top - pad, left: t.left - bb.left};")
+        assert got["found"], got
+        assert got["height"] > 50, f"the reason fits on one line, so nothing is tested: {got}"
+        assert got["name"].startswith("Add an app") and got["lines"] == 1, got
+        assert got["top"] <= 4, f"the name is centred beside its reason: {got}"
+        assert got["left"] <= 20, f"the name does not start at the button's left: {got}"
+
+
 class TestAFieldsNameIsBesideItsField:
     def test_c4691_the_code_repository_s_fields_stand_under_one_another(self, served):
         """C4691 (seen in C2858's shot, 2026-12-29): the Code repository card drew each field
@@ -548,6 +607,34 @@ class TestAFieldsNameIsBesideItsField:
         assert min(got["widths"]) >= 300, f"a field is squeezed: {got}"
         assert got["below"] > 0, f"Branch is not under Location: {got}"
         assert got["beside"] >= 8, f"the name is not beside its box: {got}"
+
+
+class TestWhatAIMaySendStacksOnAPhone:
+    def test_c4693_each_class_s_words_take_the_phone_s_width(self, served):
+        """C4693 (seen in C2858's shot at 390, 2026-12-29): What AI may send drew its What
+        column a few letters wide ("the netwo / rk model"), its words running down the page.
+        In a 390 px frame, Integrations open and Network pressed in the side menu: the table
+        stacks, each class's words at least 300 px wide."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        b.go(srv.url("/v2/settings/network/Lab?tab=integrations"))
+        b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
+             "f.height='700'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
+             "f.style.maxWidth='none'; f.style.border='0'; f.style.zIndex='9999';"
+             "f.src=location.href; document.documentElement.appendChild(f);")
+        doc = "var d=document.getElementById('phone').contentDocument;"
+        b.wait_for(doc + "return d && d.readyState === 'complete' &&"
+                   " Array.prototype.some.call(d.querySelectorAll('.set-menu-i'),"
+                   " function (a) { return a.textContent.trim() === 'Network'; })", 15)
+        b.js(doc + "Array.prototype.filter.call(d.querySelectorAll('.set-menu-i'),"
+             " function (a) { return a.textContent.trim() === 'Network'; })[0].click(); return 1")
+        b.wait_for(doc + "return !!(d && d.querySelector('#ai-classes td[data-l=\"What\"]'))", 15)
+        got = b.js(doc + "var c=d.querySelectorAll('#ai-classes td[data-l=\"What\"]');"
+                   "return {n: c.length, widths: Array.prototype.map.call(c,"
+                   " function (e) { return Math.round(e.getBoundingClientRect().width); }),"
+                   " frame: d.documentElement.clientWidth};")
+        assert got["n"] >= 2 and got["frame"] <= 400, got
+        assert min(got["widths"]) >= 300, f"a class's words are squeezed: {got}"
 
 
 class TestALongLineShapeKeepsItsApprove:
