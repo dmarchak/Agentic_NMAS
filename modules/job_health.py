@@ -742,7 +742,7 @@ def known_devices() -> tuple:
     import os
 
     from modules import device as _device
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.nsot import manifest as _m
 
     names, problems = set(), []
@@ -751,7 +751,7 @@ def known_devices() -> tuple:
     except Exception as exc:                   # noqa: BLE001
         return set(), f"the device lists could not be read ({type(exc).__name__})"
     for lst in lists:
-        base = os.path.join(LISTS_DIR, lst.get("filename", ""))
+        base = list_data_path(lst.get("name", ""))
         csv = os.path.join(base, "devices.csv")
         try:
             for d in _device.load_saved_devices(csv) if os.path.exists(csv) else []:
@@ -979,7 +979,7 @@ def staged_rotation_rows(lists=None, holder=None) -> list:
     and is left to the in-flight panel."""
     import os
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     from modules.nsot import credential_rotation as cr
     from modules.nsot import device_ops
@@ -995,7 +995,7 @@ def staged_rotation_rows(lists=None, holder=None) -> list:
     from modules.nsot import adopt as _adopt
 
     for item in entries:
-        repo = os.path.join(LISTS_DIR, item["filename"], "config_repo")
+        repo = os.path.join(list_data_path(item["name"]), "config_repo")
         for s in cr.staged_devices(repo):
             try:
                 if holder(item["name"], s["device"]):

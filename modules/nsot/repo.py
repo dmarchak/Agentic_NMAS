@@ -1770,12 +1770,12 @@ def list_of_repo(repo: str) -> str:
     `get_list_data_dir()`, which creates a directory (C51): a commit must not
     bring a list into existence by asking which list it belongs to.
     """
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import _load_device_lists_config
 
     target = os.path.realpath(repo)
-    for name, slug in (_load_device_lists_config().get("lists") or {}).items():
-        if os.path.realpath(os.path.join(LISTS_DIR, slug, "config_repo")) == target:
+    for name in (_load_device_lists_config().get("lists") or {}):
+        if os.path.realpath(os.path.join(list_data_path(name), "config_repo")) == target:
             return name
     return ""
 

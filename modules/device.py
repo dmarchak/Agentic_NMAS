@@ -18,7 +18,7 @@ from typing import Any
 from cryptography.fernet import Fernet
 from modules.config import (
     KEY_FILE, DEVICES_FILE, DATA_DIR, LISTS_DIR, DEVICE_LISTS_CONFIG,
-    DEFAULT_DEVICES_FILE, list_slug, get_list_data_dir,
+    DEFAULT_DEVICES_FILE, list_slug, get_list_data_dir, list_data_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -542,7 +542,7 @@ def get_device_lists() -> list[dict]:
 
     result = []
     for name, slug in lists.items():
-        csv_path     = os.path.join(LISTS_DIR, slug, "devices.csv")
+        csv_path     = os.path.join(list_data_path(name), "devices.csv")
         device_count = len(load_saved_devices(csv_path)) if os.path.exists(csv_path) else 0
         result.append({
             "name":         name,
@@ -563,8 +563,7 @@ def get_current_device_list() -> tuple[str, str]:
     the host scripts) and for a v2 page with no network named and no choice of its person's."""
     config  = _load_device_lists_config()
     current = config.get("current_list", "Default")
-    slug    = config.get("lists", {}).get(current, list_slug(current))
-    csv_path = os.path.join(LISTS_DIR, slug, "devices.csv")
+    csv_path = os.path.join(list_data_path(current), "devices.csv")
     return current, csv_path
 
 
@@ -591,6 +590,25 @@ def removed_path(slug: str, now: float = None) -> str:
         n += 1
         path = f"{base}-{n}"
     return path
+
+
+def deleted_networks() -> dict:
+    """``{name: {"slug", "at", "archive"}}``: each network deleted and not made again since, as
+    the registry records it (C1185; `delete_device_list` writes it, `create_device_list` clears
+    a folder made again). *archive* is where its folder was moved, relative to the data folder,
+    ``""`` when it had none. Reads the registry FILE as it stands and creates nothing: absent,
+    unreadable or malformed is none recorded, so the folder accessor can ask it on a fresh
+    install, before the registry exists, and never recurses into the registry's reader (which
+    makes Default's folder through that accessor). The moved-aside folders stay the other
+    tombstone (`removed_folders`), for deletes made before this record."""
+    try:
+        with open(DEVICE_LISTS_CONFIG, encoding="utf-8") as fh:
+            gone = json.load(fh).get("deleted")
+    except (OSError, ValueError, AttributeError):
+        return {}
+    if not isinstance(gone, dict):
+        return {}
+    return {n: t for n, t in gone.items() if isinstance(t, dict) and t.get("slug")}
 
 
 def removed_folders(slug: str) -> list:
@@ -633,7 +651,7 @@ def list_name_refusal(list_name: str, lists: dict = None) -> str:
         if slug == list_slug(name) or list_slug(existing) == list_slug(name):
             return (f"'{name}' would use the folder lists/{list_slug(name)}, which '{existing}' "
                     "already uses: choose a name that differs in its letters or digits")
-    if os.path.exists(os.path.join(_lists_dir(), list_slug(name))):
+    if os.path.exists(list_data_path(name)):
         return (f"the folder lists/{list_slug(name)} already exists and no network is registered "
                 "for it: it may hold a network's data, so it is not reused; move it aside first")
     return ""
@@ -651,7 +669,7 @@ def create_device_list(list_name: str, actor: str = "") -> tuple[bool, str]:
     list_name = list_name.strip()
     slug = list_slug(list_name)
 
-    list_dir = os.path.join(_lists_dir(), slug)
+    list_dir = list_data_path(list_name)
     os.makedirs(list_dir, exist_ok=True)
     _ensure_devices_csv(list_dir)
     # The repository exists from the moment the network does (C931), made by the one init
@@ -671,6 +689,11 @@ def create_device_list(list_name: str, actor: str = "") -> tuple[bool, str]:
 
     lists[list_name] = slug
     config["lists"] = lists
+    # A network made again under a deleted one's folder is a network now: its tombstone goes.
+    gone = config.get("deleted")
+    if isinstance(gone, dict):
+        config["deleted"] = {n: t for n, t in gone.items()
+                             if not (isinstance(t, dict) and t.get("slug") == slug)}
     _save_device_lists_config(config)
 
     logger.info("Created device list: %s (folder: %s)", list_name, slug)
@@ -747,8 +770,10 @@ def delete_device_list(list_name: str) -> tuple[bool, str]:
     if len(lists) <= 1:
         return False, "Cannot delete the last device list"
 
-    slug     = lists[list_name]
-    list_dir = os.path.join(_lists_dir(), slug)
+    # The folder the app derives from the name, as every reader and writer of the network
+    # does (C4552), and its archive named by that slug, as `network_admin.is_deleted` reads it.
+    slug     = list_slug(list_name)
+    list_dir = list_data_path(list_name)
     # Never under a running operation (CONCURRENCY_AUDIT R38): refused, naming each, while a
     # device of the list is held or its drift run is in progress, by any process; checked
     # again under the list's repository lock, which every commit on the list takes, and the
@@ -773,6 +798,16 @@ def delete_device_list(list_name: str) -> tuple[bool, str]:
 
     del lists[list_name]
     config["lists"] = lists
+    # The tombstone (C1185): the delete recorded in the registry itself, so a deleted network
+    # stays deleted (never made again by a stale tab's read, C1074) even once its moved-aside
+    # folder is tidied away. Read by `deleted_networks`.
+    import time
+
+    gone = config.get("deleted") if isinstance(config.get("deleted"), dict) else {}
+    gone[list_name] = {
+        "slug": slug, "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "archive": os.path.relpath(archive, os.path.dirname(_lists_dir())) if archive else ""}
+    config["deleted"] = gone
 
     if current == list_name:
         config["current_list"] = next(iter(lists.keys()))

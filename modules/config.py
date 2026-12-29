@@ -266,6 +266,23 @@ def list_data_path(list_name: str) -> str:
     return os.path.join(LISTS_DIR, list_slug(list_name))
 
 
+def list_folders() -> dict:
+    """``{folder name: path}`` for every folder under the lists folder now, registered list or
+    not, sorted by name; none when the lists folder is absent (C4552).
+
+    The one enumeration of what is on disk, beside `list_data_path`, the one derivation of a
+    network's folder from its name: nothing else joins the lists folder with a name (held by
+    tests/test_listref.py's scan). A dot-folder is skipped, as the globs this replaced did.
+    A reader keyed by folder (a store kept per network, a move that copies every file) takes
+    this; a reader keyed by a registered network takes `list_data_path`."""
+    try:
+        names = sorted(os.listdir(LISTS_DIR))
+    except FileNotFoundError:
+        return {}
+    return {n: os.path.join(LISTS_DIR, n) for n in names
+            if not n.startswith(".") and os.path.isdir(os.path.join(LISTS_DIR, n))}
+
+
 def get_list_data_dir(list_name: str) -> str:
     """Return (and create) the data directory for a specific device list.
 

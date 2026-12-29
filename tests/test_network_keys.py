@@ -52,11 +52,10 @@ FILES_FLOOR = 450
 KNOWN_GAPS = {}
 
 #: (file, function) -> why: the device-list registry, keyed by the display name by definition.
+# Empty since C4552 (2026-12-29): `get_current_device_list` and `delete_device_list` derive a
+# network's folder from its name (`config.list_data_path`), as every other reader does, and
+# read no slug from the registry.
 REGISTRY_EXEMPT = {
-    ("modules/device.py", "get_current_device_list"):
-        "the registry, {display name: slug}, read to find the current list's slug",
-    ("modules/device.py", "delete_device_list"):
-        "the registry, {display name: slug}, read to find the deleted list's folder",
 }
 
 
@@ -235,11 +234,12 @@ def test_no_store_or_reader_is_keyed_by_a_raw_network_name_beyond_the_known_gaps
 
 def test_the_registry_exemption_names_the_registrys_own_reads():
     """Purpose: the exemption cannot hide anything else. Each exempt function still reads the
-    registry by name (the scan finds it when not exempted), and both are in modules/device.py."""
+    registry by name (the scan finds it when not exempted), and each is in modules/device.py
+    (none since C4552, whose two exempt functions derive the folder from the name now)."""
     with open(os.path.join(ROOT, "modules", "device.py"), encoding="utf-8") as fh:
         raw = {fn for fn, _k, _l in scan(fh.read())}
     assert {fn for _f, fn in REGISTRY_EXEMPT} <= raw
-    assert {f for f, _fn in REGISTRY_EXEMPT} == {"modules/device.py"}
+    assert {f for f, _fn in REGISTRY_EXEMPT} <= {"modules/device.py"}
 
 
 def test_a_per_network_value_is_read_back_by_display_name(monkeypatch, tmp_path):

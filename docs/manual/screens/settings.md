@@ -94,7 +94,8 @@ list.
 
 A link, a bookmark or a tab drawn before a network was deleted leads to its page, which says
 only that: **"Branch was deleted"**, when (its time on hover) and by whom, and where its data
-is (`lists_removed/<folder>-<UTC time>`, kept, never erased). It has no mode banner, no tabs, no
+is (`lists_removed/<folder>-<UTC time>`, kept, never erased). If that folder has been removed
+since, the page says where the data was moved and that the folder is gone. It has no mode banner, no tabs, no
 cards and no buttons; the menu beside it leads to Mercury's pages, Default or another network.
 A tab drawn before the delete keeps its cards on screen, but each Save, switch, preview or
 Delete there answers in place, refused, naming the network and where its data went, and nothing
@@ -283,13 +284,14 @@ a device to its committed intent; nothing on this tab contacts a device.
   tab. **History of this policy** opens the network's own
   records of it: each confirmed change, each Turn off, an Auto that reached its expiry, and Who
   is told's saves.
-- **Mode** is a dropdown, the mode in force chosen: choosing **Off**, **Dry run** or **Auto**
-  (Auto offered wherever the policy allows it, on any network) opens
+- **Mode** is a dropdown, the mode in force chosen: choosing **Dry run** or **Auto** (Auto
+  offered wherever the policy allows it, on any network) opens
   that change as a window over the page, beside the dropdown, with the focus inside it. Every
   change on this tab opens the same way, and nothing changes until you confirm: **Cancel** or
   Escape closes it, the dropdown back on the mode in force and the focus back on what you
-  pressed. While Auto is in force, **Change Auto's expiry…** opens Auto's change again. Off and
-  Dry run are previewed as they open. For Auto, **Auto until** is a quick choice, **1 h**,
+  pressed. While Auto is in force, **Change Auto's expiry…** opens Auto's change again. Dry
+  run is previewed as it opens. The dropdown shows **Off** only while it is in force: to stop
+  self-healing, press **Turn off**, beside it. For Auto, **Auto until** is a quick choice, **1 h**,
   **2 h**, **4 h**, **8 h**, **24 h** or **7 days** from the preview, or **a time** in the
   date-time picker, in your own time zone (the one every time on the screens is drawn in,
   named beside the picker), with its UTC drawn beside it; at most 7 days away. With neither a

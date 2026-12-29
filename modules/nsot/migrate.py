@@ -485,7 +485,7 @@ def backfill_device_uids() -> dict:
     """
     import csv
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     from modules.inventory.source_config import is_netbox_sourced
 
@@ -495,7 +495,7 @@ def backfill_device_uids() -> dict:
         if is_netbox_sourced(name):
             skipped.append(name)
             continue
-        path = os.path.join(LISTS_DIR, entry["filename"], "devices.csv")
+        path = os.path.join(list_data_path(name), "devices.csv")
         if not os.path.exists(path):
             continue
         try:

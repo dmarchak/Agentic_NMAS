@@ -502,8 +502,8 @@ def change(network: str, part: str, form=None, v: dict = None, zone=None) -> dic
 
 def modals(v: dict, network: str, refused: dict = None, zone=None) -> dict:
     """Every change the tab offers, each drawn as its own modal anchored to the control that
-    opens it (the operator's rule of 2026-11-12, C3158): the mode dropdown's Off, Dry run and
-    Auto, Change fix kinds…, each kind's toggle, and each hard stop's Edit…; and *refused*
+    opens it (the operator's rule of 2026-11-12, C3158): the mode dropdown's Dry run and Auto
+    (Off is Turn off's alone, C3554), Change fix kinds…, each kind's toggle, and each hard stop's Edit…; and *refused*
     (`change`'s, for a refused confirm) in place of its part's own, opened again
     (``reopen``). "Auto until"'s picker is in *zone*, the viewer's."""
     from modules.heal import policy as H
@@ -511,9 +511,10 @@ def modals(v: dict, network: str, refused: dict = None, zone=None) -> dict:
     auto_refused = _auto_refusal(network)
     now = v["cur"]["mode"]
     # The dropdown offers each mode but the one in force, and Auto only where it is allowed;
-    # Auto in force is offered again by Change Auto's expiry….
-    offered = [m for m in H.MODES
-               if (m != now and not (m == "auto" and auto_refused)) or (m == "auto" == now)]
+    # Auto in force is offered again by Change Auto's expiry…. Off is never offered (C3554,
+    # one decision, one control): Turn off, one press beside it, is how self-healing stops.
+    offered = [m for m in H.MODES if m != "off" and (
+        (m != now and not (m == "auto" and auto_refused)) or (m == "auto" == now))]
     out = {"mode": [_change(v, network, "mode", {}, auto_refused, mode=m, zone=zone)
                     for m in offered],
            "several": _change(v, network, "kinds", {}, auto_refused),

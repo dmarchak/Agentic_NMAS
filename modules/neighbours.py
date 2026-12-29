@@ -767,7 +767,10 @@ def rip_protocols(intents: dict, host: str, rip: dict, error: str = "") -> list:
         measured = mine.get(layer) is not None
         why = ""
         if not measured:
+            # C891: a device an operation holds is not asked; the hold is the reason.
             why = (f"not measured: {error}" if error else
+                   f"not measured: the RIP reader did not ask {host} while it is held "
+                   f"({mine['held']})" if mine.get("held") else
                    f"not measured: the RIP reader could not read {host} ({mine['error']})"
                    if mine.get("error") else
                    f"not measured: the RIP reader has not read {host} yet")

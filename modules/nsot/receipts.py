@@ -619,12 +619,10 @@ def encode(row: dict) -> str:
 def files() -> dict:
     """``{network: path}`` for every receipts file that exists, the network being the list's
     folder name: the population a move copies, registered list or not."""
-    import glob
+    from modules.config import list_folders
 
-    from modules.config import LISTS_DIR
-
-    return {os.path.basename(os.path.dirname(p)): p
-            for p in sorted(glob.glob(os.path.join(LISTS_DIR, "*", FILENAME)))}
+    return {name: os.path.join(folder, FILENAME) for name, folder in list_folders().items()
+            if os.path.isfile(os.path.join(folder, FILENAME))}
 
 
 def file_lines(list_name: str) -> list:

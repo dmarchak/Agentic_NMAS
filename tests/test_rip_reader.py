@@ -177,3 +177,89 @@ class TestTopologyTakesOnlyACurrentAnswer:
                            "ago; drawn as not read")
         finally:
             os.remove(path)
+
+
+class TestAHeldDeviceIsNotAsked:
+    """C891: during the operator's batch deploy (W1, 2026-10-16) the RIP reader's session to s1
+    timed out on its login beside the deploy's, and the timeout was drawn as an Unknown item.
+    A device an operation holds is not asked: its last good answer is kept, dated, while it is
+    inside the reader's promise, and ``held`` says what holds it."""
+
+    ITEMS = [("Lab", {"hostname": "r1"}, {"rip": True, "ripng": True}),
+             ("Lab", {"hostname": "s1"}, {"rip": True, "ripng": True})]
+
+    def _read(self, held, previous, now):
+        asked = []
+
+        def read_fn(row, wants):
+            asked.append(row["hostname"])
+            return {"rip": [], "ripng": [], "error": ""}
+
+        got = R.read(population_fn=lambda: self.ITEMS, read_fn=read_fn, clock=lambda: now,
+                     busy_fn=lambda name, host: held.get(host, ""),
+                     previous_fn=lambda: previous)
+        return got, asked
+
+    def test_a_held_device_keeps_its_last_good_answer_dated_and_says_the_hold(self):
+        before = {"Lab": {"s1": {"rip": [{"gateway": "10.255.2.10"}], "ripng": [],
+                                 "error": "", "read_at": "2026-10-11T06:40:00Z"}}}
+        got, asked = self._read({"s1": "s1 is being deployed"}, before, _AT + 60)
+        assert asked == ["r1"]
+        assert got["devices"] == 2
+        assert got["lists"]["Lab"]["s1"] == {"rip": [{"gateway": "10.255.2.10"}], "ripng": [],
+                                             "error": "", "read_at": "2026-10-11T06:40:00Z",
+                                             "held": "s1 is being deployed"}
+        assert got["lists"]["Lab"]["r1"]["read_at"] == "2026-10-11T06:41:00Z"
+
+    def test_past_the_promise_or_never_read_it_is_not_read_and_says_the_hold(self):
+        before = {"Lab": {"s1": {"rip": [], "ripng": [], "error": "",
+                                 "read_at": "2026-10-11T06:40:00Z"}}}
+        promise = reader_job.page_promise(R.READER)
+        for prev in (before, {}):
+            got, asked = self._read({"s1": "s1 is being deployed"}, prev, _AT + promise + 1)
+            assert asked == ["r1"]
+            assert got["lists"]["Lab"]["s1"] == {"rip": None, "ripng": None, "error": "",
+                                                 "held": "s1 is being deployed",
+                                                 "read_at": ""}
+
+    def test_a_failed_last_answer_is_not_kept_as_good(self):
+        before = {"Lab": {"s1": {"rip": None, "ripng": None, "error": "could not ask: boom",
+                                 "read_at": "2026-10-11T06:40:00Z"}}}
+        got, _asked = self._read({"s1": "s1 is being deployed"}, before, _AT + 60)
+        assert got["lists"]["Lab"]["s1"]["rip"] is None
+        assert got["lists"]["Lab"]["s1"]["error"] == ""
+
+    def test_a_real_hold_is_seen_by_the_default_check(self):
+        from modules.nsot import device_ops
+        from tests.conftest import active_list
+        items = [(active_list(), {"hostname": "r2"}, {"rip": True, "ripng": False})]
+        asked = []
+        with device_ops.hold(active_list(), "r2", "deploy", "someone@example.com"):
+            got = R.read(population_fn=lambda: items,
+                         read_fn=lambda row, wants: asked.append(row) or {},
+                         previous_fn=lambda: {})
+        assert asked == []
+        held = got["lists"][active_list()]["r2"]["held"]
+        assert held.startswith("r2 is being ") and "someone@example.com" in held
+
+    def test_the_kept_answer_comes_from_the_reader_s_own_stored_value(self):
+        path = reader_job.store_path(R.NAME)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        kept = {"rip": [{"gateway": "10.255.2.10"}], "ripng": [], "error": "",
+                "read_at": "2026-10-11T06:40:00Z"}
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump({"last_good": {"value": {"lists": {"Lab": {"s1": kept}}, "devices": 1},
+                                     "value_at": "2026-10-11T06:40:00Z"}}, fh)
+        try:
+            got = R.read(population_fn=lambda: self.ITEMS[1:],
+                         read_fn=lambda row, wants: {"rip": [], "ripng": [], "error": ""},
+                         clock=lambda: _AT + 60,
+                         busy_fn=lambda name, host: "s1 is being deployed")
+        finally:
+            os.remove(path)
+        assert got["lists"]["Lab"]["s1"] == dict(kept, held="s1 is being deployed")
+
+    def test_nothing_held_asks_every_device(self):
+        got, asked = self._read({}, {}, _AT)
+        assert asked == ["r1", "s1"]
+        assert all("held" not in a for a in got["lists"]["Lab"].values())

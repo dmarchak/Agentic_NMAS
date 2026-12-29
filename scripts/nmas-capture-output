@@ -229,14 +229,14 @@ def main(argv=None) -> int:
         return 1
 
     from modules.device import get_current_device_list, get_device_lists, load_saved_devices
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
 
     if args.list:
         match = [l for l in get_device_lists() if l["name"] == args.list]
         if not match:
             print(f"REFUSED: no device list named {args.list!r}. Nothing connected.")
             return 1
-        csv = os.path.join(LISTS_DIR, match[0]["filename"], "devices.csv")
+        csv = os.path.join(list_data_path(args.list), "devices.csv")
     else:
         _name, csv = get_current_device_list()
     inventory = {d.get("hostname"): d for d in load_saved_devices(csv)}

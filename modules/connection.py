@@ -343,10 +343,8 @@ def _golden_for_ip(ip: str):
     from modules import config
     from modules.nsot import manifest
 
-    if not os.path.isdir(config.LISTS_DIR):
-        return None
-    for slug in sorted(os.listdir(config.LISTS_DIR)):
-        repo = os.path.join(config.LISTS_DIR, slug, "config_repo")
+    for folder in config.list_folders().values():
+        repo = os.path.join(folder, "config_repo")
         if not os.path.exists(manifest.manifest_path(repo)):
             continue
         _identity, entry = manifest.find_by_ip(repo, ip)

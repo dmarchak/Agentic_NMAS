@@ -44,7 +44,7 @@ class NsotGitIntegration(IntegrationClient):
         return True
 
     def test_connection(self) -> dict:
-        from modules.config import LISTS_DIR
+        from modules.config import list_data_path
         from modules.device import get_device_lists
         from modules.nsot import remote as R
         from modules.nsot.repo import run_git
@@ -58,7 +58,7 @@ class NsotGitIntegration(IntegrationClient):
         parts, bad = [], []
         for entry in lists:
             name = entry["name"]
-            repo = os.path.join(LISTS_DIR, entry.get("filename") or "", "config_repo")
+            repo = os.path.join(list_data_path(name), "config_repo")
             if not os.path.isdir(repo):
                 parts.append(f"{name}: no repository yet (nothing committed)")
                 continue

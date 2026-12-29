@@ -97,7 +97,7 @@ def resolve_list(list_name: str) -> tuple:
     rows = get_device_lists()
     for row in rows:
         if list_name in (row["name"], row["filename"]):
-            return (_os.path.join(_config.LISTS_DIR, row["filename"],
+            return (_os.path.join(_config.list_data_path(row["name"]),
                                   "devices.csv"), row["name"])
     known = ", ".join(f"{r['name']} ({r['filename']})" for r in rows) or "none"
     raise UnknownList(f"no device list named {list_name!r}. Known: {known}")

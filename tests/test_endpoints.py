@@ -311,3 +311,64 @@ def test_kea_s_leases_come_from_the_dhcp_reader_s_stored_value(monkeypatch):
         "h1", "h3", "h2", "r6"]
     monkeypatch.setattr(reader_job, "read_cached", lambda name: {"state": "absent", "doc": {}})
     assert lease_sources.kea("Lab")["state"] == "not_configured"
+
+
+class TestAHeldDeviceIsNotAsked:
+    """C4715 (C891's shape): a device an operation holds is not asked, so the reader opens no
+    session beside the operation's. Its endpoints' last locations are carried, its entry has
+    no read time and says what holds it, and the store's coverage says it was not asked."""
+
+    ITEMS = [("Lab", {"hostname": "s1"}, "cisco_ios")]
+
+    def _read(self, held, previous, asked):
+        def read_fn(row, d):
+            asked.append(row["hostname"])
+            return dict(_reads("s1", "cisco_ios", H1_ON_GI10), error="", not_supported=[])
+        return R.read(population_fn=lambda: self.ITEMS, read_fn=read_fn, clock=lambda: 1000,
+                      previous_fn=lambda n: previous,
+                      leases_fn=lambda n: {"leases": LEASES, "said": []},
+                      ports_fn=lambda n, hosts: S1_PORTS,
+                      busy_fn=lambda n, host: held.get(host, ""))
+
+    def test_a_held_device_is_not_asked_and_its_last_locations_are_carried(self, monkeypatch,
+                                                                           tmp_path):
+        register(monkeypatch, tmp_path, "Lab")
+        asked = []
+        first = self._read({}, [], asked)["lists"]["lab"]
+        assert asked == ["s1"]
+        asked.clear()
+        lab = self._read({"s1": "s1 is being deployed"}, first["endpoints"], asked)["lists"]["lab"]
+        assert asked == []
+        (h1,) = E.find(lab["endpoints"], "h1")
+        assert (h1["device"], h1["interface"]) == ("s1", "GigabitEthernet1/0")
+        assert lab["devices"]["s1"]["held"] == "s1 is being deployed"
+        assert lab["devices"]["s1"]["read_at"] == "" and lab["devices"]["s1"]["error"] == ""
+
+    def test_the_store_says_a_held_device_was_not_asked(self, monkeypatch, tmp_path):
+        from modules import reader_job
+        register(monkeypatch, tmp_path, "Lab")
+        devices = {"s1": {"error": "", "held": "s1 is being deployed", "read_at": ""},
+                   "s2": {"error": ""}}
+        monkeypatch.setattr(reader_job, "read_cached", lambda name: {"state": "ok", "doc": {
+            "last_good": {"value": {"lists": {"Lab": {
+                "endpoints": [], "read_at": "2026-10-26T09:00:00Z", "devices": devices}}}}}})
+        got = E.coverage_layer("Lab")
+        assert got["state"] == "partial"
+        assert got["why"] == ("s1 not asked while held by an operation (last locations "
+                              "carried)")
+
+    def test_a_real_hold_is_seen_by_the_default_check(self, monkeypatch, tmp_path):
+        from modules.nsot import device_ops
+        from tests.conftest import active_list
+        asked = []
+        items = [(active_list(), {"hostname": "r2"}, "cisco_iosxe")]
+        with device_ops.hold(active_list(), "r2", "deploy", "someone@example.com"):
+            got = R.read(population_fn=lambda: items,
+                         read_fn=lambda row, d: asked.append(row) or {"error": "",
+                                                                      "not_supported": []},
+                         clock=lambda: 1000, previous_fn=lambda n: [],
+                         leases_fn=lambda n: {"leases": [], "said": []},
+                         ports_fn=lambda n, hosts: {})
+        assert asked == []
+        (net,) = got["lists"].values()
+        assert net["devices"]["r2"]["held"].startswith("r2 is being ")

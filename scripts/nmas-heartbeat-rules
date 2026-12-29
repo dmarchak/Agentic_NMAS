@@ -271,14 +271,14 @@ def intent_platforms(hosts) -> dict:
     """``{host: dialect}`` from each device's COMMITTED intent (its ``platform``, read as
     `platform.platform_for_device` reads it), for :func:`windows`; a device whose intent
     names none is left out, and its provisional window takes the fleet's slowest rate."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     from modules.nsot import hostvars
     from modules.nsot.platform import platform_for_device
 
     wanted, out = set(hosts), {}
     for entry in get_device_lists():
-        repo = os.path.join(LISTS_DIR, entry["filename"], "config_repo")
+        repo = os.path.join(list_data_path(entry["name"]), "config_repo")
         for name in hostvars.list_committed(repo):
             if name in wanted and name not in out:
                 doc = hostvars.read_committed(repo, name) or {}
@@ -627,14 +627,14 @@ def expected_devices() -> tuple:
     rather than the inventory. *not_expected* names every NetBox device
     without one, stated rather than silently omitted.
     """
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     from modules.netbox_client import _nb_get, _nb_ready
     from modules.nsot import hostvars
 
     expected = set()
     for entry in get_device_lists():
-        repo = os.path.join(LISTS_DIR, entry["filename"], "config_repo")
+        repo = os.path.join(list_data_path(entry["name"]), "config_repo")
         for name in hostvars.list_committed(repo):
             doc = hostvars.read_committed(repo, name) or {}
             block = (doc.get("logging") or {}).get("syslog")

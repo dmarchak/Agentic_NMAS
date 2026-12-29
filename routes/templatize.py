@@ -145,12 +145,12 @@ def _bulk_inputs(data: dict):
         return None, None, None, None, "no devices named"
     # From the registry, never `get_list_data_dir()`, which creates the
     # directory: a mistyped list name must be refused, not brought into being.
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     match = next((l for l in get_device_lists() if l["name"] == list_name), None)
     if match is None:
         return None, None, None, None, f"no device list named {list_name!r}"
-    return (list_name, os.path.join(LISTS_DIR, match["filename"], "config_repo"),
+    return (list_name, os.path.join(list_data_path(list_name), "config_repo"),
             devices, steps, "")
 
 
@@ -160,11 +160,11 @@ def _bulk_render_and_eligible(list_name: str, repo: str):
     from modules.nsot.template_inputs import (_captured_golden, _platform_for as _platform_of_host,
                                   artifact_for)
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     match = next((l for l in get_device_lists() if l["name"] == list_name), None)
     inventory = ({d.get("hostname") for d in load_saved_devices(
-        os.path.join(LISTS_DIR, match["filename"], "devices.csv"))}
+        os.path.join(list_data_path(list_name), "devices.csv"))}
         if match else set())
     pending = {p.get("name") for p in manifest.pending_devices(repo)}
 

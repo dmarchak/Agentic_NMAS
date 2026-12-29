@@ -295,6 +295,16 @@ class TestRipFromTheReader:
         assert p["measured"] is False and "could not ask: TimeoutError" in p["why"]
         assert [r["state"] for r in p["rows"]] == ["unknown"]
 
+    def test_c891_a_held_device_not_asked_says_the_hold_never_a_failed_read(self):
+        from tests.test_topology_graph import _rip
+        rip = _rip()
+        rip["s1"] = {"rip": None, "ripng": None, "error": "", "read_at": "",
+                     "held": "s1 is being deployed by someone@example.com"}
+        p = self._protos("s1", rip)["rip"]
+        assert p["measured"] is False
+        assert p["why"] == ("not measured: the RIP reader did not ask s1 while it is held "
+                            "(s1 is being deployed by someone@example.com)")
+
     def test_a_stale_answer_is_not_measured_naming_when(self):
         p = self._protos("r1", rip={}, error="RIP: last read at 2026-10-11T06:40:00Z, more "
                                              "than 750 s ago; drawn as not read")["rip"]

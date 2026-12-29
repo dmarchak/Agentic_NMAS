@@ -54,9 +54,13 @@
       {%- set mode_refused = gate_words('configure') %}
       <span class="op-act heal-mode-pick"><label for="heal-mode-pick">Mode</label>
         <select id="heal-mode-pick" data-modal-select aria-haspopup="dialog" title="Choosing a mode opens its change: nothing changes until you confirm it"{{ gate('configure') }}>
+          {#- C3554 (one decision, one control): Off is drawn only while it is in force; Turn
+              off, beside, is how self-healing stops. -#}
           {%- for m, words in (('off', 'Off'), ('dry_run', 'Dry run'), ('auto', 'Auto')) %}
+          {%- if m != 'off' or cur.mode == 'off' %}
           {%- set refused_auto = m == 'auto' and M.auto_refused and m != cur.mode %}
           <option value="{{ m }}"{% if m == cur.mode %} selected{% elif not refused_auto %} data-modal-choice="heal-mode-{{ m }}"{% endif %}{% if refused_auto %} disabled title="{{ M.auto_refused }}"{% endif %}>{{ words }}{% if refused_auto %} (not offered){% endif %}</option>
+          {%- endif %}
           {%- endfor %}
         </select>{% if mode_refused %}<span class="small muted" data-refused-words>({{ mode_refused }})</span>{% endif %}{{ how('settings', 'self-healing', compact=True, op='changing the mode') }}</span>
       {%- if cur.mode == 'auto' %}

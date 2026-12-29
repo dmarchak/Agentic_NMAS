@@ -493,7 +493,10 @@ what the device hears, as the RIP reader last read it (every 5 minutes, two show
 each device whose intent runs RIP): up when this device hears the neighbour, not heard (and
 whether the neighbour still hears this device), a speaker intent does not explain as
 unexpected, and not measured when the reader could not read the device or its last read is
-older than its promise. Opening the tab opens no session to the device.
+older than its promise. While an operation holds the device (a deploy, say), the reader does
+not ask it: the rows keep the last read, with its time, while that is within the promise, and
+otherwise say the device was not asked while it was held. Opening the tab opens no session to
+the device.
 
 For RIP and RIPng the **State** column says only the state ("up"); hover it for the rest:
 RIPng's link-local next hop and the interface it is heard on, and RIP's last update before

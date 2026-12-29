@@ -275,38 +275,53 @@ def _data_relative(path: str) -> str:
 
 
 def is_deleted(name: str) -> bool:
-    """Is *name* a network that was deleted and is not one now: not registered, its folder
+    """Is *name* a network that was deleted and is not one now: not registered, and its delete
+    recorded in the registry's tombstones (`device.deleted_networks`, C1185) or its folder
     moved aside under ``lists_removed/``? Reads the registry and the names of the moved-aside
     folders, nothing else, and creates nothing: the folder accessor asks it
     (`config.get_list_data_dir`), and so does `listref.exists`, so a folder a read or a write
-    left at a deleted network's path since (C1074) never brings the network back."""
+    left at a deleted network's path since (C1074) never brings the network back, even once
+    the moved-aside folder is tidied away."""
     from modules import device
     from modules.config import list_slug
     from modules.nsot import listref
 
     name = str(name or "").strip()
-    # The moved-aside folders first: the registry's reader makes Default's folder on a fresh
-    # install through the accessor that asks this, and a name never deleted (Default's) has
-    # none, so the registry is read only for a name that was.
-    if not name or not device.removed_folders(list_slug(name)):
+    # The tombstones first, each read raw: the registry's reader makes Default's folder on a
+    # fresh install through the accessor that asks this, and a name never deleted (Default's)
+    # has none, so the registry's reader is called only for a name that was.
+    if not name or not _tombstoned(name, list_slug(name)):
         return False
     registry = listref._registry()
     return not (name in registry or list_slug(name) in registry.values())
 
 
+def _tombstoned(name: str, slug: str) -> bool:
+    """Was a network of *name*, or of the folder *slug*, deleted: its delete recorded in the
+    registry (C1185), or its folder moved aside (`device.removed_folders`, deletes before the
+    record)? Says nothing about whether one is registered now; creates nothing."""
+    from modules import device
+
+    if device.removed_folders(slug):
+        return True
+    return any(n == name or t.get("slug") == slug
+               for n, t in device.deleted_networks().items())
+
+
 def folder_deleted(folder: str) -> bool:
     """Is *folder* a deleted network's (C1092): absent, directly under ``lists/``, its folder
-    moved aside under ``lists_removed/`` and no registered network's? `is_deleted` by the
-    folder, for a writer handed a path rather than a name (the repository lock). An existing
-    folder is never one, so a live network's every call costs one `isdir`; creates nothing."""
-    from modules import config, device
+    moved aside under ``lists_removed/`` or its delete recorded (C1185), and no registered
+    network's? `is_deleted` by the folder, for a writer handed a path rather than a name (the
+    repository lock). An existing folder is never one, so a live network's every call costs one
+    `isdir`; creates nothing."""
+    from modules import config
     from modules.nsot import listref
 
     folder = os.path.abspath(folder)
     if os.path.isdir(folder) or os.path.dirname(folder) != os.path.abspath(config.LISTS_DIR):
         return False
     slug = os.path.basename(folder)
-    if not device.removed_folders(slug):
+    if not _tombstoned("", slug):
         return False
     registry = listref._registry()
     return slug not in registry.values() and slug not in {config.list_slug(n) for n in registry}
@@ -314,11 +329,14 @@ def folder_deleted(folder: str) -> bool:
 
 def deletion(name: str) -> dict:
     """``{}``, unless *name* is a network that was DELETED and is not one now (C1029): not
-    registered, and its folder moved aside under ``lists_removed/`` (the delete's own act, by
-    either interface). Then ``{"name", "folder", "at", "by", "recorded"}``: *folder* the newest
-    one moved aside for its folder's name, relative to the data folder; *at* the delete's time
-    (its record's, else the folder's UTC stamp); *by* who, from the installation's settings
-    record (``""`` when the delete recorded none, as today's page's did not). Creates nothing."""
+    registered, and its folder moved aside under ``lists_removed/`` or its delete recorded in the
+    registry (the delete's own acts, by either interface; C1185). Then ``{"name", "folder",
+    "removed", "at", "by", "recorded"}``: *folder* the newest one moved aside for its folder's
+    name, relative to the data folder; *removed* where its folder was moved when that folder is
+    gone since (tidied away), and *folder* then ``""``; *at* the delete's time (its record's,
+    else the registry's tombstone's, else the folder's UTC stamp); *by* who, from the
+    installation's settings record (``""`` when the delete recorded none, as today's page's did
+    not). Creates nothing."""
     import re
 
     from modules import device
@@ -328,18 +346,26 @@ def deletion(name: str) -> dict:
     name = str(name or "").strip()
     if not is_deleted(name):
         return {}
-    folder = _data_relative(device.removed_folders(list_slug(name))[-1])
+    kept = device.removed_folders(list_slug(name))
+    stone = device.deleted_networks().get(name) or next(
+        (t for t in device.deleted_networks().values() if t.get("slug") == list_slug(name)), {})
+    folder = _data_relative(kept[-1]) if kept else ""
     stamp = re.search(r"-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z(?:-\d+)?$", folder)
     out = {"name": name, "folder": folder, "by": "", "recorded": False,
-           "at": "{}-{}-{}T{}:{}:{}Z".format(*stamp.groups()) if stamp else ""}
+           "removed": "" if kept else (stone.get("archive") or ""),
+           "at": stone.get("at") or ("{}-{}-{}T{}:{}:{}Z".format(*stamp.groups())
+                                     if stamp else ""),
+           "at_from": "registry" if stone.get("at") else "folder"}
     got = IS.changes(kinds=("network_delete",))
     for r in got.get("rows") or []:                                       # newest first
         if (r.get("fields") or [""])[0] != name:
             continue
         # The record of THIS delete: it names the folder (since C1029), or, written before it
-        # named one, it is the newest delete of this name.
-        if r.get("folder") in (None, "", folder):
+        # named one, it is the newest delete of this name. Its folder tidied away since, the
+        # registry's tombstone names where it went (C1185).
+        if r.get("folder") in (None, "", folder or out["removed"]):
             out.update(by=r.get("actor_label") or r.get("actor") or "", recorded=True,
-                       at=r.get("at_iso") or out["at"])
+                       at=r.get("at_iso") or out["at"],
+                       at_from="record" if r.get("at_iso") else out["at_from"])
         break
     return out

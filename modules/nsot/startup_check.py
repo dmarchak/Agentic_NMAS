@@ -30,12 +30,12 @@ def _path() -> str:
 def _inventory():
     """``[(list_name, row)]`` for every device in every list. Never creates a
     list directory (register C51's lesson)."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     out = []
     for item in get_device_lists():
-        csv = os.path.join(LISTS_DIR, item["filename"], "devices.csv")
+        csv = os.path.join(list_data_path(item["name"]), "devices.csv")
         if os.path.exists(csv):
             out += [(item["name"], row) for row in load_saved_devices(csv)]
     return out

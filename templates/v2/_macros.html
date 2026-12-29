@@ -234,8 +234,11 @@ resets {{ clock(r.at, note=r.zone_hm ~ " " ~ r.zone ~ ": the cap's day begins at
     when, by whom and where its data is kept) or never one. Settings and the Map draw it in these
     words; each page says after it what it can't do. -#}
 {% macro network_gone(name, d) -%}
-{%- if d %}<strong>{{ name }} was deleted</strong> {{ stamp(d.at, note='when it was deleted') }}{% if d.at %} ({{ clock(d.at, 'date-seconds') }}){% endif %}{% if d.by %} by {{ d.by | people }}{% endif %}. Its data is at <code>{{ d.folder }}</code>, kept, never erased.
-{%- if not d.recorded %} The installation's settings record names no delete of it, so who is not known: the time is its folder's.{% endif %}
+{%- if d %}<strong>{{ name }} was deleted</strong> {{ stamp(d.at, note='when it was deleted') }}{% if d.at %} ({{ clock(d.at, 'date-seconds') }}){% endif %}{% if d.by %} by {{ d.by | people }}{% endif %}.
+{%- if d.folder %} Its data is at <code>{{ d.folder }}</code>, kept, never erased.
+{%- elif d.removed %} Its data was moved to <code>{{ d.removed }}</code>, and that folder has been removed since.
+{%- else %} It had no data folder when it was deleted.{% endif %}
+{%- if not d.recorded %} The installation's settings record names no delete of it, so who is not known: the time is {{ "the network list's record of the delete" if d.at_from == 'registry' else "its folder's" }}.{% endif %}
 {%- else %}<strong>{{ name }} is not a network.</strong> No network has this name and none was deleted under it.{% endif %}
 {%- endmacro %}
 

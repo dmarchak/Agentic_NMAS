@@ -208,6 +208,11 @@ def test_the_tab_draws_every_control_the_board_draws(networks):
     r, again = _preview_and_confirm(networks, "Default", {"part": "mode", "heal_mode": "dry_run"})
     assert r.status_code == 200 and H.current("Default")["mode"] == "dry_run"
     assert ">Turn off<" in again
+    # C3554 (one decision, one control): with a mode in force, the Mode dropdown offers no
+    # Off and the tab draws no Off change; Turn off is the one way to stop.
+    pick = re.search(r'<select id="heal-mode-pick".*?</select>', again, re.S).group(0)
+    assert 'value="off"' not in pick and ">Off<" not in pick, pick
+    assert modal_of(again, "heal-mode-off") is None
     r, _off = _post(networks, BASE.format(n="Default") + "/off")
     assert r.status_code == 200 and H.current("Default")["set"] == "off"
 

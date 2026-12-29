@@ -408,3 +408,81 @@ def test_c1842_its_controller_credentials_go_with_it_and_a_new_one_inherits_none
     assert SC.connections("Branch")["connections"] == []
     assert credentials.controller_credential_info(
         SC.credential_key(SC._owner("Branch"), "ctl"))["set"] is False
+
+
+class TestItsTombstoneOutlivesItsFolder:
+    """C1185: a deleted network's tombstone was its moved-aside folder alone, so tidying
+    `lists_removed/` away (as the operator asked for W2 to W4's) would let a stale tab or a read
+    naming the network make it again. The delete is recorded in the registry itself now
+    (`device.deleted_networks`), read raw, so the folder accessor can ask it before the registry
+    exists."""
+
+    @staticmethod
+    def _tidied(gone):
+        import shutil
+
+        shutil.rmtree(gone["moved"][0])
+        assert not gone["moved"][0].exists()
+        return gone
+
+    def test_the_delete_is_recorded_in_the_registry(self, gone):
+        reg = json.loads((gone["dir"] / "device_lists.json").read_text())
+        stone = reg["deleted"]["Branch"]
+        assert "Branch" not in reg["lists"]
+        assert stone["slug"] == "branch"
+        assert stone["archive"] == f"lists_removed/{gone['moved'][0].name}"
+        assert re.fullmatch(r"20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ", stone["at"]), stone
+
+    def test_its_folder_tidied_away_it_stays_deleted_and_nothing_makes_it(self, gone):
+        from modules import config, network_admin, network_store
+        from modules.nsot import listref
+
+        self._tidied(gone)
+        assert network_admin.is_deleted("Branch")
+        assert network_admin.folder_deleted(str(gone["folder"]))
+        config.get_list_data_dir("Branch")
+        listref.resolve("Branch")
+        with pytest.raises(network_store.NetworkDeleted, match="'Branch' was deleted"):
+            network_store.own("Branch", "x.json", create=True)
+        assert _left(gone) is None, f"lists/branch was made again: {_left(gone)}"
+
+    def test_its_page_says_where_its_data_went_and_that_it_is_gone(self, gone):
+        self._tidied(gone)
+        r = gone["client"].get("/v2/settings/network/Branch")
+        main = _main(_flat(r))
+        assert r.status_code == 410, r.status_code
+        assert "<strong>Branch was deleted</strong>" in main, main[:800]
+        assert (f"Its data was moved to <code>lists_removed/{gone['moved'][0].name}</code>, and "
+                "that folder has been removed since.") in main, main[:800]
+        assert "kept, never erased" not in main
+        # Who is still the delete's record's, matched by the folder the tombstone names.
+        assert "names no delete of it" not in main, main[:800]
+
+    def test_made_again_its_tombstone_goes(self, gone):
+        from modules import device, network_admin
+
+        c = gone["client"]
+        pv = _flat(c.post("/v2/settings/networks/new/preview", data={"name": "Branch"},
+                          headers={"HX-Request": "true"}))
+        fp = re.search(r'name="fingerprint" value="([0-9a-f]+)"', pv).group(1)
+        r = c.post("/v2/settings/networks/new", data={"name": "Branch", "fingerprint": fp},
+                   headers={"HX-Request": "true"})
+        assert r.status_code == 200 and "Created Branch" in _flat(r), _flat(r)[:600]
+        assert "Branch" not in device.deleted_networks()
+        assert not network_admin.is_deleted("Branch")
+
+    def test_no_registry_yet_is_no_tombstone_and_creates_nothing(self, tmp_path, monkeypatch):
+        """The folder accessor asks `is_deleted` on a fresh install, where the registry's
+        reader is what makes Default's folder through that accessor: the tombstones are read
+        from the file raw, so an absent or unreadable one is none, never a recursion."""
+        from modules import device
+
+        missing = tmp_path / "device_lists.json"
+        monkeypatch.setattr(device, "DEVICE_LISTS_CONFIG", str(missing))
+        assert device.deleted_networks() == {}
+        assert not missing.exists()
+        missing.write_text("[not a registry")
+        assert device.deleted_networks() == {}
+        missing.write_text(json.dumps({"lists": {}, "deleted": {"Old": {"slug": "old"},
+                                                               "Bad": "not a record"}}))
+        assert device.deleted_networks() == {"Old": {"slug": "old"}}

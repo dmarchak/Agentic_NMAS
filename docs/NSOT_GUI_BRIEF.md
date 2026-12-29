@@ -994,8 +994,9 @@ Built as drawn (the mockups artifact, page "The manual"):
   and recorded, and why), then "Open in the manual".
 - **The help-link rule (C503, the operator's decision, 2026-10-06), replacing the line above
   where they differ:** "How does this work?" in words ONCE per context: beside a page's or a
-  card's heading, or a standalone button. Inside that context (a card's buttons, a menu's rows)
-  the (i) alone, its tooltip and accessible name saying the words; an (i) beside a button that
+  card's heading, or a standalone button. Inside that context (a card's buttons, a menu's rows,
+  and a Needs attention row's What to do, a list of actions read as a menu's rows: C4714,
+  2026-12-29) the (i) alone, its tooltip and accessible name saying the words; an (i) beside a button that
   opens another operation (a result card's ways on) links to that operation's page. An (i)
   beside a page title or a tab's opening line (`info()`) says what the screen is, and is not
   this rule's. Enforced in a real browser: a card that draws any such link draws exactly one

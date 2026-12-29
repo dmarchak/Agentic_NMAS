@@ -148,13 +148,13 @@ def _pending_ztp_devices() -> list:
     list (`ztp.ZTP_SOURCES`: ``ztp``, and out-of-band ZTP's static ``ztp_console``, whose
     console kick-start copies the bootstrap from here, C1594), read from each list's manifest
     NOW. Never creates a list directory."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     from modules.nsot import manifest, ztp
 
     out = []
     for item in get_device_lists():
-        repo = os.path.join(LISTS_DIR, item["filename"], "config_repo")
+        repo = os.path.join(list_data_path(item["name"]), "config_repo")
         if not os.path.isdir(repo):
             continue
         for entry in manifest.pending_devices(repo):

@@ -46,7 +46,7 @@ def main() -> int:
     ap.add_argument("--no-netbox", action="store_true")
     args = ap.parse_args()
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
     from modules.nsot import templates_repo
 
@@ -57,7 +57,7 @@ def main() -> int:
         return 2
     code = 0
     for entry in lists:
-        repo = os.path.join(LISTS_DIR, entry["filename"], "config_repo")
+        repo = os.path.join(list_data_path(entry["name"]), "config_repo")
         print(f"== {entry['name']}")
         if not os.path.isdir(os.path.join(repo, "templates")):
             print("   no template library (never seeded)")

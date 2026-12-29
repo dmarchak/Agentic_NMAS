@@ -192,7 +192,7 @@ def _networks() -> list:
 
 def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
          leases_fn=None, ports_fn=None, stored_fn=None, interval_fn=None,
-         controller_fn=None, networks_fn=None) -> dict:
+         controller_fn=None, networks_fn=None, busy_fn=None) -> dict:
     """``{"lists": {network: {"endpoints", "read_at", "version", "ignored", "devices",
     "leases_said", "controller_said"}}, "devices": n, "not_due": {network: minutes}}``: the
     networks due (their interval passed since their last read) read now; every other
@@ -228,7 +228,18 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
             it[0], it[1], it[2], (last[it[0]].get("devices") or {}).get(it[1].get("hostname")),
             start) for it in items}
 
+    # C4715 (C891's shape): a device an operation holds is not asked, so no session opens
+    # beside the operation's; its endpoints' last locations are carried (`locate`), and
+    # ``held`` names what holds it.
+    if busy_fn is None:
+        from modules.nsot.device_ops import busy_text as busy_fn
+    held = {(it[0], it[1].get("hostname", "")): w for it in items
+            for w in [busy_fn(it[0], it[1].get("hostname", ""))] if w}
+
     def one(it):
+        words = held.get((it[0], it[1].get("hostname", "")))
+        if words:
+            return {"error": "", "not_supported": [], "held": words}
         if read_fn:
             return read_fn(it[1], it[2])
         return read_device(it[1], it[2], vlans=checks[(it[0], it[1].get("hostname"))][0])
@@ -260,7 +271,9 @@ def read(population_fn=None, read_fn=None, clock=time.time, previous_fn=None,
                             controller_said=mine["said"], devices={
             h: {"error": r.get("error", ""), "not_supported": r.get("not_supported", []),
                 "read": {k: len(r.get(k) or []) for k in E.READS if k in r},
-                "read_at": _iso(now),
+                # A held device was not asked (C4715): no read time, the hold said.
+                "read_at": "" if r.get("held") else _iso(now),
+                **({"held": r["held"]} if r.get("held") else {}),
                 # When its VLAN database was last looked at or asked about (C3590).
                 "vlan_check_at": (_iso(now) if "vlan_check" in r
                                   else checks.get((network, h), (None, ""))[1])}

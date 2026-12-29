@@ -4,7 +4,8 @@ Mercury already reads where every end host is: each switch's MAC table, ARP and 
 neighbours, the DHCP leases, and the hosts each SDN controller has learned. The **Hosts found**
 card compares those hosts with the end hosts NetBox holds, and adds the
 missing ones for you, so nobody types them in. Mercury never signs in to a host or manages one:
-NetBox only records that it is there, and on which port.
+NetBox only records that it is there, and on which port. A switch that an operation (a deploy,
+say) is holding is not asked while it is held: the hosts last seen on it keep that place.
 
 The card is on [SDN › Apps](sdn#apps) for a network with an SDN controller, and on
 the [NetBox](netbox) page for one without. It is drawn only where the network's devices

@@ -79,7 +79,8 @@ changed. Once it is deleted the card offers **Default's settings**.
 2. `move`: its folder is moved to `lists_removed/<folder>-<UTC time>` beside the networks,
    inside its repository's lock. **Nothing is erased:** its saved configs, intent, receipts and
    history survive there, and its remote, if it has one, keeps its copy.
-3. `unregister`: the network leaves every page and every scheduled job. A person who had chosen
+3. `unregister`: the network leaves every page and every scheduled job, and the network list
+   records its delete (the name, its folder, when, and where its data went). A person who had chosen
    it in the Network picker sees the installation's network instead: the one a page shows when
    its address names none and its person has chosen none. Nothing sets the installation's
    network (it is Default unless chosen before the old interface's list bar left); deleting the
@@ -91,7 +92,9 @@ A deleted network stays deleted: its Settings page says when it was deleted and 
 is, with no actions (see [A deleted network's page](settings#deleted)); every write naming it
 is refused by name; and the one place the tool makes a network's folder never makes a deleted
 network's under `lists/` again, for a page's read or a job's, so a later network of the same
-name starts empty.
+name starts empty. It stays deleted even once its folder under `lists_removed/` is removed: the
+network list's record of the delete says so, not the kept folder. A network created again
+under the same name is a network again, and the record of the old one's delete goes.
 
 ## Where a network's devices come from {#source}
 

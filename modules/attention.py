@@ -3087,13 +3087,13 @@ def _inventory():
     pick one."""
     import os
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     names, by_ip = set(), {}
     try:
         for entry in get_device_lists():
-            path = os.path.join(LISTS_DIR, entry.get("filename") or "", "devices.csv")
+            path = os.path.join(list_data_path(entry.get("name") or ""), "devices.csv")
             for d in load_saved_devices(path):
                 if d.get("hostname"):
                     names.add(d["hostname"])
@@ -10929,13 +10929,13 @@ def _device_networks():
     networks may each hold a device of one name, and then both are named."""
     import os
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     out = {}
     try:
         for entry in get_device_lists():
-            path = os.path.join(LISTS_DIR, entry.get("filename") or "", "devices.csv")
+            path = os.path.join(list_data_path(entry.get("name") or ""), "devices.csv")
             for d in load_saved_devices(path):
                 if d.get("hostname"):
                     out.setdefault(d["hostname"], set()).add(entry["name"])

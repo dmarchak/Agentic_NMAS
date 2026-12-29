@@ -93,12 +93,12 @@ def probe(ip: str, ping=None, connect=None) -> tuple:
 def population() -> list:
     """[(address, hostname, list)] across every registered list, one entry
     per address (a device on two lists is probed once)."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     out, seen = [], set()
     for entry in get_device_lists():
-        path = os.path.join(LISTS_DIR, entry.get("filename") or "", "devices.csv")
+        path = os.path.join(list_data_path(entry.get("name") or ""), "devices.csv")
         try:
             devices = load_saved_devices(path)
         except Exception as exc:                        # noqa: BLE001

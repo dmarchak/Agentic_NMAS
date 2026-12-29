@@ -100,7 +100,7 @@ def main(argv=None) -> int:
                     help="take the baseline (default: read and judge only)")
     args = ap.parse_args(argv)
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_current_device_list, get_device_lists, load_saved_devices
     from modules.nsot import golden_state
     from modules.nsot.repo import GoldenItem, save_golden
@@ -110,11 +110,10 @@ def main(argv=None) -> int:
         if not match:
             print(f"REFUSED: no device list named {args.list!r}.")
             return 2
-        list_name, slug = args.list, match[0]["filename"]
+        list_name = args.list
     else:
-        list_name, csv = get_current_device_list()
-        slug = os.path.basename(os.path.dirname(csv))
-    list_dir = os.path.join(LISTS_DIR, slug)
+        list_name, _csv = get_current_device_list()
+    list_dir = list_data_path(list_name)
     devices = load_saved_devices(os.path.join(list_dir, "devices.csv"))
     if not devices:
         print(f"REFUSED: the list {list_name!r} has no devices; a golden state of "

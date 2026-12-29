@@ -228,3 +228,108 @@ class TestNoNsotPathReDerivesAListItAlreadyHas:
                  if isinstance(n, ast.Call)
                  and getattr(n.func, "id", "") in self.AMBIENT]
         assert calls
+
+
+class TestOneDerivationOfANetworksFolder:
+    """C4552: a network's folder was derived two ways, by `config.list_data_path` (the
+    accessor `listref` and `get_list_data_dir` share) and by joining the lists folder with
+    the registry's slug in some twenty places, so a test that moved the accessor alone got
+    two answers (the remote-publication reader found no repository). Every such join now
+    goes through `list_data_path` (by a network's name) or `list_folders` (by what is on
+    disk). The scan reads the parsed tree of every product module and script: a path built
+    below the lists folder outside config is refused, but a wildcard glob, which names no
+    network."""
+
+    CALLS = {"join", "listdir", "scandir", "glob", "iglob", "walk", "Path"}
+
+    @staticmethod
+    def _is_lists_dir(node):
+        import ast
+
+        # The lists folder by its name, or by device's `_lists_dir()`, which reads it now.
+        return ((isinstance(node, ast.Name) and node.id == "LISTS_DIR")
+                or (isinstance(node, ast.Attribute) and node.attr == "LISTS_DIR")
+                or (isinstance(node, ast.Call) and not node.args
+                    and getattr(node.func, "id", "") == "_lists_dir"))
+
+    def _offences(self, source, label):
+        import ast
+
+        out = []
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div) \
+                    and self._is_lists_dir(node.left):
+                out.append(f"{label}:{node.lineno}")
+            if not isinstance(node, ast.Call) or not node.args:
+                continue
+            name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if name not in self.CALLS or not self._is_lists_dir(node.args[0]):
+                continue
+            wildcard = (name == "join" and len(node.args) > 1
+                        and isinstance(node.args[1], ast.Constant) and node.args[1].value == "*")
+            if not wildcard:
+                out.append(f"{label}:{node.lineno}")
+        return out
+
+    @staticmethod
+    def _population():
+        from tests.source_index import ROOT, tracked
+
+        files = tracked("app.py", "modules", "routes", suffix=".py")
+        for path in tracked("scripts", recursive=False):
+            with open(path, encoding="utf-8", errors="replace") as fh:
+                first = fh.readline()
+            if path.endswith(".py") or (first.startswith("#!") and "python" in first):
+                files.append(path)
+        return ROOT, [f for f in files if not f.endswith(os.path.join("modules", "config.py"))]
+
+    def test_no_path_below_the_lists_folder_is_built_outside_config(self):
+        root, files = self._population()
+        assert len(files) >= 300, f"the scan read only {len(files)} files"
+        found = []
+        for path in files:
+            with open(path, encoding="utf-8") as fh:
+                found += self._offences(fh.read(), os.path.relpath(path, root))
+        assert found == [], (
+            "a network's folder is derived by config.list_data_path (by its name) or found by "
+            f"config.list_folders (on disk), never a join of LISTS_DIR: {found}")
+
+    def test_the_scan_finds_each_shape_and_lets_a_wildcard_glob_pass(self):
+        planted = (
+            "import os, glob\n"
+            "from modules.config import LISTS_DIR\n"
+            "from modules import config\n"
+            "a = os.path.join(LISTS_DIR, entry['filename'], 'config_repo')\n"
+            "b = os.listdir(config.LISTS_DIR)\n"
+            "c = Path(LISTS_DIR) \n"
+            "d = glob.glob(os.path.join(LISTS_DIR, '*', 'x.json'))\n"
+            "e = os.path.join(_lists_dir(), slug)\n"
+            "f = os.path.join(os.path.dirname(_lists_dir()), 'lists_removed')\n")
+        assert sorted(self._offences(planted, "p")) == ["p:4", "p:5", "p:6", "p:8"]
+
+    def test_list_folders_names_every_folder_on_disk_and_nothing_else(self, tmp_path,
+                                                                     monkeypatch):
+        from modules import config
+
+        monkeypatch.setattr(config, "LISTS_DIR", str(tmp_path / "lists"))
+        assert config.list_folders() == {}, "no lists folder is no folders"
+        for name in ("lab", "default", ".hidden"):
+            (tmp_path / "lists" / name).mkdir(parents=True)
+        (tmp_path / "lists" / "stray.txt").write_text("x")
+        assert config.list_folders() == {
+            "default": str(tmp_path / "lists" / "default"),
+            "lab": str(tmp_path / "lists" / "lab")}
+
+    def test_a_store_kept_per_network_is_found_by_its_folder_on_disk(self, tmp_path,
+                                                                     monkeypatch):
+        """A per-network store's files are found by `list_folders`, registered or not, as
+        the glob it replaced found them; a folder without the file is not one of them."""
+        from modules import config
+        from modules.nsot import receipts
+
+        monkeypatch.setattr(config, "LISTS_DIR", str(tmp_path / "lists"))
+        for name in ("lab_net", "empty_net"):
+            (tmp_path / "lists" / name).mkdir(parents=True)
+        (tmp_path / "lists" / "lab_net" / receipts.FILENAME).write_text("")
+        assert receipts.files() == {
+            "lab_net": str(tmp_path / "lists" / "lab_net" / receipts.FILENAME)}

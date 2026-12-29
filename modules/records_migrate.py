@@ -890,22 +890,22 @@ def network_files(name: str) -> dict:
     """``{network: path}`` for every list folder holding file *name*: a store kept per network,
     as the migration counts its files (every file that exists, registered list or not: a
     property, never the list of lists)."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_folders
 
     out = {}
-    if os.path.isdir(LISTS_DIR):
-        for folder in sorted(os.listdir(LISTS_DIR)):
-            path = os.path.join(LISTS_DIR, folder, name)
-            if os.path.isfile(path):
-                out[folder] = path
+    for network, folder in list_folders().items():
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):
+            out[network] = path
     return out
 
 
 def network_path(name: str, network: str) -> str:
-    """A per-network store's file for *network* (its list folder), for the move back."""
-    from modules.config import LISTS_DIR
+    """A per-network store's file for *network* (its list folder), for the move back: the
+    folder on disk named so, else the one `list_data_path` derives (C4552)."""
+    from modules.config import list_data_path, list_folders
 
-    return os.path.join(LISTS_DIR, network, name)
+    return os.path.join(list_folders().get(network) or list_data_path(network), name)
 
 
 def _network_store(name: str, words: str, noun: str, file_name: str):

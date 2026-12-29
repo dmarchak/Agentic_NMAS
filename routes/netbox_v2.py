@@ -39,11 +39,11 @@ def _devices(entry: dict) -> tuple:
     asking (a read creates no list)."""
     import os
 
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import load_saved_devices
     from modules.inventory.source_config import is_netbox_sourced
 
-    folder = os.path.join(LISTS_DIR, entry["filename"])
+    folder = list_data_path(entry["name"])
     if not os.path.isdir(folder):
         return 0, False
     return (len(load_saved_devices(os.path.join(folder, "devices.csv"))),

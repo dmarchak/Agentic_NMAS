@@ -183,20 +183,67 @@ def population() -> list:
     return out
 
 
-def read(population_fn=None, read_fn=None, clock=time.time) -> dict:
-    """``{"lists": {list: {device: {"rip", "ripng", "error", "read_at", "rip_invalid_s"?}}},
-    "devices": n}``: ``rip_invalid_s`` the device's own RIP invalid timer, when RIP was read
-    and its answer states one (`invalid_seconds`)."""
+def _previous() -> dict:
+    """``{list: {device: answer}}``: this reader's last good value, or ``{}``."""
+    got = reader_job.read_cached(NAME)
+    good = (got.get("doc") or {}).get("last_good") or {}
+    return (good.get("value") or {}).get("lists") or {}
+
+
+def _kept(prev: dict, held: str, now: float) -> dict:
+    """A held device's answer: its last good one while that is inside the reader's promise
+    (`reader_job.page_promise`), dated by its own ``read_at``, else not read; either way
+    ``held`` says what holds it."""
+    import calendar
+
+    try:
+        at = calendar.timegm(time.strptime(str((prev or {}).get("read_at", "")),
+                                           "%Y-%m-%dT%H:%M:%SZ"))
+    except ValueError:
+        at = None
+    if prev and not prev.get("error") and at is not None \
+            and now - at <= reader_job.page_promise(READER):
+        return dict({k: v for k, v in prev.items() if k != "held"}, held=held)
+    return {"rip": None, "ripng": None, "error": "", "held": held, "read_at": ""}
+
+
+def read(population_fn=None, read_fn=None, clock=time.time, busy_fn=None,
+         previous_fn=None) -> dict:
+    """``{"lists": {list: {device: {"rip", "ripng", "error", "read_at", "rip_invalid_s"?,
+    "held"?}}}, "devices": n}``: ``rip_invalid_s`` the device's own RIP invalid timer, when RIP
+    was read and its answer states one (`invalid_seconds`).
+
+    C891: a device an operation holds (`device_ops.busy_text`, *busy_fn*) is not asked: a
+    session beside a deploy's timed out on its login, and the timeout was drawn as an Unknown
+    item. Its last good answer is kept, dated, while inside the promise (`_kept`), and
+    ``held`` says what holds it."""
     from modules.fanout import Failed, read_each
 
+    if busy_fn is None:
+        from modules.nsot.device_ops import busy_text as busy_fn
     items = (population_fn or population)()
-    got = read_each(lambda it: (read_fn or read_device)(it[1], it[2]), items, name="rip")
-    now = _iso(clock())
+    held = {}
+    for name, row, _wants in items:
+        words = busy_fn(name, row.get("hostname", ""))
+        if words:
+            held[(name, row.get("hostname", ""))] = words
+    asked = [it for it in items if (it[0], it[1].get("hostname", "")) not in held]
+    got = read_each(lambda it: (read_fn or read_device)(it[1], it[2]), asked, name="rip")
+    answers = dict(zip([(it[0], it[1].get("hostname", "")) for it in asked], got))
+    before = (previous_fn or _previous)() if held else {}
+    started = clock()
+    now = _iso(started)
     out = {}
-    for (name, row, _wants), res in zip(items, got):
+    for name, row, _wants in items:
+        host = row.get("hostname", "")
+        if (name, host) in held:
+            out.setdefault(name, {})[host or "?"] = _kept(
+                (before.get(name) or {}).get(host), held[(name, host)], started)
+            continue
+        res = answers[(name, host)]
         if isinstance(res, Failed):
             res = {"rip": None, "ripng": None, "error": f"the read raised {res}"}
-        out.setdefault(name, {})[row.get("hostname", "?")] = dict(res, read_at=now)
+        out.setdefault(name, {})[host or "?"] = dict(res, read_at=now)
     return {"lists": out, "devices": len(items)}
 
 

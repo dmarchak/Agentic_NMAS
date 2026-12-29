@@ -1359,7 +1359,9 @@ function label(e){ var h=e.querySelector('h1, h2, h3');
 document.querySelectorAll('a.how-link').forEach(function(a){
   if (!shown(a)) return;
   var words=!a.classList.contains('compact'), slug=(a.getAttribute('data-manual')||'').split('#')[0];
-  var menu=a.closest('[role=menu]'), card=a.closest('.op-card, .card');
+  // C4714 (a decision, logged): a Needs attention row's What to do is a list of actions, read
+  // as a menu is: each action with its (i) alone, and no words.
+  var menu=a.closest('[role=menu], .att-action'), card=a.closest('.op-card, .card');
   if (menu && (!card || card.contains(menu))) {
     if (words) out.push('a menu row carries the words ('+slug+')');
     return;

@@ -61,8 +61,10 @@ def _checkout(given: str) -> str:
 def _repo(list_name: str, given: str) -> str:
     if given:
         return os.path.abspath(given)
-    from modules.config import LISTS_DIR
-    return os.path.join(LISTS_DIR, list_name, "config_repo")
+    from modules.config import list_data_path, list_folders
+    # --list names the list's folder: a folder on disk is taken as named, else derived (C4552).
+    return os.path.join(list_folders().get(list_name) or list_data_path(list_name),
+                        "config_repo")
 
 
 def stanzas(lines, pattern):

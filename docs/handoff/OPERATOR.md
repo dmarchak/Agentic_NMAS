@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c1532-stale-sync-file
+
+- **Asked (2026-12-29 ~12:0x UTC):** the lab's startup sync reports one unmapped file every
+  run: `tw-ztp-a`, a throwaway ZTP device from 2026-10-05, in the sync's local output folder on
+  the NMAS host (`~/lab-configs/configs/`, not under git). The config-read hook refuses the
+  agent any host command naming a `.cfg` path, even `rm`, so the file stays.
+- **Options:** (a) remove it: `rm ~/lab-configs/configs/tw-ztp-a.cfg` on the NMAS host; (b)
+  leave it, since it blocks nothing. **Recommendation:** (a); the next sync then reports nothing
+  unexplained, and C1532 closes.
+
 ### c2363-presence-remainder
 
 - **Asked (2026-12-28 ~04:4x UTC):** C2363's list of presence-only UI tests went from 742 to

@@ -97,12 +97,12 @@ def prometheus_series(window: int, now: float, list_name: str = "") -> tuple:
 
 def population() -> dict:
     """``{hostname: (list name, device dict)}`` over every registered list."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     out = {}
     for entry in get_device_lists():
-        path = os.path.join(LISTS_DIR, entry.get("filename") or "", "devices.csv")
+        path = os.path.join(list_data_path(entry.get("name") or ""), "devices.csv")
         for d in load_saved_devices(path):
             if d.get("hostname"):
                 out.setdefault(d["hostname"], (entry.get("name") or "", d))

@@ -274,3 +274,52 @@ def test_a_closed_warning_section_stays_closed_across_a_redraw(monkeypatch):
             b.go("about:blank")
             browser.close_socketio_sessions()
     assert critical_open is True
+
+
+def test_c4714_the_help_link_rule_holds_on_needs_attention_s_rows(monkeypatch):
+    """C962, C4714: C503's rule ("How does this work?" in words once per context, the rest the
+    (i) alone) was measured only on the layout check's pages, whose world draws no Needs
+    attention row. Here the rows are drawn, every row opened, and the rule and C505's (each
+    link beside its control) measured over them in a real browser, as the layout check
+    measures its pages. A row's What to do is a list of actions, read as a menu is (C4714's
+    decision): each action with its (i) alone, never the words."""
+    from tests import browser
+    from tests.test_v2_layout_in_a_browser import measure_help_links
+    ok, why = browser.available()
+    if not ok:
+        pytest.skip(f"no real browser here ({why}); the tests above still run")
+    import app as nmas
+    from tests.conftest import active_list
+    # Two drift rows whose What to do draws each answer with its (i): Save or Deploy, and
+    # Put it back or Keep it (C2824), as the drift source draws them.
+    rows = [A.row(source="drift", kind="drifted", key=f"drifted:{dev}", level="danger",
+                  what=f"{dev} has drifted from its golden", cause="differs by 3 lines",
+                  action={"label": "Save its running config, or deploy its intent back",
+                          "open": opens, "device": dev, "list": active_list()},
+                  devices=[dev], since=NOW - 360)
+            for dev, opens in (("edge1", "drift"), ("edge2", "drift_back"))]
+    monkeypatch.setattr(A, "SOURCES", (_src(rows),))
+    with browser.Served(nmas.app) as srv, browser.Browser() as b:
+        try:
+            b.go(srv.url("/v2/"))
+            b.wait_for("return !!window.htmx && document.querySelectorAll('details.att').length"
+                       " >= 1", 15)
+            # Each row opened as a person opens it, by its summary, and its What to do drawn.
+            ids = b.js("return Array.from(document.querySelectorAll('details.att"
+                       "[data-attention-row]')).map(function(d){return d.dataset.attentionRow})")
+            # The two drift rows, and the group Mercury draws for rows alike (outer first).
+            assert {"drift:drifted:edge1", "drift:drifted:edge2"} <= set(ids), ids
+            for rid in ids:
+                b.click(f'details.att[data-attention-row="{rid}"] > summary')
+            opened = b.js("return Array.from(document.querySelectorAll('details.att"
+                          "[data-attention-row]')).filter(function(d){return d.open &&"
+                          " d.querySelector('.att-action')}).map(function(d){"
+                          "return d.dataset.attentionRow})")
+            assert {"drift:drifted:edge1", "drift:drifted:edge2"} <= set(opened), (
+                f"opened with their What to do: {opened} of {ids}")
+            problems, links = measure_help_links(b, "Needs attention on /v2/, two rows opened")
+        finally:
+            b.go("about:blank")
+            browser.close_socketio_sessions()
+    assert links >= 1, "the rows drew no help link to measure"
+    assert problems == [], problems

@@ -389,13 +389,13 @@ def _norm(value) -> str:
 def _list_paths(list_name: str) -> tuple:
     """(list dir, csv path). From the REGISTRY: a mistyped name is refused,
     never created by `get_list_data_dir()`."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists
 
     match = next((l for l in get_device_lists() if l["name"] == list_name), None)
     if match is None:
         raise RetireRefused(f"no device list named {list_name!r}")
-    base = os.path.join(LISTS_DIR, match["filename"])
+    base = list_data_path(list_name)
     return base, os.path.join(base, "devices.csv")
 
 
@@ -1200,14 +1200,14 @@ def _approval_facts(list_name: str, hostname: str, known: list) -> dict:
 def _named_elsewhere(list_name: str, hostname: str) -> list:
     """The other networks with a device named *hostname* in their inventory. Raises when one
     cannot be read: could not read is not no other device."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     found = []
     for lst in get_device_lists():
         if lst["name"] == list_name:
             continue
-        csv_path = os.path.join(LISTS_DIR, lst["filename"], "devices.csv")
+        csv_path = os.path.join(list_data_path(lst["name"]), "devices.csv")
         if not os.path.exists(csv_path):
             continue
         if any(d.get("hostname") == hostname for d in load_saved_devices(csv_path)):

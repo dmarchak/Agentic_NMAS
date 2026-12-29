@@ -302,12 +302,18 @@ def coverage_layer(network: str) -> dict:
     if got["state"] != "read":
         return {"state": "not_collected", "source": "", "age": "",
                 "why": f"no endpoint read for this network ({got['why']})"}
-    unread = sorted(h for h, d in (got.get("devices") or {}).items() if d.get("error"))
-    return {"state": "partial" if unread else "present",
+    devices = got.get("devices") or {}
+    unread = sorted(h for h, d in devices.items() if d.get("error"))
+    # C4715: a device an operation held was not asked; its last locations are carried.
+    held = sorted(h for h, d in devices.items() if d.get("held") and not d.get("error"))
+    said = ([f"{', '.join(unread)} could not be read"] if unread else []) + (
+        [f"{', '.join(held)} not asked while held by an operation (last locations carried)"]
+        if held else [])
+    return {"state": "partial" if said else "present",
             "source": "each device's MAC table, ARP and IPv6 neighbours, the DHCP leases, and "
                       "the hosts an SDN controller learned (the endpoint reader)",
             "age": got.get("read_at", ""),
-            "why": f"{', '.join(unread)} could not be read" if unread else ""}
+            "why": "; ".join(said)}
 
 
 def stored(network: str) -> dict:

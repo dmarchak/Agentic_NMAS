@@ -62,14 +62,14 @@ def list_devices(list_name: str):
     """``(name, devices)`` for a list name; ``(None, None)`` for a name no list has, or for
     none. A write path carries its list: the active list's fallback for no name served only
     today's Import Current List, which left with today's NetBox tab at 7.8 (2026-10-17)."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     match = next((l for l in get_device_lists() if l["name"] == list_name), None) \
         if list_name else None
     if not match:
         return None, None
-    return list_name, load_saved_devices(os.path.join(LISTS_DIR, match["filename"],
+    return list_name, load_saved_devices(os.path.join(list_data_path(list_name),
                                                       "devices.csv"))
 
 
@@ -88,12 +88,12 @@ def scoped(name: str, devices: list, device: str) -> list:
 
 def all_lists_with_devices() -> list:
     """Every device list paired with its devices, for the all-lists import."""
-    from modules.config import LISTS_DIR
+    from modules.config import list_data_path
     from modules.device import get_device_lists, load_saved_devices
 
     out = []
     for entry in get_device_lists():
-        devices = load_saved_devices(os.path.join(LISTS_DIR, entry["filename"], "devices.csv"))
+        devices = load_saved_devices(os.path.join(list_data_path(entry["name"]), "devices.csv"))
         if devices:
             out.append((entry["name"], devices))
     return out

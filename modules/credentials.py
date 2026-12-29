@@ -357,8 +357,8 @@ def _from_credential_list(credential_list: str, mgmt_ip: str):
     try:
         import csv as _csv
 
-        from modules.config import LISTS_DIR, list_slug
-        path = os.path.join(LISTS_DIR, list_slug(credential_list), "devices.csv")
+        from modules.config import list_data_path
+        path = os.path.join(list_data_path(credential_list), "devices.csv")
         if not os.path.exists(path):
             return None
         from modules.device import open_stored
