@@ -8,6 +8,21 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### rows-judged-not-worth-working
+
+- **Asked (2026-12-29 ~16:3x UTC):** every row workable without you is now closed or judged.
+  Eleven rows don't wait on you, the kit, a paid run or an event. Each was left because working
+  it costs more than its harm, or would make things worse:
+  - C1325, C2092, C1327: a design or a screen re-comparison, for a harm never measured.
+  - C2685: a design; the measured property doubles the fast checks.
+  - C3754, C2802, C2343, C2778: each errs on the safe side, or its fix trades accuracy for speed.
+  - C1375: the row still raises; only its count is short.
+  - C922, C977: each row's own fix is conditional on something that hasn't happened.
+  The reasons are in the day's report and each row.
+- **Options:** (a) leave them recorded; (b) name any you want built anyway.
+  **Recommendation:** (a).
+- **BLOCKED:** nothing else waits on it.
+
 ### c1532-stale-sync-file
 
 - **Asked (2026-12-29 ~12:0x UTC):** the lab's startup sync reports one unmapped file every

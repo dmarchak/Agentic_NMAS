@@ -630,12 +630,20 @@ def _toy_sources(root):
 
 def _run_against(root, source, tests):
     """pytest's exit over *tests* in the planted repository with toy.py as *source* (a mutant:
-    1 is killed, 0 survived); toy.py restored after."""
+    1 is killed, 0 survived); toy.py restored after. No bytecode is read or written (C4716): a
+    mutant the size of the original, written in the same second, would otherwise run the
+    original's cached `.pyc`, and survive."""
+    import shutil
+
     path = os.path.join(root, "modules", "toy.py")
     with open(path, encoding="utf-8") as fh:
         before = fh.read()
     env = {k: v for k, v in os.environ.items() if not k.startswith("COV")
            and k not in ("NMAS_COVERAGE_TIERS", "MUTANT_UNDER_TEST")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    for folder, dirs, _files in os.walk(root):
+        if "__pycache__" in dirs:
+            shutil.rmtree(os.path.join(folder, "__pycache__"))
     try:
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(source)
