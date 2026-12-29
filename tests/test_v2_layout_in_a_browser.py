@@ -639,6 +639,35 @@ class TestWhatAIMaySendStacksOnAPhone:
         assert min(got["widths"]) >= 300, f"a class's words are squeezed: {got}"
 
 
+class TestAManualPageReadsFirstOnAPhone:
+    def test_c4703_the_page_pressed_comes_before_the_list_of_pages(self, served):
+        """C4703 (C1302's shot `help-page-390-first`): at phone width a manual page drew the
+        manual's list of some seventy pages above the page asked for, so the first screen was
+        the list alone. In a 390 px frame, another page pressed in the list: its title is on
+        the first screen and above the list."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        b.go(srv.url("/v2/help/installation-settings"))
+        b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
+             "f.height='700'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
+             "f.style.maxWidth='none'; f.style.border='0'; f.style.zIndex='9999';"
+             "f.src=location.href; document.documentElement.appendChild(f);")
+        doc = "var d=document.getElementById('phone').contentDocument;"
+        b.wait_for(doc + "return d && d.readyState === 'complete' &&"
+                   " !!d.querySelector('a.helpnav-item[href=\"/v2/help/records-database\"]')", 15)
+        b.js(doc + "d.querySelector('a.helpnav-item[href=\"/v2/help/records-database\"]')"
+             ".click(); return 1")
+        b.wait_for(doc + "return d && d.readyState === 'complete' && !!d.querySelector("
+                   "'a.helpnav-item.on[href=\"/v2/help/records-database\"]')", 15)
+        got = b.js(doc + "var t=d.querySelector('.manual-title'), n=d.querySelector('.helpnav');"
+                   "return {title: Math.round(t.getBoundingClientRect().top),"
+                   " list: Math.round(n.getBoundingClientRect().top),"
+                   " frame: d.documentElement.clientWidth, high: d.documentElement.clientHeight};")
+        assert got["frame"] <= 400, got
+        assert got["title"] < got["list"], f"the list of pages comes before the page: {got}"
+        assert got["title"] < got["high"], f"the page's title is not on the first screen: {got}"
+
+
 class TestAGatesActionIsOneLine:
     def test_c4702_each_action_s_name_stands_on_one_line(self, served):
         """C4702 (C1302's shot `settings-installation-access-page-1280`): Settings › Access and

@@ -1330,6 +1330,10 @@ a.pack-cite { color: var(--accent); margin-right: 2px; }
 .helpnav-item.off { color: var(--ink-3); cursor: default; }
 @media (max-width: 860px) {
   .help-grid { grid-template-columns: minmax(0, 1fr); }
+  /* C4703: one column, the page a person asked for first and the list of pages after it,
+     where the list of some seventy pages opened above it and the page began a long scroll
+     down. */
+  .help-grid > .help-body { order: -1; }
   .helpnav { flex-direction: row; flex-wrap: wrap; gap: 4px 8px; }
   .helpnav-head { display: none; }
   .recent li { flex-direction: column; gap: 2px; }

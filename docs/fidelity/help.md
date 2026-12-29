@@ -19,9 +19,9 @@ Templates compared: templates/v2/help.html, templates/v2/_helpnav.html
 Templates sha256: `6e65cc0cb87594a961455778fd680ceff5f6570d6248939149c7d61a6d2b51ba`
 
 The phone shot showed the manual's list of pages, some seventy, drawn open above the page a
-person asked for, which starts a long scroll down (C4703, registered, not worked: a list closed
-on a phone and open at a desk needs a script on the page, the reason the Settings menu's own
-fold was not built).
+person asked for, which starts a long scroll down (C4703). Fixed the same day by the
+stylesheet alone: in one column the page comes first and the list after it (`.help-grid >
+.help-body { order: -1 }`), so nothing needs a script to fold the list.
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).
@@ -38,4 +38,4 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | The steps, in order | a numbered list, each step bold, then Read, Sent and Recorded | the same, each step its declared step, with what it reads, sends and records | **same** |
 | Links between pages | none drawn | other manual pages linked in the text ("Remove lines", "Intent (shared settings)") | **same** |
 | Open in the manual and one source | "Open in the manual"; "This panel and the manual are the same page: one source, two places." | the panel keeps both; the page is the manual itself | **same** |
-| Phone width | no phone board | the manual's list open above the page, the page under it (C4703) | **same** |
+| Phone width | no phone board | one column: the page first, the manual's list of pages after it (C4703) | **same** |

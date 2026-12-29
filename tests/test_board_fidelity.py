@@ -39,6 +39,11 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
            # B, and Coverage's combined deploy beside artboard A2 (2026-12-29).
            "monitoring_profile.html": "monitoring-profile.md", "coverage.html": "coverage.md",
            "coverage_deploy.html": "coverage-deploy.md",
+           # C1302: Monitoring › Dashboards beside MonitoringCharts, and the device page's
+           # Performance, Inventory and Neighbours beside DeviceMonitoring, DeviceNetBox and the
+           # plan's words for Neighbours (2026-12-29).
+           "monitoring.html": "monitoring.md", "tab:monitoring": "tab-monitoring.md",
+           "tab:netbox": "tab-netbox.md", "tab:neighbours": "tab-neighbours.md",
            # The Fixes pages (C3849; the skip-mode debt pass, 2026-11-18): compared with
            # docs/boards/fix-bpdu-guard.html, fix-manual-controls.html and fixes-list.html.
            "fix.html": "fix.md", "fixes.html": "fixes.md",
@@ -152,7 +157,7 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
               "_assistant_panel.html": "assistant-chat.md",
               # The UX fork's step 10a (C4452, branch ux/redesign only): Monitoring › Overview,
               # board monitoring-overview (docs/boards/monitoring-overview.html, self-signed
-              # 2026-12-04); the page around it (monitoring.html) is still UNCHECKED.
+              # 2026-12-04); the page around it (monitoring.html) is compared in monitoring.md.
               "_monitoring_overview.html": "monitoring-overview.md",
               # 10b: Monitoring › Explore's heading and tabs over the builders, and the
               # metrics builder's sentence, board monitoring-explore (self-signed 2026-12-04).
@@ -179,21 +184,18 @@ COMPONENTS = {"_run_stepper.html": "stepper.md",
 
 #: Signed-off screens built before the fidelity step and not yet compared with their boards
 #: (C650). Each is compared, and its differences fixed or logged, before it leaves this list.
-UNCHECKED = {
-    # W4's four (Save, the pending page, the retired record, About) were recorded 2026-10-18.
-    # No walk touches these, so they move to Stage 7's tail: each compared with its boards
-    # from board shots, not a sitting. reapply.html was walked in W1 (steps 40 and 41) with no
-    # capture taken, so it has nothing to be recorded from.
-    "monitoring.html",
-    "tab:monitoring", "tab:neighbours", "tab:netbox",
-}
+#: W4's four (Save, the pending page, the retired record, About) were recorded 2026-10-18; the
+#: eleven no walk touched were compared from board shots on 2026-12-29 (C1302). Empty: every
+#: signed-off screen has its record.
+UNCHECKED: set = set()
 #: Only shrinks: 32 until 2026-10-16, when the twelve screens of the operator's walk W1 were
 #: recorded; 20 until 2026-10-17, when the five screens of W2, W3 and W1's batch Apply were
 #: (C650); 15 until 2026-10-18, when Save, the pending page and the retired record were; 12 until
 #: About was, from the operator's screenshot the same day; 11 until 2026-12-29, when Settings ›
 #: Installation, Re-apply, Update and Help were (C1302); 7 until Monitoring › Profile, Coverage
-#: and Coverage's deploy were, the same day.
-UNCHECKED_CEILING = 4
+#: and Coverage's deploy were, the same day; 4 until Monitoring › Dashboards and the device
+#: page's Performance, Inventory and Neighbours were, the same day (C1302 closed).
+UNCHECKED_CEILING = 0
 
 #: A device-page tab's record compares the template that draws the tab (templates/v2/device.html
 #: includes one per tab); a page's record compares the page's own template.

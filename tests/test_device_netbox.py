@@ -164,7 +164,14 @@ class TestTheRecord:
         """A4, drawn where people look: `ios` maps to no dialect."""
         note = _view("r3")["platform_note"]
         assert "NetBox holds the platform IOS (ios), which names no platform this tool knows" in note
-        assert "the inventory says cisco_iosxe" in note and "register A4" in note
+        assert "the inventory says cisco_iosxe" in note
+        # C4705 (premise corrected: A4 was overtaken on 2026-10-28, C1442 and C1506): the note
+        # says what the import does now, never that it wrote `ios` for every device, and no
+        # register id stands on the screen.
+        assert note.endswith("Import into NetBox sets the platform only on a record Mercury "
+                             "created that still holds its old guess, ios; on any other record "
+                             "the platform is its owner's."), note
+        assert "register" not in note and "every device" not in note, note
 
     def test_a_platform_that_agrees_says_nothing(self, nb):
         nb.cap["r3"]["device"]["platform"]["slug"] = "cisco-ios-xe"
@@ -290,7 +297,7 @@ class TestThePage:
         assert not re.search(r"\sstyle=|\son[a-z]+=", html)
         assert "<div><dt>Primary IPv4</dt><dd class=\"mono\">10.255.1.13/32</dd></div>" in html
         assert "A person&#39;s record" in html or "A person's record" in html
-        assert "register A4" in html
+        assert "on any other record the platform is its owner" in html
         assert f'href="{BASE}/dcim/devices/7/"' in html and 'id="nb-held"' in html
         assert all(u.startswith(BASE) for u, _p in nb.asked)
 

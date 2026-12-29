@@ -31,7 +31,7 @@
   {%- for p in n.protocols %}
   <h3 class="nb-proto">{{ p.words }}</h3>
   {%- if p.why %}<p class="muted">{{ p.why }}.</p>{% endif %}
-  {%- if p.as_of and p.measured %}<p class="nb-asof">{{ icon('warn') }} As of {{ clock(p.as_of) }}: {{ device.hostname }}'s {{ p.words }} scrapes since then have failed, so this is its last good report, not what it holds now.</p>{% endif %}
+  {%- if p.as_of and p.measured %}<p class="nb-asof">{{ icon('warn') }} <span>As of {{ clock(p.as_of) }}: {{ device.hostname }}'s {{ p.words }} scrapes since then have failed, so this is its last good report, not what it holds now.</span></p>{% endif %}
   <div class="table-wrap">
     <table class="table nb-table">
       {#- C706: one column layout for every protocol's table, so a column reads straight down. #}

@@ -5908,7 +5908,7 @@ C1302_PAIRS = (
 
 
 def test_unchecked_screens(tmp_path, monkeypatch):
-    """C1302: the eleven screens `tests/test_board_fidelity.UNCHECKED` names, each beside its
+    """C1302: the eleven screens `tests/test_board_fidelity.UNCHECKED` named, each beside its
     boards (`C1302_PAIRS`), on the browser layout test's world (test_profile_apply's lab:
     r2's real configuration and r6; the readers' stores it seeds; Coverage's held grid), with
     the Re-apply page's plan tests/test_reapply_v2.py's (one device of each state)."""
@@ -5963,13 +5963,22 @@ def test_monitoring_dashboards(tmp_path, monkeypatch):
     if not browser.available()[0]:
         pytest.skip(browser.available()[1])
     lab_ = next(D.lab_setup(tmp_path, monkeypatch))
-    D.own_fleet(lab_, "rcn-lab-overview")
+    # The device role first: own_fleet copies the group's settings into Lab's own, so the
+    # device dashboard set after it would be the installation's, under Lab's older copy.
     D._with_nmas_device(lab_)
+    D.own_fleet(lab_, "rcn-lab-overview")
+    D.hold_checks()     # the device-folds reader's checks of nmas-device: which panels apply
     fleet = "/v2/monitoring?list=Lab"
     tab = "/v2/device/r3?tab=monitoring&list=Lab"
     _r, html = D._get(lab_, fleet)
     assert "/v2/monitoring/panel/rcn-lab-overview/" in html, \
         "the shot's data draws the fleet dashboard's panels, as MonitoringCharts does"
+    _r, html = D._get(lab_, "/v2/device/r3/monitoring?list=Lab")
+    import re
+    drawn_uid = re.search(r'<div class="monitoring" id="monitoring" hx-get="[^"]*[?&]dashboard='
+                          r'([\w-]+)', html)
+    assert drawn_uid and drawn_uid.group(1) == "nmas-device", \
+        "the device tab draws this lab's device dashboard, nmas-device (CLAUDE.md's roles)"
     import app as A
     drawn = ("window.Alpine && !document.querySelector('.htmx-request')"
              " && !document.querySelector('.panel-wait')")

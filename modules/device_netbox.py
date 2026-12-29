@@ -12,8 +12,9 @@ record that is neither is a person's. A tag without the record (or the
 reverse) is a disagreement, drawn as one, never resolved by picking a side.
 
 **What NetBox says that NMAS knows differently is said**: the platform NetBox
-holds against the inventory's (register A4: the import has written `ios` for
-every device), named rather than shown as if either were simply true.
+holds against the inventory's, named rather than shown as if either were simply true; the
+import corrects only its own old `ios` guess (C1506, `netbox_client._platform_mercury_wrote_wrong`;
+C4705: the note said every device's was `ios` long after that was fixed).
 """
 
 import logging
@@ -161,5 +162,6 @@ def held_view(ref, dev: dict) -> dict:
             f"NetBox holds the platform {rec['platform']} ({slug}), "
             + (f"which is {theirs}" if theirs else "which names no platform this tool knows")
             + f"; the inventory says {mine}, and the inventory's is the one the tool uses. "
-              "The import has written `ios` for every device (register A4, scheduled into 7.6).")
+              "Import into NetBox sets the platform only on a record Mercury created that still "
+              "holds its old guess, ios; on any other record the platform is its owner's.")
     return view

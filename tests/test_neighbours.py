@@ -637,6 +637,21 @@ class TestThePage:
         _r, html = page("/v2/device/r3/neighbours")
         assert "nb-asof" not in html
 
+    def test_c4704_the_as_of_line_s_words_are_one_run_beside_its_mark(self, page):
+        """C4704 (C1302's shot `tab-neighbours-page-1280`): `.nb-asof` lays its children out
+        as a flex row with a gap, so words beside the time as bare text became three flex
+        items, drawn "As of 04:12 MDT : r3's …". The line holds its mark and one run of words,
+        and the run holds the whole sentence."""
+        _r, html = page("/v2/device/r3/neighbours")
+        lines = re.findall(r'<p class="nb-asof">(.*?)</p>', html, re.S)
+        assert lines, "the capture's samples are hours old, so r3 draws a last-good line"
+        for line in lines:
+            rest = re.sub(r"^\s*<svg\b.*?</svg>\s*", "", line, flags=re.S)
+            assert rest != line, f"the line leads with its mark: {line[:200]}"
+            run = re.fullmatch(r"<span>(As of <time\b.*?</time>: r3's .*? not what it holds "
+                               r"now\.)</span>", rest.strip(), re.S)
+            assert run, f"the words are not one run beside the mark: {rest[:300]}"
+
     def test_the_tab_is_built(self, page):
         _r, html = page("/v2/device/r3?tab=neighbours")
         assert 'hx-get="/v2/device/r3/neighbours?list=Lab"' in html and 'id="neighbours"' in html
