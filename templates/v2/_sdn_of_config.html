@@ -33,7 +33,7 @@
 {%- if d.state_card in ('planning', 'configuring') %}
 <section class="card sdn-op of-op" id="of-config-op" data-holds-live="review" aria-busy="true" aria-label="{{ 'Configuring' if d.state_card == 'configuring' else 'Planning' }}" hx-get="{{ url_for('sdn_switches_v2.configure_job', job=d.job, list=net) }}" hx-trigger="nmas:openflow_configure from:body" hx-swap="outerHTML" data-of-job="{{ d.job }}">
   <h2>{% if d.state_card == 'configuring' %}Configuring OpenFlow{% else %}Planning OpenFlow{% endif %}</h2>
-  <p class="op-wait">{% if d.state_card == 'configuring' %}Each switch is planned again and, if nothing moved since the preview, sent its program while held, verified, rolled back on failure and recorded, one after another.{% else %}Reading each chosen switch's version and running configuration and planning its program from the committed NSOT export. Nothing is sent.{% endif %} The card redraws {% if d.state_card == 'configuring' %}as each switch ends{% else %}when it ends{% endif %}, and In progress keeps it if you leave.</p>
+  <p class="op-wait">{% if d.state_card == 'configuring' %}Each switch is planned again and, if nothing moved since the preview, sent its program while held, verified, rolled back on failure and recorded: the first alone, then, once it verified, the rest at once.{% else %}Reading each chosen switch's version and running configuration and planning its program from the committed NSOT export. Nothing is sent.{% endif %} The card redraws {% if d.state_card == 'configuring' %}as each switch ends{% else %}when it ends{% endif %}, and In progress keeps it if you leave.</p>
   {%- if d.results %}
   <h3>{{ d.results | length }} of {{ d.results | length + d.left | length }} done{% if d.left %}; left: <span class="mono">{{ d.left | join(', ') }}</span>{% endif %}</h3>
   {{- results_table(d.results) }}
@@ -84,6 +84,9 @@
   <div class="sdn-ctl-hd"><h2>Configured {{ d.ok }} of {{ d.total }}</h2>{{ badge({'ok': 'verified', 'warn': 'partial', 'danger': 'not configured'}[d.level], d.level) }}</div>
   {%- if d.stopped %}
   <p class="apps-refusal" role="alert">{{ icon('warn', 15) }}<span>The job stopped before its end ({{ d.stopped }}).{% if d.left %} Not known for <span class="mono">{{ d.left | join(', ') }}</span>: the first of them may have been reached. Configure from NetBox… again reads each and sends only what it still lacks.{% endif %}</span></p>
+  {%- endif %}
+  {%- if d.not_started %}
+  <p class="apps-refusal" role="alert" data-not-started>{{ icon('warn', 15) }}<span>Not configured: <span class="mono">{{ d.not_started | join(', ') }}</span>, never started and sent nothing, because {{ d.held_back }}. Configure from NetBox… again once that is fixed.</span></p>
   {%- endif %}
   {{- results_table(d.results) }}
   <p class="muted small">Recorded on History, one record per switch{% if d.results | selectattr('saved', 'equalto', False) | list %}; {{ (d.results | selectattr('saved', 'equalto', False) | first).save_words }}{% endif %}.</p>

@@ -1240,6 +1240,81 @@ class TestConfigureIsAJob:
         assert re.findall(r'data-switch="([^"]+)"', done) == ["arista-sw1"]
         assert 'Not known for <span class="mono">arista-sw2</span>' in done
 
+    def _rollout(self, monkeypatch, outcome_of, wait_for=None):
+        """`configure_apply` of three switches with each apply answered by *outcome_of*
+        (device -> outcome); each apply's start and end kept in order. *wait_for* maps a
+        device to the one whose apply must have STARTED before it ends (at once, never one
+        after another), with a bound."""
+        import threading
+
+        from modules import sdn_switches_page as P
+        from modules.sdn import openflow_config as OC
+
+        seen, started, jobs = [], {d: threading.Event() for d in ("sw1", "sw2", "sw3")}, {}
+        self.jobs = jobs
+
+        from modules import op_progress
+
+        def apply(network, device, h, **kw):
+            seen.append(("start", device))
+            jobs[device] = op_progress.current()
+            started[device].set()
+            if wait_for and device in wait_for:
+                assert started[wait_for[device]].wait(10), \
+                    f"{device} ended before {wait_for[device]} began: one after another"
+            seen.append(("end", device))
+            return {"outcome": outcome_of(device), "error": ""}
+        monkeypatch.setattr(OC, "apply", apply)
+        pairs = [("sw1", "1" * 64), ("sw2", "2" * 64), ("sw3", "3" * 64)]
+        confirmed = P.batch_hash([{"device": d, "hash": h} for d, h in pairs])
+        landed = []
+        with op_progress.running_as("job-1"):
+            card = P.configure_apply(LIST, pairs, confirmed, actor="a", actor_verified="v",
+                                     each=lambda rows: landed.append([r["device"] for r in rows]))
+        return card, seen, landed
+
+    def test_c2908_the_first_switch_goes_alone_then_the_rest_at_once(self, monkeypatch):
+        card, seen, landed = self._rollout(monkeypatch, lambda d: "verified",
+                                           wait_for={"sw2": "sw3", "sw3": "sw2"})
+        assert seen[:2] == [("start", "sw1"), ("end", "sw1")], "the first alone, first"
+        assert {e for e in seen[2:4]} == {("start", "sw2"), ("start", "sw3")}, seen
+        assert [r["device"] for r in card["results"]] == ["sw1", "sw2", "sw3"], \
+            "the card in the preview's order"
+        assert card["ok"] == 3 and card["level"] == "ok" and card["not_started"] == []
+        assert landed[0] == ["sw1"] and len(landed) == 3
+        assert self.jobs == {"sw1": "job-1", "sw2": "job-1", "sw3": "job-1"}, \
+            "each switch's hold names the job, on whichever thread it ran (C4531)"
+
+    def test_c2908_a_first_switch_that_does_not_verify_starts_no_other(self, monkeypatch):
+        card, seen, _landed = self._rollout(
+            monkeypatch, lambda d: "rolled back" if d == "sw1" else "verified")
+        assert seen == [("start", "sw1"), ("end", "sw1")], seen
+        assert card["not_started"] == ["sw2", "sw3"] and card["left"] == []
+        assert card["held_back"] == ("the first switch, sw1, did not verify (rolled back), and "
+                                     "a rollout keeps one switch first")
+        assert card["total"] == 3 and card["ok"] == 0 and card["level"] == "danger"
+
+    def test_c2908_the_card_says_a_switch_never_started_sent_nothing(self, tab, monkeypatch):
+        from modules.sdn import openflow_config as OC
+
+        _confirm(monkeypatch, "arista-sw1", "arista_eos")
+        SwitchConn.at["192.0.2.2"] = Switch("arista-sw1.txt", running="hostname x\n")
+        SwitchConn.at["2001:db8::6"] = Switch("arista-sw2.txt")
+        tab["listed"]["dpids"] = [DPIDS["arista-sw1"], DPIDS["arista-sw2"]]
+        c = tab["client"]
+        f = _fields(_through(c, f"{BASE}/configure/preview", data={
+            "list": LIST, "device": ["arista-sw1", "arista-sw2"]}).get_data(as_text=True))
+        asked = []
+        monkeypatch.setattr(OC, "apply", lambda network, device, h, **kw: asked.append(
+            device) or {"outcome": "rolled back", "error": "planted"})
+        done = unescape(_through(c, f"{BASE}/configure/confirm", data={
+            "list": LIST, "hash": f["hash"][0], "plan": f["plan"]}).get_data(as_text=True))
+        assert asked == ["arista-sw1"], asked
+        assert ('Not configured: <span class="mono">arista-sw2</span>, never started and sent '
+                "nothing, because the first switch, arista-sw1, did not verify (rolled back)"
+                in done), done
+        assert "Configured 0 of 2" in done and "Not known for" not in done
+
     def test_a_confirm_not_bound_to_the_preview_starts_no_job(self, tab, monkeypatch):
         from modules.nsot import capture_job
 

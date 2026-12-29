@@ -767,6 +767,14 @@ def explained_by(device: str, list_name: str, now: float, *, margin: float = SET
             # `holding`'s own words, so a row a window already held reads as it did.
             words = f"{device} is restarting as planned (until {_iso(end)}, by {by})"
             how = "restarting"
+        elif expected and p.get("restarts") is False:
+            # C2274: a deploy whose program cuts Mercury's path restarts nothing.
+            ports = ", ".join(p.get("interfaces") or [])
+            words = (f"{device} is out of Mercury's reach as expected while the "
+                     f"{p.get('via') or 'planned operation'} of "
+                     f"{', '.join(p.get('devices') or ['a device'])} takes "
+                     f"{ports or 'its links'} down (by {by}); expected back by {back}")
+            how = "unreachable"
         elif expected:
             words = (f"{device} is out of Mercury's reach as expected while "
                      f"{', '.join(p.get('devices') or ['a device'])} restarts as planned (by "

@@ -1340,6 +1340,16 @@ def link_window(list_name: str, hostname: str, commands, intents: tuple) -> dict
             "why": f"the {operation} of {hostname}: its program changes {', '.join(ports)}"}
 
 
+def cut_off(reach_lost, host: str) -> list:
+    """The devices other than *host* that a program's ``reach_lost``
+    (`expected_effects.for_device`, `blast_radius.radius_of_shutdowns`) says Mercury loses its
+    path to, sorted; ``[]`` when it cut none, or when the cut is unknown (nothing predicted,
+    so nothing is explained: an unknown cut leaves every signal raised)."""
+    if not isinstance(reach_lost, dict) or reach_lost.get("state") != "known":
+        return []
+    return sorted({d for d in reach_lost.get("cut") or [] if d and d != host})
+
+
 def _declare_link_windows(ctx: PipelineContext, ordered: list) -> None:
     """Record, before anything is pushed, the planned window of each device whose program
     touches an interface (:attr:`PipelineContext.link_window`; C2751): restarting nothing,
@@ -1358,10 +1368,13 @@ def _declare_link_windows(ctx: PipelineContext, ordered: list) -> None:
             continue
         host, ports = lw.get("device") or ip, ", ".join(lw["interfaces"])
         refusal = ""
+        # The devices the program cuts Mercury's path to (C2274): the window holds them as
+        # expected unreachable while the run lasts; once it ends, one still cut off is raised.
+        cut = cut_off(((ctx.expected_effects or {}).get(ip) or {}).get("reach_lost"), host)
         if lw.get("error"):
             refusal = (f"committed intent could not be read ({lw['error']}), so the far ends "
                        f"of {host} {ports} cannot be told")
-        elif not lw.get("far_ends"):
+        elif not lw.get("far_ends") and not cut:
             ctx.link_window_record[ip] = {
                 "declared": False, "record": {},
                 "words": f"no window: committed intent names no far end for {host} {ports}"}
@@ -1372,15 +1385,18 @@ def _declare_link_windows(ctx: PipelineContext, ordered: list) -> None:
                 got = restarts.record_planned(
                     [host], now, now + DEPLOY_WINDOW_S, lw.get("by") or "",
                     lw.get("why") or "", "deploy", list_name=ctx.list_name,
-                    interfaces=lw["interfaces"], far_ends=lw["far_ends"], restarts=False)
+                    interfaces=lw["interfaces"], far_ends=lw.get("far_ends") or [],
+                    unreachable=cut, restarts=False)
             except Exception as exc:                  # noqa: BLE001 (refused, nothing sent)
                 got = {"ok": False, "error": _why(exc)}
             if got.get("ok"):
-                far = ", ".join(f"{d} {i}".strip() for d, i in lw["far_ends"])
+                far = ", ".join(f"{d} {i}".strip() for d, i in lw.get("far_ends") or [])
+                words = (f"planned window recorded until {got['record']['until']}, naming "
+                         f"{host} {ports}; its far ends: {far or 'none in committed intent'}")
+                if cut:
+                    words += f"; expected unreachable while it runs: {', '.join(cut)}"
                 ctx.link_window_record[ip] = {
-                    "declared": True, "record": got.get("record") or {},
-                    "words": (f"planned window recorded until {got['record']['until']}, naming "
-                              f"{host} {ports}; its far ends: {far}")}
+                    "declared": True, "record": got.get("record") or {}, "words": words}
                 continue
             refusal = f"the window could not be recorded ({got.get('error')})"
         _end_link_windows(ctx, why="the run stopped before anything was sent")

@@ -621,8 +621,15 @@ def configure_apply(network: str, pairs: list, confirmed: str, *, actor: str,
                     actor_verified: str, session=None, driver=None, each=None) -> dict:
     """Apply each previewed switch (*pairs*: ``[(device, its plan hash)]``) as *actor*, bound
     to *confirmed* (`batch_hash` of the pairs); each switch's own apply plans again and
-    compares its hash. One after another: a switch's result never waits on another's.
-    *each* is called with the rows so far as each switch ends (C2908)."""
+    compares its hash. As a rollout (CLAUDE.md, "a rollout keeps one device first"; C2908):
+    the first switch alone, and only once it verified, the rest at once, each held, sent,
+    verified and rolled back on its own (`fanout.each_until_failure`: no new switch starts
+    once one has not verified). A first switch that did not verify stops the batch, naming
+    it, with the rest listed as not configured. *each* is called with the rows so far, in
+    the order they landed, as each switch ends. The card lists them in the preview's order."""
+    import threading
+
+    from modules import fanout
     from modules.sdn import openflow_config as OC
 
     got = batch_hash([{"device": d, "hash": h} for d, h in pairs])
@@ -630,23 +637,57 @@ def configure_apply(network: str, pairs: list, confirmed: str, *, actor: str,
         return {"state_card": "refused", "network": network,
                 "error": (f"the confirm's switches hash to {got[:12]}, and the preview's hash was "
                           f"{str(confirmed)[:12] or 'none'}: preview again")}
-    results = []
-    for device, h in pairs:
-        out = OC.apply(network, device, h, actor=actor, actor_verified=actor_verified,
-                       session=session, driver=driver)
-        results.append(result_row(network, device, out))
-        if each is not None:
-            each(list(results))
-    return _result_card(network, results)
+    from modules import op_progress
+
+    landed, lock = [], threading.Lock()
+    # Each switch's hold names this job (`device_ops.acquire`'s ``in_job``), on whichever
+    # thread it runs, so In progress draws the job and its holds as one row (C4531).
+    job = op_progress.current()
+
+    def one(pair):
+        device, h = pair
+        with op_progress.running_as(job):
+            row = result_row(network, device, OC.apply(
+                network, device, h, actor=actor, actor_verified=actor_verified,
+                session=session, driver=driver))
+        with lock:
+            landed.append(row)
+            if each is not None:
+                each(list(landed))
+        return row
+
+    first = one(pairs[0])
+    if first["outcome"] != "verified":
+        return _result_card(network, [first], not_started=[d for d, _h in pairs[1:]],
+                            held_back=(f"the first switch, {first['device']}, did not verify "
+                                       f"({first['outcome']}), and a rollout keeps one switch "
+                                       "first"))
+    rest = fanout.each_until_failure(one, pairs[1:], lambda r: r["outcome"] == "verified",
+                                     name="openflow-configure")
+    unknown = [d for (d, _h), r in zip(pairs[1:], rest) if isinstance(r, fanout.Failed)]
+    never = [d for (d, _h), r in zip(pairs[1:], rest) if r == fanout.NOT_STARTED]
+    rows = [first] + [r for r in rest if isinstance(r, dict)]
+    bad = next((r for r in rows if r["outcome"] != "verified"), None)
+    return _result_card(
+        network, rows, unknown,
+        "; ".join(str(r) for r in rest if isinstance(r, fanout.Failed)),
+        not_started=never,
+        held_back=(f"{bad['device']} did not verify ({bad['outcome']})" if bad else
+                   "a switch's apply stopped") if never else "")
 
 
-def _result_card(network: str, results: list, left: list = (), stopped: str = "") -> dict:
+def _result_card(network: str, results: list, left: list = (), stopped: str = "", *,
+                 not_started: list = (), held_back: str = "") -> dict:
     """The result card of *results*, a row per switch; *left* those with no result,
-    when the job *stopped* (why) before its end."""
-    ok, total = sum(1 for r in results if r["outcome"] == "verified"), len(results) + len(left)
+    when the job *stopped* (why) before its end; *not_started* those never begun, sent
+    nothing, because *held_back* (C2908: a rollout's first switch, or a later one, did not
+    verify)."""
+    ok = sum(1 for r in results if r["outcome"] == "verified")
+    total = len(results) + len(left) + len(not_started)
     return {"state_card": "result", "network": network, "results": results, "ok": ok,
             "level": "ok" if ok == total else ("danger" if ok == 0 else "warn"),
-            "total": total, "left": list(left), "stopped": stopped}
+            "total": total, "left": list(left), "stopped": stopped,
+            "not_started": list(not_started), "held_back": held_back}
 
 
 #: Configure from NetBox…'s two jobs (C3082): each reads (the preview) or writes (the confirm)

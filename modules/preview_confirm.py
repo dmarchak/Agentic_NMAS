@@ -490,10 +490,19 @@ def expected_part(effects) -> dict:
                   f"read ({w['error']}), so the apply refuses before it sends anything.")
     elif w.get("interfaces"):
         ends = ", ".join(f"{f[0]} {f[1]}" for f in w.get("far_ends") or [])
-        window = (f"A planned window is declared before the push for "
-                  f"{', '.join(w['interfaces'])}"
-                  + (f", covering the far end of each in committed intent: {ends}." if ends
-                     else "; committed intent names no far end of them."))
+        cut = list(w.get("unreachable") or [])
+        if ends or cut:
+            window = (f"A planned window is declared before the push for "
+                      f"{', '.join(w['interfaces'])}"
+                      + (f", covering the far end of each in committed intent: {ends}" if ends
+                         else "; committed intent names no far end of them")
+                      # C2274: the devices it cuts off are expected unreachable while it runs.
+                      + (f"; {', '.join(cut)} {'is' if len(cut) == 1 else 'are'} expected "
+                         "unreachable until the run ends, and raised if still cut off after "
+                         "it" if cut else "") + ".")
+        else:
+            window = (f"No planned window is declared for {', '.join(w['interfaces'])}: "
+                      "committed intent names no far end of them.")
     return {"derived": derived, "window": window,
             # C506 phase 4: what verify will check, each naming its object (`verify_checks`).
             "checks": list(fx.get("checks") or []),

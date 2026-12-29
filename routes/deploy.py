@@ -761,10 +761,13 @@ def plan_devices(list_name: str, hostnames: list, *, authorise: dict = None,
             # C2800: the planned window the apply declares before its push (C2751), derived as
             # the apply derives it (`pipeline.link_window`) from the same committed intent, so
             # the preview names its far ends. Said, not hashed: the apply derives it again.
-            from modules.pipeline import link_window as _link_window
+            from modules.pipeline import cut_off as _cut_off, link_window as _link_window
             lw = _link_window(list_name, hostname, commands, intents_once)
-            entry["expected_effects"]["window"] = {
-                k: lw.get(k) for k in ("interfaces", "far_ends", "error")} if lw else {}
+            entry["expected_effects"]["window"] = dict(
+                {k: lw.get(k) for k in ("interfaces", "far_ends", "error")},
+                # C2274: the devices the program cuts off, which the window holds as expected.
+                unreachable=_cut_off(entry["expected_effects"].get("reach_lost"), hostname),
+            ) if lw else {}
             _lap(laps, "plan: expected effects")
             # What verify will check, each check naming its object (C506 phase 4, the board's
             # "What verify checks"), from the same effects, windows and captured config.

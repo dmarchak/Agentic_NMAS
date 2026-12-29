@@ -214,8 +214,14 @@ the run ends. Its stages, in the order the code declares them:
    still unplanned. What it does is keep the far ends' drops quiet: the far end's logged
    adjacency drop, its link's transitions and self-healing's planned-work guard read as the
    deploy's expected effect until the window's end plus the settle margin of 19 minutes,
-   never a row or an incident. A program that changes no interface, or whose interfaces
-   committed intent puts no far end on, needs no window, and the result says which. When
+   never a row or an incident. When the program shuts an interface that is Mercury's only
+   path to other devices (Expected effects' "Mercury loses its path to …"), the window names
+   those devices too, as expected unreachable: the device page, Devices and Topology draw
+   each "Unreachable as expected" while it does not answer, and Needs attention holds its
+   unreachable row until the window's end plus the settle margin. The window ends with the
+   run, so a device still cut off after that is raised as overdue, naming the deploy. A
+   program that changes no interface, or whose interfaces committed intent puts no far end
+   on and that cuts off no device, needs no window, and the result says which. When
    committed intent cannot be read, or the window cannot be recorded, the run stops here and
    nothing is sent, naming why. A far end whose device carries NetBox's tag
    `mercury-hands-off` stops it too: no operation on another device may take that device's

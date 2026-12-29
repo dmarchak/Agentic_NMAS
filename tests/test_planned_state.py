@@ -157,6 +157,20 @@ class TestAPredictedDevice:
         got = PS.state(PS.read(NET, now), "s5", NET, DOWN, now)
         assert got["parts"][1] == "r8 restarting", got
 
+    def test_c2274_a_deploy_that_cuts_it_off_names_itself_as_one(self, windows):
+        """A deploy's window (restarting nothing) predicting the devices its program cuts off
+        draws them as its own effect, never as a restart (C2274)."""
+        now = time.time()
+        windows["planned"] = [dict(_window(now - 60, via="deploy"), restarts=False)]
+        got = PS.state(PS.read(NET, now), "s5", NET, DOWN, now)
+        assert got["parts"][:2] == ["Unreachable as expected", "r8 deploying"], got
+        start = now - 3600
+        windows["planned"] = [dict(_window(start, via="deploy"), restarts=False)]
+        later = start + 13 * 60 + R.SETTLE_SECONDS + 120
+        down = {"answering": False, "since": R._iso(start + 120)}
+        got = PS.state(PS.read(NET, later), "s5", NET, down, later)
+        assert got["level"] == "danger" and "overdue after r8's deploy" in got["words"], got
+
 
 class TestOverdue:
     def test_a_predicted_device_still_down_past_the_settle_time_is_red_naming_it(self, windows):

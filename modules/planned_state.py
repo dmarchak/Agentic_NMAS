@@ -63,7 +63,9 @@ READS = ("read", "capture", "console survey")
 
 #: A window's operation (its ``via``) as the predicted device's words name it: "edge1
 #: reloading", "overdue after edge1's reload". Any other window is a planned restart.
-VIA_WORDS = {"reload": ("reloading", "reload")}
+VIA_WORDS = {"reload": ("reloading", "reload"),
+             # C2274: a deploy whose program cuts Mercury's path to other devices.
+             "deploy": ("deploying", "deploy")}
 PLANNED_WORDS = ("restarting", "planned restart")
 
 #: How far back a window that ended can still make a device overdue: a device down since

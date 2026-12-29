@@ -66,8 +66,12 @@ interface never is one), what Verify checks, its undo (folded) and its hash. A s
 intended says so and sends nothing. A switch on a draft template, or whose plan was refused, is
 listed under **Not sent** with why. Reading the preview writes nothing.
 
-The preview reads each switch, and the confirm writes to each switch in turn, so each runs as a
-job: the card says **Planning OpenFlow** (or **Configuring OpenFlow**) at once and redraws with
+The preview reads each switch, and the confirm writes to each switch as a rollout does: the
+first switch alone, and only once it verified, the rest at once, each held, sent, verified and
+rolled back on its own. A first switch that does not verify stops it there: the result names the
+others as **Not configured**, never started and sent nothing, with why. Once the rest have
+begun, a switch that does not verify starts no switch not yet begun (with a few switches they
+all begin together). Each runs as a job: the card says **Planning OpenFlow** (or **Configuring OpenFlow**) at once and redraws with
 its preview (or its result) when the job ends. While it configures, each switch's result is
 drawn as that switch ends, with how many are done and which are left; a job that stops before its
 end keeps them and names the switches it has no result for. Leave the page meanwhile and **In progress**

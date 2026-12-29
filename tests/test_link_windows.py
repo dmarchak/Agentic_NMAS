@@ -647,6 +647,69 @@ class TestTheDeploysWindow:
         assert ctx.link_window_record == {}
 
 
+def _cutting(link_window, reach_lost):
+    ctx = _ctx(link_window)
+    ctx.expected_effects = {IP: {"reach_lost": reach_lost}}
+    return ctx
+
+
+class TestADeployThatCutsDevicesOff:
+    """C2274: a deploy whose program cuts Mercury's path to other devices
+    (`expected_effects.for_device`'s ``reach_lost``) names them in its window as expected
+    unreachable while the run lasts; the window ends with the run, so one still cut off is
+    raised after it."""
+
+    def test_the_window_names_them_and_ends_with_the_run(self, runner):
+        from modules import restarts
+        from modules.pipeline import PipelineRunner
+        ctx = PipelineRunner(_cutting(dict(LINK_WINDOW), {
+            "state": "known", "cut": ["core1", "sw9", "sw10"], "why": "w"})).run()
+        assert ctx.final_status == "success", ctx.error
+        (w,) = runner[0]
+        assert w["expected"]["unreachable"] == ["sw10", "sw9"], w
+        assert "core1" not in w["expected"]["unreachable"], "its own device is the near end"
+        rec = ctx.link_window_record[IP]
+        assert rec["words"].endswith("; expected unreachable while it runs: sw10, sw9"), rec
+        assert restarts.window_id(w) in restarts.ends(), "ended as the run ended"
+
+    def test_with_no_far_end_in_intent_a_cut_still_declares_one(self, runner):
+        from modules.pipeline import PipelineRunner
+        ctx = PipelineRunner(_cutting(dict(LINK_WINDOW, far_ends=[]), {
+            "state": "known", "cut": ["sw9"], "why": "w"})).run()
+        (w,) = runner[0]
+        assert w["expected"] == {"unreachable": ["sw9"]}, w
+        rec = ctx.link_window_record[IP]
+        assert rec["declared"] is True
+        assert "its far ends: none in committed intent" in rec["words"], rec
+
+    @pytest.mark.parametrize("lost", [
+        # Unknown is judged by its state, never by what its list happens to hold.
+        {"state": "unknown", "cut": ["sw9"], "why": "this host's addresses could not be read"},
+        {"state": "known", "cut": ["core1"], "why": "w"}, None])
+    def test_an_unknown_cut_or_none_predicts_nothing(self, runner, lost):
+        # The wrong thing that would look right: an unknown cut explaining every signal.
+        from modules.pipeline import PipelineRunner
+        ctx = PipelineRunner(_cutting(dict(LINK_WINDOW, far_ends=[]), lost)).run()
+        assert runner == [[]] and ctx.link_window_record[IP]["declared"] is False
+
+    def test_a_cut_device_inside_it_is_explained_as_the_deploy_s_never_a_restart(self, store):
+        from modules import restarts
+        now = time.time()
+        got = restarts.record_planned(
+            ["core1"], now, now + 600, "ana@example.invalid", "the deploy of core1",
+            "deploy", list_name="Lab", interfaces=["GigabitEthernet2"], unreachable=["sw9"],
+            restarts=False)
+        assert got["ok"], got
+        why = restarts.explained_by("sw9", "Lab", now + 5)
+        assert why["how"] == "unreachable", why
+        assert why["words"].startswith(
+            "sw9 is out of Mercury's reach as expected while the deploy of core1 takes "
+            "GigabitEthernet2 down (by ana@example.invalid)"), why
+        assert "restarts" not in why["words"]
+        assert restarts.explained_by("sw9", "Lab", now + 600 + restarts.SETTLE_SECONDS
+                                     + 60) is None, "past the window and settle: raised"
+
+
 class TestTheDeployCarriesIt:
     def test_the_ports_far_ends_and_person_come_from_the_program_intent_and_hold(
             self, monkeypatch):

@@ -326,6 +326,22 @@ class TestThePlanSaysIt:
         assert "cannot be told" in bad["window"] and "did not parse" in bad["window"]
         assert expected_part({"window": {}})["window"] == ""
 
+    def test_c2274_the_window_says_the_devices_the_program_cuts_off(self):
+        """The preview says what the apply's window holds: the devices the program cuts
+        Mercury's path to, expected unreachable until the run ends; and with neither a far end
+        nor a cut, that no window is declared (the apply declares none)."""
+        from modules.preview_confirm import expected_part
+
+        w = {"interfaces": ["GigabitEthernet2"], "far_ends": [], "error": "",
+             "unreachable": ["sw9"]}
+        assert expected_part({"window": w})["window"] == (
+            "A planned window is declared before the push for GigabitEthernet2; committed "
+            "intent names no far end of them; sw9 is expected unreachable until the run ends, "
+            "and raised if still cut off after it.")
+        assert expected_part({"window": dict(w, unreachable=[])})["window"] == (
+            "No planned window is declared for GigabitEthernet2: committed intent names no "
+            "far end of them.")
+
     def test_c2800_the_device_deploy_card_names_the_window_s_far_ends(self, deploy,  # noqa: F811
                                                                        monkeypatch):
         import modules.pipeline as P
