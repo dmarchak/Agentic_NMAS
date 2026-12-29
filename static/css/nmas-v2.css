@@ -2624,6 +2624,17 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
    operator's walk, 2026-11-07). A notice keeps its icon beside its words. */
 .set-form > :is(h2, h3, h4, p, .notice) { grid-column: 1 / -1; }
 .set-form > div.notice { flex-direction: row; }
+/* C4691: a field drawn as one label holding its name, its field and its hints (`.set-field`,
+   the Code repository card) spans both columns, its name in the label column and the rest in
+   the field column, its Save under the field. As one cell it took the label column: Location
+   170 px wide with its hint wrapping, Branch beside it and lower, Who may publish's choice cut
+   ("someone other than its a"). */
+.set-form > .set-field { grid-column: 1 / -1; display: grid;
+  grid-template-columns: 170px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; }
+.set-form > .set-field > .set-label { grid-column: 1; grid-row: span 3; align-self: start;
+  padding-top: 7px; }
+.set-form > .set-field > :not(.set-label) { grid-column: 2; }
+.set-form > .set-field + .op-act { grid-column: 2; justify-self: start; }
 .set-table td { vertical-align: top; }
 /* Credential profiles' "Gives its login to" is a sentence: its neighbours (a long rotation
    policy, the row's three actions) squeezed it to a word or two a line at 1280 (the operator's
@@ -2740,6 +2751,11 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
   .scope-item { border-right: none; border-bottom: 1px solid var(--line-2); flex: 1 1 100%; }
   .scope-menu { left: 0; right: auto; }
   .set-form { grid-template-columns: minmax(0, 1fr); }
+  /* C4691: a `.set-field` stacks too, its name over its field, its Save under them. */
+  .set-form > .set-field { grid-template-columns: minmax(0, 1fr); }
+  .set-form > .set-field > .set-label, .set-form > .set-field > :not(.set-label),
+  .set-form > .set-field + .op-act { grid-column: 1; grid-row: auto; }
+  .set-form > .set-field > .set-label { padding-top: 0; }
 }
 /* H, the one intent editor (board H): the document beside its diffs and checks. */
 .intent-edit { padding: 0; display: flex; flex-direction: column; }

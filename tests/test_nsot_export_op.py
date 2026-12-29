@@ -327,6 +327,69 @@ def test_the_preview_and_confirm_answer_in_the_cards_place_and_declare_what_move
     assert f"sha256:{p['sha256'][:4]}…{p['sha256'][-4:]}" in rest and ">committed<" in rest
 
 
+def test_c4689_in_progress_counts_a_preview_and_a_commit_done_never_failed(lab):
+    """C4689 (seen in C2858's shots: the top bar said "2 failed" after two previews): In
+    progress reads each finished export job by its own payload (`in_flight.page_finished_row`).
+    A preview drawn, a commit landed and a confirm refused are each drawn at their own level."""
+    import re
+    from html import unescape
+
+    from modules import in_flight
+
+    def row_of(got, kind):
+        # The job's id as `_answer` reads it: from the busy card's follow-up address.
+        url = unescape(re.search(r'id="nsot-export"[^>]*hx-get="([^"]+)"',
+                                 got.posted.get_data(as_text=True)).group(1))
+        job = re.search(r"[?&]job=([0-9a-f]{32})", url).group(1)
+        return in_flight.page_finished_row({"job": job, "list": NET,
+                                            "kind": kind, "page": "/v2/sdn/apps",
+                                            "finished_at": 0}, "someone")
+    c = _client()
+    pressed = _answer(c, "/v2/sdn/export/preview", {"list": NET})
+    row = row_of(pressed, OP.PREVIEW_KIND)
+    total = OP.preview(NET)["changes"]["total"]
+    assert (row["level"], row["outcome"]) == ("ok", "done"), row
+    assert row["words"] == f"previewed: {total} changes, waits for your Commit", row
+    p = OP.preview(NET)
+    form = {"list": NET, "hash": p["hash"], "sha256": p["sha256"], "base_blob": ""}
+    row = row_of(_answer(c, "/v2/sdn/export/confirm", form), OP.KIND)
+    assert (row["level"], row["outcome"], row["words"]) == ("ok", "done", "committed"), row
+    # The same confirm again: the committed file moved since its preview, so it is refused,
+    # drawn failed with the reason.
+    row = row_of(_answer(c, "/v2/sdn/export/confirm", form), OP.KIND)
+    assert (row["level"], row["outcome"]) == ("danger", "failed"), row
+    assert row["words"].startswith("not committed: "), row
+
+
+def test_c4697_the_preview_s_table_stacks_by_its_labels_at_phone_width(lab):
+    """C4697 (seen in C2858's shot at 390: four squeezed columns, "Interface / s" broken): the
+    preview's table is one of the tables drawn stacked at phone width (`stack-table`, its rule
+    in static/css/nmas-v2.css), and every cell carries the label it is drawn with there."""
+    import re
+
+    # The first export: each kind the records hold added, end hosts in the quiet row.
+    html = _answer(_client(), "/v2/sdn/export/preview", {"list": NET}).get_data(as_text=True)
+    table = html[html.index('<table class="table export-changes'):]
+    table = table[:table.index("</table>")]
+    assert re.match(r'<table class="[^"]*\bstack-table\b', table), table[:120]
+    body = table[table.index("<tbody"):]
+    cells = re.findall(r"<td\b[^>]*>", body)
+    assert cells and all("data-l=" in c for c in cells), [c for c in cells if "data-l=" not in c]
+
+
+def test_c4690_the_card_names_one_of_a_kind_in_the_singular(lab):
+    """C4690 (seen in C2858's shot of the committed card: "1 services"): the card at rest
+    counts what the export holds, one of a kind in the singular, more in the plural."""
+    _p, done = _commit()
+    assert done["outcome"] == "committed", done
+    html = _client().get(f"/v2/sdn/apps?list={NET}").get_data(as_text=True)
+    holds = html[html.index("<dt>Holds</dt>"):]
+    holds = holds[:holds.index("</dd>")]
+    assert len(lab["records"]["services"]) == 1, "the fixture holds one service"
+    assert "1 service," in holds and "1 services" not in holds, holds
+    assert f"{len(lab['records']['devices'])} devices," in holds, holds
+
+
 def test_the_preview_draws_the_end_hosts_kind_by_name(lab):
     """C2776: the export's end hosts are drawn as their own kind, never among the devices."""
     from tests.test_nsot_export import _with_hosts

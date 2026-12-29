@@ -8,6 +8,8 @@
     takes a preview or its confirm away. -#}
 {%- set net = x.network -%}
 {%- set kinds = {'devices': 'Devices', 'interfaces': 'Interfaces', 'vlans': 'VLANs', 'prefixes': 'Prefixes', 'services': 'Services', 'cables': 'Cables', 'hosts': 'End hosts'} -%}
+{#- C4690: one of a kind is named in the singular ("1 service", never "1 services"). -#}
+{%- set one = {'devices': 'device', 'interfaces': 'interface', 'vlans': 'VLAN', 'prefixes': 'prefix', 'services': 'service', 'cables': 'cable', 'hosts': 'end host'} -%}
 {%- macro short(sha) %}<span class="mono" title="sha256:{{ sha }}">sha256:{{ sha[:4] }}…{{ sha[-4:] }}</span>{% endmacro -%}
 {%- macro preview_form(primary=False, words='Export from NetBox…') -%}
 <form class="apps-act export-act" hx-post="{{ url_for('sdn_v2.export_preview') }}" hx-target="#nsot-export" hx-swap="outerHTML" hx-disabled-elt="find button">
@@ -43,7 +45,7 @@
   {%- if x.state != 'none' %}
   <dl class="sdn-kv">
     <dt>Committed</dt><dd>{% if x.sha256 %}{{ short(x.sha256) }} in {% endif %}commit <span class="mono">{{ x.commit[:7] }}</span>, {{ stamp(x.at) }}{% if x.actor %} by {{ x.actor | people }}{% endif %}{% if x.netbox_version %}, from NetBox {{ x.netbox_version }}{% endif %}</dd>
-    {%- if x.counts %}<dt>Holds</dt><dd>{% for k, label in kinds.items() %}{{ x.counts.get(k, 0) }} {{ label if label in ('VLANs',) else label | lower }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
+    {%- if x.counts %}<dt>Holds</dt><dd>{% for k, label in kinds.items() %}{{ x.counts.get(k, 0) }} {{ one[k] if x.counts.get(k, 0) == 1 else (label if label in ('VLANs',) else label | lower) }}{{ ', ' if not loop.last }}{% endfor %}</dd>{% endif %}
     <dt>Read by</dt><dd>this tab's controller hosts and the expected switches and links of every controller app deploy; never NetBox live</dd>
   </dl>
   {%- endif %}
@@ -71,7 +73,7 @@
     <dt>The committed one</dt><dd>{% if c.blob and c.readable %}{{ short(c.sha256) }}, commit <span class="mono">{{ c.commit[:7] }}</span>{% if c.at %} ({{ stamp(c.at) }}{% if c.actor %}, {{ c.actor | people }}{% endif %}){% endif %}{% elif c.blob %}can't be read ({{ c.error }}): this commit replaces it{% else %}none: this is {{ net }}'s first export{% endif %}</dd>
     <dt>Goes to</dt><dd><span class="mono">nsot/export.json</span> in {{ net }}'s configuration repository, one commit as you (<span class="mono">Source: nsot_export</span>, <span class="mono">Export-Sha256</span>); nothing is written to NetBox or to any device</dd>
   </dl>
-  <div class="table-wrap"><table class="table export-changes">
+  <div class="table-wrap"><table class="table export-changes stack-table">
     <thead><tr><th scope="col">Kind</th><th scope="col">Added</th><th scope="col">Removed</th><th scope="col">Changed</th></tr></thead>
     <tbody>
     {%- set quiet = [] %}
@@ -85,7 +87,7 @@
     </tr>
     {%- else %}{% set _ = quiet.append(kinds[k.kind]) %}{% endif %}
     {%- endfor %}
-    {%- if quiet %}<tr><td class="faint">{{ quiet | join(', ') }}</td><td class="faint" colspan="3">unchanged</td></tr>{% endif %}
+    {%- if quiet %}<tr><td class="faint" data-l="Kind">{{ quiet | join(', ') }}</td><td class="faint" colspan="3" data-l="Change">unchanged</td></tr>{% endif %}
     </tbody>
   </table></div>
   {%- if x.busy %}

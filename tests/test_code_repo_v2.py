@@ -75,6 +75,23 @@ def test_fetch_now_registers_and_says_what(client, code):  # noqa: F811
     assert client.heard == [(R.ANNOUNCE_KEYS, R.ANNOUNCER)]
 
 
+@pytest.mark.parametrize("branch, drawn", [
+    ("", "of its default branch,"),
+    ("main", 'of <span class="mono">main</span>,'),
+])
+def test_c4692_last_fetch_names_the_default_branch_in_words(client, code, branch, drawn):  # noqa: F811
+    """C4692 (seen in C2858's shot): Last fetch drew "its default branch" in code type, as if
+    it were a branch's name; a branch named is code, the default is words."""
+    R.set_location(NET, str(code), branch, actor="op@example.invalid",
+                   actor_verified="access-assertion")
+    assert client.post(f"{URL}/code-repository/fetch").status_code == 200
+    card = client.get(f"{URL}/code-repository").get_data(as_text=True)
+    last = card[card.index("<dt>Last fetch</dt>"):]
+    last = last[:last.index("</dd>")]
+    assert drawn in last, last
+    assert '<span class="mono">its default branch</span>' not in last, last
+
+
 def test_a_failed_fetch_answers_502_saying_why(client, tmp_path):
     R.set_location(NET, str(tmp_path / "missing.git"), "", actor="op@example.invalid",
                    actor_verified="access-assertion")

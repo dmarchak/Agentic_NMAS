@@ -513,6 +513,43 @@ class TestADiagnosisIsInsetInItsCard:
         assert got["gap"] is not None and got["gap"] >= 2, f"the help mark touches the link: {got}"
 
 
+class TestAFieldsNameIsBesideItsField:
+    def test_c4691_the_code_repository_s_fields_stand_under_one_another(self, served):
+        """C4691 (seen in C2858's shot, 2026-12-29): the Code repository card drew each field
+        (its name, its box and its hints, one label) as one cell of the form's two columns:
+        Location 170 px wide, Branch beside it, Who may publish's choice cut. A location with a
+        user part typed and Save pressed (refused, what was typed kept): each name sits left
+        of its box, the boxes one under another at one left edge, each at least 300 px wide."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/settings/network/Lab?tab=network"))
+        b.wait_for("return !!document.querySelector('#code-repo-card input[name=location]')", 10)
+        b.js("var i=document.querySelector('#code-repo-card input[name=location]');"
+             "i.value='https://someone@code.example.invalid/x.git';"
+             "document.querySelector('#code-repo-card button[data-op=\"code-repository\"]')"
+             ".click(); return 1")
+        b.wait_for("return document.querySelector('#code-repo-card') &&"
+                   " /carries a user part/.test("
+                   "document.querySelector('#code-repo-card').textContent) &&"
+                   " !document.querySelector('#code-repo-card [aria-busy=\"true\"]')", 15)
+        got = b.js(
+            "var c=document.querySelector('#code-repo-card');"
+            "function box(s){var e=c.querySelector(s); return e && e.getBoundingClientRect();}"
+            "var loc=box('input[name=location]'), br=box('input[name=branch]'),"
+            " rev=box('select[name=review]'),"
+            " name=c.querySelector('input[name=location]').closest('label')"
+            ".querySelector('.set-label').getBoundingClientRect();"
+            "return {typed: c.querySelector('input[name=location]').value,"
+            " left: [loc.left, br.left, rev ? rev.left : loc.left],"
+            " widths: [loc.width, br.width, rev ? rev.width : loc.width],"
+            " below: br.top - loc.bottom, beside: loc.left - name.right};")
+        assert got["typed"].startswith("https://someone@"), f"what was typed was lost: {got}"
+        assert max(got["left"]) - min(got["left"]) < 1, f"the boxes do not share an edge: {got}"
+        assert min(got["widths"]) >= 300, f"a field is squeezed: {got}"
+        assert got["below"] > 0, f"Branch is not under Location: {got}"
+        assert got["beside"] >= 8, f"the name is not beside its box: {got}"
+
+
 class TestALongLineShapeKeepsItsApprove:
     @pytest.mark.parametrize("width", [1280, 390])
     def test_c3901_approve_stands_inside_the_card_under_the_shape(self, served, width,

@@ -1172,6 +1172,67 @@ def test_diagnose(tmp_path, monkeypatch):
                act=ran)
 
 
+def test_nsot_export(tmp_path, monkeypatch):
+    """C2858: SDN › Apps' NSOT export card beside board nsot-export (docs/boards/nsot-export.html)
+    at 1440, 1280 and 390, on tests/test_nsot_export_op.py's lab (Default read from NetBox's Lab
+    9 records by a fake client): none committed; Export from NetBox… pressed, its preview drawn
+    in the card's place; and committed (the preview confirmed as a verified person through the
+    operation, as that file's tests confirm it), the card reading it back."""
+    from tests import browser
+    from tests import test_nsot_export_op as NX
+    from tests.test_sdn_connections import make_networks
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    NX.lab.__wrapped__(make_networks(tmp_path, monkeypatch), monkeypatch)
+    page = f"/v2/sdn/apps?list={NX.NET}"
+    html = NX._client().get(page).get_data(as_text=True)
+    assert 'id="nsot-export"' in html and "none committed" in html, \
+        "the shot's data draws the card with none committed, or the shot would show another state"
+
+    def preview(b):
+        b.js("document.querySelector('button[data-op=\"nsot-export\"]').click(); return 1")
+        b.wait_for("return !!document.querySelector('.export-confirm')", 30)
+    import app as A
+    with browser.Served(A.app) as served:
+        _shoot("nsot-export", "nsot-export.html", lambda w: page, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+        _shoot("nsot-export-preview", "", lambda w: page, served, act=preview)
+        _p, done = NX._commit()
+        assert done["outcome"] == "committed", done
+        _shoot("nsot-export-committed", "", lambda w: page, served)
+
+
+def test_code_repository(tmp_path, monkeypatch):
+    """C2858: Settings › Default › Network's Code repository card beside board code-repository
+    (docs/boards/code-repository.html) at 1440, 1280 and 390, on tests/test_coderepo.py's lab
+    and code repository (one app folder, of_versions 1.0.0): none set; and set and fetched (the
+    location saved and Fetch now pressed through the routes, as tests/test_code_repo_v2.py does),
+    the card saying what it registered."""
+    from tests import browser
+    from tests import test_coderepo as CR
+    from modules import coderepo as R
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    CR.lab.__wrapped__(tmp_path, monkeypatch)
+    code = CR.code.__wrapped__(tmp_path)
+    page = "/v2/settings/network/Default?tab=network"
+    import app as A
+    html = A.app.test_client().get(page).get_data(as_text=True)
+    assert 'id="code-repo-card"' in html and ">none set<" in html, \
+        "the shot's data draws the card with none set, or the shot would show another state"
+    with browser.Served(A.app) as served:
+        _shoot("code-repo", "code-repository.html", lambda w: page, served,
+               widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+        R.set_location("Default", str(code), "", actor="op@example.invalid",
+                       actor_verified="access-assertion")
+        r = A.app.test_client().post("/v2/settings/network/Default/code-repository/fetch")
+        assert r.status_code == 200 and "of_versions 1.0.0 registered" in r.get_data(as_text=True)
+        _shoot("code-repo-fetched", "", lambda w: page, served,
+               widths=((1440, 1.0), (390, 2.0)))
+
+
 def _shoot(name, board_file, page_url_for, served, widths=((1280, 1.0), (390, 2.0)),
            settled="", act=None):
     """*act*: a function of the browser run once the page has loaded, before the shot (a

@@ -218,22 +218,42 @@ def _start(network: str, kind: str, words: str, actor: str, work) -> str:
                              page=f"/v2/sdn/apps?list={quote(network)}&export_job={{job}}")
 
 
+def ended(answer: dict) -> dict:
+    """*answer* (`preview`'s or `apply`'s) with its end in In progress's words: ``level``
+    (``ok``, ``danger``) and ``words``, which `in_flight.page_finished_row` draws (C4689: a
+    preview's state ``preview`` and a commit's ``outcome`` were read as failed, so a preview
+    that drew its changes, and a commit that landed, were counted "failed" in the top bar)."""
+    state = answer.get("outcome") or answer.get("state") or ""
+    if state == "preview":
+        n = (answer.get("changes") or {}).get("total")
+        words = (f"previewed: {n} change{'' if n == 1 else 's'}, waits for your Commit"
+                 if isinstance(n, int) else "previewed: waits for your Commit")
+        return dict(answer, level="ok", words=words)
+    if state in ("nothing", "unchanged"):
+        return dict(answer, level="ok", words="nothing to commit: the export is the committed one")
+    if state == "committed":
+        return dict(answer, level="ok", words="committed")
+    return dict(answer, level="danger",
+                words="not committed: " + (answer.get("error") or "no reason was recorded")[:120])
+
+
 def start_preview(network: str, actor: str) -> str:
     """``read`` and ``compare`` as a job; its id at once. Its answer is `preview`'s, the
-    export's bytes left with the operation."""
+    export's bytes left with the operation, its end named (`ended`)."""
     def work(_job):
         p = preview(network)
         p.pop("bytes", None)
-        return p
+        return ended(p)
     return _start(network, PREVIEW_KIND, "the preview", actor, work)
 
 
 def start_confirm(network: str, confirmed: str, *, actor: str, actor_verified: str,
                   then_sha: str = "", then_blob: str = None) -> str:
-    """``confirm`` to ``announce`` as a job; its id at once. Its answer is `apply`'s."""
-    return _start(network, KIND, "the commit", actor, lambda _job: apply(
+    """``confirm`` to ``announce`` as a job; its id at once. Its answer is `apply`'s, its end
+    named (`ended`)."""
+    return _start(network, KIND, "the commit", actor, lambda _job: ended(apply(
         network, confirmed, actor=actor, actor_verified=actor_verified, then_sha=then_sha,
-        then_blob=then_blob))
+        then_blob=then_blob)))
 
 
 def card(job_id: str, network: str, preview_job: str = "", started: bool = False) -> dict:
@@ -261,6 +281,10 @@ def card(job_id: str, network: str, preview_job: str = "", started: bool = False
             return dict(last(network), state_card="rest", busy="committing", job=job_id)
         return dict(last(network), state_card="rest", busy="reading", job=job_id)
     got = dict(job.get("payload") or {})
+    # In progress's words for the run's end (`ended`) are its row's, never the card's (a
+    # preview's go through `_previewed`, which leaves them too).
+    got.pop("level", None)
+    got.pop("words", None)
     if job["state"] != "done" or not got:
         return {"state_card": "refused", "network": network,
                 "error": f"the export's run failed: {job.get('error') or 'it gave no answer'}"}
@@ -278,8 +302,9 @@ def card(job_id: str, network: str, preview_job: str = "", started: bool = False
 
 def _previewed(payload) -> dict:
     """A preview job's answer as the card draws it: its state as the card's, the outcome's
-    flags left with the operation (the card draws neither)."""
+    flags and In progress's words for its end (`ended`) left with the operation (the card
+    draws none of them)."""
     got = dict(payload or {})
-    got.pop("ok", None)
-    got.pop("error", None)
+    for key in ("ok", "error", "level", "words"):
+        got.pop(key, None)
     return dict(got, state_card=got.pop("state", ""))

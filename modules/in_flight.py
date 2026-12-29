@@ -474,16 +474,19 @@ def page_finished_row(job: dict, viewer: str):
                 "run": "", "job": job["job"], "steps": 0, "href": job["page"]}
     if got.get("state") == "failed":
         level, words = "danger", "failed: " + (got.get("error") or "no reason was recorded")
-    elif "state" in payload:
+    elif "state" in payload or payload.get("level") in OUTCOMES:
+        # A payload naming its own level is drawn at it, a state or not (C4689: the NSOT
+        # export's commit answers an ``outcome``, `export_op.ended` names its level).
         # A run that words its own end (a console run's `console_ztp.job_end`, C3082) names
         # its level too, as its card draws it; any other state is read by `PAGE_LEVELS`.
+        state = payload.get("state") or ""
         level = (payload["level"] if payload.get("level") in OUTCOMES
-                 else PAGE_LEVELS.get(payload["state"], "danger"))
+                 else PAGE_LEVELS.get(state, "danger"))
         words = payload.get("words") or {"done": "done, every device verified",
                  "paused": "paused after the canary: waits for your Continue",
                  "stopped": "stopped: " + (payload.get("stopped") or "")[:120],
                  "refused": "not run: " + (payload.get("error") or "")[:120]}.get(
-                     payload["state"], payload["state"])
+                     state, state)
     elif payload.get("ok"):
         level, words = "ok", "ready to read"
     else:
