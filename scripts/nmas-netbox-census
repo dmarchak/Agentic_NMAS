@@ -231,11 +231,17 @@ def read_heal_steps() -> dict:
         return {"state": "unreadable", "steps": [], "networks": 0,
                 "error": f"the network registry could not be read ({type(exc).__name__}: "
                          f"{exc})"}
+    # C2451: a network deleted since keeps its journal entries in NetBox (each is its device's
+    # record, `network_admin.KEPT_IN_NETBOX`, C2438), so its step log is read too, where the
+    # delete moved it (`device.deleted_networks`' archive), or an entry it wrote in the window
+    # fails as unmatched. A deleted network with no folder had no heals to read.
+    gone = _deleted_step_logs()
+    logs = [(net, (lambda n=net: steplog.read(n))) for net in networks] + gone
     steps, started, ended = [], set(), set()
-    for net in networks:
-        got = steplog.read(net)
+    for net, read in logs:
+        got = read()
         if got["state"] == "unreadable":
-            return {"state": "unreadable", "steps": [], "networks": len(networks),
+            return {"state": "unreadable", "steps": [], "networks": len(logs),
                     "error": f"{net}'s heal step log could not be read ({got['error']})"}
         for r in got["rows"]:
             # A heal still acting (started, no act or interrupted row yet) may have written
@@ -250,8 +256,26 @@ def read_heal_steps() -> dict:
                               "device": r.get("device") or "", "heal": r.get("decision") or "",
                               "at": r.get("at") or "", "entry": wrote.get("id"),
                               "device_id": wrote.get("device_id")})
-    return {"state": "ok", "steps": steps, "networks": len(networks), "error": "",
+    return {"state": "ok", "steps": steps, "networks": len(logs), "error": "",
             "acting": sorted(started - ended)}
+
+
+def _deleted_step_logs() -> list:
+    """``[(name, read)]``: each deleted network's heal step log where its delete moved it
+    (``lists_removed/<folder>-<UTC>``, as `device.deleted_networks` records it), read by the
+    store's own reader, named "<name> (deleted)"."""
+    from modules import device, records_migrate
+    from modules.heal import steplog
+
+    out = []
+    for name, t in sorted(device.deleted_networks().items()):
+        if not t.get("archive"):
+            continue
+        path = os.path.join(os.path.dirname(device._lists_dir()), t["archive"], steplog.FILE_NAME)
+        out.append((f"{name} (deleted)",
+                    (lambda p=path, s=t["slug"]:
+                     records_migrate.store_rows(steplog.STORE, p, network=s))))
+    return out
 
 
 def _entry_key(e: dict) -> tuple:

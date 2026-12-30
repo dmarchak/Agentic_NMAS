@@ -138,6 +138,58 @@ class TestTheWait:
         assert not (store / "requests").exists() or os.listdir(store / "requests") == []
 
 
+class TestHistoryDrawsTheWait:
+    """C1325: the update requests' record had writers and no reader, and a wait for CI that
+    ended without an update (stopped, CI failed, a newer release, the bound) reached no other
+    record, so History never said it was asked for or how it ended."""
+
+    @staticmethod
+    def _updates(store, monkeypatch):
+        from modules import history_sources as HS
+        from modules import update_op
+        (store / "state").mkdir(exist_ok=True)
+        monkeypatch.setattr(update_op, "STATE_DIR", str(store / "state"))
+        monkeypatch.setattr(update_op, "DEPLOY_AUDIT", str(store / "absent.jsonl"))
+        return HS.updates({"device": "", "limit": 50, "since": None, "until": None})
+
+    def test_c1325_a_wait_asked_for_and_its_end_are_rows(self, store, monkeypatch):
+        from modules import update_op
+        _defer()
+        got = self._updates(store, monkeypatch)
+        assert got["errors"] == []
+        assert [(e["what"], e["outcome"], e["who"]) for e in got["events"]] == [
+            ("Update to bbbbbbbbbb asked for when CI passes", "waiting",
+             "person@example.invalid")]
+        assert update_op.stop_waiting("other@example.invalid")["ok"]
+        got = self._updates(store, monkeypatch)
+        ended = got["events"][0]
+        assert ended["what"] == ("The wait for CI on bbbbbbbbbb ended: stopped by "
+                                 "other@example.invalid: nothing was updated")
+        assert ended["outcome"] == "stopped" and ended["who"] == "person@example.invalid"
+        assert [e["outcome"] for e in got["events"]] == ["stopped", "waiting"]
+
+    def test_c1325_an_unreadable_record_is_said(self, store, monkeypatch):
+        (store / "audit.jsonl").mkdir()
+        got = self._updates(store, monkeypatch)
+        assert got["events"] == []
+        assert [e for e in got["errors"] if "update requests' record could not be read" in e]
+
+    def test_c1325_no_record_is_no_row_and_no_error(self, store, monkeypatch):
+        got = self._updates(store, monkeypatch)
+        assert got["events"] == [] and got["errors"] == []
+
+    def test_c1325_a_request_line_is_left_to_the_updaters_record(self, store, monkeypatch):
+        """An update requested at once (CI had passed) is recorded here too, and drawn from
+        the updater's own record when it runs: never a second row from this one."""
+        from modules import update_op
+        kw = _kw(ci=VERIFIED)
+        p = update_op.plan(**kw)
+        assert update_op.defer(p["hash"], ["c" * 40], "p@example.invalid", **kw)["ok"]
+        assert [json.loads(l) for l in open(store / "audit.jsonl")], "no request line kept"
+        got = self._updates(store, monkeypatch)
+        assert got["events"] == [] and got["errors"] == []
+
+
 def _window(monkeypatch, covering: bool):
     """One no-change window set, through the setting the installation holds (`change_windows`'s
     reader of it): from an hour ago to an hour ahead, or beginning in an hour."""

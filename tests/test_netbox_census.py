@@ -24,7 +24,9 @@ import os
 
 import pytest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+from tests.test_settings_v2 import networks  # noqa: F401 (the fixture: a temporary store, C2451)
+
+ROOT =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 @pytest.fixture(scope="module")
@@ -580,6 +582,39 @@ class TestTheJournalIsReconciled:
         monkeypatch.setattr(steplog, "read", lambda net: {"state": "ok", "rows": rows,
                                                           "error": ""})
         assert census.read_heal_steps()["acting"] == ["hd-a"]
+
+    def test_c2451_a_deleted_networks_heal_is_still_read(self, census, networks):
+        """C2451: a heal's journal entry stays in NetBox when its network is deleted (C2438),
+        and the census read registered networks' step logs alone, so that entry, added in the
+        window, failed as unmatched. The delete moves the log aside; the census reads it
+        there, through the real writer, the real delete and the real reader."""
+        from modules import device
+        from modules.heal import steplog
+
+        steplog.append("Branch", {"row": "act", "decision": HEAL, "device": "edge1",
+                                  "records": {"journal": {"state": "written", "id": 77,
+                                                          "device_id": 41}}})
+        got = census.read_heal_steps()
+        assert [s["network"] for s in got["steps"]] == ["Branch"], got
+        ok, msg = device.delete_device_list("Branch")
+        assert ok, msg
+        got = census.read_heal_steps()
+        assert got["state"] == "ok" and got["networks"] == 4, got
+        assert [(s["network"], s["heal"], s["entry"], s["device_id"]) for s in got["steps"]] \
+            == [("Branch (deleted)", HEAL, 77, 41)], got
+        findings, unproven, _ = self._rec(census, after_entries=[_entry()], heal=got)
+        assert (findings, unproven) == ([], ""), findings
+
+    def test_c2451_a_deleted_network_with_no_folder_has_nothing_to_read(self, census,
+                                                                          networks):
+        import shutil
+
+        from modules import config, device
+        shutil.rmtree(os.path.join(config.LISTS_DIR, "remote"))
+        ok, msg = device.delete_device_list("Remote")
+        assert ok and "it had no folder" in msg, msg
+        got = census.read_heal_steps()
+        assert got["state"] == "ok" and got["steps"] == [] and got["networks"] == 3, got
 
     def test_the_exclusion_is_gone(self, census):
         assert "extras/journal-entries" not in census.NOT_COUNTED

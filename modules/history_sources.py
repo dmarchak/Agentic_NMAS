@@ -1541,10 +1541,21 @@ def updates(ctx):
               if got["state"] == "unreadable" else [])
     rows = [dict(o, route="updater") for o in got.get("rows") or [] if isinstance(o, dict)]
     rows += update_op.terminal_moves(update_op.audit_rows_whole())
-    rows = sorted((o for o in rows if _recent(ctx, o.get("ended_at") or o.get("at"))),
-                  key=lambda o: epoch(o.get("ended_at") or o.get("at")),
-                  reverse=True)[:ctx["limit"]]
-    return _out([_event(o.get("ended_at") or o.get("at"), "update",
+    # C1325: each wait for CI asked for on the Update page, and how it ended, from the update
+    # requests' record, the only record of a wait that ended without an update.
+    waits = update_op.wait_rows()
+    if waits["state"] == "unreadable":
+        errors.append(f"the update requests' record could not be read: {waits.get('error', '')}")
+    rows += [dict(w, route="wait", at=w.get("ended_at") if w.get("wait_ended")
+                  else w.get("requested_at")) for w in waits["rows"]]
+    # Newest first; within one second the later line of its record first (a wait asked for
+    # and stopped in the same second reads ended, then asked).
+    rows = [o for _, o in sorted(
+        ((i, o) for i, o in enumerate(rows) if _recent(ctx, o.get("ended_at") or o.get("at"))),
+        key=lambda io: (epoch(io[1].get("ended_at") or io[1].get("at")), io[0]),
+        reverse=True)][:ctx["limit"]]
+    return _out([_wait_event(o) if o["route"] == "wait" else
+                 _event(o.get("ended_at") or o.get("at"), "update",
                         f"The app updated to {(o.get('to') or '')[:10] or '?'}: "
                         f"{str(o.get('outcome', '?')).replace('_', ' ')}", [],
                         who=o.get("requested_by", ""),
@@ -1555,6 +1566,28 @@ def updates(ctx):
                                 ("Outcome", o.get("outcome")),
                                 ("Made", UPDATE_ROUTE_WORDS[o["route"]])])
                  for o in rows], errors=errors)
+
+
+def _wait_event(w: dict) -> dict:
+    """A wait for CI on the Update page (`update_op.wait_rows`): asked for, or ended, in the
+    words the Update page draws for its end (`update_op.wait_end_words`)."""
+    from modules import update_op
+    to = (w.get("target") or "")[:10] or "?"
+    if w.get("wait_ended"):
+        return _event(w.get("ended_at"), "update",
+                      f"The wait for CI on {to} ended: {update_op.wait_end_words(w)}", [],
+                      who=w.get("requested_by", ""), detail="asked for on the Update page",
+                      outcome=w.get("outcome", ""),
+                      record=[("To", w.get("target")), ("Asked", w.get("requested_at")),
+                              ("Ended", w.get("ended_at")), ("Outcome", w.get("outcome")),
+                              ("Update request", w.get("request_id"))])
+    return _event(w.get("requested_at"), "update",
+                  f"Update to {to} asked for when CI passes", [],
+                  who=w.get("requested_by", ""),
+                  detail=f"from {(w.get('from') or '')[:10] or '?'}, on the Update page",
+                  outcome="waiting",
+                  record=[("From", w.get("from")), ("To", w.get("target")),
+                          ("Asked", w.get("requested_at"))])
 
 
 def host_steps(ctx):

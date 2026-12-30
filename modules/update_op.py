@@ -1116,6 +1116,24 @@ def _append_audit(row: dict) -> None:
     records_migrate.file_append(AUDIT, row)
 
 
+def wait_rows() -> dict:
+    """The update requests' record's waits for CI, oldest first (C1325: the record had no
+    reader): each wait asked for (``waiting_for_ci``) and each wait's end (``wait_ended``), the
+    only record of either, since a wait that ends without an update never reaches the updater.
+    Its request lines are left out: each is the updater's own record's too (`history`), which
+    History draws already. ``{"state": ok|absent|unreadable, "rows", "error"}``."""
+    from modules import records_migrate
+
+    if not os.path.exists(AUDIT):
+        return {"state": "absent", "rows": []}
+    try:
+        rows = records_migrate.file_rows_kept(AUDIT, skip_unparsable=True)
+    except OSError as exc:
+        return {"state": "unreadable", "rows": [], "error": f"{type(exc).__name__}: {exc}"}
+    return {"state": "ok", "rows": [r for r in rows if isinstance(r, dict)
+                                    and (r.get("waiting_for_ci") or r.get("wait_ended"))]}
+
+
 def _audit(row: dict) -> None:
     try:
         _append_audit(row)

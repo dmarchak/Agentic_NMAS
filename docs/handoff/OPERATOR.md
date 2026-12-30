@@ -50,6 +50,9 @@ and the next session unblocks the item and moves the entry to Answered.
   - C1375: the row still raises; only its count is short.
   - C922, C977: each row's own fix is conditional on something that hasn't happened.
   The reasons are in the day's report and each row.
+  **Update 2026-12-30:** on your message asking for the list to be checked again, C1325 was
+  built after all (History draws a wait for CI; a small change once the record's reader was
+  found), so ten rows remain here.
 - **Options:** (a) leave them recorded; (b) name any you want built anyway.
   **Recommendation:** (a).
 - **BLOCKED:** nothing else waits on it.
