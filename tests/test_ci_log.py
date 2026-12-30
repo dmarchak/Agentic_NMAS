@@ -297,8 +297,9 @@ def test_an_artifact_naming_a_path_outside_its_folder_is_refused_whole(tmp_path,
 def _runs(*runs):
     import json as _json
     return _Resp(_json.dumps({"workflow_runs": [
-        dict({"run_number": n, "head_sha": f"{n:040d}", "html_url": f"https://x/{n}", "id": n},
-             status=s, conclusion=c) for n, s, c in runs]}).encode())
+        dict({"run_number": r[0], "head_sha": f"{r[0]:040d}", "html_url": f"https://x/{r[0]}",
+              "id": r[0]}, status=r[1], conclusion=r[2],
+             head_branch=r[3] if len(r) > 3 else "main") for r in runs]}).encode())
 
 
 class TestCisVerdictOnMain:
@@ -306,10 +307,27 @@ class TestCisVerdictOnMain:
     decides; a run still going has no verdict yet, and a cancelled one carries none."""
 
     def test_it_asks_cis_workflow_on_main_only(self):
+        """C1563: GitHub's `?branch=main` listing came back empty while the unfiltered one held
+        the completed run, so the workflow's whole listing is read."""
         op = _Opener(_runs((9, "completed", "success")))
         CL.main_verdict(TOKEN, opener=op)
         (url, _h), = op.seen
-        assert "/actions/workflows/ci.yml/runs?branch=main" in url
+        assert "/actions/workflows/ci.yml/runs?" in url and "branch=" not in url
+
+    def test_c1563_a_run_is_main_s_by_its_own_head_branch(self):
+        """A newer run on a ci/ branch or a pull request is never main's verdict, red or
+        green; one naming no branch is not main's either."""
+        op = _Opener(_runs((14, "completed", "failure", "ci/try"),
+                           (13, "completed", "success", None),
+                           (12, "completed", "success", "main")))
+        v = CL.main_verdict(TOKEN, opener=op)
+        assert v["state"] == "green" and v["run"]["run_number"] == 12
+        op = _Opener(_runs((14, "completed", "success", "feature"),
+                           (12, "completed", "failure", "main")))
+        v = CL.main_verdict(TOKEN, opener=op)
+        assert v["state"] == "red" and v["run"]["run_number"] == 12
+        op = _Opener(_runs((14, "completed", "success", "ci/try")))
+        assert CL.main_verdict(TOKEN, opener=op) == {"state": "none", "run": None}
 
     def test_the_newest_completed_run_decides(self):
         op = _Opener(_runs((12, "in_progress", None), (11, "completed", "cancelled"),

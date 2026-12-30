@@ -203,10 +203,14 @@ def main_verdict(token, opener=None) -> dict:
     Newest is by run number, the order the pushes made them, never the listing's order: GitHub
     lists by `created_at`, and a run on an older commit can carry a later one than the run on
     main's head (2026-11-01: #1348 on ebbf71ca at 09:54, #1349 on the head at 09:40), so the
-    listing's first completed run was an older commit's red (C2248)."""
-    a = get(f"/repos/{REPO}/actions/workflows/{CI_WORKFLOW}/runs?branch=main&per_page=20",
-            token, opener)
-    listed = _json(a).get("workflow_runs", [])
+    listing's first completed run was an older commit's red (C2248).
+
+    The listing is the workflow's UNFILTERED one, and a run is main's when its own `head_branch`
+    says so: GitHub's `?branch=main` filter answered an empty list four times running while
+    the unfiltered listing held the completed run (2026-10-22, C1563), so the filter is not
+    trusted. A run on a `ci/` branch or a pull request is never main's, whatever its sha."""
+    a = get(f"/repos/{REPO}/actions/workflows/{CI_WORKFLOW}/runs?per_page=50", token, opener)
+    listed = [r for r in _json(a).get("workflow_runs", []) if r.get("head_branch") == "main"]
     for run in sorted(listed, key=lambda r: r.get("run_number") or 0, reverse=True):
         if run.get("status") != "completed" or run.get("conclusion") in ("cancelled", "skipped"):
             continue
