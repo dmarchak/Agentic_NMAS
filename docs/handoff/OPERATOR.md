@@ -18,6 +18,17 @@ and the next session unblocks the item and moves the entry to Answered.
 - **Recommendation:** (a). The names half wasn't repeated: the store read held no people.
   **BLOCKED** until you say.
 
+### c4717-detection-loki-wait
+
+- **Asked (2026-12-30 ~08:2x UTC):** self-healing detection declares Loki's start grace
+  (30 s), but its read raises a plain RuntimeError, so the grace never applies. On a Loki
+  restart, detection's reader is failing at once, not waiting out the grace. The Logs
+  and Grafana readers got this fix tonight (8dd1bf91, and y12).
+- **Options:** (a) the same fix in detection: it raises through `reader_job.ask_failed`
+  (two lines, a test, a control); (b) leave it: blind at once is the safer signal.
+- **Recommendation:** (a). It's self-healing's reader, so I left it for your word.
+  **BLOCKED** until you say.
+
 ### rows-judged-not-worth-working
 
 - **Asked (2026-12-29 ~16:3x UTC):** every row workable without you is now closed or judged.

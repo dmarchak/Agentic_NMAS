@@ -738,6 +738,52 @@ class TestTheStartGrace:
             GD.read(Client({"ok": False, "error": "HTTP 401"}))
         assert not R.not_answering(got.value)
 
+    def test_c2587_the_prometheus_readers_tell_an_answer_from_none(self, monkeypatch):
+        """Each Prometheus reader's asks: nothing answering is rule 14's (backed off), and
+        Prometheus answering with an error is a failed read at its interval."""
+        from modules.integrations import prometheus as PI
+        from modules.readers import adjacencies, platform_facts, restarts, topology_graph
+
+        class Resp:
+            def __init__(self, body):
+                self.body = body
+
+            def json(self):
+                return self.body
+
+        answers = []
+
+        class Prom:
+            def __init__(self, list_name=""):
+                pass
+
+            def is_configured(self):
+                return True
+
+            def _get(self, path, **params):
+                return answers.pop(0)
+
+        monkeypatch.setattr(PI, "PrometheusIntegration", Prom)
+        none = {"ok": False, "not_answering": True,
+                "error": "Could not connect to http://[2001:db8::9]:9090"}
+        refused = {"ok": False, "error": "HTTP 422"}
+        ok = {"ok": True, "response": Resp({"data": {"result": []}})}
+        fell = {"ok": True, "response": Resp({"data": {"result": [
+            {"metric": {"device": "edge1"}}]}})}
+        asks = [("adjacencies", lambda: adjacencies.prometheus_all(""), []),
+                ("platform facts", lambda: platform_facts.prometheus_all(""), []),
+                ("topology", lambda: topology_graph.prometheus_series(""), []),
+                ("restarts' newest", lambda: restarts.prometheus_series(60, 1e9, ""), []),
+                ("restarts' resets", lambda: restarts.prometheus_series(60, 1e9, ""), [ok]),
+                ("restarts' uptime", lambda: restarts.prometheus_series(60, 1e9, ""),
+                 [ok, fell])]
+        for name, ask, before in asks:
+            for failed, expected in ((none, True), (refused, False)):
+                answers[:] = list(before) + [failed]
+                with pytest.raises(RuntimeError, match="Prometheus could not be asked") as got:
+                    ask()
+                assert R.not_answering(got.value) is expected, (name, failed["error"])
+
     def test_c2587_a_loki_reader_inside_loki_s_grace_is_waiting(self, monkeypatch):
         from modules.readers import logs_summary as LS
 

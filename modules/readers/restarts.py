@@ -74,12 +74,14 @@ def prometheus_series(window: int, now: float, list_name: str = "") -> tuple:
         return False, {}, {}
     q = prom._get("api/v1/query", query=f"sysUpTime[{LATEST_SECONDS}s]")
     if not q.get("ok"):
-        raise RuntimeError(f"Prometheus could not be asked for the newest uptimes: "
-                           f"{q.get('error')}")
+        # Rule 14 (C2587): nothing answered is waited out; an error is Prometheus answering.
+        raise reader_job.ask_failed(f"Prometheus could not be asked for the newest uptimes: "
+                                    f"{q.get('error')}", q)
     latest = _newest((q["response"].json().get("data") or {}).get("result") or [])
     r = prom._get("api/v1/query", query=f"resets(sysUpTime[{int(window)}s]) > 0")
     if not r.get("ok"):
-        raise RuntimeError(f"Prometheus could not be asked for restarts: {r.get('error')}")
+        raise reader_job.ask_failed(
+            f"Prometheus could not be asked for restarts: {r.get('error')}", r)
     devices = sorted({(row.get("metric") or {}).get("device", "")
                       for row in (r["response"].json().get("data") or {}).get("result") or []})
     out = {}
@@ -89,7 +91,8 @@ def prometheus_series(window: int, now: float, list_name: str = "") -> tuple:
         q = prom._get("api/v1/query_range", query=f'sysUpTime{{device="{dev}"}}',
                       start=now - window, end=now, step=STEP_SECONDS)
         if not q.get("ok"):
-            raise RuntimeError(f"Prometheus could not be asked for {dev}'s uptime: {q.get('error')}")
+            raise reader_job.ask_failed(
+                f"Prometheus could not be asked for {dev}'s uptime: {q.get('error')}", q)
         out[dev] = [row.get("values") or []
                     for row in (q["response"].json().get("data") or {}).get("result") or []]
     return True, out, latest

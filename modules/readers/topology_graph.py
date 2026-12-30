@@ -110,7 +110,9 @@ def prometheus_series(list_name: str = "", at: float = None) -> tuple:
     for metric in METRICS + ("up",):
         r = prom._get("api/v1/query", query=metric, **when)
         if not r.get("ok"):
-            raise RuntimeError(f"Prometheus could not be asked for {metric}: {r.get('error')}")
+            # Rule 14 (C2587): nothing answered is waited out; an error is Prometheus answering.
+            raise reader_job.ask_failed(
+                f"Prometheus could not be asked for {metric}: {r.get('error')}", r)
         for row in (r["response"].json().get("data") or {}).get("result") or []:
             m = row.get("metric") or {}
             dev = m.get("device")
