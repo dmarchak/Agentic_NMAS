@@ -269,7 +269,8 @@ def _v2():
 
 @functools.lru_cache(maxsize=1)
 def _controls():
-    return MC.all_controls(_v2())
+    # C2146: the buttons the pages' scripts build are controls too.
+    return MC.all_controls(_v2()) + MC.js_controls(MC.js_texts())[0]
 
 
 class TestTheManualAgainstTheProduct:
@@ -381,6 +382,35 @@ class TestTheTwoWayCheckCanFail:
         (c,) = MC.controls("x.html", '<button type="submit"><span class="op-idle">Save</span>'
                                      '<span class="op-busy grow">Saving…</span></button>')
         assert c["labels"] == ["Save"], c
+
+    def test_c2146_a_muted_label_before_the_value_names_the_picker(self):
+        """C2146: Monitoring's dashboard picker leads with ``<span class="muted">Dashboard</span>``
+        and then its value; the muted span was dropped as a description, so the picker was named
+        by its value ("none chosen"). A description follows words of the control's own; a muted
+        label with none before it is the name. Control: a muted span after the name is still a
+        description, dropped."""
+        (c,) = MC.controls("x.html", '<button type="button" class="btn btn-select" '
+                                     'aria-haspopup="listbox"><span class="muted">Dashboard</span>'
+                                     " <strong>none chosen</strong></button>")
+        assert c["labels"] == ["Dashboard none chosen"], c
+        (d,) = MC.controls("x.html", '<button type="submit">Save <span class="muted">to startup'
+                                     "</span></button>")
+        assert d["labels"] == ["Save"], d
+
+    def test_c2146_the_buttons_the_scripts_build_are_in_the_population(self):
+        """C2146: "Show it now" and "Try again" are built in static/js, outside every template,
+        so no manual entry was required of them. Each button a script builds with literal words
+        is a control; the one whose words are a function's answer (the live region's "newer"
+        note) is named, the only one."""
+        found, unread = MC.js_controls(MC.js_texts())
+        labels = {c["labels"][0] for c in found}
+        assert {"Show it now", "Try again"} <= labels, labels
+        assert unread == [("nmas_v2.js", "b")], unread
+        assert MC.unentered(found, MC.bold_names(manual_texts())) == {}
+        planted = ("var p = doc.createElement('p'), go = doc.createElement('button');\n"
+                   "go.textContent = 'Frobnicate';\ngo.title = 'Does a thing';\n")
+        assert MC.js_controls({"x.js": planted})[0] == [
+            {"template": "x.js", "labels": ["Frobnicate"], "names": ["Does a thing"]}]
 
     def test_a_new_gap_and_a_stale_entry_are_found(self):
         known = {"x.html": ["Frobnicate <x>", "Named since"]}

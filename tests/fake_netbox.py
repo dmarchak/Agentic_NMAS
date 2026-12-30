@@ -235,6 +235,13 @@ _STAMP = "2026-10-22T00:00:00.000000Z"
 _NB = "http://nb.invalid"
 
 
+def _declared() -> dict:
+    """``{endpoint: filter names}`` NetBox's schema declares (C1226; tests/netbox_filters.py),
+    an endpoint the fixture does not hold answering as before."""
+    from tests import netbox_filters
+    return netbox_filters.known()
+
+
 def _members(value) -> list:
     """The ids a filter value carries: itself, or each member of a list. Nothing for a value a
     request drops (None) or sends empty, or a bool (never an id)."""
@@ -425,6 +432,12 @@ class FakeNetBox:
             # `include`/`exclude` name response fields (`include=config_context`, the
             # inventory's rendered context read, C2606), never a filter.
             if key in ("limit", "offset", "brief", "depth", "include", "exclude"):
+                continue
+            # C1226: NetBox IGNORES a filter name it does not declare (measured 2026-10-17:
+            # `dcim/devices/?no_such_filter=1` counted every device), by the names its schema
+            # declares for the endpoint (tests/fixtures/netbox/filters.json).
+            declared = _declared().get(endpoint)
+            if declared is not None and key not in declared:
                 continue
             if (key in OBJECT_FILTERS.get(endpoint, {})
                     or (endpoint, key) in CHOICE_FILTERS):      # by what the value names

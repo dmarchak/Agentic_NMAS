@@ -364,3 +364,33 @@ def test_an_open_row_filed_under_closed_is_found():
         "| C5 | a thing | 2026-09-28 | the reason |",
         "| C6 | a thing | **[B: blocks 7.4; sorted 2026-12-20]** build it | `routes/x.py` |"])
     assert open_rows_under_closed(planted) == ["C1", "C6"]
+
+
+#: C1292 (the operator, 2026-10-18: Lab 7's practice 4, a walked defect gets a survey of its
+#: shape): a row found by walking the path for real carries this marker in its finding, written
+#: when it is recorded (never matched from prose), and moves to Closed only with a `Survey:`
+#: naming the population surveyed and what it found.
+WALKED = "*[walked]*"
+
+
+def walked_rows_closed_without_a_survey(text):
+    """Each closed row carrying `WALKED` whose cells name no `Survey:`."""
+    return [rid for sec, rid, cells in rows_by_section(text)
+            if sec.startswith("## Closed") and WALKED in " ".join(cells)
+            and "Survey:" not in " ".join(cells)]
+
+
+def test_c1292_a_walked_row_closes_only_with_its_survey():
+    assert walked_rows_closed_without_a_survey(_real()) == []
+
+
+def test_c1292_a_walked_row_closed_without_a_survey_is_found():
+    """The planted rows: a walked row closed without a survey is named; one with its survey,
+    and an unmarked row that only says it was walked in prose, are not."""
+    planted = "\n".join([
+        "## Closed", "| # | Finding | Closed | Reason |", "|---|---|---|---|",
+        "| C1 | *[walked]* a page draws stale | 2026-12-30 | Fixed: built. |",
+        "| C2 | *[walked]* a page draws stale | 2026-12-30 | Fixed. Survey: every v2 page's "
+        "panels (41): 2 more, registered as C3 and C4. |",
+        "| C5 | a page draws stale, found walking it | 2026-12-30 | Fixed. |"])
+    assert walked_rows_closed_without_a_survey(planted) == ["C1"]

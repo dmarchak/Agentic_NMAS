@@ -760,8 +760,11 @@ installed version. **Since 2026-12-28 (C2513) the repository turns off Grafana's
 Alloy's rows** on the NMAS host through one host step, scripts/host-steps/c2513-phone-homes-off.sh:
 Grafana's six by the drop-in deploy/grafana/no-phone-home.conf (with its feedback links), Loki's
 by `analytics.reporting_enabled: false` in its file, Alloy's by `--disable-reporting`; the step
-checks each in the running process or its effective configuration. NetBox's rows are set only in
-the laptop kit's compose; the host's NetBox is still at its defaults.
+checks each in the running process or its effective configuration. NetBox's rows are set in the
+laptop kit's compose and, on the NMAS host, by scripts/host-steps/c2513-netbox-phone-homes-off.sh
+(`CENSUS_REPORTING_ENABLED=false` and `ISOLATED_DEPLOYMENT=true` in netbox-docker's
+env/netbox.env, run 2026-12-30: both containers' environments hold both, and NetBox's own
+settings read census off and isolated on).
 
 | Product | Setting | Contacts | Default |
 |---|---|---|---|

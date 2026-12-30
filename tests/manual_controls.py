@@ -449,6 +449,19 @@ def _words(fragment: str) -> str:
     return s.replace(_HOLE, PLACEHOLDER)
 
 
+def _without_descriptions(inner: str) -> str:
+    """*inner* with each description beside the name dropped (`_DESCRIPTION`). A description
+    follows words of the control's own; one with no words before it is the control's label,
+    kept (C2146: the Monitoring dashboard picker's ``<span class="muted">Dashboard</span>``,
+    read as a description, left the picker named by its value, "none chosen")."""
+    out, last = [], 0
+    for d in _DESCRIPTION.finditer(inner):
+        out.append(inner[last:d.start()])
+        out.append(" " if _words("".join(out)) else d.group(0))
+        last = d.end()
+    return "".join(out) + inner[last:]
+
+
 def _readings(fragment: str, env: dict) -> list:
     return sorted({w for b in branches(fragment) for e in _expand(b, env) for w in [_words(e)] if w})
 
@@ -466,7 +479,7 @@ def controls(name: str, text: str, env=None) -> list:
         close = text.find(f"</{tag}>", m.end())
         if close < 0:
             continue
-        inner = _DESCRIPTION.sub(" ", _BUSY.sub(" ", text[m.end():close]))
+        inner = _without_descriptions(_BUSY.sub(" ", text[m.end():close]))
         if not _member(tag, attrs, _words(inner)):
             continue
         names = _readings(_attr(attrs, "aria-label"), env) + _readings(_attr(attrs, "title"), env)
@@ -489,6 +502,43 @@ def all_controls(templates: dict) -> list:
     """Every control of every template, each label it can read."""
     return [c for name, text in sorted(templates.items())
             for c in controls(name, text, environment(_COMMENT.sub("", text), templates))]
+
+
+#: A button a script builds: ``var b = doc.createElement('button')`` (or one of a ``var a = …,
+#: b = …`` list), then its words and title set from literals (C2146).
+_JS_BUTTON = re.compile(r"\b([A-Za-z_$][\w$]*)\s*=\s*[\w$.]*createElement"
+                        r"\(\s*['\"]button['\"]\s*\)")
+_JS_SET = r"\b{var}\.{prop}\s*=\s*(['\"])((?:(?!\1).)*)\1\s*;"
+
+
+def js_texts() -> dict:
+    """``{file name: text}`` for every script under static/js the v2 pages load (`nmas_*.js`)."""
+    out = {}
+    for f in source_index.tracked("static/js", suffix=".js", recursive=False):
+        if os.path.basename(f).startswith("nmas_"):
+            with open(f, encoding="utf-8") as fh:
+                out[os.path.basename(f)] = fh.read()
+    return out
+
+
+def js_controls(scripts: dict) -> tuple:
+    """``(controls, unread)``: each button a script builds with its words set from a literal, as
+    `controls` gives a template's (C2146: "Show it now" and "Try again" were outside the
+    population), and ``unread``, ``[(file, variable)]`` each one whose words are set at run time
+    (a function's answer), which no label can be read for."""
+    out, unread = [], []
+    for name, text in sorted(scripts.items()):
+        for m in _JS_BUTTON.finditer(text):
+            var = re.escape(m.group(1))
+            rest = text[m.end():m.end() + 2000]
+            words = re.search(_JS_SET.format(var=var, prop="textContent"), rest)
+            title = re.search(_JS_SET.format(var=var, prop="title"), rest)
+            if not words:
+                unread.append((name, m.group(1)))
+                continue
+            out.append({"template": name, "labels": [words.group(2)],
+                        "names": [title.group(2)] if title else []})
+    return out, unread
 
 
 def label_of(control: dict) -> str:
