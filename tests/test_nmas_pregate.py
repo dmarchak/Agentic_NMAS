@@ -280,6 +280,12 @@ class TestTheSelection:
         assert "tests/test_platform_keying.py" in _tool().CONVENTIONS
         assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_platform_keying.py"))
 
+    def test_c4719_the_convention_set_holds_the_action_registry_scan(self):
+        """The action registry's scan of every command the product names refused in CI what
+        the pre-gate passed (C4719, CI #3089 on 01ceee61); every change now runs it."""
+        assert "tests/test_action_registry.py" in _tool().CONVENTIONS
+        assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_action_registry.py"))
+
     def test_c3270_the_scans_every_change_runs_are_the_fast_checks_own(self):
         """C3270: one list, the fast checks' SCANS, read by both tools; loaded here by running
         that script's module, never by the parse under test."""
