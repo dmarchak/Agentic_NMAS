@@ -41,8 +41,11 @@ C-level operation (a huge power, say) is not interruptible this way; the sandbox
 cover it. Python 3.12 or later is required (`sys.monitoring`), refused by name otherwise.
 
 **The unmutated run's bound, `FIRST_RUN_SECONDS`:** there is no measured job yet (rev. 6 says so
-of the mutation ceiling too). It is PROVISIONAL, a ceiling to re-derive as 2.5x
-`dns_blacklist`'s first measured run; the fixture jobs' unmutated runs measured 62 ms to
+of the mutation ceiling too). It is PROVISIONAL, a ceiling to re-derive as 2.5x the first
+real job's measured run. That was to be `dns_blacklist`'s, but it is a controller app
+(C2635): its tests run in the container harness, never here, and this runner refuses its
+wire tests' `struct` import (measured 2026-12-30), so no job has been measured yet (C2630).
+The fixture jobs' unmutated runs measured 62 ms to
 67 ms for the first in a process (importing the SDK) and 1.4 ms to 3.6 ms after it
 (tests/fixtures/jobs, 2026-11-06, the laptop, CI's Python 3.12.3), so it binds nothing they
 do. Every later bound derives from the unmutated run's own measured time: the
@@ -61,7 +64,7 @@ from typing import Optional
 
 from modules.jobs.base import ContractError
 
-#: See the module's docstring. Provisional until dns_blacklist's first run is measured.
+#: See the module's docstring. Provisional until the first real job's run is measured (C2630).
 FIRST_RUN_SECONDS = 60.0
 #: A job folder's file, at most (a job's whole source is a few hundred lines).
 MAX_FILE_BYTES = 256 * 1024

@@ -487,15 +487,23 @@ def rekey_overlay(overlay: dict, pack: dict, names: dict) -> dict:
 def as_now_of(pack: dict, held: bool = False) -> str:
     """What the topology sent with a pack built AFTER its alert says of itself (C1851): the
     devices, links and expected adjacencies are the network model as it is when Explain is
-    pressed, never as they were then; "" for a pack captured as its alert fired."""
-    if pack.get("provenance") != "rebuilt":
-        return ""
+    pressed, never as they were then. A pack captured as its alert fired says the same when
+    the model's version it kept (its observed section's ``model``) is not the model's now
+    (C1730: intent or the inventory changed since the alert); else ""."""
     from modules import network_model as NM
+    obs = next((s for s in pack.get("sections") or [] if s.get("name") == "observed"), {})
+    if pack.get("provenance") != "rebuilt":
+        then = obs.get("model") or ""
+        if not then:
+            return ""
+        model, _err = NM.model_for(pack.get("network") or "", held=held)
+        if model is None or (model.get("version") or {}).get("key", "") in ("", then):
+            return ""
+        return NM.as_now_words(model, obs.get("as_of") or pack.get("built_at") or "")
     model, _err = NM.model_for(pack.get("network") or "", held=held)
     if model is None:
         return ""
     words = NM.as_now_words(model, pack.get("built_at") or "")
-    obs = next((s for s in pack.get("sections") or [] if s.get("name") == "observed"), {})
     if obs.get("provenance") == "missing" or obs.get("state") not in ("ok", "empty"):
         words += "; nothing observed then was captured, so observed says could not read"
     return words

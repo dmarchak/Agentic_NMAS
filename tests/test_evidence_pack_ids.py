@@ -433,3 +433,15 @@ class TestARebuiltPackIsOfNow:
         assert topo["as_now"] == ""
         assert "observed overlay captured" in _section(kinds.packs["live"],
                                                        "health")["devices_from"]
+
+    def test_c1730_a_captured_pack_whose_model_moved_says_the_network_is_of_now(self, kinds):
+        """C1730: a pack captured as its alert fired, whose kept model version is not the
+        model's now (intent changed since), says its expected half is of now."""
+        import copy
+        pack = copy.deepcopy(kinds.packs["live"])
+        obs = next(s for s in pack["sections"] if s.get("name") == "observed")
+        assert obs.get("model"), "the capture keeps the model's version"
+        obs["model"] = "an-earlier-version"
+        topo, _sections, data, _ctx = _request(pack)
+        assert "as it is now" in topo["as_now"] and "may differ from then" in topo["as_now"]
+        assert yaml.safe_load(data["network_topology"])["as_now"] == topo["as_now"]
