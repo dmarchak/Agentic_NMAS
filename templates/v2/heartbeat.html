@@ -45,7 +45,7 @@
   <div class="notice notice-danger">{{ icon('warn') }}<p>Nothing was measured: {{ error }}</p></div>
   {%- else %}
   <div x-data="ipslaPost" data-url="{{ url_for('v2.heartbeat_apply') }}"
-       data-body='{{ {"fingerprint": plan.fingerprint, "bound": plan.bound} | tojson }}'
+       data-body='{{ confirm_body }}'
        data-label="Write the ticked windows" data-busy="Measuring again and writing…" x-on:change="retick">
   <p>{% if plan.needs %}{{ plan.needs }} of {{ plan.rows | length }} device(s) need a new window: the hourly check fails for them.{% else %}Every installed window still tells one missed heartbeat from two: nothing needs writing.{% endif %} {{ plan.restarts }}.</p>
   <div class="table-wrap">

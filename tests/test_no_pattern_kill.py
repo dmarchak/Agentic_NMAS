@@ -11,9 +11,13 @@ rather than remembered by the next person.
 
 import os
 import re
+import shutil
 import socket
 import stat
 import subprocess
+import tempfile
+
+import pytest
 
 from tests.source_index import tracked
 
@@ -73,7 +77,18 @@ def test_nothing_written_down_stops_a_process_by_pattern():
         + "; ".join(f"{p}:{n}: {l}" for p, n, l in found)
 
 
-def _fake_ssh(tmp_path, remove_socket_on_exit=True):
+@pytest.fixture
+def runtime():
+    """The tunnel's XDG_RUNTIME_DIR, a short folder of its own: a Unix socket's path is bounded
+    at 108 bytes, and a pre-gate's tmp_path (its snapshot's basetemp, then the worker's and the
+    test's folders) is longer, so the fake master's bind failed there and nowhere else
+    (2026-12-30, the first pre-gate to choose this file)."""
+    folder = tempfile.mkdtemp(prefix="nlt-")
+    yield folder
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def _fake_ssh(tmp_path, runtime, remove_socket_on_exit=True):
     """An `ssh` that records its argv and behaves like a control master:
     -M -S creates the socket, -O exit removes it (unless told not to)."""
     log = tmp_path / "ssh.log"
@@ -93,7 +108,7 @@ elif "-O" in a and a[a.index("-O") + 1] == "check":
 """)
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     env = dict(os.environ, PATH=f"{fake.parent}:{os.environ['PATH']}",
-               XDG_RUNTIME_DIR=str(tmp_path))
+               XDG_RUNTIME_DIR=runtime)
     return env, log
 
 
@@ -102,8 +117,8 @@ def _tunnel(env, *args):
                            *args], env=env, capture_output=True, text=True)
 
 
-def test_open_and_close_go_through_the_control_socket(tmp_path):
-    env, log = _fake_ssh(tmp_path)
+def test_open_and_close_go_through_the_control_socket(tmp_path, runtime):
+    env, log = _fake_ssh(tmp_path, runtime)
     r = _tunnel(env, "open", "probe", "u@h", "23000:127.0.0.1:3000")
     assert r.returncode == 0, r.stderr
     r = _tunnel(env, "close", "probe", "u@h")
@@ -115,18 +130,18 @@ def test_open_and_close_go_through_the_control_socket(tmp_path):
     assert sock in calls[-1], "close must address the SAME master"
 
 
-def test_a_master_that_does_not_stop_is_reported_not_killed(tmp_path):
-    env, _log = _fake_ssh(tmp_path, remove_socket_on_exit=False)
+def test_a_master_that_does_not_stop_is_reported_not_killed(tmp_path, runtime):
+    env, _log = _fake_ssh(tmp_path, runtime, remove_socket_on_exit=False)
     _tunnel(env, "open", "probe", "u@h", "23000:127.0.0.1:3000")
     r = _tunnel(env, "close", "probe", "u@h")
     assert r.returncode == 1 and "STILL OPEN" in r.stderr
 
 
-def test_c212_a_forward_past_the_host_s_loopback_is_refused_and_ssh_never_runs(tmp_path):
+def test_c212_a_forward_past_the_host_s_loopback_is_refused_and_ssh_never_runs(tmp_path, runtime):
     """C212 (the operator, 2026-09-29): hosts only, never a forward that reaches
     a router or switch. A device address, by IPv4 or IPv6, or a name other than
     the host's own loopback, is refused before ssh is asked anything."""
-    env, log = _fake_ssh(tmp_path)
+    env, log = _fake_ssh(tmp_path, runtime)
     for fwd in ("22051:192.0.2.51:22", "22051:[2001:db8::51]:22",
                 "22051:switch1:22", "127.0.0.1:22051:192.0.2.51:22",
                 "22051:127.0.0.2:22", "22051:localhost:22,x"):
@@ -139,8 +154,8 @@ def test_c212_a_forward_past_the_host_s_loopback_is_refused_and_ssh_never_runs(t
     assert r.returncode == 2 and not log.exists()
 
 
-def test_c212_a_forward_to_the_host_s_own_loopback_opens_by_ipv4_ipv6_and_name(tmp_path):
-    env, log = _fake_ssh(tmp_path)
+def test_c212_a_forward_to_the_host_s_own_loopback_opens_by_ipv4_ipv6_and_name(tmp_path, runtime):
+    env, log = _fake_ssh(tmp_path, runtime)
     fwds = ("23000:127.0.0.1:3000", "23001:[::1]:3001", "23002:localhost:3002",
             "127.0.0.1:23003:localhost:3003", "[::1]:23004:[::1]:3004")
     r = _tunnel(env, "open", "probe", "u@h", *fwds)

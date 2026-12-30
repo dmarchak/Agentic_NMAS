@@ -2583,6 +2583,71 @@ def _logs_tail_minutes(client, _lab, _mp):
         shutil.rmtree(own, ignore_errors=True)
 
 
+def _heartbeat_measured(client, _lab, _mp):
+    """C871: the heartbeat page as a measured installation has it, never left to what an
+    earlier test wrote: the heartbeat-plan reader's plan held (s3 measured beside its installed
+    window, s9 told to heartbeat with no rule, s7 not expected to), the re-measured rules
+    written and not yet installed, and the newest re-measure's record naming who wrote it. The
+    plan is the REAL `heartbeat_windows.plan` over tests/test_heartbeat_remeasure.py's lab (s3's
+    captured arrivals and reboot); its folder and patches are undone before the next
+    provider."""
+    import json
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import heartbeat_windows as HW
+    from tests.conftest import CAPTURED_SYSLOG_JOB
+
+    mp = pytest.MonkeyPatch()
+    own = tempfile.mkdtemp(prefix="nmas-ctx-heartbeat-")
+    try:
+        with open(os.path.join(ROOT, "tests", "fixtures", "heartbeat", "s3_reboot.json"),
+                  encoding="utf-8") as fh:
+            s3 = json.load(fh)
+        H = HW._script()                                            # noqa: SLF001
+        restarts = []
+        for series in s3["sysUpTime"]:
+            restarts.extend(H.restart_windows([tuple(v) for v in series["values"]]))
+        written, installed = os.path.join(own, "written.yaml"), os.path.join(own, "etc.yaml")
+        doc = H.build({"s3": {"basis": "measured", "window": 1337, "lo": 515.1, "hi": 575.5,
+                              "n": 40, "rate": 0.55}}, "lokiuid1", 300,
+                      f'job="{CAPTURED_SYSLOG_JOB}"')
+        with open(installed, "w", encoding="utf-8") as fh:
+            fh.write(H.render(doc))
+        mp.setattr(H, "OUT", written)
+        mp.setattr(H, "_loki_url", lambda arg: "http://loki.invalid")
+        # The job measured as the captured one: the walk is built once, outside each test's
+        # own planted measurement (tests/conftest.py's syslog job).
+        mp.setattr(H, "syslog_job", lambda loki: f'job="{CAPTURED_SYSLOG_JOB}"')
+        mp.setattr(H, "expected_devices", lambda: ({"s3", "s9"}, ["s7"]))
+        mp.setattr(H, "loki_arrivals",
+                   lambda url, h, hours=6, query="":
+                   [] if H.CONFIG_EVENT in query or h != "s3" else list(s3["arrivals"]))
+        mp.setattr(H, "prometheus_restarts", lambda hosts, hours=6: ({"s3": restarts}, ""))
+        mp.setattr("modules.list_settings.default_layer",
+                   lambda key, default=None: 300 if key == "syslog_heartbeat_seconds" else default)
+        mp.setattr(HW, "_script", lambda: H)
+        mp.setattr(HW, "INSTALLED", installed)
+        plan = HW.plan(H, installed)
+        with open(written, "w", encoding="utf-8") as fh:
+            fh.write(plan["text"])
+        mp.setattr(HW, "held", lambda: {"plan": plan, "at": "2026-12-30T17:00:00Z", "error": "",
+                                        "no_store": False, "failed": "", "reading": False})
+        mp.setattr(HW, "last_written", lambda: {"at": "2026-12-30T17:05:00Z",
+                                                "actor": "operator@example.com",
+                                                "fingerprint": plan["fingerprint"],
+                                                "path": written, "changes": plan["changes"]})
+        r = client.get("/v2/monitoring/heartbeat", headers={"Accept": "text/html"})
+        page = r.get_data(as_text=True)
+        assert r.status_code == 200 and "NOT YET INSTALLED" in page, r.status_code
+        assert 'id="hb-pick-s9"' in page and "Not expected to heartbeat: s7." in page
+    finally:
+        mp.undo()
+        shutil.rmtree(own, ignore_errors=True)
+
+
 def _recently_cleared(client, _lab, _mp):
     """Recently cleared (C1319, board recently-cleared): Needs attention's record as
     tests/test_attention_cleared.py plants it, in a file of the provider's own, drawn in each
@@ -7589,7 +7654,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _history_remote_held, _coverage_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
-                   _recently_cleared,
+                   _recently_cleared, _heartbeat_measured,
                    _alert_history,
                    _alert_rule_changes, _history_runs, _history_beside,
                    _save_no_golden, _profile_versions,

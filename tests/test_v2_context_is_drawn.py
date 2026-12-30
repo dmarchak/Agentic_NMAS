@@ -501,8 +501,6 @@ _REMOTE = ("History's remote: the lab's repository has no remote connected and n
            "file, so set-up's probe, publication counts and the dirty list are empty")
 _RECORDS = ("Record stores: the records database is off on the walk's store, so no move is "
             "previewed or run and no store's files are counted")
-_HEARTBEAT = ("the heartbeat re-measure's plan: no device's heartbeat window is installed on the "
-              "walk's store, so no row is measured")
 _IP_SLA = ("IP SLA probes, opened from Coverage with devices chosen: the walk opens the page "
            "with none chosen, so no policy row, suggestion or skip is drawn")
 _SHOW_COMMANDS = ("Show commands' pick card: the lab's devices carry no role or site, no saved "
@@ -816,8 +814,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_update.html f.commits": _UPDATE,
     "v2/_update.html f.host_steps": _UPDATE,
     "v2/_update.html hist.rows[…]": _UPDATE,
-    "v2/heartbeat.html plan.not_expected": _HEARTBEAT,
-    "v2/heartbeat.html plan.rows": _HEARTBEAT,
     "v2/ip_sla.html g.rows": _IP_SLA,
     "v2/ip_sla.html plan.by_on": _IP_SLA,
     "v2/ip_sla.html plan.skipped": _IP_SLA,
@@ -870,7 +866,9 @@ EMPTY_IN_FIXTURE = {
 #: `c.sent` is gone.
 #: -2 2026-12-24: C1985, the lab reads `platform_map` as its schema default, so Add device's
 #: and Adopt's platform lists draw.
-EMPTY_IN_FIXTURE_CEILING = 305
+#: -2 2026-12-30: C871, the heartbeat page's plan held by a provider (its rows and the devices
+#: not expected to heartbeat draw).
+EMPTY_IN_FIXTURE_CEILING = 303
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.
