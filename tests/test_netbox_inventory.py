@@ -554,6 +554,26 @@ class TestDispatchDoesNoNetworkIO:
             assert "password" not in dev and "secret" not in dev and "username" not in dev
             assert dev["hostname"] == "R1"
 
+    def test_c159_a_persist_never_takes_another_writers_temp_file(self, tmp_path, monkeypatch):
+        """Two processes persisting one network's cache at once each write a temp file of
+        their own and replace the cache whole: a temp another writer is still writing is
+        neither truncated nor renamed into place (the shared ``.tmp`` name did both)."""
+        monkeypatch.setattr("modules.config.LISTS_DIR", str(tmp_path))
+        folder = tmp_path / "lab"
+        folder.mkdir()
+        theirs = folder / "netbox_inventory_cache.json.tmp"
+        theirs.write_text('{"devices": [{"hostname": "HALF')
+        entry = {"devices": [{"hostname": "R1", "ip": "203.0.113.1"}], "skipped": [],
+                 "warnings": [], "fetched_at": 1.0}
+        inventory._persist("Lab", entry)
+        saved = json.loads((folder / "netbox_inventory_cache.json").read_text())
+        assert [d["hostname"] for d in saved["devices"]] == ["R1"]
+        assert theirs.read_text() == '{"devices": [{"hostname": "HALF', "another writer's temp"
+        assert [p.name for p in folder.iterdir()
+                if p.name.startswith("netbox_inventory_cache.json.tmp-")] == [], "no temp left"
+        assert (folder / "netbox_inventory_cache.json").stat().st_mode & 0o077 == 0, \
+            "owner-only, as every store written through filestore"
+
 
 class TestStaleDevices:
     """Amendment 4: artifacts are kept, but the device becomes inert."""

@@ -142,12 +142,12 @@ def _persist(list_name: str, entry: dict) -> None:
         "skipped":  entry.get("skipped", []),
         "warnings": entry.get("warnings", []),
     }
+    from modules.filestore import write_atomic
+
     try:
-        path = _cache_path(list_name)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, indent=2)
-        os.replace(tmp, path)
+        # A temp file per write (C159): two processes persisting at once each replace the
+        # cache whole; one shared ".tmp" let one writer rename the other's half-written file.
+        write_atomic(_cache_path(list_name), json.dumps(payload, indent=2))
     except OSError as exc:
         log.warning("inventory: could not persist cache for '%s': %s", list_name, exc)
 
