@@ -138,6 +138,7 @@ READER = reader_job.register(reader_job.Reader(
     interval_basis=("sysDescr changes only with a device's software, which arrives with a "
                     "restart; ten minutes bounds how long a new or upgraded device reads its "
                     "old answer, at two queries a read"),
+    dependency=reader_job.PROMETHEUS,
     read=read,
     invalidates=("device_state",),
     remedy="Read the error above: it names what Prometheus answered",

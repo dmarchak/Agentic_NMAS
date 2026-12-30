@@ -189,14 +189,22 @@ def _client(list_name: str, wait: float = DEFAULT_WAIT):
 
 def _json(client, path: str, **params) -> tuple:
     """``(data, error)`` from one GET through the integration client."""
+    return _ask(client, path, **params)[:2]
+
+
+def _ask(client, path: str, **params) -> tuple:
+    """``(data, error, not_answering)``: `_json`'s answer, and whether the client said nothing
+    answered (refused, reset, or out of time before any answer), which a reader waits out as
+    rule 14's and Loki answering with an error is not (C2587)."""
     r = client._get(path, **params)                  # noqa: SLF001 (the client's one GET)
     if not r.get("ok"):
-        return None, _loki_words(r.get("error") or "no answer", client, r.get("detail") or "")
+        return (None, _loki_words(r.get("error") or "no answer", client, r.get("detail") or ""),
+                bool(r.get("not_answering")))
     try:
         body = r["response"].json()
     except ValueError as exc:
-        return None, f"Loki's answer could not be read: {exc}"
-    return (body or {}).get("data"), ""
+        return None, f"Loki's answer could not be read: {exc}", False
+    return (body or {}).get("data"), "", False
 
 
 def wait(lim: dict) -> float:
@@ -288,17 +296,18 @@ def discover(list_name: str, start: float, end: float, client=None, now: float =
                     error="no log store is configured for this network (its Loki card in "
                           "Settings)")
     window = {"start": str(int(start * 1e9)), "end": str(int(end * 1e9))}
-    labels, err = _json(client, "loki/api/v1/labels", **window)
+    labels, err, gone = _ask(client, "loki/api/v1/labels", **window)
     if err:
-        return dict(out, state="error", error=err)
+        return dict(out, state="error", error=err, not_answering=gone)
     out["labels"] = sorted(l for l in labels or [] if isinstance(l, str) and _LABEL.match(l))
     for name in ("job", "device"):
         if name in out["labels"]:
             scope = ({"query": "{" + _matcher("job", jobs) + "}"}
                      if name == "device" and jobs else {})
-            vals, err = _json(client, f"loki/api/v1/label/{name}/values", **window, **scope)
+            vals, err, gone = _ask(client, f"loki/api/v1/label/{name}/values", **window,
+                                   **scope)
             if err:
-                return dict(out, state="error", error=err)
+                return dict(out, state="error", error=err, not_answering=gone)
             out["values"][name] = sorted(v for v in vals or [] if isinstance(v, str))
     lim = limits(list_name, now=now)
     span = (lim.get("max_query_length") or {}).get("seconds") or 30 * 86400

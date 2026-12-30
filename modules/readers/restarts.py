@@ -222,6 +222,7 @@ READER = reader_job.register(reader_job.Reader(
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the SNMP scrape interval (60 s): a faster read would re-read the same "
                     "sample, and a restart is found within a minute of its first sample"),
+    dependency=reader_job.PROMETHEUS,
     read=read,
     invalidates=("restarts",),
     remedy="Read the error above: it names what Prometheus or the record answered",

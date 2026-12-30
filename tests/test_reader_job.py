@@ -661,6 +661,42 @@ class TestTheStartGrace:
         for mod in (logs_summary, logs_tail, known_noise_rate, adjacency_log):
             assert mod.READER.dependency is R.LOKI, mod.__name__
 
+    def test_c2587_loki_s_labels_reader_waits_for_loki_and_tells_an_answer_from_none(
+            self, monkeypatch):
+        """The labels reader declares Loki, and each of its asks (the labels through
+        `history_logq.discover`, and each job's devices) raises what rule 14 reads as not
+        answering only when the client says nothing answered."""
+        from modules import history_logq as Q
+        from modules.readers import loki_labels as LL
+
+        assert LL.READER.dependency is R.LOKI
+
+        class Client:
+            def __init__(self, answer):
+                self.answer = answer
+
+            def is_configured(self):
+                return True
+
+            def _get(self, path, **params):
+                return self.answer
+
+        gone = {"ok": False, "not_answering": True,
+                "error": "Could not connect to http://192.0.2.10:3100"}
+        refused = {"ok": False, "error": "HTTP 500"}
+        monkeypatch.setattr(Q, "limits", lambda *a, **k: {})
+        for answer, waits in ((gone, True), (refused, False)):
+            with pytest.raises(RuntimeError) as got:
+                LL.read("net", client=Client(answer), clock=lambda: 1.8e9)
+            assert R.not_answering(got.value) is waits, ("labels", answer)
+        monkeypatch.setattr(Q, "discover", lambda *a, **k: {
+            "state": "ok", "labels": ["device", "job"], "since": {},
+            "values": {"job": ["syslog"], "device": []}})
+        for answer, waits in ((gone, True), (refused, False)):
+            with pytest.raises(RuntimeError) as got:
+                LL.read("net", client=Client(answer), clock=lambda: 1.8e9)
+            assert R.not_answering(got.value) is waits, ("devices", answer)
+
     def test_c2587_loki_not_answering_is_rule_14_s_and_an_answer_is_not(self):
         """The Logs readers' one Loki ask (`logs_summary._Loki.ask`): a client that says nothing
         answered raises what rule 14 reads as not answering; Loki answering with an error is
@@ -737,6 +773,14 @@ class TestTheStartGrace:
         with pytest.raises(RuntimeError, match="HTTP 401") as got:
             GD.read(Client({"ok": False, "error": "HTTP 401"}))
         assert not R.not_answering(got.value)
+
+    def test_c2587_the_prometheus_readers_wait_for_prometheus_s_measured_start(self):
+        from modules.readers import adjacencies, platform_facts, restarts, topology_graph
+
+        assert R.PROMETHEUS.start_grace_seconds == 25 and "9.9 s" in R.PROMETHEUS.grace_basis
+        assert 2.5 * 9.9 <= R.PROMETHEUS.start_grace_seconds < 2.5 * 9.9 + 5
+        for mod in (adjacencies, platform_facts, restarts, topology_graph):
+            assert mod.READER.dependency is R.PROMETHEUS, mod.__name__
 
     def test_c2587_the_prometheus_readers_tell_an_answer_from_none(self, monkeypatch):
         """Each Prometheus reader's asks: nothing answering is rule 14's (backed off), and

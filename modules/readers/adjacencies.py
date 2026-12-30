@@ -225,6 +225,7 @@ READER = reader_job.register(reader_job.Reader(
     interval_basis=("the routing jobs' scrape interval (60 s since 2026-10-01): a faster read "
                     "would only re-read the same sample, and a failure is raised after "
                     f"{PERSIST_READS} reads, so a deploy's settle window passes first"),
+    dependency=reader_job.PROMETHEUS,
     read=read,
     invalidates=("adjacencies",),
     remedy="Read the error above: it names what Prometheus or the repository answered",

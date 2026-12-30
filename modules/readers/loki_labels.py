@@ -55,15 +55,16 @@ def read(list_name: str = "", client=None, clock=time.time) -> dict:
         start = now - seconds
         disc = Q.discover(list_name, start, now, client=client, now=now)
         if disc["state"] != "ok":
-            raise RuntimeError(disc.get("error") or f"Loki's labels could not be read ({key})")
+            raise reader_job.ask_failed(
+                disc.get("error") or f"Loki's labels could not be read ({key})", disc)
         by_job = {}
         if "device" in disc["labels"]:
             window = {"start": str(int(start * 1e9)), "end": str(int(now * 1e9))}
             for job in disc["values"]["job"][:MAX_JOBS]:
-                vals, err = Q._json(client, "loki/api/v1/label/device/values",  # noqa: SLF001
-                                    query="{" + Q._matcher("job", [job]) + "}", **window)
+                vals, err, gone = Q._ask(client, "loki/api/v1/label/device/values",  # noqa: SLF001
+                                         query="{" + Q._matcher("job", [job]) + "}", **window)
                 if err:
-                    raise RuntimeError(err)
+                    raise reader_job.ask_failed(err, {"not_answering": gone, "error": err})
                 by_job[job] = sorted(v for v in vals or [] if isinstance(v, str))
         ranges[key] = {"labels": disc["labels"], "values": disc["values"],
                        "since": disc["since"], "device_by_job": by_job}
@@ -96,6 +97,7 @@ READER = reader_job.register(reader_job.Reader(
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("labels move when a new job or device starts logging; five minutes late is "
                     "a choice offered late, never a wrong answer (Ask reads Loki itself)"),
+    dependency=reader_job.LOKI,
     read=read,
     invalidates=("logs",),
     remedy="Read the error above: it names what Loki answered",

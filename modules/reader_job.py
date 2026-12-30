@@ -231,6 +231,17 @@ GRAFANA = Dependency(
     start_unreadable="Grafana's API reports no start time, and its service is not Mercury's "
                      "to read")
 
+PROMETHEUS = Dependency(
+    key="prometheus", label="Prometheus", start_grace_seconds=25,
+    # Measured read-only on the Mercury host from Prometheus's own metrics of its 2026-12-25
+    # start (its journal lines had rotated out): process_start_time_seconds 06:03:30.72Z and
+    # prometheus_config_last_reload_success_timestamp_seconds 06:03:40.65Z, the configuration
+    # load it marks itself ready after: 9.9 s. 2.5x is 24.8 s; 25 s.
+    grace_basis=("about 2.5x Prometheus's measured start: 9.9 s from its process's start to "
+                 "its configuration loaded and ready (the Mercury host, 2026-12-25)"),
+    start_unreadable="Prometheus reports its start only in its own metrics, which cannot be "
+                     "read while it is not answering")
+
 
 def ask_failed(words: str, answer: dict) -> RuntimeError:
     """The error a reader raises when its client's *answer* (``{"ok": False, ...}``, an

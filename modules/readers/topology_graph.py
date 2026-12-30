@@ -1405,6 +1405,7 @@ READER = reader_job.register(reader_job.Reader(
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("the LLDP and routing jobs' scrape interval (60 s since 2026-10-01): a "
                     "faster read only re-reads the same sample"),
+    dependency=reader_job.PROMETHEUS,
     read=read,
     invalidates=("topology",),
     remedy="Read the error above: it names what Prometheus or the repository answered",
