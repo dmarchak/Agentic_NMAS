@@ -322,6 +322,9 @@ _command(_automated, "modules.job_health.health",
 _command(_automated, "modules.readers.netbox_secrets.READER",
          "NetBox is searched for stored secrets on a schedule; the script searches now",
          "nmas-check-secret-storage")
+_command(_labour, "C1329", "a device's role is edited only by this host command until Mercury "
+                           "offers the edit as an operation of its own",
+         "nmas-inventory-role")
 _command(_labour, "C1462", "root's files on the host, so a person runs the script",
          "nmas-update-check", "nmas-render-units",
          "scripts/host-steps/c1346-ztp-relayed-firewall.sh",
