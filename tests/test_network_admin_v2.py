@@ -45,7 +45,9 @@ class TestCreate:
     def test_the_scope_bar_offers_it(self, networks):
         kept = _kept(networks)
         html = networks["client"].get("/v2/settings/network/Branch").get_data(as_text=True)
-        assert 'hx-get="/v2/settings/networks/new"' in html and "New network…" in html
+        # From Branch's page, a network-free route carries Branch as its hint (C1081), the
+        # viewer's own network being Default in this world.
+        assert 'hx-get="/v2/settings/networks/new?via=Branch"' in html and "New network…" in html
         # Pressed (C2364): it opens the form whose preview the next test posts.
         r = networks["client"].get("/v2/settings/networks/new")
         form = r.get_data(as_text=True)
@@ -118,14 +120,17 @@ class TestTheScopeBarHearsIt:
     def test_the_bar_listens_on_each_scope_naming_where_it_is(self, networks):
         # The installation's own page names the viewer's network, Default in this world.
         kept = _kept(networks)
-        for path, at, on in (("/v2/settings/network/Branch", "Branch", "integrations"),
-                             ("/v2/settings/network/Default", "Default", "integrations"),
-                             ("/v2/settings/installation", "Default",
-                              "installation:connections")):
+        # The scope route is network-free: from Branch's page it carries Branch as its hint
+        # (C1081), so its redraw draws Branch's bar; where the page is the viewer's own
+        # network nothing is added.
+        for path, at, on, via in (
+                ("/v2/settings/network/Branch", "Branch", "integrations", "&amp;via=Branch"),
+                ("/v2/settings/network/Default", "Default", "integrations", ""),
+                ("/v2/settings/installation", "Default", "installation:connections", "")):
             head = re.search(r'<nav class="set-menu"[^>]*>',
                              networks["client"].get(path).get_data(as_text=True)).group(0)
             assert 'hx-trigger="nmas:lists from:body"' in head, path
-            assert f'hx-get="/v2/settings/scope?at={at}&amp;on={on}"' in head, (path, head)
+            assert f'hx-get="/v2/settings/scope?at={at}&amp;on={on}{via}"' in head, (path, head)
             assert 'hx-disinherit="*"' in head, "its New network… link keeps its own target"
         assert _kept(networks) == kept, "drawing the pages creates or records nothing"
 
