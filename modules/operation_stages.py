@@ -1048,6 +1048,9 @@ WRITTEN_ELSEWHERE = {
     "host_steps": "a person's word on the Update page about a host step a release asked for, "
                   "said done (update.step_done) or declined with a reason "
                   "(update.step_decline): the installation's record, about no device",
+    "inventory_edits": "a device's inventory row edited (its role) by the host script "
+                       "`scripts/nmas-inventory-role` through `inventory_edit.apply` (C1329): "
+                       "no route writes it",
     "approvals": "the drift check queues an item (modules/drift_check.py) and a capture of the "
                  "device closes it (device_v2.capture_confirm, routes.golden.apply_captures); "
                  "the approve and reject routes left with the AI family (D15)",

@@ -224,12 +224,13 @@ def apply(list_name: str, hostname: str, role: str, reason: str, fingerprint: st
     return dict(rec, follows=p["follows"])
 
 
-def history(list_name: str, hostname: str = "") -> dict:
+def history(list_name: str, hostname: str = "", ref=None) -> dict:
     """The recorded edits, newest first. ``state``: ``absent`` (none yet),
-    ``ok``, or ``unreadable`` (never read as none)."""
+    ``ok``, or ``unreadable`` (never read as none). *ref*: the network already resolved (a
+    History read hands its own, so reading creates no folder for it)."""
     from modules.nsot import listref
 
-    ref = listref.resolve(list_name)
+    ref = ref or listref.resolve(list_name)
     from modules import records_migrate
 
     path = os.path.join(ref.data_dir, AUDIT_FILE)

@@ -170,6 +170,43 @@ class TestTheApply:
         assert E.history("RoleLab")["state"] == "unreadable"
 
 
+class TestHistoryDrawsTheEdit:
+    """C1329: the edits record had a reader (`inventory_edit.history`) that nothing called, so
+    History never drew a role edit. It draws each one now, on the network's History and on
+    its device's tab, from the real apply."""
+
+    REASON = "s1 is a vIOS L2 switch, not a router"
+
+    def _edit(self, host, role):
+        from modules import inventory_edit as E
+        p = E.plan("RoleLab", host, role, self.REASON)
+        assert E.apply("RoleLab", host, role, self.REASON, p["fingerprint"],
+                       actor="operator@example.com", actor_verified="access")["recorded"]
+
+    def test_c1329_each_role_edit_is_a_row_on_history_and_its_device_s_tab(self, lab):
+        from modules import history_sources as HS
+        self._edit("s1", "switch")
+        self._edit("s2", "switch")
+        got = HS.timeline(lab, kinds=["inventory_edits"], since_days="")
+        assert got["errors"] == []
+        rows = {e["what"]: e for e in got["events"]}
+        assert sorted(rows) == ["s1's role: router → switch", "s2's role: router → switch"]
+        s1 = rows["s1's role: router → switch"]
+        assert s1["kind"] == "inventory_edit" and s1["devices"] == ["s1"]
+        assert s1["detail"] == self.REASON and "operator" in s1["who"]
+        assert ("Before", "router") in s1["record"] and ("After", "switch") in s1["record"]
+        tab = HS.timeline(lab, device="s1", kinds=["inventory_edits"], since_days="")
+        assert [e["what"] for e in tab["events"]] == ["s1's role: router → switch"]
+
+    def test_c1329_an_unreadable_record_is_said_never_no_edits(self, lab):
+        from modules import history_sources as HS
+        with open(os.path.join(lab.data_dir, "inventory_edits.jsonl"), "w") as fh:
+            fh.write("{not json\n")
+        got = HS.timeline(lab, kinds=["inventory_edits"], since_days="")
+        assert got["events"] == []
+        assert [e for e in got["errors"] if "inventory edits' record could not be read" in e]
+
+
 class TestTheCommand:
     def _run(self, *args):
         return subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "nmas-inventory-role"),

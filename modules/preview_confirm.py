@@ -1042,7 +1042,7 @@ def saved_startup_words(saved) -> dict:
     return {"state": saved.get("state", ""), "words": words + (f": {detail}" if detail else "")}
 
 
-def _saved_after(row: dict) -> dict:
+def saved_after(row: dict) -> dict:
     """A receipt row's save, in words. "Saved to startup after verify" reads as a verify that
     passed; a verify that did not pass without failing (a read-back miss, a protocol unmet, a
     read not trusted) rolled nothing back and, before C2701, still saved (C1541), so a receipt
@@ -1071,6 +1071,7 @@ def verify_words(checks: dict) -> list:
     vs = checks.get("verify_scope") or {}
     if vs.get("scope"):
         out.append(f"Verify was {vs['scope']}" + (f": {vs['why']}" if vs.get("why") else ""))
+    out += before_after_words(checks)
     rb = checks.get("read_back")
     if isinstance(rb, dict):
         missing = list(rb.get("missing") or [])
@@ -1099,6 +1100,30 @@ def verify_words(checks: dict) -> list:
         out.append(pt["words"][:1].upper() + pt["words"][1:]
                    + (f" (seen here between the two applies: {'; '.join(seen)})" if seen else ""))
     out += _receipt_lines(checks)
+    return out
+
+
+def before_after_words(checks: dict) -> list:
+    """What verify read before the change and after it (C1129: today's Changes tab drew these,
+    and no v2 screen did): each routing protocol's neighbours, the route count and the
+    interfaces up, "Routes: 14 before, 12 after". A count not read (none kept, or the
+    pipeline's -1) says so ("not read"), never 0 or -1; a pair with neither count kept (a
+    receipt written before the counts were) has no line. ``[]`` when verify did not run."""
+    checks = checks or {}
+    if not checks.get("ran"):
+        return []
+
+    def n(value):
+        return str(value) if isinstance(value, int) and value >= 0 else "not read"
+
+    def kept(pair):
+        return isinstance(pair, (list, tuple)) and len(pair) == 2 and tuple(pair) != (None, None)
+
+    out = [f"{str(p).upper()} neighbours: {n(pair[0])} before, {n(pair[1])} after"
+           for p, pair in (checks.get("neighbours") or {}).items() if kept(pair)]
+    out += [f"{name}: {n(checks[key][0])} before, {n(checks[key][1])} after"
+            for key, name in (("routes", "Routes"), ("interfaces_up", "Interfaces up"))
+            if kept(checks.get(key))]
     return out
 
 
@@ -1281,7 +1306,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
             "new_hardware_words": new_hardware_words(r.get("new_hardware")),
             "not_rolled_back": _not_rolled_back(name, r) if sent else "",
             "rollback": r.get("rollback") or {},
-            "saved": _saved_after(r),
+            "saved": saved_after(r),
             # The paired deploy (C1908, C1909): the link, its verify, and why this end was
             # rolled back, read back from the receipt. Only on a pair's targets.
             **({"pair": r["pair"]} if r.get("pair") else {}),

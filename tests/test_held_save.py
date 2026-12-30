@@ -154,10 +154,10 @@ class TestTheReceiptAndItsWords:
         assert len(held) == 1 and f"({MISSED_WORDS})" in held[0]["text"]
 
     def test_a_receipt_from_before_the_hold_keeps_its_words(self):
-        from modules.preview_confirm import _saved_after
+        from modules.preview_confirm import saved_after
         old = {"saved_startup": {"state": "saved", "detail": ""},
                "checks": {"ran": True, "ok": False}}
-        assert _saved_after(old)["words"].startswith(
+        assert saved_after(old)["words"].startswith(
             "Saved to startup, although verify did not pass")
 
 

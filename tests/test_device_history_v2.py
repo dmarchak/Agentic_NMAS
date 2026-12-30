@@ -180,6 +180,62 @@ class TestTheTimeline:
         got = _verify_words({"action": "deploy", **row})
         assert (got["short"], got["full"]) == (short, full), got
 
+    def test_c1129_the_record_says_what_verify_read_the_save_and_what_the_rollback_left(
+            self, lab):
+        """C1129: today's Changes tab drew a receipt's checks before and after, its save to
+        startup and its rollback's remaining lines; v2's History row drew none of them. The
+        record now says each, from the receipt, a count not read as "not read" and each
+        remaining line masked again."""
+        _receipt(outcome="rolled_back",
+                 checks={"ran": True, "ok": False, "issues": ["Gi2 went down"],
+                         "neighbours": {"ospf": [2, 1]}, "routes": [14, -1],
+                         "interfaces_up": [6, 5]},
+                 saved_startup={"state": "not_run", "detail": "the change was rolled back"},
+                 rollback={"performed": True, "state": "incomplete",
+                           "detail": "1 line could not be undone",
+                           "remaining": ["ip sla 3", "username admin secret 5 $1$abcd$efghijk"]})
+        from modules.nsot import receipts
+        before = receipts.read("Lab", "r3")["rows"]
+        _r, html = _get(lab, "/v2/device/r3/history")
+        text = _text(html)
+        for words in ("OSPF neighbours: 2 before, 1 after", "Routes: 14 before, not read after",
+                      "Interfaces up: 6 before, 5 after",
+                      "Not saved to startup: the change was rolled back",
+                      "incomplete: 1 line could not be undone", "Rollback left", "ip sla 3"):
+            assert words in text, (words, text)
+        assert "$1$abcd$efghijk" not in html
+        # What is drawn is the receipt's own: each line the rollback left, in the store's order,
+        # and drawing it wrote nothing back.
+        from modules.redact import redact_text
+        kept = receipts.read("Lab", "r3")["rows"]
+        left = "; ".join(redact_text(x) for x in kept[0]["rollback"]["remaining"])
+        from markupsafe import escape
+        assert left.startswith("ip sla 3; ") and str(escape(left)) in html, (left, html)
+        assert kept == before
+
+    def test_c1129_a_receipt_with_no_counts_draws_no_before_and_after(self):
+        """A receipt written before the counts were kept, and a verify that did not run, have
+        no before-and-after line: nothing is drawn as 0."""
+        from modules.preview_confirm import before_after_words
+        assert before_after_words({"ran": True, "ok": True}) == []
+        assert before_after_words({"ran": False, "routes": [3, 3]}) == []
+        assert before_after_words({"ran": True, "routes": [None, None]}) == []
+        assert before_after_words({"ran": True, "neighbours": {"bgp": [None, 4]}}) == [
+            "BGP neighbours: not read before, 4 after"]
+
+    def test_c1129_the_deploy_card_draws_the_counts_too(self):
+        """The deploy result card draws the same lines, from `verify_words`: one home."""
+        from modules.preview_confirm import operation_result
+        row = {"device": "r3", "action": "deploy", "outcome": "deployed", "sent": True,
+               "program_lines": 1, "program": ["interface Loopback9"],
+               "checks": {"ran": True, "ok": True,
+                                              "neighbours": {"bgp": [3, 3]},
+                                              "routes": [10, 10], "interfaces_up": [4, 4]}}
+        (t,) = operation_result([row], {}, {"ok": True}, "deploy")["targets"]
+        assert t["verify_words"][:3] == ["BGP neighbours: 3 before, 3 after",
+                                         "Routes: 10 before, 10 after",
+                                         "Interfaces up: 4 before, 4 after"], t["verify_words"]
+
     def test_a_failed_deploy_is_drawn_as_one(self, lab):
         _receipt(outcome="rolled_back", reason="verify failed: OSPF neighbour lost")
         before = _kept(lab)

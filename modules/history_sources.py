@@ -978,6 +978,11 @@ def receipts(ctx):
                    record=[("Program", f"{r.get('program_lines', 0)} line(s), hash "
                                        f"{(r.get('program_hash') or '')[:12]}"),
                            ("Verify", verify["full"]),
+                           # C1129: what verify read (its scope, before and after, the
+                           # read-back) and the save to startup, the words the deploy card draws.
+                           ("Verify read", "; ".join(PC.verify_words(r.get("checks")))),
+                           ("Saved to startup", PC.saved_after(r)["words"]
+                            if R.row_sent(r) else ""),
                            # C1481: the send's start and verify's pass, the row's own time
                            # being when its receipt was written.
                            ("Sent at", r.get("applied_at")),
@@ -990,7 +995,11 @@ def receipts(ctx):
                                r.get("new_hardware"))))),
                            ("Authorised", "; ".join(f"{m(a.get('line'))}: {m(a.get('reason'))}"
                                                     for a in r.get("authorised") or [])),
-                           ("Rollback", rb.get("state") if rb.get("performed") else ""),
+                           ("Rollback", (rb.get("state", "") + (f": {m(rb['detail'])}"
+                                                                if rb.get("detail") else ""))
+                            if rb.get("performed") else ""),
+                           # C1129: what the rollback could not put back, masked again.
+                           ("Rollback left", "; ".join(m(x) for x in rb.get("remaining") or [])),
                            # C60: what opened near it afterwards, and what was watching.
                            ("After it", m(follow_up.words(r))),
                            ("Plan", _plan_words(r.get("plan"))),
@@ -1624,6 +1633,36 @@ def host_steps(ctx):
                     ("Reason", why if declined else None),
                     ("Verified", r.get("verified"))]))
     return _out(list(reversed(events)))
+
+
+def inventory_edits(ctx):
+    """Each edit of a device's inventory row recorded by `inventory_edit.apply` (a role today,
+    `scripts/nmas-inventory-role`): who, when, the field from and to, and the reason (C1329:
+    the record had a reader and nothing drew it). The network's own record, per device."""
+    from modules import inventory_edit
+    from modules.redact import redact_text
+
+    got = inventory_edit.history(ctx["ref"].name, ctx["device"], ref=ctx["ref"])
+    if got["state"] == "unreadable":
+        return _out(errors=["the inventory edits' record could not be read: "
+                            f"{got.get('error', '')}"])
+    events = []
+    for r in got["rows"]:                              # newest first
+        if not _recent(ctx, r.get("at", "")):
+            continue
+        if len(events) >= ctx["limit"]:
+            return _out(events, cut=[f"the inventory edits' newest {ctx['limit']}"])
+        dev, field = str(r.get("device") or ""), str(r.get("field") or "a field")
+        reason = redact_text(str(r.get("reason") or ""))
+        before, after = r.get("before") or "none", r.get("after") or "none"
+        events.append(_event(
+            r.get("at"), "inventory_edit", f"{dev}'s {field}: {before} → {after}",
+            [dev] if ctx["members"] is None or dev in ctx["members"] else [],
+            who=_who(r.get("actor", ""), r.get("actor_verified", "")), detail=reason,
+            record=[("Device", dev), ("Field", field), ("Before", before), ("After", after),
+                    ("Reason", reason), ("Verified", r.get("actor_verified")),
+                    ("Previewed as", r.get("fingerprint"))]))
+    return _out(events)
 
 
 #: A subject's words (15.14): what the call was about, from the row's own `subject`.
@@ -4203,7 +4242,8 @@ SOURCES = {
     "retries": retries,
     "onboarding": onboarding, "acknowledgements": acknowledgements, "breakglass": breakglass,
     "interrupted": interrupted, "approvals": approvals,
-    "updates": updates, "host_steps": host_steps, "show_commands": show_commands,
+    "updates": updates, "host_steps": host_steps, "inventory_edits": inventory_edits,
+    "show_commands": show_commands,
     "privileged": privileged,
     "reloads": reloads, "console_ztp": console_ztp, "credential_profiles": credential_profiles,
     "topology_expected": topology_expected, "topology_layout": topology_layout,
@@ -4261,6 +4301,9 @@ SILENT = {
     "page_stalls": "a page's stall capture",
     "reader_restarts": "the reader supervisor's restart",
     "endpoint_moves": "the endpoint reader's after-store step",
+    # C1329: a role edit is made by a host command (`scripts/nmas-inventory-role`), which has
+    # no page to announce to; the page draws it at its next read.
+    "inventory_edits": "the role script on the host (scripts/nmas-inventory-role)",
 }
 
 #: The kind filter (board D): each a group of event kinds, in the board's four headings.
@@ -4308,6 +4351,8 @@ KIND_GROUPS = (
                                ("decisions", "Fleet snapshot decisions", ("decision",)),
                                ("updates", "App updates", ("update",)),
                                ("host_steps", "Host steps done or declined", ("host_step",)),
+                               ("inventory_edits", "Inventory edits (a device's role)",
+                                ("inventory_edit",)),
                                ("ai_calls", "AI calls", ("ai_call", "ai_read")),
                                ("ai_evaluations", "AI evaluation calls", ("ai_evaluation",)),
                                ("ai_missing", "AI missing capabilities", ("ai_missing",)),
@@ -4498,7 +4543,8 @@ SOURCE_KINDS = {
     "restarts": ("restart",), "restart_windows": ("window",), "fault_drills": ("fault_drill",),
     "rotation": ("rotation", "persist"), "retries": ("retry",), "onboarding": ("onboarding",), "acknowledgements": ("acknowledged",),
     "breakglass": ("breakglass",), "interrupted": ("interrupted",), "approvals": ("approval",),
-    "updates": ("update",), "host_steps": ("host_step",), "show_commands": ("show_commands",),
+    "updates": ("update",), "host_steps": ("host_step",), "inventory_edits": ("inventory_edit",),
+    "show_commands": ("show_commands",),
     "privileged": ("privileged",),
     "reloads": ("reload",), "console_ztp": ("console",), "credential_profiles": ("credential",),
     "topology_expected": ("expected",), "topology_layout": ("layout",), "saved_views": ("view",),

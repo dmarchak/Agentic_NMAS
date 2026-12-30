@@ -162,7 +162,11 @@ Open a line for the full record underneath. It shows:
   once its device is in the inventory: the result its pending page drew, from the onboarding
   record, on the device's own page (an Abandon's device has left, and has none). Such
   a card offers nothing to do next: what still stands is on Needs attention. A deploy whose
-  receipt names no saved config for the lines it sent is drawn amber, never green. A run that
+  receipt names no saved config for the lines it sent is drawn amber, never green. A deploy's
+  or a restore's record says what verify read (each routing protocol's neighbours, the route
+  count and the interfaces up, before the change and after it, a count it could not read as
+  "not read"), whether the change was saved to startup, and what a rollback could not put
+  back. A run that
   sent something also has **After it** in its record: the problems that opened on the device or
   a neighbour from its start until ten minutes after its end, and what was watching; with none
   it says "Quiet", and where self-healing is off, "Not watched". A row whose
@@ -204,7 +208,8 @@ Filters:
     (below).
   - **Decisions and records:** approvals, acknowledgements, break-glass exports, credential
     profiles, expected islands, Topology layouts, saved views, reveals, SSH host keys,
-    fleet snapshot decisions, app updates, NetBox imports and removals, Grafana writes (each
+    fleet snapshot decisions, app updates, a device's role edited on the host (from and to,
+    with the reason given), NetBox imports and removals, Grafana writes (each
     silence Mercury set, moved or expired in Grafana, for whom, with Grafana's answer; one
     Grafana refused is drawn in red; and each re-measure of the heartbeat windows, written from
     the heartbeat check's row on Needs attention, who wrote it and each of the network's
