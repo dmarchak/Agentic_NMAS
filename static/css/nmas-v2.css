@@ -5052,3 +5052,29 @@ html:has(.intent-tray:not([hidden])) { scroll-padding-bottom: 96px; }
 .hist-ai-spend h3, .hist-ai-gaps h3 { margin: 0; }
 .hist-ai-spend button.seg-btn, .hist-ai-gaps button.seg-btn { border: 0; background: none; font: inherit; font-size: 13px; cursor: pointer; }
 .hist-ai-spend button.seg-btn.on, .hist-ai-gaps button.seg-btn.on { background: var(--accent-soft); font-weight: 600; }
+/* Recently cleared (C1319, board recently-cleared): counts by how each row cleared, the
+   filters, the groups collapsed, a row's level edge in Needs attention's colours. */
+.att-cleared .card { margin-bottom: 12px; }
+.cl-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin: 0 0 8px; font-size: 13px; }
+.cl-head strong { font-size: 14px; }
+.cl-age { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+.cl-counts { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; color: var(--ink-2); }
+.cl-counts b { display: block; font-size: 18px; color: var(--ink); }
+.cl-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin: 10px 0 6px; font-size: 12.5px; }
+.cl-filters label { display: flex; flex-direction: column; gap: 2px; color: var(--ink-3); }
+.cl-grp { border-top: 1px solid var(--line); padding: 6px 0; }
+.cl-grp > summary { cursor: pointer; font-size: 13.5px; }
+.cl-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) 140px 150px 190px; gap: 8px; align-items: baseline;
+  padding: 6px 0 6px 10px; border-top: 1px dashed var(--line); border-left: 3px solid transparent; font-size: 13px; }
+.cl-what { overflow-wrap: anywhere; }
+.cl-dev { overflow-wrap: anywhere; }
+.cl-more { margin: 6px 0 0 14px; }
+@media (max-width: 640px) {
+  /* Board D: the level and the words on one line, the device and the times flowing under. */
+  .cl-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .cl-row > .cl-what { flex: 1 1 calc(100% - 96px); min-width: 0; }
+  .cl-row > :nth-child(n+3) { font-size: 12px; color: var(--ink-2); }
+  .cl-counts { flex-direction: column; gap: 4px; }
+  .cl-counts b { display: inline; margin-right: 4px; }
+  .cl-age { margin-left: 0; }
+}

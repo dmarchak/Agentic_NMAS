@@ -35,7 +35,8 @@ Compared again 2026-12-25 (C2250): Needs attention's folded block gains one head
 Compared again 2026-12-25 (C2250, a member's hover): a member's hover also says when its alert is Mercury's own heartbeat rule (the flag the fold reads), in the provenance its title already carries; nothing drawn moves. Templates sha256 before: `aa67e0a4b3c0b3692db8527646cd9d4244abb5d0258bd000573182ff52e59223`.
 Compared again 2026-12-30 (C2129): an SDN response's item awaiting a person draws "Escalates at <time> if no one has answered it by then" under its "Clears when …", in that line's form (the landing record's line); such an item is a network's, never Mercury's own, so nothing this record compares moves and every verdict stands. Compared by the template's diff, not by new shots. Templates sha256 before: `7f2154e87d3f537d6c3bec1a1e55fc65719742868cef837fbbf88ff023b340a2`.
 Compared again 2026-12-30 (C972): a not-monitored item's Propose on Profile… carries its network (the landing record's line); a URL's argument only, nothing drawn moves, and every verdict stands. Compared by the template's diff, not by new shots. Templates sha256 before: `80fcfeda1e6ffc90073796177ceb349ee976d49b251e4140d020a04c40a7b6a7`.
-Templates sha256: `aebae04de08e9e190d3966239ab7ee8e1c170a3a4a6e76845672a148ca84a12a`
+Compared again 2026-12-30 (C1319): under the items, one faint line before What was checked, "Recently cleared: the items that went away, and which were open at a moment", its first words linking the new Recently cleared page (the landing record's line). Nothing else moves and every verdict stands. Compared by the template's diff. Templates sha256 before: `aebae04de08e9e190d3966239ab7ee8e1c170a3a4a6e76845672a148ca84a12a`.
+Templates sha256: `190f84f44bf476c97b46b21482e8d36503ef39bccb815d086a69830592a75137`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

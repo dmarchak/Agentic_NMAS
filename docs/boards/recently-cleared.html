@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Recently cleared board</title>
+<!-- Board for C1319 (K27 of the Core 1.0 completion inventory): Needs attention's rows that
+     cleared, from the record C1192 keeps (modules/attention_record.py), on a screen of its own
+     (the operator, 2026-10-18). With C2703: which rows were open at a moment, and at what level.
+     A, the screen at 1280: counts by how each row cleared over the range, the filters, the
+     groups collapsed with one opened; B, "Open at a moment" answered; C, the states: nothing
+     sighted yet, a record that could not be read, a range older rows were dropped from; D, the
+     phone. Reached from Needs attention's foot on Home and on System health. Self-contained;
+     example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#626A78;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);padding:18px 22px;box-sizing:border-box}
+.art.phone{width:390px;padding:12px}
+h2{font-size:22px;margin:0 0 2px}.sub{color:var(--ink-2);font-size:13px;margin:0 0 12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.head{display:flex;align-items:baseline;gap:10px;font-size:13px;margin-bottom:8px;flex-wrap:wrap}
+.head b{font-size:14px}.age{color:var(--ink-3);font-size:12px;margin-left:auto}
+.counts{display:flex;gap:18px;font-size:13px}.counts b{font-size:18px;display:block}
+.filters{display:flex;gap:10px;align-items:end;font-size:12.5px;flex-wrap:wrap;margin:10px 0 4px}
+.f{display:flex;flex-direction:column;gap:2px}.f span{color:var(--ink-3);font-size:11.5px}
+.sel{border:1px solid var(--line);border-radius:6px;padding:3px 8px;min-width:120px;background:#fff}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:3px 10px;font-size:12.5px}
+.grp{border-top:1px solid var(--line);padding:6px 0}.grp summary{font-size:13.5px;cursor:pointer}
+.grp summary .muted{margin-left:6px}
+.row{display:grid;grid-template-columns:78px 1fr 140px 150px 150px;gap:8px;padding:6px 0 6px 14px;border-top:1px dashed var(--line);font-size:13px}
+.lv{border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line);justify-self:start}
+.lv.critical{color:var(--danger);background:#FDECEA}.lv.warning{color:var(--warn);background:#FFF4DD}
+.lv.unknown{color:var(--ink-3);background:#EEF0F2}
+.muted{color:var(--ink-3)}
+.note{font-size:12.5px;padding:6px 10px;border-radius:6px;margin-bottom:6px}
+.n-warn{background:#FFF4DD;color:#5b3d00}.n-muted{background:#EEF0F2;color:var(--ink-2)}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:6px 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Recently cleared: Needs attention's rows that went away, and what was open at a moment (C1319, C2703)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board recently-cleared").</div>
+
+<div class="artlabel"><b>A. The screen at 1280: counts by how each row cleared, the filters, the groups (one opened)</b></div>
+<div class="art">
+  <h2>Recently cleared</h2>
+  <p class="sub">Needs attention's rows that cleared, from its record: when each came, when and how it went. <a href="#">How does this work?</a></p>
+  <div class="card">
+    <div class="head"><b>Last 24 hours</b><span class="muted">12 rows cleared</span><span class="age" title="The record's last sighting, 2026-12-30 14:58:31 UTC">sighted 20 s ago</span></div>
+    <div class="counts"><span><b>8</b>resolved: its source read clean</span><span><b>3</b>by time: due to clear then</span><span><b>1</b>acknowledged by a person</span></div>
+    <div class="filters">
+      <label class="f"><span>Range</span><select class="sel"><option>Last 24 hours</option><option>Last 7 days</option><option>Last 30 days (all kept)</option></select></label>
+      <label class="f"><span>Level</span><select class="sel"><option>Every level</option><option>Critical</option><option>Warning</option></select></label>
+      <label class="f"><span>Search</span><input class="sel" style="min-width:260px" placeholder="words, a device, a source"></label>
+    </div>
+    <details class="grp" open><summary><b>Resolved</b><span class="muted">8 · its source was read and the row was gone</span></summary>
+      <div class="row"><span class="lv critical">Critical</span><span>edge1 is unreachable by SSH <span class="muted">· reachability</span></span><span>edge1</span><span title="2026-12-30 09:41:07 UTC">came 09:41</span><span title="2026-12-30 09:43:52 UTC">cleared 09:43 · lasted 2 min</span></div>
+      <div class="row"><span class="lv warning">Warning</span><span>core2's OSPF neighbour 192.0.2.7 is down <span class="muted">· adjacencies</span></span><span>core2</span><span>came 07:12</span><span>cleared 07:15 · lasted 3 min</span></div>
+      <div class="row"><span class="lv warning">Warning</span><span>1 commit(s) on Lab not pushed to origin <span class="muted">· publication</span></span><span class="muted">no device</span><span>came yesterday 22:10</span><span>cleared 22:11 · lasted 1 min</span></div>
+      <div class="row muted" style="grid-template-columns:1fr"><span>5 more <a href="#">Show them</a></span></div>
+    </details>
+    <details class="grp"><summary><b>By time</b><span class="muted">3 · each was due to clear then, and that time passed</span></summary></details>
+    <details class="grp"><summary><b>Acknowledged</b><span class="muted">1 · a person hid it, with their reason</span></summary></details>
+  </div>
+  <div class="callout">A row's level is the one it had when it cleared; a row that turned red and back says so on hover ("critical 09:41 to 09:42"). The list is as fine as the record's sightings: a row is seen when Needs attention is assembled, every few seconds while someone is looking and at its sources' own pace otherwise.</div>
+</div>
+
+<div class="artlabel"><b>B. Open at a moment: which rows were open then, and at what level</b></div>
+<div class="art">
+  <div class="card">
+    <div class="head"><b>Open at a moment</b><span class="muted">a time in your zone, within the last 30 days</span></div>
+    <div class="filters"><label class="f"><span>At</span><input class="sel" value="2026-12-30 09:42"></label><button class="btn">Show</button></div>
+    <p style="font-size:13px;margin:8px 0 4px"><b>3 rows were open at 09:42</b> <span class="muted">· 1 critical, 2 warning</span></p>
+    <div class="row"><span class="lv critical">Critical</span><span>edge1 is unreachable by SSH</span><span>edge1</span><span>came 09:41</span><span>cleared 09:43</span></div>
+    <div class="row"><span class="lv warning">Warning</span><span>the drift check found 1 device changed outside Mercury</span><span>core2</span><span>came 08:30</span><span class="muted">still open</span></div>
+    <div class="row"><span class="lv unknown" title="Opened before its level's changes were kept: the level it had then is not known">Not known</span><span>Loki has not answered for 6 min</span><span class="muted">no device</span><span>came Dec 29 18:02</span><span>cleared 10:05</span></div>
+  </div>
+</div>
+
+<div class="artlabel"><b>C. The states: nothing sighted yet; a record that could not be read; a range older rows were dropped from</b></div>
+<div class="art">
+  <div class="note n-muted">Nothing sighted yet: Needs attention's record is written from its first assembly after Mercury starts, and fills itself.</div>
+  <div class="note n-warn">The record could not be read (ValueError: Expecting value: line 1 column 1): no cleared row can be shown. It was kept aside, and the next sighting starts a new one.</div>
+  <div class="note n-muted">Showing the last 30 days, the whole record: 214 older cleared rows were dropped (kept 30 days, at most 5,000).</div>
+</div>
+
+<div class="artlabel"><b>D. The phone: the counts stacked, each row on two lines</b></div>
+<div class="art phone">
+  <h2>Recently cleared</h2>
+  <div class="card">
+    <div class="head"><b>Last 24 hours</b><span class="muted">12 cleared</span></div>
+    <div class="counts" style="flex-direction:column;gap:4px"><span><b style="display:inline">8</b> resolved</span><span><b style="display:inline">3</b> by time</span><span><b style="display:inline">1</b> acknowledged</span></div>
+    <details class="grp" open><summary><b>Resolved</b> <span class="muted">8</span></summary>
+      <div class="row" style="grid-template-columns:1fr;padding-left:4px"><span><span class="lv critical">Critical</span> edge1 is unreachable by SSH</span><span class="muted">came 09:41 · cleared 09:43 · 2 min</span></div>
+    </details>
+  </div>
+</div>
+</body>
+</html>

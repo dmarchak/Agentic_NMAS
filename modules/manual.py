@@ -186,6 +186,7 @@ PAGES = (
     ("settings", "Settings", "Screens", "screens/settings.md"),
     ("settings-ai", "Settings › AI", "Screens", "screens/settings-ai.md"),
     ("system-health", "Settings › System health", "Screens", "screens/system-health.md"),
+    ("recently-cleared", "Recently cleared", "Screens", "screens/recently-cleared.md"),
     ("help", "Help", "Screens", "screens/help.md"),
 )
 GROUPS = ("Getting started", "How it works", "Concepts", "Screens")

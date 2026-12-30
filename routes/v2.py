@@ -961,6 +961,47 @@ def system_health_list():
                                    view="system", show=_attention_show()))
 
 
+def _cleared() -> dict:
+    """Recently cleared's model (C1319, board recently-cleared) from Needs attention's record
+    as stored (`attention_record.read`, one local file), filtered by the address: `range`,
+    `level`, `q`, `show` (the group opened whole) and `at` (a time in the viewer's zone, as
+    the date-time picker sends it, read by Self-healing's one conversion). Never computed."""
+    import calendar
+    import time
+
+    from modules import attention_record, heal_page
+
+    args = request.args
+    at_text = str(args.get("at") or "").strip()[:20]
+    at_epoch, at_error = None, ""
+    if at_text:
+        iso = heal_page.parse_until_local(at_text, viewer_zone())
+        try:
+            at_epoch = float(calendar.timegm(time.strptime(iso, "%Y-%m-%dT%H:%M:%SZ")))
+        except ValueError:
+            at_error = (f"{at_text!r} is not a time this reads: pick a date and a time with "
+                        "the picker, in your zone")
+    v = attention_record.view(attention_record.read(), time.time(),
+                              range_key=args.get("range", "24h"), level=args.get("level", ""),
+                              q=args.get("q", ""), show=args.get("show", ""), at_epoch=at_epoch)
+    v.update(at_text=at_text, at_error=at_error)
+    return v
+
+
+@bp.route("/attention/cleared", methods=["GET"])
+def attention_cleared():
+    """Recently cleared (C1319): Needs attention's rows that went away, from its record (C1192),
+    counted by how they cleared, grouped, filtered, and which were open at a moment (C2703)."""
+    return _page("v2/attention_cleared.html", c=_cleared(), active_nav="attention")
+
+
+@bp.route("/attention/cleared/list", methods=["GET"])
+def attention_cleared_list():
+    """Recently cleared's region alone, read again when Needs attention's store announces
+    `attention` (each assembly that moved what the list draws is also a sighting)."""
+    return _strict(render_template("v2/_attention_cleared.html", c=_cleared()))
+
+
 def _subject(commit: str) -> str:
     if not commit:
         return ""

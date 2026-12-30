@@ -635,6 +635,9 @@
     </ul>
   </section>
   {%- endif %}
+  {#- C1319 (board recently-cleared): the items that went away, from Needs attention's record,
+      on a screen of their own, in both views. -#}
+  <p class="small faint att-cleared-link"><a href="{{ url_for('v2.attention_cleared') }}">Recently cleared</a>: the items that went away, and which were open at a moment</p>
   {%- if view == 'system' %}
   {#- What was checked, open: every source, what it found, its value's age and its read's
       (Home drew it closed under the list before the fork's step 5). -#}

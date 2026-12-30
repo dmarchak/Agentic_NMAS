@@ -1,0 +1,13 @@
+{%- extends "v2/base.html" -%}
+{%- from "v2/_macros.html" import info -%}
+{%- from "v2/_doc.html" import doc_head -%}
+{% block title %}Recently cleared · {{ brand.short }}{% endblock %}
+{% block main %}
+{#- Recently cleared (C1319, board recently-cleared): Needs attention's rows that went away,
+    from its record (C1192, modules/attention_record.py), counted by how each cleared, grouped,
+    filtered; and which rows were open at a moment, at what level (C2703). Reached from Needs
+    attention's foot on Home and on System health. -#}
+{% call doc_head('Recently cleared') %}{{ info('recently-cleared') }}{% endcall %}
+<p class="sub">Needs attention's rows that cleared, from its record: when each came, and when and how it went.</p>
+{% include "v2/_attention_cleared.html" %}
+{% endblock %}

@@ -115,7 +115,7 @@ feature 1 needs it. **What could not be placed:** section 7.
 | K24 | **Undo a successful change without a reload** (B C531, B C561) | not started | Revert only after a rollback (`intent_ops.block_state`); restore merge-only | Core 1.0 (both B), or re-rank | `configure replace` and measured removal | L | — | yes |
 | K25 | **Bulk actions** (C1307; BULK_ACTIONS.md, answered 2026-10-18) | partial: bulk Save, Plan a deploy, Change a setting, Coverage Apply | `templates/v2/_devices.html` selection bar; no batch planner, bulk Reload or guardrails | Core 1.0 | the operator's ask; its questions answered | L | — | yes |
 | K26 | **Select-all** (C1304) | built | `device_list.matching`; `_devices.html` tri-state box | done | — | — | — | yes |
-| K27 | **Recently cleared screen** (B C1319) | not started; the record is built (C1192) | `modules/attention_record.py`; no screen | Core 1.0 | a B, and the record exists | M | — | yes |
+| K27 | **Recently cleared screen** (B C1319) | built 2026-12-30 | `modules/attention_record.py` (`view`, `at`); `/v2/attention/cleared` | Core 1.0 | a B, and the record exists | M | — | yes |
 | K28 | **Remote optional: durability** (B C1320) | not started | REMOTE_OPTIONAL.md R14; "no remote" drawn at `remote_publication.py:252` | Core 1.0 | a B; the charter's offline rule | M | — | yes |
 | K29 | **Remote optional: any provider** (B C1321) | not started | REMOTE_OPTIONAL.md R1 to R13; `remote.py:224`, `:389-390` | Core 1.0 | a B | L | — | yes |
 | K30 | **A remote's commits taken in** (C1315) | not started | `remote_publication` reads only; no fetch | Stage 10 | with the edge kit's offline sync (the operator) | L | — | yes |
@@ -188,7 +188,7 @@ feature 1 needs it. **What could not be placed:** section 7.
 | C822 | a patched `time.time` is the process's clock (deferral accepted) | not started | four test files | Core 1.0 | M |
 | C828 | Query's Code mode does not read back (deferral accepted) | not started | `history_promq` parses only its own tokens | Core 1.0 | M |
 | C834 | mutation night at plan size | built; a night owed | `nmas_mutation.plan(cap=)` | Core 1.0, or re-rank (parked) | S |
-| C1319 | no Recently cleared screen | not started | K27 | Core 1.0 (K27) | M |
+| C1319 | no Recently cleared screen | built 2026-12-30 | K27 | Core 1.0 (K27) | M |
 | C1320 | the "no remote" nag | not started | K28 | Core 1.0 (K28) | M |
 | C1321 | a remote works only if it is GitHub | not started | K29 | Core 1.0 (K29) | L |
 | E6 | the device as witness of its own changes | not started | K45 | Core 1.0 (K45), or re-rank | L |

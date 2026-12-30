@@ -484,6 +484,10 @@ NOT_AN_OPERATION = {
     ("fixes.html", "Show"): "narrows the Fixes list to words, a way it runs and saved, built-in "
                             "or deleted, a read of the saved plans and the run records",
     ("_fix_form.html", "Close"): "closes New fix's saved answer, a read; nothing more is saved",
+    # Recently cleared (C1319, C2703; board recently-cleared): both forms are GETs of the page.
+    ("_attention_cleared.html", "Show"): "narrows Recently cleared to a range, a level and "
+                                         "words, or draws the rows open at a moment: a read of "
+                                         "Needs attention's record",
     ("_fix_form.html", "Cancel"): "closes New fix's or Edit's form: nothing was saved",
     ("_fix_run.html", "btn btn-small"): "Cancel or Close (one macro): closes Run's card, a read; "
                                         "nothing is sent",

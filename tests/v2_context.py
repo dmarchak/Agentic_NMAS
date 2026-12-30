@@ -2583,6 +2583,47 @@ def _logs_tail_minutes(client, _lab, _mp):
         shutil.rmtree(own, ignore_errors=True)
 
 
+def _recently_cleared(client, _lab, _mp):
+    """Recently cleared (C1319, board recently-cleared): Needs attention's record as
+    tests/test_attention_cleared.py plants it, in a file of the provider's own, drawn in each
+    state the page has: the range with its groups, a group opened whole over the whole record,
+    a moment answered, a moment before the record, a time that cannot be read, then the record
+    unreadable, then absent. Its patch and its folder are undone before the next provider."""
+    import shutil
+    import tempfile
+
+    import pytest
+
+    from modules import attention_record as AR
+    from tests.test_attention_cleared import _local, plant
+
+    mp = pytest.MonkeyPatch()
+    own = tempfile.mkdtemp(prefix="nmas-ctx-cleared-")
+    kept = os.path.join(own, AR.FILE)
+    try:
+        mp.setattr("modules.attention_record.path", lambda: kept)
+        # The moments below are written in the host's zone, as `_local` writes them, whatever
+        # zone the walk's viewer keeps.
+        mp.setattr("routes.v2.viewer_zone", lambda: None)
+        t0 = plant()
+        for path in ("/v2/attention/cleared", "/v2/attention/cleared?range=30d&show=resolved",
+                     f"/v2/attention/cleared?at={_local(t0 + 180)}",
+                     f"/v2/attention/cleared/list?at={_local(t0 - 86400)}",
+                     "/v2/attention/cleared?at=yesterday"):
+            r = client.get(path)
+            assert r.status_code == 200 and "data-cleared-row" in r.get_data(as_text=True), path
+        with open(kept, "w", encoding="utf-8") as fh:
+            fh.write("{not json")
+        assert "could not be read" in client.get("/v2/attention/cleared").get_data(as_text=True)
+        os.remove(kept)
+        assert "Nothing sighted yet" in client.get("/v2/attention/cleared").get_data(
+            as_text=True)
+    finally:
+        mp.undo()
+        AR._HELD.pop(kept, None)                                    # noqa: SLF001
+        shutil.rmtree(own, ignore_errors=True)
+
+
 def _alert_history(client, _lab, _mp):
     """Monitoring › Alerts › History (the alert history, 2026-10-26): the captured state
     history of 21 Oct, 01:00 to 03:00 UTC (tests/fixtures/grafana/alert_history/), backfilled
@@ -7539,6 +7580,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _history_remote_held, _coverage_held,
                    _silenced_alert,
                    _alert_evidence, _logs_builder_leftovers, _logs_older, _logs_tail_minutes,
+                   _recently_cleared,
                    _alert_history,
                    _alert_rule_changes, _history_runs, _history_beside,
                    _save_no_golden, _profile_versions,

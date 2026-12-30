@@ -4062,6 +4062,31 @@ def test_system_health(tmp_path, monkeypatch):
         _f1_walk(served, "system-health-phone", "/v2/system-health", ((390, 2.0),))
 
 
+def test_recently_cleared(tmp_path, monkeypatch):
+    """C1319 (Core 1.0's K27): board recently-cleared (docs/boards/recently-cleared.html,
+    copied into NMAS_BOARDS_DIR; artboards A to D) beside Recently cleared in the landing walk's
+    world, over Needs attention's record as tests/test_attention_cleared.py plants it (five
+    sightings: resolved, turned critical, acknowledged, by time, one still open): at 1280, a
+    moment answered, dark, and at 390."""
+    from tests import browser
+    from tests.test_attention_cleared import _local, plant
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    _landing_world(tmp_path, monkeypatch)
+    monkeypatch.setattr("modules.config.DATA_DIR", str(tmp_path))
+    t0 = plant()
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "recently-cleared", "/v2/attention/cleared", ((1280, 1.0),),
+                 boards=("recently-cleared.html",))
+        _f1_walk(served, "recently-cleared-at", f"/v2/attention/cleared?at={_local(t0 + 180)}",
+                 ((1280, 1.0),))
+        _f1_walk(served, "recently-cleared-dark", "/v2/attention/cleared", ((1280, 1.0),),
+                 dark=True)
+        _f1_walk(served, "recently-cleared-phone", "/v2/attention/cleared", ((390, 2.0),))
+
+
 def test_home_tiles(tmp_path, monkeypatch):
     """The UX fork's step 5b (C4452): board home-tiles (docs/boards/home-tiles.html, copied into
     NMAS_BOARDS_DIR; artboards A to C) beside Home in the landing walk's world, at 1280, dark,

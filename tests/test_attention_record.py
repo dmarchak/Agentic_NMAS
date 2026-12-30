@@ -474,3 +474,65 @@ class TestTheRecordIsWrittenCompact:
         AR.observe(_result([]), now=T0 + 60)
         (life,) = _stored(data)["cleared"]
         assert (life["first_seen"], life["cleared_at"]) == (AR._iso(T0), AR._iso(T0 + 60))
+
+
+# ---------------------------------------------------------------- what was open at a moment
+
+class TestWhatWasOpenAtAMoment:
+    """C2703 (the operator, 2026-11-07): during a trial the page counted 14 rows, then 13, and
+    which rows made the 14 could not be answered afterwards. The record keeps each life's
+    level changes, and `at` answers which rows were open at a moment and at what level."""
+
+    def test_c2703_the_rows_open_at_a_moment_with_their_level_then(self, data):
+        AR.observe(_result([_row(rid="remote:A"), _row(rid="remote:B")]), now=T0)
+        AR.observe(_result([_row(rid="remote:A", level="danger"), _row(rid="remote:B")]),
+                   now=T0 + 60)
+        AR.observe(_result([_row(rid="remote:A", level="danger")]), now=T0 + 120)
+        AR.observe(_result([_row(rid="remote:A")]), now=T0 + 180)
+        doc = _counted(data)
+        assert doc["open"]["remote:A"]["levels"] == [
+            {"at": AR._iso(T0 + 60), "from": "warning", "to": "danger"},
+            {"at": AR._iso(T0 + 180), "from": "danger", "to": "warning"}]
+
+        def said(when):
+            return [(r["id"], r["level"], r["level_kept"]) for r in AR.at(doc, when)]
+        assert said(T0 - 1) == []
+        assert said(T0 + 30) == [("remote:A", "warning", True), ("remote:B", "warning", True)]
+        assert said(T0 + 90) == [("remote:A", "danger", True), ("remote:B", "warning", True)]
+        assert said(T0 + 150) == [("remote:A", "danger", True)], "B cleared at T0+120"
+        assert [r[0] for r in said(T0 + 119)] == ["remote:A", "remote:B"]
+        assert [r[0] for r in said(T0 + 120)] == ["remote:A"], \
+            "a row gone at the sighting asked is not open at it (its first sighting is)"
+        assert said(T0 + 200) == [("remote:A", "warning", True)]
+        (b,) = doc["cleared"]
+        assert [r["cleared_at"] for r in AR.at(doc, T0 + 90) if r["id"] == "remote:B"] == [
+            b["cleared_at"]]
+
+    def test_c2703_a_life_kept_before_its_changes_were_says_its_level_is_not_known(self, data):
+        AR.observe(_result([_row()]), now=T0)
+        doc = _stored(data)
+        life = doc["open"]["remote:Lab"]
+        del life["levels"], life["levels_since"]                # as a record written before
+        with open(data / AR.FILE, "w", encoding="utf-8") as fh:
+            fh.write(AR.encode(doc))
+        AR.observe(_result([_row(level="danger")]), now=T0 + 60)
+        doc = _stored(data)
+        assert doc["open"]["remote:Lab"]["levels_since"] == AR._iso(T0 + 60)
+        assert [(r["level"], r["level_kept"]) for r in AR.at(doc, T0 + 30)] == [
+            ("warning", False)]
+        assert [(r["level"], r["level_kept"]) for r in AR.at(doc, T0 + 90)] == [
+            ("danger", True)]
+
+    def test_c2703_a_flapping_row_keeps_its_newest_changes_and_counts_the_rest(
+            self, data, monkeypatch):
+        monkeypatch.setattr(AR, "LEVELS_KEPT", 2)
+        for i, level in enumerate(("warning", "danger", "warning", "danger")):
+            AR.observe(_result([_row(level=level)]), now=T0 + 60 * i)
+        doc = _stored(data)
+        life = doc["open"]["remote:Lab"]
+        assert [c["to"] for c in life["levels"]] == ["warning", "danger"]
+        assert life["levels_dropped"] == 1
+        assert [(r["level"], r["level_kept"]) for r in AR.at(doc, T0 + 30)] == [
+            ("danger", False)], "before the oldest change kept, the level is not known"
+        assert [(r["level"], r["level_kept"]) for r in AR.at(doc, T0 + 150)] == [
+            ("warning", True)]

@@ -330,6 +330,14 @@ SIGNED_OFF = {
                                          "artboards A to C), self-signed under the Phase 7 mode "
                                          "on the interface proposal the operator approved "
                                          "2026-12-03; compared, docs/fidelity/system-health.md"),
+    # C1319 (Core 1.0's K27): Needs attention's rows that cleared, from its record, on a screen
+    # of its own (the operator, 2026-10-18), with which were open at a moment (C2703).
+    "attention_cleared.html": ("2026-12-30", "board recently-cleared (docs/boards/"
+                                             "recently-cleared.html, artboards A to D), "
+                                             "self-signed under the Phase 7 mode "
+                                             "(docs/STANDING_APPROVAL_LOG.md, \"Board "
+                                             "recently-cleared\"); compared, "
+                                             "docs/fidelity/recently-cleared.md"),
     # The UX fork's step 9c (C4452, branch ux/redesign only): Incidents › Self-healing, one
     # control panel (Overview, Fixes, Guards, Runs), self-signed under the Phase 7 mode
     # (docs/STANDING_APPROVAL_LOG.md, "Board self-healing").

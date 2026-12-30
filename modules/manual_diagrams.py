@@ -2637,6 +2637,50 @@ def onboard_ztp_iosxe():
     ])
 
 
+def onboard_oob():
+    # C1573: out-of-band onboarding through the console (Onboard a device, #out-of-band-ztp).
+    return svg(620, (
+        "Out-of-band onboarding through the console: for a device that cannot ask for its "
+        "configuration by itself. The review reads NetBox's Planned record (its console path and "
+        "its address) and committed intent (the relay's link), touches no device, and shows the "
+        "exact console program under one hash, which you confirm once. The run holds the device "
+        "and its console-server port, wakes the console, checks the device is factory-blank, "
+        "creates the pending device, types only the kick-start lines (its static address, its "
+        "way back through the relay), reads each one back with the MAC, and has the device copy "
+        "its bootstrap from the tool's TFTP responder, which serves it only while the run holds "
+        "the device. Nothing is saved on the device, and no credential is typed on the console. "
+        "After the SSH key's measured settle, the tool asks SSH at the static address; the run "
+        "is recorded, masked, on History, and Verify stays its own decision."), [
+        lanes(20, 614, right="THE DEVICE · CONSOLE"),
+        band(20, 130, "The review · nothing sent"),
+        svc(14, 42, 92, 34, "NetBox", "Planned record"),
+        doc("intent", 112, 42, 90, 34, "Intent", "the relay's link"),
+        person(14, 100, 188, 32, "You confirm once, by hash"), num(14, 100, 1),
+        device(240, 50, 140, 48, "The device", "factory-blank", off=True),
+        band(156, 250, "The run · over the console"),
+        device(262, 176, 118, 214, "The device", "its console", top=True),
+        *rows([
+            (204, None, 2, "Hold", "device and console port"),
+            (240, "read", 3, "Wake, blank check", "no saved configuration"),
+            (276, None, 4, "Create", "bootstrap, pending intent"),
+            (312, "send", 5, "Kick-start lines", "address, the way back"),
+            (348, "read", 6, "Read back", "each line, and the MAC"),
+            (384, "send", 7, "Copy the bootstrap", "from the TFTP responder"),
+        ]),
+        band(412, 120, "Then · over SSH"),
+        device(262, 430, 118, 80, "The device", "its static address", top=True),
+        *rows([
+            (440, "clock", 8, "Key settle", "120 s, measured"),
+            (476, "read", 9, "Answering", "SSH at the static address"),
+        ]),
+        store(14, 494, 188, 30, "The run's record", "masked, on History"),
+        band(538, 76, "Then"),
+        t(14, 572, "Verify is its own decision,", "sm"),
+        t(14, 585, "on the device's page.", "sm"),
+        nosend(321, 560, ("nothing saved, no", "credential typed")),
+    ])
+
+
 def read_account_rollout():
     return svg(520, (
         "The read-only account's rollout (board R). Add the read-only account committed it to "
@@ -2887,6 +2931,7 @@ DIAGRAMS = {
     "onboard-static": onboard_static,
     "onboard-dhcp": onboard_dhcp,
     "onboard-ztp-iosxe": onboard_ztp_iosxe,
+    "onboard-oob": onboard_oob,
     "background-checks": background_checks,
 }
 

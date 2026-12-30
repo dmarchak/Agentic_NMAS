@@ -1,0 +1,73 @@
+{%- from "v2/_macros.html" import icon, stamp, clock -%}
+{#- Recently cleared's region (C1319, board recently-cleared), from `attention_record.view`:
+    drawn by the page and again by its own route when Needs attention's store announces
+    `attention` (each assembly that moved its list is also a sighting of the record). The
+    record's own states each say themselves: nothing sighted yet, unreadable (never an empty
+    list), and a range older rows were dropped from. -#}
+{%- set LEVEL_WORDS = {'danger': 'Critical', 'warning': 'Warning', 'unknown': 'Unknown'} -%}
+{%- set HOW_TITLES = {'resolved': 'Resolved', 'time': 'By time', 'acknowledged': 'Acknowledged'} -%}
+{%- macro cleared_row(r, now_open=False) -%}
+<div class="cl-row att-{{ r.level }}" data-cleared-row="{{ r.id }}">
+  <span class="att-level"{% if r.levels %} title="{% for ch in r.levels %}{{ LEVEL_WORDS.get(ch.from, ch.from) }} to {{ LEVEL_WORDS.get(ch.to, ch.to) }} at {{ ch.at | utc_words }}{{ '; ' if not loop.last }}{% endfor %}"{% endif %}>{% if r.level_kept is defined and not r.level_kept %}<span class="muted" title="Opened before its level's changes were kept, or before the oldest change it still holds: the level it had then is not known">Not known</span>{% else %}{{ LEVEL_WORDS.get(r.level, r.level) }}{% endif %}</span>
+  <span class="cl-what"><span title="{{ r.what | times_text }}">{{ r.what | times }}</span> <span class="muted small">· {{ r.source }}</span>{% if r.how == 'acknowledged' %}<br><span class="small">Acknowledged by {{ r.by | people }}{% if r.why %}: {{ r.why }}{% endif %}</span>{% endif %}</span>
+  <span class="cl-dev">{% if r.devices %}{{ r.devices | join(', ') }}{% else %}<span class="muted">no device</span>{% endif %}</span>
+  <span class="small">came {{ clock(r.first_seen, note="its first sighting") }}</span>
+  <span class="small">{% if r.cleared_at %}cleared {{ clock(r.cleared_at, note="the sighting it was gone at") }}{% if r.lasted_s is defined and r.lasted_s is not none %} · lasted {{ r.lasted_s | took }}{% endif %}{% else %}<span class="muted">still open</span>{% endif %}</span>
+</div>
+{%- endmacro -%}
+<div id="att-cleared" class="att-cleared" hx-get="{{ url_for('v2.attention_cleared_list', range=c.range, level=c.level or none, q=c.q or none, show=c.show or none, at=c.at_text or none) }}" hx-trigger="nmas:attention from:body" hx-swap="outerHTML">
+{%- if c.state == 'absent' %}
+  <p class="notice notice-muted" role="status">{{ icon('info', 16) }}Nothing sighted yet: Needs attention's record is written from its first assembly after Mercury starts, and this fills itself.</p>
+{%- elif c.state != 'read' %}
+  <div class="notice notice-warn" role="status">{{ icon('warn', 16) }}<p>The record could not be read ({{ c.error }}): no cleared row can be shown. It is kept aside when the next sighting finds it so, and a new one is started.</p></div>
+{%- else %}
+  <div class="card">
+    <p class="cl-head"><strong>{{ c.range_words }}</strong> <span class="muted">{{ c.total }} row{{ '' if c.total == 1 else 's' }} cleared{% if c.level or c.q %} matching{% endif %}</span> <span class="cl-age">sighted {{ stamp(c.sighted_at, note='the record\'s last sighting') }}</span></p>
+    <div class="cl-counts">
+      {%- for how in ('resolved', 'time', 'acknowledged') %}
+      <span><b>{{ c.counts[how] }}</b>{{ HOW_TITLES[how] | lower }}</span>
+      {%- endfor %}
+    </div>
+    <form class="cl-filters" method="get" action="{{ url_for('v2.attention_cleared') }}">
+      <label>Range <select name="range">{% for key, rw in c.ranges.items() %}<option value="{{ key }}"{% if key == c.range %} selected{% endif %}>{{ rw[1] }}</option>{% endfor %}</select></label>
+      <label>Level <select name="level"><option value="">Every level</option>{% for lv in ('danger', 'warning', 'unknown') %}<option value="{{ lv }}"{% if lv == c.level %} selected{% endif %}>{{ LEVEL_WORDS[lv] }}</option>{% endfor %}</select></label>
+      <label>Search <input type="search" name="q" value="{{ c.q }}" maxlength="120" placeholder="words, a device, a source"></label>
+      <button class="btn" type="submit">Show</button>
+    </form>
+    {%- if c.whole and c.dropped %}
+    <p class="small muted">Showing the whole record, the last {{ c.ranges['30d'][0] // 86400 }} days: {{ c.dropped }} older cleared row{{ '' if c.dropped == 1 else 's' }} were dropped (kept {{ c.ranges['30d'][0] // 86400 }} days, at most 5,000).</p>
+    {%- endif %}
+    {%- if not c.groups %}
+    <p class="muted">No row cleared {{ c.range_words | lower }}{% if c.level or c.q %} matching these filters{% endif %}.</p>
+    {%- endif %}
+    {%- for g in c.groups %}
+    <details class="cl-grp" data-keep="cl-{{ g.how }}"{% if g.opened or loop.first %} open{% endif %}>
+      <summary><b>{{ HOW_TITLES[g.how] }}</b> <span class="muted">{{ g.count }} · {{ g.words }}</span></summary>
+      {%- for r in g.rows %}{{ cleared_row(r) }}{% endfor %}
+      {%- if g.more %}
+      <p class="small muted cl-more">{{ g.more }} more{% if not g.opened %} <a href="{{ url_for('v2.attention_cleared', range=c.range, level=c.level or none, q=c.q or none, show=g.how) }}">Show them</a>{% else %}, older: narrow the range or search{% endif %}</p>
+      {%- endif %}
+    </details>
+    {%- endfor %}
+  </div>
+  <div class="card">
+    <p class="cl-head"><strong>Open at a moment</strong> <span class="muted">a time in your zone, within the last {{ c.ranges['30d'][0] // 86400 }} days</span></p>
+    <form class="cl-filters" method="get" action="{{ url_for('v2.attention_cleared') }}">
+      <input type="hidden" name="range" value="{{ c.range }}">
+      <label>At <input type="datetime-local" name="at" value="{{ c.at_text }}"></label>
+      <button class="btn" type="submit">Show</button>
+    </form>
+    {%- if c.at_error %}
+    <p class="notice notice-warn" role="status">{{ icon('warn', 16) }}{{ c.at_error }}</p>
+    {%- elif c.at %}
+    {%- set n = c.at.rows | length + c.at.more %}
+    <p class="cl-head"><strong>{{ n }} row{{ '' if n == 1 else 's' }} {{ 'was' if n == 1 else 'were' }} open at {{ clock(c.at.when) }}</strong>{% if n %} <span class="muted">· {{ c.at.counts.danger }} critical, {{ c.at.counts.warning }} warning{% if c.at.counts.unknown %}, {{ c.at.counts.unknown }} unknown{% endif %}{% if c.at.not_known %}, {{ c.at.not_known }} at a level not known{% endif %}</span>{% endif %}</p>
+    {%- if c.at.before_record %}
+    <p class="small muted">That is before the record's first sighting ({{ clock(c.first_sighted) }}): nothing before it was kept.</p>
+    {%- endif %}
+    {%- for r in c.at.rows %}{{ cleared_row(r) }}{% endfor %}
+    {%- if c.at.more %}<p class="small muted">{{ c.at.more }} more not shown.</p>{% endif %}
+    {%- endif %}
+  </div>
+{%- endif %}
+</div>
