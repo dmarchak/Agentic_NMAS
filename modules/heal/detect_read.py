@@ -84,15 +84,9 @@ BLIND_AFTER_SECONDS = 60
 KEEPALIVE_SECONDS = 300
 
 #: Loki as reader_job rule 14's dependency: within its grace after Mercury's start a read that
-#: finds it not answering is waiting, never blind.
-LOKI = reader_job.Dependency(
-    key="loki", label="Loki", start_grace_seconds=30,
-    # Measured read-only on the Mercury host (Loki's own log of its 2026-10-28 start): the
-    # container started 02:00:19.7Z, Loki logged "Loki started" at 02:00:21.2Z and answered
-    # its first query at 02:00:31.1Z: 11.4 s. 2.5x is 28.5 s; 30 s.
-    grace_basis=("about 2.5x Loki's measured start: 11.4 s from its container's start to its "
-                 "first answered query (the Mercury host, 2026-10-28)"),
-    start_unreadable="Loki runs in its own container, whose start is not Mercury's to read")
+#: finds it not answering is waiting, never blind. Its one home is reader_job, beside NetBox's
+#: (C2587: the Logs readers declare it too).
+LOKI = reader_job.LOKI
 
 _SELECT = []
 

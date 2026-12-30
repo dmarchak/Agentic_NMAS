@@ -205,6 +205,21 @@ NETBOX = Dependency(
     start_unreadable=("NetBox's API reports no start time, and where NetBox runs (its "
                       "containers or its service) is not Mercury's to read"))
 
+LOKI = Dependency(
+    key="loki", label="Loki", start_grace_seconds=30,
+    # Measured read-only on the Mercury host (Loki's own log of its 2026-10-28 start): the
+    # container started 02:00:19.7Z, Loki logged "Loki started" at 02:00:21.2Z and answered
+    # its first query at 02:00:31.1Z: 11.4 s. 2.5x is 28.5 s; 30 s.
+    grace_basis=("about 2.5x Loki's measured start: 11.4 s from its container's start to its "
+                 "first answered query (the Mercury host, 2026-10-28)"),
+    start_unreadable="Loki runs in its own container, whose start is not Mercury's to read")
+
+
+class NotAnswering(ConnectionError):
+    """Raised as the cause of a reader's own error when its client said nothing answered
+    (refused, reset, or out of time before any answer) without raising: rule 14 reads it as
+    the dependency not answering, as it reads the connection error it stands for (C2587)."""
+
 
 class ReaderRefused(ValueError):
     """A reader declared wrongly: refused at registration, not at its first run."""

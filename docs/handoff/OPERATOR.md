@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c3424-preview-scan
+
+- **Asked (2026-12-30 ~07:4x UTC):** C3424's fix 3 is "the r7 preview run again, for your
+  scan". I scanned the 2,180 AI requests sent since fixes 1 and 2 were deployed (2026-11-13 to
+  now) on the host: 0 email-shaped tokens, and 1,976 person labels where addresses used to be.
+- **Options:** (a) this measurement stands for fix 3, and C3424 closes; (b) you run the r7
+  preview and scan its two bodies yourself, as planned.
+- **Recommendation:** (a). The names half wasn't repeated: the store read held no people.
+  **BLOCKED** until you say.
+
 ### rows-judged-not-worth-working
 
 - **Asked (2026-12-29 ~16:3x UTC):** every row workable without you is now closed or judged.

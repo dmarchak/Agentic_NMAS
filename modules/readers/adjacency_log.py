@@ -268,8 +268,12 @@ def _ask(query: str, start: float, end: float) -> list:
             break
         log.info("adjacency-log: Loki did not answer within %g s; asked once more", ASK_TIMEOUT_S)
     if not r.get("ok"):
-        raise RuntimeError(f"Loki could not be asked: {r.get('error')}"
-                           + (f" ({r['detail']})" if r.get("detail") else ""))
+        words = (f"Loki could not be asked: {r.get('error')}"
+                 + (f" ({r['detail']})" if r.get("detail") else ""))
+        if r.get("not_answering"):
+            # Rule 14 (C2587): nothing answered, so the reader waits out Loki's start.
+            raise RuntimeError(words) from reader_job.NotAnswering(r.get("error"))
+        raise RuntimeError(words)
     streams = (r["response"].json().get("data") or {}).get("result") or []
     return [(ns, line) for s in streams for ns, line in s.get("values") or []]
 
@@ -364,4 +368,5 @@ READER = reader_job.register(reader_job.Reader(
     invalidates=("adjacencies",),
     remedy="Read the error above: it names what Loki answered",
     window=f"the devices' syslog lines of the last {WINDOW_DAYS} days",
+    dependency=reader_job.LOKI,
 ))

@@ -367,4 +367,5 @@ READER = reader_job.register(reader_job.Reader(
     read_for=lambda list_name: read(list_name=list_name),
     announce_if=changed,
     announce_at_least_every=KEEPALIVE_SECONDS,
+    dependency=reader_job.LOKI,
 ))

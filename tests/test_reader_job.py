@@ -651,6 +651,86 @@ class TestTheStartGrace:
         for name in ("netbox-secrets", "netbox-lag", "credential-health"):
             assert by[name].dependency is R.NETBOX, name
 
+    def test_c2587_the_loki_readers_declare_loki_s_measured_start(self):
+        from modules.heal import detect_read
+        from modules.readers import adjacency_log, known_noise_rate, logs_summary, logs_tail
+
+        assert R.LOKI.start_grace_seconds == 30 and "11.4 s" in R.LOKI.grace_basis
+        assert 2.5 * 11.4 <= R.LOKI.start_grace_seconds < 2.5 * 11.4 + 5   # rounded up to 5 s
+        assert detect_read.LOKI is R.LOKI                         # one home for the measurement
+        for mod in (logs_summary, logs_tail, known_noise_rate, adjacency_log):
+            assert mod.READER.dependency is R.LOKI, mod.__name__
+
+    def test_c2587_loki_not_answering_is_rule_14_s_and_an_answer_is_not(self):
+        """The Logs readers' one Loki ask (`logs_summary._Loki.ask`): a client that says nothing
+        answered raises what rule 14 reads as not answering; Loki answering with an error is
+        Loki answering."""
+        from modules.readers import logs_summary as LS
+
+        class Client:
+            def __init__(self, answer):
+                self.answer = answer
+
+            def _get(self, path, **params):
+                return self.answer
+
+        loki = LS._Loki.__new__(LS._Loki)
+        loki.client = Client({"ok": False, "not_answering": True,
+                              "error": "Could not connect to http://192.0.2.10:3100"})
+        with pytest.raises(RuntimeError, match="Loki could not be asked") as got:
+            loki.ask("loki/api/v1/query", query="{}")
+        assert R.not_answering(got.value)
+        loki.client = Client({"ok": False, "error": "HTTP 500"})
+        with pytest.raises(RuntimeError, match="HTTP 500") as got:
+            loki.ask("loki/api/v1/query", query="{}")
+        assert not R.not_answering(got.value)
+
+    def test_c2587_adjacency_log_s_loki_not_answering_is_rule_14_s(self, monkeypatch):
+        from modules.integrations import loki as LI
+        from modules.readers import adjacency_log as AL
+
+        answers = []
+
+        class Loki:
+            def __init__(self, timeout=None):
+                pass
+
+            def is_configured(self):
+                return True
+
+            def _get(self, path, **params):
+                return answers[0]
+
+        monkeypatch.setattr(LI, "LokiIntegration", Loki)
+        answers[:] = [{"ok": False, "not_answering": True,
+                       "error": "Could not connect to http://[2001:db8::10]:3100"}]
+        with pytest.raises(RuntimeError, match="Loki could not be asked") as got:
+            AL._ask("{}", 0.0, 1.0)
+        assert R.not_answering(got.value)
+        answers[:] = [{"ok": False, "error": "HTTP 400", "detail": "parse error"}]
+        with pytest.raises(RuntimeError, match="parse error") as got:
+            AL._ask("{}", 0.0, 1.0)
+        assert not R.not_answering(got.value)
+
+    def test_c2587_a_loki_reader_inside_loki_s_grace_is_waiting(self, monkeypatch):
+        from modules.readers import logs_summary as LS
+
+        class Client:
+            def _get(self, path, **params):
+                return {"ok": False, "not_answering": True, "error": "Could not connect"}
+
+        def read():
+            loki = LS._Loki.__new__(LS._Loki)
+            loki.client = Client()
+            loki.ask("loki/api/v1/query", query="{}")
+            return {}
+        clock = Clock()
+        R.mark_started(clock.t)
+        doc = R.run_once(make(read, interval_seconds=3600, dependency=R.LOKI), clock=clock)
+        assert doc["waiting"]["for"] == "loki"
+        assert doc["waiting"]["grace_until"] == R._iso(clock.t + 30)
+        assert doc["retry"]["in_seconds"] == 15
+
 
 class TestTheWaitOnScreen:
     """C2568's screen: a waiting reader under What was checked as "waiting for NetBox to answer
