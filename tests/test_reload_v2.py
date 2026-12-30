@@ -901,6 +901,12 @@ class TestTheRunJudgesAgain:
         assert step["step"] == "read" and step["ok"] is False
         assert step["detail"].startswith("a gate fails now: the boot image: it booted "
                                          "bootflash:packages.conf")
+        # C1090: the committed record keeps the failing gates by name and key, never their
+        # details; the screen's result keeps the details.
+        got = reload_op.read_records(reload_op._repo("Lab"))      # noqa: SLF001
+        (row,) = [r for r in got["rows"] if r.get("outcome") == "refused"]
+        assert row["steps"] == [{"step": "read", "ok": False,
+                                 "detail": "a gate fails now: the boot image (image)"}], row
 
     def test_a_refusal_s_steps_are_never_drawn_as_passed(self, run_lab, monkeypatch):
         """Lab 7 (b): the moved run's and the unrecorded window's step `ok` read as True

@@ -129,6 +129,33 @@ def test_a_busy_collection_sends_its_busiest_flows_and_counts_the_rest():
 
 
 @pytest.mark.usefixtures("lab")
+def test_c1992_a_collection_sends_its_busiest_ports_and_counts_the_rest(monkeypatch):
+    """C1992: every port row of every switch was sent, only flows bounded; the ports are
+    bounded too, the busiest by packet rate kept and every row read counted."""
+    from modules.sdn import detect
+    collected = collect(lab8("scan_s1.json"))
+    # Every flow kept, so only the ports' bound can make the request a subset.
+    monkeypatch.setattr(detect, "SECTION_FLOWS", 10 ** 6)
+    every = [p for c in collected["controllers"] for s in c["switches"]
+             for p in s.get("ports") or [] if p.get("id")]
+    limits = {"sdn_response_hard_timeout_seconds": 600, "sdn_response_max_seconds": 3600}
+
+    def rate(p):
+        return (p.get("rx_pps") or 0) + (p.get("tx_pps") or 0)
+    assert len({rate(p) for p in every}) > 2, "the capture's ports must differ in rate"
+    whole = CL.collection_request(NET, collected, [], limits)
+    assert whole["section"]["subset"] is False, "the capture's flows and ports must all fit"
+    monkeypatch.setattr(CL, "COLLECTION_PORTS", 2)
+    req = CL.collection_request(NET, collected, [], limits)
+    ports = [p for p in req["sent"]["pieces"] if p["kind"] == "port"]
+    assert sorted(map(rate, ports), reverse=True) == sorted(map(rate, every), reverse=True)[:2]
+    assert req["section"]["counts"]["ports"] == 2
+    assert req["section"]["counts"]["ports_read"] == len(every) > 2
+    assert req["section"]["subset"] is True
+    assert json.loads(req["data"]["evidence"])["counts"]["ports_read"] == len(every)
+
+
+@pytest.mark.usefixtures("lab")
 def test_the_catalogue_sent_is_the_actions_the_network_allows(world):
     from modules import list_settings
     assert list_settings.write(NET, {CL.POLICY_KEY: {

@@ -97,6 +97,15 @@ class TestTheRotationStopsWarningAboutARetiredConsumer:
         names = [c["name"] for c in cr.consumer_report("r1", "192.0.2.1")]
         assert "yang-push-sub.py" not in names and names == ["Mercury"]   # Oxidized retired
 
+    def test_c892_mercury_s_row_claims_no_more_than_the_hold_gives(self, store):
+        """C892: the row said "updated automatically" while a read under way when the
+        rotation began could still try the old password; it says so now."""
+        from modules.nsot import credential_rotation as cr
+        (row,) = [c for c in cr.consumer_report("r1", "192.0.2.1") if c["name"] == "Mercury"]
+        assert row["action"].startswith("updated automatically; background reads skip the "
+                                        "device while the rotation holds it"), row
+        assert "may try the old password once" in row["action"], row
+
     def test_an_undeclared_one_still_is(self, store):
         """The floor: forgetting the setting must still warn."""
         from modules.nsot import credential_rotation as cr

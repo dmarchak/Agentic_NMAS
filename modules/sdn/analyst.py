@@ -126,9 +126,11 @@ MAX_NOTE_CHARS = 600
 #: A planted issue's mark on an analysis made before it was planted (C2956): neither found
 #: nor missed, and outside both counts (`planted_after`).
 PLANTED_AFTER = "planted after this analysis"
-#: The output a call is estimated at for the page's "about $X" (provisional, not measured:
-#: a few findings; the per-call cap on the mark is the bound).
-OUTPUT_TOKENS_ESTIMATE = 1500
+#: The output a call is estimated at for the page's "about $X": the median of the recorded
+#: calls (C2918: 45 sdn_analyse calls on Haiku 5.5, 2026-11-11 to 2026-12-01, the Lab 9
+#: network's call records; output tokens 763 to 1925, quartiles 1056 and 1438, median 1244).
+#: The per-call cap on the mark is the bound.
+OUTPUT_TOKENS_ESTIMATE = 1244
 #: The evidence id kinds, each with what its line holds.
 ID_KINDS = {"port": "a port as its switch describes it: link and admin state, name, speed",
             "rate": "a port's rates over the interval, its drops, its load against its speed",

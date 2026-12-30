@@ -550,15 +550,22 @@ def run(list_name: str, host: str, *, actor: str, fingerprint: str, reason: str,
     out = {"ok": False, "device": host, "list": list_name, "by": actor, "reason": reason,
            "outcome": "", "steps": steps}
 
-    def step(name, ok, detail):
+    kept = {}
+
+    def step(name, ok, detail, recorded=None):
+        # *recorded*: what the committed record keeps of the step when it is less than the
+        # screen's words (C1090: a refusal's gates by name and key, never their details).
+        if recorded is not None:
+            kept[len(steps)] = recorded
         steps.append({"step": name, "ok": bool(ok), "detail": detail})
         device_ops.note(name)
 
     def finish(outcome, ok=False):
         out.update(outcome=outcome, ok=ok, at=_iso(time.time()))
-        out["record"] = record(list_name, {k: out[k] for k in
-                                           ("at", "device", "list", "by", "reason", "outcome",
-                                            "ok", "steps")} | {"window": out.get("window")})
+        row = {k: out[k] for k in ("at", "device", "list", "by", "reason", "outcome", "ok")}
+        row["steps"] = [dict(s, detail=kept[i]) if i in kept else s
+                        for i, s in enumerate(steps)]
+        out["record"] = record(list_name, row | {"window": out.get("window")})
         device_ops.note("record")
         return out
 
@@ -580,7 +587,9 @@ def run(list_name: str, host: str, *, actor: str, fingerprint: str, reason: str,
                 return finish("moved")
             if now["failing"]:
                 step("read", False, "a gate fails now: " + "; ".join(
-                    f"{g['name']}: {g['detail']}" for g in now["failing"]))
+                    f"{g['name']}: {g['detail']}" for g in now["failing"]),
+                     recorded="a gate fails now: " + "; ".join(
+                         f"{g['name']} ({g['key']})" for g in now["failing"]))
                 return finish("refused")
             step("read", True, "the same as the preview")
             started = time.time()

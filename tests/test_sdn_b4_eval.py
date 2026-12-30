@@ -507,6 +507,48 @@ def test_a_hardware_run_on_fake_arms_scores_each_issue_by_b1_s_rule(lab):
     assert (_tree(lab.store), _tree(lab.copy)) == before, "neither folder is written"
 
 
+def test_c2969_the_hardware_role_reports_the_severity_each_find_was_cited_at(lab, tmp_path):
+    """C2969: a hardware case counts a planted issue found at any severity, info included (the
+    sheet names none), so the report says at which: the baseline cites S1's issue at info and
+    the technique at medium and high; a miss and a clean case count nowhere."""
+    def finding_of(evidence, severity):
+        return {"severity": severity, "finding": f"about {evidence}", "why": "w",
+                "evidence": [evidence]}
+
+    def baseline(network, snap, **kw):
+        return {"ok": True, "call_id": "", "findings": [finding_of(PORT3, "info")]}
+
+    def tools(network, snap, **kw):
+        (drop,) = [i for i in AN.evidence_ids(snap) if i.startswith("drop:")]
+        return {"ok": True, "calls": [], "findings": [finding_of(PORT3, "medium"),
+                                                      finding_of(drop, "high")]}
+
+    picked = EV.load_hardware(lab.copy, NET, clean=[lab.s3["id"]])["cases"]
+    results = EV.run(picked, {"baseline": baseline, "tools": tools}, runs=1, network=NET,
+                     actor="evaluation:b4-sev", trigger={}, now=lambda: float(T0 + 20000))
+    runs = {c["key"]: c["runs"] for c in results["cases"]}
+    assert runs[lab.s1["id"]]["baseline"][0]["found_severity"] == "info"
+    assert runs[lab.s1["id"]]["tools"][0]["found_severity"] == "medium", "its one issue"
+    assert runs[lab.s2["id"]]["tools"][0]["found_severity"] == "high"
+    assert runs[lab.s2["id"]]["baseline"][0]["found_severity"] == "", "a miss counts nowhere"
+    sev = EV.summary(results)["hardware_severities"]
+    assert sev == {"baseline": {"info": 1, "low": 0, "medium": 0, "high": 0, "critical": 0},
+                   "tools": {"info": 0, "low": 0, "medium": 1, "high": 1, "critical": 0}}
+    md = EV.report_markdown(results, {"actor": "evaluation:b4-sev", "network": NET})
+    assert ("cited at (the sheet names none, so any severity counts as found, info included): "
+            "without tools info 1, low 0, medium 0, high 0, critical 0; with the trace tool "
+            "info 0, low 0, medium 1, high 1, critical 0") in md
+    # A kept report's JSON gives the same counts again, no run made.
+    assert EV.hardware_severities(json.loads(json.dumps(results))) == sev
+    # Only the hardware role's threat cases, and only runs that answered, are counted.
+    def case(role, kind, ok=True):
+        run = {"ok": ok, "found": True, "found_severity": "low"}
+        return {"role": role, "kind": kind, "runs": {"baseline": [run], "tools": [run]}}
+    planted = {"cases": [case(EV.HARDWARE, "threat"), case(EV.HARDWARE, "benign"),
+                         case("blind", "threat"), case(EV.HARDWARE, "threat", ok=False)]}
+    assert EV.hardware_severities(planted)["baseline"]["low"] == 1
+
+
 def test_a_port_s_issue_is_found_by_its_rate_on_the_sheet_and_by_the_judge():
     """C4151 (the Lab 9 hardware, 2026-11-20): the flood h2 → h3 was planted citing the two
     hosts' ports, and a finding about a flood cites the port's counters (its ``rate:`` id), so

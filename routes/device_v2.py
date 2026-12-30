@@ -349,6 +349,13 @@ def pending_wait(address_source: str) -> str:
     return "boot it with its bootstrap config"
 
 
+def _pending_drawn(p: dict) -> dict:
+    """The pending row as its templates are handed it (C1219): its age is drawn as the
+    stepper's time at its step (`_pending_facts`' ``took_s``), never by name, so it is not
+    passed."""
+    return {k: v for k, v in p.items() if k != "age_seconds"}
+
+
 def _pending_facts(ref, p) -> dict:
     """What today's pending banner drew beside a pending device, read the same way: a ZTP
     device's stage (Kea's running configuration, its lease table, the responder's rows) and
@@ -466,7 +473,8 @@ def pending_progress(name):
         return _strict(render_template("v2/_pending_gone.html", name=name, list_name=ref.name,
                                        error=""))
     ref, p = pending
-    return _strict(render_template("v2/_pending_progress.html", p=p, list_name=ref.name,
+    return _strict(render_template("v2/_pending_progress.html", p=_pending_drawn(p),
+                                   list_name=ref.name,
                                    **_pending_facts(ref, p)))
 
 
@@ -486,7 +494,9 @@ def device(name):
             ref, p = pending
             from routes.console_ztp_v2 import pending_console
 
-            return _strict(render_template("v2/pending.html", p=p, list_name=ref.name, who=_who(),
+            return _strict(render_template("v2/pending.html", p=_pending_drawn(p),
+                                           list_name=ref.name,
+                                           who=_who(),
                                            console=pending_console(ref.name, p.get("name", "")),
                                            **_pending_facts(ref, p)))
         # A device that LEFT shows its retired record (C185; board 12), never a bare 404.

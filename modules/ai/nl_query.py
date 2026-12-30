@@ -1056,6 +1056,12 @@ def metrics(list_name: str, question: str, *, actor: str, trigger: dict, send=No
     if cat["state"] != "ok":
         return {"ok": False, "error": "catalogue", "detail": cat["error"]}
     rows = _inventory(list_name)
+    # A role named where several devices hold it, no device named (C1828: "CPU on the switch"
+    # among five switches reached the model, which may guess one): Mercury asks which, as the
+    # logs half does, no model asked and nothing spent; from the version after v9.
+    asked = ask_which(question, rows) if prompt[1] >= 10 else None
+    if asked:
+        return asked
     roles = sorted({d["role"] for d in rows if d.get("role")})
     named = named_devices(question, rows)
     by_role = named_roles(question, roles)
@@ -1364,6 +1370,19 @@ def ambiguous_role(question: str, rows: list) -> dict:
             "question": f"Which {role}: {listed}?"}
 
 
+def ask_which(question: str, rows: list):
+    """Mercury's own question back when *question* names a role several devices hold and no
+    device (`ambiguous_role`), in the answer's shape, no model asked and nothing spent (the
+    metrics half's no-match guide's way, C1700); None when nothing is vague. Both halves ask
+    it before their call (the logs half; the metrics half since C1828)."""
+    vague = ambiguous_role(question, rows)
+    if not vague:
+        return None
+    return {"ok": False, "error": "ask", "by": "mercury", "call_id": "", "cost_usd": 0.0,
+            "offered": [], "clarify": vague["question"][:200], "ambiguous": vague,
+            "detail": f"which one is meant: {_sentence(vague['question'])}"}
+
+
 def offer_events(question: str, seen: list, events: list) -> list:
     """Logs v3's offer: ``[(mnemonic, what)]``, the platform pack's *events* first, each with
     what it records, whether or not the range holds one (the operator's walk, 2026-10-26: a
@@ -1518,13 +1537,11 @@ def logs(list_name: str, question: str, *, actor: str, trigger: dict, send=None,
                 "detail": "no log store is configured for this network (its Loki card in "
                           "Settings)"}
     rows = _inventory(list_name)
-    vague = ambiguous_role(question, rows) if prompt[1] >= 4 else None
-    if vague:
-        # Mercury asks this itself, no model asked and nothing spent, as the metrics half's
-        # no-match guide answers (C1700): which device of the role is meant.
-        return {"ok": False, "error": "ask", "by": "mercury", "call_id": "", "cost_usd": 0.0,
-                "offered": [], "clarify": vague["question"][:200], "ambiguous": vague,
-                "detail": f"which one is meant: {_sentence(vague['question'])}"}
+    # Mercury asks this itself, no model asked and nothing spent, as the metrics half's
+    # no-match guide answers (C1700): which device of the role is meant.
+    asked = ask_which(question, rows) if prompt[1] >= 4 else None
+    if asked:
+        return asked
     rng = lq.window(dict(lq.DEFAULTS, range="7d"), now)
     disc = lq.discover(list_name, rng["start"], rng["end"], client=probe, now=now)
     if disc["state"] != "ok":

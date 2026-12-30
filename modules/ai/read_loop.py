@@ -1313,20 +1313,23 @@ def left_host(got: dict) -> bool:
     return not (kind in NOT_SENT_KINDS or kind in CAP_KINDS)
 
 
-def _log_answered(out: dict, got: dict) -> None:
-    """The send log's ``sent`` row for pass 2's ask (`read_log.answered`); a row not kept is
-    said on the result and logged, the ``reads`` row standing as possibly sent."""
+def _log_answered(out: dict, got: dict, loops=None) -> None:
+    """The send log's ``sent`` row for pass 2's ask (`read_log.answered`), one for each of
+    *loops* (the ``reads`` rows that ask carried; the newest, ``out["loop"]``, by default); a
+    row not kept is said on the result and logged, its ``reads`` row standing as possibly
+    sent."""
     from modules.ai import read_log
 
     gone = left_host(got)
     why = "" if gone else f"{got.get('error') or ''}: {got.get('detail') or ''}"[:200]
-    try:
-        read_log.answered(out["loop"], second_call=got.get("call_id") or "", left_host=gone,
-                          why=why)
-    except Exception as exc:                            # noqa: BLE001 (said on the result)
-        log.error("read loop: the send log's sent row of %s could not be written: %s",
-                  out.get("loop"), exc)
-        out["logged"] = False
+    for loop in loops or [out["loop"]]:
+        try:
+            read_log.answered(loop, second_call=got.get("call_id") or "", left_host=gone,
+                              why=why)
+        except Exception as exc:                        # noqa: BLE001 (said on the result)
+            log.error("read loop: the send log's sent row of %s could not be written: %s",
+                      loop, exc)
+            out["logged"] = False
 
 
 def first_request(feature: LoopFeature, data: dict, context: dict, reads_context: dict = None,
@@ -1588,7 +1591,9 @@ def run(family: ReadFamily, feature: LoopFeature, *, ask: Callable, network: str
             out.setdefault("fitted", []).append(f"pass 1's {words}")
     out["first"] = asked(got)
     if pre:
-        _log_answered(out, got)
+        # Every reads row pass 1 carried answered (C3894): the standard reads' and, when its
+        # retry trimmed them, the trimmed ones' row too; the uncut reads went in the same call.
+        _log_answered(out, got, loops=list(out.get("loops") or ()))
     if not got.get("ok"):
         return dict(out, error=got.get("error") or "", detail=got.get("detail") or "",
                     words=f"AI analysis: not run: {got.get('error')}: {got.get('detail')}")

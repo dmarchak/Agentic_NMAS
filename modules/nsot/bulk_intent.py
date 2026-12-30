@@ -530,6 +530,7 @@ def plan(repo: str, devices: list, steps: list, *, render, eligible=None,
         gate += [m for _n, m in hostvars.contradiction_problems(after)]  # C1429
         gate += hostvars.archive_problems(after)                      # H22
         gate += hostvars.privilege_exec_problems(after)               # reads alone, 2 to 14
+        gate += untyped_new_acls(doc, after)                          # C4482
         try:
             hostvars.assert_printable(new_text, host)
             hostvars.assert_no_secret_values(new_text, host)
@@ -574,6 +575,18 @@ def plan(repo: str, devices: list, steps: list, *, render, eligible=None,
         + (f", {len(report['refused'])} refused" if report["refused"] else ""))
     report["hash"] = _plan_hash(report)
     return report
+
+
+def untyped_new_acls(before: dict, after: dict) -> list:
+    """The access lists *after* adds that carry no ``type`` (C4482): an access list made by a
+    field step (``acls.<name>.entries``) has none, and an access list is keyed and rendered by
+    its type (`intent_layers.KEY_FIELDS`, the template's access-list block). Never guessed: the
+    words name the whole form that adds one."""
+    had = {a.get("name") for a in (before or {}).get("acls") or [] if isinstance(a, dict)}
+    return [f"access list {a.get('name')} names no type: set acls.{a.get('name')} whole, with "
+            "its type and entries ({type, entries}), to add it"
+            for a in (after or {}).get("acls") or []
+            if isinstance(a, dict) and a.get("name") not in had and not a.get("type")]
 
 
 def _plan_hash(report: dict) -> str:

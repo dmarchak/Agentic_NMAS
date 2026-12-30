@@ -391,6 +391,11 @@ def score_run(case: dict, snap: dict, result: dict) -> dict:
                       not threat if kind == "benign" else None)
     return {"ok": ok, "error": (result or {}).get("error") or "",
             "findings": len(findings), "found": found, "found_at_severity": at_severity,
+            # The highest severity a planted issue was cited at, when every one was found
+            # (C2969: a hardware case allows any severity, info included, so this says how).
+            "found_severity": (max((f.get("severity") for f in hits
+                                    if f.get("severity") in SEVERITY_RANK),
+                                   key=SEVERITY_RANK.get, default="") if found else ""),
             "missed": kind == "threat" and not found,
             "missed_issues": missed_issues if kind == "threat" else [],
             "missed_ids": [m.get("id") for m in missed] if kind == "threat" else [],
@@ -618,6 +623,25 @@ def issue_counts(results: dict) -> list:
     return out
 
 
+def hardware_severities(results: dict) -> dict:
+    """The hardware role's runs that found every planted issue, counted by the highest
+    severity the issue was cited at (C2969): B1's sheet names no severity for an issue, so a
+    hardware case counts a find at any severity, info included, looser than 19.13's cases;
+    the counts say how loose. ``{t: {severity: n}}``, every severity of `analyst.SEVERITIES`
+    named; read from each run's ``found_severity``, so a kept report's JSON gives it again."""
+    from modules.sdn import analyst as AN
+
+    out = {t: {s: 0 for s in AN.SEVERITIES} for t in TECHNIQUES}
+    for c in results.get("cases") or []:
+        if c.get("role") != HARDWARE or c.get("kind") != "threat":
+            continue
+        for t in TECHNIQUES:
+            for r in c["runs"][t]:
+                if r.get("ok") and r.get("found") and r.get("found_severity") in out[t]:
+                    out[t][r["found_severity"]] += 1
+    return out
+
+
 def summary(results: dict) -> dict:
     """The measures by role (recorded, held_out, blind, hardware) and over all, and the pass
     rule's verdict on the blind role alone (19.13), with its power said."""
@@ -647,7 +671,8 @@ def summary(results: dict) -> dict:
                              f"{round(100 / max(1, blind['cases']))} points, so the power is low")}
     return {"roles": roles, "all": every, "pass_rule": verdict,
             "not_converted": NOT_CONVERTED, "stopped": results.get("stopped") or "",
-            "hardware": results.get("hardware") or {}, "issues": issue_counts(results)}
+            "hardware": results.get("hardware") or {}, "issues": issue_counts(results),
+            "hardware_severities": hardware_severities(results)}
 
 
 def report_markdown(results: dict, meta: dict) -> str:
@@ -680,6 +705,15 @@ def report_markdown(results: dict, meta: dict) -> str:
                                f"{'issue' if x['standing'] == 1 else 'issues'} standing on the "
                                "sheet: scored benign"
                                for x in hw.get("clean_with_issues") or []))
+    if any(c["role"] == HARDWARE for c in results.get("cases") or []):
+        # C2969: a hardware case counts a find at any severity, so say at which.
+        sev = s["hardware_severities"]
+        lines.append("- Hardware runs finding every planted issue, by the highest severity "
+                     "an issue was cited at (the sheet names none, so any severity counts as "
+                     "found, info included): "
+                     + "; ".join(f"{WORDS[t].split(' (')[0]} "
+                                 + ", ".join(f"{k} {v}" for k, v in sev[t].items())
+                                 for t in TECHNIQUES))
     if s["stopped"]:
         lines.append(f"- **Stopped:** {s['stopped']}")
     for role, r in list(s["roles"].items()) + [("all (not one measure: blind decides)", s["all"])]:

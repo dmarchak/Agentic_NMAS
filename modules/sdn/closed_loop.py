@@ -1123,12 +1123,18 @@ NO_DETECTION_WORDS = ("no detection rule fired on this collection: assess whethe
                       "evidence shows a threat the rules did not find")
 
 
+#: The most port rows a collection's request sends, the busiest by packet rate (C1992), as
+#: `detect.SECTION_FLOWS` bounds its flows; the rest are counted (``ports_read``).
+COLLECTION_PORTS = 50
+
+
 def collection_request(network: str, collected: dict, allowed, limits: dict) -> dict:
     """What scripts/nmas-sdn-classify-normal sends for *collected* (`collect_threat_data`'s
     answer on *network*), built with NO detection: ``{"section", "sent", "data", "context"}`` in
     `classify_pack`'s blocks (`request_blocks`). Its detection piece says no rule fired
     (``rule`` none, `NO_DETECTION_WORDS`), naming the switches and the collection's time. The
-    evidence: every port row read (its rates), the network's busiest flows (at most
+    evidence: the busiest port rows read (their rates; at most `COLLECTION_PORTS`, the rest
+    counted), the network's busiest flows (at most
     `detect.SECTION_FLOWS` by packets, the rest counted) and each switch's coverage, each with
     its id; *sent*'s ids are exactly the pieces' (`sent_evidence`), so every id sent may be
     cited, and its names add each switch's DPID. The catalogue is the *allowed* actions'
@@ -1147,17 +1153,22 @@ def collection_request(network: str, collected: dict, allowed, limits: dict) -> 
            "connections": sorted({str(c.get("connection")) for c, _s in switches}),
            "evidence": []}
     pieces = [det]
-    for _c, s in switches:
-        for p in s.get("ports") or []:
-            if p.get("id"):
-                pieces.append(dict(p, kind="port", sample=s.get("sample")))
+    ports = [dict(p, kind="port", sample=s.get("sample")) for _c, s in switches
+             for p in s.get("ports") or [] if p.get("id")]
+    # The busiest ports by packet rate, as the flows are bounded (C1992: every port of a few
+    # hundred switches passed the model's window); the rest counted (``ports_read``).
+    kept = {id(p) for p in sorted(ports, key=lambda p: -((p.get("rx_pps") or 0)
+                                                         + (p.get("tx_pps") or 0)))
+            [:COLLECTION_PORTS]}
+    pieces += [p for p in ports if id(p) in kept]
     pieces += [detect.flow_piece(f) for f in busiest]
     for _c, s in switches:
         pieces.append({"kind": "coverage", "dpid": s.get("dpid_hex"), **(s.get("coverage") or {
             "granularity": "not read", "words": "this switch's flows could not be read"})})
-    section = {"pieces": pieces, "total": len(flows), "subset": len(flows) > len(busiest),
+    section = {"pieces": pieces, "total": len(flows),
+               "subset": len(flows) > len(busiest) or len(ports) > len(kept),
                "counts": {"switches": len(switches), "flows": len(busiest),
-                          "ports": sum(p["kind"] == "port" for p in pieces)}}
+                          "ports": len(kept), "ports_read": len(ports)}}
     sent = sent_evidence(section)
     sent["names"] = sorted(set(sent["names"]) | {_canon(d) for d in dpids})
     return {"section": section, "sent": sent, "data": request_blocks(sent, section, limits),

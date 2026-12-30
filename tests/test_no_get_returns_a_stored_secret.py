@@ -57,7 +57,7 @@ def _p(tag):
 STORES = ("env", "settings", "credential_profile", "device_override",
           "template_secret", "devices_csv", "collector_config", "golden",
           "backup", "approval_queue", "snmp_traps", "legacy_devices_csv",
-          "legacy_golden")
+          "legacy_golden", "parked_password")
 
 #: The checker's `secret` patterns, each mapped to the store planted for it.
 #: A pattern the checker gains without a plant here fails the test below.
@@ -80,6 +80,8 @@ CHECKER_SECRET_CLASSES = {
     # Break-glass exports keep a salted digest per device, never a value; its GET readers use
     # counts and digests of their own (routes/v2.py, history_sources), never this file's.
     "breakglass_exports.jsonl": None,
+    # C4497 (2026-12-30): a rotation's parked password, planted above.
+    "lists/*/config_repo/.nsot/staging/credential/*": "parked_password",
 }
 
 #: GETs a verified person may use to see a secret: reveal-gated and audited.
@@ -186,6 +188,13 @@ def planted_stores():
         R.save_golden(LIST, [R.GoldenItem("r1", _config_body("Gold"), DEVICE["ip"])],
                       allow_new=True)
         values["golden"] = [_p("GoldSec"), _p("GoldComm")]
+
+        # A rotation's parked password (C4497: the checker's secret class): what an
+        # interrupted rotation leaves, sealed, in the network's repository.
+        from modules.nsot import credential_rotation as CR
+        CR.stage_plaintext(os.path.join(config.list_data_path(LIST), "config_repo"), "r1",
+                           _p("Parked"))
+        values["parked_password"] = [_p("Parked")]
 
         # Today's Backups left at 7.8 (C632); its folder outlives the code as files an
         # install may still hold, so it is planted as that residue, in the shape the

@@ -97,13 +97,9 @@ LOGS_ASK = ("the live tail's ask echoed (`s`): Python words `paused` into `pause
             "`from` into `from_query`, both drawn, and `g.qs()` carries both in every link")
 
 #: {route: [(keys, reason), ...]}: carried, drawn by no template of the same response.
-#: The pending page and its fragment (C1193): measured first on 2026-10-17, when a provider
-#: reached them (both were UNREACHED). The manifest's pending row and the ZTP stage are
-#: passed whole; these keys feed the route's own reckoning (the stepper's took_s, the stop
-#: rule) and are drawn through it, not by name (C1219: trim them or draw them).
-PENDING_UNDRAWN = ("the pending row's and the ZTP stage's own reckoning (age, counts, "
-                   "elapsed, identity), drawn through the stepper and the stop rule, not "
-                   "by name; C1219")
+#: The pending page and its fragment (C1193) carry the onboarding stepper's card, whose
+#: bookkeeping is the stepper's (`STEPPER`; `identity` is its first step's key); the pending
+#: row's own `age_seconds` is the stepper's took_s and is not passed (C1219).
 
 UNDRAWN = {
     "GET /v2/": [("attach_to headline triage ways", ATTENTION)],
@@ -128,10 +124,10 @@ UNDRAWN = {
         # The Performance tab's keys left this list on 2026-12-21 (C3166): the page draws the
         # tab's slot, and the tab's own route carries them (its entry below).
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED),
-        ("age_seconds counts elapsed_s total", PENDING_UNDRAWN),
+        ("counts elapsed_s total", STEPPER),
         ("intent_state", INTENT_STATE)],
     "GET /v2/device/<name>/pending/progress": [
-        ("age_seconds counts elapsed_s identity total", PENDING_UNDRAWN)],
+        ("counts elapsed_s identity total", STEPPER)],
     "GET /v2/device/<name>/actions": [("device_type ip username", DEVICE_ROW)],
     "GET /v2/device/<name>/deploy": [("ip", CARD_IP)],
     "GET /v2/device/<name>/drained": [("device_type ip username", DEVICE_ROW)],
@@ -405,7 +401,9 @@ UNDRAWN = {
 #: marked on its own row (`from_pool_beside_reservation`).
 #: -5 2026-12-25: C870, a Grafana panel's description (on its title's hover, two routes), the
 #: Redaction card's first failure (two routes) and the decline card's hold.
-UNDRAWN_CEILING = 309
+#: -2 2026-12-30: C1219, the pending page and its fragment are handed the pending row without
+#: its `age_seconds`, drawn as the stepper's took_s.
+UNDRAWN_CEILING = 307
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

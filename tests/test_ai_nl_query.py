@@ -1083,6 +1083,27 @@ def test_the_levels_drop_bulk_first_and_the_coverage_header_survives(monkeypatch
     assert "ask for a narrower question (outcome ask) rather than infer it" in text
 
 
+def test_c1828_v10_asks_which_switch_itself_and_v9_still_asks_the_model(world, monkeypatch):
+    """C1828: "CPU on the switch" among five switches reached the model, which may guess one.
+    From the version after v9, Mercury asks which itself, before any call, $0 and the logs
+    half's own words (`ask_which`, one path); v9 is unchanged and sends the question; a
+    question naming its switch is sent."""
+    from tests.test_ai_nl_logs import FIVE_SWITCHES
+    monkeypatch.setattr(nl_query, "_inventory", lambda name: FIVE_SWITCHES)
+    q = "CPU on the switch this morning"
+    got = _ask(world, q)
+    assert world.sent == [], "no model call"
+    assert (got["error"], got["by"], got["call_id"], got["cost_usd"]) == (
+        "ask", "mercury", "", 0.0)
+    assert got["clarify"] == "Which switch: s1, s2, s3, s4 or s5?"
+    assert got == nl_query.ask_which(q, FIVE_SWITCHES), "the logs half's answer, one path"
+    world.answer = _choices()
+    got = _ask(world, q, prompt=("nl_metrics", 9))
+    assert len(world.sent) == 1 and got.get("by") is None
+    got = _ask(world, "CPU on the switch s3 this morning")
+    assert len(world.sent) == 2 and got.get("error") != "ask"
+
+
 def test_v9_says_which_level_it_sent_and_what_it_dropped(world, monkeypatch):
     monkeypatch.setattr(nl_query, "context_levels", lambda name, store: [
         {"level": i, "dropped": list(nl_query.CONTEXT_DROPS[:i]), "summary": "x" * n,

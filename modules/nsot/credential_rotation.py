@@ -1265,7 +1265,12 @@ def consumer_report(hostname: str, mgmt_ip: str, list_name: str = "") -> list:
         {"name": "Mercury", "where": ("this device's own login on Credentials"
                                       if _inventory_is_netbox(list_name) else
                                       "devices.csv (this device's row)"),
-         "action": "updated automatically"},
+         # C892: what the code does, no more: the rotation holds the device, a background
+         # read asks no held device, and each read loads the device's row afresh; a read
+         # that began just before the hold can still try the old password once.
+         "action": ("updated automatically; background reads skip the device while the "
+                    "rotation holds it, and a read already under way when it began may try "
+                    "the old password once")},
     ]
     if "yang_push_script" not in not_applicable():
         rows.append(_yang_push_consumer(mgmt_ip))

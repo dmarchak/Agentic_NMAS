@@ -924,6 +924,26 @@ class TestPassOnesRetryTrimsTheStandardReads:
                         "provider's count (3,000 over 2,000)"), said
         assert got["ok"] is True and got["state"] == "answered", got
 
+    def test_c3894_every_reads_row_the_retried_pass_1_carried_has_its_sent_row(self):
+        # C3894: the standard reads' row and the trimmed reads' row both went in the retry's
+        # call; neither is left as "not recorded whether pass 2 was sent".
+        gw = RefusedFirstGateway(_first())
+        got = _run(gw, family=_family(run=Runner({"topology": self.TEXT,
+                                                  "port_stats": "port 1 rx 9"})),
+                   feature=self._feature(),
+                   pregather=[_ask("port_stats", dpid=DPID1), _ask("topology")])
+        from modules.ai import read_log
+        assert len(got["loops"]) == 2, got["loops"]
+        by_loop = {lp["loop"]: lp for lp in read_log.loops()["loops"]}
+        for loop in got["loops"]:
+            sent = by_loop[loop]["sent"]
+            assert sent and sent["left_host"] is True, (loop, sent)
+            assert sent["second_call"] == got["first"]["call_id"], (loop, sent)
+        first = by_loop[got["loops"][0]]
+        uncut = [i for i in first["to_send"] if i not in by_loop[got["loops"][1]]["to_send"]]
+        assert uncut and all(read_log.left_host_words(first, i).startswith(
+            "sent to the provider") for i in uncut), first
+
     def test_the_features_own_cut_comes_first(self):
         cut = []
 

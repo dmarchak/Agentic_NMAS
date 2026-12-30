@@ -118,6 +118,26 @@ class TestRefusals:
         assert mm["expected"] == OLD_SETTINGS and mm["has"][0] == "trap errors"
         assert r["headline"] == "2 device(s), 1 group(s), 1 refused"
 
+    def test_c4482_a_new_access_list_with_no_type_is_refused_naming_the_whole_form(self, lab):
+        """C4482: an access list made by a field step carries no type, by which it is keyed
+        and rendered; refused at the gate, naming the whole form, never given a guessed type.
+        The whole form with its type is not refused so."""
+        repo, _hostvars, _R = lab
+        entries = ["permit ipv6 2001:db8:10::/64 host 2001:db8::8",
+                   "permit ip 192.0.2.0 0.0.0.255 host 198.51.100.8"]
+        steps = [{"path": ["acls", "WEB-OUT", "entries"], "before": BI.ABSENT,
+                  "after": entries}]
+        r = _plan(repo, ["r1"], steps=steps)
+        assert [x["device"] for x in r["refused"]] == ["r1"], r
+        assert ("access list WEB-OUT names no type: set acls.WEB-OUT whole, with its type and "
+                "entries ({type, entries}), to add it") in r["refused"][0]["reason"]
+        whole = [{"path": ["acls", "WEB-OUT"], "before": BI.ABSENT,
+                  "after": {"type": "extended", "entries": entries[1:]}}]
+        r = _plan(repo, ["r1"], steps=whole)
+        assert not any("names no type" in x["reason"] for x in r["refused"]), r
+        assert BI.untyped_new_acls({"acls": [{"name": "OLD"}]}, {"acls": [{"name": "OLD"}]}) \
+            == [], "an access list intent already held is not judged here"
+
     def test_an_empty_logging_block_like_r6s_is_refused(self, lab):
         repo, hostvars, R = lab
         doc = hostvars.read_committed(repo, "r3")

@@ -185,6 +185,20 @@ def test_the_stores_the_host_held_land_in_their_writers_class(tmp_path, rel, kin
     assert got["counts"] == {kind: 1}, got
 
 
+def test_c4497_a_parked_rotation_password_is_a_secret_held_to_0600(tmp_path):
+    """C4497: a credential rotation's parked password lies under the network's repository,
+    whose files are config; it is a secret, so a loose one fails, and the repository's other
+    files stay config."""
+    from modules.nsot.credential_rotation import STAGING_REL
+
+    parked = f"lists/default/config_repo/{STAGING_REL}/edge1.enc"
+    got = _files(tmp_path, {parked: (0o600, "x"),
+                            "lists/default/config_repo/golden/edge1.cfg": (0o600, "x")})
+    assert got["counts"] == {"secret": 1, "config": 1}, got
+    got = _files(tmp_path / "loose", {parked: (0o640, "x")})
+    assert [r for r, _ in got["loose"]] == [parked]
+
+
 @pytest.mark.parametrize("rel", ["lists/default/settings.json", "breakglass_exports.jsonl"])
 def test_a_loose_new_secret_store_fails(tmp_path, rel):
     got = _files(tmp_path, {rel: (0o664, "x")})
