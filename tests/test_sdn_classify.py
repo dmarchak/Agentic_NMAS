@@ -360,6 +360,67 @@ def test_the_loop_s_log_says_a_severity_the_floor_raised_and_the_model_s_own(wor
     assert (said in line) is raised and ("raised in code" in line) is raised
 
 
+def test_c2306_a_flood_s_measured_rate_floors_its_severity(world):
+    """C2306 (C1994's ruling applied to a flood): the recorded flood on s1, 1,783 packets a
+    second against its threshold of 50, is at least high; the model's medium is raised in
+    code, its own rating kept beside it and the floor's words said."""
+    keep_pack(FLOOD)
+    port = FLOOD["expect"]["cites_any"][0]
+    world.answer = answer(threat_type="flood", action_id="drop_source", severity="medium",
+                          affected_devices=["192.0.2.2"],
+                          parameters=dict(PARAMS, source="192.0.2.2"), evidence_refs=[port])
+    got = classify_as_person(world, c=FLOOD)["classification"]
+    assert (got["severity"], got["severity_from_model"]) == ("high", "medium")
+    assert got["severity_floor"] == ("at least high: the port received 1,783 packets a second, "
+                                     "at least 5 times its threshold of 50 (measured in code "
+                                     "from the switch's counters)")
+
+
+def _every_case():
+    for name in ("recorded", "held_out", "recorded_from_blind", "recorded_walk"):
+        with open(os.path.join(CASES, f"{name}.json"), encoding="utf-8") as fh:
+            for c in json.load(fh)["cases"]:
+                yield name, c
+
+
+def test_c2306_every_keyed_threat_measured_in_packets_a_second_is_floored_within_its_key():
+    """Every recorded, held-out and blind case whose detection is measured in packets a second
+    and whose key finds a threat: its floor is high and high is within the key's severities,
+    so a model's lower rating is raised to an answer the key accepts; a benign flood (no
+    threat in its key) is left as the model rates it; a port-count scan has no rate floor."""
+    rated = benign = scans = 0
+    for name, c in _every_case():
+        det, exp = c["detection"], c["expect"]
+        unit = (det.get("measurement") or {}).get("unit")
+        if det.get("effect"):
+            continue
+        floor = CL.severity_floor(det)
+        if unit == "ports":
+            scans += 1
+            assert floor == {}, (name, c["key"])
+        elif unit == "pps" and exp["threat_detected"]:
+            rated += 1
+            assert floor["severity"] == "high" and "high" in exp["severity"], (name, c["key"])
+            assert CL.apply_floor({"threat_detected": True, "severity": "medium"},
+                                  det)["severity"] == "high"
+        elif unit == "pps":
+            benign += 1
+            shown = {"threat_detected": False, "severity": "none"}
+            assert CL.apply_floor(shown, det) == shown, (name, c["key"])
+    assert rated >= 15 and benign >= 9 and scans >= 10, (rated, benign, scans)
+
+
+@pytest.mark.parametrize("rate,limit,unit,floor", [
+    (250, 50, "pps", "high"), (249, 50, "pps", None), (680, 100, "pps", "high"),
+    (499, 100, "pps", None), (900, 20, "ports", None), (500, 0, "pps", None),
+    (None, 50, "pps", None)])
+def test_c2306_the_rate_floor_is_five_times_the_detection_s_own_threshold(rate, limit, unit,
+                                                                          floor):
+    det = {"rule": "flood", "measurement": {"value": rate, "unit": unit},
+           "threshold": {"value": limit}}
+    assert CL.severity_floor(det).get("severity") == floor
+
+
 def test_a_rate_limit_s_rate_and_unit_are_kept(world):
     keep_pack(FLOOD)
     port = FLOOD["expect"]["cites_any"][0]

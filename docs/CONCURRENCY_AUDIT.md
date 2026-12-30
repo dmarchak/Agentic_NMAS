@@ -668,9 +668,11 @@ The confirm starts a thread after its own token check (routes/netbox_safety.py:2
 (modules/netbox_client.py:3716-3726), and it truncates the status file in place, while other
 writers use a shared `.tmp` (:3605-3609, 3681-3685), all under an in-process lock (:44). Two
 people each with a valid preview can import the same list at once, racing get-then-create
-in NetBox. Under several workers, tokens live in a module dict
-(modules/netbox_authz.py:35-36), so a confirm reaching another worker is refused as a token
-"this server never issued" (:162-164). That fails closed: medium, not high.
+in NetBox. Under several workers, tokens lived in a module dict, so a confirm reaching another
+worker was refused as a token "this server never issued". That failed closed: medium, not
+high. *Fixed 2026-12-30 (C1512):* the tokens are one file in the data directory under
+`filestore.PathLock`, keyed by each token's SHA-256, so every worker consumes the same token
+once (`netbox_authz`, tests/test_netbox_authz.py `TestAcrossProcesses`).
 
 *Widened on review: the tab is not the only NetBox writer.* Onboarding phase two writes
 through `sync_list_to_netbox` (modules/nsot/onboard.py:1325). Adopt imports the same way

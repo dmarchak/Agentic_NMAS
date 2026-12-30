@@ -15,16 +15,19 @@ On execute the plan is **recomputed** and re-hashed. If NetBox changed between
 preview and confirm the hashes differ and the operation aborts, so the operator
 can never approve one set of changes and have a different set applied.
 
-The token store is in-process, which matches the app's single-process
-deployment. Tokens do not survive a restart — a restart simply means the
-operator previews again.
+**The token store is shared by every worker process** (C1512: a confirm landing on another
+process than its preview's was refused; several worker processes are a standing assumption): one
+file in the data directory (`STORE_FILE`), each read-modify-write under `filestore.PathLock`
+(across threads and processes) and replaced atomically. It keys each token by its SHA-256, so
+the token itself, the capability, is never at rest; an unreadable store refuses, and is kept
+aside, never read as empty.
 """
 
 import hashlib
 import json
 import logging
+import os
 import secrets
-import threading
 import time
 
 log = logging.getLogger(__name__)
@@ -32,22 +35,47 @@ log = logging.getLogger(__name__)
 #: Tokens are meant to be confirmed within a few minutes of previewing.
 DEFAULT_TTL_SECONDS = 300
 
-_tokens: dict = {}
-_lock = threading.Lock()
+#: The store's file in the data directory: ``{"live", "spent", "expired"}``, each keyed by a
+#: token's SHA-256.
+STORE_FILE = "netbox_confirm_tokens.json"
 
 #: Tokens that were USED or EXPIRED, remembered (bounded) so a refusal can say
 #: WHICH, with its times. "Expired or already used" named neither and hid a
 #: third state, the one that happened (2026-09-28): a token this server never
 #: issued, because the preview's response had masked it on the way out.
-_spent: dict = {}
-_expired: dict = {}
 _REMEMBER = 256
 
 
-def _remember(store: dict, token: str, entry: dict) -> None:
-    store[token] = entry
+def _path() -> str:
+    from modules import config
+    return os.path.join(config.DATA_DIR, STORE_FILE)
+
+
+def _key(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _remember(store: dict, key: str, entry: dict) -> None:
+    store[key] = entry
     while len(store) > _REMEMBER:
         store.pop(next(iter(store)))
+
+
+def _locked():
+    from modules.filestore import PathLock
+    return PathLock(_path)
+
+
+def _load() -> dict:
+    """The store for a read-modify-write, under `_locked()`; raises `StoreUnreadable`."""
+    from modules.filestore import read_json_for_write
+    got = read_json_for_write(_path(), empty={})
+    return {part: dict(got.get(part) or {}) for part in ("live", "spent", "expired")}
+
+
+def _save(store: dict) -> None:
+    from modules.filestore import write_atomic
+    write_atomic(_path(), json.dumps(store, sort_keys=True))
 
 
 # ---------------------------------------------------------------------------
@@ -112,19 +140,22 @@ def compute_plan_hash(plan: dict) -> str:
 # Tokens
 # ---------------------------------------------------------------------------
 
-def _purge_expired_locked(now: float) -> None:
-    for token in [t for t, e in _tokens.items() if e["expires_at"] <= now]:
-        _remember(_expired, token, _tokens.pop(token))
+def _purge_expired(store: dict, now: float) -> None:
+    live = store["live"]
+    for key in [k for k, e in live.items() if e["expires_at"] <= now]:
+        _remember(store["expired"], key, live.pop(key))
 
 
 def issue_token(operation: str, list_name: str, plan_hash: str,
                 ttl: int = DEFAULT_TTL_SECONDS) -> dict:
-    """Issue a single-use authorization token for one previewed operation."""
+    """Issue a single-use authorization token for one previewed operation. Raises
+    `filestore.StoreUnreadable` when the store cannot be read: no token is issued over it."""
     token = secrets.token_urlsafe(32)
     now = time.time()
-    with _lock:
-        _purge_expired_locked(now)
-        _tokens[token] = {
+    with _locked():
+        store = _load()
+        _purge_expired(store, now)
+        store["live"][_key(token)] = {
             "operation":  operation,
             "list_name":  list_name,
             "plan_hash":  plan_hash,
@@ -132,6 +163,7 @@ def issue_token(operation: str, list_name: str, plan_hash: str,
             "issued_at":  now,
             "ttl":        ttl,
         }
+        _save(store)
     log.info("netbox_authz: issued token for %s on '%s' (ttl %ds)",
              operation, list_name, ttl)
     return {"token": token, "expires_in": ttl, "plan_hash": plan_hash}
@@ -141,15 +173,26 @@ def consume_token(token: str, operation: str, list_name: str) -> tuple:
     """Consume a token. Returns ``(ok, error, plan_hash)``.
 
     The token is removed whether or not it validates, so a token can never be
-    replayed — not even after a failed attempt.
+    replayed — not even after a failed attempt. A store that cannot be read refuses, naming
+    why, and consumes nothing.
     """
+    from modules.filestore import StoreUnreadable
+
     now = time.time()
-    with _lock:
-        _purge_expired_locked(now)
-        entry = _tokens.pop(token, None)
-        if entry is not None:
-            _remember(_spent, token, dict(entry, used_at=now))
-        spent, expired = _spent.get(token), _expired.get(token)
+    key = _key(token or "")
+    try:
+        with _locked():
+            store = _load()
+            _purge_expired(store, now)
+            entry = store["live"].pop(key, None)
+            if entry is not None:
+                # A spent confirmation keeps only when it was used, which is all a refusal
+                # reads (`_refusal`): what it confirmed stays out of the store at rest.
+                _remember(store["spent"], key, {"used_at": now})
+            _save(store)
+            spent, expired = store["spent"].get(key), store["expired"].get(key)
+    except StoreUnreadable as exc:
+        return False, f"{exc} Run the preview again once it is repaired.", ""
 
     if entry is None:
         return False, _refusal(now, spent, expired), ""
@@ -171,9 +214,9 @@ def _refusal(now: float, spent, expired) -> str:
                 f"is {ttl} s from when the preview was computed, and it was computed "
                 f"{now - expired.get('issued_at', expired['expires_at'] - ttl):.0f} s ago. "
                 "Run the preview again.")
-    return ("This confirmation is not one this server issued: the server may have restarted "
-            "since the preview (confirmations live in memory), or the confirmation did not "
-            "arrive intact. Run the preview again.")
+    return ("This confirmation is not one this server issued: the confirmation did not "
+            "arrive intact, or it is older than the last "
+            f"{_REMEMBER} confirmations remembered. Run the preview again.")
 
 
 def verify_plan_unchanged(expected_hash: str, current_plan: dict) -> tuple:
@@ -187,18 +230,21 @@ def verify_plan_unchanged(expected_hash: str, current_plan: dict) -> tuple:
 
 def active_token_count() -> int:
     """Outstanding unconsumed tokens. For tests and diagnostics."""
-    with _lock:
-        _purge_expired_locked(time.time())
-        return len(_tokens)
+    with _locked():
+        store = _load()
+        _purge_expired(store, time.time())
+        return len(store["live"])
 
 
 def clear_tokens() -> None:
-    _spent.clear()
-    _expired.clear()
-    _clear_live()
+    """Drop every token, live, used and expired. Used by tests."""
+    with _locked():
+        _save({"live": {}, "spent": {}, "expired": {}})
 
 
 def _clear_live() -> None:
-    """Drop every outstanding token. Used by tests."""
-    with _lock:
-        _tokens.clear()
+    """Drop every outstanding token, keeping the used and expired. Used by tests."""
+    with _locked():
+        store = _load()
+        store["live"].clear()
+        _save(store)

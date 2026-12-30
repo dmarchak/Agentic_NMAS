@@ -203,10 +203,6 @@ EQUIVALENT = [
            'return "<new>"', ('return "XX<new>XX"', 'return "<NEW>"'),
            "the placeholder is one constant for every synthetic id either way"),
     *_each("modules.netbox_authz.consume_token",
-           "_remember(_spent, token, dict(entry, used_at=now))",
-           ("_remember(_spent, token, dict(used_at=now))",),
-           "a spent entry is read only by `_refusal`, for its `used_at`"),
-    *_each("modules.netbox_authz.consume_token",
            'return False, _refusal(now, spent, expired), ""',
            ('return False, _refusal(now, spent, expired), "XXXX"',),
            "the plan hash of a refusal is read by nothing: `netbox_ops.authorize`, the one "

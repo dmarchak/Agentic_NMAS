@@ -169,6 +169,83 @@ class TestTokenLifecycle:
         assert all(len(t) >= 32 for t in tokens)
 
 
+CHILD = '''
+import sys
+sys.path.insert(0, {root!r})
+from modules import config
+config.DATA_DIR = sys.argv[1]
+from modules import netbox_authz as Z
+if sys.argv[2] == "issue":
+    print(Z.issue_token("import", "Lab", "hash-from-the-child")["token"])
+else:
+    print(Z.consume_token(sys.argv[3], "import", "Lab")[0])
+'''
+
+
+def _child(tmp_path, *args) -> str:
+    import os
+    import subprocess
+    import sys
+    from modules import config
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = tmp_path / "child.py"
+    script.write_text(CHILD.format(root=root))
+    got = subprocess.run([sys.executable, str(script), config.DATA_DIR, *args],
+                         capture_output=True, text=True, timeout=120)
+    assert got.returncode == 0, got.stderr[-2000:]
+    return got.stdout.strip().splitlines()[-1]
+
+
+class TestAcrossProcesses:
+    """C1512: a confirm that lands on another worker process than its preview's is judged by
+    the same store: issued in one process, it is consumed in another exactly once."""
+
+    def test_a_token_another_process_issued_is_consumed_here_once(self, tmp_path):
+        token = _child(tmp_path, "issue")
+        ok, err, approved = consume_token(token, "import", "Lab")
+        assert (ok, err, approved) == (True, "", "hash-from-the-child")
+        ok, err, _ = consume_token(token, "import", "Lab")
+        assert ok is False and err.startswith("This confirmation was already used, ")
+
+    def test_a_token_this_process_issued_is_spent_for_another(self, tmp_path):
+        token = issue_token("import", "Lab", "hash1")["token"]
+        assert _child(tmp_path, "consume", token) == "True"
+        ok, err, _ = consume_token(token, "import", "Lab")
+        assert ok is False and err.startswith("This confirmation was already used, ")
+
+    def test_the_store_keeps_no_token_only_its_digest(self):
+        import hashlib
+        token = issue_token("import", "Lab", "hash1")["token"]
+        text = open(netbox_authz._path(), encoding="utf-8").read()
+        assert token not in text
+        assert hashlib.sha256(token.encode()).hexdigest() in text
+
+    def test_a_spent_confirmation_keeps_only_when_it_was_used(self):
+        """What a spent confirmation confirmed (its operation, network and plan hash) leaves the
+        store when it is used: the refusal of a second use reads its time alone."""
+        import hashlib
+        import json
+        token = issue_token("import", "Lab", "hash1")["token"]
+        assert consume_token(token, "import", "Lab")[0] is True
+        with open(netbox_authz._path(), encoding="utf-8") as fh:
+            store = json.load(fh)
+        spent = store["spent"][hashlib.sha256(token.encode()).hexdigest()]
+        assert list(spent) == ["used_at"] and isinstance(spent["used_at"], float), spent
+        assert "hash1" not in json.dumps(store)
+        ok, err, _ = consume_token(token, "import", "Lab")
+        assert ok is False and err.startswith("This confirmation was already used, ")
+
+    def test_an_unreadable_store_refuses_and_consumes_nothing(self):
+        token = issue_token("import", "Lab", "hash1")["token"]
+        path = netbox_authz._path()
+        good = open(path, encoding="utf-8").read()
+        open(path, "w", encoding="utf-8").write("{not json")
+        ok, err, _ = consume_token(token, "import", "Lab")
+        assert ok is False and "could not be read" in err
+        open(path, "w", encoding="utf-8").write(good)
+        assert consume_token(token, "import", "Lab")[0] is True, "nothing was consumed"
+
+
 class TestPlanReverification:
     def test_unchanged_plan_passes(self):
         plan = _plan("R1", "R2")

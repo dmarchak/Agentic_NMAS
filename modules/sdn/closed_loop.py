@@ -1064,12 +1064,40 @@ EFFECT_WORDS = {"copies_to_controller": "copies its traffic to the controller"}
 SEVERITIES = ("none", "low", "medium", "high", "critical")
 
 
+#: C2306 (the operator's C1994 ruling, a floor in code that the model may raise and never lower,
+#: applied to a flood; the agent's recommended option under the Phase 7 mode, 2026-12-30): a
+#: detection measured in packets a second (the flood rule's held rate, or the high packet rate
+#: rule's) whose rate is at least `RATE_FLOOR_FACTOR` times its own threshold is at least
+#: `RATE_FLOOR` once the classifier finds a threat. The factor is the flood rule's own default
+#: (`sdn_flood_factor`, 5); a port-count scan has no rate floor. Measured on every recorded,
+#: held-out and blind flood case (C2306's 46 of 90 misses were "medium, expected high"): the
+#: least such threat is 680 packets a second against a threshold of 100 (F6 1 of 8).
+RATE_FLOOR, RATE_FLOOR_FACTOR = "high", 5
+
+
+def _rate_floor(detection: dict) -> dict:
+    """The floor *detection*'s measured packet rate sets (`RATE_FLOOR`), or ``{}``."""
+    m = (detection or {}).get("measurement") or {}
+    limit = ((detection or {}).get("threshold") or {}).get("value")
+    try:
+        rate, limit = float(m.get("value")), float(limit)
+    except (TypeError, ValueError):
+        return {}
+    if m.get("unit") != "pps" or limit <= 0 or rate < RATE_FLOOR_FACTOR * limit:
+        return {}
+    return {"severity": RATE_FLOOR,
+            "words": f"at least {RATE_FLOOR}: the port received {rate:,.0f} packets a second, "
+                     f"at least {RATE_FLOOR_FACTOR} times its threshold of {limit:g} (measured "
+                     "in code from the switch's counters)"}
+
+
 def severity_floor(detection: dict) -> dict:
-    """The floor *detection*'s effect sets: ``{"severity", "words"}``, or ``{}`` for none."""
+    """The floor *detection*'s effect sets: ``{"severity", "words"}``, or ``{}`` for none; a
+    detection with no effect, the floor its measured packet rate sets (`_rate_floor`, C2306)."""
     eff = (detection or {}).get("effect") or {}
     floor = SEVERITY_FLOOR.get(eff.get("class") or "")
     if not floor:
-        return {}
+        return _rate_floor(detection)
     return {"severity": floor,
             "words": f"at least {floor}: the flow "
                      f"{EFFECT_WORDS.get(eff.get('class'), eff.get('class'))} (its "
