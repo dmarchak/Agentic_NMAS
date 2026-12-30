@@ -86,6 +86,9 @@ host), kept out of the product by the lab-specifics rule; listed so the walk's c
 | M54 | Declare a host SDN responses never target, or activity to expect from one (its rules, owner, reason and days), and end either | SDN › Responses, Declared hosts; manual: sdn#declared-hosts | DECISION | which hosts may never be cut off, and which traffic is approved, only a person knows; devices, controllers, this host and the services the settings name need no declaration | C2010, C2262 |
 | M55 | Approve a rule for SDN AUTO (its highest risk, owner, reason and days), end an approval, and start or end a dry run | SDN › Responses, Mode; manual: sdn#auto-rules | DECISION | which attacks may be answered with no one present is a person's, judged from the dry run's count; the count itself is Mercury's | C2012, C2013 |
 
+| M56 | Write an accepted "Was this right?" case draft's `expect` | docs/manual/how-it-works/ai-feedback.md (Answers said wrong); Settings › AI, Answers said wrong | DECISION | what the right answer was is a person's judgement; the draft carries the call and the words, never the answer it should have given | — |
+| M57 | Copy an accepted case draft (Copy the draft, or the JSON download) into its feature's case file in the repository and commit it | docs/manual/how-it-works/ai-feedback.md (Answers said wrong) | LABOUR | Mercury writes no case file: a case file is published with the repository, and a new case is judged in CI from its commit. Mercury could write the draft with the person's `expect` to a reviewed change of its own; it does not yet | C2133: the accepted draft written to its case file with a person's `expect` |
+
 ## Candidates to automate, sized where known (none built now; Lab 8's build first)
 
 - **The per-link ZTP subnet** (M8 to M10): C1460, M to L; C1412 and C1413 (B).

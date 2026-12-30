@@ -1690,10 +1690,14 @@ BATCH_MAX_REQUESTS = 100_000
 BATCH_MAX_BYTES = 256 * 1024 * 1024
 #: A request's custom_id, as the provider takes one.
 _CUSTOM_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-#: "Most batches finish within 1 hour" (the provider's batch page, read 2026-10-29): stated,
-#: not measured here. The wait's bound is 2.5 times it (CLAUDE.md: a bound is about 2.5x the
-#: time it covers), re-derived once rounds have been measured (each row keeps its latency).
-BATCH_EXPECTED_S = 3600.0
+#: The longest batch measured (C2167): the host's call ledger, read 2026-12-30, holds 26
+#: batches (2026-10-29 to 2026-11-14, 3 to 543 requests each) that ended in 91 s to 426 s,
+#: the longest 425.9 s (440 requests). The provider says only that most batches finish within
+#: an hour (its batch page, read 2026-10-29). The wait's bound is 2.5 times the measured
+#: longest (CLAUDE.md: a bound is about 2.5x the time it covers). A bound that fires asks the
+#: provider to cancel the batch: once the cancel ends it, what it processed is still read, and
+#: what it did not is not billed.
+BATCH_EXPECTED_S = 426.0
 BATCH_WAIT_S = 2.5 * BATCH_EXPECTED_S
 #: Between two reads of the batch's state.
 BATCH_POLL_S = 30.0
@@ -1976,8 +1980,8 @@ def ask_batch(requests: list, *, actor: str, trigger: dict, today: str = None,
         waited = _await_batch(provider, batch, key, bound_s=BATCH_WAIT_S, started=started,
                               sleep=sleep, clock=clock, words=(
                                   f"its bound of {BATCH_WAIT_S:.0f} s (2.5 times the "
-                                  f"{BATCH_EXPECTED_S:.0f} s the provider says most batches "
-                                  "finish within)"))
+                                  f"{BATCH_EXPECTED_S:.0f} s the longest measured batch "
+                                  "took)"))
         batch = waited["batch"]
         if not waited["ended"]:
             why = waited["why"]

@@ -706,18 +706,19 @@ def test_a_batch_out_of_shape_is_refused_and_nothing_sent(world, reqs, words):
 # ── the wait ──────────────────────────────────────────────────────────────────────────────
 
 def test_the_wait_is_bounded_and_fires_naming_what_ran(world):
-    """Never ended: the bound (2.5 times the provider's hour) fires, the batch is asked to
-    cancel, and when that does not end it either, every request counts its worst case."""
+    """Never ended: the bound (2.5 times the longest measured batch, C2167) fires, the batch
+    is asked to cancel, and when that does not end it either, every request counts its worst
+    case."""
     fake = FakeBatches(states=["in_progress"] * 1000, after_cancel=["canceling"] * 1000)
     clock = Clock()
     got = gateway.ask_batch(_requests("a"), actor=RUN, trigger=_eval(), today=TODAY,
                             provider=fake, sleep=clock.sleep, clock=clock)
-    assert gateway.BATCH_WAIT_S == 9000.0 == 2.5 * gateway.BATCH_EXPECTED_S
+    assert gateway.BATCH_WAIT_S == 1065.0 == 2.5 * gateway.BATCH_EXPECTED_S
     assert fake.canceled is True and got["error"] == "batch_unfinished"
     polls = int(gateway.BATCH_WAIT_S // gateway.BATCH_POLL_S) + 1
     assert got["detail"].startswith(
         f"the batch msgbatch_0test ran {polls * 30} s and had not ended, past its bound of "
-        f"9000 s (2.5 times the 3600 s the provider says most batches finish within) ({polls} "
+        f"1065 s (2.5 times the 426 s the longest measured batch took) ({polls} "
         "reads of its state, the last 'in_progress', 1 of its requests still processing); it "
         "was asked to cancel, and the batch msgbatch_0test ran ")
     assert "past the 300 s a cancel is waited on" in got["detail"]

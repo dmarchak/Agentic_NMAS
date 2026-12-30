@@ -200,9 +200,14 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
                "context": got.get("context"),
                "misses": (cases.logs_misses if logs else cases.misses)(case["expect"], got,
                                                                        now)}
+        # A case whose offer a change moved after the set was written (C2068) is read apart:
+        # its verdict is not a blind reading of the offer.
+        if case.get("not_blind"):
+            rec["not_blind"] = case["not_blind"]
         got_all.append(rec)
         verdict = "pass" if not rec["misses"] else "MISS: " + "; ".join(rec["misses"])
-        print(f"case {case['n']:2d}: {verdict}")
+        apart = f" (read apart, not blind: {rec['not_blind']})" if rec.get("not_blind") else ""
+        print(f"case {case['n']:2d}: {verdict}{apart}")
     with open(out, "w", encoding="utf-8") as fh:
         json.dump({"model": pin, "thinking": thinking or "the task's pin",
                    **({"void": void} if void else {}),
@@ -214,6 +219,12 @@ def record(checkout: str, list_name: str, actor: str, out: str, case_file: str =
         return 1
     passed = sum(1 for r in got_all if not r["misses"])
     print(f"{passed} of {len(got_all)} recorded cases pass; ${spent:.4f} spent; written {out}")
+    apart = [r for r in got_all if r.get("not_blind")]
+    if apart:
+        blind = [r for r in got_all if not r.get("not_blind")]
+        print(f"blind: {sum(1 for r in blind if not r['misses'])} of {len(blind)} pass; read "
+              f"apart, not blind: {sum(1 for r in apart if not r['misses'])} of {len(apart)} "
+              f"pass (cases {', '.join(str(r['n']) for r in apart)})")
     # The misses kept where History › Export reads them too (C2954).
     from modules.sdn import evaluations
 

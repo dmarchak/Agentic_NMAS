@@ -2004,6 +2004,34 @@ class TestTestsThatFailInTheCopy:
         assert "-v" in asked[0] and "-q" not in asked[0]
         assert "passed its" in (out / "copy-run.log").read_text(encoding="utf-8")
 
+    def test_c1650_the_refresh_deselects_what_the_job_s_installs_make_false(self, tmp_path,
+                                                                             monkeypatch):
+        """C1650: the coverage refresh runs with `--deselect` for each test the job's own
+        installs make false (`FALSE_IN_THE_JOB`, each with its reason), and each id names a
+        test that exists, so a renamed one cannot leave the list deselecting nothing."""
+        import ast
+        import subprocess as sp
+
+        cli = _cli()
+        asked = []
+
+        def ran(cmd, **kw):
+            asked.append(cmd)
+            return sp.CompletedProcess(cmd, 0, stdout="", stderr="")
+        monkeypatch.setattr(cli.subprocess, "run", ran)
+        got = cli._refresh(["modules/x.py::f"], str(tmp_path / "out"), "HEAD",
+                           files=["tests/test_x.py"])
+        assert "measured nothing usable" in got["why"], "the stand-in leaves no data"
+        assert M.FALSE_IN_THE_JOB, "the list holds C1650's test"
+        for test_id, why in M.FALSE_IN_THE_JOB.items():
+            at = asked[0].index(test_id)
+            assert asked[0][at - 1] == "--deselect", asked[0]
+            assert why.strip(), test_id
+            path, name = test_id.split("::")
+            tree = ast.parse(open(os.path.join(ROOT, path), encoding="utf-8").read())
+            assert name in {n.name for n in ast.walk(tree)
+                            if isinstance(n, ast.FunctionDef)}, f"{test_id} names no test"
+
     def test_the_copy_runs_bound_is_about_two_and_a_half_times_the_runner_s(self):
         """The bound is read against the runner's measured copy runs (299 s and 340 s, nights #9
         and #10), never a laptop's: about 2.5 times the larger."""

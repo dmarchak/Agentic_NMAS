@@ -130,6 +130,22 @@ def failing_as_run(text: str) -> list:
     return out
 
 
+#: Tests the mutation job's own installs make false, each with its reason (C1650). The
+#: coverage refresh deselects them by id, never by a skip in the test: in CI and the gate they
+#: run as always. Each reaches no mutated function, so deselecting one costs no verdict; run,
+#: it fails at head every refresh and is noise in the summary.
+FALSE_IN_THE_JOB = {
+    "tests/test_requirements_lock.py::test_pip_check_complains_of_exactly_the_overrides":
+        "the job installs mutmut and its dependencies beside the lock, so `pip check` judges "
+        "a set that is not the lock's alone",
+}
+
+
+def deselect_args(ids) -> list:
+    """pytest's ``--deselect <id>`` for each of *ids*, in order."""
+    return [arg for i in ids for arg in ("--deselect", i)]
+
+
 def with_deselected(cfg: str, ids: list) -> str:
     """mutmut's setup.cfg with `--deselect <id>` for each of *ids* among its pytest arguments
     (one argument a line, as mutmut reads them)."""

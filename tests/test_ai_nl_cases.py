@@ -358,6 +358,39 @@ def test_the_recorder_records_each_case_and_judges_it(world, tmp_path, capsys, m
     assert "case  1: pass" in capsys.readouterr().out
 
 
+def test_c2068_a_case_whose_offer_moved_is_read_apart(world, tmp_path, capsys, monkeypatch):
+    """C2068: a case marked `not_blind` (its offer moved after the set was written) carries
+    the mark into its recording, says so on its verdict line, and the summary counts the
+    blind cases and the marked ones apart, naming the marked ones. The held-out logs sets
+    mark the four cases C1823 moved."""
+    from modules.ai import anthropic_adapter
+    from tests.test_ai_nl_query import _choices
+    monkeypatch.setattr(anthropic_adapter, "send", world.send)
+    world.answer = _choices(metric="cpmCPUTotal5minRev", devices=["r1"], operations=[],
+                            top="none", range="1h")
+    data = json.loads(json.dumps(SET))
+    data["cases"][0]["not_blind"] = "its offer moved"
+    data["cases"][2]["not_blind"] = "its offer moved too"
+    case_file = tmp_path / "cases.json"
+    case_file.write_text(json.dumps(data))
+    out = tmp_path / "rec.json"
+    assert _recorder().record(ROOT, "Lab", "evaluation:test-run", str(out),
+                              case_file=str(case_file)) == 0
+    recs = json.loads(out.read_text())["recordings"]
+    assert [r["n"] for r in recs if r.get("not_blind")] == [1, 3]
+    assert recs[0]["not_blind"] == "its offer moved" and recs[2]["misses"], "case 3 misses"
+    said = capsys.readouterr().out
+    assert "case  1: pass (read apart, not blind: its offer moved)" in said
+    blind = [r for r in recs if not r.get("not_blind")]
+    passed = sum(1 for r in blind if not r["misses"])
+    assert (f"blind: {passed} of {len(blind)} pass; read apart, not blind: 1 of 2 pass "
+            "(cases 1, 3)") in said
+    marked = {name: sorted(c["n"] for c in cases.load(os.path.join(
+        CASES_DIR, "nl_query", name))["cases"] if c.get("not_blind"))
+        for name in ("logs_held_out.json", "logs_held_out_2.json")}
+    assert marked == {"logs_held_out.json": [1, 5], "logs_held_out_2.json": [26, 27]}
+
+
 def test_each_missed_case_is_kept_in_the_network_s_record(world, tmp_path, capsys, monkeypatch):
     """C2954: each recorded case the judge found a miss in is kept in the network's record of
     evaluation runs (modules/sdn/evaluations.py), which History › Export reads, with the case,

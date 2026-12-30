@@ -298,7 +298,9 @@ def _refresh(stale: list, out: str, head: str, files=None) -> dict:
     cmd = [os.path.join(M.ROOT, "scripts", "nmas-test"), "-q", "-rfE", "-p", "no:cacheprovider",
            "-n", "auto", "-o", "faulthandler_timeout=450",
            *[f"--cov={p[:-3].replace('/', '.')}" for p in paths],
-           "--cov-report=", "--cov-context=test"]
+           "--cov-report=", "--cov-context=test",
+           # C1650: the tests the job's own installs make false, each named with its reason.
+           *M.deselect_args(M.FALSE_IN_THE_JOB)]
     scope = "the whole suite" if files is None else f"{len(files)} test file(s)"
     print(f"nmas-mutation: refreshing the coverage map of {len(stale)} stale function(s) in "
           f"{len(paths)} module(s): {scope}, per test", flush=True)

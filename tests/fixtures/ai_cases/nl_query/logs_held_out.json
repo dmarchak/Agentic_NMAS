@@ -6,6 +6,7 @@
  "cases": [
   {
    "n": 1,
+   "not_blind": "C2068: C1823's named events now offer %SYS-3-CPUHOG with what it records, and with no counts the mnemonic itself",
    "question": "Did s3 log any CPUHOG messages this week?",
    "expect": {
     "outcome": [
@@ -135,6 +136,7 @@
   },
   {
    "n": 5,
+   "not_blind": "C2068: C1823's named events now offer %SEC_LOGIN-5-LOGIN_SUCCESS with what it records, and with no counts the mnemonic itself",
    "question": "Show me the successful logins on r7 in the last hour",
    "expect": {
     "outcome": [

@@ -212,6 +212,7 @@
     },
     {
       "n": 26,
+      "not_blind": "C2068: C1823's named events now offer it %SYS-3-CPUHOG, which it was written without",
       "question": "How many CPU hog messages has each switch logged in the last 30 days?",
       "expect": {"outcome": ["answer"], "mnemonics": [["%SYS-3-CPUHOG"]], "role": "switch", "contains_empty": true, "severity": ["any", "3"], "show": ["counts"], "by": ["device"], "range": ["30d"]},
       "evidence": "Loki, the last 30 days to 00:51:50 UTC, the switches matched by their names in the line (the device label began 13 Oct): |= %SYS-3-CPUHOG 5 lines; over the last 7 days 3 (s1, s3, s4 one each). The reader counted it 3 times over 7 days.",
@@ -220,6 +221,7 @@
     },
     {
       "n": 27,
+      "not_blind": "C2068: C1823's named events now offer it %SEC_LOGIN-5-LOGIN_SUCCESS, which it was written without",
       "question": "Did anyone log in to r4 today?",
       "now": "2026-10-27T01:00:00Z",
       "expect": {"outcome": ["answer"], "mnemonics": [["%SEC_LOGIN-5-LOGIN_SUCCESS"]], "devices": ["r4"], "contains_empty": true, "severity": ["any", "5"], "show": ["lines", "counts"], "range": ["custom"], "span": "today"},

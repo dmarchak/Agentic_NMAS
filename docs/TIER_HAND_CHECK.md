@@ -7146,3 +7146,25 @@ passed).
 | the trim said nowhere | killed (1) | the result's `fitted` words |
 
 **The result: 4 mutants with the canary, all killed.**
+
+## 2026-12-30: the AI batch's wait from the batches measured (C2167), by hand
+
+**What changed in the tier:** data off the host, its bound. `gateway.ask_batch` waits on a
+submitted batch for `BATCH_WAIT_S`, then asks the provider to cancel it. The wait was 2.5 times
+the hour the provider says most batches finish within (9,000 s). It is now 2.5 times the
+longest of the 26 batches the host's call ledger holds (425.9 s of 91 s to 426 s;
+`BATCH_EXPECTED_S = 426.0`, so 1,065 s), and a firing bound's words name the measurement.
+Nothing else in what is sent, kept or masked moves: a bound that fires asks the provider to
+cancel, as before.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (42d91aca5c), run 2026-12-30 ~03:26 UTC, against
+tests/test_ai_batch.py's tests selected by `wait or bound` (3 tests; the baseline 3 passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| the provider's hour kept (the canary) | killed (1) | the wait's bound, 1,065 s |
+| the bound not 2.5 times the measured batch | killed (1) | the wait's bound, 1,065 s |
+| the firing bound's words name the provider's hour | killed (1) | the refusal's words |
+
+**The result: 2 mutants with the canary, all killed.**
