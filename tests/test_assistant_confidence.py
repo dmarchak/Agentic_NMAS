@@ -402,9 +402,40 @@ class TestAskAnotherModel:
         second_id = _call_of(again)
         assert second_id != call_id
         rows = [r_ for r_ in _all_rows(lab) if (r_.get("got") or {}).get("call_id") == second_id]
+        # The first ask carried no sidebar item, so its place is said to be its page's alone
+        # (C4373).
         assert rows and rows[0]["again"] == {"of": call_id, "model": OPUS,
-                                             "words": "Claude Opus 5.5"}
+                                             "words": "Claude Opus 5.5", "place": "page"}
         assert rows[0]["question"] == Q
+
+    def test_c4373_an_exchange_with_no_sidebar_item_says_its_place_is_its_page_s(self, lab,
+                                                                                  planted):
+        """An exchange kept with no sidebar item (every one kept before 2026-11-29) is asked
+        again from its page alone, and the answer says so on hover; one that kept its item
+        says the same place."""
+        _plan_answer(lab, {"score": 71, "basis": BASIS})
+        _r, html = _post(lab, {"question": Q})
+        call_id = _call_of(html)
+        _plan_answer(lab, {"score": 90, "basis": "both ends read"})
+        _r, again = _post(lab, {"again": call_id, "model": OPUS})
+        span = re.search(r'<span data-asked-again="[^"]+"[^>]*>', again).group(0)
+        assert 'data-place-from="page"' in span, span
+        assert "kept no sidebar item, so its place was read from its page alone" in span
+        assert "The same question and place" not in span
+
+    def test_c4373_an_exchange_that_kept_its_sidebar_item_says_the_same_place(self, lab,
+                                                                              planted):
+        _plan_answer(lab, {"score": 71, "basis": BASIS})
+        _r, html = _post(lab, {"question": Q, "nav": "devices"})
+        call_id = _call_of(html)
+        _plan_answer(lab, {"score": 90, "basis": "both ends read"})
+        _r, again = _post(lab, {"again": call_id, "model": OPUS})
+        second_id = _call_of(again)
+        span = re.search(r'<span data-asked-again="[^"]+"[^>]*>', again).group(0)
+        assert "data-place-from" not in span and "The same question and place" in span, span
+        rows = [r_ for r_ in _all_rows(lab) if (r_.get("got") or {}).get("call_id") == second_id]
+        assert rows and "place" not in rows[0]["again"], rows
+        assert rows[0].get("nav") == "devices", "asked again under the first ask's sidebar item"
 
     def test_the_second_card_is_its_own_and_the_first_is_unchanged(self, lab, planted):
         from modules.nsot import privileged

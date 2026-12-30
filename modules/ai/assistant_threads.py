@@ -143,9 +143,14 @@ def _question(question) -> str:
 
 def _again(again) -> dict:
     """What a question asked again keeps of its asking: the answer it was asked again of (its
-    call's id), the model chosen and that model's name."""
+    call's id), the model chosen and that model's name; and ``place: "page"`` when the
+    exchange asked again kept no sidebar item, so its place was read from its page alone
+    (C4373)."""
     again = again if isinstance(again, dict) else {}
-    return {k: str(again.get(k) or "")[:80] for k in ("of", "model", "words")}
+    out = {k: str(again.get(k) or "")[:80] for k in ("of", "model", "words")}
+    if again.get("place") == "page":
+        out["place"] = "page"
+    return out
 
 
 def answered(actor: str, call_id: str) -> dict:

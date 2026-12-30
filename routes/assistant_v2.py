@@ -194,9 +194,14 @@ def _asked_again(actor: str, call_id: str, model: str) -> dict:
             "another"),
             "question": row.get("question") or ""}
     words = profiles.profile(model)["words"] if model in profiles.MODELS else model
+    again = {"of": call_id, "model": model, "words": words}
+    if not row.get("nav"):
+        # C4373: the exchange kept no sidebar item (every exchange kept before 2026-11-29, or
+        # one asked where none was chosen), so its place is read from its page alone, and the
+        # answer says so: where a sidebar item chose the screen, the passages may differ.
+        again["place"] = "page"
     return {"question": row.get("question") or "", "page": row.get("page") or "",
-            "nav": row.get("nav") or "",
-            "again": {"of": call_id, "model": model, "words": words}}
+            "nav": row.get("nav") or "", "again": again}
 
 
 def _not_a_person():
