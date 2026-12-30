@@ -262,8 +262,9 @@ def _fields(obj):
 DATA_KEYED = {
     "counts": (frozenset({"events", "counts", "people", "identity", "unreached", "unborn"}),
                "history_sources.timeline's rows by kind ({'golden': 3, 'window': 1}): each "
-               "key is a row's kind, a value the reader takes from the row. No History view "
-               "draws them (KIND_COUNTS in tests/test_v2_context_is_drawn.py), but the device "
+               "key is a row's kind, a value the reader takes from the row. Only History's Kind "
+               "menu draws them, summed by kind (C870; KIND_COUNTS in "
+               "tests/test_v2_context_is_drawn.py), but the device "
                "page's closure reads a `counts` of other objects (Neighbours' `n.counts`, "
                "NetBox's `nb.counts`), so on the History tab the walk reached the timeline's "
                "by that name and compared each kind as a key name: `golden` and `intent` "

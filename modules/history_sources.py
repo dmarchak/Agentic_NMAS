@@ -4677,6 +4677,17 @@ def _short(r: dict, horizon: float, page_last: str) -> bool:
     return r["floor"] > horizon or (r["floor"] == horizon and r["last"] != page_last)
 
 
+#: C870: the timeline's keys only History's Kind menu draws (`_history_body.html`, on
+#: /v2/history): which kinds were read, and which a cut source holds more of.
+KIND_MENU_KEYS = ("counts_read", "counts_cut")
+
+
+def rows_only(h: dict) -> dict:
+    """*h* without the Kind menu's keys, for a view that redraws the rows and no Kind menu
+    (the timeline card, Load more, a device's History tab)."""
+    return {k: v for k, v in h.items() if k not in KIND_MENU_KEYS}
+
+
 def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: str = "",
              limit: int = DEFAULT_LIMIT, members=None, unverified: bool = False,
              before=None, call: str = "", commit: str = "", held=None) -> dict:
@@ -4789,6 +4800,13 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
     more = len(events) > limit or any(
         reads[n]["more"] and (since is None or reads[n]["floor"] >= since)
         for n in names if n not in unreached)
+    # C870: what each kind's count is of. *counts* are of the rows this load read, before the
+    # person and kind filters; a kind no source read was not counted (*counts_read* leaves it
+    # out), and a kind a source feeds that holds older rows it did not return, which may fall
+    # inside the Since range (the newest-N read, or the index's `MAX_READ`), is counted only
+    # so far (*counts_cut*): the same test as *more* above.
+    cut = [n for n in names if reads[n]["more"]
+           and (since is None or reads[n]["floor"] is None or reads[n]["floor"] >= since)]
     # *total*: the rows this load kept, the page's and those past it (board D's "of 41"; the
     # evidence pack's subset); never the store's own count, which paging does not read.
     return {"events": page, "errors": errors, "unborn": unborn, "limit": limit,
@@ -4801,6 +4819,8 @@ def timeline(ref, device: str = "", person: str = "", kinds=None, since_days: st
             # rows go on with the run the page above ended on (each page groups its own rows).
             "continues": bool(above and page and _alike(above, page[0])),
             "people": people, "counts": counts, "identity": identity(events),
+            "counts_read": sorted({k for n in names for k in SOURCE_KINDS.get(n, ())}),
+            "counts_cut": sorted({k for n in cut for k in SOURCE_KINDS.get(n, ())}),
             "read_at": {n: {"at": reads[n].get("read_at") or "", "words": store_words(n)}
                         for n in names}}
 

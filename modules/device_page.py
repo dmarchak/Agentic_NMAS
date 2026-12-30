@@ -1562,9 +1562,9 @@ def history(ref, dev: dict, limit: int = None, kinds=None, before=None) -> dict:
 
     device = dev.get("hostname", "")
     idx = history_index.held(ref, device=device) if device else None
-    h = history_sources.timeline(ref, device=device, kinds=kinds,
-                                 limit=limit or HISTORY_LIMIT, before=before,
-                                 held=idx["reads"] if idx else None)
+    h = history_sources.rows_only(history_sources.timeline(
+        ref, device=device, kinds=kinds, limit=limit or HISTORY_LIMIT, before=before,
+        held=idx["reads"] if idx else None))
     return dict(h, held_at=idx["at"], held_why=idx["why"]) if idx else h
 
 

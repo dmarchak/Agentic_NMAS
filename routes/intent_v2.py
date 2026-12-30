@@ -214,12 +214,12 @@ def words(name):
 def words_commit(name):
     """Commit this draft (feature 7's part 2): the drafted patch committed to THIS device's
     intent by the verified person, through the intent editor's write path, as ``Source:
-    ai-draft`` with the call's ``AI-Call:`` (`intent_words.commit_draft`): refused when the
+    ai-draft`` with the call's ``AI-Call:`` (`intent_patch.commit_draft`): refused when the
     intent moved since the draft or the patch is not the one drafted. With ``plan``, the deploy
     preview opens next (the existing path: preview, confirm by hash, apply, verify, rollback),
     never confirmed for the person. Nothing reaches the device here."""
     from modules import identity
-    from modules.ai import intent_words
+    from modules.nsot import intent_patch
 
     found, refusal = _device_or_404(name)
     if refusal is not None:
@@ -233,7 +233,7 @@ def words_commit(name):
         # paired deploy (C1909), the plan for both devices with the link carried. The pair's
         # patches travel in `patch`, the field the confirm is bound to (operation_stages), as
         # one device's does; the link the draft was made for in `link`.
-        got = intent_words.commit_pair(ref.name, call_id, request.form.get("patch", ""),
+        got = intent_patch.commit_pair(ref.name, call_id, request.form.get("patch", ""),
                                        request.form.get("summary", ""), actor,
                                        link_text=request.form.get("link", ""))
         w = {"committed": {k: got.get(k) for k in ("ok", "commit", "changed", "error", "stage",
@@ -244,7 +244,7 @@ def words_commit(name):
              "list": ref.name}
         return _strict(render_template("v2/_intent_words.html", host=host, w=w),
                        200 if got.get("ok") else got.get("status", 400))
-    got = intent_words.commit_draft(ref.name, host, call_id, request.form.get("patch", ""),
+    got = intent_patch.commit_draft(ref.name, host, call_id, request.form.get("patch", ""),
                                     request.form.get("base", ""), request.form.get("summary", ""),
                                     actor)
     if got.get("ok") and got.get("commit") and request.form.get("plan") == "1":

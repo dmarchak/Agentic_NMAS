@@ -68,8 +68,8 @@ HISTORY_SHELL = ("the History page's filter bar and identity line, drawn by "
                  "events")
 EVENT_VERIFIED = ("folded into each event's `who` words ('host login, not verified'), which are "
                   "drawn")
-KIND_COUNTS = ("GAP (minor): each event kind's count, carried 'for the filters' choices'; the kind "
-               "filter shows no numbers, and nothing else reads them")
+KIND_COUNTS = ("each event kind's count, drawn beside each kind in History's Kind menu on "
+               "/v2/history (C870); this view draws the rows and no Kind menu")
 ATTENTION = ("a row's plumbing: `attach_to` merges rows (the merged row draws 'Also: ...'), "
              "`clears.ways` is the machine form of `clears.when` (drawn), `triage` is always "
              "None, kept for Stage 8; the headline's count is drawn from the badge")
@@ -200,7 +200,7 @@ UNDRAWN = {
         ("nav_title", "the declared page title, drawn in the same response's help navigation")],
     "GET /v2/help/installation": [
         ("initials", "part of the `who` chip handed to the card; the name chip draws it")],
-    "GET /v2/history": [("csv_path data_dir repo_dir", LISTREF), ("counts", KIND_COUNTS)],
+    "GET /v2/history": [("csv_path data_dir repo_dir", LISTREF)],
     "GET /v2/history/commit/<sha>": [
         ("stat", "always empty: the --stat output is already inside the diff's text, which is "
                  "drawn")],
@@ -403,7 +403,7 @@ UNDRAWN = {
 #: Redaction card's first failure (two routes) and the decline card's hold.
 #: -2 2026-12-30: C1219, the pending page and its fragment are handed the pending row without
 #: its `age_seconds`, drawn as the stepper's took_s.
-UNDRAWN_CEILING = 307
+UNDRAWN_CEILING = 306
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.

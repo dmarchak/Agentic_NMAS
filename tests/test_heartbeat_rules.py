@@ -685,6 +685,8 @@ class TestACutLokiReadIsRefused:
 
     def _fake(self, n):
         class R:
+            status_code = 200
+
             def raise_for_status(self):
                 return None
 
@@ -702,6 +704,30 @@ class TestACutLokiReadIsRefused:
         monkeypatch.setattr("requests.get", self._fake(4999))
         got = H.loki_arrivals("http://loki.invalid", "s3", query=H.query_for("s3", SYSLOG))
         assert len(got) == 4999
+
+    def test_c971_the_integration_s_loki_is_read_with_its_credential(self, monkeypatch):
+        """The Loki integration's own address is read through its session, which carries its
+        credential; an address given by hand is read as given, with none (C971)."""
+        from modules.integrations import loki as L
+        via = []
+        answer = self._fake(3)
+
+        class Session:
+            def get(self, url, **kw):
+                via.append(("integration", url))
+                return answer()
+
+        monkeypatch.setattr(L.LokiIntegration, "url", property(lambda s: "http://loki.invalid"))
+        monkeypatch.setattr(L.LokiIntegration, "session", lambda s: Session())
+        monkeypatch.setattr("requests.get", lambda url, **kw: via.append(("plain", url))
+                            or answer())
+        query = H.query_for("s3", SYSLOG)
+        assert len(H.loki_arrivals("http://loki.invalid/", "s3", query=query)) == 3
+        assert len(H.loki_arrivals("http://other.invalid", "s3", query=query)) == 3
+        assert H._Loki("http://loki.invalid")._get("loki/api/v1/labels")["ok"]
+        assert via == [("integration", "http://loki.invalid/loki/api/v1/query_range"),
+                       ("plain", "http://other.invalid/loki/api/v1/query_range"),
+                       ("integration", "http://loki.invalid/loki/api/v1/labels")], via
 
 
 # ---------------------------------------------------------------------------

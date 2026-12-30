@@ -187,6 +187,45 @@ class TestTheHistoryPage:
         # The full menu names the one kind chosen.
         assert 'name="kind" value="golden" checked' in html
 
+    def test_c870_each_kind_says_how_many_rows_the_range_holds_as_read(self, saves,
+                                                                       monkeypatch):
+        """The Kind menu draws each kind's count of the rows read: exact where every record
+        feeding it was read to the range's start, "+" where one holds more than was read, and
+        nothing for a kind no record was read for (C870)."""
+        def n_of(html, key):
+            m = re.search(r'<label data-key="kd-%s">.*?</label>' % key, html, re.S)
+            assert m, key
+            got = re.search(r'<span class="muted small hist-kind-n" title="([^"]*)">([^<]*)'
+                            r'</span>', m.group(0))
+            return (got.group(2), got.group(1)) if got else None
+
+        from modules.nsot import repo as R
+        # What the repository holds, read from git by a path that is not History's.
+        rc, tags, _e = R.git(saves["repo"], "tag", "-l", "golden/*")
+        goldens = len(tags.split())
+        rc2, saved, _e2 = R.git(saves["repo"], "rev-list", "--count", "--grep=Source: save_all",
+                                "HEAD")
+        assert rc == rc2 == 0 and goldens >= 1 and int(saved) == MEASURED
+        asked = _asked(monkeypatch)
+        _r, html = _get(saves, "/v2/history?since=")
+        # One read, of every kind: the counts below are of what it read.
+        assert asked == [[]], asked
+        # r3's golden, its store read whole: exactly what the repository holds.
+        assert n_of(html, "golden") == (str(goldens), f"{goldens} in the range")
+        # 55 Save All measurements against a page of 50: the newest read, so a floor, never
+        # more than the repository holds.
+        n, title = n_of(html, "measured")
+        assert n.endswith("+") and int(n[:-1]) <= int(saved), (n, title, saved)
+        assert title.startswith(f"At least {n[:-1]} in the range"), title
+        # Endpoint moves are read only when asked for (their record holds no other kind), so
+        # no count is drawn for them, never a 0 for a record nobody read.
+        assert n_of(html, "endpoints") is None
+        # Asked for alone, the golden kind's record is read and counted; the others are not.
+        _r, html = _get(saves, "/v2/history?since=&kind=golden")
+        assert asked == [[], ["golden"]], asked
+        assert n_of(html, "golden") == (str(goldens), f"{goldens} in the range")
+        assert n_of(html, "measured") is None
+
     def test_an_unknown_kind_is_ignored_and_said_by_name(self, saves, monkeypatch):
         asked = _asked(monkeypatch)
         _r, html = _get(saves, "/v2/history?since=&kind=bogus")

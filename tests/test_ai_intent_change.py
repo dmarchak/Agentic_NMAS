@@ -992,7 +992,8 @@ def test_a_pair_commit_other_than_the_drafted_one_writes_nothing(world, pair, ho
 def test_one_end_of_a_pair_draft_cannot_be_committed_alone(world, pair, host):  # noqa: F811
     fields = _pair_fields(world, host)
     items = json.loads(fields["patch"])
-    got = intent_words.commit_draft("Lab", "s1", fields["call_id"],
+    from modules.nsot import intent_patch
+    got = intent_patch.commit_draft("Lab", "s1", fields["call_id"],
                                     json.dumps(items[0]["patch"]), items[0]["base"],
                                     "s1 alone", "operator@example.com")
     assert got["ok"] is False and got["stage"] == "differs", got
@@ -1233,3 +1234,42 @@ def test_case_34_holds_as_one_draft_of_s1_and_s2(world, pair):
                                                           "r1": []}))
     assert "the case expects ['r1', 's1']" in intent_words.stale("Lab", wrong)[0]
     assert world.sent == []
+
+
+#: C3102: the calls that write committed intent or a golden. A draft made in words is committed
+#: by the intent editor (`intent_patch.commit_draft`, `commit_pair`); no module of modules/ai/
+#: makes one.
+INTENT_WRITES = {("intent_patch", "commit"), ("intent_patch", "commit_many"),
+                 ("intent_patch", "commit_draft"), ("intent_patch", "commit_pair"),
+                 ("intent_edit", "commit"), ("intent_edit", "commit_many"),
+                 ("repo", "commit"), ("repo", "save_golden")}
+
+
+def _intent_writes(source: str) -> list:
+    """Each ``<module>.<function>(...)`` call in *source* that INTENT_WRITES names, by line."""
+    import ast
+    return [(node.lineno, f"{node.func.value.id}.{node.func.attr}")
+            for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and (node.func.value.id, node.func.attr) in INTENT_WRITES]
+
+
+def test_c3102_no_module_of_modules_ai_writes_committed_intent():
+    import os
+    from tests import source_index
+    files = source_index.tracked("modules/ai", suffix=".py")
+    assert len(files) >= 40, f"{len(files)} modules under modules/ai: the population's floor"
+    found = {}
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            got = _intent_writes(fh.read())
+        if got:
+            found[os.path.relpath(path, source_index.ROOT)] = got
+    assert found == {}, ("a module of modules/ai/ writes committed intent; the intent editor "
+                         f"commits a draft (modules/nsot/intent_patch.py): {found}")
+    # The scan finds a planted write, in the shape the draft's commit had before C3102.
+    planted = ("def commit_draft(n, h, p, s, b, a):\n"
+               "    from modules.nsot import intent_patch\n"
+               "    return intent_patch.commit(n, h, p, s, b, a)\n")
+    assert _intent_writes(planted) == [(3, "intent_patch.commit")]

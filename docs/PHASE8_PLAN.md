@@ -3233,7 +3233,7 @@ walks it on s1.
     ports, never an SVI, loopback or tunnel. The resolution step is the operation's `resolve`
     step. The draft lists how the words were read; Mercury's own question carries the
     candidates and Both; a name the device lacks lists its interfaces and links Neighbours.
-  - **Part 2:** `intent_words.commit_draft` and `intent_v2.words_commit`. Each draft's digest
+  - **Part 2:** `intent_patch.commit_draft` (in `modules/ai/intent_words.py` until C3102) and `intent_v2.words_commit`. Each draft's digest
     (device, patch, base) is on its call's use row, and a commit handed anything else is
     refused. The commit goes through `intent_patch.commit`, with `Source: ai-draft` and
     `AI-Call:`. Commit and plan deploy opens the deploy preview. A draft that changes no

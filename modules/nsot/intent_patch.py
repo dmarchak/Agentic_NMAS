@@ -734,3 +734,112 @@ def commit_many(list_name: str, items: list, summary: str, actor: str, *, source
                                   source=source or intent_edit.SOURCE,
                                   extra_trailers=extra_trailers, vlan_databases=caps)
     return {**out, "changes": changes, "device_keeps": _kept_words(changes)}
+
+
+# --------------------------------------------------------------------------- an AI draft's commit
+# C3102: a draft made in words (`modules.ai.intent_words`) is committed here, beside the
+# editor's own commit: the AI module makes the draft and its digest, and writes no intent.
+
+def _drafted_by(call_id: str, hosts: list, handed: str, what: str) -> dict:
+    """The refusal, or None, for committing *handed* (a draft's digest) for *hosts* as the
+    AI call *call_id*'s draft: the call must be in the record of AI calls, name every host as
+    its subject, and have offered exactly that digest on its use row."""
+    from modules.ai import calls
+
+    found = calls.find(call_id or "")
+    if found["state"] != "ok":
+        return _refusal(404 if found["state"] == "absent" else 503, "call", (
+            f"the AI call {call_id[:40]!r} that drafted this is not in the record of AI calls"
+            + (f" ({found['error']})" if found.get("error") else "") + "; nothing was written"))
+    subject = set((found["row"].get("subject") or {}).get("devices") or [])
+    if not set(hosts) <= subject:
+        return _refusal(409, "call", f"the AI call {call_id} drafted no change to "
+                                     f"{' and '.join(h for h in hosts if h not in subject)}; "
+                                     "nothing was written")
+    drafted = [d for u in found["uses"] for d in u.get("drafts") or []]
+    if handed not in drafted:
+        return _refusal(409, "differs", (
+            f"this is not the drafted change: the call {call_id} drafted "
+            + (", ".join(d[:12] for d in drafted) or "nothing to commit")
+            + f", and this commit was handed {handed[:12]} ({what} differs); nothing was "
+            "written. Draft it again"))
+    return None
+
+
+def commit_draft(list_name: str, hostname: str, call_id: str, patch_text: str, base: str,
+                 summary: str, actor: str) -> dict:
+    """Commit a drafted change (the words' part 2) as *actor*, through :func:`commit` (refused
+    when the intent moved since the draft, and without the person's one line), as
+    ``Source: ai-draft`` with ``AI-Call: <call_id>``. Refused before anything is written unless
+    *patch_text* and *base* are exactly a draft that call offered (`intent_words.draft_digest`
+    on the call's use row), naming both digests. Its use row records the commit, so the call's
+    History row links to it, and the commit's trailer links back."""
+    import json
+
+    from modules.ai import calls, intent_words
+
+    try:
+        patch = json.loads(patch_text or "")
+    except ValueError:
+        return _refusal(400, "patch", "the draft's patch could not be read; draft it again")
+    refused = _drafted_by(call_id, [hostname], intent_words.draft_digest(hostname, patch, base),
+                          f"the patch or the version of {hostname}'s intent")
+    if refused:
+        return refused
+    got = commit(list_name, hostname, patch, summary, base, actor,
+                 source=intent_words.DRAFT_SOURCE, extra_trailers=[f"AI-Call: {call_id}"])
+    if got.get("ok") and got.get("commit"):
+        calls.record_use(call_id, "committed to intent", actor=actor,
+                         detail=f"commit {got['commit'][:12]} to {hostname}'s intent",
+                         links={"page": f"/v2/device/{hostname}?tab=history"})
+    return got
+
+
+def commit_pair(list_name: str, call_id: str, pair_text: str, summary: str,
+                actor: str, link_text: str = "") -> dict:
+    """Commit a two-device draft (C1908) as *actor*: both devices' patches in ONE intent commit
+    (:func:`commit_many`, one `repo.commit()`), as ``Source: ai-draft`` with ``AI-Call:``.
+    Refused before anything is written unless *pair_text* (``[{"hostname", "patch", "base"}]``,
+    in the order drafted) is exactly the pair that call offered (`intent_words.pair_digest` on
+    its use row): one end alone, either patch changed, or another version is refused, naming
+    both digests; and unless *link_text*, the link the draft was made for
+    (`paired_deploy.link_text`), names exactly these two devices. The answer offers the paired
+    deploy (C1909): the plan for both devices, both ticked, carrying the link (``link``), never
+    started for the person."""
+    import json
+
+    from modules.ai import calls, intent_words
+    from modules.nsot import paired_deploy
+
+    try:
+        items = json.loads(pair_text or "")
+        items = [(str(i["hostname"]), i["patch"], str(i.get("base") or "")) for i in items]
+    except (ValueError, TypeError, KeyError):
+        return _refusal(400, "patch", "the draft's two patches could not be read; draft it again")
+    if len(items) != 2:
+        return _refusal(400, "patch", f"a two-device draft holds two devices' patches, and this "
+                                      f"holds {len(items)}; nothing was written")
+    try:
+        link = paired_deploy.link_of(link_text)
+    except paired_deploy.LinkRefused as exc:
+        return _refusal(400, "link", f"the draft's link could not be read ({exc}); nothing was "
+                                     "written. Draft it again")
+    if sorted([link["device"], link["far"]]) != sorted(h for h, _p, _b in items):
+        return _refusal(400, "link", (
+            f"the draft's link {paired_deploy.link_words(link)} is not between the two devices "
+            f"it changes ({' and '.join(h for h, _p, _b in items)}); nothing was written. "
+            "Draft it again"))
+    hosts = [h for h, _p, _b in items]
+    refused = _drafted_by(call_id, hosts, intent_words.pair_digest(items),
+                          f"a patch, or the version of {' or '.join(hosts)}'s intent,")
+    if refused:
+        return refused
+    got = commit_many(list_name, items, summary, actor, source=intent_words.DRAFT_SOURCE,
+                      extra_trailers=[f"AI-Call: {call_id}"])
+    if got.get("ok") and got.get("commit"):
+        calls.record_use(call_id, "committed to intent", actor=actor,
+                         detail=f"commit {got['commit'][:12]} to {' and '.join(hosts)}'s intent",
+                         links={"page": f"/v2/device/{hosts[0]}?tab=history"})
+    return dict(got, hostnames=hosts, link=paired_deploy.link_text(link),
+                link_words=paired_deploy.link_words(link),
+                deploy=intent_words.PAIRED_DEPLOY.format(a=link["device"], b=link["far"]))

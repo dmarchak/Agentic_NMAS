@@ -1948,7 +1948,8 @@ def history_timeline():
     from modules.nsot import listref
     ref = listref.active()
     f = _history_filters(request)
-    return _strict(render_template("v2/_history_timeline.html", h=_history_view(ref, f)[0], f=f,
+    return _strict(render_template("v2/_history_timeline.html",
+                                   h=HS.rows_only(_history_view(ref, f)[0]), f=f,
                                    kind_groups=HS.KIND_GROUPS))
 
 
@@ -1960,11 +1961,12 @@ def history_timeline_more():
     the same place, so Back and a shared link return to it."""
     from flask import request
 
+    from modules import history_sources as HS
     from modules.nsot import listref
     ref = listref.active()
     f = _history_filters(request)
     return _strict(render_template("v2/_history_timeline.html", page_only=True,
-                                   h=_history_asked(ref, f)[0], f=f))
+                                   h=HS.rows_only(_history_asked(ref, f)[0]), f=f))
 
 
 @bp.route("/history/ai-spend", methods=["GET"])

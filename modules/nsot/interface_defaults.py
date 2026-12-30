@@ -13,7 +13,10 @@ lines exactly and in order), from captures kept as a fixture
 (tests/fixtures/operational/interface_defaults/). One line more, one fewer, or one out of order
 is not the default. A dialect or interface type with no measured row answers False, so the
 guard refuses: measured only for IOS-XE on the C8000v, 17.06.01a, GigabitEthernet, 2026-10-19.
-IOS (vIOS) and every other platform have no measurement and answer False.
+IOS (vIOS) and every other platform have no measurement and answer False. **Keyed by release**
+(C1386): a row names the ``version`` line of the configuration it was measured on
+(``config_version``), and the guard refuses a device whose configuration names another, so a
+release printing the same lines with another meaning is never accepted unmeasured.
 """
 
 import json
@@ -56,6 +59,26 @@ def default_block(dialect: str, interface: str) -> list:
     row = ((measured()["by_dialect"].get((dialect or "").strip()) or {})
            .get(interface_type(interface)) or {})
     return list(row.get("lines") or [])
+
+
+#: A running configuration's ``version`` line (``version 17.6``): the software release it was
+#: printed by, as the configuration names it.
+_VERSION = re.compile(r"^version\s+(\S+)\s*$", re.M)
+
+
+def measured_version(dialect: str, interface: str) -> str:
+    """The ``version`` line's value of the running configuration the measurement was taken on
+    (its row's ``config_version``), or "" when there is no measurement or it names none (C1386:
+    a default measured on one release is not assumed of another)."""
+    row = ((measured()["by_dialect"].get((dialect or "").strip()) or {})
+           .get(interface_type(interface)) or {})
+    return str(row.get("config_version") or "").strip()
+
+
+def config_version(text: str) -> str:
+    """*text*'s (a running configuration's) ``version`` line's value, or "" when it has none."""
+    match = _VERSION.search(text or "")
+    return match.group(1) if match else ""
 
 
 def unconfigured_interface_default(dialect: str, interface: str, lines) -> bool:

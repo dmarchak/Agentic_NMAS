@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c3436-wave-cap
+
+- **Asked (2026-12-30 ~12:0x UTC):** the gate's third wave (d, browser1, browser3, c) has hit
+  its 11.1 GiB `WAVE_CAP` three times in 22 hours, each time killed by the OOM killer at about
+  18 minutes (2026-12-29 15:59 UTC, 2026-12-30 ~10:5x and 11:53 UTC). Each was 2 workers a
+  shard, at about 19 GiB free. Commits take the CI path meanwhile.
+- **Options:** (a) I measure the third wave's peak alone and set `WAVE_CAP` to the peak plus
+  1 GiB, as on 2026-11-14; (b) the third wave split in two, under today's cap.
+- **Recommendation:** (a), with your words for the change (`WAVE_CAP` is protected). **BLOCKED**.
+
 ### c3424-preview-scan
 
 - **Asked (2026-12-30 ~07:4x UTC):** C3424's fix 3 is "the r7 preview run again, for your

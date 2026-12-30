@@ -11,6 +11,7 @@
           " no mop sysid"
         ],
         "platform": "C8000v, IOS-XE 17.06.01a",
+        "config_version": "17.6",
         "measured_at": "2026-10-19",
         "evidence": "two routers each given one new NIC printed the same five child lines for it, read through Mercury's masking from the drift check's stored diff; nobody had configured either interface",
         "fixture": "tests/fixtures/operational/interface_defaults/c8000v_17.06_new_nic.txt"

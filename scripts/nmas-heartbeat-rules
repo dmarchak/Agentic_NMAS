@@ -159,10 +159,29 @@ def config_query_for(hostname: str, job: str) -> str:
     return (f'{{{_job(job)}}} |~ `{CONFIG_EVENT}` |~ `{host_pattern(hostname)}`')
 
 
+def _loki_get(base: str, path: str, **kw):
+    """GET *path* of the Loki at *base*: through the Loki integration's own session, which
+    carries its credential (basic or bearer, `LokiIntegration`), when *base* is the
+    integration's address (C971: a Loki with auth refused this script's reads); an address
+    given by hand (``--loki-url``, ``NMAS_LOKI_URL``) is read as given, with none."""
+    import requests
+
+    base = (base or "").rstrip("/")
+    url = f"{base}/{path.lstrip('/')}"
+    try:
+        from modules.integrations.loki import LokiIntegration
+        client = LokiIntegration()
+        if client.is_configured() and client.url == base:
+            return client.session().get(url, **kw)
+    except ImportError:
+        pass
+    return requests.get(url, **kw)
+
+
 class _Loki:
     """The Loki at *url*, in the shape `device_logs.syslog_jobs` asks (`url`, `_get`), read the
-    way :func:`loki_arrivals` reads it (no credential: the address is the one this script
-    measures from, given or the integration's)."""
+    way :func:`loki_arrivals` reads it (:func:`_loki_get`: the integration's credential when
+    the address is the integration's)."""
 
     def __init__(self, url: str):
         self.url = (url or "").rstrip("/")
@@ -171,7 +190,7 @@ class _Loki:
         import requests
 
         try:
-            r = requests.get(f"{self.url}/{path.lstrip('/')}", params=params or None, timeout=30)
+            r = _loki_get(self.url, path, params=params or None, timeout=30)
         except requests.RequestException as exc:
             return {"ok": False, "error": f"could not ask {self.url} ({type(exc).__name__})"}
         if r.status_code != 200:
@@ -294,16 +313,14 @@ def loki_arrivals(loki_url: str, hostname: str,
                   hours: int = LOOKBACK_HOURS, *, query: str) -> list:
     """Arrival times (Loki's timestamps, the ones the rule counts) of *query*'s lines:
     :func:`query_for` or :func:`config_query_for`, each with the measured job."""
-    import requests
-
     if not query:
         raise ValueError(f"{hostname}: no query to measure arrivals with")
     now = time.time()
-    r = requests.get(loki_url.rstrip("/") + "/loki/api/v1/query_range",
-                     params={"query": query, "limit": 5000,
-                             "start": int((now - hours * 3600) * 1e9),
-                             "end": int(now * 1e9), "direction": "forward"},
-                     timeout=30)
+    r = _loki_get(loki_url, "loki/api/v1/query_range",
+                  params={"query": query, "limit": 5000,
+                          "start": int((now - hours * 3600) * 1e9),
+                          "end": int(now * 1e9), "direction": "forward"},
+                  timeout=30)
     r.raise_for_status()
     out = []
     for stream in r.json().get("data", {}).get("result", []):

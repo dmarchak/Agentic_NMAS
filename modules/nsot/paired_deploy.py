@@ -2,7 +2,7 @@
 the operator's design on board F7-Q, 2026-10-27).
 
 A two-ended request in words commits both devices' intent in one commit
-(`intent_words.commit_pair`). Its deploy is the existing plan for the ticked devices with both
+(`intent_patch.commit_pair`). Its deploy is the existing plan for the ticked devices with both
 ticked (`routes.v2._apply_ctx`, scope ``intent``, carrying the link): one preview, each device's
 exact program, one confirm by hash as a verified person. The apply is the batch's own
 (`routes.deploy.apply_batch` with *pair*), each device through the one pipeline; this module is

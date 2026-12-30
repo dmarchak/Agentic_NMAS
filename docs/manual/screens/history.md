@@ -265,7 +265,14 @@ part of intent is named by what it sent:
 **Monitoring profile applied**, **IP SLA probes sent** or **Monitoring templates deployed**,
 never "Deployed". A withdrawn approval names what withdrew it and why.
 
-**Every kind** and **Commits only** are one click away in the Kind menu. Under the filters, the
+**Every kind** and **Commits only** are one click away in the Kind menu. Beside each kind, the
+menu says how many rows of it the time range holds, before the person and kind filters. **12+**
+means at least 12: History read only a record's newest rows for this page, and the record holds
+older ones that may fall inside the range, so the true number may be higher. A kind with no number was not read for this
+view: a kind shown only when chosen, or a kind other than the ones chosen. Hover a number to
+read which it is.
+
+Under the filters, the
 kinds most often looked for are one click away too: **All**, **Saved configs**, **Intent**, **Deploys
 and restores**, **Measured, unchanged** and **Restarts**, each keeping your device, person and
 time filters. A kind is chosen before the list is cut to its newest records, so a device's last

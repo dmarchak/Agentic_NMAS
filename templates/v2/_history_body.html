@@ -49,8 +49,16 @@
       <div class="hist-kinds-menu">
         {%- for heading, group in kind_groups %}
         <fieldset data-key="kg-{{ heading }}"><legend>{{ heading }}</legend>
-          {%- for key, words, _k in group %}
-          <label data-key="kd-{{ key }}"><input type="checkbox" name="kind" value="{{ key }}"{% if key in f.kinds %} checked{% endif %}> {{ words }}</label>
+          {%- for key, words, ks in group %}
+          {#- C870: how many rows of the kind the range holds, as read: none drawn for a kind
+              no source was read for; "+" where a record holds older rows than were read that
+              may fall in the range (the newest read, or a source past the index's bound), said
+              on hover. -#}
+          {%- set ks_read = ks | select('in', h.counts_read or []) | list %}
+          {%- set ks_cut = (ks | reject('in', h.counts_read or []) | list) + (ks | select('in', h.counts_cut or []) | list) %}
+          {%- set kn = namespace(n=0) %}
+          {%- for k in ks %}{% set kn.n = kn.n + ((h.counts or {}).get(k) or 0) %}{% endfor %}
+          <label data-key="kd-{{ key }}"><input type="checkbox" name="kind" value="{{ key }}"{% if key in f.kinds %} checked{% endif %}> {{ words }}{% if ks_read %} <span class="muted small hist-kind-n" title="{{ 'At least ' ~ kn.n ~ ' in the range: a record holds older rows than were read, which may fall inside it' if ks_cut else kn.n ~ ' in the range' }}">{{ kn.n }}{{ '+' if ks_cut }}</span>{% endif %}</label>
           {%- endfor %}
         </fieldset>
         {%- endfor %}

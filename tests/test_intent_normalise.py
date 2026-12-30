@@ -430,7 +430,7 @@ class TestEveryWritePathCommitsCanonical:
         assert hostvars.from_yaml(committed) == want, "the edit, and nothing else"
 
     def test_feature_7_s_commit_the_patch_path(self, lab):
-        """`intent_words.commit_draft` commits through `intent_patch.commit`, which hands the
+        """`intent_patch.commit_draft` commits through `intent_patch.commit`, which hands the
         editor's commit the patched document serialised by `to_yaml`."""
         from modules.nsot import hostvars, intent_edit, intent_patch
         base = intent_edit.open_doc("Lab", "r2")["base"]

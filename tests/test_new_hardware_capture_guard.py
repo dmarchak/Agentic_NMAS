@@ -190,6 +190,29 @@ class TestTheGuard:
         got = device_against_capture(GOLDEN, _device(), program, IOSXE)
         assert got == {"reason": TODAYS_WORDS, "new_hardware": []}
 
+    def test_c1386_the_measurement_names_the_release_it_was_taken_on(self):
+        """The row's release is the measured routers' own `version` line (r2's capture, read
+        by a path that is not the product's), and the product reads the same one."""
+        doc = json.load(open(interface_defaults.MEASURED_FILE, encoding="utf-8"))
+        line = next(ln for ln in R2.splitlines() if ln.startswith("version "))
+        assert doc["by_dialect"][IOSXE]["GigabitEthernet"]["config_version"] == line.split()[1]
+        assert interface_defaults.config_version(_device()) == line.split()[1]
+
+    @pytest.mark.parametrize("version", ["version 17.9", None], ids=["another", "none"])
+    def test_c1386_the_default_block_on_another_release_is_refused(self, version):
+        """Condition 2, per release: the same five lines printed by a release the default
+        was not measured on, or by a configuration naming none, are not accepted. The golden
+        and the device name the same release, so only the new NIC differs between them."""
+        line = next(ln for ln in R2.splitlines() if ln.startswith("version "))
+        now = "" if version is None else version + "\n"
+        golden, device = (GOLDEN.replace(line + "\n", now, 1),
+                          _device().replace(line + "\n", now, 1))
+        assert interface_defaults.config_version(device) == (version or "version ").split(
+            " ", 1)[1]
+        got = device_against_capture(golden, device, _program(), IOSXE)
+        assert got == {"reason": device_moved_reason(golden, device), "new_hardware": []}, got
+        assert got["reason"] != ""
+
     def test_an_ios_device_with_the_same_block_is_refused(self):
         """Condition 2, per dialect: IOS has no measurement, so nothing is accepted."""
         got = device_against_capture(GOLDEN, _device(), _program(), IOS)

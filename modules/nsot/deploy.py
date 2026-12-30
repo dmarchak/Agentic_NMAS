@@ -2207,7 +2207,9 @@ def _new_hardware(capture: str, running: str, compared: dict, program, dialect: 
        (an interface the golden has, now at its defaults, is someone defaulting it: drift);
     2. its one top-level block on the device is *dialect*'s MEASURED default block for an
        unconfigured interface, exactly (`interface_defaults.unconfigured_interface_default`):
-       one line more refuses, and an unmeasured platform refuses;
+       one line more refuses, and an unmeasured platform refuses; and the device's running
+       configuration names the release it was measured on (its ``version`` line,
+       `interface_defaults.measured_version`, C1386): another release refuses;
     3. the confirmed *program* configures that same interface (opens its block): a default
        block on an interface the program does not touch refuses."""
     from modules.nsot import interface_defaults
@@ -2233,6 +2235,13 @@ def _new_hardware(capture: str, running: str, compared: dict, program, dialect: 
             log.info("deploy: %s's block on the device is not %s's measured default for an "
                      "unconfigured interface (%d block(s) read): not new hardware",
                      interface, dialect or "an unknown platform", len(blocks))
+            return None
+        printed, measured_on = (interface_defaults.config_version(running),
+                                interface_defaults.measured_version(dialect, interface))
+        if not measured_on or printed != measured_on:
+            log.info("deploy: the device's configuration is version %r and %s's default was "
+                     "measured on version %r: not new hardware", printed or "(none)",
+                     interface, measured_on or "(none)")
             return None
         if header not in configured:
             log.info("deploy: the program does not configure %s: not new hardware", interface)
