@@ -104,12 +104,12 @@ def _tunnel(env, *args):
 
 def test_open_and_close_go_through_the_control_socket(tmp_path):
     env, log = _fake_ssh(tmp_path)
-    r = _tunnel(env, "open", "probe", "u@h", "22051:10.0.0.51:22")
+    r = _tunnel(env, "open", "probe", "u@h", "23000:127.0.0.1:3000")
     assert r.returncode == 0, r.stderr
     r = _tunnel(env, "close", "probe", "u@h")
     assert r.returncode == 0 and "closed" in r.stdout, r.stderr
     calls = log.read_text().splitlines()
-    assert "-M -S" in calls[-2] and "-L 22051:10.0.0.51:22" in calls[-2]
+    assert "-M -S" in calls[-2] and "-L 23000:127.0.0.1:3000" in calls[-2]
     assert "-O exit" in calls[-1]
     sock = calls[-2].split("-S ", 1)[1].split()[0]
     assert sock in calls[-1], "close must address the SAME master"
@@ -117,6 +117,33 @@ def test_open_and_close_go_through_the_control_socket(tmp_path):
 
 def test_a_master_that_does_not_stop_is_reported_not_killed(tmp_path):
     env, _log = _fake_ssh(tmp_path, remove_socket_on_exit=False)
-    _tunnel(env, "open", "probe", "u@h", "22051:10.0.0.51:22")
+    _tunnel(env, "open", "probe", "u@h", "23000:127.0.0.1:3000")
     r = _tunnel(env, "close", "probe", "u@h")
     assert r.returncode == 1 and "STILL OPEN" in r.stderr
+
+
+def test_c212_a_forward_past_the_host_s_loopback_is_refused_and_ssh_never_runs(tmp_path):
+    """C212 (the operator, 2026-09-29): hosts only, never a forward that reaches
+    a router or switch. A device address, by IPv4 or IPv6, or a name other than
+    the host's own loopback, is refused before ssh is asked anything."""
+    env, log = _fake_ssh(tmp_path)
+    for fwd in ("22051:192.0.2.51:22", "22051:[2001:db8::51]:22",
+                "22051:switch1:22", "127.0.0.1:22051:192.0.2.51:22",
+                "22051:127.0.0.2:22", "22051:localhost:22,x"):
+        r = _tunnel(env, "open", "probe", "u@h", fwd)
+        assert r.returncode == 2, (fwd, r.stdout, r.stderr)
+        assert f"refused: {fwd} " in r.stderr and "own loopback" in r.stderr, r.stderr
+    assert not log.exists() or log.read_text() == "", "ssh ran for a refused forward"
+    # One refused forward among good ones refuses the whole open.
+    r = _tunnel(env, "open", "probe", "u@h", "23000:127.0.0.1:3000", "22051:192.0.2.51:22")
+    assert r.returncode == 2 and not log.exists()
+
+
+def test_c212_a_forward_to_the_host_s_own_loopback_opens_by_ipv4_ipv6_and_name(tmp_path):
+    env, log = _fake_ssh(tmp_path)
+    fwds = ("23000:127.0.0.1:3000", "23001:[::1]:3001", "23002:localhost:3002",
+            "127.0.0.1:23003:localhost:3003", "[::1]:23004:[::1]:3004")
+    r = _tunnel(env, "open", "probe", "u@h", *fwds)
+    assert r.returncode == 0, r.stderr
+    call = log.read_text().splitlines()[-1]
+    assert [call.split()[i + 1] for i, a in enumerate(call.split()) if a == "-L"] == list(fwds)

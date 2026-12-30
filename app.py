@@ -114,7 +114,11 @@ socketio = SocketIO(
     # Every Origin while the same-origin check is off, as "*" was; Mercury's own once an install
     # turns it on (modules/request_origin.py: the handshake never reaches Flask's hooks).
     app, async_mode="threading", cors_allowed_origins=_request_origin.socket_origin_allowed,
-    manage_session=False
+    manage_session=False,
+    # Long-polling only (C189): the threading mode serves a WebSocket only with
+    # simple-websocket, which no lock installs, so every upgrade a browser asked for
+    # failed and logged an ERROR for expected behaviour. The handshake now offers none.
+    allow_upgrades=False,
 )
 
 # Background jobs announce what they changed over this socket (C58,

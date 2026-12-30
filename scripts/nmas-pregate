@@ -1515,8 +1515,14 @@ def _bounded(cmd, cwd, env, bound_s):
         return p.wait(), True
 
 
+#: The zone every run reads as the host's, CI's runner's own (C4720): the laptop's is
+#: America/Denver, so a page drawing in the host's zone said "13:05 UTC" only on CI (CI #3090
+#: on 0d40b05, tests/test_no_utc_drawn.py) after this tool had passed it.
+HOST_ZONE = "UTC"
+
+
 def _env(extra=None):
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NMAS_REQUIRE_PG="1")
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NMAS_REQUIRE_PG="1", TZ=HOST_ZONE)
     # Whether a browser must start is this tool's to say, per run (the browser run sets it):
     # a caller's own (a gate's browser shard running this tool's tests) never leaks into a
     # confined run.

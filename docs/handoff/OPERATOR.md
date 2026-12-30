@@ -246,6 +246,18 @@ and the next session unblocks the item and moves the entry to Answered.
 - **Options:** (a) approve the line; (b) other words. **Recommendation:** (a).
 - **BLOCKED** on your answer; C1583 stays open until it lands.
 
+### c212-claude-md-tunnel-line
+
+- **Asked (2026-12-30):** `scripts/nmas-lab-tunnel` now refuses a forward to anything past the
+  lab host's own loopback (C212, your decision of 2026-09-29), and the probe runbook's device
+  forwards are gone. CLAUDE.md, "Reaching the lab hosts", still says the opposite. The exact
+  lines proposed, in place of "`scripts/nmas-lab-tunnel` predates this rule and forwards to lab
+  nodes, including a probe runbook's SSH forwards to device addresses (C212).":
+  `scripts/nmas-lab-tunnel` forwards only to a service on a lab host's own loopback and
+  refuses any other destination (C212; tests/test_no_pattern_kill.py).
+- **Options:** (a) approve the lines; (b) other words. **Recommendation:** (a).
+- **BLOCKED** on your answer; C212 is closed in code, and only this sentence waits.
+
 ### c1980-move-ai-calls
 
 - **Asked (2026-12-22 ~02:3x UTC):** please press Move on "AI calls" (Settings › Installation,

@@ -85,6 +85,24 @@ def test_the_offer_is_the_question_s_mnemonics_and_none_for_a_severity_question(
         "%LINEPROTO-5-UPDOWN", "%LINK-3-UPDOWN"], "the most seen first, the chips' after"
 
 
+def test_c1815_a_configuration_question_is_offered_the_pack_s_change_before_the_boot_loader():
+    """C1815 (the logs case set, 2026-10-26): the switches' boot loader writes
+    %GRUB-5-CONFIG_WRITING and _WRITTEN (82 and 83 lines in 7 days), which share the word
+    config and are no configuration change. Both offers name the platform pack's
+    %SYS-5-CONFIG_I before either, however often they were seen."""
+    ev = nl_query.events_for("Lab", rows=IOS_ROWS)
+    seen = [("%GRUB-5-CONFIG_WRITING", 82), ("%GRUB-5-CONFIG_WRITTEN", 83),
+            ("%SYS-5-CONFIG_I", 9)]
+    for question in ("configuration changes this week", "who changed the config on s1"):
+        v2 = nl_query.offer_mnemonics(question, seen, ev)
+        assert v2 == ["%SYS-5-CONFIG_I", "%GRUB-5-CONFIG_WRITTEN",
+                      "%GRUB-5-CONFIG_WRITING"], (question, v2)
+        v3 = [m for m, _w in nl_query.offer_events(question, seen, ev)]
+        assert v3.index("%SYS-5-CONFIG_I") < v3.index("%GRUB-5-CONFIG_WRITTEN"), v3
+    # Without the pack, the count alone orders them, as before.
+    assert nl_query.offer_mnemonics("config", seen)[0] == "%GRUB-5-CONFIG_WRITTEN"
+
+
 def test_the_request_holds_its_prompt_vocabulary_network_and_fourteen_data_blocks(world):
     from modules.ai import prompts
     world.answer = _choices()

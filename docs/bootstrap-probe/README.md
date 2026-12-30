@@ -974,13 +974,17 @@ on the lab host.
 ## Reaching probe nodes, and stopping what you started
 
 Probe nodes live on the clab host's management network, which only the clab
-host can reach. Forward through it with **`scripts/nmas-lab-tunnel`**, and
-close with the same tool:
+host can reach. **A probe node is reached only through Mercury** (its read-only
+paths, or an operation with its preview and record), never by a forward from
+the laptop: the device forwards this section once ran retired with the
+terminal (C212, the operator's decision of 2026-09-29). **`scripts/nmas-lab-tunnel`**
+forwards only to a service on the lab host itself, its destination the host's
+own loopback, and refuses any other; close with the same tool:
 
 ```bash
-scripts/nmas-lab-tunnel open  eem <user>@<lab-host> 22051:172.30.70.51:22 22011:172.30.70.11:22
-# ... netmiko / ssh to 127.0.0.1:22051 and :22011 ...
-scripts/nmas-lab-tunnel close eem <user>@<lab-host>
+scripts/nmas-lab-tunnel open  grafana <user>@<lab-host> 23000:127.0.0.1:3000
+# ... a browser on 127.0.0.1:23000 ...
+scripts/nmas-lab-tunnel close grafana <user>@<lab-host>
 ```
 
 **Never stop a tunnel, or anything else, by pattern.** A `pkill -f "<pattern>"`

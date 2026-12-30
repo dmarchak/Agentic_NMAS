@@ -283,10 +283,6 @@ EXEMPT = {
     # tests/test_new_container_programs.py
     ('tests/test_new_container_programs.py', '5d01c1890c0a'): ('INVENTED', ('address',)),
     ('tests/test_new_container_programs.py', '53ec8038b797'): ('INVENTED', ('address',)),
-    # tests/test_no_pattern_kill.py
-    ('tests/test_no_pattern_kill.py', '1f97a9a3e4a6'): ('INVENTED', ('address',)),
-    ('tests/test_no_pattern_kill.py', '3b7b469000d7'): ('INVENTED', ('address',)),
-    ('tests/test_no_pattern_kill.py', '7218c882618d'): ('INVENTED', ('address',)),
     # tests/test_normalize_equivalence.py
     ('tests/test_normalize_equivalence.py', '4554dea76cef'): ('INVENTED', ('address',)),
     ('tests/test_normalize_equivalence.py', '4f7bba8eeb4e'): ('INVENTED', ('address',)),

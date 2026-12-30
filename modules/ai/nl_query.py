@@ -1410,7 +1410,8 @@ def offer_mnemonics(question: str, seen: list, events: list = ()) -> list:
     counted (*seen*, ``[(mnemonic, n)]``), each sharing a word with the question, and each of
     the platform pack's "named" *events* (`events_for`) the question says by its everyday
     words, whose mnemonic shares none with how an engineer says it (C1823: "CPU hogs",
-    "who logged in"); the most seen first; at most `OFFERED_MNEMONICS`. A question naming none
+    "who logged in"); the pack's events first, then the most seen (C1815); at most
+    `OFFERED_MNEMONICS`. A question naming none
     is offered none: severity and text answer it. The pack's "always" events are not matched
     here: `offer_events` offers them for every question."""
     from modules import history_logq as lq
@@ -1424,9 +1425,13 @@ def offer_mnemonics(question: str, seen: list, events: list = ()) -> list:
              if e.get("offer", "always") == "named" and _event_hit(e, question)}
     for mn in named:
         counted.setdefault(mn, 0)
-    hits = [(-n, mn) for mn, n in counted.items()
+    # The platform pack's events rank above a mnemonic that only shares a word (C1815: a
+    # switch's boot loader's %GRUB-5-CONFIG_WRITTEN, seen 83 times, is no configuration
+    # change, and outranked %SYS-5-CONFIG_I by count alone).
+    pack = {e["mnemonic"] for e in events}
+    hits = [(mn not in pack, -n, mn) for mn, n in counted.items()
             if mn in named or any(_matches(f, _mnemonic_words(mn)) for f in want.values())]
-    return [mn for _n, mn in sorted(hits)[:OFFERED_MNEMONICS]]
+    return [mn for _p, _n, mn in sorted(hits)[:OFFERED_MNEMONICS]]
 
 
 def vocabulary_logs(version: int = 2) -> str:

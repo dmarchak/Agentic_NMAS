@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Open and close SSH port-forwards to lab nodes BY IDENTITY, never by pattern.
+# Open and close SSH port-forwards to a lab HOST's own services BY IDENTITY,
+# never by pattern. A forward to anything past the host's loopback is refused.
 #
 #   nmas-lab-tunnel open  <name> <jump-host> <lport:dest:dport> [...]
 #   nmas-lab-tunnel close <name> <jump-host>
@@ -18,7 +19,7 @@
 # can reach any other process, and nothing here can reach itself.
 set -euo pipefail
 
-usage() { sed -n '4,6p' "$0" >&2; exit 2; }
+usage() { sed -n '5,7p' "$0" >&2; exit 2; }
 [ $# -ge 3 ] || usage
 cmd=$1 name=$2 jump=$3; shift 3
 case "$name" in (*[!A-Za-z0-9_.-]*|"") echo "unusable name: $name" >&2; exit 2;; esac
@@ -33,7 +34,19 @@ case "$cmd" in
     if [ -S "$sock" ] && ssh -S "$sock" -O check "$jump" 2>/dev/null; then
       echo "already open: $name" >&2; exit 1
     fi
-    fwd=(); for f in "$@"; do fwd+=(-L "$f"); done
+    # HOSTS ONLY (C212, the operator's decision of 2026-09-29): a forward
+    # reaches a service on the jump host itself, never a router or switch
+    # behind it, so the destination must be the jump host's loopback. A
+    # device is reached only through Mercury.
+    fwd=()
+    for f in "$@"; do
+      if [[ ! "$f" =~ ^(\[[^]]+\]:|[^:\[]+:)?[0-9]+:(localhost|127\.0\.0\.1|\[::1\]):[0-9]+$ ]]; then
+        echo "refused: $f forwards to somewhere other than $jump's own loopback" \
+             "(localhost, 127.0.0.1 or [::1]); a device is reached only through Mercury" >&2
+        exit 2
+      fi
+      fwd+=(-L "$f")
+    done
     ssh -f -N -M -S "$sock" -o BatchMode=yes -o ExitOnForwardFailure=yes \
         "${fwd[@]}" "$jump"
     echo "open: $name ($*)"

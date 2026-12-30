@@ -320,7 +320,7 @@ host). What in the repository exists for it, measured 2026-10-16:
 | What | Where | Disposition |
 |---|---|---|
 | The LAN-or-tunnel host helper | `scripts/nmas-host` | **moves to `lab/`** (already `MOVE` in `tests/test_lab_specifics.py`'s `INVENTORY`, 5 lines, category "the operator's access setup") |
-| Port forwards to lab nodes | `scripts/nmas-lab-tunnel` | **moves to `lab/`** (Stage 10 6.0b's "Lab hosts" row; no line of it matches the lab-specifics pattern, so it is not in `INVENTORY`) |
+| Port forwards to a lab host's own services (a forward past its loopback is refused, C212) | `scripts/nmas-lab-tunnel` | **moves to `lab/`** (Stage 10 6.0b's "Lab hosts" row; no line of it matches the lab-specifics pattern, so it is not in `INVENTORY`) |
 | Their tests | `tests/test_nmas_host.py`, and `tests/test_no_pattern_kill.py` (which runs `scripts/nmas-lab-tunnel` by path) | repointed at `lab/` |
 | The agent hook that recognises host commands | `scripts/hooks/claude-no-host-writes` | repointed at the new path |
 | Cloudflare Access verification and its settings | `modules/identity.py`; `cf_access_*` in `modules/settings_schema.py`, `modules/settings_scope.py`, `modules/installation_settings.py` (`ACCESS_CARD_KEYS`) | **stays in the product as the optional verifier** (1.8), off unless configured; its settings already default to empty |

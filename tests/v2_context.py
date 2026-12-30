@@ -2594,17 +2594,26 @@ def _recently_cleared(client, _lab, _mp):
 
     import pytest
 
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
     from modules import attention_record as AR
-    from tests.test_attention_cleared import _local, plant
+    from tests.test_attention_cleared import plant
+
+    # The viewer's zone is a named one, never the host's (None): the host's is UTC on CI's
+    # runner, where every clock then drew "13:05 UTC" (CI #3090, tests/test_no_utc_drawn.py).
+    # The moments below are written in it, as the picker would send them.
+    zone = ZoneInfo("America/Denver")
+
+    def _local(epoch):
+        return datetime.fromtimestamp(epoch, zone).strftime("%Y-%m-%dT%H:%M")
 
     mp = pytest.MonkeyPatch()
     own = tempfile.mkdtemp(prefix="nmas-ctx-cleared-")
     kept = os.path.join(own, AR.FILE)
     try:
         mp.setattr("modules.attention_record.path", lambda: kept)
-        # The moments below are written in the host's zone, as `_local` writes them, whatever
-        # zone the walk's viewer keeps.
-        mp.setattr("routes.v2.viewer_zone", lambda: None)
+        mp.setattr("routes.v2.viewer_zone", lambda: zone)
         t0 = plant()
         for path in ("/v2/attention/cleared", "/v2/attention/cleared?range=30d&show=resolved",
                      f"/v2/attention/cleared?at={_local(t0 + 180)}",

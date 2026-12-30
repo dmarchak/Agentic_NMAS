@@ -286,6 +286,18 @@ class TestTheSelection:
         assert "tests/test_action_registry.py" in _tool().CONVENTIONS
         assert os.path.exists(os.path.join(os.path.dirname(__file__), "test_action_registry.py"))
 
+    def test_c4720_every_run_reads_ci_s_zone_as_the_host_s(self, monkeypatch):
+        """CI's runner reads UTC as the host's zone and the laptop America/Denver, so a page
+        drawn in the host's zone passed here and drew "13:05 UTC" on CI (C4720, CI #3090 on
+        0d40b05). Every run this tool starts gets CI's zone, whatever the caller's, and a run's
+        own extra cannot drop it."""
+        monkeypatch.setenv("TZ", "America/Denver")
+        tool = _tool()
+        assert tool._env()["TZ"] == "UTC"
+        assert tool._env({"PATH": "/x"})["TZ"] == "UTC"
+        monkeypatch.delenv("TZ")
+        assert tool._env()["TZ"] == "UTC"
+
     def test_c3270_the_scans_every_change_runs_are_the_fast_checks_own(self):
         """C3270: one list, the fast checks' SCANS, read by both tools; loaded here by running
         that script's module, never by the parse under test."""
