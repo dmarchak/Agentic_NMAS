@@ -2,7 +2,7 @@
 {#- C566, board A: Propose from the connectors on v2, its preview and its result, in #prof-op.
     modules/monitoring_profile_page.proposal / commit; profile_propose's code throughout. -#}
 {%- macro close_button(words) -%}
-<button type="button" class="btn" hx-get="{{ url_for('v2.monitoring_profile_table') }}" hx-target="#profile-region" hx-swap="outerHTML">{{ words }}</button>
+<button type="button" class="btn" hx-get="{{ url_for('v2.monitoring_profile_table', list=op.list or None) }}" hx-target="#profile-region" hx-swap="outerHTML">{{ words }}</button>
 {%- endmacro -%}
 {%- if op.state == 'propose' %}{% set q = op.q %}
 <section class="op-card" id="prof-card" aria-labelledby="prof-h">
@@ -32,7 +32,7 @@
           {%- if r.versions %}
           <span class="prof-versions" data-profile-choice="{{ r.section }}">{% if not r.chosen %}{{ r.versions | length }} versions across the fleet: {% endif %}
             {%- for v in r.versions %}
-            <a class="btn btn-small{{ ' btn-outline' if not v.chosen }}" aria-pressed="{{ 'true' if v.chosen else 'false' }}" href="{{ url_for('v2.monitoring_profile', propose=1, choose=v.choose) }}" hx-get="{{ url_for('v2.profile_propose_form', list=q.list, choose=v.choose) }}" hx-target="#prof-op" hx-swap="innerHTML"><span class="op-idle">{{ 'Using' if v.chosen else 'Use' }} the version held by {{ v.devices | join(', ') }}</span><span class="op-busy">Previewing…</span></a>
+            <a class="btn btn-small{{ ' btn-outline' if not v.chosen }}" aria-pressed="{{ 'true' if v.chosen else 'false' }}" href="{{ url_for('v2.monitoring_profile', propose=1, choose=v.choose, list=q.list) }}" hx-get="{{ url_for('v2.profile_propose_form', list=q.list, choose=v.choose) }}" hx-target="#prof-op" hx-swap="innerHTML"><span class="op-idle">{{ 'Using' if v.chosen else 'Use' }} the version held by {{ v.devices | join(', ') }}</span><span class="op-busy">Previewing…</span></a>
             {%- endfor %}</span>
           {%- endif %}</td></tr>
       {%- endfor %}

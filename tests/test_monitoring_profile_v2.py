@@ -68,7 +68,47 @@ class TestThePage:
         assert 'aria-current="page">Profile</a>' in html
         assert re.search(r'<tr data-section="management">.*?Management sources', html, re.S)
         assert "syslog_source_interface (Loopback0)" in html
-        assert 'href="/v2/monitoring/profile?propose=1"' in html
+        assert 'href="/v2/monitoring/profile?propose=1&list=Lab"' in html
+
+    def test_c972_the_page_is_the_network_its_link_names_not_the_active_one(self, prof):
+        """A link naming a network (Needs attention's Propose on Profile… for it, the page's
+        own links) draws that network's profile and proposes for it, whichever network is
+        active; with none named, the active one's, as before (C972)."""
+        from modules.nsot import listref
+        _stale_common(prof)                    # Lab has a change to propose (TestPropose's)
+        prof["monkeypatch"].setattr(listref, "active", lambda: listref.resolve("Default"))
+        # The fixture's networks are folders the registry does not list; the address guard
+        # (routes/list_param) asks this, so it is told which networks there are.
+        prof["monkeypatch"].setattr(listref, "exists", lambda n: n in ("Lab", "Default"))
+        r, html = _get(prof, "/v2/monitoring/profile?propose=1&list=Lab")
+        assert r.status_code == 200, html[:400]
+        assert "Propose the profile from the connectors" in html
+        assert ('<input type="hidden" name="list" value="Lab"><input type="hidden" name="hash"'
+                in html), re.findall(r'.{0,90}name="list".{0,90}', html)
+        assert 'hx-get="/v2/monitoring/profile/rows?list=Lab"' in html, "the region is Lab's"
+        # Pressed: the card's own confirm commits Lab's profile and redraws Lab's region,
+        # Default still the active network.
+        from modules.nsot import profile
+        r = prof["client"].post("/v2/monitoring/profile/propose",
+                                data={"list": "Lab", "hash": _hidden(html, "hash")})
+        done = html_mod.unescape(r.get_data(as_text=True))
+        assert r.status_code == 200 and "The profile is committed" in done, done[:400]
+        assert "management" in profile.read_committed(prof["repo"])["sections"]
+        assert 'hx-get="/v2/monitoring/profile/rows?list=Lab"' in done, "redrawn: Lab's"
+        _r, other = _get(prof, "/v2/monitoring/profile")
+        assert 'hx-get="/v2/monitoring/profile/rows?list=Default"' in other, "unnamed: active"
+
+    def test_c972_needs_attention_s_propose_opens_the_item_s_network(self):
+        """A not-monitored item's Propose on Profile… names the item's network in its link
+        (`monitoring_coverage`'s action carries it), so it opens that network's Profile."""
+        import app as nmas
+        from flask import render_template
+        row = {"id": "x", "level": "warning", "what": "w", "cause": "c", "source": "s",
+               "action": {"label": "Propose", "open": "profile_propose", "list": "Lab"}}
+        with nmas.app.test_request_context("/v2/attention"):
+            html = render_template("v2/_attention.html", attention_trigger="", a={
+                "rows": [row], "sources": [], "badge": {"n": 1}})
+        assert 'href="/v2/monitoring/profile?propose=1&amp;list=Lab">Propose on Profile…' in html
 
     def test_a_section_the_template_drops_reads_not_rendered(self, prof):
         _propose_management(prof)

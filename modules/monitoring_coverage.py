@@ -176,6 +176,7 @@ def rows(devices=None, golden=None, get=None, now=None, keeper=None, record=True
     import time as _time
 
     from modules import prometheus_targets as P
+    from modules.list_settings import is_default
 
     now = _time.time() if now is None else now
     want = expected(get)
@@ -204,7 +205,10 @@ def rows(devices=None, golden=None, get=None, now=None, keeper=None, record=True
         host = (dev.get("hostname") or "").strip()
         if not host:
             continue
-        unit = f"monitoring:{host}"
+        # One row per device of a network (C972): a host name two networks both hold is two
+        # rows, never one id. Default's keep the id they always had.
+        unit = (f"monitoring:{host}" if is_default(ref.name) else
+                f"monitoring:{ref.name}:{host}")
         # The CHECK's name, never a claim: the operator read the old wording
         # ("edge1 is configured for every integration ...") as a second check
         # contradicting the headline. One check, one golden, one definition

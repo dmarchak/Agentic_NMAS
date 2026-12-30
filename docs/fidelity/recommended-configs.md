@@ -53,4 +53,5 @@ Compared again 2026-12-17 (C4554: the counts are the coverage-fleet reader's hel
 | The rows' re-read (E) | the table re-reads on `nmas:goldens` and `nmas:intent` | the same, and on `nmas:coverage`, the reader's own announcement when its grid moves | **same** |
 
 Templates compared: templates/v2/_profile_table.html, templates/v2/_profile.html, templates/v2/_prerequisite_offer.html
-Templates sha256: `5075511316895b4c32d62cf236fa2273e2e8003869d9ab522430f71a64a140d6`
+Compared again 2026-12-30 (C972): the table's re-read and Propose from the connectors… carry the network the page draws (`list`), so a page opened for a network other than the active one re-reads and proposes for it; URLs' arguments only, nothing drawn moves. Every verdict stands. Compared by the template's diff, not by new shots. Templates sha256 before: `5075511316895b4c32d62cf236fa2273e2e8003869d9ab522430f71a64a140d6`.
+Templates sha256: `066b48d96df1aa69d524fad8c12eebbe445f90a2cd0cc13f906b3b6a063cdc69`

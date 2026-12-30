@@ -2333,11 +2333,14 @@ def coverage_table():
 
 # ── Monitoring › Profile (C566, board A, signed off 2026-10-07) ──────────────────────────────
 
-def _profile_ctx(op: dict = None) -> dict:
+def _profile_ctx(op: dict = None, name: str = "") -> dict:
+    """The Profile region's context for network *name*: the one the request's `list` names
+    (`_monitoring_network`) when none is given, never the active network for every link
+    (C972: a not-monitored row's Propose on Profile… for another network opened Default's)."""
     from modules import monitoring_profile_page as MP
     from modules.nsot import listref
 
-    return {"p": MP.sections(listref.active()), "op": op}
+    return {"p": MP.sections(listref.resolve(name or _monitoring_network())), "op": op}
 
 
 def _profile_op(list_name: str, refused: str = "", choose: dict = None) -> dict:
@@ -2347,25 +2350,26 @@ def _profile_op(list_name: str, refused: str = "", choose: dict = None) -> dict:
     try:
         q = MP.proposal(list_name, choose=choose)
     except _p.ProfileRefused as exc:
-        return {"state": "refused", "why": (f"{list_name}'s committed profile cannot be read, so "
-                                            f"nothing is proposed: {exc}")}
+        return {"state": "refused", "list": list_name,
+                "why": (f"{list_name}'s committed profile cannot be read, so nothing is "
+                        f"proposed: {exc}")}
     return {"state": "propose", "q": q, "may": preview_confirm.confirm_part(request, "approve"),
-            "refused": refused}
+            "refused": refused, "list": list_name}
 
 
 @bp.route("/monitoring/profile", methods=["GET"])
 def monitoring_profile():
     """Monitoring › Profile: the committed profile, section by section, with how many devices
-    hold each; ``propose=1`` opens Propose's card in place (the button's link, and a deep link),
-    with any ``choose`` of a section's version (C1269) the link carries."""
+    hold each, of the network the link's `list` names (else the active one); ``propose=1``
+    opens Propose's card in place (the button's link, and a deep link), with any ``choose`` of
+    a section's version (C1269) the link carries."""
     from modules import monitoring_profile_page as MP
-    from modules.nsot import listref
 
-    op = (_profile_op(listref.active().name,
-                      choose=MP.parse_choose(request.args.getlist("choose")))
+    name = _monitoring_network()
+    op = (_profile_op(name, choose=MP.parse_choose(request.args.getlist("choose")))
           if request.args.get("propose") == "1" else None)
     return _page("v2/monitoring_profile.html", active_nav="monitoring",
-                 monitoring_tab="profile", **_profile_ctx(op))
+                 monitoring_tab="profile", **_profile_ctx(op, name))
 
 
 @bp.route("/monitoring/profile/table", methods=["GET"])
@@ -2443,14 +2447,16 @@ def profile_propose_commit():
     choose = MP.parse_choose(request.form.getlist("choose"))
     out = MP.commit(name, confirmed, actor, choose=choose)
     if out.get("outcome") == "committed":
-        op = {"state": "committed", "r": out, "actor": actor}
+        op = {"state": "committed", "r": out, "actor": actor, "list": name}
         code = 200
     elif out.get("outcome") == "moved":
         op, code = _profile_op(name, refused=out.get("reason", ""), choose=choose), 409
     else:
-        op = {"state": "refused", "why": out.get("reason") or out.get("why") or out.get("outcome")}
+        op = {"state": "refused", "list": name,
+              "why": out.get("reason") or out.get("why") or out.get("outcome")}
         code = 409 if out.get("outcome") != "nothing" else 200
-    return _strict(render_template("v2/_profile.html", **_profile_ctx(op)), code)
+    # The region redrawn is the confirmed network's, whichever network is active (C972).
+    return _strict(render_template("v2/_profile.html", **_profile_ctx(op, name)), code)
 
 
 def _monitoring_network() -> str:

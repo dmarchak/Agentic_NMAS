@@ -117,7 +117,8 @@ class TestEveryDeviceRowNamesItsNetwork:
         a = _article(text, f"job_health:monitoring:{HOST_A}")
         there, _ = _page(two["client"], monkeypatch, network="Branch",
                          *[lambda: attention.job_health_source(health=lambda: {"jobs": rows})])
-        b = _article(there, f"job_health:monitoring:{HOST_B}")
+        # A network other than Default names itself in the row's id (C972).
+        b = _article(there, f"job_health:monitoring:Branch:{HOST_B}")
         assert _meta(a).startswith(f"{HOST_A} in Default "), _meta(a)
         assert _meta(b).startswith(f"{HOST_B} in Branch "), _meta(b)
         # The device's own button opens it in its own network.
@@ -170,7 +171,7 @@ class TestEveryDeviceRowNamesItsNetwork:
         text, _p = _page(two["client"], monkeypatch,
                          lambda: attention.job_health_source(health=lambda: {"jobs": rows}),
                          network="Branch")
-        art = _article(text, f"job_health:monitoring:{HOST_A}")
+        art = _article(text, f"job_health:monitoring:Branch:{HOST_A}")
         assert _meta(art).startswith(f"{HOST_A} in Branch "), _meta(art)
         assert f'/v2/device/{HOST_A}?list=Branch">Open {HOST_A}' in art, art
 

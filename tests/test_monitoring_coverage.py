@@ -89,6 +89,20 @@ class TestExpected:
 
 
 class TestTheRows:
+    def test_c972_a_host_name_two_networks_hold_is_two_rows(self):
+        """Each network's device is its own row (C972): the id names the network beside the
+        host, Default's keeping the id it always had."""
+        from modules.monitoring_coverage import rows
+
+        class _Branch:
+            name = "Branch"
+
+        got = rows([(_Ref(), {"hostname": "r6"}), (_Branch(), {"hostname": "r6"})],
+                   _golden({"r6": NO_SNMP}), _settings(prometheus="http://p"),
+                   profile=NO_PROFILE, keeper={})
+        assert [(r["unit"], r["list"]) for r in got] == [
+            ("monitoring:r6", "Default"), ("monitoring:Branch:r6", "Branch")]
+
     def test_r6_reads_not_monitored_by_snmp_in_the_operators_words(self):
         from modules.monitoring_coverage import rows
 
