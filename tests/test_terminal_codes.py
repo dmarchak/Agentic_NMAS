@@ -28,14 +28,15 @@ EXEC = f"{MANAGER} --ofp-tcp-listen-port 6653 ryu.app.simple_switch_13 ryu.app.o
 CAT_TEXT = (f"# /etc/systemd/system/{UNIT}\n[Unit]\nDescription=Ryu SDN controller\n"
             f"[Service]\nUser=ryu\nExecStart={EXEC}\n[Install]\nWantedBy=multi-user.target")
 #: `systemctl cat <unit>` as the session hands it over: the pager's keypad mode around it, the
-#: file's name coloured.
+#: file's name coloured (captured before C3028 sent `--no-pager`; the colour stays on a terminal
+#: without the pager).
 CAT_RAW = (f"{ESC}[?1h{ESC}={ESC}[0;1;34m# /etc/systemd/system/{UNIT}{ESC}[0m\n"
            + CAT_TEXT.split("\n", 1)[1] + f"\n{ESC}[K{ESC}[?1l{ESC}>")
 SHOW_TEXT = (f"User=ryu\nExecStart={{ path={MANAGER} ; argv[]={EXEC} ; ignore_errors=no ; "
              "start_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }")
 SHOW_RAW = f"{ESC}[?1h{ESC}={SHOW_TEXT}\n{ESC}[?1l{ESC}>"
-COMMANDS = {f"systemctl cat {UNIT}": CAT_RAW,
-            f"systemctl show -p User -p ExecStart {UNIT}": SHOW_RAW}
+COMMANDS = {f"systemctl cat --no-pager {UNIT}": CAT_RAW,
+            f"systemctl show --no-pager -p User -p ExecStart {UNIT}": SHOW_RAW}
 
 
 class HostSession:
@@ -96,8 +97,7 @@ class TestTheSender:
         """Only a session Netmiko itself marks (`ansi_escape_codes`): an IOS answer's bytes
         are the device's, a file read by `more` among them."""
         conn = HostSession()
-        for command, text in ((f"systemctl cat {UNIT}", CAT_TEXT),
-                              (f"systemctl show -p User -p ExecStart {UNIT}", SHOW_TEXT)):
+        for command, text in zip(COMMANDS, (CAT_TEXT, SHOW_TEXT)):
             got = commands.run_device_command(conn, command)
             assert got == text and ESC not in got
         assert conn.sent == list(COMMANDS)
@@ -110,7 +110,7 @@ class TestTheSender:
         """C2989's criterion: `systemctl show`'s reader was fed bytes its fixtures never held."""
         from modules.apps import channel
         got = channel.parse_show(commands.run_device_command(
-            HostSession(), f"systemctl show -p User -p ExecStart {UNIT}"))
+            HostSession(), f"systemctl show --no-pager -p User -p ExecStart {UNIT}"))
         assert got["readable"] and got["user"] == "ryu" and got["exec_path"] == MANAGER
         assert got["argv"] == EXEC.split()
 

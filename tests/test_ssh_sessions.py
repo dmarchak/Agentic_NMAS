@@ -306,6 +306,100 @@ class TestIdlePooledSessionsAreClosedByTheTool:
         assert C.reap_idle() == 0 and C.held_sessions()[IP]["held"] == 1
 
 
+class TestOneSlowDeviceHoldsNoOtherInThePool:
+    """C202: the pool lock guarded every open, so one slow device's open held every other
+    device's open in the same pool (the drift check reads its devices at once through one)."""
+
+    WAIT_S = 5          # each wait here ends in milliseconds; it bounds a failure only
+
+    def _slow(self, monkeypatch, slow_ip):
+        entered, release = threading.Event(), threading.Event()
+        wait_s = 3 * self.WAIT_S
+
+        class Slow(FakeConn):
+            def __init__(self, **params):
+                if params.get("ip") == slow_ip:
+                    entered.set()
+                    release.wait(wait_s)
+                super().__init__(**params)
+        import netmiko
+        monkeypatch.setattr(netmiko, "ConnectHandler", Slow)
+        return entered, release
+
+    def _in_thread(self, fn, *args):
+        out = {}
+
+        def run():
+            try:
+                out["got"] = fn(*args)
+            except Exception as exc:                 # noqa: BLE001 (the test reads it)
+                out["raised"] = exc
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return t, out
+
+    @pytest.mark.parametrize("slow_ip,other_ip", [(IP, "192.0.2.13"),
+                                                  ("2001:db8::12", "2001:db8::13")])
+    def test_c202_a_slow_open_holds_no_other_device_s_open(self, monkeypatch, slow_ip,
+                                                            other_ip):
+        pool, lock = {}, threading.Lock()
+        entered, release = self._slow(monkeypatch, slow_ip)
+        slow, _ = self._in_thread(C.get_persistent_connection, _device(slow_ip), pool, lock)
+        try:
+            assert entered.wait(self.WAIT_S), "the slow open never started"
+            other, got = self._in_thread(C.get_persistent_connection, _device(other_ip), pool,
+                                         lock)
+            other.join(self.WAIT_S)
+            assert not other.is_alive(), "the other device's open waited on the slow one"
+            assert "raised" not in got and other_ip in pool and slow_ip not in pool
+        finally:
+            release.set()
+            slow.join(self.WAIT_S)
+        assert set(pool) == {slow_ip, other_ip}
+
+    def test_c202_a_close_waiting_on_a_send_holds_no_other_device(self):
+        """A close waits for its device's send to end before it disconnects; the pool is not
+        held while it waits."""
+        pool, lock = {}, threading.Lock()
+        C.get_persistent_connection(_device(IP), pool, lock)
+        sending, release = threading.Event(), threading.Event()
+
+        def send():
+            with C.get_device_send_lock(IP):
+                sending.set()
+                release.wait(3 * self.WAIT_S)
+        sender, _ = self._in_thread(send)
+        try:
+            assert sending.wait(self.WAIT_S)
+            closer, _ = self._in_thread(C.close_persistent_connection, IP, pool, lock)
+            other, got = self._in_thread(C.get_persistent_connection, _device("192.0.2.13"),
+                                         pool, lock)
+            other.join(self.WAIT_S)
+            assert not other.is_alive(), "a close waiting on a send held the pool"
+            assert "raised" not in got
+        finally:
+            release.set()
+            sender.join(self.WAIT_S)
+        closer.join(self.WAIT_S)
+        assert not closer.is_alive() and set(pool) == {"192.0.2.13"}
+        assert FakeConn.opened[0].disconnected, "the closed session was disconnected"
+
+    def test_c202_a_dead_session_whose_reopen_fails_leaves_the_pool(self):
+        pool, lock = {}, threading.Lock()
+        C.get_persistent_connection(_device(), pool, lock)
+        FakeConn.opened[0].disconnect()                     # the session died
+        FakeConn.fail_enable = True
+        with pytest.raises(RuntimeError, match="enable refused"):
+            C.get_persistent_connection(_device(), pool, lock)
+        assert IP not in pool, "a dead session stayed in the pool after its reopen failed"
+
+    def test_a_live_session_is_reused_not_reopened(self):
+        pool, lock = {}, threading.Lock()
+        first = C.get_persistent_connection(_device(), pool, lock)
+        assert C.get_persistent_connection(_device(), pool, lock) is first
+        assert len(FakeConn.opened) == 1
+
+
 #: Files that may call ConnectHandler themselves, each with its reason.
 DIRECT_OPENERS = {
     "modules/connection.py": "open_ssh() itself, the one opener",

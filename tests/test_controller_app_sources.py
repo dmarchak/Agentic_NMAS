@@ -281,10 +281,10 @@ CAT = f"# /etc/systemd/system/{UNIT}\n[Service]\nUser=ryu\n"
 @pytest.fixture
 def host(lab, monkeypatch):
     """The controller host answering its three reads through the reads engine's own path."""
-    answers = {f"systemctl show -p User -p ExecStart {UNIT}":
+    answers = {f"systemctl show --no-pager -p User -p ExecStart {UNIT}":
                (f"User=ryu\nExecStart={{ path={MANAGER} ; argv[]={MANAGER} --observe-links ; "
                 "ignore_errors=no ; start_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }\n"),
-               "ls -la /opt/ryu-apps": ls("mercury"), f"systemctl cat {UNIT}": CAT}
+               "ls -la /opt/ryu-apps": ls("mercury"), f"systemctl cat --no-pager {UNIT}": CAT}
     asked = []
 
     def run_device_command(conn, command, read_timeout=None):
@@ -323,7 +323,7 @@ CAT_KEPT = (f"# /etc/systemd/system/{UNIT}\n[Service]\nUser=ryu\n"
 
 
 def test_each_kept_file_s_hash_is_read_after_the_unit_names_it(host):
-    host["answers"][f"systemctl cat {UNIT}"] = CAT_KEPT
+    host["answers"][f"systemctl cat --no-pager {UNIT}"] = CAT_KEPT
     host["answers"][f"sha256sum {KEPT}"] = f"{'ab' * 32}  {KEPT}\n"
     got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
     assert got["state"] == "ok", got["error"]
@@ -337,7 +337,7 @@ def test_each_kept_file_s_hash_is_read_after_the_unit_names_it(host):
 
 
 def test_a_kept_file_s_hash_not_answered_is_left_out_for_the_plan_to_refuse(host):
-    host["answers"][f"systemctl cat {UNIT}"] = CAT_KEPT
+    host["answers"][f"systemctl cat --no-pager {UNIT}"] = CAT_KEPT
     got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
     assert got["state"] == "ok", got["error"]
     assert got["hashes"] == {}
@@ -346,7 +346,7 @@ def test_a_kept_file_s_hash_not_answered_is_left_out_for_the_plan_to_refuse(host
 
 
 def test_a_kept_file_s_hash_answered_otherwise_is_kept_for_the_refusal_to_quote(host):
-    host["answers"][f"systemctl cat {UNIT}"] = CAT_KEPT
+    host["answers"][f"systemctl cat --no-pager {UNIT}"] = CAT_KEPT
     host["answers"][f"sha256sum {KEPT}"] = f"sha256sum: {KEPT}: Permission denied\n"
     got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
     assert got["state"] == "ok", got["error"]
@@ -361,10 +361,10 @@ def test_a_unit_with_nothing_kept_asks_no_hash(host):
 
 
 def test_an_unanswered_read_refuses_naming_the_command(host):
-    del host["answers"][f"systemctl cat {UNIT}"]
+    del host["answers"][f"systemctl cat --no-pager {UNIT}"]
     got = S.Wired().for_actor("op@example.invalid").host_reads(NET, the_controller())
     assert got["state"] == "unreadable"
-    assert f"`systemctl cat {UNIT}` was not answered" in got["error"]
+    assert f"`systemctl cat --no-pager {UNIT}` was not answered" in got["error"]
 
 
 def test_a_read_with_no_person_asks_no_device(host):
@@ -374,7 +374,7 @@ def test_a_read_with_no_person_asks_no_device(host):
 
 
 def test_an_answer_cut_at_the_cap_is_never_read_as_whole(host):
-    host["answers"][f"systemctl cat {UNIT}"] = CAT + "#" * (64 * 1024) + "\n"
+    host["answers"][f"systemctl cat --no-pager {UNIT}"] = CAT + "#" * (64 * 1024) + "\n"
     ctl = the_controller()
     got = S.Wired().for_actor("op@example.invalid").host_reads(NET, ctl)
     assert got["state"] == "unreadable" and "was cut at" in got["error"]

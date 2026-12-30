@@ -1087,6 +1087,12 @@ PACK_DROPS = (
     # every other droppable piece gone): the other alerts around the onset, the farthest from
     # it first. The alert, its device and Intent stay, as the rule says.
     "other alerts in the network around the onset, farthest from the onset first",
+    # C1871: an SDN detection's section was bounded only by its 50-flow cap. Its earlier
+    # sightings go first, oldest first, then the flows its detection does not cite, then the
+    # ones it cites, fewest packets first; never the detection, its ports, the flows it
+    # displaced or the switch's coverage.
+    "the SDN section's earlier sightings, oldest first, then its flows, those the detection "
+    "does not cite first, fewest packets first",
 )
 #: The onset window's start before the onset: the health figures' own window (15 minutes).
 ONSET_WINDOW_S = 900
@@ -1124,6 +1130,14 @@ def _pack_drop_order(pack: dict, sections: list) -> list:
     out += [(4, "concurrent", p["ref"]) for p in sorted(
         by.get("concurrent", ()),
         key=lambda p: -abs(_epoch(p.get("started_at") or p.get("fired_at")) - onset))]
+    sdn = [p for p in by.get("sdn", ()) if p.get("ref")]
+    cited = set(next((p.get("evidence") or [] for p in sdn if p.get("kind") == "detection"),
+                     []))
+    flows = sorted((p for p in sdn if p.get("kind") == "flow"),
+                   key=lambda p: (p.get("id") in cited, p.get("packet_count") or 0))
+    seen = sorted((p for p in sdn if p.get("kind") == "sighting"),
+                  key=lambda p: str(p.get("seen_at") or ""))
+    out += [(5, "sdn", p["ref"]) for p in seen + flows]
     return out
 
 

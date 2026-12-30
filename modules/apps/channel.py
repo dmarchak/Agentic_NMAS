@@ -73,7 +73,7 @@ the plan and nowhere else. The window (`window`) is sized for the deploy and tha
 **What the host's reads are.** Every fact comes from the Linux host capture list's shaped reads
 (`modules/discovery._LINUX_SHAPES`): `systemctl show -p User -p ExecStart <unit>` (the User,
 and the ryu-manager path and argv systemd holds), `ls -la /opt/ryu-apps` (the folder's owner and
-mode) and `systemctl cat <unit>` (the drop-in before). Nothing here dials a host: the caller
+mode) and `systemctl cat --no-pager <unit>` (the drop-in before). Nothing here dials a host: the caller
 reads and passes the texts.
 
 **The held write (`held_write`, C2673)** holds the controller (`device_ops.hold`, operation
@@ -238,8 +238,8 @@ def host_commands(unit: str) -> dict:
     """The host's three shaped reads for *unit*, by the part of `plan`'s *host* each answers:
     ``{"show", "ls", "cat"}`` (the Linux host capture list's shapes, `discovery._LINUX_SHAPES`;
     the reads engine refuses any other)."""
-    return {"show": f"systemctl show -p User -p ExecStart {unit}",
-            "ls": f"ls -la {script().APPS_ROOT}", "cat": f"systemctl cat {unit}"}
+    from modules import discovery
+    return {**discovery.unit_reads(unit), "ls": f"ls -la {script().APPS_ROOT}"}
 
 
 def kept_file_commands(cat_text, unit: str) -> dict:

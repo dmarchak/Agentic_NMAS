@@ -118,7 +118,7 @@ def controllers_from(export: dict, network: str, inventory: dict) -> list:
         if not unit:
             problems.append(f"NetBox's config context for {parent} has no openflow.unit, the "
                             "systemd unit Ryu runs as, so the host's reads can't name it")
-        elif discovery.command_refusal("linux", f"systemctl cat {unit}"):
+        elif discovery.command_refusal("linux", discovery.unit_reads(unit)["cat"]):
             problems.append(f"{parent}'s openflow.unit {unit[:80]!r} is not a unit's name (one "
                             "token: letters, digits, _ . @ -)")
             unit = ""

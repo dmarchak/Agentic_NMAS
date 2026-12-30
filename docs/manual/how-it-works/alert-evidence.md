@@ -423,13 +423,16 @@ now and what was measured, until a round measures the new version.
 
 ### A pack too large for the prompt {#trimmed}
 
-Every request has a bound on its size (the task's `max_prompt_tokens`). When a pack and the
+Every request has a bound on its size (the room the model's context window leaves a prompt
+after its largest answer). When a pack and the
 prompt version asking about it would pass it, {{product}} leaves pieces of the pack out until
 the request fits, the least relevant first: the neighbours' lines and History farthest from
 the onset, then History older than the onset window, then log lines outside the onset window,
-then the health figures of devices two hops away, then one hop away. The alert, its device,
-its Intent check, the log lines inside the onset window and the alert's own device's figures
-are never left out. Each section that lost pieces says so in the pack as sent ("N of its M
+then the health figures of devices two hops away, then one hop away, then the other alerts
+around the onset, and last, for an SDN detection, its earlier sightings and then its flows
+(those the detection does not cite first, fewest packets first). The alert, its device, its
+Intent check, the log lines inside the onset window, the alert's own device's figures, and an
+SDN detection itself, its ports and the switch's coverage are never left out. Each section that lost pieces says so in the pack as sent ("N of its M
 pieces left out to fit the prompt's size (not the same as not read)"), and the answer says it
 under the hypotheses: "Trimmed to fit the prompt's size: 4 from neighbour_events left out". The
 fact sheet is worked out before anything is left out. A pack that fits is sent as it was

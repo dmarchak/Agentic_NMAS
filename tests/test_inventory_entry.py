@@ -737,8 +737,10 @@ class TestTheHostKind:
     @pytest.mark.parametrize("command", ["cat /etc/os-release",
                                          "systemctl list-units --type=service --no-pager",
                                          "systemctl status --no-pager ctl.service",
-                                         "systemctl show -p User -p ExecStart ctl.service",
-                                         "systemctl cat ctl.service", "ls -la /opt/apps"])
+                                         "systemctl show --no-pager -p User -p ExecStart "
+                                         "ctl.service",
+                                         "systemctl cat --no-pager ctl.service",
+                                         "ls -la /opt/apps"])
     def test_its_capture_list_and_shapes_are_its_reads(self, command):
         from modules import discovery
         assert discovery.command_refusal("linux", command) == ""
@@ -746,7 +748,10 @@ class TestTheHostKind:
     @pytest.mark.parametrize("command", ["systemctl restart ctl.service", "cat /etc/shadow",
                                          "systemctl cat ctl.service; reboot",
                                          "ls -la /opt/../etc", "ls -la /opt/a/b", "sudo -s",
-                                         "systemctl status --no-pager a b"])
+                                         "systemctl status --no-pager a b",
+                                         # C3028: without --no-pager, the pager cuts a line
+                                         "systemctl cat ctl.service",
+                                         "systemctl show -p User -p ExecStart ctl.service"])
     def test_anything_else_is_refused_naming_it(self, command):
         from modules import discovery
         why = discovery.command_refusal("linux", command)
@@ -768,6 +773,9 @@ class TestTheHostKind:
     @pytest.mark.parametrize("command,why", [
         ("journalctl -u ctl.service", "it needs --no-pager: without it systemd's pager waits"),
         ("systemctl status ctl.service", "it needs --no-pager"),
+        # C3028: the unit's files and command line reads, which the pager would cut
+        ("systemctl cat ctl.service", "it needs --no-pager: without it systemd hands the"),
+        ("systemctl show -p User -p ExecStart ctl.service", "chops a long line at the"),
         ("journalctl --no-pager", "it names one unit"),
         ("journalctl -u a.service -u b.service --no-pager", "-u is given twice"),
         ("journalctl -u ctl.service --no-pager -n 0", "-n takes one token of its shape"),

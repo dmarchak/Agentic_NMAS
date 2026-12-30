@@ -631,12 +631,14 @@ def drift(req: dict, *, show_text: str, cat_text: str, unit: str) -> dict:
     sentence per line that differs) and SDN › Apps' card (*table*, artboard J: each app, the
     User and the drop-in, ``{"what", "record", "unit", "differs"}``, the drop-in's record the
     request's sha256)."""
+    from modules import discovery
     from modules.apps import channel
 
     s = channel.script()
     shown = channel.parse_show(show_text)
-    read = (f"what systemd holds for {unit} (`systemctl show -p User -p ExecStart {unit}`, "
-            f"`systemctl cat {unit}`); the running process's own command line is not among the "
+    reads = discovery.unit_reads(unit)
+    read = (f"what systemd holds for {unit} (`{reads['show']}`, "
+            f"`{reads['cat']}`); the running process's own command line is not among the "
             "host's reads")
     if not shown["readable"]:
         return {"state": "unreadable", "rows": [f"{unit}'s command line cannot be read, so "

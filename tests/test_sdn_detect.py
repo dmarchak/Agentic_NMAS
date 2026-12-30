@@ -559,6 +559,50 @@ class TestExplainReadsIt:
         sent = {s["name"]: s for s in explain.sent_sections(pack, explain.topology(pack))}
         assert sent["sdn"]["pieces"] and "withheld" not in sent["sdn"]
 
+    def test_c1871_the_budget_drops_the_section_s_flows_never_the_detection(self, monkeypatch):
+        """C1871: v6's budget (and every version's trim, which shares its order) could not drop
+        an SDN section's pieces, so its 50-flow cap was its only bound. Its flows are now the
+        last class: fewest packets first, the detection, its ports and the coverage never; and
+        a budget too small for the whole section says the class was dropped."""
+        from modules.ai import explain, profiles
+        pack, d = TestThePack()._pack(flows=scan_flows(25))
+        topo = explain.topology(pack)
+        sections = copy.deepcopy(explain.sent_sections(pack, topo))
+        sdn = next(s for s in sections if s["name"] == "sdn")["pieces"]
+        flows = [p for p in sdn if p["kind"] == "flow"]
+        assert len(flows) >= 20 and {p["id"] for p in flows} == set(d["evidence"])
+        # Every flow of this capture is cited, all with one count: the order is read on a copy
+        # whose detection cites every other flow, the counts falling as drawn, so a cited flow
+        # holds fewer packets than an uncited one.
+        detection = next(p for p in sdn if p["kind"] == "detection")
+        detection["evidence"] = [p["id"] for p in flows[::2]]
+        for i, p in enumerate(flows):
+            p["packet_count"] = 10_000 - 37 * i
+        cited = set(detection["evidence"])
+        order = [(c, r) for c, n, r in explain._pack_drop_order(pack, sections) if n == "sdn"]
+        assert {c for c, _r in order} == {5}
+        by_ref = {p["ref"]: p for p in flows}
+        dropped = [by_ref[r] for _c, r in order]
+        assert sorted(p["ref"] for p in dropped) == sorted(by_ref)
+        firsts = [p["id"] in cited for p in dropped]
+        assert firsts == sorted(firsts), "a flow the detection cites goes after every other"
+        for group in (False, True):
+            counts = [p["packet_count"] for p in dropped if (p["id"] in cited) is group]
+            assert counts == sorted(counts) and len(set(counts)) > 1, (group, counts)
+        assert min(p["packet_count"] for p in flows if p["id"] in cited) < max(
+            p["packet_count"] for p in flows if p["id"] not in cited), "the case is reached"
+        kept = {p["ref"] for p in sdn if p["kind"] != "flow"}
+        assert kept and not kept & {r for _c, r in order}, "the detection and coverage stay"
+        whole = explain.budgeted(pack, topo, ("explain", 6), explain.SCHEMA_OF[6])["said"]
+        assert explain.PACK_DROPS[5] not in whole["dropped"], "the whole pack fits as it is"
+        real = profiles.prompt_room
+        # A room no request fits: every droppable piece goes, the section's flows with them.
+        monkeypatch.setattr(profiles, "prompt_room",
+                            lambda task: 10 if task == explain.FEATURE else real(task))
+        said = explain.budgeted(pack, topo, ("explain", 6), explain.SCHEMA_OF[6])["said"]
+        assert explain.PACK_DROPS[5] in said["dropped"], said
+        assert said["pack_dropped"].get("sdn") == len(order), said
+
     def test_the_section_is_withheld_when_the_class_is_off(self):
         from modules.ai import explain
         pack, _d = TestThePack()._pack(flows=scan_flows(25))

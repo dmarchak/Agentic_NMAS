@@ -1278,7 +1278,9 @@ device's page.
 - **Connection pool:** Netmiko SSH connections reused via `modules/connection.py`;
   the reachability reader (C92) tracks answering / not answering over
   consecutive probes; `session_reaper` closes idle pooled sessions. Every session's host
-  key is checked against `modules/host_keys.py`'s record before it signs in (C906)
+  key is checked against `modules/host_keys.py`'s record before it signs in (C906). A
+  pooled open holds only its device's send lock; the pool's lock guards the pool alone, so
+  one slow device's open never holds another's (C202)
 - **No auto-continue** (P.3 step 8): the agent looped tool calls until the task completed, and a
   question it asked was for a person. It used to answer its own confirmation questions with a canned
   "yes, continue"; only the continuation of a reply the token limit cut off remained. The agent

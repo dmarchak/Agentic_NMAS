@@ -811,7 +811,8 @@ named; "not mechanised" says so.
    - **the read loops the sweep found are converted** (2026-09-29, through the one
      helper, `modules/fanout.py`), the rest carry their reasons, and the NetBox
      import's writes wait on a decision (C199). The persistent pool's single lock
-     (C202) is why three loops over pooled sessions stay sequential;
+     (C202) was why three loops over pooled sessions stayed sequential (fixed
+     2026-12-30: the pool lock now guards only the pool, never an open);
    - **a long read is a job, not a request**: it answers at once, shows in the
      in-flight panel and announces its result (the capture preview, C188 step 2).
 

@@ -30,7 +30,7 @@
   <h4>The target</h4>
   <dl class="sdn-kv">
     <dt>Controller</dt><dd>{{ d.controller }}{% if d.dev.ip %}, reached at <span class="mono">{{ d.dev.ip }}</span>{% endif %} as the deploy account <span class="mono">{{ d.account }}</span>; host kind, driver {{ d.dev.device_type or '?' }}</dd>
-    <dt>Unit</dt><dd><span class="mono">{{ d.unit }}</span>, User <span class="mono">{{ d.user_now }}</span>{% if d.read_at %} (read {{ stamp(d.read_at) }}: <span class="mono">systemctl show -p User -p ExecStart</span>){% endif %}</dd>
+    <dt>Unit</dt><dd><span class="mono">{{ d.unit }}</span>, User <span class="mono">{{ d.user_now }}</span>{% if d.read_at %} (read {{ stamp(d.read_at) }}: <span class="mono">systemctl show --no-pager -p User -p ExecStart</span>){% endif %}</dd>
     <dt>App folder</dt><dd><span class="mono">{{ d.apps_root }}</span> <span class="mono">{{ d.folder.owner }}:{{ d.folder.group }} {{ d.folder.mode }}</span> <span class="faint">(<span class="mono">ls -la</span>)</span> · the deploy account can stage, and the unit does not run as root</dd>
     <dt>Listen</dt><dd><span class="mono">{{ d.listen.host }}</span> TCP {{ d.listen.port }}{% if d.kept.listen_words %} <span class="faint">({{ d.kept.listen_words }})</span>{% endif %}</dd>
     {%- if d.kept.rest_words %}

@@ -4,7 +4,8 @@
 Per network, each controller a controller app deploy is recorded for
 (`controller_deploy_receipts.record`, state ok) has its host's service configuration read
 through the reads engine, the deploy plan's own host reads (`Sources.host_reads`: `systemctl
-show -p User -p ExecStart <unit>`, `systemctl cat <unit>` and the apps folder's listing), and
+show --no-pager -p User -p ExecStart <unit>`, `systemctl cat --no-pager <unit>` and the apps
+folder's listing), and
 judged against the recorded request by `post_check.drift` (each app run at another version,
 missing or extra, the unit's User, and a drop-in other than the record's render). The stored
 value is what Needs attention's drift row (`attention.controller_deploy_source`) draws from; no
@@ -215,7 +216,8 @@ READER = reader_job.register(reader_job.Reader(
           "record: its host's service configuration against the recorded set, for Needs "
           "attention's drift row"),
     endpoints=("each recorded controller's host, through the reads engine, when due: "
-               "`systemctl show -p User -p ExecStart <unit>`, `systemctl cat <unit>` and the "
+               "`systemctl show --no-pager -p User -p ExecStart <unit>`, `systemctl cat "
+               "--no-pager <unit>` and the "
                "apps folder's listing",
                "each network's controller app deploy receipts and the SDN reader's store"),
     interval_seconds=INTERVAL_SECONDS,

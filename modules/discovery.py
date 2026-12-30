@@ -114,11 +114,25 @@ _PYTHON_BIN = ("python", "python3")
 #: unit loads that Mercury does not manage, so the confirm binds its hash; one absolute path to
 #: a .py file, of the apply script's own shape for a kept app (`APP_FILE`).
 KEPT_FILE_READ = "sha256sum <kept app>.py"
+#: ``systemctl show`` and ``systemctl cat`` carry ``--no-pager`` as a fixed word (C3028): on a
+#: session's terminal systemd hands both to its pager, whose default chops a line at the
+#: terminal's width (the session hands the pager's keypad codes back, tests/
+#: test_terminal_codes.py's capture), so a long ExecStart line could come back cut.
 _LINUX_SHAPES = ("systemctl status --no-pager [-l] [-n <lines>] <unit>",
-                 "systemctl show -p User -p ExecStart <unit>",
-                 "systemctl cat <unit>", "ls -la /opt/<folder>", PYTHON_READ,
+                 "systemctl show --no-pager -p User -p ExecStart <unit>",
+                 "systemctl cat --no-pager <unit>", "ls -la /opt/<folder>", PYTHON_READ,
                  "journalctl -u <unit> --no-pager [-n <lines>] [--since <when>] [-b]",
                  KEPT_FILE_READ)
+#: The unit's User and command line read, and its files read, each before its unit's name: the
+#: words `channel.host_commands` sends (`unit_reads`).
+SHOW_UNIT = ["systemctl", "show", "--no-pager", "-p", "User", "-p", "ExecStart"]
+CAT_UNIT = ["systemctl", "cat", "--no-pager"]
+
+
+def unit_reads(unit: str) -> dict:
+    """``{"show", "cat"}``: *unit*'s User and command line read and its files read, in the
+    shapes `_linux_refusal` allows (`SHOW_UNIT`, `CAT_UNIT`)."""
+    return {"show": " ".join(SHOW_UNIT + [unit]), "cat": " ".join(CAT_UNIT + [unit])}
 #: A unit's status or journal read (C3927, the operator's Lab 9 session of 2026-11-17: a
 #: controller's crash loop is read from its journal; read-only tools are never gated). Each
 #: word is one of its shape, in any order: the unit once, ``--no-pager`` always (Show commands
@@ -255,11 +269,15 @@ def _linux_refusal(command) -> str:
         return (f"REFUSED: {str(command or '')[:80]!r} is not one of a Linux host's reads: "
                 f"{unit_read} ({'; '.join(s for s in _LINUX_SHAPES if s.startswith(words[0]))})."
                 " Nothing was sent.")
-    if len(words) == 7 and words[:6] == ["systemctl", "show", "-p", "User", "-p", "ExecStart"] \
-            and _UNIT.match(words[6]):
+    if len(words) == 8 and words[:7] == SHOW_UNIT and _UNIT.match(words[7]):
         return ""
-    if len(words) == 3 and words[:2] == ["systemctl", "cat"] and _UNIT.match(words[2]):
+    if len(words) == 4 and words[:3] == CAT_UNIT and _UNIT.match(words[3]):
         return ""
+    if words[:2] in (SHOW_UNIT[:2], CAT_UNIT[:2]) and "--no-pager" not in words:
+        return (f"REFUSED: {str(command or '')[:80]!r} is not one of a Linux host's reads: it "
+                "needs --no-pager: without it systemd hands the answer to its pager, which waits "
+                "for a key and chops a long line at the terminal's width "
+                f"({'; '.join(_LINUX_SHAPES[1:3])}). Nothing was sent.")
     if len(words) == 3 and words[:2] == ["ls", "-la"] and words[2].startswith("/opt/") \
             and _FOLDER.match(words[2][len("/opt/"):]):
         return ""

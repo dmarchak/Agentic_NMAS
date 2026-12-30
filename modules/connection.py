@@ -1126,55 +1126,78 @@ def get_persistent_connection(
 ) -> 'LockedConnection':
     """Return a thread-safe LockedConnection for the device.
 
-    The pool lock (`lock`) guards the connections dict.  The per-device
-    send lock is acquired while checking liveness and during reconnect so
-    that a health-check never races with an in-flight send_command from
-    another thread.
+    The device's send lock is held throughout, so a liveness check or a reconnect never races
+    a send on the same session. The pool lock (`lock`) guards only the connections dict, and
+    is never held across an open (C202): it was, so one slow device's open (a switch's took
+    23 to 41 s under load, C188) held every other device's open in the same pool, and a drift
+    check's concurrent reads opened their sessions one at a time. Locks are taken send lock
+    first, then the pool lock, as `reap_idle` takes them; `close_persistent_connection`
+    takes only the pool lock, and disconnects after releasing it.
     """
+    from modules.config_read import spent
+
     ip        = dev["ip"]
     send_lock = get_device_send_lock(ip)
-    with lock:
-        with send_lock:
+    with send_lock:
+        with lock:
             conn = connections.get(ip)
-            # Unwrap LockedConnection to get the raw ConnectHandler for is_alive
-            raw = object.__getattribute__(conn, '_conn') if isinstance(conn, LockedConnection) else conn
+        # Unwrap LockedConnection to get the raw ConnectHandler for is_alive
+        raw = object.__getattribute__(conn, '_conn') if isinstance(conn, LockedConnection) else conn
+        if raw is not None:
             # A session whose read failed is replaced, never read again (C272):
             # its channel may still carry that read's output.
-            from modules.config_read import spent
-            if raw and spent(raw):
-                logger.info("connection: replacing %s's pooled session: %s", ip, spent(raw))
-            if not raw or spent(raw) or not getattr(raw, "is_alive", lambda: True)():
-                try:
-                    if raw:
+            why = spent(raw)
+            if why:
+                logger.info("connection: replacing %s's pooled session: %s", ip, why)
+            if not why and getattr(raw, "is_alive", lambda: True)():
+                with lock:
+                    # Checked again: a close may have taken it out while it was checked, and
+                    # that close disconnects it.
+                    if connections.get(ip) is conn:
+                        if not isinstance(conn, LockedConnection):
+                            conn = connections[ip] = LockedConnection(raw, send_lock)
+                        return conn
+            else:
+                with lock:
+                    ours = connections.get(ip) is conn
+                    if ours:
+                        connections.pop(ip, None)
+                if ours:
+                    try:
                         raw.disconnect()
-                except Exception:
-                    pass
-                plain = is_plain(dev.get("device_type"))
-                raw = open_ssh(stored_connection_params(dev), pool=connections,
-                               pool_lock=lock, plain=plain)
-                try:
-                    if not plain:              # a plain-account host signs in only (C2625)
-                        raw.enable()
-                except Exception:
-                    raw.disconnect()
-                    raise
-                connections[ip] = LockedConnection(raw, send_lock)
-            elif not isinstance(conn, LockedConnection):
-                connections[ip] = LockedConnection(raw, send_lock)
-        return connections[ip]
+                    except Exception:
+                        pass
+        plain = is_plain(dev.get("device_type"))
+        raw = open_ssh(stored_connection_params(dev), pool=connections,
+                       pool_lock=lock, plain=plain)
+        try:
+            if not plain:              # a plain-account host signs in only (C2625)
+                raw.enable()
+        except Exception:
+            raw.disconnect()
+            raise
+        locked = LockedConnection(raw, send_lock)
+        # Only a caller holding this device's send lock puts a session for it in the pool, so
+        # none was put there while this one opened.
+        with lock:
+            connections[ip] = locked
+        return locked
 
 
 def close_persistent_connection(
     ip: str, connections: dict, lock: threading.Lock
 ) -> None:
-    #Closes and removes persistent Netmiko connection for given IP.
+    """Closes and removes persistent Netmiko connection for given IP. The session leaves the
+    pool under the pool lock and is disconnected after it is released: its disconnect waits
+    for the device's send lock, and holding the pool lock across that wait would hold every
+    other device's session in the pool too (C202)."""
     with lock:
         conn = connections.pop(ip, None)
-        if conn:
-            try:
-                conn.disconnect()
-            except Exception:
-                pass
+    if conn:
+        try:
+            conn.disconnect()
+        except Exception:
+            pass
 
 
 def with_plain_connection(dev: dict, func) -> any:
