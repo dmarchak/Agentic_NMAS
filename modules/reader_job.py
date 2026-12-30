@@ -221,6 +221,29 @@ class NotAnswering(ConnectionError):
     the dependency not answering, as it reads the connection error it stands for (C2587)."""
 
 
+GRAFANA = Dependency(
+    key="grafana", label="Grafana", start_grace_seconds=30,
+    # Measured read-only on the Mercury host (the grafana-server unit's journal of its
+    # 2026-12-28 start): systemd started it at 22:09:29.66Z and Grafana logged "HTTP Server
+    # Listen" at 22:09:40.38Z: 10.7 s. 2.5x is 26.8 s; 30 s.
+    grace_basis=("about 2.5x Grafana's measured start: 10.7 s from its service's start to "
+                 "its HTTP server listening (the Mercury host, 2026-12-28)"),
+    start_unreadable="Grafana's API reports no start time, and its service is not Mercury's "
+                     "to read")
+
+
+def ask_failed(words: str, answer: dict) -> RuntimeError:
+    """The error a reader raises when its client's *answer* (``{"ok": False, ...}``, an
+    integration's `_get`) failed: caused by `NotAnswering` when the client said nothing
+    answered, which rule 14 waits out; otherwise the service answered, with an error, which
+    is a failed read at its interval (C2587, C4718)."""
+    exc = RuntimeError(words)
+    if answer.get("not_answering"):
+        exc.__cause__ = NotAnswering(answer.get("error"))
+        exc.__suppress_context__ = True
+    return exc
+
+
 class ReaderRefused(ValueError):
     """A reader declared wrongly: refused at registration, not at its first run."""
 

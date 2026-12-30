@@ -712,6 +712,32 @@ class TestTheStartGrace:
             AL._ask("{}", 0.0, 1.0)
         assert not R.not_answering(got.value)
 
+    def test_c4718_the_grafana_readers_wait_for_grafana_s_measured_start(self):
+        from modules.readers import grafana_alerts, grafana_dashboards
+
+        assert R.GRAFANA.start_grace_seconds == 30 and "10.7 s" in R.GRAFANA.grace_basis
+        assert 2.5 * 10.7 <= R.GRAFANA.start_grace_seconds < 2.5 * 10.7 + 5
+        for mod in (grafana_alerts, grafana_dashboards):
+            assert mod.READER.dependency is R.GRAFANA, mod.__name__
+
+    def test_c4718_the_dashboards_reader_tells_an_answer_from_none(self):
+        from modules.readers import grafana_dashboards as GD
+
+        class Client:
+            def __init__(self, answer):
+                self.answer = answer
+
+            def _get(self, path, **params):
+                return self.answer
+
+        with pytest.raises(RuntimeError, match="Could not connect") as got:
+            GD.read(Client({"ok": False, "not_answering": True,
+                            "error": "Could not connect to http://192.0.2.3:3000"}))
+        assert R.not_answering(got.value)
+        with pytest.raises(RuntimeError, match="HTTP 401") as got:
+            GD.read(Client({"ok": False, "error": "HTTP 401"}))
+        assert not R.not_answering(got.value)
+
     def test_c2587_a_loki_reader_inside_loki_s_grace_is_waiting(self, monkeypatch):
         from modules.readers import logs_summary as LS
 

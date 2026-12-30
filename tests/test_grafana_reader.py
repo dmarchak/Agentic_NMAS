@@ -155,8 +155,24 @@ class TestTheRead:
 
     def test_a_refusal_names_the_endpoint_and_is_a_failed_attempt(self, tmp_path, monkeypatch):
         monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
-        with pytest.raises(ConnectionError, match="rules.*HTTP 403"):
+        from modules import reader_job
+        # C4718: Grafana refusing with 403 is Grafana answering, a failed read at its
+        # interval, never rule 14's "not answering yet" (`reader_job.not_answering`).
+        with pytest.raises(RuntimeError, match="rules.*HTTP 403") as got:
             G.read(self.Fake(fail=G.RULES_VIEW))
+        assert not reader_job.not_answering(got.value)
+
+    def test_c4718_grafana_not_answering_is_rule_14_s_and_it_waits_for_grafana(
+            self, tmp_path, monkeypatch):
+        from modules import reader_job
+        monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+        f = self.Fake()
+        f._get = lambda path: {"ok": False, "not_answering": True,
+                               "error": "Could not connect to http://[2001:db8::3]:3000"}
+        with pytest.raises(RuntimeError, match="Could not connect") as got:
+            G.read(f)
+        assert reader_job.not_answering(got.value)
+        assert G.READER.dependency is reader_job.GRAFANA
 
     def test_the_value_it_stores_carries_a_lost_streams_past(self, tmp_path, monkeypatch):
         """The fix-it path's first step (modules/heal/seen_before.py): with a lost-stream

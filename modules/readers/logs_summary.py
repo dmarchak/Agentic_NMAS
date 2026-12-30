@@ -98,12 +98,10 @@ class _Loki:
         r = self.client._get(path, **params)          # noqa: SLF001 (the client's one GET)
         if not r.get("ok"):
             # A timeout's words already name Loki, its bound and the path (C3330).
-            words = (r["error"] if r.get("timed_out") else
-                     f"Loki could not be asked ({path}): {r.get('error')}")
-            if r.get("not_answering"):
-                # Rule 14 (C2587): nothing answered, so the reader waits out Loki's start.
-                raise RuntimeError(words) from reader_job.NotAnswering(r.get("error"))
-            raise RuntimeError(words)
+            # Rule 14 (C2587): nothing answered, so the reader waits out Loki's start.
+            raise reader_job.ask_failed(r["error"] if r.get("timed_out") else
+                                        f"Loki could not be asked ({path}): {r.get('error')}",
+                                        r)
         try:
             return (r["response"].json().get("data") or {}).get("result") or []
         except ValueError as exc:

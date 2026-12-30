@@ -123,7 +123,8 @@ def read(client=None, list_name: str = "") -> dict:
     g = client or GrafanaIntegration(list_name=list_name)
     got = g._get(SEARCH, type="dash-db", limit=SEARCH_LIMIT)
     if not got.get("ok"):
-        raise ConnectionError(f"{SEARCH}: {got.get('error') or 'no answer'}")
+        # Rule 14 (C4718): Grafana answering with an error is Grafana answering.
+        raise reader_job.ask_failed(f"{SEARCH}: {got.get('error') or 'no answer'}", got)
     found = got["response"].json() or []
     if len(found) >= SEARCH_LIMIT:
         raise reader_job.Truncated(f"{SEARCH} answered exactly {SEARCH_LIMIT}: a partial list")
@@ -132,14 +133,15 @@ def read(client=None, list_name: str = "") -> dict:
         uid = d.get("uid")
         one = g._get(f"api/dashboards/uid/{uid}")
         if not one.get("ok"):
-            raise ConnectionError(f"api/dashboards/uid/{uid}: {one.get('error') or 'no answer'}")
+            raise reader_job.ask_failed(
+                f"api/dashboards/uid/{uid}: {one.get('error') or 'no answer'}", one)
         model = (one["response"].json() or {}).get("dashboard") or {}
         dashboards[uid] = {"uid": uid, "title": model.get("title") or d.get("title") or uid,
                            "folder": d.get("folderTitle") or "", "variables": _variables(model),
                            "panels": _panels(model), "refresh": model.get("refresh") or ""}
     fs = g._get(FRONTEND)
     if not fs.get("ok"):
-        raise ConnectionError(f"{FRONTEND}: {fs.get('error') or 'no answer'}")
+        raise reader_job.ask_failed(f"{FRONTEND}: {fs.get('error') or 'no answer'}", fs)
     # Where each datasource points (the operator, 2026-10-04, host step 14.14: the confirm
     # showed "?"). Front-end settings carry only a proxy path; the list carries the address.
     # A token that cannot read it leaves the addresses unknown and says why, never fails.
@@ -285,4 +287,5 @@ READER = reader_job.register(reader_job.Reader(
     # P.8 step 5: each network's Grafana, once each.
     per_group=("grafana",),
     read_for=lambda list_name: read(list_name=list_name),
+    dependency=reader_job.GRAFANA,
 ))

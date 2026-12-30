@@ -495,7 +495,8 @@ def read(client=None, list_name: str = "") -> dict:
     for path in (RULER, RULES_VIEW, ALERTMANAGER, SILENCES):
         got = g._get(path)
         if not got.get("ok"):
-            raise ConnectionError(f"{path}: {got.get('error') or 'no answer'}")
+            # Rule 14 (C4718): Grafana answering with an error is Grafana answering.
+            raise reader_job.ask_failed(f"{path}: {got.get('error') or 'no answer'}", got)
         try:
             answers[path] = got["response"].json()
         except ValueError as exc:
@@ -637,4 +638,6 @@ READER = reader_job.register(reader_job.Reader(
     # P.8 step 5: each network's Grafana (and the Prometheus its bands read), once each.
     per_group=("grafana", "prometheus"),
     read_for=lambda list_name: read(list_name=list_name),
+    # Its four asks are Grafana's (rule 14); the bands' Prometheus read is not waited out here.
+    dependency=reader_job.GRAFANA,
 ))
