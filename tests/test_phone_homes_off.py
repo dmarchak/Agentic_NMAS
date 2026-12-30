@@ -85,3 +85,41 @@ def test_the_step_installs_by_name_and_checks_what_it_plans():
     planned = re.findall(r'"([^"]*)"', planned)
     checked = re.findall(r'^check "([^"]*)"', text, re.M)
     assert sorted(checked + ["run as the operator's own user, not root"]) == sorted(planned)
+
+
+NETBOX_STEP = os.path.join(ROOT, "scripts", "host-steps", "c2513-netbox-phone-homes-off.sh")
+
+#: NetBox's calls home and the value that stops each (NetBox's configuration reference: the
+#: census, and ISOLATED_DEPLOYMENT, which also stops the plugin catalogue's fetch).
+NETBOX_OFF = {"CENSUS_REPORTING_ENABLED": "false", "ISOLATED_DEPLOYMENT": "true"}
+
+
+def test_c2513_netbox_s_lines_are_the_two_off_and_the_laptop_kit_sets_the_same(tmp_path):
+    """The NetBox step appends exactly the two settings that stop its calls home, the same
+    two the laptop kit's compose sets; its diff check expects those lines and nothing else."""
+    lines = _render_from(NETBOX_STEP, "added", {}, tmp_path).splitlines()
+    assert dict(line.split("=", 1) for line in lines) == NETBOX_OFF
+    kit = yaml.safe_load(_read(os.path.join(ROOT, "lab", "sdn-laptop", "compose.yml")))
+    envs = [s.get("environment") or {} for s in kit["services"].values()]
+    netbox = next(e for e in envs if "CENSUS_REPORTING_ENABLED" in e)
+    assert {k: str(netbox[k]) for k in NETBOX_OFF} == NETBOX_OFF
+    text = _read(NETBOX_STEP)
+    assert " | ".join(f"> {line}" for line in lines) in text, "the diff check expects them"
+
+
+def test_c2513_netbox_s_folder_is_read_from_its_container_never_written_in_the_step():
+    """The step finds netbox-docker's folder from the running container's compose label and
+    names no home or host path; it prints the env file's added lines only, never the file."""
+    text = _read(NETBOX_STEP)
+    assert "com.docker.compose.project.working_dir" in text
+    assert not re.search(r"/home/|~/", text)
+    assert not re.search(r'\bcat "\$ENVF"|less "\$ENVF"|head "\$ENVF"', text)
+
+
+def _render_from(step, function, env, tmp_path):
+    """*function* of *step* run on its own (`_render`'s, for another step)."""
+    body = re.search(rf"^{function}\(\) {{\n.*?^}}\n", _read(step), re.M | re.S).group(0)
+    script = tmp_path / "render.sh"
+    script.write_text(body + f"{function}\n", encoding="utf-8")
+    return subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=20,
+                          env=dict(os.environ, **env), check=True).stdout

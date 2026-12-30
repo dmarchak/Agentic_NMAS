@@ -109,7 +109,10 @@ EXPECTED = {"phase3-step1.sh", "phase3-step2.sh", "c584-loki-writer.sh",
             "c3078-collector-close-install.sh",
             # C2513: Grafana's, Loki's and Alloy's calls home off on Mercury's host, each proved
             # in the running process or Loki's effective configuration (2026-12-28).
-            "c2513-phone-homes-off.sh"}
+            "c2513-phone-homes-off.sh",
+            # C2513's last part: NetBox's census and plugin catalogue off (netbox-docker's env
+            # file), proved in both containers' environment and NetBox's own settings.
+            "c2513-netbox-phone-homes-off.sh"}
 # minio-4d-4e.sh (pip into the app's interpreter) was removed on 2026-10-08: the operator
 # decided on boto3, the host's apt package, so nothing is installed and the lock is
 # regenerated from the host, read-only, once the release importing it is deployed.
