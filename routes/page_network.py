@@ -175,25 +175,77 @@ def needs_network(url: str) -> bool:
     return parts.path.startswith("/v2/") or endpoint in PAGE_ROUTES_OUTSIDE_V2
 
 
-def with_network(url: str, name: str, escaped: bool = False) -> str:
-    """*url* naming the network *name*, when it needs it; else *url* unchanged. *escaped*: the
-    URL is an HTML attribute's text (``&amp;`` between its parameters)."""
-    raw = html.unescape(url) if escaped else url
-    if not name or not needs_network(raw):
-        return url
+#: C1081: the key a link to a network-free page carries the page's network in, as a hint the
+#: network-free page draws (its top bar, and its own links to network pages) and never a
+#: binding: a hint naming a network that no longer exists is ignored, where ``list=`` would be
+#: refused (`routes/list_param`), and the page falls back to the person's choice as before.
+HINT_KEY = "via"
+
+
+def takes_hint(url: str) -> bool:
+    """Does *url* (entities decoded) go to a v2 page declared network-free, naming no network
+    and no hint? Only those carry the hint (C1081)."""
+    from flask import current_app
+
+    parts = urlsplit(url)
+    if parts.scheme or parts.netloc or not parts.path.startswith("/v2/"):
+        return False
+    if any(k in NETWORK_KEYS + (HINT_KEY,)
+           for k, _v in parse_qsl(parts.query, keep_blank_values=True)):
+        return False
+    endpoint, in_path = _route_of(current_app.url_map, parts.path)
+    return bool(endpoint) and not in_path and is_network_free(endpoint)
+
+
+def _with_param(url: str, key: str, name: str, escaped: bool) -> str:
     head, hash_, frag = url.partition("#")
     amp = "&amp;" if escaped else "&"
     joiner = "" if head.endswith(("?", "&", amp)) else (amp if "?" in head else "?")
-    return f"{head}{joiner}list={quote(name, safe='')}{hash_}{frag}"
+    return f"{head}{joiner}{key}={quote(name, safe='')}{hash_}{frag}"
 
 
-def rewrite(text: str, name: str) -> str:
-    """*text* (a v2 response's HTML) with every request it carries naming *name*."""
+def with_network(url: str, name: str, escaped: bool = False, hint: str = "") -> str:
+    """*url* naming the network *name*, when it needs it; else, given a *hint*, a network-free
+    page's address carrying it (C1081); else *url* unchanged. *escaped*: the URL is an HTML
+    attribute's text (``&amp;`` between its parameters)."""
+    raw = html.unescape(url) if escaped else url
+    if name and needs_network(raw):
+        return _with_param(url, "list", name, escaped)
+    if hint and takes_hint(raw):
+        return _with_param(url, HINT_KEY, hint, escaped)
+    return url
+
+
+def rewrite(text: str, name: str, hint: str = "") -> str:
+    """*text* (a v2 response's HTML) with every request it carries naming *name*, and every
+    address of a network-free page carrying *hint* when one is given (C1081)."""
     if not name:
         return text
-    text = _ATTR.sub(lambda m: m.group(1) + with_network(m.group(2), name, escaped=True)
+    text = _ATTR.sub(lambda m: m.group(1) + with_network(m.group(2), name, escaped=True,
+                                                         hint=hint)
                      + m.group(3), text)
     return _hidden_fields(text)
+
+
+def fallback_network() -> str:
+    """The network a network-free page draws when no hint names one: the person's own choice,
+    else the installation's, exactly as `listref.active_name` resolves a page naming none."""
+    from modules import network_choice
+    from modules.config import get_current_list_name
+
+    return network_choice.for_request() or get_current_list_name()
+
+
+def hint_for(name: str) -> str:
+    """The hint this page's links to network-free pages carry: *name*, the page's network, only
+    where the network-free page would otherwise draw another (C1081: Branch's History → Help →
+    History landed on Default). Where they agree nothing is written: the fallback already
+    gives it."""
+    try:
+        return name if name and name != fallback_network() else ""
+    except Exception:                                 # noqa: BLE001 (no hint: as before)
+        log.warning("page_network: the fallback network could not be read", exc_info=True)
+        return ""
 
 
 def _hidden_fields(text: str) -> str:
@@ -223,6 +275,27 @@ def _hidden_fields(text: str) -> str:
 
 
 def install(app) -> None:
+    @app.before_request
+    def _a_network_free_page_draws_its_hint():
+        # C1081: a network-free page arrived at with a hint naming a network that exists is
+        # drawn for that network (`listref._request_choice` reads `g.network_choice` first);
+        # a hint naming none, or on any other route, changes nothing.
+        from flask import g
+
+        hint = (request.args.get(HINT_KEY) or "").strip()
+        if not hint or not request.path.startswith("/v2/") \
+                or not is_network_free(request.endpoint or ""):
+            return None
+        from modules.nsot.listref import exists
+
+        try:
+            if exists(hint):
+                g.network_choice = hint
+        except Exception:                             # noqa: BLE001 (ignored: as before)
+            log.warning("page_network: the hint %r could not be checked", hint[:40],
+                        exc_info=True)
+        return None
+
     @app.after_request
     def _every_request_names_the_page_s_network(response):
         if not has_request_context() or not request.path.startswith("/v2/"):
@@ -239,15 +312,16 @@ def install(app) -> None:
         # to that same installation list.
         if not name or not exists(name):
             return response
+        hint = hint_for(name)
         for header in URL_HEADERS:
             value = response.headers.get(header)
             if value and value.startswith("/") and not value.startswith("//"):
-                response.headers[header] = with_network(value, name)
+                response.headers[header] = with_network(value, name, hint=hint)
         if (response.mimetype != "text/html" or response.direct_passthrough
                 or response.is_streamed):
             return response
         body = response.get_data(as_text=True)
-        written = rewrite(body, name)
+        written = rewrite(body, name, hint)
         if written != body:
             response.set_data(written)
         return response

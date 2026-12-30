@@ -18,6 +18,7 @@ import logging
 import os
 import shutil
 import tempfile
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -93,7 +94,7 @@ def check(list_name: str, rel_path: str, text: str) -> dict:
         root = os.path.join(tmp, "templates")
         shutil.copytree(templates_repo.templates_dir(repo), root)
         dest = os.path.join(root, rel_path)
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(dest))
         with open(dest, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
         for template, _bound in governs(repo, rel_path):

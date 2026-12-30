@@ -34,6 +34,7 @@ import re
 import secrets
 import string
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -520,7 +521,7 @@ def stage_plaintext(repo: str, hostname: str, password: str) -> str:
     from modules.secrets_store import encrypt_value
 
     directory = os.path.join(repo, STAGING_REL)
-    os.makedirs(directory, mode=0o700, exist_ok=True)
+    filestore.make_dirs(directory, mode=0o700)
     path = os.path.join(directory, f"{hostname}.enc")
     # Owner-only from creation, never created loose and chmod-ed after (C333, C211).
     with open_secure(path, "w", encoding="utf-8") as fh:

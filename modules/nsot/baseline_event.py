@@ -29,6 +29,7 @@ import logging
 import os
 import re
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +69,7 @@ def golden_hook(context: dict, run=None) -> dict:
                       sort_keys=True) + "\n"
     try:
         from modules.filestore import write_atomic
-        os.makedirs(os.path.dirname(target), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(target))
         write_atomic(target, body)
     except OSError as exc:
         log.error("golden event: %s committed %s, and %s could not be written: %s",
@@ -91,7 +92,7 @@ def hook(context: dict) -> dict:
                       sort_keys=True) + "\n"
     try:
         from modules.filestore import write_atomic
-        os.makedirs(os.path.dirname(target), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(target))
         write_atomic(target, body)
     except OSError as exc:
         log.error("baseline event: %s earned %s, and %s could not be written: %s",

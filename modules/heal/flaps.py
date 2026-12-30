@@ -45,6 +45,7 @@ import logging
 import os
 import re
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -154,7 +155,7 @@ def _move(fn):
     from modules import filestore
 
     p = _path()
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         doc = filestore.read_json_for_write(p, empty={})
         before = json.dumps(doc, sort_keys=True)

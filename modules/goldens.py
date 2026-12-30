@@ -6,6 +6,7 @@ these names back for its own uses until it goes."""
 import logging
 import os
 from typing import Optional
+from modules import filestore
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 def _get_golden_configs_dir() -> str:
     from modules.config import get_current_list_data_dir
     path = os.path.join(get_current_list_data_dir(), "golden_configs")
-    os.makedirs(path, exist_ok=True)
+    filestore.make_dirs(path)
     return path
 
 

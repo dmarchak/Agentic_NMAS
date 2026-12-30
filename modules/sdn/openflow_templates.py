@@ -64,6 +64,7 @@ import logging
 import os
 import re
 from modules import yaml_load
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -624,7 +625,7 @@ def confirm(network: str, name: str, capture_name: str, actor: str, actor_verifi
     repo = _repo(network)
     from modules.filestore import write_atomic
     with R.repo_lock(repo):
-        os.makedirs(os.path.join(repo, DIR), exist_ok=True)
+        filestore.make_dirs(os.path.join(repo, DIR))
         write_atomic(os.path.join(repo, rel), yaml.safe_dump(doc, sort_keys=False))
         got = R._commit_paths(network, [rel],                                  # noqa: SLF001
                               f"OpenFlow template confirmed: {name} against {capture_name}",

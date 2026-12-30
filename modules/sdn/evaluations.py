@@ -35,6 +35,7 @@ import os
 import time
 import uuid
 from modules.cut import cut as cut_text
+from modules import filestore
 
 #: The store's file, in the network's folder.
 FILE = "sdn_evaluations.jsonl"
@@ -68,7 +69,7 @@ def keep(network: str, rows: list) -> None:
     if not rows:
         return
     path = _path(network)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     text = "".join(json.dumps(r, sort_keys=True, default=str) + "\n" for r in rows)
     with PathLock(path):
         with open_secure(path, "a", encoding="utf-8") as fh:

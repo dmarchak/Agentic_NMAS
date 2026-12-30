@@ -58,6 +58,7 @@ import logging
 import os
 import re
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -184,7 +185,7 @@ class _Slot:
         """Take the lock; True when another held it first (this press waited)."""
         import fcntl
 
-        os.makedirs(os.path.dirname(self.base), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(self.base))
         fd = os.open(self.base + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

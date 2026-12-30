@@ -22,6 +22,7 @@ This module is built in steps. Step 1 is the account: :func:`add_tool_account`.
 
 import logging
 import re
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -547,7 +548,7 @@ def write_sidecar(repo: str, hostname: str, mgmt_ip: str, device_type: str,
 
     from modules.config import open_secure
 
-    os.makedirs(os.path.dirname(_sidecar_path(repo, hostname)), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(_sidecar_path(repo, hostname)))
     with open_secure(_sidecar_path(repo, hostname), "w", encoding="utf-8") as fh:
         json.dump({"ip": mgmt_ip, "device_type": device_type, "tool": tool_username,
                    "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}, fh)

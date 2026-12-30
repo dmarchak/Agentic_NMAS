@@ -56,6 +56,7 @@ import socket
 import struct
 import subprocess
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -769,7 +770,7 @@ def fragment_lock(fragment: str):
 
     key = hashlib.sha256(os.path.abspath(fragment).encode()).hexdigest()[:16]
     folder = os.path.join(config.DATA_DIR, "locks")
-    os.makedirs(folder, exist_ok=True)
+    filestore.make_dirs(folder)
     return PathLock(os.path.join(folder, f"kea-fragment-{key}"))
 
 

@@ -180,7 +180,7 @@ def _save(data: dict) -> None:
     if why:
         log.warning("credentials: %s", why)
         raise RefusedForTheAI(why)
-    os.makedirs(os.path.dirname(_FILE), exist_ok=True)
+    _filestore.make_dirs(os.path.dirname(_FILE))
     writer = _writer_label()
     log.info("credentials: write by pid %d (%s): %s", os.getpid(), writer, changes)
     # OWNER-ONLY, and a temp file PER WRITE (C157, C20): a shared `.tmp` let

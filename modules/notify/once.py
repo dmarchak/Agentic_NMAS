@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ def tell(path: str, live: dict, send, now: float = None) -> list:
     at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() if now is None else now))
     if not live and not os.path.exists(path):
         return []
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     sent = []
     with filestore.PathLock(path):
         before = read(path)

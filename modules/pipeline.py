@@ -39,6 +39,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 from typing import Any, Optional
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -3724,7 +3725,7 @@ def _stage_audit_log(ctx: PipelineContext) -> None:
 def _audit_dir() -> str:
     from modules.config import DATA_DIR
     path = os.path.join(DATA_DIR, _AUDIT_DIR_NAME)
-    os.makedirs(path, exist_ok=True)
+    filestore.make_dirs(path)
     return path
 
 

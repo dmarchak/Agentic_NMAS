@@ -50,6 +50,7 @@ import re
 import threading
 import time
 from modules import words as W
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -125,7 +126,7 @@ def _update(change):
     from modules.filestore import PathLock, read_json_for_write, write_atomic
 
     path = _path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     with PathLock(path):
         doc = read_json_for_write(path, empty={"plans": {}})
         doc.setdefault("plans", {})

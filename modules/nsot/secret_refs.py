@@ -19,6 +19,7 @@ import logging
 import os
 import re
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -324,7 +325,7 @@ def record(list_name: str, row: dict) -> dict:
     path = os.path.join(repo, RECORDS_REL)
     try:
         with R.repo_lock(repo):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            filestore.make_dirs(os.path.dirname(path))
             with open_secure(path, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row, sort_keys=True) + "\n")
             got = R._commit_paths(list_name, [RECORDS_REL],             # noqa: SLF001

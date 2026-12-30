@@ -35,6 +35,7 @@ import json
 import logging
 import os
 import re
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -773,7 +774,7 @@ def commit_in_owner(list_name: str, rel: str, text_for, message: str, *, actor: 
     repo = os.path.join(get_list_data_dir(owner), "config_repo")
     with R.repo_lock(repo):
         path = os.path.join(repo, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path))
         write_atomic(path, text_for(owner))
         got = R._commit_paths(owner, [rel], message,                       # noqa: SLF001
                               [f"Actor: {actor}", *extra, *trailers], "dhcp")

@@ -23,6 +23,7 @@ import time
 import os
 from modules.device import decrypt_field, load_saved_devices
 from modules.config import DEVICES_FILE, FAST_CLI
+from modules import filestore
 
 logger = logging.getLogger(__name__)
 
@@ -420,7 +421,7 @@ def _take_slot(ip: str, budget: int, owner: str):
             except OSError:
                 pass
     folder = _slot_dir(ip)
-    os.makedirs(folder, mode=0o700, exist_ok=True)
+    filestore.make_dirs(folder, mode=0o700)
     holders = []
     for n in range(budget):
         fd = os.open(os.path.join(folder, f"{n}.lock"), os.O_RDWR | os.O_CREAT, 0o600)

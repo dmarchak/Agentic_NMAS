@@ -36,6 +36,7 @@ import json
 import logging
 import os
 from typing import Callable
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -114,8 +115,11 @@ def _reader_values() -> DocStore:
         if os.path.isdir(root):
             for name in sorted(os.listdir(root)):
                 path = os.path.join(root, name)
-                if name.endswith(".json") and os.path.isfile(path):
-                    out[name[:-len(".json")]] = path
+                key = name[:-len(".json")]
+                # C1369: a value kept on its file whatever the backend is never moved.
+                if name.endswith(".json") and os.path.isfile(path) \
+                        and key not in reader_job.ON_FILE_ALWAYS:
+                    out[key] = path
         return out
 
     return DocStore(name="reader_values", words="Stored reader values",
@@ -405,7 +409,7 @@ def back(actor: str, verified: str, connector=None, store: str = "") -> dict:
             got = conn.execute(f"select network, body, version from {st.qualified}").fetchall()
             for network, body, version in got:
                 path = st.path_for(network)
-                os.makedirs(os.path.dirname(path), exist_ok=True)
+                filestore.make_dirs(os.path.dirname(path))
                 write_atomic(path, json.dumps(body, indent=2))
                 exported[network] = version - 1
             conn.execute(f"delete from {st.qualified}")

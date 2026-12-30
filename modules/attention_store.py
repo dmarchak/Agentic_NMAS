@@ -66,6 +66,7 @@ import logging
 import os
 import threading
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -245,7 +246,7 @@ def _keep(network: str, page: dict) -> None:
     from modules.outbound import mask_payload
     try:
         path = _kept_path(network)
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path), mode=0o700)
         # Masked at rest, as every drawing of it is masked (`read_masked`).
         write_atomic(path, json.dumps(mask_payload(copy.deepcopy(page)), default=str))
     except Exception as exc:                          # noqa: BLE001 (the live value stands)

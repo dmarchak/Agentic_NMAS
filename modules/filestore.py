@@ -153,15 +153,17 @@ def file_ident(path: str):
     return (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns)
 
 
-def make_dirs(directory: str) -> None:
+def make_dirs(directory: str, mode: int = 0o777) -> None:
     """Make *directory* and its parents for a writer, never a DELETED network's folder (C1092).
 
     The folder accessor leaves a deleted network's folder unmade (`config.get_list_data_dir`,
     C1074), but a store handed the path anyway made it again here, in its lock or its atomic
     write: the reads engine's records, the SDN analyst's, privileged runs' and others. A
     folder under ``lists/`` whose network was deleted (`network_admin.folder_deleted`) is
-    refused (`network_store.NetworkDeleted`, naming it); anything else is made as before. Asked
-    only when *directory* is absent, so a live store's every write costs one `isdir`."""
+    refused (`network_store.NetworkDeleted`, naming it); anything else is made as before, with
+    *mode* as `os.makedirs` takes it. Asked only when *directory* is absent, so a live store's
+    every write costs one `isdir`. Every folder the product makes is made here
+    (tests/test_deleted_network.py `test_c1092_every_folder_the_product_makes_is_made_here`)."""
     if os.path.isdir(directory):
         return
     from modules import config
@@ -177,7 +179,7 @@ def make_dirs(directory: str) -> None:
                 f"the network whose folder was {os.path.basename(folder)!r} was deleted, so "
                 f"nothing is written under it ({os.path.relpath(where, lists)}): its folder is "
                 "not made again (its data is under lists_removed/)")
-    os.makedirs(directory, exist_ok=True)
+    os.makedirs(directory, mode=mode, exist_ok=True)
 
 
 def write_atomic(path: str, text: str, *, newline: str = None, tmp_dir: str = None) -> None:

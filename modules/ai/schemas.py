@@ -19,6 +19,7 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from modules.ai import profiles
+from modules import filestore
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COMMITTED = os.path.join(ROOT, "schemas", "ai")
@@ -292,7 +293,7 @@ def committed_text(model) -> str:
 def write_committed() -> list:
     """Write every registered schema's file (a developer's step after changing a schema; the
     CI test refuses a file that differs). The paths written."""
-    os.makedirs(COMMITTED, exist_ok=True)
+    filestore.make_dirs(COMMITTED)
     out = []
     for (name, version), model in sorted(REGISTRY.items()):
         path = committed_path(name, version)

@@ -7191,3 +7191,31 @@ passed).
 | a pair re-wrapped as unknown before | killed (1) | a pair kept as given |
 
 **The result: 2 mutants with the canary, all killed.**
+
+## 2026-12-30: every folder the product makes goes through the refusing maker (C1092), by hand
+
+**What changed in the tier:** where secret values are stored, the folder each is written into.
+The 90 direct `os.makedirs(…, exist_ok=True)` calls in modules/ and routes/ now go through
+`filestore.make_dirs`. Among them are the tier's own: the credentials file's folder
+(`credentials`), the rotation's staging folder of encrypted values (`credential_rotation`), the
+scheduled rotation's lock folder, the secret refs' records folder, and a session slot's folder
+(`connection`, kept 0o700). `make_dirs` now takes a `mode`. It makes any folder as
+`os.makedirs` did, with that mode, except a folder under `lists/` whose network was deleted,
+which it refuses by name. Nothing about what is written, kept, sent or masked moves: each value
+is written as before, into a folder made as before.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (63c2304564), run 2026-12-30 ~21:47 UTC, against
+tests/test_deleted_network.py's tests selected by `c1092` (4 tests; the baseline 4 passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| the rotation's staging folder made by `os.makedirs` (the canary: the code before) | killed (1) | every folder made here |
+| the credentials file's folder by `os.makedirs` | killed (1) | every folder made here |
+| the secret refs' records folder by `os.makedirs` | killed (1) | every folder made here |
+| the rotation lock's folder by `os.makedirs` | killed (1) | every folder made here |
+| a session slot's folder by `os.makedirs` | killed (1) | every folder made here |
+| the mode dropped | killed (1) | a mode is kept |
+| a deleted network's folder made | killed (2) | a deleted network's folder refused |
+
+**The result: 6 mutants with the canary, all killed.**

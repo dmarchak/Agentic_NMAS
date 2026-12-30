@@ -26,6 +26,7 @@ import copy
 import hashlib
 import json
 import logging
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -459,7 +460,7 @@ def approve(list_name: str, layer_key: str, steps: list, confirmed_hash: str, *,
         # still committed: the record is the change; the run then sends nothing.
         rel = plan["layer"]["file"]
         path = os.path.join(repo, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path))
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(yaml.safe_dump(plan["layer"]["after"], sort_keys=False))
         devices = ", ".join(d["device"] for d in plan["devices"])

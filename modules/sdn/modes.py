@@ -71,6 +71,7 @@ import json
 import logging
 import os
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -296,7 +297,7 @@ def _append(network: str, row: dict) -> dict:
     from modules.filestore import PathLock
 
     path = _path(network)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     with PathLock(path):
         got = _rows(network)
         if got["state"] == "unreadable":

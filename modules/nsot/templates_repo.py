@@ -33,6 +33,7 @@ import logging
 import os
 import shutil
 from modules import yaml_load
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ def seed_templates(repo: str, platform: str = "", overwrite: bool = False) -> di
     never silently discard an operator's edits.
     """
     root = templates_dir(repo)
-    os.makedirs(root, exist_ok=True)        # a writer: it creates what it seeds
+    filestore.make_dirs(root)        # a writer: it creates what it seeds
     copied, skipped = [], []
 
     platforms = [platform] if platform else builtin_platforms()
@@ -101,7 +102,7 @@ def seed_templates(repo: str, platform: str = "", overwrite: bool = False) -> di
         if not os.path.isdir(src_dir):
             continue
         dst_dir = os.path.join(root, plat)
-        os.makedirs(dst_dir, exist_ok=True)
+        filestore.make_dirs(dst_dir)
         for name in sorted(os.listdir(src_dir)):
             if not name.endswith(".j2"):
                 continue
@@ -191,7 +192,7 @@ def write_template(repo: str, rel_path: str, content: str) -> dict:
     if not ok:
         return {"ok": False, "error": error}
 
-    os.makedirs(os.path.dirname(full), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(full))
     from modules.filestore import write_atomic
     # Replaced atomically (R14): a render reading it mid-write saw a truncated template.
     write_atomic(full, content, newline="\n", tmp_dir=_outside(repo))
@@ -265,7 +266,7 @@ def save_bindings(repo: str, bindings: dict) -> dict:
     payload = {"platforms": dict(bindings.get("platforms") or {}),
                "overrides": dict(bindings.get("overrides") or {})}
     path = bindings_path(repo)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     from modules.filestore import write_atomic
     # Replaced atomically (R14): a render reading it mid-write saw a truncated file.
     write_atomic(path, yaml.safe_dump(payload, sort_keys=True, default_flow_style=False),

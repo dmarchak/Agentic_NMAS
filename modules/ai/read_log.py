@@ -37,6 +37,7 @@ import os
 import re
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -122,7 +123,7 @@ def _append(row: dict, now: float = None) -> dict:
     now = time.time() if now is None else float(now)
     kept = _masked(dict(row, at=_iso(now), epoch=now))
     p = path()
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         with open_secure(p, "a") as fh:
             fh.write(json.dumps(kept, sort_keys=True) + "\n")

@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import re
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -1067,7 +1068,7 @@ def write_subnets_record(list_name: str, repo: str) -> None:
         except (OSError, Refused) as exc:
             doc[family] = f"not read: {exc}"
     target = os.path.join(repo, RECORD)
-    os.makedirs(os.path.dirname(target), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(target))
     write_atomic(target, "# Kea's subnets as Mercury's files hold them (C529); written on "
                          "each change.\n" + yaml.safe_dump(doc, sort_keys=False))
 

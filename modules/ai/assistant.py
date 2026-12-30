@@ -89,6 +89,7 @@ from modules.ai.schemas import StrictModel, register
 from pydantic import ConfigDict
 
 from modules.identity import acts_as_ai  # noqa: E402 (the AI's own identity, its role)
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -1576,7 +1577,7 @@ def record_gap(question: str, *, screen: str, state: str, actor: str, best: floa
            "screen": screen or "", "state": state, "actor": actor, "call_id": call_id or "",
            **({"best": round(float(best), 3)} if best is not None else {})}
     path = _gaps_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     with PathLock(path):
         with open_secure(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, sort_keys=True) + "\n")

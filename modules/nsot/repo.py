@@ -36,6 +36,7 @@ import time
 from modules.config_read import UnreliableRead
 from modules.nsot import manifest as _manifest
 from modules.nsot import normalize as _normalize
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -455,7 +456,7 @@ def init_repo(repo: str, actor: str = "") -> bool:
     v2 had a first commit reading "nobody recorded"): *actor* when the caller knows it (Create
     passes the person it verified), else `identity.recorded_actor`: the request's verified
     person, or Mercury naming what it was doing."""
-    os.makedirs(repo, exist_ok=True)
+    filestore.make_dirs(repo)
     with repo_lock(repo):
         return _init_repo_locked(repo, actor)
 
@@ -473,7 +474,7 @@ def _init_repo_locked(repo: str, actor: str = "") -> bool:
                 log.error("repo: git init failed in %s: %s", repo, err)
 
     for sub in ("golden", "host_vars", "intended", ".nsot", "infra"):
-        os.makedirs(os.path.join(repo, sub), exist_ok=True)
+        filestore.make_dirs(os.path.join(repo, sub))
 
     # Windows development, Linux deployment: normalise line endings in the repo.
     attributes = os.path.join(repo, ".gitattributes")
@@ -669,7 +670,7 @@ def stage_post_deploy(repo: str, hostname: str, config_text: str) -> str:
     history is the commit that follows.
     """
     directory = os.path.join(repo, POST_DEPLOY_STAGING_REL)
-    os.makedirs(directory, exist_ok=True)
+    filestore.make_dirs(directory)
     path = os.path.join(directory, f"{_safe_name(hostname)}.cfg")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(config_text)
@@ -1301,7 +1302,7 @@ def save_golden(list_name: str, items: list, source: str = "manual",
     tag_failures = []
     with repo_lock(repo):
         init_repo(repo)
-        os.makedirs(os.path.join(repo, "golden"), exist_ok=True)
+        filestore.make_dirs(os.path.join(repo, "golden"))
 
         # NEVER A GOLDEN FROM A DEVICE THE TOOL DOES NOT UNDERSTAND (C452): a device
         # whose platform is unknown is refused here, alone, before its manifest entry
@@ -2136,7 +2137,7 @@ def stage_restored_intent(repo: str, hostname: str, yaml_text: str) -> str:
     the fight-itself state, arrived at by failure rather than by design.
     """
     directory = os.path.join(repo, RESTORED_INTENT_STAGING_REL)
-    os.makedirs(directory, exist_ok=True)
+    filestore.make_dirs(directory)
     path = os.path.join(directory, f"{_safe_name(hostname)}.yml")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(yaml_text)

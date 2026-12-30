@@ -27,6 +27,7 @@ import os
 import re
 import time
 from modules import yaml_load
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -320,7 +321,7 @@ def apply(fingerprint: str, actor: str, H=None, installed_path: str = "",
                               f"{bound.get(device) or 'nothing'}, measured now "
                               f"{fresh['bound'][device]}; nothing was written; preview again")
         text, written = _picked_text(fresh, picked, H), set(picked)
-    os.makedirs(os.path.dirname(fresh["written_path"]), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(fresh["written_path"]))
     write_atomic(fresh["written_path"], text)
     deletes = _write_deletes(text, fresh["written_path"], installed_path)
     row = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "actor": actor,
@@ -412,7 +413,7 @@ def drop_device(hostname: str, fingerprint: str, *, actor: str, why: str, H=None
         return {"ok": False, "error": (
             f"the heartbeat rules moved since the preview ({got['state']}, "
             f"{got['fingerprint'] or 'no file'} against {fingerprint}): nothing was written")}
-    os.makedirs(os.path.dirname(got["written_path"]), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(got["written_path"]))
     write_atomic(got["written_path"], got["text"])
     deletes = _write_deletes(got["text"], got["written_path"], got["installed_path"])
     row = {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "actor": actor,

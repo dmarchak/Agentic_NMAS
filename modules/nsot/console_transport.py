@@ -42,6 +42,7 @@ from dataclasses import dataclass
 
 from modules import redact
 from modules.nsot import console_wrapper
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -177,7 +178,7 @@ class PortLock:
             raise PortBusy(f"console-server port {self.port_id} is already held by this "
                            f"session ({self.owner})")
         path = self.path()
-        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path), mode=0o700)
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -51,6 +51,7 @@ import re
 import threading
 import time
 from modules import words as W
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -176,7 +177,7 @@ def claim(network: str, incident_id: str, kind: str, now: float = None) -> bool:
         raise ValueError(f"an automatic diagnosis is for {' or '.join(KINDS)}, not {kind!r}")
     now = time.time() if now is None else float(now)
     p = path(network)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         if incident_id in claimed(network):
             return False
@@ -205,7 +206,7 @@ class AutoSlots:
 
         for n in range(self.size):
             p = self._path(n)
-            os.makedirs(os.path.dirname(p), exist_ok=True)
+            filestore.make_dirs(os.path.dirname(p))
             fd = os.open(p, os.O_RDWR | os.O_CREAT, 0o600)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

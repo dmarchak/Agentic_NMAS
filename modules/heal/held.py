@@ -24,6 +24,7 @@ import logging
 import os
 import threading
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def _change(fn) -> None:
         kept = _in_memory()
         try:
             p = _path()
-            os.makedirs(os.path.dirname(p), exist_ok=True)
+            filestore.make_dirs(os.path.dirname(p))
             with filestore.PathLock(p):
                 doc = filestore.read_json_for_write(p, empty={})
                 rows = list(doc.get("rows") or [])

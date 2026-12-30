@@ -207,6 +207,50 @@ class TestTheProbeRecords:
             "another identity of the same name inherits nothing"
         assert RAO.newest("Other", "r2", identity="")["result"] == "PASS"
 
+    def test_c3534_the_next_record_moves_the_device_s_flat_ones_under_its_identity(
+            self, tmp_path, monkeypatch):
+        """A flat record of the device in its network moves into its identity's folder as its
+        next record is written there; another network's, another device's (a name the
+        device's is a prefix of) and an unreadable one stay flat."""
+        from modules.nsot import read_account_op as RAO
+        from modules import read_account_probe as P
+
+        monkeypatch.setattr("modules.config.DATA_DIR", str(tmp_path))
+        root = P.records_root()
+        self._write(root, "r2-20261113T000000Z.json", network="Lab", device="r2",
+                    at="2026-11-13T00:00:00Z", verdict={"result": "FAIL"})
+        self._write(root, "r2-20261114T000000Z.json", network="Other", device="r2",
+                    at="20261114T000000Z", verdict={"result": "PASS"})
+        self._write(root, "r2-edge-20261115T000000Z.json", network="Lab", device="r2-edge",
+                    at="20261115T000000Z", verdict={"result": "PASS"})
+        with open(os.path.join(root, "r2-broken.json"), "w", encoding="utf-8") as fh:
+            fh.write("{no")
+        ident = "uid:2222-bbbb"
+        path = P.write_record({"network": "Lab", "device": "r2", "identity": ident,
+                               "at": "2026-12-30T21:00:00Z", "verdict": {"result": "PASS"}})
+        mine = P.record_dir("Lab", ident)
+        assert os.path.dirname(path) == mine
+        assert sorted(os.listdir(mine)) == ["r2-20261113T000000Z.json",
+                                            "r2-20261230T210000Z.json"]
+        assert sorted(os.listdir(root)) == ["Lab", "r2-20261114T000000Z.json",
+                                            "r2-broken.json", "r2-edge-20261115T000000Z.json"]
+        got = RAO.records("Lab", "r2", identity=ident)
+        assert [r["file"] for r in got["records"]] == ["r2-20261230T210000Z.json",
+                                                       "r2-20261113T000000Z.json"]
+        assert RAO.newest("Other", "r2", identity="")["result"] == "PASS"
+
+    def test_c3534_no_identity_moves_nothing(self, tmp_path, monkeypatch):
+        from modules import read_account_probe as P
+
+        monkeypatch.setattr("modules.config.DATA_DIR", str(tmp_path))
+        root = P.records_root()
+        self._write(root, "r2-20261113T000000Z.json", network="Lab", device="r2",
+                    at="20261113T000000Z")
+        monkeypatch.setattr(P, "identity_of", lambda network, host, repo="": "")
+        P.write_record({"network": "Lab", "device": "r2", "at": "2026-12-30T21:00:00Z"})
+        assert sorted(os.listdir(root)) == ["r2-20261113T000000Z.json",
+                                            "r2-20261230T210000Z.json"]
+
     def test_an_unreadable_record_is_named_never_skipped(self, tmp_path, monkeypatch):
         from modules.nsot import read_account_op as RAO
         from modules import read_account_probe as P

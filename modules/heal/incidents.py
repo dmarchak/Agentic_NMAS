@@ -69,6 +69,7 @@ import os
 import threading
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -195,7 +196,7 @@ class HealLock:
         if not listref.exists(self.network):
             raise Refused(f"{self.network} is no network, so it is not healed")
         lock = os.path.join(_dir(self.network), LOCK_FILE)
-        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(lock))
         fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

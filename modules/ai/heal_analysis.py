@@ -85,6 +85,7 @@ from modules.ai.explain import Hypothesis
 from modules.ai.schemas import StrictModel, register
 
 from modules.identity import acts_as_ai  # noqa: E402 (the AI's own identity, its role)
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -240,7 +241,7 @@ def _append(network: str, row: dict, now: float = None) -> dict:
     # store), as the step log's are.
     kept = redact.redact_payload(dict(row, network=network, at=_iso(now), epoch=now))
     p = path(network)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         with open_secure(p, "a") as fh:
             fh.write(json.dumps(kept, sort_keys=True) + "\n")
@@ -290,7 +291,7 @@ def claim(network: str, incident_id: str, *, job: str, device: str = "",
         raise Refused(f"{network or 'no network'} is no network, so nothing is kept")
     now = time.time() if now is None else float(now)
     p = path(network)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         got = read(network)
         if got["state"] == "unreadable":
@@ -355,7 +356,7 @@ def claim_told(network: str, decision_id: str, *, incident: str, event: str, dev
         raise Refused(f"{network or 'no network'} is no network, so nothing is kept")
     now = time.time() if now is None else float(now)
     p = path(network)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         got = read(network)
         if got["state"] == "unreadable":

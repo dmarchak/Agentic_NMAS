@@ -51,6 +51,12 @@ until you open a page there again. If the network is deleted while its page is o
 reads **deleted** (its name on hover), and anything the page then asks for is refused, naming
 that network: nothing on it is answered for another network. Choose a network to go on.
 
+Some pages are the same for every network: the manual, About, Update and the installation's
+settings. A link to one of them from a network's page carries that network along, so its top bar
+keeps naming it and its links back (History, Devices and the rest) open the same network again.
+If that network is deleted in the meantime, the page shows your own choice instead; it is never
+refused.
+
 ## What is running now {#in-progress}
 
 An operation keeps running when you leave its page, so the top bar of every page says what is

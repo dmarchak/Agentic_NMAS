@@ -56,6 +56,7 @@ import json
 import os
 import time
 import uuid
+from modules import filestore
 
 #: The columns of the CSV log, in order.
 COLUMNS = ("run", "pass", "at", "rule", "switch", "port", "source", "words", "evidence",
@@ -334,7 +335,7 @@ def write(result: dict, out_dir: str) -> dict:
     ``summary.json``. ``{"csv", "summary"}``, their paths."""
     from modules.config import open_secure
 
-    os.makedirs(out_dir, mode=0o700, exist_ok=True)
+    filestore.make_dirs(out_dir, mode=0o700)
     path_csv = os.path.join(out_dir, "false_positives.csv")
     # A plain csv.writer, header first: the program's one DictWriter is the inventory's
     # (`modules/device.py`, tests/test_store_integrity_c158_c160.py), and this log is not it.

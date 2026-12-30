@@ -23,6 +23,7 @@ import logging
 import os
 import time
 from modules import yaml_load
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -329,7 +330,7 @@ def record_commit(list_name: str, p: dict, *, actor: str, reason: str) -> dict:
     repo = os.path.join(get_list_data_dir(owner), "config_repo")
     with R.repo_lock(repo):
         target = os.path.join(repo, RECORD)
-        os.makedirs(os.path.dirname(target), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(target))
         write_atomic(target, "# DHCP exclusions and each subnet's pool as set (C529, board D); "
                              "Kea is given the pieces.\n" + yaml.safe_dump(doc, sort_keys=False))
         S.write_subnets_record(owner, repo)

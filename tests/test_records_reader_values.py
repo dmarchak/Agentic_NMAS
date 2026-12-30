@@ -146,3 +146,47 @@ class TestADatabaseThatDoesNotAnswer:
         doc = R.run_once(_reader(value={"firing": 4}))
         assert "not an object" in doc["replaced_unreadable"]["why"]
         assert R.read_cached("t-values")["doc"]["last_good"]["value"] == {"firing": 4}
+
+
+class TestRecordsCheckStaysOnItsFile:
+    """C1369: records-check names the stores the records database cannot take, so its own value
+    stays on its file whatever the stored values' backend: never copied by the move, never
+    made read-only, written and read there, and readable when the database does not answer."""
+
+    def test_the_move_leaves_it_on_its_file_and_it_is_read_there_when_the_database_is_down(
+            self, db):  # noqa: F811
+        assert "records-check" in R.ON_FILE_ALWAYS
+        R.run_once(_reader("records-check", {"stores": {}}))
+        R.run_once(_reader())
+        assert sorted(records_docs.store_of(STORE).files()) == ["t-values"]
+        assert _move()["ok"]
+        path = R.store_path("records-check")
+        assert stat.S_IMODE(os.stat(path).st_mode) != 0o400, "its file stays writable"
+        R.run_once(_reader("records-check", {"stores": {"receipts": "x"}}))
+        assert _file("records-check")["last_good"]["value"] == {"stores": {"receipts": "x"}}
+        db["values"]["records_db_port"] = 1
+        got = R.read_cached("records-check")
+        assert got["state"] == "ok"
+        assert got["doc"]["last_good"]["value"] == {"stores": {"receipts": "x"}}
+        assert R.read_cached("t-values")["state"] == "unreadable"
+
+
+@pytest.mark.usefixtures("reader_stores_in_tmp")
+def test_c1369_records_check_is_on_its_file_whatever_the_backend(monkeypatch):
+    """Without a database: with the stored values' backend PostgreSQL, records-check alone is
+    still written and read on its file, and every other reader asks the database."""
+    from modules import records_db
+
+    monkeypatch.setattr(records_db, "backend", lambda store: records_db.POSTGRES)
+    asked = []
+
+    def down(name, network, empty):
+        asked.append(network)
+        raise StoreUnreadable("the records database did not answer") from OSError("down")
+    monkeypatch.setattr(records_docs, "load", down)
+    monkeypatch.setattr(records_docs, "save", lambda *a: asked.append(("save", a[1])))
+    R.run_once(_reader("records-check", {"stores": {}}))
+    assert _file("records-check")["last_good"]["value"] == {"stores": {}}
+    assert R.read_cached("records-check")["state"] == "ok"
+    assert R.read_cached("t-values")["state"] == "unreadable"
+    assert asked == ["t-values"], asked

@@ -339,6 +339,76 @@ class TestNoReadMakesItsFolder:
             filestore.write_atomic(live, "{}")
         assert os.path.isfile(live)
 
+    def test_c1092_a_mode_is_kept_and_a_deleted_network_s_folder_refused(self, gone, tmp_path):
+        from modules import filestore, network_store
+
+        with pytest.raises(network_store.NetworkDeleted, match="'branch' was deleted"):
+            filestore.make_dirs(str(gone["folder"] / "probes" / "x"), mode=0o700)
+        assert _left(gone) is None
+        made = tmp_path / "own" / "folder"
+        filestore.make_dirs(str(made), mode=0o700)
+        assert made.is_dir() and (made.stat().st_mode & 0o777) == 0o700
+
+
+#: The folders the product makes with `os.makedirs` itself, each with why (C1092): config's
+#: accessor, whose own guard is C1074's; `make_dirs`, the one maker; creating a network, the one
+#: act that may make a deleted network's folder again; and an app's file tree laid out in a
+#: folder that must not exist yet (the call's refusal of an existing one is its point).
+OWN_MAKERS = {
+    "modules/config.py": "the folder accessor itself (`get_list_data_dir`, C1074's guard), "
+                         "and the data folder's own setup",
+    "modules/filestore.py:make_dirs": "the one maker every other folder goes through",
+    "modules/device.py:create_device_list": "creating a network: a deleted network's name is "
+                                            "made again here, and its tombstone goes with it",
+    "modules/apps/channel.py:stage": "a fresh folder an app's tree is laid out in: an "
+                                     "existing one is refused, by design",
+    "modules/apps/channel.py:stage_sdk": "a fresh folder the SDK is laid out in: an existing "
+                                          "one is refused, by design",
+}
+
+
+def _own_makers(source: str, path: str) -> list:
+    """``["<path>:<function>", ...]``: each `os.makedirs` call *source* makes, by its function."""
+    import ast
+
+    out = []
+
+    def walk(node, where):
+        for child in ast.iter_child_nodes(node):
+            name = where
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                name = child.name
+            if (isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute)
+                    and child.func.attr == "makedirs" and isinstance(child.func.value, ast.Name)
+                    and child.func.value.id == "os"):
+                out.append(f"{path}:{where}")
+            walk(child, name)
+    walk(ast.parse(source), "<module>")
+    return out
+
+
+def test_c1092_every_folder_the_product_makes_is_made_here():
+    """C1092: every folder the product (modules/, routes/) makes goes through
+    `filestore.make_dirs`, which refuses a deleted network's folder, but those `OWN_MAKERS`
+    names with why. Parsed, never matched as text; a planted call is found, and the scan reads
+    every product file."""
+    import subprocess
+
+    planted = _own_makers("def f(p):\n    os.makedirs(p, exist_ok=True)\n", "planted.py")
+    assert planted == ["planted.py:f"]
+    files = subprocess.run(["git", "ls-files", "modules", "routes"], capture_output=True,
+                           text=True, check=True).stdout.split()
+    files = [f for f in files if f.endswith(".py")]
+    assert len(files) > 400, len(files)
+    found = []
+    for path in files:
+        with open(path, encoding="utf-8") as fh:
+            found += _own_makers(fh.read(), path)
+    stray = [f for f in found if f not in OWN_MAKERS and f.split(":")[0] not in OWN_MAKERS]
+    assert not stray, f"made with os.makedirs, not filestore.make_dirs: {stray}"
+    assert {f for f in found if f.startswith("modules/apps/channel.py")} == {
+        k for k in OWN_MAKERS if k.startswith("modules/apps/channel.py")}, found
+
 
 class TestAFolderLeftAtItsPath:
     """The host's state after C1074: `lists/w2_walk/` made again, empty. It must not bring the

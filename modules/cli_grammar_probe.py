@@ -75,6 +75,7 @@ import os
 import re
 import statistics
 import time
+from modules import filestore
 
 #: The most words after ``show`` a line the walk asks may hold.
 DEPTH = 6
@@ -747,7 +748,7 @@ def write_grammar(doc: dict, out: str) -> str:
             raise ValueError(f"--out {out} is inside {words}")
     if not doc.get("train"):
         raise ValueError("neither show version nor the saved config named the image's train")
-    os.makedirs(folder, exist_ok=True)
+    filestore.make_dirs(folder)
     path = os.path.join(folder, G.name_of(doc["platform"], doc["train"]))
     with open(path, "w", encoding="utf-8") as fh:
         # Never sorted: a node's keywords keep the device's own order, which a refusal names.

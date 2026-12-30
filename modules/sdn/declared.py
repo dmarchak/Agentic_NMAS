@@ -48,6 +48,7 @@ import logging
 import os
 import secrets
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -118,7 +119,7 @@ def _append(network: str, build, now: float) -> dict:
     from modules.filestore import PathLock
 
     path = _path(network)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     with PathLock(path):
         got = rows(network, now)
         if got["state"] == "unreadable":

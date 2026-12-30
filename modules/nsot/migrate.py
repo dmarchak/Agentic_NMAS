@@ -49,6 +49,7 @@ import time
 from modules.nsot import manifest as _manifest
 from modules.nsot import normalize as _normalize
 from modules.nsot import repo as _repo
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +85,7 @@ def _write_marker(repo: str, sha: str, devices: list, merges: list) -> dict:
         "device_count": len(devices),
         "merge_count": len(merges),
     }
-    os.makedirs(os.path.dirname(marker_path(repo)), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(marker_path(repo)))
     with open(marker_path(repo), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(marker, fh, indent=2, sort_keys=True)
         fh.write("\n")
@@ -344,8 +345,8 @@ def apply(list_name: str, actor: str = "nmas") -> dict:
                      len(out.splitlines()))
 
         backup_dir = os.path.join(repo, _BACKUP_REL)
-        os.makedirs(backup_dir, exist_ok=True)
-        os.makedirs(os.path.join(repo, "golden"), exist_ok=True)
+        filestore.make_dirs(backup_dir)
+        filestore.make_dirs(os.path.join(repo, "golden"))
 
         candidates = _collect_candidates(golden_dir, repo)
         groups, merges = _group_duplicates(candidates)

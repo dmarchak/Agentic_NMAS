@@ -68,6 +68,7 @@ from dataclasses import dataclass
 
 from modules.operation_stages import STAGES as _OPERATION_STAGES
 from modules.words import lower_start
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -1324,7 +1325,7 @@ def forget_device(list_name: str, hostname: str, keys: list, files: list) -> dic
     folder = _folder(list_name)
     if files:
         aside = os.path.join(folder, RETIRED)
-        os.makedirs(aside, mode=0o700, exist_ok=True)
+        filestore.make_dirs(aside, mode=0o700)
         for name in files:
             src = os.path.join(folder, name)
             if os.path.exists(src):

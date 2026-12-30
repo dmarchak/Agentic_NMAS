@@ -13,6 +13,7 @@ import logging
 import os
 import re
 from modules import yaml_load
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -95,7 +96,7 @@ def save(list_name: str, name: str, commands: list, actor: str, description: str
     text = yaml.safe_dump({"name": name, "description": description.strip(),
                            "commands": commands}, sort_keys=False, default_flow_style=False)
     with R.repo_lock(repo):
-        os.makedirs(os.path.join(repo, DIR), exist_ok=True)
+        filestore.make_dirs(os.path.join(repo, DIR))
         from modules.filestore import write_atomic
         write_atomic(os.path.join(repo, rel), text)
         got = R._commit_paths(list_name, [rel], f"command set: {name}",            # noqa: SLF001

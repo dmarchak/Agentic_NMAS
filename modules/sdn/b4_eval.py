@@ -83,6 +83,7 @@ import os
 import random
 import statistics
 import time
+from modules import filestore
 
 #: 19.13's case files, by role, in its table's order. blind_normal_cases.json (N1, N2) holds a
 #: collection, not a pack's section, and is not converted (said in every report).
@@ -944,7 +945,7 @@ def main(argv, *, arms: dict, root: str, send=None, now=None, clock=time.monoton
             "model": profiles.task("sdn_analyse")["model"],
             "baseline_prompt": asked["baseline_prompt"], "tools_prompts": asked["tools_prompts"],
             "prompt_in_use": asked["in_use"], "estimate": est}
-    os.makedirs(args.out, exist_ok=True)
+    filestore.make_dirs(args.out)
     stem = os.path.join(args.out, "b4-eval-" + actor.split(":", 1)[1])
     with open(stem + ".json", "w", encoding="utf-8") as fh:
         json.dump({"meta": meta, "summary": summary(results), "results": results}, fh,

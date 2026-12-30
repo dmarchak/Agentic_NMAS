@@ -168,6 +168,7 @@ import re
 import secrets
 import threading
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -214,7 +215,7 @@ def _append(network: str, name: str, row: dict) -> None:
     from modules.filestore import PathLock
 
     path = _path(network, name)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     with PathLock(path):
         with open_secure(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, sort_keys=True, default=str) + "\n")

@@ -65,6 +65,7 @@ import os
 import re
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -160,7 +161,7 @@ class DiagnosisLock:
         import fcntl
 
         path = self._path(host)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path))
         fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)

@@ -35,6 +35,7 @@ import logging
 import os
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ def write(network: str, receipt: dict) -> dict:
     row["network"] = network
     path = path_for(network)
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path))
         with open_secure(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, sort_keys=True) + "\n")
     except Exception as exc:                          # noqa: BLE001 (returned and logged)

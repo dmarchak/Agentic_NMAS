@@ -118,6 +118,7 @@ import os
 import re
 import sys
 import time
+from modules import filestore
 
 def no_change_now(now: float = None) -> str:
     """The installation's no-change window holding *now*, in its words, or ``""``
@@ -807,6 +808,36 @@ def record_dir(network: str, identity: str) -> str:
     return os.path.join(records_root(), identity_slug(network), identity_slug(identity))
 
 
+def adopt_flat(network: str, device: str, folder: str) -> list:
+    """Move *device*'s records kept flat by name in *network* (the command line's, before
+    records were kept by identity) into its identity's *folder* (C3534), as its next record is
+    written there: retirement removes a flat record by name, so one still kept is this
+    device's. A write path's, never a read's. A record another network's, another device's or
+    unreadable stays where it is. The names moved."""
+    root = records_root()
+    try:
+        names = sorted(os.listdir(root))
+    except FileNotFoundError:
+        return []
+    moved = []
+    for name in names:
+        path = os.path.join(root, name)
+        if not (name.startswith(f"{device}-") and name.endswith(".json")
+                and os.path.isfile(path)):
+            continue
+        try:
+            with open(path, encoding="utf-8") as fh:
+                kept = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(kept, dict) or kept.get("network") != network \
+                or kept.get("device") != device:
+            continue
+        os.replace(path, os.path.join(folder, name))
+        moved.append(name)
+    return moved
+
+
 def write_record(rec: dict) -> str:
     """Write *rec* owner-only under the device's identity folder (`record_dir`); a device with
     no identity recorded is kept flat by name, as records were before (`retire` removes both)."""
@@ -815,7 +846,9 @@ def write_record(rec: dict) -> str:
     identity = rec.get("identity") or identity_of(rec["network"], rec["device"])
     rec["identity"] = identity
     folder = record_dir(rec["network"], identity) if identity else records_root()
-    os.makedirs(folder, mode=0o700, exist_ok=True)
+    filestore.make_dirs(folder, mode=0o700)
+    if identity:
+        adopt_flat(rec["network"], rec["device"], folder)
     stamp = rec["at"].replace("-", "").replace(":", "")
     path = os.path.join(folder, f"{rec['device']}-{stamp}.json")
     with open_secure(path, "w") as fh:

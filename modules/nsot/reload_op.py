@@ -37,6 +37,7 @@ import os
 import re
 import socket
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -478,7 +479,7 @@ def record(list_name: str, row: dict) -> dict:
     path = records_path(repo)
     try:
         with R.repo_lock(repo):
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            filestore.make_dirs(os.path.dirname(path))
             with open_secure(path, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps(row, sort_keys=True) + "\n")
             subject = (f"reload: {row.get('device')} "

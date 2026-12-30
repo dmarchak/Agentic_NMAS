@@ -11,6 +11,7 @@ long as that page lives."""
 import json
 import logging
 import os
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ def save(seconds) -> int:
     Returns what was stored."""
     stored = _stored()
     stored[KEY] = _clamp(seconds)
-    os.makedirs(os.path.dirname(_path()), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(_path()))
     with open(_path(), "w", encoding="utf-8") as fh:
         json.dump(stored, fh, indent=2)
     log.info("drift_interval: saved %s s", stored[KEY])

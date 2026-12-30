@@ -41,6 +41,7 @@ import os
 import re
 import secrets
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -196,7 +197,7 @@ def keep(actor: str, question: str, looking_at: str, got: dict, now: float = Non
         row["took_s"] = round(float(took_s), 1)
     path = path_of(actor)
     try:
-        os.makedirs(_dir(), mode=0o700, exist_ok=True)
+        filestore.make_dirs(_dir(), mode=0o700)
         with PathLock(path):
             got_ = read(actor)
             if got_["state"] == "unreadable":
@@ -220,7 +221,7 @@ def _aside(actor: str, now: float = None) -> str:
     path = path_of(actor)
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         return ""
-    os.makedirs(past_dir(actor), mode=0o700, exist_ok=True)
+    filestore.make_dirs(past_dir(actor), mode=0o700)
     pid = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() if now is None else now)) \
         + "-" + secrets.token_hex(4)
     os.replace(path, os.path.join(past_dir(actor), pid + ".jsonl"))
@@ -245,7 +246,7 @@ def new(actor: str, now: float = None) -> dict:
     if not _person(actor):
         return {"ok": False, "error": "no verified person: nothing is kept", "kept": ""}
     try:
-        os.makedirs(_dir(), mode=0o700, exist_ok=True)
+        filestore.make_dirs(_dir(), mode=0o700)
         with PathLock(path_of(actor)):
             settle_lost(actor, now)
             why = _busy(actor, now)
@@ -380,7 +381,7 @@ def begin(actor: str, question: str, looking_at: str, page: str, now: float = No
     now = time.time() if now is None else now
     turn = "t-" + secrets.token_hex(8)
     try:
-        os.makedirs(_dir(), mode=0o700, exist_ok=True)
+        filestore.make_dirs(_dir(), mode=0o700)
         with PathLock(path_of(actor)):
             settle_lost(actor, now)
             turns = _turns(actor)

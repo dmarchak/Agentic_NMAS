@@ -99,6 +99,7 @@ import logging
 import os
 import re
 import shlex
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -181,7 +182,7 @@ def stage(repo, path: str, rev: str, dest: str) -> dict:
         body = data[end + 1:end + 1 + size]
         at = end + 1 + size + 1
         target = os.path.join(dest, *rel.split("/"))
-        os.makedirs(os.path.dirname(target), mode=0o755, exist_ok=True)
+        filestore.make_dirs(os.path.dirname(target), mode=0o755)
         perm = 0o755 if mode == "100755" else 0o644
         fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, perm)
         with os.fdopen(fd, "wb") as fh:

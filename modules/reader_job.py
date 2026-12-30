@@ -592,12 +592,21 @@ def next_wait(reader: Reader, doc: dict) -> int:
 #: Connections, Record stores). On its files until then, as before.
 VALUES_STORE = "reader_values"
 
+#: The stores kept on their files whatever the stored values' backend (C1369): records-check
+#: says which stores the records database cannot take, so its own value on that database would
+#: be unreadable exactly when it is needed, and Needs attention would say only that it could
+#: not be read. A move neither copies it nor marks its file read-only (`records_docs`).
+ON_FILE_ALWAYS = frozenset({"records-check"})
 
-def _on_database() -> bool:
-    """Whether the stored values are on the records database now, read at each call so every
-    process follows a move together. Raises when the settings cannot be read."""
+
+def _on_database(name: str = "") -> bool:
+    """Whether the stored values (reader *name*'s, when named) are on the records database now,
+    read at each call so every process follows a move together; never a store in
+    `ON_FILE_ALWAYS`. Raises when the settings cannot be read."""
     from modules import records_db
 
+    if name in ON_FILE_ALWAYS:
+        return False
     return records_db.backend(VALUES_STORE) == records_db.POSTGRES
 
 
@@ -678,7 +687,7 @@ def _stored(name: str) -> dict:
     Absent and unreadable are different facts (rule 3's sibling). From the records database
     once the stored values are moved there (C1330), else the reader's file."""
     try:
-        on_database = _on_database()
+        on_database = _on_database(name)
     except Exception as exc:                            # noqa: BLE001 (said, never a raise)
         return {"state": "unreadable", "doc": None, "unanswered": True,
                 "why": (f"where {name}'s stored value is kept could not be read from the "
@@ -1062,7 +1071,7 @@ def _run_once(reader: Reader, announce, clock, trigger) -> dict:
             # file write is) and the last good one stands.
             raise _filestore.StoreUnreadable(f"reader {reader.name}: {prior['why']}: nothing "
                                              "was stored")
-        on_database = _on_database()
+        on_database = _on_database(reader.name)
         if prior["state"] == "unreadable":
             # Rule 10: a cache is replaced, and the replacement says so. On the records
             # database there is no file to keep aside; the row is replaced.
@@ -1436,7 +1445,7 @@ def restarts(since: float = None) -> dict:
 def _record_restart(row: dict) -> None:
     """Append one restart, keeping the newest `RESTARTS_KEPT`, under the record's lock."""
     path = restarts_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    _filestore.make_dirs(os.path.dirname(path))
     with _filestore.PathLock(path):
         got = restarts()
         rows = (got["rows"] if not got["error"] else []) + [row]

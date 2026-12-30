@@ -37,6 +37,7 @@ import logging
 import os
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ def _append(network: str, row: dict) -> dict:
     if not network or not listref.exists(network):
         raise Refused(f"{network or 'no network'} is no network, so nothing is recorded")
     p = path(network)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(p))
     with filestore.PathLock(p):
         with open_secure(p, "a") as fh:
             fh.write(json.dumps(row, sort_keys=True) + "\n")

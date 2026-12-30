@@ -16,6 +16,7 @@ import logging
 import os
 import re
 from modules import yaml_load
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def drop_device(hostname: str, fingerprint: str, *, T=None, written_path: str = 
         return {"ok": False, "error": (
             f"the telemetry rules moved since the preview ({got['state']}, "
             f"{got['fingerprint'] or 'no file'} against {fingerprint}): nothing was written")}
-    os.makedirs(os.path.dirname(got["written_path"]), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(got["written_path"]))
     write_atomic(got["written_path"], got["text"])
     # What Grafana or the installed file holds, never a rule only ever written (C1419).
     plan = GD.plan(yaml_load.safe_load(got["text"]) or {}, UID_PREFIX, got["installed_path"])

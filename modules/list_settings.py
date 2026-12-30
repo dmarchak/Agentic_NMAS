@@ -40,6 +40,7 @@ import json
 import logging
 import os
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -109,7 +110,7 @@ def _path_for_write(list_name: str) -> str:
         if is_deleted(list_name):
             raise SwitchRefused(f"{list_name} was deleted: its settings are not written, and "
                                 "its folder is not made again")
-        os.makedirs(os.path.dirname(p), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(p))
     return p
 
 

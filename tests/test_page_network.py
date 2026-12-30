@@ -288,6 +288,51 @@ class TestAfterTheNetworkIsDeleted:
         assert "set-card" not in _flat(r) and "hx-post" not in _flat(r).split("<main", 1)[1]
 
 
+def _hinted(url: str) -> str:
+    return (parse_qs(urlsplit(url).query).get("via") or [""])[0]
+
+
+def _help_links(page: str) -> list:
+    return sorted({u for _t, k, u in requests_in(page)
+                   if k == "href" and urlsplit(u).path.startswith("/v2/help")})
+
+
+class TestANetworkFreePageKeepsTheArrivingNetwork:
+    """C1081: Branch's History → Help → History landed on Default (the stored choice). A link
+    to a network-free page now carries the page's network as a hint (``via``) where the
+    network-free page would otherwise draw another; the page draws it, and a hint naming a
+    deleted network is ignored, never refused."""
+
+    def test_branch_s_links_to_help_carry_it_and_default_s_carry_nothing(self, two):
+        c = two["client"]
+        branch = _help_links(_page(c, "/v2/history?list=Branch"))
+        assert branch and all(_hinted(u) == "Branch" for u in branch), branch
+        assert all(not _named(u) for u in branch), "a network-free page named as bound"
+        default = _help_links(_page(c, "/v2/history"))
+        assert default and not any(_hinted(u) for u in default), default
+
+    def test_help_then_history_lands_on_branch(self, two):
+        c = two["client"]
+        url = _help_links(_page(c, "/v2/history?list=Branch"))[0]
+        page = _page(c, url)
+        assert _label(page) == "Branch", url
+        back = [u for _t, k, u in requests_in(page) if k == "href"
+                and urlsplit(u).path == "/v2/history"]
+        assert back and all(_named(u) == "Branch" for u in back), back
+        assert _label(_page(c, back[0])) == "Branch"
+        onward = _help_links(page)
+        assert onward and all(_hinted(u) == "Branch" for u in onward), onward
+
+    def test_a_hint_naming_a_deleted_network_is_ignored_never_refused(self, two):
+        c = two["client"]
+        url = _help_links(_page(c, "/v2/history?list=Branch"))[0]
+        _delete(c, "Branch")
+        assert _label(_page(c, url)) == "Default"
+
+    def test_a_hint_on_a_network_page_binds_nothing(self, two):
+        assert _label(_page(two["client"], "/v2/history?via=Branch")) == "Default"
+
+
 class TestThePickerOnANetworkSSettingsPath:
     def test_choosing_opens_the_chosen_network_s_settings(self, two):
         c = two["client"]

@@ -47,6 +47,7 @@ import logging
 import os
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -379,7 +380,7 @@ def record_declared(network: str, device: str, *, minutes, expects: str = "", by
                "by": by, "actor_verified": actor_verified or "", "via": via,
                "script": (script or "").strip(), "reason": (reason or "").strip(),
                "recorded_at": _iso(time.time())}
-        os.makedirs(os.path.dirname(path(network)), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path(network)))
         with open_secure(path(network), "a") as fh:
             fh.write(json.dumps(row, sort_keys=True) + "\n")
     log.info("fault drills: %s declared a drill on %s in %s until %s via %s: %s", by, device,
@@ -558,7 +559,7 @@ def record_exercise(network: str, devices, *, minutes=EXERCISE_MINUTES, expects:
                "by": by, "actor_verified": actor_verified or "", "via": via,
                "script": (script or "").strip(), "reason": (reason or "").strip(),
                "preview": words, "recorded_at": _iso(time.time())}
-        os.makedirs(os.path.dirname(path(network)), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(path(network)))
         with open_secure(path(network), "a") as fh:
             fh.write(json.dumps(row, sort_keys=True) + "\n")
     log.info("fault drills: %s declared a drill exercise on %s in %s until %s via %s", by,

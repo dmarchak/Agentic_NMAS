@@ -36,6 +36,7 @@ import json
 import logging
 import os
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -168,7 +169,7 @@ def record(rows, now: float = None) -> dict:
     now = time.time() if now is None else float(now)
     p = path()
     try:
-        os.makedirs(os.path.dirname(p), exist_ok=True)
+        filestore.make_dirs(os.path.dirname(p))
         with filestore.PathLock(p):
             with open_secure(p, "a") as fh:
                 for r in rows:

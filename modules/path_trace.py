@@ -23,6 +23,7 @@ import os
 import re
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -440,7 +441,7 @@ def _made_dir(list_name: str) -> str:
     (`network_store.NetworkDeleted`, C1092), its folder never made again."""
     from modules import network_store
     folder = network_store.own(list_name, "paths", create=True)
-    os.makedirs(folder, exist_ok=True)
+    filestore.make_dirs(folder)
     return folder
 
 

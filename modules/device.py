@@ -20,6 +20,7 @@ from modules.config import (
     KEY_FILE, DEVICES_FILE, DATA_DIR, LISTS_DIR, DEVICE_LISTS_CONFIG,
     DEFAULT_DEVICES_FILE, list_slug, get_list_data_dir, list_data_path,
 )
+from modules import filestore
 
 logger = logging.getLogger(__name__)
 
@@ -792,7 +793,7 @@ def delete_device_list(list_name: str) -> tuple[bool, str]:
             # Moved aside, never erased (the Phase 7 mode's choice, 2026-10-10): the network
             # leaves every page and its data survives, dated, under lists_removed/.
             archive = removed_path(slug)
-            os.makedirs(os.path.dirname(archive), mode=0o700, exist_ok=True)
+            filestore.make_dirs(os.path.dirname(archive), mode=0o700)
             shutil.move(list_dir, archive)
         logger.info("Removed list folder %s to %s", list_dir, archive)
 

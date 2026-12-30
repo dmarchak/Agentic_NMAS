@@ -48,8 +48,10 @@ class _Resp:
 class _Client:
     """Prometheus or Loki answering from the capture, recording each query it is asked."""
 
-    def __init__(self, cap, label, configured=True, fail=()):
+    def __init__(self, cap, label, configured=True, fail=(), none=()):
         self.cap, self.label, self.configured, self.fail, self.asked = cap, label, configured, fail, []
+        #: The keys whose ask finds nothing answering, as the integrations' `_get` says it.
+        self.none = none
 
     def is_configured(self):
         return self.configured
@@ -63,6 +65,9 @@ class _Client:
             key = "up" if "up{" in q else "telemetry"
         else:
             key = "heartbeat" if "HEARTBEAT" in q else "syslog"
+        if key in self.none:
+            return {"ok": False, "not_answering": True,
+                    "error": "Could not connect to http://[2001:db8::9]:9090"}
         if key in self.fail:
             return {"ok": False, "error": "Could not connect to http://192.0.2.1:9090"}
         return {"ok": True, "response": _Resp(self.cap[key])}
@@ -78,10 +83,11 @@ def read(monkeypatch):
     monkeypatch.setattr("modules.settings_schema.get_setting",
                         lambda k, d=None: 300 if k == "syslog_heartbeat_seconds" else before(k, d))
 
-    def run(cap=None, prom_fail=(), loki_fail=(), loki_configured=True):
+    def run(cap=None, prom_fail=(), loki_fail=(), loki_configured=True, prom_none=(),
+            loki_none=()):
         cap = cap or _capture()
-        prom = _Client(cap, "Prometheus", fail=prom_fail)
-        loki = _Client(cap, "Loki", configured=loki_configured, fail=loki_fail)
+        prom = _Client(cap, "Prometheus", fail=prom_fail, none=prom_none)
+        loki = _Client(cap, "Loki", configured=loki_configured, fail=loki_fail, none=loki_none)
         value = CR.read(now=cap["captured_at"], prom=prom, loki=loki)
         return value, prom, loki
     return run
@@ -281,6 +287,67 @@ class TestTheReadersOwnFailureAccusesNoDevice:
     def test_nothing_answering_is_a_failed_read_which_keeps_the_last_good_value(self, read):
         with pytest.raises(RuntimeError, match="no source could be asked"):
             read(prom_fail=("targets", "up", "telemetry"), loki_fail=("syslog", "heartbeat"))
+
+
+class TestPrometheusIsTheDependency:
+    """C2587: the reader declares Prometheus (rule 14). Every Prometheus ask finding nothing
+    answering makes a whole failure rule 14's, waited out and backed off; Prometheus answering
+    with an error is a failed read at its interval; one part not answering while the rest is
+    read is stored, and named in the value so it is backed off."""
+
+    PROM = ("targets", "up", "telemetry")
+    LOKI = ("syslog", "heartbeat")
+
+    def test_declared(self):
+        from modules import reader_job
+        assert CR.READER.dependency is reader_job.PROMETHEUS
+        assert CR.PROMETHEUS_SOURCES == frozenset(self.PROM)
+
+    @pytest.mark.parametrize("prom_none,prom_fail,expected", [
+        (PROM, (), True),
+        ((), PROM, False),
+        (("targets", "up"), ("telemetry",), False),
+    ])
+    def test_a_whole_failure_waits_only_when_prometheus_did_not_answer(self, read, prom_none,
+                                                                       prom_fail, expected):
+        from modules import reader_job
+        for loki in ({"loki_fail": self.LOKI}, {"loki_none": self.LOKI}):
+            with pytest.raises(RuntimeError, match="no source could be asked") as got:
+                read(prom_none=prom_none, prom_fail=prom_fail, **loki)
+            assert reader_job.not_answering(got.value) is expected, (prom_none, loki)
+
+    def test_loki_alone_not_answering_never_waits(self, read):
+        """Prometheus configured and answering with an error, Loki not answering: no wait."""
+        from modules import reader_job
+        with pytest.raises(RuntimeError) as got:
+            read(prom_fail=self.PROM, loki_none=self.LOKI)
+        assert reader_job.not_answering(got.value) is False
+
+    def test_a_part_not_answering_is_stored_and_named(self, read):
+        from modules import reader_job
+        value, _p, _l = read(prom_none=("telemetry",))
+        assert value[reader_job.NOT_ANSWERING] == ["prometheus"]
+        assert value["sources"]["targets"]["ok"] and not value["sources"]["telemetry"]["ok"]
+        for kw in ({}, {"prom_fail": ("telemetry",)}, {"loki_none": self.LOKI}):
+            value, _p, _l = read(**kw)
+            assert reader_job.NOT_ANSWERING not in value, kw
+
+    def test_the_run_waits_inside_prometheus_s_grace(self, read):
+        from modules import reader_job
+        from tests.test_reader_job import Clock, make
+
+        def whole():
+            read(prom_none=self.PROM, loki_fail=self.LOKI)
+        clock = Clock()
+        reader_job.mark_started(clock.t)
+        try:
+            doc = reader_job.run_once(make(whole, interval_seconds=60,
+                                           dependency=CR.READER.dependency), clock=clock)
+        finally:
+            reader_job.mark_started(None)
+        assert doc["waiting"]["for"] == "prometheus"
+        assert doc["waiting"]["grace_until"] == reader_job._iso(clock.t + 25)
+        assert doc["retry"]["in_seconds"] == 15
 
 
 class TestAnnouncements:

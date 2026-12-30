@@ -62,6 +62,7 @@ import os
 import re
 import time
 import urllib.parse
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -525,7 +526,7 @@ def fetch(network: str, *, actor: str, actor_verified: str) -> dict:
             raise Refused(f"{got['error']}: nothing was fetched, since writing would replace "
                           "every fetch and version in it")
         rec = got["record"]
-        os.makedirs(dest, mode=0o700, exist_ok=True)
+        filestore.make_dirs(dest, mode=0o700)
         before = fetched_commit(dest)
         row = {"at": _now(), "by": actor, "actor_verified": actor_verified,
                "location": loc["location"], "branch": loc["branch"], "before": before,

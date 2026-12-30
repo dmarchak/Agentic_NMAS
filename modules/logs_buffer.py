@@ -33,6 +33,7 @@ import json
 import logging
 import os
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -115,7 +116,7 @@ def write(store: str, by_device: dict, now: float) -> int:
         for k in KINDS:
             if kinds.get(k):
                 doc[k] = merge(doc.get(k) or [], kinds[k], k, now)
-        os.makedirs(root(store), exist_ok=True)
+        filestore.make_dirs(root(store))
         filestore.write_atomic(_path(store, dev), json.dumps(doc, separators=(",", ":")))
         n += 1
     return n

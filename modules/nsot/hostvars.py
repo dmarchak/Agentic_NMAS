@@ -34,6 +34,7 @@ import os
 import re
 
 from modules.nsot.features import dhcp as _dhcp, ospf as _ospf, rip as _rip
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ HASH_KINDS = ("secret", "password")
 
 def staging_dir(repo: str) -> str:
     path = os.path.join(repo, STAGING_REL)
-    os.makedirs(path, exist_ok=True)
+    filestore.make_dirs(path)
     return path
 
 
@@ -253,7 +254,7 @@ def committed_dir(repo: str) -> str:
 
 
 def _ensure_dir(path: str) -> str:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     return path
 
 
@@ -1699,7 +1700,7 @@ def authorise_retry(repo: str, hostname: str, actor: str = "user",
                     f"the retry log could not be written to the records database ({exc}). "
                     "Nothing was authorised: the block stands.")}
         else:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
+            filestore.make_dirs(os.path.dirname(path))
             write_atomic(path, json.dumps(log_entries, indent=2, sort_keys=True) + "\n",
                          newline="\n")
 

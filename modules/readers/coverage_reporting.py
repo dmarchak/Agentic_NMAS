@@ -21,7 +21,10 @@ per-device query of `device_logs` names (3,326 lines over 24 h, no other name).
 
 It stores ARRIVALS only, never a verdict: whether a template is configured is the
 committed golden's, read by `monitoring_coverage`, which calls :func:`judge` for each
-configured cell. A source that cannot be asked is said, and the rest are kept.
+configured cell. A source that cannot be asked is said, and the rest are kept. Prometheus is
+the dependency it declares (rule 14, C2587): three of its five sources are Prometheus's, and a
+read with every source failing ends as soon as Prometheus answers, so Prometheus not answering
+is waited out inside its start grace and backed off, and answering with an error is not.
 """
 
 import os
@@ -51,6 +54,8 @@ SCRAPE_SILENT_SECONDS = 180
 NAME_RX = r"\d+:\s(?P<dev>[A-Za-z][A-Za-z0-9._-]*):\s"
 TELEMETRY_SELECTOR = '{source!=""}'
 IPSLA_FILE = "nmas-snmp-ipsla.json"
+#: The sources read from Prometheus, the reader's declared dependency (rule 14, C2587).
+PROMETHEUS_SOURCES = frozenset({"targets", "up", "telemetry"})
 
 #: Columns whose arrival nothing here reads yet, said as such, never judged (NTP's
 #: synchronisation and LLDP's neighbours are device state, not an arrival).
@@ -90,7 +95,8 @@ def _interval(text: str) -> float:
 def _json(r: dict, what: str):
     if not r.get("ok"):
         from modules.integrations.base import error_words
-        raise RuntimeError(f"{what} could not be asked: {error_words(r)}")
+        # Nothing answering is rule 14's (C2587): `ask_failed` causes it by `NotAnswering`.
+        raise reader_job.ask_failed(f"{what} could not be asked: {error_words(r)}", r)
     try:
         body = r["response"].json()
     except ValueError as exc:
@@ -219,6 +225,7 @@ def read(now: float = None, prom=None, loki=None, list_name: str = "") -> dict:
             ("syslog", loki, lambda: syslog(loki, now)),
             ("heartbeat", loki, lambda: heartbeat(loki, now)),
             ("windows", None, windows))
+    unanswered = set()
     for key, client, fn in plan:
         if client is not None and not client.is_configured():
             value["sources"][key] = {"ok": False, "error": f"{client.label} is not configured"}
@@ -228,9 +235,21 @@ def read(now: float = None, prom=None, loki=None, list_name: str = "") -> dict:
             value["sources"][key] = {"ok": True, "error": ""}
         except Exception as exc:                        # noqa: BLE001
             value["sources"][key] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+            if client is prom and reader_job.not_answering(exc):
+                unanswered.add(key)
+    # Rule 14 (C2587): Prometheus is the dependency. With it down the read is whole only when
+    # Loki answered; when every Prometheus ask found nothing answering, the read waits for it.
+    prom_waits = unanswered == PROMETHEUS_SOURCES
     if not any(s["ok"] for k, s in value["sources"].items() if k != "windows"):
-        raise RuntimeError("no source could be asked: " + "; ".join(
+        exc = RuntimeError("no source could be asked: " + "; ".join(
             f"{k}: {s['error']}" for k, s in value["sources"].items() if not s["ok"]))
+        if prom_waits:
+            exc.__cause__ = reader_job.NotAnswering(value["sources"]["targets"]["error"])
+            exc.__suppress_context__ = True
+        raise exc
+    if unanswered:
+        # One part found Prometheus not answering and the rest was read: backed off, stored.
+        value[reader_job.NOT_ANSWERING] = [reader_job.PROMETHEUS.key]
     return value
 
 
@@ -412,4 +431,5 @@ READER = reader_job.register(reader_job.Reader(
     read_for=lambda list_name: read(list_name=list_name),
     announce_if=changed,
     announce_at_least_every=KEEPALIVE_SECONDS,
+    dependency=reader_job.PROMETHEUS,
 ))

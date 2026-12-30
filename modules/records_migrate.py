@@ -49,6 +49,7 @@ import re
 import threading
 import time
 from typing import Callable
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -870,7 +871,7 @@ def file_append(path: str, row: dict) -> tuple:
     from modules.config import open_secure
     from modules.filestore import PathLock
 
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     data = json.dumps(row, sort_keys=True) + "\n"
     with PathLock(path):
         with open_secure(path, "a", encoding="utf-8") as fh:
@@ -1364,7 +1365,7 @@ def _back(actor: str, verified: str, connector=None, store: str = STORE) -> dict
                                        " = %s and source_line is null order by seq",
                                        (network,)).fetchall()
                     path = st.path_for(network)
-                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    filestore.make_dirs(os.path.dirname(path))
                     with open_secure(path, "a", encoding="utf-8") as fh:
                         for _seq, body in got:
                             fh.write(json.dumps(body, sort_keys=True) + "\n")

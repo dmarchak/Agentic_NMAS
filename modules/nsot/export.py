@@ -47,6 +47,7 @@ import json
 import logging
 import os
 import threading
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -488,7 +489,7 @@ def write(network: str, actor: str, actor_verified: str, *, data: bytes = None,
                         "error": (f"the committed export moved since the preview (now "
                                   f"{_blob_words(now)}; previewed {_blob_words(base_blob)}): "
                                   "nothing was committed")}
-        os.makedirs(os.path.join(repo, os.path.dirname(PATH)), exist_ok=True)
+        filestore.make_dirs(os.path.join(repo, os.path.dirname(PATH)))
         write_atomic(os.path.join(repo, PATH), data.decode("utf-8"))
         got = R._commit_paths(network, [PATH],                                  # noqa: SLF001
                               f"NSOT export: {network} at {doc['sha256'][:12]}",

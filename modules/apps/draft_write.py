@@ -75,6 +75,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -279,7 +280,7 @@ def _throwaway(network: str):
     from modules import coderepo
 
     parent = os.path.dirname(coderepo.copy_dir(network))
-    os.makedirs(parent, mode=0o700, exist_ok=True)
+    filestore.make_dirs(parent, mode=0o700)
     tmp = tempfile.mkdtemp(prefix=".draft-", dir=parent)
     try:
         made = coderepo._git(tmp, "init", "-q")                 # noqa: SLF001 (one env)

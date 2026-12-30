@@ -39,6 +39,7 @@ import os
 import threading
 import time
 import uuid
+from modules import filestore
 
 log = logging.getLogger(__name__)
 
@@ -120,7 +121,7 @@ def save(repo: str, data: dict) -> None:
     from modules.filestore import write_atomic
 
     path = manifest_path(repo)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
+    filestore.make_dirs(os.path.dirname(path))
     write_atomic(path, json.dumps(data, indent=2, sort_keys=True), tmp_dir=_outside(repo))
 
 

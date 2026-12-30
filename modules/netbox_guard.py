@@ -1111,7 +1111,7 @@ class list_writer:
         from modules import config
 
         folder = os.path.join(config.DATA_DIR, "locks")
-        os.makedirs(folder, exist_ok=True)
+        _filestore.make_dirs(folder)
         safe = re.sub(r"[^a-z0-9_.-]", "_", (self.list_name or "").lower()) or "_"
         return os.path.join(folder, f"netbox-{safe}.lock")
 

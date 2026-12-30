@@ -39,6 +39,7 @@ import textwrap
 
 from modules.jobs import spec as spec_card
 from modules.jobs.base import APP_NAME, JOB_NAME, ContractError
+from modules import filestore
 
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
 AUTHORING = "AUTHORING.md"
@@ -420,7 +421,7 @@ def write(folder: str, contents: dict) -> list:
     """Write *contents* into *folder* (refused when it exists and is not empty); answer the
     paths written."""
     refuse_occupied(folder)
-    os.makedirs(folder, exist_ok=True)
+    filestore.make_dirs(folder)
     written = []
     for name, text in contents.items():
         path = os.path.join(folder, name)
