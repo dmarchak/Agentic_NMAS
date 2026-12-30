@@ -208,8 +208,17 @@ def assert_not_ready(html: str, name: str, kind: str, admin: bool) -> None:
     from modules.ai import controls
     in_its_card = (controls.CONTROLS[name].get("template") == controls.AI_CARD_TEMPLATE
                    and kind != "feature_off")
-    assert (LINKS.get(kind, SETTINGS_LINK) in said) is (admin and not in_its_card), \
+    assert links(said, LINKS.get(kind, SETTINGS_LINK)) is (admin and not in_its_card), \
         (admin, in_its_card, said)
+
+
+def links(said: str, link: str) -> bool:
+    """Whether *said* holds *link*, which may carry C1081's network hint (``via=<network>``,
+    written by routes/page_network where a network's page links the network-free installation
+    settings) before its fragment; the hint names a network and nothing else."""
+    head, _hash, fragment = link.partition("#")
+    hinted = re.escape(head) + r'(?:&(?:amp;)?via=[^"&#]+)?' + re.escape(_hash + fragment)
+    return re.search(hinted, said) is not None
 
 
 #: A control a person could press or fill: the tags whose disabled state is compared.

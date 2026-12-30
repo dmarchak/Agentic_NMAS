@@ -483,6 +483,19 @@ class TestWhatFits:
         assert (fit["start"], fit["refused_incident"], fit["refused_cap"]) == (2, 1, 0)
         assert V.catch_up_fit([True], 0.25, [("feature_day", "unknown")])["unknown"]
 
+    def test_c3754_the_boundary_is_counted_as_the_start_adds(self):
+        """C3754: $0.30 of room at $0.10 a start. The start adds each start's worst case to
+        those ahead of it, and 0.1 + 0.1 + 0.1 is past 0.3 in floating point, so it starts 2;
+        the list said 3 (0.3 / 0.1 floored with a tolerance). It now says 2, as the start does."""
+        from modules.ai import settings_view as V
+        assert 0.1 + 0.1 + 0.1 > 0.3, "the premise: a third start is refused by the adding"
+        fit = V.catch_up_fit([True, True, True], 0.1, [("day", 0.3)])
+        assert (fit["start"], fit["refused_cap"], fit["slots"]) == (2, 1, {"day": 2}), fit
+        assert V.room_slots(0.25, 0.25, 1) == 1, "an exact fit still fits"
+        assert V.room_slots(0.0, 0.25, 3) == 0
+        # A room far past the ticked is counted by division: no start reaches it.
+        assert V.room_slots(10.0, 0.2502, 3) == 39
+
 
 class TestThePerson:
     def test_the_investigation_asks_as_the_person_who_ticked(self, world):

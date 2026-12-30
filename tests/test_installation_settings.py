@@ -101,9 +101,11 @@ class TestThePage:
         before = _kept(networks)
         _r, html = _get(networks, "/v2/settings/network/Branch")
         assert _kept(networks) == before, "drawing it wrote a setting"
-        # Settings' side menu's Mercury group (the UX fork's step 11a) opens each of its pages.
-        assert '<a class="set-menu-i" href="/v2/settings/installation?tab=connections">' \
-               'Connections</a>' in html
+        # Settings' side menu's Mercury group (the UX fork's step 11a) opens each of its pages,
+        # carrying Branch as C1081's hint: the installation page would otherwise draw the
+        # stored choice, Default.
+        assert '<a class="set-menu-i" href="/v2/settings/installation?tab=connections' \
+               '&amp;via=Branch">Connections</a>' in html
 
 
 class TestOffAndSave:

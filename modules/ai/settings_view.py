@@ -331,6 +331,24 @@ def rooms_of(room: dict, day_typed, month_typed) -> list:
             ("feature_month", typed(month_typed, room["feature_month_spent"]))]
 
 
+def room_slots(room: float, worst: float, ticked: int) -> int:
+    """How many starts of *worst* each *room* holds, counted as the start counts them (C3754):
+    each one's worst case added to those ahead of it (``held + worst``, at full precision,
+    `heal_notice.start_catch_up`), never ``room / worst`` with a tolerance, which said 3 fit
+    under $0.30 at $0.10 each where the start, adding, starts 2. A room holding more than the
+    *ticked* could ask is counted by division, as no start reaches its boundary."""
+    import math
+
+    if worst <= 0 or room < 0:
+        return 0 if room < 0 else ticked
+    if math.floor(room / worst) > ticked + 1:
+        return int(math.floor(room / worst))
+    held, n = 0.0, 0
+    while held + worst <= room:
+        held, n = held + worst, n + 1
+    return n
+
+
 def catch_up_fit(oks, worst: float, rooms) -> dict:
     """How many of the ticked fit (C3745), in tick order: *oks* each ticked one's own cap
     (True when its incident's cap allows it), *rooms* ``[(cap, room)]``, a room None for no cap
@@ -339,12 +357,10 @@ def catch_up_fit(oks, worst: float, rooms) -> dict:
     counts against every shared cap, so each cap holds ``floor(room / worst)`` starts; the
     later ones past the smallest are refused at it (*binding*). The read-only list's words
     (the start itself judges each investigation at its caps again, `heal_notice.start_catch_up`)."""
-    import math
-
     unknown = [c for c, r in rooms if r == "unknown"]
     unreadable = [c for c, r in rooms if r == "unreadable"]
     slots = {c: (None if r is None or r in ("unknown", "unreadable") else
-                 max(0, int(math.floor(float(r) / float(worst) + 1e-9)))) for c, r in rooms}
+                 room_slots(float(r), float(worst), len(oks))) for c, r in rooms}
     limit = min([s for s in slots.values() if s is not None], default=None)
     start = ri = rc = 0
     for ok in oks:

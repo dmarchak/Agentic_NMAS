@@ -1156,6 +1156,19 @@ def asked_tokens(model: str, prompt_tokens: int, bound: dict = None, *,
     return top, kind, by
 
 
+def _takes_progress(send) -> bool:
+    """Whether a supplied *send* takes the adapter's ``progress`` hook (a parameter of that name
+    or ``**kwargs``), so a test's stream reaches the live cap check as the adapter's does
+    (C4082); a two-argument send is called as before."""
+    import inspect
+
+    try:
+        params = inspect.signature(send).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == "progress" or p.kind is inspect.Parameter.VAR_KEYWORD for p in params)
+
+
 def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, send, today,
                  refuse, tokens=None, typical=None, recount=None, spend_cap=None,
                  size_mode: str = "bound", stop_if=None) -> dict:
@@ -1453,6 +1466,7 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
         sent_at = provider_limit.clock()
         try:
             reply = (anthropic_adapter.send(body, key, progress=progress) if send is None
+                     else send(body, key, progress=progress) if _takes_progress(send)
                      else send(body, key))
         except anthropic_adapter.StreamFailed as exc:
             out = _broken(row, exc, model, prompt_usd, rate, state)

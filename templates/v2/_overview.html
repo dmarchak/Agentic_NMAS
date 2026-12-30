@@ -43,7 +43,7 @@
 {#- C's as-of line (Stage 5 step 5): how old the two readings the sentence leads with are,
     the reachability probe and the last measurement of what it runs, each the same value its
     row below draws. -#}
-<p class="doc-asof overview-asof" data-asof>reachability {% if answer.checked_at %}checked {{ stamp(answer.checked_at) }}{% else %}not probed yet{% endif %} · what it runs {% if records.measured %}measured {{ stamp(records.measured.iso, note='measurement ' ~ records.measured.sha) }}{% elif records.unread %}not read yet{% else %}not measured yet{% endif %} · {% if overview_held.read %}its records read {{ stamp(overview_held.at) }}{% if overview_held.why %} <span class="muted" data-overview-refresh>(the last good read: {{ overview_held.why }})</span>{% endif %}{% else %}<span data-overview-unread>its records {{ records.unread or overview_held.why }}</span>{% endif %}</p>{% endif %}
+<p class="doc-asof overview-asof" data-asof>reachability {% if answer.checked_at %}checked {{ stamp(answer.checked_at) }}{% else %}not probed yet{% endif %} · what it runs {% if records.measured %}measured {{ stamp(records.measured.iso, note=('a clean drift read, its verdict from measurement ' if records.measured.drift_read else ('the saved config changed in measurement ' if records.measured.changed else 'measurement ')) ~ records.measured.sha) }}{% elif records.unread %}not read yet{% else %}not measured yet{% endif %} · {% if overview_held.read %}its records read {{ stamp(overview_held.at) }}{% if overview_held.why %} <span class="muted" data-overview-refresh>(the last good read: {{ overview_held.why }})</span>{% endif %}{% else %}<span data-overview-unread>its records {{ records.unread or overview_held.why }}</span>{% endif %}</p>{% endif %}
 {%- if health %}{% include "v2/_device_health.html" %}{% endif %}
 <p class="tab-help">{{ info('device-page', 'overview', 'About this tab') }}</p>
   {#- C's "Intent against what it runs" (Stage 5 step 5; design/proposals/C-document/
@@ -89,7 +89,7 @@
         {%- else %}none committed <span class="muted">· save its running config to record what it runs</span>{% endif -%}
       </dd></div>
       <div><dt>Last measured</dt><dd>
-        {%- if records.measured %}{{ stamp(records.measured.iso, note='measurement ' ~ records.measured.sha) }}
+        {%- if records.measured %}{{ stamp(records.measured.iso, note=('a clean drift read, its verdict from measurement ' if records.measured.drift_read else ('the saved config changed in measurement ' if records.measured.changed else 'measurement ')) ~ records.measured.sha) }}
         <span class="muted">· by {{ records.measured.words }}</span>
         {%- elif records.measured_error %}<span class="muted">could not be read · {{ records.measured_error }}</span>
         {%- elif records.unread %}<span class="muted">{{ records.unread }}</span>

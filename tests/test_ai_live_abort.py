@@ -147,3 +147,32 @@ def test_a_stream_its_caller_stops_is_closed_in_the_callers_words(world, monkeyp
                                                                     r.get("call_id"))]
     assert row["verdict"] == "job_stopped" and row.get("partial") is True, row
     assert said in str(row), row
+
+
+def test_c4082_a_supplied_send_reaches_the_live_cap_check(world, monkeypatch):  # noqa: F811
+    """C4082: a stream given to `gateway.ask` as ``send=`` (no adapter replaced) is handed the
+    gateway's ``progress`` hook as the adapter's own send is, so the live cap check closes it;
+    the adapter is never asked."""
+    send, seen = _stream()
+
+    def adapter(*_a, **_k):
+        raise AssertionError("the adapter was asked; the supplied send was given")
+    monkeypatch.setattr(A, "send", adapter)
+    world.settings["ai_cap_usd_per_day"] = CAP
+    _spent(monkeypatch, 0.0)
+    with pressed_by(ACTOR):
+        got = gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": "w"},
+                          actor=ACTOR, trigger=triggers.person(ACTOR), thinking="off",
+                          today="2026-10-25", send=send)
+    assert got["ok"] is False and got["error"] == "budget_ran_out", got
+    assert seen["checked"] > 0 and seen["last"] < STREAM_TOKENS, seen
+
+
+def test_c4082_only_a_send_that_takes_the_hook_is_given_it():
+    """A supplied send taking only ``(body, key)`` is given no hook; one naming ``progress`` or
+    taking ``**kwargs`` is."""
+    def two(body, key):
+        return None
+    assert gateway._takes_progress(two) is False
+    assert gateway._takes_progress(_stream()[0]) is True
+    assert gateway._takes_progress(lambda body, key, **kw: None) is True
