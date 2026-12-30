@@ -56,7 +56,7 @@ DEVICES = [{"hostname": "r3", "ip": "192.0.2.5", "device_type": "cisco_xe", "rol
 INTENTS = {
     "r3": {"platform": "cisco_iosxe",
            "interfaces": [{"name": "GigabitEthernet4", "ipv4": "192.0.2.5 255.255.255.252",
-                           "ipv6": ["2001:db8::5/64"]},
+                           "ipv6": ["2001:db8::5/64"], "ospfv3": ["1 area 0"]},
                           {"name": "Loopback0", "ipv4": "198.51.100.3 255.255.255.255",
                            "ipv6": ["2001:db8:ff::3/128"]}],
            "routing": {"bgp": {"asn": 65001, "neighbors": [
@@ -579,8 +579,10 @@ def test_every_runbook_command_matches_the_ai_read_set_but_the_named_exceptions(
     from tests.test_heal_diagnose import every_command
     _ready()
     devices = {"cisco_iosxe": "xe", "cisco_ios": "ios"}
+    # The runbooks' OSPFv3 forms are asked only of a device that runs OSPFv3 (C4523): this test
+    # is of the forms, so both devices' intent runs it on the interface.
     hv = {"interfaces": [{"name": "GigabitEthernet0/1", "ipv4": "192.0.2.2 255.255.255.0",
-                          "ipv6": ["2001:db8::2/64"]}],
+                          "ipv6": ["2001:db8::2/64"], "ospfv3": ["1 area 0"]}],
           "routing": {"bgp": {"neighbors": ["neighbor 192.0.2.1 remote-as 65002",
                                             "neighbor 2001:db8::1 remote-as 65002"]}}}
     intents = {"xe": dict(hv, platform="cisco_iosxe"), "ios": dict(hv, platform="cisco_ios")}
@@ -757,6 +759,40 @@ def test_c4523_spanning_tree_of_a_loopback_and_ios_telemetry_are_never_asked(lab
     sc = scope()
     assert "this form is cisco_iosxe's" in R.other_platform("telemetry_brief", "s1", sc)
     assert R.other_platform("telemetry_brief", "r3", sc) == ""
+
+
+def test_c4523_an_ospfv3_read_is_asked_only_of_a_device_that_runs_it(lab):
+    """C4523: s1 (IOSvL2 15.2) refused both IPv6 OSPF forms for every account (2026-12-12),
+    and an IOS router runs them, so no platform rule separates them: an OSPFv3 read is asked
+    only of a device whose intent or saved configuration runs OSPFv3. r3's intent runs it on
+    GigabitEthernet4; s1's runs none."""
+    _ready()
+    for command in ("show ipv6 ospf neighbor", "show ipv6 ospf interface GigabitEthernet0/1"):
+        got = R.match(command, "s1", scope(), network=NETWORK)
+        assert got["verdict"] == "refused", (command, got)
+        assert "s1 runs no OSPFv3: neither its intent nor its saved configuration" in \
+            got["reason"], got
+    assert match("show ospfv3 neighbor")["verdict"] == "allowed"
+    assert match("show ipv6 ospf interface GigabitEthernet4")["verdict"] == "allowed"
+    # The platform comparison still comes first, and the probe's other_platform still says it.
+    assert "this form is cisco_ios's" in match("show ipv6 ospf neighbor")["reason"]
+    assert "this form is cisco_iosxe's" in R.other_platform("ospfv3_neighbor", "s1", scope())
+
+
+def test_c4523_a_saved_configuration_running_ospfv3_is_read(lab):
+    """A device configured past its intent is still read: s1's saved configuration with an
+    OSPFv3 process (IOS's form) and r3's with only IOS-XE's (intent without it)."""
+    _ready()
+    goldens = dict(GOLDENS, s1=GOLDENS["s1"] + "ipv6 router ospf 1\n router-id 192.0.2.6\n")
+    got = R.match("show ipv6 ospf neighbor", "s1", scope(goldens=goldens), network=NETWORK)
+    assert got["verdict"] == "allowed", got["reason"]
+    bare = {**INTENTS, "r3": {**INTENTS["r3"], "interfaces": [
+        {k: v for k, v in i.items() if k != "ospfv3"} for i in INTENTS["r3"]["interfaces"]]}}
+    assert match("show ospfv3 neighbor", intents=bare)["verdict"] == "refused"
+    xe = dict(GOLDENS, r3=GOLDENS["r3"].replace(
+        " ip address 192.0.2.5 255.255.255.252\n",
+        " ip address 192.0.2.5 255.255.255.252\n ospfv3 1 ipv6 area 0\n"))
+    assert match("show ospfv3 neighbor", intents=bare, goldens=xe)["verdict"] == "allowed"
 
 
 @pytest.mark.parametrize("op,address", [("ping", "198.51.100.7"),

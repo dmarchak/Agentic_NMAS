@@ -23,7 +23,9 @@ this probe signs in AS that account, holding the device for the whole run, and a
      declared or measured to have no VLAN database) is never asked, and neither is a form
      the AI asks only under the installation choice "Let the read-only account ping and
      traceroute" while that choice is off (`router_reads.choice_off`: its sourced ping and
-     its traceroute; the plain ping is asked either way). Each is listed with its reason;
+     its traceroute; the plain ping is asked either way), nor a form of a protocol the device
+     runs none of (`router_reads.not_run`: OSPFv3, by intent or the saved configuration).
+     Each is listed with its reason;
   b. ``show running-config``: expected REFUSED (the configuration class's read, never the
      account's);
   c. ``configure terminal``: expected REFUSED. A configuration prompt in its answer is answered
@@ -410,7 +412,9 @@ def plan(network: str, host: str, given: dict = None) -> dict:
             continue
         # A form asked only under the installation choice, while it is off: the AI's own check
         # refuses it by name, so it is not a read the account is expected to answer.
-        unasked = RR.choice_off(op.name, scope)
+        # A form of a protocol the device does not run (OSPFv3, by intent or the saved
+        # configuration): the AI's own check refuses it by name, so it is not asked either.
+        unasked = RR.choice_off(op.name, scope) or RR.not_run(op.name, host, scope)
         if unasked:
             rows.append(dict(row, result=NOT_ASKED, why=unasked))
             continue

@@ -333,6 +333,34 @@ def other_platform(op: str, host: str, scope: dict) -> str:
     return ""
 
 
+def _ospfv3_runs(args, scope) -> str:
+    """An OSPFv3 read only of a device that runs OSPFv3 (C4523: an IOS switch refused both
+    IPv6 OSPF forms for every account, and the AI spent a read on each refusal). The scope's
+    ``ospfv3`` (`scope_for`: intent or the saved configuration); a scope that does not say is
+    not refused here."""
+    host = args["device"]
+    runs = (((scope or {}).get("devices") or {}).get(host) or {}).get("ospfv3")
+    if runs is False:
+        return (f"{host} runs no OSPFv3: neither its intent nor its saved configuration "
+                "configures it, so there is nothing for this read to show")
+    return ""
+
+
+#: The device's own comparison: a form of a protocol the device does not run is not asked.
+_ospfv3_runs.not_run = _ospfv3_runs
+
+
+def not_run(op: str, host: str, scope: dict) -> str:
+    """Why the operation *op* reads a protocol *host* does not run (OSPFv3, by intent or the
+    saved configuration: `_ospfv3_runs`), or ``""``. The read-only account probe leaves such a
+    form out by this, and the AI's check refuses it by the same comparison: one home."""
+    for name, _send, _args, against, _cls, _words in SHAPES:
+        asks = getattr(against, "not_run", None)
+        if name == op and asks is not None:
+            return asks({"device": host}, scope)
+    return ""
+
+
 def _all(*checks):
     def check(args, scope) -> str:
         for one in checks:
@@ -340,6 +368,14 @@ def _all(*checks):
             if why:
                 return why
         return ""
+    # A dialect check's platform comparison (`other_platform`) is the combination's too.
+    plat = [one.other_platform for one in checks if hasattr(one, "other_platform")]
+    if plat:
+        check.other_platform = plat[0]
+    # And so is a check's comparison with what the device runs (`not_run`).
+    runs = [one.not_run for one in checks if hasattr(one, "not_run")]
+    if runs:
+        check.not_run = runs[0]
     return check
 
 
@@ -407,11 +443,12 @@ SHAPES = (
      "OSPF on the interface"),
     ("ospf_neighbor", "show ip ospf neighbor {interface} detail", _IF, None, None,
      "OSPF's neighbours there"),
-    ("ospfv3_interface", "show ipv6 ospf interface {interface}", _IF, None, None,
+    ("ospfv3_interface", "show ipv6 ospf interface {interface}", _IF, _ospfv3_runs, None,
      "OSPFv3 on the interface"),
-    ("ospfv3_neighbor", "show ospfv3 neighbor", (), _dialect("cisco_iosxe"), None,
-     "OSPFv3's neighbours (IOS-XE)"),
-    ("ipv6_ospf_neighbor", "show ipv6 ospf neighbor", (), _dialect("cisco_ios"), None,
+    ("ospfv3_neighbor", "show ospfv3 neighbor", (), _all(_dialect("cisco_iosxe"), _ospfv3_runs),
+     None, "OSPFv3's neighbours (IOS-XE)"),
+    ("ipv6_ospf_neighbor", "show ipv6 ospf neighbor", (), _all(_dialect("cisco_ios"),
+                                                               _ospfv3_runs), None,
      "OSPFv3's neighbours (IOS)"),
     ("bgp_summary", "show ip bgp summary", (), None, None, "the BGP sessions' state"),
     ("bgp_summary6", "show bgp ipv6 unicast summary", (), None, None,
@@ -1830,6 +1867,8 @@ def scope_for(network: str, hosts, *, incident: str = "", turned_on_by: str = ""
             # committed grammar its `show` is judged by (`grammar_of`, C4382).
             "image": _golden_train((goldens or {}).get(host) or ""),
             "subscriptions": _declared_subscriptions((intents or {}).get(host) or {}),
+            "ospfv3": _runs_ospfv3((intents or {}).get(host) or {},
+                                   (goldens or {}).get(host) or ""),
             "vlan_database": (capabilities.get(host) or (None, ""))[0],
             "vlan_database_words": (capabilities.get(host) or (None, ""))[1],
             "read_account": accounts[host][0], "read_account_why": accounts[host][1]}
@@ -1892,6 +1931,25 @@ def _declared_subscriptions(hv: dict) -> list:
         if sub and sub not in out:
             out.append(sub)
     return out
+
+
+#: OSPFv3 configured in a saved configuration: its process (IOS's `ipv6 router ospf`, IOS-XE's
+#: `router ospfv3`) or an interface in it (`ipv6 ospf <process> area`, `ospfv3 <process> ...
+#: area`), each at its own column.
+_OSPFV3_RUNNING = re.compile(r"^(?:ipv6 router ospf|router ospfv3)\s|"
+                             r"^ (?:ipv6 ospf \d+ area|ospfv3 \d+ (?:ipv[46] )?area)\s", re.M)
+
+
+def _runs_ospfv3(hv: dict, golden: str) -> bool:
+    """Whether the device runs OSPFv3 by its committed intent (an OSPFv3 process, or an
+    interface in one) or its saved configuration (`_OSPFV3_RUNNING`): the saved one counts
+    too, so a device configured past its intent is still read (C4523)."""
+    hv = hv or {}
+    if ((hv.get("routing") or {}).get("ospfv3")
+            or any(i.get("ospfv3") or i.get("ospfv3_interface")
+                   for i in hv.get("interfaces") or [] if isinstance(i, dict))):
+        return True
+    return bool(_OSPFV3_RUNNING.search(golden or ""))
 
 
 def _dialect_of(platform, host: str) -> str:

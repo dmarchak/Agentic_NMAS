@@ -141,7 +141,9 @@ PEER_INTENT = {"platform": "cisco_iosxe",
                                "ipv6": ["2001:db8::22/64"]}]}
 INTENT = {"platform": "cisco_iosxe",
           "interfaces": [{"name": "GigabitEthernet1", "ipv4": "192.0.2.21 255.255.255.0",
-                          "ipv6": ["2001:db8::21/64", "fe80::21/64"]}],
+                          "ipv6": ["2001:db8::21/64", "fe80::21/64"],
+                          # It runs OSPFv3, so its OSPFv3 reads are asked (C4523).
+                          "ospfv3": ["1 area 0"]}],
           "routing": {"bgp": {"neighbors": ["neighbor 192.0.2.22 remote-as 65001",
                                             "neighbor 2001:db8::22 remote-as 65001"]}},
           "telemetry": [{"subscription": 101}]}
@@ -330,6 +332,20 @@ class TestThePreview:
         # another platform's here (C3582).
         other = {r["op"]: r for r in p["reads"] if r.get("result") == "other platform"}
         assert list(other) == ["ipv6_ospf_neighbor", "stp"], other
+
+    def test_c4523_a_device_running_no_ospfv3_is_not_asked_its_ospfv3_reads(self, lab):
+        """C4523: a form of a protocol the device runs none of is not asked, listed with the
+        AI's own reason (`router_reads.not_run`, the comparison its check refuses by)."""
+        lab["intent"] = dict(INTENT, interfaces=[
+            {k: v for k, v in i.items() if k != "ospfv3"} for i in INTENT["interfaces"]])
+        p = _plan()
+        unasked = {r["op"]: r for r in p["reads"] if r.get("result") == P.NOT_ASKED}
+        assert "ospfv3_interface" in unasked and "ospfv3_neighbor" in unasked, unasked
+        assert unasked["ospfv3_neighbor"]["why"].startswith(f"{HOST} runs no OSPFv3")
+        assert not [c for c in p["program"] if "ospfv3" in c or "ipv6 ospf" in c], p["program"]
+        # Another platform's form stays another platform's, whatever the device runs.
+        other = {r["op"] for r in p["reads"] if r.get("result") == "other platform"}
+        assert "ipv6_ospf_neighbor" in other
 
     def test_a_shape_with_nothing_to_fill_is_not_measured_never_dropped(self, lab):
         p = P.plan(NET, HOST, {})
