@@ -245,3 +245,23 @@ def test_a_source_naming_no_baseline_refuses_writing_nothing(world):
     rc, out = run(world)
     assert rc == 2 and "named no baseline" in out, out
     assert not (world["tmp"] / "labA" / "configs" / "r1.cfg").exists()
+
+
+def test_c4296_the_reconcile_is_given_every_device_the_network_holds(world):
+    """The sync passes the startup source's rows to the reconcile: every device the network
+    holds (`--held`) and those it built a source for (`--sourced`), so a device the map
+    neither maps nor declares is named."""
+    tmp = world["tmp"]
+    _exe(tmp / "bin" / "targets", '#!/bin/bash\ncase " $* " in *" --reconcile "*) '
+                                  f'echo "$*" > {tmp / "reconcile.args"}; exit 0 ;; esac\n'
+                                  f'cat {tmp / "map.tsv"}\n')
+    rows = (tmp / "src" / "sources.tsv").read_text()
+    (tmp / "src" / "sources.tsv").write_text(
+        rows + "edge9\tok\tno credential lines\nedge10\trefused\tno golden at intent\n")
+    rc, out = run(world)
+    assert rc == 0, out
+    args = (tmp / "reconcile.args").read_text().split()
+    held = set(args[args.index("--held") + 1].split(","))
+    sourced = set(args[args.index("--sourced") + 1].split(","))
+    assert held == {"r1", "r2", "r6", "edge9", "edge10"}
+    assert sourced == {"r1", "r2", "r6", "edge9"}

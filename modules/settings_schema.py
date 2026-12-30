@@ -724,6 +724,12 @@ DEFAULTS: dict = {
     "endpoint_read_interval_minutes": 15,
     "endpoint_stale_after_hours": 24,
     "endpoint_history_retention_days": 90,
+    # C1809 (the operator's (a), 2026-10-26: "the interval a per-network setting, as
+    # endpoint_read_interval_minutes is"): how often the drift check reads this network's
+    # devices, in minutes. 0 takes the installation's schedule (Installation Diagnostics), so
+    # a network nobody set runs as before; Mercury cannot know which devices a read loads or
+    # when, so the network's operator sets it.
+    "drift_check_interval_minutes": 0,
     # SDN controller connections (PHASE8_PLAN 17.1 S2), per network and never inherited
     # (C1841): none by default, so a network with none set reads no controller, as before the
     # setting existed. Written only by `modules/sdn/connections.py`, from its Settings card
@@ -1326,6 +1332,7 @@ SCHEMA: dict = {
             "properties": {"by": _STR, "actor_verified": _STR, "at": _STR, "reason": _STR},
         },
         "endpoint_read_interval_minutes": {"type": "integer", "minimum": 5, "maximum": 1440},
+        "drift_check_interval_minutes": {"type": "integer", "minimum": 0, "maximum": 1440},
         "endpoint_stale_after_hours": {"type": "integer", "minimum": 1},
         "endpoint_history_retention_days": {"type": "integer", "minimum": 1},
         "sdn_controllers": {
@@ -1795,6 +1802,9 @@ DESCRIPTIONS: dict = {
     "ai_configuration_on": "Who turned on sending configuration to AI, when and why.",
     "endpoint_read_interval_minutes": "How often the MAC, ARP and IPv6 neighbour tables are "
                                       "read, in minutes.",
+    "drift_check_interval_minutes": "How often the drift check reads this network's running "
+                                    "configurations, in minutes (5 to 1440); 0 uses the "
+                                    "installation's schedule.",
     "endpoint_stale_after_hours": "Hours after which an endpoint's last seen location is "
                                   "called stale.",
     "endpoint_history_retention_days": "Days a change of where an endpoint is attached is kept "

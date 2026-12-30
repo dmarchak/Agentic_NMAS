@@ -200,6 +200,27 @@ def measured_words(m: dict) -> str:
             + (", which earned a fleet snapshot" if m.get("baseline") else ""))
 
 
+#: What a Last measured says when its newest read is the drift check's (C1809).
+DRIFT_READ_WORDS = "the drift check, its saved config unchanged"
+
+
+def measured_of(host: str, m: dict, drift=None) -> dict:
+    """*host*'s Last measured, as the Devices list's row and the device page draw it, from its
+    newest measurement *m* (`newest_measurement`): ``{"at", "iso", "sha", "words", "changed",
+    "drift_read"}``. A later clean drift read in *drift* (the network's last drift run) counts
+    as a measurement (C1809, the operator's (a), 2026-10-26): the device was read and found at
+    the saved config *m* judged, so its time is the read's and its words say so, with no
+    commit per run; *sha* stays the measurement's that recorded the intent verdict. The same
+    newest evidence an "at intent"'s age is judged by (`_newest_evidence`, C1811)."""
+    seen, _how = _newest_evidence(host, m, drift)
+    out = {"at": m["at"], "iso": _iso(m["at"]), "sha": m["sha"], "words": measured_words(m),
+           "changed": m["changed"], "drift_read": False}
+    if seen > float(m["at"]):
+        out.update(at=seen, iso=_iso(seen), words=DRIFT_READ_WORDS, changed=False,
+                   drift_read=True)
+    return out
+
+
 def _departure(host: str, trailer: str):
     """*host*'s detail in a ``no: a (d1); b (d2)`` trailer, or None when it is not named: the
     first ``no: <host> (`` at the start or ``; <host> (`` anywhere, up to the next ``)``.
@@ -545,11 +566,14 @@ def intent_state(host: str, got: dict, drift: dict = None, stale_after: float = 
     return recorded
 
 
-def stale_after() -> float:
+def stale_after(list_name: str = "") -> float:
     """How old an "at intent" may be before it is drawn as old (C1811): 2.5 times the drift
     check's schedule, the read that would have found a change (CLAUDE.md's bounds from a
-    measured time; no setting of its own)."""
+    measured time; no setting of its own): *list_name*'s own schedule (C1809), else the
+    installation's."""
     from modules import drift_check
+    if list_name:
+        return 2.5 * float(drift_check.interval_for(list_name))
     return 2.5 * float(drift_check._get_interval())              # noqa: SLF001
 
 
@@ -688,7 +712,7 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
         errors.append(f"{drift['_error']}: whether a device changed since it was measured "
                       "is unknown")
         drift = {}
-    stale = stale_after()
+    stale = stale_after(ref.name)
     reach, _at, _why = _cached("reachability")
     try:
         pending = manifest.pending_devices(ref.repo_dir)
@@ -742,9 +766,8 @@ def listing(ref, *, q: str = "", state: str = "", platform: str = "", now: float
                      "drained": (_drained.words(drained_now[host]) + "; " + _drained.HOVER
                                  + drained_at if host in drained_now
                                  else ""),
-                     "measured": ({"at": m["at"], "iso": _iso(m["at"]), "sha": m["sha"],
-                                   "words": measured_words(m), "changed": m["changed"]}
-                                  if m and not hist_err else None),
+                     "measured": (measured_of(host, m, drift) if m and not hist_err
+                                  else None),
                      "golden_changed": ({"at": h["at"], "iso": _iso(h["at"]), "sha": h["sha"]}
                                         if h and not hist_err else None)})
     # Where each pending device has got to, as its page reads it (C1477): the

@@ -267,6 +267,90 @@ class TestTheFileRecordsAndMemoryDecides:
         assert checker.next_ts("alpha") <= time.time() + 1
 
 
+class TestEachNetworkHasItsOwnSchedule:
+    """C1809 (the operator's (a), 2026-10-26: "the interval a per-network setting, as
+    endpoint_read_interval_minutes is"): a network's `drift_check_interval_minutes` is its
+    schedule, within the installation's bounds; unset (0), the installation's; a change
+    rebuilds its next run from its last, as `rearm` does for the installation's."""
+
+    @staticmethod
+    def _set(monkeypatch, minutes: dict):
+        """Each network's setting as *minutes* holds it (absent: unset), read as Mercury reads
+        a network setting (`list_settings.value`)."""
+        def value(name, key, default=None):
+            assert key == "drift_check_interval_minutes", key
+            got = minutes.get(name, default)
+            if isinstance(got, Exception):
+                raise got
+            return got
+        monkeypatch.setattr("modules.list_settings.value", value)
+
+    def test_unset_a_network_runs_on_the_installation_s_schedule(self, lists, monkeypatch):
+        d = lists["module"]
+        self._set(monkeypatch, {"beta": 0})
+        assert d.interval_for("alpha") == d.interval_for("beta") == d._get_interval()
+
+    def test_set_it_is_the_network_s_own_within_the_installation_s_bounds(self, lists,
+                                                                           monkeypatch):
+        d = lists["module"]
+        self._set(monkeypatch, {"alpha": 30, "beta": 1, "Default": 5000})
+        assert d.interval_for("alpha") == 1800.0
+        assert d.interval_for("beta") == 300.0, "below the bounds: the installation's least"
+        assert d.interval_for("Default") == 86400.0, "above them: the installation's most"
+        d._save_state({"last_check_ts": 1_700_000_000.0}, "alpha")
+        d._save_state({"last_check_ts": 1_700_000_000.0}, "Default")
+        checker = d.DriftChecker()
+        assert checker.next_ts("alpha") == 1_700_000_000.0 + 1800
+        assert checker.next_ts("Default") == 1_700_000_000.0 + 86400
+        assert checker.status("alpha")["interval_s"] == 1800.0
+
+    def test_a_changed_setting_rebuilds_the_next_run_and_a_check_now_keeps_its_time(
+            self, lists, monkeypatch):
+        import time
+
+        d = lists["module"]
+        minutes = {"alpha": 30}
+        self._set(monkeypatch, minutes)
+        d._save_state({"last_check_ts": 1_700_000_000.0}, "alpha")
+        checker = d.DriftChecker()
+        assert checker.next_ts("alpha") == 1_700_000_000.0 + 1800
+        minutes["alpha"] = 60
+        assert checker.next_ts("alpha") == 1_700_000_000.0 + 3600
+        checker.record("alpha", {"summary": "ran"})
+        assert abs(checker.next_ts("alpha") - (time.time() + 3600)) < 2
+        checker.trigger("alpha")
+        minutes["alpha"] = 90
+        assert checker.next_ts("alpha") <= time.time() + 1, "Check now is not moved"
+
+    def test_a_setting_that_cannot_be_read_uses_the_installation_s_and_says_so(
+            self, lists, monkeypatch, caplog):
+        d = lists["module"]
+        self._set(monkeypatch, {"alpha": OSError("settings unreadable (a test's own words)")})
+        with caplog.at_level("WARNING", logger="modules.drift_check"):
+            assert d.interval_for("alpha") == d._get_interval()
+        assert any("alpha's drift_check_interval_minutes could not be read" in r.getMessage()
+                   for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+    def test_an_at_intent_ages_by_its_network_s_schedule(self, lists, monkeypatch):
+        from modules import device_list
+
+        d = lists["module"]
+        self._set(monkeypatch, {"alpha": 30})
+        assert device_list.stale_after("alpha") == 2.5 * 1800
+        assert device_list.stale_after("beta") == device_list.stale_after() == \
+            2.5 * d._get_interval()
+
+    def test_it_is_declared_one_network_s_with_a_default_that_changes_nothing(self):
+        from modules import settings_schema as SS
+        from modules import settings_scope as SC
+
+        assert SC.SCOPES["drift_check_interval_minutes"] == (SC.NETWORK, "drift")
+        assert "drift" not in SC.CARDLESS and SC.GROUP_LABELS["drift"] == "Drift check"
+        assert SS.DEFAULTS["drift_check_interval_minutes"] == 0
+        shape = SS.SCHEMA["properties"]["drift_check_interval_minutes"]
+        assert (shape["minimum"], shape["maximum"]) == (0, 1440)
+
+
 def test_a_run_is_stamped_with_its_instant_whatever_zone_the_host_is_in(lists, monkeypatch):
     """C3290: the stamp was the host's clock time with no zone named, and the device page reads
     such a stamp as UTC: a run just made was drawn seven hours old on a host in Denver."""

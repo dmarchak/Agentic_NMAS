@@ -574,8 +574,9 @@ Explain.
 
 {{product}} compiles each network into a model with no AI call: its devices (name, role, site,
 platform and management address, from the inventory and NetBox), the subnets two or more
-devices share by committed intent (the links), the adjacencies intent implies (OSPF, OSPFv3
-and BGP), each interface's addresses, VRF and VLANs, and OSPF and BGP membership (router id,
+devices share by committed intent (the links), the adjacencies intent implies (OSPF, OSPFv3,
+BGP, RIP and RIPng, RIP's by the same rule the Topology page draws them with), each
+interface's addresses, VRF and VLANs, and OSPF and BGP membership (router id,
 areas, passive interfaces, AS and peers). It never holds a configuration line, a description
 or a credential: it holds what intent means for the topology, not the intent itself. It is
 rebuilt only when the committed intent, the inventory or (on NetBox) the cables change.

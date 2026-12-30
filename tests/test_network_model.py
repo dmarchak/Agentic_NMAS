@@ -134,7 +134,7 @@ class TestTheModel:
         # An id ends with its second end and the subnet: adj:<proto>:<a>~<b>:<subnet>.
         got = {(a["proto"], frozenset(names[d] for d in a["between"]),
                 a["id"].split(a["between"][1] + ":", 1)[1])
-               for a in _model()["adjacencies"].values() if a["proto"] != "bgp"}
+               for a in _model()["adjacencies"].values() if a["proto"] in ("ospf", "ospfv3")}
         assert len(want) >= 20 and got == want
 
     def test_bgp_to_a_peer_outside_management_is_named_by_its_address(self, net):
@@ -180,6 +180,65 @@ class TestTheModel:
                             and "an address another member holds" in l["note"] for l in mgmt)
         shared = {l["id"] for l in mgmt}
         assert not any(v in shared for e in _model()["edges"].values() for v in e.values())
+
+
+class TestRipIsInTheModel:
+    """C1711: the model compiled OSPF, OSPFv3 and BGP only, so Explain's subgraph said nothing
+    of RIP, which the lab's routers run beside OSPF. The expectation is what the devices
+    themselves reported: the RIP and RIPng adjacencies the Topology test reads from r1's,
+    r2's, s1's and s2's own `show ip protocols` and `show ipv6 rip next-hops`, each heard both
+    ways (tests/test_topology_graph.py, `test_the_layers_as_measured`)."""
+
+    HEARD = {("rip", "r1", "s1", "10.255.2.10/31"), ("rip", "r2", "s2", "10.255.2.12/31"),
+             ("ripng", "r1", "s1", "2001:db8:2:a::/64"),
+             ("ripng", "r2", "s2", "2001:db8:2:c::/64"),
+             ("ripng", "s1", "s2", "2001:db8:10::/64"), ("ripng", "s1", "s2", "2001:db8:20::/64"),
+             ("ripng", "s1", "s2", "2001:db8:30::/64")}
+
+    def test_intent_expects_each_adjacency_the_devices_hear_over_ipv4_and_ipv6(self, net):
+        m = _model()
+        names = {v: k for k, v in m["names"].items()}
+        got = {(a["proto"], *sorted(names[d] for d in a["between"]),
+                a["id"].split(a["between"][1] + ":", 1)[1])
+               for a in m["adjacencies"].values() if a["proto"] in ("rip", "ripng")}
+        assert got == self.HEARD
+        assert m["counts"]["adjacencies"]["rip"] == 2
+        assert m["counts"]["adjacencies"]["ripng"] == 5
+
+    def test_each_sits_on_its_link_with_each_end_s_port(self, net):
+        m = _model()
+        aid = NM._adj_id("rip", _dev("r1"), _dev("s1"), "10.255.2.10/31")
+        a = m["adjacencies"][aid]
+        assert a["via"] == {_dev("r1"): "Gi3", _dev("s1"): "Gi0/2"}
+        assert a["link"] in m["links"]
+        v6 = m["adjacencies"][NM._adj_id("ripng", _dev("s1"), _dev("s2"), "2001:db8:20::/64")]
+        assert v6["via"] == {_dev("s1"): "Vl20", _dev("s2"): "Vl20"}
+
+    def test_the_observed_rip_layers_land_on_the_expected_ids(self, net):
+        store_observed(graph=TG._labelled(rip=TG._rip()))
+        NM.forget()
+        _g, doc = _ctx("r1", 1)
+        for proto, net_ in (("rip", "10.255.2.10/31"), ("ripng", "2001:db8:2:a::/64")):
+            a = doc["adjacencies"][NM._adj_id(proto, _dev("r1"), _dev("s1"), net_)]
+            assert a["expected"] is True
+            seen = a["observed"]
+            assert {k: seen.get(k) for k in ("state", "words", "read_at")} == {
+                "state": "up", "words": "both ways", "read_at": READ_AT}, seen
+
+    def test_a_device_whose_rip_cannot_be_compiled_is_named_and_the_rest_stand(
+            self, net, monkeypatch):
+        from modules.readers import topology_graph as T
+        real = T.rip_subnets
+
+        def broken(layer, hv):
+            if (hv or {}).get("hostname") == "s2":
+                raise ValueError("planted")
+            return real(layer, hv)
+        monkeypatch.setattr(T, "rip_subnets", broken)
+        NM.forget()
+        m = _model()
+        assert "s2's rip adjacencies could not be compiled (ValueError)" in m["errors"]
+        assert NM._adj_id("rip", _dev("r1"), _dev("s1"), "10.255.2.10/31") in m["adjacencies"]
 
 
 # ------------------------------------------------------------------------------ context_for
@@ -512,6 +571,22 @@ class TestScale:
         assert edges == 10 * sum(len(v) for v in small["edges"].values())
         assert sum(len(l["members"]) for l in m["links"].values()) == \
             10 * sum(len(l["members"]) for l in small["links"].values())
+
+    def test_rip_is_asked_once_per_device_and_layer_never_per_pair(self, monkeypatch):
+        """C1711: RIP's expected adjacencies come from one pass over the devices (the Topology
+        reader's own `rip_links` compares every pair, which a model of 900 must not)."""
+        from modules.readers import topology_graph as T
+        counted = {}
+        for routers in (30, 300):
+            asked = []
+            real = T.rip_subnets
+            monkeypatch.setattr(T, "rip_subnets", lambda layer, hv, _r=real: asked.append(
+                (layer, hv.get("hostname"))) or _r(layer, hv))
+            _built(routers, monkeypatch)
+            monkeypatch.setattr(T, "rip_subnets", real)
+            counted[routers] = asked
+        assert len(counted[300]) == 2 * 900 and len(set(counted[300])) == 2 * 900
+        assert len(counted[300]) == 10 * len(counted[30])
 
     def test_a_subgraph_of_900_walks_only_what_it_reaches(self, monkeypatch):
         out = {}

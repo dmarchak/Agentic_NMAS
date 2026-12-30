@@ -394,7 +394,11 @@ ifHCInOctets{device="edge1"} in the last 1 h."), with the dashboard's own explan
 one a known platform limit explains (vIOS reports no memory pool or platform CPU) leads with
 that reason instead, the query on hover. A range longer than the live store keeps (90 days by
 default) is read from the history store when one is set (Thanos, for example), and each panel's
-foot line says so; with none set, such a range is refused, naming the setting.
+foot line says so; with none set, such a range is refused, naming the setting. While the page
+is visible each panel asks for its answer again every 30 seconds (a metric has nothing to
+announce it): an unchanged answer draws nothing, and a changed one with the same series
+updates the chart in place, its read time with it, so the chart never empties and an open
+hover stays; only an answer with other series, or an error, draws the panel afresh.
 
 For a device whose committed intent declares telemetry subscriptions, **The collector's side of
 <device>'s streams** opens on a click (never on the tab's load). It shows the same reads the AI

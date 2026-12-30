@@ -48,6 +48,8 @@ SCOPES: dict = {
     # C1772: the endpoint layer's schedule and when a kept location is stale, one network's.
     **_group(NETWORK, "endpoints", "endpoint_read_interval_minutes",
              "endpoint_stale_after_hours", "endpoint_history_retention_days"),
+    # C1809: how often the drift check reads this network's devices (0: the installation's).
+    **_group(NETWORK, "drift", "drift_check_interval_minutes"),
     **_group(NETWORK, "s3_archive", "s3_endpoint", "s3_bucket", "s3_access_key",
              "s3_secret_key", "s3_region", "s3_prefix", "s3_verify_tls"),
     # PHASE8_PLAN 17.1 S2: a network's SDN controller connections, one list (their credentials
@@ -265,7 +267,7 @@ GROUP_LABELS: dict = {
     "ai_amounts_admins_only": "AI: amounts to admins only",
     "alert_history_retention_days": "Alert history: transitions kept (days)",
     "sdn_escalate_after_minutes": "SDN: incident escalation (minutes)",
-    "endpoints": "Endpoints", "sdn_controllers": "SDN controllers",
+    "endpoints": "Endpoints", "drift": "Drift check", "sdn_controllers": "SDN controllers",
     "sdn_detection": "SDN detection thresholds", "sdn_responses": "SDN response timeouts",
     "sdn_response_policy": "SDN response policy", "network_stage": "Network stage",
     "heal_policy": "Self-healing", "heal_notify": "Self-healing: who is told",

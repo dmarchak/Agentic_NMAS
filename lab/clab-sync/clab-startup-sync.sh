@@ -611,6 +611,13 @@ built=()
 for n in "${DEVICES[@]}"; do [ -n "${NOT_BUILT[$n]:-}" ] || built+=("$n"); done
 NOT_BUILT_LIST="$(IFS=,; echo "${!NOT_BUILT[*]}")"
 DEVICES=("${built[@]}")
+# The network's own population, from the startup source's rows (C4296): every device it
+# holds, and those whose source was built, so the reconcile names a device the map neither
+# maps nor declares, and a declaration its device's golden has outgrown.
+sourced=()
+for h in "${!SOURCE_STATE[@]}"; do [ "${SOURCE_STATE[$h]}" = ok ] && sourced+=("$h"); done
+HELD_LIST="$(IFS=,; echo "${!SOURCE_STATE[*]}")"
+SOURCED_LIST="$(IFS=,; echo "${sourced[*]}")"
 # <<< build
 
 # >>> report_removed
@@ -659,7 +666,8 @@ report_removed "$SRCDIR/removed.txt" "$REMOVED_LIST"
 # worth knowing and is not a reason to stop a sync.
 # ---------------------------------------------------------------------------
 echo
-if ! "$TARGETS" --list "$CLAB_LIST" "${MAP_ARGS[@]}" --reconcile "$OUT" --not-built "$NOT_BUILT_LIST"; then
+if ! "$TARGETS" --list "$CLAB_LIST" "${MAP_ARGS[@]}" --reconcile "$OUT" --not-built "$NOT_BUILT_LIST" \
+     --held "$HELD_LIST" --sourced "$SOURCED_LIST"; then
   echo
   echo "PROBLEMS ABOVE - nothing will be copied."
   exit 1

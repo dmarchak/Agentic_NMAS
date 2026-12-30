@@ -945,6 +945,44 @@ class TestOneIntentState:
             assert get_template_attribute("v2/_macros.html", "INTENT_KIND")[
                 "at_intent_old"] == "muted", "never green over a read this old"
 
+    def test_c1809_a_later_clean_drift_read_is_the_last_measured_on_the_list_and_the_page(
+            self, inv):
+        """C1809 (the operator's (a), Walk 3: Last measured moved only with a save, 34 h old
+        on 11 devices while the drift check read them every 30 min): a clean drift read after
+        the measurement is the device's Last measured, on its row and its page alike, its time
+        the read's and its words the drift check's; the verdict's measurement is still named.
+        A read before the measurement, or one that found it drifted, moves nothing."""
+        from modules import device_page, drift_check
+        from modules.device_list import DRIFT_READ_WORDS, listing
+
+        def measured():
+            rows = {r["name"]: r for r in listing(_ref())["rows"]}
+            dev = next(dict(r) for r in inv["rows"] if r["hostname"] == "r2")
+            return rows["r2"]["measured"], device_page.records(_ref(), dev)["measured"]
+
+        def run(result):
+            drift_check._save_state({"last_check_ts": at + 120, "last_result": result}, "Lab")
+
+        _save_all(inv, self._texts(inv))
+        at = int(_git(inv["repo"], "log", "-1", "--format=%ct", "--", "golden/r2.cfg").strip())
+        row, page = measured()
+        assert row["at"] == at and not row["drift_read"] and page["iso"] == row["iso"]
+        saved = dict(row)
+        run({"drifted_devices": [], "clean_devices": [{"hostname": "r2", "read_at": at - 60}]})
+        assert measured()[0] == saved, "a read before the measurement says nothing newer"
+        run({"drifted_devices": [{"hostname": "r2", "changed_lines": 2, "read_at": at + 90}],
+             "clean_devices": []})
+        assert measured()[0] == saved, "a drifted read is no measurement of the saved config"
+        run({"drifted_devices": [], "clean_devices": [{"hostname": "r2", "read_at": at + 90}]})
+        row, page = measured()
+        assert (row["at"], row["drift_read"], row["changed"]) == (at + 90, True, False), row
+        assert row["words"] == DRIFT_READ_WORDS and row["sha"] == saved["sha"]
+        assert (page["iso"], page["words"], page["sha"]) == (row["iso"], row["words"],
+                                                             row["sha"])
+        others = {r["name"]: r for r in listing(_ref())["rows"]}
+        assert not any((r.get("measured") or {}).get("drift_read") for n, r in others.items()
+                       if n != "r2"), "only the device read is moved"
+
     def test_after_orders_by_history_then_by_time(self):
         from modules.device_list import _after
         a = {"commit": "a" * 40, "at": 100}

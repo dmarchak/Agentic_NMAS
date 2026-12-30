@@ -1696,7 +1696,7 @@ def drift_source(status=None, now=None, presence=None) -> dict:
             return marked
     try:
         st = status() if status else D.get_checker().status(_page_network())
-        interval = D._get_interval()
+        interval = float(st.get("interval_s") or D._get_interval())   # the network's (C1809)
     except Exception as exc:                       # noqa: BLE001
         log.error("attention: drift status could not be read: %s", exc)
         return source_result("drift", "Drift", read_at=started,

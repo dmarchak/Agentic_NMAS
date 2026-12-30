@@ -171,8 +171,16 @@ def main() -> int:
                     help="with --reconcile: comma-separated devices the caller "
                          "deliberately built no file for (it names each reason); "
                          "counted apart, never as a missing file")
+    ap.add_argument("--held", default="",
+                    help="with --reconcile: comma-separated devices the network holds "
+                         "(nmas-startup-source's sources.tsv, every row); one the map "
+                         "neither maps nor declares is named (C4296)")
+    ap.add_argument("--sourced", default="",
+                    help="with --reconcile: comma-separated devices whose startup source "
+                         "was built (sources.tsv's ok rows); one declared unmapped is "
+                         "named, its declaration perhaps outgrown (C4296)")
     ap.add_argument("--strict", action="store_true",
-                    help="with --reconcile: an unmapped file blocks too")
+                    help="with --reconcile: an unmapped file or device blocks too")
     ap.add_argument("--group", action="store_true",
                     help="print one line per destination: "
                          "configs_dir<TAB>host<TAB>space-separated hostnames")
@@ -220,7 +228,9 @@ def main() -> int:
     if args.reconcile:
         return _reconcile(args.reconcile, rows, strict=args.strict,
                           declared=declared,
-                          not_built={h for h in args.not_built.split(",") if h})
+                          not_built={h for h in args.not_built.split(",") if h},
+                          held={h for h in args.held.split(",") if h},
+                          sourced={h for h in args.sourced.split(",") if h})
 
     if args.group:
         # ONE LINE PER DESTINATION, so the caller's unit of work can be a
@@ -251,7 +261,8 @@ def main() -> int:
 
 
 def _reconcile(directory: str, rows: list, strict: bool = False,
-               declared: dict = None, not_built=frozenset()) -> int:
+               declared: dict = None, not_built=frozenset(), held=frozenset(),
+               sourced=frozenset()) -> int:
     """Account for every device in the map AND every file in *directory*.
 
     **The population question, asked in both directions.** The sanitizer's
@@ -271,6 +282,19 @@ def _reconcile(directory: str, rows: list, strict: bool = False,
     * **unmapped** -- a file the map does not account for. Not necessarily
       wrong, and not something to delete from here, but it is a device the
       NMAS does not know about writing into a lab directory.
+
+    And the network's own population against the map (C4296: r8 and s5 were declared
+    unmapped "configless until its ZTP" and stayed so for five weeks after their ZTP gave
+    them goldens, so each redeploy brought them back configless):
+
+    * **unmapped device** -- in *held* (the network holds it), neither mapped nor declared:
+      a redeploy boots it with no startup file, and only a person editing the map changes
+      that;
+    * **declared, yet sourced** -- declared unmapped, but in *sourced* (a startup source
+      was built from its golden): the declaration may be one its device has outgrown.
+
+    Neither blocks (the other devices are still written), but both are said every run;
+    ``strict`` makes an unmapped device block, as it does an unmapped file.
     """
     here = os.path.abspath(os.path.expanduser(directory))
     if not os.path.isdir(here):
@@ -297,6 +321,9 @@ def _reconcile(directory: str, rows: list, strict: bool = False,
     # A declaration for a device that is MAPPED says "deliberately unmapped"
     # about something that is not: the declaration is stale and wrong.
     conflict = sorted(mapped & set(declared))
+    # The network's population, from the startup source's own list (C4296).
+    unaccounted = sorted(set(held) - mapped - set(declared))
+    outgrown = sorted((set(sourced) & set(declared)) - mapped)
 
     print(f"map: {len(mapped)} device(s)   {here}: {len(files)} file(s)")
     print(f"  produced : {len(produced)}")
@@ -319,6 +346,17 @@ def _reconcile(directory: str, rows: list, strict: bool = False,
         print(f"  unmapped : {len(unmapped)} — {' '.join(unmapped)}")
         print("             a file the map does not account for; not "
               "deleted from here, and worth knowing")
+    if held:
+        print(f"network: {len(set(held))} device(s) held")
+    if unaccounted:
+        print(f"  UNMAPPED DEVICE: {len(unaccounted)} — {' '.join(unaccounted)}")
+        print("             the network holds each, and the map neither maps nor "
+              "declares it: a redeploy boots it with no startup file. Map it, or "
+              "declare it unmapped with its reason")
+    for host in outgrown:
+        print(f"  DECLARED, YET SOURCED: {host}: {declared[host]} — its startup source "
+              "was built from its golden, so the declaration may no longer hold: map "
+              "it, or keep the declaration if it still holds")
 
     # The totals are checked, so a bucket that silently swallowed a device
     # is a defect rather than a rounding difference.
@@ -340,10 +378,10 @@ def _reconcile(directory: str, rows: list, strict: bool = False,
     # learns to drop the `|| exit`.
     if no_file or conflict:
         return EXIT_MISSING_OUTPUT
-    if unmapped and strict:
+    if (unmapped or unaccounted) and strict:
         return EXIT_MISSING_OUTPUT
-    if unmapped:
-        print("\n(unmapped files do not block; pass --strict if they should)")
+    if unmapped or unaccounted:
+        print("\n(unmapped files and devices do not block; pass --strict if they should)")
     return EXIT_OK
 
 if __name__ == "__main__":

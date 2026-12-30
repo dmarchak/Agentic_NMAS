@@ -389,7 +389,8 @@
     holder.appendChild(tip);
     var labels = p.series.map(function (s) { return s.label; });
     return function (u) {
-      var got = hoverRows(data, u.cursor.idx, labels, unit, p.mappings);
+      // The chart's own data, so a chart updated in place (`update`) reads its new points.
+      var got = hoverRows(u.data || data, u.cursor.idx, labels, unit, p.mappings);
       if (!got || !got.rows.length || u.cursor.left === undefined || u.cursor.left < 0) {
         tip.hidden = true;
         return;
@@ -541,7 +542,42 @@
     } else {
       drawStat(body, p, unit);
     }
-    body.appendChild(el('p', 'panel-note', footWords(p) + ' · read ' + clock(p.read_at)));
+    var read = el('p', 'panel-note', footWords(p) + ' · read ' + clock(p.read_at));
+    read.setAttribute('data-read', '1');
+    body.appendChild(read);
+  }
+
+  /* PURE (C2827): whether answer *b* draws as the chart answer *a* drew, so the chart can take
+     its new points in place: both series with no errors, the same series in the same order,
+     and the same way of drawing them (type, stepping, windows, unit, value mappings, legend).
+     Anything else is drawn afresh. */
+  function sameShape(a, b) {
+    if (!a || !b || !a.series || !b.series) return false;
+    if ((a.errors && a.errors.length) || (b.errors && b.errors.length)) return false;
+    if (!a.series.length || a.series.length !== b.series.length) return false;
+    for (var i = 0; i < a.series.length; i++) {
+      if (a.series[i].label !== b.series[i].label) return false;
+    }
+    var keys = ['type', 'stepped', 'window_close', 'step', 'unit', 'legend_off'];
+    for (var k = 0; k < keys.length; k++) {
+      if (a[keys[k]] !== b[keys[k]]) return false;
+    }
+    return JSON.stringify(a.mappings || null) === JSON.stringify(b.mappings || null);
+  }
+
+  /* C2827: a refreshed series of the same shape updates the chart drawn, never destroying it:
+     its new points (`setData`), its read time, and a failed read's note gone. The person's
+     hover stays where it is; the chart never flashes empty. */
+  function update(section, p) {
+    var body = section.querySelector('.panel-body');
+    p.limit = section.getAttribute('data-panel-limit') === '1';
+    p.device = panelDevice(section.getAttribute('data-panel-src'));
+    section.__nmasChart.setData(drawnData(p));
+    section.__nmasLast = p;
+    var old = body.querySelector('.panel-error[data-fetch]');
+    if (old) old.parentNode.removeChild(old);
+    var read = body.querySelector('.panel-note[data-read]');
+    if (read) read.textContent = footWords(p) + ' · read ' + clock(p.read_at);
   }
 
   function fail(section, why) {
@@ -597,7 +633,11 @@
         // An answer equal to the one drawn draws nothing: the chart, its zoom and its open
         // hover stay as the person left them (the refresh audit's cause 7, C4230).
         if (unchanged(section, got.body)) { section.__nmasLoaded = true; return; }
-        draw(section, got.body);
+        // A changed answer of the same shape updates the chart in place (C2827): the timer is
+        // the panel grid's stated rate (a metric has no sender to announce it), and its
+        // refresh never rebuilds the chart.
+        if (section.__nmasChart && sameShape(section.__nmasLast, got.body)) update(section, got.body);
+        else draw(section, got.body);
         section.__nmasLoaded = true;
       }, function (e) {
         section.__nmasBusy = false;
@@ -676,5 +716,5 @@
                       viewerOffset: viewerOffset, viewerZone: viewerZone, keptZone: keptZone,
                       zoneOffset: zoneOffset, tipTime: tipTime, clock: clock,
                       footWords: footWords, emptyWords: emptyWords, emptyHover: emptyHover, scan: scan,
-                      unchanged: unchanged};
+                      unchanged: unchanged, sameShape: sameShape, update: update};
 })(typeof window !== 'undefined' ? window : this);

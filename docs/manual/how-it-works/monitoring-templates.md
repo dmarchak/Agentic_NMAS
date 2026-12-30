@@ -76,8 +76,8 @@ Apply is a deploy scoped to the profile's lines (see [Deploy a change](deploy)):
 
 Each device runs the deploy's pipeline, its stages in the order the code declares them:
 
-1. **NetBox context** (`netbox_query`). Read: the device's NetBox record, if NetBox is
-   configured. Sent: nothing. Recorded: nothing.
+1. **NetBox** (`netbox_query`). Read: whether NetBox is configured, from the settings;
+   nothing is asked of NetBox. Sent: nothing. Recorded: nothing.
 2. **The confirmed program** (`template_render`). Read: nothing. Sent: nothing. Recorded:
    nothing. The program you confirmed is used as it is; nothing is rendered again here.
 3. **Dangerous lines** (`ci_gate`). Read: the program. Sent: nothing; no session is open

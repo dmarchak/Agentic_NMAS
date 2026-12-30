@@ -13,7 +13,10 @@ on [Drift](drift).
 The same run serves the schedule and Check now, on the Drift checks card of Settings ›
 Diagnostics. A run is for ONE network, named, and the schedule runs every
 network on its own: each has its own next run (its last run plus the interval), its own on/off
-switch and its own record, whichever network the tool is showing. The card has a row per
+switch and its own record, whichever network the tool is showing. The interval is the
+installation's (the card's schedule) unless the network sets its own, **Drift check** on its
+Network settings tab (minutes, 0 for the installation's); a changed interval moves that
+network's next run at once, counted from its last run. The card has a row per
 network, and its Check now and Turn off or Turn on act on that row's network.
 
 1. **Take the population from the inventory.** Read: the network's inventory, every device in

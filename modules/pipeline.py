@@ -4,7 +4,7 @@ The deployment pipeline with strict execution-order enforcement: nine numbered s
 saves after verify (8.2 and 8.5), the eleven entries of `_STAGE_TABLE` (C1583).
 
 Required stage order (immutable):
-  1. netbox_query       – fetch device inventory and intended config from NetBox
+  1. netbox_query       – whether NetBox is configured (nothing asked of it, C978)
   2. template_render    – take the operator's confirmed command list; render nothing (C765)
   3. ci_gate            – validate rendered config locally; NO SSH before this passes
   4. pre_snapshot       – capture BGP neighbors, interface states, route table size
@@ -215,7 +215,7 @@ class PipelineContext:
     list_name:        str = ""
 
     # ---- Populated by stages ---------------------------------------------
-    intended_config:   dict = field(default_factory=dict)  # Stage 1: NetBox data
+    intended_config:   dict = field(default_factory=dict)  # Stage 1: whether NetBox is configured
     #: Set by a caller that has already decided the exact commands to send —
     #: the NSoT deploy path, where the operator confirmed this exact list.
     #: ``None`` means "nobody has decided yet, stage 2 should render".
@@ -485,7 +485,7 @@ STAGE_NAMES: list[str] = [s[0] for s in _STAGE_TABLE]
 #: 2026-10-02: "the steps are the code's own, here the pipeline's ten stages"), with what it
 #: waits on. `run()` notes each stage as it STARTS.
 STAGE_WORDS = {
-    "netbox_query": ("NetBox record", "the device's NetBox record and its parameters"),
+    "netbox_query": ("NetBox", "whether NetBox is configured (nothing is asked of it)"),
     "template_render": ("Program", "the program rendered from committed intent"),
     "ci_gate": ("Dangerous lines", "every dangerous line checked against its stated reason"),
     "pre_snapshot": ("Read before", "the device's running configuration, read before anything "
@@ -733,142 +733,25 @@ def _pre_apply(ctx: PipelineContext) -> str:
 # Stage 1 — NetBox query
 # ---------------------------------------------------------------------------
 
-#: How long stage 1's NetBox context for one device is reused (item 5, the operator,
-#: 2026-11-16: "the NetBox query (6 s) cached for the run's device (bounded, invalidated on the
-#: device's change)"). Reasoned, not measured: nothing in a run decides on that context (the
-#: audit's ``netbox_available`` is its one reader, `_stage_audit_log`), so a stale one can
-#: misstate only that flag, never what is sent or verified; 600 s covers a proposal's
-#: preflight, which warms it (`warm_netbox_context`), to the person's approval of the plan
-#: (a switch's press to a ready plan took 87 s on 2026-11-16) and a heal pass's devices in turn.
-#: The device's change invalidates it by its key: the inventory row's name, address and
-#: NetBox id, so a renamed, re-addressed or re-created device misses. The run's parameters are
-#: no part of what NetBox answers (`build_render_context` copies them in), so each answer
-#: carries the asking run's own.
-NETBOX_CONTEXT_S = 600
-_netbox_cache: dict = {}
-_netbox_cache_lock = threading.Lock()
-
-
-def _netbox_key(list_name: str, dev: dict) -> tuple:
-    return (list_name or "", dev.get("hostname") or dev.get("ip") or "", dev.get("ip") or "",
-            str(dev.get("_netbox_id") or ""))
-
-
-def netbox_context(list_name: str, dev: dict, params: dict = None, *, clock=time.time) -> dict:
-    """`nsot.build_render_context` for *dev*, reused while younger than `NETBOX_CONTEXT_S` under
-    the same key (`_netbox_key`); only an answer that built is kept (a failure is asked again
-    next time). The answer carries ``cached_s``, its age, when it came from the cache."""
-    from modules.nsot import build_render_context
-
-    key = _netbox_key(list_name, dev)
-    now = clock()
-    with _netbox_cache_lock:
-        held = _netbox_cache.get(key)
-        if held and now - held[0] < NETBOX_CONTEXT_S:
-            built = held[1]
-            return dict(built, context=dict(built.get("context") or {},
-                                            params=dict(params or {})),
-                        cached_s=round(now - held[0], 1))
-    built = build_render_context(dev.get("hostname") or dev.get("ip", ""), params=params)
-    if built.get("ok"):
-        with _netbox_cache_lock:
-            for k in [k for k, v in _netbox_cache.items() if now - v[0] >= NETBOX_CONTEXT_S]:
-                _netbox_cache.pop(k, None)
-            _netbox_cache[key] = (now, built)
-    return built
-
-
-def netbox_cached(list_name: str, dev: dict, *, clock=time.time):
-    """`netbox_context`'s cached answer for *dev* while it is younger than its bound, else
-    None. Asks nothing of NetBox."""
-    now = clock()
-    with _netbox_cache_lock:
-        held = _netbox_cache.get(_netbox_key(list_name, dev))
-    return held[1] if held and now - held[0] < NETBOX_CONTEXT_S else None
-
-
-def warm_netbox_context(list_name: str, dev: dict, params: dict = None) -> None:
-    """Fill `netbox_context`'s cache for *dev* in a thread of its own, so a run that follows
-    (a plan's approved run after its preflight) does not wait on NetBox. Never raises."""
-    def work():
-        try:
-            netbox_context(list_name, dev, params)
-        except Exception as exc:                      # noqa: BLE001 (a warm-up only)
-            log.info("pipeline: the NetBox context for %s was not warmed: %s",
-                     dev.get("hostname"), _why(exc))
-
-    threading.Thread(target=work, name="netbox-warm", daemon=True).start()
-
-
 def _stage_netbox_query(ctx: PipelineContext) -> None:
-    """Fetch device inventory and intended config from NetBox before any other work."""
+    """Whether NetBox is configured for the run, read from its settings: nothing is asked of
+    NetBox here (C978). Stage 1 built each device's NetBox render context on every deploy and
+    restore (6 s a device, measured 2026-11-16, then cached 600 s and warmed beside a heal's
+    run), and nothing in a run read it: the program is the one confirmed, rendered from
+    committed intent before the run, and the audit's one field from it said only whether that
+    context was read. Never aborts the run."""
     try:
-        from modules.netbox_client import (
-            get_netbox_config, netbox_get_device, netbox_get_interfaces,
-        )
+        from modules.netbox_client import get_netbox_config
     except ImportError:
         log.warning("pipeline[1/netbox_query]: netbox_client not available — skipping")
-        ctx.intended_config = {"available": False, "reason": "netbox_client not importable"}
+        ctx.intended_config = {"configured": False, "reason": "netbox_client not importable"}
         return
-
     cfg = get_netbox_config()
-    if not cfg.get("url") or not cfg.get("token"):
-        log.info("pipeline[1/netbox_query]: NetBox not configured — proceeding without intended config")
-        ctx.intended_config = {"available": False, "reason": "NetBox not configured"}
-        return
-
-    intended: dict[str, Any] = {}
-    errors:   list[str]      = []
-
-    if ctx.tail or ctx.transient:
-        # A heal's or a command plan's run never waits on NetBox (round 2, item 4: nothing in
-        # the run decides on this context; the audit's ``netbox_available`` is its one reader):
-        # a cached answer is taken, a missing one fetched beside the run for the next, and the
-        # audit says which.
-        for dev in ctx.selected_devices:
-            if netbox_cached(_list_of(ctx), dev) is None:
-                warm_netbox_context(_list_of(ctx), dev, ctx.device_params(dev["ip"]))
-                ctx.intended_config = {"available": False, "reason": (
-                    "being read beside the run, which decides nothing on it")}
-                return
-
-    for dev in ctx.selected_devices:
-        ip       = dev["ip"]
-        hostname = dev.get("hostname", ip)
-        try:
-            # One context builder feeds the pipeline, render previews, the
-            # onboarding wizard and the AI tools — see modules/nsot/context.py. Cached for
-            # the run's device (`netbox_context`, item 5: the query took 6.1 s on a switch's run).
-            built = netbox_context(_list_of(ctx), dev, ctx.device_params(ip))
-            context = built["context"]
-            intended[ip] = {
-                "device":     context["device"] or None,
-                "interfaces": context["interfaces"],
-                "site":       context["site"],
-                "context":    context,
-                "error":      None if built["ok"] else built["error"],
-            }
-            if not built["ok"]:
-                errors.append(f"{hostname}: {built['error']}")
-        except Exception as exc:
-            intended[ip] = {"device": None, "interfaces": [], "site": {},
-                            "context": {}, "error": _why(exc)}
-            errors.append(f"{hostname}: {_why(exc)}")
-
-    ctx.intended_config = {"available": True, "devices": intended}
-
-    # Stage 1 is optional context enrichment — it never aborts the pipeline.
-    # Devices may not be in NetBox yet (first deploy before a sync), or NetBox
-    # may be temporarily unreachable.  Either way the config push must proceed.
-    if errors:
-        log.warning(
-            "pipeline[1/netbox_query]: %d/%d device(s) not found or errored in NetBox "
-            "— proceeding without NetBox context: %s",
-            len(errors), len(ctx.selected_devices), errors,
-        )
-
-    log.info("pipeline[1/netbox_query]: completed — %d device(s), %d error(s)",
-             len(ctx.selected_devices), len(errors))
+    configured = bool(cfg.get("url") and cfg.get("token"))
+    ctx.intended_config = {"configured": configured, "reason": "" if configured else
+                           "NetBox's URL or token is not set"}
+    log.info("pipeline[1/netbox_query]: NetBox %s; nothing in the run reads it, so nothing is "
+             "asked of it", "configured" if configured else "not configured")
 
 
 # ---------------------------------------------------------------------------
@@ -3693,7 +3576,7 @@ def _stage_audit_log(ctx: PipelineContext) -> None:
             "error":            ctx.error,
             "rollback":         ctx.rollback_performed,
             "ci_passed":        ctx.ci_passed,
-            "netbox_available": ctx.intended_config.get("available", False),
+            "netbox_configured": ctx.intended_config.get("configured", False),
             "snapshot_delta":   delta,
             "push_results":     {
                 ip: {"ok": r.get("ok"), "error": r.get("error")}

@@ -348,6 +348,22 @@ def routing_links(intents: dict, hosts: list, results: dict, up: dict) -> dict:
 RIP_WORDS = ("both ways", "one way", "one end read")
 
 
+def rip_subnets(layer: str, hv: dict) -> list:
+    """``[(interface, network)]``: one device's RIP subnets (*layer* ``rip``: IPv4, on the
+    interfaces RIP runs on, `rip.rip_interfaces`) or RIPng's (``ripng``: IPv6 global, the
+    interface enables RIPng), from its intent's lines (`neighbours._lines`). The one rule
+    `rip_links` and the network model (C1711) both expect a RIP adjacency by."""
+    from modules.readers.rip import rip_interfaces, runs
+
+    hv = hv or {}
+    on = rip_interfaces(hv) if layer == "rip" else runs(hv)["ripng"]
+    return [(i.get("name", ""), n.network) for i in hv.get("interfaces") or []
+            if i.get("name", "") in on
+            for n in _iface_networks(i)
+            if n.version == (4 if layer == "rip" else 6)
+            and n.network.prefixlen < n.max_prefixlen and not n.ip.is_link_local]
+
+
 def rip_links(intents: dict, hosts: list, rip: dict) -> dict:
     """``{"rip": [...], "ripng": [...]}`` in `routing_links`' shape, from the RIP reader's read
     of the devices (C662), never from LLDP, so a RIP adjacency can witness a link LLDP sees from
@@ -364,7 +380,6 @@ def rip_links(intents: dict, hosts: list, rip: dict) -> dict:
 
     from modules.neighbours import _all_lines, addresses
     from modules.nsot.ifnames import same_interface
-    from modules.readers.rip import rip_interfaces, runs
 
     intents = _all_lines(intents)       # a pack's fields read as their lines, once (K7)
     owners = {str(k): v for k, v in addresses(intents).items()}
@@ -379,18 +394,8 @@ def rip_links(intents: dict, hosts: list, rip: dict) -> dict:
             "a": a, "b": b, "state": "", "words": "", "intended": False, "external": "",
             "network": network, "ports": {}, "area": "", "asn": {}, "words_by": {}})
 
-    def subnets(layer, h):
-        """``[(interface, network)]``: *h*'s RIP subnets (IPv4, on the interfaces RIP runs on:
-        `rip.rip_interfaces`) or RIPng's (IPv6 global, the interface enables RIPng)."""
-        hv = intents.get(h) or {}
-        on = rip_interfaces(hv) if layer == "rip" else runs(hv)["ripng"]
-        return [(i.get("name", ""), n.network) for i in hv.get("interfaces") or []
-                if i.get("name", "") in on
-                for n in _iface_networks(i)
-                if n.version == (4 if layer == "rip" else 6)
-                and n.network.prefixlen < n.max_prefixlen and not n.ip.is_link_local]
-
-    nets = {layer: {h: subnets(layer, h) for h in hosts} for layer in out}
+    nets = {layer: {h: rip_subnets(layer, intents.get(h) or {}) for h in hosts}
+            for layer in out}
     for layer in out:
         for i, a in enumerate(sorted(hosts)):
             for b in sorted(hosts)[i + 1:]:

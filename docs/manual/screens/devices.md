@@ -129,7 +129,9 @@ where ICMP is not permitted), and judges by consecutive misses, so one missed pr
 Whether the device ran its committed intent when it was last **measured**: the newest
 capture or Save all configs that read it records the answer in its commit, and the cell
 draws that answer while nothing it was judged against has moved since. **Last measured**
-says when that was and by what; hover it for when the saved config last changed. The cell
+says when that was and by what, or when the drift check last read the device and found it at
+that saved config ("the drift check, its saved config unchanged"), whichever is newer; hover
+it for when the saved config last changed and the measurement the answer came from. The cell
 redraws when a saved config, intent, the monitoring profile or the template library moves;
 it never reads a device.
 
@@ -142,8 +144,8 @@ it never reads a device.
 - **changed since measured**: the drift check found the device differing from its saved
   config after the measurement.
 - **at intent when last read**: at intent, but its newest evidence (the measurement or a
-  later clean drift read) is older than 2.5 times the drift check's schedule; drawn grey,
-  never green.
+  later clean drift read) is older than 2.5 times the network's drift check schedule; drawn
+  grey, never green.
 - **not recorded at capture**: the measurement that read it recorded no answer for it.
 - **no intent**: the device has no committed intent.
 - **no saved config**: no capture of it is in the saved config history read; **no saved

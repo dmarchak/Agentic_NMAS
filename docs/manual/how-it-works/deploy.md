@@ -143,10 +143,10 @@ words for the same thing: nothing is sent by it, and the new preview is read as 
 Each device with something to send runs one pipeline, on its own SSH session pool, closed when
 the run ends. Its stages, in the order the code declares them:
 
-1. `netbox_query`. Read: the device's NetBox record and interfaces over NetBox's API, only
-   when NetBox's URL and token are set. Sent: nothing. Recorded: whether NetBox was available,
-   in the audit entry. On this path nothing it reads changes the program, and a NetBox that
-   does not answer never stops a deploy.
+1. `netbox_query`. Read: whether NetBox's URL and token are set, from the settings; nothing
+   is asked of NetBox. Sent: nothing. Recorded: whether NetBox is configured, in the audit
+   entry. Nothing in the run reads NetBox, so a NetBox that does not answer never slows or
+   stops a deploy.
 2. `template_render`. Read: the confirmed program. Sent: nothing. Recorded: nothing. Nothing
    is rendered again: the confirmed list is the only thing that may be sent, and an attempt to
    replace it raises.

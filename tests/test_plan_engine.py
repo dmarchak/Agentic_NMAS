@@ -406,6 +406,48 @@ class TestTheZtpPlan:
         assert data["address_source"] == "ztp" and data["mgmt_ip"] == "192.0.2.60"
         assert "ztp_router" not in {p.name for p in E.ZTP_PARAMS}
 
+    @pytest.mark.parametrize("gateway", ["192.0.2.1", "2001:db8:60::1"])
+    def test_c3650_a_relay_s_gateway_reaches_add_device_as_its_gateway_and_option_3(
+            self, ztp, gateway):
+        """A device behind a DHCP relay: the plan's gateway is Add device's gateway, with
+        option 3 (`relay`) derived from it, for Add device's own relay check to judge."""
+        got = E.preview("Default", "add-ztp-device", dict(ZTP, gateway=gateway))
+        assert got["ok"], got["refused"]
+        kw = ztp["built"][-1]
+        assert (kw["manager_gateway"], kw["ztp_router"]) == (gateway, "relay")
+        assert got["title"].endswith(f"behind the relay {gateway}")
+
+    def test_c3650_left_out_it_is_mercury_s_own_segment_with_no_option_3(self, ztp):
+        got = E.preview("Default", "add-ztp-device", ZTP)
+        assert got["ok"], got["refused"]
+        kw = ztp["built"][-1]
+        assert (kw["manager_gateway"], kw["ztp_router"]) == ("", "")
+        assert "relay" not in got["title"]
+
+    @pytest.mark.parametrize("gateway", ["192.0.2.1/24", "the relay", 7])
+    def test_c3650_a_gateway_not_one_address_is_refused_before_add_device(self, ztp, gateway):
+        got = E.preview("Default", "add-ztp-device", dict(ZTP, gateway=gateway))
+        assert not got["ok"] and "gateway" in got["refused"]
+        assert ztp["built"] == [], "refused by the plan's schema, Add device never asked"
+
+    def test_c3650_add_device_s_relay_check_judges_the_gateway(self, ztp):
+        """The plan's values go through Add device's own relay check: another address than
+        the relay's is refused naming both, and a subnet that is not relayed refuses option
+        3 (D4); the relay's own address is taken as option 3 and the gateway."""
+        from modules.nsot.onboard import ztp_relayed_choice
+        relay = {"relayed": True, "subnet_id": 7,
+                 "relay": {"device": "edge1", "iface": "Gi2", "address": "192.0.2.1"}}
+        for given, words in (("192.0.2.9", "is not the relay's own address 192.0.2.1"),):
+            data = E._ztp_data("Default", dict(ZTP, gateway=given))
+            out = ztp_relayed_choice(relay, data["ztp_router"], data["manager_gateway"])
+            assert any(words in r for r in out["reasons"]), out
+        data = E._ztp_data("Default", dict(ZTP, gateway="192.0.2.1"))
+        out = ztp_relayed_choice(relay, data["ztp_router"], data["manager_gateway"])
+        assert (out["reasons"], out["router"]) == ([], "192.0.2.1")
+        flat = {"relayed": False, "subnet_id": 3}
+        out = ztp_relayed_choice(flat, data["ztp_router"], data["manager_gateway"])
+        assert any("offered only on a relayed ZTP subnet" in r for r in out["reasons"]), out
+
     def test_no_plan_takes_a_secret(self):
         """The one-time credential is Mercury's: no plan's parameter can carry a secret, and the
         bootstrap reveal is no step (its endpoint is no step kind's)."""

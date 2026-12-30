@@ -44,7 +44,8 @@ read-only: no model is asked to build it, and nothing here writes.
   layer (`controller_coverage`).
 
 **What it reuses.** The adjacencies are the Neighbours tab's own rules (`neighbours.ospf_links`,
-`ospfv3_links`, `bgp_peers`, `router_id`, `addresses`), each device's links computed ONCE and
+`ospfv3_links`, `bgp_peers`, `router_id`, `addresses`; RIP's and RIPng's the Topology
+reader's, `topology_graph.rip_subnets`, C1711), each device's links computed ONCE and
 grouped by subnet, so the fleet costs one pass rather than `neighbours.expected`'s pass per
 device; the OSPF area is Topology's (`topology_graph._area`). The expected islands
 (`topology_expected`) are declarations about the map, not links, and are not part of it.
@@ -101,7 +102,10 @@ CAPTURE_HOPS = 2
 #: time (a replay of a past alert reading today's value): the clocks of one host, so a minute
 #: of slack covers a read stored in the same second the alert was found.
 LATER_SLACK_SECONDS = 60
-ROUTING = ("ospf", "ospfv3", "bgp")
+#: The routing protocols whose adjacencies the model expects from intent and overlays as
+#: observed; RIP and RIPng beside the ruling's OSPF and BGP (C1711), the lab's routers running
+#: RIP beside OSPF.
+ROUTING = ("ospf", "ospfv3", "bgp", "rip", "ripng")
 #: Mercury's own host on the observed map (topology_graph.MANAGER): an end, never a way through.
 MANAGER_ID = "mercury"
 #: NetBox's cables (C1863): one read of ``dcim/cables`` is at most this many pages of this many
@@ -633,11 +637,28 @@ def build(network: str, inventory, intents: dict, manifest: dict = None, version
 
     # Expected adjacencies: each device's own links once, grouped by subnet.
     adjs = {}
-    for proto, fn in (("ospf", N.ospf_links), ("ospfv3", N.ospfv3_links)):
+    from modules.readers.topology_graph import rip_subnets
+
+    def links_of(proto, hv):
+        """``[(interface, network)]``: the subnets *hv* runs *proto* on; RIP and RIPng by the
+        Topology reader's own rule (C1711), so an expected adjacency and its observed state
+        meet on one id."""
+        if proto in ("rip", "ripng"):
+            return rip_subnets(proto, hv)
+        fn = N.ospf_links if proto == "ospf" else N.ospfv3_links
+        return [(name, ip.network) for name, ip in fn(hv)]
+
+    for proto in ("ospf", "ospfv3", "rip", "ripng"):
         groups = {}
         for host in sorted(lines):
-            for name, ip in fn(lines[host]):
-                groups.setdefault(str(ip.network), {}).setdefault(host, name)
+            try:
+                got = links_of(proto, lines[host])
+            except Exception as exc:                    # noqa: BLE001 (said, never raised)
+                errors.append(f"{host}'s {proto} adjacencies could not be compiled "
+                              f"({type(exc).__name__})")
+                continue
+            for name, subnet in got:
+                groups.setdefault(str(subnet), {}).setdefault(host, name)
         for net, members in sorted(groups.items()):
             lid = link_of.get(("", net))
             if len(members) > MAX_SEGMENT:

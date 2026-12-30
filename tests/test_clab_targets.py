@@ -447,3 +447,75 @@ class TestADeclaredFileIsADecisionNotAGap:
         monkeypatch.setattr("sys.argv", ["x", "--list", "Default", "--map", "m", "--device", "r1"])
         assert helper.main() == helper.EXIT_OK
         assert "r1\tlabs/lab/configs\tdefault" in capsys.readouterr().out
+
+
+class TestTheNetworksOwnDevicesAreAccountedFor:
+    """C4296: the map was the only population the sync asked, so a device the network holds
+    and the map never named (or named DECLARED-UNMAPPED "configless until its ZTP", five weeks
+    after its ZTP gave it a golden) came back configless at every redeploy, and nothing said
+    so. The startup source's own rows (every device the network holds, and those it built a
+    source for) are passed in, and each difference is named every run."""
+
+    @pytest.fixture(scope="class")
+    def helper(self):
+        import importlib.util
+        from importlib.machinery import SourceFileLoader
+
+        path = os.path.join(ROOT, "lab", "clab-sync", "clab-targets")
+        spec = importlib.util.spec_from_file_location(
+            "clabt5", path, loader=SourceFileLoader("clabt5", path))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    ROWS = [("r1", "labs/lab/configs", "default", "u@c", "cisco_iosxe")]
+
+    def _files(self, tmp_path):
+        (tmp_path / "r1.cfg").write_text("x")
+        return str(tmp_path)
+
+    def test_a_device_the_network_holds_and_the_map_never_names_is_named(
+            self, helper, tmp_path, capsys):
+        code = helper._reconcile(self._files(tmp_path), self.ROWS,
+                                 held={"r1", "edge9"}, sourced={"r1", "edge9"})
+        out = capsys.readouterr().out
+        assert "UNMAPPED DEVICE: 1 — edge9" in out
+        assert "a redeploy boots it with no startup file" in out
+        assert "network: 2 device(s) held" in out
+        assert code == helper.EXIT_OK, "it is said, and the other devices are still written"
+
+    def test_strict_makes_an_unmapped_device_block(self, helper, tmp_path):
+        assert helper._reconcile(self._files(tmp_path), self.ROWS, strict=True,
+                                 held={"r1", "edge9"}) == helper.EXIT_MISSING_OUTPUT
+
+    def test_a_declaration_whose_device_now_has_a_source_is_named_with_its_reason(
+            self, helper, tmp_path, capsys):
+        code = helper._reconcile(
+            self._files(tmp_path), self.ROWS, held={"r1", "edge9"}, sourced={"r1", "edge9"},
+            declared={"edge9": "configless until its ZTP (op, 2026-10-22)"})
+        out = capsys.readouterr().out
+        assert ("DECLARED, YET SOURCED: edge9: configless until its ZTP (op, 2026-10-22)"
+                in out)
+        assert "UNMAPPED DEVICE" not in out, "a declared device is not unaccounted"
+        assert code == helper.EXIT_OK
+
+    def test_a_declaration_with_no_source_and_a_mapped_device_say_nothing(
+            self, helper, tmp_path, capsys):
+        helper._reconcile(self._files(tmp_path), self.ROWS, held={"r1", "edge9"},
+                          sourced={"r1"}, declared={"edge9": "retired"})
+        out = capsys.readouterr().out
+        assert "UNMAPPED DEVICE" not in out and "DECLARED, YET SOURCED" not in out
+
+    def test_nothing_held_passed_says_nothing_of_the_network(self, helper, tmp_path, capsys):
+        """An older caller passes no population: no line claims the network holds none."""
+        helper._reconcile(self._files(tmp_path), self.ROWS)
+        out = capsys.readouterr().out
+        assert "network:" not in out and "UNMAPPED DEVICE" not in out
+
+    def test_the_command_line_carries_both_lists(self, helper, monkeypatch, tmp_path, capsys):
+        monkeypatch.setattr(helper, "load", lambda *a, **k: list(self.ROWS))
+        monkeypatch.setattr("sys.argv", [
+            "x", "--list", "Default", "--map", "m", "--reconcile", self._files(tmp_path),
+            "--held", "r1,edge9", "--sourced", "r1,edge9"])
+        assert helper.main() == helper.EXIT_OK
+        assert "UNMAPPED DEVICE: 1 — edge9" in capsys.readouterr().out

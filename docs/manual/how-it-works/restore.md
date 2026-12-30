@@ -95,8 +95,8 @@ pipeline does not run.
 Each other device runs the deploy's pipeline (see [Deploy a change](deploy#the-run-stage-by-stage)
 for the commands each stage sends and reads):
 
-1. `netbox_query`. Read: the device's NetBox record, only where NetBox is configured. Sent:
-   nothing. Recorded: whether NetBox answered. Nothing it reads changes the program.
+1. `netbox_query`. Read: whether NetBox is configured, from the settings; nothing is asked
+   of NetBox. Sent: nothing. Recorded: whether NetBox is configured.
 2. `template_render`. Read: the confirmed program. Sent: nothing. Recorded: nothing. No
    template is rendered at all: the target is the stored configuration.
 3. `ci_gate`. Read: the program. Sent: nothing. Recorded: nothing. Each dangerous line must

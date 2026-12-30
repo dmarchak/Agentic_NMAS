@@ -93,8 +93,8 @@ reason of the right shape. The removal then rides at the END of the deploy's pro
 additions and any re-created IP SLA operations, through the same pipeline (see
 [Deploy a change](deploy#the-run-stage-by-stage) for what each stage reads and sends):
 
-1. `netbox_query`. Read: the device's NetBox record, where configured. Sent: nothing.
-   Recorded: whether NetBox answered.
+1. `netbox_query`. Read: whether NetBox is configured, from the settings; nothing is asked
+   of NetBox. Sent: nothing. Recorded: whether NetBox is configured.
 2. `template_render`. Read: the confirmed program, removals included. Sent: nothing. Recorded:
    nothing.
 3. `ci_gate`. Read: the program. Sent: nothing. Recorded: nothing. A removal that matches a

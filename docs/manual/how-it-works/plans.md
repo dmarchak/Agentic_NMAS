@@ -38,10 +38,12 @@ else is refused, and nothing is drawn.
   previewed, then read back. It deploys nothing: each device changes when its intent is deployed.
 
 - **Add a device by ZTP**: one step, Add device's Create, as Devices › Add device makes it for a
-  device by ZTP on **Mercury's own ZTP segment only**: its own plan (the hostname, platform,
-  role, MAC, the address Mercury reserves and the domain), refused while Add device refuses it,
-  naming why. A device behind a DHCP relay is not served by this plan yet: add it with Add
-  device. Approved, Create holds the name, rebuilds its plan and refuses one that moved, then
+  device by ZTP: its own plan (the hostname, platform, role, MAC, the address Mercury reserves
+  and the domain), refused while Add device refuses it, naming why. A device behind a DHCP
+  relay takes one more parameter, the relay's own address on the device's subnet: it is the
+  device's bootstrap gateway and its DHCP option 3, held to Add device's own relay check (a
+  subnet that is not relayed, or another address than the relay's, is refused, naming both).
+  Left out, the device is on Mercury's own ZTP segment, with no option 3. Approved, Create holds the name, rebuilds its plan and refuses one that moved, then
   mints the device's one-time credential, commits its identity and intent, and writes its DHCP
   reservation; the device is then pending, and the plan ends "created and pending: Verify is
   its own approval", never green. **Verify is not in the plan**: it reads the device once it

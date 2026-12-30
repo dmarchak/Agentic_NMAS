@@ -889,14 +889,17 @@ def _ztp_data(network: str, p: dict) -> dict:
     """Add device's form as the ZTP path sends it, from the plan's parameters, through Add
     device's own mapping (`routes.onboard_v2.form_of`: its fields and the network's inventory
     source); what the form leaves to Mercury stays empty, for `build_plan` to derive or refuse.
-    Mercury's own ZTP segment only: no DHCP relay (``ztp_router`` empty; the relayed case is
-    C3650)."""
+    A *gateway* given is the DHCP relay's own address (C3650): the bootstrap config's gateway
+    and option 3 (``ztp_router`` ``relay``), held to Add device's own relay check
+    (`onboard.ztp_relayed_choice`: refused on a subnet that is not relayed, or naming another
+    address than the relay's); left out, Mercury's own ZTP segment, with no option 3."""
     from routes.onboard_v2 import form_of
 
+    gateway = p.get("gateway") or ""
     return form_of({"list_name": network, "hostname": p["hostname"],
                     "platform": p["platform"], "role": p["role"], "address_source": "ztp",
                     "mgmt_ip": p["address"], "mgmt_mac": p["mac"], "domain": p["domain"],
-                    "ztp_router": ""})
+                    "manager_gateway": gateway, "ztp_router": "relay" if gateway else ""})
 
 
 def _ztp_built(network: str, p: dict, secret: str):
@@ -962,12 +965,6 @@ _DOMAIN = re.compile(r"(?=.{1,253}\Z)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
                      r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+\Z")
 
 
-def _router(value) -> str:
-    if not isinstance(value, str):
-        return kind_of(value)
-    return "" if value in ("", "relay") else said(value)
-
-
 ZTP_PARAMS = (
     Param("hostname", "the new device's name (1 to 63 letters, digits, `.`, `_` or `-`)",
           _text(_HOST, "a device name")),
@@ -976,11 +973,16 @@ ZTP_PARAMS = (
     Param("role", "the device's role slug, as NetBox holds it (router, switch)",
           _text(_ROLE, "a role slug")),
     MAC, Param("address", "the address Mercury reserves for it, on Mercury's own ZTP segment "
-                          "(one IPv4 or IPv6 address; a device behind a DHCP relay is not "
-                          "served by this plan yet)", _address),
+                          "or a relayed subnet (one IPv4 or IPv6 address)", _address),
     Param("domain", "the device's domain name, lower case (example.net)",
           _text(_DOMAIN, "a domain name")),
+    Param("gateway", "optional, and only for a device behind a DHCP relay: the relay's own "
+                     "address on the device's subnet (one IPv4 or IPv6 address), its "
+                     "bootstrap's gateway and its DHCP option 3; left out on Mercury's own "
+                     "ZTP segment", _optional(_address)),
 )
+#: Mercury derives each when it is left out (`_ztp_data`).
+ZTP_OPTIONAL = ("gateway",)
 
 
 # ── The catalog's operations as steps (C3694: an incident's fix is a plan of them) ─────────
@@ -1845,7 +1847,8 @@ STEP_KINDS = _StepKinds({k.key: k for k in (
     StepKind("ztp-create", "Create a device by ZTP (Add device's Create)", ZTP_PARAMS,
              _ztp_preview, _ztp_apply, "onboard_v2.create", done_level="partial",
              done_words="created and pending: Verify is its own approval",
-             announces=("pending", "intent", "credentials", "remote", "in_progress")),
+             announces=("pending", "intent", "credentials", "remote", "in_progress"),
+             optional=ZTP_OPTIONAL),
     # The general intent change (the operator, 2026-11-15): any field intent models, by its
     # schema; the description step above is one of its cases, kept as it was.
     StepKind("intent-edit", "Change a device's intent (any field intent models, held to its "
@@ -2064,7 +2067,9 @@ PLANS = {p.key: p for p in (
     Plan("add-ztp-device", "Add a device by ZTP: Create it (its identity and intent, its "
                            "one-time credential, its DHCP reservation)",
          ZTP_PARAMS, lambda p: [("ztp-create", dict(p))],
-         lambda p: f"Add {p['hostname']} by ZTP at {p['address']} ({p['mac']})"),
+         lambda p: f"Add {p['hostname']} by ZTP at {p['address']} ({p['mac']})"
+                   + (f" behind the relay {p['gateway']}" if p.get("gateway") else ""),
+         optional=ZTP_OPTIONAL),
     # C3694 (the operator's R1, 2026-11-14): an incident's fix, a plan of catalog operations
     # the AI (or Mercury's diagnosis) proposed, each step held to its incident's scope and the
     # heal guards at its own preview (`fixit.plan.step_preview`).

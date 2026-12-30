@@ -181,17 +181,17 @@ def records(ref, dev: dict) -> dict:
             profile["from"] = _profile.inherited_from(taken, ref.name)
     except Exception:                                  # noqa: BLE001
         profile = _last_commit(ref.repo_dir, _profile.PROFILE_REL)
+    # C1811: the network's last drift run, read only when there is a measurement it could
+    # postdate, and how old an "at intent" may be; C1809: a later clean read of it is the Last
+    # measured, as on the Devices list (`device_list.measured_of`).
+    drift = _drift_or_none(ref) if m else None
     return {"intent": _last_commit(ref.repo_dir, f"host_vars/{host}.yml"),
             "profile": profile,
             "golden": golden,
-            "measured": ({"iso": _iso(m["at"]), "sha": m["sha"],
-                          "words": device_list.measured_words(m)} if m and not err else None),
+            "measured": (device_list.measured_of(host, m, drift) if m and not err else None),
             "measured_error": err,
-            # C1811: the network's last drift run, read only when there is a measurement it
-            # could postdate, and how old an "at intent" may be.
             "intent_state": device_list.intent_state(
-                host, got, _drift_or_none(ref) if m else None,
-                device_list.stale_after() if m else None)}
+                host, got, drift, device_list.stale_after(ref.name) if m else None)}
 
 
 def _drift_or_none(ref) -> dict:

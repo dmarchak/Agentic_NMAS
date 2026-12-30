@@ -38,8 +38,8 @@ intent"). One execution path: G7's recovery is its first built-in plan
    sign-in). The pipeline's snapshots before and after are scoped by what the plan touches
    (`snapshot_scope`); under the access rule the read before is the plan's interfaces' own
    sections (`PipelineContext.config_scope`), which the net-zero check's before shares. Each
-   step's and each read's time is kept in the record's ``laps``; the device's NetBox context
-   is warmed by the preflight (`pipeline.warm_netbox_context`).
+   step's and each read's time is kept in the record's ``laps``; stage 1 asks nothing of
+   NetBox (C978), so the run never waits on it.
 4. **The record**: the receipt (`receipts`, action ``command_plan``, no intent commit), the
    run's record in the operations' record History reads (`privileged.record`, its key the
    plan's), each new shape's measurement (`command_policy.record_measurement`), and the
@@ -982,11 +982,6 @@ def preconditions_now(network: str, key: str, p: dict, *, sources=None,
     src = sources or Sources(network, reuse=reuse)
     run_ = CheckRun(network, p["values"].get("device") or "", p["device_row"], p["derived"],
                     str(incident or ""), src)
-    if p.get("device_row"):
-        # The approved run's stage 1 then finds the device's NetBox context ready (item 5: the
-        # query took 6.1 s on a switch's run), fetched beside this preflight, never waited on here.
-        from modules.pipeline import warm_netbox_context
-        warm_netbox_context(network, p["device_row"])
     # The run's one path (`_read_and_judge`): every device read in one engine run, the rest
     # beside it; each read the reuse answered is in the log by its command.
     log_ = getattr(src, "reused_log", None)

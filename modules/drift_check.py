@@ -395,6 +395,32 @@ def _get_interval() -> float:
         return _DEFAULT_INTERVAL
 
 
+#: A network's own drift check schedule, in minutes (C1809); 0, the default, takes the
+#: installation's (`_get_interval`, Installation Diagnostics).
+INTERVAL_SETTING = "drift_check_interval_minutes"
+
+
+def interval_for(list_name: str) -> float:
+    """*list_name*'s drift check schedule in seconds (C1809, the operator's (a), 2026-10-26:
+    "the interval a per-network setting, as endpoint_read_interval_minutes is"): its own
+    `drift_check_interval_minutes` when set, within the installation's bounds
+    (`drift_interval.BOUNDS`), else the installation's schedule, so a network nobody set runs
+    as before. A setting that cannot be read is logged and the installation's is used."""
+    from modules import drift_interval, list_settings
+
+    name = _named(list_name)
+    try:
+        minutes = int(list_settings.value(name, INTERVAL_SETTING, 0) or 0)
+    except Exception as exc:                          # noqa: BLE001 (the installation's, logged)
+        log.warning("drift_check: %s's %s could not be read (%s); the installation's "
+                    "schedule is used", name, INTERVAL_SETTING, exc)
+        minutes = 0
+    if minutes <= 0:
+        return _get_interval()
+    lo, hi = drift_interval.BOUNDS
+    return float(max(lo, min(hi, minutes * 60)))
+
+
 _UNREADABLE_SAID = set()
 
 
@@ -976,6 +1002,9 @@ class DriftChecker:
         self._running_lock = threading.Lock()
         self._running: set = set()      # the networks with a run in flight here
         self._next: dict = {}           # network -> epoch of its next run
+        # network -> the schedule (seconds) its next run was computed from; a next run set
+        # for a time of its own (Check now, a run held by another) has none (C1809).
+        self._basis: dict = {}
         self._started = time.time()
 
     # ------------------------------------------------------------------
@@ -993,17 +1022,33 @@ class DriftChecker:
         return _named(list_name)
 
     def next_ts(self, list_name: str) -> float:
-        """*list_name*'s next run: its last recorded run plus the interval, or the startup
-        grace for a network never checked. Rebuilt from its state file, never stored there."""
+        """*list_name*'s next run: its last recorded run plus its interval (`interval_for`),
+        or the startup grace for a network never checked. Rebuilt from its state file, never
+        stored there; rebuilt again when its interval has changed since (C1809: the network's
+        own setting, as `rearm` does for the installation's)."""
+        interval = interval_for(list_name)
+        if list_name in self._next and self._basis.get(list_name, interval) != interval:
+            self._next.pop(list_name, None)
         if list_name not in self._next:
             last = 0.0
             try:
                 last = float(_load_state(list_name).get("last_check_ts") or 0)
             except Exception:                  # noqa: BLE001
                 last = 0.0
-            self._next[list_name] = (last + _get_interval() if last > 0
+            self._next[list_name] = (last + interval if last > 0
                                      else self._started + _STARTUP_GRACE)
+            self._basis[list_name] = interval
         return self._next[list_name]
+
+    def _schedule(self, list_name: str, at: float = None) -> None:
+        """*list_name*'s next run: at *at* (a time of its own), else one interval from now."""
+        if at is None:
+            interval = interval_for(list_name)
+            self._next[list_name] = time.time() + interval
+            self._basis[list_name] = interval
+        else:
+            self._next[list_name] = at
+            self._basis.pop(list_name, None)
 
     def is_running(self, list_name: str = "") -> bool:
         return self._name(list_name) in self._running
@@ -1024,12 +1069,13 @@ class DriftChecker:
 
     def trigger(self, list_name: str = "") -> None:
         """Request an immediate drift check of *list_name* (a name is required, C1140)."""
-        self._next[self._name(list_name)] = time.time()
+        self._schedule(self._name(list_name), at=time.time())
         self._trigger.set()
 
     def rearm(self) -> None:
         """The interval changed: every network's next run is rebuilt from its last run."""
         self._next.clear()
+        self._basis.clear()
         self._trigger.set()
 
     def set_disabled(self, disabled: bool, actor: str = "", list_name: str = "") -> None:
@@ -1037,14 +1083,14 @@ class DriftChecker:
         name = self._name(list_name)
         set_disabled(disabled, actor=actor, list_name=name)
         if not disabled:
-            self._next[name] = time.time() + _get_interval()
+            self._schedule(name)
             self._trigger.set()
 
     def record(self, list_name: str, result: dict) -> None:
         """Store *list_name*'s run in ITS state file and schedule its next run. `_save_state`
         merges; `next_ts` is deliberately not written (it is rebuilt from the last run)."""
         now = time.time()
-        self._next[list_name] = now + _get_interval()
+        self._schedule(list_name)
         _save_state({"last_check_ts": now, "last_result": result}, list_name)
         # Board H, H2: the run's drifted devices are heal triggers ("check this device now"),
         # each with the read the run made. A trigger that fails is logged; the record stands.
@@ -1069,7 +1115,7 @@ class DriftChecker:
         ``state`` is the field the panel reads: **disabled**, **idle** (on, nothing due yet)
         or **running**."""
         name = self._name(list_name)
-        interval = _get_interval()
+        interval = interval_for(name)
         state = _load_state(name)
         unreadable = state.get(UNREADABLE)
         disabled = bool(state.get("disabled", False))
@@ -1122,7 +1168,7 @@ class DriftChecker:
             except DriftRunning as exc:
                 log.info("drift_check: %s's %s run not started: %s", list_name,
                          triggered_by, exc)
-                self._next[list_name] = time.time() + 60
+                self._schedule(list_name, at=time.time() + 60)
                 return None
             except Exception as exc:            # noqa: BLE001
                 log.exception("drift_check: %s: unexpected error: %s", list_name, exc)
