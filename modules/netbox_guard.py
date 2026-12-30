@@ -619,6 +619,18 @@ def health() -> dict:
     return {**_FAILURES, "pid": os.getpid(), "counting_since": _COUNTING_SINCE}
 
 
+def _as_pair(field: str, value) -> dict:
+    """*value* as the ``{before, after}`` pair every reader of the record draws (C641): a
+    pair is kept as `changed_fields` made it; anything else (a writer that did not use
+    `changed_fields`) is recorded as its after, masked, with its before unknown, and said in
+    the log, so no record holds a field its readers cannot draw."""
+    if isinstance(value, dict) and set(value) == {"before", "after"}:
+        return value
+    log.warning("netbox_guard: field %r was recorded without its before (not a before and "
+                "after pair); recorded as unknown before", field)
+    return {"before": UNKNOWN_BEFORE, "after": record_value(value)}
+
+
 def record_modified(list_name: str, endpoint: str, obj_id: int, fields,
                     name: str = "", actor: str = "") -> None:
     """Record that NMAS modified *obj_id*. Does **not** claim it created it.
@@ -650,7 +662,7 @@ def record_modified(list_name: str, endpoint: str, obj_id: int, fields,
         entry["note"] = ("the object could not be read before the write, so "
                          "what changed is unknown")
     else:
-        entry["fields"] = fields
+        entry["fields"] = {f: _as_pair(f, v) for f, v in fields.items()}
     with _modified_lock:
         data, reason = read_modified()
         if reason:

@@ -183,6 +183,80 @@ class TestTheRead:
         assert T.cursor_for("heal-detect") == at
 
 
+class _NoJobs:
+    """Loki's answer to which job holds the devices' syslog when no device has logged in
+    the window: no row."""
+
+    def json(self):
+        return {"data": {"result": []}}
+
+
+class TestTheJobsOutliveARestart:
+    """C4292: the syslog jobs found are kept with the read's stored value, so a process
+    started while every device is silent still knows which job to scan."""
+
+    @pytest.fixture(autouse=True)
+    def _measured(self, syslog_job_measured):
+        """The real job lookup (C820's), not the suite's captured job."""
+
+    def _silent(self, monkeypatch):
+        from modules import device_logs as DL
+        from modules.integrations.loki import LokiIntegration
+
+        asked = []
+        monkeypatch.setattr(LokiIntegration, "_get", lambda self, path, **p: (
+            asked.append(path) or {"ok": True, "response": _NoJobs()}))
+        monkeypatch.setattr(DL, "_JOBS", {})            # a fresh process holds none
+        return DL, asked
+
+    def test_c4292_a_restart_while_every_device_is_silent_reads_the_jobs_kept(self, data,
+                                                                               monkeypatch):
+        DL, asked = self._silent(monkeypatch)
+        through = int((NOW - 600) * NS)
+        kept = {"configured": True, "store": "heal-detect", "through_ns": through,
+                "syslog_jobs": ["network_syslog"], "read_at_ts": NOW - 60}
+        # Without the jobs kept, the read fails until a device logs.
+        with pytest.raises(DL.NoSyslogJob):
+            D.read("", loki=FakeLoki([]), clock=lambda: NOW,
+                   previous={k: v for k, v in kept.items() if k != "syslog_jobs"})
+        assert asked == ["loki/api/v1/query"], "the jobless read asked Loki and found none"
+        monkeypatch.setattr(DL, "_JOBS", {})
+        asked.clear()
+        loki = FakeLoki([change(through + NS, 1)])
+        v = D.read("", loki=loki, clock=lambda: NOW, previous=kept)
+        assert "network_syslog" in loki.asked[0]["query"]
+        assert [l["mn"] for l in v["lines"]] == ["%SYS-5-CONFIG_I"]
+        # Asked a minute ago: Loki is not asked again yet.
+        assert asked == []
+        # The value it stores carries them to the next restart.
+        assert v["syslog_jobs"] == ["network_syslog"]
+        monkeypatch.setattr(DL, "_JOBS", {})
+        assert D.read("", loki=FakeLoki([]), clock=lambda: NOW,
+                      previous=v)["syslog_jobs"] == ["network_syslog"]
+
+    def test_c4292_kept_jobs_past_the_ask_interval_are_asked_again_and_kept(self, data,
+                                                                            monkeypatch):
+        DL, asked = self._silent(monkeypatch)
+        kept = {"configured": True, "store": "heal-detect", "through_ns": int((NOW - 600) * NS),
+                "syslog_jobs": ["network_syslog"],
+                "read_at_ts": NOW - 2 * DL.LABEL_ASK_EVERY}
+        v = D.read("", loki=FakeLoki([]), clock=lambda: NOW, previous=kept)
+        assert asked == ["loki/api/v1/query"], "Loki is asked once the kept jobs are old"
+        assert v["syslog_jobs"] == ["network_syslog"], "an ask that finds none keeps them"
+
+    def test_c4292_what_this_process_found_itself_stands(self, monkeypatch):
+        DL, _asked = self._silent(monkeypatch)
+        from modules.integrations.loki import LokiIntegration
+
+        url = LokiIntegration().url
+        DL._JOBS[url] = {"jobs": ["syslog_b"], "asked": NOW, "why": ""}
+        assert DL.hold_jobs(["syslog_a"], NOW - 60) is False
+        assert DL.held_jobs() == ["syslog_b"]
+        DL._JOBS.clear()
+        assert DL.hold_jobs(["", None], NOW) is False and DL.held_jobs() == []
+        assert DL.hold_jobs(["syslog_a"], NOW) is True and DL.held_jobs() == ["syslog_a"]
+
+
 class TestTheStepsTakeTheReadJustMade:
     def test_the_reader_job_hands_its_steps_this_reads_lines(self, data, monkeypatch):
         _query(monkeypatch)

@@ -471,7 +471,10 @@ mode and whether the loop is running.
   [Classify a detection with AI](sdn-flows#classify).
   Its preview button, named for the action ("Preview the drop traffic from the source…"), builds its card as Flows' changes are (the action's parameters checked
   against the evidence: the source is the detection's, the hard timeout within the network's
-  ceiling); **Send** applies it as you. Each other action the network's response policy allows
+  ceiling); **Send** applies it as you. Once it is applied and verified, the response keeps
+  how long it took, and its row in [History](history) says it under **Response time**: from
+  the detection to the proposal, from the proposal to your press, and from the detection to
+  the change applied. Each other action the network's response policy allows
   for the rule has its own **Preview the <action> instead…** beside it (a rate limit's fields
   at the rule's default). A drop of the source is offered only where the protected set allows
   it, checked when the response was proposed; where it meets a class no response owns (on the

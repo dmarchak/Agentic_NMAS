@@ -149,6 +149,43 @@ def test_a_person_s_confirm_through_the_route_writes_the_same_line(lab):  # noqa
     assert line["response"] == row["id"] and line["read_back"][0]["flow"]["hard_timeout"] == 600
 
 
+def test_c2007_a_confirm_keeps_the_response_s_latency_and_history_draws_it(lab):  # noqa: F811
+    """C2007: a person's confirm keeps the response's human-in-the-loop latency on its
+    confirmed row (detection to proposal, proposal to the press, detection to applied), and
+    History's SDN operation row says it under "Response time"; a span whose start the response
+    does not keep is left out."""
+    from modules import history_sources as H
+    from modules.nsot import listref
+    now = time.time()
+    d = {"key": "k1", "rule": "scan", "title": "SDN scan", "network": NET,
+         "connection": "lab-controller", "dpid": 1, "dpid_hex": "0000000000000001",
+         "source": "192.0.2.1", "targets": ["192.0.2.2"], "confidence": "high",
+         "words": "192.0.2.1 reached 25 distinct destination ports",
+         "at": LP._iso(now - 100)}
+    row = LP.propose(NET, d, "drop_source", "low", why="HITL", now=now - 63)
+    c = lab["client"]
+    fields = form_fields(c.post(f"/v2/sdn/response/{row['id']}/preview",
+                                data={"list": NET}).get_data(as_text=True))
+    assert "Done, verified" in c.post("/v2/sdn/response/confirm", data=fields)\
+        .get_data(as_text=True)
+    (op,) = F.operations(NET)["rows"]
+    (done,) = [r for r in LP.responses_record(NET)["rows"] if r.get("kind") == "confirmed"]
+    lat = done["latency"]
+    assert lat["detected_to_proposed_s"] == 37
+    assert 63 <= lat["proposed_to_confirmed_s"] <= 63 + 30
+    assert lat["proposed_to_confirmed_s"] + 37 <= lat["detected_to_applied_s"] <= 100 + 30
+    assert LP.latencies(NET) == {op["id"]: lat}
+    ctx = {"device": "", "ref": listref.resolve(NET), "limit": 50, "since": None,
+           "until": None, "members": None}
+    (event,) = H.sdn_operations(ctx)["events"]
+    assert dict(event["record"])["Response time"] == (
+        f"detected to proposed 37 s, proposed to confirmed {lat['proposed_to_confirmed_s']} s, "
+        f"detected to applied {lat['detected_to_applied_s']} s")
+    whole = float(int(now))             # a proposal's time is kept to the second
+    assert LP.latency_of({"at": LP._iso(whole)}, whole + 5, whole + 9) == {
+        "proposed_to_confirmed_s": 5}, "no detection time: its spans are left out"
+
+
 def test_a_refused_confirm_is_logged_as_refused_with_its_reason(lab):  # noqa: F811
     from tests.conftest import TEST_PERSON
     d = {"key": "k1", "rule": "scan", "title": "SDN scan", "network": NET,

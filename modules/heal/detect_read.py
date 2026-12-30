@@ -233,6 +233,11 @@ def read(list_name: str = "", loki=None, clock=time.time, previous=None) -> dict
                      "why": (f"older than detection's {HORIZON_SECONDS // 3600} h horizon when "
                              "it read again")}
         start = floor
+    # The syslog jobs an earlier process found, kept with the stored value (C4292): a restart
+    # while every device is silent still knows which job to scan, and finds nothing in it.
+    from modules import device_logs
+    if previous and previous.get("syslog_jobs"):
+        device_logs.hold_jobs(previous["syslog_jobs"], previous.get("read_at_ts") or 0)
     q = query(loki)
     # The lines at the cursor's own nanosecond a read that ended on a full page already handed
     # over (their hashes, never their text): Loki's start is inclusive, so they come again.
@@ -257,7 +262,9 @@ def read(list_name: str = "", loki=None, clock=time.time, previous=None) -> dict
             pos = end
     pos = min(pos, target)
     entries = [entry(ns, l) for ns, l in sorted(lines)]
+    jobs = device_logs.held_jobs()
     return {"configured": True, "store": store, "lines": entries, "from_ns": start,
+            **({"syslog_jobs": jobs} if jobs else {}),
             "resumed_from": basis, "through_ns": pos, "through_at": _iso(pos / 1e9),
             "taken_at_through": sorted(h for ns, h in seen if ns == pos),
             "current": pos >= target, "behind_seconds": max(0, (target - pos) // 10 ** 9),

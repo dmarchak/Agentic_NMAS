@@ -433,9 +433,53 @@ def classified(network: str, response_id: str, got: dict, *, actor: str,
     return out
 
 
+def _epoch_of(at) -> float:
+    """A kept row's ISO time as epoch seconds, or None when it is not one."""
+    try:
+        return float(calendar.timegm(time.strptime(str(at or ""), "%Y-%m-%dT%H:%M:%SZ")))
+    except ValueError:
+        return None
+
+
+#: A confirmed response's latency (C2007), each span's name and its words, in order.
+LATENCY = (("detected_to_proposed_s", "detected to proposed"),
+           ("proposed_to_confirmed_s", "proposed to confirmed"),
+           ("detected_to_applied_s", "detected to applied"))
+
+
+def latency_of(row: dict, confirmed_at: float, applied_at: float) -> dict:
+    """A confirmed response's human-in-the-loop latency (C2007, the operator, 2026-10-28:
+    measured, not read from clocks): seconds from its detection to its proposal, from the
+    proposal to the person's confirm (*confirmed_at*, the press), and from the detection to
+    the change applied and verified (*applied_at*). A span whose start the response does not
+    keep is left out, never guessed."""
+    detected = _epoch_of((row.get("detection") or {}).get("at"))
+    proposed = _epoch_of(row.get("at"))
+    out = {}
+    if detected is not None and proposed is not None:
+        out["detected_to_proposed_s"] = max(0, round(proposed - detected))
+    if proposed is not None:
+        out["proposed_to_confirmed_s"] = max(0, round(confirmed_at - proposed))
+    if detected is not None:
+        out["detected_to_applied_s"] = max(0, round(applied_at - detected))
+    return out
+
+
+def latency_words(lat: dict) -> str:
+    """*lat* as one line: "detected to proposed 37 s, proposed to confirmed 50 s, ..."."""
+    return ", ".join(f"{words} {lat[key]} s" for key, words in LATENCY if key in (lat or {}))
+
+
+def latencies(network: str) -> dict:
+    """``{operation id: latency}``, each confirmed response's kept latency by the operation
+    its confirm applied (History's SDN operations, C2007). A read."""
+    return {r["operation"]: r["latency"] for r in _read(network, PENDING_FILE)["rows"]
+            if r.get("kind") == "confirmed" and r.get("operation") and r.get("latency")}
+
+
 def resolve(network: str, response_id: str, how: str, *, actor: str, why: str = "",
             operation: str = "", now: float = None, actor_verified: str = "none",
-            action: str = "") -> dict:
+            action: str = "", latency: dict = None) -> dict:
     """Close an awaiting response, a person's act: ``confirmed`` (with its operation's id, and
     the *action* sent, which a dry run's is compared with, `modes.agreement`) or
     ``dismissed`` (a reason required), kept with how the person was verified (*actor_verified*,
@@ -455,7 +499,8 @@ def resolve(network: str, response_id: str, how: str, *, actor: str, why: str = 
     now = time.time() if now is None else now
     row = {"kind": how, "id": response_id, "at": _iso(now), "actor": actor,
            "actor_verified": actor_verified, "why": (why or "").strip(), "operation": operation,
-           **({"action": action} if action else {})}
+           **({"action": action} if action else {}),
+           **({"latency": dict(latency)} if how == "confirmed" and latency else {})}
     _append(network, PENDING_FILE, row)
     return row
 

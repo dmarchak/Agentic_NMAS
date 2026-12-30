@@ -11,6 +11,7 @@ Remove, a response, a lost response's Re-apply…) are each the flow-operation c
 """
 
 import logging
+import time
 
 from flask import Blueprint, render_template, request
 
@@ -338,6 +339,8 @@ def response_confirm():
     from modules import identity, sdn_ops_page
     from modules.sdn import closed_loop, loop
 
+    # The person's press, the confirm's time in the response's latency (C2007).
+    pressed = time.time()
     network = _network_of_form()
     ask, refused = sdn_ops_page.carried_ask(request.form)
     rid = (request.form.get("rid") or "").strip()
@@ -363,7 +366,9 @@ def response_confirm():
     if done.get("outcome") == "verified" and rid:
         try:
             loop.resolve(network, rid, "confirmed", actor=actor, operation=done.get("id", ""),
-                         action=ask.get("action") or action, actor_verified=identity.actor_verification(actor))
+                         action=ask.get("action") or action,
+                         actor_verified=identity.actor_verification(actor),
+                         latency=loop.latency_of(row, pressed, time.time()))
         except ValueError as exc:
             done["note"] = str(exc)
     if not logged.get("logged"):

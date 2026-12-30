@@ -7168,3 +7168,26 @@ tests/test_ai_batch.py's tests selected by `wait or bound` (3 tests; the baselin
 | the firing bound's words name the provider's hour | killed (1) | the refusal's words |
 
 **The result: 2 mutants with the canary, all killed.**
+
+## 2026-12-30: a NetBox modification's field recorded as a pair, its after masked (C641), by hand
+
+**What changed in the tier:** masking at rest, in the record of NetBox modifications.
+`netbox_guard.record_modified` stored the fields it was given as given. `changed_fields`, its
+one product caller's source, masks each side by `record_value`. Any other writer's field went
+in unmasked, in any shape. Each field now goes through `_as_pair`: a before and after pair is
+kept as `changed_fields` made it, and anything else is stored as its after, masked by
+`record_value`, with its before unknown, and said in the log. Nothing else that is kept, sent
+or masked moves.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (deb11fc40f), run 2026-12-30 ~03:52 UTC, against
+tests/test_netbox_update_provenance.py's tests selected by `c641` (1 test; the baseline 1
+passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| a field stored as given (the canary: the code before) | killed (1) | the pair's shape |
+| a non-pair's after stored unmasked | killed (1) | the community string absent at rest |
+| a pair re-wrapped as unknown before | killed (1) | a pair kept as given |
+
+**The result: 2 mutants with the canary, all killed.**

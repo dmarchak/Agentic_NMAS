@@ -153,6 +153,28 @@ class TestApprove:
         # The step's run is the incident's attempt, read from its own record.
         assert [a["run"] for a in F.attempts(incident(iid))["attempts"]] == [run["id"]]
 
+    def test_c3841_an_ended_approved_run_is_drawn_on_its_card_with_its_steps(self, web):
+        """C3841's run half, measured in code where the host holds no approved run: a real
+        one-step plan approved and run to done is the incident's newest run, so its card
+        keeps the run (`card_of`'s *run*, `progress.recorded`) and the page draws its stepper
+        once (`#inc-run`, where Open the run lands), with the step's result."""
+        from modules import plan_engine as PE
+        from tests.test_fixit_section_v2 import page
+        iid = plant()
+        line = proposed(iid, ONE)
+        plan = FP.preflight(incident(iid), line)
+        r = post(web, iid, "approve", proposal=line["proposal"], hash=plan["hash"])
+        assert r.status_code == 200, r.get_data(as_text=True)
+        (ap,) = [ln for ln in F.read(incident(iid))["lines"] if ln.get("choice") == "approve"]
+        assert PE.record_of(NET, ap["run"])["outcome"] == "done"
+        x = view(iid)
+        assert x["state"] == "passed" and x["card"]["run"], x["card"]
+        assert not x["card"].get("live"), "an ended run is not the live stepper"
+        _r, html = page(web, iid)
+        assert html.count('id="inc-run"') == 1, html.count('id="inc-run"')
+        assert "The approved plan&#39;s run, step by step:" in html \
+            or "The approved plan's run, step by step:" in html
+
     def test_an_unverified_press_is_refused(self, web, monkeypatch):
         iid = plant()
         line = proposed(iid, ONE)

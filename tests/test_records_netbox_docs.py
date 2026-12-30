@@ -76,8 +76,8 @@ class TestTheAdoptedAndModifiedRecords:
         assert G.get_adopted("Branch")[0][0][1] == 102
 
     def test_a_modification_on_the_database_is_read_back(self, nb):
-        G.record_modified("Default", "dcim/devices", 7, {"serial": ["", "X1"]}, name="r7",
-                          actor="alex@example.com")
+        G.record_modified("Default", "dcim/devices", 7, {"serial": {"before": "", "after": "X1"}},
+                          name="r7", actor="alex@example.com")
         assert _move("netbox_modified")["ok"]
         data, why = G.read_modified()
         assert why is None and data, (data, why)

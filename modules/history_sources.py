@@ -3135,6 +3135,9 @@ def sdn_operations(ctx):
                             f"{refused['error']}"])
     kept = sorted(got["rows"] + refused["rows"], key=lambda r: str(r.get("at") or ""))
     names = _sdn_switch_names(ctx["ref"], kept)
+    # A confirmed response's latency, kept on its confirm by the operation it applied (C2007).
+    from modules.sdn import loop
+    took = loop.latencies(ctx["ref"].name)
     members = ctx.get("members")
     events = []
     for r in kept:
@@ -3204,6 +3207,7 @@ def sdn_operations(ctx):
                     ("Action", response.get("action")),
                     ("Re-applies", response.get("of")),
                     ("Detection", (response.get("detection") or {}).get("words")),
+                    ("Response time", loop.latency_words(took.get(r.get("id")) or {})),
                     ("Verify", checks),
                     ("Verify took", f"{seconds} s" if seconds is not None else ""),
                     ("Error", r.get("error")), ("Verified by", r.get("actor_verified"))]))

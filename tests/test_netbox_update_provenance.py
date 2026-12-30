@@ -83,6 +83,22 @@ class TestTheBeforeIsRecorded:
         assert entry["endpoint"] == "ipam/ip-addresses"
         assert entry["id"] == 41
 
+    def test_c641_a_field_given_without_its_before_is_recorded_as_a_pair(self, record):
+        """C641: a writer that hands `record_modified` a field that is not a before and after
+        pair (the suite's one such writer gave a list) leaves a pair every reader draws: its
+        after masked, its before unknown; the census reads it, never "unreadable"."""
+        netbox_guard.record_modified(
+            "default", "dcim/devices", 3,
+            {"serial": ["", "X1"], "comments": "snmp-server community s3cr3tpub RW",
+             "description": {"before": "a", "after": "b"}})
+        (entry,) = netbox_guard.modified_since()["entries"]
+        f = entry["fields"]
+        assert f["serial"] == {"before": netbox_guard.UNKNOWN_BEFORE, "after": ["", "X1"]}
+        assert f["comments"]["before"] == netbox_guard.UNKNOWN_BEFORE
+        assert "s3cr3tpub" not in json.dumps(f["comments"])
+        assert f["description"] == {"before": "a", "after": "b"}, "a pair is kept as given"
+        assert "s3cr3tpub" not in open(netbox_guard._MODIFIED_FILE, encoding="utf-8").read()
+
     def test_netboxs_nested_form_is_not_a_change(self):
         """A GET returns {"region": {"id": 5, ...}}; a PATCH sends 5.
 

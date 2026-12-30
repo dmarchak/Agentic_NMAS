@@ -89,6 +89,34 @@ class NoSyslogJob(RuntimeError):
     its words say which, for the page that could not draw the lines."""
 
 
+def held_jobs(client=None) -> list:
+    """The syslog jobs this process last found in *client*'s Loki (the installation's by
+    default), sorted; ``[]`` when it holds none. A read of this process's memory only."""
+    if client is None:
+        from modules.integrations.loki import LokiIntegration
+
+        client = LokiIntegration()
+    return sorted((_JOBS.get(client.url) or {}).get("jobs") or [])
+
+
+def hold_jobs(jobs, asked: float, client=None) -> bool:
+    """Seed this process's jobs for *client*'s Loki with *jobs* found at *asked* (epoch
+    seconds) by an earlier process, kept with a reader's stored value (C4292: after a restart
+    while no device had logged for `JOB_WINDOW_HOURS`, nothing was found again, and every read
+    failed until a device logged). Only where this process holds none: what it found itself
+    stands. Loki is still asked once *asked* is `LABEL_ASK_EVERY` old; an ask that finds none
+    keeps these, as it keeps any jobs last found. Whether they were held."""
+    jobs = sorted(str(j) for j in jobs or () if str(j or "").strip())
+    if client is None:
+        from modules.integrations.loki import LokiIntegration
+
+        client = LokiIntegration()
+    if not jobs or (_JOBS.get(client.url) or {}).get("jobs"):
+        return False
+    _JOBS[client.url] = {"jobs": jobs, "asked": float(asked or 0), "why": ""}
+    return True
+
+
 def job_query(hours: int = JOB_WINDOW_HOURS) -> str:
     """The count by job of every line carrying a device's syslog form, Mercury's own journal
     left out (C2124: an app line quoting a device's line is not that device's log)."""
