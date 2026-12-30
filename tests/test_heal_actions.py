@@ -427,6 +427,57 @@ class TestTheFlapRecord:
                        "state to administratively down")
         assert F().from_syslog("logs-tail", {"lines": [shut]}, now=T0)["recorded"] == 0
 
+    @staticmethod
+    def _shut(ts, iface="GigabitEthernet2", dev="core-b"):
+        """A shutdown's own line, as IOS and IOS-XE log it (C2694's measurement, 2026-12-17)."""
+        from modules.readers.logs_tail import line_of
+        return line_of(str(int(ts * 1e9)), f"Oct 10 21:19:18 {dev} 4290: {dev}: Jan  1 "
+                       f"00:03:17.371 UTC: %LINK-5-CHANGED: Interface {iface}, changed state "
+                       "to administratively down")
+
+    def test_c2694_a_shutdown_and_its_no_shutdown_are_no_transitions(self, world):
+        """A person's shutdown logs LINK-5-CHANGED and its line protocol's down; the no
+        shutdown logs the link's and line protocol's up. None of it is a transition, three of
+        them would have read as a flap."""
+        lines = [self._shut(T0), line(T0 + 1, "down", proto=True),
+                 line(T0 + 30, "up"), line(T0 + 31, "up", proto=True),
+                 self._shut(T0 + 60), line(T0 + 61, "down", proto=True)]
+        got = F().from_syslog("logs-tail", {"lines": lines}, now=T0 + 120)
+        assert got["recorded"] == 0
+        assert F().transitions("Default", "core-b", "GigabitEthernet2", T0 - 1,
+                               T0 + 120)["transitions"] == []
+        assert not F().flapping("Default", "core-b", "GigabitEthernet2", T0 + 120, at_least=3,
+                                minutes=10)["flapping"]
+
+    def test_c2694_a_down_just_before_the_shutdown_line_is_the_shutdowns(self, world):
+        """The line protocol's down received before the shutdown's line (the same minute) is
+        taken back, in the same read or across two."""
+        F().from_syslog("logs-tail", {"lines": [line(T0, "down", proto=True)]}, now=T0 + 1)
+        got = F().from_syslog("logs-tail", {"lines": [self._shut(T0 + 2)]}, now=T0 + 3)
+        assert got["recorded"] == 0
+        assert F().transitions("Default", "core-b", "GigabitEthernet2", T0 - 1,
+                               T0 + 3)["transitions"] == []
+
+    def test_c2694_a_fault_after_a_no_shutdown_still_counts(self, world):
+        """Only the no shutdown's own up is left out: the faults after it are transitions."""
+        lines = [self._shut(T0), line(T0 + 1, "down", proto=True), line(T0 + 30, "up")]
+        lines += flap_lines(T0 + 100, 3)
+        got = F().from_syslog("logs-tail", {"lines": lines}, now=T0 + 200)
+        assert got["recorded"] == 3
+        assert F().flapping("Default", "core-b", "GigabitEthernet2", T0 + 200, at_least=3,
+                            minutes=10)["flapping"]
+
+    def test_c2694_a_down_long_before_the_shutdown_stays(self, world):
+        """A fault's down more than a minute before the shutdown is the fault's, kept."""
+        F().from_syslog("logs-tail", {"lines": [line(T0, "down")]}, now=T0 + 1)
+        F().from_syslog("logs-tail", {"lines": [self._shut(T0 + 300)]}, now=T0 + 301)
+        assert [x["state"] for x in F().transitions("Default", "core-b", "GigabitEthernet2",
+                                                    T0 - 1, T0 + 301)["transitions"]] == ["down"]
+
+    def test_c2694_the_detection_read_asks_for_the_shutdown_line(self):
+        from modules.heal import detect_read
+        assert "%LINK-5-CHANGED" in detect_read.line_filter().split("|")
+
     def test_each_line_once(self, world):
         lines = flap_lines(T0, 2)
         F().from_syslog("logs-tail", {"lines": lines}, now=T0 + 60)

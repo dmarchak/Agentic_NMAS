@@ -45,7 +45,9 @@ Run on a timer (deploy/systemd/nmas-heartbeat-check.*) and declared in
 ``\\s<host>:\\s``), never rsyslog's hostname field (C13). **NoData is
 Alerting**: a silent device yields no series. **The population is committed
 intent carrying a complete syslog block**; NetBox devices without one are
-named "not expected to heartbeat".
+named "not expected to heartbeat". A device whose committed configuration has
+no heartbeat applet is named "not monitored", gets no rule and is not judged:
+Needs attention's not-monitored row is its one row (C488).
 
 **The syslog job is measured, never named** (C963): asked once of the same Loki
 (`device_logs.syslog_jobs`, the jobs holding lines in a device's syslog form),
@@ -548,12 +550,21 @@ def jobs_in(doc: dict) -> dict:
 
 
 def check(installed_now: dict, fresh: dict, expected: set, job: str = "",
-          jobs: dict | None = None) -> tuple:
+          jobs: dict | None = None, unmonitored: frozenset = frozenset()) -> tuple:
     """(exit code, lines). Every device in exactly one named state. *job* is the syslog job
     measured now and *jobs* the job each installed rule reads (:func:`jobs_in`): a rule
-    reading another job counts nothing and fires on a live device (C970)."""
+    reading another job counts nothing and fires on a live device (C970).
+
+    *unmonitored*: the devices whose committed configuration has no heartbeat applet
+    (:func:`heartbeat_unconfigured`). Needs attention's not-monitored row already names each,
+    so they are named here and not judged: one cause, one row (C488)."""
     lines, code = [], EXIT_OK
-    for host in sorted(set(installed_now) | set(expected)):
+    for host in sorted(set(installed_now) | set(expected) | set(unmonitored)):
+        if host in unmonitored:
+            lines.append(f"not monitored {host}: its committed configuration has no "
+                         "NMAS-HEARTBEAT applet, so it is not judged here (Needs attention's "
+                         "not-monitored row names it)")
+            continue
         if host not in installed_now:
             lines.append(f"MISSING    {host}: told to heartbeat, no rule")
             code = EXIT_STALE
@@ -649,6 +660,37 @@ def expected_devices() -> tuple:
     else:
         not_expected = [f"(NetBox could not be asked: {err})"]
     return expected, not_expected
+
+
+def heartbeat_unconfigured(hosts, devices=None, golden=None) -> frozenset:
+    """The *hosts* whose committed golden has no heartbeat applet: Mercury's monitoring
+    coverage holds each as not monitored by the heartbeat (`monitoring_coverage.configured`,
+    the one definition), so the heartbeat job does not judge them too (C488).
+
+    *devices*: (list ref, device row) pairs, default every list; *golden*: (ref, hostname)
+    -> its committed text, default `prometheus_targets.read_golden`. A golden that cannot be
+    read, or a device with no golden, is never "not configured": that device is judged as
+    before."""
+    from modules import monitoring_coverage as MC
+    from modules import prometheus_targets as P
+
+    devices = P.inventory() if devices is None else devices
+    golden = golden or P.read_golden
+    wanted, has = set(hosts), {}
+    for ref, dev in devices:
+        host = (dev.get("hostname") or "").strip()
+        if host not in wanted:
+            continue
+        try:
+            text = golden(ref, host)
+        except Exception:                               # noqa: BLE001
+            has[host] = True             # unreadable: not "not configured"
+            continue
+        if not text:
+            has[host] = True             # no golden yet: nothing shows it unconfigured
+            continue
+        has[host] = has.get(host, False) or MC.configured(text)["heartbeat"]
+    return frozenset(h for h, yes in has.items() if not yes)
 
 
 def restart_windows(series: list) -> list:
@@ -801,6 +843,10 @@ def main() -> int:
         # (measure_all, C4543). Any one failing is still UNPROVEN for the whole run: a window
         # computed from the devices that answered is a guess about the rest.
         from modules.fanout import Failed
+        # A device whose committed configuration has no heartbeat applet is Needs
+        # attention's not-monitored row; no rule is made for it and it is not judged (C488).
+        unmonitored = heartbeat_unconfigured(expected)
+        expected = set(expected) - unmonitored
         hosts = sorted(expected)
         restarts, restart_note = prometheus_restarts(hosts)
         # Each device from its own life only (C1476): its name's cut.
@@ -826,7 +872,8 @@ def main() -> int:
             print(f"STALE: {args.out} does not exist")
             return EXIT_STALE
         now_installed = installed(committed)
-        code, lines = check(now_installed, fresh, expected, job, jobs_in(committed))
+        code, lines = check(now_installed, fresh, expected, job, jobs_in(committed),
+                            unmonitored)
         status, said = reported(code, lines, now_installed)
         print("\n".join(said))
         print(restart_words(restarts, restart_note))
@@ -846,6 +893,9 @@ def main() -> int:
         print(f"  {m['basis']:<11} {host:<6} window {m['window']} s"
               + (f"  (gaps {m['lo']}-{m['hi']} s, n={m['n']})" if "lo" in m
                  else f"  (n={m['n']}, rate {m['assumed_rate']} assumed)"))
+    for name in sorted(unmonitored):
+        print(f"  not monitored: {name} -- its committed configuration has no "
+              "NMAS-HEARTBEAT applet, so no rule is made for it")
     for name in not_expected:
         print(f"  not expected to heartbeat: {name} -- no complete syslog "
               "block in its committed intent")

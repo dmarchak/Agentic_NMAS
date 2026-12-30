@@ -253,6 +253,7 @@ class Served:
             time.sleep(0.02)
 
     def __enter__(self):
+        count_socketio_handlers()
         self.thread.start()
         _LIVE.append(self)
         return self
@@ -290,13 +291,71 @@ REQUESTS_SECONDS = 12
 QUIET_SECONDS = 0.2
 
 
+#: The Socket.IO event handlers running now, each ``key -> (event, thread id)`` (C952): with
+#: `async_handlers` each runs on a thread of its own, after the request that carried it has
+#: ended, so the request wait alone does not cover it.
+_HANDLERS: dict = {}
+_HANDLERS_LOCK = threading.Lock()
+
+
+def count_socketio_handlers(server=None) -> None:
+    """Know each Socket.IO event handler while it runs: wrap the server's dispatch,
+    `_handle_event_internal` (what `async_handlers` starts on a thread), once. *server*:
+    default the app's (`app.socketio.server`) once the app is imported; a served app that is
+    not it starts no handler of its."""
+    if server is None:
+        A = sys.modules.get("app")
+        server = getattr(getattr(A, "socketio", None), "server", None)
+    if server is None or getattr(server, "_nmas_handlers_counted", False):
+        return
+    inner = server._handle_event_internal
+
+    def counted(srv, sid, eio_sid, data, namespace, id):   # noqa: A002 (socketio's name)
+        key = object()
+        with _HANDLERS_LOCK:
+            _HANDLERS[key] = (str(data[0]) if data else "?", threading.get_ident())
+        try:
+            return inner(srv, sid, eio_sid, data, namespace, id)
+        finally:
+            with _HANDLERS_LOCK:
+                _HANDLERS.pop(key, None)
+
+    server._handle_event_internal = counted
+    server._nmas_handlers_counted = True
+
+
+def wait_for_handlers(deadline: float) -> None:
+    """Return once no Socket.IO event handler is running; raise, naming each event and where
+    its thread is, if any still runs at *deadline* (`time.monotonic()`) (C952)."""
+    import traceback
+
+    while True:
+        with _HANDLERS_LOCK:
+            running = list(_HANDLERS.values())
+        if not running:
+            return
+        if time.monotonic() >= deadline:
+            frames = sys._current_frames()
+            stacks = "".join(f"\n--- the {event!r} handler, where it is now ---\n"
+                             + "".join(traceback.format_stack(frames[t])[-12:])
+                             for event, t in running if t in frames)
+            raise AssertionError(
+                f"Socket.IO event handler(s) {sorted(e for e, _t in running)} still running "
+                f"{REQUESTS_SECONDS} s after the test's page was left: their work would "
+                "outlive the test's patches (C952)" + stacks)
+        time.sleep(0.02)
+
+
 def wait_for_requests() -> None:
-    """Wait until every served app has finished each request in flight (CI #850). Called
-    from :func:`close_socketio_sessions`, which every served page's teardown runs once the
-    page is left, so the work a request does ends while the test's patches still hold."""
+    """Wait until every served app has finished each request in flight (CI #850), and every
+    Socket.IO event handler its pages started (C952). Called from
+    :func:`close_socketio_sessions`, which every served page's teardown runs once the page
+    is left, so the work a request or a handler does ends while the test's patches still
+    hold."""
     deadline = time.monotonic() + REQUESTS_SECONDS
     for srv in list(_LIVE):
         srv.wait_idle(deadline)
+    wait_for_handlers(deadline)
 
 
 def close_socketio_sessions() -> int:

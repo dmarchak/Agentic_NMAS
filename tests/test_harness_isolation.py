@@ -464,6 +464,93 @@ class TestNoServedRequestOutlivesItsTest:
                 t.join(10)
 
 
+class TestNoSocketIOHandlerOutlivesItsTest:
+    """C952: with `async_handlers` each Socket.IO event handler runs on a thread of its own,
+    after the request that carried it ended; the teardown's request wait now waits for them
+    too, and names one still running at the bound."""
+
+    class _Server:
+        """Socket.IO's server's dispatch, as `socketio.Server` calls it on a handler's
+        thread: `_handle_event_internal(server, sid, eio_sid, data, namespace, id)`."""
+
+        def __init__(self, work):
+            self.work, self.ran = work, []
+
+        def _handle_event_internal(self, server, sid, eio_sid, data, namespace, id):  # noqa: A002
+            self.work()
+            self.ran.append(data[0])
+
+    def _start(self, server, event):
+        import threading
+        t = threading.Thread(target=server._handle_event_internal,
+                             args=(server, "sid", "eio", [event], "/", None))
+        t.start()
+        return t
+
+    def test_the_teardown_returns_after_the_handler_it_found_running(self):
+        import threading
+        import time
+
+        from tests import browser
+
+        started = threading.Event()
+
+        def work():
+            started.set()
+            time.sleep(0.5)                      # the work the handler does
+
+        srv = self._Server(work)
+        browser.count_socketio_handlers(srv)
+        t = self._start(srv, "join_network")
+        assert started.wait(10)
+        browser.wait_for_requests()
+        assert srv.ran == ["join_network"], "the teardown returned while the handler ran"
+        t.join(10)
+
+    def test_a_handler_still_running_at_the_bound_is_named(self, monkeypatch):
+        import threading
+
+        from tests import browser
+
+        monkeypatch.setattr(browser, "REQUESTS_SECONDS", 0.5)
+        started, release = threading.Event(), threading.Event()
+
+        def work():
+            started.set()
+            release.wait(10)
+
+        srv = self._Server(work)
+        browser.count_socketio_handlers(srv)
+        t = self._start(srv, "stuck_event")
+        try:
+            assert started.wait(10)
+            with pytest.raises(AssertionError, match=r"stuck_event"):
+                browser.wait_for_requests()
+        finally:
+            release.set()
+            t.join(10)
+        browser.wait_for_requests()              # ended: nothing left running
+
+    def test_a_served_app_counts_the_app_s_own_server(self, monkeypatch):
+        """Serving wraps the app's Socket.IO server, the one `async_handlers` runs, as each
+        browser test's page is served."""
+        import app as A
+
+        from tests import browser
+        srv = A.socketio.server
+        for name in ("_handle_event_internal", "_nmas_handlers_counted"):
+            if name in vars(srv):                # a wrap an earlier test made: undone here
+                monkeypatch.delitem(vars(srv), name)
+
+        def page(environ, start_response):
+            start_response("200 OK", [("Content-Type", "text/plain")])
+            return [b"ok"]
+
+        with browser.Served(page):
+            assert vars(srv).get("_nmas_handlers_counted") is True
+            assert "_handle_event_internal" in vars(srv)
+
+
 class TestNoRecordOutlivesItsTest:
     """C3783: the session's store outside the lists is put back after each test, by content,
     so a record one test writes is never read by the next on its worker; the lists and the

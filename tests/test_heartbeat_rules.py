@@ -923,3 +923,52 @@ class TestTheLokiReadsAreBounded:
         called = {n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")
                   for n in ast.walk(tree) if isinstance(n, ast.Call)}
         assert "measure_all" in called and "read_each" not in called, sorted(called)
+
+
+class TestAKnownUnmonitoredDeviceIsNotJudged:
+    """C488: a device whose committed configuration has no heartbeat applet is Needs
+    attention's one not-monitored row; the heartbeat job names it and does not fail on it
+    (it failed CRITICAL with "MISSING", a second row for one cause)."""
+
+    APPLET = "hostname edge1\n!\nevent manager applet NMAS-HEARTBEAT\n event timer watchdog\n"
+    NONE = "hostname edge2\n!\nlogging host 192.0.2.10\n"
+
+    def test_it_is_named_and_the_run_ends_ok(self):
+        fresh = H.windows({"s1": _gaps(*MEASURED["s1"])}, INTERVAL)
+        installed = {"s1": (fresh["s1"]["window"], "measured", "uid")}
+        code, lines = H.check(installed, fresh, {"s1"}, unmonitored=frozenset({"edge2"}))
+        status, said = H.reported(code, lines, installed)
+        assert code == H.EXIT_OK and status == H.EXIT_OK, said
+        assert not any(l.startswith("MISSING") for l in lines), lines
+        assert any(l.startswith("not monitored edge2: its committed configuration has no "
+                                "NMAS-HEARTBEAT applet") for l in lines), lines
+
+    def test_without_it_the_same_device_is_missing(self):
+        """The same device, not known unmonitored, still fails as MISSING: the skip is the
+        unmonitored set's, never a quiet population."""
+        fresh = H.windows({"s1": _gaps(*MEASURED["s1"])}, INTERVAL)
+        installed = {"s1": (fresh["s1"]["window"], "measured", "uid")}
+        code, lines = H.check(installed, fresh, {"s1", "edge2"})
+        assert code == H.EXIT_STALE
+        assert any(l.startswith("MISSING    edge2") for l in lines), lines
+
+    def test_a_rule_left_for_it_is_not_extra(self):
+        installed = {"edge2": (750, "measured", "uid")}
+        code, lines = H.check(installed, {}, set(), unmonitored=frozenset({"edge2"}))
+        assert code == H.EXIT_OK
+        assert lines and lines[0].startswith("not monitored edge2"), lines
+
+    def test_the_set_is_read_from_the_committed_goldens(self):
+        import types
+        ref = types.SimpleNamespace(name="net")
+
+        def golden(_ref, host):
+            if host == "edge3":
+                raise OSError("unreadable")
+            return {"edge1": self.APPLET, "edge2": self.NONE}.get(host, "")
+
+        devices = [(ref, {"hostname": h}) for h in ("edge1", "edge2", "edge3", "edge4", "edge5")]
+        got = H.heartbeat_unconfigured({"edge1", "edge2", "edge3", "edge4"}, devices, golden)
+        # edge1 has the applet; edge3's golden is unreadable and edge4 has none: neither is
+        # "not configured"; edge5 was not asked about.
+        assert got == frozenset({"edge2"})

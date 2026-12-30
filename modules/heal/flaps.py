@@ -9,7 +9,8 @@ transition is a change of the interface's logged state, down or up, from IOS's o
 ``%LINK-3-UPDOWN`` (``Interface <if>, changed state to <state>``) and ``%LINEPROTO-5-UPDOWN``
 (``Line protocol on Interface <if>, changed state to <state>``): the link going down and its
 line protocol following it are one transition, not two. An interface shut by a person logs
-``%LINK-5-CHANGED`` (administratively down), which is no flap. The stability window (H20's
+``%LINK-5-CHANGED`` (administratively down), which is no flap; nor is the line protocol's down
+logged beside it, nor the up its no shutdown logs (C2694). The stability window (H20's
 verify) is the same minutes: the transitions since the bounce (`transitions`).
 
 **A planned window's transitions are the operation's, never a flap** (C2694, H20): guard 13e's
@@ -48,10 +49,20 @@ import time
 log = logging.getLogger(__name__)
 
 READER = "heal-detect"
-MNEMONICS = ("%LINK-3-UPDOWN", "%LINEPROTO-5-UPDOWN")
+#: A person's shutdown (C2694, measured on IOS and IOS-XE 2026-12-17: each shutdown logs it in
+#: the same minute as its line protocol's down; a fault logs `%LINK-3-UPDOWN` instead).
+ADMIN = "%LINK-5-CHANGED"
+MNEMONICS = ("%LINK-3-UPDOWN", "%LINEPROTO-5-UPDOWN", ADMIN)
 #: The interface and its new state, in the text after the mnemonic.
 _TEXT = re.compile(r"^(?:Line protocol on )?Interface (?P<iface>[A-Za-z][\w./:-]{0,47}), "
                    r"changed state to (?P<state>up|down)\s*$")
+_ADMIN_TEXT = re.compile(r"^Interface (?P<iface>[A-Za-z][\w./:-]{0,47}), "
+                         r"changed state to administratively down\s*$")
+#: The state `transition_of` gives a shutdown's line: no transition, a person's act.
+SHUT = "shut"
+#: How far before a shutdown's line its line protocol's down may have arrived and still be the
+#: shutdown's own (measured: the same minute, C2694).
+SHUT_PAIR_SECONDS = 60
 #: How long transitions are kept: an hour (13d's window; the schema's longest flap window).
 KEEP_SECONDS = 3600
 #: The most transitions kept an interface (the schema's most `heal_flap_transitions`, 100).
@@ -67,10 +78,15 @@ def _iso(epoch: float) -> str:
 
 
 def transition_of(line: dict):
-    """``(interface, state)`` for one of the reader's lines that is an UPDOWN line, or None."""
+    """``(interface, state)`` for one of the reader's lines that is an UPDOWN line, or None;
+    a shutdown's line is ``(interface, SHUT)``."""
     if (line or {}).get("mn") not in MNEMONICS:
         return None
-    m = _TEXT.match((line.get("text") or "").strip())
+    text = (line.get("text") or "").strip()
+    if line.get("mn") == ADMIN:
+        m = _ADMIN_TEXT.match(text)
+        return (m.group("iface"), SHUT) if m else None
+    m = _TEXT.match(text)
     return (m.group("iface"), m.group("state")) if m else None
 
 
@@ -207,15 +223,31 @@ def from_syslog(store: str, value: dict, now: float = None) -> dict:
 
         doc.setdefault("cursors", {})[store] = max(float(l.get("ts") or 0) for l in new)
         nets = doc.setdefault("networks", {})
+        added = set()
         for network, dev, iface, state, ts in found:
             # Keyed by the network's one id (C1903), never its display name.
             entry = nets.setdefault(listref.network_id(network), {}).setdefault(
                 dev, {}).setdefault(
                 iface.lower(), {"interface": iface, "state": "", "transitions": []})
+            if state == SHUT:
+                # A person's shutdown (C2694): no transition, and neither is its line
+                # protocol's down, nor the up its no shutdown logs. A down that arrived just
+                # before this line is the shutdown's own, and is taken back.
+                last = entry["transitions"][-1] if entry["transitions"] else None
+                if (last and last[1] == "down" and entry["state"] == "down"
+                        and 0 <= ts - last[0] <= SHUT_PAIR_SECONDS):
+                    entry["transitions"].pop()
+                    if id(last) in added:
+                        counts["recorded"] -= 1
+                entry["state"], entry["shut"] = "down", True
+                continue
             if entry["state"] == state:
                 continue                       # its line protocol following the link: one
             entry["state"] = state
+            if entry.pop("shut", False):
+                continue                       # the no shutdown's up: a person's act
             entry["transitions"].append([ts, state])
+            added.add(id(entry["transitions"][-1]))
             counts["recorded"] += 1
         # The pruning walks the stored keys themselves (each already a network's id).
         for nid, devices in list(nets.items()):
