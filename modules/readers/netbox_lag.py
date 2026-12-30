@@ -18,8 +18,10 @@ NetBox page's, scoped to the device from its NetBox tab) brings NetBox up to the
 - *cables*: each link the Topology reader's stored LLDP has both ends reporting between two
   managed devices of the network (`netbox_client.lldp_cable_plan`) where NetBox holds a cable at
   neither end.
-Prefixes are not counted: one is the network's, made by whichever device's import comes first,
-and a row per device would count it again for each.
+- *prefixes* (C1375): each network of those addresses the import would make (a host network
+  left out) that NetBox holds in no prefix of the same VRF. A prefix is the network's, made by
+  whichever device's import comes first, so each is counted once, on the first device by name
+  whose golden holds it, never again for each device that holds it.
 
 **Its population** is each network's inventory with a committed golden, judged only where the
 network is in NetBox at all (its site exists, or a device of it carries a NetBox id): a network
@@ -34,7 +36,8 @@ NetBox, as the tab looked each one up.
 **What it costs.** No device, and nothing per request: per network, one `git ls-tree` and one
 `git cat-file --batch` for the committed goldens, and NetBox's site, devices, interfaces and
 addresses read in pages of `CHUNK` devices (four requests per 50 devices), and any device
-those do not find looked for by its name (three more per 50 such devices). Consumers read the
+those do not find looked for by its name (three more per 50 such devices), and the prefixes
+the goldens would make, 50 a request (C1375). Consumers read the
 stored value.
 """
 
@@ -223,6 +226,65 @@ def golden_holds(text: str, excluded: set) -> tuple:
     return names, addresses
 
 
+def golden_prefixes(text: str, excluded: set, network: str) -> list:
+    """``[(prefix, VRF name)]`` the import would make from a golden (C1375), in its order: the
+    network of each address `golden_holds` counts, a host network left out
+    (`_is_host_network`, as the import leaves it), in the interface's VRF or, on an interface
+    in none, the network's own VRF, which the import names after the network."""
+    import ipaddress
+
+    from modules.netbox_client import _is_host_network, _parse_all_interfaces_from_config
+
+    out = []
+    for intf in _parse_all_interfaces_from_config(text or ""):
+        vrf = intf.get("vrf_name") or ""
+        if vrf and vrf.lower() in excluded:
+            continue
+        for a in ([intf.get("cidr")] + list(intf.get("secondary_ips") or [])
+                  + list(intf.get("ipv6_addresses") or [])):
+            if not a:
+                continue
+            try:
+                net = str(ipaddress.ip_interface(a).network)
+            except ValueError:
+                continue
+            key = (net, vrf or network)
+            if not _is_host_network(net) and key not in out:
+                out.append(key)
+    return out
+
+
+def prefixes_held(session, base: str, wanted) -> set:
+    """``{(prefix, VRF name lowered)}``: which of *wanted* (`golden_prefixes`' pairs) NetBox
+    holds, read by prefix, 50 a request (NetBox's ``prefix`` filter on ``ipam/prefixes/`` takes
+    many values and matches each exactly, read in its 4.x source 2026-12-30). A prefix in no
+    VRF is held as ``""``. Raises when NetBox does not answer."""
+    from modules.netbox_client import _nb_get
+
+    held = set()
+    for chunk in _chunks(sorted({p for p, _v in wanted})):
+        for p in _nb_get(session, base, "ipam/prefixes/", prefix=chunk):
+            vrf = p.get("vrf")
+            held.add((str(p.get("prefix")),
+                      str((vrf.get("name") if isinstance(vrf, dict) else vrf) or "").lower()))
+    return held
+
+
+def network_prefixes(network: str, wanted: dict, held: set) -> dict:
+    """``{host: ["prefix" or "prefix in VRF v"]}``: each prefix NetBox lacks, counted once, on
+    the first device (by name) whose golden holds it (C1375: a prefix is the network's, made
+    by whichever device's import comes first). *wanted* is ``{host: golden_prefixes}``."""
+    seen, out = set(), {}
+    for host in sorted(wanted):
+        for net, vrf in wanted.get(host) or ():
+            if (net, vrf.lower()) in held or (net, vrf.lower()) in seen:
+                continue
+            seen.add((net, vrf.lower()))
+            out.setdefault(host, []).append(net if vrf == network
+                                            else f"{net} in VRF {vrf}")
+    return out
+
+
 def device_lag(host: str, golden: str, held: dict, cables: list, excluded: set,
                golden_ports: dict = None) -> dict:
     """``{"interfaces", "addresses", "cables", "absent", "netbox_id"}``: what *host*'s committed
@@ -265,7 +327,9 @@ def device_lag(host: str, golden: str, held: dict, cables: list, excluded: set,
 def network_lag(list_name: str, hosts, goldens: dict, held: dict, stored: dict,
                 excluded: set) -> dict:
     """One network's value: ``{"in_netbox", "checked", "devices": {host: lag}, "lldp_error",
-    "lldp_at"}``, *devices* holding only the devices that lag."""
+    "lldp_at"}``, *devices* holding only the devices that lag, each lag `device_lag`'s with
+    its ``prefixes`` (C1375): counted only when *held* carries NetBox's ``prefixes`` and the
+    goldens' ``golden_prefixes`` (`read` sets both), else none."""
     from modules.netbox_client import _shorten_iface_name, lldp_cable_plan
 
     in_netbox = bool(held["site"] or held["devices"])
@@ -277,12 +341,16 @@ def network_lag(list_name: str, hosts, goldens: dict, held: dict, stored: dict,
     for h, text in goldens.items():
         names = golden_holds(text, excluded)[0]
         ports[h] = set(names) | {_shorten_iface_name(n) for n in names}
+    # C1375: prefixes only where NetBox's were read (`held["prefixes"]`, `read`'s).
+    prefixes = network_prefixes(list_name, held.get("golden_prefixes") or {},
+                                held.get("prefixes") or set())
     for host in sorted(h for h in hosts if h in goldens):
         out["checked"] += 1
         cables, _reported = lldp_cable_plan(stored.get("links") or [],
                                             stored.get("managed") or {}, {host})
         lag = device_lag(host, goldens[host], held, cables, excluded, golden_ports=ports)
-        if lag["interfaces"] or lag["addresses"] or lag["cables"]:
+        lag["prefixes"] = prefixes.get(host, [])
+        if lag["interfaces"] or lag["addresses"] or lag["cables"] or lag["prefixes"]:
             out["devices"][host] = lag
     return out
 
@@ -311,11 +379,17 @@ def read(population=None, ready=None, goldens_for=None, links_for=None,
             networks[listref.network_id(list_name)] = {"error": err, "records": recs}
             continue
         stored = (links_for or N.stored_lldp_links)(list_name)
+        # C972: each network's own excluded VRFs.
+        excl = N.excluded_vrfs(list_name) if excluded is None else excluded
+        if held.get("site") or held.get("devices"):
+            # C1375: the prefixes the goldens would make, read only for a network in NetBox.
+            wanted = {h: golden_prefixes(goldens[h], excl, list_name)
+                      for h in hosts if h in goldens}
+            held["golden_prefixes"] = wanted
+            held["prefixes"] = prefixes_held(session, base,
+                                             [k for v in wanted.values() for k in v])
         networks[listref.network_id(list_name)] = dict(
-            network_lag(list_name, hosts, goldens, held, stored,
-                        # C972: each network's own excluded VRFs.
-                        N.excluded_vrfs(list_name) if excluded is None else excluded),
-            records=recs)
+            network_lag(list_name, hosts, goldens, held, stored, excl), records=recs)
     return {"configured": True, "networks": networks}
 
 
@@ -387,14 +461,16 @@ def stored_record(list_name: str, host: str, cached=None) -> dict:
 
 READER = reader_job.register(reader_job.Reader(
     name=NAME,
-    what=("whether NetBox holds each device's committed golden: its interfaces, addresses and "
+    what=("whether NetBox holds each device's committed golden: its interfaces, addresses, "
+          "prefixes and "
           "LLDP cables the import would add; and each device's NetBox record and counts, which "
           "its NetBox tab draws"),
     endpoints=("each list's config repository: golden/ at HEAD (one ls-tree, one cat-file "
                "--batch) and the manifest",
                "NetBox: GET /api/dcim/sites/, /api/dcim/devices/, /api/dcim/interfaces/ and "
                "/api/ipam/ip-addresses/ (each network's, 50 devices a request; a device its "
-               "site and id do not find, by its name, 50 names a request)",
+               "site and id do not find, by its name, 50 names a request), "
+               "and /api/ipam/prefixes/ (the goldens' prefixes, 50 a request)",
                "this host: the Topology reader's stored LLDP links"),
     interval_seconds=INTERVAL_SECONDS,
     interval_basis=("every write that moves it wakes it at once (an import, an adoption, an "

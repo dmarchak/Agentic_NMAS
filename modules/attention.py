@@ -177,7 +177,8 @@ ROW_KINDS = {
                                  "mask it, remove it by hand, or repair the record first"),
     # C1344: onboarding writes NetBox once, from the bootstrap golden; a deploy never does.
     ("netbox-lag", "behind"): ("a device's NetBox record holds less than its committed golden: "
-                               "interfaces, addresses or LLDP cables the import would add",
+                               "interfaces, addresses, prefixes or LLDP cables the import "
+                               "would add",
                                "preview the import of that device from its NetBox tab, and "
                                "confirm it"),
     ("records", "mismatch"): ("a record store moved to the records database no longer matches "
@@ -641,7 +642,8 @@ CLEARS = {
     ("reachability", "not-answering"): (("resolves",), "every device answers its probe again "
                                         "(every 5 s)"),
     ("netbox-lag", "behind"): (("resolves",), "the reader reads NetBox holding the device's "
-                               "committed interfaces, addresses and cables: at once when an "
+                               "committed interfaces, addresses, prefixes and cables: at once "
+                               "when an "
                                "import, an onboarding's Verify or a saved config commit wakes it, "
                                "else within 5 minutes"),
     ("intent-format", "hand"): (("resolves",), "the device's intent is committed in Mercury's "
@@ -4842,12 +4844,16 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
         judged += 1
         checked += int(net.get("checked") or 0)
         for host, lag in sorted((net.get("devices") or {}).items()):
-            ni, na, nc = (len(lag.get(k) or []) for k in ("interfaces", "addresses", "cables"))
+            ni, na, nc, np_ = (len(lag.get(k) or [])
+                               for k in ("interfaces", "addresses", "cables", "prefixes"))
+            # C1375: a prefix is the network's, counted on the first device holding it, so
+            # it is said only where there is one.
             counts = (f"{_n(ni, 'interface', 'interfaces')}, {_n(na, 'address', 'addresses')}, "
-                      f"{_n(nc, 'cable', 'cables')} to add")
+                      f"{_n(nc, 'cable', 'cables')}"
+                      + (f", {_n(np_, 'prefix', 'prefixes')}" if np_ else "") + " to add")
             shown = [f"{k}: " + ", ".join((lag.get(k) or [])[:5])
                      + (f" and {len(lag[k]) - 5} more" if len(lag.get(k) or []) > 5 else "")
-                     for k in ("interfaces", "addresses", "cables") if lag.get(k)]
+                     for k in ("interfaces", "addresses", "prefixes", "cables") if lag.get(k)]
             cause = ((f"NetBox holds no record of {host}" if lag.get("absent") else
                       f"NetBox's record of {host} (device {lag.get('netbox_id')}) lacks what "
                       "its committed saved config holds")
@@ -4860,6 +4866,7 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
                 what=f"NetBox holds less than {host}'s committed configuration: {counts}",
                 devices=[host], cause=cause, read_at=value_at,
                 operands={"network": name, "interfaces": ni, "addresses": na, "cables": nc,
+                          "prefixes": np_,
                           "writes": "off" if off else "on"},
                 action={"label": (f"Import into NetBox…: {host}'s NetBox tab previews the "
                                   f"import of {host} alone, then confirm it"

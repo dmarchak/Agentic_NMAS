@@ -451,7 +451,8 @@ the last good record and says why.
 Below the record, whether NetBox holds what the device's committed saved config describes, as the
 reader last compared them (with when): "NetBox holds less than edge1's committed
 configuration: 1 interface, 2 addresses, 1 cable to add", with **What NetBox lacks** listing
-each one. Otherwise it says NetBox holds them, or why it is not known (NetBox not configured,
+each one. A prefix NetBox lacks is the network's, so it is counted on the first device by name
+whose saved config holds it, and said there only. Otherwise it says NetBox holds them, or why it is not known (NetBox not configured,
 the network not in NetBox). The same comparison is a [Needs attention](needs-attention) row.
 
 **Import into NetBox…** previews the import of this device alone. It is the NetBox page's own

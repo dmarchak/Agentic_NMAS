@@ -54,15 +54,15 @@
   {%- if nb.configured and lag %}
   {%- set l = lag.lag or {} %}
   {%- if lag.state == 'behind' %}
-  {%- set ni, na, nc = (l.interfaces or [])|length, (l.addresses or [])|length, (l.cables or [])|length %}
-  <div class="notice notice-warn nb-lag" role="status">{{ icon('warn') }}<div><p><strong>NetBox holds less than {{ device.hostname }}'s committed configuration:</strong> {{ ni }} interface{{ '' if ni == 1 else 's' }}, {{ na }} address{{ '' if na == 1 else 'es' }}, {{ nc }} cable{{ '' if nc == 1 else 's' }} to add{% if l.absent %}: NetBox holds no record of it yet{% else %} to NetBox device {{ l.netbox_id }}{% endif %}.{% if lag.lldp_error %} Cables are not counted: {{ lag.lldp_error }}.{% endif %} <span class="muted small">Compared {{ stamp(lag.value_at, note='when the reader compared the committed saved config with NetBox') }}</span></p>
+  {%- set ni, na, nc, np = (l.interfaces or [])|length, (l.addresses or [])|length, (l.cables or [])|length, (l.prefixes or [])|length %}
+  <div class="notice notice-warn nb-lag" role="status">{{ icon('warn') }}<div><p><strong>NetBox holds less than {{ device.hostname }}'s committed configuration:</strong> {{ ni }} interface{{ '' if ni == 1 else 's' }}, {{ na }} address{{ '' if na == 1 else 'es' }}, {{ nc }} cable{{ '' if nc == 1 else 's' }}{% if np %}, {{ np }} prefix{{ '' if np == 1 else 'es' }}{% endif %} to add{% if l.absent %}: NetBox holds no record of it yet{% else %} to NetBox device {{ l.netbox_id }}{% endif %}.{% if lag.lldp_error %} Cables are not counted: {{ lag.lldp_error }}.{% endif %} <span class="muted small">Compared {{ stamp(lag.value_at, note='when the reader compared the committed saved config with NetBox') }}</span></p>
     <details class="evidence" data-keep="netbox-lacks"><summary>What NetBox lacks</summary>
       <dl class="facts">
-        {%- for k, words in [('interfaces', 'Interfaces'), ('addresses', 'Addresses'), ('cables', "Cables, from both ends' LLDP")] if l[k] %}<div><dt>{{ words }}</dt><dd class="mono">{{ l[k]|join(', ') }}</dd></div>{% endfor %}
+        {%- for k, words in [('interfaces', 'Interfaces'), ('addresses', 'Addresses'), ('prefixes', 'Prefixes, each counted on the first device holding it'), ('cables', "Cables, from both ends' LLDP")] if l[k] %}<div><dt>{{ words }}</dt><dd class="mono">{{ l[k]|join(', ') }}</dd></div>{% endfor %}
       </dl>
     </details></div></div>
   {%- elif lag.state == 'level' %}
-  <p class="muted nb-lag">NetBox holds the interfaces, addresses and LLDP cables {{ device.hostname }}'s committed saved config describes (compared {{ stamp(lag.value_at, note='when the reader compared the committed saved config with NetBox') }}).</p>
+  <p class="muted nb-lag">NetBox holds the interfaces, addresses, prefixes and LLDP cables {{ device.hostname }}'s committed saved config describes (compared {{ stamp(lag.value_at, note='when the reader compared the committed saved config with NetBox') }}).</p>
   {%- else %}
   <p class="muted nb-lag">Whether NetBox holds {{ device.hostname }}'s committed saved config is not known: {{ lag.why }}.</p>
   {%- endif %}

@@ -245,6 +245,99 @@ class TestTheLagIsCounted:
         assert bare["why"] == f"{LIST} is not in NetBox (no site or device record)", bare
 
 
+def _gi4_networks(text):
+    """Gi4's networks, from the golden's own lines (`_gi4_addresses`)."""
+    return {str(ipaddress.ip_interface(a).network) for a in _gi4_addresses(text)}
+
+
+def _drop_prefixes(fake, nets):
+    """NetBox without the prefixes *nets* (the r3 to r4 link's, which r4's import made)."""
+    held = fake.store.get("ipam/prefixes", [])
+    assert nets <= {p["prefix"] for p in held}, "floor: r4's import made the link's prefixes"
+    fake.store["ipam/prefixes"] = [p for p in held if p["prefix"] not in nets]
+
+
+class TestThePrefixes:
+    """C1375: the row counted no prefix, so a golden's new subnet NetBox lacks was drawn only
+    by the import's own preview. A prefix is the network's: counted once, on the first device
+    by name whose golden holds it."""
+
+    def test_c1375_the_link_s_prefixes_netbox_lacks_are_counted_once_on_r3(self, world):
+        nets = _gi4_networks(_fleet("r3"))
+        assert nets == _gi4_networks(_fleet("r4")) and len(nets) == 2, \
+            "floor: both ends' goldens hold the link's IPv4 and IPv6 networks"
+        _drop_prefixes(world.fake, nets)
+        devices = _lag(world)["networks"][NID]["devices"]
+        assert set(devices["r3"]["prefixes"]) == nets, devices["r3"]
+        assert {ipaddress.ip_network(p).version for p in devices["r3"]["prefixes"]} == {4, 6}
+        assert devices["r4"]["prefixes"] == [], "a prefix is counted once, never per device"
+
+    def test_c1375_control_a_prefix_netbox_holds_is_not_counted(self, world):
+        net = _lag(world)["networks"][NID]
+        assert net["devices"]["r3"]["prefixes"] == [] and net["devices"]["r4"]["prefixes"] == []
+
+    def test_c1375_a_prefix_held_only_in_another_vrf_is_counted(self, world):
+        """The import gets a prefix by prefix and VRF (an interface in none is in the
+        network's own VRF): one NetBox holds only in another VRF is still made."""
+        nets = _gi4_networks(_fleet("r3"))
+        world.fake.store.setdefault("ipam/vrfs", []).append({"id": 9999, "name": "elsewhere",
+                                                             "rd": ""})
+        for p in world.fake.store["ipam/prefixes"]:
+            if p["prefix"] in nets:
+                p["vrf"] = {"id": 9999, "name": "elsewhere"}
+        assert set(_lag(world)["networks"][NID]["devices"]["r3"]["prefixes"]) == nets
+
+    def test_c1375_the_row_and_the_tab_say_the_prefixes(self, world):
+        from modules import attention
+        from modules.readers import netbox_lag
+        _drop_prefixes(world.fake, _gi4_networks(_fleet("r3")))
+        value = _lag(world)
+        rows = {r["id"]: r for r in attention.netbox_lag_source(cached=_cached(value),
+                                                                writes=True)["rows"]}
+        row = rows[f"netbox-lag:{LIST}:r3"]
+        assert row["what"] == ("NetBox holds less than r3's committed configuration: "
+                               "1 interface, 2 addresses, 1 cable, 2 prefixes to add")
+        assert row["operands"]["prefixes"] == 2 and "prefixes: " in row["cause"]
+        assert rows[f"netbox-lag:{LIST}:r4"]["what"].endswith("1 cable to add")
+        html = TestTheTab()._render(netbox_lag.stored_for(LIST, "r3", cached=_cached(value)))
+        assert "1 cable, 2 prefixes to add" in html and "<dt>Prefixes" in html
+
+    def test_c1375_golden_prefixes_leave_out_host_networks_and_excluded_vrfs(self):
+        from modules.readers.netbox_lag import golden_prefixes
+        text = ("interface Loopback0\n ip address 192.0.2.1 255.255.255.255\n"
+                " ipv6 address 2001:DB8::1/128\n!\n"
+                "interface GigabitEthernet1\n vrf forwarding Mgmt-intf\n"
+                " ip address 198.51.100.2 255.255.255.0\n!\n"
+                "interface GigabitEthernet2\n vrf forwarding blue\n"
+                " ip address 192.0.2.9 255.255.255.252\n ipv6 address 2001:DB8:0:1::1/64\n!\n"
+                "interface GigabitEthernet3\n ip address 192.0.2.17 255.255.255.248\n"
+                " ip address 192.0.2.33 255.255.255.248 secondary\n!\n")
+        assert golden_prefixes(text, {"mgmt-intf"}, "net") == [
+            ("192.0.2.8/30", "blue"), ("2001:db8:0:1::/64", "blue"),
+            ("192.0.2.16/29", "net"), ("192.0.2.32/29", "net")]
+
+    def test_c1375_prefixes_are_read_fifty_a_request(self):
+        from modules.readers.netbox_lag import prefixes_held
+        asked = []
+
+        class Session:
+            def get(self, url, params=None, timeout=None):
+                asked.append(list(params["prefix"]))
+
+                class R:
+                    def raise_for_status(self):
+                        pass
+
+                    def json(self):
+                        return {"results": [{"prefix": p, "vrf": None}
+                                            for p in params["prefix"][:1]], "next": None}
+                return R()
+        wanted = [(f"192.0.2.{i}/32", "net") for i in range(120)]
+        held = prefixes_held(Session(), BASE, wanted)
+        assert [len(a) for a in asked] == [50, 50, 20]
+        assert len(held) == 3 and all(v == "" for _p, v in held)
+
+
 class TestTheRow:
     def test_the_row_names_the_counts_and_the_scoped_import(self, world):
         from modules import attention

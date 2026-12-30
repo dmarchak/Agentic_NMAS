@@ -600,6 +600,8 @@ adoption, or a deploy or Save that commits a saved config). A device holding mor
 row: "NetBox holds less than edge1's committed configuration: 1 interface, 2 addresses, 1
 cable to add". It counts the interfaces and the IPv4 and IPv6 addresses the import would add,
 and the cables it would make from LLDP (a link both ends report between two managed devices).
+A prefix the import would make is the network's, so it is counted once, on the first device by
+name whose saved config holds it ("…, 1 cable, 2 prefixes to add"), and only when there is one.
 Its cause names each one. Its action, **Import into NetBox…**, opens the device's NetBox tab,
 whose **Import into NetBox…** previews the import of that device alone. While NetBox writes
 are off the row says so, and where they come on. The row clears when the import lands and the

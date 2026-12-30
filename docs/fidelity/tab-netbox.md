@@ -15,9 +15,12 @@ Services mockups NSOT_STAGE7_PLAN 1g signed off on 2026-09-30; `redesign/PhoneNe
 is the sidebar's NetBox page at phone width, read for the tab's phone layout.
 Shots: the board at 1440 and 1280 (`tab-netbox-board-*`), PhoneNetBox at 390; the page at 1440,
 1280 and 390 (`tab-netbox-page-*`).
-Compared 2026-12-29.
+Compared 2026-12-29; compared again 2026-12-30 after C1375 (What NetBox lacks counts and lists
+the prefixes the import would make): the page's shots at 1280 and 390 draw every region as the
+table says. The shot's world is not judged, so the behind notice where the prefixes are counted
+is not in the shots; its words are held by tests/test_netbox_after_intent.py (`TestThePrefixes`).
 Templates compared: templates/v2/_netbox.html
-Templates sha256: `35c8b38501ecc153d4b8a5c14173b4fc10c9a649fd83ec984c61a4febfac28d0`
+Templates sha256: `77dd01e27e48edaef14f1bac5047109c616d8e68a97d5c70c6473645b014834c`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).
@@ -32,7 +35,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | A platform NetBox holds differently | not drawn | a notice above the facts naming NetBox's platform, the inventory's, and that the inventory's is the one Mercury uses | **deviation** (log: A device's Inventory tab: NetBox's record as facts, its interfaces and addresses counted) |
 | Config context | "masked: 2 credential positions hold no value" | not drawn | **deviation** (log: A device's Inventory tab: NetBox's record as facts, its interfaces and addresses counted) |
 | Drift | "1 change made in NetBox directly", see it | "Mercury has recorded no write to this record", or its writes counted with the last one's time and person | **same** |
-| Interfaces, addresses and cables | a table per interface: address, VRF, cable to | not drawn; what NetBox lacks of the committed saved config, under What NetBox lacks, or that it holds all of it | **deviation** (log: A device's Inventory tab: NetBox's record as facts, its interfaces and addresses counted) |
+| Interfaces, addresses and cables | a table per interface: address, VRF, cable to | not drawn; what NetBox lacks of the committed saved config (interfaces, addresses, prefixes, cables), under What NetBox lacks, or that it holds all of it | **deviation** (log: A device's Inventory tab: NetBox's record as facts, its interfaces and addresses counted) |
 | Open in NetBox | the record's NetBox link in Object | "Open in NetBox" under the facts, then when the record was read and how often | **same** |
 | Read-only line | "Read-only. NetBox is written only by the NMAS's imports and onboarding; there is no edit here and no link to edit it in NetBox." | Import into NetBox… and Set status…, each previewed and confirmed once, and the line saying so | **deviation** (log: The device page's NetBox tab gains "What NetBox lacks" and Import into NetBox… (0f, C1344)) |
 | Phone width | PhoneNetBox: the NetBox page's cards stacked | the provenance, the notice and the facts one under another, each fact's name beside its value, the buttons under them; nothing past the screen | **same** |

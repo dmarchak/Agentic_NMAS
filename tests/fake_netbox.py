@@ -56,7 +56,7 @@ REMOVED_FIELDS = {"ipam/prefixes": ("site",)}
 RENDERED = {"dcim/sites": (("region",), ()),
             "dcim/devices": (("primary_ip4", "primary_ip6"), ()),
             "dcim/interfaces": (("vrf", "lag", "untagged_vlan"), ("type", "mode", "duplex")),
-            "ipam/prefixes": (("role",), ()),
+            "ipam/prefixes": (("role", "vrf"), ()),
             "ipam/ip-addresses": (("vrf",), ())}
 
 #: Where each rendered foreign key points, and the fields of NetBox 4.x's brief serializer
