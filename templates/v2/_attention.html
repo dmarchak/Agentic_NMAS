@@ -414,6 +414,7 @@
       {%- endif %}
       {%- endif %}
       {%- if r.clears %}<p class="att-clears">Clears when {{ r.clears.when }}{% if r.clears_at %} (by {{ clock(r.clears_at, 'date') }}){% endif %}.</p>{% endif %}
+      {%- if r.changes_at %}<p class="att-clears">Escalates at {{ clock(r.changes_at, 'date') }} if no one has answered it by then.</p>{% endif %}
       {%- if r.acknowledge %}
 {{ ack_form(r) }}
       {%- endif %}

@@ -160,6 +160,24 @@ def test_on_an_arista_the_drop_sits_over_forwarding_and_under_dhcp(owned):
     assert added["match"]["ipv4_src"] == SOURCE and not added["actions"]
 
 
+def test_c4131_a_drop_under_forwarding_says_what_it_will_not_stop(owned):
+    """C4131: where the lowest flow serving a class the response owns sits under the
+    forwarding (the DHCP steering at priority 1, forwarding at 1000), the drop goes under it,
+    so under the forwarding too: the preview says, under What will not happen, that it does
+    not drop what the forwarding above it takes first; a drop over the forwarding says none."""
+    low = [dict(f, priority=1) if f["priority"] in (1100, 1101) else f for f in served(0)]
+    _with(owned, [LLDP] + low + forwarding(0))
+    preview = _drop()
+    assert preview["ok"], preview["error"]
+    assert preview["params"]["priority"] < 1000, preview["params"]
+    assert ("does not drop or limit what 2 flows above it forward first (the highest at "
+            "priority 1000): those packets are forwarded as before.") in " ".join(
+                preview["plan"]["will_not"]), preview["plan"]["will_not"]
+    _with(owned, ARISTA)
+    over = _drop()
+    assert over["ok"] and not [w for w in over["plan"]["will_not"] if "forward first" in w]
+
+
 def test_on_an_open_vswitch_server_the_drop_sits_in_table_0_under_dhcp(owned):
     _with(owned, OVS)
     preview = _drop()

@@ -721,6 +721,7 @@ def plan(network: str, ask: dict, *, driver=None, writer: str = None) -> dict:
         refused = protected.flow_refusal_detail(pset, changes, dpid, conn, writer=who,
                                                 switch_flows=flows)
         out["warnings"] += refused.get("notes") or []
+        out["will_not"] += refused.get("will_not") or []
         if refused["words"]:
             # What of the protected set refused it, for the record a refused press keeps
             # (`keep_refusal`, C2944). The plan writes nothing: it is every preview's.

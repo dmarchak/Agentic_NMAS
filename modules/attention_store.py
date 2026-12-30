@@ -627,13 +627,15 @@ def _sight(network: str, page: dict, now: float) -> None:
 
 
 def _clears_at(result: dict):
-    """The soonest moment one of *result*'s rows clears by time, as an epoch; None if none."""
+    """The soonest moment one of *result*'s rows clears or changes by time (`clears_at`,
+    `changes_at`, C2129), as an epoch; None if none."""
     from modules.attention import _ts
 
     # Mercury's own rows clear by time too (drawn on System health, the UX fork's step 5a).
-    at = [_ts(r.get("clears_at"))
+    at = [_ts(r.get(k))
           for top in (result.get("rows") or []) + (result.get("mercury") or [])
-          for r in [top] + (top.get("folded") or []) if r.get("clears_at")]
+          for r in [top] + (top.get("folded") or [])
+          for k in ("clears_at", "changes_at") if r.get(k)]
     at = [t for t in at if t]
     return min(at) if at else None
 

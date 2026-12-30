@@ -46,6 +46,28 @@ def _groups_of(reg) -> dict:
     return out
 
 
+def group_of(name: str):
+    """The settings group integration *name* reads, or None when no network chooses for it."""
+    return _groups_of({name}).get(name)
+
+
+def item_for(value: dict, name: str, group: str, list_name: str):
+    """The probe's answer for integration *name* as network *list_name* reads it: Default's
+    (``integrations``) when the network reads Default's configuration of settings group
+    *group* (or *group* is None: no network chooses for it), else the network's own
+    (``configs``), never Default's for another network's (C972); None when none was probed
+    or the network declared it not applicable. An unreadable list store raises
+    (`integration_groups.group_id`)."""
+    from modules import integration_groups as IG
+
+    gid = IG.group_id(group, list_name) if group else IG.DEFAULT_GROUP
+    if gid is None:
+        return None
+    if gid == IG.DEFAULT_GROUP:
+        return next((i for i in value.get("integrations") or [] if i.get("name") == name), None)
+    return ((value.get("configs") or {}).get(name) or {}).get(gid)
+
+
 def _default_values(groups_of: dict) -> dict:
     """``{integration name: fingerprint}`` of Default's configuration as it is probed
     (`integration_groups.fingerprint`); one that cannot be read is left out, so its answer

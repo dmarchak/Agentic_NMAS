@@ -190,6 +190,31 @@ def test_an_incident_unanswered_past_the_threshold_escalates_to_danger(networks)
     assert _rows(T0 + 61 * MIN) == []
 
 
+def test_c2129_the_escalation_s_moment_is_re_read_at_once(networks):  # noqa: F811
+    """C2129: the row says when it escalates (`changes_at`, the proposal's time plus the
+    threshold), the badge's next change and the store's timed re-read take it as they take
+    `clears_at`, so the escalation is drawn at its moment, never up to the SDN reader's
+    30 s later; an escalated row has no such moment left."""
+    from modules import attention_store
+    _propose("k1")
+    (before,) = _rows(T0 + 15 * MIN - 1)
+    assert before["changes_at"] == LP._iso(T0 + 15 * MIN) and not before["clears_at"]
+    assert A.badge_of([before], [])["next_change_at"] == LP._iso(T0 + 15 * MIN)
+    assert attention_store._clears_at({"rows": [before]}) == T0 + 15 * MIN
+    (after,) = _rows(T0 + 15 * MIN)
+    assert after["level"] == "danger" and after["changes_at"] is None
+    assert A.badge_of([after], [])["next_change_at"] is None
+    # The person reads the moment on the row; an escalated row draws none.
+    import app as nmas
+    from flask import render_template
+
+    def drawn(r):
+        with nmas.app.test_request_context("/v2/attention"):
+            return render_template("v2/_attention.html", attention_trigger="", a={
+                "rows": [r], "sources": [], "badge": {"n": 1}})
+    assert "Escalates at " in drawn(before) and "Escalates at " not in drawn(after)
+
+
 def test_the_wait_is_counted_from_the_proposal_not_the_detection(networks):  # noqa: F811
     """Mercury's clock at the proposal (the response store's time), never the detection's
     time: a detection stamped an hour earlier does not make a fresh incident escalated."""

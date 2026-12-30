@@ -953,17 +953,18 @@ def answer(client, built: dict, rng: dict, step: int, now: float) -> dict:
 # ---------------------------------------------------------------------------- the view
 
 def _probe(list_name: str) -> dict:
-    """What the integrations probe last said of Prometheus: ``{"state", "at"}`` or {}."""
+    """What the integrations probe last said of the Prometheus *list_name* reads (its own
+    configuration's answer, or Default's when it inherits; C972): ``{"state", "at"}`` or {}."""
     from modules import reader_job
+    from modules.readers import integration_health as IH
     try:
         got = reader_job.read_cached_for("integrations", list_name)
+        good = ((got.get("doc") or {}).get("last_good") or {})
+        item = IH.item_for(good.get("value") or {}, "prometheus", IH.group_of("prometheus"),
+                           list_name)
     except Exception:                                 # noqa: BLE001
         return {}
-    good = ((got.get("doc") or {}).get("last_good") or {})
-    for i in ((good.get("value") or {}).get("integrations") or []):
-        if i.get("name") == "prometheus":
-            return {"state": i.get("state", ""), "at": good.get("value_at", "")}
-    return {}
+    return {"state": item.get("state", ""), "at": good.get("value_at", "")} if item else {}
 
 
 def _stores(list_name: str) -> dict:

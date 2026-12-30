@@ -125,6 +125,16 @@ class TestTheReader:
         assert "configs" not in v and "could not be listed" in v["configs_error"]
         assert {i["name"] for i in v["integrations"]} == set(REG), "Default's are still read"
 
+    def test_c972_history_s_probe_is_of_the_prometheus_its_network_reads(self, networks):
+        """History's "what the probe last said" of Prometheus is the network's own
+        configuration's answer, never Default's for every network (C972): Remote's own
+        Prometheus is up while Default has none."""
+        from modules import history_promq
+        _store()
+        assert history_promq._probe("Remote")["state"] == "up"
+        assert history_promq._probe("Lab-3")["state"] == "not_configured", "it inherits Default's"
+        assert history_promq._probe(L.DEFAULT_LIST)["state"] == "not_configured"
+
 
 class TestTheCards:
     def test_each_card_says_whether_it_works_with_one_button(self, networks, monkeypatch):

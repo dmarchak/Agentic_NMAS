@@ -981,7 +981,8 @@ def _iso(ts) -> str:
 
 def row(*, source: str, kind: str, key: str, what: str, cause: str, action: dict,
         level: str, devices=(), since=None, operands: dict = None,
-        attach_to: str = None, event: str = None, clears_at=None, read_at=None) -> dict:
+        attach_to: str = None, event: str = None, clears_at=None, read_at=None,
+        changes_at=None) -> dict:
     """The only constructor for a Needs attention row.
 
     *kind* names the row's declared kind (ROW_KINDS): what is wrong and the
@@ -996,7 +997,10 @@ def row(*, source: str, kind: str, key: str, what: str, cause: str, action: dict
 
     *event* names the one event a row of an ACKNOWLEDGED_HERE kind is about (a restart's
     time), which an acknowledgement is keyed on; such a row without one is refused, since
-    an acknowledgement of it could not tell this event from the next."""
+    an acknowledgement of it could not tell this event from the next.
+
+    *changes_at* is the moment the row escalates if no one answers it (an SDN response's
+    escalation, C2129): drawn as "Escalates at …", and a moment the badge recomputes at."""
     missing = [n for n, v in (("source", source), ("key", key), ("what", what),
                               ("cause", cause)) if not str(v or "").strip()]
     if not isinstance(action, dict) or not str(action.get("label") or "").strip():
@@ -1029,6 +1033,9 @@ def row(*, source: str, kind: str, key: str, what: str, cause: str, action: dict
             # sidebar's count re-read at it (the operator, 2026-10-02: the count must be right
             # at all times).
             "clears_at": _iso(clears_at) if clears_at else None,
+            # When a row CHANGES by time without clearing (an SDN response escalating, C2129),
+            # re-read at that moment as `clears_at` is, so it is never a source's cadence late.
+            "changes_at": _iso(changes_at) if changes_at else None,
             "event": str(event) if event else None, "acknowledge": acknowledgeable,
             "devices": [d for d in devices if d], "since": _iso(since),
             # When the reading behind the row was taken, for a row drawn from a stored value
@@ -5311,7 +5318,7 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
             rows.append(row(
                 source="sdn_responses", kind="awaiting", key=f"{network}:{r.get('id')}",
                 level="danger" if up or sev in ("high", "critical") else "warning",
-                since=since,
+                since=since, changes_at=None if up else ESC.due(r, after),
                 what=(f"{title}{' from ' + src if src else ''} on {network}, seen on "
                       f"{switches} switch{'es' if switches != 1 else ''}, {waits}"),
                 # C2820's survey, item 15: the incident's id, the action's key and the
@@ -10688,7 +10695,7 @@ def badge_of(rows: list, results: list, acknowledged: list = ()) -> dict:
     2026-11-11), and when the oldest source's value passes its promise. The page's own count
     is this one."""
     worst = min((LEVELS.index(r["level"]) for r in rows), default=None)
-    due = [_ts(r["clears_at"]) for r in rows if r.get("clears_at")]
+    due = [_ts(r[k]) for r in rows for k in ("clears_at", "changes_at") if r.get(k)]
     due += [t for t in (_ts(k.get("until")) for k in acknowledged or () if k.get("expires"))
             if t]
     stale = sorted((_ts(res["value_at"]) + res["stale_after_seconds"], res.get("label") or "")

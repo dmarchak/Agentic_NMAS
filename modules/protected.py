@@ -1326,7 +1326,7 @@ def flow_refusal_detail(pset: dict, changes: list, dpid, connection: dict, *,
                           "flow can be checked against it: nothing is sent"),
                 "by": [refused_by("unreadable", "the protected set",
                                   met=[str(pset.get("error") or "")])]}
-    notes = []
+    notes, will_not = [], []
     for n, change in enumerate(changes or []):
         do = change.get("do")
         flows = []
@@ -1371,6 +1371,17 @@ def flow_refusal_detail(pset: dict, changes: list, dpid, connection: dict, *,
                         "they match first, so this flow does not act on those packets: "
                         + "; ".join(flow_words(f) for f in first[:5])
                         + (f"; and {len(first) - 5} more" if len(first) > 5 else "") + ".")
+                    # C4131: those of them with actions forward what they take, so the
+                    # response's drop or rate limit never reaches it; said where the preview
+                    # says what will not happen, never a warning alone.
+                    onward = [f for f in first if f.get("actions")]
+                    if onward:
+                        will_not.append(
+                            f"Change {n + 1} does not drop or limit what {len(onward)} "
+                            f"flow{'s' if len(onward) != 1 else ''} above it forward first "
+                            f"(the highest at priority "
+                            f"{max(int(f.get('priority') or 0) for f in onward)}): those "
+                            "packets are forwarded as before.")
             if not removal:
                 hits = _object_hits(pset, dpid, flow)
                 if hits:
@@ -1378,7 +1389,7 @@ def flow_refusal_detail(pset: dict, changes: list, dpid, connection: dict, *,
                         f"change {n + 1} {verb} a flow naming a protected object: "
                         f"{'; '.join(hits)}. No write may: nothing is sent ({CITATION})"),
                         "by": [refused_by("object", h, citation=CITATION) for h in hits]}
-    return {"words": "", "by": [], "notes": notes}
+    return {"words": "", "by": [], "notes": notes, "will_not": will_not}
 
 
 def switch_note(pset: dict, dpid) -> str:

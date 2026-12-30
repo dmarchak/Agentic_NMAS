@@ -65,6 +65,15 @@ def judged(r: dict, after, now: float) -> dict:
     return {"up": after is None or waited is None or waited >= after, "waited": waited}
 
 
+def due(r: dict, after):
+    """When the awaiting response *r* reaches *after* minutes unanswered, as an epoch (C2129:
+    the moment its row escalates, which nothing announces); None when either is not known."""
+    from modules.attention import _ts
+
+    since = _ts(r.get("at"))
+    return since + 60 * after if since is not None and after is not None else None
+
+
 def key_of(r: dict) -> str:
     """What is told once: the attack *r*'s incident is part of, else the incident."""
     return str((((r.get("incident") or {}).get("attack") or {}).get("key")) or r.get("id") or "")

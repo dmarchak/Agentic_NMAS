@@ -485,11 +485,8 @@ def health(list_name: str, c: dict, held: dict) -> dict:
     value = held["value"]
     if value is None:
         return out("not_read", held["why"])
-    gid = IG.group_id(group, list_name)
-    if gid == IG.DEFAULT_GROUP:
-        item = next((i for i in value.get("integrations") or [] if i.get("name") == name), None)
-    else:
-        item = ((value.get("configs") or {}).get(name) or {}).get(gid)
+    from modules.readers.integration_health import item_for
+    item = item_for(value, name, group, list_name)
     if item is None:
         return out("not_read", value.get("configs_error") or
                    "it was set after Mercury's last check; Mercury checks every minute")
