@@ -1201,6 +1201,10 @@ def _kickstart_phases(console, profile, program, params, rec) -> None:
         _stopped(rec, console, "typing", got)
         return
     device_ops.note("kick-start: verify")
+    # Invariant (C1618): the typing session ended done, so the line read here is the
+    # unterminated privileged prompt (the profiles' `^\S+#\s*$`), which no echo of the program's
+    # last line can equal. An accepted mutation equivalent of the argument below rests on it
+    # (tests/mutation_equivalent.py): a program whose last line could end in "#" voids that one.
     _state, prompt, _partial = S.read_state(console.output(), profile,
                                             program["lines"][-1][1][:-1].strip())
     v = verify_kickstart(prompt, params, profile)
@@ -1217,6 +1221,9 @@ def _kickstart_phases(console, profile, program, params, rec) -> None:
 def _stopped(rec: dict, console, phase: str, got) -> None:
     """A phase that did not end: a line the device refused (C1593: ``line_refused``, with what
     was refused and IOS's words), or however else the session ended."""
+    # Invariant (C1618): called only after `console.then`, which leaves console.session set,
+    # so the guard below is true; an accepted mutation equivalent rests on it
+    # (tests/mutation_equivalent.py): a caller before `console.then` voids that one.
     refused = console.session.refused if console.session is not None else None
     if refused:
         from modules.redact import redact_text

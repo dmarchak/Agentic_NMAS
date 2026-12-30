@@ -170,3 +170,24 @@ class TestSecretsInTheStop:
         assert rec["outcome"] == "refused_line"
         assert "% Bad secret <redacted:enable secret> refused" in rec["reason"]
         assert SECRET not in json.dumps(rec)
+
+
+def test_c1618_every_then_is_given_one_final_state_and_reads_after_console_then():
+    """The invariants two accepted mutation equivalents of `_then` rest on: every caller passes
+    one final state, a one-item tuple (so the stop's join prints no separator), and `_then`
+    reads the session only after `console.then` (tests/mutation_equivalent.py)."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(O))
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id == "_then"]
+    assert len(calls) >= 3, len(calls)                 # the prelude, the recheck, each read
+    for c in calls:
+        final = c.args[2] if len(c.args) > 2 else next(
+            (k.value for k in c.keywords if k.arg == "final"), None)
+        assert isinstance(final, ast.Tuple) and len(final.elts) == 1, (c.lineno,
+                                                                       ast.unparse(c))
+    fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_then")
+    body = ast.unparse(fn)
+    assert body.index("console.then(") < body.index("console.session"), body

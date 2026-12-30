@@ -628,6 +628,21 @@ def test_a_missing_section_s_differences_reach_the_record_by_typed_read_and_why(
     assert rec["outcome"] == "readback_differs"
 
 
+def test_c1618_a_vlan_read_back_says_the_device_s_answer_never_its_own_echo():
+    """A `vlan N` line is read back by `show vlan id N` (C1646), not a running-config read, so
+    the echo `compare_readback` strips is no longer inert: left in, an answer with no VLAN
+    table was explained by quoting the read itself (C1618: the invariant an accepted mutation
+    equivalent rested on, broken by C1646)."""
+    plan = K.readback_plan(["vlan 10"])
+    read = plan["reads"][0]
+    assert read == "show vlan id 10"
+    got = K.compare_readback(plan, {read: f"{read}\r\n% Invalid input detected at '^' "
+                                          "marker.\r\n\r\nsw1#"})
+    assert len(got) == 1 and got[0]["found"] is None, got
+    assert "% Invalid input detected" in got[0]["why"], got
+    assert f"({read!r})" not in got[0]["why"], got
+
+
 def test_the_why_shows_the_copy_s_last_three_lines():
     v = K.verify_copy("a\r\nb\r\n\r\nc\r\nd\r\n", SWITCH)
     assert v["why"].startswith("the copy answered 'b / c / d': ")

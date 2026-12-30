@@ -910,3 +910,24 @@ def test_the_responder_lists_a_pending_out_of_band_device(tmp_path, monkeypatch)
     manifest.mark_verified(repo, identities["s6"])
     got = [(ln, e["name"]) for ln, _r, e in ztp_responder._pending_ztp_devices()]
     assert got == [("Lab", "s5")]
+
+
+def test_c1618_stopped_is_called_only_after_console_then():
+    """The invariant an accepted mutation equivalent of `_stopped`'s session guard rests on:
+    every call of `_stopped` comes after a `console.then(...)` in the same function, which
+    leaves the session set (tests/mutation_equivalent.py)."""
+    import ast
+    import inspect
+
+    tree = ast.parse(inspect.getsource(Z))
+    calls = 0
+    for fn in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)):
+        here = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
+        thens = [c.lineno for c in here if isinstance(c.func, ast.Attribute)
+                 and c.func.attr == "then" and isinstance(c.func.value, ast.Name)
+                 and c.func.value.id == "console"]
+        for c in here:
+            if isinstance(c.func, ast.Name) and c.func.id == "_stopped":
+                calls += 1
+                assert any(t < c.lineno for t in thens), (fn.name, c.lineno)
+    assert calls >= 2                                  # the typing's and the read-back's

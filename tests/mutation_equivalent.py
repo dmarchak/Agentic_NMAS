@@ -633,16 +633,9 @@ EQUIVALENT = [
            "'XXXX'"),
     # ── Out-of-band ZTP, O6a kick-start: the read-back (run #20 of 2026-10-23, on demand, at
     # b8bceea9; each applied again by hand at c4716675). Every other survivor there is killed
-    # by a test in tests/test_console_readback.py naming the behaviour.
-    *_each("modules.nsot.console_kickstart.compare_readback",
-           "lines = answer_lines(e.read, text)", ("lines = answer_lines(None, text)",),
-           "with the echo left in, the answer's lines gain only its first line, the read itself, "
-           "and every read a plan compares (`readback_plan`: READ_INTERFACE, READ_SECTION, "
-           "READ_GLOBAL) begins 'show running-config': an unindented line beginning 'show' is "
-           "no section header (`_same_header` wants 'interface' or 'line'), comes before every "
-           "header so ends no body, and begins no key's words (shutdown, switchport mode, "
-           "switchport access vlan, ip address, no ip address, exec-timeout, hostname, ip "
-           "default-gateway), so every found tuple, count and difference is the same"),
+    # by a test in tests/test_console_readback.py naming the behaviour. `compare_readback`'s
+    # echo mutant, once equivalent here, is killed since C1646's `show vlan id N` read
+    # (C1618: tests/test_console_readback.py `test_c1618_a_vlan_read_back_says_...`).
     *_each("modules.nsot.console_kickstart.readback_plan",
            'key = next((k for k in GLOBAL_KEYS if text.startswith(k + " ")), "")',
            ('key = next((k for k in GLOBAL_KEYS if text.startswith(k + " ")), None)',),

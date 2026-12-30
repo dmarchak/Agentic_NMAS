@@ -1028,6 +1028,10 @@ def _then(console, steps, final, what: str, refused_as=None):
     """One phase; a session that did not end where it should is the `unexpected` stop, unless
     it stopped at a line the device refused (C1593: the session stops there, `session.refused`)
     and *refused_as* ``(rule, words(refused))`` names the caller's own stop for it."""
+    # Invariants (C1618): the session is read only after `console.then`, which leaves it set,
+    # and every caller passes one final state, (P.PRIV_EXEC,), so the join below prints no
+    # separator. Accepted mutation equivalents of both lines rest on them
+    # (tests/mutation_equivalent.py): a second final state, or a read before the call, voids them.
     got = console.then(steps, final)
     if got.outcome != "done":
         refused = console.session.refused if console.session is not None else None
