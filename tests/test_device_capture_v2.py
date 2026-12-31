@@ -146,7 +146,7 @@ class TestTheMenu:
         assert labels == ["Start intent from saved config…", "Restore from…",
                           "Remove lines…", "Revert intent…",
                           "Rotate credential…", "Persist", "Run a privileged command…",
-                          "Reload…", "Check drift now…", "Diagnose…",
+                          "Reload…", "Declare a planned restart…", "Check drift now…", "Diagnose…",
                           "Declare a fault drill…", "Retire…"], labels
 
     def test_without_script_the_row_opens_the_page_with_the_card(self, lab):

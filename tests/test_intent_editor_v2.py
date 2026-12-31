@@ -534,13 +534,15 @@ def test_a_real_browser_acknowledges_a_line_and_commits(tmp_path, monkeypatch):
                        "'\\u203a ')[1].replace(/ \\(line \\d+\\)$/, '')) >= 0,"
                        " focused: document.activeElement === t,"
                        " synced: g.scrollTop === t.scrollTop, top: t.scrollTop,"
-                       " scrolls: t.scrollHeight > t.clientHeight + 1, tall: t.clientHeight,"
+                       " scrolls: t.scrollHeight > t.clientHeight + 1, tall: t.offsetHeight,"
                        " gutter: g.clientHeight}")
             assert got["sel"] == got["first"] and got["first"].startswith("- "), got
             assert got["named"] and got["focused"] and got["synced"], got
             # C4729: the box keeps its own height and scrolls to the line (the gutter, every
             # line's number, once stretched it to the whole document, so nothing scrolled).
             assert got["scrolls"] and got["top"] > 0, got
+            # The gutter spans the box's border box: its height, a horizontal scrollbar's and
+            # the border included (the full run's Firefox drew one, 12 px under clientHeight).
             assert abs(got["gutter"] - got["tall"]) <= 4, got
             # Find: Enter the next place, Shift+Enter the one before, saying which and its
             # line; never submitting the form; a text not in it said as such.
