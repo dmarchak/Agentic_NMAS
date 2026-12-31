@@ -6055,3 +6055,26 @@ def test_tab_netbox_and_neighbours(tmp_path, monkeypatch):
         _shoot("tab-neighbours", "redesign/Device.dc.html",
                lambda w: "/v2/device/r3?tab=neighbours", served,
                widths=((1440, 1.0), (1280, 1.0), (390, 2.0)))
+
+
+
+
+def test_heartbeat_tab(tmp_path, monkeypatch, reader_stores_in_tmp):
+    """C1528: board heartbeat-tab (docs/boards/heartbeat-tab.html, copied into NMAS_BOARDS_DIR;
+    artboards A to C) beside Monitoring › Heartbeat in tests/test_heartbeat_remeasure.py's world
+    (s3's captured arrivals and restart, s9 told to heartbeat with no rule), the heartbeat-plan
+    reader run once as its schedule would: at 1280, dark, and at 390."""
+    from tests import browser
+    from tests.test_heartbeat_remeasure import _held, heartbeat_world
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    heartbeat_world(monkeypatch, tmp_path)
+    _held()
+    import app as A_
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "heartbeat-tab", "/v2/monitoring/heartbeat", ((1280, 1.0),),
+                 boards=("heartbeat-tab.html",))
+        _f1_walk(served, "heartbeat-tab-dark", "/v2/monitoring/heartbeat", ((1280, 1.0),),
+                 dark=True)
+        _f1_walk(served, "heartbeat-tab-phone", "/v2/monitoring/heartbeat", ((390, 2.0),))

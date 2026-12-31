@@ -31,8 +31,9 @@ def _held() -> dict:
     return reader_job.run_once(HP.READER, announce=None)
 
 
-@pytest.fixture
-def lab(monkeypatch, tmp_path):
+def heartbeat_world(monkeypatch, tmp_path):
+    """The page's world: s3's captured arrivals and restart, an installed rule for s3 only,
+    s9 told to heartbeat with none, Loki and Prometheus answered from the capture."""
     from modules import heartbeat_windows as HW
     with open(os.path.join(ROOT, "tests", "fixtures", "heartbeat", "s3_reboot.json"),
               encoding="utf-8") as fh:
@@ -64,6 +65,11 @@ def lab(monkeypatch, tmp_path):
     monkeypatch.setattr("modules.settings_schema.get_setting",
                         lambda key, default=None: 300 if key == "syslog_heartbeat_seconds" else default)
     return {"H": H, "HW": HW, "written": written, "installed": installed, "state": state}
+
+
+@pytest.fixture
+def lab(monkeypatch, tmp_path):
+    return heartbeat_world(monkeypatch, tmp_path)
 
 
 def _untouched(lab):
@@ -182,11 +188,18 @@ class TestThePage:
         assert r.status_code == 200 and "Content-Security-Policy" in r.headers
         assert 'id="hb-s3"' in page and 'id="hb-s9"' in page and "1337 s" in page
         assert 'id="hb-confirm"' in page
-        # Never a tab (the operator, 2026-10-02): the page belongs to the
-        # heartbeat check's Needs attention row, its one way in.
-        assert 'class="tabs"' not in page and 'aria-label="Monitoring"' not in page
-        assert re.search(r'class="nav-item active" href="/v2/\?list=Default"', page), \
-            "drawn under Needs attention, where it is reached"
+        # Monitoring's Heartbeat tab (C1528, board heartbeat-tab): reached from the tab with
+        # nothing failing, and from the heartbeat check's row, drawn under Monitoring.
+        assert re.search(r'<a class="tab on" href="/v2/monitoring/heartbeat\?list=Default" '
+                         r'aria-current="page">Heartbeat</a>', page), "its own tab, lit"
+        assert re.search(r'<a class="nav-item open" href="/v2/monitoring/overview\?list=Default">'
+                         r'<svg[^>]*>.*?</svg><span>Monitoring</span>', page), \
+            "drawn under Monitoring, where its tab is"
+        # C901: the count agrees with the devices that need a window, and the restarts line
+        # (the script's own clause) begins its sentence.
+        said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", page))
+        assert "1 of 2 devices needs a new window: the hourly check fails for it. Restarts " \
+               "excluded (the gap across each is the boot, not the interval): s3 (1)." in said, said
 
     def test_under_another_network_the_page_says_its_rows_are_every_networks(self, lab, tmp_path,
                                                                             monkeypatch):

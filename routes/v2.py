@@ -3812,7 +3812,8 @@ def heartbeat():
     from modules.nsot import listref
 
     name = listref.active_name()
-    return _page("v2/heartbeat.html", active_nav="attention", chosen=name,
+    return _page("v2/heartbeat.html", active_nav="monitoring", monitoring_tab="heartbeat",
+                 chosen=name,
                  chosen_is_default=list_settings.is_default(name), **_heartbeat_ctx())
 
 

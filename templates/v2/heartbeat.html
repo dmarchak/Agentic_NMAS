@@ -1,12 +1,12 @@
 {%- extends "v2/base.html" -%}
 {%- from "v2/_macros.html" import icon, badge, info, how, integrations_link, stamp, not_read_yet, clock -%}
-{#- The heartbeat re-measure (NSOT_PLAN P.7; routes/v2._heartbeat_ctx), reached
-    ONLY from the heartbeat check's Needs attention row, never a tab: every
-    device's heartbeat window, installed against measured now, with what each
-    is measured from and the hourly check's own verdict; the re-measure's
+{#- The heartbeat re-measure (NSOT_PLAN P.7; routes/v2._heartbeat_ctx), Monitoring's
+    Heartbeat tab (C1528, board heartbeat-tab), also opened by the heartbeat check's Needs
+    attention row: every device's heartbeat window, installed against measured now, with
+    what each is measured from and the hourly check's own verdict; the re-measure's
     confirm writes the rules file, and the page then names the ONE host step
     that installs it, every value filled in. -#}
-{% block title %}Heartbeat windows · Needs attention · {{ brand.short }}{% endblock %}
+{% block title %}Heartbeat windows · Monitoring · {{ brand.short }}{% endblock %}
 {% block main %}
 <div class="page-head">
   <div class="page-title">
@@ -14,6 +14,7 @@
     <p class="sub">Each device sends a heartbeat every {{ plan.heartbeat if plan else 'few' }} s by its own clock, and its alert fires when none arrives within its window: quiet on one missed heartbeat, firing on two. A window is measured from the device's own arrivals; gaps across a configuration change, a restart or a miss are not measurements.</p>
   </div>
 </div>
+{% include "v2/_monitoring_tabs.html" %}
 <div class="tab-body">
 {%- if host_step %}
 <section class="card" id="hb-pending">
@@ -47,7 +48,7 @@
   <div x-data="ipslaPost" data-url="{{ url_for('v2.heartbeat_apply') }}"
        data-body='{{ confirm_body }}'
        data-label="Write the ticked windows" data-busy="Measuring again and writing…" x-on:change="retick">
-  <p>{% if plan.needs %}{{ plan.needs }} of {{ plan.rows | length }} {{ 'device needs' if plan.rows | length == 1 else 'devices need' }} a new window: the hourly check fails for them.{% else %}Every installed window still tells one missed heartbeat from two: nothing needs writing.{% endif %} {{ plan.restarts }}.</p>
+  <p>{% if plan.needs %}{{ plan.needs }} of {{ (plan.rows | length) | counted('device') }} {{ 'needs' if plan.needs == 1 else 'need' }} a new window: the hourly check fails for {{ 'it' if plan.needs == 1 else 'them' }}.{% else %}Every installed window still tells one missed heartbeat from two: nothing needs writing.{% endif %} {{ plan.restarts[:1] | upper }}{{ plan.restarts[1:] }}.</p>
   <div class="table-wrap">
     <table class="table hb-table">
       <thead><tr>

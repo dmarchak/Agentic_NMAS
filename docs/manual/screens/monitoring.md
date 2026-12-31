@@ -1,7 +1,8 @@
 # Monitoring
 
 How the network is performing, in tabs: **Overview** (the page opens here), **Dashboards**,
-**Explore**, **Logs**, **Alerts**, **Coverage** and **Profile**. Logs opens the Logs page.
+**Explore**, **Logs**, **Alerts**, **Coverage**, **Heartbeat** and **Profile**. Logs opens the
+Logs page.
 
 ## Overview {#overview}
 
@@ -184,6 +185,17 @@ files, so a network with a Prometheus of its own is scraped by its own (see
 Hover a configured cell to see when its data last arrived. If the reader has no current
 reading, or could not ask a source, the page says so once. The affected cells stay
 "configured" and accuse no device of the reader's failure.
+
+## Heartbeat {#heartbeat}
+
+Each device's heartbeat window: the window its Grafana alert runs now beside the one measured
+from its own arrivals, what each is measured from, and the hourly check's verdict. The windows
+are the installation's (every network's devices told to heartbeat, measured from Default's log
+store, written to one rules file), so the tab draws the same rows under any network and says
+so. **Write the ticked windows** writes the ticked devices' new windows as you, and the page then
+names the one host step that installs them. When the hourly check fails, job health's Needs
+attention row opens this tab too. How a window is measured and written:
+[The heartbeat](monitoring-templates#the-heartbeat).
 
 ## Profile {#profile}
 

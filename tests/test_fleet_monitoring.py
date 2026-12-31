@@ -349,9 +349,11 @@ class TestTheTabsAndTheSidebar:
         ruling of 2026-10-25, PHASE8_PLAN 15.12, boards batched into Saturday, recorded in
         tests/signed_off_screens.py; the UX fork's step 10a, board monitoring-overview,
         self-signed under the Phase 7 mode on the proposal the operator approved 2026-12-03:
-        Overview first, Explore and Logs beside Dashboards); another is a change
+        Overview first, Explore and Logs beside Dashboards; Heartbeat, C1528's board
+        heartbeat-tab, self-signed under the Phase 7 mode 2026-12-31); another is a change
         to this test, made with the operator's sign-off."""
-        want = ["Overview", "Dashboards", "Explore", "Logs", "Alerts", "Coverage", "Profile"]
+        want = ["Overview", "Dashboards", "Explore", "Logs", "Alerts", "Coverage", "Heartbeat",
+                "Profile"]
         tabs = "templates/v2/_monitoring_tabs.html"
         labels = re.findall(r'class="tab[^"]*"[^>]*>([^<]+)</a>', open(tabs, encoding="utf-8").read())
         assert labels == want

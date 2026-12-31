@@ -39,6 +39,8 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
            # B, and Coverage's combined deploy beside artboard A2 (2026-12-29).
            "monitoring_profile.html": "monitoring-profile.md", "coverage.html": "coverage.md",
            "coverage_deploy.html": "coverage-deploy.md",
+           # C1528: Monitoring › Heartbeat beside board heartbeat-tab (2026-12-31).
+           "heartbeat.html": "heartbeat-tab.md",
            # C1302: Monitoring › Dashboards beside MonitoringCharts, and the device page's
            # Performance, Inventory and Neighbours beside DeviceMonitoring, DeviceNetBox and the
            # plan's words for Neighbours (2026-12-29).

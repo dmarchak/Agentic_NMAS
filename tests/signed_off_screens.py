@@ -345,15 +345,20 @@ SIGNED_OFF = {
                                         "artboards A to D), self-signed under the Phase 7 mode "
                                         "on the interface proposal the operator approved "
                                         "2026-12-03; compared, docs/fidelity/self-healing.md"),
+    # C1528: the Heartbeat windows page, built 2026-10-01 (C300) with no mockup and reached only
+    # from a failing check's row, drawn as Monitoring's Heartbeat tab and self-signed under the
+    # Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board heartbeat-tab").
+    "heartbeat.html": ("2026-12-31", "board heartbeat-tab (docs/boards/heartbeat-tab.html, "
+                                     "artboards A to C), self-signed under the Phase 7 mode: "
+                                     "Monitoring's Heartbeat tab, the page's content as built; "
+                                     "compared, docs/fidelity/heartbeat-tab.md"),
 }
 
 #: built without a recorded sign-off: (why, what happens to it). Only shrinks.
 UNSIGNED = {
-    "heartbeat.html": ("built 2026-10-01 (C300) with no mockup",
-                       "removed: replaced by the monitoring templates (C322, NSOT_GUI_BRIEF 14)"),
     "ip_sla.html": ("built 2026-10-01 (P.9 d4) with no mockup",
                     "removed: replaced by the monitoring templates (C322)"),
     "not_found.html": ("the 404 page, no mockup", "kept: a page with nothing to sign off"),
 }
 
-UNSIGNED_CEILING = 3
+UNSIGNED_CEILING = 2
