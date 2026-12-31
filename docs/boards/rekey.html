@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Re-key card board</title>
+<!-- Board for C942 (the re-key card, C906, built 2026-10-16 with no board): Accept <device>'s
+     new host key, drawn in place of the device's tab as every device operation's card is
+     (persist's pattern). A, the preview at 1280: the two keys lead, since they are the decision;
+     the steps, all in Mercury, nothing sent to the device; what will not happen; the checks one
+     level down; the person's reason and the confirm bound to the plan. B, the result. C, the
+     preview when a check fails (here another operation holds the device): no confirm, the reason
+     named, Preview it again. D, the phone. E, how it is reached: the Needs attention row a
+     refused key raises, and the device's Actions menu. The card's words are the built card's
+     (modules/preview_confirm.py `rekey_preview`, `rekey_result`; modules/device_actions.py
+     `rekey_card`). Self-contained; example names and keys only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#626A78;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);box-sizing:border-box;display:flex}
+.art.phone{width:390px;display:block}
+.side{width:190px;background:#1B2430;color:#C9D1DB;padding:14px 10px;font-size:13px;box-sizing:border-box}
+.side div{padding:5px 8px;border-radius:6px}.side .on{background:#2C3A4C;color:#fff}
+.main{flex:1;padding:18px 22px}
+.phone .main{padding:12px}
+h2{font-size:22px;margin:0 0 2px}.sub{color:var(--ink-2);font-size:13px;margin:0 0 12px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 0 12px;font-size:13.5px;overflow-x:auto;white-space:nowrap}
+.tab{padding:7px 12px;color:var(--ink-2);border-bottom:2px solid transparent}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:12px}
+.hd{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.hd h3{font-size:16px;margin:0;flex:1}
+.part{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:13.5px}
+.phone .part{grid-template-columns:1fr;gap:4px}
+.part h4{margin:0;font-size:13px;color:var(--ink-2);font-weight:600}
+.part p{margin:0 0 6px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:6px 0;font-size:13px}
+.phone dl{grid-template-columns:1fr}
+dt{color:var(--ink-2)}dd{margin:0;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+ul{margin:4px 0 0;padding-left:18px}
+.ft{padding:12px 14px;font-size:13px}
+.ft p{margin:0 0 8px;color:var(--ink-2)}
+label.reason{display:block;margin:0 0 8px}
+label.reason input{display:block;width:100%;max-width:560px;margin-top:4px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font:inherit;box-sizing:border-box}
+.muted{color:var(--ink-3)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 12px;font-size:13px;display:inline-block}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.i{color:var(--ink-3);font-size:13px}
+.chip{border-radius:10px;padding:0 8px;font-size:12px;border:1px solid var(--line)}
+.chip.ok{color:var(--ok);background:#E5F3EC}.chip.warn{color:var(--warn);background:#FFF4DD}
+.details{color:var(--accent);font-size:13px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:6px 0}
+.row{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.lv{border-radius:10px;padding:0 7px;font-size:11.5px;border:1px solid var(--line)}
+.lv.danger{color:var(--danger);background:#FDECEA}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>Accept a device's new host key: the re-key card (C942)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board rekey").</div>
+
+<div class="artlabel"><b>A. The preview at 1280, in place of the device's tab: the two keys lead</b></div>
+<div class="art">
+  <div class="side"><div>Home</div><div>Needs attention</div><div class="on">Devices</div><div>Monitoring</div><div>Activity</div><div>Settings</div></div>
+  <div class="main">
+    <h2>r2 <span class="muted" style="font-size:14px">router · Lab · 192.0.2.12</span></h2>
+    <p class="sub">The device's header as built; its tab is replaced by the card while it is open.</p>
+    <nav class="tabs"><span class="tab">Overview</span><span class="tab">Configuration</span><span class="tab">Activity</span><span class="tab">Performance</span><span class="tab">Inventory</span></nav>
+    <section class="card">
+      <div class="hd"><h3>Accept r2's new host key</h3><span class="i">(i)</span><span class="btn">Cancel</span></div>
+      <div class="part"><h4>What</h4><div>
+        <p>Accept r2's new host key: keep the SSH host key it answers with now, SHA256:Q2xv…8f4, in place of SHA256:Zm9v…a1c.</p>
+        <dl><dt>Key Mercury holds</dt><dd>SHA256:Zm9v…a1c (ssh-rsa), kept 2026-10-16 09:12 by first contact (checked on first sign-in)</dd>
+            <dt>Key the device answers with now</dt><dd>SHA256:Q2xv…8f4 (ssh-rsa)</dd></dl>
+        <p class="muted" style="margin-top:8px">In the tool, in order; nothing is sent to the device:</p>
+        <ul><li>Read the key the device presents now, with no credential</li>
+            <li>Keep it in place of the held key, if the held key is still the one previewed</li>
+            <li>Read the record back: it holds the new key</li>
+            <li>The old key kept in the record's history, with who and when</li></ul>
+      </div></div>
+      <div class="part"><h4>What will not happen</h4><div>
+        <p>Nothing is sent to the device: its key is read in the key exchange, before any sign-in, and no credential is used.</p>
+        <p>No configuration changes, on the device or in the repository.</p>
+        <p>No other device's key changes.</p>
+        <p>The old key is not forgotten: the record keeps it in its history, with who replaced it.</p>
+      </div></div>
+      <div class="part"><h4>Details</h4><div><span class="details">▸ the checks' summary and what it acts on (closed)</span>
+        <p class="muted" style="margin-top:4px">One level down: Acts on (the list, the management address, since the key was kept, what it logged about its keys, the plan hash), then Checks, each with its badge (pass, fail, at confirm).</p></div></div>
+      <div class="ft">
+        <p>Accepting it makes SHA256:Q2xv…8f4 the key Mercury trusts for r2: every later session signs in to whatever presents it. Confirm only when you know why it changed: the device was rebuilt or its key generated anew (the restart recorded since, above, says when). Bound to plan 3f9c1a07: if the device answers with another key, or the record moves, before you confirm, nothing is kept.</p>
+        <label class="reason">Why is this r2's own new key? (recorded with the key it replaces)<input type="text" value="" aria-label="reason"></label>
+        <span class="btn primary">Keep the new key for r2</span> <span class="i">(i)</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="artlabel"><b>B. The result, in place of the preview</b></div>
+<div class="art">
+  <div class="side"><div>Home</div><div>Needs attention</div><div class="on">Devices</div><div>Monitoring</div><div>Activity</div><div>Settings</div></div>
+  <div class="main">
+    <section class="card">
+      <div class="hd"><h3>Accept r2's new host key <span class="chip ok">New key accepted</span></h3><span class="i">(i)</span><span class="btn">Close</span></div>
+      <div class="part"><h4>What happened</h4><div><p>r2's new key is accepted: Mercury now holds SHA256:Q2xv…8f4 for it, and keeps SHA256:Zm9v…a1c in the record's history. <span class="muted">14:02:31</span></p></div></div>
+      <div class="part"><h4>Recorded</h4><div><p>Mercury's record of host keys holds the new key, kept by Alex Doe, with the old one in its history; the device's History draws it.</p></div></div>
+      <div class="part"><h4>Still true</h4><div><p>Every later session to r2 compares its key with this one, and refuses a different key naming both.</p></div></div>
+      <div class="ft"><p>This card goes when you close it or leave the page; the record stays, and the device's History draws it.</p></div>
+    </section>
+    <div class="callout">A refused confirm draws the same card with "Nothing was kept" and its reason (no list, no plan, no reason given, or the key moved since the preview), and Preview it again.</div>
+  </div>
+</div>
+
+<div class="artlabel"><b>C. A check fails: no confirm, the reason named, Preview it again</b></div>
+<div class="art">
+  <div class="side"><div>Home</div><div>Needs attention</div><div class="on">Devices</div><div>Monitoring</div><div>Activity</div><div>Settings</div></div>
+  <div class="main">
+    <section class="card">
+      <div class="hd"><h3>Accept r2's new host key</h3><span class="i">(i)</span><span class="btn">Cancel</span></div>
+      <div class="part"><h4>What</h4><div><p>The two keys and the steps, as in A.</p></div></div>
+      <div class="ft">
+        <p>Not available: no other operation holds the device (Save running configuration holds r2, started by Alex Doe). This preview reads again when that operation finishes, if the tool runs it. Nothing is queued.</p>
+        <span class="btn">Preview it again</span> <span class="i">(i)</span>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="artlabel"><b>D. The phone, 390: the card's parts stacked, the keys wrapping</b></div>
+<div class="art phone">
+  <div class="main">
+    <h2 style="font-size:19px">r2</h2>
+    <nav class="tabs"><span class="tab">Overview</span><span class="tab">Configuration</span><span class="tab">Activity</span></nav>
+    <section class="card">
+      <div class="hd"><h3>Accept r2's new host key</h3><span class="btn">Cancel</span></div>
+      <div class="part"><h4>What</h4><div>
+        <dl><dt>Key Mercury holds</dt><dd>SHA256:Zm9v…a1c (ssh-rsa)</dd><dt>Key the device answers with now</dt><dd>SHA256:Q2xv…8f4 (ssh-rsa)</dd></dl>
+        <ul><li>Read the key the device presents now…</li><li>Keep it in place of the held key…</li></ul>
+      </div></div>
+      <div class="ft"><label class="reason">Why is this r2's own new key?<input type="text" value="" aria-label="reason"></label><span class="btn primary">Keep the new key for r2</span></div>
+    </section>
+  </div>
+</div>
+
+<div class="artlabel"><b>E. How it is reached</b></div>
+<div class="art">
+  <div class="main">
+    <div class="card" style="padding:12px 14px">
+      <div style="font-weight:600;margin-bottom:4px">Needs attention</div>
+      <div class="row"><span class="lv danger">critical</span><span style="flex:1">r2 answered with a different SSH host key: Mercury sent it nothing, and refuses every session to it until the key is reviewed. <span class="muted">It answered with SHA256:Q2xv…8f4 (ssh-rsa) on port 22, last at 13:58; Mercury holds SHA256:Zm9v…a1c.</span></span><a href="#">If r2 was rebuilt or its key generated anew, review the new key with Accept new host key… on its page; if not, find what answers at 192.0.2.12 before anything signs in to it</a></div>
+      <p class="muted" style="font-size:12.5px;margin:8px 0 0">The row's action opens the device with <span style="font-family:var(--mono)">?op=rekey</span>: the page draws at once and asks the card, so it waits on no device. The device's Actions menu offers the same card as "Accept new host key…". The row clears when a key is accepted.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

@@ -105,6 +105,9 @@ RECORDS = {"topology.html": "topology.md", "history_syslog.html": "logs.md",
 #: Components many screens share, each compared with its own boards (the operator, 2026-10-12:
 #: the one stepper, "add it to the board-fidelity records"): component -> its record.
 COMPONENTS = {"_run_stepper.html": "stepper.md",
+              # The re-key card on the device page (board rekey, self-signed under the Phase 7
+              # mode 2026-12-31; C942, the card C906 built with no board).
+              "_rekey.html": "rekey.md",
               # Restore intent's card on the device page (board restore-or-keep E and G,
               # signed off under the Phase 7 mode 2026-12-06; C4469's slice 3).
               "_restore_intent.html": "restore-or-keep.md",

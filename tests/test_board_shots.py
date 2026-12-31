@@ -6078,3 +6078,28 @@ def test_heartbeat_tab(tmp_path, monkeypatch, reader_stores_in_tmp):
         _f1_walk(served, "heartbeat-tab-dark", "/v2/monitoring/heartbeat", ((1280, 1.0),),
                  dark=True)
         _f1_walk(served, "heartbeat-tab-phone", "/v2/monitoring/heartbeat", ((390, 2.0),))
+
+
+def test_rekey_card(lab, monkeypatch):                 # noqa: F811 (Save's lab)
+    """C942: board rekey (docs/boards/rekey.html, copied into NMAS_BOARDS_DIR; artboards A to E)
+    beside the re-key card on r2's page in Save's lab: r2 kept with one real RSA key, answering
+    now with another (the key read replaced at `connection.read_host_key`, as
+    tests/test_rekey_v2.py does), the page opened with `?op=rekey` as the Needs attention row
+    opens it: at 1280, dark, and at 390."""
+    import paramiko
+    from modules import host_keys as HK
+    from tests import browser
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    keys = [paramiko.RSAKey.generate(2048) for _ in range(2)]
+    now = HK.offered(keys[1])
+    monkeypatch.setattr("modules.connection.read_host_key", lambda ip, **kw: dict(now))
+    HK.check("203.0.113.12", keys[0], owner="test:first-contact")
+    import app as A_
+    path = "/v2/device/r2?op=rekey&list=Lab"
+    drawn = (("", "", "!!document.querySelector('#device-op .op-confirm')"),)
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "rekey", path, ((1280, 1.0),), boards=("rekey.html",), states=drawn)
+        _f1_walk(served, "rekey-dark", path, ((1280, 1.0),), states=drawn, dark=True)
+        _f1_walk(served, "rekey-phone", path, ((390, 2.0),), states=drawn)
