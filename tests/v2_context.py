@@ -923,6 +923,48 @@ def _reload_effects(client, _lab, _mp):
         mp.undo()
 
 
+def _read_account_probe_on_device(client, _lab, _mp):
+    """C3539: a read-only account probe Credentials started, drawn as its device's page draws
+    it, through the card's own route: running (the card that redraws through that route), then
+    ended. The job is the real registry's, named for r3's ``read_account_probe`` card as
+    `read_account_op.start` names it, its payload the probe's done shape
+    (`read_account_op.view` of a record with a read answered and a write refused). The device
+    page includes the card by its op's name (`v2/device.html`), a name this walk cannot follow,
+    so the card is read where it is rendered whole."""
+    import threading
+
+    from modules.nsot import capture_job
+    from modules.nsot import read_account_op as RAO
+
+    rec = {"verdict": {"result": "PASS", "why": "every read answered; every write refused"},
+           "at": "2026-12-31T00:00:00Z", "actor": "op@example.com", "device": "r3",
+           "network": "Lab", "account": {"username": "mercury-ro"},
+           "reads": [{"command": "show version", "result": "answered", "why": ""}],
+           "refused": [{"command": "configure terminal", "result": "refused as expected",
+                        "why": "the device refused it"}]}
+    gate = threading.Event()
+
+    def work(_j):
+        gate.wait(10)
+        return {"state": "done", "network": "Lab", "device": "r3",
+                "record": "20261231T000000Z-r3.json", "rec": RAO.view(rec)}
+    job = capture_job.start("Lab", "Probe r3's read-only account", "op@example.com", work,
+                            kind="read-only account probe", device="r3",
+                            card="read_account_probe",
+                            page="/v2/credentials/profiles?list=Lab&ra_job={job}")
+    url = f"/v2/device/r3/read-account-probe/job/{job}?list=Lab"
+    try:
+        r = client.get(url)
+        assert r.status_code == 200 and "Probing r3" in r.get_data(as_text=True)
+    finally:
+        gate.set()
+    assert capture_job.wait(job, 10)
+    r = client.get(url)
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "data-ra-probe-verdict" in html, html
+    assert "20261231T000000Z-r3.json" in html, html
+
+
 def _fleet_plan(client, _lab, _mp):
     """A layer change's plan card (board FC4, C2283) with every part drawn: a group, a device
     carrying pending lines, an unchanged device and a refused one. The plan is `plan_layer`'s
@@ -7697,6 +7739,7 @@ def _activity_days(client, _lab, _mp):
 
 
 PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects,
+                   _read_account_probe_on_device,
                    _home_first_run, _activity_days, _run_picked_and_search,
                    _intent_layers_from, _intent_layers_page, _deploy_layer_lines, _fleet_plan,
                    _fleet_selection, _fleet_run,

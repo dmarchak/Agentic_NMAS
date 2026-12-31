@@ -1,0 +1,18 @@
+{#- C3539: a read-only account probe Credentials started, reopened on its device's page (its job
+    names this card, `device_actions.job_card`'s "read_account_probe"): the same card
+    Credentials draws (`v2/_read_account_op.html`'s probe states, `read_account_op.job_view`),
+    its result, refused or no longer known. While it runs the card is this page's own, redrawn
+    through the device's route when the probe announces, so it stays the device's card. *c* is
+    the job card: ``ra``, the probe's view; ``host``, ``list``, ``job``; ``page``, the
+    Credentials address that reopens the same job. -#}
+<div id="device-op" class="ra-on-device"{% if c.state == 'running' %} hx-get="{{ url_for('device_v2.read_account_probe_job_card', name=c.host, job=c.job, list=c.list) }}" hx-trigger="nmas:read_account_probe from:body, nmas:device_progress from:body" hx-swap="outerHTML" aria-busy="true"{% endif %}>
+{%- if c.state == 'running' %}
+<section class="op-card" aria-labelledby="ra-dev-h">
+  <div class="op-hd"><h2 id="ra-dev-h">Probing {{ c.host }}'s read-only account</h2></div>
+  <div class="op-part"><h3>The run</h3><div><p class="op-wait">Making the plan again, holding {{ c.host }}, signing in as the read-only account and sending each read. The card redraws when it ends.</p></div></div>
+</section>
+{%- else %}
+{%- with op = c.ra %}{% include "v2/_read_account_op.html" %}{% endwith %}
+{%- endif %}
+<p class="small muted ra-started">Started on Credentials › Profiles{% if c.page %} (<a href="{{ c.page }}">open it there</a>){% endif %}, where it is drawn too; its record is on History.</p>
+</div>

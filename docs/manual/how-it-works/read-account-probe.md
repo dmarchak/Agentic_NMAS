@@ -57,5 +57,7 @@ the preview in place; **Cancel** closes it with nothing changed.
    masked, written owner-only under the device's network and identity: a new device of the
    same name inherits none of it, and retiring the device removes it. The card draws the
    verdict and each command's result in place; History draws it under **Read-only account
-   probes**, and the coverage's **Last probe** reads it. A probe refused, or one this server
+   probes**, and the coverage's **Last probe** reads it. The device's own page draws the same
+   card while the probe runs and once it ends (opened from the device, or from its run), with
+   a link back to Credentials, where it was started; **In progress** opens it on Credentials. A probe refused, or one this server
    has no record of, offers **Probe it again…**, a new preview.

@@ -1899,6 +1899,21 @@ def reload_job_card(name, job):
     return _reload_card(_opened(c))
 
 
+@bp.route("/device/<name>/read-account-probe/job/<job>", methods=["GET"])
+def read_account_probe_job_card(name, job):
+    """C3539: a read-only account probe Credentials started, as its device's page draws it:
+    running, its verdict and record, or why there is none. Re-read when the probe announces
+    `read_account_probe` while it runs. A read."""
+    from modules import device_actions
+
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    c = device_actions.job_card(ref, dev.get("hostname", ""), "read_account_probe", job)
+    return _strict(render_template("v2/_read_account_probe.html", c=_opened(c)))
+
+
 @bp.route("/device/<name>/reload/confirm", methods=["POST"])
 def reload_confirm(name):
     """Start the confirmed reload as a job, as the verified person, with the stated reason,

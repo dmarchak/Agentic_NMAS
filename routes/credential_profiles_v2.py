@@ -700,23 +700,10 @@ def read_account_probe_confirm():
 def read_account_probe_job(job):
     """The probe's card for its job: running, its result (the verdict and each row), refused,
     or why there is none (its record is on History either way)."""
-    from modules.nsot import capture_job
+    from modules.nsot import read_account_op as RAO
 
-    network = (request.args.get("network") or "").strip()
-    device = (request.args.get("device") or "").strip()
-    got = capture_job.get(job)
-    if got is None:
-        return _op(op={"state": "probe_unknown", "network": network, "device": device})
-    if got["state"] == "running":
-        return _op(op={"state": "probe_running", "job": job, "network": network,
-                       "device": device})
-    run = got.get("payload") or {}
-    if got["state"] == "failed" or run.get("state") != "done":
-        return _op(op={"state": "probe_refused", "network": network, "device": device,
-                       "error": got.get("error") or run.get("error") or
-                       "the probe did not finish"})
-    return _op(op={"state": "probe_done", "network": network, "device": device,
-                   "r": run["rec"], "record": run["record"]})
+    return _op(op=RAO.job_view(job, (request.args.get("network") or "").strip(),
+                               (request.args.get("device") or "").strip()))
 
 
 # ------------------------------- a read-only account's new password, carried (C3427)

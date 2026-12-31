@@ -153,3 +153,41 @@ class TestTheRoutes:
             as_text=True)
         assert "data-ra-probe-verdict" in card and run["rec"]["result"] in card
         assert run["record"] in card
+
+
+class TestTheDevicePage:
+    def test_c3539_the_probe_names_its_device_s_card_and_its_page_draws_it(self, op):
+        """C3539: a probe in progress or ended was drawn only on Credentials and History, its
+        job naming no device card. The job names its device and the card its page reopens,
+        and that card, as the device's page includes it (`v2/device.html` draws
+        ``v2/_<op>.html`` for the job's card), draws the same verdict and record as
+        Credentials does. The probe confirmed through Credentials › Profiles' own route, as a
+        person presses it. (The lab's network is a stand-in, `listref.resolve` faked, so the
+        card is drawn as the page draws it rather than through the whole page.)"""
+        import types
+
+        import app as A
+        from flask import render_template
+
+        from modules import device_actions
+        from modules.nsot import capture_job
+
+        client = A.app.test_client()
+        h = op["RAO"].preview(NET, HOST)["hash"]
+        r = client.post("/v2/credentials/profiles/read-account/probe",
+                        data={"network": NET, "device": HOST, "hash": h})
+        assert r.status_code == 202
+        job = r.get_data(as_text=True).split("/probe/job/", 1)[1].split("?", 1)[0]
+        run = _job(job)
+        assert run["state"] == "done", run
+        (kept,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert (kept["device"], kept["card"]) == (HOST, "read_account_probe"), kept
+        assert kept["page"].endswith(f"ra_job={job}"), "In progress no longer opens Credentials"
+        c = device_actions.job_card(types.SimpleNamespace(name=NET), HOST, kept["card"], job)
+        assert c["op"] == "read_account_probe" and c["state"] == "result", c
+        with A.app.test_request_context(f"/v2/device/{HOST}?list={NET}&result={job}"):
+            card = render_template(f"v2/_{c['op']}.html", c=c)
+        assert 'id="device-op"' in card
+        assert "data-ra-probe-verdict" in card and run["rec"]["result"] in card
+        assert run["record"] in card and f'href="{kept["page"]}"' in card.replace("&amp;", "&")
+        assert RO_PW not in card

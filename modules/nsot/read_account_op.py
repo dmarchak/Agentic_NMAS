@@ -136,13 +136,33 @@ def start(network: str, device: str, confirmed: str, actor: str) -> str:
         path = P.write_record(rec)
         return mask_payload({"state": "done", "network": network, "device": device,
                              "record": os.path.basename(path), "rec": view(rec)})
-    # No `device=`: that names a card the device's page reopens (`device_actions.job_card`), and
-    # the probe's card is on Credentials, where it was started and draws its run in place, and
-    # its record on History. The device is held by the run itself (`device_ops`, in `P.run`).
-    # Its page showing a probe in progress is C3539.
+    # C3539: the probe names its device and the card its page reopens (`device_actions.job_card`,
+    # "read_account_probe": the same card Credentials draws, `job_view`), so the device's page
+    # draws a probe in progress or ended; In progress still opens Credentials, where it was
+    # started (``page``). The device is held by the run itself (`device_ops`, in `P.run`).
     return capture_job.start(network, f"Probe {device}'s read-only account", actor, work,
                              kind="read-only account probe", announce_keys=ANNOUNCE_KEYS,
-                             announcer=ANNOUNCER, page=_page_of(network))
+                             announcer=ANNOUNCER, page=_page_of(network), device=device,
+                             card="read_account_probe")
+
+
+def job_view(job: str, network: str, device: str) -> dict:
+    """The probe's card for its job, as Credentials and the device's page both draw it
+    (`v2/_read_account_op.html`'s probe states): running, its result (the verdict and each row),
+    refused, or why there is none (its record is on History either way)."""
+    from modules.nsot import capture_job
+
+    got = capture_job.get(job)
+    if got is None:
+        return {"state": "probe_unknown", "network": network, "device": device}
+    if got["state"] == "running":
+        return {"state": "probe_running", "job": job, "network": network, "device": device}
+    run = got.get("payload") or {}
+    if got["state"] == "failed" or run.get("state") != "done":
+        return {"state": "probe_refused", "network": network, "device": device,
+                "error": got.get("error") or run.get("error") or "the probe did not finish"}
+    return {"state": "probe_done", "network": network, "device": device, "r": run["rec"],
+            "record": run["record"]}
 
 
 def view(rec: dict) -> dict:

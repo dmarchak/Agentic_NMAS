@@ -1471,6 +1471,21 @@ def job_card(ref, host: str, card: str, job_id: str) -> dict:
     if card == "diagnose":
         from modules.heal import diagnose_page
         return diagnose_page.job_card(ref.name, host, job_id)
+    if card == "read_account_probe":
+        # C3539: the read-only account probe Credentials started, drawn on its device's page
+        # as Credentials draws it (`read_account_op.job_view`), its level for In progress.
+        from modules.nsot import capture_job, read_account_op
+        ra = read_account_op.job_view(job_id, ref.name, host)
+        verdict = (ra.get("r") or {}).get("result", "")
+        return {"op": "read_account_probe", "host": host, "list": ref.name, "ra": ra,
+                "job": job_id,
+                "page": (capture_job.get(job_id) or {}).get("page") or "",
+                "state": {"probe_unknown": "unknown", "probe_running": "running",
+                          "probe_refused": "failed"}.get(ra["state"], "result"),
+                "error": ra.get("error", ""),
+                "level": "ok" if verdict == "PASS" else "danger" if verdict in (
+                    "FAIL", "SIGN-IN REFUSED") else "warn",
+                "words": f"read-only account {verdict}" if verdict else ""}
     if card == "heal_run":
         from modules.heal import run_card
         return run_card.heal_card(ref.name, host, job_id)
