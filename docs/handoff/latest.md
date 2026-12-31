@@ -18,10 +18,14 @@
   passed on that exact sha (#3099). It carries the night's eight commits, from 246ccb56b to
   60097da00, the day's report lists each one. #3098 (b49366b) was red on a ci/ branch and
   never reached main; the range that followed fixes it, and #3099 is green.
-- **Gated, not yet on main:** be5ccaea7 (y32, below). Its pre-gate was still running at the
-  handoff (started 08:00 UTC, about 70 minutes). Deploys are refused from 08:30 UTC, so the
-  next session pushes it to a ci/ branch on a passing verdict, then main, then deploys.
-  This handoff's own commit follows it.
+- **Not yet on main: be5ccaea7 (y32, below), this handoff, and 2bbb7a45f.**
+  - be5ccaea7's pre-gate passed, but GitHub's CI went red on one test (#3101, and #3102 on
+    the handoff). `test_deploy_layer_provenance` still asserted "1 line(s)". The pre-gate
+    runs only the tests its changed files select, and that file was not among them.
+  - 2bbb7a45f corrects the test (pre-gate passed). Its CI was running on ci/y33 at the
+    handoff.
+  - Next session: on a green ci/y33, fast-forward main to 2bbb7a45f and deploy (deploys
+    are refused from 08:30 to 10:30 UTC). On a red one, fix forward first.
 - **This session's rows:**
   - closed by code, among them C978, C3650, C1809, C4296, C1711, C2827, C3760, C1447,
     C2334, C4082, C3754, C4568, C376, C7, C2802, C250, C328, C1209, C4722, C58, C3429,
