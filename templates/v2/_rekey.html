@@ -23,7 +23,8 @@
     <div class="op-hd-actions">{{ how('rekey') }}{{ close_button('Cancel') }}</div></div>
   <div class="op-part"><h3>What</h3><div>
     <p>{{ c.summary }}</p>
-    <dl class="op-ops">
+    {#- C4727: the two keys stack under their labels at a phone's width (board rekey D). -#}
+    <dl class="op-ops op-keys">
       {%- for o in c.key_pair %}<dt>{{ o.name[0] | upper }}{{ o.name[1:] }}</dt><dd class="mono">{{ o.value | times }}</dd>{% endfor %}
     </dl>
     {%- if c.steps %}

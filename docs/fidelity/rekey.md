@@ -17,7 +17,8 @@ confirm and the failing check (B, C) are not shot: they are compared by the temp
 tests/test_rekey_v2.py's pages (`TestTheConfirm`, the held-device and no-key cases).
 Compared 2026-12-31.
 Templates compared: templates/v2/_rekey.html
-Templates sha256: `7abff54af3af2815daa6ef60058042ebd900dee853ba212b393728c4adb05093`
+Compared again 2026-12-31 (C4727): at a phone's width the card's keys stack, each under its label (`op-keys` on the key list, stacked under 700 px), and an op card's paragraph breaks a word longer than its part (`overflow-wrap: anywhere` on `.op-part p`), so the summary's fingerprints wrap inside the card; the phone's two regions are now the same as board D, shot again (`rekey-phone-page-390`) and held by tests/test_rekey_phone.py. Nothing else in the card moved. Templates sha256 before: `7abff54af3af2815daa6ef60058042ebd900dee853ba212b393728c4adb05093`.
+Templates sha256: `77bfbd28090fc83d12acce7b5c60e8ecb00463569a3d10027c87c5b391803398`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).
@@ -37,7 +38,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | The confirm | Keep the new key for r2, primary, with (i) | the same | **same** |
 | The result (B) | chip, What happened, Recorded, Still true, the foot's line | the template's result state: the chip from `REKEY_WORDS`, the three parts and the same foot (tests/test_rekey_v2.py) | **same** |
 | A check failing (C) | no confirm; "Not available: …" naming the failing check; Preview it again; nothing queued | the template's `may` false branch: the same words, the failing gates named, Preview it again, and a held device reads again when its hold ends | **same** |
-| Phone: the keys | stacked, the fingerprint under its label | two columns kept, each fingerprint broken over four or five lines | **deviation** (log: Re-key card at the phone) |
-| Phone: the summary | wraps inside the card | the summary's last fingerprint, one unbroken word, runs past the card's edge and widens the page | **deviation** (log: Re-key card at the phone) |
+| Phone: the keys | stacked, the fingerprint under its label | stacked, each fingerprint under its label (first compared in two columns, the log's "Re-key card at the phone"; fixed under C4727) | **same** |
+| Phone: the summary | wraps inside the card | wraps inside the card, each fingerprint broken where the line ends (first compared running past the card's edge; fixed under C4727) | **same** |
 | How it is reached | the Needs attention row a refused key raises, its action opening the card; the Actions menu's "Accept new host key…" | the row's words as `host_key_source` draws them, its action `?op=rekey`; the menu item as `_actions_menu.html` draws it | **same** |
 | Dark | not drawn | the card in the page's dark tokens | **same** |

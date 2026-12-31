@@ -2356,7 +2356,9 @@ button.menu-item[disabled]:hover { background: none; }
 .op-card > .notice { margin: 14px 20px; }
 .op-part h3 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);
   font-weight: 600; }
-.op-part p { margin: 0 0 6px; }
+/* C4727: a word longer than the part (a key's fingerprint, an address list) breaks inside the
+   card rather than running past its edge; a word that fits is never broken. */
+.op-part p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .op-part p:last-child { margin-bottom: 0; }
 /* A select is as wide as its longest option unless something holds it (C509: a long commit
    subject ran the Revert card's chooser past the card and the page). Never past its box;
@@ -2523,6 +2525,9 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 @media (max-width: 700px) {
   .op-part { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .op-hd, .op-part, .op-ft { padding-left: 14px; padding-right: 14px; }
+  /* C4727: a card's keys stack, each under its label (board rekey D). */
+  .op-ops.op-keys { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .op-ops.op-keys dd { margin-bottom: 8px; }
 }
 /* Settings per network (P.8 step 7; boards A to J): the scope bar, the mode, the cards. */
 .scope { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: var(--r-card);
