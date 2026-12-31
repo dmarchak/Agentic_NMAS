@@ -150,7 +150,7 @@ class TestTheRecordHearsTheLog:
         assert r.status_code == 200 and "breakglass" in r.headers[I.HEADER].split(",")
         after = _record_card(_get(page, f"/v2/credentials?list={LIST}")[1])
         assert "none exported" not in after and "Last export" in after
-        assert f"{len(DEVICES)} device(s)" in after
+        assert f"{len(DEVICES)} devices" in after          # two: "devices", never "device(s)" (C901)
 
 
 class TestTheBrowsersWordOnTheDownload:
