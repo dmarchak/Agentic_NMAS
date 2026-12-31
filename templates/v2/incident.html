@@ -2,6 +2,7 @@
 {%- from "v2/_macros.html" import icon, badge, info, how, stamp, heal_cause, clock, run_href -%}
 {%- from "v2/_run_stepper.html" import run_stepper -%}
 {%- from "v2/_attention_ack.html" import ack_form -%}
+{%- from "v2/_modal.html" import modal -%}
 {#- One incident's own page (the incident page's board, part B; the operator's design change
     of 2026-11-11: "each incident gets its own page"), for a self-healing incident (an `hi-`
     id). `modules/incident_page.page` is its model, from routes/incident_v2. Top to bottom
@@ -141,10 +142,11 @@
 {#- The incident's own Needs attention action (the GUI review's item 2, C3450), handed to the
     BLUF as its one next action where the BLUF's fix is the item's (`bluf.fix.kind` button):
     the ONE action as the page's one primary button (`it.first`: `attention.first_action`'s
-    answer, the resolver the item's line asks). An action drawn in place opens its card UNDER
-    the button when it is pressed (`inc-card`, read then: `toggle once`), so the button never
-    moves (docs/UI_RULES.md, "No control moves when its own result appears"); Re-subscribe
-    carries the incident, so its run is this incident's attempt. A Re-subscribe that already
+    answer, the resolver the item's line asks). An action with a card opens it as the modal
+    over the page, anchored to the button (C3501; docs/UI_RULES.md's modal rule, as Needs
+    attention opens the same two cards), read when it opens (`nmas:modal-open once`), so the
+    button never moves (docs/UI_RULES.md, "No control moves when its own result appears");
+    Re-subscribe carries the incident, so its run is this incident's attempt. A Re-subscribe that already
     failed here is never the item's action (`incident_page.page`, R2). -#}
 {%- set item_action %}
   {%- if it.first %}
@@ -158,14 +160,20 @@
         second one here. -#}
     <p class="small muted">Start AI troubleshooting, above, is this incident's next action.</p>
     {%- elif it.first == 'heal_proposal' %}
-    <details class="inc-open" id="{{ opener }}" data-keep="{{ opener }}"><summary class="btn btn-small btn-primary">Review the fix…</summary></details>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
-    <div class="inc-card"><div class="heal-prop" id="heal-prop-{{ r.action.decision }}" hx-get="{{ url_for('heal_proposal_v2.proposal', list_name=r.action.list, decision_id=r.action.decision) }}" hx-trigger="toggle once from:#{{ opener }}" hx-swap="outerHTML"><p class="small muted">Reading the proposal as Mercury recorded it, with Approve and Decline…</p></div></div>
+    <button type="button" class="btn btn-small btn-primary" data-op="heal-proposal" data-modal-open="{{ opener }}" aria-haspopup="dialog" aria-controls="{{ opener }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing is sent until you approve">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
+    {%- call modal(opener, 'The fix Mercury proposes', wide=True) %}
+      <div class="heal-prop" id="heal-prop-{{ r.action.decision }}" hx-get="{{ url_for('heal_proposal_v2.proposal', list_name=r.action.list, decision_id=r.action.decision) }}" hx-trigger="nmas:modal-open once from:closest dialog" hx-swap="outerHTML"><p class="small muted">Reading the proposal as Mercury recorded it, with Approve and Decline…</p></div>
+      <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
+    {%- endcall %}
     {%- elif it.first == 'resubscribe' and (nets.get(r.action.device) or [])|length == 1 %}
     {%- set rd = r.action.device %}
     {#- C3078: a proposal naming the collector step opens the card with it, and says so. -#}
     {%- set stepped = ((p.fixit or {}).proposal or {}).operation == 'telemetry-collector-resubscribe' %}
-    <details class="inc-open" id="{{ opener }}" data-keep="{{ opener }}"><summary class="btn btn-small btn-primary">{% if stepped %}Close the collector's stale session for {{ rd }}, then re-subscribe ({{ (r.action.subs or [])|join(', ') }})…{% else %}Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…{% endif %}</summary></details>{{ how('telemetry-resubscribe', 'the-collector-step' if stepped else '', compact=True, op='the collector step' if stepped else 'a re-subscribe') }}
-    <div class="inc-card"><div class="heal-prop" id="resub-{{ rd | replace('.', '-') }}" hx-get="{{ url_for('resubscribe_v2.preview', name=rd, list=nets[rd][0], subs=(r.action.subs or [])|join(','), fixit=(p.id if p.fixit.state != 'none' else none), collector=('1' if stepped else none)) }}" hx-trigger="toggle once from:#{{ opener }}" hx-swap="outerHTML"><p class="small muted">Reading what Re-subscribe will send to {{ rd }}, from its committed intent…</p></div></div>
+    <button type="button" class="btn btn-small btn-primary" data-op="telemetry-resubscribe" data-modal-open="{{ opener }}" aria-haspopup="dialog" aria-controls="{{ opener }}" title="Opens what Re-subscribe will send, read from {{ rd }}'s committed intent: nothing is sent until you confirm">{% if stepped %}Close the collector's stale session for {{ rd }}, then re-subscribe ({{ (r.action.subs or [])|join(', ') }})…{% else %}Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…{% endif %}</button>{{ how('telemetry-resubscribe', 'the-collector-step' if stepped else '', compact=True, op='the collector step' if stepped else 'a re-subscribe') }}
+    {%- call modal(opener, ('Close the collector\'s stale session for ' ~ rd ~ ', then re-subscribe') if stepped else ('Re-subscribe ' ~ rd ~ '\'s telemetry'), wide=True) %}
+      <div class="heal-prop" id="resub-{{ rd | replace('.', '-') }}" hx-get="{{ url_for('resubscribe_v2.preview', name=rd, list=nets[rd][0], subs=(r.action.subs or [])|join(','), fixit=(p.id if p.fixit.state != 'none' else none), collector=('1' if stepped else none)) }}" hx-trigger="nmas:modal-open once from:closest dialog" hx-swap="outerHTML"><p class="small muted">Reading what Re-subscribe will send to {{ rd }}, from its committed intent…</p></div>
+      <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
+    {%- endcall %}
     {%- elif it.first == 'heal_mark' and r.heal_mark %}
     {#- A dry-run record's question has two answers, Right and Wrong…, neither the primary. -#}
     {%- with list_name=r.heal_mark.list, decision_id=r.heal_mark.decision, mark=r.heal_mark.mark, unreadable=r.heal_mark.unreadable, answered=false, marked=false, refused=none, why=none %}{% include "v2/_heal_mark.html" %}{% endwith %}

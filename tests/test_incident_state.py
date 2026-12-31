@@ -286,14 +286,16 @@ class TestTheOnePrimaryButton:
         tag, attrs, said = button
         assert said == words, "the page's button says what the item's line says"
         assert f'data-first="{attention.first_action(row)}"' in todo
-        if tag == "summary":
-            # An action drawn in place: its card is read from the same address the row's is,
-            # under the button, when the button is pressed.
-            assert '<div class="inc-card"><div class="heal-prop"' in todo
-            _id, read_from, attrs = card_of(todo)
+        if tag == "button":
+            # Premise corrected (C3501, the modal rule, docs/UI_RULES.md): an action with a card
+            # opens it as the modal over the page, as Needs attention opens the same card, read
+            # from the same address the row's is when the modal opens.
+            opener = attr(attrs, "data-modal-open")
+            assert opener and attr(attrs, "aria-controls") == opener, attrs
+            assert f'<dialog class="modal modal-wide" id="{opener}"' in todo
+            _id, read_from, card = card_of(todo)
             assert read_from == target, "the card is read from where the row's is"
-            opener = re.findall(r'<details class="inc-open" id="([^"]+)"', todo)
-            assert len(opener) == 1 and f'hx-trigger="toggle once from:#{opener[0]}"' in attrs
+            assert 'hx-trigger="nmas:modal-open once from:closest dialog"' in card
         else:
             assert tag == "a" and attr(attrs, "href") == target
         # What the item says to do, in its own words, and how it clears.
@@ -318,7 +320,7 @@ class TestTheOnePrimaryButton:
         d = proposed()
         todo = todo_of(T.page(client, d["incident"]))
         button = the_primary(todo)
-        assert (button[0], button[2]) == ("summary", "Review the fix…")
+        assert (button[0], button[2]) == ("button", "Review the fix…")
         cid, card, _attrs = card_of(todo, "heal-prop-")
         assert cid == f'heal-prop-{d["id"]}', "the card is this incident's decision's"
         # The card it opens is the proposal's own, with Approve and Decline: read now.
@@ -425,8 +427,9 @@ class TestTheOnePrimaryButton:
             todo = todo_of(T.page(client, d["incident"]))
         button = the_primary(todo)
         assert button[2] == "Open the run" and 'data-first="run"' in todo
-        # (R5: the card's Details has summaries of its own; the action's own is `inc-open`.)
-        assert 'class="inc-open"' not in todo and 'class="inc-card"' not in todo, \
+        # (R5: the card's Details has summaries of its own; the action's own opens the modal
+        # `inc-open-<incident>`, C3501.)
+        assert 'data-modal-open="inc-open-' not in todo and 'class="heal-prop"' not in todo, \
             "the action's own button is not offered while the run holds its device"
         assert "Save running config running since" in T.text_of(todo)
         assert attention.first_action({"held": {"device": "edge-b"},

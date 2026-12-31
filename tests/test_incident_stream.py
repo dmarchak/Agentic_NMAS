@@ -235,7 +235,7 @@ class TestOneStateAndItsAction:
         body = page(stream, iid)
         todo = todo_of(body)
         button = the_primary(todo)
-        assert (button[0], button[2]) == ("summary", BUTTON)
+        assert (button[0], button[2]) == ("button", BUTTON)     # its modal's opener (C3501)
         row = the_row()
         listed = stream.get(f"/v2/attention?list={NET}").get_data(as_text=True)
         mine = listed.split(f'data-attention-row="{row["id"]}"', 1)[1]
@@ -410,13 +410,17 @@ function box(e) { var r = e.getBoundingClientRect();    // its place on the page
 var prim = Array.from(todo.querySelectorAll('.btn-primary')).filter(
   function (e) { return e.checkVisibility(); });
 var how = todo.querySelector('.inc-act > .how-link');
-var card = todo.querySelector('.inc-card');
+// C3501: the action's card is the modal it opens (`inc-open-<incident>`), drawn over the page.
+var card = document.querySelector('dialog[id^="inc-open-"]');
+var opener = card ? document.querySelector('[data-modal-open="' + card.id + '"]') : null;
 return JSON.stringify({
   primaries: prim.map(function (e) { return [e.innerText.trim(), box(e)]; }),
   how: how ? box(how) : null,
-  card: card && card.checkVisibility() ? box(card) : null,
-  form: !!todo.querySelector('.inc-card form, .inc-card [name=reason]'),
-  fixit: (todo.querySelector('.inc-card [name=fixit]') || {}).value || '',
+  card: card && card.open ? box(card) : null,
+  form: !!(card && card.querySelector('form, [name=reason]')),
+  fixit: ((card && card.querySelector('[name=fixit]')) || {}).value || '',
+  focus_on_opener: !!opener && document.activeElement === opener,
+  window: [window.innerWidth, window.innerHeight],
   states: Array.from(document.querySelectorAll('#incident-live [data-inc-state]')).map(
     function (e) { return e.getAttribute('data-inc-state'); }),
   // R5 (becced07): the line is in the card's one Details, closed by default, so its words
@@ -427,11 +431,14 @@ return JSON.stringify({
 """
 
 
-def test_the_button_is_pressed_and_its_card_opens_under_it_in_a_real_browser(stream,
-                                                                              monkeypatch):
+def test_the_button_is_pressed_and_its_card_opens_as_its_modal_in_a_real_browser(stream,
+                                                                                   monkeypatch):
     """Premise corrected (the operator's R2, 2026-11-14): the row's Re-subscribe is the BLUF's
     one action where the section names nothing to press and nothing failed (planted), never
-    after the attempt that failed, which this test ran before; What to do is the BLUF."""
+    after the attempt that failed, which this test ran before; What to do is the BLUF.
+    Premise corrected again (C3501, the modal rule, docs/UI_RULES.md): its card opens as the
+    modal over the page, anchored to the button, never covering it, and Close gives the button
+    the focus back, as Needs attention opens the same card."""
     from tests import browser
     from tests.test_incident_bluf import planted
 
@@ -459,24 +466,26 @@ def test_the_button_is_pressed_and_its_card_opens_under_it_in_a_real_browser(str
             assert words == BUTTON and at[3] >= 24, "one primary button, tall enough to press"
             assert before["card"] is None and before["how"], "the card is not drawn yet"
             assert before["sideways"] <= 0, "the page scrolls sideways at 1280 px"
-            b.click("#inc-bluf .inc-open > summary")
-            b.wait_for("return !!document.querySelector('#inc-bluf .inc-card [name=reason]')"
-                       f" && {SETTLED}", 20)
+            b.click("#inc-bluf [data-modal-open^=inc-open-]")
+            b.wait_for("return !!document.querySelector('dialog[id^=inc-open-][open] "
+                       f"[name=reason]') && {SETTLED}", 20)
             after = json.loads(b.js(SEEN))
-            # The card is read and drawn under the button; the button and the (i) beside it
-            # are where they were (docs/UI_RULES.md, "No control moves when its own result
-            # appears").
+            # The card is read and drawn in its modal beside the button, never over it; the
+            # button and the (i) beside it are where they were (docs/UI_RULES.md, "No control
+            # moves when its own result appears").
             assert after["primaries"][0] == [words, at], (before["primaries"],
                                                           after["primaries"])
             assert after["how"] == before["how"], (before["how"], after["how"])
-            assert after["card"] and after["card"][1] >= at[1] + at[3], after["card"]
+            card = after["card"]
+            assert card and (card[1] >= at[1] + at[3] or card[1] + card[3] <= at[1]), (card, at)
             assert after["fixit"] == iid, "the card names this incident"
             assert after["sideways"] <= 0 and after["states"] == before["states"]
-            # Pressed again, the card is put away, and the button has still not moved.
-            b.click("#inc-bluf .inc-open > summary")
-            b.wait_for("return !document.querySelector('#inc-bluf .inc-open').open", 10)
+            # Closed, the card is put away, the button has the focus back and has not moved.
+            b.click("dialog[id^=inc-open-] [data-modal-close]")
+            b.wait_for("return !document.querySelector('dialog[id^=inc-open-]').open", 10)
             closed = json.loads(b.js(SEEN))
             assert closed["card"] is None and closed["primaries"][0] == [words, at]
+            assert closed["focus_on_opener"], "Close gives the button the focus back"
             # At phone width: the one button still, nothing scrolling sideways, and its card
             # under it when it is pressed.
             b._call("POST", f"/session/{b.session}/window/rect", {"width": 390, "height": 800})
@@ -487,12 +496,15 @@ def test_the_button_is_pressed_and_its_card_opens_under_it_in_a_real_browser(str
             assert len(phone["primaries"]) == 1, phone["primaries"]
             small, where = phone["primaries"][0]
             assert small == BUTTON and phone["sideways"] <= 0, phone
-            b.click("#inc-bluf .inc-open > summary")
-            b.wait_for("return !!document.querySelector('#inc-bluf .inc-card [name=reason]')"
-                       f" && {SETTLED}", 20)
+            b.click("#inc-bluf [data-modal-open^=inc-open-]")
+            b.wait_for("return !!document.querySelector('dialog[id^=inc-open-][open] "
+                       f"[name=reason]') && {SETTLED}", 20)
             pressed = json.loads(b.js(SEEN))
             assert pressed["primaries"][0] == [small, where] and pressed["sideways"] <= 0
-            assert pressed["card"][1] >= where[1] + where[3]
+            # A phone has no room beside the button for the card: the modal is kept inside
+            # the window, over the page (inert behind it), as Needs attention's is.
+            card, (vw, vh) = pressed["card"], pressed["window"]
+            assert card and card[0] >= 0 and card[0] + card[2] <= vw, (card, vw)
         finally:
             b.go("about:blank")
             browser.close_socketio_sessions()

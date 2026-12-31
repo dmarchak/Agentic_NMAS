@@ -549,8 +549,11 @@ NOT_AN_OPERATION = {
                                                       "answer, a read; no device is touched"),
     # The GUI review's item 2 (C3450): the incident page's one primary button under What to
     # do, the incident's Needs attention item's own action. An action with a card of its own
-    # (Review the fix…, Re-subscribe…) is a summary that opens it, with its how() link; these
-    # are the ones that open a page, as the same action does on the item's line.
+    # (Review the fix…, Re-subscribe…) is a button that opens it as its modal (C3501), with its
+    # how() link; these are the ones that open a page, as the same action does on the item's line.
+    ("incident.html", "Close"): "closes the action card's modal (C3501), as Needs attention's "
+                                "does; whatever its card answered stays recorded, and nothing "
+                                "else is sent",
     ("incident.html", "Open"): "navigates to the device page, the item's own first action",
     ("incident.html", "Open…"): "navigates to the screen the incident's item names",
     ("incident.html", "Open (likely cause)"): ("opens the device a can't-fix names as its "

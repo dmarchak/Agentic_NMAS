@@ -353,7 +353,7 @@ class TestNothingThatFailedIsOffered:
         planted(monkeypatch, iid, fix="none")
         html = body_of(web, iid)
         (only,) = primaries(bluf(html))
-        assert only[0] == "summary" and only[2].startswith("Re-subscribe r2's telemetry"), only
+        assert only[0] == "button" and only[2].startswith("Re-subscribe r2's telemetry"), only
 
 
 # ── A hold is one plain line ───────────────────────────────────────────────────────────────
