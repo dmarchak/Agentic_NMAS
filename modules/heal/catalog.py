@@ -408,9 +408,9 @@ class _SavedActions:
     (`saved_plans.stamp`: inode, size, modification time to the nanosecond) with the one it
     registered from, so a save in any process is seen at the next ask, never cached past a
     change. A store that cannot be read registers none, logged. (A registry the catalog asks
-    by attribute: the reference scans of modules/fixit/ and modules/ai/ do not follow it, as
-    they do not follow the plan engine's `STEP_KINDS`; a step's run is held by its runner's
-    own person or authority check, and the AI scan seeds the plan's run.)"""
+    by attribute: the reference scans of modules/fixit/ and modules/ai/ follow it, as they
+    follow the plan engine's `STEP_KINDS`, by each `PlanStep`'s declared ``apply``, C3767;
+    a step's run is also held by its runner's own person or authority check.)"""
 
     def __init__(self):
         self.seen, self.steps = None, {}

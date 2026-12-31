@@ -673,6 +673,67 @@ def references(sources: dict, modules: set = None) -> dict:
     return out
 
 
+#: C3767: the registries a definition dispatches through at run time, which a reference scan
+#: cannot follow by name: ``{the dispatcher: (the module declaring each entry, the entry's
+#: class, "module.Class")}``. The plan engine's run applies each step through its kind's
+#: declared apply (``STEP_KINDS[...].apply``, `plan_engine._run`); a built-in command plan's or
+#: a saved action's step through its catalog entry's (``entries()[key].apply``,
+#: `plan_engine._declared_apply`). The scan joins each dispatcher to what every construction
+#: of that class in that module names as its ``apply`` (`dispatched`).
+DISPATCHES = {
+    ("modules.plan_engine", "_run"): ("modules/plan_engine.py", "modules.plan_engine.StepKind"),
+    ("modules.plan_engine", "_declared_apply"): ("modules/heal/catalog.py",
+                                                 "modules.heal.catalog.PlanStep"),
+}
+
+
+def dispatched(sources: dict, modules: set = None) -> dict:
+    """``{dispatcher: the (module, name) pairs each entry's apply names}`` for `DISPATCHES`:
+    in each declaring module, every call of the entry's class by its own name, its ``apply``
+    given by keyword or by its field's position; what that expression names (a function, or
+    the factory that makes the closure, ``_catalog_apply(k)``) by the reference reader."""
+    import dataclasses
+    import importlib
+
+    modules = module_names(sources) if modules is None else modules
+    out = {}
+    for dispatcher, (rel, dotted) in DISPATCHES.items():
+        mod_name, cls_name = dotted.rsplit(".", 1)
+        at = [f.name for f in dataclasses.fields(
+            getattr(importlib.import_module(mod_name), cls_name))].index("apply")
+        parsed = T._shared_tree(rel, sources[rel])
+        mod = T._dotted(rel)
+        local = {n.name for n in parsed.body if isinstance(n, _DEFS)}
+        top = [n for n in parsed.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+        named = set()
+        for node in parsed.body:
+            # Its module's imports and the definition's own (a function-local import).
+            imports = T._imports(top + [n for n in ast.walk(node) if node not in top and
+                                        isinstance(n, (ast.Import, ast.ImportFrom))], modules)
+            for call in ast.walk(node):
+                if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                        and call.func.id == cls_name):
+                    continue
+                given = ([k.value for k in call.keywords if k.arg == "apply"]
+                         or call.args[at:at + 1])
+                for expr in given:
+                    named |= T._refs(ast.Module(body=[ast.Expr(expr)], type_ignores=[]), mod,
+                                     imports, local, modules)
+        out[dispatcher] = named
+    return out
+
+
+def reached_from(refs: dict, start) -> set:
+    """Every definition *start* reaches through any chain of `references` (forward)."""
+    seen, todo = {start}, [start]
+    while todo:
+        for nxt in refs.get(todo.pop(), ()):
+            if nxt not in seen:
+                seen.add(nxt)
+                todo.append(nxt)
+    return seen
+
+
 def effect_homes(sources: dict) -> set:
     """Every home of a device effect, by tests/test_one_home_per_action.py's own definition
     (`implementations`: each function sending a command the read-only allowlist refuses), as
@@ -708,12 +769,15 @@ _PROGRAM = {}
 
 def program() -> dict:
     """The program as git tracks it, read once a process (each scan of it takes seconds): its
-    sources, each definition's references, the device effects' homes, and the seeds (those
-    homes and `STARTERS`)."""
+    sources, each definition's references (a dispatcher's with what it dispatches to,
+    `dispatched`), the device effects' homes, and the seeds (those homes and `STARTERS`)."""
     if not _PROGRAM:
         sources = T._sources()
         homes = effect_homes(sources)
-        _PROGRAM.update(sources=sources, refs=references(sources), homes=homes,
+        refs = references(sources)
+        for dispatcher, named in dispatched(sources).items():
+            refs[dispatcher] = refs[dispatcher] | named
+        _PROGRAM.update(sources=sources, refs=refs, homes=homes,
                         seeds=homes | set(STARTERS))
     return _PROGRAM
 
@@ -823,10 +887,10 @@ AI_REACHES_NOTHING_OF = (
     ("modules.credentials", "resolve"),               # a device's sign-in credential
     ("modules.credentials", "resolve_read"),          # the read-only account's
     ("modules.credentials", "get_template_secret"),   # a stored secret's value
-    ("modules.credentials", "device_credential_values"),
-    # A plan's run: it applies each step through its kind's declared apply, looked up at run
-    # time (`STEP_KINDS`), which a reference scan cannot follow; so the run itself is held.
-    ("modules.plan_engine", "run"))
+    ("modules.credentials", "device_credential_values"))
+# C3767: a plan's run is no seed: the scan follows its dispatch to each step kind's declared
+# apply (`DISPATCHES`), so what each step reaches is read, and the run reaches a seed through
+# them (`TestNoAIModuleReachesADevice.test_the_plan_s_run_reaches_each_step_s_apply`).
 #: Mercury's declared ways in: each reached from an AI module is Mercury's own code, held to
 #: its own gates, and the scan stops there. Each says why it may hold what it holds.
 AI_WAYS_IN = {
@@ -931,6 +995,33 @@ class TestNoAIModuleReachesADevice:
     @pytest.mark.parametrize("how", sorted(AI_PLANTED))
     def test_a_planted_reach_is_found(self, how):
         assert ("modules.ai.planted", "fix") in ai_reaching(AI_PLANTED[how])
+
+    def test_the_plan_s_run_reaches_each_step_s_apply(self):
+        """C3767: the run applies each step through its kind's declared apply, looked up at
+        run time; the scan follows that dispatch, so a step kind named only in the registry
+        (the NetBox status write) is reached from the run, and the run reaches a seed with no
+        seed of its own."""
+        got = program()
+        applies = set().union(*dispatched(got["sources"]).values())
+        assert len(applies) >= 10, f"the floor: each step kind's apply ({sorted(applies)})"
+        from_run = reached_from(got["refs"], ("modules.plan_engine", "run"))
+        assert applies <= from_run, sorted(applies - from_run)
+        assert {("modules.plan_engine", "_netbox_status_apply"),
+                ("modules.plan_engine", "_catalog_apply"),
+                ("modules.nsot.command_plan_run", "step_apply")} <= from_run
+        seeds = set(got["homes"]) | set(AI_REACHES_NOTHING_OF)
+        assert ("modules.plan_engine", "run") in starting(got["refs"], seeds)
+
+    @pytest.mark.parametrize("given", ["apply=_planted_apply", "None, None, None, "
+                                       "None, _planted_apply"])
+    def test_a_planted_entry_s_apply_is_dispatched_to(self, given):
+        """An entry declared by keyword, or by its field's position, is followed."""
+        sources = dict(program()["sources"])
+        rel = "modules/plan_engine.py"
+        sources[rel] += (f"\n\ndef _planted_apply():\n    pass\n\n\n"
+                         f"_PLANTED = StepKind({'key=None, ' if '=' in given else ''}{given})\n")
+        assert ("modules.plan_engine", "_planted_apply") in dispatched(sources)[
+            ("modules.plan_engine", "_run")]
 
     def test_a_planted_read_through_the_read_engine_is_not(self):
         assert ai_reaching("from modules.nsot import reads\n\n"
