@@ -305,6 +305,22 @@ def abandon_run(hostname: str, data, actor: str, confirmed: str = "") -> tuple:
     return out, (200 if out.get("ok") else 409)
 
 
+def _record_create(repo: str, list_name: str, hostname: str, actor: str, run: dict) -> dict:
+    """Record one Create (`record_run`, kind ``create``): its steps as it reached them, the
+    step it stopped at failed with its reason. ``{"ok", "error"}``: never raises."""
+    from modules.nsot.onboard import record_run
+
+    failed = run.get("failed_at") or ""
+    steps = [{"step": s, "ok": True} for s in run.get("completed") or []]
+    if failed:
+        steps.append({"step": failed, "ok": False,
+                      "detail": run.get("reason") or run.get("error") or ""})
+    rec = record_run(repo, "create", list_name, hostname, actor,
+                     {"ok": bool(run.get("ok")), "reason": run.get("reason") or "",
+                      "error": run.get("error") or "", "steps": steps})
+    return {"ok": rec["ok"], "error": rec["error"]}
+
+
 def _recorded_run(repo: str, kind: str, list_name: str, hostname: str, actor: str,
                   out: dict) -> dict:
     """Record the run, then draw its result FROM the recorded row (7.1), so
@@ -336,7 +352,9 @@ def _run_history(repo: str, pending_names: set) -> dict:
     last, finished = {}, []
     for r in read["rows"]:
         name = r.get("device", "")
-        if name in last:
+        if name in last or r.get("kind") == "create":
+            # A Create's run (C1178) is History's: its result is drawn at the confirm from
+            # its plan, and it neither ends a pending device's runs nor takes it off the list.
             continue
         if name in pending_names and before_retirement(cut, name, r.get("at", "")):
             continue                                  # an earlier device's run of the name
@@ -436,6 +454,10 @@ def create_run(data, actor: str) -> tuple:
                         "blocking_reasons": plan.blocking_reasons}, 409
 
             result = run_onboarding(plan, repo=repo, **real_steps(repo, actor=actor))
+            # C1178: Create's run is recorded beside Verify's and Abandon's, done or stopped,
+            # so History lists it (a stopped Create leaves no commit to read it from).
+            result["run_record"] = _record_create(repo, list_name, plan.hostname, actor,
+                                                  result)
     except device_ops.DeviceBusy as exc:
         return {"ok": False, "error": f"Not created: {exc}. Nothing was changed."}, 409
     # What happened, drawn by the result component (7.1, C86): Create is

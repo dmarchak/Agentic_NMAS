@@ -162,6 +162,8 @@ def topology(network: str, device: str, now: float = None, *, hold_minutes=None,
         unreadable.append(f"{network}'s rotation commits ({exc})")
     try:
         for r in (onboarding or _onboarding)(network):
+            if r.get("kind") == "create":
+                continue            # C1178: a Create reaches no device; its Verify holds
             within(_epoch(r.get("at")), f"an onboarding ({r.get('kind') or '?'}) of "
                                         f"{r.get('device') or '?'} in {network}")
     except Exception as exc:

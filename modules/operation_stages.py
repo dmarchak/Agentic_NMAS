@@ -318,7 +318,8 @@ STAGES = {
     "onboard_v2.create": Stages(
         "onboard_v2.preview", "fingerprint in routes.onboard.create_run",
         "n/a: phase 1 reaches no device", "modules.nsot.onboard.abandon_onboarding",
-        "MISSING: Create's run is read back from the pending row, never recorded as a run"),
+        # C1178: recorded as a run, done or stopped, beside Verify's and Abandon's.
+        "routes.onboard._record_create"),
     "onboard_v2.abandon": Stages(
         "onboard_v2.abandon_preview", "fingerprint", "n/a: nothing reached the device",
         "n/a: abandon is itself the undo of Create", "modules.nsot.onboard.record_run"),
@@ -563,6 +564,7 @@ STAGES = {
 }
 
 #: The gaps, counted: the test pins this number, so it can only go down.
+# 2 -> 1 2026-12-31, measured: Create's run is recorded (C1178, `routes.onboard._record_create`).
 # 6 -> 2 2026-10-17, measured: today's onboarding took its four with it (7.8, P7-25: Create's hash and
 # run record, Abandon's preview and hash); v2's Create keeps the shared run-record gap.
 # 10 -> 6 2026-10-17, measured: today's template editor took its three gaps (Approve's hash, the
@@ -577,7 +579,7 @@ STAGES = {
 # +1 2026-10-10: v2's Create shares today's Create's missing run record (one core); v2's
 # Create and Abandon bind their confirms, so today's two hash gaps and Abandon's preview gap
 # leave with today's routes at 7.8.
-MISSING_CEILING = 2
+MISSING_CEILING = 1
 
 
 # ---------------------------------------------------------------------------

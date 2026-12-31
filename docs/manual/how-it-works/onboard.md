@@ -27,6 +27,8 @@ On Devices, **Add device…** (in the network the top bar names): the device's n
 
 A failure stops the run, says which step and why, and leaves only what the tool wrote; Abandon removes it.
 
+Create's run, done or stopped, is recorded in the network's onboarding runs beside Verify's and Abandon's: who pressed it, each step it reached, and the step it stopped at with why. History lists it as **Onboarding create**, and Create's result says whether the record was written. A Create that stops before its commit leaves none, so this record is the only place it can be read later. A Create holds no healing (it reaches no device; its Verify does), and the device's pending page still draws its last Verify or Abandon.
+
 ### A device NetBox already holds {#netbox-planned}
 
 Add device lists the devices NetBox holds as **Planned** that no network of {{product}} has yet, so nothing NetBox records is typed again. Press **Use** beside one and the form is filled with the record's name, platform, role, management address and mask, and the interface and MAC address it is on. What NetBox does not hold is named beside each device under **Still to give**, with why on hover: a platform {{product}} has no driver for, a role that does not say whether it is a router, a switch or a firewall, no address or several with none marked primary, an IPv6 address (which this form can't take yet), and always the DNS domain. A filled field can still be changed. A device picked on **Discovered** whose MAC address NetBox holds is filled the same way.

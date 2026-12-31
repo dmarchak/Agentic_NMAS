@@ -2820,6 +2820,15 @@ def onboard_create_result(run: dict, plan) -> dict:
                       f"{kept['commit'][:12]}.")
     elif unkept:
         statement += " " + unkept_words
+    # C1178: Create's run record (`routes.onboard._record_create`), said either way.
+    ran = run.get("run_record")
+    if ran is not None and ran.get("ok"):
+        statement += " Its run is recorded in the onboarding runs, which History reads."
+    elif ran is not None:
+        did_not.append({"target": host, "kind": "run_record", "lines": [],
+                        "text": f"Its run was NOT recorded in the onboarding runs: "
+                                f"{ran.get('error') or 'no reason'}. History will not list "
+                                "it; what it wrote stands."})
     return build_result(
         action="onboard", level=level, summary=summary, targets=[target],
         did_not=did_not, nothing_left_out="",

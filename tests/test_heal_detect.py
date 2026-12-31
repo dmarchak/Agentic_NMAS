@@ -125,6 +125,17 @@ class TestTopologyHold:
         got = H.topology("Default", "core-b", T0, hold_minutes=60, **topo(**{source: value}))
         assert got["held"] and what in got["words"], got["words"]
 
+    def test_c1178_a_create_alone_holds_nothing(self):
+        """C1178: Create's run is recorded beside Verify's, and reaches no device: a Create
+        row holds nothing, and the same row as a Verify holds."""
+        row = {"at": iso(T0 - 60), "kind": "create", "device": "new-1"}
+        got = H.topology("Default", "core-b", T0, hold_minutes=60,
+                         **topo(onboarding=lambda n: [row]))
+        assert got["held"] is False and "an onboarding" not in got["words"], got["words"]
+        held = H.topology("Default", "core-b", T0, hold_minutes=60,
+                          **topo(onboarding=lambda n: [dict(row, kind="verify")]))
+        assert held["held"] and "an onboarding (verify) of new-1" in held["words"]
+
     def test_a_record_that_cannot_be_read_holds(self):
         def torn(n, d):
             raise RuntimeError("torn")

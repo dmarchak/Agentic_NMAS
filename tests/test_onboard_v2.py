@@ -220,6 +220,47 @@ class TestAddDevice:
         assert r.status_code == 200 and len(ran) == 1
         assert "PENDING" in html and "Open r6's page" in html
 
+    def test_c1178_a_create_is_recorded_done_or_stopped(self, client, person, monkeypatch,
+                                                         tmp_path):
+        """C1178: Create's run is recorded beside Verify's and Abandon's (a stopped Create
+        leaves no commit to read it from): done and stopped, each by the person, its steps as
+        it reached them; History words it, the result says it was recorded, and a pending
+        device's last run (what its page draws) is never a Create's."""
+        import os
+
+        from modules.history_sources import _onboarding_event
+        from modules.nsot import onboard as O
+        from routes.onboard import _run_history
+
+        runs = iter([{"ok": True, "completed": ["credentials", "commit", "render"],
+                      "commit": "a" * 40},
+                     {"ok": False, "completed": ["credentials"], "failed_at": "commit",
+                      "reason": "the repository refused the commit"}])
+        monkeypatch.setattr("modules.config.get_list_data_dir", lambda n: str(tmp_path))
+        monkeypatch.setattr(O, "build_plan", lambda **k: _plan())
+        monkeypatch.setattr(O, "real_steps", lambda repo, actor="": {})
+        monkeypatch.setattr(O, "run_onboarding", lambda plan, repo, **k: next(runs))
+        shown = O.plan_shown(_plan())
+        form = dict(FORM, shown=shown, fingerprint=O.plan_fingerprint(shown))
+        done = client.post("/v2/onboard/create", data=form)
+        assert done.status_code == 200
+        assert "Its run is recorded in the onboarding runs" in done.get_data(as_text=True)
+        stopped = client.post("/v2/onboard/create", data=form)
+        assert stopped.status_code == 500
+        repo = os.path.join(str(tmp_path), "config_repo")
+        got = O.read_runs(repo)
+        assert got["state"] == "ok", got
+        new, old = got["rows"]
+        assert [(r["kind"], r["device"], r["ok"], r["actor"]) for r in (old, new)] == [
+            ("create", "r6", True, person.actor), ("create", "r6", False, person.actor)]
+        assert [(s["step"], s["ok"]) for s in old["steps"]] == [
+            ("credentials", True), ("commit", True), ("render", True)]
+        assert new["steps"][-1] == {"step": "commit", "ok": False,
+                                    "detail": "the repository refused the commit"}
+        assert _onboarding_event(old)["what"] == "Onboarding create: done"
+        assert _onboarding_event(new)["what"] == "Onboarding create: stopped"
+        assert _run_history(repo, {"r6"})["last"] == {}
+
     def test_create_refuses_a_plan_that_moved_and_creates_nothing(self, client, person,
                                                                   monkeypatch, tmp_path):
         from modules.nsot import onboard as O
