@@ -421,14 +421,18 @@ UPSTREAM = {
          "today's wizard's selection data; the card reads the same facts from the plan entry "
          "and builds its confirm from the unmasked plan's hashes (routes/device_v2._deploy_card); "
          "`verify` is drawn since C1283, and `prior` is read from the plan entry"),
-        ("explain concept parts",
+        ("explain concept parts action",
          "the generic preview renderer's envelope and teaching text (`_preview_parts.html` draws "
-         "it for batch previews); the deploy card is bespoke, in its own words"),
+         "it for batch previews); the deploy card is bespoke, in its own words, and names its "
+         "own operation (`action`, found by C879's check: a template's read of another "
+         "`action` was counted as drawing it)"),
         ("selected children",
          "a removable line's tick and stanza size in the generic preview; the card builds its "
          "residue rows from the plan entry, with its own `picked` and `why_not`")]}
-UPSTREAM_CEILING = 10  # -5 2026-10-16: C867, the plan's attribution carried and drawn
+UPSTREAM_CEILING = 11  # -5 2026-10-16: C867, the plan's attribution carried and drawn
 # -1 2026-12-25: C1283, the deploy preview's verify note drawn.
+# +1 2026-12-31: C879, the envelope's `action`, never carried into the card, was counted drawn
+# by its name alone; the check now compares what the card carries, and finds it.
 
 _A_POST = "a POST's card: no GET draws it, and no provider in tests/v2_context.py makes it yet"
 _A_JOB = "a running or finished job's card: the lab starts no job, so no provider reaches it yet"
@@ -911,24 +915,36 @@ ADAPTERS = {DEPLOY: {"modules/device_actions.py": ("deploy_card", "_one_target",
                                                    "_declare_part", "_deploy_notes")}}
 
 
+def _not_carried(payloads, adapter_reads: set, template_reads: set) -> set:
+    """The key names (identifiers; a key that is not one is data) of the previews in
+    *payloads* that are neither read by the adapter (*adapter_reads*) nor read by the template
+    (*template_reads*) from a card the adapter made with them (each payload's ``card``): C879,
+    a key the template reads by name and the adapter dropped never reaches the card, so the
+    template's read of that name is not a read of it."""
+    from tests.payload_render import payload_keys
+
+    keys, carried = set(), set()
+    for p in payloads:
+        keys |= {k for k in payload_keys(p["preview"]) if k.isidentifier()}
+        carried |= payload_keys(p.get("card") or {})
+    return keys - adapter_reads - (template_reads & carried)
+
+
 def _upstream(measured):
-    """Each upstream preview's key names (identifiers; a key that is not one is data) that the
-    route's adapter functions and its templates never read."""
+    """Each upstream preview's key names that the route's adapter functions never read and its
+    templates never read from the card the adapter made (`_not_carried`)."""
     import app as A
-    from tests.payload_render import payload_keys, python_reads
+    from tests.payload_render import python_reads
 
     found = set()
     for route, payloads in measured["upstream"].items():
-        reads = set()
+        adapter, template = set(), set()
         for path, functions in ADAPTERS[route].items():
             for fn in functions:
-                reads |= python_reads(path, fn)
+                adapter |= python_reads(path, fn)
         for name in measured["routes"][route].templates:
-            reads |= V.template_reads(A.app.jinja_env, name).names
-        keys = set()
-        for p in payloads:
-            keys |= {k for k in payload_keys(p["preview"]) if k.isidentifier()}
-        found |= {f"{route} {k}" for k in keys - reads}
+            template |= V.template_reads(A.app.jinja_env, name).names
+        found |= {f"{route} {k}" for k in _not_carried(payloads, adapter, template)}
     return found
 
 
@@ -993,6 +1009,19 @@ class TestEveryCarriedKeyIsDrawn:
         new = sorted(_upstream(measured) - set(_flat(UPSTREAM)))
         assert new == [], ("in the preview the card is built from, and read by neither its "
                            f"adapter nor its template: {new}. Draw it, or record it in UPSTREAM.")
+
+    def test_a_key_the_adapter_drops_is_not_read_by_the_template_s_name(self):
+        """C879 (found 2026-10-16 by C867's control: the adapter dropping the plan's
+        attribution failed the new anchors, never this check): the template reads `attributed`
+        by name, so comparing NAMES counted it read though the card never held it."""
+        preview = {"attributed": [1], "lines": [2], "unused": 3}
+        dropped = [{"preview": preview, "card": {"lines": [2]}}]
+        carried = [{"preview": preview, "card": {"lines": [2], "attributed": [1]}}]
+        template = {"attributed", "lines"}
+        assert _not_carried(dropped, set(), template) == {"attributed", "unused"}
+        assert _not_carried(carried, set(), template) == {"unused"}
+        assert _not_carried(dropped, {"attributed"}, template) == {"unused"}, \
+            "a key the adapter itself reads is read"
 
     def test_upstream_no_ghosts(self, measured):
         ghosts = sorted(set(_flat(UPSTREAM)) - _upstream(measured))

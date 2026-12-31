@@ -1806,8 +1806,11 @@ def _deploy(client, lab, mp):
     seen, real_card = [], device_actions.deploy_card
 
     def spy(ref, host, entry, preview, **kw):
-        seen.append({"entry": entry, "preview": preview})
-        return real_card(ref, host, entry, preview, **kw)
+        # The card it makes too (C879): a key the template reads counts as drawn only when the
+        # adapter passed it into the card, so a dropped key is seen.
+        card = real_card(ref, host, entry, preview, **kw)
+        seen.append({"entry": entry, "preview": preview, "card": card})
+        return card
 
     mp.setattr(device_actions, "deploy_card", spy)
     reason = "&dz::0=the+link+is+being+retired"
