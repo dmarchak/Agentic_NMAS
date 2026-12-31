@@ -44,6 +44,7 @@ keeps a host forever and records no time says so), never left for a reader to as
 import dataclasses
 import hashlib
 import logging
+import threading
 import time
 from typing import Any, Callable, Mapping, Optional
 from urllib.parse import urlsplit
@@ -750,6 +751,9 @@ class ControllerDriver:
         self.host_clock = None
         self._session_given = session
         self._session_built = None
+        #: One session however many reads start at once (the post-check's reads are
+        #: concurrent, C2802).
+        self._session_lock = threading.Lock()
         self._clock = clock
         self._sleep = sleep
 
@@ -1032,11 +1036,12 @@ class ControllerDriver:
     def _session(self):
         if self._session_given is not None:
             return self._session_given
-        if self._session_built is None:
-            s = requests.Session()
-            s.headers.update({"Accept": "application/json"})
-            self._session_built = s
-        return self._session_built
+        with self._session_lock:
+            if self._session_built is None:
+                s = requests.Session()
+                s.headers.update({"Accept": "application/json"})
+                self._session_built = s
+            return self._session_built
 
     def _auth(self):
         """`(headers, auth)` for one request, from the credentials callable, never kept."""

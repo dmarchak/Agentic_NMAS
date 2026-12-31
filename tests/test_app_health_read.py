@@ -315,17 +315,78 @@ def wired_with(monkeypatch, driver):
                                                                 "driver": driver})
 
 
+def by_path(answers: dict):
+    """One answer a path, whatever order the requests arrive in (the reads are concurrent,
+    C2802)."""
+    return lambda request: answers[request["url"].split(":8080", 1)[1]]
+
+
 def test_wired_observe_reads_each_named_apps_health_with_gets_only(monkeypatch):
-    held = Driver(answer([1, 2]), answer([]), answer(HEALTHY), answer(WAITING))
+    route = by_path({"/stats/switches": answer([1, 2]), "/v1.0/topology/links": answer([]),
+                     "/fabric_forwarding/health": answer(HEALTHY),
+                     "/of_versions/health": answer(WAITING)})
+    held = Driver(route, route, route, route)
     wired_with(monkeypatch, held.drv)
     got = S.Wired().observe(NET, {"name": CTL, "connection": ""},
                             apps={"fabric_forwarding": PREFIX, "of_versions": "/of_versions"})
     assert got["health"]["fabric_forwarding"]["ok"] is True
     assert got["health"]["of_versions"]["ok"] is False
     assert got["health"]["of_versions"]["state"] == "answered"
+    assert got["switches"]["ok"] is True and got["links"]["ok"] is True
     assert [s["method"] for s in held.session.sent] == ["GET"] * 4
-    assert [s["url"].split(":8080", 1)[1] for s in held.session.sent[2:]] == [
+    assert sorted(s["url"].split(":8080", 1)[1] for s in held.session.sent
+                  if s["url"].endswith("/health")) == [
         "/fabric_forwarding/health", "/of_versions/health"]
+
+
+def test_c2802_one_polls_reads_run_at_once_so_a_slow_one_holds_none_of_the_others(monkeypatch):
+    """Each of the poll's reads waits at one barrier for all the others: read in turn, the
+    first would wait alone and break it; read at once, all four meet. No clock is asked."""
+    import threading
+
+    met = threading.Barrier(4, timeout=10)
+
+    class Held:
+        def switches(self):
+            met.wait()
+            return {"ok": True, "switches": []}
+
+        def links(self):
+            met.wait()
+            return {"ok": True, "links": []}
+
+        def app_health(self, prefix):
+            met.wait()
+            return {"state": post_check.ANSWERED, "answer": dict(HEALTHY), "path": prefix + "/health"}
+
+    wired_with(monkeypatch, Held())
+    got = S.Wired().observe(NET, {"name": CTL, "connection": ""},
+                            apps={"fabric_forwarding": PREFIX, "of_versions": "/of_versions"})
+    assert not met.broken
+    assert got["switches"]["ok"] and got["links"]["ok"]
+    assert {a: e["ok"] for a, e in got["health"].items()} == {
+        "fabric_forwarding": True, "of_versions": True}
+
+
+def test_c2802_a_read_that_raises_is_said_and_the_others_still_answer(monkeypatch):
+    class Half:
+        def switches(self):
+            raise RuntimeError("the switches read broke")
+
+        def links(self):
+            return {"ok": True, "links": []}
+
+        def app_health(self, prefix):
+            raise OSError("reset")
+
+    wired_with(monkeypatch, Half())
+    got = S.Wired().observe(NET, {"name": CTL, "connection": ""},
+                            apps={"fabric_forwarding": PREFIX})
+    assert got["switches"] == {"ok": False, "error": "RuntimeError: the switches read broke"}
+    assert got["links"]["ok"] is True
+    entry = got["health"]["fabric_forwarding"]
+    assert (entry["ok"], entry["state"]) == (False, "unreadable")
+    assert "fabric_forwarding's /health read failed: OSError" in entry["error"]
 
 
 def test_wired_observe_with_no_apps_reads_no_health(monkeypatch):

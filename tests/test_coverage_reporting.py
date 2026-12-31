@@ -447,3 +447,72 @@ def test_c966_a_refused_read_says_the_service_s_own_reason():
     with pytest.raises(RuntimeError) as bare:
         CR._json({"ok": False, "error": "connection refused"}, "Prometheus")
     assert str(bare.value) == "Prometheus could not be asked: connection refused"
+
+
+class TestAFleetPastLokisSeriesLimit:
+    """C376: Loki refuses a query whose answer passes its `max_query_series` (measured on the
+    NMAS host's Loki 2026-12-30: HTTP 400, "maximum of series (500) reached for a single
+    query"). The reader asks again by the name's first letter, a shard still refused by its
+    next character, and reads the fleet whole. The stand-in refuses the whole query and the
+    shard of names starting with r (as a fleet with more r-names than the limit would), and
+    answers every narrower shard from the capture."""
+
+    REFUSAL = {"ok": False, "error": "HTTP 400", "status": 400,
+               "detail": "maximum of series (500) reached for a single query"}
+
+    class _Sharded:
+        def __init__(self, cap, refuse):
+            self.cap, self.refuse, self.asked = cap, refuse, []
+
+        def is_configured(self):
+            return True
+
+        def _get(self, path, **params):
+            q = params["query"]
+            self.asked.append(q)
+            key = "heartbeat" if "HEARTBEAT" in q else "syslog"
+            m = re.search(r"\| dev=~`([^`]*)`", q)
+            if m is None or m.group(1) in self.refuse:
+                return dict(TestAFleetPastLokisSeriesLimit.REFUSAL)
+            rx = re.compile(m.group(1))
+            body = copy.deepcopy(self.cap[key])
+            body["data"]["result"] = [s for s in body["data"]["result"]
+                                      if rx.fullmatch(s["metric"]["dev"])]
+            return {"ok": True, "response": _Resp(body)}
+
+    def test_the_sharded_read_is_the_whole_read(self):
+        cap = _capture()
+        now = cap["captured_at"]
+        whole = CR.syslog(_Client(cap, "Loki"), now)
+        assert len(whole) >= 9, "the capture's fleet"
+        loki = self._Sharded(cap, refuse={"[Rr].*"})
+        sharded = CR.syslog(loki, now)
+        assert sharded == whole
+        shards = [re.search(r"\| dev=~`([^`]*)`", q) for q in loki.asked]
+        said = [m.group(1) if m else "" for m in shards]
+        assert said[0] == "" and "[Rr].*" in said and "[Ss].*" in said, said
+        # The refused r shard asked again: the name "r" itself, then r and each next character.
+        assert "[Rr]" in said and "[Rr][1].*" in said and "[Rr][.].*" in said, said
+        assert len(said) == 1 + 26 + 1 + 39, len(said)
+
+    def test_heartbeat_is_sharded_alike(self):
+        cap = _capture()
+        now = cap["captured_at"]
+        assert CR.heartbeat(self._Sharded(cap, refuse=set()), now) == \
+            CR.heartbeat(_Client(cap, "Loki"), now)
+
+    def test_a_shard_refused_past_the_depth_is_said(self):
+        """Refused at every shard: a refusal that cannot be split further (a name asked alone, or
+        a prefix at `SHARD_DEPTH`) is said, naming Loki's words,
+        never an empty answer read as every device silent."""
+        cap = _capture()
+
+        class Always(self._Sharded):
+            def _get(self, path, **params):
+                self.asked.append(params["query"])
+                return dict(TestAFleetPastLokisSeriesLimit.REFUSAL)
+        loki = Always(cap, refuse=set())
+        with pytest.raises(Exception) as got:
+            CR.syslog(loki, cap["captured_at"])
+        assert "maximum of series (500) reached" in str(got.value)
+        assert all(q.count("dev=~") <= 1 for q in loki.asked)

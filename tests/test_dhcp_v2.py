@@ -1030,3 +1030,41 @@ def test_c1209_an_edit_that_changes_nothing_is_said_plainly_never_red(board_b):
     assert "<h3>Nothing to change</h3>" in html and "Not reserved" not in html
     assert "the reservation already holds these values." in html
     assert 'name="hash"' not in html, "nothing to confirm"
+
+
+def test_c1209_an_edit_says_the_dns_and_options_it_keeps(board_b):
+    """C1209's last part (the operator, W4: "Edit shows DNS blank though Kea holds it"): the
+    form edits the identity, the address and the hostname; what the reservation holds beyond
+    them (its DNS servers, other options, classes) is kept as it is, and the preview says so
+    under Not done, never leaving it unsaid. IPv6's resolver option is named the same way."""
+    from urllib.parse import urlencode
+
+    import app as A
+    from modules import dhcp_reservations as R
+    from routes import dhcp_v2
+    from tests.test_dhcp_reservations import TestEditAndRemove, _with
+
+    h2 = dict(TestEditAndRemove.H2, **{
+        "option-data": [{"name": "domain-name-servers", "data": "192.0.2.53, 192.0.2.54"},
+                        {"name": "domain-name", "data": "lab.example"}],
+        "client-classes": ["printers"]})
+    _with(board_b, "IPv4", 20, [h2])
+    q = {"list": "Lab", "op": "edit", "family": "IPv4", "subnet": "20", "key": "hw-address",
+         "identity": h2["hw-address"], "address": h2["ip-address"], "hostname": "h2b",
+         "was": f"hw-address={h2['hw-address']}"}
+    p = R.plan("Lab", q, kea=board_b["kea"])
+    assert p["ok"], p.get("refused")
+    kept = [n for n in p["not_done"] if n.startswith("Kept as the reservation holds them")]
+    assert kept == ["Kept as the reservation holds them (this form does not change them): "
+                    "DNS servers 192.0.2.53, 192.0.2.54; option domain-name lab.example; "
+                    "classes printers"], p["not_done"]
+    assert p["after"]["option-data"] == h2["option-data"]
+    with A.app.test_request_context("/v2/dhcp/reservation?" + urlencode(q),
+                                    headers={"HX-Request": "true"}):
+        got = dhcp_v2.reservation_preview()
+    html = (got[0] if isinstance(got, tuple) else got).get_data(as_text=True)
+    assert "DNS servers 192.0.2.53, 192.0.2.54" in html
+    assert R.kept_words({"duid": "00:01", "ip-addresses": ["2001:db8::101"],
+                         "option-data": [{"name": "dns-servers", "data": "2001:db8::53"}]}) == \
+        ["DNS servers 2001:db8::53"]
+    assert R.kept_words({"hw-address": "aa:bb:cc:dd:ee:ff", "ip-address": "192.0.2.9"}) == []

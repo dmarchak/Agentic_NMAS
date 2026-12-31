@@ -13,6 +13,8 @@ The pre-consolidation code matched indented lines too, which stripped RIPv2's
 ``version 2`` from inside ``router rip``.
 """
 
+from pathlib import Path
+
 import pytest
 
 from modules.nsot import normalize
@@ -95,6 +97,16 @@ class TestTupleContents:
         assert set(normalize.DIFF_PREFIXES) != set(normalize.REPO_PREFIXES)
         assert set(normalize.DIFF_PREFIXES) != set(normalize.PIPELINE_DIFF_PREFIXES)
         assert set(normalize.PUSH_SKIP_PREFIXES) != set(normalize.DIFF_PREFIXES)
+
+    def test_c250_the_pipeline_and_the_drift_check_take_the_normalisers_lists(self):
+        """One owner of the ephemeral lines: the two comparisons hold the normaliser's own
+        lists, so a line added there reaches both, and neither keeps a copy that can drift."""
+        from modules import drift_check, pipeline
+        assert drift_check._SKIP_STARTSWITH == tuple(normalize.DIFF_PREFIXES)
+        assert pipeline._SKIP_STARTSWITH == tuple(normalize.PIPELINE_DIFF_PREFIXES)
+        for module in (drift_check, pipeline):
+            source = Path(module.__file__).read_text(encoding="utf-8")
+            assert '"ntp clock-period"' not in source, module.__name__
 
     def test_repo_keeps_version_and_upgrade_fpd(self):
         """config_git deliberately retains these; drift deliberately strips them."""

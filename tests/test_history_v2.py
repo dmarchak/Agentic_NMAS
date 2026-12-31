@@ -378,6 +378,31 @@ class TestThePage:
         assert "Whether anything is uncommitted is not read yet" in html
         assert "remote-push-failed" not in html and "remote-last-verify" not in html
 
+    def test_c328_push_now_and_verify_carry_their_network_and_a_push_naming_none_is_refused(
+            self, client, monkeypatch, repo):
+        """A write carries its list: the header's Push now and Verify post the network whose
+        History drew them, and a push naming none is refused with nothing pushed, never sent to
+        whichever network is active (C328)."""
+        import time
+
+        from modules.nsot import remote as NR
+        from modules.readers import remote_publication as P
+        monkeypatch.setattr(P, "status_for", lambda name: {
+            "state": "ahead", "ahead": 1, "remote": "a/b", "branch": "main",
+            "asked_at": time.time(), "value_at": "2026-10-17T05:00:00Z"})
+        html = client.get("/v2/history/remote").get_data(as_text=True)
+        urls = re.findall(r'data-url="([^"]*)"', html)
+        assert len(urls) == 2 and all("?list=" in u for u in urls), urls
+        from routes import remote as RR
+        pushed = []
+        monkeypatch.setattr(NR, "push", lambda name, actor="": pushed.append(name) or {"ok": True})
+        monkeypatch.setattr(RR, "_reread_publication", lambda: None)
+        r = client.post("/remote/push", json={})
+        assert r.status_code == 400 and pushed == []
+        assert "names no network" in r.get_json()["error"]
+        assert client.post(urls[1].replace("&amp;", "&"), json={}).status_code == 200
+        assert len(pushed) == 1 and pushed[0] == urls[1].split("list=", 1)[1].split("&")[0]
+
     def test_the_header_draws_the_one_sentence_its_level_and_escapes(self, client, monkeypatch, repo):
         """C223: the one sentence `remote_publication.describe` makes, drawn as made, its level
         the server's, the evidence on hover, every value escaped; a level the header does not
@@ -464,6 +489,9 @@ class TestTheClientWords:
         assert fixed["words"] == ("Not verified: is_private (public). To fix: it is PUBLIC. "
                                   "Make it private before pushing.")
         assert self._outcome("push", 200, {"ok": True}) == {"ok": True, "words": "Pushed"}
+        # C328: a tag named and not sent is a partial, never green.
+        assert self._outcome("push", 200, {"ok": True, "tags_not_sent": ["baseline/1"]}) == {
+            "ok": False, "words": "Pushed the branch; not sent, kept for the next push: baseline/1"}
         assert self._outcome("push", 403, {"error": "a person is required"})["words"] == \
             "Not pushed: a person is required"
         assert self._outcome("push", 500, None)["ok"] is False

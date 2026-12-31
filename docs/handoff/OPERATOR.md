@@ -8,6 +8,15 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c4722-pregate-leftovers
+
+- **Asked (2026-12-31 ~01:1x UTC):** three stopped pre-gates' folders, `/tmp/nmas-pregate-`
+  `58djryzm`, `-agdfh_r_` and `-thw6c9tb`, hold ~570,000 of /tmp's 1,048,576 inodes (~2.3 GB
+  RAM). They predate C4722's owner record, so C2381's rule stops me removing them.
+- **Options:** (a) you remove them, or say I may, by those three paths; (b) leave them, and
+  my runs keep using a disk-backed TMPDIR (/var/tmp).
+- **Recommendation:** (a). Not blocking: runs go on with (b) meanwhile.
+
 ### c3436-wave-cap
 
 - **Asked (2026-12-30 ~12:0x UTC):** the gate's third wave (d, browser1, browser3, c) has hit

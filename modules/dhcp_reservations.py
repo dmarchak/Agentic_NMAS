@@ -327,6 +327,32 @@ def _entry(family: str, key: str, ident: str, address: str, hostname: str, keep:
     return entry
 
 
+#: Kea's option names for a client's resolvers, IPv4's and IPv6's.
+DNS_OPTIONS = ("domain-name-servers", "dns-servers")
+
+
+def kept_words(entry: dict) -> list:
+    """What a reservation holds beyond the form's fields, in words, one item each: its DNS
+    servers, each other option by name and data, its classes, and any other key by name
+    (C1209). An edit keeps them all (`_entry`)."""
+    out = []
+    for k, v in (entry or {}).items():
+        if k in WORDS or k in ("ip-address", "ip-addresses", "hostname"):
+            continue
+        if k == "option-data" and isinstance(v, list):
+            for o in v:
+                if not isinstance(o, dict):
+                    continue
+                name, data = str(o.get("name") or o.get("code") or "?"), str(o.get("data", ""))
+                out.append(f"DNS servers {data}" if name in DNS_OPTIONS
+                           else f"option {name} {data}".rstrip())
+        elif k == "client-classes" and isinstance(v, list):
+            out.append("classes " + ", ".join(str(c) for c in v))
+        else:
+            out.append(str(k))
+    return out
+
+
 def _read_file(path: str) -> tuple:
     """``(entries, text)`` of Mercury's file for a subnet. Refuses an absent or unreadable one."""
     try:
@@ -572,6 +598,12 @@ def _plan(list_name, s, p, kea, main_text) -> None:
             if not p["change"]:
                 raise NothingToChange("Nothing to change: the reservation already holds "
                                       "these values")
+            # C1209: what the reservation holds beyond the form's fields (its DNS servers,
+            # other options, classes) is kept as it is, and said, never drawn blank.
+            kept = kept_words(before)
+            if kept:
+                p["not_done"].append("Kept as the reservation holds them (this form does not "
+                                     "change them): " + "; ".join(kept))
             p["subject"] = (f"dhcp: {name} reserved by {WORDS[key]} {ident} -> {address}"
                             + (f" (was {bv})" if bv != ident else ""))
         else:

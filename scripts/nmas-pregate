@@ -1764,6 +1764,45 @@ def remove_stale(repo):
     return gone
 
 
+#: Every run's scratch folder begins so (in the temporary directory, owner-only by `mkdtemp`):
+#: its test runs' temporary folders, a browser run's profiles among them. Owned as a snapshot
+#: is, by `SNAPSHOT_OWNER` (C4722: a killed run, its `finally` never run, left 160,000 to
+#: 250,000 files each, and three of them used up the RAM-backed /tmp's inodes mid browser run).
+SCRATCH_PREFIX = "nmas-pregate-"
+
+
+def make_scratch():
+    """The run's scratch folder, its owner this process."""
+    scratch = tempfile.mkdtemp(prefix=SCRATCH_PREFIX)
+    with open(os.path.join(scratch, SNAPSHOT_OWNER), "w", encoding="utf-8") as fh:
+        fh.write(str(os.getpid()))
+    return scratch
+
+
+def remove_stale_scratch(tmp=None):
+    """``(removed, unowned)``: each run's scratch folder in *tmp* (the temporary directory)
+    whose run is gone, removed; one naming no owner (made before owners were written, or by
+    hand) is only named, never removed (C2381: a folder is removed by its owner's absence, never
+    by its name or age). A snapshot's folder is `remove_stale`'s."""
+    tmp = tmp or tempfile.gettempdir()
+    removed, unowned = [], []
+    try:
+        names = sorted(os.listdir(tmp))
+    except OSError:
+        return removed, unowned
+    for name in names:
+        path = os.path.join(tmp, name)
+        if not name.startswith(SCRATCH_PREFIX) or name.startswith(SNAPSHOT_PREFIX) or \
+                not os.path.isdir(path) or os.path.islink(path):
+            continue
+        if not os.path.exists(os.path.join(path, SNAPSHOT_OWNER)):
+            unowned.append(path)
+        elif not _owner_alive(path):
+            shutil.rmtree(path, ignore_errors=True)
+            removed.append(path)
+    return removed, unowned
+
+
 def make_snapshot(repo, tree, base):
     """``(path, remove, why)``: a worktree of *base* (its HEAD), set to exactly *tree*, index
     and files, as scripts/nmas-gate's step 2b makes one, with `snapshot_local()` copied in;
@@ -1953,6 +1992,12 @@ def main(argv=None):
         return 2
     for stale in remove_stale(repo):
         say(f"nmas-pregate: removed a snapshot a run that is gone left behind: {stale}")
+    removed, unowned = remove_stale_scratch()
+    for stale in removed:
+        say(f"nmas-pregate: removed a scratch folder a run that is gone left behind: {stale}")
+    for left in unowned:
+        say(f"nmas-pregate: a scratch folder names no owner, so it is left as it is (remove "
+            f"it only once no run uses it): {left}")
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, _exit_on_signal)
     snap, remove, why = make_snapshot(repo, tree, base)
@@ -2026,7 +2071,7 @@ def _tested(a, repo, snap, tree, base, what, say):
     for t in absent:
         missing[t] = "absent from the tested tree"
     extra += checkout_words
-    scratch = tempfile.mkdtemp(prefix="nmas-pregate-")
+    scratch = make_scratch()
     try:
         junits = []
         runs = (("confined", confined, snap,

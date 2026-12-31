@@ -21,6 +21,12 @@ logged, and the whole point of the rebuild is that these values matter.
     python scripts/nmas-settings-diff --show-nonsecret   # actual values for
                                                         # non-secret keys
 
+**Each differing value is classed against DEFAULTS' own git history** (C7: the reseed
+froze every non-empty default too, so a moved default never arrives and the frozen value
+reads as a choice): *an old default (from to)*, frozen there by a reseed or chosen equal to
+it, which history cannot tell apart; or *chosen*, never a default. The schema is parsed at
+each commit, never run; a copy without its git history says so and classes nothing.
+
 `--show-nonsecret` prints the values you must re-enter for anything the
 secret stores do not cover — URLs, ports, usernames, thresholds. Secrets stay
 masked under every flag, because re-entering a secret means going back to the
@@ -60,6 +66,72 @@ def _secret_keys() -> set:
 
 _SECRETISH = ("token", "password", "secret", "key", "credential", "aud")
 
+#: Where DEFAULTS is declared, read at each commit of its history (C7).
+SCHEMA_PATH = "modules/settings_schema.py"
+
+
+def _literal_defaults(source: str) -> dict:
+    """``{key: value}`` of the ``DEFAULTS`` dict in *source* (one revision of the schema),
+    read by parsing, never by running it: each value that is a literal, the rest (a name, a
+    call) left out, as a past default it cannot be compared with."""
+    import ast
+
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return {}
+    for node in tree.body:
+        target = (node.target if isinstance(node, ast.AnnAssign) else
+                  node.targets[0] if isinstance(node, ast.Assign) and node.targets else None)
+        if isinstance(target, ast.Name) and target.id == "DEFAULTS" \
+                and isinstance(node.value, ast.Dict):
+            out = {}
+            for k, v in zip(node.value.keys, node.value.values):
+                try:
+                    out[ast.literal_eval(k)] = ast.literal_eval(v)
+                except (ValueError, TypeError, SyntaxError):
+                    continue
+            return out
+    return {}
+
+
+def past_defaults(root: str) -> dict:
+    """``{key: [(value, first, last)]}``: every literal default each key has had in the
+    schema's git history at *root* (C7), each with the commit dates it held from and to,
+    oldest first. ``{}`` when the history cannot be read (no git, or a copy without it)."""
+    from modules.nsot.repo import run_git
+
+    log = run_git(root, "log", "--format=%H %cs", "--", SCHEMA_PATH, timeout=60)
+    if log.returncode != 0:
+        return {}
+    out = {}
+    for line in reversed(log.stdout.splitlines()):
+        sha, _, day = line.partition(" ")
+        shown = run_git(root, "show", f"{sha}:{SCHEMA_PATH}", timeout=60)
+        if shown.returncode != 0:
+            continue
+        for key, value in _literal_defaults(shown.stdout).items():
+            seen = out.setdefault(key, [])
+            if seen and seen[-1][0] == value:
+                seen[-1] = (value, seen[-1][1], day)
+            else:
+                seen.append((value, day, day))
+    return out
+
+
+def classify(value, today, past) -> str:
+    """What a stored *value* is against its key's default *today* and its *past* defaults
+    (`past_defaults`' list): ``current`` (today's default); ``an old default (<first> to
+    <last>)``, frozen there by a reseed or chosen equal to it, which history cannot tell
+    apart; or ``chosen`` (never a default). Values are compared, never printed."""
+    if value == today:
+        return "current"
+    for old, first, last in reversed(past or []):
+        if old == value and old != today:
+            return (f"an old default ({first} to {last}): frozen at it, or chosen equal "
+                    "to it")
+    return "chosen"
+
 
 def _is_secret(key: str, declared: set) -> bool:
     if key in declared:
@@ -87,6 +159,9 @@ def main() -> int:
 
     declared = _secret_keys()
     differs, unknown, secrets_set = [], [], []
+    # C7: each differing value against DEFAULTS' own history, so a default frozen by a
+    # reseed is told from a value somebody chose.
+    past = past_defaults(ROOT)
 
     for key in sorted(stored):
         value = stored[key]
@@ -114,13 +189,19 @@ def main() -> int:
             elif isinstance(value, (list, dict)):
                 shown = f"{type(value).__name__}, {len(value)} item(s)"
             print(f"  {key:44} differs ({shown})")
+        if past:
+            print(f"  {'':44} {classify(value, DEFAULTS[key], past.get(key))}")
     if not differs:
         print("  (none — every non-secret key is at its default)")
+    elif not past:
+        print("  (the schema's git history could not be read here, so a value frozen at an "
+              "old default is not told from one chosen)")
 
     print(f"\n=== SECRETS THAT ARE SET — re-enter from the issuing system "
           f"({len(secrets_set)}) ===")
     for key in secrets_set:
-        print(f"  {key:44} set")
+        said = f" · {classify(stored[key], DEFAULTS[key], past.get(key))}" if past else ""
+        print(f"  {key:44} set{said}")
     if not secrets_set:
         print("  (none)")
     print("\n  Values are never printed. Re-entering a secret means going back")

@@ -1228,6 +1228,40 @@ class TestTheSnapshot:
         assert f"removed a snapshot a run that is gone left behind: {os.path.dirname(snap)}" in out
         assert not os.path.exists(snap)
 
+    def test_c4722_a_scratch_a_gone_run_left_is_removed_and_only_that(self, tmp_path):
+        """C4722: a killed run's scratch folder (its test runs' temporary folders, 160,000 to
+        250,000 files) was never removed, and three used up the RAM-backed /tmp's inodes mid
+        browser run. Each run's scratch now names its owner; a run removes the scratch whose
+        owner is gone, keeps a live run's, and only names one naming no owner (C2381)."""
+        tool = _tool()
+        tmp = tmp_path / "tmp"
+        tmp.mkdir()
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        folders = {}
+        for name, owner in (("gone", str(dead.pid)), ("live", str(os.getpid())),
+                            ("unowned", None)):
+            path = tmp / f"{tool.SCRATCH_PREFIX}{name}"
+            (path / "browser-t" / "a-test").mkdir(parents=True)
+            (path / "browser-t" / "a-test" / "profile.js").write_text("x")
+            if owner:
+                (path / tool.SNAPSHOT_OWNER).write_text(owner)
+            folders[name] = str(path)
+        snapshot = tmp / f"{tool.SNAPSHOT_PREFIX}other"
+        snapshot.mkdir()
+        removed, unowned = tool.remove_stale_scratch(str(tmp))
+        assert removed == [folders["gone"]] and not os.path.exists(folders["gone"])
+        assert unowned == [folders["unowned"]] and os.path.exists(folders["unowned"])
+        assert os.path.exists(folders["live"]) and snapshot.exists()
+
+    def test_c4722_a_run_s_scratch_names_its_owner(self, tmp_path, monkeypatch):
+        tool = _tool()
+        monkeypatch.setattr(tool.tempfile, "tempdir", str(tmp_path))
+        scratch = tool.make_scratch()
+        assert os.path.basename(scratch).startswith(tool.SCRATCH_PREFIX)
+        with open(os.path.join(scratch, tool.SNAPSHOT_OWNER)) as fh:
+            assert fh.read() == str(os.getpid())
+
 
 # --- C3421: the verdict per tree --------------------------------------------------------------
 

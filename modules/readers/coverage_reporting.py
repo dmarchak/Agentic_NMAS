@@ -28,6 +28,7 @@ is waited out inside its start grace and backed off, and answering with an error
 """
 
 import os
+import re
 import time
 
 from modules import reader_job
@@ -152,12 +153,48 @@ def telemetry(prom, now: float) -> dict:
             for r in _instant(prom, q, "Prometheus's telemetry series", now)}
 
 
-def _loki_last(loki, extra: str, what: str, now: float) -> dict:
-    q = (f'sum by (dev) (count_over_time({{{_job(loki)}}}{extra} | regexp `{NAME_RX}` '
-         f"[{STEP_SECONDS}s]))")
-    data = _json(loki._get("loki/api/v1/query_range", query=q,
-                           start=int((now - LOOKBACK_SECONDS) * 1e9), end=int(now * 1e9),
-                           step=STEP_SECONDS), what)
+#: Loki's refusal of a query whose answer passes its `max_query_series` (500 by default),
+#: measured on the NMAS host's Loki 2026-12-30: HTTP 400, "maximum of series (500) reached
+#: for a single query" (C376).
+SERIES_REFUSED = re.compile(r"maximum of series \(\d+\) reached")
+#: What follows a name's first character (`NAME_RX`): each one a shard of its own.
+_NEXT_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789._-"
+#: How many characters a shard's prefix may grow to before a refusal is said, not split
+#: further: 26 first letters then 39 a level, far past any fleet's names under one prefix.
+SHARD_DEPTH = 3
+
+
+def _class(ch: str) -> str:
+    """*ch* as a one-character RE2 class matching it in either case, `.` and `-` literal."""
+    return f"[{ch.upper()}{ch}]" if ch.isalpha() else f"[{ch}]"
+
+
+def _loki_last(loki, extra: str, what: str, now: float, prefix: str = "",
+               exact: bool = False) -> dict:
+    """``{device: last arrival}`` from one `sum by (dev)` query; when Loki refuses it as past
+    its series limit, the same query asked again by the name's first letter, and a shard
+    still refused by its next character (`SHARD_DEPTH`), so a fleet past the limit is read
+    whole (C376). A shard is a label filter on the extracted ``dev``: the names starting
+    with *prefix*, or (*exact*) the one name that is *prefix*."""
+    shard = (" | dev=~`" + "".join(_class(c) for c in prefix) + ("" if exact else ".*") + "`"
+             if prefix else "")
+    q = (f'sum by (dev) (count_over_time({{{_job(loki)}}}{extra} | regexp `{NAME_RX}`'
+         f"{shard} [{STEP_SECONDS}s]))")
+    r = loki._get("loki/api/v1/query_range", query=q,
+                  start=int((now - LOOKBACK_SECONDS) * 1e9), end=int(now * 1e9),
+                  step=STEP_SECONDS)
+    if (not r.get("ok") and r.get("status") == 400
+            and SERIES_REFUSED.search(r.get("detail") or "") and not exact
+            and len(prefix) < SHARD_DEPTH):
+        nexts = _NEXT_CHARS[:26] if not prefix else _NEXT_CHARS
+        out = {}
+        if prefix:
+            # The name that is the prefix itself, which none of the longer shards holds.
+            out.update(_loki_last(loki, extra, what, now, prefix, exact=True))
+        for ch in nexts:
+            out.update(_loki_last(loki, extra, what, now, prefix + ch))
+        return out
+    data = _json(r, what)
     out = {}
     for s in data.get("result") or []:
         dev = (s.get("metric") or {}).get("dev")

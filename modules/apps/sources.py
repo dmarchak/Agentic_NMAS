@@ -371,13 +371,23 @@ class Wired(deploy_op.Sources):
                 "error": f"the controller connection: {why}"}) for app in apps}
             return {"switches": dict(no), "links": dict(no), "health": health,
                     "connection": name}
+        # The three reads at once (`fanout.read_each`, C2802): a controller whose REST port
+        # hangs costs one poll one bound, not (2 + apps) bounds, so the post-check reads as
+        # often within its own clock whatever answers slowly.
+        from modules import fanout
+
+        jobs = {"switches": drv.switches, "links": drv.links,
+                "health": lambda: post_check.read_health(drv, apps)}
+        got = fanout.read_each(lambda what: jobs[what](), list(jobs), name="sdn-observe")
         out = {"connection": name}
-        for what in ("switches", "links"):
-            try:
-                out[what] = getattr(drv, what)()
-            except Exception as exc:                  # noqa: BLE001 (a read's failure, said)
-                out[what] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
-        out["health"] = post_check.read_health(drv, apps)
+        for what, value in zip(jobs, got):
+            if not isinstance(value, fanout.Failed):
+                out[what] = value
+            elif what == "health":                    # read_health says each read's failure
+                out[what] = {app: post_check.health_entry({
+                    "state": post_check.UNREADABLE, "error": str(value)[:300]}) for app in apps}
+            else:                                     # a read's failure, said
+                out[what] = {"ok": False, "error": str(value)[:300]}
         return out
 
     def controller_read(self, network, controller):

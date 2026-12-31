@@ -221,7 +221,7 @@ def test_c4710_a_browser_s_zone_write_is_excused_whole_and_nothing_else(tmp_path
 class TestTheResponseCarriesIt:
     def test_header_and_body(self, client, monkeypatch):
         _push_answers(monkeypatch)
-        r = client.post("/remote/push", json={})
+        r = client.post("/remote/push", json={"list": "default"})
         assert r.headers.get(I.HEADER) == "remote"
         body = r.get_json()
         assert body["invalidates"] == ["remote"] and body["ok"] is True
@@ -229,7 +229,7 @@ class TestTheResponseCarriesIt:
     def test_the_response_is_otherwise_unchanged(self, client, monkeypatch):
         """Acceptance 7: nothing about a route changes but the added field."""
         _push_answers(monkeypatch)
-        body = client.post("/remote/push", json={}).get_json()
+        body = client.post("/remote/push", json={"list": "default"}).get_json()
         assert body == {"ok": True, "pushed": "main", "auto_push_offered": True,
                         "invalidates": ["remote"]}
 
@@ -377,7 +377,7 @@ class TestTheClientExecutes:
     def test_a_response_naming_a_key_runs_the_subscriber(self, client, monkeypatch):
         """Against a REAL response's header, not a hand-typed one."""
         _push_answers(monkeypatch)
-        header = client.post("/remote/push", json={}).headers[I.HEADER]
+        header = client.post("/remote/push", json={"list": "default"}).headers[I.HEADER]
         out = _run("""
           var calls = 0;
           NMAS.subscribe('remote', 'card', function () { calls++; return true; });
@@ -396,7 +396,7 @@ class TestTheClientExecutes:
         confirm's keys never reached its own page. Its answer's header now reaches the same
         registry, against a REAL response's header."""
         _push_answers(monkeypatch)
-        header = client.post("/remote/push", json={}).headers[I.HEADER]
+        header = client.post("/remote/push", json={"list": "default"}).headers[I.HEADER]
         out = _run("""
           var calls = 0;
           NMAS.subscribe('remote', 'card', function () { calls++; return true; });

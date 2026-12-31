@@ -70,7 +70,13 @@ def push():
     if refusal:
         return refusal
 
-    list_name = _list_name()
+    # A write carries its list (C328): the button names the network whose History drew it, and
+    # a push naming none is refused, never sent to whichever network is active.
+    payload = request.get_json(silent=True) or {}
+    list_name = payload.get("list") or request.args.get("list")
+    if not list_name:
+        return jsonify({"ok": False, "error": "the push names no network, so nothing was "
+                        "pushed: press Push now on the network's History page"}), 400
     out = R.push(list_name, actor=ident.actor)
     _reread_publication()
     if not out["ok"]:

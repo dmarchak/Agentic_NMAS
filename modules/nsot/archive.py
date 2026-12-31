@@ -24,7 +24,6 @@ def unpushed_tool_tags(repo: str, remote: str = "origin", timeout: int = 30) -> 
     sorted, leaving out a WITHDRAWN baseline (C177: deleted on the remote on
     purpose). The publication reader's measurement; the push hook never
     publishes from it. ``[]`` when the remote cannot be asked."""
-    from modules.nsot.record_exceptions import withdrawn_baseline
     from modules.nsot.repo import git
 
     rc, out, _ = git(repo, "tag", "-l", *TOOL_TAG_PATTERNS)
@@ -43,6 +42,21 @@ def unpushed_tool_tags(repo: str, remote: str = "origin", timeout: int = 30) -> 
         return []
     there = {l.split("refs/tags/", 1)[1] for l in got.stdout.splitlines()
              if "refs/tags/" in l and not l.endswith("^{}")}
+    return tool_tags_not_in(repo, there, local)
+
+
+def tool_tags_not_in(repo: str, there, local: list = None) -> list:
+    """The tool's tags absent from *there* (tag names a remote holds, read by the caller) that
+    name a commit HEAD holds, sorted, a WITHDRAWN baseline left out (C177). The one rule of
+    which tags are owed: the publication reader's measurement (`unpushed_tool_tags`) and
+    History's Push now (`remote._push_locked`, C328), which names each one it sends."""
+    from modules.nsot.record_exceptions import withdrawn_baseline
+    from modules.nsot.repo import git
+
+    if local is None:
+        rc, out, _ = git(repo, "tag", "-l", *TOOL_TAG_PATTERNS)
+        local = [t for t in out.splitlines() if t.strip()] if rc == 0 else []
+    there = set(there or ())
     out = []
     for t in local:
         if t in there:

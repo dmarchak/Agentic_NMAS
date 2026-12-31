@@ -1235,7 +1235,13 @@ def record_push_held(list_name: str, *, reason: str, needs: str = "",
 
 
 def push(list_name: str, *, actor: str, repo_dir: str = "") -> dict:
-    """main + --follow-tags, then refs/notes/* IF any note ref exists.
+    """The branch, then each tag owed by name, then refs/notes/* IF any note ref exists.
+
+    The tags owed are those a hook named and could not send (``pending_tags``, still here)
+    and the tool's tags HEAD holds that the remote lacks, a withdrawn baseline left out
+    (`archive.tool_tags_not_in`, C328): each pushed by its own refspec, as the hook does,
+    never by ``--follow-tags``, which sent every reachable annotated tag, a withdrawn
+    baseline's among them.
 
     Notes are pushed only when there is something to push: an empty refspec
     errors on some git versions, and reporting ``0 notes`` is the honest
@@ -1268,12 +1274,15 @@ def push(list_name: str, *, actor: str, repo_dir: str = "") -> dict:
     started = time.time()
     # One publisher per repository at a time (R18), with the auto-push hook.
     with publish_lock(repo_dir):
-        return _push_locked(list_name, actor, repo_dir, url, branch, started)
+        return _push_locked(list_name, actor, repo_dir, url, branch, started,
+                            pending=config.get("pending_tags") or [])
 
 
 def _push_locked(list_name: str, actor: str, repo_dir: str, url: str, branch: str,
-                 started: float) -> dict:
+                 started: float, pending=()) -> dict:
     import time
+
+    from modules.nsot import archive
 
     before = {l.split()[1] for l in _run(["git", "ls-remote", url],
                                          timeout=90).stdout.splitlines()
@@ -1284,11 +1293,26 @@ def _push_locked(list_name: str, actor: str, repo_dir: str, url: str, branch: st
     if not head:
         return {"ok": False, "error": "HEAD could not be read, so nothing was pushed",
                 "stage": "push_main"}
-    main_push = _git(repo_dir, "push", "--follow-tags", url,
-                      f"{head}:refs/heads/{branch}", timeout=600)
+    main_push = _git(repo_dir, "push", url, f"{head}:refs/heads/{branch}", timeout=600)
     if main_push.returncode != 0:
         return {"ok": False, "error": (main_push.stderr or "")[:400],
                 "stage": "push_main"}
+
+    # The tags owed, each by name (C328): a pending tag deleted here since is dropped.
+    there = {r.split("refs/tags/", 1)[1] for r in before
+             if r.startswith("refs/tags/") and not r.endswith("^{}")}
+    here = [t for t in pending
+            if _git(repo_dir, "rev-parse", "-q", "--verify", f"refs/tags/{t}",
+                    timeout=60).returncode == 0]
+    gone = sorted(set(pending) - set(here))
+    owed = sorted((set(here) - there) | set(archive.tool_tags_not_in(repo_dir, there)))
+    sent, unsent = [], []
+    for tag in owed:
+        # One tag per invocation, so one bad ref cannot take the others with it.
+        got = _git(repo_dir, "push", url, f"refs/tags/{tag}:refs/tags/{tag}", timeout=120)
+        (sent if got.returncode == 0 else unsent).append(tag)
+        if got.returncode != 0:
+            log.warning("remote: tag %s not pushed: %s", tag, (got.stderr or "")[:200])
 
     note_refs = [l for l in _git(repo_dir, "for-each-ref",
                                   "--format=%(refname)", "refs/notes",
@@ -1305,14 +1329,14 @@ def _push_locked(list_name: str, actor: str, repo_dir: str, url: str, branch: st
     gained = after - before
 
     record_push(list_name, actor=actor, branch=branch, kind="commit", commit=head,
-                tags=[r.split("refs/tags/", 1)[1] for r in gained
-                      if r.startswith("refs/tags/") and not r.endswith("^{}")])
+                tags=sent, pending=unsent, gone=gone)
 
     result = {
         "ok": True, "remote": url, "branch": branch,
         "refs_now": len(after),
         "refs_gained": len(gained),
         "tags_pushed": len([r for r in gained if r.startswith("refs/tags/")]),
+        "tags_sent": sent, "tags_not_sent": unsent,
         "heads_pushed": len([r for r in gained if r.startswith("refs/heads/")]),
         "notes_pushed": notes_pushed,
         "note_refs_present": len(note_refs),

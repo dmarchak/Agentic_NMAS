@@ -211,17 +211,22 @@ def read_health(drv, apps: dict) -> dict:
     controller connection's driver *drv*, ``{name: health_entry}``: GETs only, each bounded per
     request (`base.app_health_bound`), a read that raises unreadable, naming it. The one read of
     apps' /health, for the post-check's polls (`Wired.observe`) and the SDN reader's standing
-    read (C2766). One controller, its few apps, each answered in its own process: read in turn;
-    a fan-out is across devices."""
-    out = {}
-    for app, prefix in sorted((apps or {}).items()):
+    read (C2766). The apps are read at once (`fanout.read_each`, C2802): each answers in its own
+    process, so one whose REST port hangs costs its own bound, never the others' turn."""
+    from modules import fanout
+
+    items = sorted((apps or {}).items())
+
+    def one(item):
+        app, prefix = item
         try:
-            got = drv.app_health(prefix)
+            return drv.app_health(prefix)
         except Exception as exc:                      # noqa: BLE001 (a read's failure, said)
-            got = {"state": UNREADABLE,
-                   "error": f"{app}'s /health read failed: {type(exc).__name__}"}
-        out[app] = health_entry(got)
-    return out
+            return {"state": UNREADABLE,
+                    "error": f"{app}'s /health read failed: {type(exc).__name__}"}
+
+    got = fanout.read_each(one, items, name="app-health")
+    return {app: health_entry(g) for (app, _prefix), g in zip(items, got)}
 
 
 def evaluate(expected: dict, observed: dict) -> dict:

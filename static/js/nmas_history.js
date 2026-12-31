@@ -26,6 +26,12 @@
       }
       return {ok: false, words: body.error ? body.error : 'Not verified: ' + bad.join('; ')};
     }
+    /* A tag the push named and could not send is a partial, never green (C328): it is kept
+       to send at the next push. */
+    var unsent = (body && body.tags_not_sent) || [];
+    if (status === 200 && body.ok && unsent.length) {
+      return {ok: false, words: 'Pushed the branch; not sent, kept for the next push: ' + unsent.join(', ')};
+    }
     if (status === 200 && body.ok) return {ok: true, words: 'Pushed'};
     return {ok: false, words: 'Not pushed: ' + (body.error || body.reason || ('HTTP ' + status))};
   }

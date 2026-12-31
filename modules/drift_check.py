@@ -46,20 +46,11 @@ _DEFAULT_INTERVAL  = 4 * 3600   # 4 hours
 _STARTUP_GRACE     = 300         # fire first check 5 min after start (not instantly)
 _STATE_FILE_NAME   = "drift_state.json"
 
-# Lines stripped from BOTH sides before diffing.
-_SKIP_STARTSWITH = (
-    "! Last configuration",
-    "! NVRAM config",
-    "! No configuration",
-    "! Golden config",
-    "! Saved:",
-    "! Source:",
-    "Building configuration",
-    "Current configuration",
-    "ntp clock-period",
-    "upgrade fpd",
-    "version ",
-)
+# Lines stripped from BOTH sides before diffing: the normaliser's own list for a drift
+# comparison, one owner of the fact (C250).
+from modules.nsot.normalize import DIFF_PREFIXES  # noqa: E402
+
+_SKIP_STARTSWITH = tuple(DIFF_PREFIXES)
 
 
 # ---------------------------------------------------------------------------

@@ -127,13 +127,12 @@ def dangerous_commands(commands) -> list:
     return flagged
 
 
-# Lines stripped from running-config before diff (matches drift_check._SKIP_STARTSWITH).
-_SKIP_STARTSWITH = (
-    "! Last configuration", "! NVRAM config", "! No configuration",
-    "! Golden config", "! Pre-change", "! Saved:", "! Source:",
-    "Building configuration", "Current configuration",
-    "ntp clock-period", "upgrade fpd", "version ",
-)
+# Lines stripped from running-config before diff: the normaliser's list for the pipeline (the
+# drift list and "! Pre-change", the header of the snapshots the pipeline writes), one owner of
+# the fact (C250).
+from modules.nsot.normalize import PIPELINE_DIFF_PREFIXES  # noqa: E402
+
+_SKIP_STARTSWITH = tuple(PIPELINE_DIFF_PREFIXES)
 
 
 # ---------------------------------------------------------------------------

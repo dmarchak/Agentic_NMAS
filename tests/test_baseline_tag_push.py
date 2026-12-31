@@ -450,3 +450,55 @@ class TestThereIsOneProducer:
         # Each path's body under the publish lock (R18).
         assert "record_push(" in inspect.getsource(remote._push_locked)
         assert "record_push(" in inspect.getsource(archive._push_locked)
+
+
+class TestPushNowNamesEachTag:
+    """C328: History's Push now sent the branch with ``--follow-tags``, so every reachable
+    annotated tag rode along, a withdrawn baseline's (C177: deleted on the remote on purpose)
+    among them. It now sends the branch alone, then each tag owed by name: a pending tag still
+    here, and the tool's tags HEAD holds that the remote lacks, a withdrawn baseline left out."""
+
+    def _push(self, world, monkeypatch, withdrawn=(), pending=()):
+        from modules.nsot import remote as R
+        shas = {_git(world["local"], "rev-parse", f"{t}^{{commit}}") for t in withdrawn}
+        monkeypatch.setattr("modules.nsot.record_exceptions.withdrawn_baseline",
+                            lambda sha: sha in shas)
+        return R._push_locked("lab", "a@b", world["local"], world["bare"], "main", 0.0,
+                              pending=list(pending))
+
+    def test_the_owed_tags_go_by_name_and_a_withdrawn_or_foreign_one_never(self, world,
+                                                                           monkeypatch):
+        _git(world["local"], "tag", "-a", "baseline/20260101T000000Z", "-m", "withdrawn")
+        with open(os.path.join(world["local"], "golden.cfg"), "a") as handle:
+            handle.write("!\n")
+        _git(world["local"], "commit", "-qam", "second")
+        owed = ["baseline/20260102T000000Z", "golden/s1/20260102T000000Z"]
+        for tag in owed:
+            _git(world["local"], "tag", "-a", tag, "-m", tag)
+        _git(world["local"], "tag", "-a", "v1", "-m", "not the tool's")
+        out = self._push(world, monkeypatch, withdrawn=["baseline/20260101T000000Z"])
+        refs = _remote_refs(world["bare"])
+        assert out["ok"] is True and out["tags_sent"] == owed and out["tags_not_sent"] == []
+        for tag in owed:
+            assert f"refs/tags/{tag}" in refs, tag
+        assert "refs/tags/baseline/20260101T000000Z" not in refs, "a withdrawn baseline went"
+        assert "refs/tags/v1" not in refs, "a tag nobody owes went"
+        assert _git(world["local"], "rev-parse", "HEAD") in _git(world["bare"], "rev-parse",
+                                                                  "main")
+
+    def test_a_pending_tag_is_sent_and_one_deleted_since_is_dropped(self, world, monkeypatch):
+        _git(world["local"], "tag", "pending-but-lightweight")
+        out = self._push(world, monkeypatch, pending=["pending-but-lightweight", "gone/1"])
+        assert out["tags_sent"] == ["pending-but-lightweight"]
+        assert "refs/tags/pending-but-lightweight" in _remote_refs(world["bare"])
+        assert "pending_tags" not in world["saved"], world["saved"]
+
+    def test_the_push_now_code_never_uses_follow_tags(self):
+        import ast
+        import inspect
+        import textwrap
+
+        from modules.nsot import remote as R
+        tree = ast.parse(textwrap.dedent(inspect.getsource(R._push_locked)))
+        code = ast.dump(tree)
+        assert "follow-tags" not in code and "'--tags'" not in code
