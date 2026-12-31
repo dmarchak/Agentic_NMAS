@@ -84,7 +84,7 @@ class TestOneChangeOneRow:
 
     def test_the_count_is_the_page_s(self, monkeypatch):
         page = _page(monkeypatch, _drift(), _heal("proposal"))
-        assert page["headline"] == "1 thing(s) need attention"
+        assert page["headline"] == "1 thing needs attention"
 
 
 class TestWhatDoesNotFold:

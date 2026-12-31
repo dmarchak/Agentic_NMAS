@@ -201,7 +201,7 @@ class TestNeedsAttention:
         assert "mn=%25LINK-2-INTVULN" in href and "range=24h" in href
         assert row["clears_at"] == time.strftime("%Y-%m-%dT%H:%M:%SZ",
                                                  time.gmtime(MIDNIGHT + 86400))
-        assert "2 device and interface count(s)" in out["checked"]
+        assert "2 device and interface counts" in out["checked"]
 
     def test_none_classified_is_no_row_and_said(self, monkeypatch):
         out = self._source(_value(today={"s2": {"GigabitEthernet0/2": 9}}), monkeypatch,

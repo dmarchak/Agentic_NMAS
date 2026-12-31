@@ -2147,7 +2147,7 @@ class TestCheckAgainInARealBrowser:
         b.click("#installation .check-again button")
         late = b.wait_for("return document.querySelector('#installation .check-late').textContent")
         assert late.startswith("No answer after 1 s, longer than this check has taken here "
-                               "(2.5x the slowest of its last 1 run(s), 0.2 s)")
+                               "(2.5x the slowest of its last 1 run, 0.2 s)")
         assert b.js(f"return {BUTTON}.textContent") == "Check again"
 
 
@@ -2361,7 +2361,7 @@ class TestCheckAgain:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(doc, f)
         got = reader_job.answer_bound("app-pushed")
-        assert got["seconds"] == 3 and "slowest of its last 2 run(s), 1.1 s" in got["basis"]
+        assert got["seconds"] == 3 and "slowest of its last 2 runs, 1.1 s" in got["basis"]
 
     def test_runs_are_kept_to_the_bound(self, scripted_reader):
         from modules import reader_job

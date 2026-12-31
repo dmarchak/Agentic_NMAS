@@ -353,9 +353,8 @@ EQUIVALENT = [
            ('step("window", None, got.get("error", "not recorded") + ": nothing was sent")',),
            "`step` stores `bool(ok)`, and bool(None) is False"),
     *_each("modules.nsot.reload_op.run",
-           'step("verify", False, f"it runs something else: {len(same.get(\'only_left\') or [])} "',
-           ('step("verify", None, f"it runs something else: '
-            '{len(same.get(\'only_left\') or [])} "',),
+           'step("verify", False, f"it runs something else: "',
+           ('step("verify", None, f"it runs something else: "',),
            "`step` stores `bool(ok)`, and bool(None) is False"),
     # ── Lab 7 (b): masking. Its survivors that matter are killed by the tests whose
     # docstrings name "Lab 7 (b)" in tests/test_provider_redaction.py and

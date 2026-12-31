@@ -139,7 +139,7 @@ class TestNetBoxSaysItsRemovalRecordWasNotWritten:
         assert status == 200, html
         level, text = _result_notice(html)
         assert ("deleted from NetBox for Branch" in text if operation == "remove"
-                else "Mercury forgot 3 object(s)" in text), "floor: the operation ran"
+                else "Mercury forgot 3 objects" in text), "floor: the operation ran"
         assert "THE REMOVAL RECORD WAS NOT WRITTEN" in text, text
         assert level == "warn", f"a removal whose record failed is drawn as notice-{level}"
 

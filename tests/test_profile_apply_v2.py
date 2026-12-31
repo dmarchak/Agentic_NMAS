@@ -349,7 +349,7 @@ class TestTheConfirm:
         assert reached == [("r6", "profile"), ("r2", "profile")]
         rr, frag = _get(ready, out["url"])
         assert rr.status_code == 200
-        assert "2 of 2 device(s) deployed" in frag and "every device in the batch appears here" in frag
+        assert "2 of 2 devices deployed" in frag and "every device in the batch appears here" in frag
         assert "hx-trigger" not in frag, "a finished batch listens for nothing"
 
     def test_the_confirm_binds_and_records_the_order_it_carries(self, ready, monkeypatch,
@@ -382,7 +382,7 @@ class TestTheConfirm:
         assert capture_job.wait(out["job"], 20)
         assert reached == [("r2", "profile"), ("r6", "profile")]
         assert deploy_job.state(out["job"])["order"] == ["r2", "r6"]
-        assert any("on 2 device(s): r2, r6 started by" in m for m in caplog.messages), \
+        assert any("on 2 devices: r2, r6 started by" in m for m in caplog.messages), \
             caplog.messages
         rows = [x for x in receipts.read("Lab")["rows"] if x.get("run_id")]
         run = rows[0]["run_id"]
@@ -800,7 +800,7 @@ def _wait_done(b):
     for _ in range(40):
         text = b.wait_for("var j=document.querySelector('#apply-job');"
                           "return j && j.textContent")
-        if "device(s) deployed" in text:
+        if re.search(r"of \d+ devices? deployed", text):
             return text
         b.js("var x=document.querySelector('#apply-job button'); if (x) x.click(); return 1")
         time.sleep(0.25)
@@ -853,7 +853,7 @@ class TestClickingTheShippedPage:
             time.sleep(0.5)
             assert b.js("return window.__seen") == [], "a move asked the server"
             b.click("#apply-confirm")
-            assert "2 of 2 device(s) deployed" in _wait_done(b)
+            assert "2 of 2 devices deployed" in _wait_done(b)
             assert b.js("return window.__seen") == [
                 'POST /v2/monitoring/apply/confirm?list=Lab ["r2","r6"]']
             assert spied["reached"] == ["r2", "r6"]
@@ -897,7 +897,7 @@ class TestClickingTheShippedPage:
             time.sleep(0.5)
             assert b.js("return window.__seen") == [], "a drag asked the server"
             b.click("#apply-confirm")
-            assert "2 of 2 device(s) deployed" in _wait_done(b)
+            assert "2 of 2 devices deployed" in _wait_done(b)
             assert b.js("return window.__seen") == [
                 'POST /v2/monitoring/apply/confirm?list=Lab ["r2","r6"]']
             assert spied["reached"] == ["r2", "r6"]
@@ -1018,7 +1018,7 @@ class TestClickingTheShippedPage:
             assert b.js("return document.querySelector('[aria-label=\"Move r6 later\"]')"
                         ".getAttribute('title')").startswith("The batch is running")
             spied["gate"].set()
-            assert "2 of 2 device(s) deployed" in _wait_done(b)
+            assert "2 of 2 devices deployed" in _wait_done(b)
             b.wait_for(_SHOWN, 10, "apply-ended")
             assert b.js(_SHOWN, "apply-locked") is False
             assert b.js("return document.querySelector('[aria-label=\"Move r6 later\"]')"

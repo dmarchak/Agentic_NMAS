@@ -678,8 +678,9 @@ def run(list_name: str, host: str, *, actor: str, fingerprint: str, reason: str,
                      + (f" (signed in on try {tried['attempts']}, {tried['after_s']} s after its "
                         "port answered)" if tried["attempts"] > 1 else ""))
                 return finish("reloaded", ok=True)
+            gone = W.counted(len(same.get("only_left") or []), "line")
             step("verify", False, f"it runs something else: "
-                                  f"{W.counted(len(same.get('only_left') or []), 'line')} gone, {len(same.get('only_right') or [])} new")
+                                  f"{gone} gone, {len(same.get('only_right') or [])} new")
             return finish("differs")
     except device_ops.DeviceBusy as exc:
         out["error"] = f"Not reloaded: {exc}. Nothing was sent."

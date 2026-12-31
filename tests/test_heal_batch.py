@@ -464,4 +464,4 @@ def test_c3981_a_fleet_hold_while_on_or_unread_never_opens_the_removed_batch_car
     assert asked == ["Lab"], "the batch was previewed, as the row's choice needs"
     assert row["action"].get("open") != "heal_batch" and "batch" not in row, row
     assert row["action"]["href"] == "/v2/history?kind=heal", row["action"]
-    assert row["what"] == "Self-healing holds 2 device(s) on Lab: many devices at once"
+    assert row["what"] == "Self-healing holds 2 devices on Lab: many devices at once"

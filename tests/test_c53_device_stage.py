@@ -431,7 +431,7 @@ class TestAnUnreadableDeviceIsNotTheCriticalFinding:
         assert [r["state"] for r in rows] == ["unread"]
         row = rows[0]
         assert row["devices"] == ["r1", "r2", "r3", "r4", "s1", "s3", "s4"]
-        assert "could not read 7 of 9 device(s) this hour" in row["headline"]
+        assert "could not read 7 of 9 devices this hour" in row["headline"]
         assert row["since"] == 21600.0
         assert "next run" in row["action"]["label"]
         assert "Things you might try" not in row["detail"]
@@ -440,7 +440,7 @@ class TestAnUnreadableDeviceIsNotTheCriticalFinding:
         # job health's finding on Needs attention, never a row there.
         src = A.job_health_source(health=lambda: {"jobs": rows})
         assert src["rows"] == []
-        assert "could not read 7 of 9 device(s) this hour" in src["checked"]
+        assert "could not read 7 of 9 devices this hour" in src["checked"]
 
     def test_it_becomes_a_warning_once_it_persists_with_the_check_to_run(self):
         from modules import attention as A

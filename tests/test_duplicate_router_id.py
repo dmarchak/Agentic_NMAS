@@ -208,7 +208,7 @@ class TestTheRow:
     def test_a_line_that_is_not_one_raises_nothing(self, monkeypatch):
         res, rows = _rows(_read([(_ns(R4_AT), ADJCHG)]), R6_AT + 60, monkeypatch)
         assert rows == [] and res["state"] == "read"
-        assert "0 id(s) still logged" in res["checked"], "the line Loki gave, counted, not raised"
+        assert "0 ids still logged" in res["checked"], "the line Loki gave, counted, not raised"
 
 
 class TestR8Verify:

@@ -252,7 +252,7 @@ class TestNetBoxLag:
         assert res["rows"] == []
         assert [n["check"] for n in res["not_applicable"]] == ["Default", "net1"]
         assert all(n["mark"] == "no devices yet" for n in res["not_applicable"])
-        assert "2 network(s) with no devices yet" in res["checked"]
+        assert "2 networks with no devices yet" in res["checked"]
 
     def test_the_reader_s_own_value_is_judged_by_presence(self, store, kind, monkeypatch):
         store["kind"](kind)

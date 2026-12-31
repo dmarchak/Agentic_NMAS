@@ -204,7 +204,7 @@ class TestUnavailable:
             _backend()
         said = str(got.value)
         assert "are in use" not in said, said
-        assert f"held 1 connection(s), opened or opening (at most {records_db.POOL_MAX}), " \
+        assert f"held 1 connection, opened or opening (at most {records_db.POOL_MAX}), " \
                "0 of them free, and opened no other within it" in said, said
 
     def test_an_absent_pool_package_is_its_own_reason(self, pool, monkeypatch):

@@ -256,9 +256,9 @@ class TestTheSource:
         res = A.grafana_source(cached=cached(parse()))
         assert res["rows"] == [] and res["stale_after_seconds"] == 180
         assert res["value_at"] == R._iso(READ_AT)
-        assert "16 rule(s)" in res["checked"]
+        assert "16 rules" in res["checked"]
         # C1186: the no-data count says what it holds, never "silence by decision".
-        assert re.search(r"\d+ instance\(s\) whose query now returns nothing, read as healthy "
+        assert re.search(r"\d+ instances? whose query now returns nothing, read as healthy "
                          r"by their rule's no-data setting \(a rule that returns a series only "
                          r"while failing, such as an IP SLA probe's, counts here each instance "
                          r"that failed and recovered\)", res["checked"]), res["checked"]

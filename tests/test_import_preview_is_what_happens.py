@@ -107,4 +107,4 @@ class TestAPreviewSaysWhatAnUpdateChanges:
         assert any("changes nothing" in line for line in lines)
         # C1036: the field with its before and after, as the modification record keeps them.
         assert any(re.search(r'changes serial \S.* \u2192 "S9"$', line) for line in lines), lines
-        assert "change 1" in p["what"]["summary"] and "1 more update(s)" in p["what"]["summary"]
+        assert "change 1" in p["what"]["summary"] and "1 more update" in p["what"]["summary"]

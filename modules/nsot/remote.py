@@ -26,7 +26,6 @@ alone cannot distinguish "private" from "does not exist".
 
 import json
 import logging
-from modules import words as W
 import os
 import re
 import subprocess
@@ -335,7 +334,7 @@ def check_read(config: dict) -> dict:
                         f"exists under that owner and name, and that this key is added "
                         f"to it (its Settings › Deploy keys), then connect again.")}
     refs = [l for l in proc.stdout.splitlines() if l.strip()]
-    return {"ok": True, "name": "read_works", "detail": f"{W.counted(len(refs), 'ref')}",
+    return {"ok": True, "name": "read_works", "detail": f"{len(refs)} ref(s)",
             "refs": len(refs)}
 
 
@@ -577,9 +576,9 @@ def _relatedness(repo_dir: str, remote_refs: list) -> dict:
     if related:
         heads = remote_heads(remote_refs)
         ahead = [sha for sha in heads if not _have_commit(repo_dir, sha)]
-        detail = f"{W.counted(len(related), 'shared commit')} on this list's history"
+        detail = f"{len(related)} shared commit(s) on this list's history"
         if ahead:
-            detail += f"; {W.counted(len(ahead), 'remote head')} not yet fetched"
+            detail += f"; {len(ahead)} remote head(s) not yet fetched"
         return {"ok": True, "name": "repository_is_empty_or_related",
                 "detail": detail}
 
@@ -602,7 +601,7 @@ def _shared_root(repo_dir: str, remote_refs: list) -> dict:
         return {"ok": True, "name": "repository_is_empty_or_related",
                 "detail": "shares a root commit"}
     return {"ok": False, "name": "repository_is_empty_or_related",
-            "detail": f"{W.counted(len(remote_refs), 'ref')}, none related",
+            "detail": f"{len(remote_refs)} ref(s), none related",
             "fix": "the repository is not empty and shares no history with "
                    "this list. Pushing would interleave two histories."}
 

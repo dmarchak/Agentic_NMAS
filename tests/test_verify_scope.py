@@ -476,7 +476,7 @@ class TestThePipelineRunsTheScopedVerify:
         v = ctx.verify_result["x"]
         assert v["ok"] is False and v["read_back"]["missing"] == [
             "line vty 0 4 > length 0 (missing on vty 0, 2, 3, 4)"]
-        assert any(re.match(r"\d+ sent line\(s\) did not read back: .*line vty 0 4 > length 0", i)
+        assert any(re.match(r"\d+ sent lines? did not read back: .*line vty 0 4 > length 0", i)
                    for i in v["issues"]), v["issues"]
 
     def test_the_combined_deploy_reads_a_full_program_back_too(self, world):
@@ -636,7 +636,7 @@ class TestV2sCardsDrawWhatVerifyRead:
                                          "skipped": [{"line": "password 7 x",
                                                       "why": "the device prints it hashed"}]}})
         assert "Verify was quick: terminal lines only" in text, text
-        assert "3 new line(s) looked for, 2 read back" in text, text
+        assert "3 new lines looked for, 2 read back" in text, text
         assert "Not read back: length 0" in text, text
         assert "Not looked for: password 7 x (the device prints it hashed)" in text, text
 
@@ -651,11 +651,11 @@ class TestV2sCardsDrawWhatVerifyRead:
                           "exit", "no logging console"], running)
         assert rb["absences"] == {"checked": 2, "missing": 1}, rb
         text = self._html({"ok": False, "checked_protocols": [], "read_back": rb})
-        assert "1 new line(s) looked for, 0 read back" in text, text
-        assert "2 removed line(s) looked for, 1 confirmed absent" in text, text
+        assert "1 new line looked for, 0 read back" in text, text
+        assert "2 removed lines looked for, 1 confirmed absent" in text, text
         only = V.read_back(["no logging console"], _r2())
         text = self._html({"ok": True, "checked_protocols": [], "read_back": only})
-        assert "1 removed line(s) looked for, 1 confirmed absent" in text, text
+        assert "1 removed line looked for, 1 confirmed absent" in text, text
         assert "new line(s)" not in text, text
         assert "absences" not in V.read_back(["logging console"], _r2()), "none checked"
 

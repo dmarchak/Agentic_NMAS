@@ -160,6 +160,23 @@ def policies() -> dict:
     return got if isinstance(got, dict) else {}
 
 
+#: How a policy's setter was verified, for the timer to act on their authority: a verified
+#: sign-in (`identity.verification_of`'s kinds). A policy set any other way carries nothing.
+VERIFIED_SETTERS = ("access", "local-account")
+
+
+def policy_authority(p: dict, trigger: str) -> tuple:
+    """``(setter, fingerprint)`` for `identity.carried_policy` on a timer's rotation: the
+    policy's setter and a hash of the policy as set, when a verified person set it; else
+    ``("", "")``, which carries nothing, so the commit reads ``none`` (true). A person's
+    "Rotate due devices now" carries that person instead, never the policy."""
+    p = p or {}
+    if trigger != "scheduled" or not p.get("set_by") or p.get("verified") not in VERIFIED_SETTERS:
+        return "", ""
+    digest = hashlib.sha256(json.dumps(p, sort_keys=True, default=str).encode()).hexdigest()
+    return p["set_by"], digest
+
+
 def policy_words(p) -> str:
     """A policy in words, for the page, the record and History."""
     if not p or p.get("state") != "on":
@@ -1005,6 +1022,7 @@ def run(*, trigger: str, actor: str = "", now=None, run_id: str = "", confirmed:
 
     ``{"ok", "state", "run", "rotated", "skipped", "failed", "not_reached", "waiting",
     "error"}``; recorded whether it rotated anything or not."""
+    from modules import identity
     from modules.nsot import credential_rotation as cr
     from modules.nsot import device_ops, rotate_op
 
@@ -1138,9 +1156,13 @@ def run(*, trigger: str, actor: str = "", now=None, run_id: str = "", confirmed:
             via = (f"scheduled rotation (policy set by {setter})"
                    + (f", run now by {actor}" if trigger == "request" else ""))
             _row_progress(run_id, key, group="running", detail="")
-            out = rotate(lst, host, actor=who, fingerprint=p.get("fingerprint", ""),
-                         via=via, actor_kind="person" if trigger == "request" else "policy",
-                         source=SOURCE)
+            # The timer's commits name the policy's setter and read `Actor-Verified: policy`
+            # when a verified person set it (C901: they read "(not verified)", true of the
+            # timer's thread and wrong about the authority); a request carries its person.
+            with identity.carried_policy(*policy_authority(s["policy"] or {}, trigger)):
+                out = rotate(lst, host, actor=who, fingerprint=p.get("fingerprint", ""),
+                             via=via, actor_kind="person" if trigger == "request" else "policy",
+                             source=SOURCE)
             if out.get("state") == cr.ROTATED_PERSISTED:
                 record["rotated"].append({"list": lst, "device": host, "actor": who})
                 _row_progress(run_id, key, group="done", detail="rotated and persisted")

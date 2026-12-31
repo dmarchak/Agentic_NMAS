@@ -457,11 +457,11 @@ def test_a_real_browser_deploys_from_coverage_s_own_button(lab, monkeypatch, r6_
             for _ in range(40):
                 text = b.wait_for("var j=document.querySelector('#apply-job');"
                                   "return j && j.textContent")
-                if "device(s) deployed" in text:
+                if re.search(r"of \d+ devices? deployed", text):
                     break
                 b.js("var x=document.querySelector('#apply-job button'); if (x) x.click(); return 1")
                 time.sleep(0.25)
-            assert "1 of 1 device(s) deployed" in text, text
+            assert "1 of 1 device deployed" in text, text
             assert reached == [("r6", "templates")]
         finally:
             b.go("about:blank")

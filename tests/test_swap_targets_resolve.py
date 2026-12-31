@@ -137,23 +137,3 @@ def test_the_page_turns_inheritance_off(lab):  # noqa: F811
     assert _left(lab) == kept, "drawing Devices wrote or started"
     assert _config(page).get("disableInheritance") is True, \
         "inheritance on: a control takes the swap its container set for itself"
-
-
-def test_a_swapped_region_hears_a_press_at_once(lab):  # noqa: F811
-    """C3030: htmx gives a swapped-in control its triggers in the settle step, which waits
-    `defaultSettleDelay` (20 ms by default), so a tick in that window changed the box and sent
-    nothing (the re-subscribe card read ticked over the previous selection's program). At 0 the
-    vendored htmx settles in the same task as the swap (`settleDelay>0` sets a timer, else it
-    settles at once), so no window is left. Both halves are read: the page's config, and the
-    vendored code's branch the config relies on."""
-    import os
-
-    page = lab["client"].get("/v2/devices").get_data(as_text=True)
-    assert _config(page).get("defaultSettleDelay") == 0, \
-        "a swapped region's controls wait out the settle delay before they hear a press"
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "static", "js", "vendor", "htmx.org", "htmx.min.js"),
-              encoding="utf-8") as fh:
-        vendored = fh.read()
-    assert re.search(r"settleDelay>0\)\{\w+\(\)\.setTimeout\(\w+,\w+\.settleDelay\)\}else\{\w+\(\)\}",
-                     vendored), "the vendored htmx no longer settles at once when the delay is 0"

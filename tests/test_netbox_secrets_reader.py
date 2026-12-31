@@ -78,7 +78,7 @@ class TestTheRow:
         assert row["level"] == "danger" and row["what"] == "NetBox holds a credential for r5"
         assert "nmas-netbox-mask-context --device r5 --apply" in json.dumps(row["action"])
         assert COMMUNITY not in json.dumps(out)
-        assert "2 NetBox device(s) scanned, 1 holding a credential" in out["checked"]
+        assert "2 NetBox devices scanned, 1 holding a credential" in out["checked"]
 
     def test_a_context_nmas_never_wrote_says_remove_it_in_netbox(self, netbox):
         netbox["state"]["record"] = ({}, None)

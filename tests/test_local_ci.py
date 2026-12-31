@@ -1076,6 +1076,29 @@ class TestTheJobImage:
                             ln.strip().startswith(("lib", "fonts")))
         assert re.search(r"\biproute2\b", installs), installs
 
+    def test_it_carries_its_version_for_the_cache_key(self, text, ci_yml):
+        """C2508: ci.yml keys its setup caches on `${ImageOS}-${ImageVersion}`; act sets
+        ImageOS and leaves ImageVersion unset, so under act the key never moved when the image
+        was rebuilt. An image's ENV reaches act's steps (measured 2026-12-31), so the image
+        sets ImageVersion from a build argument it refuses to build without, and the host
+        step passes the file's own sha256, first 12, the same as its tag."""
+        step = next(s for s in ci_yml["jobs"]["test"]["steps"] if s.get("id") == "image")
+        assert "${ImageVersion:-unknown}" in step["run"], step["run"]
+        lines = text.splitlines()
+        assert "ARG IMAGE_VERSION" in lines
+        assert "ENV ImageVersion=${IMAGE_VERSION}" in lines
+        guard = next(i for i, ln in enumerate(lines)
+                     if ln.startswith("RUN test -n \"${IMAGE_VERSION"))
+        assert "exit 1" in lines[guard + 1]
+        env = lines.index("ENV ImageVersion=${IMAGE_VERSION}")
+        assert lines.index("ARG IMAGE_VERSION") < guard < env
+        with open(os.path.join(ROOT, "docs", "LOCAL_CI.md"), encoding="utf-8") as fh:
+            doc = fh.read()
+        build = next(ln for ln in doc.splitlines()
+                     if "sudo docker build" in ln and "runner.Dockerfile" in ln)
+        assert "v=$(sha256sum <checkout>/deploy/local-ci/runner.Dockerfile | cut -c1-12)" in build
+        assert '-t "nmas-local-ci-runner:$v"' in build and '--build-arg "IMAGE_VERSION=$v"' in build
+
     def test_it_already_holds_what_ci_ymls_postgresql_step_installs(self, text, ci_yml):
         """C2503: shard b's PostgreSQL step failed in dpkg on libpam-modules, because the
         step's download fetched upgrades of the image's older libraries. The image installs

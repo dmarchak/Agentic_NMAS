@@ -4,7 +4,8 @@
 # GitHub's ubuntu-24.04 image carries both; act's medium image does not.
 #
 # Built by the host step (docs/LOCAL_CI.md, section 11), never at run time:
-#   docker build -t nmas-local-ci-runner:<this file's sha256, first 12> -f runner.Dockerfile <empty folder>
+#   docker build -t nmas-local-ci-runner:<this file's sha256, first 12> \
+#     --build-arg IMAGE_VERSION=<the same 12> -f runner.Dockerfile <empty folder>
 # and the platform act runs is the built image's ID, pinned by digest (NMAS_LOCAL_CI_PLATFORM).
 #
 # The pins, read 2026-11-03 from each project's own release metadata:
@@ -22,6 +23,17 @@ ARG GECKODRIVER_VERSION=0.37.1
 ARG GECKODRIVER_SHA256=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e
 
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+# C2508: ci.yml keys its setup caches on `${ImageOS}-${ImageVersion}`. GitHub's image sets both;
+# act sets ImageOS alone, so under act the key read `ubuntu24-unknown` and never moved when this
+# image was rebuilt. An image's ENV reaches act's steps (measured 2026-12-31 on the NMAS host:
+# the key read `ubuntu24-<the value>` with it, `ubuntu24-unknown` without), so the image carries
+# its version: the build passes this file's sha256, first 12, the same as its tag
+# (docs/LOCAL_CI.md, section 11, step 6), and a build without it stops here.
+ARG IMAGE_VERSION
+RUN test -n "${IMAGE_VERSION:-}" \
+ || { echo "IMAGE_VERSION is not set: pass --build-arg IMAGE_VERSION=<this file's sha256, first 12> (docs/LOCAL_CI.md, section 11, step 6)" >&2; exit 1; }
+ENV ImageVersion=${IMAGE_VERSION}
 
 # iproute2: scripts/nmas-test brings loopback up inside the suite's namespace with `ip`, which
 # GitHub's image carries and act's medium image does not (measured 2026-11-03: "ip: not found").

@@ -265,7 +265,7 @@ class TestTheClearsRows:
         monkeypatch.setattr(attention, "_page_network", lambda: NET)
         got = attention.heal_source(got=[self.row(applied="not_back")], now=T0 + 60)
         assert [r["kind"] for r in got["rows"]] == ["clear"], got
-        assert "1 BGP session clear(s) held or not ended cleared" in got["checked"]
+        assert "1 BGP session clear held or not ended cleared" in got["checked"]
 
     def test_the_bounces_and_dampenings_rows_draw_their_notices_words(self):
         from modules import attention, heal_notice

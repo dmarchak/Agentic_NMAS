@@ -1324,3 +1324,50 @@ class TestARotationDay:
         ok = client.post("/v2/credentials/profiles/policy",
                          data={"name": "role:router", "state": "on", "days": "7", "day": "6"})
         assert ok.status_code == 200 and SR.policies()["role:router"]["day"] == 6
+
+
+# ----------------------------------------------------------- who the timer's commits name
+
+class HowVerified(Rotations):
+    """`Rotations`, each call also recording how a commit naming its actor would be verified
+    at that moment (`identity.actor_verification`, what `repo.with_actor_verification`
+    writes as `Actor-Verified:`)."""
+
+    def __call__(self, list_name, host, **kw):
+        from modules import identity
+        self.calls.append({"device": host, "verified": identity.actor_verification(kw["actor"])})
+        return super().__call__(list_name, host, **kw)
+
+
+@pytest.mark.parametrize("setter_verified,want", [("access", "policy"), ("local-account", "policy"),
+                                                  ("none", "none"), ("host-shell", "none")])
+def test_the_timer_s_commits_read_the_policy_a_verified_person_set(data, monkeypatch,
+                                                                   setter_verified, want):
+    """C901: a timer's rotation committed as the policy's setter read `Actor-Verified: none`,
+    so its golden said "By <setter> (not verified)": true of the timer's thread, wrong about
+    the authority. It now reads `policy` when a verified person set the policy, and `none`
+    (still true) when they did not."""
+    from modules import route_gates
+    monkeypatch.setattr(route_gates, "installed", lambda: True)
+    pol = dict(_policy(), verified=setter_verified)
+    rot = HowVerified()
+    got = _run(monkeypatch, _states(pols={"role:router": pol, "role:switch": _policy(state="off")}),
+               trigger="scheduled", rotate=rot)
+    assert got["state"] == "done", got
+    said = [c for c in rot.calls if "verified" in c]
+    assert [c["device"] for c in said] == ["r3", "r1"]
+    assert {c["verified"] for c in said} == {want}, said
+
+
+def test_a_person_s_run_now_never_carries_the_policy(data, monkeypatch):
+    """"Rotate due devices now" commits as the person who pressed it (the job carries them);
+    the policy's authority is the timer's alone, so outside that job nothing reads `policy`."""
+    from modules import route_gates
+    monkeypatch.setattr(route_gates, "installed", lambda: True)
+    rot = HowVerified()
+    got = _run(monkeypatch, _states(), trigger="request", actor=SETTER, rotate=rot)
+    assert got["state"] == "done", got
+    assert {c["verified"] for c in rot.calls if "verified" in c} == {"none"}
+    assert SR.policy_authority(_policy(), "request") == ("", "")
+    setter, digest = SR.policy_authority(_policy(), "scheduled")
+    assert setter == SETTER and len(digest) == 64

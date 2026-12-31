@@ -257,7 +257,7 @@ def test_needs_attention_has_one_warning_per_watching_row_until_it_joins(network
     assert "Nothing is proposed and no AI call is made" in row["cause"]
     assert row["action"]["href"] == (f"/v2/sdn/responses?list=Default&incident={w['id']}"
                                      f"#sdn-i-{w['id']}")
-    assert got["checked"].endswith("; 1 high packet rate(s) watched")
+    assert got["checked"].endswith("; 1 high packet rate watched")
     flood = walk("walk-flood-1-s1")
     a_pass([flood], still=[flood, rate])
     rows = A.sdn_responses_source(found={NET: LP.awaiting(NET)},

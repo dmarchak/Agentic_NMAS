@@ -175,7 +175,7 @@ def test_an_unreadable_store_is_its_network_s_row_and_hides_no_other_network_s_l
     (u,) = [r for r in got["rows"] if r["kind"] == "unreadable"]
     assert u["id"] == "sdn_mitigation:Branch:store" and u["level"] == "unknown"
     assert u["cause"].startswith("bad json; whether a response on Branch has lost its flows")
-    assert got["checked"].startswith("1 network(s)' last SDN read: 1 response(s) with a flow")
+    assert got["checked"].startswith("1 network's last SDN read: 1 response with a flow")
     assert got["checked"].endswith("; unreadable for Branch"), got["checked"]
 
 

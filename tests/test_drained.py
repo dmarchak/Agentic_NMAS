@@ -438,7 +438,7 @@ class TestNeedsAttention:
         monkeypatch.setattr(D, "current", lambda name: {"r1": v} if name == "Lab" else {})
         res = alert_on_r1()
         assert res["rows"] == []
-        assert ("1 alert(s) on drained devices, not raised: Device unreachable (SNMP) on r1 "
+        assert ("1 alert on drained devices, not raised: Device unreachable (SNMP) on r1 "
                 "(no host traffic on Gi3") in res["checked"]
 
     def test_the_control_the_same_alert_undrained_is_a_row(self, alert_on_r1, monkeypatch):

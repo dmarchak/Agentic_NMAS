@@ -252,7 +252,7 @@ class TestTheMoveBack:
         got = RM.move_back(RM.plan()["fingerprint"], "test-person@example.invalid", "verified")
         assert got["ok"], got
         assert [s["name"] for s in got["steps"]] == list(RM.BACK_STEPS)
-        assert "default: 1 line(s)" in got["steps"][1]["detail"]
+        assert "default: 1 line" in got["steps"][1]["detail"]
         assert not receipts.on_database()
         assert receipts.read("Default", limit=10 ** 6) == on_db
         assert stat.S_IMODE(os.stat(receipts.path_for("Default")).st_mode) == 0o600

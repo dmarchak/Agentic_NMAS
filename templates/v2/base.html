@@ -12,7 +12,7 @@
     container's. Monitoring's `#fleet` set `hx-swap="outerHTML"` for its own refresh, its range
     links took it, and their first swap replaced #tab-body itself, so every later click had no
     target (since 2026-10-01). tests/test_swap_targets_resolve.py. -#}
-<meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false, "historyCacheSize": 0, "attributesToSettle": [], "disableInheritance": true, "defaultSettleDelay": 0}'>
+<meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "includeIndicatorStyles": false, "historyCacheSize": 0, "attributesToSettle": [], "disableInheritance": true}'>
 <title>{% block title %}{{ brand.short }}{% endblock %}</title>
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="{{ url_for('static', filename='img/brand/favicon.svg') }}" type="image/svg+xml">

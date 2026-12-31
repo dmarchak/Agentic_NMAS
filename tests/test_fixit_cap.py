@@ -221,7 +221,7 @@ class TestTheCapRefuses:
         F.record_proposal(inc(), "ai", calls=[CALL_A, CALL_B])
         got = P.cap_state(inc(), 0.01)
         assert got["state"] == "refused" and got["spent"] is None
-        assert f"holds no row for 1 of the 2 call(s) {inc().id} names ({CALL_B})" in \
+        assert f"holds no row for 1 of the 2 calls {inc().id} names ({CALL_B})" in \
             got["words"]
 
     def test_the_cap_reads_and_writes_nothing_but_what_it_names(self, lab, monkeypatch):  # noqa

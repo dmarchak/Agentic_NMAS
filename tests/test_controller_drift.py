@@ -215,7 +215,7 @@ def test_a_controller_that_differs_is_one_warning_row_naming_it(lab, monkeypatch
                                "Mercury's record renders."), r["cause"]
     assert r["action"]["href"] == f"/v2/sdn/apps?list={NET}&controller={CTL}"
     assert r["devices"] == [CTL]
-    assert "1 controller(s) read for drift, 1 differing" in got["checked"]
+    assert "1 controller read for drift, 1 differing" in got["checked"]
 
 
 def test_no_row_for_the_record_for_a_read_a_deploy_replaced_or_one_that_cannot_tell(

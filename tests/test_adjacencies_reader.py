@@ -75,7 +75,7 @@ class TestTheFleet:
         assert v["adjacencies"] == {} and v["unmeasured"] == [] and v["devices"] == 8
         assert v["checked"] >= 40
         src = _rows(v)
-        assert src["rows"] == [] and "adjacency report(s) over 8 device(s)" in src["checked"]
+        assert src["rows"] == [] and "adjacency reports over 8 devices" in src["checked"]
 
 
 class TestABrokenLink:

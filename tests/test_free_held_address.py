@@ -315,7 +315,7 @@ class TestTheConfirm:
         assert r.status_code == 409, html[:3000]
         assert (f"what NetBox device {retired['old']['id']} holds changed since the preview of "
                 f"freeing {retired['ip']}: the preview's plan hashed ") in html
-        assert ", NetBox's now hashes " in html and "(3 address(es): " in html
+        assert ", NetBox's now hashes " in html and "(3 addresses: " in html
         assert _wrote_nothing(fake)
 
     def test_a_record_no_longer_decommissioning_at_the_confirm_is_refused(self, networks,

@@ -289,7 +289,7 @@ def test_the_running_deploy_is_drawn_as_its_stages(apps, monkeypatch):
     html, got = drawn()
     assert got == [("done", "planned"), ("done", "staging"), ("done", "applying"),
                    ("running", "checking"), ("waiting", "done")]
-    assert "4 reads: 2 switch(es)" in html and "data-run-since" in html
+    assert "4 reads: 2 switches" in html and "data-run-since" in html
     steps["post-check"].update(state="done")
     steps["record"] = {"state": "running", "since": now, "at": now}
     html, got = drawn()

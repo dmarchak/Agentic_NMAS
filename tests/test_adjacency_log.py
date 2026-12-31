@@ -155,7 +155,7 @@ class TestNeedsAttention:
         res = A.adjacency_log_source(cached=_cached(_read()), planned=planned, receipts=receipts)
         r = next(x for x in res["rows"] if "|r1|" in x["id"])
         assert r["what"].endswith("went down 1 time in the last day"), r["what"]
-        assert "2 drop(s) inside a planned restart or a deploy, not raised" in res["checked"]
+        assert "2 drops inside a planned restart or a deploy, not raised" in res["checked"]
 
     def test_every_drop_explained_raises_nothing(self):
         planned = [{"devices": ["r1", "r2"], "list": "Lab", "from": AL._iso(NOW - 9000),

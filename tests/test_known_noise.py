@@ -288,7 +288,7 @@ class TestNeedsAttention:
         classify()
         got = self._source(monkeypatch, INTVULN)
         assert [r for r in got["rows"] if "Critical syslog" in r["what"]] == [], got["rows"]
-        assert ("1 alert(s) of known noise, not raised: Critical syslog received: 1 line on s2 "
+        assert ("1 alert of known noise, not raised: Critical syslog received: 1 line on s2 "
                 "classified as known noise on vios_l2: LINK-2-INTVULN") in got["checked"]
 
     def test_unclassified_it_is_a_row_as_before(self, networks, monkeypatch):  # noqa: F811

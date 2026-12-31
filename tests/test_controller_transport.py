@@ -503,7 +503,7 @@ def test_a_failure_partway_names_what_landed_and_deletes_nothing(tmp_path):
     assert not set(got["not_staged"]) & set(FakeConn.fs.files)
     assert got["request_written"] is False and got["command_sent"] is False
     assert "stopped at staging: OSError" in got["error"]
-    assert "Staged 1 file(s), not staged 2; the request was not written; the command was not " \
+    assert "Staged 1 file, not staged 2; the request was not written; the command was not " \
            "sent. Nothing was deleted on the controller" in got["error"]
     assert FakeConn.sent == [] and REQUEST not in FakeConn.fs.files
     assert not [e for e in EVENTS if e[0] == "remove"] and got["deleted"] == []

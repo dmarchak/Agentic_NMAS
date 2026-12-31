@@ -387,7 +387,7 @@ class TestTheOneDevicePreview:
         from modules.preview_confirm import netbox_import_preview
         p = netbox_import_preview(_preview(world),
                                   {"may": True, "statement": "You are confirming as p."})
-        assert p["what"]["summary"].startswith(f"Import r3 in {LIST} (1 device(s))")
+        assert p["what"]["summary"].startswith(f"Import r3 in {LIST} (1 device)")
         lines = p["targets"][0]["program"]["lines"]
         assert "create dcim/cables r3 Gi4 to r4 Gi4" in lines, lines
         reported = next(i for i in p["what_not"]["items"] if i["kind"] == "cables_not_made")

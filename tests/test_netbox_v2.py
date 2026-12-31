@@ -400,7 +400,7 @@ class TestStopTracking:
         before = _held("Branch")
         job, card = _forget_card(networks)
         assert "Stop tracking in NetBox: Branch" in card
-        assert ("Deletes nothing in NetBox. Mercury forgets 3 object(s) it created for Branch, "
+        assert ("Deletes nothing in NetBox. Mercury forgets 3 objects it created for Branch, "
                 "which keep their nmas-managed tag in NetBox and which Remove can never act on "
                 "again.") in card
         for ep, o in tracked["objs"]:
@@ -439,8 +439,8 @@ class TestStopTracking:
             guard.record_created("Branch", "dcim/interfaces", 500 + i, f"Gi{i + 2}")
         _job_id, card = _forget_card(networks)
         assert ('<details class="set-details" data-keep="preview-program-netbox_forget-Branch">'
-                '<summary class="small">30 record entr(ies) forgotten: show each</summary>') in card
-        assert "Mercury forgets 30 object(s)" in card
+                '<summary class="small">30 record entries forgotten: show each</summary>') in card
+        assert "Mercury forgets 30 objects" in card
 
     def test_confirm_forgets_exactly_those_and_deletes_nothing(self, networks, nb, tracked):
         from modules import netbox_guard as guard
@@ -449,7 +449,7 @@ class TestStopTracking:
         r, html = _post(networks, f"/v2/netbox/job/{job}/confirm")
         html = html.replace("&#39;", "'")
         assert r.status_code == 200, html
-        assert ("Mercury forgot 3 object(s) it created for Branch. Nothing was deleted from "
+        assert ("Mercury forgot 3 objects it created for Branch. Nothing was deleted from "
                 "NetBox") in html
         assert _held("Branch") == [], "Branch's entries are forgotten"
         assert _held("Default") == [("dcim/devices", tracked["other"]["id"])], \
@@ -605,7 +605,7 @@ class TestRemoveNeedsWhatTheDeletesTake:
         # The comparison and its operands: every delete's consequence must be established, how
         # many deletes, how many could not be, and why.
         assert ("Remove is not offered:</strong> what NetBox's database takes with each of the "
-                "4 delete(s) must be established, and 1 answer(s) could not be: ipam/prefixes: "
+                "4 deletes must be established, and 1 answer could not be: ipam/prefixes: "
                 "what a delete takes with it has not been measured on this NetBox. Not "
                 "established is not the same as nothing.") in card, card
         again = re.search(r'<div class="notice notice-warn set-result".*?</div></div>', card).group(0)
@@ -730,7 +730,7 @@ class TestTheImportIsInHistory:
         assert done.get("actor") == "test-person@example.invalid", done
         assert "previewed_by" in done, done
         said = done["results"]["Branch"]["happened"]["summary"]
-        assert said.startswith("1 of 1 device(s) imported into NetBox (1 created"), said
+        assert said.startswith("1 of 1 device imported into NetBox (1 created"), said
         import modules.netbox_client as nbc
         # C1944: the status is stored under the network's id; the job names its display name.
         assert set(nbc.load_sync_status()["lists"]) == {"branch"}
@@ -795,9 +795,9 @@ class TestTheImportIsInHistory:
         rows = [(e["who"], e["what"]) for e in HS.timeline(listref.resolve("Branch"))["events"]
                 if e["kind"] == "netbox"]
         assert ("alex@example.invalid",
-                "NetBox removal: 1 object(s) deleted from NetBox for Branch.") in rows, rows
+                "NetBox removal: 1 object deleted from NetBox for Branch.") in rows, rows
         assert any(who == "sam@example.invalid" and what.startswith(
-            "NetBox: stopped tracking: Mercury forgot 1 object(s)") for who, what in rows), rows
+            "NetBox: stopped tracking: Mercury forgot 1 object") for who, what in rows), rows
         assert len(rows) == 2, "Default's removal is not Branch's"
 
 

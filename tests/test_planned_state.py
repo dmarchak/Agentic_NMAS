@@ -228,8 +228,8 @@ class TestTheCardsExpectedEffects:
         got = PS.expected_effects(B._window(), "Lab", now=B.NOW, sources=self._sources())
         whats = sorted(e["what"] for e in got["effects"])
         assert whats == sorted([
-            "1 alert(s) on r2: Device unreachable (SNMP)",
-            "1 alert(s) on s2: Device unreachable (SNMP)",
+            "1 alert on r2: Device unreachable (SNMP)",
+            "1 alert on s2: Device unreachable (SNMP)",
             "r2 not reachable", "s2 out of Mercury's reach",
             "OSPF r1–r2 not up", "OSPFv3 r1–r2 not up", "r2's protocols not measured",
             f"r1 logged its OSPF adjacency to r2 down (1)",

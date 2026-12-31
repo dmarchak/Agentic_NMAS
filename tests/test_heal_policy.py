@@ -217,7 +217,7 @@ def test_the_preview_has_its_six_parts_and_binds_its_fingerprint(networks):
     p = H.plan("Default", {"heal_mode": "dry_run"}, T0)
     pv = PC.heal_policy_preview(p, {"statement": "You are confirming as admin@example.com."})
     assert pv["parts"] == list(PC.PARTS)
-    assert pv["what"]["summary"] == "Default's self-healing policy: dry run; 1 value(s) change"
+    assert pv["what"]["summary"] == "Default's self-healing policy: dry run; 1 value change"
     assert pv["what"]["targets"][0]["select_data"]["fingerprint"] == p["fingerprint"]
     assert pv["targets"][0]["program"]["lines"] == ["heal_mode: off -> dry run"]
     assert any(i["text"] == "Nothing is sent to any device by this change"

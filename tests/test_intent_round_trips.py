@@ -213,7 +213,7 @@ class TestTheRow:
         assert r["action"]["href"] == "/v2/device/r2?tab=intent&normalise=1&list=Lab"
         assert r["clears"]["ways"] == ["resolves"] and "Mercury's own formatting" in \
             r["clears"]["when"]
-        assert "2 committed intent document(s) in 1 network(s), 1 hand-formatted" in \
+        assert "2 committed intent documents in 1 network, 1 hand-formatted" in \
             got["checked"]
 
     def test_a_value_keyed_by_id_or_stored_by_name_names_the_network(self, repo, monkeypatch,

@@ -5644,9 +5644,10 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
     took = int((time.time() - started) * 1000) if now is None else 0
     lost = sum(1 for x in rows if x["kind"] == "lost")
     policies = sum(1 for x in rows if x["kind"] == "policy_lost")
+    whose = W.counted(read, "network's", "networks'")
     return source_result("sdn_mitigation", label, read_at=started, took_ms=took, rows=rows,
                          value_at=oldest, reader=R.READER_NAME,
-                         checked=(f"{W.counted(read, 'network')}' last SDN read: {W.counted(lost, 'response')} "
+                         checked=(f"{whose} last SDN read: {W.counted(lost, 'response')} "
                                   "with a flow or meter missing before its hard timeout, "
                                   f"{policies} polic{'y' if policies == 1 else 'ies'} with one "
                                   "missing"

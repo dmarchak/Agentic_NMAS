@@ -257,7 +257,7 @@ class TestThePlanRoute:
         assert note["lines"] == ["ip sla 1", ECHO, " frequency 10", SCHED]
         t = out["preview"]["targets"][0]
         assert t["program"]["notes"][0]["title"].startswith("ip sla 1 is running")
-        assert "re-creating 1 running IP SLA operation(s)" in out["preview"]["what"]["summary"]
+        assert "re-creating 1 running IP SLA operation" in out["preview"]["what"]["summary"]
 
     def test_a_scoped_plan_still_draws_what_the_re_create_replaces(self, client, measured):
         # C297: the scoped branch ASSIGNED its notes over the re-create's, so a

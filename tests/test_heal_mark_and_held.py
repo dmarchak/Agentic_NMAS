@@ -372,7 +372,7 @@ class TestHeld:
         assert r["what"] == ("Self-healing stopped fixing edge-b: it was fixed as often in an "
                              "hour as it may be")
         assert r["cause"] == (
-            "Self-healing fixed edge-b 1 time(s) in the last hour, the most it may (1), so it "
+            "Self-healing fixed edge-b 1 time in the last hour, the most it may (1), so it "
             "stopped fixing edge-b to avoid a loop; the latest change was made outside Mercury "
             "(the line names the account lab on vty0 from 192.0.2.20). It sends nothing more "
             "to edge-b for this until a person finds what keeps changing it")
@@ -383,7 +383,7 @@ class TestHeld:
             _held(6, device=host, epoch=T0 + n)
         (r,) = _rows("held")
         assert r["devices"] == ["edge-a", "edge-b", "edge-c", "edge-d"]
-        assert r["what"] == "Self-healing holds 4 device(s) on Default: many devices at once"
+        assert r["what"] == "Self-healing holds 4 devices on Default: many devices at once"
         assert r["action"]["href"] == "/v2/history?kind=heal"
         mine = r["cause"].replace("planted words for guard 6", "")
         assert not re.search(r"\b[Gg]uard \d", mine) and r["operands"]["guard"] == 6, r["cause"]

@@ -918,7 +918,7 @@ class TestTheRolloutOnTheStepper:
         assert 'op-card op-warn" aria-labelledby="ra-ran-h"' in html, head[0][-200:]
         assert "Rolling out to Lab · done, 1 not at its intent</h2>" in html, html
         (said,) = re.findall(r"<span class=\"small\" data-ra-departs>([^<]*)</span>", html)
-        assert said == ("its saved config differs from its committed intent: 1 line(s) on the "
+        assert said == ("its saved config differs from its committed intent: 1 line on the "
                         "device that intent does not have (`logging host 192.0.2.10`)"), said
         clean = finished(set())
         assert 'op-card op-ok" aria-labelledby="ra-ran-h"' in clean

@@ -328,7 +328,7 @@ class TestRetry:
         _note(lab, "blocking")
         ops = {o["name"]: o["value"] for o in
                _preview(lab, "retry")["preview"]["targets"][0]["operands"]}
-        assert ops["retried before on this device"].startswith("1 time(s)")
+        assert ops["retried before on this device"].startswith("1 time")
 
     def test_a_block_that_changed_since_the_preview_is_refused(self, classify):
         lab = classify

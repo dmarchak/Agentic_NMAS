@@ -86,7 +86,7 @@ class TestTheResultIsDrawnFromTheRecord:
                              "failed": [_obj(3, "409 Conflict: protected")], "complete": False}
         card = _confirmed(networks)
         assert "notice-warn set-result" in card and "notice-muted set-result" not in card
-        assert "2 object(s) deleted from NetBox for Branch; NetBox REFUSED 1" in card
+        assert "2 objects deleted from NetBox for Branch; NetBox REFUSED 1" in card
         assert "dcim/devices #3 r3: 409 Conflict: protected" in card, \
             "which object NetBox refused, and why, is not drawn"
 
@@ -95,7 +95,7 @@ class TestTheResultIsDrawnFromTheRecord:
                              "failed": [], "complete": True}
         card = _confirmed(networks)
         assert "notice-muted set-result" in card
-        assert "1 object(s) deleted from NetBox for Branch." in card
+        assert "1 object deleted from NetBox for Branch." in card
         assert "Left alone" in card and "dcim/devices #9 r9" in card
         assert f"by {TEST_PERSON.split('@')[0]}<" in _removals(networks)   # board E2a
 
@@ -117,7 +117,7 @@ class TestTheResultIsDrawnFromTheRecord:
                              "failed": [_obj(3, "refused")], "complete": False}
         card = _confirmed(networks)
         back = _removals(networks)
-        summary = "1 object(s) deleted from NetBox for Branch; NetBox REFUSED 1"
+        summary = "1 object deleted from NetBox for Branch; NetBox REFUSED 1"
         assert summary in card and summary in back
         assert "notice-warn set-result" in back, "the record read back is drawn green"
         assert f"by {TEST_PERSON.split('@')[0]}<" in back                  # board E2a

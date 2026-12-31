@@ -138,7 +138,7 @@ def test_b2_replayed_inside_its_window_raises_nothing(b2):
     assert "s2 is out of Mercury's reach as expected while r2 restarts as planned" in checked
     assert "OSPF r1 and r2 (" in checked and "r2's adjacencies cannot be judged (" in checked
     assert "not read during a planned operation, read again once it is over: r2" in checked
-    assert "2 drop(s) inside a planned restart or a deploy, not raised" in checked
+    assert "2 drops inside a planned restart or a deploy, not raised" in checked
 
 
 def test_the_control_with_no_window_raises_b2_s_nine(b2):

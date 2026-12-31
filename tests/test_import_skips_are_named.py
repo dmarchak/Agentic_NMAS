@@ -129,7 +129,7 @@ class TestTheySayWhy:
         p = netbox_import_preview({"list": "*", "device_count": 9, "plan": {}},
                                   {"may": True, "kind": "person",
                                    "statement": "You are confirming as p."}, all_lists=True)
-        assert p["what"]["summary"].startswith("Import every network (9 device(s))"), p["what"]
+        assert p["what"]["summary"].startswith("Import every network (9 devices)"), p["what"]
         assert "device list" not in p["what"]["summary"]
 
     def test_the_stored_result_names_each_skip_and_stays_complete(self):

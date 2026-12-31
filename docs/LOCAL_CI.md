@@ -445,9 +445,13 @@ data/lab_hosts.json), and `<account>` the repository's owner, read from the chec
      prints `root 644`. From the laptop's v0.1.0 file the result's sha256 began `d5c2f4c6615a`.
    - Undo: `sudo rm /etc/nmas/local-ci-seccomp.json`.
 6. **The job image, built once and pinned by its ID:**
-   `d=$(mktemp -d) && sudo docker build -t "nmas-local-ci-runner:$(sha256sum <checkout>/deploy/local-ci/runner.Dockerfile | cut -c1-12)" -f <checkout>/deploy/local-ci/runner.Dockerfile "$d" && rmdir "$d"`,
-   then `img=$(sudo docker image inspect --format '{{.Id}}' "nmas-local-ci-runner:$(sha256sum <checkout>/deploy/local-ci/runner.Dockerfile | cut -c1-12)")`.
+   `v=$(sha256sum <checkout>/deploy/local-ci/runner.Dockerfile | cut -c1-12) && d=$(mktemp -d) && sudo docker build -t "nmas-local-ci-runner:$v" --build-arg "IMAGE_VERSION=$v" -f <checkout>/deploy/local-ci/runner.Dockerfile "$d" && rmdir "$d"`,
+   then `img=$(sudo docker image inspect --format '{{.Id}}' "nmas-local-ci-runner:$v")`.
+   The build argument is the image's version, which ci.yml's setup caches key on: act sets
+   `ImageOS` and leaves `ImageVersion` unset, so without it the key never moves when the image
+   is rebuilt (C2508); the build stops when it is missing.
    - Check: the build's last steps print `Mozilla Firefox 158.0.1` and `geckodriver 0.37.1`;
+     `sudo docker image inspect --format '{{.Config.Env}}' "$img"` names `ImageVersion=$v`;
      `sudo docker image inspect --format '{{.Size}}' "$img"` (record it beside the laptop's).
    - Undo: `sudo docker image rm "$img"`, and the base:
      `sudo docker image rm catthehacker/ubuntu@sha256:c58e2b364da03b0c804c7d660f2ecbedf2f221a382b9baa0b344b0144780ff43`.

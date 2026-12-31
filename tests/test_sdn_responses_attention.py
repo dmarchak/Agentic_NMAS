@@ -286,7 +286,7 @@ def test_a_controller_not_answering_is_one_row_until_a_read_finds_it_answering(l
     store_read()
     got = _controllers(TV + 10)
     assert got["rows"] == [] and got["state"] == "read"
-    assert got["checked"].startswith("1 SDN controller(s) in the last read of each network "
+    assert got["checked"].startswith("1 SDN controller in the last read of each network "
                                       "with one set: 0 not answering"), got["checked"]
     lab["sessions"]["session"] = Down()
     store_read(clock=lambda: TV + 40)
@@ -361,7 +361,7 @@ def test_a_network_with_no_controller_set_has_no_row(lab):
     got = A.sdn_controllers_source(found={
         "Branch": {"state": "not_configured", "why": "none set"},
         "Lab-3": {"state": "not_applicable", "why": "declared"}}, now=T0)
-    assert got["rows"] == [] and got["checked"].startswith("0 SDN controller(s)")
+    assert got["rows"] == [] and got["checked"].startswith("0 SDN controllers")
 
 
 def test_an_unreadable_reader_store_is_its_network_s_row_and_hides_no_other_network(lab):

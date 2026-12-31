@@ -444,7 +444,7 @@ class TestTheResultHalf:
         assert "interface Gi0/2\n shutdown\nexit" in html
         assert "matches the program you confirmed" in html
         assert "Verify passed, checking ospf." in html
-        assert "Receipt: 1 device row(s) recorded" in html
+        assert "Receipt: 1 device row recorded" in html
 
     def test_a_partial_result_is_never_drawn_green(self):
         html = render_operation_result_v2(self._result([self._row(matches_confirmed=False)]))

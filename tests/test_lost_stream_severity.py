@@ -172,7 +172,7 @@ class TestTheLevelIsTheRules:
             "r2 subscription 101, NMAS telemetry stream lost: r2 subscription 102")
         assert row["operands"]["device_answers"].startswith("the reachability reading of ")
         assert row["operands"]["device_answers"].endswith(
-            f": r2 ({ADDRESS['r2']}) reachable, 0 consecutive miss(es), not reachable at 3")
+            f": r2 ({ADDRESS['r2']}) reachable, 0 consecutive misses, not reachable at 3")
         # It still names its action and how it clears.
         assert row["action"]["open"] == "resubscribe" and row["action"]["subs"] == ["101", "102"]
         assert row["clears"]["ways"] == ["resolves"] and row["attach_to"] is None
@@ -199,7 +199,7 @@ class TestTheLevelIsTheRules:
     def test_info_is_a_record_under_what_was_checked_never_a_row(self, world):  # noqa: F811
         got = source(lost(label="info"))
         assert got["rows"] == []
-        assert ("2 alert(s) whose rule is labelled severity info, a record and not raised: "
+        assert ("2 alerts whose rule is labelled severity info, a record and not raised: "
                 "NMAS telemetry stream lost: r2 subscription 101, NMAS telemetry stream "
                 "lost: r2 subscription 102") in got["checked"]
 
