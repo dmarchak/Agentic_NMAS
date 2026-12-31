@@ -98,7 +98,7 @@ def test_the_device_card_draws_the_layers_group(r2):
     out = _html.unescape(render_deploy_card_v2(plan, "r2"))
     assert 'data-attribution-group="layer" data-layer="tag blind-lab"' in out
     assert f"From the intent layer tag blind-lab (<code title=\"layer tag-blind-lab.yml\">" \
-           f"{sha[:10]}</code>): <strong>1</strong> line(s)" in out
+           f"{sha[:10]}</code>): <strong>1</strong> line</p>" in out
     group = out.split('data-attribution-group="layer"', 1)[1].split("From this edit", 1)[0]
     assert "ntp server 192.0.2.123" in group
 
