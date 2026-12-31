@@ -187,6 +187,8 @@ VOCABULARY = {
                    "ended: the console card reads its record by id",
     "sdn": "each network's SDN controllers, their switches, flows and meters, as the SDN reader "
            "last stored them (SDN › Controllers and Flows, PHASE8_PLAN 17.1 S11)",
+    "controller_preview": ("a controller app deploy's preview (SDN › Apps, C2791): its job "
+                           "ended, its plan card ready to read by id"),
     "controller_deploy": "a controller app deploy (P6, modules/apps/deploy_op.py) moved a step "
                          "or ended: its running card redraws, and SDN › Apps reads its receipt "
                          "and Mercury's record of the controller's set again",
@@ -232,6 +234,9 @@ ANNOUNCERS = {
     "controller-deploy": ("controller_deploy", "sdn", "restarts"),
     # modules/sdn_switches_page.py (C3082): Configure from NetBox…'s preview job ended, and its
     # confirm's job (each switch configured, recorded), which also moves SDN's regions.
+    # modules/sdn_apps_page.py (C2791): a controller app deploy's preview job ended; its host
+    # reads were a reads-engine run, recorded.
+    "controller-preview": ("controller_preview", "reads"),
     "openflow-configure": ("openflow_configure",),
     "openflow-configure-run": ("openflow_configure", "sdn"),
     # modules/nsot/export_op.py (C2777): a network's NSOT export committed, for every open page.
@@ -761,8 +766,12 @@ DECLARED = {
     "sdn_v2.watch_tripwire": Nothing("previews a watched row's tripwire in its card; the flow editor's confirm sends; one the protected set refuses is recorded for a verified person and answers 409, and a refusal declares nothing (C656): History and History › Export read it when next loaded"),
     "sdn_v2.response_preview": Nothing("previews a response in its card; the confirm sends; one the protected set refuses is recorded for a verified person and answers 409, and a refusal declares nothing (C656): History and History › Export read it when next loaded"),
     "sdn_v2.reapply_preview": Nothing("previews a lost response's re-apply in its card; the confirm sends; one the protected set refuses is recorded for a verified person and answers 409, and a refusal declares nothing (C656): History and History › Export read it when next loaded"),
-    # C2765: its host reads are a reads-engine run, recorded (History › Reads).
-    "sdn_v2.apps_preview": ("reads",),
+    # C2765: its host reads are a reads-engine run, recorded (History › Reads). C2791: the
+    # preview runs as a job, so the job announces both when it ends.
+    "sdn_v2.apps_preview": Nothing(
+        "starts the preview as a job and answers at once: it reads the controller host and the "
+        "controller and sends nothing; the job ANNOUNCES controller_preview and reads (its host "
+        "reads are a recorded reads-engine run) when it ends (ANNOUNCERS controller-preview)"),
     # Board nsot-export (C2777): the preview reads NetBox and writes nothing; the confirm commits
     # the network's NSOT export, which SDN › Apps and every deploy read, and publishes it.
     # C2860: each runs as a job (export_op.start_preview, start_confirm), its start and end

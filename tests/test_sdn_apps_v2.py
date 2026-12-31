@@ -49,9 +49,23 @@ def fields(html):
             re.finditer(r'<input type="hidden" name="([a-z]+)" value="([^"]*)"', html)}
 
 
+def through_preview(c, data):
+    """POST the deploy's preview, which answers at once with its job's reading card (C2791);
+    wait for the job the card names and return what the card's own redraw draws once it
+    ended. A card naming no job (refused in the request) is returned as it is."""
+    r = c.post("/v2/sdn/apps/preview", data=data)
+    html = r.get_data(as_text=True)
+    found = re.search(r'data-preview-job="([0-9a-f]{32})"', html)
+    if not found:
+        return r
+    assert r.status_code == 202, html
+    assert capture_job.wait(found.group(1), 30), "the preview's job did not end in 30 s"
+    (again,) = re.findall(r'hx-get="([^"]*/apps/preview/job/[0-9a-f]{32}[^"]*)"', html)
+    return c.get(unescape(again))
+
+
 def preview(c, chosen="of_versions=1.0.0", **extra):
-    return c.post("/v2/sdn/apps/preview", data=dict({"list": NET, "controller": CTL,
-                                                     "set": chosen}, **extra))
+    return through_preview(c, dict({"list": NET, "controller": CTL, "set": chosen}, **extra))
 
 
 def confirm(c, html):
@@ -221,6 +235,61 @@ def test_a_refused_plan_draws_each_refusal_naming_what_it_compared(apps):
     assert "/opt/ryu-apps cannot be staged into: it is unreadable" in html
     assert 'hx-post="/v2/sdn/apps/confirm' not in html
     # The effect: a refused plan stages and sends nothing.
+    assert apps["src"].sent == [] and apps["src"].held_at_send == []
+
+
+def test_c2791_the_preview_answers_at_once_and_in_progress_keeps_it(apps):
+    """C2791: the preview's reads (the controller host, the controller, each app's /health)
+    run as a job, so a slow host never holds the request past the edge proxy's 100 s: the
+    request answers with a reading card at once, In progress lists the job with the page that
+    reopens it, and the card redraws as the plan when the job announces."""
+    import threading
+
+    from modules import in_flight
+
+    gate, slow = threading.Event(), apps["src"].host_reads
+    apps["src"].host_reads = lambda n, c: (gate.wait(20), slow(n, c))[1]
+    c = apps["client"]
+    try:
+        r = c.post("/v2/sdn/apps/preview", data={"list": NET, "controller": CTL,
+                                                 "set": "of_versions=1.0.0"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 202, html
+        assert "Reading ctl…" in html and "Nothing is sent" in html
+        assert 'hx-trigger="nmas:controller_preview from:body"' in html
+        job = re.search(r'data-preview-job="([0-9a-f]{32})"', html).group(1)
+        assert capture_job.get(job)["state"] == "running"
+        (row,) = [j for j in capture_job.card_jobs() if j["job"] == job]
+        assert row["page"] == f"/v2/sdn/apps?list={NET}&preview_job={job}"
+        # Reopened from In progress while it reads: the tab loads the job's card.
+        page = c.get(row["page"]).get_data(as_text=True)
+        assert f'hx-get="/v2/sdn/apps/preview/job/{job}?list={NET}"' in page
+        assert "Reading ctl…" in c.get(f"/v2/sdn/apps/preview/job/{job}?list={NET}")\
+            .get_data(as_text=True)
+    finally:
+        gate.set()
+    assert capture_job.wait(job, 30)
+    done = c.get(f"/v2/sdn/apps/preview/job/{job}?list={NET}")
+    assert done.status_code == 200 and "The set, in load order" in done.get_data(as_text=True)
+    assert len(fields(done.get_data(as_text=True))["hash"]) == 64
+    ended = in_flight.page_finished_row(row, "someone-else@example.invalid")
+    assert (ended["level"], ended["words"]) == ("ok", "previewed: waits for your Deploy")
+    # The effect: the preview sent nothing.
+    assert apps["src"].sent == [] and apps["src"].held_at_send == []
+
+
+def test_c2791_a_preview_job_that_stopped_or_is_gone_says_so(apps):
+    def broken(n, c):
+        raise OSError("the controller host closed the connection")
+    apps["src"].host_reads = broken
+    r = preview(apps["client"])
+    html = unescape(r.get_data(as_text=True))
+    assert r.status_code == 409 and "No plan for ctl" in html
+    assert ("the preview stopped with an error: OSError: the controller host closed the "
+            "connection. Nothing was sent") in html
+    gone = apps["client"].get(f"/v2/sdn/apps/preview/job/{'0' * 32}?list={NET}")
+    assert gone.status_code == 409
+    assert "this server has no record of that preview" in gone.get_data(as_text=True)
     assert apps["src"].sent == [] and apps["src"].held_at_send == []
 
 

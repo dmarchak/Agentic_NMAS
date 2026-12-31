@@ -240,14 +240,14 @@ def test_a_compile_refused_refuses_the_preview_naming_the_switch(tmp_path):
 
 def test_the_preview_draws_the_compiled_config_and_its_confirm_stages_those_bytes(  # noqa: F811
         networks, tmp_path, monkeypatch):
-    from tests.test_sdn_apps_v2 import confirm
+    from tests.test_sdn_apps_v2 import confirm, through_preview
 
     src = CompiledSources(tmp_path / "src", [HP, OVS])
     monkeypatch.setattr(deploy_op, "SOURCES", src)
     import app as A
 
     client = A.app.test_client()
-    r = client.post("/v2/sdn/apps/preview", data={
+    r = through_preview(client, {
         "list": "Default", "controller": CTL, "set": "quirky=1.0.0"})
     html = r.get_data(as_text=True)
     assert r.status_code == 200, html

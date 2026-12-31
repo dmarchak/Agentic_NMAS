@@ -513,7 +513,8 @@ def test_the_apps_tab_lists_the_controller_host_netbox_names_on_the_wired_source
 def test_the_preview_route_reads_the_host_as_the_person_previewing(given):
     import app as A
     from tests.conftest import TEST_PERSON
-    r = A.app.test_client().post("/v2/sdn/apps/preview", data={
+    from tests.test_sdn_apps_v2 import through_preview
+    r = through_preview(A.app.test_client(), {
         "list": NET, "controller": CTL, "set": "of_versions=1.0.0"})
     assert r.status_code == 200, r.get_data(as_text=True)
     assert "The set, in load order" in r.get_data(as_text=True)
@@ -522,7 +523,8 @@ def test_the_preview_route_reads_the_host_as_the_person_previewing(given):
     # So it is gated as a device read (a person) and says what it changes: the reads' record.
     from modules import invalidation, route_gates
     assert route_gates.GATES["sdn_v2.apps_preview"].kind == "reveal"
-    assert invalidation.DECLARED["sdn_v2.apps_preview"] == ("reads",)
+    # C2791: the preview runs as a job, which announces the reads' record when it ends.
+    assert invalidation.ANNOUNCERS["controller-preview"] == ("controller_preview", "reads")
 
 
 def test_the_confirms_job_reads_the_host_again_as_its_actor_holding_it(given):

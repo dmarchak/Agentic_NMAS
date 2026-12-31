@@ -49,6 +49,7 @@ def _ctx(tab: str) -> dict:
             "controller": (request.args.get("controller") or "").strip(),
             "receipt": (request.args.get("receipt") or "").strip(),
             "deploy_job": (request.args.get("deploy_job") or "").strip(),
+            "preview_job": (request.args.get("preview_job") or "").strip(),
             "export_job": (request.args.get("export_job") or "").strip()})
     elif tab == "responses":
         from modules import sdn_ops_page
@@ -819,19 +820,37 @@ def _apps_form():
 def apps_preview():
     """The plan for the chosen set on the network's controller (artboards C and D): read from
     the controller now, the files staged here from their pins and removed again; nothing is
-    sent. *redeploy* (K4) opens the full plan of a set the controller already runs."""
+    sent. *redeploy* (K4) opens the full plan of a set the controller already runs. It runs as
+    a job (C2791: a slow controller host could hold the request past the edge proxy's 100 s),
+    answering at once with a card that redraws when the job announces `controller_preview`."""
     from modules import identity, sdn_apps_page
-    from modules.apps import deploy_op
 
     network, controller, chosen, refused = _apps_form()
     if refused:
         return _app_card({"state": "refused", "controller": controller, "network": network,
                           "refusals": [refused]}, 400)
     # The host's three reads go through the reads engine, held and recorded for this person.
-    plan = deploy_op.preview(network, controller, chosen,
-                             src=deploy_op.sources().for_actor(identity.request_actor()))
-    d = sdn_apps_page.plan_card(plan, redeploy=request.form.get("redeploy") == "1")
-    return _app_card(d, 200 if plan.get("ok") else 409)
+    job = sdn_apps_page.preview_start(network, controller, chosen,
+                                      actor=identity.request_actor(),
+                                      redeploy=request.form.get("redeploy") == "1")
+    return _app_card({"state": "reading", "network": network, "job": job,
+                      "controller": controller}, 202)
+
+
+@bp.route("/apps/preview/job/<job>", methods=["GET"])
+def apps_preview_job(job):
+    """A preview's card by its job: still reading, its plan, or why there is none. Re-read
+    when the job announces `controller_preview`; reopened from In progress (``preview_job``
+    on the page), which marks it opened. A read."""
+    from modules import sdn_apps_page
+    from modules.nsot import capture_job
+    from routes.operations import viewer_key
+
+    got = capture_job.get(job)
+    d = sdn_apps_page.preview_job_card(_list_name(), job, got)
+    if got is not None and got["state"] != "running":
+        capture_job.mark_opened(job, viewer_key())
+    return _app_card(d, {"unread": 409, "refused": 409}.get(d["state"], 200))
 
 
 @bp.route("/apps/confirm", methods=["POST"])

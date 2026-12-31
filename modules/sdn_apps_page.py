@@ -268,7 +268,9 @@ def apps_view(network: str, args=None) -> dict:
            "dhcp": _dhcp_card(network),
            "controllers": [], "app": None, "receipt": None,
            # A deploy opened from In progress (C3601): its job, whose card the tab loads.
-           "deploy_job": capture_job.job_id(args.get("deploy_job"))}
+           "deploy_job": capture_job.job_id(args.get("deploy_job")),
+           # A preview opened from In progress (C2791): its job, whose card the tab loads.
+           "preview_job": capture_job.job_id(args.get("preview_job"))}
     if listed.get("state") != "ok":
         return out
     want = (args.get("controller") or "").strip()
@@ -436,6 +438,72 @@ def plan_card(plan: dict, redeploy: bool = False) -> dict:
         "cw": deploy_op.confirm_parts(plan, redeploy=bool(redeploy) or not change),
         "command": f"sudo -n {channel.INSTALLED}",
     }
+
+
+# ── the plan as a job (C2791) ─────────────────────────────────────────────────────────────────
+# The preview reads the controller host, the controller and each chosen app's /health, which a
+# slow host can hold past the edge proxy's 100 s, so it runs as a job, as Show commands and
+# Configure from NetBox…'s preview do: the request answers at once with a card that redraws
+# when the job announces, and In progress keeps it if the person leaves.
+
+PREVIEW_KIND = "controller app preview"
+PREVIEW_KEYS = ("controller_preview", "reads")
+PREVIEW_ANNOUNCER = "controller-preview"
+
+
+def preview_ended(card: dict) -> dict:
+    """*card* (`plan_card`) naming its own end for In progress (`in_flight.page_finished_row`):
+    a plan waits for Deploy, a plan that changes nothing says so, a refusal names its first
+    reason."""
+    if card.get("state") == "preview":
+        return dict(card, level="ok", words="previewed: waits for your Deploy")
+    if card.get("state") == "nothing":
+        return dict(card, level="ok", words="previewed: no app changes")
+    why = "; ".join(card.get("refusals") or []) or "no reason was recorded"
+    return dict(card, level="danger", words="not run: " + why[:120])
+
+
+def preview_start(network: str, controller: str, chosen: dict, *, actor: str,
+                  redeploy: bool = False) -> str:
+    """`deploy_op.preview` of *chosen* on *controller* as a job, its sources made for *actor*
+    (the host's reads recorded for that person); its payload is the plan card. Sends nothing.
+    Unmasked, as the plan card was when the request drew it: its hidden ``parts`` are what the
+    confirm compares."""
+    from urllib.parse import quote
+
+    from modules.apps import deploy_op
+    from modules.nsot import capture_job
+
+    def work(job):
+        capture_job.landed(job, {"controller": controller})
+        plan = deploy_op.preview(network, controller, chosen,
+                                 src=deploy_op.sources().for_actor(actor))
+        return preview_ended(plan_card(plan, redeploy=redeploy))
+    return capture_job.start(network, f"Preview the app deploy to {controller}", actor, work,
+                             kind=PREVIEW_KIND, announce_keys=PREVIEW_KEYS,
+                             announcer=PREVIEW_ANNOUNCER,
+                             page=f"/v2/sdn/apps?list={quote(network)}&preview_job={{job}}")
+
+
+def preview_job_card(network: str, job_id: str, got) -> dict:
+    """The deploy card for preview job *got* (`capture_job.get`, or None): reading while it
+    runs, its plan card once it ended, or why there is none."""
+    if got is None:
+        return {"state": "unread", "network": network, "controller": "",
+                "error": ("this server has no record of that preview: it ended more than 30 "
+                          "minutes ago, or the server restarted. Nothing was sent; preview "
+                          "again from the controller's card")}
+    controller = (got.get("so_far") or {}).get("controller", "")
+    if got["state"] == "running":
+        return {"state": "reading", "network": network, "job": job_id, "controller": controller}
+    payload = got.get("payload") or {}
+    if got["state"] == "failed" or not payload.get("state"):
+        return {"state": "unread", "network": network, "controller": controller,
+                "error": ("the preview stopped with an error: "
+                          + (got.get("error") or "no reason was recorded")
+                          + ". Nothing was sent")}
+    # Its end in In progress's words is In progress's (`page_finished_row` reads the job).
+    return {k: v for k, v in payload.items() if k not in ("level", "words")}
 
 
 # ── running and the result (artboards E, F and G) ─────────────────────────────────────────────

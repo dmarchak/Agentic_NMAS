@@ -1138,7 +1138,9 @@ class TestTheShippedScripts:
         # history-newest reader stores moved rows; heard on History's timeline).
         # +1 2026-12-23: history_index (C3166: History's filtered views redraw when the
         # timeline index re-reads a source whose rows moved; heard on History's timeline).
-        assert len(keys) == 69
+        # +1 2026-12-31: controller_preview (C2791: SDN › Apps' deploy preview card reads its
+        # job when the preview ends; heard below).
+        assert len(keys) == 70
         # Diagnose…'s card while its run runs (H16) is the one that listens for `diagnosis`;
         # it reads its job's network and kind, which the shared stand-in above does not carry.
         monkeypatch.setattr(capture_job, "get", lambda job: {
@@ -1151,6 +1153,13 @@ class TestTheShippedScripts:
             "state": "running", "elapsed_s": 1, "list": "Lab",
             "kind": sdn_switches_page.PREVIEW_KIND})
         heard += " " + _get(lab, "/v2/sdn/switches/configure/job/x")[1]
+        # SDN › Apps' deploy preview card while it reads listens for `controller_preview`
+        # (C2791).
+        from modules import sdn_apps_page
+        monkeypatch.setattr(capture_job, "get", lambda job: {
+            "state": "running", "elapsed_s": 1, "list": "Lab",
+            "kind": sdn_apps_page.PREVIEW_KIND, "so_far": {"controller": "ctl"}})
+        heard += " " + _get(lab, "/v2/sdn/apps/preview/job/x?list=Lab")[1]
         # The Assistant chat's working turn listens for `assistant` (the Assistant on, a turn
         # kept for the harness's person in this test's own folder).
         from modules import installation_settings

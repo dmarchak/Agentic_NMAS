@@ -7,8 +7,19 @@
     modules/sdn_apps_page.py builds `d`. `data-holds-live`: while it is open, a live redraw of
     the SDN region is held and said (C2001), so an announcement never takes a plan or its
     confirm away. -#}
-<div class="card sdn-op apps-op apps-op-{{ d.state }}" data-holds-live="review"{% if d.state == 'running' %} hx-get="{{ url_for('sdn_v2.apps_run', job=d.job) }}" hx-trigger="nmas:controller_deploy from:body" hx-swap="outerHTML"{% endif %}>
-{%- if d.state == 'refused' %}
+<div class="card sdn-op apps-op apps-op-{{ d.state }}" data-holds-live="review"{% if d.state == 'running' %} hx-get="{{ url_for('sdn_v2.apps_run', job=d.job) }}" hx-trigger="nmas:controller_deploy from:body" hx-swap="outerHTML"{% elif d.state == 'reading' %} hx-get="{{ url_for('sdn_v2.apps_preview_job', job=d.job, list=d.network) }}" hx-trigger="nmas:controller_preview from:body" hx-swap="outerHTML" aria-busy="true" data-preview-job="{{ d.job }}"{% endif %}>
+{%- if d.state == 'reading' %}
+{#- C2791: the preview runs as a job; this card redraws when it ends. -#}
+<div class="sdn-ctl-hd"><h3>Reading {{ d.controller or 'the controller' }}…</h3>{{ badge('Reading', 'info') }}</div>
+<p class="op-wait">Reading the controller host's unit, app folder and listen address, the controller's switches and links, and each chosen app's /health, then making the plan. Nothing is sent. The card redraws when it ends, and In progress keeps it if you leave.</p>
+<p class="apps-act"><a class="btn" href="{{ url_for('sdn_v2.apps', list=d.network) }}">Back to Apps</a>{{ how('controller-app-deploy', 'plan') }}</p>
+
+{%- elif d.state == 'unread' %}
+<div class="sdn-ctl-hd"><h3>No plan for {{ d.controller or 'the controller' }}</h3>{{ badge('No plan', 'danger') }}</div>
+<p class="apps-refusal" role="alert">{{ icon('warn', 15) }}<span>{{ d.error }}.</span></p>
+<p class="apps-act"><a class="btn" href="{{ url_for('sdn_v2.apps', list=d.network) }}">Back to Apps</a></p>
+
+{%- elif d.state == 'refused' %}
 <div class="sdn-ctl-hd"><h3>Can't deploy to {{ d.controller or 'the controller' }}: refused before anything was staged</h3>{{ badge('Refused', 'danger') }}</div>
 {%- for r in d.refusals %}
 <p class="apps-refusal" role="alert">{{ icon('warn', 15) }}<span>{{ r }}.</span></p>

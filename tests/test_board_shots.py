@@ -767,7 +767,8 @@ def test_sdn_apps(tmp_path, monkeypatch):
     monkeypatch.setattr(deploy_op, "SOURCES", src)
     import app as A
     client = A.app.test_client()
-    html = client.post("/v2/sdn/apps/preview", data={
+    from tests.test_sdn_apps_v2 import through_preview
+    html = through_preview(client, {
         "list": "Default", "controller": "ctl", "set": "of_versions=1.0.0"}).get_data(
             as_text=True)
     form = {m.group(1): unescape(m.group(2)) for m in re.finditer(

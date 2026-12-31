@@ -42,6 +42,10 @@
 {#- A deploy opened from In progress (C3601): its running card, then its result. -#}
 <div class="apps-op" id="apps-deploy-job" hx-get="{{ url_for('sdn_v2.apps_run', job=g.deploy_job) }}" hx-trigger="load" hx-swap="innerHTML"></div>
 {%- endif %}
+{%- if g.preview_job %}
+{#- A deploy's preview opened from In progress (C2791): reading, then its plan. -#}
+<div class="apps-op" id="apps-preview-job" hx-get="{{ url_for('sdn_v2.apps_preview_job', job=g.preview_job, list=g.network) }}" hx-trigger="load" hx-swap="innerHTML"></div>
+{%- endif %}
 {%- if g.receipt %}
 {%- set r = g.receipt %}
 {%- if r.missing %}

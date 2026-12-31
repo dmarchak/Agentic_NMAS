@@ -4794,7 +4794,7 @@ def _sdn_apps(client, _lab, _mp):
     from modules.apps import channel, deploy_op
     from modules.nsot import capture_job
     from tests.test_controller_deploy_op import ALL_BACK_TWO, HEADER, FakeSources
-    from tests.test_sdn_apps_v2 import as_recorded
+    from tests.test_sdn_apps_v2 import as_recorded, through_preview
 
     import shutil
 
@@ -4812,8 +4812,8 @@ def _sdn_apps(client, _lab, _mp):
         from tests.test_app_compile import HP, OVS, CompiledSources
 
         mp.setattr(deploy_op, "SOURCES", CompiledSources(Path(root) / "compiled", [HP, OVS]))
-        assert "start-time config, staged to" in client.post(
-            "/v2/sdn/apps/preview", data=dict(form, set="quirky=1.0.0")).get_data(as_text=True)
+        assert "start-time config, staged to" in through_preview(
+            client, dict(form, set="quirky=1.0.0")).get_data(as_text=True)
         # A preview on a controller taken as it is (C2985, C2675): its unit binds REST to one
         # address, carries a flag of its own and loads two apps Mercury does not manage, so
         # what is kept, what is replaced and the REST bind are drawn.
@@ -4822,10 +4822,10 @@ def _sdn_apps(client, _lab, _mp):
         kept = KeptSources(Path(root) / "kept")
         kept.line = kept.line.replace(" --observe-links ", " --observe-links --verbose ")
         mp.setattr(deploy_op, "SOURCES", kept)
-        assert "not managed by Mercury" in client.post(
-            "/v2/sdn/apps/preview", data=form).get_data(as_text=True)
+        assert "not managed by Mercury" in through_preview(
+            client, form).get_data(as_text=True)
         mp.setattr(deploy_op, "SOURCES", src)
-        html = client.post("/v2/sdn/apps/preview", data=form).get_data(as_text=True)
+        html = through_preview(client, form).get_data(as_text=True)
         fields = {m.group(1): unescape(m.group(2)) for m in re.finditer(
             r'<input type="hidden" name="([a-z]+)" value="([^"]*)"', html)}
         src.reads = [ALL_BACK_TWO]
@@ -4845,7 +4845,7 @@ def _sdn_apps(client, _lab, _mp):
         rec = deploy_receipts.record("Lab", "ctl")
         src.cat = (f"{HEADER}\n" + channel.render_dropin(rec["request"],
                                                          "/opt/ryu-venv/bin/ryu-manager"))
-        assert "Nothing to deploy" in client.post("/v2/sdn/apps/preview", data=form)\
+        assert "Nothing to deploy" in through_preview(client, form)\
             .get_data(as_text=True)
         src.controller_read = lambda n, c: {"state": "ok", "at": "2026-11-08T05:00:00Z",
                                             "show": "User=ryu\n", "cat": "", "health": {},

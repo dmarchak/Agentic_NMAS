@@ -69,7 +69,9 @@ again, use the redeploy (below).
 ## The plan {#plan}
 
 **Preview a deploy…** (on the controller's card) and "Preview deploying <version>…" (on an
-app's page) open the plan in place. Everything you confirm is in one card:
+app's page) open the plan in place. The reads run in the background: the card says
+**Reading <controller>…** until they end, then redraws as the plan, and **In progress** keeps it
+if you leave the page, reopening it on SDN › Apps. Everything you confirm is in one card:
 - **The target**: the controller, its unit and User as read, the app folder's owner and mode,
   where it listens for OpenFlow, and where Ryu's REST is bound, in words: the address the unit
   names, kept as it is, or that it answers on every address when the unit names none or
