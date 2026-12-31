@@ -505,6 +505,62 @@ def test_a_real_browser_acknowledges_a_line_and_commits(tmp_path, monkeypatch):
                         "t.dispatchEvent(new Event('input', {bubbles: true}));"
                         "return after.length === n + 1 && after[n] === String(n + 1) && "
                         "g.textContent.split('\\n').length === n") is True
+            # C1428 (C1064; board intent-jump): Jump to's places, from the text as it stands:
+            # each interface by its name at its item's first line, each part of routing, then
+            # every top-level key.
+            assert b.js("return window.NMAS_V2.intentPlaces('a: 1\\ninterfaces:\\n- desc: x\\n"
+                        "  name: Gi1\\n- name: Gi2\\nrouting:\\n  ospf:\\n    id: 1\\n')") == [
+                {"label": "Interfaces › Gi1", "line": 2}, {"label": "Interfaces › Gi2", "line": 4},
+                {"label": "Routing › ospf", "line": 6}, {"label": "a", "line": 0},
+                {"label": "interfaces", "line": 1}, {"label": "routing", "line": 5}]
+            # Opened, it lists r2's document; an interface chosen puts its item's first line
+            # at the top of the text, selected, and the gutter scrolls with it.
+            labels = b.js("var s = document.getElementById('ie-jump');"
+                          "s.dispatchEvent(new FocusEvent('focusin', {bubbles: true}));"
+                          "return Array.from(s.options).map(function (o) { return o.text; })")
+            assert labels[0] == "a section or interface…", labels
+            ifaces = [t for t in labels if t.startswith("Interfaces › ")]
+            assert ifaces and "hostname (line " in " ".join(labels), labels
+            got = b.js("var s = document.getElementById('ie-jump'), t = document.getElementById("
+                       "'ie-text'), g = document.querySelector('.ie-gutter');"
+                       "var o = Array.from(s.options).filter(function (o) {"
+                       " return o.text.indexOf('Interfaces \\u203a ') === 0; }).pop();"
+                       "s.value = o.value; s.dispatchEvent(new Event('change', {bubbles: true}));"
+                       "var line = +o.value, rest = t.value.split('\\n').slice(line);"
+                       "var item = rest.slice(0, rest.slice(1).findIndex(function (l) {"
+                       " return !/^ /.test(l); }) + 1).join('\\n');"
+                       "return {sel: t.value.slice(t.selectionStart, t.selectionEnd),"
+                       " first: rest[0], named: item.indexOf('name: ' + o.text.split("
+                       "'\\u203a ')[1].replace(/ \\(line \\d+\\)$/, '')) >= 0,"
+                       " focused: document.activeElement === t,"
+                       " synced: g.scrollTop === t.scrollTop, top: t.scrollTop,"
+                       " scrolls: t.scrollHeight > t.clientHeight + 1, tall: t.clientHeight,"
+                       " gutter: g.clientHeight}")
+            assert got["sel"] == got["first"] and got["first"].startswith("- "), got
+            assert got["named"] and got["focused"] and got["synced"], got
+            # C4729: the box keeps its own height and scrolls to the line (the gutter, every
+            # line's number, once stretched it to the whole document, so nothing scrolled).
+            assert got["scrolls"] and got["top"] > 0, got
+            assert abs(got["gutter"] - got["tall"]) <= 4, got
+            # Find: Enter the next place, Shift+Enter the one before, saying which and its
+            # line; never submitting the form; a text not in it said as such.
+            FIND = ("var f = document.getElementById('ie-find'), t = document.getElementById("
+                    "'ie-text'), said = document.getElementById('ie-find-said');"
+                    "function key(k, shift) { f.dispatchEvent(new KeyboardEvent('keydown', "
+                    "{key: k, shiftKey: !!shift, bubbles: true, cancelable: true})); "
+                    "return [said.textContent, t.value.slice(t.selectionStart, "
+                    "t.selectionEnd)]; }")
+            steps = b.js(FIND + "f.value = 'NAME:'; t.setSelectionRange(0, 0);"
+                         "return [key('Enter'), key('Enter'), key('Enter', true)]")
+            assert [s[1] for s in steps] == ["name:"] * 3, steps
+            assert [s[0].split(",")[0] for s in steps] == [
+                "1 of " + steps[0][0].split(" of ")[1].split(",")[0],
+                "2 of " + steps[0][0].split(" of ")[1].split(",")[0],
+                "1 of " + steps[0][0].split(" of ")[1].split(",")[0]], steps
+            assert steps[0][0].split(", line ")[1].isdigit(), steps
+            assert b.js(FIND + "f.value = 'no such text in r2'; return key('Enter')[0]") == \
+                "Not in the document"
+            assert b.js("return window.__notReloaded") == 1, "Enter in Find submitted nothing"
             b.js("var t = document.querySelector('#ie-text');"
                  "t.value = t.value.replace('heartbeat: 0', 'heartbeat: 300');"
                  "t.dispatchEvent(new Event('input', {bubbles: true})); return 1")

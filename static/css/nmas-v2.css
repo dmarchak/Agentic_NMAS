@@ -2807,9 +2807,19 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .intent-bad .ie-text { border-color: var(--danger); }
 /* C901: the document's line numbers, beside it and scrolled with it (nmas_v2.js `gutterNumbers`);
    the text box never wraps a line (white-space: pre), so one number is one line. */
-.ie-lines { display: flex; align-items: stretch; min-width: 0; }
-.ie-lines .ie-text { flex: 1 1 auto; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.ie-gutter { margin: 0; padding: 8px 8px 8px 6px; min-width: 3ch; overflow: hidden; text-align: right;
+/* C4729: the gutter is out of the flow, so its height (every line's number) never stretches
+   the text box: the box keeps its own height and scrolls, and the gutter follows it. */
+.ie-lines { display: flex; align-items: stretch; min-width: 0; position: relative; }
+/* C1428 (board intent-jump): Jump to and Find above the text, wrapping at the phone. */
+.ie-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 6px 0; font-size: 13px; }
+.ie-nav label { display: flex; gap: 6px; align-items: center; }
+.ie-nav select, .ie-nav input { font: inherit; font-size: 13px; padding: 3px 8px; border: 1px solid var(--field-line);
+  border-radius: var(--r); background: var(--surface); color: var(--ink); max-width: 100%; min-width: 0; }
+.ie-nav select { max-width: min(360px, 70vw); }
+.ie-lines .ie-text { flex: 1 1 auto; min-width: 0; margin-left: 48px; border-top-left-radius: 0;
+  border-bottom-left-radius: 0; }
+.ie-gutter { margin: 0; padding: 8px 8px 8px 6px; position: absolute; top: 0; bottom: 0; left: 0;
+  width: 48px; box-sizing: border-box; overflow: hidden; text-align: right;
   font-size: 12.5px; line-height: 1.6; color: var(--ink-3); background: var(--surface-2);
   border: 1px solid var(--line-2); border-right: 0; border-radius: var(--r) 0 0 var(--r); user-select: none; }
 .ie-col { display: flex; flex-direction: column; gap: 14px; }

@@ -3730,6 +3730,9 @@
     root.document.addEventListener('htmx:confirm', reasonPlansAtDeploy);
     root.document.addEventListener('input', gutterEdited);
     root.document.addEventListener('scroll', gutterEdited, true);
+    root.document.addEventListener('focusin', jumpFill);
+    root.document.addEventListener('change', jumpChosen);
+    root.document.addEventListener('keydown', findKey);
     root.document.addEventListener('input', reasonTyped);   // before: it marks the checks drawDeployOf reads
     root.document.addEventListener('input', drawDeployOf);
     root.document.addEventListener('htmx:beforeRequest', replanStops);
@@ -3885,6 +3888,112 @@
     gutter.scrollTop = box.scrollTop;
   }
 
+  /* C1428 (C1064): the places Jump to offers in the intent editor's text, as it stands: each
+     top-level key by its own name, each interface by its name (a list item, so its line is the
+     item's first, `- …`), and each part of routing. PURE: ``[{label, line}]``, *line* 0-based. */
+  var JUMP_KEY = /^([A-Za-z_][\w-]*):/;
+  function intentPlaces(text) {
+    var lines = String(text || '').split('\n'), out = [], within = '', item = -1, m, i;
+    for (i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      m = JUMP_KEY.exec(line);
+      if (m) {
+        within = m[1]; item = -1;
+        out.push({label: m[1], line: i});
+        continue;
+      }
+      if (within === 'interfaces') {
+        if (/^- /.test(line)) item = i;
+        m = /^(?:- | {2})name: *['"]?([^'"]+?)['"]? *$/.exec(line);
+        if (m && item >= 0) out.push({label: 'Interfaces \u203a ' + m[1], line: item});
+      } else if (within === 'routing') {
+        m = /^ {2}([A-Za-z_][\w-]*):/.exec(line);
+        if (m) out.push({label: 'Routing \u203a ' + m[1], line: i});
+      }
+    }
+    var sections = out.filter(function (p) { return p.label.indexOf('\u203a') < 0; });
+    var parts = out.filter(function (p) { return p.label.indexOf('\u203a') >= 0; });
+    return parts.concat(sections);
+  }
+
+  /* C1428: Find's next (or, *back*, previous) place of *query* in *text* after (before) the
+     offset *from*, case ignored, from the top again past the last. PURE: ``{at, n, of, line}``
+     (*n* 1-based among *of* places, *line* 1-based), or null where it is not in the text. */
+  function findIn(text, query, from, back) {
+    var hay = String(text || '').toLowerCase(), q = String(query || '').toLowerCase();
+    if (!q) return null;
+    var all = [], k = hay.indexOf(q);
+    while (k >= 0) { all.push(k); k = hay.indexOf(q, k + 1); }
+    if (!all.length) return null;
+    var pick = -1, j;
+    if (back) {
+      for (j = all.length - 1; j >= 0; j--) if (all[j] < from) { pick = j; break; }
+      if (pick < 0) pick = all.length - 1;
+    } else {
+      for (j = 0; j < all.length; j++) if (all[j] >= from) { pick = j; break; }
+      if (pick < 0) pick = 0;
+    }
+    return {at: all[pick], n: pick + 1, of: all.length,
+            line: hay.slice(0, all[pick]).split('\n').length};
+  }
+
+  /* The editor's text box shows line *line* (0-based) at its top, the range selected. */
+  function showInText(box, start, end, line) {
+    box.setSelectionRange(start, end);
+    var lh = parseFloat(root.getComputedStyle(box).lineHeight) || 20;
+    box.scrollTop = Math.max(0, line * lh);
+    if (box.scrollIntoView) box.scrollIntoView({block: 'nearest'});
+    gutterEdited({target: box});
+  }
+
+  /* Jump to's list, built from the text as it stands each time it is opened. */
+  function jumpFill(e) {
+    var pick = e && e.target;
+    if (!pick || pick.id !== 'ie-jump') return;
+    var box = root.document.getElementById('ie-text');
+    if (!box) return;
+    var first = pick.options[0];
+    while (pick.options.length > 1) pick.remove(1);
+    pick.value = '';
+    intentPlaces(box.value).forEach(function (p) {
+      var o = root.document.createElement('option');
+      o.value = String(p.line);
+      o.textContent = p.label + ' (line ' + (p.line + 1) + ')';
+      pick.appendChild(o);
+    });
+    if (first) first.selected = true;
+  }
+
+  function jumpChosen(e) {
+    var pick = e && e.target;
+    if (!pick || pick.id !== 'ie-jump' || pick.value === '') return;
+    var box = root.document.getElementById('ie-text');
+    if (!box) return;
+    var lines = box.value.split('\n'), line = +pick.value, at = 0, i;
+    if (line >= lines.length) return;
+    for (i = 0; i < line; i++) at += lines[i].length + 1;
+    box.focus();
+    showInText(box, at, at + lines[line].length, line);
+  }
+
+  /* Find: Enter the next place, Shift+Enter the one before, never submitting the form; Escape
+     back to the text, the place found selected. */
+  function findKey(e) {
+    var field = e && e.target;
+    if (!field || field.id !== 'ie-find') return;
+    var box = root.document.getElementById('ie-text');
+    var said = root.document.getElementById('ie-find-said');
+    if (!box) return;
+    if (e.key === 'Escape') { e.preventDefault(); box.focus(); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    var got = findIn(box.value, field.value, e.shiftKey ? box.selectionStart : box.selectionEnd,
+                     e.shiftKey);
+    if (said) said.textContent = !field.value ? '' : got ?
+      got.n + ' of ' + got.of + ', line ' + got.line : 'Not in the document';
+    if (got) showInText(box, got.at, got.at + field.value.length, got.line - 1);
+  }
+
   root.NMAS_V2 = {ageWords: ageWords, liveWords: liveWords, jumpTarget: jumpTarget, KEYS: KEYS,
                   reloadIfRestored: reloadIfRestored, ackLabel: ackLabel, ackRefusal: ackRefusal,
                   ackAnswer: ackAnswer, ackNoAnswer: ackNoAnswer, ackSendFailed: ackSendFailed,
@@ -3909,5 +4018,7 @@
                   // B's queue keys (Stage 5 step 3).
                   queueStep: queueStep,
                   // C901: the intent editor's line numbers.
-                  gutterNumbers: gutterNumbers};
+                  gutterNumbers: gutterNumbers,
+                  // C1428: the intent editor's Jump to and Find.
+                  intentPlaces: intentPlaces, findIn: findIn};
 })(typeof window !== 'undefined' ? window : this);

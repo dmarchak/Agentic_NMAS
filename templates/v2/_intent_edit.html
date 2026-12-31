@@ -33,6 +33,16 @@
   <div class="ie-split">
     <div class="ie-doc">
       <label class="ie-label" for="ie-text">The committed document, edited in place: opened as committed, byte for byte, and committed in Mercury's own formatting</label>
+      {#- C1428 (C1064; board intent-jump): Jump to lists the text's sections, each interface by
+          its name and each part of routing, built from the text as it stands when opened; Find
+          selects the next place of what is typed on Enter (Shift+Enter the one before), saying
+          which of how many and its line. Both move the view only (nmas_v2.js `intentPlaces`,
+          `findIn`); neither has a name, so neither is in the form's request. -#}
+      <div class="ie-nav">
+        <label for="ie-jump">Jump to <select id="ie-jump"><option value="">a section or interface…</option></select></label>
+        <label for="ie-find">Find <input type="search" id="ie-find" placeholder="text in the document" autocomplete="off"></label>
+        <span class="muted small" id="ie-find-said" role="status"></span>
+      </div>
       {#- C901: the document's line numbers (its board's), drawn here and kept in step as it is
           edited and scrolled (nmas_v2.js `gutterNumbers`); an error's line is found by eye. -#}
       <div class="ie-lines">

@@ -3010,7 +3010,9 @@ def test_tab_intent(monkeypatch, tmp_path):
 
     def states(width):
         return [
-            ("view", None, "!!document.querySelector('#intent .intent-doc')"),
+            # The tab opens on its Sections view (its YAML view draws `.intent-doc`).
+            ("view", None, "!!document.querySelector('#intent [data-intent-sections], "
+                           "#intent .intent-doc')"),
             ("open", "document.querySelector('.card-head a[data-op=\"edit-intent\"]').click()",
              checked),
             ("edited", edit(width), edited(width)),
@@ -3028,6 +3030,19 @@ def test_tab_intent(monkeypatch, tmp_path):
         _d_walk("tab-intent", served, "/v2/device/r2?tab=intent", states,
                 boards=(("DevIntentEdit.dc.html", 1440), ("DevIntentFields.dc.html", 1440),
                         ("DevIntentStates.dc.html", 1440), ("DevIntentDiffs.dc.html", 1440)))
+
+        # C1428 (board intent-jump): the editor with an interface chosen in Jump to, its item's
+        # first line at the top of the text, beside the board at 1280 and the phone.
+        def jump(b):
+            b.wait_for(f"return {checked} && {_D_SETTLED}", 20)
+            b.js("var s = document.getElementById('ie-jump');"
+                 "s.dispatchEvent(new FocusEvent('focusin', {bubbles: true}));"
+                 "var o = Array.from(s.options).filter(function (o) {"
+                 " return o.text.indexOf('Interfaces \\u203a ') === 0; }).pop();"
+                 "s.value = o.value; s.dispatchEvent(new Event('change', {bubbles: true}));"
+                 "return 1")
+        _shoot("tab-intent-jump", "intent-jump.html",
+               lambda w: "/v2/device/r2?tab=intent&edit=1", served, act=jump)
         # Intent moved under an open edit (board H's state 3): another person commits a
         # different line between the open and the commit.
         from tests.browser import Browser

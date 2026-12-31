@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>Intent editor: Jump to and Find board</title>
+<!-- Board for C1428 and C1064 (one finding, raised twice by the operator's walks): the intent
+     editor's document is the device's whole intent, and on a long one (56 interfaces) finding
+     an interface or routing's OSPF meant scrolling it. A, the editor at 1280 with Jump to and
+     Find above the text: Jump to lists the document's sections, each interface by its name and
+     each part of routing, as the text holds them now; choosing one puts its first line at the
+     top of the text, the line selected. Find takes text and, on Enter, selects the next place
+     it occurs, saying which of how many and its line. B, Find with no match. C, the same at
+     390. Nothing here writes: both move the view of the text only. Self-contained; example
+     names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#626A78;--line:#DADDE2;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--ok:#1F7A4D;--warn:#9A6700;--danger:#B42318;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);box-sizing:border-box;padding:18px 22px}
+.art.phone{width:390px;padding:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.muted{color:var(--ink-3)}.small{font-size:12.5px}
+h2{font-size:17px;margin:0}
+.hd{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:4px 12px;font-size:13px}
+.nav{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0 6px;font-size:13px}
+.nav label{display:flex;gap:6px;align-items:center}
+select,input{font:inherit;font-size:13px;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.phone .split{grid-template-columns:1fr}
+.lines{display:flex;border:1px solid var(--line);border-radius:6px;font-family:var(--mono);font-size:12.5px;line-height:1.5;height:250px;overflow:hidden}
+.gut{color:var(--ink-3);text-align:right;padding:4px 8px;border-right:1px solid var(--line);white-space:pre;background:#FAFAF8}
+.txt{padding:4px 8px;white-space:pre;flex:1;overflow:hidden}
+.sel{background:#CFE0F0}
+.check{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:#FAFAF8}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:8px 0 0}
+.how{color:var(--accent);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>The intent editor's Jump to and Find (C1428, C1064)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board intent-jump").</div>
+
+<div class="artlabel"><b>A. 1280: Jump to › Interfaces › GigabitEthernet5 chosen; its first line at the top of the text, selected</b></div>
+<div class="art"><div class="card">
+  <div class="hd"><div><h2>Editing edge1's intent</h2><p class="muted small" style="margin:2px 0 0"><span style="font-family:var(--mono)">host_vars/edge1.yml</span>, opened at commit 3f9c2a81d0. Nothing is written until you commit.</p></div>
+  <div><span class="how">(i) How does this work?</span> <button class="btn">Discard the edit</button></div></div>
+  <div class="nav">
+    <label>Jump to <select><option>Interfaces › GigabitEthernet5 (line 212)</option></select></label>
+    <label>Find <input type="search" placeholder="text in the document" value=""></label>
+    <span class="muted small"></span>
+  </div>
+  <div class="split">
+    <div class="lines"><div class="gut">212
+213
+214
+215
+216
+217
+218
+219
+220
+221
+222
+223
+224</div><div class="txt"><span class="sel">- channel_group: ''</span>
+  description: to core2
+  dhcpv6_relay: []
+  encapsulation: ''
+  helper_addresses: []
+  ip_nat: []
+  ipv4: 198.51.100.9/30
+  ipv6: []
+  mtu: 0
+  name: GigabitEthernet5
+  ospf_area: 0
+  shutdown: false
+  speed: ''</div></div>
+    <div class="check">The document checks: no error. 1 line changed from the committed document.</div>
+  </div>
+  <p class="callout">Jump to's list is built from the text as it stands, again as you type: Sections (each top-level key, by its own name), Interfaces › each interface's name, Routing › each part of routing (ospf, bgp, static). An interface is a list item, so its line is the item's first line, not its name line. Choosing one puts that line at the top of the text and selects it; the gutter's numbers move with it.</p>
+</div></div>
+
+<div class="artlabel"><b>B. Find: "ospf" typed and Enter pressed twice; the second of 4 places selected, its line named. With no match: "Not in the document"</b></div>
+<div class="art"><div class="card">
+  <div class="nav">
+    <label>Jump to <select><option>a section or interface…</option></select></label>
+    <label>Find <input type="search" value="ospf"></label>
+    <span class="muted small">2 of 4, line 221</span>
+  </div>
+  <div class="nav">
+    <label>Jump to <select><option>a section or interface…</option></select></label>
+    <label>Find <input type="search" value="ospf area 9"></label>
+    <span class="muted small">Not in the document</span>
+  </div>
+  <p class="callout">Enter finds the next place after the selection, from the top again past the last; Shift+Enter the one before. Case is ignored. Enter in Find never submits the form. Escape returns to the text with the place found selected. The words beside it are the answer, never a timer.</p>
+</div></div>
+
+<div class="artlabel"><b>C. 390: the two controls wrap above the text; the check below it</b></div>
+<div class="art phone"><div class="card">
+  <h2>Editing edge1's intent</h2>
+  <div class="nav">
+    <label>Jump to <select style="max-width:230px"><option>Routing › ospf (line 268)</option></select></label>
+    <label>Find <input type="search" placeholder="text in the document" style="width:200px"></label>
+  </div>
+  <div class="split">
+    <div class="lines" style="height:120px"><div class="gut">268
+269
+270
+271</div><div class="txt"><span class="sel">  ospf:</span>
+    process_id: 1
+    router_id: 192.0.2.9
+    networks:</div></div>
+    <div class="check">The document checks: no error.</div>
+  </div>
+</div></div>
+</body>
+</html>
