@@ -374,6 +374,13 @@ def metric_view(key: str, list_name: str, values) -> dict:
     out["edited"] = bool(s["q"]) and key != "ask"
     out["expr"] = s["q"] or out.get("refused_text") or out["own_expr"]
     out["asked"] = bool(s["q"]) or key != "ask"
+    # C828: Code mode's Builder opens the builder on this query's choices when the builder
+    # forms it again byte for byte; otherwise it opens afresh and the box says why.
+    out["builder"] = {"address": "", "why": ""}
+    if key == "ask" and s.get("lang") == "promql" and s["q"]:
+        from modules import history_promq
+        back = history_promq.read_back(s["q"], s["range"], list_name)
+        out["builder"] = {"address": back["address"], "why": back["why"]}
     # C3166: the page asks no source. A LogQL answer and one device's interface names are each
     # a part the page asks for once it has drawn (`metric_logql`, `metric_names`).
     out["logql_pending"] = s.get("lang") == "logql" and bool(s["q"])

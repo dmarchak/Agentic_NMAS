@@ -197,6 +197,14 @@ def bootstrap_reveal(hostname: str, data, req) -> tuple:
         # form worth returning, since a masked bootstrap config is the one
         # thing this artefact must never be.
         return {**refusal, "config": ""}, 403
+    # C900: a reason, the shape every reveal's has (`log_reveal.reason_refusal`), recorded.
+    from modules.log_reveal import reason_refusal
+    from modules.redact import redact_text
+
+    reason = (data.get("reason") or "").strip()
+    why = reason_refusal(reason)
+    if why:
+        return {"ok": False, "error": why, "config": ""}, 400
 
     from modules.nsot.onboard import bootstrap_artifact
 
@@ -207,7 +215,7 @@ def bootstrap_reveal(hostname: str, data, req) -> tuple:
     entry = reveal_audit.record(actor=ident.actor, kind=ident.kind,
                                 what="bootstrap_config", target=hostname,
                                 detail=f"list={list_name}", peer=ident.peer,
-                                extra={"list": list_name})
+                                extra={"list": list_name, "reason": redact_text(reason)})
     if not entry.get("recorded"):
         # C841: fail closed, as the log line's reveal does. The record is written first and
         # read; a reveal it could not record shows nothing, the config and its credential

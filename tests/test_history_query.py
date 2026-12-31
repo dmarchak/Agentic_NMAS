@@ -651,3 +651,44 @@ def test_the_header_counts_uncommitted_paths_in_words(web, dirty, want):  # noqa
     assert want in text, text
     assert "path(s)" not in text
     assert remote["dirty"] == dirty and remote["dirty_paths"] == paths, "drawing changed nothing"
+
+
+class TestCodeModesBuilderSwitch:
+    """C828: Code mode's Builder opens the builder on the query's choices when the builder
+    forms that query again (board E3's round trip), and otherwise opens it afresh, the box
+    saying "The builder can't read this back" and why. The page asks nothing to say so."""
+
+    def _page(self, web, q):  # noqa: F811
+        return web.get("/v2/history/query/metric/ask", query_string={
+            "list": "Lab", "lang": "promql", "range": "7d", "q": q}).get_data(as_text=True)
+
+    def test_a_builder_query_opens_the_builder_on_its_choices(self, web, grafana):  # noqa: F811
+        html = self._page(web, 'topk(5, rate(ifInErrors{device="r1"}[5m]))')
+        m = re.search(r'<a class="seg-btn" aria-pressed="false" href="([^"]+)" title="Opens '
+                      r'the builder with this query\'s choices" data-builder-reads-back>Builder',
+                      html)
+        assert m, "the Builder switch does not carry the query's choices"
+        href = unescape(m.group(1))
+        assert href.startswith("/v2/history/query/ask/metrics?list=Lab&"), href
+        for part in ("m=ifInErrors", "dev=r1", "op=rate%3A5m", "top=5", "range=7d", "ask=1"):
+            assert part in href, (part, href)
+        assert "data-builder-cannot-read" not in html
+        assert grafana.asked == [], "the page asked Grafana to read the query back"
+
+    def test_any_other_query_opens_it_afresh_and_says_why(self, web, grafana):  # noqa: F811
+        html = self._page(web, "sum by (device) (rate(ifInErrors[$__rate_interval]))")
+        assert 'title="Opens the builder afresh: it does not read this query back"' in html
+        assert "data-builder-reads-back" not in html
+        m = re.search(r"<p class=\"muted small\" data-builder-cannot-read>.*?</p>", html, re.S)
+        assert m, "the box does not say the builder can't read it back"
+        text = unescape(re.sub(r"<[^>]+>", "", m.group(0)))
+        assert "The builder can't read this back: 'rate:$__rate_interval' is not an operation" \
+            in text and text.strip().endswith("Its Builder opens afresh.")
+        assert grafana.asked == [], "the page asked Grafana to say why"
+
+    def test_a_logql_query_is_not_read_back(self, web, grafana):  # noqa: F811
+        html = web.get("/v2/history/query/metric/ask", query_string={
+            "list": "Lab", "lang": "logql", "range": "7d", "q": '{job="syslog"}'}) \
+            .get_data(as_text=True)
+        assert "data-builder-cannot-read" not in html and "data-builder-reads-back" not in html
+        assert grafana.asked == [], "the page asked Grafana about a LogQL query's builder"

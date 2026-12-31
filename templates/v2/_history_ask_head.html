@@ -3,7 +3,9 @@
     Logs) and Mode (Builder or Code). *source* is 'metrics' or 'logs', *mode* 'builder' or
     'code'; *code_href* opens Code mode with the query formed so far; *heading* false draws the
     switches alone (Code mode's page has its own title). Each source's Builder is its builder's
-    page; Code mode's Builder opens the builder afresh: it does not read the code back. -#}
+    page; Code mode's Builder opens the builder on the query's choices where *builder_href* is
+    given (C828: the builder forms that query again, byte for byte), else afresh. -#}
+{%- set back_href = builder_href if builder_href is defined and builder_href else '' %}
 <div class="lq-head">
   {%- if heading is not defined or heading %}
   <h2>Ask your own <a class="lq-back" href="{{ url_for('v2.history_page', tab='query') }}">‹ back to the questions</a></h2>
@@ -14,7 +16,7 @@
       <a class="seg-btn{% if source == 'logs' %} on{% endif %}" aria-pressed="{{ 'true' if source == 'logs' else 'false' }}" href="{{ url_for('v2.history_ask_logs') }}">Logs</a>
     </div>
     <div class="seg" role="group" aria-label="Mode">
-      <a class="seg-btn{% if mode == 'builder' %} on{% endif %}" aria-pressed="{{ 'true' if mode == 'builder' else 'false' }}" href="{{ url_for('v2.history_ask_logs') if source == 'logs' else url_for('v2.history_ask_metrics') }}"{% if mode == 'code' %} title="Opens the builder afresh: it does not read this query back"{% endif %}>Builder</a>
+      <a class="seg-btn{% if mode == 'builder' %} on{% endif %}" aria-pressed="{{ 'true' if mode == 'builder' else 'false' }}" href="{{ back_href or (url_for('v2.history_ask_logs') if source == 'logs' else url_for('v2.history_ask_metrics')) }}"{% if back_href %} title="Opens the builder with this query's choices" data-builder-reads-back{% elif mode == 'code' %} title="Opens the builder afresh: it does not read this query back"{% endif %}>Builder</a>
       <a class="seg-btn{% if mode == 'code' %} on{% endif %}" aria-pressed="{{ 'true' if mode == 'code' else 'false' }}" href="{{ code_href }}">Code</a>
     </div>
   </div>

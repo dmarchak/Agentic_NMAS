@@ -404,8 +404,10 @@ nothing was lacking.
 A saved config row (on a device's History tab, or on History when the commit is one device's) offers
 **Reveal <device>'s version…**: the device's saved config at that commit, unmasked, drawn under the
 row. **Show the change** is masked, like every screen; a reveal is the one place secrets are
-drawn in the clear. It needs a verified person, and it is recorded in the reveal record (who,
-when, which device and which commit) before the text is drawn; a refusal draws nothing, and so
+drawn in the clear. It asks why you need to see it (at least three words and eight
+characters, as every reveal's reason), needs a verified person, and is recorded in the reveal
+record (who, when, which device and which commit, and your reason, masked) before the text is
+drawn; a refusal (no person, no reason) draws nothing, and so
 does a reveal the record could not take: nothing is ever shown unrecorded.
 
 ## Reveals on the Timeline {#reveals}
@@ -489,7 +491,14 @@ Mercury shows, and the bounds are said under the answer. A refusal names the bou
 passed it. A query is at most 2000 characters of printable ASCII. These are reads: nothing is
 written, and nothing reaches a device. Its **Source** and **Mode** switches open the builders
 described below: the metrics builder (Metrics, Builder) and the logs builder (Logs, Builder).
-A builder opened from here starts afresh: it does not read the query in the box back.
+A PromQL query in the metrics builder's own shape (one the builder could have formed: a
+metric, its label matchers, and the builder's operations, top and windows) is read back:
+**Builder** opens the metrics builder with that query's choices and the range, where the
+builder offers it, and asks it, so you can go on choosing from where the code left off. It is
+read back only when the builder, reading those choices, forms the same query byte for byte.
+Any other query (a LogQL query, a Grafana variable, a window or operation the builder does
+not offer) is not: the box says **The builder can't read this back** and why, and Builder
+opens the builder afresh. Reading back asks Prometheus nothing.
 
 **Saved views.** **Save this view…**, beside Copy the link on any answer (Syslog by device
 included), asks a title (at most 80 characters) in a box that opens over the page beside it,

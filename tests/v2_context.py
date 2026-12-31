@@ -849,7 +849,7 @@ def _golden_sha(lab) -> str:
 
 def _reveal(client, lab, _mp):
     """A golden version revealed from the History tab's timeline (a verified person)."""
-    r = client.post("/v2/device/r3/golden/reveal", data={"ref": _golden_sha(lab)})
+    r = client.post("/v2/device/r3/golden/reveal", data={"ref": _golden_sha(lab), "reason": "check the SNMP community before the change"})
     assert r.status_code == 200, r.status_code
 
 

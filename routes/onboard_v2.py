@@ -321,5 +321,5 @@ def bootstrap(name):
     if not out.get("ok"):
         return _pending(name, status, mode="bootstrap",
                         refused=out.get("error") or out.get("reason") or "not revealed")
-    return _pending(name, mode="bootstrap", config=out.get("config", ""),
+    return _pending(name, mode="bootstrap", boot_config=out.get("config", ""),
                     revealed_by=out.get("revealed_by", ""))

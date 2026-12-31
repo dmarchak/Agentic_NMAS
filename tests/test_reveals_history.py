@@ -53,7 +53,7 @@ def every_kind(lab, audit, monkeypatch):  # noqa: F811
     from modules import reveal_audit
     from modules.nsot import ztp_responder
     c, sha = lab["client"], _head(lab["repo"])
-    assert c.post("/v2/device/r2/golden/reveal", data={"ref": sha}).status_code == 200
+    assert c.post("/v2/device/r2/golden/reveal", data={"ref": sha, "reason": "check the SNMP community before the change"}).status_code == 200
     # Today's golden version and diff behind ``?reveal=1`` (`outbound.config_text`) left with
     # today's index at 7.8 (2026-10-17, P7-27); the records they wrote stay in the reveal
     # record, so History still draws them: each written here in the shape they wrote it.
@@ -63,7 +63,7 @@ def every_kind(lab, audit, monkeypatch):  # noqa: F811
                                    extra={"audit_name": WHO, "list": "Lab"})["recorded"]
     monkeypatch.setattr("modules.nsot.onboard.bootstrap_artifact", lambda repo_dir, host: {
         "ok": True, "hostname": host, "config": f"hostname {host}\nsecret 0 {PLANTED}\nend\n"})
-    assert c.post("/v2/onboard/r2/bootstrap", data={"list_name": "Lab"}).status_code == 200
+    assert c.post("/v2/onboard/r2/bootstrap", data={"list_name": "Lab", "reason": "to load the first-boot config"}).status_code == 200
     assert ztp_responder.record("192.0.2.40", "r2-confg", {
         "serve": True, "device": "r2", "list": "Lab",
         "config": f"secret 0 {PLANTED}\n".encode()})["recorded"]

@@ -68,7 +68,7 @@ def _secret_line(lab):
 class TestTheGoldenVersionOnV2:
     def test_unrecorded_it_shows_nothing_and_answers_503_naming_why(self, lab,  # noqa: F811
                                                                      unwritable):
-        r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"])})
+        r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"]), "reason": "check the SNMP community before the change"})
         page = H.unescape(r.get_data(as_text=True))
         assert _secret_line(lab) not in page, "a golden version was revealed unrecorded"
         assert r.status_code == 503, (r.status_code, page[:300])
@@ -77,7 +77,7 @@ class TestTheGoldenVersionOnV2:
 
     def test_recorded_it_shows_the_version(self, lab, writable):  # noqa: F811
         """The control's other half: the same request, the record writable, reveals."""
-        r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"])})
+        r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"]), "reason": "check the SNMP community before the change"})
         assert r.status_code == 200
         assert _secret_line(lab) in H.unescape(r.get_data(as_text=True))
         assert r.headers.get("Cache-Control") == NO_STORE, "a revealed golden may be kept (C840)"
@@ -105,7 +105,7 @@ class TestTheBootstrapConfig:
     def test_v2_unrecorded_shows_nothing_and_answers_503(self, pending, unwritable):
         from tests.test_invalidation_map import _wrote
         kept = _wrote()
-        r = pending.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe"})
+        r = pending.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe", "reason": "to load the first-boot config"})
         page = r.get_data(as_text=True)
         assert _wrote() == kept, "an unrecorded reveal wrote the store or started a job"
         assert BOOT_SECRET not in page, "a bootstrap config was revealed unrecorded"
@@ -116,7 +116,7 @@ class TestTheBootstrapConfig:
     # pending banner at 7.8 (2026-10-17, P7-25); v2's, above and below, call the same core.
 
     def test_recorded_it_reveals(self, pending, writable):
-        r = pending.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe"})
+        r = pending.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe", "reason": "to load the first-boot config"})
         assert r.status_code == 200 and BOOT_SECRET in r.get_data(as_text=True)
         assert r.headers.get("Cache-Control") == NO_STORE, "a revealed bootstrap may be kept"
         assert "reveals" in r.headers.get("X-NMAS-Invalidates", ""), "History is not told"

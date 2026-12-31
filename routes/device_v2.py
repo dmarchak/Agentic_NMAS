@@ -1802,11 +1802,13 @@ def rotate_job_card(name, job):
 @no_store
 def golden_reveal(name):
     """Reveal *name*'s golden at the commit the row names (``ref``), in place, to a verified
-    person; the reveal is recorded in the reveal record before the text is drawn."""
+    person who gave a reason (C900, the log line's shape); the reveal and its reason are
+    recorded in the reveal record before the text is drawn."""
     import re as _re
 
-    from modules import identity, reveal_audit
+    from modules import identity, log_reveal, reveal_audit
     from modules.nsot.repo import golden_at
+    from modules.redact import redact_text
 
     found, refusal = _device_or_404(name)
     if refusal is not None:
@@ -1825,9 +1827,13 @@ def golden_reveal(name):
     if refused is not None:
         return _strict(render_template("v2/_golden_reveal.html", c=dict(
             c, refused=refused.get("error", "a verified person reveals"))), 403)
+    reason = (request.form.get("reason") or "").strip()
+    why = log_reveal.reason_refusal(reason)
+    if why:
+        return _strict(render_template("v2/_golden_reveal.html", c=dict(c, refused=why)), 400)
     entry = reveal_audit.record(actor=ident.actor, kind=ident.kind, what="golden_config",
                                 target=host, detail=sha, peer=ident.peer,
-                                extra={"list": ref.name})
+                                extra={"list": ref.name, "reason": redact_text(reason)})
     if not entry.get("recorded"):
         # C841: fail closed, as the log line's reveal does: nothing shown unrecorded.
         return _strict(render_template("v2/_golden_reveal.html", c=dict(

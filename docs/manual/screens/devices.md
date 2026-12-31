@@ -325,7 +325,9 @@ Abandon) is that device's, never this one's, and stays in History.
 - **Verify…** reaches the device and reads it (sending nothing), then shows what Verify will
   send; **Verify** confirms that preview. See [Onboard a device](onboard#phase-two-verify).
 - **Get the bootstrap config…** shows the configuration the device boots with, its one-time
-  password in the clear. It is a reveal: it needs a verified person and is recorded.
+  password in the clear. It is a reveal: it needs a verified person and a reason, offered
+  filled in as "to load <device>'s first-boot config" (change it if that is not why), and both
+  are recorded.
 - **Abandon…** shows what abandoning would remove, step by step, removing nothing; **Abandon**
   confirms it, and is refused, removing nothing, if what it would remove moved since you
   looked.

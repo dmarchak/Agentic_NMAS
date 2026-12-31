@@ -89,7 +89,7 @@ def _secret_line(lab):  # noqa: F811
 
 
 def _reveal(lab, headers=None):  # noqa: F811
-    return lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"])},
+    return lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"]), "reason": "check the SNMP community before the change"},
                               headers=headers or {}, environ_base={"REMOTE_ADDR": TUNNEL})
 
 

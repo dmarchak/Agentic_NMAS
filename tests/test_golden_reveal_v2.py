@@ -29,7 +29,7 @@ def test_a_person_sees_the_version_and_it_is_recorded_first(lab, monkeypatch):  
     real = reveal_audit.record
     monkeypatch.setattr(reveal_audit, "record", lambda **k: seen.append(k) or real(**k))
     sha = _head(lab["repo"])
-    r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": sha})
+    r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": sha, "reason": "check the SNMP community before the change"})
     html = r.get_data(as_text=True)
     assert r.status_code == 200, html[:300]
     assert seen and seen[0]["what"] == "golden_config" and seen[0]["target"] == "r2"
@@ -48,7 +48,7 @@ def test_a_person_sees_the_version_and_it_is_recorded_first(lab, monkeypatch):  
 def test_no_person_draws_nothing_and_records_nothing(lab, monkeypatch):  # noqa: F811
     from modules import reveal_audit
     monkeypatch.setattr(reveal_audit, "record", lambda **k: pytest.fail("recorded"))
-    r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"])})
+    r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": _head(lab["repo"]), "reason": "check the SNMP community before the change"})
     assert r.status_code in (401, 403)
     assert "<pre" not in r.get_data(as_text=True)
 
@@ -59,7 +59,7 @@ def test_a_bad_commit_is_refused_naming_it(lab, ref, code, words, monkeypatch): 
     from modules import reveal_audit
     # C2363: refused, and no reveal recorded, as a request from no person records none.
     monkeypatch.setattr(reveal_audit, "record", lambda **k: pytest.fail("a refusal recorded"))
-    r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": ref})
+    r = lab["client"].post("/v2/device/r2/golden/reveal", data={"ref": ref, "reason": "check the SNMP community before the change"})
     assert r.status_code == code and words in r.get_data(as_text=True)
 
 
@@ -68,9 +68,34 @@ def test_a_golden_row_offers_the_reveal(lab):  # noqa: F811
     kept = _left(lab)
     html = lab["client"].get("/v2/device/r2/history").get_data(as_text=True)
     assert _left(lab) == kept, "drawing History committed, wrote the tree or started"
-    m = re.search(r'hx-post="/v2/device/r2/golden/reveal[^"]*" hx-vals=\'\{&#34;ref&#34;: '
-                  r'&#34;([0-9a-f]{40})&#34;\}\'', html) or \
-        re.search(r'hx-post="/v2/device/r2/golden/reveal[^"]*" hx-vals=\'\{"ref": "([0-9a-f]{40})"\}\'',
-                  html)
-    assert m, "no golden row offers Reveal"
+    # C900: the row's Reveal… opens a form asking why, carrying the version's commit.
+    m = re.search(r'hx-post="/v2/device/r2/golden/reveal[^"]*"[^>]*>'
+                  r'<input type="hidden" name="ref" value="([0-9a-f]{40})">'
+                  r'<label[^>]*><span>Why do you need to see it\?[^<]*</span>'
+                  r'<input [^>]*name="reason" required minlength="8"', html)
+    assert m, "no golden row offers Reveal with a reason"
     assert "Reveal r2&#39;s version…" in html or "Reveal r2's version…" in html
+
+
+def test_c900_a_reveal_without_a_reason_shows_nothing_and_records_nothing(lab, monkeypatch):  # noqa: F811
+    from modules import reveal_audit
+    monkeypatch.setattr(reveal_audit, "record", lambda **k: pytest.fail("recorded"))
+    for why in ("", "too short"):
+        r = lab["client"].post("/v2/device/r2/golden/reveal",
+                               data={"ref": _head(lab["repo"]), "reason": why})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 400 and "<pre" not in html
+        assert "a reveal needs a reason" in html, html[:300]
+
+
+def test_c900_the_reason_is_recorded_masked_with_the_reveal(lab, monkeypatch):  # noqa: F811
+    from modules import reveal_audit
+    seen = []
+    real = reveal_audit.record
+    monkeypatch.setattr(reveal_audit, "record", lambda **k: seen.append(k) or real(**k))
+    why = "compare snmp-server community s3cr3tvalue RO before the change"
+    r = lab["client"].post("/v2/device/r2/golden/reveal",
+                           data={"ref": _head(lab["repo"]), "reason": why})
+    assert r.status_code == 200
+    from modules.redact import redact_text
+    assert seen[0]["extra"]["reason"] == redact_text(why) != why, seen[0]["extra"]

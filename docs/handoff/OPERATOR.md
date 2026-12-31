@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c4723-flask-secret-key
+
+- **Asked (2026-12-31 ~04:0x UTC):** a refused first-boot config reveal drew Flask's own config,
+  its `SECRET_KEY` among it, to the person refused (fixed tonight, C4723). The key lives in the
+  app's secret-key file on the host. No route reads Flask's session, so it signs nothing
+  Mercury trusts; whether a refusal ever drew it on the host is not known.
+- **Options:** (a) rotate it: remove the key file, then restart (the app makes a new one);
+  (b) leave it, since nothing relies on it.
+- **Recommendation:** (b). This is a secret, so the choice is yours. Nothing waits on it.
+
 ### c4722-pregate-leftovers
 
 - **Asked (2026-12-31 ~01:1x UTC):** three stopped pre-gates' folders, `/tmp/nmas-pregate-`

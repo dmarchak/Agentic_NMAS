@@ -522,8 +522,8 @@ GATES = {
 
     # ---- reveal: device configuration or secrets leave the device --------
     "breakglass.export": _g(R, "every device's credential and the application key, sealed and sent to the browser"),
-    "device_v2.golden_reveal": _g(R, "one golden version of a device, unmasked, drawn in place on History (decided 2026-10-05: a person, recorded)", "golden_config"),
-    "onboard_v2.bootstrap": _g(R, "a pending device's bootstrap config, its one-time credential in "
+    "device_v2.golden_reveal": _g(R, "one golden version of a device, unmasked, drawn in place on History (decided 2026-10-05: a person, recorded; C900: with a reason)", "golden_config"),
+    "onboard_v2.bootstrap": _g(R, "a pending device's bootstrap config, with a reason (C900), its one-time credential in "
                                   "the clear, drawn on its v2 page", "onboard_bootstrap"),
     "v2.history_ask_logs_reveal": _g(R, "one log line, unmasked, drawn in place under its row in "
                                         "History › Query's Lines view to a verified person who "

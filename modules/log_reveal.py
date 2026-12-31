@@ -119,6 +119,11 @@ def _reason(text: str) -> str:
     return ""
 
 
+#: Every reveal's reason has this one shape (C900: a golden version's and a bootstrap
+#: config's reveals ask one too): why *text* is not a reason, or "".
+reason_refusal = _reason
+
+
 def _line(values) -> tuple:
     """``(stream, ns, shown, refusal)`` from what the form carried."""
     raw = (values.get("stream") or "").strip()

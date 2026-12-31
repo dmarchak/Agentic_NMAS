@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Scan files about to leave the repository's checks, before they are published by link (a
+design canvas's boards, a report shared as an artifact), by the repository's own publication
+check (C451: a board carried a value on the local denylist, and nothing scanned the canvas).
+
+    scripts/nmas-publish-scan <file> [<file> ...]
+    scripts/nmas-publish-scan --denylist <path> <file> ...     # another list (tests)
+
+The check is tests/test_nothing_personal_is_published.py's `scan`, one definition: an email
+outside the documentation domains, a home directory, a homelab address, a term of the local
+denylist (`data/publication_denylist.txt`, gitignored), a GitHub token. Nothing is excused
+here: a published board has no exemptions file.
+
+Exit 0: nothing found. Exit 1: each finding named by file, line and rule; a denylist term is
+named by its place in the list, never its text, and a token by its first characters. Exit 2:
+no file named. Exit 66: a file that cannot be read as text. Exit 78: the denylist is absent
+(it is local by design), so the scan cannot be whole and says so rather than passing.
+"""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+# Phase 4 section 8.1: the interpreter flask-app runs, before any other import.
+from modules.app_interpreter import adopt  # noqa: E402
+adopt(__name__)
+
+from importlib.machinery import SourceFileLoader  # noqa: E402
+
+CHECK = os.path.join(ROOT, "tests", "test_nothing_personal_is_published.py")
+
+
+def _check():
+    """The repository's publication check, loaded from its one file."""
+    return SourceFileLoader("publication_check", CHECK).load_module()
+
+
+def main(argv) -> int:
+    args = list(argv)
+    if args[:1] in (["--help"], ["-h"]):
+        print(__doc__.strip())
+        return 0
+    denylist = None
+    if args[:1] == ["--denylist"]:
+        if len(args) < 2:
+            print("nmas-publish-scan: --denylist needs a path", file=sys.stderr)
+            return 2
+        denylist, args = args[1], args[2:]
+    if not args:
+        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        return 2
+    pub = _check()
+    path = denylist or pub.DENYLIST
+    terms = pub.load_denylist(path)
+    if terms is None:
+        print(f"nmas-publish-scan: {path} is absent, so the files cannot be scanned whole; "
+              "nothing is said to pass", file=sys.stderr)
+        return 78
+    found = []
+    for name in args:
+        try:
+            with open(name, encoding="utf-8") as fh:
+                text = fh.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"nmas-publish-scan: {name} cannot be read as text: {exc}", file=sys.stderr)
+            return 66
+        found += pub.scan(name, text, denylist=terms)
+    for name, line, rule, what in found:
+        shown = (f"term {terms.index(what) + 1} of the denylist" if rule == "local denylist"
+                 else what)
+        print(f"{name}:{line}: {rule.split(' (')[0]}: {shown}")
+    print(f"nmas-publish-scan: {len(args)} file(s), {len(found)} finding(s)")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

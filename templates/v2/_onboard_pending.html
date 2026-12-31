@@ -42,6 +42,7 @@
   <div class="notice notice-warn" role="status" data-first-boot-login>{{ icon('warn', 16) }}<div><p>Abandon removes the only copy of {{ name }}'s first-boot login, the one-time credential in its bootstrap config. If {{ name }} has booted that config, Adopt signs in to it with that login: keep it first.</p>
     <form class="inline-form" method="post" action="{{ url_for('onboard_v2.bootstrap', name=name) }}" hx-post="{{ url_for('onboard_v2.bootstrap', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">
       <input type="hidden" name="list_name" value="{{ list_name }}">
+      <label class="rv-why"><span class="muted small">Why: recorded with you, never the config</span><input type="text" name="reason" required minlength="8" maxlength="300" autocomplete="off" value="to load {{ name }}'s first-boot config"></label>
       <span class="op-act"><button type="submit" class="btn btn-small" data-op="onboard" hx-disabled-elt="this" title="A reveal: a person, recorded"{{ gate('reveal') }}><span class="op-idle">Get the bootstrap config…</span><span class="op-busy">Rendering…</span></button>{{ how('onboard', 'static-a-person-applies-it', compact=True, op='the bootstrap config') }}</span>
     </form></div></div>
   {%- endif %}
@@ -74,9 +75,9 @@
   {%- endif %}
   <div class="set-foot"><a class="btn btn-small btn-primary" href="{{ url_for('device_v2.device', name=name, list=list_name) if mode == 'verified' else url_for('v2.devices', list=list_name) }}">{{ 'Open ' ~ name ~ "'s page" if mode == 'verified' else 'Back to Devices' }}</a></div>
 
-  {%- elif mode == 'bootstrap' and config %}
+  {%- elif mode == 'bootstrap' and boot_config %}
   <p>The startup config {{ name }} boots with, its one-time credential in the clear. Revealed to {{ revealed_by }} and recorded; it signs in only until Verify rotates the credential.</p>
-  <pre class="mono small set-config">{{ config }}</pre>
+  <pre class="mono small set-config">{{ boot_config }}</pre>
 
   {%- elif not refused %}
   <div class="dev-actions">
@@ -86,6 +87,7 @@
     </form>
     <form class="inline-form" method="post" action="{{ url_for('onboard_v2.bootstrap', name=name) }}" hx-post="{{ url_for('onboard_v2.bootstrap', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">
       <input type="hidden" name="list_name" value="{{ list_name }}">
+      <label class="rv-why"><span class="muted small">Why: recorded with you, never the config</span><input type="text" name="reason" required minlength="8" maxlength="300" autocomplete="off" value="to load {{ name }}'s first-boot config"></label>
       <span class="op-act"><button type="submit" class="btn" data-op="onboard" hx-disabled-elt="this" title="A reveal: a person, recorded"{{ gate('reveal') }}><span class="op-idle">Get the bootstrap config…</span><span class="op-busy">Rendering…</span></button>{{ how('onboard', 'static-a-person-applies-it', compact=True, op='the bootstrap config') }}</span>
     </form>
     <form class="inline-form" method="post" action="{{ url_for('onboard_v2.abandon_preview', name=name) }}" hx-post="{{ url_for('onboard_v2.abandon_preview', name=name) }}" hx-target="#pending-actions" hx-swap="outerHTML">

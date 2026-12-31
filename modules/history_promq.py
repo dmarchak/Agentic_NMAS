@@ -294,6 +294,208 @@ def qs(spec: dict, list_name: str = "", over: dict = None) -> str:
     return history_ask.qs(spec, DEFAULTS, LISTS, list_name, over)
 
 
+# ------------------------------------------------------------------------- reading back
+
+class _NotOurs(ValueError):
+    """A query read back that is not in the builder's own shape: its words say where."""
+
+
+_QUERY_MAX = 4000
+_AGG_BY = re.compile(r"^(sum|avg|min|max|count) by \(([A-Za-z_][A-Za-z0-9_]*)\) \((.*)\)$", re.S)
+_AGG = re.compile(r"^(sum|avg|min|max|count)\((.*)\)$", re.S)
+_WINDOWED = re.compile(r"^(rate|increase|changes|resets)\((.*)\[([^\[\]]+)\]\)$", re.S)
+_UNIT = re.compile(r"^(.*) \* (8|60)$", re.S)
+_COMPARED = re.compile(r"^(.*) (!=|==|>|<) (-?\d{1,12}(?:\.\d{1,6})?)$", re.S)
+_TOPK = re.compile(r"^topk\((\d+), (.*)\)$", re.S)
+_SELECTOR = re.compile(r"^([A-Za-z_:][A-Za-z0-9_:]*)(?:\{(.*)\})?$", re.S)
+_MATCHER_HEAD = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(=~|!~|!=|=)\"")
+
+
+def _unquote(text: str, at: int) -> tuple:
+    """``(value, end)``: the string token `history_ask.string` writes, starting at the quote
+    *text[at]* (a backslash and a quote escaped, a control character as \\xHH); any other
+    escape is not one the builder writes."""
+    out, i = [], at + 1
+    while i < len(text):
+        ch = text[i]
+        if ch == '"':
+            return "".join(out), i + 1
+        if ch == "\\":
+            nxt = text[i + 1:i + 2]
+            if nxt in ('"', "\\"):
+                out.append(nxt)
+                i += 2
+                continue
+            hh = text[i + 2:i + 4]
+            if nxt == "x" and re.fullmatch(r"[0-9a-f]{2}", hh):
+                out.append(chr(int(hh, 16)))
+                i += 4
+                continue
+            raise _NotOurs(f"the escape \\{nxt} is not one the builder writes")
+        out.append(ch)
+        i += 1
+    raise _NotOurs("a quoted value is not closed")
+
+
+#: A control character as `history_ask.literal` writes it: two lower-case hex digits, below
+#: 0x20 or 0x7f.
+_CONTROL = re.compile(r"\\x\{(0[0-9a-f]|1[0-9a-f]|7f)\}")
+
+
+def _unalternate(pattern: str):
+    """The literals `history_ask.alternation` joined into *pattern*, or None when it is a
+    pattern of its own (a metacharacter not escaped, or an escape `history_ask.literal` does
+    not write). A control character comes back from its ``\\x{hh}``, the form `literal`
+    writes it in, and only from that form."""
+    values, cur, i = [], [], 0
+    while i < len(pattern):
+        ch = pattern[i]
+        if ch == "\\":
+            nxt = pattern[i + 1:i + 2]
+            ctl = _CONTROL.match(pattern, i)
+            if ctl:
+                cur.append(chr(int(ctl.group(1), 16)))
+                i = ctl.end()
+                continue
+            if nxt not in history_ask._RE2_META:                  # noqa: SLF001 (one table)
+                return None
+            cur.append(nxt)
+            i += 2
+            continue
+        if ch == "|":
+            values.append("".join(cur))
+            cur = []
+        elif ch in history_ask._RE2_META:                         # noqa: SLF001
+            return None
+        else:
+            cur.append(ch)
+        i += 1
+    values.append("".join(cur))
+    return values if all(values) else None
+
+
+def _matchers(body: str) -> list:
+    """``[(label, op, value)]`` from a selector's braces, as `build` joins them (", ")."""
+    out, i = [], 0
+    while i < len(body):
+        m = _MATCHER_HEAD.match(body, i)
+        if not m:
+            raise _NotOurs(f"{body[i:i + 40]!r} is not a label matcher the builder writes")
+        value, i = _unquote(body, m.end() - 1)
+        out.append((m.group(1), m.group(2), value))
+        if i < len(body):
+            if body[i:i + 2] != ", ":
+                raise _NotOurs("its label matchers are not joined as the builder joins them")
+            i += 2
+    return out
+
+
+def _bare(text: str) -> str:
+    """*text* without the parentheses `build` puts round a chain before × or a comparison."""
+    return text[1:-1] if text.startswith("(") and text.endswith(")") else text
+
+
+def _peel(text: str) -> dict:
+    """The builder's choices for *text*, read from its outside in (top, then each operation
+    the chain applied last first, then the selector). Whether they form *text* exactly is
+    `read_back`'s to check."""
+    spec = {"m": "", "dev": [], "role": "", "f": [], "op": [], "top": ""}
+    m = _TOPK.match(text)
+    if m:
+        if m.group(1) not in TOPS:
+            raise _NotOurs(f"topk({m.group(1)}) is not a top this offers: " + " or ".join(TOPS))
+        spec["top"], text = m.group(1), m.group(2)
+    ops = []
+    while len(ops) <= MAX_OPS:
+        m = _AGG_BY.match(text)
+        if m:
+            ops.insert(0, f"{m.group(1)}:{m.group(2)}")
+            text = m.group(3)
+            continue
+        m = _AGG.match(text)
+        if m:
+            ops.insert(0, f"{m.group(1)}:")
+            text = m.group(2)
+            continue
+        m = _WINDOWED.match(text)
+        if m:
+            ops.insert(0, f"{m.group(1)}:{m.group(3)}")
+            text = m.group(2)
+            continue
+        m = _UNIT.match(text)
+        if m:
+            ops.insert(0, "bits" if m.group(2) == "8" else "per_min")
+            text = _bare(m.group(1))
+            continue
+        m = _COMPARED.match(text)
+        if m:
+            kind = next(k for k, (sym, _w) in COMPARE.items() if sym == m.group(2))
+            ops.insert(0, f"{kind}:{m.group(3)}")
+            text = _bare(m.group(1))
+            continue
+        break
+    if len(ops) > MAX_OPS:
+        raise _NotOurs(f"more than {MAX_OPS} operations; the builder holds at most {MAX_OPS}")
+    bad = [t for t in ops if parse_op(t) is None]
+    if bad:
+        raise _NotOurs(f"{bad[0]!r} is not an operation the builder offers")
+    m = _SELECTOR.match(text)
+    if not m:
+        raise _NotOurs(f"{text[:60]!r} is not a metric with its label matchers")
+    spec["m"], spec["op"] = m.group(1), ops
+    for label, op, value in _matchers(m.group(2) or ""):
+        if label == DEVICE_LABEL and not (spec["dev"] or spec["role"] or spec["f"]):
+            names = [value] if op == "=" else _unalternate(value) if op == "=~" else None
+            if names and (op == "=" or len(names) > 1):
+                spec["dev"] = names
+                continue
+        if label == ROLE_LABEL and op == "=" and not (spec["role"] or spec["f"]):
+            spec["role"] = value
+            continue
+        spec["f"].append(filter_token(label, op, value))
+    return spec
+
+
+def read_back(query: str, range_key: str = "", list_name: str = "") -> dict:
+    """Code mode's query read back into the builder (C828; board E3's Code mode): ``{"spec",
+    "address", "why"}``. *spec* is the builder's choices and *address* the builder's address
+    for them (with *range_key* where it is one of the builder's ranges, and asked), only when
+    the builder, reading that address, forms *query* again byte for byte; otherwise both are
+    empty and *why* says what is not the builder's shape. Never asks Prometheus: whether the
+    metric and its labels are ones it holds is the builder's, once opened."""
+    text = (query or "").strip()
+    out = {"spec": {}, "address": "", "why": ""}
+    if not text:
+        out["why"] = "there is no query"
+        return out
+    if "\n" in text:
+        out["why"] = "it is more than one expression; the builder forms one"
+        return out
+    if len(text) > _QUERY_MAX:
+        out["why"] = f"it is {len(text)} characters; the builder's are far shorter"
+        return out
+    try:
+        spec = _peel(text)
+    except _NotOurs as exc:
+        out["why"] = str(exc)
+        return out
+    from werkzeug.datastructures import MultiDict
+    from urllib.parse import parse_qsl
+
+    over = {"ask": "1"}
+    if range_key in RANGES:
+        over["range"] = range_key
+    address = qs(dict(DEFAULTS, **spec), list_name, over=over)
+    read, errors = ask(MultiDict(parse_qsl(address[1:], keep_blank_values=True)))
+    formed = "" if errors else build(read, "", "", "", read["op"])["query"]
+    if formed != text:
+        out["why"] = ("it is not in the shape the builder writes (" + "; ".join(errors) + ")"
+                      if errors else "it is not in the shape the builder writes")
+        return out
+    out.update(spec=spec, address=address)
+    return out
+
+
 def preset_over(params: dict) -> dict:
     """A Start-from chip's address: its choices, every other choice at its default."""
     over = {k: DEFAULTS[k] for k in FILTERS}

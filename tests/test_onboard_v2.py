@@ -639,7 +639,7 @@ class TestTheBootstrapReveal:
         monkeypatch.setattr(onboard, "bootstrap_reveal", lambda name, data, req: seen.append(
             name) or ({"ok": True, "config": "hostname bp1\nend", "revealed_by": "a@b"}, 200))
         html = client.post("/v2/onboard/bp1/bootstrap",
-                           data={"list_name": "probe"}).get_data(as_text=True)
+                           data={"list_name": "probe", "reason": "to load the first-boot config"}).get_data(as_text=True)
         assert seen == ["bp1"], "the reveal did not go through the core once, for bp1"
         assert "hostname bp1" in html and "Revealed to a@b and recorded" in html
 
@@ -654,7 +654,7 @@ class TestTheBootstrapReveal:
         monkeypatch.setattr(O, "bootstrap_artifact",
                             lambda *a, **k: read.append(a) or real_artifact(*a, **k))
         monkeypatch.setattr(reveal_audit, "record", lambda **k: recorded.append(k) or {})
-        r = client.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe"})
+        r = client.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe", "reason": "to load the first-boot config"})
         html = r.get_data(as_text=True)
         assert r.status_code in (401, 403) and "<pre" not in html
         # The artefact is never read for a refused viewer, and no reveal is recorded.
@@ -669,6 +669,54 @@ class TestTheBootstrapReveal:
         assert calls_in(onboard_v2.bootstrap, "bootstrap_reveal") == 1
         src = ast.unparse(ast.parse(open(onboard.__file__, encoding="utf-8").read()))
         assert "reveal_audit.record(" in src
+
+    def test_c900_no_reason_reveals_nothing_and_records_nothing(self, client, repo,
+                                                                monkeypatch):
+        from modules import reveal_audit
+        from modules.nsot import onboard as O
+
+        _onboard(repo)
+        monkeypatch.setattr(O, "bootstrap_artifact", lambda *a, **k: pytest.fail("read"))
+        monkeypatch.setattr(reveal_audit, "record", lambda **k: pytest.fail("recorded"))
+        r = client.post("/v2/onboard/bp1/bootstrap", data={"list_name": "probe", "reason": "x"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 400 and "<pre" not in html
+        assert "a reveal needs a reason" in html, html[-400:]
+
+    def test_c900_the_reason_is_offered_filled_and_recorded(self, client, repo, monkeypatch):
+        from modules import reveal_audit
+        from modules.nsot import onboard as O
+
+        _onboard(repo)
+        monkeypatch.setattr(O, "bootstrap_artifact",
+                            lambda *a, **k: {"ok": True, "config": "hostname bp1\nend"})
+        seen = []
+        real = reveal_audit.record
+        monkeypatch.setattr(reveal_audit, "record", lambda **k: seen.append(k) or real(**k))
+        html = client.get("/v2/onboard/bp1/actions?list_name=probe").get_data(as_text=True)
+        assert ('name="reason" required minlength="8" maxlength="300" autocomplete="off" '
+                'value="to load bp1\'s first-boot config"') in html
+        r = client.post("/v2/onboard/bp1/bootstrap",
+                        data={"list_name": "probe", "reason": "to load bp1's first-boot config"})
+        assert r.status_code == 200, r.get_data(as_text=True)[-400:]
+        assert seen and seen[0]["extra"]["reason"] == "to load bp1's first-boot config"
+
+    def test_c4723_a_refusal_draws_no_config_of_any_kind(self, client, repo, monkeypatch):
+        """A refused reveal drew Flask's own config, its SECRET_KEY among it: the template's
+        `config` fell back to Flask's global when the refusal passed none (C4723)."""
+        from modules.nsot import onboard as O
+
+        _onboard(repo)
+        asked = []
+        monkeypatch.setattr(O, "bootstrap_artifact", lambda *a, **k: asked.append(a) or {
+            "ok": False, "error": "no first-boot config is kept for bp1"})
+        r = client.post("/v2/onboard/bp1/bootstrap",
+                        data={"list_name": "probe", "reason": "to load the first-boot config"})
+        html = r.get_data(as_text=True)
+        assert asked, "the refusal under test is the artefact's own"
+        assert r.status_code == 404 and "no first-boot config is kept for bp1" in html
+        assert "<pre" not in html and "SECRET_KEY" not in html and "&lt;Config" not in html, \
+            html[-600:]
 
 
 class TestOneCodePath:

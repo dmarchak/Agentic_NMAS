@@ -1089,3 +1089,71 @@ def test_changes_in_a_browser(web):  # noqa: F811
         b.go("about:blank")
     assert query.startswith(f'changes({GAUGE}{{device="s1"}}[7d])'), query
     assert wide and narrow, (wide, narrow)
+
+
+class TestCodeModeReadsBack:
+    """C828 (board E3's Code mode): a PromQL query in the builder's own shape reads back into
+    the builder's choices, and the builder, reading the address formed for them, forms the
+    query again byte for byte; any other query is said not to be its shape, with why, and the
+    builder opens afresh. Never asks Prometheus."""
+
+    @staticmethod
+    def _formed(spec):
+        return P.build(spec, "", "", "", spec["op"])["query"]
+
+    @staticmethod
+    def _choices(spec):
+        return {k: spec[k] for k in ("m", "dev", "role", "f", "op", "top")}
+
+    @pytest.mark.parametrize("preset", P.PRESETS, ids=[p[0] for p in P.PRESETS])
+    def test_every_start_from_chip_reads_back_to_its_own_choices(self, preset):
+        spec = _spec(**{"f": [], "top": "", **preset[3]})
+        back = P.read_back(self._formed(spec), "7d", "Lab")
+        assert back["why"] == "", back["why"]
+        assert back["spec"] == self._choices(spec)
+        assert back["address"].startswith("?list=Lab&") and "ask=1" in back["address"]
+        assert "range=7d" in back["address"], "a range the builder offers is carried"
+
+    @pytest.mark.parametrize("value", HOSTILE)
+    def test_a_hostile_value_in_every_place_reads_back_as_itself(self, value):
+        spec = _spec(dev=[value, "r1"], role=value, **{"if": []},
+                     f=[f"ifAlias = {value}", f"ifName !~ {value}"], top="10",
+                     op=["rate:5m", "bits", "gt:100", "sum:role"])
+        back = P.read_back(self._formed(spec))
+        assert back["why"] == "", back["why"]
+        assert back["spec"] == self._choices(spec)
+
+    def test_the_address_formed_is_the_one_the_builder_reads(self):
+        from urllib.parse import parse_qsl
+
+        from werkzeug.datastructures import MultiDict
+        spec = _spec(dev=["r1"], op=["changes:7d", "count:device"], **{"if": []})
+        back = P.read_back(self._formed(spec), "1y")
+        read, errors = P.ask(MultiDict(parse_qsl(back["address"][1:])))
+        assert errors == [] and self._formed(read) == self._formed(spec)
+        assert "range=" not in back["address"], "a range the builder does not offer is left out"
+
+    def test_a_pattern_on_the_device_label_reads_back_as_a_filter(self):
+        back = P.read_back('ifInErrors{device=~"r.*"}')
+        assert back["why"] == "" and back["spec"]["dev"] == []
+        assert back["spec"]["f"] == ["device =~ r.*"]
+
+    @pytest.mark.parametrize("query, why", [
+        ("sum by (device) (rate(ifInErrors[$__rate_interval]))", "not an operation the builder"),
+        ("rate(ifInErrors[2m])", "not an operation the builder offers"),
+        ("sum(rate(ifInErrors[5m])) / 2", "not a metric with its label matchers"),
+        ("topk(3, ifInErrors)", "topk(3) is not a top this offers"),
+        ("up\nup", "more than one expression"),
+        ('up{job="a\\tb"}', "the escape \\t is not one the builder writes"),
+        ('up{job="a"}', ""),
+        ("up{job='a'}", "not a label matcher the builder writes"),
+        ('up{job="a",device="r1"}', "not joined as the builder joins them"),
+        ("", "there is no query"),
+    ])
+    def test_a_query_not_in_the_builder_s_shape_says_why(self, query, why):
+        back = P.read_back(query)
+        if not why:
+            assert back["why"] == "" and back["spec"]["f"] == ["job = a"]
+            return
+        assert why in back["why"], back["why"]
+        assert back["spec"] == {} and back["address"] == ""

@@ -180,6 +180,24 @@ list the node means the plain deploy will not recreate it.
 Only when every node must boot afresh: it recreates s3, which carries the fleet's management
 path, and every other node. Use the single-node path above for anything less.
 
+**The management path waits for the held nodes (C1475).** The topology's `wait-for` stages
+(docs/LAB_ONE_TOPOLOGY_PLAN.md section 0 item 6: r6 and r7 wait for r4 healthy, r8, and s5
+where it is declared, for r2) hold back every
+node's host-side links, not only the held nodes': containerlab 0.79 runs host endpoints and
+link post-deploy after `waitForNodeDeploy`, so `br-mgmt` holds only its uplink and s3's
+host-side veth stays a temporary, unattached, DOWN `clab-…` interface until r6, r7 and r8
+exist (the redeploy of 2026-10-21: s3 booted with Gi4 present, its bridge side unattached at
++3 minutes). **So no device answers Mercury for about 25 minutes**, the whole boot, not only
+the C8000v routers' share of it; the 60-minute window covers it. Kept, not dropped: the stages
+stop nine nodes booting at once on the lab host. Two consequences:
+
+- **If r4 or r2 never reports healthy, the deploy never ends** (its nodes phase waits for
+  ever). Read the held node's console through the lab tooling, never a restart by
+  containerlab or docker (section "How a lab node restarts").
+- **Never press Ctrl-C on a `--reconfigure` deploy to break a wait:** its cancel destroys the
+  lab (containerlab's `CleanOnCancel`), every node with it. End the attempt as section "When an
+  attempt is abandoned" says.
+
 ## The procedure
 
 0. **Once, before the first redeploy that relies on this:** the release carrying C906 and this
