@@ -72,6 +72,7 @@ family in this module.
 """
 
 import logging
+import re
 from modules import words as W
 import threading
 import time
@@ -487,8 +488,12 @@ def _outside_changes(network: str, device: str, lines: list, stores: dict) -> li
     from modules.heal import attribution as AT
 
     cfg = [r for r in stores["runs"] if r.get("config_change")]
-    out = []
+    every, commands = [], []
     for l in lines:
+        command = _logged_command(l)
+        if command:
+            commands.append((float(l["epoch"]), command))
+            continue
         if not AT.is_change(l.get("mnemonic"), l.get("text")):
             continue
         a = AT.attribute(network, device, float(l["epoch"]),
@@ -496,11 +501,45 @@ def _outside_changes(network: str, device: str, lines: list, stores: dict) -> li
                          receipts=lambda _n, _d: stores["receipts"],
                          rotations=lambda _n: stores["rotations"],
                          operations=lambda _n, _d: cfg)
-        if a["by"] == AT.MERCURY:
-            continue
-        out.append({"epoch": float(l["epoch"]), "at": l.get("at") or _iso(l["epoch"]),
-                    "person": AT.person_of(l.get("mnemonic"), l.get("text"))})
-    return sorted(out, key=lambda c: c["epoch"])
+        every.append((a["by"] == AT.MERCURY,
+                      {"epoch": float(l["epoch"]), "at": l.get("at") or _iso(l["epoch"]),
+                       "person": AT.person_of(l.get("mnemonic"), l.get("text")),
+                       "commands": []}))
+    every.sort(key=lambda m: m[1]["epoch"])
+    # C3069: a device that logs each command (CFGLOG_LOGGEDCMD, masked as every line read is)
+    # logs them before the configuration line its session ends with, so each command belongs
+    # to the first change logged at or after it; one Mercury made keeps its commands out.
+    for at, command in sorted(commands):
+        owner = next((m for m in every if m[1]["epoch"] >= at), None)
+        if owner and not owner[0]:
+            owner[1]["commands"].append(command)
+    return [c for mine, c in every if not mine]
+
+
+#: The command a CFGLOG_LOGGEDCMD line names ("User:console  logged command:<command>").
+_LOGGED = re.compile(r"logged command:\s*(?P<command>.+?)\s*$")
+
+#: How many logged commands a sentence names before it counts the rest.
+COMMANDS_SAID = 5
+
+
+def _logged_command(line: dict) -> str:
+    """The command a device's command-log line names, or "" when *line* is not one."""
+    if "CFGLOG_LOGGEDCMD" not in (line.get("mnemonic") or ""):
+        return ""
+    m = _LOGGED.search(line.get("text") or "")
+    return m.group("command") if m else ""
+
+
+def _commands_words(change: dict) -> str:
+    """", logging <commands>" for a change whose commands the device logged, else ""."""
+    cmds = change.get("commands") or []
+    if not cmds:
+        return ""
+    said = [f"\"{c}\"" for c in cmds[:COMMANDS_SAID]]
+    if len(cmds) > COMMANDS_SAID:
+        said.append(f"{W.counted(len(cmds) - COMMANDS_SAID, 'more command')}")
+    return f", logging {W.series(said)}"
 
 
 def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dict:
@@ -572,13 +611,16 @@ def ended(network: str, why_no_network: str, device: str, inc: dict, src) -> dic
         record = (f"{len(changes)} configuration-change line(s) not Mercury's own in "
                   f"{device}'s log during it; the last: "
                   f"{person.get('words') or 'the line names nobody'}")
+        said = _commands_words(last)
+        if said:
+            record += f"; its logged commands: {'; '.join(last['commands'])}"
         if console:
             return dict(out, how="console", settled=True, at=last["at"], record=record,
                         words=f"{none}. A configuration change was made on its console at",
-                        tail=f"{more}.")
+                        tail=f"{said}{more}.")
         return dict(out, how="changed", settled=True, at=last["at"], record=record,
                     words=f"{none}. A configuration change was made on {device} at",
-                    tail=f" ({person.get('words') or 'the line names nobody'}){more}.")
+                    tail=f" ({person.get('words') or 'the line names nobody'}){said}{more}.")
     held = got.get("held")
     if held and got.get("whole") and near_unread:
         # Nothing on the device, but a neighbour's operation is not ruled out (C3070).

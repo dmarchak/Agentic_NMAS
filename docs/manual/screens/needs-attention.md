@@ -989,7 +989,9 @@ the row's **Details**. Each is written by Mercury's code from its own records, w
     it is said as that, and that no record says it cleared the loss;
   - **no Mercury operation recorded**, with a configuration change in the device's log during
     it, its time, and whether it was made on the console or which account and address the
-    line names. It is never called a fix by hand: the log shows a change, not what it did;
+    line names, and, where the device logs each command it is given, the commands that change
+    made (the first five, then how many more), masked as every log line is. It is never called
+    a fix by hand: the log shows a change, not what it did;
   - **it cleared by itself**, said only when the device's log holds other lines from that
     time and none is a configuration change. A log that holds nothing from then, or cannot be
     asked, cannot say nothing changed, and the line says which.

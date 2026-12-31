@@ -618,6 +618,80 @@ class TestHowItEnded:
         assert got["diagnosis"]["state"] == "unreadable" and got["diagnosis"]["why"] == why
 
 
+def logged(*commands, user="console") -> list:
+    """*commands* as a device that logs each command logs them (IOS's CFGLOG_LOGGEDCMD, the
+    form tests/test_device_logs.py captures), a second apart, ending a second before the
+    configuration line `r2_log` moves to CHANGED."""
+    end = int(e(CHANGED) * 1e9)
+    out = []
+    for i, cmd in enumerate(commands):
+        ns = end - (len(commands) - i) * 10 ** 9
+        out.append((ns, f"Oct  9 04:07:1{i % 10} r2 126{i % 10}: r2: *Oct  5 20:55:4{i % 10}.000 "
+                        f"UTC: %PARSER-5-CFGLOG_LOGGEDCMD: User:{user}  logged command:{cmd}"))
+    return out
+
+
+class TestTheLoggedCommands:
+    """C3069: where a device logs each command, how a past loss ended names the commands the
+    change made, read from the same masked log read as its configuration line."""
+
+    def test_a_console_change_names_the_commands_it_logged(self, world, loki):
+        loki["corpus"] = r2_log(CONSOLE) + logged("telemetry ietf subscription 101",
+                                                  "no receiver ip address 192.0.2.9 57500",
+                                                  "receiver ip address 192.0.2.9 57500")
+        past_loss()
+        seen = answer(lost())["seen"]
+        assert seen["ended"]["how"] == "console" and seen["ended"]["at"] == CHANGED
+        assert seen["ended"]["tail"] == (
+            ', logging "telemetry ietf subscription 101", "no receiver ip address 192.0.2.9 '
+            '57500" and "receiver ip address 192.0.2.9 57500".')
+        assert ("its logged commands: telemetry ietf subscription 101; no receiver ip address "
+                "192.0.2.9 57500; receiver ip address 192.0.2.9 57500") in seen["record"]
+
+    def test_past_five_commands_the_rest_are_counted(self, world, loki):
+        loki["corpus"] = r2_log(VTY.replace("<user>", "admin")) + logged(
+            *[f"interface Loopback{i}" for i in range(7)], user="admin")
+        past_loss()
+        end = answer(lost())["seen"]["ended"]
+        assert end["how"] == "changed"
+        assert end["tail"] == (
+            " (the line names the account admin on vty0 from 192.0.2.1), logging "
+            '"interface Loopback0", "interface Loopback1", "interface Loopback2", '
+            '"interface Loopback3", "interface Loopback4" and 2 more commands.')
+
+    def test_a_secret_in_a_logged_command_is_masked(self, world, loki):
+        loki["corpus"] = r2_log(CONSOLE) + logged("username admin secret 0 Sup3rSecret-Not-Real")
+        past_loss()
+        seen = answer(lost())["seen"]
+        said = seen["ended"]["tail"] + seen["record"]
+        assert "logging" in seen["ended"]["tail"] and "username admin" in said
+        assert "Sup3rSecret-Not-Real" not in said
+
+    def test_a_device_that_logs_no_commands_says_none(self, world, loki):
+        loki["corpus"] = r2_log(CONSOLE)
+        past_loss()
+        assert answer(lost())["seen"]["ended"]["tail"] == "."
+
+    def test_commands_go_to_the_change_they_ended_with_never_one_mercury_made(self, monkeypatch):
+        """Each command belongs to the first change logged at or after it: commands a Mercury
+        change ended with are not said for the person's change after it, and a command logged
+        after the last change belongs to none."""
+        from modules.heal import attribution as AT
+
+        mine = 1000.0
+        monkeypatch.setattr(AT, "attribute", lambda n, d, at, **kw: {
+            "by": AT.MERCURY if at == mine else "outside"})
+        line = lambda at, mn, text: {"epoch": at, "at": "", "mnemonic": mn, "text": text}
+        cmd = lambda at, c: line(at, "%PARSER-5-CFGLOG_LOGGEDCMD",
+                                 f"User:nmas  logged command:{c}")
+        lines = [cmd(998, "logging host 192.0.2.5"), line(mine, "%SYS-5-CONFIG_I", VTY),
+                 cmd(1500, "no shutdown"), cmd(1501, "shutdown"),
+                 line(1502, "%SYS-5-CONFIG_I", CONSOLE), cmd(1600, "end of nothing")]
+        got = SB._outside_changes(NET, "r2", lines,
+                                  {"runs": [], "receipts": [], "rotations": []})
+        assert [(c["epoch"], c["commands"]) for c in got] == [(1502, ["no shutdown", "shutdown"])]
+
+
 class TestTheLogsCount:
     def test_it_counts_the_devices_lines_in_the_window_asked(self, world, loki):
         from modules import device_logs
