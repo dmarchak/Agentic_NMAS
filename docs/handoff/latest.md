@@ -1,71 +1,76 @@
-# Handoff: the register's findings worked through (2026-12-30)
+# Handoff: the register's findings worked through (2026-12-31)
 
-## The session from 2026-12-29 10:32 UTC to 2026-12-30 09:30 UTC: read this first
+## The session from 2026-12-30 10:32 UTC to 2026-12-31 09:30 UTC: read this first
 
-- **CRITICAL (one row, read on the host at 08:44 UTC): the emergency access backup is out
-  of date.** It passed its 2026-12-22 22:27 UTC deadline and names eleven devices that
-  rotated since the last export: r1, r2, r3, r4, r6, r7, r8, s1, s2, s4 and s5. It clears
-  when a person downloads a new export (Settings › Credentials). That needs a verified
-  sign-in, so it is the operator's. Yesterday's "Critical syslog received" row on s1 and s2
-  has cleared.
+- **CRITICAL (one row, read on the host at 08:05 UTC, Default's kept page):** the emergency
+  access backup is out of date. It is past its 2026-12-22 22:27 UTC deadline and names
+  eleven devices rotated since the last export (r1, r2, r3, r4, r6, r7, r8, s1, s2, s4 and
+  s5). It clears when a verified person downloads a new export (Settings › Credentials), so
+  it is the operator's.
 
-  Four warnings sit beside it:
+  Three warnings sit beside it:
   - no stored fleet snapshot can be re-applied (since 2026-12-21);
-  - the unclassified alert recurrences on s1 (11) and s2 (24), which Known noise… clears
-    (OPERATOR.md, known-noise);
-  - mutation-nightly #127's failure.
-- **Scheduled jobs (read 08:44 UTC):** mutation-nightly #127 failed, already in the
-  register (C4679, a duplicate of C2551). coverage-nightly #93 passed.
-- **The release the host runs:** 8dd1bf91, deployed 08:17 UTC with smoke OK.
-  - **Gated and pushed but not deployed:** ecd9ae43 (y12: C4718 closed, C2587's Grafana
-    half), and this handoff's own commit (y13: C2587's Prometheus half, with these
-    documents). Both gates ended after 08:30 UTC, when deploys are refused. The next
-    session's start deploys origin's head, which carries both.
-  - GitHub's CI is green through #3079 (8dd1bf91); #3080 (ecd9ae43) was running at the
-    handoff.
-- **This session: 23 commits before this handoff, each gated and pushed, and each but
-  ecd9ae43 deployed with smoke OK** (the day's report has each one):
-  - rows closed by code include C1480, C1071, C891, C3920, C2450, C3893, C1285, C969,
-    C4716, C2969, C1730, C2068, C2007, C2129, C972, C1563, C2306, C1512, C4373, C159 and
-    C4718;
-  - two register audits closed rows already fixed or decided (d65f82d5, 07f71df2);
-  - C2587 narrowed three times. Loki's and Grafana's readers now wait out each service's
-    measured start (rule 14) instead of failing at once, and the Prometheus readers back
-    off while it does not answer. All of them raise through one helper,
-    `reader_job.ask_failed`;
-  - C3424 measured on the host. Since its fix (2026-11-13), 2,180 AI requests went out
-    with 0 email-shaped tokens and 1,976 person labels where addresses had been. It is
-    queued for the operator's word (below).
-- **The register:** 889 open (A 5, B 162, UNKNOWN 87, C 635), down from 981 at the last
+  - unclassified alerts on s1 (4) and s2 (20), which Known noise… clears (OPERATOR.md,
+    known-noise).
+- **Scheduled jobs (read 08:06 UTC):** mutation-nightly #127 failed, already in the register
+  (C4679). coverage-nightly #94 passed.
+- **The release the host runs:** 60097da00, deployed 07:57 UTC with smoke OK. GitHub's CI
+  passed on that exact sha (#3099). It carries the night's eight commits, from 246ccb56b to
+  60097da00, the day's report lists each one. #3098 (b49366b) was red on a ci/ branch and
+  never reached main; the range that followed fixes it, and #3099 is green.
+- **Gated, not yet on main:** be5ccaea7 (y32, below). Its pre-gate was still running at the
+  handoff (started 08:00 UTC, about 70 minutes). Deploys are refused from 08:30 UTC, so the
+  next session pushes it to a ci/ branch on a passing verdict, then main, then deploys.
+  This handoff's own commit follows it.
+- **This session's rows:**
+  - closed by code, among them C978, C3650, C1809, C4296, C1711, C2827, C3760, C1447,
+    C2334, C4082, C3754, C4568, C376, C7, C2802, C250, C328, C1209, C4722, C58, C3429,
+    C3548, C41, C3526, C828, C451, C900, C1475, C1296, C2356, C4723, C2341, C3730, C3689,
+    C4535 and C4605;
+  - C334 and C339 closed as overtaken;
+  - C901 (the operator's W1 copy notes) is now mostly done. be5ccaea7 makes every count on
+    a v2 page agree with its noun ("1 line", "3 lines") and removes "Mode B" from what a
+    person reads. Left in the row: the scheduled rotation's actor, the double placeholder
+    (C4724) and the notes that still need measuring on the page;
+  - found and fixed the same night: C4723 (a refused first-boot reveal drew Flask's config,
+    its secret key among it).
+- **C4724, found tonight and left open on purpose.** The masker leaves a value that begins
+  with "<" in clear and masks the type digit before it. That is where the double placeholder
+  W1 saw ("secret <redacted:user_password> <value>") comes from.
+  - A fix was written and measured. It broke three tests holding that a `<…>` mention is
+    never a value (C743, C2085), against CLAUDE.md's "allowing by resemblance is not" safe.
+    It was not committed.
+  - The patch is kept at ~/Documents/nmas-reports/c4724-parked-20261231.patch, outside the
+    repository.
+  - Its one measurement was taken on the host through nmas-config-read, as counts only. The
+    12 held goldens have 46 credential lines, and none has a value that begins with "<".
+    So the row is sorted C. What is seen is a guard's form drawn as a double placeholder.
+    The choice between C743's premise and masking by resemblance is in the row.
+- **C3280, measured on the host after this deploy's restart:** every restart reads the logs
+  buffer's whole window again. That is 24 hours of lines and heartbeats and 30 days of
+  changes, on each network. Loki's own query log, read by a bounded tail, puts the cost of
+  the 7 minutes after the restart at 10,352 queries and 229 s of Loki time. A quiet
+  7 minutes before it was 1,591 queries and 17 s. The seven-day queries run at the start and
+  again about four minutes later; their caller is still to be named.
+- **The register:** 823 open (A 5, B 159, UNKNOWN 85, C 574), down from 889 at the last
   handoff.
-- **What is left, and why it waits.** On 2026-12-30 00:57 UTC the operator asked how much
-  of the register can be done without the operator. The answer then:
-  - 607 rows workable without the operator;
-  - 122 workable up to one last step of the operator's;
-  - 33 behind another row;
-  - 176 truly the operator's, or waiting on an event.
-
-  A read-only sweep of the 189 smallest "build now" rows found none already fixed (C2894
-  narrowed), so what is workable is real work. Most of it is:
-  - C rows, recorded and worked when relevant;
-  - heal and self-healing behaviour, held for the operator;
-  - screen changes that need a browser measurement;
-  - stores that move by expand and contract.
 - **Waiting on the operator** (docs/handoff/OPERATOR.md). New this session:
-  - c3424-preview-scan: does the host measurement stand for C3424's fix 3? Recommended:
-    yes.
-  - c4717-detection-loki-wait: give self-healing detection the same Loki wait the Logs
-    readers got? Recommended: yes.
+  - c4723-flask-secret-key: rotate the app's secret key? Recommended: (b), leave it.
+  - c4722-pregate-leftovers: may three stopped pre-gates' /tmp folders be removed?
+    Recommended: (a), yes.
 
-  The older entries are unchanged: C2363's remainder, the break-glass export, known noise,
-  and the CLAUDE.md lines and protected-guard changes already listed there.
-- **Next, without the operator:** the Prometheus readers declare a Prometheus dependency
-  once its start is measured. Its start lines are gone from the host's journal, so they
-  are read at its next restart. Coverage reporting and Loki's labels reader are the rest
-  of C2587.
-- **The session resumes by itself:** the daily job inside the session at 03:33 Denver
-  (93ebccb0), and a background wait started at this handoff that ends at 10:32 UTC.
+  The older entries are unchanged.
+- **Also for the operator:** ~/Documents/nmas-reports/confirms-the-operator-presses-
+  20261230T1754Z.md, the 48 findings that end in a confirm only the operator can press, most
+  closing first.
+- **Next, without the operator:**
+  1. land be5ccaea7 and this commit (verdict, ci/, main, deploy);
+  2. C3280: resume the backfill from what the buffer held, and name the seven-day sender;
+  3. the C901 notes that need a measurement on the page;
+  4. then the workable rows as before.
+- **The session resumes by itself:** the daily job at 03:33 Denver (93ebccb0), and a
+  background wait started at this handoff that ends at 10:32 UTC.
 - **Left running, not started by this session:** a headless Firefox (pid 3705490) and the
   folder /tmp/nmas-control-4o7rma6i (C2381).
 
-The sessions before this one: docs/handoff/2026-12-29.md.
+The sessions before this one: docs/handoff/2026-12-30.md.
