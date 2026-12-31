@@ -269,11 +269,9 @@ def _write_host(session, base: str, h: dict, shared: dict, mac_objects: bool, ma
                               iface["id"], label=f"{h['at']} to {h['name']} {INTERFACE}")
         if cable is None:
             raise RuntimeError(f"its cable to {h['at']} was not made: {_why_not()}")
-        ends = {t.get("object_id") for s in ("a", "b") for t in cable.get(f"{s}_terminations")
-                or []}
-        if iface["id"] not in ends:
-            raise RuntimeError(f"NetBox has {h['at']} cabled to something else (cable "
-                               f"{cable.get('id')})")
+        # A port cabled to something else meanwhile is refused by the lookup itself
+        # (`netbox_client.CabledElsewhere`, naming both ends and the cable, C1529): a cable
+        # handed back joins this host's port and the switch's.
 
 
 def write(network: str, p: dict, *, actor: str, authority: str) -> dict:

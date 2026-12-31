@@ -210,6 +210,13 @@ finished by running it again:
     address the tool created (tagged `nmas-managed` and in its created-object record) is
     deleted, and every other one is unassigned and kept, its before recorded; the preview names
     each address and which it will be, and the read-back checks the record holds none.
+    Its cables leave it too, so a far port it was cabled to takes the new device's cable:
+    each cable on its ports that the tool made (tagged `nmas-managed` and in its
+    created-object record) is deleted and read back gone; any other cable is kept (one the
+    tool did not make, or made before it tagged cables), and the preview names it with its
+    two ends, under what retiring does not do, since
+    its far port stays joined to the retired record until the cable is removed in NetBox. Its
+    console cable is the console step's, never this one's.
     Recorded: Mercury's created-object entry marked retired, kept with its id and
     never matched by name again. With NetBox writes off, the record is not changed and the
     preview says so: the name stays taken in NetBox until it is renamed there, and its

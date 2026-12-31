@@ -344,8 +344,8 @@ class TestAFailureLeavesNoHalfHost:
         nb.fail_post = cabled_now
         row = confirm(preview()[0])["rows"][0]
         assert not row["ok"] and row["left"] == ""
-        assert "NetBox has edge1 GigabitEthernet1/0/3 cabled to something else (cable 90)" in \
-            row["error"]
+        assert ("edge1 GigabitEthernet1/0/3 is already cabled to edge1 GigabitEthernet1/0/5 "
+                "(cable #90), so no cable is made") in row["error"], row["error"]
         assert [d["name"] for d in nb.objects("dcim/devices")] == ["edge1"]
         assert [c["id"] for c in nb.objects("dcim/cables")] == [90]
 

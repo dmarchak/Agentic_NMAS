@@ -1102,6 +1102,50 @@ def _ensure_tunnel_termination(session, base: str,
         return None
 
 
+class CabledElsewhere(RuntimeError):
+    """A link's port already holds a cable to another port (C1529): no cable is made, and the
+    words name where that cable goes."""
+
+
+def _cabled_elsewhere(session, base: str, cable: dict, ours: set, others: set) -> str:
+    """Where *cable* goes instead, in words: the port of this link it holds (*ours*) and each
+    of its other ends (*others*, each ``(type, id)``) as NetBox renders it (the termination's
+    port brief: its device and name), the cable's label or id, and when an other end's device
+    is Decommissioning, that it is a retired record's cable, kept since Retire deletes only
+    the cables Mercury made (C1529)."""
+    held, ends, retired = [], [], []
+    for end in ("a_terminations", "b_terminations"):
+        for t in cable.get(end) or []:
+            key = (str(t.get("object_type")), str(t.get("object_id")))
+            if key not in ours | others:
+                continue
+            port = t.get("object") or {}
+            dev = port.get("device") or {}
+            name = dev.get("name") or (f"NetBox device {dev['id']}" if dev.get("id")
+                                       else "a device")
+            (held if key in ours else ends).append(
+                f"{name} {port.get('name') or t.get('object_id')}")
+            if key in others and dev.get("id") is not None:
+                record = _nb_get_by_id(session, base, "dcim/devices", dev["id"]) or {}
+                if _status_value(record) == "decommissioning":
+                    retired.append(f"{name} (NetBox device {dev['id']})")
+    which = f"cable {cable.get('label') or '#' + str(cable.get('id'))}"
+    out = (f"{' and '.join(held) or 'a port'} is already cabled to "
+           f"{' and '.join(ends) or 'another port'} ({which}), so no cable is made")
+    if retired:
+        from modules import netbox_guard as _guard
+        mine = (_guard.has_managed_tag(cable) and cable.get("id") is not None
+                and _guard.was_created_by_nmas(_guard.get_current_list(), "dcim/cables",
+                                               cable["id"]))
+        out += (f"; {', '.join(retired)} is Decommissioning: a retired record's cable, "
+                + ("made by Mercury and kept by a retirement before Retire deleted cables: "
+                   "Remove from NetBox… on the NetBox page takes it away, then import again"
+                   if mine else "kept because it is not Mercury's to delete (not both "
+                                "tagged nmas-managed and recorded as created), until it is "
+                                "removed in NetBox"))
+    return out
+
+
 def _ensure_cable(session, base: str,
                   a_type: str, a_id: int,
                   b_type: str, b_id: int, label: str = "") -> Optional[dict]:
@@ -1116,18 +1160,31 @@ def _ensure_cable(session, base: str,
     *as the b side*, misses it, and attempts a duplicate creation that
     NetBox rejects since that interface is already cabled — a silent,
     unnecessary failure logged on every sync rather than a clean no-op.
+
+    A cable found is this link's only when it joins both ports asked for; one joining a port
+    to another (a retired record's port, say) raises `CabledElsewhere`, naming it (C1529):
+    taken for this link's cable, it read as cabled when nothing joined the two.
     """
     # Each end by its TYPE and id (C1556): NetBox 4.6.9's `termination_a_id` filters by id
     # alone (dcim/filtersets.py `filter_by_cable_end`), and an interface's id is another
     # table's too (measured 2026-12-08: an uncabled interface shares its id with a console
     # cable's end), so an id alone could return the console cable as the interface's.
+    want = {(f"dcim.{a_type}", str(a_id)), (f"dcim.{b_type}", str(b_id))}
     for type_, id_ in ((a_type, a_id), (b_type, b_id)):
         for side in ("a", "b"):
             existing = _nb_first(session, base, "dcim/cables/",
                                  **{f"termination_{side}_type": f"dcim.{type_}",
                                     f"termination_{side}_id": id_})
             if existing:
-                return existing
+                held = {(str(t.get("object_type")), str(t.get("object_id")))
+                        for end in ("a_terminations", "b_terminations")
+                        for t in existing.get(end) or []}
+                if want <= held:
+                    return existing                    # this link's cable, made already
+                # C1529: the port is cabled to ANOTHER port (a retired record's, say). Taken
+                # for this link's cable, the import said it cabled what it had not.
+                raise CabledElsewhere(_cabled_elsewhere(session, base, existing,
+                                                        held & want, held - want))
     payload = {
         "a_terminations": [{"object_type": f"dcim.{a_type}", "object_id": a_id}],
         "b_terminations": [{"object_type": f"dcim.{b_type}", "object_id": b_id}],
@@ -3634,6 +3691,11 @@ def _lldp_cable_pass(session, base: str, list_name: str, site_id, device_registr
             if cable:
                 ipam_stats["cables_synced"] = ipam_stats.get("cables_synced", 0) + 1
                 report["cabled"].append(c)
+        except CabledElsewhere as exc:                # C1529: named, never counted as cabled
+            report["not_made"].append(dict(c, why=str(exc)))
+            # A cable asked for and not made, recorded as the CDP pass records it, so the
+            # sync's result is partial for that device and says why.
+            _write_failed(f"cable {_cable_words(c)}", exc, c["a"])
         except Exception as exc:                      # noqa: BLE001 (a write that did not land)
             _write_failed(f"cable {_cable_words(c)}", exc, c["a"])
     return report
@@ -3862,6 +3924,8 @@ def _sync_list_to_netbox_impl(list_name: str, devices: list[dict],
     op_progress.update(progress_id, phase="cables between devices", devices_done=len(scanned),
                        current="")
     # ── CDP/LLDP → cables (second pass so both endpoints exist) ───────────
+    # A link cabled elsewhere is said once, though both ends report it (C1529).
+    elsewhere = set()
     for local_hostname, reg in device_registry.items():
         for cdp in reg.get("neighbors", []):
             remote_hostname = cdp.get("remote_hostname", "")
@@ -3884,6 +3948,12 @@ def _sync_list_to_netbox_impl(list_name: str, devices: list[dict],
                     )
                 if cable:
                     ipam_stats["cables_synced"] = ipam_stats.get("cables_synced", 0) + 1
+            except CabledElsewhere as exc:
+                link = frozenset((local_iface_id, remote_iface_id))
+                if link not in elsewhere:
+                    elsewhere.add(link)
+                    _write_failed(f"cable {local_iface} -> {remote_hostname}:{remote_iface}",
+                                  exc, local_hostname)
             except Exception as exc:
                 _write_failed(f"cable {local_iface} -> {remote_hostname}:{remote_iface}",
                               exc, local_hostname)

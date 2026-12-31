@@ -99,8 +99,15 @@ them, joined into one link per pair of ports.
    imported earlier is found by its device's name at the network's site, and its interface by
    name (LLDP's short form, Gi2, matches GigabitEthernet2). An end NetBox does not hold is
    reported: "import edge2 first", or "edge2's NetBox record has no interface Gi3".
-4. **Make the cable** through the same create as every other object. If a cable is already on
-   either end, it is found and nothing is made. A new cable is labelled by its two ends
+4. **Make the cable** through the same create as every other object. If the link's own cable,
+   joining both ends, is already there, it is found and nothing is made. If an end is cabled
+   to some other port, no cable is made, and the preview lists the link with why: the port
+   is already cabled to that other port, naming both ports and the cable. The import's
+   result counts it as a write that did not land for that device, with the same why. When that port's device is
+   Decommissioning, it is a retired record's cable: one the tool made, kept by a retirement
+   before Retire deleted cables, is taken away by Remove from NetBox… on this page; any
+   other (one the tool did not make, or made before it tagged cables) stays until it is
+   removed in NetBox. A new cable is labelled by its two ends
    ("edge1 Gi2 to edge2 Gi3"), tagged `nmas-managed` and recorded as created, so Remove can
    take it away again.
 

@@ -462,6 +462,24 @@ class FakeNetBox:
                         str(t.get("object_id")) == str(value) for t in held):
                     return False
                 continue
+            if key == "device_id" and endpoint == "dcim/cables":
+                # NetBox's CableFilterSet declares `device_id` (tests/fixtures/netbox/
+                # filters.json): a cable with a termination, on either end, on a component of
+                # any of the devices named (NetBox keeps each termination's device as
+                # `_device`; here the component's own `device`). A cable whose components
+                # were deleted with their device has no termination left, so no device
+                # finds it (C1529, C1883).
+                wanted, held = {str(m) for m in _members(value)}, set()
+                for end in CABLE_ENDS.values():
+                    for t in obj.get(end) or []:
+                        comp = next((c for c in self.store.get(
+                            TERMINATION_STORES.get(t.get("object_type"), ""), [])
+                            if str(c.get("id")) == str(t.get("object_id"))), None)
+                        dev = (comp or {}).get("device")
+                        held.add(str(dev.get("id") if isinstance(dev, dict) else dev))
+                if not held & wanted:
+                    return False
+                continue
             if key == "device_id" and "assigned_object" in obj:
                 # NetBox supports ?device_id= on ipam/ip-addresses by joining
                 # through the assigned interface to its device.

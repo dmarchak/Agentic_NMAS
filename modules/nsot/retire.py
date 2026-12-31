@@ -51,9 +51,11 @@ declaration and place (``topology``), its Grafana heartbeat rule (``heartbeat``)
 port and cable Mercury made for it and its console survey and kick-start records (``console``,
 C1553; the console server's port stays: it is the console server's) and its
 NetBox record set to Decommissioning and renamed, its IP addresses freed (C1494: those Mercury
-created deleted, the rest unassigned and kept, each before recorded), Mercury's created-object
-entry marked retired (``netbox_record``). Readers keyed by the name (restore points, receipts, rotation
-age) count only what came after the name's newest retirement (:func:`retirements`).
+created deleted, the rest unassigned and kept, each before recorded), the cables Mercury made
+on it deleted so their far ports are free (C1529; any other cable named, kept), Mercury's
+created-object entry marked retired (``netbox_record``). Readers keyed by the name (restore
+points, receipts, rotation age) count only what came after the name's newest retirement
+(:func:`retirements`).
 
 The steps were modelled on r5's retirement (`3592113`, 2026-09-25, the
 operator's model for 7.3): its six `Not-Done:` trailers are the list the
@@ -1502,6 +1504,59 @@ def _netbox_address_facts(list_name: str, nb_id) -> dict:
     return out
 
 
+def _cable_words(obj: dict) -> str:
+    """A NetBox cable in words: its label (else its id) and its two ends as NetBox renders
+    them (`export._cable`'s ``[device, port]``), e.g. "cable L6 (edge1 GigabitEthernet5 to
+    edge2 GigabitEthernet2)"."""
+    from modules.nsot import export as X
+
+    c = X._cable(obj)
+    ends = " to ".join(" ".join(str(v) for v in t) for side in (c["a"], c["b"])
+                       for t in side[:1])
+    name = c["label"] or f"#{obj.get('id')}"
+    return f"cable {name}" + (f" ({ends})" if ends else "")
+
+
+def _netbox_cable_facts(list_name: str, nb_id) -> dict:
+    """``{"delete": [...], "keep": [...]}``, each ``{"id", "cable"}`` (the cable in words):
+    the cables NetBox holds on device *nb_id*'s ports (C1529; a console cable is the console
+    step's, C1553, and left to it), split by Mercury's delete rule
+    (tagged ``nmas-managed`` AND in its created-object record: deleted, so the far port is free
+    for the next device) from the rest (kept: Mercury deletes nothing it did not make, so each
+    is named). Raises when NetBox cannot be read: unknown is not none."""
+    from modules import netbox_guard
+    from modules.netbox_client import _nb_get, _nb_ready
+
+    ok, err, session, base = _nb_ready()
+    if not ok:
+        raise RuntimeError(err or "NetBox is not reachable")
+    from modules.nsot import console_path
+
+    console = {console_path.CONSOLE_PORT, console_path.SERVER_PORT}
+    out = {"delete": [], "keep": []}
+    for obj in sorted(_nb_get(session, base, "dcim/cables/", device_id=nb_id) or [],
+                      key=lambda o: o.get("id") or 0):
+        if any(str(t.get("object_type")) in console for end in ("a_terminations",
+                                                                 "b_terminations")
+               for t in obj.get(end) or []):
+            continue                              # the console step's (C1553), never twice
+        mine = (netbox_guard.has_managed_tag(obj)
+                and netbox_guard.was_created_by_nmas(list_name, "dcim/cables", obj["id"]))
+        out["delete" if mine else "keep"].append({"id": obj["id"],
+                                                   "cable": _cable_words(obj)})
+    return out
+
+
+def netbox_cables_left(session, base: str, device_id, ids) -> list:
+    """Which of the cables *ids* NetBox still holds on device *device_id*: the read-back of
+    Retire's cable deletes (none, when they landed). Raises when NetBox cannot be read."""
+    from modules.netbox_client import _nb_get
+
+    wanted = {str(i) for i in ids}
+    return [o for o in _nb_get(session, base, "dcim/cables/", device_id=device_id) or []
+            if str(o.get("id")) in wanted]
+
+
 def free_netbox_addresses(session, base: str, device_id, addresses: dict,
                           record_patch: dict = None, done: dict = None) -> None:
     """THE address-freeing of a NetBox device record (C1494's, shared with C1504's Free on the
@@ -1568,6 +1623,7 @@ def _netbox_record_facts(list_name: str, hostname: str, nb: dict) -> dict:
         (nb_id is not None and e.get("id") == nb_id)
         or (e.get("name") or "").lower() == hostname.lower())]
     patch, not_doing, addresses = None, [], {"delete": [], "unassign": []}
+    cables = {"delete": [], "keep": []}
     if nb_id is not None:
         if nb.get("writes"):
             patch = {"id": nb_id, "name": f"{hostname}-retired-{nb_id}"}
@@ -1578,6 +1634,20 @@ def _netbox_record_facts(list_name: str, hostname: str, nb: dict) -> dict:
                                    f"({exc}): whether they would stay held by the retired "
                                    "record is unknown, which is not none; preview again when "
                                    "NetBox answers")}
+            try:
+                cables = _netbox_cable_facts(list_name, nb_id)
+            except Exception as exc:           # noqa: BLE001 - said as the refusal
+                return {"refuse": (f"NetBox device {nb_id}'s cables could not be read "
+                                   f"({exc}): whether a far port would stay joined to the "
+                                   "retired record is unknown, which is not none; preview "
+                                   "again when NetBox answers")}
+            if cables["keep"]:
+                not_doing.append(
+                    "the cable(s) " + ", ".join(c["cable"] for c in cables["keep"])
+                    + f" stay on NetBox device {nb_id}: none is Mercury's to delete (not "
+                    "both tagged nmas-managed and recorded as created), so each far port "
+                    "stays joined to the retired record, and a new device is not cabled to "
+                    "it, until the cable is removed in NetBox")
         else:
             not_doing.append(
                 f"NetBox device {nb_id} is NOT set to Decommissioning or renamed: NetBox writes "
@@ -1610,6 +1680,14 @@ def _netbox_record_facts(list_name: str, hostname: str, nb: dict) -> dict:
                          "a retired record holds no address a new device needs, and the "
                          "unassigned ones survive, named, in NetBox's IPAM")
             patch = dict(patch, addresses=addresses)
+        if cables["delete"]:
+            # ITS CABLES LEAVE IT (C1529): a cable Mercury's import made kept the far port
+            # joined to the retired record, and the import makes no second cable on a port.
+            parts.append("delete the cable(s) Mercury made on it ("
+                         + ", ".join(c["cable"] for c in cables["delete"])
+                         + "; tagged nmas-managed AND recorded as created), then read back "
+                         "that none is left, so each far port is free for a new device's cable")
+            patch = dict(patch, cables=cables)
     if mark:
         parts.append("mark Mercury's created-object entry for dcim/devices "
                      + ", ".join(str(e.get("id")) for e in mark) + " retired: kept with its "
@@ -2719,6 +2797,13 @@ def _retire_netbox_record(list_name: str, hostname: str, w: dict, *, actor: str,
         # record's own write (status and name) carries the primaries' clearing.
         free_netbox_addresses(session, base, patch["id"], addresses,
                               record_patch={"status": "decommissioning", "name": patch["name"]})
+        # ITS CABLES LEAVE IT (C1529): each cable Mercury made on it, so the far port takes
+        # the new device's cable. A cable Mercury did not make was named at the preview, kept.
+        from modules.netbox_client import _nb_delete, last_delete_failure
+        for c in (patch.get("cables") or {}).get("delete") or []:
+            if not _nb_delete(session, base, "dcim/cables/", c["id"]):
+                raise RuntimeError(f"{c['cable']} (NetBox {c['id']}) was not deleted: "
+                                   f"{last_delete_failure()}")
     got = _nb_get_by_id(session, base, "dcim/devices", patch["id"]) or {}
     status = _status_value(got)
     if got.get("name") != patch["name"] or status != "decommissioning":
@@ -2731,3 +2816,10 @@ def _retire_netbox_record(list_name: str, hostname: str, w: dict, *, actor: str,
                                + ", ".join(str(o.get("address")) for o in left)
                                + " after its addresses were deleted or unassigned: the "
                                  "write did not land")
+    gone = [c["id"] for c in (patch.get("cables") or {}).get("delete") or []]
+    if gone:
+        left = netbox_cables_left(session, base, patch["id"], gone)
+        if left:
+            raise RuntimeError(f"NetBox device {patch['id']} still holds cable(s) "
+                               + ", ".join(_cable_words(o) for o in left)
+                               + " after they were deleted: the write did not land")
