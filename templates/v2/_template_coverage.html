@@ -38,7 +38,7 @@
   <div class="table-wrap"><table class="table"><thead><tr><th scope="col">Construct</th><th scope="col">Devices</th><th scope="col">Lines</th></tr></thead><tbody>
     {%- for n in last.next[:10] %}<tr><th scope="row" class="mono">{{ n.construct }}</th><td>{{ n.device_count }} <span class="muted small">{{ n.devices[:6] | join(', ') }}{% if n.devices | length > 6 %} and {{ n.devices | length - 6 }} more{% endif %}</span></td><td>{{ n.occurrences }}</td></tr>{% endfor %}
   </tbody></table></div>
-  {%- if last.next | length > 10 %}<details class="sc-grp" data-keep="cov-next-more"><summary>{{ last.next | length - 10 }} more construct(s)</summary><ul class="small mono">{% for n in last.next[10:] %}<li>{{ n.construct }}: {{ n.device_count }} device(s)</li>{% endfor %}</ul></details>{% endif %}
+  {%- if last.next | length > 10 %}<details class="sc-grp" data-keep="cov-next-more"><summary>{{ (last.next | length) - 10 }} more {{ ((last.next | length) - 10) | plural('construct') }}</summary><ul class="small mono">{% for n in last.next[10:] %}<li>{{ n.construct }}: {{ n.device_count | counted('device') }}</li>{% endfor %}</ul></details>{% endif %}
   {%- else %}<p class="small">Nothing is kept as <span class="mono">unmodeled:</span> on any device checked.</p>{% endif %}
   {%- for g in last.groups %}
   <details class="sc-grp" data-keep="cov-{{ g.key }}"{% if g.key != 'reproduced' and g.devices | length <= 12 %} open{% endif %}>
@@ -46,7 +46,7 @@
     <div class="table-wrap"><table class="table"><tbody>
     {%- for d in g.devices %}<tr data-key="tc-{{ d.host }}"><th scope="row"><a href="{{ url_for('device_v2.device', name=d.host, list=list_name, tab='intent') }}">{{ d.host }}</a></th>
       {%- if d.outcome == 'unreadable' %}<td colspan="2">{{ d.why }}</td>
-      {%- else %}<td>{{ d.fidelity }}% reproduced · {{ d.coverage }}% modelled{% if d.unmodeled %} · {{ d.unmodeled }} unmodelled line(s){% endif %} <span class="muted small">({{ d.template }})</span></td>
+      {%- else %}<td>{{ d.fidelity }}% reproduced · {{ d.coverage }}% modelled{% if d.unmodeled %} · {{ d.unmodeled }} unmodelled {{ d.unmodeled | plural('line') }}{% endif %} <span class="muted small">({{ d.template }})</span></td>
       <td>{%- if d.missing or d.extra %}<details class="bi-dev" data-keep="cov-lines-{{ d.host }}"><summary>the lines</summary>
         {%- if d.missing %}<p class="small">In the saved config, not rendered:</p><pre class="op-diff">{% for l in d.missing %}<span class="op-del">{{ l }}</span>
 {% endfor %}{% if d.missing_more %}<span class="muted">… {{ d.missing_more }} more</span>{% endif %}</pre>{% endif %}

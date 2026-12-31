@@ -46,3 +46,18 @@ def series(names, most: int = None) -> str:
     if most is not None and len(names) > most + 1:
         return ", ".join(names[:most]) + f" and {len(names) - most} more"
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def plural(n, one: str, many: str = "") -> str:
+    """*one* when *n* is 1, else *many* (by default *one* with an "s"): "line" or "lines", never
+    "line(s)" (C901, W1's copy notes). A count that is not a number is said in the plural."""
+    try:
+        single = int(n) == 1
+    except (TypeError, ValueError):
+        single = False
+    return one if single else (many or one + "s")
+
+
+def counted(n, one: str, many: str = "") -> str:
+    """*n* and its noun agreeing with it: "1 line", "3 lines", "0 lines" (`plural`)."""
+    return f"{n} {plural(n, one, many)}"

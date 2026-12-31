@@ -578,8 +578,10 @@ def plan(repo: str, devices: list, steps: list, *, render, eligible=None,
 
 
 def _counted(n: int, noun: str) -> str:
-    """C901: "1 device, 2 groups", never "device(s)/group(s)"."""
-    return f"{n} {noun}{'' if n == 1 else 's'}"
+    """C901: "1 device, 2 groups", never "device(s)/group(s)" (`words.counted`)."""
+    from modules import words
+
+    return words.counted(n, noun)
 
 
 def untyped_new_acls(before: dict, after: dict) -> list:

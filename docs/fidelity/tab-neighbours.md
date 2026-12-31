@@ -15,7 +15,8 @@ BGP for r3, hours old, so each protocol is its last good report), the adjacencie
 The device page's shell is compared in docs/fidelity/device.md.
 Compared 2026-12-29.
 Templates compared: templates/v2/_neighbours.html
-Templates sha256: `cfad8f2d34f5589d421e66148a2eaa7cebfd8a68611b88ecbfd6d51593bb1d8e`
+Compared again 2026-12-31 (C901, the operator's walk W1: "device(s)/group(s)"): each count this record's templates draw says its noun agreeing with it ("1 line", "3 lines") through the `counted` and `plural` filters, a button's label ("Deploy 3 lines to r2") by its own ending, never "line(s)"; a word's ending only, no region moves and every verdict stands. Compared by the templates' diff. Templates sha256 before: `cfad8f2d34f5589d421e66148a2eaa7cebfd8a68611b88ecbfd6d51593bb1d8e`.
+Templates sha256: `858297da5da3d71b30ff442dd4803a65a3ecccb4d0c44b583bd299d0f5ac95d7`
 
 The shot showed one defect, fixed in the change that wrote this record: the last-good line drew
 "As of 04:12 MDT : r3's …", the flex row's gap between the time and its words (C4704); the words

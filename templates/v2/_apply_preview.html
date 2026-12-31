@@ -98,7 +98,7 @@
     {%- if r.refused %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ r.refused }}</p></div>{% endif %}
     {%- for b in r.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}
     {%- if r.program %}
-    <h3 class="apply-sub">The program: exactly these {{ r.program | length }} line(s), in order</h3>
+    <h3 class="apply-sub">The program: exactly {{ 'this' if r.program | length == 1 else 'these' }} {{ (r.program | length) | counted('line') }}, in order</h3>
     {{ program_lines(r.program, 'apply-program', '') }}
     {%- else %}
     <p class="muted">{{ r.none }}</p>

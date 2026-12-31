@@ -105,7 +105,7 @@ class TestTheCard:
             "Content-Security-Policy", "")
         what = _part(card, "What will be committed")
         shown = re.findall(r'<span class="op-(?:add|del)?[^"]*">', what)
-        assert "host_vars/r2.yml" in what and "more line(s), in the whole document below" in what
+        assert "host_vars/r2.yml" in what and "more lines, in the whole document below" in what
         assert "The whole document (" in what and "interfaces:" in what
         assert len(shown) <= 8
         assert "Every line of r2's saved config is modelled by its template" in card

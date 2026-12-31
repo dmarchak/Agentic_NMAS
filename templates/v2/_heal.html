@@ -31,7 +31,7 @@
   <section class="card set-card heal-card" id="heal-mode" aria-labelledby="h-heal-mode">
     <div class="card-head"><h2 id="h-heal-mode">Self-healing on {{ net }}</h2>{{ badge(h.chip[0], h.chip[1]) }}</div>
     {%- if saved %}
-    <div class="notice notice-{{ 'muted' if saved.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p><strong>Confirmed:</strong> {{ net }}'s self-healing is {{ {'off': 'off', 'dry_run': 'dry run', 'auto': 'Auto'}[saved.mode] }}{% if saved.until %} until {{ saved.until }}, then dry run{% endif %}, policy <span class="mono">{{ saved.policy_fingerprint }}</span>, {{ saved.changes | length }} value(s) changed, recorded with your reason {{ stamp(saved.at) }}. Nothing was sent to a device.{% if not saved.recorded %} <strong>Saved, and its record could not be written.</strong>{% endif %}</p></div>
+    <div class="notice notice-{{ 'muted' if saved.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p><strong>Confirmed:</strong> {{ net }}'s self-healing is {{ {'off': 'off', 'dry_run': 'dry run', 'auto': 'Auto'}[saved.mode] }}{% if saved.until %} until {{ saved.until }}, then dry run{% endif %}, policy <span class="mono">{{ saved.policy_fingerprint }}</span>, {{ (saved.changes | length) | counted('value') }} changed, recorded with your reason {{ stamp(saved.at) }}. Nothing was sent to a device.{% if not saved.recorded %} <strong>Saved, and its record could not be written.</strong>{% endif %}</p></div>
     {%- endif %}
     {%- if off %}
     <div class="notice notice-{{ 'muted' if off.recorded or off.nothing else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p>{% if off.nothing %}<strong>{{ off.words | people }}.</strong>{% else %}<strong>Turned off</strong> {{ stamp(off.at) }}: {{ off.words | people }}.{% if not off.recorded %} <strong>Turned off, and its record could not be written.</strong>{% endif %}{% endif %}</p></div>
@@ -140,7 +140,7 @@
     <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<p><strong>Not saved:</strong> {{ told_refused }}.</p></div>
     {%- endif %}
     {%- if told_saved %}
-    <div class="notice notice-{{ 'muted' if told_saved.recorded or told_saved.nothing else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p>{% if told_saved.nothing %}<strong>Nothing changed:</strong> Who is told already held what was sent.{% else %}<strong>Saved:</strong> {{ told_saved.team_name or 'no team' }} is told about {{ net }}'s self-healing, for {{ told_saved.events | length }} event(s), recorded {{ stamp(told_saved.at) }}.{% if not told_saved.recorded %} <strong>Saved, and its record could not be written.</strong>{% endif %}{% endif %}</p></div>
+    <div class="notice notice-{{ 'muted' if told_saved.recorded or told_saved.nothing else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p>{% if told_saved.nothing %}<strong>Nothing changed:</strong> Who is told already held what was sent.{% else %}<strong>Saved:</strong> {{ told_saved.team_name or 'no team' }} is told about {{ net }}'s self-healing, for {{ (told_saved.events | length) | counted('event') }}, recorded {{ stamp(told_saved.at) }}.{% if not told_saved.recorded %} <strong>Saved, and its record could not be written.</strong>{% endif %}{% endif %}</p></div>
     {%- endif %}
     {%- endset %}
     {%- if h.told.state != 'ok' %}

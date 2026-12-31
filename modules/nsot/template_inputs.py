@@ -253,7 +253,7 @@ def _seed_and_commit(list_name: str, repo: str, actor: str = "nmas") -> dict:
 
     commit = repo_service.save_templates(
         list_name, untracked, actor=actor,
-        message=f"template: seed library ({len(untracked)} file(s))",
+        message=f"template: seed library ({len(untracked)} file{'' if len(untracked) == 1 else 's'})",
         paths=untracked)
     result["commit"] = commit.get("commit", "")
     if not commit.get("ok"):

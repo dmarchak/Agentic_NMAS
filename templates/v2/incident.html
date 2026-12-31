@@ -310,7 +310,7 @@
     <h3>Mercury's diagnosis</h3>
     {%- if hd.state == 'done' %}
     {%- set dd = hd.result %}
-    <p>{{ badge(dd.chip, dd.level) }} <span class="small muted">{{ dd.runbook_words | times }}{% if dd.actor %}, by {{ dd.actor | people }}{% endif %}, {{ dd.commands }} read(s) on {{ dd.devices | join(' and ') }}{% if dd.finished_at %}, {{ at(dd.finished_at) }}{% endif %}, with no AI</span></p>
+    <p>{{ badge(dd.chip, dd.level) }} <span class="small muted">{{ dd.runbook_words | times }}{% if dd.actor %}, by {{ dd.actor | people }}{% endif %}, {{ dd.commands | counted('read') }} on {{ dd.devices | join(' and ') }}{% if dd.finished_at %}, {{ at(dd.finished_at) }}{% endif %}, with no AI</span></p>
     {%- if dd.hypotheses %}
     <ol class="set-list small inc-hyp">{% for h in dd.hypotheses %}<li>{{ h.claim | times }} <span class="muted">({{ h.strength }}, {{ h.layer }}{% if h.incomplete %}; evidence incomplete: {{ h.incomplete | join('; ') }}{% endif %})</span>{% if h.todo %} {{ h.todo | times }}.{% endif %}</li>{% endfor %}</ol>
     {%- else %}

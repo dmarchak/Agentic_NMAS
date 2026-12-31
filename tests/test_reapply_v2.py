@@ -109,10 +109,10 @@ def test_c4700_a_preview_says_what_it_would_send_never_that_it_sent(planned, mon
     _r, html = _page(planned)
     summary = {m.group(1): m.group(2) for m in re.finditer(
         r'<summary><strong>(r\d)</strong>(.*?)</summary>', html, re.S)}
-    assert "line(s) sent" not in html, html
-    assert "1 line(s) to send" in summary["r1"], summary["r1"]          # will be restored
+    assert "line(s)" not in html and "lines sent" not in html, html
+    assert "1 line to send" in summary["r1"], summary["r1"]          # will be restored
     for blocked in ("r2", "r3"):                                         # needs a reason; blocked
-        assert "1 line(s) planned, not sent in this re-apply" in summary[blocked], \
+        assert "1 line planned, not sent in this re-apply" in summary[blocked], \
             summary[blocked]
     got = {}
     monkeypatch.setattr("modules.nsot.listref.exists", lambda n: n == "Lab")
@@ -120,7 +120,7 @@ def test_c4700_a_preview_says_what_it_would_send_never_that_it_sent(planned, mon
                         lambda *a, **k: got.update(sent=set(a[2])) or "job9")
     r = post_confirm(planned["client"], "/v2/history/reapply/confirm", confirm_body(html))
     assert r.status_code == 202, r.get_data(as_text=True)[:400]
-    to_send = {d for d, words in summary.items() if "line(s) to send" in words}
+    to_send = {d for d, words in summary.items() if re.search(r"\d+ lines? to send", words)}
     assert got["sent"] == to_send and not got["sent"] & {"r2", "r3"}, (got, to_send)
 
 

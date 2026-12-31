@@ -304,12 +304,12 @@ class TestTheAttribution:
         # device had it at the capture before: a departure the deploy restores, not a line
         # an earlier edit left pending.
         assert set(g) == {"edit", "departure", "pending"}, "no profile group: r2's profile supplies nothing"
-        assert "From this edit: <strong>1</strong> line(s)" in g["edit"]
+        assert "From this edit: <strong>1</strong> line</p>" in g["edit"]
         assert _pre(g["edit"]) == [" shutdown"]
         assert "Restores a departure captured" in g["departure"] and "(capture)" in g["departure"]
-        assert "<strong>1</strong> line(s) the device had before and has lost since" in g["departure"]
+        assert "<strong>1</strong> line the device had before and has lost since" in g["departure"]
         assert _pre(g["departure"]) == ["lldp run"]
-        assert ("Not from this edit: <strong>0</strong> line(s), already pending before it. "
+        assert ("Not from this edit: <strong>0</strong> lines, already pending before it. "
                 "They are sent too.") in g["pending"] and _pre(g["pending"]) == []
         assert a["warn"] is None
 
@@ -327,13 +327,13 @@ class TestTheAttribution:
         assert list(g) == ["profile", "edit", "departure", "pending"], "the profile's group first"
         inherited = _pre(g["profile"])
         assert ("Inherited from the network's monitoring profile: "
-                f"<strong>{len(inherited)}</strong> line(s)") in g["profile"]
+                f"<strong>{len(inherited)}</strong> line{'' if len(inherited) == 1 else 's'}") in g["profile"]
         assert "lldp run" in inherited and "snmp-server trap-source Loopback0" in inherited
         assert all(line.startswith(("snmp", "lldp")) for line in inherited), inherited
         assert _pre(g["edit"]) == ["ntp server 192.0.2.99"]
-        assert "From this edit: <strong>1</strong> line(s)" in g["edit"]
+        assert "From this edit: <strong>1</strong> line</p>" in g["edit"]
         assert _pre(g["departure"]) == ["ip ssh maxstartups 128"] and _pre(g["pending"]) == []
-        assert "Not from this edit: <strong>0</strong> line(s)" in g["pending"]
+        assert "Not from this edit: <strong>0</strong> lines" in g["pending"]
         # Every line sent is in exactly one group: none rides along unattributed.
         sent = re.findall(r'<span class="op-add">(.*?)</span>', card)
         grouped = inherited + _pre(g["edit"]) + _pre(g["departure"]) + _pre(g["pending"])
@@ -349,7 +349,7 @@ class TestTheAttribution:
         assert a["warn"].endswith("."), a["warn"]
         g = a["groups"]
         assert list(g) == ["profile", "edit", "departure", "pending"], list(g)
-        assert "From this edit: <strong>0</strong> line(s)" in g["edit"] and _pre(g["edit"]) == []
+        assert "From this edit: <strong>0</strong> lines" in g["edit"] and _pre(g["edit"]) == []
         assert _pre(g["departure"]) == ["ip ssh maxstartups 128"] and _pre(g["pending"]) == []
         assert "lldp run" in _pre(g["profile"])
 
@@ -373,7 +373,7 @@ class TestTheAttribution:
                   re.findall(r'<div data-attribution-group="(\w+)">(.*?)</div>', part, re.S)}
         assert f"This edit: <code>{sha[:8]}</code> {subject}" in part
         assert set(groups) == {"edit", "departure", "pending"}, list(groups)
-        assert "From this edit: <strong>1</strong> line(s)" in groups["edit"]
+        assert "From this edit: <strong>1</strong> line</p>" in groups["edit"]
         assert _pre(groups["edit"]) == [" shutdown"]
         assert _pre(groups["departure"]) == ["lldp run"] and _pre(groups["pending"]) == []
 
@@ -626,7 +626,7 @@ class TestTheWalksRemoval:
         classes = re.search(r'class="([^"]*)"', button.group(0)).group(1).split() if button \
             else []
         assert button and " disabled" in button.group(0) and "op-confirm" not in classes \
-            and re.search(r"Deploy \d+ line\(s\) to r2", ticked), \
+            and re.search(r"Deploy \d+ lines? to r2", ticked), \
             "Deploy drawn disabled, never offered"
         assert seen == [], "a plan waiting on its Why reached the pipeline"
 

@@ -89,7 +89,7 @@
     {%- for b in c.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}
     {%- if c.refused %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ c.refused }}</p></div>{% endif %}
     {%- if c.sent %}
-    <p>Exactly these {{ c.sent | length }} line(s), in order.</p>
+    <p>Exactly {{ 'this' if c.sent | length == 1 else 'these' }} {{ (c.sent | length) | counted('line') }}, in order.</p>
     {{ program_lines(c.sent) }}
     {%- for n in c.notes %}<p class="op-wait">{{ n.title }}</p>{% if n.lines %}<pre class="op-diff">{{ n.lines | join('\n') }}</pre>{% endif %}{% endfor %}
     {%- else %}
@@ -103,7 +103,7 @@
   </div></div>
   <div class="op-part"><h3>What will not happen</h3><div>
     {%- if c.residue %}
-    <p>{{ c.residue | length }} line(s) on {{ c.host }} that this moment lacks will NOT be removed: removal has one home, Plan a deploy's Remove lines.</p>
+    <p>{{ (c.residue | length) | counted('line') }} on {{ c.host }} that this moment lacks will NOT be removed: removal has one home, Plan a deploy's Remove lines.</p>
     <pre class="op-diff">{{ c.residue | join('\n') }}</pre>
     {%- endif %}
     {%- if c.excluded %}<p>Excluded, as every restore: {{ c.excluded | join('; ') }}.</p>{% endif %}
@@ -120,7 +120,7 @@
     <p class="op-note">{{ c.effect }} Bound to program {{ c.command_hash[:12] }} and to the list {{ c.list }}: if {{ c.host }} moves before you confirm, nothing is sent.</p>
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="restore"
             hx-post="{{ url_for('device_v2.restore_confirm', name=c.host) }}" hx-target="#device-op" hx-sync="closest .op-card:replace" hx-swap="outerHTML"
-            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "moment": c.moment, "un_onboard": "1" if c.un_onboard else "", "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "authorise": c.confirm.authorise | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Re-apply {{ c.sent | length }} line(s) to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the restore…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
+            hx-disabled-elt="this" hx-vals='{{ {"list": c.list, "back": c.back, "moment": c.moment, "un_onboard": "1" if c.un_onboard else "", "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "authorise": c.confirm.authorise | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Re-apply {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the restore…</span></button>{{ how('restore', compact=True, op='restore') }}</span>
     {%- else %}
     <p class="op-note">Not available:
       {%- if c.waiting %} waits on your stated reason on every line above that needs one; give it and the plan is computed again.
@@ -146,7 +146,7 @@
   <div class="op-hd"><h2 id="op-title">Re-apply {{ c.moment_words }} to {{ c.host }} {{ badge(c.rollback_badge if c.rolled_back else c.words, c.level) }}</h2>
     <div class="op-hd-actions">{{ how('restore') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div>
-    <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ c.sent | length }} line(s); {{ c.match_words }}.{% else %} {{ c.none }}{% endif %}</p>
+    <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ (c.sent | length) | counted('line') }}; {{ c.match_words }}.{% else %} {{ c.none }}{% endif %}</p>
     {%- for s in c.checks %}{% if s %}<p>{{ s }}</p>{% endif %}{% endfor %}
     {%- include "v2/_op_saved.html" %}
     {%- if c.rolled_back %}<p><strong>Rolled back ({{ c.rollback_state | replace('_', ' ') }}):</strong> {{ c.rollback_detail }}</p>{% endif %}

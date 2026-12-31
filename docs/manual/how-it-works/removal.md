@@ -87,7 +87,7 @@ shape that needs the device's live BGP process runs only when asked for by name.
 
 ## The run
 
-You confirm the deploy as usual (**Deploy <N> line(s) to <device>**). Before the pipeline, the apply
+You confirm the deploy as usual (**Deploy <N> lines to <device>**). Before the pipeline, the apply
 checks that every removal still matches a line on the device's committed saved config and carries a
 reason of the right shape. The removal then rides at the END of the deploy's program, after the
 additions and any re-created IP SLA operations, through the same pipeline (see

@@ -268,7 +268,7 @@ class TestNoPageAsksLoki:
         read_at = store(fill())
         html = lab["client"].get("/v2/device/r3/logs").get_data(as_text=True)
         assert page == [], page
-        assert re.search(r"\d+ heartbeat\(s\) in the last 24 h, the last <time", html), html
+        assert re.search(r"\d+ heartbeats? in the last 24 h, the last <time", html), html
         assert "<code>%SEC_LOGIN-5-LOGIN_SUCCESS</code>" in html
         assert f'data-age="{read_at}"' in html and "held by Mercury" in html
         assert "nmas:logs from:body" in html

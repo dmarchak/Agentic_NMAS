@@ -145,6 +145,22 @@ def series(names, most=None) -> str:
     return words.series(list(names or ()), most)
 
 
+@bp.app_template_filter("counted")
+def counted(n, one, many="") -> str:
+    """A count and its noun agreeing with it ("1 line", "3 lines"), from `words.counted`."""
+    from modules import words
+
+    return words.counted(n, one, many)
+
+
+@bp.app_template_filter("plural")
+def plural(n, one, many="") -> str:
+    """The noun alone agreeing with *n*, for a count drawn apart from it (`words.plural`)."""
+    from modules import words
+
+    return words.plural(n, one, many)
+
+
 @bp.app_template_filter("platform_words")
 def platform_words(key) -> str:
     """A platform's dialect key in words (the IOS-XE dialect → "IOS-XE") from

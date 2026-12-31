@@ -18,7 +18,8 @@ page's Connections at 1440, 1280 and 390, Diagnostics at 1440 and 1280, Access a
 Platforms and roles at 1280, Console servers at 1280 and 390.
 Compared 2026-12-29.
 Templates compared: templates/v2/settings_installation.html, templates/v2/_records_db_card.html, templates/v2/_records_stores.html, templates/v2/_install_access.html, templates/v2/_install_platforms.html, templates/v2/_diag_redaction.html, templates/v2/_diag_drift.html, templates/v2/_diag_inflight.html, templates/v2/_diag_log.html, templates/v2/_console_servers.html
-Templates sha256: `5eff391d2a716156bfd37aecf0193e60abfb41e0c688bb8b1e5ffff3956322ba`
+Compared again 2026-12-31 (C901, the operator's walk W1: "device(s)/group(s)"): each count this record's templates draw says its noun agreeing with it ("1 line", "3 lines") through the `counted` and `plural` filters, a button's label ("Deploy 3 lines to r2") by its own ending, never "line(s)"; a word's ending only, no region moves and every verdict stands. Compared by the templates' diff. Templates sha256 before: `5eff391d2a716156bfd37aecf0193e60abfb41e0c688bb8b1e5ffff3956322ba`.
+Templates sha256: `9defa61f7d1373c744ce858744dcf8135fef56072e543323ac35634587e02fa3`
 
 The shots showed three defects, fixed in the change that wrote this record: Connections' sentence
 put two connections in the singular ("NetBox connection and Proxmox has not been read yet",

@@ -105,7 +105,7 @@ time and **Save <device>'s running config…** beside it, which opens the captur
 
 ## Confirm and apply {#confirm-and-apply}
 
-You press the card's **Deploy N line(s) to <device>** (or, for several devices, the batch
+You press the card's **Deploy N lines to <device>** (or, for several devices, the batch
 Apply's confirm). The device card posts its form, each reason as typed when you pressed, with
 the program it drew (its hash without the reasons, and its capture's), to
 `/v2/device/<device>/deploy/confirm`, which plans again with those reasons: if that is the

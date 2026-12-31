@@ -38,7 +38,7 @@ In NetBox, with the operator's login (docs/LAB9_NETBOX_STEPS.md sections 8 and 9
 1. **Steer.** SDN › Apps, DHCP steering, **Preview steering…**. Read the rows: on each edge
    switch, one "client request, unicast to the server" per host port and two "server reply on
    an edge port, dropped"; on each switch between, one "steered request, toward the server".
-   Press **Steer DHCP on N switch(es)**.
+   Press **Steer DHCP on N switches**.
    - **PASS:** the card says "DHCP steering applied", Verified, every switch "read back as sent".
 2. **Watch host B.** On host B, start a capture of DHCP: `sudo tcpdump -ni <its interface>
    -e port 67 or port 68` (or Wireshark with the filter `bootp`).
@@ -56,7 +56,7 @@ In NetBox, with the operator's login (docs/LAB9_NETBOX_STEPS.md sections 8 and 9
      and REQUEST (2 or more since the last read; SDN › Flows reads every 30 s). Back on SDN ›
      Apps, the card's **Counted** line has risen too.
 5. **Remove (when the test is done, or to compare).** **Remove steering…**, then **Remove N
-   steering flow(s)**.
+   steering flows**.
    - **PASS:** the card says "Removed DHCP steering"; renewing host A's lease again, host B's
      capture now shows host A's broadcast DISCOVER (it floods as before).
 

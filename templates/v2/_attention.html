@@ -303,7 +303,7 @@
         {%- set to_deploy, to_edit = grp.actions[0], grp.actions[1] %}
         {%- set deploy_hover = to_deploy.do ~ ': ' ~ to_deploy.asserts ~ ('. ' ~ to_deploy.note if to_deploy.note else '') %}
         {%- set edit_hover = to_edit.do ~ ': ' ~ to_edit.asserts ~ ('. ' ~ to_edit.note if to_edit.note else '') %}
-        <p class="att-dep-ways small" data-side="{{ grp.side }}" data-opens="{{ to_deploy.open }} {{ to_edit.open }}" title="{{ grp.lines | length }} line(s) {{ grp.side }}">
+        <p class="att-dep-ways small" data-side="{{ grp.side }}" data-opens="{{ to_deploy.open }} {{ to_edit.open }}" title="{{ (grp.lines | length) | counted('line') }} {{ grp.side }}">
           {%- if grp.sign == '-' %}<a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, op='deploy') }}" title="{{ deploy_hover }}">Remove it from the device…</a>{{ how('deploy', compact=True, op='deploy') }} <a class="btn btn-small btn-outline" data-op="edit-intent" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent', edit=1) }}" title="{{ edit_hover }}">Adopt it into intent…</a>{{ how('edit-intent', compact=True, op='editing intent') }}
           {%- else %}<a class="btn btn-small btn-outline" data-op="deploy" data-next-acts="deploy_card" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, op='deploy') }}" title="{{ deploy_hover }}">Deploy it…</a>{{ how('deploy', compact=True, op='deploy') }} <a class="btn btn-small btn-outline" data-op="edit-intent" data-next-acts="intent_edit" href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent', edit=1) }}" title="{{ edit_hover }}">Remove it from intent…</a>{{ how('edit-intent', compact=True, op='editing intent') }}
           {%- endif %}
@@ -535,7 +535,7 @@
         <h3>Mercury's diagnosis</h3>
         {%- if hd.state == 'done' %}
         {%- set dd = hd.result %}
-        <p>{{ badge(dd.chip, dd.level) }} <span class="small muted">{{ dd.runbook_words }}{% if dd.actor %}, by {{ dd.actor | people }}{% endif %}, {{ dd.commands }} read(s) on {{ dd.devices | join(' and ') }}{% if dd.finished_at %}, {{ stamp(dd.finished_at) }}{% endif %}{% if dd.incident %}, incident <span class="mono">{{ dd.incident }}</span>{% endif %}</span></p>
+        <p>{{ badge(dd.chip, dd.level) }} <span class="small muted">{{ dd.runbook_words }}{% if dd.actor %}, by {{ dd.actor | people }}{% endif %}, {{ dd.commands | counted('read') }} on {{ dd.devices | join(' and ') }}{% if dd.finished_at %}, {{ stamp(dd.finished_at) }}{% endif %}{% if dd.incident %}, incident <span class="mono">{{ dd.incident }}</span>{% endif %}</span></p>
         {%- if dd.hypotheses %}
         <ol class="set-list small">{% for h in dd.hypotheses %}<li>{{ h.claim | times }} <span class="muted">({{ h.strength }}, {{ h.layer }}{% if h.incomplete %}; evidence incomplete: {{ h.incomplete | join('; ') }}{% endif %})</span>{% if h.todo %} {{ h.todo | times }}.{% endif %}</li>{% endfor %}</ol>
         {%- else %}

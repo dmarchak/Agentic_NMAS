@@ -29,10 +29,10 @@
   <p class="muted" role="status">Loading older lines: held from {{ stamp(h.from_iso) }}; the logs reader is reading back to {{ g.window_hours }} h, and this tab fills itself as it does.</p>
   {%- endif %}
   {%- if g.heartbeat %}
-  <p class="cov-head">{% if g.heartbeat.count %}{{ icon('check') }} {{ g.heartbeat.count }} heartbeat(s) {% if g.heartbeat.loading %}since {{ stamp(g.heartbeat.from_iso) }} (older ones are loading){% else %}in the last {{ g.window_hours }} h{% endif %}, the last {{ stamp(g.heartbeat.last_iso) }}. They are folded here; any other line about the heartbeat applet is listed below.{% elif g.heartbeat.loading %}{{ icon('info') }} No heartbeat line from {{ device.hostname }} since {{ stamp(g.heartbeat.from_iso) }}; older ones are loading.{% else %}{{ icon('warn') }} No heartbeat line from {{ device.hostname }} in the last {{ g.window_hours }} h.{% endif %}</p>
+  <p class="cov-head">{% if g.heartbeat.count %}{{ icon('check') }} {{ g.heartbeat.count | counted('heartbeat') }} {% if g.heartbeat.loading %}since {{ stamp(g.heartbeat.from_iso) }} (older ones are loading){% else %}in the last {{ g.window_hours }} h{% endif %}, the last {{ stamp(g.heartbeat.last_iso) }}. They are folded here; any other line about the heartbeat applet is listed below.{% elif g.heartbeat.loading %}{{ icon('info') }} No heartbeat line from {{ device.hostname }} since {{ stamp(g.heartbeat.from_iso) }}; older ones are loading.{% else %}{{ icon('warn') }} No heartbeat line from {{ device.hostname }} in the last {{ g.window_hours }} h.{% endif %}</p>
   {%- endif %}
   {%- if g.unsync %}
-  <p class="muted">{{ g.unsync }} line(s) carry a device time {{ device.hostname }} marks unsynchronised (*): its clock is not trusted, so each line is placed by when {{ brand.short }} received it.</p>
+  <p class="muted">{{ g.unsync | counted('line') }} {{ 'carries' if g.unsync == 1 else 'carry' }} a device time {{ device.hostname }} marks unsynchronised (*): its clock is not trusted, so each line is placed by when {{ brand.short }} received it.</p>
   {%- endif %}
   {%- if not g.lines %}
   <p class="cov-head">{{ icon('info') }} {{ device.hostname }} sent nothing but heartbeats {% if h.loading %}since {{ stamp(h.from_iso) }}{% else %}in the last {{ g.window_hours }} h{% endif %}.</p>

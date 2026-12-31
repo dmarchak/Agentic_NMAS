@@ -62,7 +62,7 @@ credential store. The preview opens no device session:
    Sent: nothing. Recorded: nothing. Each device says whether its intent is unchanged, will be
    set back to the moment's by a forward commit, or will be removed (un-onboarding).
 
-On the device's card the confirm is **Re-apply N line(s) to <device>**, bound to the program
+On the device's card the confirm is **Re-apply N lines to <device>**, bound to the program
 and the list shown; it needs a verified person. **Choose another moment** returns to the list
 of restore points with nothing sent. When a gate fails or a reason is still owed, the card
 says so in place of the confirm and offers **Preview it again**, which builds the plan

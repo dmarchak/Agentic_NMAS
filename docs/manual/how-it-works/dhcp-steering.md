@@ -55,7 +55,7 @@ flows for its channel and for link discovery match other packets, so they stay a
    anything else of this feature's on that switch is removed by delete-strict, and each new
    flow is added with a fresh Mercury cookie. The preview lists every request with its REST
    body and priority, and its hash. Nothing is sent.
-3. `hash`: you press **Steer DHCP on <N> switch(es)**, as a verified person. Mercury makes the
+3. `hash`: you press **Steer DHCP on <N switches>**, as a verified person. Mercury makes the
    whole preview again, from the export, the tables and the cookies the preview drew, and
    compares its hash with the one you confirmed; if anything moved, nothing is sent and the
    card names both hashes.
@@ -104,7 +104,7 @@ ones you read.
 **Remove steering…** previews the removal of exactly the flows this feature recorded, each by
 delete-strict on its table, priority, match and cookie, never a wildcard: a neighbouring flow
 with the same match is untouched. A recorded flow already gone from its switch is named, and
-its record is closed at the confirm. Press **Remove <N> steering flow(s)** to remove them, as a
+its record is closed at the confirm. Press **Remove <N steering flows>** to remove them, as a
 verified person, bound to the preview's hash. The NSOT export and the NetBox Service are
 untouched.
 

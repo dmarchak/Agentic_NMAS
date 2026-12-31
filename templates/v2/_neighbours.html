@@ -27,7 +27,7 @@
   {%- endif %}
   {%- set bad = n.counts.get('down', 0) + n.counts.get('not_seen', 0) %}
   {%- if n.protocols %}
-  <p class="cov-head">{% if bad %}{{ icon('warn') }} {{ bad }} adjacency(ies) intent implies {{ 'is' if bad == 1 else 'are' }} not up on {{ device.hostname }}.{% else %}{{ icon('check') }} Every adjacency intent implies for {{ device.hostname }} that is measured is up.{% endif %}</p>
+  <p class="cov-head">{% if bad %}{{ icon('warn') }} {{ bad | counted('adjacency', 'adjacencies') }} intent implies {{ 'is' if bad == 1 else 'are' }} not up on {{ device.hostname }}.{% else %}{{ icon('check') }} Every adjacency intent implies for {{ device.hostname }} that is measured is up.{% endif %}</p>
   {%- for p in n.protocols %}
   <h3 class="nb-proto">{{ p.words }}</h3>
   {%- if p.why %}<p class="muted">{{ p.why }}.</p>{% endif %}

@@ -223,7 +223,7 @@
   <div class="op-hd"><h2 id="tpl-h">{{ op.list }}'s library {{ badge('seeded', 'ok') if op.added else badge('unchanged', 'muted') }}</h2>
     <div class="op-hd-actions">{{ how('edit-template', 'seed') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div>
-    {%- if op.added %}<p>Commit <span class="mono">{{ (op.commit or '')[:10] }}</span> "template: seed library ({{ op.added | length }} file(s))", as {{ op.actor | people }}: {% for f in op.added %}<span class="mono">{{ f }}</span>{{ ', ' if not loop.last }}{% endfor %}. Approve each template on its row before a deploy renders through it.</p>
+    {%- if op.added %}<p>Commit <span class="mono">{{ (op.commit or '')[:10] }}</span> "template: seed library ({{ (op.added | length) | counted('file') }})", as {{ op.actor | people }}: {% for f in op.added %}<span class="mono">{{ f }}</span>{{ ', ' if not loop.last }}{% endfor %}. Approve each template on its row before a deploy renders through it.</p>
     {%- else %}<p>Nothing was added: the network had every shipped file.</p>{% endif %}
     {%- if op.left %}<p class="notice notice-warn">{{ icon('warn', 16) }} Left for their own commit (edited, not committed): {{ op.left | join(', ') }}.</p>{% endif %}</div></div>
 </section>

@@ -181,7 +181,7 @@ class TestTheWizardDrawsIt:
         said = f"{k} change{'' if k == 1 else 's'} ({n} lines with context)"
         assert f"{said}: exactly these, in order." in html, html
         assert f"merge-only: {said}, sent in order." in html, html
-        assert f"Deploy {n} line(s) to s4" in html
+        assert f"Deploy {n} line{'' if n == 1 else 's'} to s4" in html
         # Every line a change: the lines alone, as before.
         every = dict(d, to_add=list(d["commands"]))
         plan2 = dict(plan, devices=[every])

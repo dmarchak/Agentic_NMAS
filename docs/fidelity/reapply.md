@@ -14,7 +14,8 @@ the fleet snapshot holds it) and one the snapshot predates.
 Compared 2026-12-29.
 Templates compared: templates/v2/reapply.html, templates/v2/_reapply_preview.html
 Compared again 2026-12-31 (C901, the operator's walk W1): the confirm counts in words, "Re-apply to 2 devices" and "Re-apply to 1 device", never "device(s)"; the words only, nothing placed moves, and every verdict stands. Compared by the templates' diff. Templates sha256 before: `8160eba81e09a7808e49fbffe70004ce8d947e16ef6cd5918d3fc09d5c7e45e9`.
-Templates sha256: `08e64264876c4f4578e786678e02b5231a1f5a44e20bd45529c2341eb3c14704`
+Compared again 2026-12-31 (C901, the operator's walk W1: "device(s)/group(s)"): each count this record's templates draw says its noun agreeing with it ("1 line", "3 lines") through the `counted` and `plural` filters, a button's label ("Deploy 3 lines to r2") by its own ending, never "line(s)"; a word's ending only, no region moves and every verdict stands. Compared by the templates' diff. Templates sha256 before: `08e64264876c4f4578e786678e02b5231a1f5a44e20bd45529c2341eb3c14704`.
+Templates sha256: `cdf12677239ab3ddf844478a0fce8aa87a90d11085aa13155c1145c6ba1892f1`
 
 The shot showed one defect, fixed in the change that wrote this record: each device's line said
 "1 line(s) sent" in a preview, and under "blocked: nothing is sent" (C4700); it now says "to

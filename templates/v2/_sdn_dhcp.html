@@ -106,7 +106,7 @@
   <form class="apps-act dhcp-confirm" hx-post="{{ url_for('sdn_dhcp_v2.remove_confirm') }}" hx-target="#dhcp-steering" hx-swap="outerHTML" hx-disabled-elt="find button">
     <input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="hash" value="{{ s.hash }}">
     {{ plan_line }}
-    <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="dhcp-steering" title="Removes exactly these flows as you, each switch held, verified and rolled back on failure"{{ gate('confirm') }}><span class="op-idle">Remove {{ s.flows }} steering flow(s){% if s.closing %} and close {{ s.closing | length }} record{{ 's' if s.closing | length != 1 }}{% endif %}</span><span class="op-busy">Removing…</span></button>{{ how('dhcp-steering', 'confirm') }}
+    <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="dhcp-steering" title="Removes exactly these flows as you, each switch held, verified and rolled back on failure"{{ gate('confirm') }}><span class="op-idle">Remove {{ s.flows | counted('steering flow') }}{% if s.closing %} and close {{ s.closing | length }} record{{ 's' if s.closing | length != 1 }}{% endif %}</span><span class="op-busy">Removing…</span></button>{{ how('dhcp-steering', 'confirm') }}
     {{ close('Cancel') }}
   </form>
   {%- else %}
@@ -115,7 +115,7 @@
     {%- if (s.scope or 'all') != 'all' %}{% for sw in s.chosen %}<input type="hidden" name="switch" value="{{ sw }}">{% endfor %}{% endif %}
     {%- for k, v in s.cookies.items() %}<input type="hidden" name="cookie" value="{{ k }}={{ v }}">{% endfor %}
     {{ plan_line }}
-    <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="dhcp-steering" title="Sends exactly these requests as you, each switch held, verified and rolled back on failure"{{ gate('confirm') }}><span class="op-idle">Steer DHCP on {{ n_sw }} switch(es)</span><span class="op-busy">Steering…</span></button>{{ how('dhcp-steering', 'confirm') }}
+    <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="dhcp-steering" title="Sends exactly these requests as you, each switch held, verified and rolled back on failure"{{ gate('confirm') }}><span class="op-idle">Steer DHCP on {{ n_sw | counted('switch', 'switches') }}</span><span class="op-busy">Steering…</span></button>{{ how('dhcp-steering', 'confirm') }}
     {{ close('Cancel') }}
   </form>
   {%- endif %}

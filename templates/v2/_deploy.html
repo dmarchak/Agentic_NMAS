@@ -46,7 +46,7 @@
     {%- for b in c.blocking %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ b }}</p></div>{% endfor %}
     {%- if c.refused %}<div class="notice notice-danger">{{ icon('warn') }}<p>Not sent: {{ c.refused }}</p></div>{% endif %}
     {%- if c.sent %}
-    <p>{% if c.changes_words %}{{ c.changes_words[0] | upper }}{{ c.changes_words[1:] }}: exactly these, in order.{% else %}Exactly these {{ c.sent | length }} line(s), in order.{% endif %}</p>
+    <p>{% if c.changes_words %}{{ c.changes_words[0] | upper }}{{ c.changes_words[1:] }}: exactly these, in order.{% else %}Exactly {{ 'this' if c.sent | length == 1 else 'these' }} {{ (c.sent | length) | counted('line') }}, in order.{% endif %}</p>
     {{ program_lines(c.sent) }}
     {%- for n in c.notes %}
     {%- if n.attribution %}{{ attribution(n) }}
@@ -178,7 +178,7 @@
     <span class="op-act"><button type="button" class="btn btn-primary op-confirm" data-op="deploy"
             hx-post="{{ url_for('device_v2.deploy_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML"
             hx-disabled-elt="this" hx-include="closest .op-card" hx-sync="closest .op-card:replace" data-needs="{{ c.needs | join(' ') }}"
-            hx-vals='{{ {"list": c.list, "back": c.back, "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "remove": c.confirm.remove | tojson, "authorise": c.confirm.authorise | tojson, "declare": c.confirm.declare | tojson, "shown": (c.shown or {}) | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Deploy {{ c.sent | length }} line(s) to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the deploy…</span></button>{{ how('deploy', compact=True, op='deploy') }}</span>
+            hx-vals='{{ {"list": c.list, "back": c.back, "capture_hash": c.confirm.capture_hash, "command_hash": c.confirm.command_hash, "remove": c.confirm.remove | tojson, "authorise": c.confirm.authorise | tojson, "declare": c.confirm.declare | tojson, "shown": (c.shown or {}) | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Deploy {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}</span><span class="op-busy">Computing the program again and starting the deploy…</span></button>{{ how('deploy', compact=True, op='deploy') }}</span>
     {%- else %}
     {%- if c.waiting and c.sent and c.reasons_only %}
     {#- The board's disabled primary (C1434): Deploy is drawn disabled while a line still
@@ -190,9 +190,9 @@
         hx-post: tests/test_v2_one_confirm.py); disabled, a button sends nothing. #}
     <span class="op-act"><button type="button" class="btn btn-primary" data-op="deploy" disabled aria-describedby="deploy-waits" data-waits="1" data-needs="{{ c.needs | join(' ') }}"
             hx-post="{{ url_for('device_v2.deploy_confirm', name=c.host) }}" hx-target="#device-op" hx-swap="outerHTML" hx-disabled-elt="this" hx-include="closest .op-card" hx-sync="closest .op-card:replace"
-            hx-vals='{{ {"list": c.list, "back": c.back, "capture_hash": (c.shown or {}).get("capture_hash", ""), "command_hash": (c.shown or {}).get("program_hash", ""), "shown": (c.shown or {}) | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Deploy {{ c.sent | length }} line(s) to {{ c.host }}</span><span class="op-busy">Computing the program again with your reasons and starting the deploy…</span></button>{{ how('deploy', compact=True, op='deploy') }}</span>
+            hx-vals='{{ {"list": c.list, "back": c.back, "capture_hash": (c.shown or {}).get("capture_hash", ""), "command_hash": (c.shown or {}).get("program_hash", ""), "shown": (c.shown or {}) | tojson} | tojson }}'{{ gate('confirm') }}><span class="op-idle">Deploy {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}</span><span class="op-busy">Computing the program again with your reasons and starting the deploy…</span></button>{{ how('deploy', compact=True, op='deploy') }}</span>
     {%- elif c.waiting and c.sent %}
-    <span class="op-act"><button type="button" class="btn btn-primary" data-op="deploy" disabled aria-describedby="deploy-waits">Deploy {{ c.sent | length }} line(s) to {{ c.host }}</button>{{ how('deploy', compact=True, op='deploy') }}</span>
+    <span class="op-act"><button type="button" class="btn btn-primary" data-op="deploy" disabled aria-describedby="deploy-waits">Deploy {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}</button>{{ how('deploy', compact=True, op='deploy') }}</span>
     {%- endif %}
     {%- if c.reasons_only %}
     <p class="op-note" id="deploy-ready" hidden>Deploy computes the plan again with your stated reasons and sends it only if it is the program drawn above; if anything moved, nothing is sent and the plan as it is now is drawn, naming what moved.</p>
@@ -221,7 +221,7 @@
   <div class="op-hd"><h2 id="op-title">{{ c.what or 'Deploy' }} to {{ c.host }} {{ badge(c.rollback_badge if c.rolled_back else c.words, c.level) }}</h2>
     <div class="op-hd-actions">{{ how('deploy') }}{{ close_button('Close') }}</div></div>
   <div class="op-part"><h3>What happened</h3><div>
-    <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ c.sent | length }} line(s); {{ c.match_words }}{% if c.program_hash %} (program <span class="mono" title="{{ c.program_hash }}">{{ c.program_hash[:12] }}</span>){% endif %}.{% else %} {{ c.none }}{% endif %}</p>
+    <p>{{ c.host }}: {{ c.words }}.{% if c.sent %} It received {{ (c.sent | length) | counted('line') }}; {{ c.match_words }}{% if c.program_hash %} (program <span class="mono" title="{{ c.program_hash }}">{{ c.program_hash[:12] }}</span>){% endif %}.{% else %} {{ c.none }}{% endif %}</p>
     {%- for s in c.checks %}{% if s %}<p>{{ s }}</p>{% endif %}{% endfor %}
     {%- include "v2/_op_saved.html" %}
     {%- if c.rolled_back %}<p><strong>Rolled back ({{ c.rollback_state | replace('_', ' ') }}):</strong> {{ c.rollback_detail }}</p>{% endif %}

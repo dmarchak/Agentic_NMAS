@@ -237,10 +237,10 @@ class TestProfileLabCards(_Cards):
         return pending
 
     CASES = {
-        "deploy": ("_deploy.html", "Deploy {{ c.sent | length }} line(s) to {{ c.host }}",
-                   r"Deploy \d+ line\(s\) to r2", "data: the dangerous line's reason not given"),
-        "restore": ("_restore.html", "Re-apply {{ c.sent | length }} line(s) to {{ c.host }}",
-                    r"Re-apply \d+ line\(s\) to r2",
+        "deploy": ("_deploy.html", "Deploy {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}",
+                   r"Deploy \d+ lines? to r2", "data: the dangerous line's reason not given"),
+        "restore": ("_restore.html", "Re-apply {{ c.sent | length }} line{{ '' if c.sent | length == 1 else 's' }} to {{ c.host }}",
+                    r"Re-apply \d+ lines? to r2",
                     "data: the dangerous line's reason not given"),
         "profile_apply": ("_apply_preview.html",
                           "{{ 'Deploy to' if scope == 'intent' else 'Apply to' }} "
@@ -2569,12 +2569,12 @@ class TestDhcpSteeringCards(_Cards):
     lab, ui = hosted(_ds.lab), hosted(_dv.ui)
 
     CASES = {
-        "steer": ("_sdn_dhcp.html", "Steer DHCP on {{ n_sw }} switch(es)",
-                  r"Steer DHCP on 5 switch\(es\)", "data: the export holds no Service dhcp"),
-        "remove": ("_sdn_dhcp.html", "Remove {{ s.flows }} steering flow(s)"
+        "steer": ("_sdn_dhcp.html", "Steer DHCP on {{ n_sw | counted('switch', 'switches') }}",
+                  r"Steer DHCP on 5 switches", "data: the export holds no Service dhcp"),
+        "remove": ("_sdn_dhcp.html", "Remove {{ s.flows | counted('steering flow') }}"
                    "{% if s.closing %} and close {{ s.closing | length }} record{{ 's' if "
                    "s.closing | length != 1 }}{% endif %}",
-                   r"Remove 9 steering flow\(s\)", "data: no steering flow is recorded"),
+                   r"Remove 9 steering flows", "data: no steering flow is recorded"),
     }
 
     @staticmethod

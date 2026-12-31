@@ -20,7 +20,8 @@ the prefixes the import would make): the page's shots at 1280 and 390 draw every
 table says. The shot's world is not judged, so the behind notice where the prefixes are counted
 is not in the shots; its words are held by tests/test_netbox_after_intent.py (`TestThePrefixes`).
 Templates compared: templates/v2/_netbox.html
-Templates sha256: `77dd01e27e48edaef14f1bac5047109c616d8e68a97d5c70c6473645b014834c`
+Compared again 2026-12-31 (C901, the operator's walk W1: "device(s)/group(s)"): each count this record's templates draw says its noun agreeing with it ("1 line", "3 lines") through the `counted` and `plural` filters, a button's label ("Deploy 3 lines to r2") by its own ending, never "line(s)"; a word's ending only, no region moves and every verdict stands. Compared by the templates' diff. Templates sha256 before: `77dd01e27e48edaef14f1bac5047109c616d8e68a97d5c70c6473645b014834c`.
+Templates sha256: `8281cf992742ded19c271609bb91b2b4cd266bdd3c16bb7be597b39528cfda62`
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).

@@ -13,22 +13,22 @@
 {%- for l in n.from_layers or [] %}
 {#- Board FC (22.1 (6), C2283): each committed intent layer's lines apart, naming the layer and
     the commit that last changed its file. -#}
-<div data-attribution-group="layer" data-layer="{{ l.label }}"><p>From the intent layer {{ l.label }} (<code title="{{ l.subject }}">{{ (l.sha or '')[:10] }}</code>): <strong>{{ l.lines | length }}</strong> line(s)</p>
+<div data-attribution-group="layer" data-layer="{{ l.label }}"><p>From the intent layer {{ l.label }} (<code title="{{ l.subject }}">{{ (l.sha or '')[:10] }}</code>): <strong>{{ l.lines | length }}</strong> {{ (l.lines | length) | plural('line') }}</p>
   <pre class="op-diff">{{ l.lines | join('\n') }}</pre></div>
 {%- endfor %}
 {%- if n.from_profile %}
-<div data-attribution-group="profile"><p>Inherited from the network's monitoring profile: <strong>{{ n.from_profile | length }}</strong> line(s)</p>
+<div data-attribution-group="profile"><p>Inherited from the network's monitoring profile: <strong>{{ n.from_profile | length }}</strong> {{ (n.from_profile | length) | plural('line') }}</p>
   <pre class="op-diff">{{ n.from_profile | join('\n') }}</pre></div>
 {%- endif %}
-<div data-attribution-group="edit"><p>From this edit: <strong>{{ n.from_this_edit | length }}</strong> line(s)</p>
+<div data-attribution-group="edit"><p>From this edit: <strong>{{ n.from_this_edit | length }}</strong> {{ (n.from_this_edit | length) | plural('line') }}</p>
   {%- if n.from_this_edit %}<pre class="op-diff">{{ n.from_this_edit | join('\n') }}</pre>{% endif %}</div>
 {%- for d in n.departures or [] %}
 {#- C1820: lines the device had at a recent capture and lost since, restored by this deploy,
     each group by the capture that first lacked them (`routes/deploy._split_departures`). -#}
-<div data-attribution-group="departure"><p>Restores a departure captured {% if d.at %}{{ clock(d.at, 'date-seconds') }}{% if d.source %} ({{ d.source }}){% endif %}{% else %}in today's read{% endif %}: <strong>{{ d.lines | length }}</strong> line(s) the device had before and has lost since</p>
+<div data-attribution-group="departure"><p>Restores a departure captured {% if d.at %}{{ clock(d.at, 'date-seconds') }}{% if d.source %} ({{ d.source }}){% endif %}{% else %}in today's read{% endif %}: <strong>{{ d.lines | length }}</strong> {{ (d.lines | length) | plural('line') }} the device had before and has lost since</p>
   <pre class="op-diff">{{ d.lines | join('\n') }}</pre></div>
 {%- endfor %}
-<div data-attribution-group="pending"><p>Not from this edit: <strong>{{ n.pre_existing | length }}</strong> line(s), already pending before it. They are sent too.</p>
+<div data-attribution-group="pending"><p>Not from this edit: <strong>{{ n.pre_existing | length }}</strong> {{ (n.pre_existing | length) | plural('line') }}, already pending before it. They are sent too.</p>
   {%- if n.pre_existing %}<pre class="op-diff">{{ n.pre_existing | join('\n') }}</pre>{% endif %}</div>
 </div>
 {%- endmacro %}

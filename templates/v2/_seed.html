@@ -18,9 +18,9 @@
     <p>Commits {{ c.host }}'s first full intent, parsed from its committed saved config{% if c.golden %} (<span class="mono">{{ c.golden }}</span>){% endif %}, as you, in one commit. Nothing is sent to {{ c.host }} and its saved config does not change.</p></div></div>
   <div class="op-part"><h3>What will be committed</h3><div>
     {%- if c.count %}
-    <p><span class="mono">host_vars/{{ c.host }}.yml</span> against what is committed now: {{ c.count }} line(s) of the change, none sent.</p>
+    <p><span class="mono">host_vars/{{ c.host }}.yml</span> against what is committed now: {{ c.count | counted('line') }} of the change, none sent.</p>
     <pre class="op-diff">{% for l in c.sent %}<span class="{{ 'op-add' if l.startswith('+') else 'op-del' if l.startswith('-') else '' }}">{{ l }}</span>
-{% endfor %}{% if c.more %}<span class="muted">… {{ c.more }} more line(s), in the whole document below</span>
+{% endfor %}{% if c.more %}<span class="muted">… {{ c.more }} more {{ c.more | plural('line') }}, in the whole document below</span>
 {% endif %}</pre>
     {%- if c.document %}
     <details data-keep="document"><summary>The whole document ({{ c.document_lines }} lines)</summary><pre class="op-diff">{{ c.document }}</pre></details>

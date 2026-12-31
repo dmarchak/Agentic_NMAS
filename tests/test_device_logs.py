@@ -252,7 +252,7 @@ class TestThePage:
         r, html = page("/v2/device/r3/logs")
         assert r.status_code == 200 and r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         assert not re.search(r"\sstyle=|\son[a-z]+=", html)
-        assert re.search(r"\d+ heartbeat\(s\) in the last 24 h, the last <time", html)
+        assert re.search(r"\d+ heartbeats? in the last 24 h, the last <time", html)
         assert "<code>%SEC_LOGIN-5-LOGIN_SUCCESS</code>" in html
         assert "Nothing here opens a session to the device." in html
 
@@ -329,7 +329,7 @@ class TestTheSyslogJobIsMeasured:
         r, html = page("/v2/device/r3/logs")
         assert r.status_code == 200
         assert "<code>%SEC_LOGIN-5-LOGIN_SUCCESS</code>" in html, html[-1500:]
-        assert re.search(r"\d+ heartbeat\(s\) in the last 24 h", html)
+        assert re.search(r"\d+ heartbeats? in the last 24 h", html)
         others = [q for _p, q in loki["asked"] if q != device_logs.job_query()]
         assert len(others) >= 3, others          # the label's start, the lines, the heartbeats
         assert all(re.search(r'\{job="site_syslog"[,}]', q) for q in others), others
