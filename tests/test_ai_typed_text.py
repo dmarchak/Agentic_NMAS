@@ -467,6 +467,9 @@ FIELDS = {
                            "with a job id's shape (`capture_job.job_id`, C3601, C4260)",
         "args.export_job": "an export's job id Mercury drew in In progress's link, kept only "
                            "with a job id's shape (`capture_job.job_id`, C2860)",
+        "args.preview_job": "a controller app deploy's preview job id Mercury drew in In "
+                            "progress's link, kept only with a job id's shape "
+                            "(`capture_job.job_id`, C2791)",
         "request.<passed to submitted_list>": "the network's name (routes.list_param)",
         "request.<passed to named_list>": "the network's name (routes.list_param)"},
     # Lab 9 B1 (board I): Analyse this network sends the snapshot's facts and nothing typed;
@@ -515,6 +518,9 @@ FIELDS = {
                            "with a job id's shape (`capture_job.job_id`, C3601, C4260)",
         "args.export_job": "an export's job id Mercury drew in In progress's link, kept only "
                            "with a job id's shape (`capture_job.job_id`, C2860)",
+        "args.preview_job": "a controller app deploy's preview job id Mercury drew in In "
+                            "progress's link, kept only with a job id's shape "
+                            "(`capture_job.job_id`, C2791)",
         "request.<passed to submitted_list>": "the network's name (routes.list_param)",
         "request.<passed to named_list>": "the network's name (routes.list_param)"},
     "settings_v2.install_replace": {

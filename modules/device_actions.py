@@ -436,6 +436,11 @@ JOB_STEPPERS = {
                  "its reads run (DiagnosisLock), noting no step to the device hold; its card "
                  "waits on nmas:diagnosis and draws every step, read and hypothesis once the "
                  "run ends (board H's artboard J)"),
+    "read_account_probe": ("one job: the probe's reads and refusals as the read-only account, "
+                           "the device held for the run (`read_account_probe.run`), noting no "
+                           "step to the hold; its card draws Credentials' probe states "
+                           "(`read_account_op.job_view`): running, then the verdict and each "
+                           "row once it ends (C3539)"),
 }
 
 #: A reload's outcome -> (its heading chip, its level). Only `reloaded` is green.
