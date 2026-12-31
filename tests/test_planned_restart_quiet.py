@@ -669,16 +669,18 @@ class TestASilenceThatFailsNeverStopsTheReload:
     Grafana down, its role lowered), the reload still goes ahead, and its card and its record
     say plainly that the alerts were not silenced and why. Never green over it."""
 
-    def _down(self, monkeypatch):
+    def _down(self, monkeypatch, request):
         """Grafana not answering: the window's client pointed at a loopback port nothing
-        listens on."""
+        listens on. The port stays bound, never listening, until the test ends, so a connect is
+        refused and no other worker's server can take it meanwhile (C4728: CI #3112 found a
+        port closed here answered "HTTP 404: Page not found" by another test's server)."""
         import socket
 
         from modules.integrations.grafana import GrafanaIntegration
         sock = socket.socket()
         sock.bind(("127.0.0.1", 0))
+        request.addfinalizer(sock.close)
         url = f"http://127.0.0.1:{sock.getsockname()[1]}"
-        sock.close()
 
         class Down(GrafanaIntegration):
             @property
@@ -692,7 +694,7 @@ class TestASilenceThatFailsNeverStopsTheReload:
     @pytest.mark.parametrize("failure, why", [("refused", "HTTP 403"),
                                               ("down", "Grafana did not answer")])
     def test_the_reload_runs_and_its_card_and_record_say_the_alerts_were_not_silenced(
-            self, run_lab, monkeypatch, failure, why):
+            self, run_lab, monkeypatch, request, failure, why):
         import flask
 
         import app as A
@@ -701,7 +703,7 @@ class TestASilenceThatFailsNeverStopsTheReload:
         if failure == "refused":
             run_lab["grafana"].status = 403
         else:
-            self._down(monkeypatch)
+            self._down(monkeypatch, request)
         out = _run(run_lab)
         assert run_lab["sent"] == ["reload"], "the reload did not go ahead"
         assert out["outcome"] == "reloaded", out
