@@ -53,6 +53,16 @@ def net(tmp_path, monkeypatch, intent_matches):
         state["asked"].append(1) or {"ok": True, "devices": list(state["rows"])}))
     inventory.invalidate()
     yield state
+    # C4732: a read here starts a background refresh (`inventory.refresh_async`) that outlived
+    # its test: still running after the next test pointed LISTS_DIR at its own folder, it made
+    # this network's folder there (`config.get_list_data_dir` creates it), and that test's
+    # mkdir above failed (CI #3115, test g, FileExistsError). Each test's refreshes end with it.
+    # A refresh here asks a stub and writes two small files (milliseconds); 5 s bounds it.
+    import threading
+    for t in threading.enumerate():
+        if t.name == f"inventory-refresh-{NET}":
+            t.join(5)
+            assert not t.is_alive(), f"{t.name} still running 5 s after its test ended"
     inventory.invalidate()
 
 
