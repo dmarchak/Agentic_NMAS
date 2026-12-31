@@ -965,7 +965,8 @@ answers, what Mercury cannot see, Seen before and Mercury's diagnosis) are one l
 the row's **Details**. Each is written by Mercury's code from its own records, with no AI:
 
 - **How long, and what it costs:** "edge1 has sent no telemetry to the collector for 37 hours.
-  Monitoring for edge1 is blind until it does." The time is measured from the alert's own
+  What its telemetry carries is missing from monitoring until it does." (SNMP and syslog are
+  other sources, which this item does not read.) The time is measured from the alert's own
   onset to the reading the row stands on, never from the device's uptime. It says "no
   telemetry" only when every lost-stream rule Grafana holds for the device is firing;
   otherwise it names the subscriptions that sent nothing. When the reading of Grafana's alerts
@@ -981,7 +982,8 @@ the row's **Details**. Each is written by Mercury's code from its own records, w
   Verify and the diagnosis); nothing else it checks reads it.
 - **Seen before on edge1 (when):** drawn only when a past loss on the same device matches:
   when it began and cleared, how it ended, and how long that held before telemetry was lost
-  again, with **Open that incident** (Monitoring › Alerts › History, for that device). The
+  again (counted from what ended it, an operation or a logged change, when a record names one;
+  else from the alert's clear), with **Open that incident** (Monitoring › Alerts › History, for that device). The
   match is the same device, the same symptom and the same cause first, then the nearest in
   time. How it ended is only what a record shows:
   - **a Mercury operation**, with **Open that operation's record**: a re-subscribe whose own

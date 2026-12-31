@@ -2998,7 +2998,9 @@ def stream_fix(action: dict, onset, value: dict, value_at, promise, now: float) 
     one = len(subs) == 1
     if whole:
         who, sent = device, "sent no telemetry"
-        cost = f"Monitoring for {device} is blind until it does."
+        # C3072: what is missing is what its telemetry carries; SNMP and syslog are other
+        # sources this rule does not read, so the words claim nothing about them.
+        cost = "What its telemetry carries is missing from monitoring until it does."
     else:
         who = (f"{device}'s telemetry subscription{'' if one else 's'} "
                f"{W.series(subs)}")

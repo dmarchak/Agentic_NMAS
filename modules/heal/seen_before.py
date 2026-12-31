@@ -263,17 +263,22 @@ def pick(past: list, cause: str, causes: dict) -> tuple:
     return max(past, key=lambda g: g["ended"]), "nearest"
 
 
-def held_for(inc: dict, groups: list, onset) -> dict:
+def held_for(inc: dict, groups: list, onset, since=None) -> dict:
     """How long *inc*'s end held: ``{"seconds", "returned", "now"}``, the start of the next
     incident of the same device and symptom after its end (*now* True when that is this
-    loss), or ``{}`` when the records show no return."""
+    loss), or ``{}`` when the records show no return. Measured from *since*, the time of
+    what ended it (a Mercury operation, or a change in the device's log) when the record
+    names one during the incident, else from the alert's clear (C3072: the clear can come
+    minutes after the fix, so "it held" counted from it was short of the fix's own)."""
     later = [g["started"] for g in groups if g["started"] > inc["ended"]]
     if onset is not None and onset > inc["ended"]:
         later.append(onset)
     if not later:
         return {}
     back = min(later)
-    return {"seconds": back - inc["ended"], "returned": back,
+    start = since if since is not None and inc["started"] <= since <= inc["ended"] \
+        else inc["ended"]
+    return {"seconds": back - start, "returned": back,
             "now": onset is not None and back >= onset}
 
 
@@ -710,7 +715,8 @@ def seen(store: str, network: str, why_no_network: str, device: str, lost: dict,
     inc, matched = pick(past, cause, causes)
     then = causes.get(inc["started"]) or ""
     end = ended(network, why_no_network, device, inc, src)
-    held = held_for(inc, groups, lost["onset"])
+    held = held_for(inc, groups, lost["onset"],
+                    since=_epoch(end["at"]) if end.get("at") else None)
     symptom = RUNBOOKS[RUNBOOK]
     if matched == "signature":
         on = (f"the device, the symptom ({symptom}) and the cause "

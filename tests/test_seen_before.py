@@ -393,6 +393,20 @@ class TestSeenBefore:
         assert held == {"seconds": e(LOST_1) - e("2026-11-07T10:20:00Z"),
                         "returned": e(LOST_1), "now": False}
 
+    def test_it_held_is_counted_from_what_ended_it_inside_the_loss(self, world):
+        """C3072: what ended a loss (an operation, a logged change) comes before its alert
+        clears; how long the end held counts from it when it fell inside the loss, and from the
+        clear otherwise (a time outside the loss is not what ended it)."""
+        past_loss()
+        groups = SB.incidents_of(H.read()["rows"], STORE, "r2")
+        (inc,) = groups
+        fixed = e(CHANGED)                                   # three minutes before the clear
+        assert SB.held_for(inc, groups, e(LOST_2), since=fixed)["seconds"] \
+            == e(LOST_2) - fixed
+        for outside in (e(BACK_1) + 60, e(LOST_1) - 60, None):
+            assert SB.held_for(inc, groups, e(LOST_2), since=outside)["seconds"] \
+                == e(LOST_2) - e(BACK_1), outside
+
 
 class TestTheNearestMatch:
     """The same signature first (the device, the symptom, the cause class), then the nearest."""
@@ -925,8 +939,8 @@ def text_of(page: str) -> str:
     return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", page)))
 
 
-LEAD = ("r2 has sent no telemetry to the collector for 37 hours. Monitoring for r2 is blind "
-        "until it does.")
+LEAD = ("r2 has sent no telemetry to the collector for 37 hours. What its telemetry carries is "
+        "missing from monitoring until it does.")
 NEEDS = ("Does it need you? Yes: the fix changes r2's configuration, so a person approves it. "
          "If you don't, r2's telemetry stays lost.")
 
@@ -955,7 +969,7 @@ class TestTheRow:
             r"Seen before on r2 \( Nov 8 20:04( UTC)? to Nov 8 21:02( UTC)? \): Telemetry "
             r"subscriptions 101 and 102 were lost for 57 min\. It cleared with no Mercury "
             r"operation recorded\. A configuration change was made on its console at "
-            r"Nov 8 20:59( UTC)? \. It held 28 min, until this loss began\. Open that "
+            r"Nov 8 20:59( UTC)? \. It held 31 min, until this loss began\. Open that "
             r"incident", said)
         assert seen, said
         seen = seen.group(0)
