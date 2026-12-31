@@ -2348,9 +2348,9 @@ def legacy_only_goldens(list_dir: str, known_names: set = None) -> list:
 
     The deprecated store's **retirement condition**: when this returns
     nothing for every list, `_find_golden_config_file`'s header scan and the
-    directory itself can go. "Deprecated" with no exit criterion never ends,
-    so the number is reported on the Golden tab rather than left to be
-    rediscovered.
+    directory itself can go. "Deprecated" with no exit criterion never ends.
+    No screen draws the number today (C980): retirement's legacy step reads
+    it, and `list_goldens` appends what it returns.
     """
     import re as _re
     import time as _time

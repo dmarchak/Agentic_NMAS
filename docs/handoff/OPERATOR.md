@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c980-legacy-goldens-count
+
+- **Asked (2026-12-31 ~11:2x UTC):** C980 removes the legacy golden folder's read-only fallbacks
+  once the host's folder is measured empty. The row names `nmas-config-read`, which reads only
+  committed repository files, and that folder is outside the repository. The config-read hook
+  refuses even a count of its files.
+- **Options:** (a) say I may run a count-only listing (file counts per network, no names or
+  contents) once; (b) leave C980 open.
+- **Recommendation:** (a). Not blocking: C980 is a C cleanup.
+
 ### c4723-flask-secret-key
 
 - **Asked (2026-12-31 ~04:0x UTC):** a refused first-boot config reveal drew Flask's own config,
