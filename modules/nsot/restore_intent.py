@@ -38,6 +38,8 @@ import hashlib
 import ipaddress
 import json
 import logging
+
+from modules import words as W
 import os
 import re
 import time
@@ -160,14 +162,14 @@ def _accounts_gate(host: str, text: str, running: str) -> dict:
         problems.append(str(exc))
     gone = sorted(set(held) - set(credential_lines(text)))
     if gone:
-        problems.append(f"the file lacks {len(gone)} account(s) {host} holds, so the replace "
+        problems.append(f"the file lacks {W.counted(len(gone), 'account')} {host} holds, so the replace "
                         f"would remove them: {', '.join(gone)}. A restore may add an account, "
                         "never change or remove one; rotate or remove an account through its "
                         "own path")
     if problems:
         return _gate("accounts", "No account changes", "fail", "; ".join(problems))
     return _gate("accounts", "No account changes", "pass",
-                 f"each of the {len(held)} account(s) {host} holds is in the file, unchanged")
+                 f"each of the {W.counted(len(held), 'account')} {host} holds is in the file, unchanged")
 
 
 def _route_to_mercury(host: str, text: str, running: str, mgmt_ip: str) -> tuple:
@@ -820,7 +822,7 @@ def _protected_gate(list_name: str, host: str, running: str, text: str, platform
             continue
         gone = [x for x in have if x not in got]
         added = [x for x in got if x not in have]
-        problems.append(f"{header} ({why}) differs: {len(gone)} line(s) only in running, "
+        problems.append(f"{header} ({why}) differs: {W.counted(len(gone), 'line')} only in running, "
                         f"{len(added)} only in the file" + ("" if gone or added
                                                            else ", the order changed"))
     if problems:
@@ -828,8 +830,8 @@ def _protected_gate(list_name: str, host: str, running: str, text: str, platform
             ". No write may change a protected object (B), and a replace changes every line "
             "it differs on"))
     return _gate("protected", name, "pass", (
-        f"{len(objects.get('interfaces', {}))} protected interface(s) and "
-        f"{len(objects.get('vlans', {}))} VLAN(s) on {host}, each the same in the file "
+        f"{W.counted(len(objects.get('interfaces', {})), 'protected interface')} and "
+        f"{W.counted(len(objects.get('vlans', {})), 'VLAN')} on {host}, each the same in the file "
         f"({pset.get('source')})"))
 
 
@@ -859,7 +861,7 @@ def _window_gate(host: str, now=None) -> dict:
                 f"{change_windows.words(w, t)} {when}, and the run holds {host} up to about "
                 f"{RUN_SPAN_S // 60} minutes: preview it again after the window"))
     return _gate("window", "No no-change window holds it", "pass", (
-        f"none of the {len(set_)} no-change window(s) set covers now or the run's next "
+        f"none of the {W.counted(len(set_), 'no-change window')} set covers now or the run's next "
         f"{RUN_SPAN_S // 60} minutes"))
 
 
@@ -910,7 +912,7 @@ def judge(list_name: str, host: str, device: dict, reads: dict, *, holding: bool
         gates.append(_gate("mask", "The file is whole", "fail", (
             "the file holds what a device's CLI cannot take, so it is never served: "
             + "; ".join(unsendable[:3])
-            + (f"; and {len(unsendable) - 3} more line(s)" if len(unsendable) > 3 else ""))))
+            + (f"; and {W.counted(len(unsendable) - 3, 'more line')}" if len(unsendable) > 3 else ""))))
     else:
         gates.append(_gate("mask", "The file is whole", "pass", (
             f"it renders from {host}'s committed intent"
@@ -1495,7 +1497,7 @@ def _after_the_timer(sess, host: str, before: str, out: dict) -> dict:
             out["words"] += f"; the device's own timer put {host} back: {got['detail']}"
     else:
         got.update(state="moved", detail=sess.mask(
-            f"after the timer's end {len(eq['only_left'])} line(s) of the configuration "
+            f"after the timer's end {W.counted(len(eq['only_left']), 'line')} of the configuration "
             f"before missing, {len(eq['only_right'])} added"))
         if out["result"] == "rolled back" or (out["result"] == "not restored"
                                               and out.get("sent")):
@@ -1753,7 +1755,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                             rb.update(state="not run", detail=sess.mask(
                                 f"no session opened to roll back: {type(exc).__name__}: "
                                 f"{exc}" + (f"; the device's own timer puts it back "
-                                            f"{TIMER_MINUTES} minute(s) after the replace"
+                                            f"{W.counted(TIMER_MINUTES, 'minute')} after the replace"
                                             if timed else "")))
                         else:
                             try:
@@ -1779,7 +1781,7 @@ def apply(list_name: str, host: str, confirmed: str, actor: str, *, opener=None,
                                 rb.update(state="restored" if eq["equal"] else "partial",
                                           detail=("equal to the configuration before"
                                                   if eq["equal"] else sess.mask(
-                                                      f"{len(eq['only_left'])} line(s) of the "
+                                                      f"{W.counted(len(eq['only_left']), 'line')} of the "
                                                       "configuration before missing, "
                                                       f"{len(eq['only_right'])} added"))
                                           + (f"; {sess.mask(lost)}" if lost else "")

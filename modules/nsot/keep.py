@@ -68,6 +68,7 @@ import copy
 import hashlib
 import json
 import logging
+from modules import words as W
 import re
 
 log = logging.getLogger(__name__)
@@ -729,14 +730,14 @@ def preview(list_name: str, hostname: str) -> dict:
     said = [f"Keep records {hostname} as it runs (its saved config {got['golden']})"]
     if sends:
         said.append(
-            f"a deploy of this intent would still send {sends} line(s), each named in what a "
+            f"a deploy of this intent would still send {W.counted(sends, 'line')}, each named in what a "
             "deploy would send (a section the network's profile gives it, or a line the "
             "template renders and the device lacks)"
             + ("; it keeps from committed intent what the parse does not model, which a "
                "deploy may render: " + ", ".join(rendering) if rendering else ""))
     if departs:
         said.append(
-            f"the device holds {departs} line(s) this intent does not, each named in how the "
+            f"the device holds {W.counted(departs, 'line')} this intent does not, each named in how the "
             "device departs, which a merge-only deploy leaves in place")
     words = (said[0] + ": a deploy of this intent sends nothing, and the device holds "
              "nothing it does not." if len(said) == 1 else

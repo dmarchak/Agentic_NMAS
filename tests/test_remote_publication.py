@@ -76,7 +76,7 @@ class TestEachStateFromRealRepositories:
         said = P.describe(out, now=int(when) + 12 * 60)
         # Twelve minutes is past UNPUSHED_DANGER_S (2026-10-01): not lag, red.
         assert said["level"] == "danger"
-        assert said["clause"] == (f"1 commit(s) not pushed to acct/nsot (oldest: {abandon[:7]}, "
+        assert said["clause"] == (f"1 commit not pushed to acct/nsot (oldest: {abandon[:7]}, "
                                   "12 min): auto-push has not sent it, and a commit pushes "
                                   "within seconds")
 
@@ -232,7 +232,7 @@ class TestTheSentence:
                 "head": "h", "remote_head": "r", "branch": "main"}
         sending = P.describe(dict(base, oldest_at=now - 2), now=now)
         assert (sending["state"], sending["level"]) == ("pushing", "info"), sending
-        assert sending["clause"].startswith("1 commit(s) being pushed to acct/nsot by auto-push")
+        assert sending["clause"].startswith("1 commit being pushed to acct/nsot by auto-push")
         bound = P.describe(dict(base, oldest_at=now - P.PUSHING_S), now=now)
         assert (bound["state"], bound["level"]) == ("ahead", "warning")
         failed = P.describe(dict(base, oldest_at=now - 2,
@@ -269,7 +269,7 @@ class TestNeedsAttention:
             "oldest_subject": "abandon: R10 - onboarding withdrawn", "asked_at": time.time(),
             "record": "ok"}}))
         (r,) = out["rows"]
-        assert r["what"] == "1 commit(s) on Default not pushed to acct/nsot"
+        assert r["what"] == "1 commit on Default not pushed to acct/nsot"
         assert "oldest: 7a72258" in r["cause"] and "Push now" in r["action"]["label"]
         # The button is History's header's; the first text sent the operator to the Git tab,
         # which had no Push (2026-09-29), and the next to today's Remote card, which left at
@@ -295,7 +295,7 @@ class TestNeedsAttention:
             for asked in ("Lab", "lab"):
                 assert P.status_for(asked, cached=cached)["ahead"] == 1, (lists, asked)
             (r,) = remote_source(cached=cached)["rows"]
-            assert r["what"] == "1 commit(s) on Lab not pushed to acct/nsot", lists
+            assert r["what"] == "1 commit on Lab not pushed to acct/nsot", lists
             assert r["action"]["href"] == "/v2/history?list=Lab", lists
         assert P.status_for("Nowhere", cached=self._cached({"lab": pub})) == {}
 
@@ -497,7 +497,7 @@ class TestAHeldPushIsSaidAndItsTagsFollow:
         _push(hooked)
         said = P.describe(P.judge(hooked["repo"], hooked["dir"]))
         assert said["state"] == "tags_not_pushed" and said["level"] == "warning"
-        assert "1 tag(s) not on it (baseline/1)" in said["clause"]
+        assert "1 tag not on it (baseline/1)" in said["clause"]
 
     def test_an_unpushed_commit_with_no_hold_is_red_once_it_is_not_lag(self):
         base = {"state": "ahead", "ahead": 1, "oldest_sha": "abcdef0", "remote": "acct/nsot",

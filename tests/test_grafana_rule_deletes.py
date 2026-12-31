@@ -84,7 +84,7 @@ class TestTheDeleteFile:
         rules = str(out_dir / "nmas-telemetry.yaml")
         lines = GD.write_beside(_doc(_rule("r1", uid="nmas-tel-r1-101")), "nmas-tel-", rules,
                                 "telemetry", live=set())
-        assert lines[0].startswith("wrote 1 rule(s) for Grafana to delete to ")
+        assert lines[0].startswith("wrote 1 rule for Grafana to delete to ")
         assert lines[0].endswith(": nmas-tel-r6-101")
         assert lines[-1] == (f"Install with: bash {GD.INSTALL_STEP} telemetry {rules} "
                              f"{tmp_path / 'nmas-telemetry.yaml'}")

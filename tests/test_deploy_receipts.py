@@ -326,7 +326,7 @@ class TestTheResultScreenSaysWhatWasChecked:
         s3 = html[html.index("<summary>s3:"):html.index("<summary>s4:")]
         assert "Verify passed, checking ospf." in s4
         assert "Nothing was verified: refused before anything was sent" in s3
-        assert "Receipt: 2 device row(s) recorded" in html
+        assert "Receipt: 2 device rows recorded" in html
         assert "matches the program you confirmed" in s4
         # C861: a batch planned from Devices, an intent change or Coverage alike: the card
         # names Coverage as where the new saved configs show, never as the way back.
@@ -589,7 +589,7 @@ class TestRecentChangesShowsTheDeployItMissed:
         # The device's History lists the same receipt the same way.
         _r, hist = _get(lab, "/v2/device/r3/history?list=Lab")
         said = unescape(_text(hist))
-        assert "Mercury's self-healing" in said and "3 line(s) re-applied" in said, said
+        assert "Mercury's self-healing" in said and "3 lines re-applied" in said, said
         assert "4 line(s) sent" not in said
         # The record the screens read keeps the policy's setter and the program as sent
         # (4 commands): drawing names Mercury and counts 3, and rewrites nothing.

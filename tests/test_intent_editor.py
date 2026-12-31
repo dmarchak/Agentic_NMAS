@@ -327,7 +327,7 @@ class TestAnAccountChangeIsRefusedAtPreview:
         body = self._edit(world, tmp_path, monkeypatch, 1)
         assert body["ok"] is True and body["deployable"] is False, body
         (why,) = [r for r in body["blocking_reasons"] if "credential" in r]
-        assert "would rewrite 1 credential(s) the device already holds" in why
+        assert "would rewrite 1 credential the device already holds" in why
         assert "username:admin" in why
         assert self.HASH not in json.dumps(body)
 

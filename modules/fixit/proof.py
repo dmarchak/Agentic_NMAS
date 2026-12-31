@@ -22,6 +22,7 @@ checks (the stepper's Verifying, `progress.lines`), None when unknown."""
 
 import calendar
 import logging
+from modules import words as W
 import os
 import time
 
@@ -69,7 +70,7 @@ def _said(command: str, answer: str, port: str = "") -> str:
         if ps:
             n = ps.get("violations")
             return (f"{ps.get('status') or 'status not read'}, "
-                    f"{'violations not read' if n is None else f'{n} violation(s)'}, last "
+                    f"{'violations not read' if n is None else f'{W.counted(n, 'violation')}'}, last "
                     f"source {ps.get('last_mac') or 'none'}")
     if port and command.startswith("show interfaces status"):
         line = next((ln.strip() for ln in (answer or "").splitlines()
@@ -150,7 +151,7 @@ def of_record(network: str, rec: dict) -> dict:
         what = ("the configuration of " + ", ".join(nz.get("interfaces") or [])
                 if nz.get("scope") == "interfaces" else "the running configuration")
         nz_words = (f"{what} read before the send and again after: identical" if not nz_lines
-                    else f"{what} after differs from before ({len(nz_lines)} line(s))")
+                    else f"{what} after differs from before ({W.counted(len(nz_lines), 'line')})")
         short.append("config unchanged" if not nz_lines else "config changed")
     took = [float(c["took_s"]) for c in checks if isinstance(c.get("took_s"), (int, float))]
     port = str((rec.get("params") or {}).get("interface") or "") if isinstance(

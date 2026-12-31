@@ -35,6 +35,7 @@ visible. It is not a UI toggle.
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import re
 import time
@@ -469,7 +470,7 @@ def approve(repo: str, rel_path: str, devices: list, actor: str = "user",
     skipped = list(not_validated or [])
     if not passed:
         return {"ok": False, "error": (
-            f"none of the {validation['device_count']} bound device(s) with a capture "
+            f"none of the {W.counted(validation['device_count'], 'bound device')} with a capture "
             "round-trips cleanly; at least one must, or nothing shows the template "
             "reproduces a real device"), "validation": validation,
             "not_validated": skipped}
@@ -512,17 +513,17 @@ def _summary(result: dict) -> str:
         stale = result.get("stale_acknowledgements") or []
         modelled = result.get("modelled_acknowledgements") or []
         if un:
-            parts.append(f"{len(un)} unmodelled line(s) not acknowledged in its committed "
+            parts.append(f"{W.counted(len(un), 'unmodelled line')} not acknowledged in its committed "
                          "intent: " + "; ".join(un))
         if stale:
-            parts.append(f"{len(stale)} acknowledged line(s) the capture no longer has: "
+            parts.append(f"{W.counted(len(stale), 'acknowledged line')} the capture no longer has: "
                          + "; ".join(stale))
         if modelled:
-            parts.append(f"{len(modelled)} acknowledged line(s) now modelled, so their "
+            parts.append(f"{W.counted(len(modelled), 'acknowledged line')} now modelled, so their "
                          "acknowledgement can go (untick them in its intent): "
                          + "; ".join(modelled))
         if not un and not stale and not modelled:
-            parts.append(f"{result.get('unmodeled', 0)} unmodelled line(s) not acknowledged")
+            parts.append(f"{W.counted(result.get('unmodeled', 0), 'unmodelled line')} not acknowledged")
     return "; ".join(parts) or "does not round-trip"
 
 

@@ -36,6 +36,7 @@ here from the operation's answers (`openflow_config.plan`, `openflow_templates.c
 import hashlib
 import json
 import logging
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -716,7 +717,7 @@ def configure_preview_start(network: str, devices: list, actor: str) -> str:
 
     def work(_job):
         return mask_payload(preview_ended(configure_preview(network, devices)))
-    return capture_job.start(network, f"Preview OpenFlow on {len(devices)} switch(es)", actor,
+    return capture_job.start(network, f"Preview OpenFlow on {W.counted(len(devices), 'switch', 'switches')}", actor,
                              work, kind=PREVIEW_KIND, announce_keys=ANNOUNCE_KEYS,
                              announcer=ANNOUNCER, page=page_of(network))
 
@@ -726,7 +727,7 @@ def preview_ended(card: dict) -> dict:
     that drew its plans read as failed, its card naming no `state`, `level` or `ok`)."""
     n = len(card.get("plans") or [])
     if card.get("state_card") == "preview":
-        return dict(card, level="ok", words=f"previewed: {n} switch(es), waits for your "
+        return dict(card, level="ok", words=f"previewed: {W.counted(n, 'switch', 'switches')}, waits for your "
                                             "Configure")
     if card.get("state_card") == "nothing":
         return dict(card, level="ok", words="previewed: nothing to configure")
@@ -746,7 +747,7 @@ def configure_apply_start(network: str, pairs: list, confirmed: str, *, actor: s
             network, pairs, confirmed, actor=actor, actor_verified=actor_verified,
             each=lambda results: capture_job.landed(job, mask_payload(
                 {"results": results, "left": [d for d, _h in pairs[len(results):]]}))))
-    return capture_job.start(network, f"Configure OpenFlow on {len(pairs)} switch(es)", actor,
+    return capture_job.start(network, f"Configure OpenFlow on {W.counted(len(pairs), 'switch', 'switches')}", actor,
                              work, kind=APPLY_KIND, announce_keys=APPLY_ANNOUNCE_KEYS,
                              announcer=APPLY_ANNOUNCER, page=page_of(network))
 

@@ -422,7 +422,7 @@ class TestThePage:
         assert left() == before, "drawing History ran a reader or moved the head"
         words = re.search(r'<p class="hist-remote-words">(.*?)</p>', html, re.S).group(1)
         assert '<span class="badge badge-warn">not pushed</span>' in words, words
-        assert "1 commit(s) not pushed to a/&lt;b&gt;" in words and "a/<b>" not in html
+        assert "1 commit not pushed to a/&lt;b&gt;" in words and "a/<b>" not in html
         assert "HEAD 7a72258, a/&lt;b&gt; main at cf4d96d" in words, "the evidence, on hover"
         monkeypatch.setattr(P, "describe", lambda pub, now=None, uncommitted=0: {
             "level": "weird", "state": "weird", "clause": "x", "detail": ""})

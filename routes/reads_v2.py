@@ -6,6 +6,7 @@ capped, recorded. A run is a job; the card listens for `reads`, never a timer.
 """
 
 import logging
+from modules import words as W
 
 from flask import Blueprint, redirect, render_template, request, url_for
 from modules.outbound import no_store
@@ -184,8 +185,8 @@ def show_commands_run():
         # the person saw, so nothing is asked and the card is drawn again, naming both.
         p = reads_page.pick(name, **args, error=(
             f"Not run: the devices these filters match changed since the card was drawn "
-            f"(fingerprint {shown or 'none'} then, {p['fingerprint']} now: {len(p['devices'])} "
-            "device(s) now). Check the list below and Run again."))
+            f"(fingerprint {shown or 'none'} then, {p['fingerprint']} now: "
+            f"{W.counted(len(p['devices']), 'device')} now). Check the list below and Run again."))
         return _strict(render_template("v2/_sc_pick.html", p=p))      # drawn in place
     got = reads.start(name, p["devices"], args["commands"], identity.request_actor(),
                       reason=args["reason"])
@@ -258,7 +259,7 @@ def logging_path_run():
             return _strict(render_template("v2/_lp_card.html", lp=reads_page.logging_card(
                 name, error=(f"Not tested: {name}'s devices changed since the card was drawn "
                              f"(fingerprint {shown or 'none'} then, {lp['fingerprint']} now: "
-                             f"{lp['devices']} device(s) now). Test again to test these."))))
+                             f"{W.counted(lp['devices'], 'device')} now). Test again to test these."))))
         got = logging_path.start(name, reads_page.device_names(name), identity.request_actor())
         if got.get("refused"):
             return _strict(render_template("v2/_lp_card.html", lp=reads_page.logging_card(

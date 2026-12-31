@@ -134,7 +134,8 @@ class TestThePreviewDrawsTheProgram:
         html = _html_of(payload)
         for line in r1["commands"]:
             assert line in html, (line, html)
-        assert f"{len(r1['commands'])} line(s) to send" in html
+        n = len(r1['commands'])
+        assert f"{n} line{'' if n == 1 else 's'} to send" in html
 
     def test_what_it_replaces_is_drawn(self, monkeypatch):
         html = _html_of(_real_payload(monkeypatch))

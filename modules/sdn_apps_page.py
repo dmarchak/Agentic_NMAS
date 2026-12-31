@@ -10,6 +10,7 @@ never as an empty list), and, for a plan, `channel.plan`'s answer.
 """
 
 import logging
+from modules import words as W
 import re
 
 log = logging.getLogger(__name__)
@@ -457,11 +458,11 @@ def _step_note(key: str, st: dict) -> str:
     as the last read found them, the staging's files, a failure's words."""
     if key == "post-check" and st.get("reads"):
         return (f"{st.get('reads')} read{'s' if st.get('reads') != 1 else ''}: "
-                f"{st.get('missing_switches', 0)} switch(es), {st.get('missing_links', 0)} "
-                f"link(s) and {st.get('unhealthy', 0)} /health not back yet"
+                f"{W.counted(st.get('missing_switches', 0), 'switch', 'switches')}, "
+                f"{W.counted(st.get('missing_links', 0), 'link')} and {st.get('unhealthy', 0)} /health not back yet"
                 + (f", {st['unreadable']} unreadable" if st.get("unreadable") else ""))
     if key == "command" and st.get("state") == "done":
-        return (f"{st.get('staged', 0)} file(s) staged, {st.get('not_staged', 0)} not; the "
+        return (f"{W.counted(st.get('staged', 0), 'file')} staged, {st.get('not_staged', 0)} not; the "
                 f"command {'sent' if st.get('sent') else 'not sent'}")
     return str(st.get("words") or "")[:300] if st.get("state") == "failed" else ""
 

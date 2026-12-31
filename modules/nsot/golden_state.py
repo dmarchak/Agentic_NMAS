@@ -39,6 +39,8 @@ the routing plane and the interfaces, not the syslog path.
 """
 
 import logging
+
+from modules import words as W
 import time
 
 log = logging.getLogger(__name__)
@@ -97,7 +99,7 @@ def outside_management(protocols: dict, address_map: dict) -> tuple:
         check("rip", source.get("gateway", ""))
     hops = (protocols.get("ripng") or {}).get("next_hops") or []
     if hops:
-        unattributed.append(f"ripng: {len(hops)} link-local next hop(s), not tied to a "
+        unattributed.append(f"ripng: {W.counted(len(hops), 'link-local next hop')}, not tied to a "
                             "device from configurations")
     return outside, unattributed
 
@@ -137,7 +139,7 @@ def protocol_up(name: str, measured: dict) -> tuple:
         bad = [s for s in states if not s.upper().startswith(("FULL", "2WAY"))]
         if bad:
             return False, f"{name}: neighbour(s) not FULL or 2WAY: {bad}"
-        return True, f"{name}: {len(states)} neighbour(s), all FULL or 2WAY"
+        return True, f"{name}: {W.counted(len(states), 'neighbour')}, all FULL or 2WAY"
     if name == "bgp":
         peers = measured.get("peers") or []
         if not peers:
@@ -145,13 +147,13 @@ def protocol_up(name: str, measured: dict) -> tuple:
         down = [p.get("neighbor") for p in peers if not p.get("established")]
         if down:
             return False, f"bgp: peer(s) not established: {down}"
-        return True, f"bgp: {len(peers)} peer(s), all established"
+        return True, f"bgp: {W.counted(len(peers), 'peer')}, all established"
     if name == "rip":
         sources = measured.get("sources") or []
-        return (bool(sources), f"rip: {len(sources)} gateway(s) heard"
+        return (bool(sources), f"rip: {W.counted(len(sources), 'gateway')} heard"
                 if sources else "rip: no gateway heard")
     hops = measured.get("next_hops") or []
-    return (bool(hops), f"ripng: {len(hops)} next hop(s) heard"
+    return (bool(hops), f"ripng: {W.counted(len(hops), 'next hop')} heard"
             if hops else "ripng: no next hop heard")
 
 
@@ -232,7 +234,7 @@ def claim_lines(snapshot: dict) -> list:
     count = sum(len(v) for v in outside.values())
     claim = snapshot["claim"]
     if claim == WORKING and count:
-        claim += (f", resting on {count} routing peer(s) outside management, whose "
+        claim += (f", resting on {W.counted(count, 'routing peer')} outside management, whose "
                   "state is observed from one side only (named below)")
     lines = [f"Claim: {claim}"]
     for host, row in sorted(snapshot["devices"].items()):

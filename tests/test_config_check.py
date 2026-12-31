@@ -497,7 +497,7 @@ def test_the_lab_reports_exactly_these_records(lab):
         _rec("render", "note", "templates/cisco_iosxe/base.j2", "r2",
              "templates/cisco_iosxe/base.j2 is NOT approved: a deploy refuses until it is"),
         _rec("intent-match", "pass", "golden/r2.cfg", "r2",
-             "the saved config matches its rendered intent (3 secret value(s) not compared)")]
+             "the saved config matches its rendered intent (3 secret values not compared)")]
 
 
 @pytest.mark.parametrize("answer, words", [
@@ -525,12 +525,12 @@ def test_lines_a_deploy_asks_a_reason_for_are_noted_five_then_counted(lab, monke
     assert seen and seen[0] > 10, "the render's lines, each"
     assert [r for r in _records(report["results"], "lint")] == [_rec(
         "lint", "note", "host_vars/r2.yml", "r2",
-        "7 line(s) a deploy sending them asks an authorisation with a reason for: "
+        "7 lines a deploy sending them asks an authorisation with a reason for: "
         "line 0; line 1; line 2; line 3; line 4; and 2 more")]
     monkeypatch.setattr(authorisation, "flagged", lambda lines: ["only one"])
     assert _records(config_check.run(lab["repo"], notes=True)["results"], "lint") == [_rec(
         "lint", "note", "host_vars/r2.yml", "r2",
-        "1 line(s) a deploy sending them asks an authorisation with a reason for: only one")]
+        "1 line a deploy sending them asks an authorisation with a reason for: only one")]
 
 
 def test_an_intent_that_departs_from_its_golden_shows_both_sides(lab, monkeypatch):
@@ -774,7 +774,7 @@ def test_the_report_names_each_base_templates_devices_and_each_partials_importer
     at = human.index("Base templates rendered by some device: 1 of 2")
     assert human[at + 1:at + 4] == [
         "  cisco_ios/base.j2: NOT RENDERED by any device",
-        "  cisco_iosxe/base.j2: 1 device(s): r2",
+        "  cisco_iosxe/base.j2: 1 device: r2",
         "Partial _common.j2: imported by cisco_ios/base.j2, cisco_iosxe/base.j2"]
     scoped = config_check.run(lab["repo"], touched=["host_vars/r2.yml"], notes=False)
     assert scoped["templates"] is None
@@ -801,7 +801,7 @@ def test_a_partial_nothing_imports_is_flagged_and_a_fleet_is_counted(tmp_path):
                               "templates/macros.j2": ["templates/ios/base.j2"]}
     assert tc["unimported"] == ["templates/_orphan.j2"] and tc["total"] == 1
     lines = config_check.template_lines(tc)
-    assert lines[1] == ("  ios/base.j2: 12 device(s): " + ", ".join(fleet[:10])
+    assert lines[1] == ("  ios/base.j2: 12 devices: " + ", ".join(fleet[:10])
                         + ", and 2 more")
     assert "Partial _orphan.j2: NOT IMPORTED by any template" in lines
 

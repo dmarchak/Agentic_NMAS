@@ -51,7 +51,7 @@ class TestStatesNoDeviceTestDrawsInFleetForm:
         from modules.preview_confirm import operation_result
 
         result = operation_result([{"device": "r2", "outcome": "deployed"}], {}, {}, "deploy")
-        assert "1 of 1 device(s)" in result["happened"]["summary"], "the batch's own words"
+        assert "1 of 1 device" in result["happened"]["summary"], "the batch's own words"
 
         class Ref:
             name = "Lab"
@@ -64,7 +64,7 @@ class TestStatesNoDeviceTestDrawsInFleetForm:
         from modules.preview_confirm import seed_result
 
         result = seed_result([{"device": "r2", "outcome": "seeded", "entry": {}}], {"commit": "a" * 40})
-        assert "1 of 1 device(s)" in result["happened"]["summary"], "the batch's own words"
+        assert "1 of 1 device" in result["happened"]["summary"], "the batch's own words"
 
         class Ref:
             name = "Lab"

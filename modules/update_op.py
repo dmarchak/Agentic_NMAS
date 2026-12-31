@@ -23,6 +23,7 @@ import calendar
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import stat
 import time
@@ -772,7 +773,7 @@ def _host_gates(gate, *, install, pend, last, holder, wait, operations, loops,
     gate("no update or terminal deploy is waiting or running",
          not pend and not running_now and not held and not wait,
          ("the updater is running: " + str((last.get("value") or {}).get("step") or "")
-          if running_now else f"{len(pend)} request(s) not taken yet" if pend
+          if running_now else f"{W.counted(len(pend), 'request')} not taken yet" if pend
           else held if held
           else (f"an update to {str(wait.get('target') or '?')[:10]} is waiting for CI, asked "
                 f"by {wait.get('requested_by') or 'someone'}" if wait.get("target")

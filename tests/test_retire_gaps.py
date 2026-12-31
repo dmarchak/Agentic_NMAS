@@ -298,7 +298,7 @@ class TestWhatStillWatchesIt:
              "discoveredLabels": {"__param_target": "192.0.2.15"}},
             {"labels": {"instance": "192.0.2.14:161", "job": "snmp"}}])
         how = self._kind(RT.plan("Lab", "r5", "x y z"), "survives", "Prometheus")
-        assert "Prometheus still scrapes 192.0.2.15 (2 target(s), job snmp, snmp_if)" in how
+        assert "Prometheus still scrapes 192.0.2.15 (2 targets, job snmp, snmp_if)" in how
         assert "remove them where they are configured" in how
 
     def test_nothing_scraped_is_said_as_read(self, world, monkeypatch):  # noqa: F811

@@ -131,7 +131,7 @@ class TestTheCard:
         _r, card = _get(deploy, "/v2/device/r2/deploy?back=overview")
         notice = card[card.index("data-drifted"):card.index("<h3>The program</h3>")]
         assert ("r2 has changed since its saved config (changed: differs from its saved config "
-                "by 3 changed line(s)") in notice
+                "by 3 changed lines") in notice
         assert "if it still differs, nothing is sent. Save its running config first" in notice
         url = re.search(r'data-op="capture" hx-get="([^"]+)" hx-target="#device-op"',
                         notice).group(1)
@@ -823,7 +823,7 @@ class TestTheConfirm:
         _r, out = _get(deploy, f"/v2/device/r2/deploy/job/{job}")
         text = re.sub(r"\s+", " ", html_mod.unescape(re.sub(r"<[^>]+>", " ", out)))
         assert "Verify was quick: management and services lines only" in text, text[-1500:]
-        assert "2 new line(s) looked for, 1 read back" in text, text[-1500:]
+        assert "2 new lines looked for, 1 read back" in text, text[-1500:]
         assert "Not read back: lldp timer 20" in text, text[-1500:]
 
     @pytest.mark.parametrize("change, words", [

@@ -834,7 +834,7 @@ class TestLost:
         fp = out["fingerprint"]
         assert out["result"] == "NOT rolled back" and not out["ok"]
         assert "No route to host" in out["words"]
-        assert f"the device's own timer puts it back {RI.TIMER_MINUTES} minute(s)" in \
+        assert f"the device's own timer puts it back {RI.TIMER_MINUTES} minutes" in \
             out["words"]
         assert out["sent"] and out["receipt"]["written"]
         # Nothing could delete the fetched file, said, never claimed; the rollback file kept.
@@ -956,7 +956,7 @@ class TestTheTimer:
         fp = out["fingerprint"]
         assert out["result"] == "NOT rolled back", out["words"]
         assert out["timer"]["state"] == "moved"
-        assert "after the timer's end 1 line(s) of the configuration before missing, 1 added" \
+        assert "after the timer's end 1 line of the configuration before missing, 1 added" \
             in out["words"]
         assert out["rollback"]["state"] == "partial"
         assert out["kept"] == f"bootflash:mercury-before-{fp}.cfg"

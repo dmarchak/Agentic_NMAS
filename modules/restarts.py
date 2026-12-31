@@ -37,6 +37,7 @@ Stores, all in the data folder, append-only, 0600 (a person's name and reason ar
 
 import json
 import logging
+from modules import words as W
 import os
 import re
 import time
@@ -320,7 +321,7 @@ def record_planned(devices, start: float, end: float, by: str, why: str, via: st
         named = "; ".join(f"{r.get('device')} at {r.get('at')}" for r in covered[:10])
         more = f" and {len(covered) - 10} more" if len(covered) > 10 else ""
         return {"ok": False, "covered": covered, "error": (
-            f"this window covers {len(covered)} restart(s) the tool has already seen ({named}"
+            f"this window covers {W.counted(len(covered), 'restart')} the tool has already seen ({named}"
             f"{more}): a window declared after the fact does not make them planned. If it was "
             "really planned and only recorded late, mark it as a correction with its reason; "
             "otherwise acknowledge each restart on Needs attention")}

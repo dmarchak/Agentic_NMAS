@@ -18,6 +18,7 @@ plan read again, and reads each login back.
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 
 log = logging.getLogger(__name__)
@@ -161,5 +162,5 @@ def _to_rows(name: str, moves: list) -> None:
 
 def _all_there(missing: list) -> None:
     if missing:
-        raise NotCarried(f"{len(missing)} login(s) could not be read back where they were "
+        raise NotCarried(f"{W.counted(len(missing), 'login')} could not be read back where they were "
                          f"written: {', '.join(sorted(missing)[:20])}")

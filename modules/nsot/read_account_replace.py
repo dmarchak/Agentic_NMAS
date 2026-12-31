@@ -28,6 +28,7 @@ Never returns or logs a password.
 import hashlib
 import json
 import logging
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -194,7 +195,7 @@ def run(profile: str, confirmed: str, *, actor: str, verified: str) -> dict:
                 return out
         else:
             out["error"] = (f"{d['device']} did not take it ({got.get('reason') or got.get('state')}): "
-                            f"stopped there; {len(out['left'])} device(s) not reached keep the "
+                            f"stopped there; {W.counted(len(out['left']), 'device')} not reached keep the "
                             "old password, and the new one stays waiting")
             log.warning("read-account replace: %s stopped at %s/%s", profile, d["network"],
                         d["device"])
@@ -235,7 +236,7 @@ def preview_ended(profile: str, planned: dict) -> dict:
     if planned.get("ok"):
         n = len(planned.get("devices") or [])
         return {"profile": profile, "plan": planned, "level": "ok",
-                "words": f"previewed: {n} device(s), waits for your confirm"}
+                "words": f"previewed: {W.counted(n, 'device')}, waits for your confirm"}
     return {"profile": profile, "plan": planned, "level": "danger",
             "words": "refused: " + (planned.get("error") or "no reason was recorded")[:120]}
 

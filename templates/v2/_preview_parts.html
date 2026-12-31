@@ -14,7 +14,7 @@
 {%- if t.program.lines | length > 20 %}
 {#- A long list collapses (CLAUDE.md, large fleets; C954): its count leads, each line one
     level down. -#}
-<details class="set-details" data-keep="preview-program-{{ pv.action }}-{{ t.name }}"><summary class="small">{{ t.program.lines | length }} {{ t.program.unit or ((t.program.lines | length) | plural('line')) }}: show each</summary>
+<details class="set-details" data-keep="preview-program-{{ pv.action }}-{{ t.name }}"><summary class="small">{{ t.program.lines | length }} {{ (t.program.unit | resolved(t.program.lines | length)) if t.program.unit else ((t.program.lines | length) | plural('line')) }}: show each</summary>
 <ol class="set-steps mono small" data-verbatim="the program as it is sent">{% for l in t.program.lines %}<li>{{ l }}</li>{% endfor %}</ol>
 </details>
 {%- elif t.program.lines %}

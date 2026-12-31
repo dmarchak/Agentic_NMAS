@@ -117,7 +117,7 @@ class TestTheTimeline:
         # An intent line names its Source: trailer since C359 (2026-10-03).
         assert whats[:3] == ["Deployed: deployed", "Intent committed (extraction)",
                              "Saved config recorded (capture)"]
-        assert "3 line(s) sent" in _text(html) and "abc1234def" in html
+        assert "3 lines sent" in _text(html) and "abc1234def" in html
 
     @pytest.mark.parametrize("row", [
         # The host's s2, 2026-11-16: refused at the pre-apply checks, kept with sent false.
@@ -154,7 +154,7 @@ class TestTheTimeline:
         before = receipts.read("Lab", "r3")["rows"]
         _r, html = _get(lab, "/v2/device/r3/history")
         text = _text(html)
-        assert "3 line(s) sent; NOT verified" in text and "· NOT verified" in text, text
+        assert "3 lines sent; NOT verified" in text and "· NOT verified" in text, text
         assert re.search(r'badge-danger[^>]*>[^<]*receipt', html)
         # Each cause drawn is the one the receipt keeps, read from its store.
         kept = receipts.read("Lab", "r3")["rows"]

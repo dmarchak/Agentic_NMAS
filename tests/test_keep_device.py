@@ -946,7 +946,7 @@ class TestTheDeployRowsAreBound:
         monkeypatch.setattr(intent_edit, "preview", departing)
         got = keep.preview("Lab", "r2")
         assert got["deploy_sends"] == 0 and got["at_device"] is False
-        assert "1 line(s) this intent does not" in got["message"], got["message"]
+        assert "1 line this intent does not" in got["message"], got["message"]
 
     def test_a_profile_change_since_the_preview_is_refused(self, host):
         """The kept document is unchanged, but what a deploy of it sends moved (a trap the

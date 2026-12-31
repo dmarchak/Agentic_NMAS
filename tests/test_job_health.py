@@ -229,7 +229,7 @@ def test_the_headline_counts_and_names():
     h = J.health(NOW, _runner(LOADED, journal), images=[], settings=[],
                  rotations=[], sessions=[], version=[], readers=[], updater=[], startup=[],
                  heal_runner=[])
-    assert h["headline"] == f"{len(J.JOBS)} of {len(J.JOBS)} job(s) ok"
+    assert h["headline"] == f"{len(J.JOBS)} of {len(J.JOBS)} jobs ok"
     h = J.health(NOW, _runner(LOADED, _fail(NOW - 60)), images=[], settings=[],
                  rotations=[], sessions=[], version=[], readers=[], updater=[], startup=[],
                  heal_runner=[])

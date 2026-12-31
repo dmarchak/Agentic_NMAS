@@ -590,7 +590,7 @@ class TestAbandon:
         html = r.get_data(as_text=True)
         assert r.status_code == 409, html
         assert "Not abandoned: what Abandon would do moved since your preview" in html
-        assert f"previewed {fp[:12]}" in html and "1 object(s) removed" in html
+        assert f"previewed {fp[:12]}" in html and "1 object removed" in html
         assert "Nothing was removed" in html
         assert manifest.find_by_name(repo, "bp1")[0], "removed on a plan nobody was shown"
         assert os.path.exists(os.path.join(repo, "host_vars", "bp1.yml"))

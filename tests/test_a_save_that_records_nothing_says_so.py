@@ -72,7 +72,7 @@ class TestThePreviewSaysWhatConfirmingAchieves:
         p = _fleet_preview(cap)["preview"]
         (op,) = [o for o in p["targets"][0]["operands"] if o["name"] == "committed intent"]
         assert op["blocks"] == "the fleet snapshot"
-        assert op["value"].startswith("differs from its committed intent: 1 line(s) on the "
+        assert op["value"].startswith("differs from its committed intent: 1 line on the "
                                       "device that intent does not have (`load-interval 30`)")
 
     def test_a_one_device_capture_that_changes_nothing_cannot_be_confirmed(self, cap):

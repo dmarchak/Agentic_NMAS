@@ -13,6 +13,7 @@ falls back to the installation's active one (C1140), and an empty name is refuse
 """
 
 import logging
+from modules import words as W
 import os
 
 log = logging.getLogger(__name__)
@@ -263,6 +264,6 @@ def _seed_and_commit(list_name: str, repo: str, actor: str = "nmas") -> dict:
         # `_commit_paths` found nothing to commit after staging what was untracked: a
         # contradiction, said as the failure it is, never as "the network had every file".
         result["error"] = ("nothing was committed: git staged no change for the "
-                           f"{len(untracked)} untracked file(s) it had just listed")
+                           f"{W.counted(len(untracked), 'untracked file')} it had just listed")
     return result
 

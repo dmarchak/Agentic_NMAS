@@ -753,7 +753,7 @@ class TestABaselineAfterAScopedDeploy:
         out = self._earned()
         assert out["baseline"] is False and out["standing"] == {}
         (why,) = out["baseline_reasons"]
-        assert why.startswith("1 device(s) not targeted: ['r7'], not shown at intent (r7: its "
+        assert why.startswith("1 device not targeted: ['r7'], not shown at intent (r7: its "
                               "intent state is differs (+1) (1 line in intent not on the device))"), why
         assert not_targeted_only(why) == 1
 
@@ -811,7 +811,7 @@ class TestABaselineAfterAScopedDeploy:
         out = self._earned()
         assert out["baseline"] is False
         assert out["baseline_reasons"] == [
-            f"1 device(s) not targeted: ['r7'], not shown at intent (r7: {words})"]
+            f"1 device not targeted: ['r7'], not shown at intent (r7: {words})"]
 
     def test_c2104_a_device_the_run_names_nowhere_was_not_read_by_it(self, lab, monkeypatch):
         """A run recording ``clean_devices`` read only the devices it names: r7, in none of
@@ -820,7 +820,7 @@ class TestABaselineAfterAScopedDeploy:
         out = self._earned()
         assert out["baseline"] is False
         assert out["baseline_reasons"] == [
-            "1 device(s) not targeted: ['r7'], not shown at intent (r7: the last drift run "
+            "1 device not targeted: ['r7'], not shown at intent (r7: the last drift run "
             "did not read it (added to the network after that run))"]
 
     def test_c2104_a_device_the_run_names_clean_was_read(self, lab, monkeypatch):

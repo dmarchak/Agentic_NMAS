@@ -33,9 +33,11 @@ neither a pass nor "not applicable", and saying either would be a claim.
 import json
 import logging
 
+from modules import words as W
+
 log = logging.getLogger(__name__)
 
-PARTS = ("what", "what_not", "program", "operands", "gates", "confirm")
+PARTS =("what", "what_not", "program", "operands", "gates", "confirm")
 GATE_STATES = ("pass", "fail", "not_applicable", "at_apply", "not_reached")
 
 
@@ -277,7 +279,7 @@ def _deploy_gates(d: dict, failed: str) -> list:
                 f"{d.get('modeled_coverage', 0)}%")
     excluded = d.get("excluded_unrenderable") or []
     if excluded:
-        fidelity += f", {len(excluded)} line(s) excluded as unrenderable"
+        fidelity += f", {W.counted(len(excluded), 'line')} excluded as unrenderable"
     unmodeled = d.get("unmodeled") or []
     unacked = d.get("unacknowledged") or []
     stale = d.get("stale_acknowledgements") or []
@@ -295,14 +297,14 @@ def _deploy_gates(d: dict, failed: str) -> list:
              "; ".join(gap_words + [fidelity])),
         gate("every line modelled or acknowledged", "fail" if (unacked or stale) else "pass",
              "; ".join(filter(None, [
-                 f"{len(unacked)} unmodelled line(s) not acknowledged" if unacked else "",
+                 f"{W.counted(len(unacked), 'unmodelled line')} not acknowledged" if unacked else "",
                  # C1520: each stale line named, masked, and where it is dropped.
-                 (f"{len(stale)} stale acknowledgement(s), no longer unmodelled: "
+                 (f"{W.counted(len(stale), 'stale acknowledgement')}, no longer unmodelled: "
                   + ", ".join(repr(redact_text(l)) for l in stale[:3])
                   + ("…" if len(stale) > 3 else "")
                   + "; Edit on the device's Intent tab draws each unticked, and writing the "
                   "ticked lines drops it") if stale else "",
-                 f"{len(unmodeled)} unmodelled line(s), all acknowledged"
+                 f"{W.counted(len(unmodeled), 'unmodelled line')}, all acknowledged"
                  if unmodeled and not unacked else ""]))),
         gate("printable ASCII", "fail" if unsendable else "pass",
              "; ".join(unsendable[:2])),
@@ -354,8 +356,8 @@ def _removal_words(rm: dict) -> str:
     removed, refused = rm.get("removed") or [], rm.get("refused") or []
     if not removed and not refused:
         return "none"
-    parts = [f"{len(removed)} removed by the last {len(rm.get('removal_commands') or [])} "
-             "line(s) of the program: " + "; ".join(
+    parts = [f"{len(removed)} removed by the last {W.counted(len(rm.get('removal_commands') or []), 'line')} "
+             "of the program: " + "; ".join(
                  " > ".join(list(u.get("chain") or []) + [u["line"].strip()]) for u in removed)]
     if rm.get("secret_position"):
         parts.append(f"{len(rm['secret_position'])} in a secret position")
@@ -387,11 +389,11 @@ def _profile_scope_parts(name: str, sc: dict, scope: str = "profile") -> tuple:
             continue
         src = (sc.get("sources") or {}).get(section) or ""
         if scope == "ip_sla" or section == "ip_sla":
-            title = f"The IP SLA probes committed to its intent: will be sent ({len(mine)} line(s))"
+            title = f"The IP SLA probes committed to its intent: will be sent ({W.counted(len(mine), 'line')})"
         else:
             title = (f"From the profile's {PROFILE_SECTION_WORDS.get(section, section)} section"
                      + (f" (derived from {src})" if src else "")
-                     + f": will be sent ({len(mine)} line(s))")
+                     + f": will be sent ({W.counted(len(mine), 'line')})")
         notes.append({"title": title, "lines": _text(mine)})
     in_sections = {(tuple(x["chain"]), x["line"])
                    for rows in (sc.get("by_section") or {}).values() for x in rows}
@@ -662,7 +664,7 @@ def deploy_preview(devices: list, request, scope: str = "") -> dict:
     # Re-creating a running IP SLA operation deletes it first, so "merge-only"
     # alone would be false the moment one is planned.
     n_rc = sum(len(d.get("recreates") or []) for d in devices)
-    recreating = (f", re-creating {n_rc} running IP SLA operation(s) intent changes"
+    recreating = (f", re-creating {W.counted(n_rc, 'running IP SLA operation')} intent changes"
                   if n_rc else "")
     return build(
         action="deploy",
@@ -1083,10 +1085,10 @@ def verify_words(checks: dict) -> list:
         if looked is not None:
             new = looked - gone_n
             if new or not gone_n:
-                out.append(f"{new} new line(s) looked for, "
+                out.append(f"{W.counted(new, 'new line')} looked for, "
                            f"{max(new - (len(missing) - gone_missing), 0)} read back")
             if gone_n:
-                out.append(f"{gone_n} removed line(s) looked for, "
+                out.append(f"{W.counted(gone_n, 'removed line')} looked for, "
                            f"{max(gone_n - gone_missing, 0)} confirmed absent")
         out += [f"Not read back: {redact_text(str(line))}" for line in missing]
         # A line skipped for its secret position is masked by the read-back itself
@@ -1191,7 +1193,7 @@ def read_back_missed(checks: dict) -> str:
         if isinstance(rb, dict) else []
     if not missing:
         return ""
-    return (f"{len(missing)} sent line(s) did not read back: "
+    return (f"{W.counted(len(missing), 'sent line')} did not read back: "
             + "; ".join(missing[:READ_BACK_NAMED])
             + (" …" if len(missing) > READ_BACK_NAMED else ""))
 
@@ -1403,7 +1405,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
                   " No fleet snapshot tag: " + "; ".join(golden.get("baseline_reasons") or
                                                    ["not earned"]) + ".")
     if receipt_ok:
-        statement += (f" Receipt: {receipt_status.get('written', 0)} device row(s) recorded, "
+        statement += (f" Receipt: {W.counted(receipt_status.get('written', 0), 'device row')} recorded, "
                       "each with the program sent and the checks that ran.")
     else:
         statement += (" RECEIPT NOT WRITTEN: " + str((receipt_status or {}).get("error") or
@@ -1415,7 +1417,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
               "statement": statement}
 
     done = sum(1 for r in rows if r.get("outcome") == "deployed" and not is_pending(r))
-    summary = (f"{done} of {len(rows)} device(s) {verb}. {len(rows)} device(s) accounted "
+    summary = (f"{done} of {W.counted(len(rows), 'device')} {verb}. {W.counted(len(rows), 'device')} accounted "
                "for: every device in the batch appears here.")
     level = result_level(rows, receipt_ok, bool(report.get("breaker_tripped")))
     if (golden_refused or departs) and level == "success":
@@ -1538,11 +1540,11 @@ def onboard_verify_preview(plan: dict, confirm: dict) -> dict:
     elif not sending:
         prof_words = "send no monitoring-profile line (" + (prof.get("why") or "it holds them") + ")"
     else:
-        prof_words = (f"apply the network's monitoring profile ({len(sending)} line(s): "
+        prof_words = (f"apply the network's monitoring profile ({W.counted(len(sending), 'line')}: "
                       + ", ".join(sorted((prof.get("by_section") or {}).keys())) + ")")
     summary = (f"Verify {host}: it answered at {plan.get('mgmt_ip') or '?'}. Phase 2 will rotate "
-               f"its bootstrap credential, remove {len(rw.get('remove') or [])} read-write "
-               f"community line(s), {prof_words}, save it, record its first saved config, create its "
+               f"its bootstrap credential, remove "
+               f"{W.counted(len(rw.get('remove') or []), 'read-write community line')}, {prof_words}, save it, record its first saved config, create its "
                f"NetBox record and add it to the inventory.")
     what_not = [
         {"target": host, "kind": "credential", "lines": [],
@@ -1628,7 +1630,7 @@ def _netbox_forget_result(row: dict, record_status: dict = None) -> dict:
                    "as they were.")
     elif forgotten:
         level = "success"
-        summary = (f"Mercury forgot {len(forgotten)} object(s) it created for {name}. Nothing "
+        summary = (f"Mercury forgot {W.counted(len(forgotten), 'object')} it created for {name}. Nothing "
                    "was deleted from NetBox: they stay there with their nmas-managed tag, and "
                    "Remove can never act on them again.")
     elif "forgotten" in row:
@@ -1643,7 +1645,7 @@ def _netbox_forget_result(row: dict, record_status: dict = None) -> dict:
               "words": {"success": "no longer tracked", "failed": "not forgotten",
                         "nothing": "nothing forgotten"}[level],
               "sent": {"lines": [_line(o) for o in forgotten], "program_hash": "",
-                       "caption": f"{len(forgotten)} record entr(ies) forgotten",
+                       "caption": f"{W.counted(len(forgotten), 'record entry', 'record entries')} forgotten",
                        "none": "Nothing was forgotten, and nothing was sent to NetBox."},
               "checks": {"ran": False, "ok": bool(row.get("ok")), "statements": [],
                          "why": "nothing was sent to NetBox, so there is nothing to read back"}}
@@ -1681,10 +1683,10 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
         level, summary = "failed", f"The removal for {name} did not run: {row.get('error') or 'no reason'}"
     elif failed:
         level = "partial" if deleted else "failed"
-        summary = (f"{len(deleted)} object(s) deleted from NetBox for {name}; NetBox REFUSED "
+        summary = (f"{W.counted(len(deleted), 'object')} deleted from NetBox for {name}; NetBox REFUSED "
                    f"{len(failed)}, which are still there.")
     elif deleted:
-        level, summary = "success", f"{len(deleted)} object(s) deleted from NetBox for {name}."
+        level, summary = "success", f"{W.counted(len(deleted), 'object')} deleted from NetBox for {name}."
     else:
         level, summary = "nothing", (row.get("message") or
                                      f"Nothing Mercury created for {name} was left to delete.")
@@ -1704,10 +1706,10 @@ def netbox_removal_result(row: dict, record_status: dict = None) -> dict:
               "words": {"success": "removed", "partial": "partly removed",
                         "failed": "not removed", "nothing": "nothing deleted"}[level],
               "sent": {"lines": [_line(o) for o in deleted], "program_hash": "",
-                       "caption": f"{len(deleted)} object(s) deleted",
+                       "caption": f"{W.counted(len(deleted), 'object')} deleted",
                        "none": "Nothing was deleted from NetBox."},
               "checks": {"ran": bool(deleted or failed), "ok": not failed,
-                         "statements": [f"NetBox accepted {len(deleted)} delete(s) and "
+                         "statements": [f"NetBox accepted {W.counted(len(deleted), 'delete')} and "
                                         f"refused {len(failed)}"],
                          "why": "no delete was sent"}}
     rs = record_status or {"ok": True}
@@ -1747,7 +1749,7 @@ def _nb_gates(d: dict, what: str) -> list:
              "the plan is recomputed when you confirm and its hash compared; if NetBox "
              "moved, nothing is written and you are asked to preview again"),
         gate("a one-shot confirmation", "at_apply",
-             f"valid {minutes} minute(s), once, for this plan only; it never leaves "
+             f"valid {W.counted(minutes, 'minute')}, once, for this plan only; it never leaves "
              "NetBox open for writes"),
     ]
 
@@ -1812,11 +1814,11 @@ def netbox_import_preview(d: dict, confirm: dict, *, all_lists: bool = False) ->
     noop = len(updates) - len(real)
     n = len(creates) + len(real)
     lines = [_nb_line("create", o) for o in creates] + [_update_line(o) for o in updates]
-    summary = (f"Import {name} ({d.get('device_count', 0)} device(s)) into NetBox: create "
-               f"{len(creates)} object(s) and change {len(real)}"
-               + (f"; {noop} more update(s) change nothing and are not sent" if noop else "")
+    summary = (f"Import {name} ({W.counted(d.get('device_count', 0), 'device')}) into NetBox: create "
+               f"{W.counted(len(creates), 'object')} and change {len(real)}"
+               + (f"; {W.counted(noop, 'more update')} change nothing and are not sent" if noop else "")
                + "." if n else
-               f"Import {name} ({d.get('device_count', 0)} device(s)): nothing to create or "
+               f"Import {name} ({W.counted(d.get('device_count', 0), 'device')}): nothing to create or "
                "update. NetBox already matches.")
     what_not = [
         {"target": name, "kind": "no_delete", "lines": [],
@@ -1895,9 +1897,9 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
         return f"{o.get('endpoint', '')} {o.get('name') or o.get('id')} (via {o.get('via', '?')})"
 
     if deleted:
-        summary = (f"{len(deleted)} object(s) will be PERMANENTLY deleted from NetBox for "
+        summary = (f"{W.counted(len(deleted), 'object')} will be PERMANENTLY deleted from NetBox for "
                    f"{name}. Only objects Mercury created AND tagged nmas-managed are eligible."
-                   + (f" NetBox will ALSO delete {len(foreign)} object(s) Mercury did not create, "
+                   + (f" NetBox will ALSO delete {W.counted(len(foreign), 'object')} Mercury did not create, "
                       "because they hang off one of these: read them below." if foreign else ""))
     elif gone and not unreadable:
         # C1100: every object Mercury recorded is already gone, so this removal has nothing to
@@ -1914,18 +1916,18 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
     if unreadable:
         # The headline leads with what blocks it: "nothing left to delete"
         # over objects that could not be read is the wrong thing looking right.
-        summary = (f"This removal cannot be confirmed: {len(unreadable)} object(s) Mercury recorded "
+        summary = (f"This removal cannot be confirmed: {W.counted(len(unreadable), 'object')} Mercury recorded "
                    f"for {name} could not be read from NetBox (not gone). " + summary)
     notes = []
     if foreign:
-        notes.append({"title": f"ALSO DELETED BY NETBOX: {len(foreign)} object(s) Mercury did NOT "
+        notes.append({"title": f"ALSO DELETED BY NETBOX: {W.counted(len(foreign), 'object')} Mercury did NOT "
                                "create. They carry no nmas-managed tag, so the provenance check "
                                "would leave them alone; it protects an object, and this travels "
                                "a relationship.",
                       "lines": [_via(o) for o in foreign]})
     if own_new:
-        notes.append({"title": f"Also removed by NetBox with these: {len(own_new)} further "
-                               "object(s) NOT in the list above, all of them Mercury's own.",
+        notes.append({"title": f"Also removed by NetBox with these: {W.counted(len(own_new), 'further object')} "
+                               "NOT in the list above, all of them Mercury's own.",
                       "lines": [_via(o) for o in own_new]})
     what_not = []
     if not deleted:
@@ -1996,7 +1998,7 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
                                            "not happen")
     else:
         cascade_gate = gate("what the database takes with each delete, asked of NetBox",
-                            "pass", (f"asked: {len(taken) - own_listed} further object(s) go "
+                            "pass", (f"asked: {W.counted(len(taken) - own_listed, 'further object')} go "
                                      "with them" if len(taken) > own_listed else
                                      "asked: nothing beyond the list above goes with them")
                             + (f"; {own_listed} of what NetBox takes with them is already "
@@ -2015,7 +2017,7 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
         why_not = (f"every object Mercury recorded for {name} must be read from NetBox, and "
                    f"{len(unreadable)} could not be (not gone, and not forgotten)")
     elif unknown and not d.get("cascade"):
-        why_not = (f"what NetBox's database takes with each of the {len(deleted)} delete(s) must "
+        why_not = (f"what NetBox's database takes with each of the {W.counted(len(deleted), 'delete')} must "
                    f"be established, and NetBox was not asked for any of the {len(deleted)}: not "
                    "asked is not the same as nothing")
     elif unknown:
@@ -2023,8 +2025,8 @@ def netbox_removal_preview(d: dict, confirm: dict, *, forget_offered: str = "") 
         for reason in unproven:
             counted[str(reason)] = counted.get(str(reason), 0) + 1
         said = "; ".join(f"{r} (×{n})" if n > 1 else r for r, n in counted.items())
-        why_not = (f"what NetBox's database takes with each of the {len(deleted)} delete(s) must "
-                   f"be established, and {len(unproven)} answer(s) could not be: {said}. Not "
+        why_not = (f"what NetBox's database takes with each of the {W.counted(len(deleted), 'delete')} must "
+                   f"be established, and {W.counted(len(unproven), 'answer')} could not be: {said}. Not "
                    "established is not the same as nothing")
     elif not deleted:
         why_not = summary.rstrip(".")
@@ -2091,7 +2093,7 @@ def netbox_forget_preview(d: dict, confirm: dict) -> dict:
     counts = ", ".join(f"{ep} {c}" for ep, c in sorted(by_type.items()))
     minutes = max(1, round((d.get("expires_in") or 300) / 60))
     if forgets:
-        summary = (f"Deletes nothing in NetBox. Mercury forgets {n} object(s) it created for "
+        summary = (f"Deletes nothing in NetBox. Mercury forgets {W.counted(n, 'object')} it created for "
                    f"{name}, which keep their nmas-managed tag in NetBox and which Remove can "
                    "never act on again.")
     else:
@@ -2127,7 +2129,7 @@ def netbox_forget_preview(d: dict, confirm: dict) -> dict:
     ]
     gates = [
         gate("Mercury's created-object record, read", "pass",
-             f"{n} entr(ies) for {name}; NetBox is not asked"),
+             f"{W.counted(n, 'entry', 'entries')} for {name}; NetBox is not asked"),
         gate("NetBox writes permitted for this instance", "not_applicable",
              "nothing is written to NetBox: this changes Mercury's own record"),
         gate("Mercury's record unchanged since this preview", "at_apply",
@@ -2136,7 +2138,7 @@ def netbox_forget_preview(d: dict, confirm: dict) -> dict:
         gate("no other NetBox write holds this network", "at_apply",
              "an import or removal running for it refuses this, naming who"),
         gate("a one-shot confirmation", "at_apply",
-             f"valid {minutes} minute(s), once, for exactly these entries"),
+             f"valid {W.counted(minutes, 'minute')}, once, for exactly these entries"),
     ]
     target = {
         "name": name, "state": "ready" if forgets else "unchanged", "selectable": bool(forgets),
@@ -2189,7 +2191,7 @@ def netbox_free_preview(d: dict, confirm: dict) -> dict:
     minutes = max(1, round((d.get("expires_in") or 300) / 60))
     summary = (f"Free {address} from {name} (NetBox device {hid}, Decommissioning), a record "
                "retired before Retire freed its addresses: clear its primary addresses, delete "
-               f"{len(deletes)} address(es) Mercury created on it and unassign {len(unassigns)}"
+               f"{W.counted(len(deletes), 'address', 'addresses')} Mercury created on it and unassign {len(unassigns)}"
                f", so {'the import of ' + device if device else 'an import'} can be given "
                f"{address}.")
     what_not = [
@@ -2225,7 +2227,7 @@ def netbox_free_preview(d: dict, confirm: dict) -> dict:
         gate("no other NetBox write holds this network", "at_apply",
              "an import or removal running for it refuses this, naming who"),
         gate("a one-shot confirmation", "at_apply",
-             f"valid {minutes} minute(s), once, for this plan only"),
+             f"valid {W.counted(minutes, 'minute')}, once, for this plan only"),
     ]
     target = {
         "name": name, "state": "ready", "selectable": True,
@@ -2349,7 +2351,7 @@ def netbox_status_preview(d: dict, confirm: dict) -> dict:
         gate("no other NetBox write holds this network", "at_apply",
              "an import or removal running for it refuses this, naming who"),
         gate("a one-shot confirmation", "at_apply",
-             f"valid {minutes} minute(s), once, for this plan only"),
+             f"valid {W.counted(minutes, 'minute')}, once, for this plan only"),
     ]
     target = {
         "name": device, "state": "ready", "selectable": True,
@@ -2463,7 +2465,7 @@ def netbox_management_preview(d: dict, confirm: dict) -> dict:
         gate("no other NetBox write holds this network", "at_apply",
              "an import or removal running for it refuses this, naming who"),
         gate("a one-shot confirmation", "at_apply",
-             f"valid {minutes} minute(s), once, for this plan only"),
+             f"valid {W.counted(minutes, 'minute')}, once, for this plan only"),
     ]
     target = {
         "name": device, "state": "ready", "selectable": True,
@@ -2555,7 +2557,7 @@ def _nb_planned_preview(action: str, d: dict, confirm: dict, *, summary: str, li
             gate("no other NetBox write holds this network", "at_apply",
                  "an import or removal running for it refuses this, naming who"),
             gate("a one-shot confirmation", "at_apply",
-                 f"valid {minutes} minute(s), once, for this plan only")],
+                 f"valid {W.counted(minutes, 'minute')}, once, for this plan only")],
     }
     return build(action=action, summary=summary, targets=[target],
                  what_not=[{"target": device, "kind": "kept", "lines": [], "text": w}
@@ -2805,7 +2807,7 @@ def onboard_create_result(run: dict, plan) -> dict:
         "name": host, "outcome": outcome, "words": words, "stage": failed_at,
         "reason": run.get("reason") or "",
         "sent": {"lines": lines, "program_hash": "",
-                 "caption": f"{len(lines)} thing(s) created, none of them on a device",
+                 "caption": f"{W.counted(len(lines), 'thing')} created, none of them on a device",
                  "none": "Nothing was created." if not lines else ""},
         "checks": {"ran": False,
                    "why": "phase 1 touches no device; phase 2 (Verify) reaches it and "
@@ -2966,7 +2968,7 @@ def onboard_abandon_result(row: dict, record_status: dict = None) -> dict:
         # reservation whose record did not commit, C1243): said as it is.
         name = (f"the name '{row['released']}' is free" if row.get("released")
                 else "the name is not free")
-        summary = (f"{host} was NOT fully abandoned: {len(remaining)} step(s) remain, and "
+        summary = (f"{host} was NOT fully abandoned: {W.counted(len(remaining), 'step')} {W.plural(len(remaining), 'remains', 'remain')}, and "
                    f"{name}. " + (row.get("error") or ""))
 
 
@@ -3051,7 +3053,7 @@ def _nb_cables(by_list) -> list:
         if lines:
             at = c.get("value_at") or "an unrecorded time"
             out.append({"target": "this import", "kind": "cables_not_made", "lines": lines,
-                        "text": f"{len(lines)} LLDP link(s){where} are not made cables, each "
+                        "text": f"{W.counted(len(lines), 'LLDP link')}{where} are not made cables, each "
                                 f"with why (LLDP as the Topology reader read it at {at})."})
     return out
 
@@ -3083,16 +3085,16 @@ def netbox_sync_result(summary: dict) -> dict:
     for name in partial:
         mine = [w for w in write_failures if w.get("device") == name]
         targets.append({"name": name, "outcome": "partial",
-                        "words": f"partly written: {len(mine)} write(s) did not land",
+                        "words": f"partly written: {W.counted(len(mine), 'write')} did not land",
                         "sent": {"none": "Written to NetBox, except the writes named under what did not happen."},
                         "checks": {"ran": False, "why": "an import writes NetBox and checks no device"}})
         did_not.append({"target": name, "kind": "write_failed",
-                        "text": f"{len(mine)} write(s) did not land",
+                        "text": f"{W.counted(len(mine), 'write')} did not land",
                         "lines": [f"{w.get('write', '?')}: {w.get('error', '')}" for w in mine]})
     loose = [w for w in write_failures if not w.get("device")]
     if loose:
         did_not.append({"target": "this import", "kind": "write_failed",
-                        "text": f"{len(loose)} write(s) with no device did not land",
+                        "text": f"{W.counted(len(loose), 'write')} with no device did not land",
                         "lines": [f"{w.get('write', '?')}: {w.get('error', '')}" for w in loose]})
     # The import's own refusals (a site it adopted and declined to re-parent,
     # a definition it could not ensure). Collected into the summary "because
@@ -3116,7 +3118,7 @@ def netbox_sync_result(summary: dict) -> dict:
         level = "failed"
     else:
         level = "partial"
-    summary_text = (f"{synced} of {total} device(s) imported into NetBox "
+    summary_text = (f"{synced} of {W.counted(total, 'device')} imported into NetBox "
                     f"({s.get('created', 0)} created, {s.get('updated', 0)} updated): "
                     + ("everything landed." if s.get("complete") is True
                        else f"{len(partial)} partly written, {len(failed)} not imported."
@@ -3219,7 +3221,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
     targets, what_not = [], []
     if not_read:
         what_not.append({"target": "devices that already have a saved config", "kind": "scope",
-                         "text": (f"{len(not_read)} device(s) already have a committed saved config "
+                         "text": (f"{W.counted(len(not_read), 'device')} already have a committed saved config "
                                   f"and are not read or recorded: " + ", ".join(sorted(not_read))
                                   + "."),
                          "lines": []})
@@ -3299,7 +3301,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
     if fleet:
         reasons = []
         if len(read) < len(inventory):
-            reasons.append(f"{len(inventory) - len(read)} inventory device(s) could not be read")
+            reasons.append(f"{W.counted(len(inventory) - len(read), 'inventory device')} could not be read")
         reasons += [f"{e['device']} does not match its committed intent"
                     for e in read if (e.get("intent") or {}).get("state") != "match"]
         what_not.append({"target": "the fleet snapshot", "kind": "baseline",
@@ -3346,7 +3348,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
             blockers = [f"{e['device']} {_intent_sentence(e.get('intent') or {})}"
                         for e in read if (e.get("intent") or {}).get("state") != "match"]
             if len(read) < len(inventory):
-                blockers.append(f"{len(inventory) - len(read)} device(s) could not be read")
+                blockers.append(f"{W.counted(len(inventory) - len(read), 'device')} could not be read")
             confirm.update(effect=("Nothing will be recorded as a saved config and no fleet snapshot will be "
                                    "taken: " + "; ".join(blockers) + ". Confirming records only "
                                    "that the fleet was measured and why no fleet snapshot was earned, "
@@ -3356,7 +3358,7 @@ def capture_preview(entries: list, *, fleet: bool, inventory: list, request=None
                            mode="denial_only")
     return build(
         action="capture",
-        summary=(f"Record the running config of {len(read)} of {len(entries)} device(s) as "
+        summary=(f"Record the running config of {len(read)} of {W.counted(len(entries), 'device')} as "
                  f"their saved configs, in one commit: {changed} differ from their current saved config, "
                  f"{departs} depart from committed intent."
                  + (" " + read_timing_words(timing) if timing else "")),
@@ -3390,7 +3392,7 @@ def read_timing_words(timing: dict) -> str:
     n = len(timing["per_device_s"])
     split = (f", of which connecting {timing['connect_series_s']} s and reading "
              f"{timing['read_series_s']} s" if timing.get("phases_s") else "")
-    return (f"Read {n} device(s) {'at once' if timing.get('workers', 1) > 1 else ''} in "
+    return (f"Read {W.counted(n, 'device')} {'at once' if timing.get('workers', 1) > 1 else ''} in "
             f"{timing['wall_s']} s (one after another: {timing['series_s']} s{split}); "
             f"slowest {timing['slowest']}, {timing['slowest_s']} s.").replace("  ", " ")
 
@@ -3407,7 +3409,7 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
         targets.append({
             "name": name, "outcome": outcome, "words": words, "reason": o.get("reason", ""),
             "sent": {"lines": list(o.get("diff") or []) if outcome == "captured" else [],
-                     "caption": f"{len(o.get('diff') or [])} line(s) of its saved config changed",
+                     "caption": f"{W.counted(len(o.get('diff') or []), 'line')} of its saved config changed",
                      "none": ("Its saved config already matched: measured, nothing to record."
                               if outcome == "unchanged" else "Nothing was recorded.")},
             "checks": ({"ran": True, "ok": intent.get("state") == "match",
@@ -3450,7 +3452,7 @@ def capture_result(outcomes: list, save: dict, *, fleet: bool, timing: dict = No
     if baseline:
         statement += (f" Fleet snapshot {baseline} was tagged: every device captured and at its "
                       "committed intent.")
-    read_part = (f"{len(recorded)} of {len(outcomes)} device(s) read: {len(changed)} recorded "
+    read_part = (f"{len(recorded)} of {W.counted(len(outcomes), 'device')} read: {len(changed)} recorded "
                  f"as a new saved config, {len(unchanged)} unchanged"
                  + (", so no saved config changed" if recorded and not changed else "") + ".")
     if fleet and not baseline:
@@ -3540,7 +3542,7 @@ def _fidelity_words(e: dict) -> str:
     if e.get("fidelity") is None:
         return "not measured"
     return (f"{e['fidelity']}% round-trip, {e.get('coverage')}% modelled, "
-            f"{len(e.get('unmodeled') or [])} unmodelled line(s)")
+            f"{W.counted(len(e.get('unmodeled') or []), 'unmodelled line')}")
 
 
 def seed_preview(entries: list, *, request) -> dict:
@@ -3608,7 +3610,7 @@ def seed_preview(entries: list, *, request) -> dict:
     seedable = sum(1 for t in targets if t["selectable"])
     return build(
         action="seed",
-        summary=(f"Commit full intent for {seedable} of {len(entries)} device(s), parsed from "
+        summary=(f"Commit full intent for {seedable} of {W.counted(len(entries), 'device')}, parsed from "
                  f"each one's committed saved config, in one commit. A seeded device's template "
                  f"plan then deploys toward this intent."),
         targets=targets, what_not=what_not,
@@ -3750,7 +3752,7 @@ def profile_propose_preview(p: dict, diff: list, *, request) -> dict:
              "value": ("blob " + p["profile_blob"][:12]) if p["profile_blob"] else "none"}],
         "gates": [
             gate("at least one section agreed across the fleet", "pass" if proposed else "fail",
-                 f"{len(proposed)} of {len(p['sections'])} section(s)"),
+                 f"{len(proposed)} of {W.counted(len(p['sections']), 'section')}"),
             gate("the proposal differs from the committed profile",
                  "pass" if p["changed"] else "fail",
                  "a new document" if p["changed"] else "it equals what is committed"),
@@ -3759,10 +3761,10 @@ def profile_propose_preview(p: dict, diff: list, *, request) -> dict:
     }
     return build(
         action="profile_propose",
-        summary=(f"Commit {p['list']}'s monitoring profile: {len(proposed)} section(s), "
+        summary=(f"Commit {p['list']}'s monitoring profile: {W.counted(len(proposed), 'section')}, "
                  + (f"{sum(1 for s in proposed if s.get('connector'))} derived from the "
                     "connectors and " if any(s.get("connector") for s in proposed) else "")
-                 + f"cross-checked against {p['devices_read']} device(s)' committed intent, "
+                 + f"cross-checked against {W.counted(p['devices_read'], 'device')}' committed intent, "
                  "in one commit."),
         targets=[target], what_not=what_not,
         nothing_left_out="Nothing: every section is proposed and every device was read.",
@@ -3824,7 +3826,7 @@ def seed_result(outcomes: list, save: dict) -> dict:
              else "failed" if not seeded else "partial")
     return build_result(
         action="seed", level=level,
-        summary=f"{len(seeded)} of {len(outcomes)} device(s) seeded.",
+        summary=f"{len(seeded)} of {W.counted(len(outcomes), 'device')} seeded.",
         targets=targets, did_not=did_not,
         nothing_left_out="Nothing: every device was seeded and its template reproduces it.",
         record={"commit": commit, "tags": [], "baseline": "", "statement": statement},
@@ -3897,12 +3899,28 @@ RETIRE_GATES = (
 BREAKGLASS_GATE = "a break-glass export holds its current credential"
 
 
+def _shown(actor) -> str:
+    """A person as a screen draws them (`identity.display_name`), "you" when none is named
+    (C3151: a confirm's record statement read the verified identity whole)."""
+    from modules.identity import display_name
+
+    return display_name(actor) if actor else "you"
+
+
 def _export_where(export: dict) -> str:
     """Where a break-glass export went, in words: a file path as "to <path>", and an export the
     browser downloaded (whose log records "downloaded by <person> at <time>") as that phrase
     (C514: the retire card said "to downloaded by …")."""
+    import re
+
+    from modules.identity import display_name
+
     path = str((export or {}).get("path") or "")
-    return path if path.startswith("downloaded by ") else f"to {path or 'an unrecorded place'}"
+    if not path.startswith("downloaded by "):
+        return f"to {path or 'an unrecorded place'}"
+    # The log keeps the verified identity; a screen draws the person (C3151).
+    m = re.match(r"downloaded by (.+) at (\S+)$", path)
+    return f"downloaded by {display_name(m.group(1))} at {m.group(2)}" if m else path
 
 
 def _retire_step_line(s: dict) -> str:
@@ -3989,7 +4007,7 @@ def retire_preview(plan: dict, *, busy: str, request) -> dict:
     return build(
         action="retire",
         summary=(f"Retire {name} from {plan.get('list_name')}: "
-                 f"{sum(1 for s in plan.get('steps') or [] if not s['done'])} step(s) to do, "
+                 f"{W.counted(sum(1 for s in plan.get('steps') or [] if not s['done']), 'step')} to do, "
                  "each one a change to the record, in one commit and the row last."),
         targets=[target], what_not=what_not,
         nothing_left_out="Nothing: retire states what it does not do on every run.",
@@ -4784,7 +4802,7 @@ def retry_preview(entry: dict, *, list_name: str, request) -> dict:
     hist = entry.get("history") or {}
     before = ("could not be read: " + hist["unreadable"] if hist.get("unreadable") else
               "never" if not hist.get("count") else
-              f"{hist['count']} time(s), last {hist['last']['at']} by {hist['last']['actor']}: "
+              f"{W.counted(hist['count'], 'time')}, last {hist['last']['at']} by {hist['last']['actor']}: "
               f"{hist['last']['reason']}")
     what_not = [{"target": name, "kind": "not_sent", "text": _NOT_SENT_RETRY, "lines": []},
                 {"target": name, "kind": "intent_kept",
@@ -4903,7 +4921,7 @@ def breakglass_preview(plan: dict, *, request) -> dict:
     no_pw = [d["hostname"] for d in devices if not d["has_password"]]
     kc = plan.get("key_check") or {}
     gates = [gate("the list holds devices", "pass" if devices else "fail",
-                  f"{len(devices)} device(s)" if devices else "nothing to recover"),
+                  f"{W.counted(len(devices), 'device')}" if devices else "nothing to recover"),
              gate("the application key can be read and escrowed",
                   "pass" if plan.get("key_fingerprint") else "fail",
                   f"fingerprint {plan.get('key_fingerprint')}" if plan.get("key_fingerprint")
@@ -4928,7 +4946,7 @@ def breakglass_preview(plan: dict, *, request) -> dict:
     if kc.get("verdict") not in ("opens", None):
         what_not.insert(0, {"target": name, "kind": "key",
                             "text": (f"The application key opens {kc.get('opened')} of "
-                                     f"{kc.get('total')} stored value(s) ({kc.get('verdict')}). "
+                                     f"{W.counted(kc.get('total'), 'stored value')} ({kc.get('verdict')}). "
                                      "It is the key in use, so it is escrowed anyway; resolve "
                                      "the difference before relying on it."), "lines": []})
     target = {
@@ -4946,8 +4964,8 @@ def breakglass_preview(plan: dict, *, request) -> dict:
         "operands": [{"name": "list", "value": name},
                      {"name": "devices", "value": str(len(devices))},
                      {"name": "key fingerprint", "value": plan.get("key_fingerprint") or "none"},
-                     {"name": "key opens", "value": f"{kc.get('opened')} of {kc.get('total')} "
-                                                   "stored value(s)"},
+                     {"name": "key opens", "value": f"{kc.get('opened')} of "
+                                                   f"{W.counted(kc.get('total'), 'stored value')}"},
                      {"name": "credentials hash", "value": plan.get("hash") or "none"}],
         "gates": gates,
     }
@@ -4956,7 +4974,7 @@ def breakglass_preview(plan: dict, *, request) -> dict:
         confirm["effect"] = ("The file holds EVERY device's credential in plaintext once opened. "
                              "Keep it where the passphrase cannot be found beside it, and verify "
                              "it where you keep it.")
-        confirm["button"] = f"Build, verify and download ({len(devices)} device(s))"
+        confirm["button"] = f"Build, verify and download ({W.counted(len(devices), 'device')})"
     return build(
         action="breakglass_export",
         summary=f"Export {name}'s emergency access backup to this browser, sealed with your passphrase.",
@@ -4972,8 +4990,8 @@ def breakglass_result(out: dict, list_name: str, actor: str = "") -> dict:
     stage = out.get("stage", "")
     if ok:
         summary = (f"{list_name}'s emergency access backup was built, opened with your passphrase and "
-                   f"verified ({v.get('devices')} device(s), the key opening "
-                   f"{v.get('key_opens')} stored value(s)), and sent to this browser. sha256 "
+                   f"verified ({W.counted(v.get('devices'), 'device')}, the key opening "
+                   f"{W.counted(v.get('key_opens'), 'stored value')}), and sent to this browser. sha256 "
                    f"{out.get('sha256')}.")
     else:
         summary = f"Nothing was sent: {out.get('error') or 'no reason given'}"
@@ -4994,18 +5012,18 @@ def breakglass_result(out: dict, list_name: str, actor: str = "") -> dict:
                            "caption": "Sealed in the file, each with its credential",
                            "none": "Nothing was sent."},
                   "checks": ({"ran": True, "ok": True,
-                              "statements": [f"opened with your passphrase: {v.get('devices')} "
-                                             "device(s), each credential as put in",
+                              "statements": [f"opened with your passphrase: "
+                                             f"{W.counted(v.get('devices'), 'device')}, each credential as put in",
                                              f"escrowed key {v.get('key_fingerprint')}: opens "
-                                             f"{v.get('key_opens')} stored value(s)",
+                                             f"{W.counted(v.get('key_opens'), 'stored value')}",
                                              f"file sha256 {out.get('sha256')}"],
                               "issues": []}
                              if ok else {"ran": False, "why": out.get("error") or "refused"})}],
         did_not=did_not, nothing_left_out="",
         record={"commit": "", "tags": [], "baseline": "",
-                "statement": (f"A reveal row (who: {actor or 'you'}, when, {v.get('devices')} "
-                              f"device(s), sha256) and the export log (\"downloaded by "
-                              f"{actor or 'you'} at {out.get('at')}\", digests only)."
+                "statement": (f"A reveal row (who: {_shown(actor)}, when, "
+                              f"{W.counted(v.get('devices'), 'device')}, sha256) and the export log (\"downloaded by "
+                              f"{_shown(actor)} at {out.get('at')}\", digests only)."
                               if ok else "Nothing was recorded: nothing was sent.")},
         not_watched=("This host cannot see where the file went. Job health's break-glass row "
                      "reads \"current in the record downloaded at T\" and asks you to verify "
@@ -5040,7 +5058,7 @@ def heal_policy_preview(p: dict, confirm: dict) -> dict:
     rows = [f"{k}: {_heal_value(k, b)} -> {_heal_value(k, a)}" for k, b, a in p["changes"]]
     summary = (f"{name}'s self-healing policy: {mode}"
                + (f" until {after[H.UNTIL_KEY]}, then dry run" if after[H.UNTIL_KEY] else "")
-               + (f"; {len(rows)} value(s) change" if rows else
+               + (f"; {W.counted(len(rows), 'value')} change" if rows else
                   "; the values stay, and confirming puts them in force"))
     what_not = [{"target": name, "kind": "scope",
                  "text": (f"Only {name}: a heal policy is each network's own and never "

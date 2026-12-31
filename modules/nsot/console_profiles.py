@@ -15,6 +15,7 @@ one-time credential never crosses the console; it is only in the fetched bootstr
 """
 
 import hashlib
+from modules import words as W
 import json
 import os
 import re
@@ -117,7 +118,7 @@ def _keys(obj, keys: tuple, where: str) -> None:
     unknown = sorted(set(obj) - set(keys))
     missing = [k for k in keys if k not in obj]
     if unknown:
-        raise ProfileError(f"{where} has unknown key(s) {unknown}; known: {list(keys)}")
+        raise ProfileError(f"{where} has unknown {W.plural(len(unknown), 'key')} {unknown}; known: {list(keys)}")
     if missing:
         raise ProfileError(f"{where} lacks {missing}")
 
@@ -137,7 +138,7 @@ def _pattern(value, where: str, groups: int = 0):
     except re.error as e:
         raise ProfileError(f"{where} {value!r} is not a regular expression: {e}") from None
     if compiled.groups != groups:
-        raise ProfileError(f"{where} {value!r} has {compiled.groups} group(s), {groups} expected")
+        raise ProfileError(f"{where} {value!r} has {W.counted(compiled.groups, 'group')}, {groups} expected")
     return compiled
 
 

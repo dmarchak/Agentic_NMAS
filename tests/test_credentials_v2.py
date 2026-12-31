@@ -595,7 +595,7 @@ class TestTheOfflineDrill:
         elif case == "not_logged":
             line, want = line.replace(d["sha256"], "ee" * 32), d["sha256"][:12]
         else:
-            line, want = line.replace("devices=2", "devices=9"), "says 9 device(s)"
+            line, want = line.replace("devices=2", "devices=9"), "says 9 devices"
         _r, html = self._record(page, line)
         assert "Not recorded:" in html and want in html
         assert not self._rows(page)

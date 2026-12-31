@@ -14,6 +14,7 @@ A READ: it lists lock files and reads the receipt logs; it writes nothing.
 
 import calendar
 import logging
+from modules import words as W
 import re
 import time
 
@@ -591,7 +592,7 @@ def summary(running: list, finished: list, unread: list) -> dict:
         f"{counts['failed']} failed" if counts["failed"] else "",
         f"{counts['partial']} partial" if counts["partial"] else "",
         f"{counts['done']} done" if counts["done"] else "",
-        f"{len(unread)} network(s) unread" if unread else "") if w)
+        f"{W.counted(len(unread), 'network')} unread" if unread else "") if w)
     return {"counts": counts, "level": level, "words": words,
             "shown": bool(running or finished or unread)}
 

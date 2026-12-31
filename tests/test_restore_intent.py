@@ -783,7 +783,7 @@ class TestTheRefusals:
         j = _judge(lab, now=at - 21 * 60)
         assert _gate(j, "window") in j["failing"]
         g = _gate(_judge(lab, now=at - 26 * 60), "window")          # 09:19: ends 09:29
-        assert g["state"] == "pass" and "none of the 1 no-change window(s)" in g["detail"], g
+        assert g["state"] == "pass" and "none of the 1 no-change window" in g["detail"], g
         g = _gate(_judge(lab, now=at + 46 * 60), "window")          # 10:31: past it
         assert g["state"] == "pass", g
 
@@ -829,7 +829,7 @@ class TestTheProtectedSet:
         g = _gate(_judge(lab), "protected")
         assert g["state"] == "pass", g["detail"]
         assert seen == ["Lab"]
-        assert "1 protected interface(s) and 0 VLAN(s) on r2" in g["detail"]
+        assert "1 protected interface and 0 VLANs on r2" in g["detail"]
         assert "the committed NSOT export 0123456789ab" in g["detail"]
 
     def test_a_protected_interface_the_replace_would_change_fails_naming_it_and_why(
@@ -843,7 +843,7 @@ class TestTheProtectedSet:
         assert g["state"] == "fail" and g in j["failing"]
         assert g["detail"].startswith(
             "interface GigabitEthernet1 (it holds r2's primary IPv4 address) differs: "
-            "1 line(s) only in running, 0 only in the file"), g["detail"]
+            "1 line only in running, 0 only in the file"), g["detail"]
 
     def test_a_printed_default_in_its_section_is_no_difference(self, lab, monkeypatch):  # noqa: F811
         _pset(monkeypatch)

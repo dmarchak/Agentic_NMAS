@@ -15,6 +15,7 @@ at once. What Grafana holds is read through its API; when it cannot be read, the
 alone decides, and the writer says so."""
 
 import logging
+from modules import words as W
 import os
 from modules import yaml_load
 
@@ -111,7 +112,7 @@ def write_beside(doc: dict, prefix: str, rules_path: str, kind: str, live=...) -
     installed = os.path.join(ALERTING, os.path.basename(rules_path))
     got = plan(doc, prefix, installed, live=live)
     path = write(rules_path, got["uids"])
-    lines = [f"wrote {len(got['uids'])} rule(s) for Grafana to delete to {path}: "
+    lines = [f"wrote {W.counted(len(got['uids']), 'rule')} for Grafana to delete to {path}: "
              + ", ".join(got["uids"]) if got["uids"] else
              "no rule for Grafana to delete: every rule Grafana or the installed file holds in "
              "this range is still generated"]

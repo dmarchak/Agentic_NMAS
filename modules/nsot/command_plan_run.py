@@ -50,6 +50,7 @@ does not pass.
 """
 
 import logging
+from modules import words as W
 import re
 import threading
 import time
@@ -888,7 +889,7 @@ def plan_verify(t, run: CheckRun, rec: dict):
             what = ("the configuration of " + ", ".join(nz["interfaces"])
                     if nz["scope"] == "interfaces" else "the running configuration")
             issues.append(f"{what} after the plan differs from the one "
-                          f"before it ({len(differs)} line(s): " + "; ".join(differs[:8])
+                          f"before it ({W.counted(len(differs), 'line')}: " + "; ".join(differs[:8])
                           + (" …" if len(differs) > 8 else "") + "): a command plan is net "
                           "zero, so it is rolled back and refused")
         nz = {k: v for k, v in nz.items() if k != "error"}

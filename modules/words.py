@@ -61,3 +61,23 @@ def plural(n, one: str, many: str = "") -> str:
 def counted(n, one: str, many: str = "") -> str:
     """*n* and its noun agreeing with it: "1 line", "3 lines", "0 lines" (`plural`)."""
     return f"{n} {plural(n, one, many)}"
+
+
+def resolved(text, n) -> str:
+    """*text* with each "(s)", "(es)" and "(ies)" marker settled by *n*: "line(s) sent" is
+    "line sent" for 1 and "lines sent" otherwise, "entr(ies)" "entry" or "entries" (C901: a
+    preview's unit, drawn beside its count, is written once with its marker)."""
+    import re
+
+    try:
+        single = int(n) == 1
+    except (TypeError, ValueError):
+        single = False
+
+    def settle(m):
+        stem, suffix = m.group(1), m.group(2)
+        if suffix == "ies":
+            return stem + ("y" if single else "ies")
+        return stem if single else stem + suffix
+
+    return re.sub(r"([A-Za-z]+)\((s|es|ies)\)", settle, "" if text is None else str(text))

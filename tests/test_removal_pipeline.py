@@ -78,7 +78,7 @@ class TestThePlan:
         assert "snmp-server community <redacted:snmp_community> RO" in lines, \
             "the unselected residue stays, masked on the way out"
         words = next(o["value"] for o in t["operands"] if o["name"] == "removals selected")
-        assert words.startswith("1 removed by the last 3 line(s) of the program: "
+        assert words.startswith("1 removed by the last 3 lines of the program: "
                                 f"{GI03} > description retired uplink")
 
     def test_a_removal_without_a_reason_is_not_authorised(self, client):

@@ -172,7 +172,7 @@ class TestTheInventoryIsThePopulation:
         body = golden.restore_plan("Lab", lab["baseline"], None,
                                    un_onboard=["R1", "R2", "R7"])
         assert body["ok"], body
-        assert "of 4 device(s) in this list" in body["summary"], body["summary"]
+        assert "of 4 devices in this list" in body["summary"], body["summary"]
         assert "PARTIAL" in body["summary"] and "R9" in body["summary"]
         assert body["inventory_size"] == 4 and body["partial"] is True
 

@@ -20,6 +20,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+from modules import words as W
 import os
 import re
 from modules import filestore
@@ -643,8 +644,8 @@ def _plan_remove(list_name, s, p, kea, file_text, intent, D) -> None:
         # C1346: a relayed ZTP subnet goes only when onboarding holds nothing in it.
         held = running.get("reservations") or []
         if held:
-            raise Refused(f"subnet {sid} is a relayed ZTP subnet holding {len(held)} "
-                          "reservation(s) onboarding wrote: abandon or retire those devices "
+            raise Refused(f"subnet {sid} is a relayed ZTP subnet holding "
+                          f"{W.counted(len(held), 'reservation')} onboarding wrote: abandon or retire those devices "
                           "first (each removes its own)")
     elif family == "IPv4" and sid in _ztp_ids(config):
         raise Refused(f"subnet {sid} is ZTP's: onboarding's, never removed here")
@@ -678,7 +679,7 @@ def _plan_remove(list_name, s, p, kea, file_text, intent, D) -> None:
     else:
         p["leases"].append("no lease is held in this subnet now")
     if res:
-        p["leases"].append(f"{len(res)} reservation(s) go with the subnet")
+        p["leases"].append(f"{W.counted(len(res), 'reservation')} {W.plural(len(res), 'goes', 'go')} with the subnet")
     p["ack"] = bool(held or res)
     # C1405: the subnet's own reservations file (`dhcp_reservations.fragment`, the one its entry
     # includes) goes with it when it holds no reservation; one holding any, or that cannot be
@@ -700,8 +701,8 @@ def _plan_remove(list_name, s, p, kea, file_text, intent, D) -> None:
         "(dhcp/subnets.yml, dhcp/reservations.yml); adding it back is one Add. "
         + (f"Mercury's reservations file for it ({own}) holds no reservation and is deleted "
            "with it." if own and in_file == 0 else
-           f"Mercury's reservations file for it ({own}) stays on disk with its {in_file} "
-           "reservation(s), included by nothing." if own and in_file else
+           f"Mercury's reservations file for it ({own}) stays on disk with its "
+           f"{W.counted(in_file, 'reservation')}, included by nothing." if own and in_file else
            f"Mercury's reservations file for it ({own}) could not be read, so it stays on "
            "disk, included by nothing." if own else
            "No reservations file of Mercury's is left for it.")]
@@ -992,8 +993,8 @@ def apply_edit(list_name: str, values, confirmed_hash: str, *, actor: str, reaso
                 with open(own, encoding="utf-8") as fh:
                     still = json.loads(fh.read() or "[]")
                 if still:
-                    frag_error = (f"its reservations file {own} gained {len(still)} "
-                                  "reservation(s) since the preview, so it was kept")
+                    frag_error = (f"its reservations file {own} gained "
+                                  f"{W.counted(len(still), 'reservation')} since the preview, so it was kept")
                 else:
                     os.remove(own)
                     out["fragment_removed"] = own

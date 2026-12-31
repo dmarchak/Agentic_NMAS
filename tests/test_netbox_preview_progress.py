@@ -59,7 +59,7 @@ class TestTheRegistry:
             op_progress.tick(PID)
         got = op_progress.get(PID)
         assert got["requests"] == 42
-        assert got["step_words"] == ("42 request(s) to NetBox so far; device 4 of 9 (r4); "
+        assert got["step_words"] == ("42 requests to NetBox so far; device 4 of 9 (r4); "
                                      "reading and planning each device")
         op_progress.finish(PID)
         assert op_progress.get(PID)["finished_at"] and op_progress.running() == []

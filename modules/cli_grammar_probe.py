@@ -69,6 +69,7 @@ answered Mercury when the walk began stops answering, by the reachability reader
 """
 
 import argparse
+from modules import words as W
 import collections
 import json
 import os
@@ -862,7 +863,7 @@ def main(argv=None, refuse=None, stop_if=None, *, opener=None, clock=time.monoto
               "again.")
         return 1
     watch, watched = network_watch(args.network, clock=clock)
-    print(f"  watched: {len(watched)} device(s) of {args.network} answering Mercury now; the "
+    print(f"  watched: {W.counted(len(watched), 'device')} of {args.network} answering Mercury now; the "
           "walk stops if one stops answering" if watched else
           f"  UNWATCHED: the reachability reader holds no answer for {args.network}, so the "
           "walk cannot stop when the network stops answering")

@@ -33,6 +33,7 @@ holds no capability at all.
 
 import hashlib
 import logging
+from modules import words as W
 import os
 import socket
 import struct
@@ -497,7 +498,7 @@ def transfer(sock, client, data: bytes, timeout: float = 2.0, retries: int = 5) 
                 continue
         else:
             return False, f"no ACK for block {number} after {retries} tries"
-    return True, f"{len(blocks)} block(s), {len(data)} bytes"
+    return True, f"{W.counted(len(blocks), 'block')}, {len(data)} bytes"
 
 
 def normalise_peer(peer: tuple) -> tuple:

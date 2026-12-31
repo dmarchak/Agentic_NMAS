@@ -29,6 +29,7 @@ import calendar
 import difflib
 import json
 import logging
+from modules import words as W
 import os
 import threading
 import time
@@ -906,13 +907,13 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
         # device rather than as a smaller total.
         log.error("drift_check: %d device(s) produced no outcome", unaccounted)
         error_list.append(("(unaccounted)",
-                           f"{unaccounted} device(s) produced no outcome — "
+                           f"{W.counted(unaccounted, 'device')} produced no outcome — "
                            "this is a defect in the drift checker"))
 
     coverage = f"checked {checked} of {len(devices)}"
     if drifted_list:
         summary = (
-            f"Drift detected on {len(drifted_list)} device(s): "
+            f"Drift detected on {W.counted(len(drifted_list), 'device')}: "
             # C1384: the lines that differ, as the item and its row say, never the stored
             # diff's length (its headers, hunk lines, context and notes; `diff_lines` keeps it).
             + ", ".join(f"{h} ({(differing.get(h) or {}).get('changed_lines', n)} changed "
@@ -925,7 +926,7 @@ def _run_drift_check(triggered_by: str = "scheduled", list_name: str = "",
         # The coverage is stated on EVERY outcome, including the all-clean
         # one. "All 9 device(s) clean" reads identically for 9 of 9 and for 9
         # of 10, which is the sentence 3.3b exists to stop being sayable.
-        summary = (f"All {len(clean_list)} checked device(s) clean — "
+        summary = (f"All {W.counted(len(clean_list), 'checked device')} clean — "
                    f"no config drift detected. ({coverage}.)")
 
     if cert_list:

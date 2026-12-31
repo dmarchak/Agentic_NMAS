@@ -9,6 +9,7 @@ the one component draws; the host's disk never holds it.
 
 import base64
 import logging
+from modules import words as W
 
 from flask import Blueprint, jsonify, request
 from modules.outbound import no_store
@@ -50,7 +51,7 @@ def export():
     def record_reveal(sha256, count):
         entry = reveal_audit.record(
             actor=actor, kind=ident.kind, what="breakglass_record", target=list_name,
-            detail=f"{count} device(s), sha256 {sha256}", peer=ident.peer,
+            detail=f"{W.counted(count, 'device')}, sha256 {sha256}", peer=ident.peer,
             extra={"device_count": count, "sha256": sha256})
         return bool(entry.get("recorded"))
 

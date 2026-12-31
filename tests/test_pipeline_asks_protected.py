@@ -220,7 +220,7 @@ class TestStageFive:
         with pytest.raises(PipelineStageError) as err:
             P._stage_config_diff(_ctx(TOUCHES))
         assert seen == ["Lab"] and windows == []
-        assert str(err.value).startswith("Protected objects: 1 device(s) refused:\nr2: r2's "
+        assert str(err.value).startswith("Protected objects: 1 device refused:\nr2: r2's "
                                          "program changes a protected object")
         assert str(err.value).endswith("(the committed NSOT export 0123456789ab)")
 

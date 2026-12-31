@@ -303,7 +303,7 @@ class TestTheInProgressChip:
         path = _unlistable_folder(store)
         got = in_flight.chip([NET], "viewer@example.invalid")
         assert got["unread"] == [(NET, f"HoldsUnreadable: {path}: Permission denied")]
-        assert got["level"] == "danger" and "1 network(s) unread" in got["words"]
+        assert got["level"] == "danger" and "1 network unread" in got["words"]
 
     def test_diagnostics_names_it_and_the_read_raises(self, store):
         from modules import in_flight

@@ -197,7 +197,7 @@ class TestJobHealthTracksIt:
 
     def test_all_current_is_one_ok_row_naming_the_count(self):
         (r,) = self._rows(self._export(_now_digests()), {"default": _now_digests()})
-        assert r["state"] == "ok" and "3 of 3 device(s) current" in r["detail"]
+        assert r["state"] == "ok" and "3 of 3 devices current" in r["detail"]
         # C1364: the copy is checked on Credentials, never by a host command.
         assert "on Credentials, Check a break-glass file…" in r["action"]["label"], r["action"]
         assert "command" not in r["action"]

@@ -316,7 +316,7 @@ class TestAWindowRecordedLater:
         boot, _seen = _expected_boot()
         got = record_planned(["*"], boot - 600, boot + 60, "operator@example.com",
                              "the redeploy", "nmas-planned-restart", list_name="Lab")
-        assert not got["ok"] and "covers 1 restart(s) the tool has already seen (s3 at" \
+        assert not got["ok"] and "covers 1 restart the tool has already seen (s3 at" \
             in got["error"] and "correction" in got["error"]
         assert _read_jsonl(_data("planned_restarts.jsonl"))["state"] == "absent"
         assert len(restart_source(cached=_cached(v))["rows"]) == 1

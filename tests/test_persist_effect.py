@@ -324,8 +324,8 @@ class TestAdoptsCardDrawsTheLines:
         part = _save_part(html)
         words = _words(part)
         assert ("saving makes the RUNNING config the boot config, with the tool's account: 2 "
-                "line(s) only the running config has become permanent, and 1 line(s) only the "
-                "startup config has are gone at the next reload") in words
+                "lines only the running config has become permanent, and 1 line only the "
+                "startup config has is gone at the next reload") in words
         assert "Startup gains, held only by running" in words
         assert "Startup loses, held only by startup: gone at the next reload" in words
         gains = re.findall(r'<span class="op-add">\+ ([^<]*)</span>', part)

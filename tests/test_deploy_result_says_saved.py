@@ -111,7 +111,7 @@ class TestTheResult:
         assert item["target"] == "r2"
         assert item["text"] == (
             "Not at its intent: what was sent is on the device, and its saved config differs "
-            "from its committed intent: 1 line(s) on the device that intent does not have "
+            "from its committed intent: 1 line on the device that intent does not have "
             "(`logging host 192.0.2.10`). Its Intent tab shows the lines and the ways to bring "
             "the two together.")
         for fine in (dict(DEPARTS, state="match", removes=0, lines=[]),

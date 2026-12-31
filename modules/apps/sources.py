@@ -21,6 +21,7 @@ asks the host, as Show commands does).
 """
 
 import logging
+from modules import words as W
 import time
 
 from modules.apps import deploy_op
@@ -420,7 +421,7 @@ class Wired(deploy_op.Sources):
         return dict(none, state="unread",
                     error=(f"no read of {controller['unit']} on {host} is recorded "
                            f"(`{cmds['show']}` and `{cmds['cat']}` in one run): a deploy's "
-                           "preview reads it" + (f"; {len(got['unreadable'])} reads record(s) "
+                           "preview reads it" + (f"; {W.counted(len(got['unreadable']), 'reads record')} "
                                                  "could not be read" if got["unreadable"]
                                                  else "")))
 

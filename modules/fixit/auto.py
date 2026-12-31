@@ -73,6 +73,7 @@ notifier's (`heal_notice.run_fixit`).
 
 import calendar
 import logging
+from modules import words as W
 import time
 
 # The one name of a healed act whose tail then failed: its own failure, keyed
@@ -599,5 +600,5 @@ def failure_frequency(network: str, now: float = None) -> dict:
     since = now - FREQUENCY_DAYS * 86400
     n = sum(1 for f in got["failures"] if f["epoch"] >= since)
     return {"per_day": n / FREQUENCY_DAYS,
-            "basis": (f"{n} failure(s) of Mercury's fix in the last {FREQUENCY_DAYS} days of "
+            "basis": (f"{W.counted(n, 'failure')} of Mercury's fix in the last {FREQUENCY_DAYS} days of "
                       f"{network}'s step log")}

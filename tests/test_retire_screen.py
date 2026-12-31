@@ -235,8 +235,9 @@ class TestTheApply:
     def test_where_an_export_went_reads_as_english(self):
         """C514 (STOP 8): an export the browser downloaded read "to downloaded by …"."""
         from modules.preview_confirm import _export_where
+        # C3151: the person by name; the export log keeps the identity.
         assert _export_where({"path": "downloaded by op@example.com at 20:27:17Z"}) == \
-            "downloaded by op@example.com at 20:27:17Z"
+            "downloaded by op at 20:27:17Z"
         assert _export_where({"path": "/srv/bg/throwaway.bg"}) == "to /srv/bg/throwaway.bg"
 
     def test_the_record_reads_back_by_name_after_the_golden_is_gone(self, screen):

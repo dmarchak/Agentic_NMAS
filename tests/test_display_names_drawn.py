@@ -129,3 +129,36 @@ class TestRecordedWordsAreDrawnByDisplayName:
         assert PERSON in steps[1]["words"], "a copy: the record keeps the identity"
         phase = run_card.act_phase(steps, ended=True)
         assert PERSON not in repr(phase) and "set by person, holding r3" in repr(phase)
+
+
+class TestTheEmergencyBackupNamesItsPersonByName:
+    """C3151's measurement (2026-12-31, the NMAS host's kept Needs attention page): the emergency
+    access backup's row was the one row of Default's four whose words held an identity whole,
+    from the export log's actor. The log keeps the identity; the screens draw the name."""
+
+    def _row(self):
+        import modules.breakglass as bg
+        return {"at": 1_800_000_000, "list": "Lab", "via": "browser", "actor": PERSON,
+                "devices": bg.digests_of([{"hostname": "r1", "username": "u", "password": "p",
+                                           "secret": "s"}])}
+
+    def test_the_job_health_row_draws_the_name(self):
+        from modules import job_health
+
+        row = self._row()
+        (r,) = job_health.breakglass_rows(exports={"state": "ok", "by_list": {"Lab": row}},
+                                          current={"Lab": dict(row["devices"])})
+        assert "downloaded by person at" in r["detail"] and PERSON not in repr(r)
+        assert row["actor"] == PERSON, "the export log's row is read, never rewritten"
+
+    def test_the_retire_card_and_the_export_result_draw_the_name(self):
+        from modules.preview_confirm import _export_where, breakglass_result
+
+        assert _export_where({"path": f"downloaded by {PERSON} at 20:27:17Z"}) == \
+            "downloaded by person at 20:27:17Z"
+        out = {"ok": True, "logged": True, "sha256": "ab" * 32, "at": "2026-12-31T11:00:00Z",
+               "verified": {"devices": 1, "key_opens": 3, "key_fingerprint": "f"}}
+        said = repr(breakglass_result(out, "Lab", actor=PERSON))
+        assert "who: person, when" in said
+        assert "downloaded by person at 2026-12-31T11:00:00Z" in said
+        assert PERSON not in said

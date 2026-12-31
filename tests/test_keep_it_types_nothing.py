@@ -59,7 +59,7 @@ class TestASavedConfigTheDeviceHasLeft:
         _at_intent(host, "r2")
         _changed(3)
         words = _refused(keep.preview("Lab", "r2"), 409, "saved")
-        assert "the last drift check" in words and "3 changed line(s)" in words, words
+        assert "the last drift check" in words and "3 changed lines" in words, words
 
     def test_another_devices_change_refuses_nothing(self, host):  # noqa: F811
         from modules.nsot import keep

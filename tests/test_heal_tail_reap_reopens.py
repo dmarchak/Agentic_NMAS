@@ -167,7 +167,7 @@ def test_c4115_an_open_incident_keeps_its_newest_tails_and_counts_them_all(lab):
     from modules import incident_page
     said = [e["words"] for e in incident_page._events(got, {}, [], [], "edge-b")]
     assert sum("failed after its heal, attached here" in w for w in said) == I.TAILS_KEPT
-    assert f"1 earlier tail failure(s) attached; the newest {I.TAILS_KEPT} are kept" in said
+    assert f"1 earlier tail failure attached; the newest {I.TAILS_KEPT} are kept" in said
 
 
 def test_c4113_an_attached_tail_names_its_own_device(lab):  # noqa: F811

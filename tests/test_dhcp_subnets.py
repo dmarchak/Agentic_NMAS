@@ -697,7 +697,7 @@ class TestAddAndRemove:
         said = (f"Mercury's reservations file for it ({own}) holds no reservation and is "
                 "deleted with it." if not held else
                 f"Mercury's reservations file for it ({own}) stays on disk with its 1 "
-                "reservation(s), included by nothing.")
+                "reservation, included by nothing.")
         assert said in p["survives"][0], p["survives"]
         got = S.apply_edit("Lab", rm, p["hash"], **kwargs)
         assert got["ok"], got["error"]

@@ -260,7 +260,7 @@ class TestUnread:
 class TestTheCounts:
     def test_the_row_s_details_count_the_lines_that_differ(self, fold):
         r = _row()
-        assert "by 4 changed line(s)" in r["cause"]
+        assert "by 4 changed lines" in r["cause"]
         assert r["operands"]["changed_lines"] == 4 and "diff_lines" not in r["operands"]
 
     def test_a_run_from_before_says_its_diff_s_length_as_it_was(self, fold):

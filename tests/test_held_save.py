@@ -32,7 +32,7 @@ from tests.test_attention_actions_follow_outcome import (  # noqa: F401 (the fix
 MISSED = dict(VERIFY_OK, ok=False,
               read_back={"checked": 2, "missing": [" shutdown"], "skipped": []})
 #: Verify's own words for it (`preview_confirm.read_back_missed`).
-MISSED_WORDS = "1 sent line(s) did not read back:  shutdown"
+MISSED_WORDS = "1 sent line did not read back:  shutdown"
 
 
 def _ctx():

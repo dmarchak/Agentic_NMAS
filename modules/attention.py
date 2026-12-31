@@ -1546,7 +1546,7 @@ def job_health_source(health=None, now=None, cached=None, readers_now=None) -> d
                          rows=rows, value_at=value_at, stale_after_seconds=promise,
                          reader=JOB_HEALTH_READER if promise else None, detail=where,
                          not_applicable=marked, waiting=waits,
-                         checked=f"{len(jobs)} job-health row(s), {n_ok} ok"
+                         checked=f"{W.counted(len(jobs), 'job-health row')}, {n_ok} ok"
                                  + (f", {len(marked)} {K.MARK} (each on its own line)"
                                     if marked else "")
                                  + (f", {len(waits)} waiting for a dependency to answer (each "
@@ -1754,8 +1754,8 @@ def drift_source(status=None, now=None, presence=None) -> dict:
             continue
         # C2319: the lines that differ and when THIS device was read, where the run recorded
         # them; a run from before says its diff's length and the run's time, as it did.
-        n_lines = (f"{d['changed_lines']} changed line(s)" if "changed_lines" in d
-                   else f"{d.get('diff_lines', '?')} diff line(s)")
+        n_lines = (f"{W.counted(d['changed_lines'], 'changed line')}" if "changed_lines" in d
+                   else f"{W.counted(d.get('diff_lines', '?'), 'diff line')}")
         read = (f"read at {_iso(d['read_at'])}" if d.get("read_at")
                 else f"seen by the drift check at {_iso(last_ts) or 'an unrecorded time'}")
         case = drift_case(host, lst, cases)
@@ -1921,7 +1921,7 @@ def approvals_source(read=None) -> dict:
             operands={"kind": e.get("action_type", ""), "list": lst},
             attach_to=f"drift:{lst}:drifted:{host}" if drift_item else None))
     return source_result("approvals", "Approvals", read_at=started, took_ms=took,
-                         rows=rows, checked=f"list {lst}: {len(rows)} pending approval(s)")
+                         rows=rows, checked=f"list {lst}: {W.counted(len(rows), 'pending approval')}")
 
 
 # ---------------------------------------------------------------------------
@@ -2346,7 +2346,7 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
             rows.append(row(
                 source="deploys", kind="read_back", key=f"{lst}:{host}", level="warning",
                 what=(f"The last {receipts.noun(r)} to {host} landed; verify could not read "
-                      f"back {n} line(s)"),
+                      f"back {W.counted(n, 'line')}"),
                 cause=(missed + ". The push raised nothing, the program sent matches the one "
                        "confirmed, and it was saved to startup"),
                 action={"label": (f"Read those lines in {host}'s saved config on its History tab: "
@@ -2464,7 +2464,7 @@ def deploy_source(read=None, saves=None, adjacency=None, baseline=None) -> dict:
                          rows=rows,
                          checked=(f"list {lst}: no deploy or restore recorded"
                                   if got.get("state") == "absent" else
-                                  f"list {lst}: the latest receipt of {len(latest)} device(s), "
+                                  f"list {lst}: the latest receipt of {W.counted(len(latest), 'device')}, "
                                   f"{len(latest) - len(rows) - pending_named - saved_later - met_later - at_intent_later} "
                                   "clean"
                                   + (f", {at_intent_later} failed and at intent since, in "
@@ -2578,7 +2578,7 @@ def baseline_source(log_fn=None, presence=None) -> dict:
         passed.append(sha[:10])
     over = ""
     if passed:
-        over = (f"; {len(passed)} newer denial(s) passed over, each recorded by a heal's "
+        over = (f"; {W.counted(len(passed), 'newer denial')} passed over, each recorded by a heal's "
                 "commit, which decides nothing for the network ("
                 + ", ".join(passed[:3])
                 + (f" and {len(passed) - 3} more" if len(passed) > 3 else "") + ")")
@@ -2633,7 +2633,7 @@ def baseline_source(log_fn=None, presence=None) -> dict:
         names = sorted(state["differs"])
         named = (W.series(names) if len(names) <= 3
                  else f"{', '.join(names[:3])} and {len(names) - 3} more")
-        each =", ".join(f"{n} ({state['differs'][n]} line(s))" for n in names[:5]) + (
+        each =", ".join(f"{n} ({W.counted(state['differs'][n], 'line')})" for n in names[:5]) + (
             f" and {len(names) - 5} more" if len(names) > 5 else "")
         rows.append(row(
             source="baseline", kind="differs", key=f"{lst}:last", level="warning",
@@ -2748,7 +2748,7 @@ def _operation_words(source: str, body: str) -> str:
 def _not_covered_words(blocker: dict) -> str:
     """The sentence for a partial operation's decision (C885), naming its commit."""
     return (f"The last commit ({blocker['operation']}, commit {blocker['commit']} at "
-            f"{blocker['at']}) did not cover the network ({blocker['partial']} device(s) not "
+            f"{blocker['at']}) did not cover the network ({W.counted(blocker['partial'], 'device')} not "
             "targeted), so it earned no fleet snapshot: Save all configs takes one.")
 
 
@@ -2782,7 +2782,7 @@ def _baseline_usability_row(lst: str, cached=None, blocker: dict = None) -> dict
     # the remedy is Save All alone.
     partial = blocker if blocker and blocker.get("partial") else None
     blocker = None if partial else blocker
-    cause = (f"all {value['count']} stored baseline(s) predate a credential rotation or are "
+    cause = (f"all {W.counted(value['count'], 'stored baseline')} predate a credential rotation or are "
              "withdrawn, so the restore's credential guard refuses part of any re-apply."
              + (f" The newest, {newest['tag']}, would change the credential on "
                 f"{', '.join(newest['stale'])}." if newest else "")
@@ -2866,8 +2866,8 @@ def authorisation_source(counts=None) -> dict:
                          took_ms=took, rows=rows,
                          checked=(f"list {lst}: no deploy or restore recorded"
                                   if got.get("state") == "absent" else
-                                  f"list {lst}: {n_lines} authorised line(s) across "
-                                  f"{len(got.get('devices') or {})} device(s), a row from "
+                                  f"list {lst}: {W.counted(n_lines, 'authorised line')} across "
+                                  f"{W.counted(len(got.get('devices') or {}), 'device')}, a row from "
                                   f"{REPEAT_THRESHOLD} authorisations"))
 
 
@@ -3285,7 +3285,7 @@ def device_answers(device: str, got: dict, now: float, by_name: dict = None) -> 
     misses, threshold = int(d.get("consecutive_misses") or 0), d.get("threshold")
     record = (f"the reachability reading of {good.get('value_at')}: {device} "
               f"({d.get('address')}) {'reachable' if d.get('answering') else 'not reachable'}, "
-              f"{misses} consecutive miss(es), not reachable at {threshold}")
+              f"{W.counted(misses, 'consecutive miss', 'consecutive misses')}, not reachable at {threshold}")
     if not d.get("answering"):
         return {"state": "down", "record": record,
                 "words": (f"{device} is not reachable by Mercury's reachability probe ({misses} "
@@ -3518,9 +3518,9 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
             held.append(f"{', '.join(sorted({m['rule'] for m in ms}))} on {d} ({drained[d]})")
         for d, ms in sorted(planned_here.items()):
             rules = ", ".join(sorted({m['rule'] for m in ms}))
-            held_planned.append(f"{len(ms)} alert(s) ({rules}) on {d}: {planned_hold(d)}")
+            held_planned.append(f"{W.counted(len(ms), 'alert')} ({rules}) on {d}: {planned_hold(d)}")
             held_for.append(_held(src_name, planned_hold.got(d), [d],
-                                  f"{len(ms)} alert(s) on {d}: {rules}"))
+                                  f"{W.counted(len(ms), 'alert')} on {d}: {rules}"))
         live = [p for p in keep if not p[1]["silences"]]
         quiet = [p for p in keep if p[1]["silences"]]
         # C2970: a device's lost telemetry streams are a row of their own, whatever began
@@ -3682,7 +3682,7 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
                 if (r.get("labels") or {}).get("nmas") == "heartbeat"}
         missing = sorted(inv[0] - seen)
         if missing:
-            add("heartbeat-floor", f"{len(missing)} device(s) have no heartbeat rule Grafana shows",
+            add("heartbeat-floor", f"{W.counted(len(missing), 'device')} {W.plural(len(missing), 'has', 'have')} no heartbeat rule Grafana shows",
                 "no heartbeat rule the reader can see names " + ", ".join(missing)
                 + ": the rule is missing, or the reader's account cannot see it",
                 {"label": "Re-measure the heartbeat windows: each device's rule previewed, "
@@ -3696,25 +3696,25 @@ def grafana_source(cached=None, configuration: dict = None, reachability=None) -
         value_at=_ts(good.get("value_at")), stale_after_seconds=doc.get("stale_after_seconds"),
         reader=reader_name, detail="read from " + ", ".join(doc.get("endpoints") or []),
         held=held_for,
-        checked=(f"{c.get('rules', 0)} rule(s); "
+        checked=(f"{W.counted(c.get('rules', 0), 'rule')}; "
                  f"{c.get('condition', 0)} alerting, {c.get('no_data', 0)} no data, "
                  f"{c.get('error', 0)} error, {c.get('pending', 0)} pending, "
                  # C1186: what the count holds. A rule whose query returns a series only while
                  # its condition fails (an IP SLA probe's `!= 1`) answers nothing when healthy,
                  # so each instance that ever failed and recovered reads no data: the count
                  # rises as more probes fail briefly, never because anything went silent.
-                 f"{c.get('normal_no_data', 0)} instance(s) whose query now returns nothing, "
+                 f"{W.counted(c.get('normal_no_data', 0), 'instance')} whose query now returns nothing, "
                  "read as healthy by their rule's no-data setting (a rule that returns a "
                  "series only while failing, such as an IP SLA probe's, counts here each "
                  "instance that failed and recovered)"
-                 + (f"; {len(held)} alert(s) on drained devices, not raised: "
+                 + (f"; {W.counted(len(held), 'alert')} on drained devices, not raised: "
                     + "; ".join(held) if held else "")
                  + ("; held by a planned window, not raised: " + "; ".join(held_planned)
                     if held_planned else "")
-                 + (f"; {len(held_noise)} alert(s) of known noise, not raised: "
+                 + (f"; {W.counted(len(held_noise), 'alert')} of known noise, not raised: "
                     + "; ".join(held_noise) if held_noise else "")
                  + (f"; {noise_why}" if noise_why else "")
-                 + (f"; {len(recorded)} alert(s) whose rule is labelled severity info, a "
+                 + (f"; {W.counted(len(recorded), 'alert')} whose rule is labelled severity info, a "
                     "record and not raised: "
                     + ", ".join(sorted({str(i.get("rule")) for i in recorded})[:5])
                     + (" and more" if len({str(i.get("rule")) for i in recorded}) > 5 else "")
@@ -3900,7 +3900,7 @@ def integrations_source(cached=None) -> dict:
         "integrations", "Integrations", read_at=started, took_ms=took, rows=rows,
         value_at=_ts(good.get("value_at")), stale_after_seconds=doc.get("stale_after_seconds"),
         reader="integrations",
-        checked=(f"{len(v.get('integrations') or [])} integration(s): {c.get('up', 0)} up, "
+        checked=(f"{W.counted(len(v.get('integrations') or []), 'integration')}: {c.get('up', 0)} up, "
                  f"{c.get('down', 0)} down, {c.get('refused', 0)} refusing the credential, "
                  f"{c.get('not_configured', 0)} not configured"
                  + (f" ({', '.join(unset)})" if unset else "")))
@@ -3944,11 +3944,11 @@ def redaction_source(health=None) -> dict:
     leaks = [f"{d.get('handler')} ({', '.join(d.get('leaked_shapes') or [])})"
              for d in h.get("canary_leaking_detail") or []]
     cause = "; ".join(filter(None, [
-        f"the canary got through {len(leaks)} handler(s): {', '.join(leaks)}" if leaks else "",
-        (f"{h.get('log_handlers_unprotected')} handler(s) have no redacting filter: "
+        f"the canary got through {W.counted(len(leaks), 'handler')}: {', '.join(leaks)}" if leaks else "",
+        (f"{W.counted(h.get('log_handlers_unprotected'), 'handler')} {W.plural(h.get('log_handlers_unprotected'), 'has', 'have')} no redacting filter: "
          f"{', '.join(h.get('unprotected_handler_types') or [])}")
         if h.get("log_handlers_unprotected") else "",
-        (f"{h.get('redaction_failures')} redaction(s) failed, the last at "
+        (f"{W.counted(h.get('redaction_failures'), 'redaction')} failed, the last at "
          f"{h.get('last_failure_at')}: {h.get('last_error')}")
         if h.get("redaction_failures") else ""])) or "redact.health() reports unhealthy"
     rows = [row(source="redaction", kind="unhealthy", key="log", level="danger",
@@ -4235,7 +4235,7 @@ def scheduled_jobs_source(cached=None, now: float = None) -> dict:
                                           w.get("last_success"))))
     return source_result("scheduled_jobs", label, read_at=started, took_ms=took, rows=rows,
                          value_at=value_at, stale_after_seconds=promise, reader=SJ.NAME,
-                         checked=(f"{len(v.get('workflows') or [])} workflow(s) with a schedule, "
+                         checked=(f"{W.counted(len(v.get('workflows') or []), 'workflow')} with a schedule, "
                                   f"their scheduled runs on main: " + ("; ".join(said) or "none")))
 
 
@@ -4328,7 +4328,7 @@ def ci_agreement_source(cached=None, now: float = None) -> dict:
             f"; the gate's notes: {notes.get('words') or notes.get('state')}")
     return source_result("ci_agreement", label, read_at=started, took_ms=took, rows=rows,
                          value_at=value_at, stale_after_seconds=promise, reader=CA.NAME,
-                         checked=(f"{len(v.get('commits') or [])} commit(s) on main with a "
+                         checked=(f"{W.counted(len(v.get('commits') or []), 'commit')} on main with a "
                                   f"GitHub run, each against the gate's verdict and the local "
                                   f"runner's record{said}; {len(rows)} need attention"))
 
@@ -4519,7 +4519,7 @@ def credential_health_source(cached=None) -> dict:
         rows=rows, value_at=_ts(good.get("value_at")),
         stale_after_seconds=doc.get("stale_after_seconds"), reader="credential-health",
         waiting=waits,
-        checked=(f"{len(v.get('credentials') or [])} credential(s): "
+        checked=(f"{W.counted(len(v.get('credentials') or []), 'credential')}: "
                  + ", ".join(f"{n} {s}" for s, n in sorted(counts.items()))
                  # C1314: each listed one by name and why, since "listed" alone names none.
                  + (f"; listed: {'; '.join(_listed_words(c) for c in listed)}" if listed else "")
@@ -4617,7 +4617,7 @@ def dashboard_roles_source(read=None, current=None) -> dict:
                                      f"{where}"},
                     read_at=at))
     took = int((time.time() - started) * 1000)
-    words = f"{checked} configured dashboard setting(s) checked against their Grafana"
+    words = f"{W.counted(checked, 'configured dashboard setting')} checked against their Grafana"
     if unread:
         words += (f"; not read yet for {', '.join(unread)} (job health's "
                   "reader:grafana-dashboards row says why)")
@@ -4663,7 +4663,7 @@ def netbox_secrets_source(cached=None) -> dict:
         held = ", ".join(d.get("slots") or []) or "a credential"
         comm = d.get("communities") or 0
         cause = (f"NetBox device {d.get('id')} ({name}) holds {held} unmasked in its stored "
-                 f"config context" + (f", and {comm} structured SNMP community value(s)"
+                 f"config context" + (f", and {W.counted(comm, 'structured SNMP community value')}"
                                       if comm else "")
                  + ": readable by everyone who can read NetBox")
         if d.get("record_unreadable"):
@@ -4688,7 +4688,7 @@ def netbox_secrets_source(cached=None) -> dict:
         "netbox-secrets", label, read_at=started, took_ms=took,
         rows=rows, value_at=value_at, stale_after_seconds=promise, reader="netbox-secrets",
         waiting=_still_waiting(doc, "its latest read"),
-        checked=f"{v.get('scanned', 0)} NetBox device(s) scanned, "
+        checked=f"{W.counted(v.get('scanned', 0), 'NetBox device')} scanned, "
                 f"{len(v.get('devices') or [])} holding a credential")
 
 
@@ -4764,10 +4764,10 @@ def intent_format_source(cached=None, presence=None) -> dict:
     return source_result(
         "intent-format", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
         stale_after_seconds=promise, reader="intent-format", not_applicable=empty,
-        checked=(f"{files} committed intent document(s) in {judged} network(s), {len(rows)} "
+        checked=(f"{W.counted(files, 'committed intent document')} in {W.counted(judged, 'network')}, {len(rows)} "
                  "hand-formatted"
                  + (f"; not read: {'; '.join(failed)}" if failed else "")
-                 + (f"; {len(empty)} network(s) with {NO_DEVICES} (each on its own line)"
+                 + (f"; {W.counted(len(empty), 'network')} with {NO_DEVICES} (each on its own line)"
                     if empty else "")))
 
 
@@ -4877,10 +4877,10 @@ def netbox_lag_source(cached=None, writes=None, presence=None) -> dict:
         "netbox-lag", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
         stale_after_seconds=promise, reader="netbox-lag", not_applicable=empty,
         waiting=_still_waiting(doc, "its latest read"),
-        checked=(f"{checked} device(s) in {judged} network(s) in NetBox compared with their "
+        checked=(f"{W.counted(checked, 'device')} in {W.counted(judged, 'network')} in NetBox compared with their "
                  f"committed saved configs, {len([r for r in rows if r['kind'] == 'behind'])} "
                  "holding more than NetBox"
-                 + (f"; {len(empty)} network(s) with {NO_DEVICES} (each on its own line)"
+                 + (f"; {W.counted(len(empty), 'network')} with {NO_DEVICES} (each on its own line)"
                     if empty else "")))
 
 
@@ -4954,7 +4954,7 @@ def netbox_inventory_source(names=None) -> dict:
                              checked="no network takes its devices from NetBox: nothing to "
                                      "read")
     return source_result("netbox_inventory", label, read_at=started, took_ms=took, rows=rows,
-                         checked=f"{len(sourced)} NetBox-sourced network(s), each by its last "
+                         checked=f"{W.counted(len(sourced), 'NetBox-sourced network')}, each by its last "
                                  "refresh")
 
 
@@ -5069,11 +5069,11 @@ def scheduled_rotation_source(found=None) -> dict:
             what=(f"Scheduled credential rotation stopped: {f.get('device', '?')} failed at "
                   f"{f.get('stage', '?')}" + (" and has since left management" if gone else "")),
             cause=(f"Run {last.get('run')} ({last.get('trigger')}, started "
-                   f"{last.get('started')}) rotated {len(last.get('rotated') or [])} device(s), "
+                   f"{last.get('started')}) rotated {W.counted(len(last.get('rotated') or []), 'device')}, "
                    f"then {f.get('device', '?')} in {f.get('list', '?')} ended "
                    f"{str(f.get('state') or '?').replace('_', ' ')} at {f.get('stage', '?')}"
                    + (f" ({f['detail']})" if f.get("detail") else "")
-                   + f"; {len(last.get('not_reached') or [])} device(s) were not reached. "
+                   + f"; {W.counted(len(last.get('not_reached') or []), 'device')} {W.plural(len(last.get('not_reached') or []), 'was', 'were')} not reached. "
                    "The timer starts no scheduled run while this stands"
                    + (f"; {f.get('device', '?')} has since left management (retired, or its "
                       "onboarding withdrawn), so it cannot be settled: only a clean run "
@@ -5162,7 +5162,7 @@ def sdn_loop_source(found=None, now: float = None, tripped=None) -> dict:
                     "href": f"/v2/sdn/responses?list={network}"}))
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("sdn_loop", label, read_at=started, took_ms=took, rows=rows,
-                         checked=f"{len(stops)} network(s)' loops: {stopped} stopped by a "
+                         checked=f"{W.counted(len(stops), 'network')}' loops: {stopped} stopped by a "
                                  f"restart and {len(rows) - stopped} whose AUTO turned itself "
                                  "off, within 24 hours")
 
@@ -5407,11 +5407,11 @@ def sdn_responses_source(found=None, now: float = None, watched=None) -> dict:
     took = int((time.time() - started) * 1000)
     watched_n = sum(1 for x in rows if x["kind"] == "watching")
     return source_result("sdn_responses", label, read_at=started, took_ms=took, rows=rows,
-                         checked=f"{len(waiting)} network(s): "
-                                 f"{sum(1 for x in rows if x['kind'] == 'awaiting')} "
-                                 f"incident(s) awaiting a person, {escalated} escalated "
+                         checked=f"{W.counted(len(waiting), 'network')}: "
+                                 f"{W.counted(sum(1 for x in rows if x['kind'] == 'awaiting'), 'incident')}"
+                                 f" awaiting a person, {escalated} escalated "
                                  "(unanswered past its network's escalation time)"
-                                 + (f"; {watched_n} high packet rate(s) watched"
+                                 + (f"; {W.counted(watched_n, 'high packet rate')} watched"
                                     if watched_n else "")
                                  + (f"; unreadable for {', '.join(sorted(unread))}"
                                     if unread else ""))
@@ -5478,8 +5478,8 @@ def controller_deploy_source(found=None, now: float = None, drift=None) -> dict:
     rows += drifts
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("controller_deploy", label, read_at=started, took_ms=took, rows=rows,
-                         checked=(f"{len(reads)} network(s)' controller deploy receipts: "
-                                  f"{not_back} controller(s) not known or not "
+                         checked=(f"{W.counted(len(reads), 'network')}' controller deploy receipts: "
+                                  f"{W.counted(not_back, 'controller')} not known or not "
                                   "back" + (f"; {len(unread)} unreadable" if unread else "")
                                   + drift_said))
 
@@ -5531,7 +5531,7 @@ def _controller_drift(networks: list, found=None) -> tuple:
                           "deploy": e.get("deploy") or ""},
                 action={"label": "Preview the redeploy on SDN › Apps",
                         "href": f"/v2/sdn/apps?list={network}&controller={name}"}))
-    said = f"; {read} controller(s) read for drift, {len(rows)} differing"
+    said = f"; {W.counted(read, 'controller')} read for drift, {len(rows)} differing"
     if cannot:
         said += "; " + "; ".join(cannot)
     return rows, said
@@ -5646,7 +5646,7 @@ def sdn_mitigation_source(found=None, now: float = None) -> dict:
     policies = sum(1 for x in rows if x["kind"] == "policy_lost")
     return source_result("sdn_mitigation", label, read_at=started, took_ms=took, rows=rows,
                          value_at=oldest, reader=R.READER_NAME,
-                         checked=(f"{read} network(s)' last SDN read: {lost} response(s) "
+                         checked=(f"{W.counted(read, 'network')}' last SDN read: {W.counted(lost, 'response')} "
                                   "with a flow or meter missing before its hard timeout, "
                                   f"{policies} polic{'y' if policies == 1 else 'ies'} with one "
                                   "missing"
@@ -5789,7 +5789,7 @@ def sdn_links_source(found=None, now: float = None, running=None) -> dict:
     took = int((time.time() - started) * 1000) if now is None else 0
     down = sum(1 for x in rows if x["kind"] == "down")
     return source_result("sdn_links", label, read_at=started, took_ms=took, rows=rows,
-                         checked=(f"{len(reads)} network(s)' link-failure cards: {cards} open, "
+                         checked=(f"{W.counted(len(reads), 'network')}' link-failure cards: {cards} open, "
                                   f"{down} down with the reroute not verified, {rerouted} "
                                   "down and verified rerouted (working, so not a row)"
                                   + (f"; unreadable for {', '.join(unread)}" if unread
@@ -5880,8 +5880,8 @@ def sdn_switches_source(found=None, now: float = None) -> dict:
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("sdn_switches", label, read_at=started, took_ms=took, rows=rows,
                          value_at=oldest, reader=R.READER_NAME,
-                         checked=(f"the switches NetBox marks for OpenFlow on {read_n} "
-                                  "network(s) with a controller answering"
+                         checked=(f"the switches NetBox marks for OpenFlow on "
+                                  f"{W.counted(read_n, 'network')} with a controller answering"
                                   + (f"; away for less than the time one takes to come back, or "
                                      f"in a planned restart: {', '.join(waiting)}" if waiting
                                      else "")))
@@ -6153,7 +6153,7 @@ def sdn_controllers_source(found=None, now: float = None, running=None,
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("sdn_controllers", label, read_at=started, took_ms=took, rows=rows,
                          value_at=oldest, reader=R.READER_NAME,
-                         checked=(f"{counted} SDN controller(s) in the last read of each "
+                         checked=(f"{W.counted(counted, 'SDN controller')} in the last read of each "
                                   f"network with one set: {down_n} not answering"
                                   + (f"; not read yet on {', '.join(never)} (job health's "
                                      "reader row says why)" if never else "")
@@ -6224,7 +6224,7 @@ def controller_python_source(found=None, now: float = None) -> dict:
                     "href": "/v2/sdn?" + urlencode({"list": network})}))
     took = int((time.time() - started) * 1000) if now is None else 0
     return source_result("controller_python", label, read_at=started, took_ms=took, rows=rows,
-                         checked=(f"{recorded} network(s) with a controller Python recorded: "
+                         checked=(f"{W.counted(recorded, 'network')} with a controller Python recorded: "
                                   f"{len(rows)} changed since their apps were checked"))
 
 
@@ -6621,7 +6621,7 @@ def remote_source(cached=None) -> dict:
 
         history = "/v2/history?list=" + quote(name)
         if said["state"] == "held":
-            what = (f"{pub.get('ahead', 0)} commit(s) on {name} held back from {remote}: "
+            what = (f"{W.counted(pub.get('ahead', 0), 'commit')} on {name} held back from {remote}: "
                     "auto-push needs a person")
             since = _ts((pub.get("held") or {}).get("since")) or pub.get("oldest_at")
             action = {"label": (
@@ -6631,12 +6631,12 @@ def remote_source(cached=None) -> dict:
                 "then Push now in History's header. Until then nothing is pushed, by design: "
                 "auto-push never widens what is published"), "href": history}
         elif said["state"] == "tags_not_pushed":
-            what = f"{len(pub.get('tags_not_pushed') or [])} tag(s) on {name} not on {remote}"
+            what = f"{W.counted(len(pub.get('tags_not_pushed') or []), 'tag')} on {name} not on {remote}"
             since = None
             action = {"label": "Push now, in History's header: it sends every tag with the "
                                "branch", "href": history}
         elif said["state"] == "ahead":
-            what = f"{pub.get('ahead', 0)} commit(s) on {name} not pushed to {remote}"
+            what = f"{W.counted(pub.get('ahead', 0), 'commit')} on {name} not pushed to {remote}"
             since = pub.get("oldest_at")
             action = {"label": "Push now, in History's header. The next commit's push also "
                                "sends every commit before it. If it does not go, the header "
@@ -6672,7 +6672,7 @@ def remote_source(cached=None) -> dict:
     return source_result(
         "remote", "Publication to the remote", read_at=started, took_ms=took, rows=rows,
         value_at=value_at, stale_after_seconds=promise, reader=P.READER.name, waiting=waits,
-        checked=(f"{len(shown)} list repository(ies) compared with their remote's branch; "
+        checked=(f"{W.counted(len(shown), 'list repository', 'list repositories')} compared with their remote's branch; "
                  f"published: {', '.join(fine) or 'none'}"))
 
 
@@ -6974,7 +6974,7 @@ def intent_departs_source(cached=None, presence=None) -> dict:
     return source_result(
         "intent", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
         stale_after_seconds=promise, reader="intent-departs", not_applicable=empty,
-        checked=(f"{devices} device(s) with intent in {judged} network(s) against their newest "
+        checked=(f"{W.counted(devices, 'device')} with intent in {W.counted(judged, 'network')} against their newest "
                  f"measurement: {departing} departing"
                  + (f", and {held} more on a self-healing incident's row" if held else "")
                  + (f", {unsent} holding settings nothing has sent" if unsent else "")
@@ -6984,7 +6984,7 @@ def intent_departs_source(cached=None, presence=None) -> dict:
                  + (f"; {'; '.join(partly)}, so a departure may be said beside its row"
                     if partly else "")
                  + (f"; not read: {'; '.join(failed)}" if failed else "")
-                 + (f"; {len(empty)} network(s) with {NO_DEVICES} (each on its own line)"
+                 + (f"; {W.counted(len(empty), 'network')} with {NO_DEVICES} (each on its own line)"
                     if empty else "")))
 
 
@@ -7048,7 +7048,7 @@ def restart_source(cached=None) -> dict:
     return source_result(
         "restarts", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
         stale_after_seconds=promise, reader="restarts",
-        checked=(f"sysUpTime of {v.get('devices', 0)} device(s) over the last "
+        checked=(f"sysUpTime of {W.counted(v.get('devices', 0), 'device')} over the last "
                  f"{int(v.get('window', 0)) // 60} min{cut}"
                  + (f"; not managed, not judged: {', '.join(v['unmanaged'])}"
                     if v.get("unmanaged") else "")))
@@ -7126,7 +7126,7 @@ def interrupted_source(found=None) -> dict:
     return source_result(
         "operations", label, read_at=started, took_ms=int((time.time() - started) * 1000),
         rows=rows,
-        checked=(f"every device lock in every list: {len(recs)} hold(s) left by a process "
+        checked=(f"every device lock in every list: {W.counted(len(recs), 'hold')} left by a process "
                  "that ended" if recs else
                  "every device lock in every list: none left by a process that ended"))
 
@@ -7242,7 +7242,7 @@ def adjacency_source(cached=None) -> dict:
         names = ", ".join(sorted({f"{u['device']} ({u['protocol']})" for u in rip}))
         rows.append(row(source="adjacencies", kind="rip_unread", key="rip_unread",
                         level="unknown",
-                        what=f"{len(rip)} RIP protocol(s) whose adjacencies cannot be judged",
+                        what=f"{W.counted(len(rip), 'RIP protocol')} whose adjacencies cannot be judged",
                         devices=sorted({u["device"] for u in rip}),
                         cause=f"Intent implies RIP adjacencies the RIP reader could not read: "
                               f"{names}. " + (rip[0].get("why") or ""),
@@ -7252,7 +7252,7 @@ def adjacency_source(cached=None) -> dict:
     if un:
         names = ", ".join(sorted({f"{u['device']} ({u['protocol']})" for u in un}))
         rows.append(row(source="adjacencies", kind="unmeasured", key="unmeasured", level="unknown",
-                        what=f"{len(un)} protocol(s) whose adjacencies cannot be judged",
+                        what=f"{W.counted(len(un), 'protocol')} whose adjacencies cannot be judged",
                         devices=sorted({u["device"] for u in un}),
                         cause=f"Intent implies adjacencies Prometheus does not measure: {names}. "
                               + (un[0].get("why") or ""),
@@ -7268,7 +7268,7 @@ def adjacency_source(cached=None) -> dict:
     return source_result(
         "adjacencies", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
         stale_after_seconds=promise, reader="adjacencies", held=held_for,
-        checked=(f"{v.get('checked', 0)} adjacency report(s) over {v.get('devices', 0)} device(s)"
+        checked=(f"{W.counted(v.get('checked', 0), 'adjacency report')} over {W.counted(v.get('devices', 0), 'device')}"
                  + (f"; {settling} not up for less than {PERSIST_READS} reads, not raised yet"
                     if settling else "")
                  + (f"; expected during a planned operation, not raised: {'; '.join(held)}"
@@ -7538,8 +7538,8 @@ def known_noise_rate_source(cached=None, records=None, known=None) -> dict:
         "known_noise_rate", label, read_at=started, took_ms=took, rows=rows,
         value_at=value_at, stale_after_seconds=promise, reader=R.READER_NAME,
         waiting=_still_waiting(doc, "its latest read"),
-        checked=(f"{len(records)} classified message(s) on {lst}: {rated} device and interface "
-                 f"count(s) today against their 7-day medians, {len(rows)} well above"))
+        checked=(f"{W.counted(len(records), 'classified message')} on {lst}: "
+                 f"{W.counted(rated, 'device and interface count')} today against their 7-day medians, {len(rows)} well above"))
 
 
 def adjacency_log_source(cached=None, planned=None, receipts=None) -> dict:
@@ -7652,14 +7652,14 @@ def adjacency_log_source(cached=None, planned=None, receipts=None) -> dict:
     return source_result(
         "adjacency_log", label, read_at=started, took_ms=took, rows=rows, value_at=value_at,
         stale_after_seconds=promise, reader="adjacency-log", held=held_for,
-        checked=(f"{v.get('lines', 0)} adjacency line(s) in Loki over the last "
-                 f"{v.get('window_days', 7)} days, from {v.get('devices', 0)} managed "
-                 f"device(s); {len(adjacencies)} adjacency(ies) logged down"
-                 + (f"; {explained} drop(s) inside a planned restart or a deploy, not raised"
+        checked=(f"{W.counted(v.get('lines', 0), 'adjacency line')} in Loki over the last "
+                 f"{v.get('window_days', 7)} days, from "
+                 f"{W.counted(v.get('devices', 0), 'managed device')};{W.counted(len(adjacencies), 'adjacency', 'adjacencies')} logged down"
+                 + (f"; {W.counted(explained, 'drop')} inside a planned restart or a deploy, not raised"
                     if explained else "")
-                 + (f"; {v.get('duplicate_lines', 0)} duplicate router-id line(s) over the last "
+                 + (f"; {W.counted(v.get('duplicate_lines', 0), 'duplicate router-id line')} over the last "
                     f"{int(v.get('duplicate_window_seconds') or 3600) // 60} minutes, "
-                    f"{len(duplicates)} id(s) still logged"
+                    f"{W.counted(len(duplicates), 'id')} still logged"
                     if "duplicates" in v else "")))
 
 
@@ -7702,7 +7702,7 @@ def host_key_source(refused=None) -> dict:
                   "refuses every session to it until the key is reviewed"),
             cause=(f"It answered with {r.get('fingerprint', '?')} ({r.get('type') or '?'}) on "
                    f"port {r.get('port', '?')}, last at {r.get('at', '?')} "
-                   f"({r.get('count', 1)} time(s) since {r.get('first_at') or r.get('at', '?')},"
+                   f"({W.counted(r.get('count', 1), 'time')} since {r.get('first_at') or r.get('at', '?')},"
                    f" last for {r.get('by') or 'an unrecorded caller'}); Mercury holds "
                    f"{hk.held_words(rec)}."),
             action=action, devices=hosts, since=_ts(r.get("first_at") or r.get("at")),
@@ -7711,8 +7711,8 @@ def host_key_source(refused=None) -> dict:
     return source_result("host_keys", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=rows,
                          # A record whose key was forgotten (C940) holds none.
-                         checked=(f"{sum(1 for r in keys.values() if r.get('fingerprint'))} "
-                                  "device key(s) held, " if refused is None else "")
+                         checked=(f"{W.counted(sum(1 for r in keys.values() if r.get('fingerprint')), 'device key')}"
+                                  " held, " if refused is None else "")
                          + f"{len(rows)} refused at their last connection")
 
 
@@ -7783,7 +7783,7 @@ def ai_withheld_source(rows=None, now=None) -> dict:
         out[-1]["dispositions"] = list(DISPOSITIONS[("ai_withheld", "withheld")])
     return source_result("ai_withheld", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=out,
-                         checked=(f"{len(rows)} AI call(s) in the last day; "
+                         checked=(f"{W.counted(len(rows), 'AI call')} in the last day; "
                                   f"{sum(len(v) for v in by.values())} withheld a line"))
 
 
@@ -7822,7 +7822,7 @@ def notify_source(got=None) -> dict:
                       "delivery": last.get("delivery"), "outcome": last.get("outcome")}))
     return source_result("notify", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=out,
-                         checked=(f"{len(out)} destination(s) on whose last delivery failed"
+                         checked=(f"{W.counted(len(out), 'destination')} on whose last delivery failed"
                                   if got["state"] == "ok" else "no notification team is set"))
 
 
@@ -7931,7 +7931,7 @@ def heal_source(got=None, now=None, found=None) -> dict:
     marked = len(out)
     later_fixed = []
     if fixed and fixed["closed"]:
-        later_fixed.append(f"{fixed['closed']} dry-run record(s) closed by a later verified fix "
+        later_fixed.append(f"{W.counted(fixed['closed'], 'dry-run record')} closed by a later verified fix "
                            "of the same problem")
     if fixed and fixed["error"]:
         later_fixed.append("whether a later fix closed the dry-run records is not read (the "
@@ -7978,15 +7978,15 @@ def heal_source(got=None, now=None, found=None) -> dict:
     out = _fold_into_batch(out)
     return source_result("heal", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=out,
-                         checked=(f"list {lst}: {marked} dry-run record(s) to mark, "
-                                  f"{interrupted_n} interrupted heal(s), "
-                                  f"{proposals_n} proposal(s) waiting, {len(held)} hold(s) a "
-                                  f"person resolves, {len(bounces)} port bounce(s) held or "
-                                  f"not ended bounced, {len(clears)} BGP session clear(s) "
-                                  f"held or not ended cleared, {len(damp)} dampening change(s) "
+                         checked=(f"list {lst}: {W.counted(marked, 'dry-run record')} to mark, "
+                                  f"{W.counted(interrupted_n, 'interrupted heal')}, "
+                                  f"{W.counted(proposals_n, 'proposal')} waiting, {W.counted(len(held), 'hold')} a "
+                                  f"person resolves, {W.counted(len(bounces), 'port bounce')} held or "
+                                  f"not ended bounced, {W.counted(len(clears), 'BGP session clear')} "
+                                  f"held or not ended cleared, {W.counted(len(damp), 'dampening change')} "
                                   f"waiting or not ended dampened, {cant_fix_n} can't-fix "
-                                  f"incident(s), {len(halted)} halt(s) in force, "
-                                  f"{len(after_fix)} alert(s) still firing after a verified "
+                                  f"incident(s), {W.counted(len(halted), 'halt')} in force, "
+                                  f"{W.counted(len(after_fix), 'alert')} still firing after a verified "
                                   "fix" + "".join(f"; {w}" for w in said)))
 
 
@@ -8966,14 +8966,14 @@ def _heal_fold_rows(lst: str, said: list, cached=None, mode=None) -> list:
     fw = fold_window.check(good.get("value") or {})
     win = int(fw["window"])
     if fw["state"] == "ok":
-        said.append(f"{fw['rules']} alert rule(s), each within the {win} s fold window")
+        said.append(f"{W.counted(fw['rules'], 'alert rule')}, each within the {win} s fold window")
         return []
     items = fw["past"] or fw["unread"]
     named = "; ".join(fold_window.words(i, fw["window"]) for i in items[:FOLD_RULES_NAMED])
     more = len(items) - FOLD_RULES_NAMED
     named += f"; and {more} more" if more > 0 else ""
     if fw["past"]:
-        what = (f"{len(fw['past'])} alert rule(s) can fire after self-healing's {win} s fold "
+        what = (f"{W.counted(len(fw['past']), 'alert rule')} can fire after self-healing's {win} s fold "
                 "window")
         cause = (f"{named}. On {lst}, self-healing takes a symptom on another device into the "
                  f"incident of the change that caused it for {win} s after its decision; an "
@@ -8982,7 +8982,7 @@ def _heal_fold_rows(lst: str, said: list, cached=None, mode=None) -> list:
         label = ("Shorten each named rule's pending period (`for`) or its group's evaluation "
                  f"interval in Grafana's alert rules, so the two sum to {win} s or less")
     else:
-        what = (f"Whether {len(fw['unread'])} alert rule(s) fire inside self-healing's {win} s "
+        what = (f"Whether {W.counted(len(fw['unread']), 'alert rule')} fire inside self-healing's {win} s "
                 "fold window is not read")
         cause = (f"{named}: the stored grafana-alerts read does not hold both numbers, so the "
                  "check cannot be made, and it is never read as fine")
@@ -9067,7 +9067,7 @@ def _heal_alert_after_fix_rows(lst: str, now: float, said: list, incidents_now=N
                       "verified_at": fix.get("at"), "bound_s": int(bound),
                       "rules": rules}))
     if unread:
-        said.append(f"{len(unread)} alert(s) of incidents closed on a verified fix not read "
+        said.append(f"{W.counted(len(unread), 'alert')} of incidents closed on a verified fix not read "
                     f"since {int(bound // 60)} minutes after it: " + ", ".join(unread[:3]))
     return out
 
@@ -9640,7 +9640,7 @@ def _held_said(g: dict, d: dict, host: str) -> tuple:
         who = ((d.get("person") or {}).get("words") or "").strip()
         return (f"Self-healing stopped fixing {host}: it was fixed as often in an hour as it "
                 "may be",
-                f"Self-healing fixed {host} {ops['heals_last_hour']} time(s) in the last hour, "
+                f"Self-healing fixed {host} {W.counted(ops['heals_last_hour'], 'time')} in the last hour, "
                 f"the most it may ({ops['heal_max_per_device_hour']}), so it stopped fixing "
                 f"{host} to avoid a loop"
                 + (f"; the latest change was made outside Mercury ({who})" if who else "")
@@ -9796,7 +9796,7 @@ def _heal_held_rows(lst: str, rows: list) -> list:
                                                   | {s["device"] for s in
                                                      p.get("scripts") or []}),
                 since=float(d.get("epoch") or 0) or None,
-                what=(f"Self-healing holds {len(hosts)} device(s) on {lst}: "
+                what=(f"Self-healing holds {W.counted(len(hosts), 'device')} on {lst}: "
                       f"{g.get('name') or 'many devices at once'}"),
                 cause=(f"{said}. "
                        f"Self-healing is not On for {lst}: turning it on fixes the {n} open "
@@ -9811,7 +9811,7 @@ def _heal_held_rows(lst: str, rows: list) -> list:
         out.append(row(
             source="heal", kind="held", key=d.get("id") or "?", level="warning",
             event=d.get("id"), devices=hosts, since=float(d.get("epoch") or 0) or None,
-            what=(f"Self-healing holds {len(hosts)} device(s) on {lst}: "
+            what=(f"Self-healing holds {W.counted(len(hosts), 'device')} on {lst}: "
                   f"{g.get('name') or 'many devices at once'}"),
             cause=f"{said}. A person finds what changed them all",
             action={"label": label, "href": href},
@@ -10039,7 +10039,7 @@ def reload_unverified_source(found=None) -> dict:
     error = ("the reload record could not be read for " + "; ".join(unread)) if unread else ""
     return source_result("reloads", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=rows, error=error,
-                         checked=f"{len(names)} network(s)' reload records, {len(rows)} "
+                         checked=f"{W.counted(len(names), 'network')}' reload records, {len(rows)} "
                                  "ended not verified")
 
 
@@ -10094,7 +10094,7 @@ def host_key_window_source(found=None) -> dict:
             operands={"window": hk.window_words(s), "list": s.get("list", ""),
                       "count": int(s.get("count") or 0)}))
     return source_result("host_key_windows", label, read_at=started, took_ms=took, rows=rows,
-                         checked=(f"{len(windows)} closed window(s) that expected new "
+                         checked=(f"{W.counted(len(windows), 'closed window')} that expected new "
                                   f"keys, {len(rows)} of them kept one or more"))
 
 
@@ -10179,7 +10179,7 @@ def console_ztp_source(found=None) -> dict:
                                      else "survey its console again")),
                         **page_of(entry.get("list") or "", dev)}))
     return source_result("console_ztp", label, read_at=started, took_ms=took, rows=rows,
-                         checked=(f"{len(got['devices'])} device(s) with a console survey or "
+                         checked=(f"{W.counted(len(got['devices']), 'device')} with a console survey or "
                                   f"kick-start, {len(rows)} whose latest run needs a person"))
 
 
@@ -10474,7 +10474,7 @@ def ai_spend_source(now=None) -> dict:
     # An approval ending within 3 days, or ended (C1953, decision 5): read from the switches
     # alone, whatever the spend, and whether or not AI is on now.
     approval_rows = _ai_approval_rows(due, now)
-    approval_said = (f"{len(due)} background feature approval(s) ending within "
+    approval_said = (f"{W.counted(len(due), 'background feature approval')} ending within "
                      f"{background.RENEW_DAYS} days or ended")
     why_no_day = ("" if hosted and cap is not None else
                   "AI is off (hosted AI is not allowed, or no provider key is set), so the day "
@@ -10494,7 +10494,7 @@ def ai_spend_source(now=None) -> dict:
                   "no provider workspace usage limit is held" if hosted else
                   "AI is off, so the provider's workspace usage limit was not read")
     limit_said = f"{limit_said}; {approval_said}" + (
-        f"; {len(unrecorded_rows)} call(s) whose row the record of AI calls refused, their "
+        f"; {W.counted(len(unrecorded_rows), 'call')} whose row the record of AI calls refused, their "
         "cost held against the caps" if unrecorded_rows else "") + (
         "; the installation's day cap is unset, so AI spend is uncapped" if uncapped else "")
     if not on and why_no_day:
@@ -10513,7 +10513,7 @@ def ai_spend_source(now=None) -> dict:
     usd = spend.day_usd(got["rows"], today, zone) if on else float(got["usd"] or 0.0)
     rows = limit_rows + ([] if why_no_day else _ai_day_cap_rows(usd, cap, today, zone))
     day_said =why_no_day or (f"today's spend {_money.usd(usd)} against the day cap {_money.usd(cap)}: "
-                              f"{len(rows)} row(s)")
+                              f"{W.counted(len(rows), 'row')}")
     for f in (spend.feature_summaries(got["rows"], today, zone, now) if on else []):
         over = _ai_over_estimate_row(f)
         if over:
@@ -10561,7 +10561,7 @@ def ai_spend_source(now=None) -> dict:
     features = len([r for r in rows if r["kind"] in AI_FEATURE_ROW_KINDS])
     return source_result("ai_spend", label, read_at=started,
                          took_ms=int((time.time() - started) * 1000), rows=rows,
-                         checked=(f"{len(on)} background feature switch(es) on, against their "
+                         checked=(f"{W.counted(len(on), 'background feature switch', 'background feature switches')} on, against their "
                                   f"day and month caps and estimates: {features} near or at a "
                                   f"cap or over its estimate; {day_said}; {limit_said}"))
 
@@ -10929,7 +10929,7 @@ def _fold_known_unmonitored(rows: list) -> list:
             r["attach_action"] = False
             continue
         r["devices"] = rest
-        r["what"] = f"{len(rest)} device(s) have no heartbeat rule Grafana shows"
+        r["what"] = f"{W.counted(len(rest), 'device')} {W.plural(len(rest), 'has', 'have')} no heartbeat rule Grafana shows"
         r["cause"] = ("no heartbeat rule the reader can see names " + ", ".join(rest)
                       + ": the rule is missing, or the reader's account cannot see it. Not "
                       "counted here: " + ", ".join(folded) + ", whose committed configuration "
@@ -11679,7 +11679,7 @@ def assemble(results: list) -> dict:
     # A source waiting out its dependency's start (C2568) is not unreadable: its own line says.
     unreadable = [res["label"] for res in results if res["state"] not in ("read", WAITING)]
     if rows:
-        headline = f"{len(rows)} thing(s) need attention"
+        headline = f"{W.counted(len(rows), 'thing')} {W.plural(len(rows), 'needs', 'need')} attention"
     else:
         headline = "Nothing needs attention"
     return {"ok": True, "headline": headline, "rows": rows, "mercury": mercury,

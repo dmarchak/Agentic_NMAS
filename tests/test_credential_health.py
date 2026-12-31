@@ -392,7 +392,7 @@ class TestTheRows:
              "state": "listed", "why": "", "expires_at": "2028-01-01T00:00:00Z"},
             {"id": "f", "label": "ok one", "kind": "expiry", "state": "ok"}]
         checked = _source(creds)["checked"]
-        assert checked == ("3 credential(s): 2 listed, 1 ok; listed: Proxmox API token (no "
+        assert checked == ("3 credentials: 2 listed, 1 ok; listed: Proxmox API token (no "
                            "expiry declared yet (its card)); Proxmox's TLS certificate (it "
                            "expires 2028-01-01T00:00:00Z, more than a year away)"), checked
 

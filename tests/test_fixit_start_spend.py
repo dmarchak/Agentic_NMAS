@@ -184,7 +184,7 @@ class TestTheCallsInFlightAreCounted:
         state, which, words = heal_notice._fixit_state(
             inc_of(got["stream"]), triggers.person("op@example.com"), NOW)
         assert (state, which) == ("capped", "day"), words
-        assert "reserved by 1 call(s) in flight" in words, words
+        assert "reserved by 1 call in flight" in words, words
 
     def test_the_list_s_day_room_counts_them(self, world):
         from modules.ai import gateway, settings_view

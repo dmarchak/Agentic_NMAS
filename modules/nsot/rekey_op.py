@@ -22,6 +22,7 @@ It sends nothing to the device and changes no configuration.
 import hashlib
 import json
 import logging
+from modules import words as W
 import time
 
 log = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ def _restart_words(list_name: str, hostname: str, since: str) -> str:
     how = (f"as planned ({r.get('planned_by', '')}: {r.get('planned_why', '')})"
            if r.get("planned") else "unexpectedly")
     return f"restarted {how} at {r.get('at', '?')}" + (
-        f", and {len(after) - 1} more time(s) since" if len(after) > 1 else "")
+        f", and {W.counted(len(after) - 1, 'more time')} since" if len(after) > 1 else "")
 
 
 #: The lines a device logs about its own keys and SSH (C2239's boot-log evidence): a key pair

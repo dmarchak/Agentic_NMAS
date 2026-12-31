@@ -23,6 +23,7 @@ import contextlib
 import hashlib
 import json
 import logging
+from modules import words as W
 import threading
 
 log = logging.getLogger(__name__)
@@ -560,7 +561,7 @@ def start(list_name: str, hostnames: list, actor: str, confirmed_hash: str) -> d
     # and left keeps its result reachable once its devices are released.
     from urllib.parse import quote
 
-    return {"job": capture_job.start(list_name, f"save {len(p['save'])} device(s)", actor, work,
+    return {"job": capture_job.start(list_name, f"save {W.counted(len(p['save']), 'device')}", actor, work,
                                      kind="save", announce_keys=invalidation.ANNOUNCERS["save"],
                                      announcer="save",
                                      page=f"/v2/devices/save?list={quote(list_name)}&job={{job}}")}

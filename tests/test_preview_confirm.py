@@ -440,7 +440,7 @@ class TestTheResultHalf:
         checked, the record and what is not watched."""
         html = render_operation_result_v2(self._result([self._row()]))
         assert '<span class="badge badge-ok">Done</span>' in html
-        assert "1 of 1 device(s) deployed" in html
+        assert "1 of 1 device deployed" in html
         assert "interface Gi0/2\n shutdown\nexit" in html
         assert "matches the program you confirmed" in html
         assert "Verify passed, checking ospf." in html
@@ -488,7 +488,7 @@ def test_c1520_the_gate_names_each_stale_acknowledgement_masked():
         {"template": "t", "template_approved": True, "stale_acknowledgements": stale}, "")}
     g = gates["every line modelled or acknowledged"]
     assert g["state"] == "fail"
-    assert g["detail"].startswith("2 stale acknowledgement(s), no longer unmodelled: ")
+    assert g["detail"].startswith("2 stale acknowledgements, no longer unmodelled: ")
     assert "'ip something now modelled'" in g["detail"] and "s3cr3t-value" not in g["detail"]
     assert "snmp-server community" in g["detail"], "the line named, its value masked"
     assert g["detail"].endswith("Edit on the device's Intent tab draws each unticked, and "

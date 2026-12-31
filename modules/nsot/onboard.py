@@ -25,6 +25,8 @@ three runs that surface one each.
 from __future__ import annotations
 
 import logging
+
+from modules import words as W
 import re
 import time
 from dataclasses import dataclass, field
@@ -358,7 +360,7 @@ class OnboardPlan:
 
         if self.unsendable:
             reasons.append(
-                f"{len(self.unsendable)} line(s) of the bootstrap config "
+                f"{W.counted(len(self.unsendable), 'line')} of the bootstrap config "
                 "contain characters an IOS CLI cannot accept: "
                 + "; ".join(self.unsendable[:2])
                 + ("…" if len(self.unsendable) > 2 else ""))
@@ -1124,8 +1126,8 @@ def unmet_preconditions(netbox_plan=()) -> list:
                 unmet.append(
                     "NetBox writes are off for every network (Writes allowed, "
                     "on Settings › Installation › Connections, NetBox "
-                    f"connection), and this run would create {len(netbox_plan)} "
-                    "object(s). Turn them on first by confirming an authorised "
+                    f"connection), and this run would create "
+                    f"{W.counted(len(netbox_plan), 'object')}. Turn them on first by confirming an authorised "
                     "NetBox write with writes permitted (Source of truth › NetBox, "
                     "Import into NetBox…, whose confirm can permit them). The wizard will not turn "
                     "them on for you, because a switch flipped as a side effect "
@@ -1809,7 +1811,7 @@ def create_netbox_record(repo: str, hostname: str, list_name: str, *,
             if w.get("device") in ("", hostname)]
     out["write_failures"] = mine
     if mine:
-        out["reason"] = (f"recorded, but {len(mine)} write(s) did not land: "
+        out["reason"] = (f"recorded, but {W.counted(len(mine), 'write')} did not land: "
                          + "; ".join(f"{w['write']} ({w['error']})" for w in mine[:3]))
 
     # A PLANNED RECORD BECOMES ACTIVE (C1421). The sync never writes `status` (a ping must not
@@ -1825,7 +1827,7 @@ def create_netbox_record(repo: str, hostname: str, list_name: str, *,
         if got.get("error"):
             out["write_failures"] = mine = mine + [
                 {"device": hostname, "write": "status Planned to Active", "error": got["error"]}]
-            out["reason"] = (f"recorded, but {len(mine)} write(s) did not land: "
+            out["reason"] = (f"recorded, but {W.counted(len(mine), 'write')} did not land: "
                              + "; ".join(f"{w['write']} ({w['error']})" for w in mine[:3]))
 
     from modules.netbox_guard import get_created
@@ -2826,7 +2828,7 @@ def _abandon_onboarding(repo: str, hostname: str, list_name: str, *,
                 # step that did not run. It could not have been that (every
                 # refusal and failed read is `ok: False`); now it says so.
                 _step("netbox", True,
-                      f"{len(nb.get('deleted') or [])} object(s) removed, "
+                      f"{W.counted(len(nb.get('deleted') or []), 'object')} removed, "
                       f"{len(nb.get('skipped') or [])} left alone"
                       + (f": {nb['message']}" if nb.get("message") else ""))
                 result["netbox"] = nb
@@ -2932,7 +2934,7 @@ def _abandon_onboarding(repo: str, hostname: str, list_name: str, *,
                        and r["kind"] not in retained]
         _step("identity", not outstanding,
               "would release" if not outstanding
-              else (f"would refuse: {len(outstanding)} reference(s) remain: "
+              else (f"would refuse: {W.counted(len(outstanding), 'reference')} {W.plural(len(outstanding), 'remains', 'remain')}: "
                     + ", ".join(f"{r['kind']} ({r['what']})" for r in outstanding)),
               "clear the artefacts named above, then run abandon again")
         result["ok"] = not outstanding and all(s["ok"] for s in result["steps"])
@@ -4486,7 +4488,7 @@ def run_phase_two(repo: str, hostname: str, list_name: str, *, actor: str = "",
             _step("profile", False, "not every line landed: " + "; ".join(left[:3]))
             return _stop("profile", "the device does not hold every profile line it was sent: "
                                     + "; ".join(left[:3]))
-        _step("profile", True, f"{len(profile['commands'])} line(s) sent and read back")
+        _step("profile", True, f"{W.counted(len(profile['commands']), 'line')} sent and read back")
 
     # ---- 4b. persist ON THE DEVICE, after both changes phase 2 makes -----
     # PROMOTION MUST NOT REPORT SUCCESS UNTIL THE DEVICE'S OWN STARTUP CONFIG
@@ -4521,7 +4523,7 @@ def run_phase_two(repo: str, hostname: str, list_name: str, *, actor: str = "",
                                           authority=f"Verify by {actor or 'unknown'}")
     result["netbox"] = nb
     if not _step("netbox", nb.get("ok"),
-                 nb.get("reason") or f"{len(nb.get('created') or [])} object(s)"):
+                 nb.get("reason") or f"{W.counted(len(nb.get('created') or []), 'object')}"):
         return _stop("netbox", nb.get("reason") or "the NetBox record failed")
     if nb.get("device_id") is not None:
         _m.upsert_device(repo, identity, hostname, netbox_id=nb["device_id"])

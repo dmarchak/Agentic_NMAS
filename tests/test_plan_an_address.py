@@ -223,7 +223,7 @@ def test_an_interface_made_after_the_preview_moves_the_plan(networks, plan):  # 
     fake.seed("dcim/interfaces", {"name": "Vlan20", "device": {"id": plan["dev"]["id"]}})
     r, html = _confirm(networks, job, permit_writes="on")
     assert r.status_code == 409 and "changed since the preview" in html, html[:2000]
-    assert "with 1 object(s) to create and 1 to update" in html
+    assert "with 1 object to create and 1 to update" in html
     assert _wrote_nothing(fake)
 
 

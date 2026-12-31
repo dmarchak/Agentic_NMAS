@@ -300,7 +300,7 @@ class TestThePendingRow:
     def test_a_refused_fetch_is_said_with_its_reason(self):
         from modules.nsot import ztp
         out = ztp.progress(ENTRY, kea=_ProgressKea(), fetches=[REFUSED])
-        assert "ASKED 1 time(s)" in out["summary"] and "network-confg" in out["summary"]
+        assert "ASKED 1 time" in out["summary"] and "network-confg" in out["summary"]
 
     def test_the_fetch_names_its_time_and_hash(self):
         from modules.nsot import ztp
@@ -538,7 +538,7 @@ class TestAskedAndNotServed:
         first = dict(self.UNATTRIBUTED, at="2026-09-27T02:48:23Z")
         out = ztp.progress(ENTRY, kea=_ProgressKea(), fetches=[self.UNATTRIBUTED, first])
         assert out["stage"] == "asked_not_served", out
-        assert "ASKED 2 time(s) between 2026-09-27T02:48:23Z and 2026-09-27T02:50:00Z" in out["summary"]
+        assert "ASKED 2 times between 2026-09-27T02:48:23Z and 2026-09-27T02:50:00Z" in out["summary"]
         assert "needs a reload" in out["summary"]
 
     def test_a_request_from_another_address_is_not_this_device(self):

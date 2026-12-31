@@ -33,6 +33,7 @@ run. No rollback exists: a reload cannot be undone, and the preview says so.
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import re
 import socket
@@ -301,7 +302,7 @@ def _unsaved_words(host: str, same: dict) -> str:
             f"{c['certificate']} of {c['chain'].split()[-1]} as {c['file']}" for c in missing)
             + f", and `dir nvram:` does not list {it}: a reload would boot without {it}")
     if unsaved:
-        parts.append(f"{unsaved} line(s) differ: a reload would boot startup and lose them; "
+        parts.append(f"{W.counted(unsaved, 'line')} {W.plural(unsaved, 'differs', 'differ')}: a reload would boot startup and lose them; "
                      "save them first (Persist…)")
     return "; ".join(parts)
 
@@ -677,8 +678,8 @@ def run(list_name: str, host: str, *, actor: str, fingerprint: str, reason: str,
                      + (f" (signed in on try {tried['attempts']}, {tried['after_s']} s after its "
                         "port answered)" if tried["attempts"] > 1 else ""))
                 return finish("reloaded", ok=True)
-            step("verify", False, f"it runs something else: {len(same.get('only_left') or [])} "
-                                  f"line(s) gone, {len(same.get('only_right') or [])} new")
+            step("verify", False, f"it runs something else: "
+                                  f"{W.counted(len(same.get('only_left') or []), 'line')} gone, {len(same.get('only_right') or [])} new")
             return finish("differs")
     except device_ops.DeviceBusy as exc:
         out["error"] = f"Not reloaded: {exc}. Nothing was sent."
@@ -765,7 +766,7 @@ def verify_again(list_name: str, host: str, *, actor: str, reader=None, clock=No
                                      "what its committed saved config holds")
                 return finish("reloaded", ok=True)
             step("verify", False, f"it signed in, and runs something other than its committed "
-                                  f"saved config: {len(same.get('only_left') or [])} line(s) gone, "
+                                  f"saved config: {W.counted(len(same.get('only_left') or []), 'line')} gone, "
                                   f"{len(same.get('only_right') or [])} new")
             return finish("differs")
     except device_ops.DeviceBusy as exc:

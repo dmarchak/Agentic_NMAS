@@ -33,6 +33,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+from modules import words as W
 import os
 import re
 from modules import filestore
@@ -727,7 +728,7 @@ def apply(list_name: str, values, confirmed_hash: str, *, actor: str, reason: st
                             f"{extra or 'nothing more'}")
             return out
         out["read_back"] = (f"Kea's running configuration now holds {len(got)} "
-                            f"{family} reservation(s), and in {where} exactly the change shown; "
+                            f"{W.counted(family, 'reservation')}, and in {where} exactly the change shown; "
                             "nothing else changed")
         out["outcome"] = {"add": "added", "edit": "changed", "remove": "removed"}[p["op"]]
         out["at"] = "record"

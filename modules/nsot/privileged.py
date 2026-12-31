@@ -67,6 +67,7 @@ import contextlib
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import re
 import time
@@ -302,7 +303,7 @@ def verify(key: str, before: str, after: str) -> dict:
         if a is None:
             return {"ok": None, "words": "the after-read holds no 'Log Buffer' header"}
         ok = a == [] or (b is not None and len(a) < len(b))
-        return {"ok": ok, "words": (f"the buffer holds {len(a)} line(s) after "
+        return {"ok": ok, "words": (f"the buffer holds {W.counted(len(a), 'line')} after "
                                     f"(was {len(b) if b is not None else 'unknown'})")}
     if key == "undebug-all":
         ok = nothing_on(after)
@@ -748,7 +749,7 @@ def reset_verify(before: str, after: str) -> dict:
         return {"ok": None, "words": "the read after the reset holds no neighbour table, so "
                                      "whether the adjacencies formed again is unknown"}
     want = max(b or 0, 1)
-    said = f"{a} adjacency(ies) formed after the reset (before it: " + (
+    said = f"{W.counted(a, 'adjacency', 'adjacencies')} formed after the reset (before it: " + (
         f"{b})" if b is not None else "the table was not read)")
     return {"ok": a >= want, "words": said}
 
@@ -1079,8 +1080,9 @@ def clear_plan(key: str, peer: str, *, dialect: str, device: str = "", sessions=
         two = reads[-2:]
         if len(two) < 2 or any(not s.get("read") for s in two):
             return refuse(f"a hard clear needs {text}'s session read twice in a row, not "
-                          f"Established both times; {len([s for s in two if s.get('read')])} "
-                          "such read(s) were made")
+                          f"Established both times; "
+                          f"{W.counted(len([s for s in two if s.get('read')]), 'such read')} "
+                          f"{W.plural(len([s for s in two if s.get('read')]), 'was', 'were')} made")
         up = [s for s in two if s.get("established")]
         if up:
             return refuse(f"{text}'s session is Established ({_session_words(up[-1])}) in "
@@ -1135,7 +1137,7 @@ def clear_verify(plan: dict, before: dict, after: dict) -> dict:
              f"{b if b is not None else '?'} then {a if a is not None else '?'}; route refreshes "
              f"sent {sent[0] if sent[0] is not None else '?'} then "
              f"{sent[1] if sent[1] is not None else '?'}; "
-             f"{after['received'] if after.get('received') is not None else '?'} route(s) "
+             f"{W.counted(after['received'] if after.get('received') is not None else '?', 'route')} "
              "received")
     if reset or not after["established"]:
         return {"ok": False, "reset": reset, "words": words}

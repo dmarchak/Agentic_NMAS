@@ -44,6 +44,7 @@ live comparison and says which is which.
 """
 
 import logging
+from modules import words as W
 import re
 import socket
 import threading
@@ -602,7 +603,7 @@ def _drifted_after(host: str, m: dict, drift) -> dict:
         read_at = d.get("read_at")
         if isinstance(read_at, (int, float)) and read_at > m["at"]:
             return {"read_at": read_at,
-                    "lines": (f"{d['changed_lines']} changed line(s)" if "changed_lines" in d
+                    "lines": (f"{W.counted(d['changed_lines'], 'changed line')}" if "changed_lines" in d
                               else "a difference")}
     return {}
 

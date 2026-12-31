@@ -30,6 +30,7 @@ import contextlib
 import contextvars
 import copy
 import logging
+from modules import words as W
 import os
 import re
 
@@ -486,7 +487,7 @@ def assert_printable(text: str, hostname: str) -> None:
         if len(found) > 3:
             where += f", and {len(found) - 3} more"
         raise NonPrintableContent(
-            f"{hostname}: host_vars contains {len(found)} character(s) an IOS "
+            f"{hostname}: host_vars contains {W.counted(len(found), 'character')} an IOS "
             f"CLI cannot accept — {where}. "
             "Use printable ASCII (0x20-0x7E); an em dash or a smart quote "
             "desynchronises the device's line parser and truncates the command.")

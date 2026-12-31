@@ -23,7 +23,7 @@
     {%- for n in p.what_not['items'] %}<p>{{ n.text[0] | upper }}{{ n.text[1:] }}{% if n.lines %}: <span class="mono">{{ n.lines | join(', ') }}</span>{% endif %}.</p>{% endfor %}</div></div>
   <div class="op-part"><h3>What it will hold</h3><div>
     {%- if prog.lines %}
-    <p>{{ prog.lines | length }} {{ prog.unit }}. {{ prog.caption }}.</p>
+    <p>{{ prog.lines | length }} {{ prog.unit | resolved(prog.lines | length) }}. {{ prog.caption }}.</p>
     <pre class="op-diff">{% for l in prog.lines %}{{ l }}
 {% endfor %}</pre>
     {%- else %}<p>{{ prog.none }}.</p>{% endif %}

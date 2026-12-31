@@ -23,6 +23,8 @@ mask string to a device is the failure mode this guards against, so
 import hashlib
 import json
 import logging
+
+from modules import words as W
 import re
 from dataclasses import dataclass, field
 
@@ -291,22 +293,22 @@ class RenderArtifact:
             count = len(gap["unacknowledged"])
             if count:
                 reasons.append(
-                    f"{count} unmodelled line(s) not acknowledged: "
+                    f"{W.counted(count, 'unmodelled line')} not acknowledged: "
                     + ", ".join(repr(l) for l in gap["unacknowledged"][:3])
                     + ("…" if count > 3 else ""))
             if gap["stale"]:
                 reasons.append(
-                    f"{len(gap['stale'])} acknowledged line(s) no longer present "
+                    f"{W.counted(len(gap['stale']), 'acknowledged line')} no longer present "
                     "— the acknowledgement is stale and must be re-made")
 
         if report.get("missing_from_render"):
-            reasons.append(f"{report['missing_from_render']} line(s) the template "
+            reasons.append(f"{W.counted(report['missing_from_render'], 'line')} the template "
                            "does not reproduce")
         if report.get("extra_in_render"):
-            reasons.append(f"{report['extra_in_render']} line(s) the template "
+            reasons.append(f"{W.counted(report['extra_in_render'], 'line')} the template "
                            "invents")
         if report.get("reordered_sections"):
-            reasons.append(f"{report['reordered_sections']} section(s) reordered — "
+            reasons.append(f"{W.counted(report['reordered_sections'], 'section')} reordered — "
                            "order is significant here")
         if not self.template_approved:
             reasons.append(f"template '{self.template}' is not approved for this device")
@@ -325,7 +327,7 @@ class RenderArtifact:
                   "failed")
         if self.unsendable:
             reasons.append(
-                f"{len(self.unsendable)} line(s) contain characters an IOS CLI "
+                f"{W.counted(len(self.unsendable), 'line')} {W.plural(len(self.unsendable), 'contains', 'contain')} characters an IOS CLI "
                 "cannot accept: " + "; ".join(self.unsendable[:2])
                 + ("…" if len(self.unsendable) > 2 else ""))
         return reasons

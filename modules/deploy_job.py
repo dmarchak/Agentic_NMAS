@@ -29,6 +29,7 @@ the golden history are the record.
 
 import functools
 import logging
+from modules import words as W
 import threading
 import time
 
@@ -70,7 +71,7 @@ def start(list_name: str, order: list, confirmations: dict, command_hashes: dict
     from modules.nsot import capture_job
 
     order = [d for d in order if d in confirmations]
-    label = f"{len(order)} device(s): " + ", ".join(order)
+    label = f"{W.counted(len(order), 'device')}: " + ", ".join(order)
     if pair:
         from modules.nsot.paired_deploy import link_words
         label = f"both ends of the link {link_words(pair)}"

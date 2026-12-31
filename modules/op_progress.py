@@ -25,6 +25,7 @@ run's own list. A run that attached nothing reads as before.
 
 import contextlib
 import logging
+from modules import words as W
 import re
 import threading
 import time
@@ -219,13 +220,13 @@ def finish(op_id: str, outcome: str = "done") -> None:
 
 def step_words(op: dict) -> str:
     """What it is doing now, in words, with its counts."""
-    parts = ([f"{op['requests']} request(s) to {op['counts']} so far"]
+    parts = ([f"{W.counted(op['requests'], 'request')} to {op['counts']} so far"]
              if op.get("counts", "NetBox") else [])
     if op.get("devices_total"):
         parts.append(f"device {min(op['devices_done'] + 1, op['devices_total'])} of "
                      f"{op['devices_total']}" + (f" ({op['current']})" if op.get("current") else "")
                      if op["devices_done"] < op["devices_total"] else
-                     f"all {op['devices_total']} device(s) done")
+                     f"all {W.counted(op['devices_total'], 'device')} done")
     if op.get("phase"):
         parts.append(op["phase"])
     return "; ".join(parts)

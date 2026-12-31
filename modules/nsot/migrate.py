@@ -41,6 +41,7 @@ question without inferring it from directory contents.
 
 import json
 import logging
+from modules import words as W
 import os
 import re
 import shutil
@@ -428,7 +429,7 @@ def apply(list_name: str, actor: str = "nmas") -> dict:
         sha = ""
         if staged_now:
             message = (
-                f"migration: adopt NSoT repo layout for {len(migrated)} device(s)\n\n"
+                f"migration: adopt NSoT repo layout for {W.counted(len(migrated), 'device')}\n\n"
                 f"Source: migration\nActor: {actor}\n"
                 f"Devices: {','.join(m['hostname'] for m in migrated)}\n"
                 + (f"Merged-Duplicates: {len(merges)}\n" if merges else "")
@@ -453,7 +454,7 @@ def apply(list_name: str, actor: str = "nmas") -> dict:
             stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
             tag = _repo._unique_tag(repo, f"baseline/{stamp}-migrated", sha)
             _repo.git(repo, "tag", "-a", tag, "-m",
-                      f"migrated baseline — {len(migrated)} device(s)")
+                      f"migrated baseline — {W.counted(len(migrated), 'device')}")
 
         marker = _write_marker(repo, sha, migrated, merges)
 

@@ -38,6 +38,7 @@ by its recomputed hash.
 import hashlib
 import json
 import logging
+from modules import words as W
 import math
 import os
 import posixpath
@@ -466,8 +467,8 @@ def _partway(result: dict, exc: Exception) -> str:
     left = len(result["not_staged"])
     what = {"stage": "staging", "request": "writing the request", "command": "the apply "
             "command", "outcome": "reading the outcome"}.get(result["step"], result["step"])
-    words = (f"stopped at {what}: {type(exc).__name__}: {str(exc)[:300]}. Staged {landed} "
-             f"file(s), not staged {left}; the request was "
+    words = (f"stopped at {what}: {type(exc).__name__}: {str(exc)[:300]}. Staged "
+             f"{W.counted(landed, 'file')}, not staged {left}; the request was "
              f"{'written' if result['request_written'] else 'not written'}; the command was "
              f"{'sent' if result['command_sent'] else 'not sent'}. Nothing was deleted on the "
              "controller")

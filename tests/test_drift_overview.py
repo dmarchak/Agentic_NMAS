@@ -243,7 +243,7 @@ class TestTheRow:
         asked = _devices_asked(monkeypatch)
         row = _drift_row(_overview(lab))
         assert asked == [], "the overview asked a device for what the run recorded"
-        assert f"changed: differs from its saved config by {n} changed line(s)" in row and \
+        assert f"changed: differs from its saved config by {n} changed line{'' if n == 1 else 's'}" in row and \
             "check-warn" in row
         details = re.search(r"<details [^>]*>", row)
         assert details, "a drifted row draws nothing to open"

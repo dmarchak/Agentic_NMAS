@@ -33,7 +33,7 @@ R7_MISSING = ["line vty 0 4 > logging synchronous", "line vty 0 4 > login local"
 R7_SKIPPED = [{"line": "interface GigabitEthernet3 > no shutdown",
                "why": "a `no` line reads back as an absence"}]
 #: The sentence a read-back miss is said in, everywhere it is said.
-R7_SENTENCE = "3 sent line(s) did not read back: " + "; ".join(R7_MISSING)
+R7_SENTENCE = "3 sent lines did not read back: " + "; ".join(R7_MISSING)
 
 
 def _r7_result(**verify_over) -> dict:
@@ -120,7 +120,7 @@ class TestTheVerdict:
         missing = [f"line vty 0 4 > exec-timeout {n} 0" for n in range(7)]
         v = verify_verdict(r7_receipt(read_back={"checked": 7, "missing": missing,
                                                  "skipped": []})["checks"])
-        assert v["causes"] == ["7 sent line(s) did not read back: "
+        assert v["causes"] == ["7 sent lines did not read back: "
                                + "; ".join(missing[:5]) + " …"]
 
     def test_a_missed_line_is_masked(self):
@@ -204,7 +204,7 @@ class TestNeedsAttention:
     def test_r7s_row_names_the_lines_and_what_failed(self):
         (r,) = self._rows(r7_receipt())
         assert (r["kind"], r["level"]) == ("read_back", "warning")
-        assert r["what"] == "The last deploy to r7 landed; verify could not read back 3 line(s)"
+        assert r["what"] == "The last deploy to r7 landed; verify could not read back 3 lines"
         assert r["cause"].startswith(R7_SENTENCE + ". "), r["cause"]
         assert "with no reason" not in r["cause"]
         assert r["action"]["href"] == "/v2/device/r7?tab=history"

@@ -1298,7 +1298,7 @@ class TestABatchCommitsOnceAndLeavesABaseline:
         _rc, subjects, _ = R.git(lab, "log", "--format=%s")
         golden = [s for s in subjects.splitlines() if s.startswith("golden:")]
         assert len(golden) == 1, f"expected one commit, got {golden}"
-        assert "3 device(s)" in golden[0]
+        assert "3 devices" in golden[0]
 
         tags = self._tags(lab)
         assert len([t for t in tags if t.startswith("golden/")]) == 3
@@ -1323,7 +1323,7 @@ class TestABatchCommitsOnceAndLeavesABaseline:
                            self._result("s4", outcome="failed")])
 
         _rc, body, _ = R.git(lab, "log", "-1", "--format=%s%n%b")
-        assert "2 device(s)" in body
+        assert "2 devices" in body
         assert "Devices: r2,s3" in body
         assert "Failed-Devices: s4" in body
 

@@ -49,6 +49,7 @@ reservation that chose it, and D4's second condition is measured for the relayed
 import ipaddress
 import json
 import logging
+from modules import words as W
 import os
 import secrets
 import shutil
@@ -1332,7 +1333,7 @@ def progress(entry: dict, *, kea=None, fetches=None, list_name: str = "") -> dic
         # Verify finds out.
         f = out["fetch"]
         out["stage"] = "fetched_not_reached"
-        out["summary"] = (f"fetched its config {f['count']} time(s) between {f['first']} "
+        out["summary"] = (f"fetched its config {W.counted(f['count'], 'time')} between {f['first']} "
                           f"and {f['at']} (sha256 {f['sha256'][:12]}); next, Verify must "
                           "reach it over SSH with the staged credential")
     elif res == "unknown" or ls == "unknown":
@@ -1353,7 +1354,7 @@ def progress(entry: dict, *, kea=None, fetches=None, list_name: str = "") -> dic
         # asked yet", and the more urgent one: its patience is finite.
         f = out["fetch"]
         out["stage"] = "asked_not_served"
-        out["summary"] = (f"leased {out['lease']['address']}; it ASKED {f['count']} time(s) "
+        out["summary"] = (f"leased {out['lease']['address']}; it ASKED {W.counted(f['count'], 'time')} "
                           f"between {f['first']} and {f['at']} and was not served "
                           f"(last reason: {f['reason']}). {AUTOINSTALL_PATIENCE}")
     else:

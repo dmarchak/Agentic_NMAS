@@ -188,7 +188,7 @@ class TestTheApply:
                      verified="access")
         assert got["ok"] is False and got["promoted"] is False
         assert [r["device"] for r in world["runs"]] == ["edge1"] and got["left"] == ["edge2"]
-        assert got["error"].startswith("edge1 did not take it (r): stopped there; 1 device(s)")
+        assert got["error"].startswith("edge1 did not take it (r): stopped there; 1 device")
         assert C.read_account_login("default")["password"] == RO_PW
         assert C.read_accounts()["default"]["pending"] is not None
 

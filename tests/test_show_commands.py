@@ -639,7 +639,7 @@ class TestTheLoggingPath:
                               data={"list": "Lab", "fingerprint": "0" * 16})
         out = html_mod.unescape(r.get_data(as_text=True))
         assert "Not tested: Lab's devices changed since the card was drawn" in out, out[:600]
-        assert "fingerprint 0000000000000000 then" in out and "2 device(s) now" in out
+        assert "fingerprint 0000000000000000 then" in out and "2 devices now" in out
         assert lp["fleet"].sent == [] and "HX-Redirect" not in r.headers
 
     def test_sent_watched_and_drawn_act_first(self, lp):

@@ -32,6 +32,7 @@ import hashlib
 import hmac
 import ipaddress
 import logging
+from modules import words as W
 import os
 import socket
 import threading
@@ -338,7 +339,7 @@ def _held(pool) -> str:
     size, free = stats.get("pool_size", 0), stats.get("pool_available", 0)
     if size - free >= POOL_MAX:
         return f"all {POOL_MAX} of this process's are in use"
-    return (f"this process's pool held {size} connection(s), opened or opening (at most "
+    return (f"this process's pool held {W.counted(size, 'connection')}, opened or opening (at most "
             f"{POOL_MAX}), {free} of them free, and opened no other within it")
 
 

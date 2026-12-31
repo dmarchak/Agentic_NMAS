@@ -194,7 +194,7 @@ class TestTheSuggestions:
 
     def test_the_cost_is_the_measurement_scaled_and_unmeasured_says_so(self):
         from modules.nsot import ip_sla_policy as P
-        assert P.cost_words("cisco_ios", 60).startswith("about 2.0% of its CPU for 1 probe(s) every 60 s")
+        assert P.cost_words("cisco_ios", 60).startswith("about 2.0% of its CPU for 1 probe every 60 s")
         assert P.cost_words("cisco_ios", 10, 2).startswith("about 24.0%")
         assert P.cost_words("cisco_iosxe", 60).startswith("not measured on IOS-XE")
 
@@ -474,9 +474,9 @@ class TestTheFrequencyPath:
         assert got["retune/r2/1"]["op"]["settings"] == [
             " icmp-echo 10.255.1.13 source-interface Loopback0", "  frequency 300"]
         assert got["retune/s3/1"]["cost_before"].startswith(
-            "about 12.0% of its CPU for 1 probe(s) every 10 s")
+            "about 12.0% of its CPU for 1 probe every 10 s")
         assert got["retune/s3/1"]["cost_after"].startswith(
-            "about 1.0% of its CPU for 1 probe(s) every 120 s")
+            "about 1.0% of its CPU for 1 probe every 120 s")
 
     def test_the_page_draws_each_with_its_cost_now_and_after(self, lab):
         assert _policy(lab).status_code == 200

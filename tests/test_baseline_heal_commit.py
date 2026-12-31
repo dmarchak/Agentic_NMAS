@@ -145,7 +145,7 @@ class TestAHealDecidesNothingForTheNetwork:
         got = _batch(captured, source=HEAL, heal=True)
         body = _body(repo, got["commit"])
         assert body.startswith("golden: no configuration changed; measurement recorded "
-                               "(1 device(s) measured via heal_to_intent)"), body
+                               "(1 device measured via heal_to_intent)"), body
         assert "Source: heal_to_intent" in body and "Devices-Measured: r2" in body
         assert "Heal-Decision: r2=hd-0123456789ab" in body
         assert "Intent-Match: yes" in body
@@ -189,7 +189,7 @@ class TestAHealDecidesNothingForTheNetwork:
         body = _body(repo, got["commit"])
         assert body.startswith("golden: no configuration changed; decision recorded"), body
         assert "Source: pipeline" in body
-        assert "Baseline: denied: 8 device(s) not targeted: ['r1', 'r3', " in body
+        assert "Baseline: denied: 8 devices not targeted: ['r1', 'r3', " in body
         r = _the_row()
         assert r["what"] == ("The last commit earned no fleet snapshot: a deploy to r2 did not "
                              "cover the network")
@@ -287,7 +287,7 @@ class TestTheRecordAlreadyWritten:
         assert HOST_REASON in _body(repo), "the record is as the old save wrote it"
         out = A.baseline_source()
         assert out["rows"] == []
-        assert ": earned; 1 newer denial(s) passed over" in out["checked"], out["checked"]
+        assert ": earned; 1 newer denial passed over" in out["checked"], out["checked"]
         assert sha[:10] in out["checked"]
 
     def test_a_real_denial_before_it_is_the_row(self, nine):

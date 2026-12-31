@@ -254,7 +254,7 @@ class TestThePreview:
         p = _plan(lab)["persist"]
         assert p["state"] == "differs"
         assert p["loses"] == ["logging buffered 64000"], p
-        assert "are gone at the next reload" in p["sentence"]
+        assert "1 line only the startup config has is gone at the next reload" in p["sentence"]
 
     def test_no_startup_config_says_the_whole_running_config_becomes_the_boot_config(self, lab):
         lab["router"].startup = ["startup-config is not present"]
@@ -716,7 +716,7 @@ class TestTheMonitoringProfileIsApplied:
         assert any("monitoring profile" in s for s in out["not_doing"])
         # C930: the save after the profile's step makes its lines permanent too, so the persist
         # sentence names them beside the account.
-        assert ("the tool's account and the monitoring profile's 1 line(s)"
+        assert ("the tool's account and the monitoring profile's 1 line"
                 in out["persist"]["sentence"]), out["persist"]["sentence"]
 
     def test_the_apply_sends_it_after_the_accounts_reads_it_back_and_records_it(self, profiled):
@@ -726,7 +726,7 @@ class TestTheMonitoringProfileIsApplied:
         assert steps.index("profile") == steps.index("owner_account") + 1
         assert steps.index("profile") < steps.index("persist")
         assert profiled["sent_profile"] == [[self.TRUE]]
-        assert "1 line(s) sent and read back" in next(
+        assert "1 line sent and read back" in next(
             s["detail"] for s in out["steps"] if s["step"] == "profile")
         golden = _git("show", f"HEAD:golden/{HOST}.cfg")
         assert self.TRUE in golden, "the first golden records the profile"
@@ -1838,7 +1838,7 @@ class TestTheMonitoringProfileStep:
         monkeypatch.setattr("modules.nsot.profile_apply.for_capture", with_exit)
         out = _apply(prof, send_profile=prof["send"])
         assert out["ok"], out
-        assert _rows(out, "profile")[0]["detail"] == "1 line(s) sent and read back"
+        assert _rows(out, "profile")[0]["detail"] == "1 line sent and read back"
 
     @pytest.mark.parametrize("answer, said", [
         ({"ok": False, "error": "timed out"}, "timed out"),

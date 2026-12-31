@@ -175,7 +175,7 @@ class TestGoldenTagsAndBaselines:
         p = RT.plan("Lab", HOST, REASON)
         what = _step(p, "tags")["what"]
         assert not _step(p, "tags")["done"]
-        assert f"archive its 1 saved config tag(s) golden/{HOST}/*" in what
+        assert f"archive its 1 saved config tag golden/{HOST}/*" in what
         assert f"retired/{HOST}/uid-" in what and "kept in git" in what
         assert "never offered as a restore point" in what
 
@@ -224,7 +224,7 @@ class TestRollbackBlock:
         self._plant(lab)
         p = RT.plan("Lab", HOST, REASON)
         what = _step(p, "rolled_back")["what"]
-        assert "3 command(s) rolled back" in what and "archived first" in what
+        assert "3 commands rolled back" in what and "archived first" in what
         assert "survives there" in what
         _retire()
         assert hostvars.rolled_back_note(lab["repo"], HOST) is None
@@ -547,7 +547,7 @@ class TestTheLinkSubnetAddDeviceAdded:
                            "hostname": "other-dev"}]))
         p = RT.plan("Lab", HOST, REASON)
         assert _step(p, "ztp_subnet")["done"]
-        assert any("Kea subnet 41" in n and "1 other reservation(s)" in n
+        assert any("Kea subnet 41" in n and "1 other reservation" in n
                    for n in p["not_doing"]), p["not_doing"]
 
     def test_none_added_is_a_done_step_saying_so(self, lab, monkeypatch):
@@ -846,7 +846,7 @@ class TestTelemetryRules:
         _tel_rules(lab["tmp"] / "tel-installed.yaml", [OTHER, HOST])
         p = RT.plan("Lab", HOST, REASON)
         what = _step(p, "telemetry")["what"]
-        assert f"remove its 2 Grafana telemetry rule(s) (nmas-tel-{HOST}-101, " \
+        assert f"remove its 2 Grafana telemetry rules (nmas-tel-{HOST}-101, " \
                f"nmas-tel-{HOST}-102)" in what
         assert f"c1419-install-alert-rules.sh telemetry {lab['tmp'] / 'tel-written.yaml'} " in what
         _p, out = _retire()
@@ -877,7 +877,7 @@ class TestApprovalQueue:
         keep = Q.add_approval("update_golden_config", f"drift on {OTHER}", OTHER_IP, OTHER,
                               list_name="Lab")
         p = RT.plan("Lab", HOST, REASON)
-        assert "withdraw its 1 pending approval-queue item(s)" in _step(p, "approvals")["what"]
+        assert "withdraw its 1 pending approval-queue item" in _step(p, "approvals")["what"]
         _retire()
         pending, _err = Q.read_pending("Lab")
         assert [e["id"] for e in pending] == [keep]
@@ -1178,7 +1178,7 @@ class TestConsolePathAndRuns:
         assert "remove its console port(s) 'con 0'" in what
         assert "the console server's port and Mercury's record of how to reach it are KEPT" \
             in what
-        assert "move its 1 console survey and kick-start record(s) aside" in what
+        assert "move its 1 console survey and kick-start record aside" in what
         _retire()
         fake = netbox["fake"]
         assert [o["id"] for o in fake.store["dcim/console-ports"]] == []

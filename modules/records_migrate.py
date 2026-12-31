@@ -44,6 +44,7 @@ import fcntl
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import re
 import threading
@@ -1213,7 +1214,7 @@ def check(connector=None, store: str = STORE) -> dict:
                                f"{have[n].hex()[:16]}")
                     break
             if not differs and len(have) > len(texts):
-                differs = f"the table holds {len(have) - len(texts)} copied line(s) the file does not"
+                differs = f"the table holds {W.counted(len(have) - len(texts), 'copied line')} the file does not"
             from_file = st.fold([json.loads(t) for t in texts])
             from_table = (st.fold(_copied_lines(conn, st, network)) if exists else [])
             if not differs and from_file != from_table:
@@ -1341,7 +1342,7 @@ def move(fingerprint: str, actor: str, verified: str, connector=None,
             return {"ok": False, "steps": steps, "check": result, "switched_back": back,
                     "recorded": entry.get("recorded", True)}
         _chmod(0o400, store)
-        step("read-only", f"{len(file_networks(store))} file(s) now read-only, kept for a release")
+        step("read-only", f"{W.counted(len(file_networks(store)), 'file')} now read-only, kept for a release")
     return {"ok": True, "steps": steps, "check": result, "switched_back": None,
             "recorded": entry.get("recorded", True)}
 
@@ -1404,7 +1405,7 @@ def move_back(fingerprint: str, actor: str, verified: str, connector=None,
                 (n,)).fetchall()]) for n in names}
         back = _back(actor, verified, connector, store)
         steps.append({"name": "export", "ok": True,
-                      "detail": ", ".join(f"{n or 'the installation'}: {c} line(s)"
+                      "detail": ", ".join(f"{n or 'the installation'}: {W.counted(c, 'line')}"
                                           for n, c in back["exported"].items())
                       or "no line was written since the move"})
         steps.append({"name": "switch", "ok": True,

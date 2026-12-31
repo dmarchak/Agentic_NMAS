@@ -27,6 +27,7 @@ background thread and never hold the lock.
 """
 
 import logging
+from modules import words as W
 import os
 import re
 import subprocess
@@ -926,7 +927,7 @@ def no_decision_words(measured_count: int, inventory_size: int = 0) -> str:
     """Why a heal's commit made no baseline decision, for the result that would otherwise
     say "no baseline": the devices in the commit and the inventory's size, both named."""
     of = (f"{measured_count} of {inventory_size} inventory devices" if inventory_size > 0
-          else f"{measured_count} device(s); the inventory's size was not read")
+          else f"{W.counted(measured_count, 'device')}; the inventory's size was not read")
     return ("a heal's commit makes no decision about the network's baseline: it repairs the "
             f"devices it names ({of}); Save All captures every device and takes one")
 
@@ -1091,7 +1092,10 @@ def _baseline_trailer(earned: bool, denied: list, baseline, source: str,
 #: A `Baseline: denied:` reason that says only that the commit did not cover the network:
 #: devices a deploy or restore did not target (`routes.deploy._baseline_earned`), and, for a
 #: restore, the same devices not measured against its ref.
-_COVERAGE_REASON = re.compile(r"(\d+) device\(s\) (?:not targeted|were not measured against )")
+#: Both spellings are read (C901, 2026-12-31): commits before it say "device(s)" and "were", later
+#: ones the count's own noun and verb ("1 device was", "3 devices were").
+_COVERAGE_REASON = re.compile(r"(\d+) (?:device\(s\)|devices?) "
+                              r"(?:not targeted|(?:was|were) not measured against )")
 
 
 def not_targeted_only(reasons: str) -> int:
@@ -1489,7 +1493,7 @@ def save_golden(list_name: str, items: list, source: str = "manual",
                 # decision was recorded. Only the tag, if earned, claims one.
                 message = (f"golden: no configuration changed; "
                            f"{'decision' if decision else 'measurement'} recorded "
-                           f"({len(unchanged)} device(s) measured via {source})\n\n"
+                           f"({W.counted(len(unchanged), 'device')} measured via {source})\n\n"
                            + "\n".join([line for line in (
                                f"Source: {source}", f"Actor: {actor}",
                                f"Devices-Measured: {','.join(unchanged)}",
@@ -1511,7 +1515,7 @@ def save_golden(list_name: str, items: list, source: str = "manual",
                     if _make_tag(repo, baseline_tag,
                                  _baseline_message(
                                      f"network baseline — no changes; all "
-                                     f"{len(unchanged)} capture(s) verified equal to "
+                                     f"{W.counted(len(unchanged), 'capture')} verified equal to "
                                      f"HEAD, via {source}", operational), tag_failures):
                         tags.append(baseline_tag)
                         tags += _golden_state_tag(repo, stamp, head, operational,
@@ -1564,7 +1568,7 @@ def save_golden(list_name: str, items: list, source: str = "manual",
             # last 20 golden commits claimed a baseline none of them earned.
             # A baseline is the `baseline/<ts>` tag, decided after this commit
             # and able to be denied; the subject makes no claim about it.
-            f"golden: {len(changed)} device(s) via {source}"
+            f"golden: {W.counted(len(changed), 'device')} via {source}"
             + (f" {pipeline_id}" if pipeline_id else "")
         )
         trailers = [f"Source: {source}", f"Actor: {actor}"]
@@ -1637,7 +1641,7 @@ def save_golden(list_name: str, items: list, source: str = "manual",
         if earned:
             baseline_tag = _unique_tag(repo, f"baseline/{stamp}", sha)
             if _make_tag(repo, baseline_tag,
-                         _baseline_message(f"network baseline — {len(changed)} device(s) "
+                         _baseline_message(f"network baseline — {W.counted(len(changed), 'device')} "
                                            f"via {source}", operational), tag_failures):
                 tags.append(baseline_tag)
                 tags += _golden_state_tag(repo, stamp, sha, operational, tag_failures)

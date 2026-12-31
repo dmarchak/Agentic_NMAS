@@ -37,6 +37,7 @@ they are; a derived section replaces the committed one.
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 from modules import yaml_load
 
@@ -375,7 +376,7 @@ def _secret_agreement(list_name: str, refs: set, holders: list) -> dict:
                                 + " (values never shown)")}
         else:
             out[ref] = {"agreed": True, "value": distinct.pop(),
-                        "why": f"all {len(holders)} device(s) hold the same value"}
+                        "why": f"all {W.counted(len(holders), 'device')} {W.plural(len(holders), 'holds', 'hold')} the same value"}
     return out
 
 

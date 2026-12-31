@@ -95,6 +95,7 @@ attention card had); only ``hi-`` ids have a page; an incident past the newest
 import calendar
 import copy
 import logging
+from modules import words as W
 import re
 import threading
 import time
@@ -1069,14 +1070,14 @@ def _events(incident, entry: dict, decisions: list, ran: list, device: str,
     if len(trig) > TRIGGERS_SHOWN:
         last = trig[-1]
         add(_iso(last["epoch"]) if last.get("epoch") else last.get("at"),
-            f"{len(trig) - TRIGGERS_SHOWN} more trigger(s) by this time; each is in the record")
+            f"{W.counted(len(trig) - TRIGGERS_SHOWN, 'more trigger')} by this time; each is in the record")
     members = list(inc.get("attached") or [])
     for m in members[:TRIGGERS_SHOWN]:
         add(m.get("attached_at"), f"{m.get('device') or 'a device'} was attached: "
                                   f"{m.get('why') or 'no reason recorded'}")
     if len(members) > TRIGGERS_SHOWN:
         add(members[-1].get("attached_at"),
-            f"{len(members) - TRIGGERS_SHOWN} more device(s) attached by this time")
+            f"{W.counted(len(members) - TRIGGERS_SHOWN, 'more device')} attached by this time")
     # C4108: a tail failure attached to this open incident (ruling 17), as R1 reads it
     # (`fixit.auto.attached_tail_failures`), so the page says what its Needs attention item
     # and the AI's start already know; the count kept beside the newest (``tails_seen``).
@@ -1093,7 +1094,7 @@ def _events(incident, entry: dict, decisions: list, ran: list, device: str,
                      f"attached here" + (f" ({flag})" if flag else ""))
     seen = int(inc.get("tails_seen") or 0)
     if tails and seen > len(tails):
-        add(tails[0]["at"], f"{seen - len(tails)} earlier tail failure(s) attached; the newest "
+        add(tails[0]["at"], f"{W.counted(seen - len(tails), 'earlier tail failure')} attached; the newest "
                             f"{len(tails)} are kept")
     kind = entry.get("kind") or ""
     for d in decisions:
@@ -1676,7 +1677,7 @@ def _record(found: dict, tl: dict) -> list:
                          f"{drill.get('expects')}, until {drill.get('until')}" if drill else "")),
         # The one count of a program's lines (`deploy.config_line_count`); every line as sent
         # is the next line's.
-        ("Program", (f"{config_line_count(entry.get('program') or [])} line(s), hash "
+        ("Program", (f"{W.counted(config_line_count(entry.get('program') or []), 'line')}, hash "
                      f"{entry.get('program_hash')}" if entry.get("program_hash") else "")),
         ("Program hash, as decided", (newest.get("program_hash") or ""
                                       if not entry.get("program_hash") else "")),

@@ -50,12 +50,12 @@ def test_one_row_per_feature_naming_the_newest_call():
     assert explain["action"]["href"] == "/v2/history?kind=ai_calls"
     assert got["ai_withheld:nl_query"]["what"].startswith(
         "1 line aimed at the model withheld from 1 nl_query call")
-    assert res["checked"] == "4 AI call(s) in the last day; 3 withheld a line"
+    assert res["checked"] == "4 AI calls in the last day; 3 withheld a line"
 
 
 def test_none_withheld_raises_nothing_and_says_what_was_read():
     res = A.ai_withheld_source(rows=[_call(1, NOW - 60), _call(2, NOW - 30)], now=NOW)
-    assert res["rows"] == [] and res["checked"] == "2 AI call(s) in the last day; 0 withheld a line"
+    assert res["rows"] == [] and res["checked"] == "2 AI calls in the last day; 0 withheld a line"
 
 
 def test_a_call_older_than_a_day_is_not_raised():

@@ -15,6 +15,8 @@ Configs and Capture devices with no golden).
 """
 
 import logging
+
+from modules import words as W
 import os
 
 from flask import request
@@ -360,9 +362,9 @@ def start_capture_preview(list_name: str, inventory: list, devices: list, *, fle
     def work(job_id):
         def progress(done, total, waiting):
             op_progress.update(job_id, phase=(
-                f"read {done} of {total} device(s)"
+                f"read {done} of {W.counted(total, 'device')}"
                 + (f"; waiting on {', '.join(waiting)}" if waiting else "")))
-        op_progress.update(job_id, phase=f"reading {len(devices)} device(s) at once")
+        op_progress.update(job_id, phase=f"reading {W.counted(len(devices), 'device')} at once")
         read, timing = _read_all(list_name, repo, devices, progress=progress)
         entries = [e for e, _t in read]
         preview = _parts(entries, fleet=fleet, inventory=inventory, confirm=confirm,
@@ -379,7 +381,7 @@ def start_capture_preview(list_name: str, inventory: list, devices: list, *, fle
     # (`device=`, `card=`), so In progress lists it and the device's page reopens its preview
     # until each person has opened it, once the read has released the device.
     one = (devices[0].get("hostname", "") if not fleet and len(devices) == 1 else "")
-    return capture_job.start(list_name, f"{list_name}: {len(devices)} device(s)", actor, work,
+    return capture_job.start(list_name, f"{list_name}: {W.counted(len(devices), 'device')}", actor, work,
                              device=one, card="capture" if one else "")
 
 
@@ -673,17 +675,17 @@ def restore_plan(list_name: str, ref: str, devices_asked, *, un_onboard=None,
              "a network would silently revert template fixes.")
     summary = (
         f"Re-applying stored configuration to {len(devices)} of "
-        f"{cov['denominator']} device(s) {cov['scope_words']}."
+        f"{W.counted(cov['denominator'], 'device')} {cov['scope_words']}."
         + (" This ref is a PARTIAL restore point: it predates "
            + ", ".join(s["hostname"] for s in skipped if s.get("not_at_ref"))
            + ", which will be left exactly as they are."
            if cov["partial"] else "")
-        + (f" {residue_total} line(s) present on devices are absent from "
+        + (f" {W.counted(residue_total, 'line')} present on devices are absent from "
            "this ref and will NOT be removed." if residue_total else "")
-        + (f" {excluded_total} block(s) cannot be re-applied at all "
+        + (f" {W.counted(excluded_total, 'block')} cannot be re-applied at all "
            "(certificates, licence UDI, banners)." if excluded_total else "")
         + (f" Committed intent moves back to this ref for "
-           f"{len(intent_restored)} device(s)." if intent_restored else "")
+           f"{W.counted(len(intent_restored), 'device')}." if intent_restored else "")
         + (f" UN-ONBOARDING (committed intent removed): "
            f"{', '.join(un_onboarding)}." if un_onboarding else "")
         + (f" Skipped: {', '.join(s['hostname'] for s in skipped)}."

@@ -183,7 +183,7 @@ def test_a_scope_in_another_order_is_the_same_scope(tmp_path):
     meta = G.check(folder).check("meta")
     assert meta.passed, meta.details
     assert meta.summary == ("the job's meta says what spec.yml says: switch-links, read, its "
-                            "scope and its 1 input(s)")
+                            "scope and its 1 input")
 
 
 def test_a_meta_the_run_could_not_read_fails_saying_why():
@@ -204,7 +204,7 @@ def test_c4506_an_input_the_jobs_inputs_lack_is_refused_naming_it(tmp_path):
     edit(folder, "spec.yml", "outputs:", "  floor: int\noutputs:")
     meta = G.check(folder).check("meta")
     assert not meta.passed
-    assert meta.summary == "1 input(s) differ"
+    assert meta.summary == "1 input differs"
     assert meta.details == ("inputs.floor: spec.yml says 'int', the job's Inputs has no such "
                             "field",)
     assert meta.action == G.ACTIONS["meta"]
@@ -225,7 +225,7 @@ def test_c4506_fields_and_inputs_that_differ_are_counted_apart(tmp_path):
     edit(folder, "spec.yml", "permission: read", "permission: write")
     edit(folder, "job.py", "        busy: int = 2\n", "        busy: float = 2\n")
     meta = G.check(folder).check("meta")
-    assert meta.summary == "1 of 4 fields differ, 1 input(s) differ"
+    assert meta.summary == "1 of 4 fields differ, 1 input differs"
     assert meta.details[-1] == ("inputs.busy: spec.yml says 'int' (written 'int'), the job's "
                                 "Inputs 'float'")
 

@@ -904,7 +904,7 @@ class TestOneIntentState:
         row, page, rows = states()
         assert row == page and row["state"] == "changed_since_measured", (row, page)
         assert row["words"] == "changed since measured" and row["recorded"] == recorded
-        assert "found 3 changed line(s) against its saved config, after its last measurement" \
+        assert "found 3 changed lines against its saved config, after its last measurement" \
             in row["why"], row["why"]
         assert rows["r6"]["intent"]["state"] != "changed_since_measured"
         with inv["client"].application.app_context():
@@ -1095,7 +1095,8 @@ class TestADepartureIsANeedsAttentionRow:
         assert r["action"]["open"] == "drift_back" and r["action"]["device"] == "r6"
         assert "Put it back to intent, or keep it" in r["action"]["label"]
         assert got["checked"].startswith(
-            f"{net['with_intent']} device(s) with intent in 1 network(s) against their newest "
+            f"{net['with_intent']} device{'' if net['with_intent'] == 1 else 's'} with intent in 1 "
+            "network against their newest "
             "measurement: 1 departing"), got["checked"]
 
     def test_an_open_incident_on_the_device_is_its_row_and_a_closed_one_is_not(

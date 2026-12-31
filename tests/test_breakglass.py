@@ -503,7 +503,7 @@ class TestEveryStoreIsOneRegistry:
         os.makedirs(data)
         self._two_more(data, Fernet.generate_key())
         got = key_creation_refusal(os.path.join(data, "key.key"))
-        assert "2 encrypted value(s)" in got and "settings.json" in got and "r9.enc" in got
+        assert "2 encrypted values" in got and "settings.json" in got and "r9.enc" in got
 
     def test_every_sealing_writer_is_in_the_registry(self):
         """An exact inventory, by parsing: every call of `encrypt_value(...)` or

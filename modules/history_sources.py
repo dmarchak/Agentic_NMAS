@@ -26,6 +26,8 @@ stores' files, nothing from a device.
 
 import hashlib
 import logging
+
+from modules import words as W
 import re
 import threading
 import time
@@ -837,7 +839,7 @@ def fleet_commits(ctx):
     if err:
         return _out(errors=[f"the repository's other commits could not be read: {err}"])
     events = [_from_commit(r, "commit", r["subject"], [],
-                         detail=f"{len(r['files'])} file(s): "
+                         detail=f"{W.counted(len(r['files']), 'file')}: "
                                 + ", ".join(p for _s, p, _o in r["files"][:6])
                                 + (" …" if len(r["files"]) > 6 else ""),
                          record=[("Commit", r["sha"][:12]), ("Source", r["source"]),
@@ -973,8 +975,8 @@ def receipts(ctx):
                    # C1540: a run that stopped before its send says so, never its program's
                    # size as lines sent (a pre-apply refusal read "3 line(s) sent").
                    detail=(("nothing sent" if not R.row_sent(r) else
-                            f"{R.config_lines(r)} line(s) re-applied" if R.is_heal(r) else
-                            f"{r.get('program_lines', 0)} line(s) sent")
+                            f"{W.counted(R.config_lines(r), 'line')} re-applied" if R.is_heal(r) else
+                            f"{W.counted(r.get('program_lines', 0), 'line')} sent")
                            + (f"; {verify['short']}" if verify["short"] else "")
                            + (f"; {len(removals)} removed" if removals else "")
                            + (f"; {m(r['reason'])}" if r.get("reason") else "")),
@@ -982,7 +984,7 @@ def receipts(ctx):
                    marks=(["NOT verified"] if verify["failed"] else [])
                    + (["lines removed"] if removals else [])
                    + (["rolled back"] if rb.get("performed") else []),
-                   record=[("Program", f"{r.get('program_lines', 0)} line(s), hash "
+                   record=[("Program", f"{W.counted(r.get('program_lines', 0), 'line')}, hash "
                                        f"{(r.get('program_hash') or '')[:12]}"),
                            ("Verify", verify["full"]),
                            # C1129: what verify read (its scope, before and after, the
@@ -1460,7 +1462,7 @@ def breakglass(ctx):
             continue
         events.append(_event(r.get("at"), "breakglass",
                              f"Offline drill recorded: the file opened without the tool, "
-                             f"{r.get('devices')} device(s)", [], who=r.get("actor", ""),
+                             f"{W.counted(r.get('devices'), 'device')}", [], who=r.get("actor", ""),
                              detail=f"the file made {r.get('created') or '(no date)'}, opened "
                                     f"{r.get('opened', '?')}",
                              record=[("File sha256", r.get("sha256")), ("Key", r.get("key")),
@@ -2921,7 +2923,7 @@ def show_commands(ctx):
     got = reads.runs(ctx["ref"].name, device=ctx["device"], limit=ctx["limit"],
                      data_dir=getattr(ctx["ref"], "data_dir", ""), part=False,
                      until=ctx.get("until"))
-    errors = ([f"{len(got['unreadable'])} Show commands record(s) could not be read: "
+    errors = ([f"{W.counted(len(got['unreadable']), 'Show commands record')} could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
     for r in got["runs"]:
@@ -3656,7 +3658,7 @@ def heal(ctx):
                     ("Mode", mode), ("Fix", e.get("kind")),
                     ("Policy", (f"{pol.get('fingerprint')} confirmed by {pol.get('by')}"
                                 if pol.get("fingerprint") else "")),
-                    ("Program", (f"{config_line_count(e['program'])} line(s), hash {e['program_hash']}"
+                    ("Program", (f"{W.counted(config_line_count(e['program']), 'line')}, hash {e['program_hash']}"
                                  if e["program_hash"] else "")),
                     ("Program lines (masked)", "; ".join(m(x) for x in e["program"])),
                     ("Saved config commit", (rec.get("golden") or "")[:12]),
@@ -3747,7 +3749,7 @@ def _heal_batches(ctx) -> list:
             continue
         if r["row"] == "batch":
             out.append(_event(r.get("at"), "heal", (
-                f"Turn on self-healing and fix all approved: {len(devs)} device(s), "
+                f"Turn on self-healing and fix all approved: {W.counted(len(devs), 'device')}, "
                 f"batch {r.get('id')}"), devs, who=identity.display_name(r.get("by") or ""),
                 record=[("Batch", r.get("id")), ("Hash", r.get("hash")),
                         ("Approved by", r.get("by")), ("How verified", r.get("actor_verified")),
@@ -3969,7 +3971,7 @@ def console_ztp(ctx):
     keeps its own."""
     from modules.nsot import console_ztp as Z
     got = Z.runs(ctx["ref"].name, limit=max(ctx["limit"], 1), until=ctx.get("until"))
-    errors = ([f"{len(got['unreadable'])} console run record(s) could not be read: "
+    errors = ([f"{W.counted(len(got['unreadable']), 'console run record')} could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
     for r in got["runs"]:
@@ -4168,7 +4170,7 @@ def read_account_probes(ctx):
 
     got = RAO.records(ctx["ref"].name, device=ctx["device"] or "",
                       repo=getattr(ctx["ref"], "repo_dir", "") or "")
-    errors = ([f"{len(got['unreadable'])} probe record(s) could not be read: "
+    errors = ([f"{W.counted(len(got['unreadable']), 'probe record')} could not be read: "
                f"{', '.join(got['unreadable'][:5])}"] if got["unreadable"] else [])
     events = []
     for r in got["records"]:

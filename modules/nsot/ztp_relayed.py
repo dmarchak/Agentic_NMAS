@@ -53,6 +53,7 @@ match a relayed client; a reserved client is KNOWN, so they would not match it a
 import ipaddress
 import json
 import logging
+from modules import words as W
 import os
 import re
 import secrets
@@ -262,7 +263,8 @@ def relay_agrees(subnet: dict, relay: dict) -> None:
     """Kea's relay address for the subnet is intent's relay address, and only it."""
     got = kea_relay(subnet)
     if got != [relay["address"]]:
-        raise Refused(f"Kea's subnet {subnet.get('id')} names relay address(es) "
+        raise Refused(f"Kea's subnet {subnet.get('id')} names relay "
+                      f"{W.plural(len(got or []), 'address', 'addresses')} "
                       f"{got or '(none)'}; committed intent puts the relay {relay['device']} "
                       f"{relay['iface']} at {relay['address']}. Option 3's only value is the "
                       "relay's own address, so the two must be that one address")

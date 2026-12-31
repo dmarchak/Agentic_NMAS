@@ -1466,7 +1466,7 @@ class TestLinesAsAPersonCountsThem:
         said, _when = stage(body, "fixing")
         assert said == "Applied 3 lines to edge-b", said
         record = unescape(body.split("inc-record", 1)[1])
-        assert re.search(r"<dt>Program</dt><dd>3 line\(s\), hash ", record)
+        assert re.search(r"<dt>Program</dt><dd>3 lines, hash ", record)
         decided = next(s for s in entry["steps"] if s["step"] == "classify")
         plan = next(s for s in act_steps(iid) if s["step"] == "plan")
         assert "the fix 3 line(s)" in decided["words"] and ": 3 line(s)," in plan["words"]

@@ -21,6 +21,8 @@ This module is built in steps. Step 1 is the account: :func:`add_tool_account`.
 """
 
 import logging
+
+from modules import words as W
 import re
 from modules import filestore
 
@@ -1000,7 +1002,7 @@ def _plan(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplied
     startup = seen.get("startup", "")
     effect = startup_effect(startup, running, seen.get("nvram", ""))
     n_profile = len(out["_profile_commands"])
-    adds = ("the tool's account" + (f" and the monitoring profile's {n_profile} line(s)"
+    adds = ("the tool's account" + (f" and the monitoring profile's {W.counted(n_profile, 'line')}"
                                     if n_profile else ""))
     if effect["state"] == "no_startup":
         sentence = ("the device has NO startup config: saving makes its whole running config, "
@@ -1015,16 +1017,16 @@ def _plan(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplied
                     "what the device boots, and writes its certificates again")
     else:
         sentence = (f"saving makes the RUNNING config the boot config, with {adds}: "
-                    f"{len(effect['gains'])} line(s) only the running config has become "
-                    f"permanent, and {len(effect['loses'])} line(s) only the startup config "
-                    "has are gone at the next reload")
+                    f"{W.counted(len(effect['gains']), 'line')} only the running config has become "
+                    f"permanent, and {W.counted(len(effect['loses']), 'line')} only the startup config "
+                    f"has {W.plural(len(effect['loses']), 'is', 'are')} gone at the next reload")
     out["persist"] = dict(effect, sentence=sentence)
     out["rw_kept"] = _masked(onboard.rw_communities(running))
 
     # ---- NetBox: what exists (to be recorded as adopted) and what changes ---
     existing = (netbox_existing or _netbox_existing)(hostname)
     if gate("netbox_read", existing.get("ok"), existing.get("error") or (
-            f"{len(existing.get('objects') or [])} object(s) exist for {hostname} and will "
+            f"{W.counted(len(existing.get('objects') or []), 'object')} {W.plural(len(existing.get('objects') or []), 'exists', 'exist')} for {hostname} and will "
             "be recorded as adopted, never as created")):
         out["netbox"]["existing"] = [{"endpoint": ep, "id": i, "name": n}
                                      for ep, i, n in existing["objects"]]
@@ -1032,7 +1034,7 @@ def _plan(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplied
                                               actor=actor or "preview", role=role)
     if gate("netbox_preview", dry.get("ok"), dry.get("error") or (
             f"the import would create {dry.get('create_count', 0)} and update "
-            f"{dry.get('update_count', 0)} object(s)")):
+            f"{W.counted(dry.get('update_count', 0), 'object')}")):
         out["netbox"]["dry_run"] = {k: dry.get(k) for k in (
             "create_count", "update_count", "creates_by_type", "updates_by_type")}
 
@@ -1128,7 +1130,7 @@ def _credential_gate(running: str, username: str, password: str, enable: str,
     if theirs:
         named = "; ".join(("the enable password" if r["kind"] == "enable"
                            else f"account '{r['name']}'") + f" (`{r['form']}`)" for r in theirs)
-        out["detail"] = (f"the device's first saved config would carry {len(theirs)} credential(s) "
+        out["detail"] = (f"the device's first saved config would carry {W.counted(len(theirs), 'credential')} "
                          f"in a reversible form: {named}. The tool does not know these "
                          "passwords, so it cannot store them as secrets; they would have to "
                          f"be secrets on the device before it is adopted: {why}")
@@ -1390,7 +1392,7 @@ def _apply(list_name, hostname, *, mgmt_ip, platform, supplied_username, supplie
                    if left is None else "not every line landed: " + "; ".join(left[:3]))
             _step("profile", False, why)
             return _stop("profile", why + ". Run adopt again to resume")
-        _step("profile", True, f"{len(p['_profile_commands'])} line(s) sent and read back")
+        _step("profile", True, f"{W.counted(len(p['_profile_commands']), 'line')} sent and read back")
 
     # ---- persist, on the device, read back ----------------------------------
     pers = (persist or onboard.persist_on_device)(mgmt_ip, user, pw, pw, device_type)

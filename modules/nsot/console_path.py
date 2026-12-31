@@ -37,6 +37,7 @@ to the console server, which serves the next device.
 """
 
 import logging
+from modules import words as W
 from urllib.parse import urlencode
 
 log = logging.getLogger(__name__)
@@ -165,7 +166,7 @@ def _path_with(mine: dict, cable_id: int, state: str, cable) -> tuple:
     kinds = sorted({t.get("object_type") or "?" for t in far})
     if len(far) != 1 or kinds != [SERVER_PORT]:
         return None, {"console_port": mine,
-                      "why": (f"cable {cable_id}'s far end is {len(far)} termination(s) of "
+                      "why": (f"cable {cable_id}'s far end is {W.counted(len(far), 'termination')} of "
                               f"{', '.join(kinds) or 'nothing'}, not one console-server port: "
                               "a path through patch panels is not read")}, ""
     peer = far[0].get("object") or {}

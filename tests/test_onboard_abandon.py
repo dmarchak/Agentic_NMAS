@@ -258,7 +258,7 @@ class TestAPartialAbandonNeverReportsSuccess:
             remove_netbox=lambda lst, host, dry_run=False, **k: {
                 "ok": True, "deleted": ["dcim/devices:9"], "skipped": []})
         row = next(s for s in out["steps"] if s["step"] == "netbox")
-        assert row["detail"] == "1 object(s) removed, 0 left alone", row
+        assert row["detail"] == "1 object removed, 0 left alone", row
 
     def test_remaining_says_how_to_finish(self, repo):
         from modules.nsot.onboard import abandon_onboarding
@@ -428,7 +428,7 @@ class TestThePreviewCountsWhatItsOwnStepsRemove:
         _repo.git(repo, "-c", "user.email=n@l", "-c", "user.name=N", "commit", "-m", "golden")
         step = self._identity(self._dry(repo))
         assert step["ok"] is False
-        assert step["detail"].startswith("would refuse: 1 reference(s) remain"), step
+        assert step["detail"].startswith("would refuse: 1 reference remains"), step
         assert "golden" in step["detail"], step
 
     def test_a_netbox_device_the_remover_leaves_still_refuses(self, repo, monkeypatch):

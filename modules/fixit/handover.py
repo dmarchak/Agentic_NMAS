@@ -42,6 +42,7 @@ mask at its sender).
 
 import json
 import logging
+from modules import words as W
 import os
 import re
 import time
@@ -520,7 +521,7 @@ def send(incident, version: int, team_ids, *, deliver=None) -> dict:
         words = "Sent"
     else:
         words = "Kept, not sent: " + (out.get("error")
-                                      or f"{out.get('failed', 0)} destination(s) failed")
+                                      or f"{W.counted(out.get('failed', 0), 'destination')} failed")
     return {"ok": bool(out.get("ok")), "sent": int(out.get("sent") or 0),
             "failed": int(out.get("failed") or 0), "nobody": False,
             "error": out.get("error") or "", "words": words}

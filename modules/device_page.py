@@ -20,6 +20,7 @@ reader; only its panel queries are asked of Grafana while the page is open.
 
 import datetime
 import logging
+from modules import words as W
 import re
 import time
 
@@ -334,9 +335,9 @@ def drift_row(ref, host: str, taken_in: str = "") -> dict:
                 "text": "no drift run recorded for this list" + (f"; {taken_in}" if taken_in
                                                                  else "")}
     # C2319: the lines that differ where the run counted them, else its diff's length.
-    drifted = {d.get("hostname"): (f"{d['changed_lines']} changed line(s)"
+    drifted = {d.get("hostname"): (f"{W.counted(d['changed_lines'], 'changed line')}"
                                    if "changed_lines" in d
-                                   else f"{d.get('diff_lines')} line(s)")
+                                   else f"{W.counted(d.get('diff_lines'), 'line')}")
                for d in last.get("drifted_devices") or []}
     skipped = [s if isinstance(s, str) else (s or {}).get("hostname") for s in last.get("skipped") or []]
     # A device outside config drift's population (`drift_check.not_in_config_drift`: a host, a

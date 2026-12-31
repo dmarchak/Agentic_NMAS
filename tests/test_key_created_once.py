@@ -122,7 +122,7 @@ class TestNoKeyIsMadeForASealedStore:
         path, make = self._make(tmp_path)
         with pytest.raises(KeyRefused) as got:
             make()
-        assert "2 encrypted value(s) in user_settings.json" in str(got.value), got.value
+        assert "2 encrypted values in user_settings.json" in str(got.value), got.value
         assert "nmas-breakglass restore-key" in str(got.value)
         assert not path.exists() and not list(tmp_path.glob(".key-*"))   # nothing written
 
@@ -132,7 +132,7 @@ class TestNoKeyIsMadeForASealedStore:
         (tmp_path / "lists" / "default").mkdir(parents=True)
         (tmp_path / "lists" / "default" / "devices.csv").write_text(
             "hostname,ip,username,password,secret\nr1,192.0.2.1,u,gAAAA-token,\n")
-        with pytest.raises(KeyRefused, match=r"1 encrypted value\(s\) in lists/default/devices"):
+        with pytest.raises(KeyRefused, match=r"1 encrypted value in lists/default/devices"):
             self._make(tmp_path)[1]()
 
     def test_a_link_to_a_key_that_is_not_there_refuses_naming_its_target(self, tmp_path):

@@ -576,7 +576,7 @@ class TestTheRun:
         said = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html))
         assert ("saved to startup; not recorded: its saved config moved after its running config was "
                 f"read (read against {golden[:12]}, now {moved['sha'][:12]}, "
-                "&#34;golden: 1 device(s) via rotation&#34;)") in said, said
+                "&#34;golden: 1 device via rotation&#34;)") in said, said
         assert "press Save again to record what it runs now" in said
         assert lab["sent"] and lab["sent"][0]["held"] is True, "the save itself was sent"
 

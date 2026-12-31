@@ -10,6 +10,7 @@ BASE_DIR at import time.
 """
 
 import logging
+from modules import words as W
 import os
 import sys
 import json
@@ -137,7 +138,7 @@ def key_creation_refusal(path: str) -> str:
     found = live_ciphertexts(os.path.dirname(path), _PREFIX)
     sealed = {n: len(t) for n, t in found.items() if n != "_unreadable"}
     if sealed:
-        return (f"there is no key at {path}, and {sum(sealed.values())} encrypted value(s) in "
+        return (f"there is no key at {path}, and {W.counted(sum(sealed.values()), 'encrypted value')} in "
                 f"{', '.join(sorted(sealed))} were sealed with one; a new key would open none of "
                 "them")
     if found.get("_unreadable"):

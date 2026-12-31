@@ -26,6 +26,7 @@ still has its timer.
 
 import json
 import logging
+from modules import words as W
 import os
 import re
 import time
@@ -76,7 +77,7 @@ def golden_hook(context: dict, run=None) -> dict:
                   list_name, ", ".join(devices), target, exc)
         return {"ok": False, "error": f"{target} could not be written: {exc}"}
     log.info("golden event: %s committed %s (%s)", list_name, ", ".join(devices), target)
-    return {"ok": True, "message": f"{len(devices)} golden(s) written to {target}"}
+    return {"ok": True, "message": f"{W.counted(len(devices), 'golden')} written to {target}"}
 
 
 def hook(context: dict) -> dict:

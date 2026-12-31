@@ -27,6 +27,7 @@ row: "history on this host only" is the configuration, drawn by the card.
 """
 
 import os
+from modules import words as W
 import re
 import subprocess
 import time
@@ -320,7 +321,7 @@ def _describe(pub: dict, now: float = None) -> dict:
         return {"level": "secondary", "state": state,
                 "clause": "no remote: the history is on this host only", "detail": ""}
     tags = list(pub.get("tags_not_pushed") or [])
-    tag_words = (f"{len(tags)} tag(s) not on it ({', '.join(tags[:3])}"
+    tag_words = (f"{W.counted(len(tags), 'tag')} not on it ({', '.join(tags[:3])}"
                  + (", …" if len(tags) > 3 else "") + ")") if tags else ""
     if state == "in_sync" and tags and not unreadable:
         return {"level": "warning", "state": "tags_not_pushed",
@@ -334,7 +335,7 @@ def _describe(pub: dict, now: float = None) -> dict:
         n = pub.get("ahead", 0)
         waited = now - pub["oldest_at"] if pub.get("oldest_at") else None
         age = age_words(waited) if waited is not None else "unknown age"
-        head_clause = (f"{n} commit(s) not pushed to {remote} (oldest: "
+        head_clause = (f"{W.counted(n, 'commit')} not pushed to {remote} (oldest: "
                        f"{str(pub.get('oldest_sha', ''))[:7]}, {age})")
         detail = "; ".join(x for x in (heads, asked, f"oldest: {pub.get('oldest_subject', '')}",
                                        tag_words) if x)
@@ -355,7 +356,7 @@ def _describe(pub: dict, now: float = None) -> dict:
             # C1076: every commit drew "1 commit(s) not pushed", a warning, for the 2 to 6 s
             # its push takes. Past PUSHING_S it reads as not pushed, as before.
             return {"level": "info", "state": "pushing",
-                    "clause": (f"{n} commit(s) being pushed to {remote} by auto-push ("
+                    "clause": (f"{W.counted(n, 'commit')} being pushed to {remote} by auto-push ("
                                f"{age}); a commit not on it {PUSHING_S} s after it was made "
                                "reads as not pushed"),
                     "detail": detail}
@@ -366,7 +367,7 @@ def _describe(pub: dict, now: float = None) -> dict:
                 "detail": detail}
     if state == "no_branch":
         return {"level": "warning", "state": state,
-                "clause": (f"none of its {pub.get('ahead', 0)} commit(s) is on {remote}: the "
+                "clause": (f"none of its {W.counted(pub.get('ahead', 0), 'commit')} is on {remote}: the "
                            f"remote has no {pub.get('branch')} branch" + record),
                 "detail": asked}
     if state in ("remote_ahead", "diverged"):

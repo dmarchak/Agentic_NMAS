@@ -100,7 +100,7 @@ class TestTheTimingIsSaid:
         words = read_timing_words({"wall_s": 24.1, "series_s": 101.3, "workers": 9,
                                    "slowest": "s3", "slowest_s": 23.8,
                                    "per_device_s": {f"x{i}": 1 for i in range(9)}})
-        assert words == ("Read 9 device(s) at once in 24.1 s (one after another: 101.3 s); "
+        assert words == ("Read 9 devices at once in 24.1 s (one after another: 101.3 s); "
                          "slowest s3, 23.8 s.")
 
     def test_the_preview_and_the_result_say_it_through_the_real_routes(self, tmp_path,
@@ -108,7 +108,7 @@ class TestTheTimingIsSaid:
         lab = build_capture_lab(monkeypatch, tmp_path)
         d = run_capture_preview(lab["client"], {"devices": ["r2"]}).get_json()
         p = d["preview"]
-        assert "Read 1 device(s) in " in p["what"]["summary"]
+        assert "Read 1 device in " in p["what"]["summary"]
         assert "slowest r2" in p["what"]["summary"]
         op = {o["name"]: o["value"] for o in p["targets"][0]["operands"]}
         assert op["read in"].endswith(" s")
@@ -151,7 +151,7 @@ class TestThePreviewIsAJob:
         assert d["ok"] and d["devices"] == ["r2"] and d["job"]
         running = capture_core.result(d['job'])
         assert running["state"] == "running" and running["preview"] is None
-        assert "reading 1 device(s) at once" in running["step_words"], running
+        assert "reading 1 device at once" in running["step_words"], running
         assert "NetBox" not in running["step_words"], "a capture counts no NetBox requests"
         assert heard == [], "nothing is announced before the reads end"
         # The in-flight panel lists it while it runs (C99's standing rule).
@@ -162,7 +162,7 @@ class TestThePreviewIsAJob:
         rows = [x for x in panel["running"] if x["operation"] == "capture"]
         assert rows and (rows[0]["device"], rows[0]["card"]) == ("r2", "capture"), \
             panel["running"]
-        assert rows[0]["text"] == "r2 is being captured by test-person: reading 1 device(s) " \
+        assert rows[0]["text"] == "r2 is being captured by test-person: reading 1 device " \
                                   "at once", rows[0]
         gate.set()
         assert capture_job.wait(d["job"], 30)
@@ -170,7 +170,7 @@ class TestThePreviewIsAJob:
         assert done["state"] == "done" and done["preview"]["what"]["targets"][0]["name"] == "r2"
         assert [m["keys"] for e, m in heard] == [["capture_preview"]]
         assert heard[0][1]["by"] == "capture-preview" and heard[0][1]["ok"] is True
-        assert "read 1 of 1 device(s)" in done["step_words"]
+        assert "read 1 of 1 device" in done["step_words"]
 
     def test_a_failed_announcement_is_recorded_and_the_result_still_served(self, held,
                                                                          monkeypatch):
@@ -286,7 +286,7 @@ class TestWhereTheReadTimeWent:
         split = dict(base, phases_s={"x0": {"connect_s": 1, "read_s": 0.5, "close_s": 0}},
                      connect_series_s=52.0, read_series_s=17.9)
         assert read_timing_words(split) == (
-            "Read 9 device(s) at once in 13.7 s (one after another: 71.1 s, of which "
+            "Read 9 devices at once in 13.7 s (one after another: 71.1 s, of which "
             "connecting 52.0 s and reading 17.9 s); slowest s3, 13.7 s.")
 
 

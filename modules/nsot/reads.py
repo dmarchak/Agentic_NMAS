@@ -50,6 +50,7 @@ import contextlib
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import re
 import threading
@@ -1087,7 +1088,7 @@ def start(list_name: str, hosts: list, commands: list, actor: str, *, by: str = 
         except Refused:
             pass
         return {"refused": why, "run": run_id}
-    label = (f"{len(commands)} command(s) on " +
+    label = (f"{W.counted(len(commands), 'command')} on " +
              (hosts[0] if len(hosts) == 1 else f"{len(hosts)} devices"))
     # Recorded at its start, before the job's thread exists (C2988, `begin`).
     begin(list_name, run_id, hosts, commands, actor, by=by, purpose=purpose, reason=reason,

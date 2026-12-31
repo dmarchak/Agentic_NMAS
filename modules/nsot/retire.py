@@ -98,6 +98,8 @@ import copy
 import hashlib
 import json
 import logging
+
+from modules import words as W
 import os
 import threading
 import time
@@ -1063,8 +1065,8 @@ def _ztp_subnet_facts(list_name: str, hostname: str, entry, ztp_work: list,
                 and ztp._mac(r.get("mac") or "") not in macs]                      # noqa: SLF001
         if res or held:
             not_doing.append(f"Kea subnet {s['id']} ({s['prefix']}), added for its link by its "
-                             f"Add device, stays: {len(res)} other reservation(s) and "
-                             f"{len(held)} other lease(s) are in it")
+                             f"Add device, stays: {W.counted(len(res), 'other reservation')} and "
+                             f"{W.counted(len(held), 'other lease')} {W.plural(len(held), 'is', 'are')} in it")
             continue
         work.append({"id": s["id"], "prefix": s["prefix"]})
     if not work:
@@ -1142,7 +1144,7 @@ def _tag_facts(repo: str, hostname: str, identity: str) -> dict:
         return {"step": f"no saved config tags ({prefix}*) to archive", "done": True}
     slug = _identity_slug(identity)
     moves = [[t, f"{ARCHIVE_PREFIX}/{safe}/{slug}/{t[len(prefix):]}"] for t in tags]
-    return {"step": (f"archive its {len(tags)} saved config tag(s) {prefix}* as "
+    return {"step": (f"archive its {W.counted(len(tags), 'saved config tag')} {prefix}* as "
                      f"{ARCHIVE_PREFIX}/{safe}/{slug}/<time>: each kept in git on its commit, "
                      "with its message, and pushed; never offered as a restore point, so a new "
                      f"device named {hostname} is offered none of them. The remote keeps its "
@@ -1167,7 +1169,7 @@ def _rolled_back_facts(repo: str, hostname: str) -> dict:
              "pipeline_id": note.get("pipeline_id", ""),
              "reason": redact_text(note.get("reason") or ""), "commands": commands}
     when = block["at"] or "at an unrecorded time"
-    return {"step": (f"clear its rollback block (recorded {when}: {len(commands)} command(s) "
+    return {"step": (f"clear its rollback block (recorded {when}: {W.counted(len(commands), 'command')} "
                      "rolled back"
                      + (f", fingerprint {block['command_fingerprint']}"
                         if block["command_fingerprint"] else "")
@@ -1191,7 +1193,7 @@ def _approval_facts(list_name: str, hostname: str, known: list) -> dict:
     if not mine:
         return {"step": "no pending approval-queue item names it", "done": True}
     kinds = ", ".join(sorted({e.get("action_type", "?") for e in mine}))
-    return {"step": (f"withdraw its {len(mine)} pending approval-queue item(s) ({kinds}), each "
+    return {"step": (f"withdraw its {W.counted(len(mine), 'pending approval-queue item')} ({kinds}), each "
                      "kept in the queue as withdrawn by retire with your reason, so an item for "
                      "a new device at its address is queued again"),
             "done": False, "work": {"ids": [e["id"] for e in mine]}}
@@ -1387,9 +1389,10 @@ def _console_facts(list_name: str, hostname: str, nb: dict) -> dict:
                      "how to reach it are KEPT (they are the console server's, and serve the "
                      "next device)")
     if keys or files:
-        parts.append(f"move its {len(files)} console survey and kick-start record(s) aside to "
-                     f"console_ztp/retired/ and remove its {len(keys)} console ZTP index "
-                     "entr(ies), so no survey of it stands for a new device of the name")
+        parts.append(f"move its {W.counted(len(files), 'console survey and kick-start record')} aside to "
+                     f"console_ztp/retired/ and remove its "
+                     f"{W.counted(len(keys), 'console ZTP index entry', 'console ZTP index entries')}"
+                     ", so no survey of it stands for a new device of the name")
     return {"step": "; ".join(parts), "done": False, "not_doing": not_doing,
             "work": {"device_id": nb_id, "ports": ports, "keys": keys, "files": files}}
 
@@ -1461,7 +1464,7 @@ def _telemetry_facts(hostname: str) -> dict:
     uids = ", ".join(got["uids"])
     if got["state"] == "names":
         return dict(got, step=(
-            f"remove its {got['rules']} Grafana telemetry rule(s) ({uids}) from the generated "
+            f"remove its {W.counted(got['rules'], 'Grafana telemetry rule')} ({uids}) from the generated "
             f"rules file {got['written_path']} and name them in its delete file; the "
             f"host step installs both: {got['host_step']}"), done=False,
             work={"fingerprint": got["fingerprint"]})
@@ -1725,7 +1728,7 @@ def legacy_survives(list_name: str, host: str, path: str) -> dict:
         return {"state": "lost", "words": (f"The repository never held {rel}, so this file "
                                            "is the only copy of its configuration.")}
     return {"state": "lost", "words": (
-        f"It differs from all {len(versions)} committed version(s) of {rel} (newest "
+        f"It differs from all {W.counted(len(versions), 'committed version')} of {rel} (newest "
         f"{versions[0]}), so deleting it loses the lines only it holds.")}
 
 
@@ -1880,7 +1883,7 @@ def _watchers(hostname: str, ip: str, list_name: str = "", hb: dict = None,
                          "are configured")
                 elif t["count"]:
                     item("survives", "Prometheus's scrape targets",
-                         f"Prometheus still scrapes {ip} ({t['count']} target(s), job "
+                         f"Prometheus still scrapes {ip} ({W.counted(t['count'], 'target')}, job "
                          f"{', '.join(t['jobs'])}), and its targets are not generated here "
                          "(no target directory is set): remove them where they are "
                          "configured")

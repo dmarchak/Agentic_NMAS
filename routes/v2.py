@@ -11,6 +11,7 @@ whether the running commit is what is pushed is the `app-pushed` reader.
 """
 
 import logging
+from modules import words as W
 import os
 import re
 import subprocess
@@ -159,6 +160,15 @@ def plural(n, one, many="") -> str:
     from modules import words
 
     return words.plural(n, one, many)
+
+
+@bp.app_template_filter("resolved")
+def resolved(text, n) -> str:
+    """A unit written with its "(s)" marker, settled by the count drawn beside it
+    (`words.resolved`)."""
+    from modules import words
+
+    return words.resolved(text, n)
 
 
 @bp.app_template_filter("platform_words")
@@ -2213,11 +2223,11 @@ def credentials_drill():
         if not match:
             raise bg.BreakglassError(
                 f"no export of {name} logged here has sha256 {receipt['sha256'][:12]}: this host "
-                f"logged {len(rows)} export(s), the newest {str((rows[-1] if rows else {}).get('sha256', 'none'))[:12]}")
+                f"logged {W.counted(len(rows), 'export')}, the newest {str((rows[-1] if rows else {}).get('sha256', 'none'))[:12]}")
         held = len(match.get("devices") or {})
         if receipt["devices"] != held or receipt["key"] != (match.get("key_fingerprint") or "none"):
             raise bg.BreakglassError(
-                f"the receipt says {receipt['devices']} device(s) and the key {receipt['key']}; that "
+                f"the receipt says {W.counted(receipt['devices'], 'device')} and the key {receipt['key']}; that "
                 f"export holds {held} and the key {match.get('key_fingerprint') or 'none'}")
         bg.record_drill(DATA_DIR, list_name=name, actor=identity.identify(request).actor,
                         receipt=receipt)

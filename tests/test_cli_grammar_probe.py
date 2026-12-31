@@ -1122,7 +1122,7 @@ class TestTheNetworkWatch:
                                     "Mercury after the walk began (the reachability reader)")
         assert len(_typed(dev)) == 4
 
-    WATCHED = ("  watched: 2 device(s) of net answering Mercury now; the walk stops if one "
+    WATCHED = ("  watched: 2 devices of net answering Mercury now; the walk stops if one "
                "stops answering")
     UNWATCHED = ("  UNWATCHED: the reachability reader holds no answer for net, so the walk "
                  "cannot stop when the network stops answering")

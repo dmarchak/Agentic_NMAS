@@ -394,7 +394,7 @@ class TestAbandonReleasesAZtpDevicesLeases:
              "hostname": "other-dev"}])
         out = self._with_lease(repo)
         step = self._of(out)
-        assert step["ok"] and "1 other reservation(s)" in step["detail"], step
+        assert step["ok"] and "1 other reservation" in step["detail"], step
         assert calls == [] and out["released"] == "zr6", out
 
     def test_one_whose_lease_was_not_released_stays_and_says_how_to_finish(self, tmp_path,
@@ -469,7 +469,7 @@ class TestAbandonReleasesAZtpDevicesLeases:
              "hostname": "zr6"}])
         for dry in (True, False):
             step = self._of(self._with_lease(repo, dry_run=dry))
-            assert "1 other reservation(s)" in step["detail"], (dry, step)
+            assert "1 other reservation" in step["detail"], (dry, step)
         assert calls == []
 
     def test_kea_unreadable_is_a_failed_step_naming_how_to_finish(self, tmp_path, monkeypatch):

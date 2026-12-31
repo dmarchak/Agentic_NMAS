@@ -510,7 +510,7 @@ class TestC4696APageJobSaysHowItEnded:
                  "hash": "x"}
         row = self._row(monkeypatch, P.preview_ended(plans), P.PREVIEW_KIND)
         assert (row["outcome"], row["words"]) == (
-            "done", "previewed: 1 switch(es), waits for your Configure"), row
+            "done", "previewed: 1 switch, waits for your Configure"), row
         none = self._row(monkeypatch, P.preview_ended({"state_card": "nothing", "plans": []}),
                          P.PREVIEW_KIND)
         assert none["outcome"] == "done", none
@@ -524,7 +524,7 @@ class TestC4696APageJobSaysHowItEnded:
         row = self._row(monkeypatch, R.preview_ended("lab-read", {"ok": True, "devices": [
             {"device": "r1"}, {"device": "r2"}]}), R.PREVIEW_KIND)
         assert (row["outcome"], row["words"]) == (
-            "done", "previewed: 2 device(s), waits for your confirm"), row
+            "done", "previewed: 2 devices, waits for your confirm"), row
         row = self._row(monkeypatch, R.preview_ended("lab-read", {"ok": False,
                                                                    "error": "no new password"}),
                         R.PREVIEW_KIND)

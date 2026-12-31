@@ -601,7 +601,7 @@ class TestTheDhcpPageChangesARelayedSubnet:
         self._hold(kea_files, MAC, "aa:bb:cc:00:04:03")
         p = self._plan(kea_files, monkeypatch, op="remove")
         assert not p["ok"], p
-        assert "relayed ZTP subnet holding 2 reservation(s) onboarding wrote" in p["refused"]
+        assert "relayed ZTP subnet holding 2 reservations onboarding wrote" in p["refused"]
 
     def test_remove_is_planned_when_it_holds_none(self, kea_files, monkeypatch):
         p = self._plan(kea_files, monkeypatch, op="remove")

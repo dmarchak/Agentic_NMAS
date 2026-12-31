@@ -38,6 +38,7 @@ rule here because the comparison already leaves those lines out of both sides
 """
 
 import re
+from modules import words as W
 
 CERTIFICATE = "certificate"
 VTP_DATABASE = "vtp_database"
@@ -256,7 +257,7 @@ def _order_why(sections: list) -> str:
     if not sections:
         return ""
     significant = [s for s in sections if _order_significant(s)]
-    why = (f"{len(sections)} section(s) hold the same lines as intent in a different order "
+    why = (f"{W.counted(len(sections), 'section')} {W.plural(len(sections), 'holds', 'hold')} the same lines as intent in a different order "
            "(the same lines as a set)")
     if significant:
         why += (f"; in {len(significant)} of them (an access list, prefix list, route map, "

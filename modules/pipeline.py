@@ -33,6 +33,8 @@ from __future__ import annotations
 import difflib
 import json
 import logging
+
+from modules import words as W
 import os
 import re
 import threading
@@ -451,7 +453,7 @@ class PipelineContext:
         if self.confirmed_commands is not None:
             raise ConfirmedCommandsOverwritten(
                 "refusing to replace a confirmed command list: the operator "
-                f"approved {len(self.confirmed_commands)} device list(s) and "
+                f"approved {W.counted(len(self.confirmed_commands), 'device list')} and "
                 "something tried to render a substitute")
         self._rendered = value
 
@@ -993,7 +995,7 @@ def _stage_pre_snapshot(ctx: PipelineContext) -> None:
 
     if errors:
         raise PipelineStageError(
-            f"Pre-snapshot failed for {len(errors)} device(s) — aborting before deploy:\n"
+            f"Pre-snapshot failed for {W.counted(len(errors), 'device')} — aborting before deploy:\n"
             + "\n".join(errors)
         )
 
@@ -1079,12 +1081,12 @@ def _stage_config_diff(ctx: PipelineContext) -> None:
 
         if len(new_cmds) == 0:
             errors.append(
-                f"{hostname}: all {len(cmds)} rendered command(s) already present "
+                f"{hostname}: all {W.counted(len(cmds), 'rendered command')} already present "
                 f"in running config — no-op deploy aborted"
             )
         elif len(new_cmds) > DIFF_LINE_THRESHOLD:
             errors.append(
-                f"{hostname}: {len(new_cmds)} new command(s) exceeds safety threshold "
+                f"{hostname}: {W.counted(len(new_cmds), 'new command')} {W.plural(len(new_cmds), 'exceeds', 'exceed')} safety threshold "
                 f"({DIFF_LINE_THRESHOLD}) — aborting to prevent mass change"
             )
         else:
@@ -1092,13 +1094,13 @@ def _stage_config_diff(ctx: PipelineContext) -> None:
 
     if errors:
         raise PipelineStageError(
-            f"Config diff check failed for {len(errors)} device(s):\n"
+            f"Config diff check failed for {W.counted(len(errors), 'device')}:\n"
             + "\n".join(errors)
         )
     refused = _protected_refusals(ctx)
     if refused:
         raise PipelineStageError(
-            f"Protected objects: {len(refused)} device(s) refused:\n" + "\n".join(refused))
+            f"Protected objects: {W.counted(len(refused), 'device')} refused:\n" + "\n".join(refused))
     # The last thing before the send (CLAUDE.md, "declares its planned-restart window BEFORE
     # it acts"; C2751): the far end of every link the programs touch is in a planned window,
     # or the run stops here, at a stage before the send, so it reads as nothing sent
@@ -1598,7 +1600,7 @@ def _stage_post_snapshot(ctx: PipelineContext) -> None:
 
     if errors:
         raise PipelineStageError(
-            f"Post-snapshot failed for {len(errors)} device(s) — cannot verify:\n"
+            f"Post-snapshot failed for {W.counted(len(errors), 'device')} — cannot verify:\n"
             + "\n".join(errors)
         )
 
@@ -2387,7 +2389,7 @@ def _stage_verify(ctx: PipelineContext) -> None:
             if down_delta > _INTERFACE_DOWN_TOLERANCE:
                 issues.append(
                     f"Interfaces went down: {pre_up} up before → {post_up} up after "
-                    f"({down_delta} interface(s) lost, tolerance={_INTERFACE_DOWN_TOLERANCE})"
+                    f"({W.counted(down_delta, 'interface')} lost, tolerance={_INTERFACE_DOWN_TOLERANCE})"
                 )
 
         # ── Removals (Mode B): each selected line must be GONE ────────────
@@ -2459,7 +2461,7 @@ def _stage_verify(ctx: PipelineContext) -> None:
             if ctx.read_back_all and read_back.get("missing"):
                 # One program, rolled back as one (A2): a template that did not land is a
                 # verify failure, never a device left with part of its templates.
-                issues.append(f"{len(read_back['missing'])} sent line(s) did not read back: "
+                issues.append(f"{W.counted(len(read_back['missing']), 'sent line')} did not read back: "
                               + "; ".join(read_back["missing"][:5])
                               + (" …" if len(read_back["missing"]) > 5 else ""))
 
@@ -2625,7 +2627,7 @@ def _stage_verify(ctx: PipelineContext) -> None:
 
     if failures:
         raise PipelineStageError(
-            f"Verify failed for {len(failures)} device(s) — rollback triggered:\n"
+            f"Verify failed for {W.counted(len(failures), 'device')} — rollback triggered:\n"
             + "\n".join(failures)
         )
 
@@ -2775,7 +2777,7 @@ def _rollback_readback(ctx, dev, pushed, pre_cfg, units=(), recreated=()) -> dic
         remaining = remaining + list(chain) + [line] + ["exit"] * len(chain)
     vlans_left, unsure = _vlans_left(unsure, pushed, pre_cfg, post or "")
     if remaining:
-        detail = f"{len(remaining)} line(s) of undo still needed after the rollback"
+        detail = f"{W.counted(len(remaining), 'line')} of undo still needed after the rollback"
         if unsure:
             detail += "; " + "; ".join(
                 f"`{u['line']}` is still on the device beside `{u['held']}`, which the "

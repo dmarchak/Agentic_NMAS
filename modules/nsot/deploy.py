@@ -21,6 +21,7 @@ documented future option, not built.
 """
 
 import logging
+from modules import words as W
 import re
 import threading
 from dataclasses import dataclass, field
@@ -126,7 +127,7 @@ def assert_credentials_unchanged(rendered: str, artifact,
     detail = "; ".join(_one(key) for key in sorted(changed))
     raise CredentialWouldChange(
         f"refusing to {operation} {getattr(artifact, 'device', '?')}: it would "
-        f"rewrite {len(changed)} credential(s) the device already holds -- "
+        f"rewrite {W.counted(len(changed), 'credential')} the device already holds -- "
         f"{detail}. A type-9 secret cannot be regenerated, so this is a "
         "lockout, not a configuration change. Rotate credentials through "
         "the rotation path, which records what it changed.")
@@ -425,7 +426,7 @@ class RestoreTarget:
                                          operation=f"re-apply {self.ref} to")
             held = len(self.capture_credentials)
             out.append(("credential unchanged", "pass",
-                        f"{held} credential line(s) on the device, none rewritten"
+                        f"{W.counted(held, 'credential line')} on the device, none rewritten"
                         if held else "the capture holds no credential line"))
         except CredentialWouldChange as exc:
             out.append(("credential unchanged", "fail", str(exc)))
@@ -443,7 +444,7 @@ class RestoreTarget:
                         "the program adds no line in a secret position"))
         elif unauthorised:
             out.append(("no secret re-added", "fail",
-                        f"re-applying {self.ref} would ADD {len(unauthorised)} line(s) in "
+                        f"re-applying {self.ref} would ADD {W.counted(len(unauthorised), 'line')} in "
                         "a secret position the device does not hold: "
                         + ", ".join(repr(k) for k in unauthorised)
                         + ". A rotated-away secret is a different line, so it would land "
@@ -451,7 +452,7 @@ class RestoreTarget:
                         "it is deliberate, authorise each exact line with your reason."))
         else:
             out.append(("no secret re-added", "pass",
-                        f"{len(secrets)} secret-position line(s) re-added, each authorised "
+                        f"{W.counted(len(secrets), 'secret-position line')} re-added, each authorised "
                         "with a stated reason"))
         return out
 

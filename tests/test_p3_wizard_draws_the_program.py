@@ -187,7 +187,7 @@ class TestTheWizardDrawsIt:
         plan2 = dict(plan, devices=[every])
         html2 = _unesc(_card(plan2))
         assert "with context" not in html2
-        assert f"exactly these {n} line(s) are sent, in order" in html2
+        assert f"exactly these {n} line{'' if n == 1 else 's'} {'is' if n == 1 else 'are'} sent, in order" in html2
 
     def test_c1283_the_card_says_which_verify_runs_and_how_often_the_line_was_authorised(
             self, client):

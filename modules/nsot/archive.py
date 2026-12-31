@@ -10,6 +10,7 @@ on the integration badge and in the log.
 """
 
 import logging
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -225,7 +226,7 @@ def _push_locked(context: dict, list_name: str, config: dict) -> dict:
 
     message = f"pushed to {branch}"
     if tags:
-        message += f", {len(pushed_tags)}/{len(tags)} tag(s)"
+        message += f", {len(pushed_tags)}/{W.counted(len(tags), 'tag')}"
     return {"ok": True, "message": message, "tags_pushed": pushed_tags}
 
 
@@ -292,7 +293,7 @@ def s3_archive_hook(context: dict) -> dict:
 
     if failed:
         return {"ok": False, "error": "; ".join(failed)[:300]}
-    return {"ok": True, "message": f"archived {len(uploaded)} config(s), masked"}
+    return {"ok": True, "message": f"archived {W.counted(len(uploaded), 'config')}, masked"}
 
 
 def publication_hook(context: dict) -> dict:

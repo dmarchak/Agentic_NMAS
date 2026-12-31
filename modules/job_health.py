@@ -24,6 +24,8 @@ a systemctl or journal that cannot be asked is ``unknown``, never ``ok``.
 """
 
 import logging
+
+from modules import words as W
 import os
 import re
 import subprocess
@@ -216,7 +218,7 @@ def job_status(job: dict, now: float = None, run=None) -> dict:
     window = job["max_age_minutes"]
     window_text = f"{window // 60} h" if window % 60 == 0 else f"{window} min"
     detail = (f"last success {ago(last_ok)} (stale after {window_text})"
-              + (f"; {streak} consecutive failure(s), last {ago(last_fail)}"
+              + (f"; {W.counted(streak, 'consecutive failure')}, last {ago(last_fail)}"
                  if failed_last else "")
               + (f"; last error: {last_error}" if failed_last and last_error else "")
               + (f"; it found: {'; '.join(findings)}" if findings else ""))
@@ -502,7 +504,7 @@ def image_jobs(now: float = None, client=None) -> list:
                                              f"-- not the same as ok"))
             continue
         if fact is None:
-            why = (f"; {len(log_errors)} task log(s) unreadable ({log_errors[0]})"
+            why = (f"; {W.counted(len(log_errors), 'task log')} unreadable ({log_errors[0]})"
                    if log_errors else "")
             state = "unknown" if log_errors else "never"
             rows.append(row(unit, state, f"no vzdump task in the last {IMAGE_TASK_LOGS} "
@@ -1113,7 +1115,7 @@ def ztp_responder_rows(run=None, get=None) -> list:
     listen = props.get("Listen", "")
     if failed:
         return [{**row, "state": "failing",
-                 "detail": (f"{len(failed)} request(s) the handler could not finish since the "
+                 "detail": (f"{W.counted(len(failed), 'request')} the handler could not finish since the "
                             f"responder last started, the latest at "
                             f"{_iso(failed[-1])}. "
                             "A device that asked then has probably given up and needs a reload"),
@@ -1199,8 +1201,8 @@ def startup_rows(read=None, now: float = None) -> list:
             "state": "unread_persisting" if persisting else "unread",
             "headline": (f"The startup check has not read {names} since "
                          f"{_iso(first)}" if persisting else
-                         f"The startup check could not read {len(unread)} of {len(devices)} "
-                         f"device(s) this hour: {names}"),
+                         f"The startup check could not read {len(unread)} of "
+                         f"{W.counted(len(devices), 'device')} this hour: {names}"),
             "devices": [d.get("device") for d in unread], "since": first,
             "max_age_minutes": 0,
             "action": ({"label": "Check that each answers SSH from the host (its Device page "
@@ -1237,7 +1239,7 @@ def startup_rows(read=None, now: float = None) -> list:
     if not rows:
         rows.append({"unit": "startup-check", "what": what, "state": "ok",
                      "max_age_minutes": 0,
-                     "detail": f"{len(devices)} of {len(devices)} device(s) boot the "
+                     "detail": f"{len(devices)} of {W.counted(len(devices), 'device')} boot the "
                                f"credential Mercury holds (checked {when})"})
     return rows
 
@@ -1365,7 +1367,11 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
         # What the host can know, by how the export left (the operator,
         # 2026-09-29): a browser download is known to have been SENT to a
         # person; a host export to have been WRITTEN. Neither says where it went.
-        made = (f"downloaded by {last.get('actor') or '?'} at {when}"
+        # The person as a screen draws them (C3151: Needs attention's cause read the verified
+        # identity whole, its domain with it); the export log keeps the identity itself.
+        from modules.identity import display_name
+        made = (f"downloaded by {display_name(last['actor']) if last.get('actor') else '?'} "
+                f"at {when}"
                 if last.get("via") == "browser" else f"exported from this host at {when}")
         # ONE judgement (breakglass.currency), the Credentials page's too.
         judged = bg.currency(last, now_digests,
@@ -1462,7 +1468,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                              "break-glass file…; this host cannot see where the "
                                              "export went",
                                     "list": list_name},
-                         "detail": (f"{len(now_digests)} of {len(now_digests)} device(s) current "
+                         "detail": (f"{len(now_digests)} of {W.counted(len(now_digests), 'device')} current "
                                     f"in the record {made}. The host logs the export, never "
                                     "where it went or whether it survived: verify the copy "
                                     "you keep")})
@@ -1539,7 +1545,7 @@ def ssh_session_rows(held: dict = None) -> list:
         total = sum(h["held"] for h in held.values())
         rows.append({"unit": "ssh-sessions", "what": what, "state": "ok",
                      "max_age_minutes": 0,
-                     "detail": (f"holds {total} session(s) across {len(held)} device(s), "
+                     "detail": (f"holds {W.counted(total, 'session')} across {W.counted(len(held), 'device')}, "
                                 "none at its budget" if total else
                                 "holds no SSH session now")})
     return rows
@@ -1775,7 +1781,7 @@ def health(now: float = None, run=None, images=None, settings=None,
     na = sum(1 for j in jobs if j["state"] == "not_applicable")
     gone = sum(1 for j in jobs if j["state"] == "departed")
     return {"ok": True, "jobs": jobs, "not_ok": bad,
-            "headline": (f"{len(jobs) - len(bad)} of {len(jobs)} job(s) ok"
+            "headline": (f"{len(jobs) - len(bad)} of {W.counted(len(jobs), 'job')} ok"
                          + (f" ({na} of them declared not applicable)" if na else "")
                          + (f" ({gone} about a device that has left management)" if gone else "")
                          + (f"; not ok: {', '.join(bad)}" if bad else ""))}

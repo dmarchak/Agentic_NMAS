@@ -60,6 +60,8 @@ pre-commit scope decides whether a commit caused it.
 """
 
 import logging
+
+from modules import words as W
 import os
 import re
 from modules import yaml_load
@@ -534,7 +536,7 @@ def _check_device(run: _Run, device: str, intent: dict, entry: dict, profile_doc
         dangerous = []
         log.warning("config_check: dangerous-line patterns unavailable: %s", exc)
     if dangerous:
-        run.add("lint", "note", f"{len(dangerous)} line(s) a deploy sending them asks an "
+        run.add("lint", "note", f"{W.counted(len(dangerous), 'line')} a deploy sending them asks an "
                 "authorisation with a reason for: " + "; ".join(dangerous[:5])
                 + (f"; and {len(dangerous) - 5} more" if len(dangerous) > 5 else ""),
                 rel, device=device)
@@ -550,7 +552,7 @@ def _check_device(run: _Run, device: str, intent: dict, entry: dict, profile_doc
     removed, added = rows["removed"], rows["added"]
     if not removed and not added:
         run.add("intent-match", "pass", "the saved config matches its rendered intent"
-                + (f" ({rows['masked']} secret value(s) not compared)" if rows["masked"]
+                + (f" ({W.counted(rows['masked'], 'secret value')} not compared)" if rows["masked"]
                    else ""), golden_rel, device=device)
         return
     shown = [f"- {s} / {l}" if l else f"- {s}" for s, l in removed[:3]] + \
@@ -792,7 +794,7 @@ def template_lines(tc: dict) -> list:
     def devices(names):
         shown = ", ".join(names[:NAMED_DEVICES])
         more = f", and {len(names) - NAMED_DEVICES} more" if len(names) > NAMED_DEVICES else ""
-        return f"{len(names)} device(s): {shown}{more}"
+        return f"{W.counted(len(names), 'device')}: {shown}{more}"
 
     lines = [f"Base templates rendered by some device: {len(tc['rendered'])} of {tc['total']}"]
     for base, names in tc.get("bases", {}).items():
@@ -860,8 +862,8 @@ def human(report: dict, verbose: bool = False) -> str:
     tc = report.get("templates")
     if tc:
         lines += template_lines(tc)
-    lines.append(f"{'PASS' if report['ok'] else 'FAIL'}: {report['counts']['fail']} failure(s) "
-                 f"over {report['scope']}, {len(report['devices'])} device(s), "
+    lines.append(f"{'PASS' if report['ok'] else 'FAIL'}: {W.counted(report['counts']['fail'], 'failure')} "
+                 f"over {report['scope']}, {W.counted(len(report['devices']), 'device')}, "
                  f"in {report['seconds']} s")
     return "\n".join(lines)
 
@@ -869,8 +871,8 @@ def human(report: dict, verbose: bool = False) -> str:
 def refusal(report: dict) -> str:
     """Mercury's refusal of a commit: each failure with its check, file and line."""
     fails = [r for r in report["results"] if r["status"] == "fail"]
-    head = (f"refused by the config check (scripts/nmas-config-check): {len(fails)} "
-            f"failure(s) in what this commit changes")
+    head = (f"refused by the config check (scripts/nmas-config-check): "
+            f"{W.counted(len(fails), 'failure')} in what this commit changes")
     return head + "\n" + "\n".join(f"- {r['check']}: {where(r)}: {r['message']}"
                                    for r in fails)
 

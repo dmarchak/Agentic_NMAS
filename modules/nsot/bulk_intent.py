@@ -49,6 +49,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+from modules import words as W
 import os
 import re
 
@@ -679,7 +680,7 @@ def _apply_locked(list_name: str, repo: str, devices: list, steps: list, confirm
                            "discard with `git checkout HEAD -- <path>` in the repository. "
                            if left else "")
                           + f"The commit failed ({error}). "
-                          + ("" if left else f"The {len(written)} file(s) written were "
+                          + ("" if left else f"The {W.counted(len(written), 'file')} written were "
                              "put back as committed: nothing changed."))}
     return {"ok": True, "commit": result.get("commit", ""),
             "error": "", "devices": written,

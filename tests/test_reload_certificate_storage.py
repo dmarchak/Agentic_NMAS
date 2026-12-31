@@ -197,7 +197,7 @@ class TestTheGate:
         reads["dirs"] = dict(reads["dirs"], **{reload_op.NVRAM: DIR_NVRAM})
         g = _gate(reload_op.judge("Lab", "r2", "cisco_iosxe", reads), "unsaved")
         assert g["state"] == "fail"
-        assert g["detail"] == ("2 line(s) differ: a reload would boot startup and lose them; "
+        assert g["detail"] == ("2 lines differ: a reload would boot startup and lose them; "
                                "save them first (Persist…)")
 
     def test_a_different_certificate_is_still_a_difference(self, r1):

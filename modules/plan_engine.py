@@ -53,6 +53,7 @@ import hashlib
 import ipaddress
 import json
 import logging
+from modules import words as W
 import re
 import threading
 import time
@@ -1667,14 +1668,14 @@ def _deploy_preview(network: str, p: dict, *, candidate: dict = None) -> dict:
         checks.append(f"{pending} of the lines it sends were pending before this plan's "
                       "change (committed earlier, or changed on the device): they ride along")
     if removed:
-        checks.append(f"removes (Remove lines): {len(removed)} line(s) selected by id")
+        checks.append(f"removes (Remove lines): {W.counted(len(removed), 'line')} selected by id")
     if flagged:
-        checks.append(f"{len(flagged)} line(s) need a stated reason ({len(keys)} removed, "
+        checks.append(f"{W.counted(len(flagged), 'line')} {W.plural(len(flagged), 'needs', 'need')} a stated reason ({len(keys)} removed, "
                       f"{len(dangerous)} dangerous): your reason at Approve is recorded as each "
                       "one's")
     not_done = ["verify, rollback on failure and the receipt are the deploy's own"]
     if residue:
-        not_done.append(f"a merge-only deploy leaves on {device} {len(residue)} line(s) intent "
+        not_done.append(f"a merge-only deploy leaves on {device} {W.counted(len(residue), 'line')} intent "
                         "does not hold, none removed unless selected by id: "
                         + "; ".join(residue[:5]) + ("; …" if len(residue) > 5 else ""))
     refused, differs, risk = _repeat_check(network, p, "intent-deploy", {"program": program})
@@ -1734,7 +1735,7 @@ def _deploy_apply(network: str, p: dict, confirmed: str, *, actor: str, reason: 
     receipt = {"outcome": got.get("outcome") or "", "rolled_back": bool(got.get("rolled_back")),
                "golden": str((report.get("golden") or {}).get("commit") or "")
                if isinstance(report.get("golden"), dict) else ""}
-    words = (f"{device} deployed and verified ({len(entry.get('commands') or [])} line(s)), "
+    words = (f"{device} deployed and verified ({W.counted(len(entry.get('commands') or []), 'line')}), "
              "its receipt written" if ok else _masked(
                  f"{device} did not deploy and verify: {got.get('outcome') or 'no result'}"
                  + (f" ({got.get('reason') or got.get('error')})"

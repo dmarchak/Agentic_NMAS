@@ -20,6 +20,7 @@ token by the suffix the service shows, never by printing a key.
 """
 
 import time
+from modules import words as W
 from datetime import datetime, timezone
 
 from modules import reader_job
@@ -113,7 +114,7 @@ def netbox(now: float) -> list:
     mine = [t for t in rows if str(t.get("key") or "") == key]
     if len(mine) != 1:
         return [_entry("netbox_token", "NetBox API token", kind="expiry", state="unknown",
-                       why=(f"{len(rows)} token(s) readable and {len(mine)} carry the tool's "
+                       why=(f"{W.counted(len(rows), 'token')} readable and {len(mine)} carry the tool's "
                             "key, so which is the tool's cannot be told"),
                        renew_at=renew, put_at=put, now=now)]
     expires = _parse_time(mine[0].get("expires"))

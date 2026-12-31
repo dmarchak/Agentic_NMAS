@@ -14,6 +14,8 @@ and the intent core (`routes/templatize.py`).
 
 import hashlib
 import logging
+
+from modules import words as W
 import os
 import threading
 
@@ -2074,7 +2076,7 @@ def _commit_batch_golden(list_name: str, report: dict, label: str = "",
     what = label or f"via pipeline {batch_id}"
     # No "baseline" in the subject (C83): the tag is the claim, and it is
     # decided by save_golden after this commit and may be denied.
-    subject = f"golden: {len(pending)} device(s) {what}"
+    subject = f"golden: {W.counted(len(pending), 'device')} {what}"
     trailers = [f"Failed-Devices: {','.join(sorted(failed))}"] if failed else []
     standing = earned.get("standing") or {}
     if standing:
@@ -2234,7 +2236,7 @@ def _baseline_earned(report: dict, pending: list, failed: list,
     """
     reasons = []
     if failed:
-        reasons.append(f"{len(failed)} device(s) did not succeed: {sorted(failed)}")
+        reasons.append(f"{W.counted(len(failed), 'device')} did not succeed: {sorted(failed)}")
     reasons += _reach_cut(report)
 
     if inventory is None:
@@ -2268,17 +2270,17 @@ def _baseline_earned(report: dict, pending: list, failed: list,
         off = [h for h in missing if not (judged["devices"].get(h) or {}).get("ok")]
         if off:
             # The count first, as a coverage reason reads (`repo.not_targeted_only`, C885).
-            reasons.append(f"{len(off)} device(s) not targeted: {off}, not shown at intent ("
+            reasons.append(f"{W.counted(len(off), 'device')} not targeted: {off}, not shown at intent ("
                            + ", ".join(f"{h}: {judged['devices'].get(h, {}).get('why') or '?'}"
                                        for h in off) + ")")
         elif judged["head"]:
             standing = {"head": judged["head"],
                         "devices": {h: judged["devices"][h] for h in missing}}
         else:
-            reasons.append(f"{len(missing)} device(s) not targeted: {missing}, not shown at "
+            reasons.append(f"{W.counted(len(missing), 'device')} not targeted: {missing}, not shown at "
                            "intent (the repository's head could not be read)")
     elif missing:
-        reasons.append(f"{len(missing)} device(s) not targeted: {missing}")
+        reasons.append(f"{W.counted(len(missing), 'device')} not targeted: {missing}")
 
     if not source_ref:
         return {"baseline": not reasons, "measured": sorted(measured),
@@ -2295,7 +2297,7 @@ def _baseline_earned(report: dict, pending: list, failed: list,
 
     unmeasured = sorted(inventory - measured)
     if unmeasured:
-        reasons.append(f"{len(unmeasured)} device(s) were not measured against "
+        reasons.append(f"{W.counted(len(unmeasured), 'device')} {W.plural(len(unmeasured), 'was', 'were')} not measured against "
                        f"{source_ref}: {unmeasured}")
 
     residual = []
@@ -2316,7 +2318,7 @@ def _baseline_earned(report: dict, pending: list, failed: list,
                                   + outcome["only_right"][:3]),
             })
     if residual:
-        reasons.append(f"{len(residual)} device(s) do not match {source_ref}: "
+        reasons.append(f"{W.counted(len(residual), 'device')} {W.plural(len(residual), 'does', 'do')} not match {source_ref}: "
                        + ", ".join(r["device"] for r in residual))
 
     return {"baseline": not reasons, "measured": sorted(measured),

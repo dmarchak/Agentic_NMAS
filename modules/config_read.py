@@ -31,6 +31,7 @@ across every list): no genuine golden holds a prompt-shaped line or a second
 """
 
 import logging
+from modules import words as W
 import re
 
 log = logging.getLogger(__name__)
@@ -93,11 +94,11 @@ def problems(text: str, hostname: str, previous: str = None, strict: bool = True
         out.append(f"it does not end with `end`: its last line is {body[-1][:60]!r}")
     prompts = [l for l in lines if PROMPT.match(l)]
     if prompts:
-        out.append(f"it holds {len(prompts)} device prompt line(s), the first "
+        out.append(f"it holds {W.counted(len(prompts), 'device prompt line')}, the first "
                    f"{prompts[0][:60]!r}")
     echoed = [l for l in lines if ECHO.match(l)]
     if echoed:
-        out.append(f"it holds {len(echoed)} echoed command(s)")
+        out.append(f"it holds {W.counted(len(echoed), 'echoed command')}")
     names = [l.split()[1] for l in lines if l.startswith("hostname ") and len(l.split()) > 1]
     if len(names) > 1 or (strict and not names):
         out.append(f"it holds {len(names)} `hostname` lines where one configuration has one")
@@ -151,12 +152,12 @@ def output_problems(text: str, prompt: str = "") -> list:
     out = []
     echoed = [l for l in lines if ECHO.match(l)]
     if echoed:
-        out.append(f"it holds {len(echoed)} echoed command(s), the first {echoed[0][:60]!r}: "
+        out.append(f"it holds {W.counted(len(echoed), 'echoed command')}, the first {echoed[0][:60]!r}: "
                    "a second command's output follows")
     if prompt and USABLE_PROMPT.fullmatch(prompt):
         own = [l for l in lines if re.fullmatch(re.escape(prompt) + r"(\([^)]*\))?[#>]\s*", l)]
         if own:
-            out.append(f"it holds {len(own)} line(s) that are the session's own prompt")
+            out.append(f"it holds {W.counted(len(own), 'line')} that are the session's own prompt")
     return out
 
 

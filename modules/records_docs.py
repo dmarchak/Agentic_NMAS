@@ -34,6 +34,7 @@ import dataclasses
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 from typing import Callable
 from modules import filestore
@@ -464,7 +465,7 @@ def move(fingerprint: str, actor: str, verified: str, connector=None, store: str
                     "recorded": entry.get("recorded", True)}
         for path in st.files().values():
             os.chmod(path, 0o400)
-        step("read-only", f"{len(st.files())} file(s) now read-only, kept for a release")
+        step("read-only", f"{W.counted(len(st.files()), 'file')} now read-only, kept for a release")
     return {"ok": True, "steps": steps, "check": result, "switched_back": None,
             "recorded": entry.get("recorded", True)}
 
@@ -488,7 +489,7 @@ def move_back(fingerprint: str, actor: str, verified: str, connector=None,
                 if _exists(conn, st) else [])}
         done = back(actor, verified, connector, store)
         steps.append({"name": "export", "ok": True,
-                      "detail": ", ".join(f"{n}: {c} save(s) since the move"
+                      "detail": ", ".join(f"{n}: {W.counted(c, 'save')} since the move"
                                           for n, c in done["exported"].items())
                       or "no document was kept on the database"})
         steps.append({"name": "switch", "ok": True,

@@ -93,10 +93,10 @@ class TestThePreview:
         assert lines[0].startswith("r1") and "+ enable secret" in lines[1]
         ops = {o["name"]: o["value"] for o in p["targets"][0]["operands"]}
         assert ops["key fingerprint"] == bg.key_fingerprint(lab["key"])
-        assert ops["key opens"] == "1 of 1 stored value(s)"
+        assert ops["key opens"] == "1 of 1 stored value"
         said = " ".join(i["text"] for i in p["what_not"]["items"])
         assert "never written to this host's disk" in said and "cannot see where" in said
-        assert p["confirm"]["button"] == "Build, verify and download (2 device(s))"
+        assert p["confirm"]["button"] == "Build, verify and download (2 devices)"
         assert _audit(lab) == [] and _log(lab) == [], "a preview writes nothing"
         # Credentials draws it (tests/test_credentials_v2.py); today's renderer did until P7-27.
         assert p["titles"]["program"] == "What the record will hold"
@@ -222,7 +222,9 @@ class TestJobHealthSaysWhatTheHostKnows:
                "devices": bg.digests_of(DEVICES)}
         (r,) = job_health.breakglass_rows(exports={"state": "ok", "by_list": {LIST: row}},
                                           current={LIST: bg.digests_of(DEVICES)})
-        assert r["state"] == "ok" and f"downloaded by {TEST_PERSON} at" in r["detail"]
+        # C3151: the row draws the person by name, never the verified identity whole.
+        assert r["state"] == "ok" and "downloaded by test-person at" in r["detail"]
+        assert TEST_PERSON not in r["detail"]
         assert "verify the copy you keep" in r["detail"]
 
     def test_a_stale_row_opens_the_export(self):

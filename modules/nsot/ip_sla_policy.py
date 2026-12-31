@@ -42,6 +42,7 @@ for one probe every 10 s, C93), so a cost on IOS-XE says it is not measured.
 """
 
 from modules.nsot.platform import platform_words
+from modules import words as W
 import ipaddress
 import re
 
@@ -409,7 +410,7 @@ def cost_words(platform: str, frequency: int, probes: int = 1) -> str:
                 "switch's (about 12% of its CPU for one probe every 10 s)")
     pct, at = m
     est = pct * at / frequency * probes
-    return (f"about {est:.1f}% of its CPU for {probes} probe(s) every {frequency} s (measured on "
+    return (f"about {est:.1f}% of its CPU for {W.counted(probes, 'probe')} every {frequency} s (measured on "
             f"s3: about {pct:g}% for one probe every {at} s, scaled by frequency)")
 
 

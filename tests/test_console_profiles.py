@@ -120,7 +120,7 @@ def test_every_prompt_state_is_compiled_in_classification_order():
 def test_an_unknown_top_level_key_is_refused():
     data = shipped_data()
     data["extra"] = 1
-    refused(data, "the profile has unknown key(s) ['extra']")
+    refused(data, "the profile has unknown key ['extra']")
 
 
 @pytest.mark.parametrize("key", P.TOP_KEYS)
@@ -144,7 +144,7 @@ def test_text_that_is_not_json_is_refused():
 def test_an_unknown_nested_key_is_refused(section, key):
     data = shipped_data()
     data[section][key] = ["x"]
-    refused(data, f"{section} has unknown key(s) ['{key}']")
+    refused(data, f"{section} has unknown key ['{key}']")
 
 
 @pytest.mark.parametrize("section,key", [("prompts", "more"), ("prompts", "boot"),
@@ -204,7 +204,7 @@ def test_printable_ascii_at_both_ends_is_accepted():
     ([], "prompts.more is [], not a non-empty list of patterns"),
     ("--More--", "prompts.more is '--More--', not a non-empty list of patterns"),
     (["("], "prompts.more[0] '(' is not a regular expression"),
-    (["(--More--)"], "prompts.more[0] '(--More--)' has 1 group(s), 0 expected"),
+    (["(--More--)"], "prompts.more[0] '(--More--)' has 1 group, 0 expected"),
     ([""], "prompts.more[0] is '', not a non-empty string"),
 ])
 def test_a_bad_prompt_pattern_list_is_refused(value, match):
@@ -220,7 +220,7 @@ def test_ignore_may_be_empty_but_must_be_a_list_of_group_free_patterns():
     data["ignore"] = "x"
     refused(data, "ignore is 'x', not a list of patterns")
     data["ignore"] = ["(%x)"]
-    refused(data, "ignore[0] '(%x)' has 1 group(s), 0 expected")
+    refused(data, "ignore[0] '(%x)' has 1 group, 0 expected")
 
 
 @pytest.mark.parametrize("section,key", [("blank_check", "startup_entry"), ("mac", "pattern")])
@@ -228,7 +228,7 @@ def test_ignore_may_be_empty_but_must_be_a_list_of_group_free_patterns():
 def test_a_reading_pattern_must_have_exactly_one_group(section, key, pattern, groups):
     data = shipped_data()
     data[section][key] = pattern
-    refused(data, f"{section}.{key} {pattern!r} has {groups} group(s), 1 expected")
+    refused(data, f"{section}.{key} {pattern!r} has {groups} group{'' if groups == 1 else 's'}, 1 expected")
 
 
 @pytest.mark.parametrize("section", ["blank_check", "mac"])

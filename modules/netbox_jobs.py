@@ -23,6 +23,7 @@ tracking's is the removal record (`netbox_guard.record_removal`).
 
 import json
 import logging
+from modules import words as W
 import os
 import threading
 import time
@@ -173,7 +174,7 @@ def history(list_name: str) -> dict:
         if mine:
             rows.append(dict(doc, id=name[:-len(".json")]))
     rows.sort(key=lambda r: str(r.get("at") or ""), reverse=True)
-    return {"rows": rows, "error": (f"{len(bad)} NetBox job record(s) could not be read "
+    return {"rows": rows, "error": (f"{W.counted(len(bad), 'NetBox job record')} could not be read "
                                     f"({bad[0]})" if bad else "")}
 
 

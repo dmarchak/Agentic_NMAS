@@ -21,6 +21,7 @@ NetBox holds (`device_choices`) or a name it is given.
 """
 
 import logging
+from modules import words as W
 import os
 import threading
 
@@ -294,7 +295,7 @@ def _free_moved(holder_id: int, address: str):
                  + (plan.get("deletes") or [])]
         return (f"what NetBox device {holder_id} holds changed since the preview of freeing "
                 f"{address}: the preview's plan hashed {approved[:12]}, NetBox's now hashes "
-                f"{now[:12]} ({len(names)} address(es): {', '.join(names) or 'none'}): "
+                f"{now[:12]} ({W.counted(len(names), 'address', 'addresses')}: {', '.join(names) or 'none'}): "
                 "preview again")
     return words
 
@@ -971,7 +972,7 @@ def _moved(device: str, what: str, read: dict):
     def words(approved: str, now: str, plan: dict) -> str:
         held = ((read.get("facts") or {}).get("record") or {}).get("status")
         if what in ("address", "device"):
-            held = (f"not planned, with {len(plan['creates'])} object(s) to create and "
+            held = (f"not planned, with {W.counted(len(plan['creates']), 'object')} to create and "
                     f"{len(plan['updates'])} to update")
         return (f"{device}'s NetBox record changed since the preview: the preview's plan hashed "
                 f"{approved[:12]}, NetBox's now hashes {now[:12]} (its {what} now "
@@ -1187,7 +1188,7 @@ def start_import(operation: str, list_name: str, data: dict, actor: str,
                 if on_end:
                     on_end(outcome)
         threading.Thread(target=_run_all, daemon=True, name="netbox-import-all").start()
-        return {"ok": True, "status": "started", "list": f"{len(payload)} list(s)",
+        return {"ok": True, "status": "started", "list": f"{W.counted(len(payload), 'list')}",
                 "device_count": sum(len(d) for _, d in payload)}
 
     name, devices = list_devices(list_name)

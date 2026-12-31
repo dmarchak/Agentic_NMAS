@@ -29,6 +29,7 @@ baseline.
 """
 
 import logging
+from modules import words as W
 import os
 import re
 
@@ -264,10 +265,10 @@ def explain(result: dict) -> str:
         mine = [l[2:] for l in lines if l.startswith(sign + " ")][:DENIAL_LINES]
         shown = "; ".join(f"`{l}`" for l in mine)
         more = count - len(mine)
-        parts.append(f"{count} line(s) {what}" + (f" ({shown}" + (f"; and {more} more" if more > 0
+        parts.append(f"{W.counted(count, 'line')} {what}" + (f" ({shown}" + (f"; and {more} more" if more > 0
                                                               else "") + ")" if mine else ""))
     if result.get("reordered"):
-        parts.append(f"{result['reordered']} section(s) in a different order")
+        parts.append(f"{W.counted(result['reordered'], 'section')} in a different order")
     return "differs from its committed intent: " + ("; ".join(parts) or "differs")
 
 

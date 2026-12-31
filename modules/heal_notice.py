@@ -59,6 +59,7 @@ may quote the intent section's masked lines: configuration lines are never in a 
 """
 
 import logging
+from modules import words as W
 import os
 import re
 import threading
@@ -775,7 +776,7 @@ def _fixit_state(inc, trigger: dict, now: float, reserved_usd: float = 0.0, *,
             from modules.money import exact_usd as usd
             return "capped", "day", (
                 f"today's AI spend {usd(float(spent['usd']))}"
-                + (f" plus {usd(flying['usd'])} reserved by {flying['calls']} call(s) in flight"
+                + (f" plus {usd(flying['usd'])} reserved by {W.counted(flying['calls'], 'call')} in flight"
                    if flying["calls"] else "")
                 + (f" plus {usd(held)} held by the investigations started with it" if held
                    else "")

@@ -17,6 +17,7 @@ Reads only: every value here comes from the job, the apply, or git.
 """
 
 import logging
+from modules import words as W
 import time
 
 log = logging.getLogger(__name__)
@@ -899,7 +900,7 @@ def deploy_card(ref, host: str, entry: dict, preview: dict, viewer: dict, *,
     summary = (f"Deploy {host}'s committed intent, merge-only"
                + (", with the lines you ticked for removal" if removing else "")
                + (f": {_changes_words(changes, len(lines))}, sent in order." if lines and changes
-                  else f": exactly these {len(lines)} line(s) are sent, in order." if lines
+                  else f": exactly these {W.counted(len(lines), 'line')} {W.plural(len(lines), 'is', 'are')} sent, in order." if lines
                   # A build that was refused is a refusal, never "nothing to send" (finding
                   # 4b, C2286, 2026-11-01: it read as if the device matched).
                   else ": refused while building the program, so nothing is sent." if refused
@@ -1052,7 +1053,7 @@ def restore_card(ref, host: str, moment: str, plan: dict, viewer: dict, *,
     words = card["moment_words"]
     if lines:
         summary = (f"Re-apply {host}'s saved config as it was at {words}, and its committed intent "
-                   f"with it: {len(lines)} line(s) to send, merge-only.")
+                   f"with it: {W.counted(len(lines), 'line')} to send, merge-only.")
         none = program.get("none", "")
     elif blocking or refused:
         summary = f"Re-apply {host}'s saved config as it was at {words}: refused, nothing is sent."

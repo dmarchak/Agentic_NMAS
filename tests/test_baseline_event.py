@@ -154,7 +154,7 @@ class TestAGoldenCommittedWritesItsEvent:
         (ctx,) = seen
         assert ctx.get("shas") == [first, second] and ctx["sha"] == second, ctx
         got = BE.golden_hook(ctx)
-        assert got["message"].startswith("2 golden(s)"), got
+        assert got["message"].startswith("2 goldens"), got
         body = json.loads((data / "events" / "golden-committed" / "Default").read_text())
         assert body["devices"] == ["r1", "r2"]
 

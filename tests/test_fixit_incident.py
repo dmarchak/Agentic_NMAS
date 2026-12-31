@@ -423,7 +423,7 @@ class TestAttemptsAreDerived:
                 fh.write('{"id": "' + name + '", "key": "telemetry-resub')
         got = F.attempts(inc(), now=LATER)
         assert got["state"] == "incomplete" and got["unreadable"] == [f"{inside}.json"]
-        assert got["error"] == f"1 run record(s) of {NET} could not be read ({inside}.json)"
+        assert got["error"] == f"1 run record of {NET} could not be read ({inside}.json)"
         assert len(got["attempts"]) == 1, "what was read is still given"
         assert F.repeat_of(inc(), R.KEY, {"subs": ["102"]}, now=LATER)["complete"] is False
         assert F.state_of(inc(), None, now=LATER) == "open", "no cancel: nothing to tell"
@@ -1093,7 +1093,7 @@ class TestTheCost:
         assert (got["state"], got["usd"], got["calls"]) == ("unreadable", None, 0)
         assert got["error"].startswith("the record of AI calls could not be read "
                                        "(IsADirectoryError: ")
-        assert got["error"].endswith(f"so what {ID}'s 1 call(s) cost is not known")
+        assert got["error"].endswith(f"so what {ID}'s 1 call cost is not known")
         line = F.cancel(inc(), ACTOR, "access")
         assert line["ai_usd"] is None and line["ai_unread"] == got["error"]
 
@@ -1103,7 +1103,7 @@ class TestTheCost:
         got = F.cost_so_far(inc())
         assert (got["state"], got["usd"], got["missing"]) == (
             "partial", pytest.approx(0.05), [CALL_B])
-        assert got["error"] == (f"the record of AI calls holds no row for 1 of the 2 call(s) "
+        assert got["error"] == (f"the record of AI calls holds no row for 1 of the 2 calls "
                                 f"{ID} names ({CALL_B}): the sum is of the rest")
 
 

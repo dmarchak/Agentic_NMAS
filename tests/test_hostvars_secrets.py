@@ -492,7 +492,7 @@ class TestCommittedIntentMustBePrintableAscii:
             hostvars.write_committed_text(
                 str(tmp_path), "s4", "hostname: s4\ndescription: a — b\n")
         assert str(exc.value) == (
-            "s4: host_vars contains 1 character(s) an IOS CLI cannot accept — '—' (U+2014) "
+            "s4: host_vars contains 1 character an IOS CLI cannot accept — '—' (U+2014) "
             "at line 2, column 16. Use printable ASCII (0x20-0x7E); an em dash or a smart "
             "quote desynchronises the device's line parser and truncates the command.")
 
@@ -505,7 +505,7 @@ class TestCommittedIntentMustBePrintableAscii:
         with pytest.raises(hostvars.NonPrintableContent) as exc:
             hostvars.assert_printable("a\tb\r\nc\n“d”\n", "s4")
         words = str(exc.value)
-        assert "contains 4 character(s)" in words
+        assert "contains 4 characters" in words
         assert ("'\\t' (U+0009) at line 1, column 2, '\\r' (U+000D) at line 1, column 4, "
                 "'“' (U+201C) at line 3, column 1, and 1 more.") in words
         with pytest.raises(hostvars.NonPrintableContent) as exc:     # exactly three: no "more"

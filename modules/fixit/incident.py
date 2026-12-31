@@ -87,6 +87,7 @@ import datetime
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import re
 import time
@@ -669,7 +670,7 @@ def attempts(incident: Incident, resolved: float = None, *, now: float = None,
     if rec["state"] == "unreadable":
         why.append(rec["error"])
     if bad:
-        why.append(f"{len(bad)} run record(s) of {incident.network} could not be read "
+        why.append(f"{W.counted(len(bad), 'run record')} of {incident.network} could not be read "
                    f"({', '.join(sorted(bad)[:5])}{', …' if len(bad) > 5 else ''})")
     if truncated:
         why.append(f"{incident.network} holds more than the {limit} newest run records read, "
@@ -761,7 +762,7 @@ def calls_of(incident: Incident) -> dict:
     if got["state"] == "unreadable":
         return {"state": "unreadable", "calls": [], "missing": [],
                 "error": (f"the record of AI calls could not be read ({got['error']}), so what "
-                          + (f"{incident.id}'s {len(ids)} call(s)" if ids else
+                          + (f"{incident.id}'s {W.counted(len(ids), 'call')}" if ids else
                              f"{incident.id}'s AI calls") + " cost is not known")}
     rows = {r.get("id"): r for r in got["rows"]}
     missing = [c for c in ids if c not in rows]
@@ -789,7 +790,7 @@ def calls_of(incident: Incident) -> dict:
                       for c in ids if c in rows],
             "missing": missing,
             "error": (f"the record of AI calls holds no row for {len(missing)} of the "
-                      f"{len(ids)} call(s) {incident.id} names ({', '.join(missing[:5])}"
+                      f"{W.counted(len(ids), 'call')} {incident.id} names ({', '.join(missing[:5])}"
                       f"{', …' if len(missing) > 5 else ''}): the sum is of the rest"
                       if missing else "")}
 

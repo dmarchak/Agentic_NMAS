@@ -380,7 +380,7 @@ class TestTheRun:
         out = reload_op.run("Lab", "r2", actor="a", fingerprint=_fp(run_lab), reason="r e a s",
                             reader=lambda d: next(reads), reloader=run_lab["reloader"],
                             wait=run_lab["back"])
-        assert out["outcome"] == "differs" and "line(s) gone" in out["steps"][-1]["detail"]
+        assert out["outcome"] == "differs" and re.search(r"\d+ lines? gone", out["steps"][-1]["detail"])
 
     def test_a_window_that_cannot_be_recorded_sends_nothing(self, run_lab, monkeypatch):
         from modules import restarts

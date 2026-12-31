@@ -339,7 +339,7 @@ class TestAPeerOutsideManagementIsNamed:
                        address_map=amap)
         lines = gs.claim_lines(snap)
         assert snap["claim"] == gs.WORKING
-        assert lines[0].startswith("Claim: configured and working, resting on 2 routing peer(s)")
+        assert lines[0].startswith("Claim: configured and working, resting on 2 routing peers")
         assert "Outside management: r3: bgp 198.51.100.1, bgp 2001:DB8:51::2" in lines
         assert lines[-1].startswith("Limits: the tool sees what the managed devices report")
 

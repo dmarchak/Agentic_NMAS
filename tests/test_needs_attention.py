@@ -87,7 +87,7 @@ class TestTheSourceContract:
         def broken():
             raise KeyError("jobs")
         page = A.needs_attention([broken])
-        assert page["headline"] == "1 thing(s) need attention"
+        assert page["headline"] == "1 thing needs attention"
         assert page["rows"][0]["level"] == "unknown" and page["unreadable"] == ["broken"]
 
     def test_a_source_past_its_promise_is_a_row_never_a_quiet_healthy_page(self):
@@ -136,7 +136,7 @@ class TestJobHealthAsASource:
     def test_ok_jobs_are_not_rows_and_are_counted_as_looked_at(self):
         res = A.job_health_source(_health(_ok(NOW - 60)))
         assert res["rows"] == []
-        assert res["checked"] == f"{len(J.JOBS)} job-health row(s), {len(J.JOBS)} ok"
+        assert res["checked"] == f"{len(J.JOBS)} job-health rows, {len(J.JOBS)} ok"
         assert res["detail"] == "read now"
 
     def test_a_stale_job_says_since_it_went_stale(self):
@@ -452,7 +452,7 @@ class TestDriftAsASource:
         res = A.drift_source()
         drifted = {r["id"].split(":", 2)[2]: r for r in res["rows"]}["drifted:r2"]
         import re
-        got = re.search(r"by (\d+) changed line\(s\), read at \d{4}-\d\d-\d\dT", drifted["cause"])
+        got = re.search(r"by (\d+) changed lines?, read at \d{4}-\d\d-\d\dT", drifted["cause"])
         assert got, drifted["cause"]
         # C2807: the row's Details carry the same count its words say, never the diff's length.
         assert 0 < int(got.group(1)) == drifted["operands"]["changed_lines"], drifted["operands"]
@@ -464,7 +464,7 @@ class TestDriftAsASource:
                 "drifted_devices": [{"hostname": "r2", "diff_lines": 11}]}
         res = A.drift_source(_status(last_run=last, last_ts=NOW - 600), now=NOW)
         r = next(x for x in res["rows"] if x["id"].endswith("drifted:r2"))
-        assert "by 11 diff line(s), seen by the drift check at " in r["cause"], r["cause"]
+        assert "by 11 diff lines, seen by the drift check at " in r["cause"], r["cause"]
 
     def test_a_real_run_gives_a_row_per_device_it_did_not_clear(self, monkeypatch, tmp_path):
         """Through run_drift_check(): r1 clean, r2 drifted, r3 no golden, r4
@@ -643,7 +643,7 @@ class TestApprovalsAsASource:
     def test_absent_is_nothing_waiting(self, queue):
         res = A.approvals_source()
         assert res["state"] == "read" and res["rows"] == []
-        assert res["checked"] == "list lab: 0 pending approval(s)"
+        assert res["checked"] == "list lab: 0 pending approvals"
 
     def test_a_drift_item_folds_into_its_drift_row(self, queue):
         page = A.needs_attention([lambda: A.drift_source(_drift_status_with("r2"), now=NOW),
@@ -654,7 +654,7 @@ class TestApprovalsAsASource:
         assert r["attached"][0]["source"] == "approvals"
         assert r["action"]["label"].startswith("Save r2's running config as its saved config from its History tab")
         assert r["action"]["href"] == "/v2/device/r2?tab=history"
-        assert "1 thing(s)" in page["headline"]
+        assert "1 thing" in page["headline"]
         html = _panel(page)
         assert "Also: An approval is waiting" in html
 
@@ -841,7 +841,7 @@ class TestDeploysAsASource:
         # (v2 has no Changes tab), and offers no Persist: nothing was sent.
         assert "History tab" in r["action"]["label"] and "open" not in r["action"]
         assert r["action"]["href"] == "/v2/device/s3?tab=history"
-        assert "1 clean" in res["checked"] and "2 device(s)" in res["checked"]
+        assert "1 clean" in res["checked"] and "2 devices" in res["checked"]
 
     def _row(self, host, outcome, sent, at, **kw):
         return {"device": host, "outcome": outcome, "sent": sent, "at": at,
@@ -1071,7 +1071,7 @@ class TestRepeatedAuthorisationsAsASource:
         assert r["since"] == "2026-09-20T10:00:00Z" and "still the same port" in r["cause"]
         # The History tab (C908): no page has had a Changes tab since today's device page left.
         assert r["level"] == "warning" and "History tab" in r["action"]["label"]
-        assert "2 device(s)" in res["checked"]
+        assert "2 devices" in res["checked"]
 
     def test_twice_is_not_a_pattern(self, store):
         self._write(store, [self._row("2026-09-20T10:00:00Z", "s4", "retry after a failure"),

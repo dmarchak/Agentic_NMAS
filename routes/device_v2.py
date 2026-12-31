@@ -14,6 +14,7 @@ moves for a DHCP or ZTP device).
 """
 
 import logging
+from modules import words as W
 import time
 
 from flask import Blueprint, jsonify, render_template, request
@@ -2635,7 +2636,7 @@ def deploy(name):
     if c.get("state") == "preview" and not any(not r.get("why_not") for r in residue):
         why = (f"{dev.get('hostname', '')} holds no line its committed intent lacks"
                if not residue else
-               f"of the {len(residue)} line(s) {dev.get('hostname', '')} holds and its intent "
+               f"of the {W.counted(len(residue), 'line')} {dev.get('hostname', '')} holds and its intent "
                f"lacks, none can be removed here ({residue[0].get('why_not')})")
         return _strict(render_template("v2/_removal_row.html", why=why,
                                        in_menu=request.args.get("menu") == "1"))

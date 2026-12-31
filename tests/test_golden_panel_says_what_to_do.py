@@ -220,7 +220,7 @@ class TestTheLegacySurvivalCheck:
             fh.write("snmp-server location only-here\n")
         s = self._surv(lab, "r5")
         assert s["state"] == "lost"
-        assert "differs from all 1 committed version(s)" in s["words"]
+        assert "differs from all 1 committed version" in s["words"]
         r9 = self._surv(lab, "r9")
         assert r9["state"] == "lost" and "never held golden/r9.cfg" in r9["words"]
 

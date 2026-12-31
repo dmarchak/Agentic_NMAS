@@ -59,6 +59,7 @@ import datetime
 import io
 import json
 import logging
+from modules import words as W
 import time
 from urllib.parse import urlencode
 
@@ -696,7 +697,7 @@ def _b4_rows(network: str, row: dict) -> list:
                             case=row.get("case") or "",
                             expected="found by evidence " + " ".join(row.get("issue") or []),
                             got=(f"not answered ({row['error']})" if row.get("error") else
-                                 f"{len(findings)} finding(s), none citing it"
+                                 f"{W.counted(len(findings), 'finding')}, none citing it"
                                  + (f": {cited}" if cited else "")),
                             link=record, source="sdn_evaluations"))
     for f in findings:

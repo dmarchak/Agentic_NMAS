@@ -51,6 +51,7 @@ from modules.cut import cut
 import hashlib
 import json
 import logging
+from modules import words as W
 import os
 import threading
 import time
@@ -243,7 +244,7 @@ def completeness(definitions: dict, view_uids) -> tuple:
     token cannot read, a page missing), so no change is judged from it."""
     missing = sorted({u for u in view_uids if u} - set(definitions or {}))
     if missing:
-        return False, (f"the rules view lists {len(missing)} rule(s) the ruler did not return "
+        return False, (f"the rules view lists {W.counted(len(missing), 'rule')} the ruler did not return "
                        f"({', '.join(missing[:5])}{', …' if len(missing) > 5 else ''})")
     return True, ""
 

@@ -145,6 +145,7 @@ app's `_start_background_daemons()`, and only there.
 import calendar
 import json
 import logging
+from modules import words as W
 import os
 import re
 import threading
@@ -1019,7 +1020,7 @@ def _record_backoff(doc: dict, before: dict, reader: Reader, started: float) -> 
             # Never past the grace's end: the judgement there is a read's.
             delay = min(delay, max(1, int(until - started)))
     doc["retry"] = {"in_seconds": int(delay),
-                    "why": (f"nothing answered {streak} read(s) running: retried after "
+                    "why": (f"nothing answered {W.counted(streak, 'read')} running: retried after "
                             f"{BACKOFF_FIRST_SECONDS} s, doubling to "
                             f"{min(BACKOFF_CAP_SECONDS, reader.interval_seconds)} s, until a "
                             "read is answered (rule 14)")}
@@ -1701,7 +1702,7 @@ def answer_bound(name: str) -> dict:
         return {"seconds": None, "basis": "no run of this check has been timed here yet"}
     slowest = max(took)
     return {"seconds": max(1, -(-int(slowest * 2.5) // 1000)),
-            "basis": (f"2.5x the slowest of its last {len(took)} run(s), "
+            "basis": (f"2.5x the slowest of its last {W.counted(len(took), 'run')}, "
                       f"{slowest / 1000:.1f} s")}
 
 

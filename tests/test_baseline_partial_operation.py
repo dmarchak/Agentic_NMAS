@@ -107,7 +107,7 @@ class TestAPartialOperation:
         body = subprocess.run(["git", "-C", repo, "log", "-1", "--format=%B"],
                               capture_output=True, text=True).stdout
         assert "Source: pipeline" in body and "Devices: r2" in body
-        assert re.search(r"^Baseline: denied: 8 device\(s\) not targeted: \['r1', 'r3', ",
+        assert re.search(r"^Baseline: denied: 8 devices not targeted: \['r1', 'r3', ",
                          body, re.M), body
 
     def test_the_row_says_what_it_was_and_offers_save_all(self, nine, client, monkeypatch):
@@ -118,7 +118,7 @@ class TestAPartialOperation:
                              "cover the network")
         assert (f"The last commit (a deploy to r2, commit {out['commit'][:10]} at "
                 in r["cause"])
-        assert ("did not cover the network (8 device(s) not targeted), so it earned no "
+        assert ("did not cover the network (8 devices not targeted), so it earned no "
                 "fleet snapshot: Save all configs takes one.") in r["cause"]
         assert "Resolve each departure" not in r["action"]["label"]
         assert r["action"]["label"].startswith("Save all configs takes one")
@@ -181,7 +181,7 @@ class TestTheStateDecides:
         (r,) = A.baseline_source()["rows"]
         assert r["kind"] == "differs" and r["devices"] == ["r2"]
         assert r["what"] == f"r2 differs from the last fleet snapshot, {tag}"
-        assert f"Saved configs changed since {tag}: r2 (2 line(s)); 1 commit since it" \
+        assert f"Saved configs changed since {tag}: r2 (2 lines); 1 commit since it" \
             in r["cause"]
         assert f"(a deploy to r2, commit {out['commit'][:10]} at " in r["cause"]
         assert "did not cover the network" not in r["what"]
@@ -201,7 +201,7 @@ class TestTheStateDecides:
         _deploy_to_r2(new)
         (r,) = A.baseline_source()["rows"]
         assert r["what"] == f"r2 differs from the last fleet snapshot, {tag}"
-        assert "r2 (2 line(s))" in r["cause"] and "Kettle" not in repr(r)
+        assert "r2 (2 lines)" in r["cause"] and "Kettle" not in repr(r)
 
     def test_with_no_snapshot_to_compare_the_row_stands(self, nine):
         """Nothing earned yet: the partial operation's row, as before (C885)."""

@@ -69,7 +69,7 @@ class TestOnlyAChangedCredentialRefuses:
         with pytest.raises(CredentialWouldChange) as exc:
             _assert(CAPTURE.replace(HASH, HASH[:-1] + "X"))
         assert str(exc.value).startswith(
-            "refusing to deploy to r6: it would rewrite 1 credential(s) the device already "
+            "refusing to deploy to r6: it would rewrite 1 credential the device already "
             "holds -- username:admin")
 
     def test_the_enable_secret_is_covered_too(self):

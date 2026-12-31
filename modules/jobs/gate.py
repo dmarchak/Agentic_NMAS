@@ -39,6 +39,7 @@ gives the same verdict, check by check, however loaded the host; the times are i
 """
 
 import ast
+from modules import words as W
 import re
 from dataclasses import dataclass, field
 from typing import Optional
@@ -448,11 +449,11 @@ def meta_check(card, run) -> Check:
         return Check("meta", False,
                      ", ".join(([f"{len(differ)} of {len(pairs)} fields differ"] if differ
                                 else [])
-                               + ([f"{len(inputs)} input(s) differ"] if inputs else [])),
+                               + ([f"{W.counted(len(inputs), 'input')} {W.plural(len(inputs), 'differs', 'differ')}"] if inputs else [])),
                      ACTIONS["meta"], differ + inputs)
     return Check("meta", True, f"the job's meta says what {spec_card.SPEC} says: "
                                f"{meta.name}, {meta.permission}, its scope and its "
-                               f"{len(card.inputs)} input(s)", "")
+                               f"{W.counted(len(card.inputs), 'input')}", "")
 
 
 def inputs_differ(card, job_inputs) -> tuple:

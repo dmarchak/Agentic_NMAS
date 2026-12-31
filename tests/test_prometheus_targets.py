@@ -357,7 +357,7 @@ class TestTheJobHealthRow:
         (row,) = P.health_rows(_Prom(_capture(), config=_static_yaml()), _generated(),
                                directory="", now=_at(RELOADED) + 3600)
         assert row["state"] == "mismatch" and row["unit"] == "prometheus-targets"
-        assert ("4 SNMP job(s) do not read the generated targets in the config Prometheus "
+        assert ("4 SNMP jobs do not read the generated targets in the config Prometheus "
                 f"has LOADED (cisco_8000v, cisco_ipsla, cisco_vios_l2, lldp), loaded {RELOADED}"
                 in row["detail"])
         assert row["action"]["reference"] == "docs/PROMETHEUS_TARGETS.md"
@@ -388,7 +388,7 @@ class TestTheJobHealthRow:
 
         g = _generated()
         (row,) = P.health_rows(_Prom(_installed(g)), g, directory="", now=_at(RELOADED) + 3600)
-        assert row["state"] == "ok" and "4 SNMP job(s) scrape exactly" in row["detail"]
+        assert row["state"] == "ok" and "4 SNMP jobs scrape exactly" in row["detail"]
         assert "r6: its committed saved config configures no SNMP" in row["detail"]
         assert "Mercury does not regenerate them (no targets directory is set)" in row["detail"]
 

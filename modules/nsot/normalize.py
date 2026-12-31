@@ -28,6 +28,7 @@ Four jobs:
 
 import re
 import logging
+from modules import words as W
 
 log = logging.getLogger(__name__)
 
@@ -178,7 +179,7 @@ def self_signed_note(before, after) -> str:
     now = ", ".join(new_names) or "none"
     what = f"{was} -> {now}" if was != now else f"{now}, its body changed"
     return (f"~ {CERT_REGENERATED}: {what}; "
-            f"{sum(1 for l in new if l.strip())} line(s) recorded verbatim, not drawn")
+            f"{W.counted(sum(1 for l in new if l.strip()), 'line')} recorded verbatim, not drawn")
 
 
 #: The words a person reads in place of comment lines that differ (the operator,
