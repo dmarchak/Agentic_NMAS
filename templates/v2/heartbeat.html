@@ -47,7 +47,7 @@
   <div x-data="ipslaPost" data-url="{{ url_for('v2.heartbeat_apply') }}"
        data-body='{{ confirm_body }}'
        data-label="Write the ticked windows" data-busy="Measuring again and writing…" x-on:change="retick">
-  <p>{% if plan.needs %}{{ plan.needs }} of {{ plan.rows | length }} device(s) need a new window: the hourly check fails for them.{% else %}Every installed window still tells one missed heartbeat from two: nothing needs writing.{% endif %} {{ plan.restarts }}.</p>
+  <p>{% if plan.needs %}{{ plan.needs }} of {{ plan.rows | length }} {{ 'device needs' if plan.rows | length == 1 else 'devices need' }} a new window: the hourly check fails for them.{% else %}Every installed window still tells one missed heartbeat from two: nothing needs writing.{% endif %} {{ plan.restarts }}.</p>
   <div class="table-wrap">
     <table class="table hb-table">
       <thead><tr>
@@ -62,8 +62,8 @@
           <td>{% if r.new %}{{ r.new.window }} s <span class="muted">{{ r.new.basis }}</span>{% if r.needs %} {{ badge('needs a new window', 'warn') }}{% elif r.changes %} <span class="muted">(the installed one is still right)</span>{% endif %}{% else %}<span class="muted">no longer told to heartbeat</span>{% endif %}</td>
           <td class="muted">
             {%- if r.new and r.new.lo is not none %}gaps {{ r.new.lo }}-{{ r.new.hi }} s (n={{ r.new.n }}, rate {{ r.new.rate }}), band {{ r.band[0] }}-{{ r.band[1] }} s
-            {%- elif r.new %}{{ r.new.n }} gap(s): too few to measure; {{ r.new.assumed_rate }} assumed
-            {%- endif %}{% if r.restarts %}; {{ r.restarts }} restart(s) excluded{% endif %}</td>
+            {%- elif r.new %}{{ r.new.n }} {{ 'gap' if r.new.n == 1 else 'gaps' }}: too few to measure; {{ r.new.assumed_rate }} assumed
+            {%- endif %}{% if r.restarts %}; {{ r.restarts }} {{ 'restart' if r.restarts == 1 else 'restarts' }} excluded{% endif %}</td>
           <td>{{ r.check }}</td>
           {#- C1489: an INSEPARABLE device needs a window no window can satisfy, so it is never
               ticked by default; its tick stays for a person who chooses it. -#}

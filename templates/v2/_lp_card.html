@@ -12,6 +12,6 @@
   <p class="muted small">Whether each device's log lines reach Loki: a test line sent from each, and which arrive, which never left, and which Mercury could not look for.</p>
   <form method="post" action="{{ url_for('reads_v2.logging_path_run') }}" hx-post="{{ url_for('reads_v2.logging_path_run') }}" hx-target="#lp-card" hx-swap="outerHTML">
     <input type="hidden" name="list" value="{{ lp.list }}">
-    <input type="hidden" name="fingerprint" value="{{ lp.fingerprint }}">    <span class="op-act"><button type="submit" class="btn" data-op="logging-path" hx-disabled-elt="this"{% if not lp.can_test %} disabled title="{{ lp.test_why }}. {{ test_does }}"{% else %} title="{{ test_does }}"{% endif %}{{ gate('reveal') }}><span class="op-idle">Test the logging path on {{ lp.list }}'s {{ lp.devices }} device{{ 's' if lp.devices != 1 }}</span><span class="op-busy">Starting the test…</span></button>{{ how('logging-path', compact=True, op='logging-path') }}</span>
+    <input type="hidden" name="fingerprint" value="{{ lp.fingerprint }}">    <span class="op-act"><button type="submit" class="btn" data-op="logging-path" hx-disabled-elt="this"{% if not lp.can_test %} disabled title="{{ lp.test_why }}. {{ test_does }}"{% else %} title="{{ test_does }}"{% endif %}{{ gate('reveal') }}><span class="op-idle">Test the logging path on {{ lp.list }}'s {{ lp.devices }} device{{ 's' if lp.devices != 1 }}</span><span class="op-busy">Starting the test…</span></button>{{ how('logging-path', compact=True, op='the logging path check') }}</span>
   </form>
 </section>

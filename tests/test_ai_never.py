@@ -29,11 +29,17 @@ is given. Everything reachable from an entry is the answer's reach.
   ``start`` or ``start_*`` of the product that starts a thread or a job (`Thread`, or the job
   registry's `capture_job.start`), and the plan engine's run.
 
+**A callable handed on** (C3689): a unit reached also reaches every unit handed to it as an
+argument anywhere in the product (`handed`: a name the caller's file binds, an attribute of one,
+or one of its own units), so a writer handed to an AI function that calls its parameter is
+reached, whoever hands it. It over-reaches on purpose: everything ever handed to a unit counts
+on every path through it.
+
 **What it assumes, and does not see.** A call through an object's attribute that no import
-names (``self.x()``, a callable passed in as an argument, a name built at run time) is no edge:
-the read loop's ``ask`` is handed in, so `read_loop.run` is an entry by name, and a run function
-handed to the AI as a callable would not be seen (tests/test_ai_fix_rule.py C scans for such
-references in modules/ai/). A class reached is reached whole.
+names (``self.x()``, a callable kept in a structure, a name built at run time) is no edge:
+the read loop's ``ask`` is handed in, so `read_loop.run` is an entry by name
+(tests/test_ai_fix_rule.py C scans for run functions referenced in modules/ai/). A class
+reached is reached whole.
 """
 import ast
 import functools
@@ -215,6 +221,88 @@ def graph(files: dict) -> dict:
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def handed_of(rel: str, source: str) -> tuple:
+    """``((callee, handed), ...)``: each call in *rel* whose function is a name the file binds
+    or one of its own module-level units, with each argument that is such a name too (C3689: a
+    writer handed to an AI function, which calls its parameter, is reached through the call,
+    wherever the call is written). A parameter or a local is never a unit (the shadowing
+    `units_of` applies), and an argument that is called there is the callee's input, not a
+    callable handed on."""
+    from tests.test_ai_fix_rule import resolved
+
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ()
+    module = module_of(rel)
+    package = module if rel.endswith("__init__.py") else os.path.dirname(rel).replace("/", ".")
+    bound, _imported = bindings(tree, package)
+    own = {n.name for n in tree.body
+           if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    shadow = {}
+    for fn in ast.walk(tree):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            names = _bound_in(fn)
+            if names:
+                for n in ast.walk(fn):
+                    shadow.setdefault(id(n), set()).update(names)
+
+    def unit(expr) -> str:
+        names = shadow.get(id(expr), set())
+        if isinstance(expr, ast.Name):
+            if expr.id in names:
+                return ""
+            if expr.id in own:
+                return f"{module}.{expr.id}"
+        root = expr
+        while isinstance(root, ast.Attribute):
+            root = root.value
+        if isinstance(root, ast.Name) and root.id in names:
+            return ""
+        return resolved(expr, bound) if isinstance(expr, (ast.Name, ast.Attribute)) else ""
+
+    out = set()
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call):
+            continue
+        callee = unit(call.func)
+        if not callee:
+            continue
+        for arg in list(call.args) + [k.value for k in call.keywords]:
+            if isinstance(arg, ast.Starred):
+                arg = arg.value
+            got = unit(arg)
+            if got:
+                out.add((callee, got))
+    return tuple(sorted(out))
+
+
+#: Callees whose handed units are not reached through them, each with why (C3689, measured
+#: 2026-12-31: the one path the widening added on the product ran an AI read's announce through
+#: the reader wake into `Reader`, and from there into every reader's own read).
+RUN_ON_THEIR_OWN = {
+    "modules.reader_job.Reader": "each reader's read is handed to it once, at registration; the "
+                                 "reader job runs it on its own cadence over its own reads, and "
+                                 "a wake asks it to run sooner, handing it nothing",
+}
+
+
+def handed(files: dict, units: dict) -> dict:
+    """``{unit: the units handed to it as an argument anywhere in *files*}`` (`handed_of`),
+    each name landed on its unit (`_unit_for`); a name that is no unit (a library's) is left,
+    and so is a callee of `RUN_ON_THEIR_OWN`."""
+    out = {}
+    for rel, source in files.items():
+        for callee, got in handed_of(rel, source):
+            c, g = _unit_for(callee, units), _unit_for(got, units)
+            if c in RUN_ON_THEIR_OWN:
+                continue
+            if c and g and g != c:
+                out.setdefault(c, set()).add(g)
+    return out
+
+
 def _unit_for(name: str, units: dict) -> str:
     """The unit a dotted name lands on: itself, or the unit it is an attribute of."""
     while name and name not in units:
@@ -262,14 +350,17 @@ def entries(units: dict, files: dict = None) -> list:
     return sorted(asking | {r for r in runs if r in units})
 
 
-def reach(units: dict, start) -> dict:
-    """``{unit: the unit it was reached from}`` for everything reachable from *start*."""
+def reach(units: dict, start, given: dict = None) -> dict:
+    """``{unit: the unit it was reached from}`` for everything reachable from *start*; a unit
+    reached reaches what it is handed too (*given*, `handed`'s map: C3689)."""
+    given = given or {}
     seen = {s: "" for s in start}
     todo = list(start)
     while todo:
         u = todo.pop()
         reached, local = units.get(u, (set(), set()))
-        for nxt in sorted({_unit_for(r, units) for r in reached} | set(local)):
+        for nxt in sorted({_unit_for(r, units) for r in reached} | set(local)
+                          | given.get(u, set())):
             if nxt and nxt not in seen:
                 seen[nxt] = u
                 todo.append(nxt)
@@ -326,7 +417,9 @@ def world():
     files = product_files()
     units = graph(files)
     start = entries(units, files)
-    return {"app": A.app, "units": units, "entries": start, "seen": reach(units, start)}
+    given = handed(files, units)
+    return {"app": A.app, "units": units, "entries": start, "given": given,
+            "seen": reach(units, start, given)}
 
 
 class TestThePopulations:
@@ -500,6 +593,67 @@ def test_a_parameter_or_local_named_as_a_unit_is_not_that_unit(world):
         assert findings(seen, SECRETS) == [
             f"modules.ai.planted_shadow.{name} -> modules.ai.planted_shadow.store -> "
             "modules.secrets_store.set_secret"], name
+
+
+#: C3689: an answer handler that calls the callable it is given, and a caller outside the AI's
+#: modules that hands it a secret's writer (an attribute of an imported module, a bare imported
+#: name, an own-file unit), or only its own parameter that shares the writer's name.
+HANDED_AI = ("from modules.ai import gateway\n\n"
+             "def act(a, keep=None):\n    gateway.ask('x')\n    keep(a)\n")
+HANDED_CALLERS = {
+    "attribute": ("import modules.secrets_store as S\nfrom modules.ai import planted_handed\n\n"
+                  "def view():\n    planted_handed.act('x', keep=S.set_secret)\n"),
+    "imported": ("from modules.secrets_store import set_secret\n"
+                 "from modules.ai.planted_handed import act\n\n"
+                 "def view():\n    act('x', set_secret)\n"),
+    "own": ("import modules.secrets_store as S\nfrom modules.ai import planted_handed as P\n\n"
+            "def _store(v):\n    S.set_secret('k', v)\n\n"
+            "def view():\n    P.act('x', keep=_store)\n"),
+}
+
+
+@pytest.mark.parametrize("how", sorted(HANDED_CALLERS))
+def test_c3689_a_writer_handed_to_an_answer_handler_is_reached(how):
+    """C3689: the graph saw no call of a parameter, so a writer handed to an AI function by a
+    caller outside the AI's reach was never reached. A unit reached now reaches every unit
+    handed to it as an argument anywhere in the product (`handed`), each way a name is
+    handed."""
+    files = dict(product_files())
+    files["modules/ai/planted_handed.py"] = HANDED_AI
+    files["routes/planted_handing.py"] = HANDED_CALLERS[how]
+    units = graph(files)
+    seen = reach(units, ["modules.ai.planted_handed.act"], handed(files, units))
+    found = findings(seen, SECRETS)
+    assert found and found[0].startswith("modules.ai.planted_handed.act -> "), found
+    assert found[0].endswith("modules.secrets_store.set_secret"), found
+
+
+def test_c3689_the_widening_reaches_further_and_each_exception_is_live(world):
+    """The widened reach is larger than the reach by calls alone (3,195 units to 3,281 on the
+    product, 2026-12-31; 4,559 before the reader job's exception), and each callee
+    `RUN_ON_THEIR_OWN` names is a unit of the product that something is handed to, so an
+    exception outliving its callee is found."""
+    units, files = world["units"], product_files()
+    assert len(world["given"]) >= 20, len(world["given"])
+    assert len(world["seen"]) > len(reach(units, world["entries"])), len(world["seen"])
+    for callee in RUN_ON_THEIR_OWN:
+        assert callee in units, callee
+        assert any(_unit_for(c, units) == callee
+                   for rel, source in files.items() for c, _g in handed_of(rel, source)), callee
+
+
+def test_c3689_a_parameter_sharing_a_writer_s_name_is_not_the_writer():
+    """The control: a caller handing on only its own parameter named ``set_secret`` hands no
+    writer (the shadowing `units_of` applies, here too)."""
+    files = dict(product_files())
+    files["modules/ai/planted_handed.py"] = HANDED_AI
+    files["routes/planted_handing.py"] = (
+        "from modules.secrets_store import set_secret\n"
+        "from modules.ai.planted_handed import act\n\n"
+        "def view(set_secret=print):\n    act('x', set_secret)\n")
+    units = graph(files)
+    assert findings(reach(units, ["modules.ai.planted_handed.act"], handed(files, units)),
+                    SECRETS) == []
 
 
 # ── C3682: a model's text never fills a secret field ─────────────────────────────────────────

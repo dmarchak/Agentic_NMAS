@@ -8,7 +8,7 @@
   <div class="op-hd"><h2 id="bg-title">{{ list_name }}'s record {{ badge('Downloaded intact' if ok else ('Not checked' if not row.browser_sha256 else 'Not intact'), 'ok' if ok else 'danger') }}</h2>
     <div class="op-hd-actions">{{ how('breakglass-export') }}<a class="btn" href="{{ url_for('v2.credentials', list=list_name) }}">Close</a></div></div>
   <div class="op-part"><h3>What happened</h3><div>
-    <p><span class="mono">{{ filename or 'The file' }}</span> was built, opened again with your passphrase ({{ devices }} device(s), the key {{ last.key_fingerprint }}), and sent, as {{ (last.actor or 'nobody recorded') | people }}, {{ stamp(at) }}.</p>
+    <p><span class="mono">{{ filename or 'The file' }}</span> was built, opened again with your passphrase ({{ devices }} device{{ '' if devices == 1 else 's' }}, the key {{ last.key_fingerprint }}), and sent, as {{ (last.actor or 'nobody recorded') | people }}, {{ stamp(at) }}.</p>
     {%- if ok %}
     <p><strong>Downloaded intact:</strong> this browser's sha256 of the bytes it received, <span class="mono">{{ row.browser_sha256[:4] }}…{{ row.browser_sha256[-4:] }}</span>, is the one the server recorded.</p>
     {%- elif not row.browser_sha256 %}

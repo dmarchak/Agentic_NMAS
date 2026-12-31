@@ -11,8 +11,9 @@ names nobody is every verified person's, so the switch on with no admin named hi
 (`spend_view.chip`'s ``amounts``); everywhere else each amount is replaced in place by
 ``(amount hidden)``, so the screen says that something is withheld and never draws a
 different figure. The figures are hidden where they are DRAWN, never where they are kept: a
-record, a refusal and an export (History's Download) keep their amounts, so the switch decides
-what the screens draw, not who may read the record.
+record and a refusal keep their amounts, so the switch decides what a person is shown, not who
+may read the record. History's Download is made for a person as the screens are, so it
+withholds them too (C4605, `history_export.amounts_seen`), saying so in the file.
 
 **One place hides them** (`hide`, run on every v2 response by `install`'s after-request hook):
 every amount a screen draws goes through `modules.money.usd`, whose shape is fixed ("$" and

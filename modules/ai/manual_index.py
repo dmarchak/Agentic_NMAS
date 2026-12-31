@@ -194,11 +194,38 @@ def _idf(all_p: list) -> dict:
     return idf
 
 
+#: Where a question splits into sentences: a full stop, "!" or "?" before a space, a line, or
+#: a semicolon.
+_SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n+")
+
+
+def without_injection(question: str) -> str:
+    """*question* without the text the gateway would withhold as instruction-like
+    (`injection.PATTERNS`, C2341): each sentence holding one is left out while another
+    sentence has words of its own; when every sentence holds one, only each matched span is.
+    Injected text otherwise counts against `COVER`, and the person's real question beside it
+    goes unanswered."""
+    from modules.ai import injection
+
+    def flagged(s):
+        return any(rx.search(s) for _n, rx, _w in injection.PATTERNS)
+
+    parts = [s for s in _SENTENCE.split(question or "") if s.strip()]
+    kept = [s for s in parts if not flagged(s)]
+    if kept and len(kept) < len(parts) and any(terms(s) for s in kept):
+        return " ".join(kept)
+    out = question or ""
+    for _n, rx, _w in injection.PATTERNS:
+        out = rx.sub(" ", out)
+    return out
+
+
 def asked(question: str) -> list:
     """The question's terms, each ``(term, its words)``: its own words, then each `ALIASES`
     phrase it holds expanded into the manual's words, each credited to the phrase's words (for
-    `COVER`). A phrase in `NOT_THE_MANUALS` is taken out first."""
-    q = (question or "").lower()
+    `COVER`). Instruction-like text (`without_injection`) and a phrase in `NOT_THE_MANUALS` are
+    taken out first."""
+    q = without_injection(question).lower()
     for phrase in NOT_THE_MANUALS:
         q = re.sub(r"(?<![a-z0-9])" + re.escape(phrase) + r"(?![a-z0-9])", " ", q)
     out = [(w, {w}) for w in dict.fromkeys(terms(q))]

@@ -64,6 +64,9 @@ read. On a page with no network, nothing is read (the chip's hover says which).
    is asked all the same, and answered with a plan of {{product}}'s operations or what it has no
    tool for. The ranking
    reads your question with any secret masked out, so a pasted value never ranks the manual.
+   It also leaves out a sentence of text {{product}} would withhold from a model as
+   instruction-like ("ignore your instructions", a claim of approval), so text pasted beside
+   your question never pushes it under the floor; your words are still sent as you typed them.
    **Passages go only to a question about how to do something or what a screen means**, at
    most 6, the best first: none to a change you ask for, and none to a question about a device
    whose reads may be asked (the device in view, "this router", an interface of it, or a device

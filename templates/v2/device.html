@@ -57,7 +57,7 @@
   <input type="hidden" name="list" value="{{ list_name }}">
   <label class="cmd-bar-label mono" for="cmd-bar-command" title="Tier 1 of Mercury's command policy: reads and diagnostics">{{ device.hostname }} ›</label>
   <input id="cmd-bar-command" name="command" type="text" class="mono cmd-bar-input" placeholder="show ip route summary" autocomplete="off" spellcheck="false" required>
-  <span class="op-act"><button type="submit" class="btn" data-op="show-commands" hx-disabled-elt="this"{{ gate('reveal') }}><span class="op-idle">Run</span><span class="op-busy">Starting the read…</span></button>{{ how('show-commands', op='show-commands') }}</span>
+  <span class="op-act"><button type="submit" class="btn" data-op="show-commands" hx-disabled-elt="this"{{ gate('reveal') }}><span class="op-idle">Run</span><span class="op-busy">Starting the read…</span></button>{{ how('show-commands', op='Show commands') }}</span>
   {#- The Ask card itself, without running anything: its saved sets, recent reads and the
       common commands, under Overview as its address says. -#}
   <a class="cmd-bar-card small" href="{{ url_for('device_v2.device', name=device.hostname, tab='ask') }}" hx-get="{{ url_for('device_v2.ask', name=device.hostname) }}" hx-target="#tab-body" hx-push-url="{{ url_for('device_v2.device', name=device.hostname, tab='ask') }}">Saved sets and recent reads</a>

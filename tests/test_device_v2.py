@@ -1501,3 +1501,13 @@ def test_c972_the_alerts_check_reads_its_own_networks_store(monkeypatch, network
     assert f"{network}'s rule" in check["text"], check
     other = "Default" if network == "Elsewhere" else "Elsewhere"
     assert f"{other}'s rule" not in check["text"], check
+
+
+def test_c901_the_intent_editor_numbers_one_line_a_number():
+    """C901: the intent editor's gutter (`gutterNumbers`), one number a line, as the text box
+    never wraps one: an empty document is line 1, a trailing line end opens the next."""
+    out = json.loads(_eval("nmas_v2.js", "NMAS_V2",
+                           "gutterNumbers ? [window.NMAS_V2.gutterNumbers(''), "
+                           "window.NMAS_V2.gutterNumbers('a: 1\\nb: 2'), "
+                           "window.NMAS_V2.gutterNumbers('a: 1\\n')] : 0"))
+    assert out == ["1", "1\n2", "1\n2"]

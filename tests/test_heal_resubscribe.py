@@ -2019,3 +2019,35 @@ class TestTheCollectorStep:
         assert "failed before anything was sent to r2" in rec["why"]
         assert "the collector's session was closed" in rec["why"]
         assert "had begun sending" not in rec["why"]
+
+
+class TestTheJournalMasksFreeText:
+    """C4535: the collector's own log lines, drawn on a device's Monitoring tab, are masked as
+    typed prose is (`redact_typed`, C2340), not by configuration shapes alone: a line naming
+    `password=X`, `token: X` or `secret X` in free text never draws X; a line with no such
+    word draws as it came."""
+
+    LINES = ("1796200000.250000 telegraf[812]: E! [outputs.http] password=Hunter2xyz failed\n"
+             "1796200001.250000 telegraf[812]: W! [inputs.snmp] token: abcDEF123456 rejected\n"
+             "1796200002.250000 telegraf[812]: E! [agent] secret Zq9longvalue not accepted\n"
+             "1796200003.250000 telegraf[812]: E! [inputs.gnmi] dial tcp 192.0.2.4:57400: "
+             "connect: connection refused\n"
+             "1796200004.250000 telegraf[812]: E! [inputs.gnmi] dial tcp [2001:db8::4]:57400: "
+             "connect: connection refused\n")
+
+    def test_a_credential_in_free_text_never_draws(self):
+        from modules.heal import diagnose_stream as DS
+
+        got = DS.collector_journal("telegraf.service", 1796199000.0,
+                                   run=lambda argv: (0, self.LINES, ""))
+        assert got["state"] == "read" and got["total"] == 5, got
+        texts = [r["text"] for r in got["lines"]]
+        for value in ("Hunter2xyz", "abcDEF123456", "Zq9longvalue"):
+            assert value not in " ".join(texts), (value, texts)
+        assert texts[0].startswith("telegraf[812]: E! [outputs.http] password=<redacted:")
+        assert texts[1].startswith("telegraf[812]: W! [inputs.snmp] token: <redacted:")
+        assert texts[2].startswith("telegraf[812]: E! [agent] secret <redacted:")
+        assert texts[3] == ("telegraf[812]: E! [inputs.gnmi] dial tcp 192.0.2.4:57400: "
+                            "connect: connection refused")
+        assert texts[4] == ("telegraf[812]: E! [inputs.gnmi] dial tcp [2001:db8::4]:57400: "
+                            "connect: connection refused")

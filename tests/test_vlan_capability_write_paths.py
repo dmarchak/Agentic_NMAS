@@ -430,7 +430,7 @@ class TestBulkIntent:
             "it, or name its device type in NetBox, by which Mercury's platform table declares "
             "a VLAN database (none is named). A VLAN is added only where a VLAN database is "
             "declared or measured")
-        assert r["headline"] == "1 device(s), 1 group(s), 1 refused"
+        assert r["headline"] == "1 device, 1 group, 1 refused"
 
     def test_routers_declared_without_one_and_unknown_are_both_refused(self, lab,  # noqa: F811
                                                                        monkeypatch):

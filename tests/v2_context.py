@@ -1887,7 +1887,7 @@ def _reapply(client, _lab, mp):
     page = client.get(f"/v2/history/reapply?list=Lab&tag={TAG}")
     assert page.status_code == 200, page.status_code
     region = client.get(starting_slot.url(page.get_data(as_text=True), starting_slot.APPLY))
-    assert region.status_code == 200 and "Re-apply to 2 device(s)" in region.get_data(
+    assert region.status_code == 200 and "Re-apply to 2 devices" in region.get_data(
         as_text=True), region.status_code
 
 

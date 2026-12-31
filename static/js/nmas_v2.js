@@ -3728,6 +3728,8 @@
     root.document.addEventListener('click', onSearchOutside);
     root.document.addEventListener('click', sortClicked);
     root.document.addEventListener('htmx:confirm', reasonPlansAtDeploy);
+    root.document.addEventListener('input', gutterEdited);
+    root.document.addEventListener('scroll', gutterEdited, true);
     root.document.addEventListener('input', reasonTyped);   // before: it marks the checks drawDeployOf reads
     root.document.addEventListener('input', drawDeployOf);
     root.document.addEventListener('htmx:beforeRequest', replanStops);
@@ -3863,6 +3865,26 @@
     if (lines[to].scrollIntoView) lines[to].scrollIntoView({block: 'nearest'});
   }
 
+  /* C901: the intent editor's line numbers. One number a line, as the text box never wraps:
+     "1\n2\n3" for a text of three lines, "1" for an empty one. */
+  function gutterNumbers(text) {
+    var n = String(text || '').split('\n').length, out = [];
+    for (var i = 1; i <= n; i++) out.push(String(i));
+    return out.join('\n');
+  }
+
+  /* An edit or a scroll of the editor's text box: its gutter (the box before it) numbers its
+     lines again, only when their count moved, and scrolls with it. */
+  function gutterEdited(e) {
+    var box = e && e.target;
+    if (!box || !box.classList || !box.classList.contains('ie-text')) return;
+    var gutter = box.previousElementSibling;
+    if (!gutter || !gutter.classList.contains('ie-gutter')) return;
+    var want = gutterNumbers(box.value);
+    if (gutter.textContent !== want) gutter.textContent = want;
+    gutter.scrollTop = box.scrollTop;
+  }
+
   root.NMAS_V2 = {ageWords: ageWords, liveWords: liveWords, jumpTarget: jumpTarget, KEYS: KEYS,
                   reloadIfRestored: reloadIfRestored, ackLabel: ackLabel, ackRefusal: ackRefusal,
                   ackAnswer: ackAnswer, ackNoAnswer: ackNoAnswer, ackSendFailed: ackSendFailed,
@@ -3885,5 +3907,7 @@
                   // C2810's merge, for its tests in a real browser.
                   keyOf: keyOf, capture: capture, mergeInto: mergeInto,
                   // B's queue keys (Stage 5 step 3).
-                  queueStep: queueStep};
+                  queueStep: queueStep,
+                  // C901: the intent editor's line numbers.
+                  gutterNumbers: gutterNumbers};
 })(typeof window !== 'undefined' ? window : this);

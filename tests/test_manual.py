@@ -451,6 +451,16 @@ class TestEveryActionHasItsLink:
         assert len(calls) >= 20
         assert unresolved(calls) == []
 
+    def test_c901_a_link_names_its_operation_in_words_never_its_slug(self):
+        """C901 (item 3): `op=` is drawn as "How does <op> work?"; a hyphenated page slug
+        there read "How does show-commands work?"."""
+        slugs = []
+        for name, text in _templates().items():
+            for m in re.finditer(r"how\(\s*'([a-z0-9-]+)'[^)]*?op='([^']*)'", text):
+                if "-" in m.group(2) and m.group(2) == m.group(1):
+                    slugs.append((name, m.group(2)))
+        assert slugs == []
+
     def test_a_menu_loop_s_pages_exist(self):
         """The device page's Actions rows (their own fragment since C507) name their pages in a
         loop: each is a page."""

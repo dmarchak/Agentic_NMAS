@@ -77,7 +77,8 @@ Compared again 2026-12-19 (C3600): a stopped run's sentence says what became of 
 Compared again 2026-12-20 (the run's card gains FC5's three controls after a run (C2283), shot at 1440, 1280 and 500 in two states, stopped and paused: the primary one first, each with its one line, nothing wider than the page; the FC5 row above)
 Compared again 2026-12-20 (The deploy's label is the same words whatever the count (2026-12-20): the devices are named in the line under it.)
 Compared again 2026-12-25 (C1103): a busy label of this screen's templates that said only "Starting…" or "Loading…" names its work (tests/test_v2_busy_on_itself.py `TestABusyLabelNamesItsWork`); busy words show only while a control's answer is out, which the board does not draw, so no region's verdict moves; no deviation. Templates sha256 before: `2fe91e9213483308774d341e8cefe0313ac0aa5a5a21597850f886071e6f7659`.
-Templates sha256: `98192377ca8bbbcf36a3bebd091d1f9ae767fcf82c5c0c1bb7543a6e2775fbba`
+Compared again 2026-12-31 (C901, the operator's walk W1): a fleet run's commit is a link to its record on History, the full commit on hover, never plain text; the commit's words are as before, nothing placed moves, and every verdict stands. Compared by the templates' diff. Templates sha256 before: `98192377ca8bbbcf36a3bebd091d1f9ae767fcf82c5c0c1bb7543a6e2775fbba`.
+Templates sha256: `d5808f0cf0a01961dda1caab9e023b76f1eaf06e6f12b5c392932d352189b891`
 (Before phase 2 (f3): `7540837172c158189161550fded88dd939fe891484fa6f32a118a126ddc631e1`; the form gains Add a setting, Bulk intent's own, redrawing the form with one more row and keeping what was typed, a new layer's rank and slug and the Where chosen; FC4 draws one setting, so a deviation, logged with (f3).)
 (Before phase 2 (f2): `08b91ca542f1d40056aaf29ef5d1ac94ebcd39b5e57f9b0b63ef60e8dd1ab31e`.)
 (Before phase 2 (f1): `7eb1f2639d3700cb228ed2c89bea39e669a468eca26226bb15d734e837103be3`.)

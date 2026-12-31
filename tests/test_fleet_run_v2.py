@@ -78,6 +78,11 @@ class TestApproveAndRun:
         assert "data-fc-done" in html and '<tr data-outcome="deployed"><td>canary</td><td>r2</td>' \
             in html, html
         assert _head(r2["repo"]) != head, "the layer committed"
+        # C901 (W1): the commit was drawn as text; it opens its record on History.
+        sha = _head(r2["repo"])
+        assert re.search(r'committed as <a href="/v2/history\?[^"]*commit=' + sha
+                         + r'[^"]*" title="' + sha + r'"><code>' + sha[:10] + '</code></a>',
+                         html), html
 
     def test_a_hash_that_is_not_the_plans_is_not_run(self, page, r2, sent):  # noqa: F811
         head = _head(r2["repo"])

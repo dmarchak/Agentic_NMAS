@@ -63,7 +63,7 @@
   {%- if unsent_error %}
   <p class="apply-refused">Couldn't load: {{ unsent_error }}</p>
   {%- else %}
-  <p>{{ unsent | length }} device(s) hold IP SLA probes in their committed intent that their configuration does not run: the change was committed, and sending it did not land. Retry previews that device's program alone; the row clears when its configuration carries its intent.</p>
+  <p>{{ unsent | length }} {{ 'device holds' if unsent | length == 1 else 'devices hold' }} IP SLA probes in {{ 'its' if unsent | length == 1 else 'their' }} committed intent that {{ 'its' if unsent | length == 1 else 'their' }} configuration does not run: the change was committed, and sending it did not land. Retry previews that device's program alone; the row clears when its configuration carries its intent.</p>
   <ul class="apply-not">
     {%- for d in unsent %}
     <li><strong>{{ d.on }}</strong>: {% for r in d.ops %}ip sla {{ r.id }} probes <code>{{ r.target }}</code> every {{ r.want }} s in intent; {% if not r.has %}the device runs no such operation{% elif r.elsewhere %}the device's probes <code>{{ r.has.target }}</code> every {{ r.has.frequency }} s{% else %}the device's runs every {{ r.has.frequency }} s{% endif %}{{ '. ' if loop.last else '; ' }}{% endfor %}
@@ -77,7 +77,7 @@
 {%- if plan and plan.retunes %}
 <section class="card ipsla" id="ipsla-retunes">
   <h2 class="apply-h">Probes off the policy's frequency</h2>
-  <p>{{ plan.retunes | length }} probe(s) in intent run at another frequency than the policy's {{ plan.words.split('every ')[-1] if plan.words else '' }}: each is shown with what it costs now and after. A probe that runs cannot be edited in place, so the preview's program deletes it and creates it again from intent; that is refused until the delete is measured on the device's platform (its removal probe).</p>
+  <p>{{ plan.retunes | length }} {{ 'probe' if plan.retunes | length == 1 else 'probes' }} in intent {{ 'runs' if plan.retunes | length == 1 else 'run' }} at another frequency than the policy's {{ plan.words.split('every ')[-1] if plan.words else '' }}: each is shown with what it costs now and after. A probe that runs cannot be edited in place, so the preview's program deletes it and creates it again from intent; that is refused until the delete is measured on the device's platform (its removal probe).</p>
   <div x-data="ipslaPost" data-url="{{ url_for('v2.ip_sla_commit') }}" data-body='{{ commit_body | tojson }}'
        data-label="Commit the ticked frequencies to intent, then preview sending them" data-busy="Committing to intent…">
     {%- for r in plan.retunes %}
@@ -104,7 +104,7 @@
   {%- elif not plan %}
   <p class="muted">Choose a policy above: the probes for {{ chosen | join(', ') }} are suggested from it.</p>
   {%- else %}
-  <p>For {% if defaulted %}the {{ chosen | length }} device(s) whose intent has no IP SLA probe ({{ chosen | join(', ') }}){% else %}{{ chosen | join(', ') }}{% endif %}, with the policy to {{ plan.words }}. A path between a switch and a router is measured from the router, sparing the switch; a path an existing probe already measures, from either end, is not added again.</p>
+  <p>For {% if defaulted %}the {{ chosen | length }} {{ 'device' if chosen | length == 1 else 'devices' }} whose intent has no IP SLA probe ({{ chosen | join(', ') }}){% else %}{{ chosen | join(', ') }}{% endif %}, with the policy to {{ plan.words }}. A path between a switch and a router is measured from the router, sparing the switch; a path an existing probe already measures, from either end, is not added again.</p>
   {%- if plan.by_on %}
   <div x-data="ipslaPost" data-url="{{ url_for('v2.ip_sla_commit') }}" data-body='{{ commit_body | tojson }}'
        data-label="Commit the ticked probes to intent, then preview sending them" data-busy="Committing to intent…">

@@ -818,10 +818,11 @@ def collector_journal(unit: str, since: float, run=None,
     """The collector's own log lines since *since* (epoch seconds), from the journal of its
     service *unit* (`collector_unit`): ``{"state", "why", "unit", "lines", "total"}``, *state*
     ``read`` (*lines* the newest `JOURNAL_LINES`, each ``{"at", "text"}``, masked by
-    `redact_text` and cut at `JOURNAL_LINE_CHARS`; *total* how many it printed), ``empty`` or
-    ``unread`` (the journal could not be read, in words). A local read: no shell, nothing
+    `redact_typed`, as a person's prose is (C4535: a credential in free text, `password=X`,
+    `token: X`, never draws), and cut at `JOURNAL_LINE_CHARS`; *total* how many it printed),
+    ``empty`` or ``unread`` (the journal could not be read, in words). A local read: no shell, nothing
     written. *run(argv) -> (rc, stdout, stderr)* replaces the call (tests)."""
-    from modules.redact import redact_text
+    from modules.redact import redact_typed
 
     base = {"unit": unit, "lines": [], "total": 0}
     if not _UNIT.match(str(unit or "")):
@@ -851,7 +852,7 @@ def collector_journal(unit: str, since: float, run=None,
         except ValueError:
             continue
         rows.append({"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at)),
-                     "text": cut(redact_text(rest), JOURNAL_LINE_CHARS)})
+                     "text": cut(redact_typed(rest), JOURNAL_LINE_CHARS)})
     if not rows:
         said = " ".join(str(err or "").split())[:160]
         return dict(base, state="empty", why=(

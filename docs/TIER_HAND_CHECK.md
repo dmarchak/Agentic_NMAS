@@ -7219,3 +7219,56 @@ tests/test_deleted_network.py's tests selected by `c1092` (4 tests; the baseline
 | a deleted network's folder made | killed (2) | a deleted network's folder refused |
 
 **The result: 6 mutants with the canary, all killed.**
+
+## 2026-12-31: the heal diagnosis's journal masks credentials in free text (C4535), by hand
+
+**What changed in the tier:** masking. `diagnose_stream.collector_journal`, which reads the
+telemetry collector's journal lines into a diagnosis's evidence (stored, drawn on the device
+page, and sent with a diagnosis), masked each line with `redact_text`, which knows
+configuration shapes only: a collector's own words ("password=…", "token: …", "secret …")
+passed in clear. Each line is now masked with `redact_typed`, which masks those typed values in
+free text as well as the configuration shapes. Nothing else read, kept or sent moves.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (cce359102e and the four after it), run 2026-12-31
+~05:12 UTC, against tests/test_heal_resubscribe.py's `TestTheJournalMasksFreeText` (1 test; the
+baseline passed in the batch's aimed run, 1,466 passed).
+
+| Mutant | Result | By |
+|---|---|---|
+| `redact_text` in its place (the canary: the code before) | killed (1) | a credential in free text never draws |
+| no masking at all | killed (1) | a credential in free text never draws |
+| `redact_egress` in its place | killed (1) | a credential in free text never draws (a token drawn) |
+| only a line's first 20 characters masked | killed (1) | a credential in free text never draws |
+| the line cut to 30 characters before it is masked | killed (1) | a credential in free text never draws |
+
+**The result: 4 mutants with the canary, all killed.**
+
+## 2026-12-31: History's Download withholds AI amounts from a viewer who may not see them (C4605), by hand
+
+**What changed in the tier:** data off the host. A History download (CSV or JSON, the browser's
+or the host's copy) carried each AI call's dollar amount, the days' and the features' sums and
+the summary's, to any viewer; Settings › AI's admins-only switch (`ai_amounts_admins_only`)
+hid them only on screen. `history_export.download` now asks `amounts_seen` for the viewer: for
+one network, `amounts.seen` on it; for every network, `amounts.seen` on each one (all of them
+must allow it); an answer that cannot be read withholds. Withheld, every amount is "hidden"
+(`_withheld`) and the header and the JSON's amounts line say the amounts were withheld
+(`AMOUNTS_WITHHELD`). Calls, tokens and outcomes are carried as before.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (e943ecf2d9 and the six after it), run 2026-12-31
+~05:12 UTC, against tests/test_history_export.py's
+`TestAmountsWithheldFromAViewerWhoMayNotSeeThem` (4 tests; the baseline 4 passed in the batch's
+aimed run).
+
+| Mutant | Result | By |
+|---|---|---|
+| every viewer sees every amount (the canary: the code before) | killed (3) | a viewer who may not see them gets none; every network needs every network's figures; an unreadable answer withholds |
+| any network's figures enough for a download of all (`any` for `all`) | killed (1) | every network needs every network's figures |
+| an unreadable answer shows them | killed (1) | an unreadable answer withholds |
+| the summary's amount kept | killed (3) | the three above |
+| the call rows' amounts kept | killed (2) | a viewer who may not see them gets none; an unreadable answer withholds |
+| the viewer not passed for one network (`""` in its place) | killed (1) | a viewer who may not see them gets none |
+| the header says the amounts are carried when they are withheld | killed (2) | a viewer who may not see them gets none; an unreadable answer withholds |
+
+**The result: 6 mutants with the canary, all killed.**

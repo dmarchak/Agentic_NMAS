@@ -151,7 +151,7 @@ def test_the_confirm_carries_only_the_devices_that_can_go(planned):
     body = confirm_body(html)
     assert set(body["confirmations"]) == {"r1", "r6"}
     assert body["command_hashes"] == {"r1": "h-r1", "r6": "h-r6"} and body["tag"] == TAG
-    assert "Re-apply to 2 device(s)" in html
+    assert "Re-apply to 2 devices" in html
 
 
 def test_what_is_drawn_is_masked(planned):

@@ -71,6 +71,16 @@ class TestOpening:
         assert _text(html) == opened["yaml"] and _base(html) == opened["base"]
         assert 'data-op="edit-intent"' in html and "Commit to s4's intent" in html
 
+    def test_c901_the_document_is_drawn_with_its_line_numbers(self, ed):
+        """C901 (W1; the Intent tab's board numbers the document's lines): one number a line of
+        the committed document, beside it, hidden from a screen reader."""
+        html = ed["client"].get("/v2/device/s4/intent/edit").get_data(as_text=True)
+        m = re.search(r'<pre class="ie-gutter mono" aria-hidden="true">([^<]*)</pre>\s*'
+                      r'<textarea id="ie-text"', html)
+        assert m, html
+        lines = intent_edit.open_doc("lab", "s4")["yaml"].count("\n") + 1
+        assert lines > 5 and m.group(1).split("\n") == [str(i) for i in range(1, lines + 1)]
+
     def test_the_editor_names_the_commit_the_rest_of_mercury_names(self, ed):
         """C2292 (the operator's r2, 2026-11-01: the editor said "opened at ff1ead7", the
         committed view and the deploy 715e3cc14b): opened at the commit, as they name it, and
@@ -483,6 +493,18 @@ def test_a_real_browser_acknowledges_a_line_and_commits(tmp_path, monkeypatch):
             # with its line, and the person types the heartbeat in.
             b.wait_for(f"return !!{CHECK} && /no heartbeat/.test({CHECK}.textContent) && "
                        + SETTLED, 15)
+            # C901: the gutter numbers the document's lines, and numbers a line typed in.
+            GUTTER = ("var t = document.querySelector('#ie-text'), "
+                      "g = document.querySelector('.ie-gutter');")
+            counts = b.js(GUTTER + "return [t.value.split('\\n').length, "
+                          "g.textContent.split('\\n').length]")
+            assert counts[0] == counts[1] >= 2, counts
+            assert b.js(GUTTER + "var n = t.value.split('\\n').length; t.value += '\\n';"
+                        "t.dispatchEvent(new Event('input', {bubbles: true}));"
+                        "var after = g.textContent.split('\\n'); t.value = t.value.slice(0, -1);"
+                        "t.dispatchEvent(new Event('input', {bubbles: true}));"
+                        "return after.length === n + 1 && after[n] === String(n + 1) && "
+                        "g.textContent.split('\\n').length === n") is True
             b.js("var t = document.querySelector('#ie-text');"
                  "t.value = t.value.replace('heartbeat: 0', 'heartbeat: 300');"
                  "t.dispatchEvent(new Event('input', {bubbles: true})); return 1")

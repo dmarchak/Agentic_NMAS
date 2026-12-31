@@ -476,8 +476,9 @@ def calls_words(summary: dict) -> str:
     """The board's line: "412 calls · $0.38 · 3 refused by validation · …", its cost as money
     writes an exact amount (C4247: "$0.0120", never "$0.3800")."""
     from modules.money import exact_usd
+    usd = summary["usd"]
     parts = [f"{summary['calls']} call{'' if summary['calls'] == 1 else 's'}",
-             exact_usd(summary["usd"])]
+             usd if isinstance(usd, str) else exact_usd(usd)]
     parts += [f"{summary[k]} {OUTCOMES[k]}" for k in ("validation", "cap", "gate", "failed")
               if summary.get(k)]
     if summary.get("joined"):
@@ -1109,7 +1110,7 @@ def header(kind: str, got: dict, *, by: str, now: float = None) -> list:
              ("made", _iso(_now() if now is None else now), "by", _people(by) or "unknown"),
              ("people", PEOPLE)]
     if kind == "calls":
-        lines.append(("amounts", AMOUNTS))
+        lines.append(("amounts", AMOUNTS_WITHHELD if got.get("amounts_withheld") else AMOUNTS))
         lines.append(("in the range", calls_words(got["summary"])))
         if got["unattributed"]:
             lines.append(("not in this network's log", f"{got['unattributed']} calls in the "
@@ -1165,7 +1166,8 @@ def to_json(kind: str, got: dict, *, by: str, now: float = None) -> str:
            "network": _network_words(got["network"]),
            "made_at": lines[3][1], "made_by": lines[3][3], "people": PEOPLE}
     if kind == "calls":
-        doc.update(amounts=AMOUNTS, summary=got["summary"], unattributed=got["unattributed"])
+        doc.update(amounts=AMOUNTS_WITHHELD if got.get("amounts_withheld") else AMOUNTS,
+                   summary=got["summary"], unattributed=got["unattributed"])
     else:
         doc.update(counts={k: n for k, _w, n in got["counts"]}, not_recorded=NOT_RECORDED)
     doc.update(errors=got["errors"], rows_left_out=got["cut"], max_rows=MAX_ROWS,
@@ -1175,11 +1177,48 @@ def to_json(kind: str, got: dict, *, by: str, now: float = None) -> str:
     return json.dumps(doc, indent=1, ensure_ascii=False) + "\n"
 
 
+#: What the call log's amounts line says when the viewer does not see them (C4605).
+AMOUNTS_WITHHELD = ("withheld: this network shows its AI amounts to admins only (its "
+                    "Settings card's AI: amounts to admins only), and the file's maker holds "
+                    "no admin right; every other column is as the log keeps it")
+
+
+def amounts_seen(network: str, viewer: str) -> bool:
+    """Whether *viewer* sees the AI amounts of *network*'s file (`ai.amounts.seen`, C4605: a
+    download is drawn for a person as the screens are); for every network, only when they see
+    every network's. Unreadable is unseen, as the screens' hook fails closed."""
+    from modules.ai import amounts
+
+    try:
+        if network != EVERY:
+            return amounts.seen(network, viewer)
+        names = networks()
+        return not names["error"] and all(amounts.seen(n, viewer) for n in names["names"])
+    except Exception:                                 # noqa: BLE001 - said, and fails closed
+        log.warning("history export: who sees AI amounts could not be read: withheld",
+                    exc_info=True)
+        return False
+
+
+def _withheld(got: dict) -> dict:
+    """The call log *got* with every amount replaced by `amounts.HIDDEN`: each row's, each
+    day's and feature's total, and the summary's."""
+    from modules.ai.amounts import HIDDEN
+
+    def each(rows):
+        return [dict(r, usd=HIDDEN) for r in rows]
+    return dict(got, rows=each(got["rows"]), by_day=each(got["by_day"]),
+                by_feature=each(got["by_feature"]), summary=dict(got["summary"], usd=HIDDEN),
+                amounts_withheld=True)
+
+
 def download(kind: str, fmt: str, network: str, start: str, end: str, *, by: str,
-             default: str, now: float = None, zone=UTC) -> dict:
+             default: str, now: float = None, zone=UTC, viewer: str = None) -> dict:
     """One file: ``{"ok", "error", "body", "mime", "filename"}``. A kind or format it does not
     make, a network no one has, or a range it refuses is an error naming it; nothing is
-    written either way."""
+    written either way. *viewer* (the identity the file is made for; *by* by default) decides
+    whether its AI amounts are in it (`amounts_seen`, C4605): withheld, each is
+    `amounts.HIDDEN` and the file says why, as the screens draw them."""
     if kind not in TITLES:
         return {"ok": False, "error": f"no log {kind[:20]!r}: the logs are calls and failures"}
     if fmt not in ("csv", "json"):
@@ -1191,7 +1230,14 @@ def download(kind: str, fmt: str, network: str, start: str, end: str, *, by: str
                                                    zone=zone)
     if not got["ok"]:
         return {"ok": False, "error": got["error"]}
+    seen = amounts_seen(net["network"], by if viewer is None else viewer)
+    if not seen and kind == "calls":
+        got = _withheld(got)
     body = (to_csv if fmt == "csv" else to_json)(kind, got, by=by, now=now)
+    if not seen:
+        # An amount in words (a refusal's "$15.00 cap"), as the screens' hook hides it.
+        from modules.ai import amounts
+        body = amounts.hide(body)[0]
     safe = "".join(ch if ch.isalnum() or ch in "-_" else "_"
                    for ch in _network_words(net["network"]))
     rng = got["range"]

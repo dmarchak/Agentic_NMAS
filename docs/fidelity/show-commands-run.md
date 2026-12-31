@@ -42,7 +42,8 @@ Compared again 2026-12-05 (C4452 step 12d, the fork only): the summary table is 
 Compared again 2026-12-14 (C3290, the shared stepper): `_run_stepper.html`'s step hover says an instant in it in the viewer's zone (`times_text`); this page's steps carry none, so nothing it draws changes. Compared by the template's diff. Templates sha256 before: `95b6399ff0d404a092a84a453c1166726e20a13c367649200c5c65fc0ce3c864`.
 Compared again 2026-12-20 (C4593: the shared stepper's template changed only in how a row's time over a minute is written ("2 min 5 s"). This run draws its bar and counts from the same file and no row of steps, so nothing here moves; every verdict stands. Compared by the template's diff, not by new shots.)
 Compared again 2026-12-20 (C3163: the shared stepper's template gained the **Every step** list under a device's row in a run over many devices. This run draws its bar and counts from the same file and no such row, so nothing here moves)
-Templates sha256: `5cab7575424e8d76b5163956674718099ab10148d6cb1bd9bb561eb304af2c37`
+Compared again 2026-12-31 (C901, the operator's walk W1): the logging path result's help links name their operation in words, "How does the logging path check work?", never its page's slug; the words only, nothing placed moves, and every verdict stands. Compared by the templates' diff. Templates sha256 before: `5cab7575424e8d76b5163956674718099ab10148d6cb1bd9bb561eb304af2c37`.
+Templates sha256: `1ed8570d23221ad5fa2284101b1b55cde3fcb506bea0c1840b877647fb70374d`
 
 **Hashed again 2026-11-13 for the one stepper's stages** (C3454, docs/fidelity/stepper.md): a
 stage draws its whole sentence one level down where its line was cut. This page draws the

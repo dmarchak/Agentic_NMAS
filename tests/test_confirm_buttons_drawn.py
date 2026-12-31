@@ -244,8 +244,9 @@ class TestProfileLabCards(_Cards):
                     "data: the dangerous line's reason not given"),
         "profile_apply": ("_apply_preview.html",
                           "{{ 'Deploy to' if scope == 'intent' else 'Apply to' }} "
-                          "{{ ready | length }} device(s) in this order",
-                          r"Apply to 2 device\(s\) in this order",
+                          "{{ ready | length }} device{{ '' if ready | length == 1 else 's' }}"
+                          " in this order",
+                          r"Apply to 2 devices in this order",
                           "data: no device has anything to send"),
         "coverage_deploy": ("_coverage_deploy_preview.html",
                             "Deploy to {{ ready | length }} device{{ 's' if ready | length != 1 "
@@ -383,8 +384,9 @@ class TestCaptureLabCards(_Cards):
                    "round(0, 'ceil') | int }} minutes out)",
                    r"Reload r2 \(up to \d+ minutes out\)",
                    "data: startup differs from running (unsaved changes)"),
-        "reapply": ("_reapply_preview.html", "Re-apply to {{ counts.ready }} device(s)",
-                    r"Re-apply to 2 device\(s\)", "data: no device in the plan can go"),
+        "reapply": ("_reapply_preview.html",
+                    "Re-apply to {{ counts.ready }} device{{ '' if counts.ready == 1 else 's' }}",
+                    r"Re-apply to 2 devices", "data: no device in the plan can go"),
         "adopt": ("_adopt.html", "Adopt {{ f.hostname }}", r"Adopt r9", "viewer"),
         "restore_intent": ("_restore_intent.html", "Restore {{ c.host }} to its intent",
                            r"Restore r2 to its intent", "data: r2 keeps no archive"),

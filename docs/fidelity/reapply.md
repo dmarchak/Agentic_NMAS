@@ -13,7 +13,8 @@ device of each state (two restored, one needing a stated reason, two blocked, on
 the fleet snapshot holds it) and one the snapshot predates.
 Compared 2026-12-29.
 Templates compared: templates/v2/reapply.html, templates/v2/_reapply_preview.html
-Templates sha256: `8160eba81e09a7808e49fbffe70004ce8d947e16ef6cd5918d3fc09d5c7e45e9`
+Compared again 2026-12-31 (C901, the operator's walk W1): the confirm counts in words, "Re-apply to 2 devices" and "Re-apply to 1 device", never "device(s)"; the words only, nothing placed moves, and every verdict stands. Compared by the templates' diff. Templates sha256 before: `8160eba81e09a7808e49fbffe70004ce8d947e16ef6cd5918d3fc09d5c7e45e9`.
+Templates sha256: `08e64264876c4f4578e786678e02b5231a1f5a44e20bd45529c2341eb3c14704`
 
 The shot showed one defect, fixed in the change that wrote this record: each device's line said
 "1 line(s) sent" in a preview, and under "blocked: nothing is sent" (C4700); it now says "to

@@ -33,9 +33,14 @@
   <div class="ie-split">
     <div class="ie-doc">
       <label class="ie-label" for="ie-text">The committed document, edited in place: opened as committed, byte for byte, and committed in Mercury's own formatting</label>
+      {#- C901: the document's line numbers (its board's), drawn here and kept in step as it is
+          edited and scrolled (nmas_v2.js `gutterNumbers`); an error's line is found by eye. -#}
+      <div class="ie-lines">
+      <pre class="ie-gutter mono" aria-hidden="true">{{ range(1, c.text.count('\n') + 2) | join('\n') }}</pre>
       <textarea id="ie-text" name="yaml" class="mono ie-text" spellcheck="false" rows="{{ [c.text.count('\n') + 2, 40] | min }}"
                 hx-post="{{ url_for('intent_v2.check', name=host) }}" hx-trigger="load, input changed delay:600ms"
                 hx-target="#ie-check" hx-swap="innerHTML" hx-include="this">{{ c.text }}</textarea>
+      </div>
       {%- if c.normalising %}
       <p class="faint small ie-normalised">Mercury's own formatting of the committed document: {{ c.normalising.changed }} of {{ c.normalising.total }} lines changed formatting. The check beside it proves the document's data unchanged before the commit is offered.</p>
       {%- endif %}

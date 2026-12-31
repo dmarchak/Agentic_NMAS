@@ -640,6 +640,21 @@ class TestTheBreakGlassRowNamesTheNewDevice:
             stale["detail"] and "older credential" not in stale["detail"], stale["detail"]
         assert stale["action"]["open"] == "breakglass_export"
 
+    @pytest.mark.parametrize("via, path, said, unsaid", [
+        ("browser", "downloaded by op at 1970-01-01T00:00:00Z", "downloaded by op at ",
+         "written to"),
+        ("host", "/srv/exports/x.bg", "(written to /srv/exports/x.bg)", "downloaded by")])
+    def test_c901_the_detail_says_how_the_export_left_once(self, via, path, said, unsaid):
+        """C901 (W1): a browser download's detail read "written to downloaded by …": its
+        record's path is the download's words, never a path written to."""
+        from modules import job_health
+        rows = job_health.breakglass_rows(
+            exports={"by_list": {LIST: {"at": 0, "via": via, "actor": "op", "path": path,
+                                        "devices": {"r1": "d1"}}}},
+            current={LIST: {"r1": "d1", HOST: "d2"}})
+        stale, = [r for r in rows if r["state"] == "breakglass_stale"]
+        assert said in stale["detail"] and unsaid not in stale["detail"], stale["detail"]
+
 
 class TestTheImporterHonoursAPreviewTextOnlyInADryRun:
     def test_dry_run_only(self, monkeypatch):

@@ -1444,7 +1444,10 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                          "detail": (f"the record {made} holds " + " and ".join(
                              ([f"an older credential for {', '.join(older)}"] if older else [])
                              + ([f"no entry for {', '.join(missing)}"] if missing else []))
-                                    + f" (written to {last.get('path', '?')})")})
+                                    # C901 (W1): a browser download has no path; its
+                                    # "downloaded by …" is already `made`'s words.
+                                    + ("" if last.get("via") == "browser"
+                                       else f" (written to {last.get('path', '?')})"))})
         if not stale:
             rows.append({"unit": f"breakglass:{list_name}", "what": what, "state": "ok",
                          "max_age_minutes": 0,

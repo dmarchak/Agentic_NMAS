@@ -98,7 +98,7 @@ class TestNothingToSend:
         assert nothing and "<strong>r2</strong>" in nothing.group(1)
         assert "nothing to send" in nothing.group(1)
         assert 'aria-label="Move r2' not in page and 'aria-label="Leave r2 out' not in page
-        assert "Apply to 1 device(s) in this order" in page
+        assert "Apply to 1 device in this order" in page
         assert reached == [], "a preview deployed to a device"
 
     def test_every_device_with_nothing_to_send_offers_no_confirm(self, idle, monkeypatch):
@@ -837,7 +837,7 @@ class TestClickingTheShippedPage:
             b.wait_for(_SETTLED)
             b.js(_WATCH)
             assert b.js("return document.querySelector('#apply-confirm .op-idle')"
-                        ".textContent.trim()") == "Apply to 2 device(s) in this order"
+                        ".textContent.trim()") == "Apply to 2 devices in this order"
             b.click('button[aria-label="Move r6 later"]')
             page = b.js(_READ)                      # read at once: nothing was waited for
             assert page["list"] == ["r2", "r6"], page

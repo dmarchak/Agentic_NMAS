@@ -175,7 +175,7 @@
             hx-post="{{ url_for('v2.pair_apply_confirm') if confirm_body.pair else url_for('v2.profile_apply_confirm') }}" hx-target="#apply-result" hx-swap="innerHTML"
             hx-vals='{{ {"list": confirm_body.list, "scope": confirm_body.scope, "order": confirm_body.order | tojson, "confirmations": confirm_body.confirmations | tojson, "command_hashes": confirm_body.command_hashes | tojson, "remove": confirm_body.remove | tojson, "authorise": confirm_body.authorise | tojson, "pair": confirm_body.pair or ""} | tojson }}'
             hx-params="{{ 'list,scope,order,confirmations,command_hashes,authorise,pair' if confirm_body.pair else 'list,scope,order,confirmations,command_hashes,remove,authorise' }}"
-            hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{{ 'Deploy to' if scope == 'intent' else 'Apply to' }} {{ ready | length }} device(s) in this order</span><span class="op-busy">Starting the batch…</span></button>{{ how(op) }}</span>
+            hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{{ 'Deploy to' if scope == 'intent' else 'Apply to' }} {{ ready | length }} device{{ '' if ready | length == 1 else 's' }} in this order</span><span class="op-busy">Starting the batch…</span></button>{{ how(op) }}</span>
     {%- elif all_nothing %}
     <p class="muted">{{ words.all_nothing }}</p>
     {%- elif pair and pair.refused %}

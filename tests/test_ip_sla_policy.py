@@ -785,7 +785,7 @@ class TestCoverageLinksHere:
         coverage_held.read(monkeypatch, "Lab")
         r = lab["client"].get("/v2/monitoring/coverage/table")
         page = html_mod.unescape(r.get_data(as_text=True))
-        assert "1 device(s) run no probe (s4)" in page
+        assert "1 device runs no probe (s4)" in page
         assert "/v2/monitoring/ip-sla?list=Lab&device=s4" in page
         assert "review the suggested probes on the IP SLA page" in page
 
@@ -892,7 +892,7 @@ class TestTheWayIn:
         page = html_mod.unescape(lab["client"].get("/v2/monitoring/ip-sla?list=Lab")
                                  .get_data(as_text=True))
         # r2's intent runs ip sla 1; s4's runs none.
-        assert "the 1 device(s) whose intent has no IP SLA probe (s4)" in page
+        assert "the 1 device whose intent has no IP SLA probe (s4)" in page
         assert _keys(page) == ["r2:2"]
 
     def test_with_every_device_probing_it_says_so(self, lab, monkeypatch):

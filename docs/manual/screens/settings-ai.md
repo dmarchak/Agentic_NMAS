@@ -183,7 +183,8 @@ costs: everyone who can make AI calls (the default), or the people the admin rig
 amounts to admins only**, set on that network's Settings card; the line's link opens it. With
 the switch on, a person who is not an admin sees the AI chip's colour and "AI on" with no
 figure, and every other amount on Mercury's screens as "(amount hidden)": the spend panel,
-History's AI calls, Needs attention's spend rows and this tab. Nothing is removed from the
-record, and History's Download keeps each call's cost: the switch decides what the screens
-draw, not who may read the record. While the admin right names nobody, every verified person
+History's AI calls, Needs attention's spend rows and this tab. History's Download is made for
+you as the screens are, so it shows each cost as "(amount hidden)" too, and its amounts line
+says why. Nothing is removed from the record: the switch decides what a person is shown, not
+what Mercury keeps. While the admin right names nobody, every verified person
 holds it, so the switch hides nothing and the line says so.

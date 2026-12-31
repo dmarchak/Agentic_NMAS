@@ -19,7 +19,10 @@
                  'grafana': ('Grafana', 'muted'), 'ai_call': ('AI call', 'muted'),
                  'ai_read': ('AI read', 'muted'),
                  'stall': ('page stall', 'danger'), 'heal': ('self-healing', 'info'),
-                 'diagnosis': ('diagnosis', 'info'), 'endpoint': ('endpoint', 'muted')} -%}
+                 'diagnosis': ('diagnosis', 'info'), 'endpoint': ('endpoint', 'muted'),
+                 'show_commands': ('show commands', 'muted'),
+                 'read_account_probe': ('read account', 'muted'),
+                 'privileged': ('privileged', 'muted')} -%}
 {#- The whole timeline: the states said once above the rows, the rows, and Load more at their
     foot (15.14 part B). *more_url* is the next page's fragment (the rows older than the last
     one shown, `h.next`) and *page_url* the page's own address with that place, pushed so Back
@@ -51,7 +54,8 @@
     "×N" and its first and last times, opening to each of its rows; a run's id is its oldest
     row's, which a newer alike row joining it leaves the same. -#}
 {%- macro timeline_row(e, here='', opened='', run=none, read_at=none) -%}
-    {%- set k = KIND.get(e.kind, (e.kind, 'muted')) %}
+    {#- C901 (W1): a kind the table does not name is drawn in words, never its slug. -#}
+    {%- set k = KIND.get(e.kind, ((e.kind or '') | replace('_', ' '), 'muted')) %}
     {#- One rule for a row gone wrong, its badge red here and its hour red on Activity's bars
         (history_sources.failed). -#}
     {%- set failed = row_failed(e.kind, e.outcome, e.marks) %}

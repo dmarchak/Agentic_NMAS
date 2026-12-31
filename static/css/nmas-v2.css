@@ -2363,7 +2363,7 @@ button.menu-item[disabled]:hover { background: none; }
    the chosen option's text is cut at the edge, and every option is whole in the open list. */
 select { max-width: 100%; }
 .op-reason { display: block; max-width: 100%; }
-.op-reason select, .op-ft .op-reason input { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 13px; padding: 6px 9px;
+.op-reason select, .op-ft .op-reason input, .op-reason input[type="text"] { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 13px; padding: 6px 9px;
   border: 1px solid var(--field-line); border-radius: var(--r); background: var(--surface); color: var(--ink); }
 /* Capture's reason for a shrink (C486): a whole row of the foot, above its confirm. */
 .op-ft .op-reason { flex: 1 1 100%; font-size: 13px; }
@@ -2800,6 +2800,13 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
   border: 1px solid var(--accent); border-radius: var(--r); background: var(--surface); color: var(--ink); resize: vertical;
   white-space: pre; overflow-wrap: normal; overflow-x: auto; tab-size: 2; }
 .intent-bad .ie-text { border-color: var(--danger); }
+/* C901: the document's line numbers, beside it and scrolled with it (nmas_v2.js `gutterNumbers`);
+   the text box never wraps a line (white-space: pre), so one number is one line. */
+.ie-lines { display: flex; align-items: stretch; min-width: 0; }
+.ie-lines .ie-text { flex: 1 1 auto; min-width: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.ie-gutter { margin: 0; padding: 8px 8px 8px 6px; min-width: 3ch; overflow: hidden; text-align: right;
+  font-size: 12.5px; line-height: 1.6; color: var(--ink-3); background: var(--surface-2);
+  border: 1px solid var(--line-2); border-right: 0; border-radius: var(--r) 0 0 var(--r); user-select: none; }
 .ie-col { display: flex; flex-direction: column; gap: 14px; }
 .ie-k { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
 /* C500: a diff as rows, one line each: a section's line, then its removed and added lines. */

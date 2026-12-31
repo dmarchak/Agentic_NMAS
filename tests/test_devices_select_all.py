@@ -211,6 +211,18 @@ class TestTheDrawnControls:
                            f"{json.dumps(names)}, {json.dumps(whole)})")
         assert (got["summary"], got["count"]) == (summary, f"({len(names)})")
 
+    @pytest.mark.parametrize("names, detail", [
+        ([], ""), (["r2", "r3"], "· r2, r3"),
+        ([f"d{i}" for i in range(10)], "· d0, d1, d2, d3, d4, d5, d6, d7 and 2 more")])
+    def test_c901_nothing_selected_draws_no_stray_dot(self, names, detail):
+        """C901 (W1): "0 selected ·", a dot with nothing after it; nothing selected draws no
+        detail at all."""
+        import dukpy
+        src = open(os.path.join(ROOT, "static", "js", "nmas_apply.js"), encoding="utf-8").read()
+        got = dukpy.evaljs("var window = {};\n" + src + "\nwindow.NMAS_APPLY.deviceWords("
+                           f"{json.dumps(names)}, '')")
+        assert got["detail"] == detail, got
+
 
 # ------------------------------------------------ clicking what ships, where Firefox runs
 

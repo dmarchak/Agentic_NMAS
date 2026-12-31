@@ -61,7 +61,7 @@
     {%- else %}
     <p data-fc-done>Every device deployed and verified.</p>
     {%- endif %}
-    <p class="small">{{ landed | length }} deployed · the shared settings committed as <code title="{{ r.commit }}">{{ (r.commit or '')[:10] }}</code>; each device's receipt is on its History.</p>
+    <p class="small">{{ landed | length }} deployed · the shared settings committed as <a href="{{ url_for('v2.history_page', list=r.list, commit=r.commit, since='') }}" title="{{ r.commit }}"><code>{{ (r.commit or '')[:10] }}</code></a>; each device's receipt is on its History.</p>
   </div></div>
   {%- if r.rows %}
   <div class="op-part"><h3>Devices</h3><div>{{ rows_table(r.rows) }}

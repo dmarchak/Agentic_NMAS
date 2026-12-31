@@ -978,3 +978,64 @@ def test_the_page_and_every_download_write_nothing_with_a_case_recording_kept(pa
             assert page["client"].get(f"/v2/history/export/{kind}/{fmt}?{q}").status_code == 200
     assert _tree(page["root"]) == before
     assert len(evaluations.read("Lab")["rows"]) == 2
+
+
+class TestAmountsWithheldFromAViewerWhoMayNotSeeThem:
+    """C4605: with a network's AI: amounts to admins only on, a viewer the admin right does
+    not name gets History's Download with each AI amount as "(amount hidden)" and an amounts
+    line saying why, as the screens draw them; a viewer who sees them gets the figures. For
+    every network, a viewer sees them only where they see every network's."""
+
+    def _seen_only(self, monkeypatch, allowed):
+        asked = []
+
+        def seen(network, viewer):
+            asked.append((network, viewer))
+            return network in allowed
+        monkeypatch.setattr("modules.ai.amounts.seen", seen)
+        return asked
+
+    def test_a_viewer_who_may_not_see_them_gets_none(self, world, monkeypatch):  # noqa: F811
+        from modules.ai.amounts import AMOUNT, HIDDEN
+
+        _background_call(TODAY, cost=0.0125)
+        asked = self._seen_only(monkeypatch, set())
+        c = X.download("calls", "csv", NET, YESTERDAY, TODAY, by=PERSON, default=NET)
+        assert asked == [(NET, PERSON)], "the viewer is asked about the file's network"
+        rows = _rows(c["body"])
+        assert ["# amounts", X.AMOUNTS_WITHHELD] in rows
+        usd = rows[[r[:1] for r in rows].index(["at"])].index("usd")
+        body_rows = [r for r in rows if r and r[0].startswith(TODAY + "T")]
+        assert body_rows and all(r[usd] == HIDDEN for r in body_rows), body_rows
+        assert "0.012500" not in c["body"] and not AMOUNT.findall(c["body"]), c["body"]
+        j = json.loads(X.download("calls", "json", NET, YESTERDAY, TODAY, by=PERSON,
+                                  default=NET)["body"])
+        assert j["amounts"] == X.AMOUNTS_WITHHELD and j["summary"]["usd"] == HIDDEN
+        assert {r["usd"] for r in j["rows"] + j["by_day"] + j["by_feature"]} == {HIDDEN}
+
+    def test_a_viewer_who_sees_them_gets_the_figures(self, world, monkeypatch):  # noqa: F811
+        _background_call(TODAY, cost=0.0125)
+        self._seen_only(monkeypatch, {NET})
+        c = X.download("calls", "csv", NET, YESTERDAY, TODAY, by=PERSON, default=NET)
+        assert ["# amounts", X.AMOUNTS] in _rows(c["body"]) and "0.012500" in c["body"]
+
+    def test_every_network_needs_every_networks_figures(self, world, monkeypatch):  # noqa: F811
+        from modules.ai.amounts import HIDDEN
+
+        _background_call(TODAY, cost=0.0125)
+        asked = self._seen_only(monkeypatch, {NET})
+        monkeypatch.setattr(X, "networks", lambda: {"names": [NET, "Branch"], "error": ""})
+        j = json.loads(X.download("calls", "json", X.EVERY, YESTERDAY, TODAY, by=PERSON,
+                                  default=NET)["body"])
+        assert {n for n, _v in asked} == {NET, "Branch"}
+        assert j["summary"]["usd"] == HIDDEN
+
+    def test_an_unreadable_answer_withholds_them(self, world, monkeypatch):  # noqa: F811
+        _background_call(TODAY, cost=0.0125)
+
+        def boom(network, viewer):
+            raise OSError("the settings cannot be read")
+        monkeypatch.setattr("modules.ai.amounts.seen", boom)
+        c = X.download("calls", "csv", NET, YESTERDAY, TODAY, by=PERSON, default=NET)
+        assert ["# amounts", X.AMOUNTS_WITHHELD] in _rows(c["body"])
+        assert "0.012500" not in c["body"]

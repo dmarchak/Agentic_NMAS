@@ -25,8 +25,6 @@ V2 = os.path.join(ROOT, "templates", "v2")
 #: Flask's template globals that hold the application's secrets or a person's session.
 SECRET_GLOBALS = ("config", "session")
 
-#: The v2 templates the scan must keep reading (about 470 on 2026-12-31).
-FLOOR = 300
 
 #: The first-boot reveal's block as it was before C4723.
 AS_IT_WAS = ("{%- if mode == 'bootstrap' and config %}\n"
@@ -47,16 +45,14 @@ def _reads(env, source):
 
 
 def _templates():
-    for root, _dirs, files in os.walk(V2):
-        for f in sorted(files):
-            if f.endswith(".html"):
-                yield os.path.join(root, f)
+    from tests.source_index import tracked
+    return tracked(V2, suffix=".html")
 
 
 def test_no_v2_template_reads_the_apps_config_or_session():
     env = _env()
     paths = list(_templates())
-    assert len(paths) >= FLOOR, f"only {len(paths)} v2 templates read"
+    assert len(paths) >= 300, f"only {len(paths)} v2 templates read"   # about 470 on 2026-12-31
     found = {}
     for p in paths:
         with open(p, encoding="utf-8") as fh:

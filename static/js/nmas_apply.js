@@ -395,7 +395,7 @@
     var lead = whole === 'matching' ? 'All ' + n + ' matching selected'
              : whole === 'every' ? 'All ' + n + ' selected' : n + ' selected';
     return {summary: lead,
-            detail: '· ' + shown + (n > 8 ? ' and ' + (n - 8) + ' more' : ''),
+            detail: n ? '· ' + shown + (n > 8 ? ' and ' + (n - 8) + ' more' : '') : '',
             count: '(' + n + ')'};
   }
 

@@ -82,7 +82,7 @@ class TestTheHeadlineIsTheClaim:
         repo, _hv, _R = lab
         r = _plan(repo, ["s1", "s2", "r1", "r3"])
         assert r["ok"] and r["refused"] == []
-        assert r["headline"] == "4 device(s), 1 group(s)"
+        assert r["headline"] == "4 devices, 1 group"
         g = r["groups"][0]
         assert "logging trap notifications" in g["added"]
         assert "logging trap critical" in g["removed"]
@@ -99,7 +99,7 @@ class TestTheHeadlineIsTheClaim:
                 text += "\nlogging buffered 8192\n"
             return text, d, r
         r = _plan(repo, ["s1", "s2", "r1", "r3"], render=odd)
-        assert r["headline"] == "4 device(s), 2 group(s)"
+        assert r["headline"] == "4 devices, 2 groups"
         assert [g["devices"] for g in r["groups"]] == [["r1", "s1", "s2"], ["r3"]]
 
 
@@ -116,7 +116,7 @@ class TestRefusals:
         mm = r["refused"][0]["mismatched"][0]
         assert mm["path"] == "logging.settings"
         assert mm["expected"] == OLD_SETTINGS and mm["has"][0] == "trap errors"
-        assert r["headline"] == "2 device(s), 1 group(s), 1 refused"
+        assert r["headline"] == "2 devices, 1 group, 1 refused"
 
     def test_c4482_a_new_access_list_with_no_type_is_refused_naming_the_whole_form(self, lab):
         """C4482: an access list made by a field step carries no type, by which it is keyed
@@ -244,7 +244,7 @@ class TestApplyIsOneShotAndOneCommit:
         assert out["ok"], out
         assert int(R.git(repo, "rev-list", "--count", "HEAD")[1]) == int(before) + 1
         _rc, body, _e = R.git(repo, "log", "-1", "--format=%s%n%b")
-        assert "3 device(s), 1 group(s)" in body
+        assert "3 devices, 1 group" in body
         assert "Devices: r1,s1,s2" in body and "Refused: r3" in body
         _rc, files, _e = R.git(repo, "show", "--name-only", "--format=", "HEAD")
         assert sorted(files.split()) == ["host_vars/r1.yml", "host_vars/s1.yml",

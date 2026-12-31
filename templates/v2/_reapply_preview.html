@@ -42,7 +42,7 @@
     <span class="op-act"><button type="button" class="btn btn-primary" id="apply-confirm" data-op="restore"
             hx-post="{{ url_for('v2.history_reapply_confirm') }}" hx-target="#apply-result" hx-swap="innerHTML"
             hx-vals='{{ {"list": confirm_body.list, "tag": confirm_body.tag, "confirmations": confirm_body.confirmations | tojson, "command_hashes": confirm_body.command_hashes | tojson} | tojson }}'
-            hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Re-apply to {{ counts.ready }} device(s)</span><span class="op-busy">Starting the re-apply…</span></button>{{ how('restore') }}</span>
+            hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Re-apply to {{ counts.ready }} device{{ '' if counts.ready == 1 else 's' }}</span><span class="op-busy">Starting the re-apply…</span></button>{{ how('restore') }}</span>
     <p class="muted small">Bound to each device's program as shown: one that moved is refused alone, with nothing sent to it.</p>
     {%- elif not confirm_body %}
     <p class="muted">Nothing to re-apply: no device here can be restored to it as it is.</p>

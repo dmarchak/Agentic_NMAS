@@ -216,3 +216,37 @@ class TestTheRowsBadge:
         assert {n: HS.failed(e) for n, e in rows.items()} == \
             {"rolled": True, "stopped": True, "deployed": False}
         assert drawn == {"rolled": "danger", "stopped": "danger", "deployed": "ok"}, drawn
+
+
+class TestAnUpdateRow:
+    def test_c901_an_update_that_worked_is_never_red_and_one_that_failed_is(self):
+        """C901 (the operator's walk W1): the "update" badge was red on a successful update,
+        the sitting's only red row, because an update's success is recorded as "updated" and
+        only "confirmed", "done" and "ok" counted. Each outcome the updater and the Update
+        page's wait record, judged by the one rule the badge and the bars share."""
+        from modules import update_op
+
+        worked = ("updated", "running", "waiting", "requested", "stopped", "superseded",
+                  "not_on_main")
+        went_wrong = ("updated_partly", "rolled_back", "rollback_failed", "not_ready",
+                      "failed", "refused", "gave_up", "ci_failed")
+        assert set(worked + went_wrong) >= set(update_op.OUTCOME_WORDS), \
+            "an outcome the updater records is judged by neither list"
+        assert {o: HS.failed({"kind": "update", "outcome": o}) for o in worked + went_wrong} \
+            == {**{o: False for o in worked}, **{o: True for o in went_wrong}}
+
+    def test_c901_a_kind_is_drawn_in_words_never_its_slug(self):
+        """C901 (W1): the Kind badge read "show_comman", a slug cut by the column; a kind the
+        table names draws its words, and one it does not draws its slug as words."""
+        import app as A
+
+        drawn = {}
+        with A.app.test_request_context("/v2/history"):
+            macro = A.app.jinja_env.get_template("v2/_timeline.html").module.timeline_row
+            for kind in ("show_commands", "host_step", "receipt"):
+                e = HS._event(NOW, kind, "a row", ["r2"], outcome="deployed")
+                e.update(id=kind, who_short="", devices_words="r2")
+                drawn[kind] = re.search(r'class="hist-kind"><span class="badge badge-\w+"[^>]*>'
+                                        r'([^<]*)<', str(macro(e))).group(1).strip()
+        assert drawn == {"show_commands": "show commands", "host_step": "host step",
+                         "receipt": "receipt"}, drawn

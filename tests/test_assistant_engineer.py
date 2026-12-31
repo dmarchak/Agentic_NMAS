@@ -480,7 +480,7 @@ def test_the_assistant_reaches_no_run_start_or_approve():
     assert any(f.endswith("modules.plan_engine.start") for f in planted), planted
     start = [u for u in units if u.startswith("modules.ai.assistant.")] + [
         "modules.ai.assistant_turns.work", "modules.ai.assistant_turns.drawn_of"]
-    seen = N.reach(units, start)
+    seen = N.reach(units, start, N.handed(files, units))      # C3689: what is handed on
     for floor in ("modules.plan_engine.checked", "modules.ai.gateway.ask",
                   "modules.ai.missing.record"):
         assert floor in seen, floor

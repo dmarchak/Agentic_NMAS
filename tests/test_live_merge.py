@@ -730,17 +730,23 @@ var keys = {};
 regions.forEach(function (r) {
   (r.getAttribute('hx-trigger').match(/nmas:[a-z_]+/g) || []).forEach(function (k) { keys[k.slice(5)] = 1; });
 });
-function first(sel) {
+// A field is one a person can type in: never one inside a closed disclosure, which Firefox
+// gives an offsetParent but no focus (C900's reveal reason on History, measured 2026-12-31:
+// focus() left the page's body active).
+function first(sel, typable) {
   for (var i = 0; i < regions.length; i++) {
     var all = regions[i].querySelectorAll(sel);
-    for (var j = 0; j < all.length; j++) if (all[j].offsetParent !== null) return all[j];
+    for (var j = 0; j < all.length; j++) {
+      if (all[j].offsetParent !== null && !(typable && all[j].closest('details:not([open])')))
+        return all[j];
+    }
   }
   return null;
 }
 var main = regions.filter(function (r) { return document.querySelector('main').contains(r); });
 var d = first('main details:not([hx-get]) > summary');
 var f = first('main button:not([disabled]), main a[href]');
-var t = first('main input[type=text]:not([disabled]), main input[type=search]:not([disabled])');
+var t = first('main input[type=text]:not([disabled]), main input[type=search]:not([disabled])', true);
 window.__regions = regions;
 window.__main = main;
 window.__survey = {details: d ? d.parentNode : null, focus: f, field: t};

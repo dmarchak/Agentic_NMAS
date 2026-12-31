@@ -605,6 +605,13 @@ ESTABLISHED = ("access", "local-account", "policy")
 
 #: The kinds whose failure is a mark on the row (a stopped or failed run), not its outcome.
 _MARKED_KINDS = ("rotation", "persist", "onboarding", "reload")
+#: An update row's outcomes that are not a failure (C901, W1: a successful update drew red):
+#: the app updated, or still running, and a wait for CI asked for, ended by a person, or
+#: overtaken by a newer release or by main, with nothing changed and nothing gone wrong
+#: (`update_op.OUTCOME_WORDS`, `wait_end_words`). A partial update, a roll back, a refusal and
+#: a wait CI never passed stay red.
+_UPDATE_OK = ("confirmed", "done", "ok", "updated", "running", "waiting", "requested",
+              "stopped", "superseded", "not_on_main")
 
 
 def failed(e: dict) -> bool:
@@ -617,7 +624,7 @@ def failed(e: dict) -> bool:
         or (kind == "receipt" and "NOT verified" in marks)       # never green over it (C1661)
         or (kind in _MARKED_KINDS and ("failed" in marks or "stopped" in marks))
         or (kind == "restart" and outcome == "crash")
-        or (kind == "update" and outcome and outcome not in ("confirmed", "done", "ok"))
+        or (kind == "update" and outcome and outcome not in _UPDATE_OK)
         or (kind == "breakglass" and outcome == "not_intact")
         or (kind == "netbox" and outcome in ("failed", "partial"))
         or (kind == "grafana" and outcome == "failed")

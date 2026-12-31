@@ -150,7 +150,7 @@
   </p>
   <p class="cov-legend muted">Hover a mark above for what it means, or a cell for why. A device with nothing the profile can supply has no box to tick; a template not reporting is never redeployed from here.</p>
   {%- if c.ip_sla_missing and c.profile.committed %}
-  <p class="cov-actions" id="cov-ipsla">IP SLA: {{ c.ip_sla_missing | length }} device(s) run no probe ({{ c.ip_sla_missing | join(', ') }}). A probe's target is chosen per device: they are suggested from the profile's policy on their own page, and once committed, deployed from here with the device's other missing templates.
+  <p class="cov-actions" id="cov-ipsla">IP SLA: {{ c.ip_sla_missing | length }} {{ 'device runs' if c.ip_sla_missing | length == 1 else 'devices run' }} no probe ({{ c.ip_sla_missing | join(', ') }}). A probe's target is chosen per device: they are suggested from the profile's policy on their own page, and once committed, deployed from here with the device's other missing templates.
     <a class="btn" data-op="monitoring-templates" href="{{ url_for('v2.ip_sla', list=c.list, device=c.ip_sla_missing) }}">Suggest IP SLA probes for them…</a>{{ how('monitoring-templates', compact=True, op='an IP SLA probe') }}</p>
   {%- endif %}
   {#- C718's board A: a gap a person can fill, or choose not to, with why; board C: what a

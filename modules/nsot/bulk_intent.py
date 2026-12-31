@@ -36,7 +36,7 @@ device is read: that is a typo in the change, not a fact about a device.
 
 **The preview groups devices by rendered effect.** Devices whose render
 changes by exactly the same lines form one group. The headline is
-``"7 device(s), 1 group"``: a claim checkable at a glance, and a second group
+``"7 devices, 1 group"``: a claim checkable at a glance, and a second group
 is a divergence made structural rather than spotted.
 
 **Apply is one-shot.** It recomputes the preview and refuses unless its hash
@@ -571,10 +571,15 @@ def plan(repo: str, devices: list, steps: list, *, render, eligible=None,
         key=lambda g: (-len(g["devices"]), g["devices"]))
     n, k = len(report["accepted"]), len(report["groups"])
     report["headline"] = (
-        f"{n} device(s), {k} group(s)"
+        f"{_counted(n, 'device')}, {_counted(k, 'group')}"
         + (f", {len(report['refused'])} refused" if report["refused"] else ""))
     report["hash"] = _plan_hash(report)
     return report
+
+
+def _counted(n: int, noun: str) -> str:
+    """C901: "1 device, 2 groups", never "device(s)/group(s)"."""
+    return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
 def untyped_new_acls(before: dict, after: dict) -> list:
@@ -652,8 +657,8 @@ def _apply_locked(list_name: str, repo: str, devices: list, steps: list, confirm
         hostvars.write_committed_text(repo, entry["device"], entry["text"])
         written.append(entry["device"])
     refused = sorted(r["device"] for r in report["refused"])
-    message = (f"host_vars: {summary.strip()} ({len(written)} device(s), "
-               f"{len(report['groups'])} group(s))")
+    message = (f"host_vars: {summary.strip()} ({_counted(len(written), 'device')}, "
+               f"{_counted(len(report['groups']), 'group')})")
     trailers = [f"Operation: {_norm(steps)[:500]}"]
     if refused:
         trailers.append(f"Refused: {','.join(refused)}")

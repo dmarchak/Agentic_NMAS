@@ -407,8 +407,9 @@ makes for a lost stream:
   received and the time since the last receive;
 - whether the stream has data in Prometheus now, by the lost-stream alert's own query ("2 series
   with a sample in the last 90 s", or none, which says the stream is lost);
-- under them, the collector's own log: its newest lines in the last hour, masked, from the
-  journal of the service listening on each receiver.
+- under them, the collector's own log: its newest lines in the last hour, from the journal of
+  the service listening on each receiver. They are masked as typed words are, so a password,
+  token or secret named anywhere in a line is hidden, not only in a configuration's shape.
 
 If Prometheus can't be asked, or the collector's service can't be told, it says why.
 
