@@ -580,6 +580,7 @@ def device(name):
                       _keep_ctx(ref, dev, tab) if op == "keep_device" else
                       _drift_check_card(ref, dev, tab) if op == "drift_check" else
                       _declare_drill_card(ref, dev, tab) if op == "declare_drill" else
+                      _planned_restart_card(ref, dev, tab) if op == "planned_restart" else
                       _diagnose_card(ref, dev, tab, _diagnose_fields(request.args, hints=True))
                       if op == "diagnose" else
                       # C537 (3), board C: no card asked for, and this device has an operation
@@ -2257,6 +2258,137 @@ def fault_drill_end():
     c = _declare_drill_card(ref, dev, _back(data))
     c["ended"] = ended
     return _strict(render_template("v2/_declare_drill.html", c=c), 200 if got["ok"] else 409)
+
+
+def _viewer_actor() -> str:
+    """The verified person pressing, through `identity.viewer()` (this file's rule; the route's
+    gate has already refused anyone else), as the fault drill's card records its declarer."""
+    from modules import identity
+
+    ident = identity.viewer()
+    return ident.actor if ident.is_identified else ""
+
+
+#: Declare a planned restart…'s lengths (C1361, board planned-restart B): minutes and words.
+#: Up to four hours here; a longer window, or one for later, is the API's (a day at most).
+PLANNED_RESTART_MINUTES = ((15, "15 min"), (30, "30 min"), (60, "1 h"), (120, "2 h"),
+                           (240, "4 h"))
+
+
+def _planned_restart_card(ref, dev, back, fields=None, got=None, ended=None) -> dict:
+    """Declare a planned restart…'s card (C1361, board planned-restart): a window starting
+    now over the device, for a restart Mercury does not make (a power cycle, a console reload,
+    a rebuild), with the far end of each of its links it covers (C2751, read from committed
+    intent once), the window holding the device now if one does (which End the window now
+    ends), and what the last press answered. Sends nothing to the device."""
+    from modules import restarts as R
+    from modules.neighbours import restart_far_ends
+
+    host = dev.get("hostname", "")
+    f = fields or {}
+    far, err = restart_far_ends(ref.name, [host])
+    held = R.holding(host, ref.name, time.time())
+    window = {}
+    if held:
+        w = held["window"]
+        window = {"id": R.window_id(w), "until": R._iso(held["end"]), "by": w.get("by") or "",
+                  "why": w.get("why") or "", "via": w.get("via") or ""}
+    try:
+        minutes = int(f.get("minutes") or 30)
+    except (TypeError, ValueError):
+        minutes = 30
+    return {"op": "planned_restart", "host": host, "list": ref.name, "back": back,
+            "choices": PLANNED_RESTART_MINUTES, "minutes": minutes,
+            "far": [f"{d} ({i})" if i else d for d, i in (far or [])], "far_error": err,
+            "why": f.get("why") or "", "new_host_keys": bool(f.get("new_host_keys")),
+            "end_why": f.get("end_why") or "", "window": window, "got": got, "ended": ended}
+
+
+@bp.route("/device/<name>/planned-restart", methods=["GET"])
+def planned_restart_card(name):
+    """Declare a planned restart…'s card, as the More menu's row asks it in place; the device
+    page draws the same card with ``op=planned_restart``. Reads committed intent (the far
+    ends) and the planned windows; writes nothing."""
+    found, refusal = _device_or_404(name)
+    if refusal is not None:
+        return refusal
+    ref, dev = found
+    return _strict(render_template("v2/_planned_restart.html",
+                                   c=_planned_restart_card(ref, dev, _back(request.args))))
+
+
+@bp.route("/planned-restarts/declared", methods=["POST"])
+def planned_restart_declare():
+    """Declare a planned-restart window over one device starting now (C1361), through
+    `restarts.declare`, the API's own path: the far end of each of its links covered, a
+    Grafana silence set, recorded as the verified caller with the reason. The form sends
+    ``minutes`` (one of `PLANNED_RESTART_MINUTES`), ``why`` and ``new_host_keys``; the card
+    comes back with the answer in place, a refusal about the length or the reason drawn at
+    that field. Sends nothing to the device."""
+    from modules import restarts as R
+
+    data = request.form
+    ref, dev, refusal = _named_device(str(data.get("device") or ""), data.get("list", ""),
+                                      "v2/_planned_restart.html")
+    if refusal is not None:
+        return refusal
+    host = dev.get("hostname", "")
+    fields = {"minutes": data.get("minutes"), "why": (data.get("why") or "").strip(),
+              "new_host_keys": data.get("new_host_keys") == "1"}
+    lengths = {str(m) for m, _w in PLANNED_RESTART_MINUTES}
+    if str(fields["minutes"] or "") not in lengths:
+        got = {"ok": False, "field": "minutes", "error": (
+            f"the length {fields['minutes'] or 'none'!r} is not one of "
+            f"{', '.join(w for _m, w in PLANNED_RESTART_MINUTES)}")}
+    elif not fields["why"]:
+        got = {"ok": False, "field": "why", "error": "a planned window says why the device "
+                                                     "restarts, so History can tell"}
+    else:
+        start = time.time()
+        r = R.declare(ref.name, [host], start, start + int(fields["minutes"]) * 60,
+                      by=_viewer_actor(), why=fields["why"], via="device page",
+                      new_host_keys=fields["new_host_keys"])
+        rec = r.get("record") or {}
+        got = {"ok": r["ok"], "field": "", "error": r.get("error") or "",
+               "until": rec.get("until") or "", "by": rec.get("by") or "",
+               "why": rec.get("why") or "",
+               # The far ends as the window recorded them (`restarts.far_ends_of`).
+               "far": [f"{x['device']} ({x['interface']})" if x.get("interface")
+                       else x["device"] for x in R.far_ends_of(rec)],
+               "said": r.get("silence_words") or ""}
+    return _strict(render_template("v2/_planned_restart.html",
+                                   c=_planned_restart_card(ref, dev, _back(data), fields, got)),
+                   200 if got["ok"] else 409)
+
+
+@bp.route("/planned-restarts/ended", methods=["POST"])
+def planned_restart_end():
+    """End the planned window holding a device now (C1361; `restarts.end_planned`, the API's
+    ``end``, C1389), recorded as the verified caller with the reason: an ended window covers
+    no later restart and keeps no later SSH host key. The form names the window its card drew
+    (``window``, its id), so a press ends that one or is refused. Sends nothing to the
+    device."""
+    from modules import restarts as R
+
+    data = request.form
+    ref, dev, refusal = _named_device(str(data.get("device") or ""), data.get("list", ""),
+                                      "v2/_planned_restart.html")
+    if refusal is not None:
+        return refusal
+    why = (data.get("why") or "").strip()
+    if not why:
+        ended = {"ok": False, "field": "end_why",
+                 "error": "ending a window says why, so History can tell"}
+    else:
+        r = R.end_planned(ref.name, str(data.get("window") or ""), by=_viewer_actor(),
+                          why=why, via="device page")
+        ended = {"ok": r["ok"], "field": "", "error": r.get("error") or "",
+                 "at": (r.get("ended") or {}).get("ended_at") or "",
+                 "said": (r.get("ended") or {}).get("words") or ""}
+    return _strict(render_template("v2/_planned_restart.html",
+                                   c=_planned_restart_card(ref, dev, _back(data),
+                                                           {"end_why": why}, ended=ended)),
+                   200 if ended["ok"] else 409)
 
 
 def _diagnose_card(ref, dev, back, args) -> dict:

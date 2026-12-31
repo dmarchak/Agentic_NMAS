@@ -779,6 +779,9 @@ HISTORY = {
     # C2003: a page's own stall, kept as a local record and drawn on History › Page stalls.
     "v2.stall_capture": ("page_stalls",),
     "restarts.planned": ("restart_windows",),
+    # C1361: the device page's card declares and ends windows through the same records.
+    "device_v2.planned_restart_declare": ("restart_windows",),
+    "device_v2.planned_restart_end": ("restart_windows",),
     "device_v2.fault_drill_declare": ("fault_drills",),
     "device_v2.fault_drill_end": ("fault_drills",),
     "v2.history_view_save": ("saved_views",),

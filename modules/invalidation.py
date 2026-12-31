@@ -658,6 +658,9 @@ DECLARED = {
     # menu, which offers Declare a fault drill… again.
     "device_v2.fault_drill_end": ("fault_drills",),
     "restarts.planned": ("restarts",),
+    # C1361: the device page's card declares or ends a window through the same records.
+    "device_v2.planned_restart_declare": ("restarts",),
+    "device_v2.planned_restart_end": ("restarts",),
     # C539: each writes a log job health's break-glass rows read, so it wakes that reader.
     "v2.credentials_drill": ("breakglass",),
     "v2.credentials_check": Nothing("appends the check's verdict to its own log, which History "

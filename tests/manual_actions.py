@@ -248,6 +248,8 @@ NOT_AN_OPERATION = {
     ("_drift_check.html", "Close"): "puts the tab back that the card replaced, a read",
     # Declare a fault drill…'s card (the operator's decision, 2026-11-11).
     ("_declare_drill.html", "Close"): "puts the tab back that the card replaced, a read",
+    # Declare a planned restart…'s card (C1361).
+    ("_planned_restart.html", "Close"): "puts the tab back that the card replaced, a read",
     # A held device's action drawn as the run that holds it (the operator, 2026-11-11).
     ("_attention.html", "Open the run"): "opens the held device's page, which draws the "
                                          "run's card: a read",

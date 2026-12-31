@@ -2077,6 +2077,44 @@ def _declare_drill(client, _lab, _mp):
             os.remove(path)
 
 
+def _planned_restart(client, _lab, _mp):
+    """Declare a planned restart… (C1361) on r3: the card, a reason refused at its field, the
+    window declared and drawn in place, the card again leading with the window holding r3, and
+    End the window now. The planned-restart records are put back as they were afterwards, so
+    no later provider's r3 is restarting as planned."""
+    import os
+
+    from modules import restarts
+
+    kept = {}
+    for name in ("planned_restarts.jsonl", "planned_restart_ends.jsonl"):
+        p = restarts._data(name)
+        kept[p] = open(p, encoding="utf-8").read() if os.path.exists(p) else None
+    form = {"list": "Lab", "device": "r3", "back": "overview", "minutes": "30"}
+    try:
+        card = client.get("/v2/device/r3/planned-restart?back=overview")
+        assert "Declare a planned restart of r3" in card.get_data(as_text=True), card.status_code
+        refused = client.post("/v2/planned-restarts/declared", data=dict(form, why=""))
+        assert 'id="pr-why-err"' in refused.get_data(as_text=True), refused.status_code
+        ok = client.post("/v2/planned-restarts/declared",
+                         data=dict(form, why="power supply swap", new_host_keys="1"))
+        assert "Declared: r3" in ok.get_data(as_text=True), ok.get_data(as_text=True)[:600]
+        held = client.get("/v2/device/r3/planned-restart?back=overview").get_data(as_text=True)
+        assert "A window holds r3" in held, held[:600]
+        wid = re.search(r'name="window" value="([0-9a-f]+)"', held).group(1)
+        ended = client.post("/v2/planned-restarts/ended",
+                            data=dict(form, window=wid, why="the swap is done"))
+        assert "Ended at" in ended.get_data(as_text=True), ended.status_code
+    finally:
+        for p, text in kept.items():
+            if text is None:
+                if os.path.exists(p):
+                    os.remove(p)
+            else:
+                with open(p, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+
+
 def _in_progress(client, _lab, mp):
     """The top bar's In progress chip (C537) while r3 is held by a deploy: the walk's pages
     ask for it with nothing running, when it draws nothing. Its list carries the running row;
@@ -7666,7 +7704,7 @@ PROVIDERS: list = [_reveal, _intent_check, _intent_deploy_offer, _reload_effects
                    _attention_heal_analysis,
                    _attention_withheld, _attention_alike, _attention_departure,
                    _attention_quiet_period, _attention_scheduled_ack, _collector_sessions,
-                   _persist_read, _unlinked, _rekey, _reapply, _onboard_kept, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill,
+                   _persist_read, _unlinked, _rekey, _reapply, _onboard_kept, _restore_intent, _keep_device, _drift, _diagnose, _declare_drill, _planned_restart,
                    _in_progress, _held_actions, _pending, _netbox_source, _netbox_lag, _netbox_record, _neighbours_held,
                    _history_remote_held, _coverage_held,
                    _silenced_alert,

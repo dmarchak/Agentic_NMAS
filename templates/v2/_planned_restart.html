@@ -1,0 +1,61 @@
+{%- from "v2/_macros.html" import icon, clock, how -%}
+{#- Declare a planned restart… (C1361, board planned-restart): the card in place of the tab,
+    opened by the More menu's row. It records, BEFORE a restart Mercury does not make (a power
+    cycle, a console reload, a rebuild), a window over the device starting now and the far end
+    of each of its links (`restarts.declare`, the API's own path), so the restart, its lost
+    reads and its alerts read as planned. It sends nothing to the device. One primary action;
+    the answer is drawn in the card. While a window holds the device the card leads with it
+    and End the window now (`restarts.end_planned`), and still offers a new one. A refusal is
+    the record's own words; one about the length or the reason is drawn at that field. -#}
+{%- set g = c.got %}
+{%- set e = c.ended %}
+{%- set w = c.window %}
+<section class="op-card" id="device-op" aria-labelledby="op-title">
+  <div class="op-hd"><h2 id="op-title">Declare a planned restart of {{ c.host }}</h2>
+    <div class="op-hd-actions">{{ how('planned-restart') }}<button type="button" class="btn" hx-get="{{ url_for('device_v2.' ~ (c.back or 'overview'), name=c.host) }}" hx-target="#tab-body" hx-swap="innerHTML">Close</button></div></div>
+  <p class="muted pr-lead">Inside the window, Mercury reads {{ c.host }}'s restart, its lost reads and the alerts it raises as planned, not as an outage. Nothing is sent to {{ c.host }}.</p>
+  {%- macro refused(got, field, id) -%}
+  {%- if got and not got.ok and got.field == field %}<span class="sc-f-refused" id="{{ id }}-err" role="alert">{{ icon('warn', 14) }}<span>Refused: {{ got.error | times }}.</span></span>{% endif -%}
+  {%- endmacro %}
+  {%- macro invalid(got, field, id) -%}{% if got and not got.ok and got.field == field %} aria-invalid="true" aria-describedby="{{ id }}-err"{% endif %}{%- endmacro %}
+  <div class="op-part" id="planned-restart-result"><h3>The window</h3><div>
+    {%- if g and g.ok %}
+    <p class="notice notice-ok" role="status">{{ icon('check', 16) }}<span>Declared: {{ c.host }}{% if g.far %}, and the far ends {{ g.far | join(', ') }},{% endif %} until {{ clock(g.until) }}, by {{ g.by | people }}, because "{{ g.why }}". {{ g.said | times }}.</span></p>
+    {%- elif g and not g.field %}
+    <p class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<span>Not declared: {{ g.error | times }}. Nothing was recorded.</span></p>
+    {%- endif %}
+    {%- if e and e.ok %}
+    <p class="notice notice-ok" role="status">{{ icon('check', 16) }}<span>Ended at {{ clock(e.at) }}: {{ e.said | times }}. It covers no later restart and keeps no later host key.</span></p>
+    {%- elif e and not e.field %}
+    <p class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<span>Couldn't end the window: {{ e.error | times }}.</span></p>
+    {%- endif %}
+    {%- if w %}
+    {#- The window holding the device now: who, until when, why, and End the window now. -#}
+    {%- if not (g and g.ok) %}
+    <p class="notice notice-warn" role="status">{{ icon('info', 16) }}<span>A window holds {{ c.host }} until {{ clock(w.until) }}, declared by {{ (w.by | people) if w.by else 'an unrecorded person' }}{% if w.via %} ({{ w.via }}){% endif %}, because "{{ w.why }}".</span></p>
+    {%- endif %}
+    <p class="small muted">The window ends on its own at {{ clock(w.until) }}. Ended early, it covers no later restart and keeps no later host key.</p>
+    <form class="sc-form pr-end" novalidate hx-post="{{ url_for('device_v2.planned_restart_end') }}" hx-target="#device-op" hx-swap="outerHTML">
+      <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="device" value="{{ c.host }}"><input type="hidden" name="back" value="{{ c.back }}"><input type="hidden" name="window" value="{{ w.id }}">
+      <div class="sc-filters">
+      <label class="sc-f">Why end it<input type="text" name="why" id="pr-end-why" maxlength="200" autocomplete="off" value="{{ c.end_why or '' }}"{{ invalid(e, 'end_why', 'pr-end-why') }}>{{ refused(e, 'end_why', 'pr-end-why') }}</label>
+      <p class="op-act"><button type="submit" class="btn" data-op="planned-restart" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">End the window now</span><span class="op-busy">Ending the window…</span></button>{{ how('planned-restart', section='end', compact=True, op='ending a planned window') }}</p>
+      </div>
+    </form>
+    {%- endif %}
+    {%- if not (g and g.ok) %}
+    <form class="sc-form" novalidate hx-post="{{ url_for('device_v2.planned_restart_declare') }}" hx-target="#device-op" hx-swap="outerHTML">
+      <input type="hidden" name="list" value="{{ c.list }}"><input type="hidden" name="device" value="{{ c.host }}"><input type="hidden" name="back" value="{{ c.back }}">
+      <dl class="facts pr-facts">
+        <div><dt>Starts</dt><dd>now, when you declare it</dd></div>
+        <div><dt id="pr-len">For how long</dt><dd><span class="seg set-onoff" role="radiogroup" aria-labelledby="pr-len"{{ invalid(g, 'minutes', 'pr-minutes') }}>
+          {%- for m, words in c.choices %}<label class="seg-btn"><input type="radio" name="minutes" value="{{ m }}"{{ ' checked' if m == c.minutes }}>{{ words }}</label>{% endfor %}</span>{{ refused(g, 'minutes', 'pr-minutes') }}</dd></div>
+        <div><dt>Also covered</dt><dd>{% if c.far_error %}<span class="pr-far-bad">the far ends cannot be told: committed intent could not be read ({{ c.far_error | times }}); Declare is refused until it can</span>{% elif c.far %}the far end of each of {{ c.host }}'s links, whose ports go down with it: {{ c.far | join(', ') }}{% else %}nothing else: committed intent gives {{ c.host }} no link to another device{% endif %}</dd></div>
+        <div><dt><label for="pr-why">Why</label></dt><dd><input type="text" name="why" id="pr-why" maxlength="200" autocomplete="off" value="{{ c.why }}" placeholder="power supply swap"{{ invalid(g, 'why', 'pr-why') }}>{{ refused(g, 'why', 'pr-why') }}</dd></div>
+        <div><dt>New host keys</dt><dd><label class="pr-check"><input type="checkbox" name="new_host_keys" value="1"{{ ' checked' if c.new_host_keys }}> {{ c.host }} comes back with new SSH host keys (rebuilt from fresh disks): keep the first new key met inside the window instead of refusing it</label></dd></div>
+      </dl>
+      <p class="op-act"><button type="submit" class="btn btn-primary" data-op="planned-restart" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Declare the window</span><span class="op-busy">Declaring…</span></button>{{ how('planned-restart', compact=True, op='a planned restart') }}</p>
+    </form>
+    {%- endif %}
+  </div></div>
+</section>

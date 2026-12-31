@@ -2942,6 +2942,18 @@ input[type=text][aria-disabled="true"]:disabled { background: var(--muted-soft);
 .sc-f { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-3); font-weight: 600; }
 .sc-f input, .sc-f select, .hosts-in { font: inherit; font-size: 13.5px; font-weight: 400; color: var(--ink); padding: 7px 10px;
   border: 1px solid var(--field-line); border-radius: var(--r); background: var(--surface); min-width: 150px; }
+/* Declare a planned restart… (C1361, board planned-restart): the lead under the title, the
+   card's rows as facts (stacked at phone width, board E), the reason's field the row's width. */
+.pr-lead { margin: 12px 20px 0; font-size: 13px; }
+.pr-facts { margin-bottom: 10px; }
+.pr-facts dd input[type=text] { font: inherit; font-size: 13.5px; color: var(--ink); padding: 7px 10px; width: 100%;
+  box-sizing: border-box; border: 1px solid var(--field-line); border-radius: var(--r); background: var(--surface); }
+.pr-check { display: flex; gap: 8px; align-items: flex-start; }
+.pr-check input { margin-top: 3px; }
+.pr-far-bad { color: var(--danger); }
+.pr-end { margin-bottom: 14px; }
+.pr-end .op-act { margin: 0; }
+@media (max-width: 600px) { .pr-facts > div { grid-template-columns: 1fr; gap: 4px; } .pr-facts .seg { flex-wrap: wrap; } }
 .sc-count { margin: 10px 0 6px; }
 .sc-devs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .sc-dev { border: 1px solid var(--line); background: var(--surface-2); border-radius: 14px; padding: 2px 10px;

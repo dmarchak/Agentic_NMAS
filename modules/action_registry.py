@@ -197,7 +197,8 @@ _manual("judgment", "what joins or leaves the network",
         "settings_v2.network_delete", "settings_v2.network_source_apply")
 _manual("judgment", "takes a device down, or declares that it may go down",
         "device_v2.reload_confirm", "restarts.planned", "device_v2.fault_drill_declare",
-        "device_v2.fault_drill_end")
+        "device_v2.fault_drill_end", "device_v2.planned_restart_declare",
+        "device_v2.planned_restart_end")
 _manual("judgment", "trusts a key a device answers with, or a credential's use",
         "device_v2.rekey_confirm", "console_servers_v2.rekey_confirm",
         "console_servers_v2.key_generate", "console_servers_v2.port_remove",

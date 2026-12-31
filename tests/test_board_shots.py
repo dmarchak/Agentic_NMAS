@@ -3476,6 +3476,42 @@ def test_tab_intent_secrets(monkeypatch, tmp_path):
                 boards=(("DevIntentSecrets.dc.html", 1440),))
 
 
+def test_planned_restart(monkeypatch, tmp_path):
+    """Board planned-restart (C1361; docs/boards/planned-restart.html, 1180) beside r2's
+    Declare a planned restart… card on the browser layout test's lab: the card as the More
+    menu opens it, the window declared with a reason (the answer in the card, End the window
+    now under it), then ended with a reason."""
+    from tests import browser
+    from tests import test_profile_apply as P
+    from tests import test_v2_layout_in_a_browser as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    P.lab.__wrapped__(monkeypatch, tmp_path)
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda path=None: [dict(L.R2), dict(L.R6)])
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    # The windows in the test's own folder (C1864), never the session's store.
+    monkeypatch.setattr("modules.restarts._data", lambda name: str(tmp_path / name))
+    declare = ("document.getElementById('pr-why').value = 'power supply swap'; "
+               "document.querySelector('form[hx-post*=\"/planned-restarts/declared\"] button[type=submit]')"
+               ".click()")
+    end = ("document.getElementById('pr-end-why').value = 'the swap is done'; "
+           "document.querySelector('form.pr-end button[type=submit]').click()")
+    states = [
+        ("card", None, "!!document.querySelector('#device-op #pr-why')"),
+        ("declared", declare, "!!document.querySelector('#planned-restart-result .notice-ok')"),
+        ("ended", end, "/Ended at/.test(document.querySelector('#planned-restart-result')"
+                       ".textContent)"),
+    ]
+
+    import app as A
+    with browser.Served(A.app) as served:
+        _d_walk("planned-restart", served, "/v2/device/r2?op=planned_restart", states,
+                boards=(("planned-restart.html", 1280),),
+                widths=((1280, 1.0), (390, 2.0)))
+
+
 def test_tab_intent_layers(monkeypatch, tmp_path):
     """Board FC's FC3 (`FleetChanges.dc.html`, 1440; approved with changes 2026-11-01, C2283)
     beside r2's Intent tab on the browser layout test's lab, given two committed layers it

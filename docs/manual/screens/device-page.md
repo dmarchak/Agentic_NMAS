@@ -60,6 +60,12 @@ it says why), Needs attention's row, and a Reload's **Review the new key** each 
 new-key card in place of the tab ([Accept a device's new SSH host key](rekey)). A device whose last reload ended not
 verified offers **Verify again…** on the same menu, after Reload… (otherwise it says why), as
 its Needs attention row does: it opens the Reload card's offer ([Reload a device](reload)).
+**Declare a planned restart…**, after Reload…, offered on every device (it sends nothing),
+declares a window over the device starting now, before a restart Mercury does not make: its
+card takes how long (15 minutes to 4 hours), why, and whether the device comes back with
+new SSH host keys, names the far end of each of its links the window also covers, and
+answers in place; while a window holds the device the card leads with it and offers **End
+the window now** with a reason ([Declare a planned restart](planned-restart)).
 **Declare a fault drill…**, after Diagnose…, offered whenever no drill is open (it sends nothing), declares BEFORE
 you inject a fault that an incident on this device within the next 1 to 15 minutes is a drill:
 its card takes the expected fault as a choice (a fix kind, or **No fault (testing the drill
@@ -349,9 +355,10 @@ A restart is found where the device's uptime counter fell (SNMP, read each minut
 subtracting its uptime from the clock: a slow device clock runs its uptime slow too, so that
 subtraction places a restart hours from where it was. Each shows the device's own reason for
 its last reload and the crash file it saved, if any, and whether it was planned: the tool's own
-reload is, and so is a window the tool was told about beforehand. v2's only control that
-declares such a window is the device's own **Reload…**; a restart made any other way can be
-declared beforehand only outside the interface (a known gap, registered to be built). Anything else is
+reload is, and so is a window the tool was told about beforehand. The device's own
+**Reload…** declares its window itself; a restart made any other way (a power
+cycle, a console reload, a rebuild) is declared beforehand with **More › Declare a planned
+restart…** ([Declare a planned restart](planned-restart)). Anything else is
 unplanned, and is also on Needs
 attention for seven days. When Mercury sent the device a change around an unplanned restart
 (recorded from 15 minutes before it last answered to 15 minutes after it was back), both name

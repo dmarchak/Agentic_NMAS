@@ -95,6 +95,10 @@
       {%- else %}
       <div class="menu-row"><a role="menuitem" class="menu-item" data-op="reload" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='reload') }}" hx-get="{{ url_for('device_v2.reload_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Reload…</a>{{ how('reload', compact=True, op='reload') }}</div>
       {%- endif %}
+      {#- Declare a planned restart… (C1361, board planned-restart A): a window over the device
+          before a restart Mercury does not make (a power cycle, a console reload, a
+          rebuild); it sends nothing to the device, so it is always offered, held or not. -#}
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="planned-restart" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='planned_restart') }}" hx-get="{{ url_for('device_v2.planned_restart_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close">Declare a planned restart…</a>{{ how('planned-restart', compact=True, op='a planned restart') }}</div>
       {#- Verify again (C2280): offered only while the device's last reload ended not verified,
           as its Needs attention row offers it; else it says why. -#}
       {%- if verify_again and verify_again.offered %}

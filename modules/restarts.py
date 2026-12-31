@@ -638,6 +638,39 @@ def find_window(list_name: str, ref: str, planned: list = None) -> dict:
         f"latest: {named}")}
 
 
+#: Declare a planned restart…'s steps (C1361; `declare`), as its manual page names them.
+DECLARE_STEPS = (("far_ends", "Find the far end of each of the device's links, from "
+                               "committed intent"),
+                 ("check", "Check the window: a person, a reason, no far end tagged "
+                           "hands-off, no restart already seen inside it"),
+                 ("silence", "Silence Grafana's alerts for the window's devices"),
+                 ("record", "Record the window, append-only"))
+
+
+def declare(list_name: str, devices, start: float, end: float, *, by: str, why: str, via: str,
+            correction: str = "", new_host_keys: bool = False) -> dict:
+    """A person's planned-restart window over *devices* of *list_name*, from *start* to *end*:
+    the far end of each of their links found from committed intent (C2751,
+    `neighbours.restart_far_ends`), then `record_planned`. The one path both the API's
+    ``POST /restarts/planned`` and the device page's Declare a planned restart… (C1361) take,
+    so the two refuse alike. ``record_planned``'s answer with ``far_ends`` (``[(device,
+    interface)]``); intent that cannot be read refuses the window, naming why, since its far
+    ends cannot be told."""
+    from modules.neighbours import restart_far_ends
+
+    far, err = restart_far_ends(list_name, devices)
+    if err:
+        return {"ok": False, "far_ends": [], "error": (
+            f"committed intent of {list_name} could not be read ({err}), so the far ends of "
+            f"{', '.join(devices)}'s links cannot be told: no window was recorded")}
+    got = record_planned(devices, start, end, by, why, via, list_name=list_name,
+                         correction=correction, new_host_keys=new_host_keys, far_ends=far)
+    got["far_ends"] = list(far)
+    if got["ok"]:
+        log.info("planned restart recorded via %s by %s: %s", via, by, got["record"])
+    return got
+
+
 def end_planned(list_name: str, ref: str, *, by: str, why: str, via: str,
                 at: float = None, correction: str = "") -> dict:
     """End the planned window *ref* of *list_name* (`find_window`) at *at* (default now), as

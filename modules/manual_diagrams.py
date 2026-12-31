@@ -1106,6 +1106,33 @@ def fault_drill():
     ])
 
 
+def planned_restart():
+    return svg(400, (
+        "Declaring a planned restart. Before a restart Mercury does not make, you declare a "
+        "window on one device: how long, why, and whether it comes back with new SSH host "
+        "keys. Mercury finds the far end of each of its links from committed intent, refuses a "
+        "far end tagged hands-off and a window over a restart already seen, sets a Grafana "
+        "silence and records the window. Nothing is sent to the device. Inside the window its "
+        "restart, its lost reads and its alerts read as planned; ending it early stops that."), [
+        lanes(20, 394),
+        band(20, 196, "Before the restart · nothing sent"),
+        person(14, 44, 186, 30, "You declare it, before"), num(14, 44, 1),
+        doc("box", 14, 88, 186, 40, "Its links' far ends", "from committed intent"),
+        num(14, 88, 2),
+        doc("box", 14, 142, 186, 40, "Checked", "hands-off, a restart seen: refused"),
+        num(14, 142, 3),
+        device(240, 60, 140, 48, "The device", "not contacted", off=True),
+        nosend(310, 150, ("nothing is sent", "to the device")),
+        band(226, 238, "The window"),
+        store(14, 250, 186, 40, "The window, recorded", "with its Grafana silence"),
+        num(14, 250, 4),
+        device(262, 250, 118, 60, "The device", "you restart it", top=True),
+        doc("box", 14, 310, 186, 40, "Read as planned", "its restart, reads, alerts"),
+        _down(107, 290, 308),
+        t(14, 372, "Ended early, it covers no later restart.", "sm"),
+    ])
+
+
 def set_secret_value():
     return svg(400, (
         "Setting a secret reference's value, write-only. You type the value twice with a "
@@ -2853,6 +2880,7 @@ DIAGRAMS = {
     "drift": drift,
     "drift-check": drift_check,
     "fault-drill": fault_drill,
+    "planned-restart": planned_restart,
     "netbox-import": netbox_import,
     "baselines": baselines,
     "merge-and-mode-b": merge_and_mode_b,
