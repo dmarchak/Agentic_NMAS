@@ -14,11 +14,17 @@ Beside them, the two everyday actions as buttons, and **More** for the rest.
 ## Actions {#actions}
 
 The two everyday actions are buttons beside the device's name: **Plan a deploy…** and **Save
-running config**. Everything else is under **More**, one menu: Start intent from saved config,
-Restore from, Remove lines,
-Revert intent, Retry rolled-back change, Rotate credential, Persist, Run a privileged command,
-Reload and Retire. Every action runs here: the menu holds its items and nothing else, and a
-button is offered or greyed by the same rules as a menu item. An action's card opens over the
+running config**. Everything else is under **More**, one menu in groups, each headed by the
+question it answers: **Change what it runs** (Start intent from saved config, Restore from,
+Remove lines, Run a privileged command), **Undo a change** (Revert intent, Retry rolled-back
+change), **Startup and sign-in** (Rotate credential, Persist, Accept new host key), **Restart
+it** (Reload, Declare a planned restart, Verify again), **Check and test it** (Check drift now,
+Diagnose, Declare a fault drill), and Retire alone at the foot. Every action runs here: the
+menu holds its items and nothing else (a heading is no item: it takes no click), each offered
+item and each button says on hover when to use it (Save running config records what the
+device runs as its saved config in Mercury; Persist saves it to startup on the device; Check
+drift now reads whether it has departed from its saved config), and a button is offered or
+greyed by the same rules as a menu item. An action's card opens over the
 page, the tab you were reading dimmed behind it and left as it was; its **Cancel**, or
 **Close** once its result is drawn, puts the page back, and so does Escape. A click on the
 dimmed page does nothing, so a preview is never lost to a stray click. A card opened from its

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<title>A device's More menu, grouped by question board</title>
+<!-- Board for C3717 (the operator's Part C review, 2026-11-14: a device's Actions menu held 18
+     items, with Capture, Persist and Check drift side by side and nothing saying which to use
+     when). Since then the two everyday actions are buttons (board device-header); More still
+     holds sixteen items in four runs between hairlines, and nothing says which to use when.
+     A, the open menu: the items in five groups, each headed by the question it answers, and
+     Retire alone at the foot; every offered item says when to use it on hover (the operator's
+     2026-11-11 rule, "the menu keeps only its items, greyed, each with a SHORT reason on hover",
+     is kept: the words are on hover, never in the menu), and Save running config says its own
+     beside them. B, a held device: the groups stay, each changing item greyed with its reason,
+     the reads offered. C, the menu at 390. Nothing here contacts a device.
+     Self-contained; example names only. -->
+<style>
+:root{--ground:#F4F5F2;--surface:#FFFFFF;--ink:#15191E;--ink-2:#4A5260;--ink-3:#626A78;--line:#DADDE2;--line-2:#E8EAED;
+--accent:#1E5E8C;--accent-soft:#E6EFF6;--danger:#B42318;--hover:#F0F2F4;
+--sans:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif}
+body{margin:0;background:#D9DCD6;font-family:var(--sans);color:var(--ink);font-size:14px;line-height:1.45}
+.boardhead,.artlabel{width:1180px;margin:22px auto 8px;font-size:13px;color:#333}
+.boardhead h1{font-size:18px;margin:0 0 4px}
+.art{width:1180px;margin:0 auto;background:var(--ground);box-shadow:0 2px 14px rgba(0,0,0,.18);box-sizing:border-box;padding:18px 22px;display:flex;gap:28px;align-items:flex-start}
+.art.phone{width:390px;padding:12px;display:block}
+.actions{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 12px;font-size:13px}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.menu{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:6px;font-size:13px;width:270px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.phone .menu{width:auto}
+.head{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);padding:8px 8px 2px}
+.head:first-child{padding-top:2px}
+.item{padding:6px 8px;border-radius:6px}
+.item.hov{background:var(--hover);outline:1px dashed #C9A23A}
+.item.off{color:var(--ink-3)}
+.item.danger{color:var(--danger)}
+.rule{height:1px;background:var(--line-2);margin:4px 0}
+.tip{font-size:12px;background:#1F2328;color:#fff;border-radius:6px;padding:6px 9px;max-width:300px;margin:4px 0 8px}
+.callout{font-size:12px;color:#5b3d00;background:#FFF6D6;border:1px dashed #C9A23A;border-radius:6px;padding:6px 10px;margin:0 0 8px;max-width:520px}
+.notes{max-width:560px}
+.notes h3{font-size:14px;margin:0 0 6px}
+.notes table{border-collapse:collapse;font-size:12.5px}
+.notes td{border-top:1px solid var(--line);padding:4px 8px;vertical-align:top}
+.notes td:first-child{white-space:nowrap;font-weight:600}
+</style>
+</head>
+<body>
+<div class="boardhead"><h1>A device's More menu, grouped by question (C3717)</h1>
+Signed off under the Phase 7 mode (docs/STANDING_APPROVAL_LOG.md, "Board device-more").</div>
+
+<div class="artlabel"><b>A. The open menu: five groups by the question each answers, Retire alone at the foot; when to use each, on hover</b></div>
+<div class="art">
+  <div>
+    <div class="actions"><a class="btn primary">Plan a deploy…</a><a class="btn">Save running config</a><button class="btn">More ▾</button></div>
+    <div class="menu">
+      <div class="head">Change what it runs</div>
+      <div class="item">Start intent from saved config…</div>
+      <div class="item">Restore from…</div>
+      <div class="item">Remove lines…</div>
+      <div class="item">Run a privileged command…</div>
+      <div class="head">Undo a change</div>
+      <div class="item">Revert intent…</div>
+      <div class="item off">Retry rolled-back change…</div>
+      <div class="head">Startup and sign-in</div>
+      <div class="item">Rotate credential…</div>
+      <div class="item hov">Persist</div>
+      <div class="tip">When what it runs is right and must survive a reload: saves its running config to startup on the device.</div>
+      <div class="item off">Accept new host key…</div>
+      <div class="head">Restart it</div>
+      <div class="item">Reload…</div>
+      <div class="item">Declare a planned restart…</div>
+      <div class="item off">Verify again…</div>
+      <div class="head">Check and test it</div>
+      <div class="item hov">Check drift now…</div>
+      <div class="tip">To see now whether what it runs has departed from its saved config. Reads only.</div>
+      <div class="item">Diagnose…</div>
+      <div class="item">Declare a fault drill…</div>
+      <div class="rule"></div>
+      <div class="item danger">Retire…</div>
+    </div>
+  </div>
+  <div class="notes">
+    <p class="callout">A heading is not an item: it takes no focus and no click, and a screen reader hears it as its group's name. The menu still holds only its items; when to use each is its hover, as a greyed item's reason is.</p>
+    <h3>When to use each (its hover while offered)</h3>
+    <table>
+      <tr><td>Save running config</td><td>When what it runs should become its saved config: reads it and records it in Mercury; changes nothing on the device.</td></tr>
+      <tr><td>Start intent from saved config…</td><td>For a device with only bootstrap intent: drafts its full intent from its saved config. Sends nothing.</td></tr>
+      <tr><td>Restore from…</td><td>To send the device back to an earlier saved config or fleet snapshot.</td></tr>
+      <tr><td>Remove lines…</td><td>To take lines off the device that intent does not hold, each chosen with a reason.</td></tr>
+      <tr><td>Run a privileged command…</td><td>For one command that resets state the device rebuilds (its counters, ARP, its log buffer), previewed and recorded.</td></tr>
+      <tr><td>Revert intent…</td><td>To undo a recent intent change, and the device with it.</td></tr>
+      <tr><td>Retry rolled-back change…</td><td>To try again a change that was rolled back.</td></tr>
+      <tr><td>Rotate credential…</td><td>To replace the password Mercury signs in to the device with.</td></tr>
+      <tr><td>Persist</td><td>When what it runs is right and must survive a reload: saves its running config to startup on the device.</td></tr>
+      <tr><td>Accept new host key…</td><td>When the device answers with a new SSH host key and you know why (a rebuild, new disks).</td></tr>
+      <tr><td>Reload…</td><td>To restart the device from Mercury, its gates judged first.</td></tr>
+      <tr><td>Declare a planned restart…</td><td>Before you restart it another way (a power cycle, a console reload, a rebuild). Sends nothing.</td></tr>
+      <tr><td>Verify again…</td><td>After a reload that ended not verified: reads it against intent again.</td></tr>
+      <tr><td>Check drift now…</td><td>To see now whether what it runs has departed from its saved config. Reads only.</td></tr>
+      <tr><td>Diagnose…</td><td>When something is wrong: Mercury's reads of it and a diagnosis. Reads only.</td></tr>
+      <tr><td>Declare a fault drill…</td><td>Before you break something on purpose, so its incident is a drill. Sends nothing.</td></tr>
+      <tr><td>Retire…</td><td>(its own hover, unchanged: what it sends and records)</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="artlabel"><b>B. A held device: the groups stay; each changing item greyed with its reason; the reads offered</b></div>
+<div class="art">
+  <div class="menu">
+    <div class="head">Change what it runs</div>
+    <div class="item off">Start intent from saved config…</div>
+    <div class="item off hov">Restore from…</div>
+    <div class="tip">Not offered: held by a deploy since 14:02</div>
+    <div class="item off">Remove lines…</div>
+    <div class="item off">Run a privileged command…</div>
+    <div class="head">Undo a change</div>
+    <div class="item off">Revert intent…</div>
+    <div class="item off">Retry rolled-back change…</div>
+    <div class="head">Startup and sign-in</div>
+    <div class="item off">Rotate credential…</div>
+    <div class="item off">Persist</div>
+    <div class="item off">Accept new host key…</div>
+    <div class="head">Restart it</div>
+    <div class="item off">Reload…</div>
+    <div class="item">Declare a planned restart…</div>
+    <div class="item off">Verify again…</div>
+    <div class="head">Check and test it</div>
+    <div class="item">Check drift now…</div>
+    <div class="item">Diagnose…</div>
+    <div class="item">Declare a fault drill…</div>
+    <div class="rule"></div>
+    <div class="item off">Retire…</div>
+  </div>
+  <p class="callout">The rules for offering each item are unchanged: only their places and the headings move.</p>
+</div>
+
+<div class="artlabel"><b>C. At 390: the same groups, the menu the screen's width</b></div>
+<div class="art phone">
+  <div class="actions"><a class="btn primary">Plan a deploy…</a><a class="btn">Save running config</a></div>
+  <div class="actions"><button class="btn">More ▾</button></div>
+  <div class="menu">
+    <div class="head">Change what it runs</div>
+    <div class="item">Start intent from saved config…</div>
+    <div class="item">Restore from…</div>
+    <div class="item">Remove lines…</div>
+    <div class="item">Run a privileged command…</div>
+    <div class="head">Undo a change</div>
+    <div class="item">Revert intent…</div>
+    <div class="item off">Retry rolled-back change…</div>
+    <div class="head">Startup and sign-in</div>
+    <div class="item">Rotate credential…</div>
+    <div class="item">Persist</div>
+    <div class="item off">Accept new host key…</div>
+    <div class="head">Restart it</div>
+    <div class="item">Reload…</div>
+    <div class="item">Declare a planned restart…</div>
+    <div class="item off">Verify again…</div>
+    <div class="head">Check and test it</div>
+    <div class="item">Check drift now…</div>
+    <div class="item">Diagnose…</div>
+    <div class="item">Declare a fault drill…</div>
+    <div class="rule"></div>
+    <div class="item danger">Retire…</div>
+  </div>
+</div>
+</body>
+</html>

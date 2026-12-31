@@ -3512,6 +3512,34 @@ def test_planned_restart(monkeypatch, tmp_path):
                 widths=((1280, 1.0), (390, 2.0)))
 
 
+def test_device_more(monkeypatch, tmp_path):
+    """Board device-more (C3717; docs/boards/device-more.html, 1180) beside r2's More menu
+    on the browser layout test's lab, opened: its items in groups, each headed by the question
+    it answers, Retire alone at the foot, at 1280 and 390 (a hover's words are no picture:
+    tests/test_actions_menu_groups.py reads them)."""
+    from tests import browser
+    from tests import test_profile_apply as P
+    from tests import test_v2_layout_in_a_browser as L
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    P.lab.__wrapped__(monkeypatch, tmp_path)
+    monkeypatch.setattr("modules.device.load_saved_devices",
+                        lambda path=None: [dict(L.R2), dict(L.R6)])
+    monkeypatch.setattr("modules.nsot.listref.exists", lambda name: name == "Lab")
+    wrap = "document.querySelector('[data-op=persist]').closest('.menu-wrap')"
+    states = [
+        ("open", wrap + ".querySelector('button[aria-haspopup=menu]').click()",
+         "getComputedStyle(" + wrap + ".querySelector('.menu')).display != 'none'"),
+    ]
+
+    import app as A
+    with browser.Served(A.app) as served:
+        _d_walk("device-more", served, "/v2/device/r2", states,
+                boards=(("device-more.html", 1280),),
+                widths=((1280, 1.0), (390, 2.0)))
+
+
 def test_tab_intent_layers(monkeypatch, tmp_path):
     """Board FC's FC3 (`FleetChanges.dc.html`, 1440; approved with changes 2026-11-01, C2283)
     beside r2's Intent tab on the browser layout test's lab, given two committed layers it

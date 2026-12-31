@@ -613,6 +613,19 @@ h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.25; letter-spa
 .menu-item[aria-disabled="true"]:hover { background: none; }
 .menu-note { font-size: 11px; color: var(--ink-2); padding: 4px 8px; margin: 0; }
 .menu-rule { height: 1px; background: var(--line-2); margin: 4px 0; }
+/* C3717 (board device-more): a device's More menu in groups, each headed by the question it
+   answers; the heading is no item (no focus, no hover), in the page's small-caps label type. */
+.menu-group { display: flex; flex-direction: column; }
+.menu-head { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--ink-3); padding: 8px 8px 2px; }
+.menu-group:first-child .menu-head { padding-top: 2px; }
+/* C4731: at phone width the device's More button sits at the left, so its menu, anchored to
+   the button's right edge, ran off the screen's left; there it opens from the button's left,
+   no wider than the screen (board device-more, C). */
+@media (max-width: 600px) {
+  .page-buttons + .menu-wrap .menu { left: 0; right: auto; width: calc(100vw - 32px); max-width: 360px;
+    box-sizing: border-box; }
+}
 
 /* ---- tabs ---- */
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow-x: auto;

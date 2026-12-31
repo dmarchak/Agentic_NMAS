@@ -437,6 +437,93 @@ class TestTheChosenTabIsInView:
         assert got["pageX"] == 0, got
 
 
+class TestTheDeviceMenuIsOnThePhone:
+    def test_c4731_the_more_menu_opens_inside_the_phone(self, served):
+        """C4731 (seen in C3717's shot at 390, 2026-12-31): the device's More menu is anchored
+        to its button's right edge, and at phone width the button sits at the left, so the
+        menu ran off the screen's left, its items cut. In a 390 px frame, More pressed: the
+        menu is drawn (the case is reached), and its box lies inside the frame on both sides."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+        b.go(srv.url("/v2/device/r2?list=Lab"))
+        b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
+             "f.height='800'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
+             "f.style.maxWidth='none'; f.style.border='0'; f.style.zIndex='9999';"
+             "f.src=location.href; document.documentElement.appendChild(f);")
+        more = ("document.getElementById('phone').contentDocument"
+                ".querySelector('.page-buttons + .menu-wrap')")
+        b.wait_for("var d=document.getElementById('phone').contentDocument;"
+                   "return d && d.readyState === 'complete' && !!d.querySelector("
+                   "'.page-buttons + .menu-wrap button[aria-haspopup=menu]') && !!window.Alpine", 15)
+        b.js(more + ".querySelector('button[aria-haspopup=menu]').click(); return 1")
+        b.wait_for("return getComputedStyle(" + more + ".querySelector('.menu')).display != 'none'", 10)
+        got = b.js(
+            "var w=document.getElementById('phone').contentWindow, m=w.document.querySelector("
+            "'.page-buttons + .menu-wrap .menu').getBoundingClientRect();"
+            "return {left: m.left, right: m.right, width: m.width, frame: w.innerWidth};")
+        assert got["width"] > 200, f"the menu is not drawn, so nothing is tested: {got}"
+        assert got["left"] >= 0 and got["right"] <= got["frame"], f"the menu runs off the phone: {got}"
+
+
+class TestTheMoreMenuIsGrouped:
+    GROUPS = [
+        ("Change what it runs", ["Start intent from saved config…", "Restore from…",
+                                 "Remove lines…", "Run a privileged command…"]),
+        ("Undo a change", ["Revert intent…", "Retry rolled-back change…"]),
+        ("Startup and sign-in", ["Rotate credential…", "Persist", "Accept new host key…"]),
+        ("Restart it", ["Reload…", "Declare a planned restart…", "Verify again…"]),
+        ("Check and test it", ["Check drift now…", "Diagnose…", "Declare a fault drill…"]),
+    ]
+
+    def test_c3717_more_opens_on_five_groups_each_item_saying_when(self, served):
+        """C3717 (board device-more; the operator's Part C review, 2026-11-14: "Capture,
+        Persist and Check drift side by side and nothing saying which to use when"). More
+        pressed at 1280: the open menu shows five headings in the board's order, each over its
+        items, with Retire alone after them; a heading is no item (no menuitem role, hidden
+        from a reader, who hears it as its group's name); every offered item and Save running
+        config say on hover when to use them, and the three the review named say three
+        different things."""
+        srv, b = served
+        b._call("POST", f"/session/{b.session}/window/rect", {"width": 1280, "height": 900})
+        b.go(srv.url("/v2/device/r2?list=Lab"))
+        more = "document.querySelector('.page-buttons + .menu-wrap')"
+        b.wait_for("return !!" + more + " && !!" + more + ".querySelector("
+                   "'button[aria-haspopup=menu]') && !!window.Alpine", 15)
+        b.js(more + ".querySelector('button[aria-haspopup=menu]').click(); return 1")
+        b.wait_for("return getComputedStyle(" + more + ".querySelector('.menu')).display != 'none'", 10)
+        got = b.js(
+            "var m=" + more + ".querySelector('.menu'), groups=[], tail=[], titles={};"
+            "function label(a){ var c=a.cloneNode(true);"
+            " c.querySelectorAll('.sr-only').forEach(function(s){ s.remove(); });"
+            " return c.textContent.trim(); }"
+            "m.querySelectorAll('.menu-group').forEach(function(g){"
+            " var h=g.querySelector('.menu-head'), r=h.getBoundingClientRect();"
+            " groups.push({head: h.textContent.trim(), shown: r.height > 0,"
+            "  named: g.getAttribute('aria-labelledby') === h.id && h.getAttribute('aria-hidden') === 'true',"
+            "  item: h.getAttribute('role') === 'menuitem',"
+            "  items: Array.from(g.querySelectorAll('[role=menuitem]')).map(label)}); });"
+            "var last=m.querySelectorAll('.menu-group'); last=last[last.length-1];"
+            "for (var n=last ? last.nextElementSibling : null; n; n=n.nextElementSibling)"
+            " n.querySelectorAll('[role=menuitem]').forEach(function(a){ tail.push(label(a)); });"
+            "m.querySelectorAll('a[role=menuitem]').forEach(function(a){"
+            " titles[label(a)] = a.getAttribute('title') || ''; });"
+            "var save=document.querySelector('.page-buttons a.btn[data-op=capture]');"
+            "return {groups: groups, tail: tail, titles: titles,"
+            " save: save ? [save.textContent.trim(), save.getAttribute('title')] : null};")
+        assert [(g["head"], g["items"]) for g in got["groups"]] == self.GROUPS, got["groups"]
+        assert all(g["shown"] and g["named"] and not g["item"] for g in got["groups"]), got["groups"]
+        assert got["tail"] == ["Retire…"], got["tail"]
+        titles = got["titles"]
+        assert len(titles) >= 10, titles
+        assert all(t and not t.startswith("Not offered") for t in titles.values()), titles
+        assert got["save"] and got["save"][0] == "Save running config", got["save"]
+        save, persist, drift = got["save"][1], titles["Persist"], titles["Check drift now…"]
+        assert "saved config" in save and "changes nothing on the device" in save
+        assert "startup on the device" in persist
+        assert "departed from its saved config" in drift and "Reads only" in drift
+        assert len({save, persist, drift}) == 3
+
+
 class TestTwoLabelledFieldsStandApart:
     def test_c4686_the_loops_every_and_run_for_are_two_words(self, served):
         """C4686 (seen in C2941's shot, 2026-12-29): SDN › Responses' loop drew "every 10

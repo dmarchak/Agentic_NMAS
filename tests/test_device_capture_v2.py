@@ -143,9 +143,11 @@ class TestTheMenu:
         # the manual's Actions section, opened by the (i) beside the menu.
         assert "Every action runs here." not in menu and "today's device page" not in menu
         labels = re.findall(r'role="menuitem"[^>]*>([^<]+)</a>', menu)
+        # In board device-more's groups (C3717): what it runs, undo, startup and sign-in,
+        # restart, check; Retire at the foot.
         assert labels == ["Start intent from saved config…", "Restore from…",
-                          "Remove lines…", "Revert intent…",
-                          "Rotate credential…", "Persist", "Run a privileged command…",
+                          "Remove lines…", "Run a privileged command…", "Revert intent…",
+                          "Rotate credential…", "Persist",
                           "Reload…", "Declare a planned restart…", "Check drift now…", "Diagnose…",
                           "Declare a fault drill…", "Retire…"], labels
 
