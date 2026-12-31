@@ -525,6 +525,6 @@ class TestTheMeasuredSkew:
                                    "%LINK-3-UPDOWN: Interface GigabitEthernet0/3, changed state "
                                    "to down"))
         _r, html = page("/v2/device/s3/logs")
-        assert re.search(re.escape(devts) + r"\.854 <span title=\"the device marks this time "
+        assert re.search(re.escape(devts) + r"\.854</span> <span title=\"the device marks this time "
                          r"unsynchronised\">\*</span> <span title=\"[^\"]+\">\(34\.3 h behind, "
                          r"read as UTC\)</span>", html), "the skew drawn beside the device's time"

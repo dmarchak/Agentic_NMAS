@@ -52,9 +52,9 @@
           {%- if run.n > 1 %}
           <td class="log-msg">{{ log_run(run, 'stamp', 'at_iso', devts=True, mn=l.mnemonic) }}</td>
           {%- else %}
-          <td class="log-msg">{% if l.mnemonic %}<code>{{ l.mnemonic }}</code> {% endif %}{{ l.text }}</td>
+          <td class="log-msg">{% if l.mnemonic %}<code>{{ l.mnemonic }}</code> {% endif %}<span data-verbatim="the device's log line">{{ l.text }}</span></td>
           {%- endif %}
-          <td class="mono muted">{{ l.devts or '—' }}{% if l.unsync %} <span title="the device marks this time unsynchronised">*</span>{% endif %}{% if l.skew %} <span title="when {{ brand.short }} received the line, less the device's own time">({{ l.skew }})</span>{% endif %}</td>
+          <td class="mono muted"><span data-verbatim="the device's own time, as it sent it">{{ l.devts or '—' }}</span>{% if l.unsync %} <span title="the device marks this time unsynchronised">*</span>{% endif %}{% if l.skew %} <span title="when {{ brand.short }} received the line, less the device's own time">({{ l.skew }})</span>{% endif %}</td>
         </tr>
         {%- endfor %}
       </tbody>

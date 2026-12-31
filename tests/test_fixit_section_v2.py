@@ -1294,20 +1294,28 @@ class TestTheTotalsWithAIOff:
     leads with that, naming where it is turned on; with AI on it says only the figures."""
 
     def test_with_ai_off_the_line_says_so_first(self, web, monkeypatch):
-        monkeypatch.setattr("modules.ai.spend.hosted_on", lambda: False)
+        asked = []
+        monkeypatch.setattr("modules.ai.spend.hosted_on", lambda: asked.append(1) or False)
         sec = section_of(page(web, plant())[1])
+        assert asked, "the line reads AI's state where the chip does (spend.hosted_on)"
         line = re.search(r'<p class="small fixit-totals">(.*?)</p>', sec, re.S).group(1)
         assert line.startswith("<strong data-totals-ai-off>AI is off</strong> (Settings › AI)"), line
         assert "AI $0.00 of its cap of $1.00" in line, "the figures stay, said as past spend"
 
     def test_with_ai_on_the_line_is_the_figures_alone(self, web, monkeypatch):
-        monkeypatch.setattr("modules.ai.spend.hosted_on", lambda: True)
+        asked = []
+        monkeypatch.setattr("modules.ai.spend.hosted_on", lambda: bool(asked.append(1)) or True)
         sec = section_of(page(web, plant())[1])
+        assert asked, "the line reads AI's state where the chip does (spend.hosted_on)"
         assert "data-totals-ai-off" not in sec and "AI $0.00 of its cap of $1.00" in sec
 
     def test_an_unreadable_state_says_only_the_figures(self, web, monkeypatch):
+        asked = []
+
         def boom():
+            asked.append(1)
             raise OSError("the secrets store cannot be read")
         monkeypatch.setattr("modules.ai.spend.hosted_on", boom)
         sec = section_of(page(web, plant())[1])
+        assert asked, "the unreadable state was asked, and the page still drew"
         assert "data-totals-ai-off" not in sec and "AI $0.00 of its cap of $1.00" in sec
