@@ -6103,3 +6103,29 @@ def test_rekey_card(lab, monkeypatch):                 # noqa: F811 (Save's lab)
         _f1_walk(served, "rekey", path, ((1280, 1.0),), boards=("rekey.html",), states=drawn)
         _f1_walk(served, "rekey-dark", path, ((1280, 1.0),), states=drawn, dark=True)
         _f1_walk(served, "rekey-phone", path, ((390, 2.0),), states=drawn)
+
+
+def test_read_account_card(tmp_path, monkeypatch):
+    """C3533: board R (docs/boards/read-account.html, copied into NMAS_BOARDS_DIR; frames R1 to
+    R11) beside Credentials › Profiles' Read-only account on the devices card, on
+    tests/test_read_account_fleet.py's lab (Default's read-only account set by a person, r2's
+    intent without it, the coverage reader's value held): the coverage at rest (R1), then Add
+    the read-only account… pressed and its picker drawn in place (R2); at 1280, dark, and at
+    390."""
+    from tests import browser
+    from tests import test_read_account_fleet as RAF
+
+    if not browser.available()[0]:
+        pytest.skip(browser.available()[1])
+    RAF.lab.__wrapped__(monkeypatch, tmp_path)
+    import app as A_
+    path = "/v2/credentials/profiles?list=Lab"
+    drawn = (("", "", "!!document.querySelector('#ra-cov')"),
+             ("add", "document.querySelector('#ra-cov a[data-op=credentials]').click()",
+              "!!document.querySelector('#ra-op form[data-ra-add-form]')"))
+    with browser.Served(A_.app) as served:
+        _f1_walk(served, "read-account-card", path, ((1280, 1.0),),
+                 boards=("read-account.html",), states=drawn)
+        _f1_walk(served, "read-account-card-dark", path, ((1280, 1.0),), states=drawn,
+                 dark=True)
+        _f1_walk(served, "read-account-card-phone", path, ((390, 2.0),), states=drawn)

@@ -2,12 +2,12 @@
 
 **Provisional, operator review pending** (the operator, 2026-11-13: "GUI boards: approved
 provisionally for initial implementation and testing (board R, …)"). The card as built,
-compared region by region with board R (`~/Documents/nmas-reports/boards/board-r-read-only-account.html`,
-frames R1 to R7, drawn 2026-11-13), by the templates against the board's frames and the pages
+compared region by region with board R (docs/boards/read-account.html since 2026-12-31, frames
+R1 to R11, drawn 2026-11-13), first by the templates against the board's frames and the pages
 tests/test_read_account_fleet.py draws (the held coverage on r2's lab, Add's preview, the
-rollout's preview and run), not from board shots: the board is not on the mockups canvas, so
-tests/test_board_shots.py has no file for it yet. A shot comparison at 1440, 1280 and 390 is the
-operator's review's.
+rollout's preview and run), and from 2026-12-31 also from shots: tests/test_board_shots.py
+`test_read_account_card` shoots the board and the card at rest and with Add's picker open, at
+1280, dark and 390 (C3533; the section at the end).
 Templates compared: templates/v2/_read_account_fleet.html, templates/v2/_read_account_coverage.html, templates/v2/_read_account_op.html, templates/v2/_device_accounts.html
 Compared again 2026-12-03 (C4452 step 3 batch 2, the fork only): words only, from the fork's Words table (docs/STANDING_APPROVAL_LOG.md, "The fork's words, batch 2"): "saved config" where it said "golden". No control or region moves; a row below that quotes an old word reads in the new one, a deviation in words only, logged there; every layout verdict stands. Templates sha256 before: `f410d027bedeaa34e478a810ca10381e3fa9cce7e63d00ba2304666a79d299f3`.
 Compared again 2026-12-11 (C3586): `_read_account_op.html`'s ended rollout says each device saved away from its committed intent: its row's badge "not at its intent" and the saved config's difference in words beside it, the heading's count ("done, N not at its intent"), and the card drawn as a warning, never green, over it. The board drew no such state; an addition in words and colour, no region or control moves (log: "C3586: a rollout that saves a device away from its intent says so and is not green"). Compared by the template's diff and tests/test_read_account_fleet.py, not by new shots. Templates sha256 before: `14c027babb8abec77995dd8d50e88ef34070ce59318ebae1c653cd72f0564b79`.
@@ -70,3 +70,17 @@ moved the devices into their names' order (edge9 before edge10) and took the amb
 | Region | Board | Built | Verdict |
 |---|---|---|---|
 | Accounts on the devices (C3861) | none | by account: the count and how many to look at, search, then each account closed with how many devices hold it, its level and what differs from intent | **deviation** (log: C3861: Accounts on the devices.) |
+
+**Compared again 2026-12-31 (C3533), from shots:** board R moved into docs/boards/read-account.html
+(the reports folder's copy, unchanged), and `test_read_account_card` shot it at 1280 beside the
+card on tests/test_read_account_fleet.py's lab (one device, r2, not yet): at rest (R1) and with
+Add the read-only account… pressed (R2), at 1280, dark and 390. No template changed, so the
+templates' hash stands. The regions above were compared again against the shots: every verdict
+stands, and the shots show two things the templates could not.
+
+| Region | Board | Built | Verdict |
+|---|---|---|---|
+| R1: The bar at 1280 | Search, the three selects and Add the read-only account… on one line, the card as wide as the board | the card sits in the settings column, narrower than the board's: the search and two selects on one line, Every result and Search on the next, Add and Roll it out… on a third; same controls, same order | **deviation** (log: C3533: board R from shots) |
+| R2: The picker's shape | a flat form: the sentence, Tick:, the devices table, the reason, the buttons | the op card's labelled parts (What, Tick, Devices, Reason), the same words and controls in each, How does this work? as the card's icon | **deviation** (log: C3533: board R from shots) |
+| R1, R2: Dark | not drawn | the card and the picker in the dark tokens, every badge readable | **same** (no frame to differ from) |
+| R1, R2: At 390 | not drawn | the bar's controls wrap one or two to a line, the picker's parts stack their labels above their content, nothing runs past the card | **same** (no frame to differ from) |

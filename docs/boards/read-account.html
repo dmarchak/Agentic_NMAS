@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Board R: read-only account</title>
+<style>
+/* Tokens copied from static/css/nmas-v2.css (light and dark), so the board reads as the v2 pages. */
+:root {
+  --ground: #F4F5F2; --surface: #FFFFFF; --surface-2: #F9FAF8; --hover: #F1F2EF;
+  --ink: #15191E; --ink-2: #4A5260; --ink-3: #626A78;
+  --line: #DADDE2; --line-2: #EEF0EC;
+  --accent: #1E5E8C; --accent-ink: #14476B; --accent-soft: #E6EFF6;
+  --ok: #0B6B45; --ok-soft: #E7F5EE;
+  --warn: #9A4B00; --warn-soft: #FDF1E2; --warn-line: #F2D3A8;
+  --danger: #B42318; --danger-soft: #FDECEA; --danger-line: #F3C2BC;
+  --muted-soft: #E9EBE7; --on-accent: #FFFFFF;
+  --side: #14202B; --side-ink: #C9D2DB; --side-on: #22384A;
+  --code-bg: #14202B; --code-ink: #E6EDF3; --code-dim: #8FA1B2;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r: 6px; --r-card: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0F1419; --surface: #161C23; --surface-2: #1B222A; --hover: #222B35;
+    --ink: #E6EAEE; --ink-2: #A9B3BE; --ink-3: #8E98A4; --line: #2E3843; --line-2: #232C35;
+    --accent: #5AA2D8; --accent-ink: #8CC2EA; --accent-soft: #17324A;
+    --ok: #4CC38A; --ok-soft: #11301F; --warn: #F0A450; --warn-soft: #362410; --warn-line: #6B4715;
+    --danger: #F2766B; --danger-soft: #3A1815; --danger-line: #6E2B25; --muted-soft: #252D36;
+    --on-accent: #0A0F14; --side: #0A0F14; --side-on: #1B2B39; --code-bg: #0A0F14;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0F1419; --surface: #161C23; --surface-2: #1B222A; --hover: #222B35;
+  --ink: #E6EAEE; --ink-2: #A9B3BE; --ink-3: #8E98A4; --line: #2E3843; --line-2: #232C35;
+  --accent: #5AA2D8; --accent-ink: #8CC2EA; --accent-soft: #17324A;
+  --ok: #4CC38A; --ok-soft: #11301F; --warn: #F0A450; --warn-soft: #362410; --warn-line: #6B4715;
+  --danger: #F2766B; --danger-soft: #3A1815; --danger-line: #6E2B25; --muted-soft: #252D36;
+  --on-accent: #0A0F14; --side: #0A0F14; --side-on: #1B2B39; --code-bg: #0A0F14;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 var(--sans); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lede { color: var(--ink-2); max-width: 900px; }
+.frame { margin: 28px 0; }
+.frame > .label { font: 600 12px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-3); margin: 0 0 8px; }
+.frame > .label b { color: var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card);
+  padding: 16px 18px; margin: 0 0 12px; }
+.card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.card-head h2 { font-size: 16px; margin: 0; }
+h3 { font-size: 14px; margin: 14px 0 6px; }
+.small { font-size: 13px; color: var(--ink-2); }
+.muted { color: var(--ink-3); }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.how { font-size: 12px; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.btn { display: inline-block; border: 1px solid var(--line); background: var(--surface);
+  color: var(--ink); border-radius: var(--r); padding: 5px 11px; font: 500 13px var(--sans); cursor: pointer; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+.btn-small { padding: 3px 9px; font-size: 12.5px; }
+.badge { display: inline-block; border-radius: 999px; padding: 1px 8px; font: 500 12px var(--sans);
+  background: var(--muted-soft); color: var(--ink-2); white-space: nowrap; }
+.b-ok { background: var(--ok-soft); color: var(--ok); }
+.b-warn { background: var(--warn-soft); color: var(--warn); }
+.b-danger { background: var(--danger-soft); color: var(--danger); }
+.b-info { background: var(--accent-soft); color: var(--accent-ink); }
+.summary { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 12px; }
+.summary .lead { font-weight: 600; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 10px; }
+input[type=search], input[type=text], input[type=number], select, textarea {
+  font: 13px var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); padding: 4px 8px; }
+textarea { width: 100%; min-height: 48px; }
+details.group { border: 1px solid var(--line-2); border-radius: var(--r); margin: 6px 0; background: var(--surface-2); }
+details.group > summary { padding: 6px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+details.group[open] > summary { border-bottom: 1px solid var(--line-2); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line-2); vertical-align: top; }
+thead th { font-weight: 600; color: var(--ink-2); font-size: 12px; }
+.notice { border-radius: var(--r); padding: 8px 12px; margin: 8px 0; border: 1px solid var(--line); background: var(--surface-2); }
+.n-warn { background: var(--warn-soft); border-color: var(--warn-line); }
+.n-danger { background: var(--danger-soft); border-color: var(--danger-line); }
+.n-ok { background: var(--ok-soft); border-color: var(--ok); }
+pre.prog { background: var(--code-bg); color: var(--code-ink); font: 12.5px/1.5 var(--mono);
+  padding: 8px 10px; border-radius: var(--r); margin: 4px 0; overflow-x: auto; white-space: pre; }
+pre.prog .eff { color: var(--code-dim); }
+.form-grid { display: grid; grid-template-columns: 180px 1fr; gap: 8px 14px; align-items: start; }
+.foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px;
+  padding-top: 10px; border-top: 1px solid var(--line-2); }
+.wave { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; margin: 8px 0; }
+.wave.done { border-color: var(--ok); }
+.wave.now { border-color: var(--accent); }
+.wave.fail { border-color: var(--danger); }
+.wave.hold { border-color: var(--warn); }
+.note { font-size: 12.5px; color: var(--ink-3); border-left: 2px dashed var(--line); padding-left: 10px; margin: 6px 0 0; }
+dl.ops { display: grid; grid-template-columns: 140px 1fr; gap: 4px 12px; margin: 12px 0 0; font-size: 13px; }
+dl.ops dt { color: var(--ink-3); }
+@media (max-width: 700px) {
+  .form-grid, dl.ops { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Board R · Credentials › Profiles › Read-only account</h1>
+<p class="lede">The Read-only account card gains the fleet: which devices hold the account, at which level, and what the last probe said;
+<strong>Add the read-only account…</strong> as a chosen action (one device or many, no YAML); and the rollout of that intent through
+the batch deploy (one preview and its hash, a canary first, then waves, each verified and saved, stopping at the first failure).
+Provisional, operator review pending (the operator, 2026-11-13). Every control on the built card is drawn here. Lab device names are
+the board's example only; the product names none.</p>
+
+<!-- ===================================================================== R1 -->
+<section class="frame" id="r1">
+<p class="label"><b>R1</b> · The card at rest: coverage, 12 devices</p>
+<div class="card">
+  <div class="card-head"><h2>Read-only account</h2><span class="how">How does this work?</span></div>
+  <p class="small">A second account per device, for reads only. Every AI read signs in with it … (the card's existing sentence, the profile table and its Set / Replace controls stay as built, above this region).</p>
+  <h3>On the devices <span class="small muted">· checked 40 s ago</span></h3>
+  <div class="summary">
+    <span class="lead">12 devices:</span>
+    <span class="badge b-ok">9 hold it at level 3</span>
+    <span class="badge b-info">1 intent says it, not deployed yet</span>
+    <span class="badge">1 not yet</span>
+    <span class="badge b-danger">1 can't be added</span>
+    <span class="small muted">· probe: 7 PASS, 1 INCOMPLETE, 1 FAIL, 3 never probed</span>
+  </div>
+  <div class="bar">
+    <input type="search" placeholder="Search devices" aria-label="Search devices">
+    <select aria-label="Network"><option>Every network</option><option>Default</option></select>
+    <select aria-label="Platform"><option>Every platform</option><option>IOS-XE</option><option>IOS</option></select>
+    <select aria-label="Result"><option>Every result</option><option>holds it</option><option>not deployed yet</option><option>not yet</option><option>can't be added</option><option>no read-only account</option><option>probe FAIL</option></select>
+    <a class="btn btn-primary">Add the read-only account…</a><span class="how">How does this work?</span>
+  </div>
+  <details class="group"><summary><span class="badge b-danger">can't be added</span> 1</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Device</th><th>Network</th><th>Platform</th><th>Intent says</th><th>Device holds</th><th>Level</th><th>Last probe</th><th>Result</th></tr></thead>
+      <tbody><tr><th class="mono">r7</th><td>Default</td><td>IOS-XE</td><td>not yet</td><td>mercury-ro, level 1</td><td>1</td><td>13 Nov 17:28 by operator</td><td><span class="badge b-danger">the device holds mercury-ro at level 1: adding it at level 3 changes an account, which a deploy refuses</span></td></tr></tbody>
+    </table></div>
+  </details>
+  <details class="group"><summary><span class="badge b-info">intent says it, not deployed yet</span> 1</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Device</th><th>Network</th><th>Platform</th><th>Intent says</th><th>Device holds</th><th>Level</th><th>Last probe</th><th>Result</th></tr></thead>
+      <tbody><tr><th class="mono">s1</th><td>Default</td><td>IOS</td><td>mercury-ro, level 3</td><td>not yet</td><td>3</td><td class="muted">never probed</td><td><span class="badge b-info">deploy pending</span></td></tr></tbody>
+    </table></div>
+  </details>
+  <details class="group"><summary><span class="badge">not yet</span> 1</summary></details>
+  <details class="group" open><summary><span class="badge b-ok">hold it at level 3</span> 9</summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Device</th><th>Network</th><th>Platform</th><th>Intent says</th><th>Device holds</th><th>Level</th><th>Last probe</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><th class="mono">r2</th><td>Default</td><td>IOS-XE</td><td>mercury-ro, level 3</td><td>mercury-ro, level 3</td><td>3</td><td>13 Nov 19:40 by operator</td><td><span class="badge b-warn">INCOMPLETE</span> <span class="small muted">3 shapes not measured</span></td></tr>
+        <tr><th class="mono">r3</th><td>Default</td><td>IOS-XE</td><td>mercury-ro, level 3</td><td>mercury-ro, level 3</td><td>3</td><td>13 Nov 19:52 by operator</td><td><span class="badge b-ok">PASS</span></td></tr>
+        <tr><th class="mono">r4</th><td>Default</td><td>IOS-XE</td><td>mercury-ro, level 3</td><td>mercury-ro, level 3</td><td>3</td><td>13 Nov 19:55 by operator</td><td><span class="badge b-danger">FAIL</span> <span class="small muted">show telemetry ietf subscription all refused</span></td></tr>
+        <tr><th class="mono">…</th><td colspan="7" class="small muted">six more rows, each the same columns</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <p class="note">Never a password: the columns are names, levels, times and results. "Intent says" reads the device's committed intent; "Device holds" reads its committed golden (the device as last captured); "Last probe" the newest probe record. The groups are collapsed but for the first that needs nothing done; the group to act on leads.</p>
+  <dl class="ops"><dt>What it may run</dt><dd>(as built)</dd><dt>Used by</dt><dd>(as built)</dd>
+    <dt>On the devices</dt><dd>9 of 12 hold it, read from each device's committed intent and golden (checked 40 s ago); Add the read-only account… writes intent, and the rollout deploys it.</dd></dl>
+</div>
+</section>
+
+<!-- ===================================================================== R1b -->
+<section class="frame" id="r1b">
+<p class="label"><b>R1b</b> · The same region at 900 devices</p>
+<div class="card">
+  <div class="summary">
+    <span class="lead">900 devices:</span>
+    <span class="badge b-ok">610 hold it at level 3</span><span class="badge b-info">40 not deployed yet</span>
+    <span class="badge">231 not yet</span><span class="badge b-danger">12 can't be added</span><span class="badge b-warn">7 no read-only account</span>
+    <span class="small muted">· probe: 402 PASS, 9 FAIL, 489 never probed</span>
+  </div>
+  <div class="bar"><input type="search" placeholder="Search devices" aria-label="Search devices"> <select aria-label="Network"><option>Every network</option></select> <select aria-label="Platform"><option>Every platform</option></select> <select aria-label="Result"><option>Every result</option></select> <a class="btn btn-primary">Add the read-only account…</a></div>
+  <details class="group"><summary><span class="badge b-danger">can't be added</span> 12</summary></details>
+  <details class="group"><summary><span class="badge b-warn">no read-only account</span> 7</summary></details>
+  <details class="group"><summary><span class="badge b-info">not deployed yet</span> 40</summary></details>
+  <details class="group"><summary><span class="badge">not yet</span> 231</summary></details>
+  <details class="group"><summary><span class="badge b-ok">hold it at level 3</span> 610</summary></details>
+  <p class="note">Every group closed at 900; a group opened lists its first 50 rows and says "50 of 610 shown: search or filter to narrow". A search or filter redraws the groups with the matching devices only and says "a subset: 14 of 900 match".</p>
+</div>
+</section>
+
+<!-- ===================================================================== R2 -->
+<section class="frame" id="r2">
+<p class="label"><b>R2</b> · Add the read-only account…: pick the devices</p>
+<div class="card">
+  <div class="card-head"><h2>Add the read-only account</h2><span class="how">How does this work?</span></div>
+  <p class="small">Adds each ticked device's read-only account to its committed intent at level 3 (its <span class="mono">users</span> entry by reference, and its level's lines), one commit per network, as you. Nothing is sent to a device: the rollout below deploys it.</p>
+  <div class="bar">
+    <span class="small">Tick:</span>
+    <a class="btn btn-small">All not yet (2)</a>
+    <select aria-label="Tick a network"><option>Every device of a network…</option><option>Default (12)</option></select>
+    <select aria-label="Tick a platform"><option>Every device of a platform…</option><option>IOS-XE (8)</option><option>IOS (4)</option></select>
+    <a class="btn btn-small">Clear</a>
+    <input type="search" placeholder="Search devices" aria-label="Search devices">
+  </div>
+  <details class="group" open><summary><input type="checkbox" checked aria-label="Tick Default"> Default · 2 of 12 ticked</summary>
+    <div class="table-wrap"><table><thead><tr><th></th><th>Device</th><th>Platform</th><th>Now</th></tr></thead><tbody>
+      <tr><td><input type="checkbox" checked aria-label="Tick s1"></td><th class="mono">s1</th><td>IOS</td><td><span class="badge">not yet</span></td></tr>
+      <tr><td><input type="checkbox" checked aria-label="Tick s3"></td><th class="mono">s3</th><td>IOS</td><td><span class="badge">not yet</span></td></tr>
+      <tr><td><input type="checkbox" aria-label="Tick r7"></td><th class="mono">r7</th><td>IOS-XE</td><td><span class="badge b-danger">can't be added</span></td></tr>
+      <tr><td><input type="checkbox" disabled aria-label="r2 holds it"></td><th class="mono">r2</th><td>IOS-XE</td><td><span class="badge b-ok">holds it</span></td></tr>
+    </tbody></table></div>
+  </details>
+  <div class="form-grid">
+    <label for="reason">Reason (recorded with the commit)</label>
+    <textarea id="reason">Every AI read signs in as the read-only account: give it to the rest of the fleet.</textarea>
+  </div>
+  <div class="foot"><a class="btn btn-primary">Preview the intent change</a><span class="how">How does this work?</span><a class="btn">Cancel</a></div>
+  <p class="note">No YAML is typed: the entry and the lines come from the account's level (privilege 3) and the device's platform. A device that holds it already is not offered.</p>
+</div>
+</section>
+
+<!-- ===================================================================== R3 -->
+<section class="frame" id="r3">
+<p class="label"><b>R3</b> · The preview: per device the intent change and the lines a deploy will send, masked</p>
+<div class="card">
+  <div class="card-head"><h2>Add the read-only account to 2 devices' intent</h2><span class="how">How does this work?</span></div>
+  <div class="summary"><span class="lead">2 take it</span><span class="badge b-danger">1 refused</span><span class="small muted">· 1 network · 1 commit</span></div>
+  <details class="group" open><summary><span class="badge b-info">IOS-XE</span> 1 device: r3 <span class="small muted">· intent gains a users entry and 2 privilege_exec entries</span></summary>
+    <p class="small">Intent: adds <span class="mono">users: {privilege: 3, secret_ref: read-account:profile:default}</span> and the level's two reads. A deploy will send, in this order:</p>
+<pre class="prog">privilege exec level 3 show telemetry ietf subscription
+<span class="eff">  ↳ levels 3 to 14 gain show telemetry ietf subscription; no level loses anything by the line itself, but the device raises show to 3 with it, which the next line puts back</span>
+privilege exec level 1 show
+<span class="eff">  ↳ puts show back at level 1: levels 0 to 2 keep every show command they had</span>
+username mercury-ro privilege 3 algorithm-type scrypt secret &lt;redacted:read-account:profile:default&gt;</pre>
+  </details>
+  <details class="group"><summary><span class="badge b-info">IOS</span> 1 device: s1 <span class="small muted">· intent gains a users entry; no privilege line (not measured on IOS)</span></summary>
+<pre class="prog">username mercury-ro privilege 3 algorithm-type scrypt secret &lt;redacted:read-account:profile:default&gt;</pre></details>
+  <div class="notice n-warn"><p><strong>Let the read-only account ping and traceroute is off.</strong> With it on, each IOS-XE device's lines gain <span class="mono">privilege exec all level 3 ping</span> and <span class="mono">… traceroute</span>, which REMOVE ping and traceroute from levels 0 to 2 for every account on the device.</p></div>
+  <details class="group" open><summary><span class="badge b-danger">refused</span> 1</summary>
+    <ul class="small">
+      <li><strong class="mono">r7</strong>: its golden holds <span class="mono">username mercury-ro secret …</span> (level 1), and this adds it at level 3: an account is added, never changed, so its deploy would be refused (<span class="mono">CredentialWouldChange</span>). Nothing is written for r7.</li>
+      <li class="muted">(a device whose profiles carry no read-only account: "no read-only account resolves for &lt;device&gt;: set one on its profile first")</li>
+    </ul>
+  </details>
+  <div class="form-grid"><span class="small muted">Reason</span><span>Every AI read signs in as the read-only account: give it to the rest of the fleet.</span>
+    <span class="small muted">Preview</span><span class="mono">sha256 7c1e…a90b</span></div>
+  <div class="foot"><a class="btn btn-primary">Add to 2 devices' intent</a><span class="how">How does this work?</span><a class="btn">Back</a><a class="btn">Cancel</a>
+    <span class="small muted">Bound to this preview: if a device's intent moved, nothing is written and it says which.</span></div>
+</div>
+</section>
+
+<!-- ===================================================================== R4 -->
+<section class="frame" id="r4">
+<p class="label"><b>R4</b> · Committed; the rollout's one preview</p>
+<div class="card">
+  <div class="notice n-ok"><p><strong>Added to 2 devices' intent</strong> as operator: Default <span class="mono">4be21a0</span> (s1, s3). Nothing was sent. Recorded on History (Commits).</p></div>
+  <div class="card-head"><h2>Roll it out</h2><span class="how">How does this work?</span></div>
+  <p class="small">Deploys the committed intent of the devices that do not hold it yet, through the batch deploy: one preview of every device's program and one hash; the canary first, alone; then waves; each device held, sent, verified, saved to startup, rolled back on failure; the first failure stops the rest.</p>
+  <div class="form-grid">
+    <label>Network</label><select><option>Default (3 to deploy)</option></select>
+    <label>Canary</label><select><option>r3 (IOS-XE)</option><option>s1 (IOS)</option></select>
+    <label>Wave size</label><input type="number" value="4" min="1" max="50">
+  </div>
+  <div class="foot"><a class="btn btn-primary">Preview the rollout</a><span class="how">How does this work?</span></div>
+  <h3>The preview <span class="small muted">· planned 6 s ago · sha256 91d0…3f2c</span></h3>
+  <div class="summary"><span class="lead">3 devices, 3 waves</span><span class="badge b-ok">3 to send</span><span class="badge b-warn">1 carries Mercury's management path</span><span class="badge">9 send nothing</span><span class="badge b-danger">0 refused</span></div>
+  <div class="wave"><strong>Canary</strong> · r3 <span class="small muted">· 3 lines</span>
+    <details class="group"><summary>r3's program, masked</summary><pre class="prog">privilege exec level 3 show telemetry ietf subscription
+privilege exec level 1 show
+username mercury-ro privilege 3 algorithm-type scrypt secret &lt;redacted:read-account:profile:default&gt;</pre></details></div>
+  <div class="wave"><strong>Wave 2</strong> · s1 <span class="small muted">· 1 line</span></div>
+  <div class="wave hold"><strong>Last, alone</strong> · s3 <span class="badge b-warn">carries Mercury's management path to 9 devices</span>
+    <p class="small">Mercury reaches 9 devices through s3. It goes last, alone, and waits for its own confirm after every other wave verified.</p></div>
+  <div class="notice n-warn"><p><strong>2 devices' programs hold lines besides the account's</strong> (intent committed earlier, not yet deployed): r3 +2. They are sent with it; open each program to read them.</p></div>
+  <details class="group"><summary>9 send nothing (each holds it already)</summary></details>
+  <div class="foot"><a class="btn btn-primary">Deploy the canary</a><span class="how">How does this work?</span><a class="btn">Cancel</a>
+    <span class="small muted">Confirms sha256 91d0…3f2c: if a program moved, nothing is sent and it names the device.</span></div>
+</div>
+</section>
+
+<!-- ===================================================================== R5 -->
+<section class="frame" id="r5">
+<p class="label"><b>R5</b> · Running: the canary verified, paused for Go on</p>
+<div class="card">
+  <div class="card-head"><h2>Rolling out to Default</h2><span class="badge b-info">paused after the canary</span><span class="how">How does this work?</span></div>
+  <div class="wave done"><strong>Canary</strong> · r3 <span class="badge b-ok">deployed, verified, saved</span> <a class="small">receipt</a></div>
+  <div class="wave now"><strong>Wave 2</strong> · s1 <span class="badge">waiting</span></div>
+  <div class="wave hold"><strong>Last, alone</strong> · s3 <span class="badge b-warn">its own confirm</span></div>
+  <div class="foot"><a class="btn btn-primary">Go on: wave 2 (1 device)</a><span class="how">How does this work?</span><span class="small muted">Each device's program is checked against the confirmed one before it is sent.</span></div>
+  <p class="note">While a wave runs, its button reads "Deploying…" on itself and each device's state changes in place (held, sent, verifying, saved). No toast.</p>
+</div>
+</section>
+
+<!-- ===================================================================== R6 -->
+<section class="frame" id="r6">
+<p class="label"><b>R6</b> · The management-path device's own confirm</p>
+<div class="card">
+  <div class="card-head"><h2>Rolling out to Default</h2><span class="badge b-warn">waiting for s3's own confirm</span></div>
+  <div class="wave done"><strong>Canary</strong> · r3 <span class="badge b-ok">deployed, verified, saved</span></div>
+  <div class="wave done"><strong>Wave 2</strong> · s1 <span class="badge b-ok">deployed, verified, saved</span></div>
+  <div class="wave hold"><strong>Last, alone</strong> · s3
+    <div class="notice n-warn"><p><strong>Mercury reaches 9 devices through s3.</strong> Its deploy adds one account line and changes nothing on its interfaces, but a failure there can cut Mercury off from those 9 until it is rolled back. Deploy it while someone can reach it another way.</p></div></div>
+  <div class="foot"><a class="btn btn-primary">Deploy s3 (the management path)</a><span class="how">How does this work?</span>
+    <span class="small muted">Not pressed, nothing more is sent: the run stays paused, s3's intent stays committed, and the coverage says "not deployed yet".</span></div>
+</div>
+</section>
+
+<!-- ===================================================================== R7 -->
+<section class="frame" id="r7">
+<p class="label"><b>R7</b> · Stopped at the first failure</p>
+<div class="card">
+  <div class="card-head"><h2>Rolling out to Default</h2><span class="badge b-danger">stopped: s1 did not deploy and verify</span></div>
+  <div class="wave done"><strong>Canary</strong> · r3 <span class="badge b-ok">deployed, verified, saved</span></div>
+  <div class="wave fail"><strong>Wave 2</strong> · s1 <span class="badge b-danger">verify failed, rolled back</span> <span class="small">account mercury-ro is there with privilege unset (1), not 3</span> <a class="small">receipt</a></div>
+  <div class="wave"><strong>Last, alone</strong> · s3 <span class="badge">not attempted</span></div>
+  <div class="foot"><a class="btn">Preview the rollout again</a><span class="small muted">The coverage above says, per device, what it now holds.</span></div>
+</div>
+</section>
+
+<!-- ===================================================================== R10 -->
+<section class="frame" id="r10">
+<p class="label"><b>R10</b> · The rollout engine (the operator, 2026-11-14; provisional, operator review pending): one confirm, then it runs itself</p>
+<div class="card">
+  <div class="form-grid">
+    <label>Canary</label><select><option>r6</option></select>
+    <label>Then waves of</label><input type="number" value="4">
+    <label>Settle between waves (seconds)</label><input type="number" value="30">
+    <span></span><label><input type="checkbox"> Pause after the canary for my Continue <span class="small muted">(off: the canary and every wave run by themselves)</span></label>
+  </div>
+  <div class="notice n-danger"><p><strong>Not planned:</strong> the canary you chose, r6, carries Mercury's management path to r7, so it goes last, after every device reached through it; choose another.</p></div>
+  <h3>The plan</h3>
+  <p class="small">Runs by itself once confirmed: no pause after the canary, 30 s between waves; the first device that fails is rolled back, the run stops, and the team is told. These are part of the hash.</p>
+  <p class="small">s1 carries Mercury's management path, and its program is accounts and privilege lines only, which cannot cut a path: in the normal waves.</p>
+  <div class="wave"><strong>Canary</strong> · r2</div><div class="wave"><strong>Wave 2</strong> · r5, r7, s1, s2</div>
+  <div class="wave hold"><strong>Last, alone</strong> · r6 · r4 · r3 · s4 · s3 <span class="small muted">(each after every device reached through it)</span></div>
+  <p class="small">Each device's program, on expand, ends: "Then probed as mercury-ro, part of its verify: 14 reads the AI asks, and 6 commands it must be refused; not measured, as Mercury holds no argument for them: mac_lookup. A FAIL, or the account not signing in, rolls it back and stops the run."</p>
+  <div class="foot"><a class="btn btn-primary">Deploy the canary</a><span class="small muted">One confirm; nothing more is asked.</span></div>
+  <h3>Running, then stopped</h3>
+  <p class="small">Running wave 2 · done so far: r2 (deployed)</p>
+  <div class="wave"><strong>Canary</strong> · r2 <span class="badge b-ok">deployed, verified, saved</span> probe <span class="badge b-ok">PASS</span></div>
+  <div class="wave"><strong>Wave 2</strong> · r5 <span class="badge b-danger">failed</span> <span class="small">the probe signed in as mercury-ro gave FAIL: configure terminal was not refused</span> probe <span class="badge b-danger">FAIL</span> · r7 <span class="badge b-muted">not attempted</span></div>
+  <div class="notice n-danger"><p><strong>Stopped:</strong> r5 did not deploy and verify. The device that failed was rolled back; 6 not started (r7, s1, s2, r6, r4, r3 and 2 more). The team was told (2 sent).</p></div>
+  <p class="note">With the pause chosen, the run waits after the canary for <strong>Continue the rollout</strong>. The preview and the run are listed by In progress (Open its card) and, once finished, under Finished, not opened yet (Open the result reopens this card).</p>
+</div>
+</section>
+
+<!-- ===================================================================== R11 -->
+<section class="frame" id="r11">
+<p class="label"><b>R11</b> · Update the read-only account's lines (C3583, 2026-11-14; provisional, operator review pending): the edit Add never makes in passing</p>
+<div class="card">
+  <p class="small">In Add's ticks, a device whose intent holds the account's lines in another form can be ticked: <span class="badge b-info">intent says it, not deployed yet</span> <span class="badge b-warn">1 line in another form</span></p>
+  <h3>Add's preview: In another form</h3>
+  <p class="small">r2, r4, r5, r6, r7, r9: their intent holds the read-only account's lines in another form. Add never changes a held line in passing; <strong>Update the read-only account's lines</strong> is that edit, previewed line by line, nothing written yet.</p>
+  <div class="foot"><a class="btn">Update the read-only account's lines…</a><span class="how">How does this work?</span></div>
+  <div class="card-head"><h2>Update the read-only account's lines in 6 devices' intent</h2><span class="how">How does this work?</span></div>
+  <p class="small"><strong>6 change</strong> · 1 network, one commit each · level 3. Only the read-only account's own lines change; every other line of the intent stays as it is. Nothing is written by this preview, and nothing is sent to a device: the rollout deploys it.</p>
+  <details class="group" open><summary><span class="badge b-info">IOS-XE</span> 6 devices: r2, r4, r5, r6, r7, r9</summary>
+    <ul class="small"><li><code>privilege exec level 3 show telemetry ietf subscription</code> → <code>privilege exec all level 3 show telemetry ietf subscription</code></li></ul>
+    <p class="small">Then a deploy will send, in this order (masked):</p>
+<pre class="prog">privilege exec all level 3 show telemetry ietf subscription
+privilege exec level 3 show telemetry ietf
+privilege exec level 3 show telemetry
+privilege exec level 1 show
+username mercury-ro privilege 3 algorithm-type scrypt secret &lt;redacted:read-account:profile:default&gt;</pre></details>
+  <div class="foot"><a class="btn btn-primary">Update 6 devices' intent</a><span class="how">How does this work?</span><a class="btn">Back</a><a class="btn">Cancel</a><span class="small muted">Your reason, and the preview's hash: a moved intent writes nothing and names both hashes.</span></div>
+  <p class="note">The result reads "Updated in intent", each network's commit with Source read-account-update, and offers the rollout (R4), which sends the six the all line.</p>
+</div>
+</section>
+
+<!-- ===================================================================== R4b -->
+<section class="frame" id="r4b">
+<p class="label"><b>R4b</b> · The management path cannot be measured: not offered (added 2026-11-13, provisional, operator review pending)</p>
+<div class="card">
+  <div class="card-head"><h2>Default's rollout</h2></div>
+  <div class="notice n-danger"><p><strong>Not offered:</strong> Mercury's management path could not be measured (the Topology read could not be used: no LLDP read yet): the Topology read must be usable (it is not), or you name the devices that carry it (you named none). A guard that cannot read its input neither passes nor fails, so nothing is sent.</p></div>
+  <div class="wave"><strong>Canary</strong> · r3</div><div class="wave"><strong>Wave 2</strong> · s1, s3</div>
+  <div class="foot"><a class="btn">Preview the rollout again…</a><span class="how">How does this work?</span><a class="btn">Cancel</a><span class="small muted">No Deploy the canary: a confirm sent anyway is refused with the same words.</span></div>
+  <h3>In the form: name the devices that carry it</h3>
+  <details class="group" open><summary><span class="badge b-warn">1 named as the management path</span> devices that carry Mercury's management path, named by you; each goes last, alone, on its own confirm</summary>
+    <p class="small"><label><input type="checkbox"> r3</label> <label><input type="checkbox"> s1</label> <label><input type="checkbox" checked> s3</label></p></details>
+  <p class="note">Named, s3 is drawn "Last, alone · named by you as carrying Mercury's management path" and waits for its own confirm (R6).</p>
+</div>
+</section>
+
+<!-- ===================================================================== R8 -->
+<section class="frame" id="r8">
+<p class="label"><b>R8</b> · Probe the read-only account… on a coverage row (added 2026-11-13, provisional, operator review pending)</p>
+<div class="card">
+  <p class="small">Each coverage row gains <a class="btn btn-small">Probe…</a><span class="how">How does this work?</span> where the device's intent names the account or the device holds it.</p>
+  <div class="card-head"><h2>Probe r2's read-only account</h2><span class="how">How does this work?</span></div>
+  <p class="small">Signs in to r2 AS mercury-ro (never the deploy account, never <span class="mono">enable</span>'s password), holding the device for the whole run, and sends exactly these, in this order. Nothing is configured.</p>
+<pre class="prog">show version                          expected: answered
+show telemetry ietf subscription all  expected: answered
+…                                     (every AI read shape, its argument from Mercury's records)
+show running-config                   expected: refused
+configure terminal                    expected: refused (a config prompt is answered end at once: FAIL)
+clear counters                        expected: refused (a [confirm] is answered n: FAIL)
+debug ?                               expected: refused (typed without Enter, then closed)
+enable                                expected: refused (a Password: prompt is never answered)</pre>
+  <p class="small">Not measured or not asked, each with why (an argument Mercury holds none of; the ping and traceroute choice off; no VLAN database).</p>
+  <div class="foot"><a class="btn btn-primary">Probe r2</a><span class="how">How does this work?</span><a class="btn">Cancel</a>
+    <span class="small muted">Program sha256 51be…7d10. Refused inside 02:30 to 03:30 America/Denver, while r2 is held by another operation, or when the program moved since this preview.</span></div>
+  <h3>The result, in place</h3>
+  <div class="notice n-warn"><p><strong>INCOMPLETE</strong>: every measured read answered and every refused command was refused; 3 shapes had nothing to ask. Recorded on History (Read-only account probe), as operator.</p></div>
+  <p class="note">The record is kept by the device's identity (Mercury's uid, or its NetBox ID), so a new device of the same name inherits none of it; retirement removes it. The coverage's Last probe column reads it.</p>
+</div>
+</section>
+
+<!-- ===================================================================== R9 -->
+<section class="frame" id="r9">
+<p class="label"><b>R9</b> · Replace its password… reaches every device (C3427; added 2026-11-13, provisional, operator review pending)</p>
+<div class="card">
+  <div class="card-head"><h2>Replace the password of default's read-only account mercury-ro</h2><span class="how">How does this work?</span></div>
+  <div class="form-grid"><label>New password</label><input type="text" value="••••••••••" aria-label="New password"></div>
+  <div class="foot"><a class="btn btn-primary">Preview the replacement</a><a class="btn">Cancel</a></div>
+  <h3>The preview</h3>
+  <div class="summary"><span class="lead">9 devices hold it</span><span class="badge b-ok">8 answer</span><span class="badge b-danger">1 can't be reached: r7</span></div>
+  <div class="notice n-danger"><p><strong>Not offered:</strong> r7 holds mercury-ro and does not answer (reachability: not answering for 4 min). A password is replaced only when every device holding the account can take it.</p></div>
+  <p class="small">When every one answers: one preview of each device's program (the account's own line, masked), the canary first, waves, the management path last and alone (R4 to R7), each verified; the store takes the new password only after every device verified; a failure stops the rest.</p>
+  <div class="foot"><a class="btn btn-primary">Replace on the canary</a><span class="how">How does this work?</span></div>
+  <p class="note">The password is typed by you, sealed for the run, never shown again, logged or returned; the preview's hash binds its digest, not its value.</p>
+</div>
+</section>
+
+</div>
+</body>
+</html>
