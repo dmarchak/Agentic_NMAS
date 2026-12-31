@@ -105,11 +105,15 @@ class TestARouteWriteIsToldToEveryPage:
         c = app.test_client()
         r = c.post("/landed")
         assert r.headers[I.HEADER] == "saved_views", "the posting page's header is unchanged"
-        assert [(m["keys"], m["by"]) for m in sent] == [(["history"], "probe_landed")]
+        # C58: every other page also hears the write's own keys; History is told once.
+        assert [(m["keys"], m["by"]) for m in sent] == [
+            (["saved_views"], "probe_landed"), (["history"], "probe_landed")]
         sent.clear()
         c.post("/refused")
         c.post("/other")
-        assert sent == [], "a refusal, or a write no History source holds, told History"
+        assert [(m["keys"], m["by"]) for m in sent] == [
+            (["device_progress"], "probe_other")], \
+            "a refusal, or a write no History source holds, told History"
 
 
 class TestTheTimelineListensForHistoryAlone:

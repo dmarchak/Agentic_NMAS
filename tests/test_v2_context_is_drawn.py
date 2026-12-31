@@ -135,7 +135,12 @@ UNDRAWN = {
         ("device_type ip username", DEVICE_ROW), ("counts", KIND_COUNTS),
         ("identity people", HISTORY_SHELL), ("verified", EVENT_VERIFIED)],
     "GET /v2/device/<name>/intent": [("device_type ip username", DEVICE_ROW)],
-    "GET /v2/device/<name>/logs": [("device_type ip username", DEVICE_ROW)],
+    "GET /v2/device/<name>/logs": [
+        ("device_type ip username", DEVICE_ROW),
+        ("ns", "each line's receive time as an epoch, the buffer's order; drawn as `at_iso`, "
+               "the time in words"),
+        ("sev", "each line's severity number, drawn as `sev_word` and read by the `log_runs` "
+                "grouping (device_logs.LINE_FIELDS), which folds alike lines")],
     "GET /v2/device/<name>/monitored-by": [
         ("device_type ip username", DEVICE_ROW), ("checked host not_reporting", COVERAGE_ROW),
         ("golden platform profile reporting role", COVERAGE_FACTS)],
@@ -403,7 +408,10 @@ UNDRAWN = {
 #: Redaction card's first failure (two routes) and the decline card's hold.
 #: -2 2026-12-30: C1219, the pending page and its fragment are handed the pending row without
 #: its `age_seconds`, drawn as the stepper's took_s.
-UNDRAWN_CEILING = 306
+#: +2 2026-12-31: C3526, the logs-tail provider fills a device's buffer, so the walk reaches the
+#: Logs tab's lines for the first time: each line's raw epoch and severity number, drawn as its
+#: time and severity word, the number also read by the `log_runs` grouping.
+UNDRAWN_CEILING = 308
 
 #: {route: [(keys, reason), ...]}: in the preview a card is built from, read by neither its
 #: adapter nor its template.
@@ -652,7 +660,6 @@ EMPTY_IN_FIXTURE = {
     "v2/_intent_check.html p.unmodelled": _INTENT_CHECK,
     "v2/_intent_edit.html list": "the intent editor's diff rows (what a deploy sends, how the device departs): the walk opens the editor and types nothing, so no row is drawn",
     "v2/_logs.html g.errors": _LOKI,
-    "v2/_logs.html lruns": _LOKI,
     "v2/_logs_view.html (6 literal items)": _LOKI,
     "v2/_logs_view.html g.ranges.items()": _LOKI,
     "v2/_logs_view.html g.rows": _LOKI,
@@ -868,7 +875,9 @@ EMPTY_IN_FIXTURE = {
 #: and Adopt's platform lists draw.
 #: -2 2026-12-30: C871, the heartbeat page's plan held by a provider (its rows and the devices
 #: not expected to heartbeat draw).
-EMPTY_IN_FIXTURE_CEILING = 303
+#: -1 2026-12-31: C3526, the logs-tail provider fills a device's buffer, so the Logs tab's
+#: lines draw.
+EMPTY_IN_FIXTURE_CEILING = 302
 #: The population and how many of it drew, measured 2026-10-18 (557 and 171): floors, a little
 #: under the measurement, so a scan that stopped seeing loops, or a walk that stopped drawing,
 #: fails.

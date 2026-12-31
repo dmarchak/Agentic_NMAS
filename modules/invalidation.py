@@ -39,6 +39,7 @@ vocabulary.
 
 import json
 import logging
+import re
 import time
 from typing import NamedTuple
 
@@ -1061,16 +1062,25 @@ def announce(keys, by: str, ok: bool = True) -> dict:
     return msg
 
 
-def _emit(keys: list, by: str, ok: bool = True) -> dict:
-    """The one send of an announcement to every open page (`announce`, `announce_history`):
-    the message, kept as this process's last (`last_emits`)."""
+def _emit(keys: list, by: str, ok: bool = True, skip_sid: str = "") -> dict:
+    """The one send of an announcement to every open page (`announce`, `announce_history`,
+    `_tell_other_pages`), the page whose socket is *skip_sid* left out when one is named: the
+    message, kept as this process's last (`last_emits`)."""
     if _emitter is None:
         raise RuntimeError("no emitter: announcements need the app's socket, and this process "
                            "has none")
     msg = {"keys": list(keys), "by": by, "ok": bool(ok),
            "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
-    _emitter(ANNOUNCE_EVENT, msg)
+    if skip_sid:
+        _emitter(ANNOUNCE_EVENT, msg, skip_sid=skip_sid)
+    else:
+        _emitter(ANNOUNCE_EVENT, msg)
     _last.update(server_last_announce_at=msg["at"], server_last_announce_keys=msg["keys"])
+    # C58: what this request has told every page already (a commit's own announcement), so its
+    # route's keys are not told to them again after it (`_tell_other_pages`).
+    from flask import g, has_request_context
+    if has_request_context() and not skip_sid:
+        g.nmas_told_every_page = set(getattr(g, "nmas_told_every_page", set())) | set(keys)
     return msg
 
 
@@ -1088,6 +1098,38 @@ def announce_history(by: str) -> bool:
     except Exception as exc:                            # noqa: BLE001 (the write stands)
         log.warning("invalidation: History's record from %s was not announced: %s", by, exc)
         return False
+
+
+#: The request header naming the posting page's socket (static/js/nmas_invalidation.js sets it
+#: on a page's own writes), so a write's keys told to every other page leave out the one its
+#: answer's header already reached (C58).
+SOCKET_HEADER = "X-NMAS-Socket"
+#: A socket's id as Socket.IO makes it; anything else names no socket and is ignored.
+_SID_SHAPE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _tell_other_pages(keys, by: str, sid: str = "") -> list:
+    """C58's last member: a route's keys reached only the page that posted (its answer's
+    header), so another browser's page showed the data as before until something else
+    refreshed it. Every other open page now hears the write's keys, the posting page's socket
+    (*sid*, when its request named one) left out; a key a reader the write wakes announces
+    itself (`reader_wakes.readers_for`, each reader's own `invalidates`) is left to that
+    reader, which announces it once its value is read again, and History's key is left to
+    `announce_history`, which tells every History page once per write; a key this request
+    announced to every page already (a commit's own announcement) is not told again. The keys
+    told; [] when
+    none is left or the process has no socket (a test, a script)."""
+    from modules import reader_job, reader_wakes
+
+    woken = set(reader_wakes.readers_for(keys))
+    reannounced = {k for r in reader_job.readers() if r.name in woken for k in r.invalidates}
+    from flask import g, has_request_context
+    already = set(getattr(g, "nmas_told_every_page", set())) if has_request_context() else set()
+    told = [k for k in keys if k not in reannounced and k != HISTORY_KEY and k not in already]
+    if not told or _emitter is None:
+        return []
+    _emit(told, by, skip_sid=sid if _SID_SHAPE.match(sid or "") else "")
+    return told
 
 
 #: The request's `flask.g` attribute holding what a refused press still recorded (C3040).
@@ -1166,6 +1208,13 @@ def install(app) -> None:
         # C539: the readers whose answer this route's write changes are read again at once.
         from modules import reader_wakes
         reader_wakes.wake(keys, request.endpoint or "")
+        # C58: every other open page hears the write's keys, the posting page left out.
+        try:
+            _tell_other_pages(keys, request.endpoint or "",
+                              request.headers.get(SOCKET_HEADER, ""))
+        except Exception as exc:                        # noqa: BLE001 (the write stands)
+            log.warning("invalidation: %s's keys were not told to other pages: %s",
+                        request.endpoint, exc)
         # C2406: the header reaches only the page that posted; a write that lands a History
         # record is told to every open History page.
         if HISTORY_KEY in with_history(keys, request.endpoint or ""):

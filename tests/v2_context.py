@@ -2578,6 +2578,23 @@ def _logs_tail_minutes(client, _lab, _mp):
         assert len(bars) == 15, len(bars)
         html = client.get(f"/v2/logs?list=Lab&min={bars[-2]}").get_data(as_text=True)
         assert "Showing the minute from" in html, html[-600:]
+        # C3526: the same held window drawn by Syslog by device's view and by a device's own
+        # Logs tab, each with r4's captured lines (the lab's network holds no devices.csv, so
+        # r4 is its device here, as the logs-older provider names r3; s3's fall outside the window).
+        from modules import logs_page
+        r4 = {"hostname": "r4", "ip": "192.0.2.14", "device_type": "cisco_ios", "username": ""}
+        mp.setattr(logs_page, "_devices", lambda list_name: ["r4"])
+        mp.setattr("modules.device.load_saved_devices", lambda path=None: [dict(r4)])
+        # The buffer's window is measured back from its reader's clock, the captured lines'.
+        from modules import logs_buffer
+        held = logs_buffer.held
+        mp.setattr(logs_buffer, "held",
+                   lambda list_name, dev, now=None: held(list_name, dev, now=LT.NOW))
+        r = client.get("/v2/logs/view?list=Lab&d=r4", headers={"Accept": "text/html"})
+        assert r.status_code == 200 and "r4" in r.get_data(as_text=True), r.status_code
+        r = client.get("/v2/device/r4/logs?list=Lab", headers={"Accept": "text/html"})
+        html = r.get_data(as_text=True)
+        assert r.status_code == 200 and "log-msg" in html, (r.status_code, html[-600:])
     finally:
         mp.undo()
         shutil.rmtree(own, ignore_errors=True)

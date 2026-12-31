@@ -111,3 +111,39 @@ class TestWhatALayerMayCarry:
         schema = {p[:-2].replace("[].", ".") for p in hostvars.INTENT_SECTIONS
                   if p.endswith("[]")}
         assert set(L.KEYS) <= schema | {"snmp.settings"}, set(L.KEYS) - schema
+
+
+class TestALayerCarriesTheReadAccountNameless:
+    """C3429: a layer required every `users` entry to name its user, so a network-wide rollout
+    of the read-only account through a layer had to write the store's username into intent.
+    The account's entry is keyed by its `read-account:` reference: a layer carries it nameless
+    (`hostvars.read_account_users` gives the store's name at render), and a device's entry for
+    the same account, named or not, replaces the layer's."""
+
+    REF = "read-account:profile:mercury-read"
+    LAYER = ("network", "network default",
+             {"users": [{"privilege": 1, "secret_ref": REF}]})
+
+    def test_a_nameless_read_account_entry_is_no_problem(self):
+        assert L.problems(self.LAYER[2]) == []
+        assert L.problems({"users": [{"privilege": 1, "secret_ref": "user_lab_secret"}]}) == \
+            ["users: an entry with no key (None)"], "any other nameless entry is still refused"
+
+    def test_the_merge_carries_it_beside_the_device_s_accounts(self):
+        got = L.merge([self.LAYER], copy.deepcopy(DEVICE))
+        assert got["problems"] == [] and got["conflicts"] == []
+        assert {"privilege": 1, "secret_ref": self.REF} in got["doc"]["users"]
+        assert got["from"][f"users[{self.REF}]"] == "network default"
+
+    def test_a_device_s_entry_for_the_same_account_replaces_the_layer_s(self):
+        device = dict(copy.deepcopy(DEVICE), users=[
+            {"name": "mercury-ro", "privilege": 15, "secret_ref": self.REF}])
+        got = L.merge([self.LAYER], device)
+        assert got["doc"]["users"] == [
+            {"name": "mercury-ro", "privilege": 15, "secret_ref": self.REF}]
+        assert got["from"][f"users[{self.REF}]"] == L.DEVICE
+
+    def test_two_entries_for_one_account_in_a_layer_are_a_repeated_key(self):
+        got = L.problems({"users": [{"secret_ref": self.REF},
+                                    {"name": "x", "secret_ref": self.REF}]})
+        assert got == [f"users: an entry with a repeated key ({self.REF!r})"]

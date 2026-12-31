@@ -85,9 +85,23 @@ KEY_FIELDS = {
     "lines": ("spec",),
 }
 
+def _user_key(entry):
+    """A ``users`` entry's key: its name, or, for the read-only account's entry, its
+    ``read-account:`` reference, whose name the store gives (`hostvars.read_account_users`), so
+    a layer may carry the account nameless and a device naming it replaces the same entry
+    (C3429)."""
+    if not isinstance(entry, dict):
+        return None
+    from modules.nsot.hostvars import read_account_profile
+    ref = entry.get("secret_ref")
+    if isinstance(ref, str) and read_account_profile(ref):
+        return ref
+    return entry.get("name")
+
+
 #: Every list a layer may carry, by its dotted path, and the key that names an entry.
 KEYS = dict({path: _field(*names) for path, names in KEY_FIELDS.items()},
-            **{"snmp.settings": _setting_key})
+            **{"snmp.settings": _setting_key, "users": _user_key})
 
 
 def _empty(v) -> bool:

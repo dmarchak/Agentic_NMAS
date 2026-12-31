@@ -124,7 +124,8 @@ socketio = SocketIO(
 # Background jobs announce what they changed over this socket (C58,
 # modules/invalidation.announce). Handing over the emit starts nothing.
 from modules import invalidation as _invalidation  # noqa: E402
-_invalidation.set_emitter(lambda event, msg: socketio.emit(event, msg))
+_invalidation.set_emitter(
+    lambda event, msg, skip_sid=None: socketio.emit(event, msg, skip_sid=skip_sid))
 # Needs attention's background store (C3166): a page's live connection joins its network's
 # room, where the sidebar's count is pushed. Registering the handlers starts nothing.
 from modules import attention_store as _attention_store  # noqa: E402

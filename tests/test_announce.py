@@ -203,3 +203,157 @@ class TestTheShippedClient:
           [calls, NMAS.live().state];
         """)
         assert out == [1, "not_connected"]
+
+
+class TestOtherPagesHearAWrite:
+    """C58's last member: a route's keys reached only the page that posted (its answer's
+    header), so a second browser's page went on showing the data as it was. Every other open
+    page now hears a successful write's keys over the socket, the posting page (named by its
+    `X-NMAS-Socket` header) left out; a key a reader the write wakes announces itself is left
+    to that reader, and History's to `announce_history`."""
+
+    @pytest.fixture
+    def app(self, monkeypatch):
+        from flask import Flask
+
+        from modules import reader_wakes
+        app = Flask("c58")
+        keys = {"now": ("drift", "dhcp")}
+        monkeypatch.setattr(I, "keys_for", lambda endpoint: keys["now"])
+        monkeypatch.setattr(I, "_changed", lambda *a, **k: None)
+        monkeypatch.setattr(reader_wakes, "wake", lambda *a, **k: None)
+        monkeypatch.setattr(reader_wakes, "readers_for", lambda k: [])
+        sent = []
+        monkeypatch.setattr(I, "_emitter",
+                            lambda ev, msg, **kw: sent.append((msg["keys"], kw)))
+
+        @app.route("/write", methods=["POST"])
+        def write():
+            return "ok"
+
+        @app.route("/refuse", methods=["POST"])
+        def refuse():
+            return "refused", 409
+
+        @app.route("/announces", methods=["POST"])
+        def announces():
+            I.announce(["dhcp"], "commit")
+            return "ok"
+
+        I.install(app)
+        return app, sent, keys
+
+    def test_the_posting_page_named_by_its_socket_is_left_out(self, app):
+        app, sent, _ = app
+        r = app.test_client().post("/write", headers={I.SOCKET_HEADER: "Ab_9-xY"})
+        assert r.headers.get(I.HEADER) == "drift,dhcp"
+        assert sent == [(["drift", "dhcp"], {"skip_sid": "Ab_9-xY"})]
+
+    def test_a_write_naming_no_socket_tells_every_page(self, app):
+        app, sent, _ = app
+        app.test_client().post("/write")
+        assert sent == [(["drift", "dhcp"], {})]
+
+    def test_a_header_that_is_no_socket_s_id_is_ignored(self, app):
+        app, sent, _ = app
+        app.test_client().post("/write", headers={I.SOCKET_HEADER: "a b;c"})
+        app.test_client().post("/write", headers={I.SOCKET_HEADER: "x" * 65})
+        assert sent == [(["drift", "dhcp"], {}), (["drift", "dhcp"], {})]
+
+    def test_a_refusal_tells_no_other_page(self, app):
+        app, sent, _ = app
+        app.test_client().post("/refuse", headers={I.SOCKET_HEADER: "Ab_9"})
+        assert sent == []
+
+    def test_a_key_a_woken_reader_announces_is_left_to_it(self, app, monkeypatch):
+        from modules import reader_job, reader_wakes
+        app, sent, keys = app
+        monkeypatch.setattr(reader_wakes, "readers_for", lambda k: ["t-woken"])
+        monkeypatch.setattr(reader_job, "readers", lambda: [
+            type("R", (), {"name": "t-woken", "invalidates": ("drift",)})(),
+            type("R", (), {"name": "t-asleep", "invalidates": ("dhcp",)})()])
+        app.test_client().post("/write")
+        keys["now"] = ("drift",)
+        app.test_client().post("/write")
+        assert sent == [(["dhcp"], {})], "the woken reader's key, and only it, is left"
+
+    def test_history_s_key_is_told_once_per_write(self, app, monkeypatch):
+        app, sent, keys = app
+        keys["now"] = ("drift", I.HISTORY_KEY)
+        app.test_client().post("/write")
+        assert sent == [(["drift"], {}), ([I.HISTORY_KEY], {})]
+
+    def test_a_key_the_request_already_told_every_page_is_not_told_again(self, app):
+        app, sent, _ = app
+        app.test_client().post("/announces", headers={I.SOCKET_HEADER: "Ab_9"})
+        assert sent == [(["dhcp"], {}), (["drift"], {"skip_sid": "Ab_9"})]
+
+    def test_through_the_app_s_socket_the_posting_page_hears_nothing_and_another_does(
+            self, tmp_path, monkeypatch):
+        import app as A
+        from modules import reader_wakes
+        monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+        monkeypatch.setattr(reader_wakes, "readers_for", lambda k: [])
+        poster = A.socketio.test_client(A.app)
+        other = A.socketio.test_client(A.app)
+        try:
+            poster.get_received()
+            other.get_received()
+            sid = A.socketio.server.manager.sid_from_eio_sid(poster.eio_sid, "/")
+            with A.app.test_request_context():
+                assert I._tell_other_pages(["dhcp"], "test.write", sid) == ["dhcp"]
+            heard = [m["args"][0]["keys"] for m in other.get_received()
+                     if m["name"] == I.ANNOUNCE_EVENT]
+            own = [m for m in poster.get_received() if m["name"] == I.ANNOUNCE_EVENT]
+            assert heard == [["dhcp"]] and own == []
+        finally:
+            poster.disconnect()
+            other.disconnect()
+
+
+# A socket.io stand-in whose socket has an id, as a connected one does.
+FAKE_IO_WITH_ID = """
+var handlers = {};
+window.io = function () { return {id: 'sock_1', on: function (ev, f) { handlers[ev] = f; }}; };
+"""
+
+
+class TestThePageNamesItsSocketOnItsWrites:
+    def test_htmx_writes_name_the_socket_once_connected_and_reads_never(self):
+        out = _run("""
+          function cfg(verb) { var e = {detail: {verb: verb, headers: {}}};
+                               NMAS.onHtmxConfig(e); return e.detail.headers['X-NMAS-Socket']; }
+          var before = cfg('post');
+          handlers['connect']();
+          var post = cfg('post'), get = cfg('get'), del = cfg('delete');
+          handlers['disconnect']();
+          [before === undefined, post, get === undefined, del, cfg('post') === undefined];
+        """, prelude=FAKE_IO_WITH_ID)
+        assert out == [True, "sock_1", True, "sock_1", True]
+
+    def test_fetch_writes_to_this_server_name_it_and_nothing_else_does(self):
+        out = _run("""
+          handlers['connect']();
+          function h(input, init) { var o = NMAS.withSocket(input, init);
+                                    return o && o.headers ? o.headers['X-NMAS-Socket'] || '' : ''; }
+          var plain = h('/v2/x', {method: 'POST'});
+          var kept = NMAS.withSocket('/v2/x', {method: 'POST', body: 'b',
+                                               headers: {'Content-Type': 'application/json'}});
+          var pairs = NMAS.withSocket('/v2/x', {method: 'PUT', headers: [['A', '1']]});
+          var init = {method: 'POST', headers: {'A': '1'}};
+          NMAS.withSocket('/v2/x', init);
+          [plain, kept.body, kept.headers['Content-Type'], kept.headers['X-NMAS-Socket'],
+           pairs.headers['A'], pairs.headers['X-NMAS-Socket'],
+           init.headers['X-NMAS-Socket'] === undefined,
+           h('/v2/x', {}), h('/v2/x', {method: 'GET'}), h('//elsewhere/x', {method: 'POST'}),
+           h('https://elsewhere/x', {method: 'POST'})];
+        """, prelude=FAKE_IO_WITH_ID)
+        assert out == ["sock_1", "b", "application/json", "sock_1", "1", "sock_1", True,
+                       "", "", "", ""]
+
+    def test_with_no_socket_a_write_is_sent_as_it_was(self):
+        out = _run("""
+          var init = {method: 'POST'};
+          [NMAS.withSocket('/v2/x', init) === init];
+        """)
+        assert out == [True]

@@ -406,14 +406,53 @@
     onResponse({url: xhr.responseURL || '',
                 headers: {get: function (h) { return xhr.getResponseHeader(h); }}});
   }
+  /* C58: a write's keys are told to every OTHER open page over the socket; this page hears them
+     in its answer's header, so its own writes name its socket, and the server leaves it out
+     (one refresh, not two). Named only to this server (a path starting "/"), only on a write,
+     and only while the socket is connected. */
+  var SOCKET_HEADER = 'X-NMAS-Socket';
+  function ownSocket() { return live.state === 'connected' && live.sid ? live.sid : ''; }
+  function isWrite(method) {
+    var m = String(method || 'GET').toUpperCase();
+    return m !== 'GET' && m !== 'HEAD';
+  }
+  function onHtmxConfig(e) {
+    var d = e && e.detail;
+    if (!d || !d.headers || !isWrite(d.verb) || !ownSocket()) return;
+    d.headers[SOCKET_HEADER] = ownSocket();
+  }
+  /* PURE: *init* with this page's socket named, for a string path on this server and a write;
+     otherwise *init* as it was (a Request object keeps its own headers whole). */
+  function withSocket(input, init) {
+    var sid = ownSocket();
+    if (!sid || typeof input !== 'string' || input.charAt(0) !== '/' || input.charAt(1) === '/'
+        || !isWrite(init && init.method)) return init;
+    var out = {}, k;
+    for (k in init) { if (Object.prototype.hasOwnProperty.call(init, k)) out[k] = init[k]; }
+    var h = init.headers, headers = {};
+    if (h && typeof h.forEach === 'function' && !(h instanceof Array)) {
+      h.forEach(function (v, name) { headers[name] = v; });
+    } else if (h instanceof Array) {
+      for (var i = 0; i < h.length; i++) headers[h[i][0]] = h[i][1];
+    } else if (h) {
+      for (k in h) { if (Object.prototype.hasOwnProperty.call(h, k)) headers[k] = h[k]; }
+    }
+    headers[SOCKET_HEADER] = sid;
+    out.headers = headers;
+    return out;
+  }
+
   if (root.document && root.document.addEventListener) {
     root.document.addEventListener('htmx:afterRequest', onHtmxResponse);
+    root.document.addEventListener('htmx:configRequest', onHtmxConfig);
   }
 
   if (root.fetch && !root.fetch.__nmas) {
     var original = root.fetch;
-    var wrapped = function () {
-      return original.apply(this, arguments).then(onResponse);
+    var wrapped = function (input, init) {
+      var args = Array.prototype.slice.call(arguments);
+      if (args.length) args[1] = withSocket(input, init);
+      return original.apply(this, args).then(onResponse);
     };
     wrapped.__nmas = true;
     root.fetch = wrapped;
@@ -421,7 +460,7 @@
 
   root.NMAS = {
     subscribe: subscribe, invalidate: invalidate, onResponse: onResponse,
-    onHtmxResponse: onHtmxResponse,
+    onHtmxResponse: onHtmxResponse, onHtmxConfig: onHtmxConfig, withSocket: withSocket,
     onAnnounce: onAnnounce, liveNoteHtml: liveNoteHtml, onHeartbeat: onHeartbeat,
     stamp: stamp, ageHtml: ageHtml, tick: tick,
     live: function () { return {state: live.state, since: live.since}; },

@@ -204,6 +204,18 @@ def today() -> dict:
 CHECK_STATE_WORDS = {"fail": "did not pass", "cant_tell": "could not be told"}
 
 
+def _ai_off() -> bool:
+    """Whether AI is off as the top bar's chip reads it (`spend.hosted_on`); False when that
+    cannot be read, so the line then says only what it always said."""
+    from modules.ai import spend
+
+    try:
+        return not spend.hosted_on()
+    except Exception as exc:                            # noqa: BLE001 (the figures stand)
+        log.warning("fixit: whether AI is off could not be read: %s", exc)
+        return False
+
+
 def found_said(outcome: str, checks: list) -> str:
     """One subscription's state in words, as What it found's one line says it (the GUI
     review's AI2, C3455): its outcome in the operation's own words, else what its checks say
@@ -443,7 +455,10 @@ def view(network: str, found: dict, *, resolved: float = None, ended: str = "",
                 "cap_error": cap["error"],
                 "today": P.money(day["spent"]) if day["spent"] is not None else "",
                 "today_error": day["error"],
-                "day_cap": P.money(day["cap"]) if day["cap"] is not None else ""},
+                "day_cap": P.money(day["cap"]) if day["cap"] is not None else "",
+                # C3548: with AI off (as the top bar's chip reads it) the figures are what was
+                # spent before, never live spend, and the line leads with that.
+                "ai_off": _ai_off()},
         handovers=H.versions(inc)["versions"])
     events = [(a["started_at"], 0, "attempt", a) for a in tried["attempts"]]
     # Record lines in their written order at one time (a start and the proposal it led to may
