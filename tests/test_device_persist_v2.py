@@ -12,9 +12,10 @@ templates:
   hash, busy on itself; drawing it contacts no device;
 - a device with no driver recorded, a held device and a viewer who may not confirm each fail
   their check by name and get no confirm;
-- the confirm saves once, holding the device, as the verified person, records it "via device
-  page", and draws the result in place: persisted, or saved and NOT persisted (danger, with
-  Preview it again), or refused when the plan moved, with nothing sent;
+- the confirm saves once (pressed twice at once too, C897), holding the device, as the
+  verified person, records it "via device page", and draws the result in place: persisted,
+  or saved and NOT persisted (danger, with Preview it again), or refused when the plan
+  moved, with nothing sent;
 - a write naming no list, an unknown list, or no plan is refused with nothing sent;
 - in a real browser: Actions, Persist, the confirm and Close, with no reload, and nothing past
   the screen at 390 px.
@@ -273,10 +274,15 @@ class TestInARealBrowser:
         b.click('a[role="menuitem"][data-op="persist"]')
         b.wait_for(f"return {CARD} && {CARD}.querySelector('.op-confirm') && {SETTLED}", 15)
         assert lab["sent"] == []
-        b.click("#device-op .op-confirm")
+        # C897 (W1, 2026-10-16: one Persist press wrote two "Persisted" rows 18 s apart, both
+        # via the device page: two saves, not one recorded twice): pressed twice at once, the
+        # confirm saves and records once, and its answer leaves no confirm to press again.
+        b.js(f"var c={CARD}.querySelector('.op-confirm'); c.click(); c.click(); return 1")
         b.wait_for(f"return {CARD} && {CARD}.className.indexOf('op-ok') >= 0 && {SETTLED}", 15)
         assert "Persisted" in b.js(f"return {CARD}.textContent")
         assert b.js("return window.__notReloaded") == 1 and len(lab["sent"]) == 1
+        assert len(lab["records"]) == 1, lab["records"]
+        assert b.js(f"return {CARD}.querySelector('.op-confirm')") is None
         b.click("#device-op .op-hd-actions button")
         b.wait_for(f"return !{CARD} && document.querySelector('#tab-body .card')", 10)
 
