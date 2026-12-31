@@ -140,6 +140,12 @@ tr.amend td{background:#EAF6F6;color:#15191E}
 <nav class="tabs" aria-label="Default's settings">
 <a class="tab" href="#">Integrations</a><a class="tab" href="#">Network</a><a class="tab on" href="#">Self-healing</a>
 </nav>
+<section class="card" aria-label="The kill switch" style="border-left:4px solid var(--danger);display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px">
+<div class="card-head" style="flex:0 0 100%"><h2>The kill switch: every network</h2></div>
+<span class="muted" style="font-size:12.5px">Stops self-healing on every network at once, whatever its mode, and SDN AUTO with it, until a person resumes it.</span>
+<span style="margin-left:auto;display:flex;gap:10px;align-items:center"><a class="btn dangerous sm" href="#">Stop self-healing everywhere…</a><a href="#" class="how"><i class="i">i</i>How does this work?</a></span>
+</section>
+<p class="callout">Revised 2026-12-31 (C4571, the GUI review's proposal 14, SH4 to SH6): the kill switch is the tab's first card, above the network's columns, where it sat after the last card; the policy fingerprint is in History of this policy; each fix kind is named by its short name, what it fixes on hover; "Now:" (the mode's why) is drawn under the Mode row only when the chip warns. Self-signed in the Phase 7 operating mode (docs/STANDING_APPROVAL_LOG.md).</p>
 <div class="cols">
 <div style="display:flex;flex-direction:column;gap:14px">
 <section class="card" aria-label="Self-healing mode">
@@ -150,7 +156,6 @@ tr.amend td{background:#EAF6F6;color:#15191E}
 <dt>Network stage</dt><dd>lab <span class="muted">(Auto is allowed only on a network marked lab, until the AUTO production-readiness gate)</span></dd>
 <dt>Would have healed</dt><dd>7 · right 6 · wrong 0 · <a href="#">1 unmarked</a> <span class="muted">(History, kind heal, dry run)</span></dd>
 <dt>Production's bar</dt><dd>2 days of 30 and 7 events of 100, at 1% wrong or fewer. <span class="muted">Lab drills never count toward it.</span></dd>
-<dt>Policy fingerprint</dt><dd class="mono">pol-3f9c2a81</dd>
 </dl>
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a class="btn" href="#">Change mode…</a><a class="btn" href="#">Turn off</a><a href="#">History of this policy</a><a href="#" class="how"><i class="i">i</i>How does this work?</a></div>
 </section>
@@ -159,10 +164,10 @@ tr.amend td{background:#EAF6F6;color:#15191E}
 <div class="card-head"><h2>Fix kinds</h2><a href="#" class="how"><i class="i">i</i>How does this work?</a></div>
 <p class="muted" style="margin:0;font-size:12.5px">A kind's tier is fixed by Mercury. Here you choose whether each kind of the Auto tier heals in Auto mode or stays in dry run, and whether the Propose tier's kinds are proposed. Allow a kind in Auto only after its lab scenario has passed.</p>
 <table><thead><tr><th>Fix kind</th><th>Tier</th><th>In Auto</th><th>Lab scenario</th></tr></thead><tbody>
-<tr><td>Missing line: re-apply intent's line (merge)</td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td>M6 dry run passed 14 Nov · auto <span class="faint">not yet</span></td></tr>
-<tr><td>Changed line: set intent's value (merge)</td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td><span class="faint">none run</span></td></tr>
-<tr><td>Added line: remove it (a measured shape, one removal unit)</td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td>C3 dry run passed 14 Nov</td></tr>
-<tr><td>Admin down where intent says up: <span class="mono">no shutdown</span></td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td><span class="faint">none run</span></td></tr>
+<tr><td><span title="Missing line: re-apply intent's line (merge)">Missing line</span></td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td>M6 dry run passed 14 Nov · auto <span class="faint">not yet</span></td></tr>
+<tr><td><span title="Changed line: set intent's value (merge)">Changed line</span></td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td><span class="faint">none run</span></td></tr>
+<tr><td><span title="Added line: remove it (a measured shape, one removal unit)">Added line</span></td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td>C3 dry run passed 14 Nov</td></tr>
+<tr><td><span title="Admin down where intent says up: no shutdown">Admin down where intent says up</span></td><td><span class="chip ok">Auto</span></td><td><span class="toggle"><span>Heal</span><span class="on">Dry run only</span></span></td><td><span class="faint">none run</span></td></tr>
 <tr><td>Takes effect through a process reset (router-id)</td><td><span class="chip warn">Propose</span></td><td><span class="toggle"><span class="on">Propose</span><span>Alert only</span></span></td><td>R8 proposed 14 Nov</td></tr>
 <tr><td>QoS policy</td><td><span class="chip warn">Propose</span></td><td><span class="toggle"><span class="on">Propose</span><span>Alert only</span></span></td><td><span class="faint">removal shapes not measured: can't fix until they are</span></td></tr>
 <tr><td>A secret added back</td><td><span class="chip warn">Propose</span></td><td><span class="toggle"><span class="on">Propose</span><span>Alert only</span></span></td><td><span class="faint">none run</span></td></tr>
@@ -224,7 +229,6 @@ tr.amend td{background:#EAF6F6;color:#15191E}
 </dl>
 <div style="display:flex;gap:10px;align-items:center"><a class="btn sm" href="#">Save</a></div>
 </section>
-<div style="display:flex;justify-content:flex-end"><a class="btn dangerous sm" href="#">Stop self-healing everywhere…</a></div>
 </div>
 </div>
 </main>

@@ -272,16 +272,17 @@ a device to its committed intent; nothing on this tab contacts a device.
 - **Self-healing on <network>**: the mode now (**Off**, **Dry run**: every step but the apply,
   each record saying what it would have done, or **Auto**: the kinds allowed below heal
   without a person until the expiry, then dry run, or, with no expiry, until someone turns it
-  off), with why in words ("dry run: AUTO … expired", "off: self-healing is stopped
-  everywhere"); who set it, when and their reason; the network's stage (since 2026-11-16 the
+  off), with why in words when the chip warns ("Now: dry run: AUTO … expired", "Now: off:
+  self-healing is stopped everywhere"; a mode in force is said by the chip and the Mode row
+  alone); who set it, when and their reason; the network's stage (since 2026-11-16 the
   policy allows Auto on any network, whatever its stage, and the Mode dropdown offers it
   wherever the policy does, as the control strip's Self-healing switch on
   [Incidents](incidents) turns it on; [The Self-healing toggle](heal-batch#self-healing-toggle));
   production's bar (30 days and 100 dry-run events at 1% wrong or fewer; lab drills never
-  count); and the policy's fingerprint. Values a person did not confirm are not in force, and
+  count). Values a person did not confirm are not in force, and
   the chip says **not in force: off**. While Auto is in force, every page's top bar Status says so too
   ([the Self-healing chip](getting-started#self-healing-auto)), and selecting it opens this
-  tab. **History of this policy** opens the network's own
+  tab. **History of this policy** opens the policy's fingerprint and the network's own
   records of it: each confirmed change, each Turn off, an Auto that reached its expiry, and Who
   is told's saves.
 - **Mode** is a dropdown, the mode in force chosen: choosing **Dry run** or **Auto** (Auto
@@ -314,7 +315,8 @@ a device to its committed intent; nothing on this tab contacts a device.
 - **Turn off**: one press, no confirm, effective at once, recorded with who and when (its steps
   `write` and `record`). Nothing new starts; a heal already applying finishes its own verify and
   rollback. Turning a network back on is a change, previewed and confirmed as above.
-- **Fix kinds**: who fixes each kind, set by Mercury: **Mercury by itself** (Tier 1, heals in
+- **Fix kinds**: each kind by its short name ("Missing line"), what it fixes on hover; who
+  fixes each kind, set by Mercury: **Mercury by itself** (Tier 1, heals in
   Auto), **A person approves** (Tier 2, proposed to a person), **No configuration fix** (Tier
   3, only alerts) or **A person only** (Tier 4, never automatic); the tier's number on hover.
   Each Tier 1 kind's toggle (**Heal** or **Dry run only**)
@@ -346,7 +348,8 @@ a device to its committed intent; nothing on this tab contacts a device.
   feature, off until an admin turns it on for the network in Settings › Installation › AI; the
   card draws its state from that switch (off, on with who turned it on and its caps, approval
   ended, on with hosted AI off, stopped at its cap).
-- **Stop self-healing everywhere…** (the installation's kill switch) opens over the page, beside
+- **Stop self-healing everywhere…** (the installation's kill switch, the tab's first card,
+  above the network's own; drawn while nothing is stopped) opens over the page, beside
   the button: it says what stopping does, asks why (never required) and stops every network at
   once with **Stop self-healing everywhere**: one press, no confirm, recorded with who, when and
   why; **Cancel** or Escape closes it. It stops [SDN AUTO](sdn) too, on every network: each SDN

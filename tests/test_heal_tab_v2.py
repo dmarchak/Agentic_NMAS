@@ -607,6 +607,37 @@ def test_stop_everywhere_then_resume_with_a_reason(networks):
     assert not H.stopped()["stopped"]
 
 
+def test_the_kill_switch_leads_and_the_mode_is_said_once(networks):
+    """C4571 (the GUI review's proposal 14, SH4 to SH6): the kill switch is the tab's first
+    card, above the network's columns; "Now:" is drawn only when it says what the chip's mode
+    does not (stopped everywhere), never repeating a mode in force with its Set row; the
+    policy fingerprint is one level down, in History of this policy; a fix kind's row leads
+    with its short name, its description on hover."""
+    from markupsafe import escape
+
+    from modules import heal_page
+
+    base = BASE.format(n="Branch")
+    _r, tab = _get(networks, base + "/tab")
+    page = outside_modals(tab)
+    assert 0 <= page.index('id="heal-kill"') < page.index('class="heal-cols"')
+    assert "Now: " not in page.split('id="h-heal-mode"', 1)[1].split("</dl>")[0]
+    history = page.split('id="heal-history"', 1)[1].split("</details>")[0]
+    assert "Policy fingerprint" in history and "Policy fingerprint" not in \
+        page.split('id="heal-history"', 1)[0]
+    fix = page.split('id="h-heal-kinds"', 1)[1].split("</table>")[0]
+    label = escape(heal_page.KIND_LABELS["missing_line"])
+    assert f'<td><span title="{label}">Missing line</span><span class="sr-only">: ' in fix
+    assert f"<td>{label}</td>" not in fix
+    # Stopped everywhere, the chip is danger and "Now:" says why; the kill card is gone, its
+    # answer said once by the notice above and Resume self-healing….
+    _post(networks, "/v2/settings/installation/heal/stop?list_name=Branch", {"why": "drill"})
+    _r, tab = _get(networks, base + "/tab")
+    page = outside_modals(tab)
+    assert "Now: off: self-healing is stopped everywhere" in page
+    assert 'id="heal-kill"' not in page and "Self-healing is stopped everywhere." in page
+
+
 def test_a_request_that_is_not_htmx_is_answered_in_json(networks):
     """H1's callers outside the tab: the preview and the confirm answer JSON, and the confirm
     puts the change in force."""

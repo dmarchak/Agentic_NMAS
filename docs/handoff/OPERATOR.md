@@ -68,6 +68,17 @@ and the next session unblocks the item and moves the entry to Answered.
 - **Recommendation:** (a). It's self-healing's reader, so I left it for your word.
   **BLOCKED** until you say.
 
+### c4571-how-per-edit
+
+- **Asked (2026-12-31 ~17:3x UTC):** the GUI review's SH7 (C4571) asks for one How does this
+  work? per Hard stops table, not one beside each of its ten Edit… buttons. CLAUDE.md's rule
+  puts How does this work? beside every action, and tests/test_manual.py holds it. SH4 to SH6
+  are built (the kill switch first, the mode said once, short fix kind names).
+- **Options:** (a) keep one per Edit…, and close C4571 as built; (b) one per table, which
+  needs a CLAUDE.md exception for a table of like actions (its words shown to you first).
+- **Recommendation:** (a): the rule is yours, and the links are small. **BLOCKED** until you
+  say.
+
 ### rows-judged-not-worth-working
 
 - **Asked (2026-12-29 ~16:3x UTC):** every row workable without you is now closed or judged.

@@ -4361,8 +4361,14 @@ dialog.modal.modal-wide { width: min(46rem, calc(100vw - 32px)); }
 .heal-told { display: flex; flex-direction: column; gap: 10px; }
 .heal-told select { font: inherit; font-size: 13px; padding: 4px 8px; border: 1px solid var(--field-line); border-radius: var(--r);
   background: var(--surface); color: var(--ink); max-width: 100%; }
-.heal-kill { display: flex; flex-direction: column; gap: 10px; }
-.heal-kill-btn { display: flex; justify-content: flex-end; }
+/* C4571 (SH4): the kill switch is the tab's first card, its danger edge as the home page's
+   danger tile, its description and Stop… on one row where they fit. */
+.heal-kill { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px;
+  border-left: 4px solid var(--danger); }
+.heal-kill > .card-head { flex: 0 0 100%; }
+.heal-kill > .set-desc { flex: 1 1 320px; }
+.heal-kill > .set-result { flex: 0 0 100%; }
+.heal-kill-btn { display: flex; justify-content: flex-end; margin-left: auto; }
 /* Board H, artboard B (H9): Settings › Installation › Notifications, three cards across where
    they fit (the relay, the webhooks, the teams), stacked at phone width. */
 .ntf-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 14px; align-items: start; }

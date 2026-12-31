@@ -25,9 +25,10 @@ built-in, with **New fix…**. Its address, `/v2/fixes`, and every fix's own pag
 
 ## Guards {#guards}
 
-The network's heal policy, whole: the mode in force with **Mode**, **Turn off** and the policy's
-history; **Fix kinds**; **Hard stops and guards**, each with **Edit…**; **Who is told**; and
-**Stop self-healing everywhere…**. Each change opens over the page beside what you pressed, is
+The network's heal policy, whole: first the installation's kill switch, **Stop self-healing
+everywhere…**; then the mode in force with **Mode**, **Turn off** and the policy's history;
+**Fix kinds**, each by its short name, its description on hover; **Hard stops and guards**,
+each with **Edit…**; and **Who is told**. Each change opens over the page beside what you pressed, is
 previewed, and needs a verified person and a reason; the answer is drawn in place. The kill
 switch's **Stop self-healing everywhere…** and **Resume self-healing…** open over the page the
 same way. Every card is described in
