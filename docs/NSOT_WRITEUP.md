@@ -4957,6 +4957,238 @@ closed; this entry covers its first four items. Times are UTC.*
 - The agent hours per item, as distinct from wall time: no start time was recorded per item,
   so only the span of all four is measured.
 
+### Phase 8 sprint, first sub-tasks — the AI gateway, Explain, rules, the intent patch, the hand check and the AI controls (closed 2026-10-25)
+
+*Backfilled 2026-12-31 (C1704: the entry was owed the turn these closed, and was not written).
+Sources: git on main, PHASE8_PLAN 15.12 and 15.13, docs/TIER_HAND_CHECK.md and the register's
+rows. Times are UTC; the sprint's days are named as PHASE8_PLAN 15.12 named them. 8.1 (Ask in
+words) ran in the same hours and is not covered here: it had not closed.*
+
+1. **What it was.** The first day of the Phase 8 sprint (PHASE8_PLAN 15.12, then "Sun
+   2026-10-25 to Sat 2026-10-31"; later made a condition, not a date). Six pieces closed:
+   - **8.0, the AI gateway** (13.2): one way out to a hosted model, behind an admin's allowance
+     with a recorded reason, a key the operator types, a cap per call and a cap per day, strict
+     schemas, versioned prompts, the stricter egress mask (C1654) and an `ai_calls` record of
+     every call. Settings' AI (hosted) card is 8.0b.
+   - **P1, Explain** (15.9, card P1): first the alert evidence pack, with no AI; then one
+     schema-bound call that explains an alert from its pack, every claim checked against it.
+   - **P2, rules only** (card P2; 15.12: no AI this sprint): why the Intent check differs, line
+     by line, by rule.
+   - **C1471's intent patch:** a per-device intent patch fed to the intent editor's preview and
+     commit, deterministic. It is feature 7's first piece; C1471 itself (Day 1 configuration)
+     stays open.
+   - **The irreversible tier's hand check:** the proof the operator required before Allow, the
+     first hosted call. The tier's targeted mutation runs failed to measure; the operator ruled
+     a hand check with a canary per function and a committed log, in place of a third run.
+   - **15.13, the AI controls:** one AI mark on every control that needs a model, shown
+     disabled with its reason when AI cannot answer, never hidden, with the path beside it that
+     needs no AI kept usable.
+2. **How it was implemented.**
+   - **8.0** in five commits, 05:59 to 08:13 <!-- counted: 5e6d4386 (05:59:14Z) to e086407f (08:13:40Z), TZ=UTC git log --date=format-local -->:
+     - 8.0a (5e6d4386): `modules/ai/` (gateway, a requests adapter with no SDK by the operator's
+       ruling, profiles, schemas, prompts, calls, connection). `gateway.ask` refuses before
+       anything is sent, one `ai_calls` row per refusal by kind: hosted AI not allowed, no key,
+       an unknown model, an unregistered schema, a stored secret left after masking (its label
+       named, never its value), a call whose worst case passes a cap (both operands named).
+       Answers are validated strictly; a refusal, a `max_tokens` stop and a non-schema answer
+       are each their own kind. Pydantic v2 was taken with the operator's licence approval.
+     - Prompt caching (115365c8): the system prompt and a feature's shared context are the
+       cached prefix; per-call content is not; each row records and prices the cache.
+     - 8.0b (ffac52ba): Settings › Installation's AI (hosted) card: the key by Replace…, the
+       caps, the allowance with a reason of 10 to 300 characters, and a Test that is one
+       recorded call as the person who pressed it, never the integrations reader's minute
+       probe.
+     - The operator's exception (400f7f2d): 8.0 deploys before its tier run with hosted AI off,
+       expiring at the first clean run.
+     - Per-task pins (e086407f): each task's model, prompt bound and output bound; the per-call
+       cap becomes the pinned model's worst case; a dated, read-only price table on the card.
+   - **P1** in two commits: the evidence pack (a729389d, 06:50) and Explain (1d66eac5, 10:31)
+     <!-- counted: TZ=UTC git log --date=format-local, the two commits' author times -->.
+     - The pack: one per firing alert, built by the alerts reader and kept in a new records
+       store, `evidence_packs`. Each section names its source, when it was read and its state.
+       Every piece has a reference, every string is masked before a sha256 over the pack. The
+       Intent check enters as its state only, never its lines (15.11). It is drawn on
+       Monitoring › Alerts, built ahead of its board by the operator's ruling.
+     - Explain: the pack's hash checked first; one capped call through the gateway; at most
+       three hypotheses, each citing the pack. A reference that does not resolve, a
+       `confirm_with` that is not an allowlisted read, an uncited hypothesis or a schema
+       failure makes the whole answer "couldn't analyse", and nothing of it is shown (the
+       card's kill criterion). It was built against planted answers: live cases waited for
+       Allow.
+   - **P2** (2ae727b0, 10:04): `modules/nsot/differs.py` classifies each differing line: the
+     device's own certificate, a VTP switch's VLANs, a line the extractor does not model, a
+     section reordered, or unexplained. A class explains a difference and never clears one.
+     The tests run on five devices' real goldens <!-- counted: 2ae727b0's message names five devices' goldens -->
+     and two real `show vtp status` answers, IPv6 beside IPv4.
+   - **C1471** (53242bf8, 10:23): `modules/nsot/intent_patch.py`, a strict, frozen patch of 1 to
+     64 operations on one device (descriptions, shutdown, VLANs, OSPF network statements).
+     `apply` is pure; every refusal names both operands. The preview and the commit go through
+     the intent editor's own `preview` and `commit`, so there is no second writer, and the
+     deploy's plan, confirm by hash, apply and verify are unchanged.
+   - **The hand check**, from the first void run to the CLAUDE.md lines, 07:39 to 17:00
+     <!-- counted: aea2bb76 (07:39:39Z) to 45fbda76 (17:00:01Z) -->:
+     - aea2bb76: run #62 could not measure the gateway (C1677); mutmut's copy now holds
+       `prompts/` and `schemas/`, and a test holds every top-level entry copied or named.
+     - 0163f124 and cfa0822b: each surviving mutant of run #63's functions, and every mutant of
+       void run #64's, checked by hand against the aimed tests, and each killed by a test or by
+       removing the dead code that made it unkillable.
+     - b59ec5de: the log, docs/TIER_HAND_CHECK.md, taken at cfa0822b. For each function: the
+       baseline, a canary (the body replaced by a `raise`), every mutant mutmut 3.8.0
+       generates, the test that killed it, and the file restored byte for byte. The harness
+       was shown able to fail first, on three controls (two named survivor sets and one void).
+     - 45fbda76: the operator's lines in CLAUDE.md's mutation rule.
+   - **15.13**: the rule recorded in an 8.1 commit (750c0550, 17:10) and built in fc1d1f7c
+     (18:44), which also carries 8.1's prompt v4 <!-- counted: TZ=UTC git log --date=format-local -->.
+     `modules/ai/controls.py` holds one registry and `readiness(task)`, which asks what the
+     gateway asks, in its order, and only reads. `templates/v2/_ai.html` draws one mark and,
+     while the control can answer, exactly `gate(kind)`; otherwise the control is disabled
+     with its reason in place, and a person who may configure gets a link to the AI card. It
+     is drawn on Ask in words, Explain and the AI card's Test. The intent change in words had
+     no AI step yet and is registered as not drawn. Five decisions went to
+     STANDING_APPROVAL_LOG <!-- counted: grep -c '^| 2026-10-25 | \*\*PHASE8_PLAN 15.13' docs/STANDING_APPROVAL_LOG.md -->.
+   - Four pieces were built by agents and brought in by hand: the evidence pack, P2, the
+     intent patch and the AI controls (their commit messages; three of them name a worktree).
+3. **Issues encountered** [OPEN_FINDINGS; git]:
+   - **The tier's runs measured nothing, three times.** #62 (15 functions, 967 mutants) ran 17
+     of the gateway's tests not at all: they read `prompts/` and `schemas/`, two top-level
+     folders 8.0a created, which mutmut's copy did not hold (C1677, B). #64's copy check passed
+     its 850 s bound before reaching a test that fails only in the copy, and the clean run
+     stopped on it (C1696, B). #66 stopped on a family of tests that ask git for the checkout
+     (C1697, B). #63 measured, and left 440 survivors in its 18 functions.
+   - **C1688 (A): the Intent check's difference lines carried secret values unmasked.** The
+     rendered intent is hydrated with the network's real secrets, so a changed credential
+     line's value reached the device page's Intent row, Reload's gate detail, the deploy and
+     revert previews and Save All's baseline refusal. Found by P2's agent on a router's real
+     configuration.
+   - **C1685 (B): the agent's own read of the host's settings file printed the AI key's sealed
+     token.** A raw `grep -A8` through `scripts/nmas-host` ran one line past the setting it
+     wanted; the mask had no rule for a sealed value. Reported the same turn; the operator
+     revoked the key and stored a new one, with hosted AI still not allowed.
+   - **A price wrong before any call:** Sonnet 5.5's cache reads at 0.1x its input rate, the
+     pricing page 0.05x (C1679). No call had run on Sonnet.
+   - **What the pieces left unreachable or unmeasured:** a VLAN or OSPF network removal cannot
+     reach a device, no removal shape being measured (C1691, B); `add_vlan` not refused on a
+     router (C1692, UNKNOWN); hand-formatted intent cannot be patched (C1693, UNKNOWN); no
+     OSPFv3 counterpart (C1694); no reader of a switch's VTP mode (C1689); P2's card names
+     classes the check cannot reach (C1690); a retired device's packs not archived (C1673).
+   - **What the screens drew wrongly:** the AI card drew the expected "ai off" Test answer as a
+     red "Test failed" (C1678); a control pressed before htmx processed its form submitted it
+     as a plain form and left the page (C1695); an AI control's state is not announced to
+     other tabs (C1701); a key the installation's key cannot open reads as set (C1702); a
+     card wraps badly at phone width (C1703).
+   - **Gates refused, each met in the commit:** test_claude_md refused a quote of CLAUDE.md
+     across an elision (400f7f2d); test_no_ip_literals refused a docstring's wildcard written as
+     an address (53242bf8); 8.0b's first gate found a fidelity record to compare again, a pin
+     on the wired keys, and a step constant the ratchet scan read as a ratchet's stem.
+   - **Times written ahead of the clock:** the exception's ruling and C1678's and C1679's
+     stamps, each first written with a time after the event's, corrected forward in e086407f.
+   - **This entry itself (C1704):** the rule writes an entry the turn a sub-task closes, and
+     none was written that day or through the night.
+4. **How they were resolved.**
+   - C1677: the copy list fixed (aea2bb76). C1696: a run whose clean run fails after a passed
+     copy check sets the named test aside, records it and tries again, at most 5 times; closed
+     (0163f124). C1697 waited for after the sprint, by the operator's ruling.
+   - The tier's proof: run #65 (on 0163f124) proved 13 functions, 523 mutants run, 523
+     killed; the hand check proved #64's 15, 858 of 858, every canary killed
+     (docs/TIER_HAND_CHECK.md). With them every tier function was clean, none with an
+     equivalent to rule, and b59ec5de reported the tier "clean for Allow". Allow is the
+     operator's. The first live calls on record are 8.1's recorded cases (750c0550).
+   - C1688 was fixed at the source in its own commit: `intent_match`'s result is masked once, so
+     every reader gets masked lines.
+   - C1685 was closed in 8.1's commit (0a3cb4c4): the mask now recognises a sealed token by its
+     shape, and `scripts/nmas-config-read --settings` became the agent's one way to read the
+     settings file.
+   - C1679 was fixed in the price table's commit (e086407f).
+   - The rest were registered, frozen by the sprint's first ruling unless they blocked a sprint
+     feature. C1680 records the per-call cap's contract step (expand, then contract).
+   - Closed in passing: C1657 (History cited nothing stably; the pack's references and hash
+     close it) and 8.1's C1700 (Mercury's own answer to a question no metric matches, drawn
+     with 15.13).
+5. **Numbers.**
+   - **Commits** (rule: the commits from 5e6d4386 to fc1d1f7c whose subject names 8.0, 8.0a,
+     8.0b, P1, P2, C1471, the tier, 15.13 or the AI controls, with e086407f, 8.0's per-task
+     pins): **15** of the span's 20 <!-- counted: git log --format=%h 7e4efab10..fc1d1f7c4 | wc -l gives 20; the 15 listed by hand -->.
+     By piece: 8.0 5, P1 2, P2 1, C1471 1, the hand check 5, 15.13 1 <!-- counted: the 15 listed by hand -->.
+     The other 5: four are 8.1's, one an unrelated CI finding (C1674). fc1d1f7c is shared
+     with 8.1's prompt v4.
+   - **Elapsed:** 12 h 45 min 23 s from 5e6d4386 (05:59:14) to fc1d1f7c (18:44:37), 8.1 and
+     the gates, CI and deploys included <!-- counted: date -u arithmetic on the two author times -->.
+     8.0's five commits spanned 2 h 14 min 26 s; the hand check's, 9 h 20 min 22 s; 15.13's,
+     from its rule recorded to its build, 1 h 34 min 13 s <!-- counted: date -u arithmetic on the author times named in section 2 -->.
+   - **Lines:** 10,507 added and 266 removed by the 15 commits; this includes the hand check's
+     log and, in fc1d1f7c, 8.1's prompt v4 <!-- counted: git show --numstat --format= over the 15 commits, summed with awk -->.
+   - **Tests:** 298 `def test_` functions added and 2 removed (two renamed for C1680, each with
+     its `Test-Weakened:` trailer) <!-- counted: git show --format= <sha> -- 'tests/*.py' | grep -cE '^\+\s*(async )?def test_' per commit, summed; and '^-' -->.
+     27 of the 298 are in fc1d1f7c, of which 15 are tests/test_ai_controls.py's; the rest
+     there are 8.1's <!-- counted: the same grep per file of fc1d1f7c -->. 13 new test files <!-- counted: git show --name-status, status A, tests/test_*.py, over the 15 commits -->.
+     Two commit messages count collected tests, which parametrize makes larger: test_differs.py
+     40 (31 functions) and test_intent_patch.py 75 (50 functions) <!-- counted: the commit messages; the function counts by the same grep -->.
+   - **Controls shown failing, where a commit counts them:** caching 3, 8.0b 3, the per-task
+     pins 10, the evidence pack 10, Explain 8, P2 18, the intent patch 13, the AI controls 21
+     <!-- counted: each commit message's list of controls -->.
+   - **The tier:** #62, 15 functions and 967 mutants, void; #63, 18 functions and 440
+     survivors; #64 void; #65, 13 functions, 523 of 523 killed; #66 void; the hand check, 15
+     functions, 858 of 858 killed, 15 canaries killed, 3 harness controls <!-- counted: aea2bb76, 0163f124 and b59ec5de's messages; docs/TIER_HAND_CHECK.md's result table, summed -->.
+     `gateway.ask` alone was 485 of the 858.
+   - **The register:** rows C1673 to C1704 were opened in the span, 32 <!-- counted: the highest row id at 7e4efab1 (C1672) and at fc1d1f7c (C1704) -->.
+     21 were registered by these 15 commits, two of them (C1675, C1676) the operator's findings
+     on the rotation policy carried in aea2bb76; 19 are these pieces' own <!-- counted: git log --reverse -S'| C<n> |' 7e4efab10..fc1d1f7c4 -- docs/OPEN_FINDINGS.md, per id -->.
+     Of the 19, three were closed the same day (C1679, C1688, C1696) <!-- counted: the Closed section at fc1d1f7c -->.
+     The Count read 753 open at 05:2x and 779 at 18:1x; that figure covers the whole span,
+     8.1 included <!-- counted: the first Count line of docs/OPEN_FINDINGS.md at 7e4efab1 and at fc1d1f7c -->.
+   - **Estimate versus actual.** 15.12's day table, set "on the agent's estimate" at the
+     sprint's start, placed 8.0 and the evidence pack on Sunday, Explain on Tuesday, the intent
+     patch on Wednesday (feature 7's first piece) and P2 on Friday. All five landed on Sunday:
+     the last of them, Explain, at 10:31. 8.0a's commit was at 23:59 on the Saturday evening
+     in Denver (05:59 UTC). The table was not made from a rate: no Phase 8 stage had
+     finished, so it had no stage of the same kind to come from. Its miss is the one recorded
+     for Mode B (Part IV, "Rate measurements") and for Core 1.0's first four: bounded work
+     sized as days of ordinary work, done in one continuous session. What the table counted as each
+     item's whole is not what closed here: Explain's recorded cases, feature 7's AI step and
+     the Saturday boards were not done.
+   - **No forecast is made.** What remains of the sprint is measurement against recorded
+     cases and the operator's walks, a different kind of work from these builds, and no stage
+     of that kind had finished.
+   - **Not recoverable:** the hours per piece. The commits interleave with 8.1's, and the agent
+     work in worktrees has no recorded start.
+6. **Where it left the product.**
+   - One way out to a hosted model, refusing before anything is sent, each call and each
+     refusal recorded; the key sealed and never drawn back; caps per task and per day; prices
+     dated on the card.
+   - Every firing alert has an evidence pack on Monitoring › Alerts, useful with AI off, and
+     Explain draws only hypotheses whose every citation resolves into it.
+   - The device page's Intent row says why each line differs, by class, and its lines, with
+     every reader's, are masked at the source.
+   - An intent change can be expressed as a per-device patch through the editor's own preview
+     and commit; nothing yet draws it.
+   - Every AI control wears one mark and says why it cannot answer, in place.
+   - The tier's functions were proved clean for Allow, by run and by hand. Live work then went
+     to measurement: 8.1's recorded cases from 17:10, and Explain's network context and
+     prompt versions from 19:48 (382077e6, 553907ea), outside this entry.
+   - Owed at close, each named in its commit's `Not-Done:`: the Alerts tab's and the AI
+     card's boards and fidelity records (Saturday), Explain's recorded cases, feature 7's AI
+     step and screen, C1680's contract step and C1697's fix.
+
+#### Sources read (the first sub-tasks)
+
+- `TZ=UTC git log --format='%h %ad %s' --date=format-local:... 7e4efab10..fc1d1f7c4` and each
+  of the 15 commits' messages; `git show --numstat` and `--name-status` over them.
+- docs/PHASE8_PLAN.md 15.12 as it stood at 5e6d4386 (the day table and the sprint's rulings),
+  and 15.12 and 15.13 now.
+- docs/TIER_HAND_CHECK.md, its first section ("2026-10-25: #64's 15 functions, at cfa0822b").
+- docs/OPEN_FINDINGS.md at 7e4efab1, at fc1d1f7c and at HEAD: the Count, the rows C1673 to
+  C1704, C1654, C1657 and C1471.
+- docs/STANDING_APPROVAL_LOG.md's 2026-10-25 rows.
+- docs/NSOT_WRITEUP_NOTES.md holds nothing of Phase 8.
+
+#### Could not recover (the first sub-tasks)
+
+- The hours per piece, as distinct from the span: no start time was recorded per piece.
+- When the operator pressed Allow: no commit or row records it. The first live calls on
+  record are 8.1's (750c0550, 17:10).
+- When 8.0 was first deployed: 400f7f2d records the ruling, not the deploy. 750c0550, which
+  holds every piece here but 15.13, was deployed at 17:21 (f174ddfa's message).
+
 ## Part III. Side campaigns
 
 Threads that ran across stages rather than inside one: each started from one finding and followed its class. Their commits interleave with the stages', so each entry states the rule that selected them.
