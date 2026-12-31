@@ -313,6 +313,31 @@ class TestTheFourIntents:
         rows = [r for r in F.intent(NET)["flows"] if r["dpid"] == OVS1]
         assert {r["response"]["kind"] for r in rows} == {"policy"}
 
+    def test_c4129_an_ipv6_rule_on_a_switch_matching_no_ipv6_is_refused_at_its_preview(self, lab):
+        """C4129: the same allow between dual-stack ends, on a switch whose tables (the
+        recorded Open vSwitch's, every IPv6 field taken out of their match) match no IPv6
+        address: its IPv6 flow is refused at the preview, naming the table and the field,
+        and nothing is sent; with the recorded tables as answered, the same policy plans."""
+        from tests.fixtures.sdn.ryu_recorded import HARNESS, RecordedRyu
+        raw = RecordedRyu(HARNESS).get("/stats/tablefeatures/3")["3"]
+        lab.answer = answer(rule("allow", "h1", "web-1", "tcp", 80))
+        got = draft(lab, "Allow h1 to reach web-1 on tcp 80")
+        assert got["state"] == "checked" and got["dpid"] == OVS1, got["words"]
+        lab.fake.tables = copy.deepcopy(raw)
+        pv = P.preview(NET, got["policy"], driver=lab.driver)
+        assert pv["ok"], (pv["check"].get("words"), (pv["plan"] or {}).get("error"))
+        for t in raw:
+            for prop in t["properties"]:
+                if prop["type"] in ("MATCH", "WILDCARDS"):
+                    prop["oxm_ids"] = [o for o in prop["oxm_ids"] if "ipv6" not in o["type"]]
+        lab.fake.tables = raw
+        pv = P.preview(NET, got["policy"], driver=lab.driver)
+        assert not pv["ok"]
+        error = (pv["plan"] or {}).get("error") or ""
+        assert f"switch {OVS1} cannot hold this flow where it is asked for" in error, error
+        assert "matches no ipv6_dst" in error, error
+        assert not _added(lab, OVS1)
+
     def test_a_rate_limit_on_an_ovs_pipeline_goes_on_to_its_forwarding_table_and_is_forwarded(
             self, lab):
         """The Lab 9 hardware, 2026-11-20 (C4126): a rate limit sent its traffic to NORMAL,

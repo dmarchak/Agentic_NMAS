@@ -21,6 +21,12 @@ the feature.
   which no driver reads yet, so that column is always not read, said.
 - **Rewrite** (``set_field``): yes where a table's apply or write set-field lists a field; none
   where every table's are read and none does; else not read.
+- **IPv6 match** (C4129): none where every table's match is read and none lists an IPv6
+  address field (``ipv6_src`` or ``ipv6_dst``). Not a column of the matrix and not a key of the
+  row: said under "When it cannot" where it is none, since a policy between two dual-stack ends
+  compiles an IPv6 flow too, and the flow's plan refuses it on a switch whose tables match no
+  IPv6 field (`placement.held_by`, C2601), naming the table; a switch whose tables were not
+  read is never said to lack it.
 
 **The fallback** (`fallback`): a rate limit is a meter, so on a switch whose meters are
 **none** the response is a drop instead (`closed_loop.CATALOGUE`'s ``drop_source``, under the
@@ -49,6 +55,8 @@ STATES = ("yes", "none", "not_read")
 NOT_READ_WORDS = "not read"
 GROUP_FEATURES_WORDS = ("not read: no driver reads a switch's group features yet, so whether "
                         "it offers fast-failover groups is not known")
+#: The OXM fields an IPv6 policy's flow matches (`policy_intent._match`).
+IPV6_FIELDS = frozenset({"ipv6_src", "ipv6_dst"})
 #: The actions a fallback replaces, by what each needs.
 NEEDS = {"rate_limit_source": "meters"}
 FALLBACK = {"rate_limit_source": "drop_source"}
@@ -123,6 +131,7 @@ def summarise(dpid: int, desc: dict, meters: dict, tables: dict) -> dict:
         row["groups"] = ({"state": "yes", "words": "yes (a table's actions list GROUP)"}
                          if "GROUP" in actions else
                          {"state": "none", "words": "none: no table's actions list GROUP"})
+        no_v6 = not ({f for t in t_list for f in t.get("match") or []} & IPV6_FIELDS)
         row["set_field"] = ({"state": "yes", "value": len(fields),
                              "words": f"yes, {len(fields)} field{'s' if len(fields) != 1 else ''}"}
                             if fields else
@@ -132,14 +141,16 @@ def summarise(dpid: int, desc: dict, meters: dict, tables: dict) -> dict:
         why = row["tables"]["words"]
         row["groups"] = {"state": "not_read", "words": why}
         row["set_field"] = {"state": "not_read", "value": None, "words": why}
+        no_v6 = False                     # not read: never said to lack it
     row["fast_failover"] = {"state": "not_read", "words": GROUP_FEATURES_WORDS}
-    row["cannot"] = cannot_words(row)
+    row["cannot"] = cannot_words(row, no_ipv6=no_v6)
     return row
 
 
-def cannot_words(row: dict) -> list:
+def cannot_words(row: dict, no_ipv6: bool = False) -> list:
     """What the switch cannot do and what Mercury does instead, each in words (board F's
-    "When it cannot")."""
+    "When it cannot"); *no_ipv6*: every table's match was read and none lists an IPv6 address
+    (C4129)."""
     out = []
     m = (row.get("meters") or {}).get("state")
     if m == "none":
@@ -150,6 +161,9 @@ def cannot_words(row: dict) -> list:
                    "saying why, if they cannot be read; a drop is offered")
     if (row.get("set_field") or {}).get("state") == "none":
         out.append("no rewrite: a flow that rewrites a field is refused at its preview here")
+    if no_ipv6:
+        out.append("no IPv6 match: a flow matching an IPv6 address, as a policy between two "
+                   "dual-stack ends compiles, is refused at its preview here, naming the table")
     out.append("link failure: the forwarding app's reroute is verified by the trace; "
                "fast failover is not read")
     return out

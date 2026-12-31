@@ -774,7 +774,12 @@ itself.
   - **a rate limit on a switch with no meters is a drop of the source**, where the network's
     response policy allows a drop. Where it does not, the response waits for you, saying why;
   - **a switch whose meters were not read** keeps the rate limit, and its preview reads them,
-    refusing (saying why) if it cannot.
+    refusing (saying why) if it cannot;
+  - **a switch whose tables match no IPv6 address** (every table's features read, none
+    listing `ipv6_src` or `ipv6_dst`) refuses a flow matching one at its preview, naming the
+    table: a policy between two dual-stack ends compiles an IPv6 flow beside its IPv4 one, so
+    it is refused there whole, never sent as IPv4 alone. Where the tables
+    were not read, nothing is said, and Verify reads the flow back as ever.
 
 The fallback is said on the response's line in the loop's log, in either mode, and the
 protected set still refuses a fallback drop that would touch a protected flow.

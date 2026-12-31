@@ -65,6 +65,33 @@ def test_open_vswitch_offers_meters_groups_and_rewrite_from_its_own_answers():
     assert not any(w.startswith(("rate-limit", "meters")) for w in row["cannot"])
 
 
+def _no_ipv6(tables: dict) -> dict:
+    """The recording's table features with every IPv6 field taken out of each table's match
+    (an edit: a switch whose pipeline matches IPv4 alone answers so)."""
+    return dict(tables, tables=[dict(t, match=[f for f in t["match"] if "ipv6" not in f])
+                                for t in tables["tables"]])
+
+
+def test_c4129_whether_a_switch_matches_ipv6_is_read_from_its_tables_and_said_where_none():
+    """C4129: the IPv6 match a policy between dual-stack ends compiles is read from the
+    switch's own table features: said under "When it cannot" where every table is read and none
+    lists ipv6_src or ipv6_dst; never on Open vSwitch (its recorded tables list both), nor where
+    the tables were not read."""
+    row = ovs_row()
+    assert "ipv6_match" not in row, "a key of the row no screen draws"
+    assert not any(w.startswith("no IPv6 match") for w in row["cannot"])
+    h = RecordedRyu(HARNESS).driver()
+    row = CAP.summarise(3, h.switch_desc(3), _lab8_meters(), _no_ipv6(h.table_features(3)))
+    assert [w for w in row["cannot"] if w.startswith("no IPv6 match")] == [
+        "no IPv6 match: a flow matching an IPv6 address, as a policy between two dual-stack "
+        "ends compiles, is refused at its preview here, naming the table"]
+    d = RecordedRyu().driver()
+    row = CAP.summarise(ARISTA, d.switch_desc(ARISTA), d.meter_features(ARISTA),
+                        d.table_features(ARISTA))
+    assert row["tables"]["state"] == "not_read"
+    assert not any(w.startswith("no IPv6 match") for w in row["cannot"])
+
+
 def test_the_arista_s_features_were_not_read_and_are_never_called_none():
     d = RecordedRyu().driver()
     row = CAP.summarise(ARISTA, d.switch_desc(ARISTA), d.meter_features(ARISTA),
