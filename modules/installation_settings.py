@@ -764,7 +764,10 @@ def card(name: str, ai_state: bool = True, typed: dict = None) -> dict:
         from modules.ai import calls, gateway, profiles
         out["hosted"] = gateway.hosted_allowed()
         out["prices"] = profiles.table()
-        out["spent"] = calls.spent_usd(calls.today())
+        # What the card draws of the day's spend, and no more: the counted rows' ids are the
+        # caps' judges' (C2054), not the card's.
+        got = calls.spent_usd(calls.today())
+        out["spent"] = {k: got.get(k) for k in ("state", "usd", "calls", "error")}
         out["resets"] = calls.reset_info()
         out["reason_bounds"] = (AI_REASON_MIN, AI_REASON_MAX)
         # The No cap choice, beside the day cap's field: ticked while no cap is set, with the
