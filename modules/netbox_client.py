@@ -1544,10 +1544,13 @@ def _ensure_prefix(session, base: str, prefix: str,
     """Get-or-create an IPAM prefix (network/subnet), at *site_id*: its device record's own site,
     else the network's (C1010, C1515). *vlan_id*: the VLAN of the interface it is seen on, an
     SVI's or a subinterface's (C1518), set on a create and filled on an existing prefix only
-    where Mercury may edit it and it has none; a person's VLAN, or another, is never moved."""
-    params: dict = {"prefix": prefix}
-    if vrf_id:
-        params["vrf_id"] = vrf_id
+    where Mercury may edit it and it has none; a person's VLAN, or another, is never moved.
+    With no *vrf_id* the prefix is NetBox's global table's (`vrf_id=null`), never the first
+    copy in any VRF: a lookup with no VRF filter matched a VRF's copy, filled or re-scoped it
+    and never made the global one (C4734)."""
+    from modules.netbox_guard import NULL_CHOICE
+
+    params: dict = {"prefix": prefix, "vrf_id": vrf_id or NULL_CHOICE}
     existing = _nb_first(session, base, "ipam/prefixes/", **params)
     if existing:
         update: dict = {}

@@ -111,6 +111,12 @@ KIND_FILTERS = {
     "tunnel_id": "vpn/tunnels", "tag_id": "extras/tags", "tenant_id": "tenancy/tenants",
 }
 
+#: A kind filter's NULL CHOICE: ``vrf_id=null`` names the objects holding no VRF, NetBox's global
+#: table, never an id (C4734; measured on the lab's NetBox 2027-01-01: ``ipam/prefixes/?vrf_id=
+#: null`` answered 200 with the 13 of 55 prefixes holding no VRF, a VRF's prefix asked so answered
+#: none and a global one itself).
+NULL_CHOICE = "null"
+
 #: ``role_id`` names a different kind on each endpoint: a device's role is a Device Role, a
 #: prefix's or a VLAN's an IPAM Role (an IP address's role is a choice, not an object).
 ROLE_KINDS = {"dcim/devices": "dcim/device-roles", "ipam/prefixes": "ipam/roles",
@@ -384,7 +390,7 @@ class FakeNetBox:
                 continue
             held = {str(o.get("id")) for o in self.store.get(kind, [])}
             for member in _members(value):
-                if str(member).strip() not in held:
+                if str(member).strip() not in held and str(member).strip() != NULL_CHOICE:
                     return _negative_id_answer(key, member)
         return None
 
@@ -534,6 +540,14 @@ class FakeNetBox:
                 # "203.0.113.10/24".
                 stored = str(obj.get("address", ""))
                 if stored != str(value) and stored.split("/")[0] != str(value).split("/")[0]:
+                    return False
+                continue
+            if key in KIND_FILTERS and NULL_CHOICE in {str(m).strip() for m in _members(value)}:
+                # NetBox's null choice: an object holding no such reference (C4734).
+                ref = obj.get(key[:-3])
+                ref = ref.get("id") if isinstance(ref, dict) else ref
+                others = {str(m).strip() for m in _members(value)} - {NULL_CHOICE}
+                if ref is not None and str(ref) not in others:
                     return False
                 continue
             candidates = [key]

@@ -176,6 +176,12 @@ CABLE_END_FILTERS = {"termination_a_id": "a_terminations",
 CABLE_TYPE_FILTERS = ("termination_a_type", "termination_b_type")
 
 
+#: An object filter's NULL CHOICE: ``vrf_id=null`` names the objects holding no VRF, NetBox's global
+#: table (C4734; measured on the lab's NetBox 4.6.9, 2027-01-01: ``ipam/prefixes/?vrf_id=null``
+#: answered the 13 of 55 prefixes holding no VRF; a VRF's prefix asked so, none).
+NULL_CHOICE = "null"
+
+
 def params_match(obj: dict, params: dict) -> bool:
     """Approximate NetBox's list filtering against a locally-held object.
 
@@ -205,6 +211,15 @@ def params_match(obj: dict, params: dict) -> bool:
                 return False        # not a cable: the object carries no such end
             if not any(isinstance(t, dict) and str(t.get("object_id")) == str(value)
                        for t in held):
+                return False
+            continue
+        if key.endswith("_id") and value == NULL_CHOICE:
+            # NetBox's null choice: an object holding no such reference (C4734), as a planned
+            # global prefix holds no `vrf` at all.
+            held = obj.get(key[:-3], obj.get(key))
+            if isinstance(held, dict):
+                held = held.get("id")
+            if held is not None:
                 return False
             continue
         candidates = [key]

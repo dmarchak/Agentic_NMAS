@@ -321,3 +321,64 @@ class TestAScopeNetBoxDidNotStoreIsAWriteFailure:
         assert named, failures
         assert (f"sent scope_type=dcim.site, scope_id={site['id']}" in named[0]["error"]
                 and "stored scope_type=None, scope_id=None" in named[0]["error"]), named
+
+
+class TestAPrefixWithNoVrfIsTheGlobalTables:
+    """C4734: with no VRF carried (the network's VRF could not be made, or an interface's VRF is
+    not in the map), `_ensure_prefix` looked the prefix up with no VRF filter, matched a VRF's
+    copy, filled or re-scoped it, and never made the global one. It asks NetBox's global table
+    (`vrf_id=null`), as measured on the lab's NetBox (`fake_netbox.NULL_CHOICE`)."""
+
+    @pytest.mark.parametrize("prefix", ["192.0.2.0/24", "2001:db8:5::/64"])
+    def test_only_a_vrfs_copy_held_makes_the_global_one_and_leaves_the_copy(self, prefix):
+        nb, site, _o, _r = _box()
+        vrf = nb.seed("ipam/vrfs", {"name": "CUST", "rd": None})
+        held = nb.seed("ipam/prefixes", {
+            "prefix": prefix, "status": {"value": "active", "label": "Active"},
+            "description": "", "vrf": {"id": vrf["id"], "name": "CUST"},
+            "tags": [{"id": 900, "slug": "nmas-managed", "name": "nmas-managed"}]})
+        with netbox_guard.for_list(LIST, authority=AUTH), nc._attributed_to("r3"):
+            got = nc._ensure_prefix(nb, "http://nb.invalid", prefix, site_id=site["id"])
+        assert nc._drain_write_failures() == []
+        assert got["id"] != held["id"] and not got.get("vrf"), got
+        assert not [1 for ep, oid, _p in nb.patches
+                    if ep == "ipam/prefixes" and oid == held["id"]], nb.patches
+        rows = nb.get("http://nb.invalid/api/ipam/prefixes/", params={"prefix": prefix}).json()
+        assert rows["count"] == 2, rows
+
+    @pytest.mark.parametrize("prefix", ["192.0.2.0/24", "2001:db8:5::/64"])
+    def test_the_global_one_held_is_found_and_no_second_is_made(self, prefix):
+        nb, site, _o, _r = _box()
+        vrf = nb.seed("ipam/vrfs", {"name": "CUST", "rd": None})
+        nb.seed("ipam/prefixes", {"prefix": prefix, "description": "",
+                                  "vrf": {"id": vrf["id"], "name": "CUST"}, "tags": []})
+        glob = nb.seed("ipam/prefixes", {"prefix": prefix, "description": "", "vrf": None,
+                                         "tags": []})
+        with netbox_guard.for_list(LIST, authority=AUTH), nc._attributed_to("r3"):
+            got = nc._ensure_prefix(nb, "http://nb.invalid", prefix)
+        assert got["id"] == glob["id"], got
+        assert not [1 for ep, _p in nb.posts if ep == "ipam/prefixes"], nb.posts
+
+    def test_a_dry_run_finds_the_global_prefix_it_planned(self):
+        nb, _site, _o, _r = _box()
+        with netbox_guard.dry_run() as plan, netbox_guard.for_list(LIST, authority=AUTH), \
+                nc._attributed_to("r3"):
+            nc._ensure_prefix(nb, "http://nb.invalid", "192.0.2.0/24")
+            nc._ensure_prefix(nb, "http://nb.invalid", "192.0.2.0/24")
+        nc._drain_write_failures()
+        assert plan.summary()["creates_by_type"].get("ipam/prefixes") == 1, plan.summary()
+
+    def test_the_fake_answers_the_null_choice_as_netbox_did(self):
+        """The measured answer: the prefixes holding no VRF, a VRF's copy never."""
+        nb, _site, _o, _r = _box()
+        vrf = nb.seed("ipam/vrfs", {"name": "CUST", "rd": None})
+        nb.seed("ipam/prefixes", {"prefix": "192.0.2.0/24", "vrf": {"id": vrf["id"]}})
+        nb.seed("ipam/prefixes", {"prefix": "198.51.100.0/24", "vrf": None})
+
+        def ask(**p):
+            r = nb.get("http://nb.invalid/api/ipam/prefixes/", params=p)
+            return r.status_code, [x["prefix"] for x in r.json()["results"]]
+
+        assert ask(vrf_id="null") == (200, ["198.51.100.0/24"])
+        assert ask(prefix="192.0.2.0/24", vrf_id="null") == (200, [])
+        assert ask(vrf_id=vrf["id"]) == (200, ["192.0.2.0/24"])
