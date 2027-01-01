@@ -1881,13 +1881,14 @@ class TestClickingTheShippedButton:
         assert cls == "run-step run-step-running"
 
     def test_reading_how_it_works_holds_nothing(self, served_update):
-        """C850: only the confirm's own posts hold the panel; "How does this work?" beside the
-        button is an htmx GET of the help panel, and a redraw after it still lands."""
+        """C850: only the confirm's own posts hold the panel; the card's "How does this work?"
+        (in its head since C4738, "One per card") is an htmx GET of the help panel, and a
+        redraw after it still lands."""
         b = served_update["b"]
         b.go(served_update["srv"].url("/v2/update"))
         b.wait_for("return window.Alpine && document.querySelector('#update-confirm') "
                    "&& !document.querySelector('#update-confirm').disabled")
-        b.js("document.querySelector('.confirm .how-link').click(); return 1")
+        b.js("document.querySelector('#update-preview .card-head .how-link').click(); return 1")
         b.wait_for("return !document.querySelector('.htmx-request')")
         assert b.js("return document.querySelector('[data-update-hold]')") is None
         b.js(MARK_REDRAW, "update-panel")
@@ -1964,14 +1965,17 @@ class TestClickingTheShippedButton:
         b.wait_for("var w=document.querySelector('#update-waiting');"
                    "return window.Alpine && w && getComputedStyle(w).display !== 'none' && w.textContent")
         assert b.js("return document.querySelector('[data-update-hold]')") is None
-        # C505: waiting, Stop waiting is drawn with its own (i), and each help link sits
-        # beside the control it documents.
+        # C505: waiting, Stop waiting is drawn; C4738 ("One per card"): the card's one link is
+        # drawn in its head, naming Update's page, so Stop waiting's help is still there while
+        # Update and everything beside it are hidden.
         from tests.test_v2_layout_in_a_browser import measure_help_links
         problems, links = measure_help_links(b, "update, waiting")
         assert not problems and links >= 1, (problems, links)
-        assert b.js("var s=document.querySelector('#update-stop-waiting');"
-                    "return getComputedStyle(s).display !== 'none' && "
-                    "getComputedStyle(s.nextElementSibling).display !== 'none'")
+        assert b.js("var s=document.querySelector('#update-stop-waiting'),"
+                    " h=document.querySelector('#update-preview .card-head .how-link');"
+                    "return getComputedStyle(s).display !== 'none' && !!h && "
+                    "h.getClientRects().length > 0 && "
+                    "h.getAttribute('data-manual').split(',').indexOf('update') >= 0")
         b.js(MARK_REDRAW, "update-panel")
         b.js("htmx.trigger(document.body, 'nmas:app_version'); return 1")
         b.wait_for("return " + redrawn("update-panel"))

@@ -24,7 +24,7 @@
 {%- elif a.state == 'asked' %}
 <div class="notice notice-warn pol-question" role="status">{{ icon('info', 16) }}<div><p><strong>{{ a.title }}</strong> {{ a.words }} · asked before any AI call; a choice drafts the policy {{ ai.mark(aic) }}</p>
 <form class="pol-pick" hx-post="{{ url_for('sdn_policies_v2.draft') }}" hx-target="#pol-answer" hx-swap="innerHTML"><input type="hidden" name="list" value="{{ a.network }}"><input type="hidden" name="words" value="{{ a.typed }}"><input type="hidden" name="word" value="{{ a.choices.word }}">
-{%- for c in a.choices.candidates %}<button class="btn btn-small" type="submit" name="pick" value="{{ c.key }}" hx-disabled-elt="this" data-op="sdn-policy"{{ ai.attrs(aic, 'configure') }} title="{{ c.label }}: drafts the policy with “{{ a.choices.word }}” read so, one recorded AI call"><span class="op-idle">Draft with {{ c.key }}</span><span class="op-busy">Drafting…</span></button>{{ how('sdn-policy', compact=True) }} {% endfor %}
+{%- for c in a.choices.candidates %}<button class="btn btn-small" type="submit" name="pick" value="{{ c.key }}" hx-disabled-elt="this" data-op="sdn-policy"{{ ai.attrs(aic, 'configure') }} title="{{ c.label }}: drafts the policy with “{{ a.choices.word }}” read so, one recorded AI call"><span class="op-idle">Draft with {{ c.key }}</span><span class="op-busy">Drafting…</span></button> {% endfor %}
 <button class="btn btn-small" type="submit" name="pick" value="" hx-disabled-elt="this" data-op="sdn-policy"{{ gate('configure') }} title="Ends the draft; nothing is sent"><span class="op-idle">Neither</span><span class="op-busy">Ending…</span></button>{{ how('sdn-policy', compact=True) }}</form>
 {{- ai.reason(aic) }}</div></div>
 {%- elif a.state == 'question' %}

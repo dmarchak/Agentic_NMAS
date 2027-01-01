@@ -26,8 +26,8 @@
   {%- if r.ok %}
   <h3 class="set-label">To finish, in order</h3>
   <ol class="set-steps">
-    <li><span class="op-act"><a class="btn btn-primary btn-small" data-op="seed" href="{{ url_for('device_v2.device', name=f.hostname, list=f.list_name, op='seed') }}">Seed {{ f.hostname }}'s intent…</a>{{ how('seed', compact=True, op='seeding') }}</span> <span class="muted small">its intent parsed from the saved config just recorded: how much the template reproduces, each unmodelled line, and one commit as its intent</span></li>
-    <li><span class="op-act"><a class="btn btn-small" data-op="breakglass-export" href="{{ url_for('v2.credentials', list=f.list_name, open='export') }}">Export the emergency access backup…</a>{{ how('breakglass-export', compact=True, op='the export') }}</span> <span class="muted small">a record exported before now lacks the account the tool signs in to {{ f.hostname }} with</span></li>
+    <li><span class="op-act"><a class="btn btn-primary btn-small" data-op="seed" href="{{ url_for('device_v2.device', name=f.hostname, list=f.list_name, op='seed') }}">Seed {{ f.hostname }}'s intent…</a>{{ how(['seed', 'breakglass-export'], compact=True) }}</span> <span class="muted small">its intent parsed from the saved config just recorded: how much the template reproduces, each unmodelled line, and one commit as its intent</span></li>
+    <li><span class="op-act"><a class="btn btn-small" data-op="breakglass-export" href="{{ url_for('v2.credentials', list=f.list_name, open='export') }}">Export the emergency access backup…</a></span> <span class="muted small">a record exported before now lacks the account the tool signs in to {{ f.hostname }} with</span></li>
   </ol>
   {%- endif %}
   <div class="set-foot">{% if r.ok %}<a class="btn btn-small" href="{{ url_for('device_v2.device', name=f.hostname, list=f.list_name) }}">Open {{ f.hostname }}'s page</a>{% else %}<span class="muted small">Run it again from the start: it resumes where it stopped and never adds the account twice.</span>{% endif %}</div>

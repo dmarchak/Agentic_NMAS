@@ -13,7 +13,7 @@
       <label for="ai-net">Network</label>
       <select id="ai-net" name="network">{% for n in ai.networks %}<option value="{{ n }}"{% if n == ai.network %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     </form>
-    <span class="card-head-how">{{ info('settings-ai', 'background-features', 'How background features work') }}</span>
+    <span class="card-head-how">{{ how(['settings-ai#background-features', 'ai-background#turn-on', 'ai-background#caps', 'ai-background#turn-off']) }}</span>
   </div>
   {{ setting_desc('ai_background') }}
   <p class="muted small ai-lead">A background feature calls the model with no person pressing, only when Mercury's own checks have found something. Each is off on every network until an admin turns it on here, after its estimate, with its own day and month caps inside the installation's. An approval lasts {{ ai.approval_days }} days. Reaching a cap stops that feature and raises a Needs attention row; Mercury never raises a cap. A network never inherits another's switch.</p>
@@ -78,18 +78,18 @@
       {%- else %} <span class="faint">an estimate is shown before it is turned on</span>{% endif %}</div>
     <div class="ai-f-act">
       {%- if f.state in ('off', 'ended') %}
-      <span class="op-act"><a class="btn btn-small" data-op="ai-background" href="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-get="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the estimate in this row: nothing is turned on until you accept it">Turn on…</a>{{ how('ai-background', 'turn-on', compact=True, op='turning ' ~ f.name ~ ' on') }}</span>
+      <span class="op-act"><a class="btn btn-small" data-op="ai-background" href="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-get="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the estimate in this row: nothing is turned on until you accept it">Turn on…</a></span>
       {%- endif %}
       {%- if f.state in ('on', 'stopped') and f.renew %}
       {#- Its approval ends within RENEW_DAYS (decision 5, C1953): the estimate shown again and
           accepted, a new approval from now. Not on board AI3 (STANDING_APPROVAL_LOG). -#}
-      <span class="op-act"><a class="btn btn-small" data-op="ai-background" href="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-get="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the current estimate in this row: the approval is renewed only when you accept it">Turn on again…</a>{{ how('ai-background', 'turn-on', compact=True, op='turning ' ~ f.name ~ ' on again') }}</span>
+      <span class="op-act"><a class="btn btn-small" data-op="ai-background" href="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-get="{{ url_for('settings_v2.ai_on_form', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the current estimate in this row: the approval is renewed only when you accept it">Turn on again…</a></span>
       {%- endif %}
       {%- if f.state in ('on', 'stopped') %}
-      <span class="op-act"><a class="btn btn-small" data-op="ai-background" href="{{ url_for('settings_v2.ai_caps_form', network=ai.network, feature=f.name) }}" hx-get="{{ url_for('settings_v2.ai_caps_form', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the caps in this row: nothing changes until you save">Change caps…</a>{{ how('ai-background', 'caps', compact=True, op="changing a feature's caps") }}</span>
+      <span class="op-act"><a class="btn btn-small" data-op="ai-background" href="{{ url_for('settings_v2.ai_caps_form', network=ai.network, feature=f.name) }}" hx-get="{{ url_for('settings_v2.ai_caps_form', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" title="Opens the caps in this row: nothing changes until you save">Change caps…</a></span>
       {%- endif %}
       {%- if f.state != 'off' %}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="ai-background" hx-post="{{ url_for('settings_v2.ai_off', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button>{{ how('ai-background', 'turn-off', compact=True, op='turning ' ~ f.name ~ ' off') }}</span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="ai-background" hx-post="{{ url_for('settings_v2.ai_off', network=ai.network, feature=f.name) }}" hx-target="#ai-bg" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button></span>
       {%- endif %}
     </div>
   </div>

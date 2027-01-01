@@ -143,7 +143,7 @@
   </form>
   {%- if s.source == 'netbox' %}
   <div class="set-foot">
-    <span class="op-act"><button type="button" class="btn btn-small" data-op="settings-switch" hx-post="{{ url_for('settings_v2.network_source_refresh', list_name=s.network) }}" hx-target="#network-source" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Refresh now</span><span class="op-busy">Reading NetBox…</span></button>{{ how('settings-switch', 'source', compact=True, op='reading NetBox now') }}</span>
+    <span class="op-act"><button type="button" class="btn btn-small" data-op="settings-switch" hx-post="{{ url_for('settings_v2.network_source_refresh', list_name=s.network) }}" hx-target="#network-source" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Refresh now</span><span class="op-busy">Reading NetBox…</span></button></span>
   </div>
   {%- endif %}
   {%- endif %}

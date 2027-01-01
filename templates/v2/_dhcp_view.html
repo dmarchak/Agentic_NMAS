@@ -51,7 +51,7 @@
 {%- if g.s.tab == 'sub' %}
 <section class="card dh-sec" aria-labelledby="dh-sub-h">
   <div class="dh-head2"><h2 id="dh-sub-h">Subnets</h2>
-    {%- if g.writable and not (sop is defined and sop) and g.subnets and g.subnets | selectattr('held', 'equalto', 'mercury') | list %}<span class="dh-acts"><a class="btn btn-primary" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet">Add a subnet…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }}</span>{% endif %}</div>
+    <span class="dh-acts">{%- if g.writable and not (sop is defined and sop) and g.subnets and g.subnets | selectattr('held', 'equalto', 'mercury') | list %}<a class="btn btn-primary" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet">Add a subnet…</a>{% endif %}<span class="how-head">{{ how('dhcp-subnet', compact=True, op='a subnet') }}</span></span></div>
   {%- if sop is defined and sop %}{% include "v2/_dhcp_subnet.html" %}{% endif %}
   {#- The UX fork's step 12c (board dhcp-bars): a subnet's first question is how full it is, so
       each is one line, its prefix, a bar of its pool's addresses in use and the count, and its
@@ -73,7 +73,7 @@
         <span class="faint small dh-nobar">{% if not x.pools and x.ztp %}no pool: ZTP answers only its reservations{% elif not x.pools %}no pool{% else %}no pool size read{% endif %}</span>
         {%- endif %}
         <span class="dh-used{% if full %} dh-full-words{% endif %}">{{ used_words }}</span>
-        <span class="dh-acts">{% if x.held == 'mercury' and g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Edit {{ x.prefix }}">Edit…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }} <a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Remove {{ x.prefix }}">Remove…</a>{{ how('dhcp-subnet', compact=True, op='a subnet') }}{% endif %}</span>
+        <span class="dh-acts">{% if x.held == 'mercury' and g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Edit {{ x.prefix }}">Edit…</a> <a class="btn btn-small" href="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-get="{{ url_for('dhcp_v2.subnet_preview', list=g.list, op='remove', family=x.family, id=x.id) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-subnet" aria-label="Remove {{ x.prefix }}">Remove…</a>{% endif %}</span>
       </summary>
       <dl class="dh-subpanel">
         <dt>Pools <span class="faint">as set</span></dt>
@@ -168,7 +168,7 @@
     {#- C1042: the button and its How… are one item of the header, so the header's
         space-between puts them at its right, as every page's actions are, never the button
         alone in the middle. #}
-    {%- if not op and g.writable %}<span class="op-act"><a class="btn btn-primary" href="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-reservation">Add a reservation…</a>{{ how('dhcp-reservation', compact=True, op='a reservation') }}</span>{% endif %}</div>
+    <span class="op-act how-head">{%- if not op and g.writable %}<a class="btn btn-primary" href="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-reservation">Add a reservation…</a>{% endif %}{{ how('dhcp-reservation', compact=True, op='a reservation') }}</span></div>
   {%- if op %}{% include "v2/_dhcp_reserve.html" %}{% endif %}
   {%- if g.reservations %}
   <div class="dh-scroll"><table class="table">
@@ -183,8 +183,8 @@
       <td>{% if r.now.state == 'in_use' %}{{ badge(r.now.words, 'ok') }}{% elif r.now.state == 'waiting' %}{{ badge(r.now.words) }}{% else %}{{ badge({'unmatched': 'unmatched', 'off': 'not used'}.get(r.now.state, 'held by another'), 'warn') }} <span class="small">{{ r.now.words }}</span>{% endif %}</td>
       <td class="dh-acts">{%- if r.sub.global %}<span class="faint small">Kea's file, by hand</span>{% elif r.sub.ztp %}<span class="faint small">onboarding's</span>{% elif keys.get(r.by) and g.writable %}
         {%- set was = keys[r.by] ~ '=' ~ r.identity %}
-        <a class="btn btn-small{{ ' btn-primary' if r.now.state == 'unmatched' }}" href="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='edit', family=r.sub.family, subnet=r.sub.id, was=was, key=keys[r.by], identity=r.identity, address=r.addresses[0] if r.addresses else '', hostname=r.hostname or '') }}" hx-get="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='edit', family=r.sub.family, subnet=r.sub.id, was=was, key=keys[r.by], identity=r.identity, address=r.addresses[0] if r.addresses else '', hostname=r.hostname or '') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-reservation" aria-label="Edit {{ r.hostname or r.identity }}'s reservation">Edit…</a>{{ how('dhcp-reservation', compact=True, op='a reservation') }}
-        <a class="btn btn-small" href="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='remove', family=r.sub.family, subnet=r.sub.id, was=was) }}" hx-get="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='remove', family=r.sub.family, subnet=r.sub.id, was=was) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-reservation" aria-label="Remove {{ r.hostname or r.identity }}'s reservation">Remove…</a>{{ how('dhcp-reservation', compact=True, op='a reservation') }}
+        <a class="btn btn-small{{ ' btn-primary' if r.now.state == 'unmatched' }}" href="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='edit', family=r.sub.family, subnet=r.sub.id, was=was, key=keys[r.by], identity=r.identity, address=r.addresses[0] if r.addresses else '', hostname=r.hostname or '') }}" hx-get="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='edit', family=r.sub.family, subnet=r.sub.id, was=was, key=keys[r.by], identity=r.identity, address=r.addresses[0] if r.addresses else '', hostname=r.hostname or '') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-reservation" aria-label="Edit {{ r.hostname or r.identity }}'s reservation">Edit…</a>
+        <a class="btn btn-small" href="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='remove', family=r.sub.family, subnet=r.sub.id, was=was) }}" hx-get="{{ url_for('dhcp_v2.reservation_preview', list=g.list, op='remove', family=r.sub.family, subnet=r.sub.id, was=was) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-reservation" aria-label="Remove {{ r.hostname or r.identity }}'s reservation">Remove…</a>
       {%- endif %}</td>
     </tr>
     {%- endfor %}
@@ -216,7 +216,7 @@
 </section>
 <section class="card dh-sec" aria-labelledby="dh-exc-h">
   <div class="dh-head2"><h2 id="dh-exc-h">Exclusions</h2>
-    {%- if g.writable and not (xop is defined and xop) %}<span class="dh-acts"><a class="btn btn-primary" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion">Add an exclusion…</a>{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}</span>{% endif %}</div>
+    <span class="dh-acts">{%- if g.writable and not (xop is defined and xop) %}<a class="btn btn-primary" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add') }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion">Add an exclusion…</a>{% endif %}<span class="how-head">{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}</span></span></div>
   {%- if g.exc_error %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ g.exc_error }}. No exclusion can be changed until it is repaired.</p></div>{% endif %}
   {%- if g.exclusions %}
   <div class="dh-scroll"><table class="table">
@@ -225,7 +225,7 @@
       <td class="mono">{{ e.range }}</td><td class="mono">{{ e.prefix }}</td><td>{{ e.reason }}</td>
       <td class="small"><span title="{{ e.source }}">{{ e.source_words or e.source }}</span>{% if e.detail %} <span class="faint">{{ e.detail }}</span>{% endif %}<br><span class="faint">{{ e.by | people }}, {{ clock(e.at, 'day') }}</span></td>
       <td class="small">{{ 'yes: the pool is split around it' if e.inside else 'outside the pool today; kept out if it grows' }}</td>
-      <td>{% if g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='remove', family=e.family, id=e.subnet, was=e.range) }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='remove', family=e.family, id=e.subnet, was=e.range) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion" aria-label="Remove the exclusion {{ e.range }}">Remove…</a>{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}{% endif %}</td>
+      <td>{% if g.writable %}<a class="btn btn-small" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='remove', family=e.family, id=e.subnet, was=e.range) }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='remove', family=e.family, id=e.subnet, was=e.range) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion" aria-label="Remove the exclusion {{ e.range }}">Remove…</a>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {%- else %}

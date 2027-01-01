@@ -26,7 +26,7 @@
   {%- if c.state == 'running' %} aria-busy="true" hx-get="{{ url_for('oob_onboard_v2.card_view', list_name=c.list_name, run=c.run, job=c.job, hostname=c.hostname, add='1' if c.add else '') }}" hx-trigger="nmas:console_ztp from:body, nmas:device_progress from:body" hx-swap="outerHTML"{% endif %}>
   <div class="op-hd"><h2 id="oob-title">Out-of-band onboarding of {{ who }}
     {%- if c.state == 'result' %} {{ badge(chip, level) }}{% elif c.state == 'running' %} {{ badge('running', 'warn') }}{% elif c.state in ('failed', 'lost') %} {{ badge('not finished', 'warn') }}{% elif p.ok %} {{ badge('ready to confirm', 'ok') }}{% else %} {{ badge('refused', 'danger') }}{% endif %}</h2>
-    <div class="op-hd-actions">{{ how('onboard', 'out-of-band-onboarding') }}</div></div>
+    <div class="op-hd-actions">{{ how(['onboard#out-of-band-onboarding', 'netbox-import']) }}</div></div>
   {%- if c.error %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Refused:</strong> {{ c.error }}</p></div>{% endif %}
 
   {%- if c.state == 'review' %}
@@ -51,13 +51,13 @@
       <label class="sc-f">Address, with its prefix length<input type="text" name="address" value="{{ d.offer.address }}" autocomplete="off" required placeholder="192.0.2.14/30"></label>
       <label class="sc-f">On its interface<input type="text" name="interface" value="{{ d.offer.interface }}" autocomplete="off" required placeholder="Vlan1"></label>
       <div class="op-ft"><p class="op-note">Draws what will be written to NetBox first, and writes nothing yet.</p>
-        <span class="op-act"><button type="submit" class="btn" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Plan this address…</span><span class="op-busy">Reading {{ who }}'s record…</span></button>{{ how('netbox-import', 'plan-address', compact=True, op='planning an address') }}</span></div>
+        <span class="op-act"><button type="submit" class="btn" data-op="netbox-import" hx-disabled-elt="this"><span class="op-idle">Plan this address…</span><span class="op-busy">Reading {{ who }}'s record…</span></button></span></div>
     </form>
     <div id="netbox-job"></div>
     <form class="op-form" hx-post="{{ url_for('oob_onboard_v2.preview_view') }}" hx-target="#oob-card" hx-swap="outerHTML">
       {{ hidden() }}
       <div class="op-ft"><p class="op-note">Once the address is planned: reads NetBox again, contacts no device and writes nothing.</p>
-        <span class="op-act"><button type="submit" class="btn" data-op="onboard" hx-disabled-elt="this"><span class="op-idle">Review again</span><span class="op-busy">Reading NetBox…</span></button>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</span></div>
+        <span class="op-act"><button type="submit" class="btn" data-op="onboard" hx-disabled-elt="this"><span class="op-idle">Review again</span><span class="op-busy">Reading NetBox…</span></button></span></div>
     </form></div></div>
   {%- endif %}
   {%- if 'uplink' in (d.asked or []) %}
@@ -67,7 +67,7 @@
       <p class="muted small">{{ (d.why or {}).get('uplink', '') }}</p>
       <label class="sc-f">Uplink: the port on {{ who }} that reaches the relay{% if d.relay %} ({{ d.relay.device }} {{ d.relay.iface }}){% endif %}<input type="text" name="uplink" value="{{ fields.get('uplink', '') }}" autocomplete="off" placeholder="GigabitEthernet0/1"></label></div></div>
     <div class="op-ft"><p class="op-note">Reviews again with it; contacts no device and writes nothing.</p>
-      <span class="op-act"><button type="submit" class="btn" data-op="onboard" hx-disabled-elt="this"><span class="op-idle">Review again</span><span class="op-busy">Reading NetBox…</span></button>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</span></div>
+      <span class="op-act"><button type="submit" class="btn" data-op="onboard" hx-disabled-elt="this"><span class="op-idle">Review again</span><span class="op-busy">Reading NetBox…</span></button></span></div>
   </form>
   {%- endif %}
 
@@ -135,7 +135,7 @@
     {%- endif %}
     <div class="op-ft"><p class="op-note">{% if p.ok %}Bound to <span class="mono">{{ p.hash[:12] }}</span>: if anything above moves before you confirm, nothing is sent. A verified person confirms; {{ who }} and its console-server port are held until it ends.{% else %}Nothing can be confirmed until every check passes.{% endif %}</p>
       {%- if p.ok %}
-      <span class="op-act"><button type="submit" class="btn btn-primary" data-op="onboard" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Onboard {{ who }} through its console</span><span class="op-busy">Starting the onboarding…</span></button>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-primary" data-op="onboard" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Onboard {{ who }} through its console</span><span class="op-busy">Starting the onboarding…</span></button></span>
       {%- endif %}
       {%- if c.add %}
       <button type="submit" class="btn btn-small" name="edit" value="1" formaction="{{ url_for('onboard_v2.preview') }}" hx-post="{{ url_for('onboard_v2.preview') }}" hx-target="#onboard-add" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Change the fields</span><span class="op-busy">Opening the fields…</span></button>
@@ -173,7 +173,7 @@
     <p><a class="btn btn-small" href="{{ url_for('device_v2.device', name=who, list=c.list_name) }}">Open {{ who }}'s page</a></p>
     {%- else %}
     <p>Read what it compared above. Nothing was saved on {{ who }}: a reload returns it to its factory state. Then review it again.</p>
-    <p><a class="btn btn-small" data-op="onboard" href="{{ url_for('onboard_v2.new', list=c.list_name, hostname=who) }}">Add {{ who }} again…</a>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</p>
+    <p><a class="btn btn-small" data-op="onboard" href="{{ url_for('onboard_v2.new', list=c.list_name, hostname=who) }}">Add {{ who }} again…</a></p>
     {%- endif %}</div></div>
   <div class="op-part"><h3>Recorded</h3><div><p>By {{ (r.actor or 'someone') | people }} (verified: {{ r.actor_verified or 'none' }}){% if r.reason_given %}, &ldquo;{{ r.reason_given }}&rdquo;{% endif %}, {{ stamp(r.at) }}{% if r.finished_at and r.started_at %}, in {{ (r.finished_at - r.started_at) | round(1) }} s{% endif %}, in {{ r.list }}, run <span class="mono">{{ r.id }}</span>. On History (Console surveys and kick-starts){% if r.index_error %}; the Needs attention index was not updated: {{ r.index_error }}{% endif %}.</p></div></div>
 
@@ -181,6 +181,6 @@
   <div class="op-part"><h3>What happened</h3><div>
     {%- if c.state == 'failed' %}<p>The run ended before its record did: {{ c.job_error }}</p>
     {%- else %}<p>This server has no record of the run's job and nothing holds {{ who }} for it{% if r.outcome %}; the record says {{ r.outcome }}{% endif %}: what was typed is in the record's transcript{% if r.id %}, run <span class="mono">{{ r.id }}</span>{% endif %}.</p>{% endif %}
-    <p><a class="btn btn-small" data-op="onboard" href="{{ url_for('onboard_v2.new', list=c.list_name, hostname=who) }}">Add {{ who }} again…</a>{{ how('onboard', 'out-of-band-onboarding', compact=True, op='the out-of-band onboarding') }}</p></div></div>
+    <p><a class="btn btn-small" data-op="onboard" href="{{ url_for('onboard_v2.new', list=c.list_name, hostname=who) }}">Add {{ who }} again…</a></p></div></div>
   {%- endif %}
 </section>

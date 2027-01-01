@@ -162,7 +162,7 @@ def linked_slugs(templates_text: str) -> set:
     "One per card": ``how(['deploy', 'persist'])``)."""
     one = set(re.findall(r"\b(?:how|info)\(\s*'([a-z0-9-]+)'", templates_text))
     listed = {p for m in re.finditer(r"\bhow\(\s*\[([^\]]*)\]", templates_text)
-              for p in re.findall(r"'([a-z0-9-]+)'", m.group(1))}
+              for p in re.findall(r"'([a-z0-9-]+)(?:#[a-z0-9-]+)?'", m.group(1))}
     return one | listed
 
 

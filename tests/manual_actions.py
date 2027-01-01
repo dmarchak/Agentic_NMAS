@@ -27,7 +27,8 @@ def _attr(attrs: str, name: str) -> str:
 
 def controls(text: str) -> list:
     """``[{"tag", "label", "op", "after", "classes"}]`` for every control in the population.
-    *after* is the template text right after the control's closing tag."""
+    *after* is the template text right after the control's closing tag, *after_at* where it
+    starts (past any space)."""
     out = []
     for m in _OPEN.finditer(text):
         tag, attrs = m.group(1), m.group(2)
@@ -44,10 +45,12 @@ def controls(text: str) -> list:
                   or (tag == "a" and label.endswith("…")))
         if not member:
             continue
+        tail = close + len(tag) + 3
+        raw = text[tail:tail + 200]
         out.append({"tag": tag, "label": label or _attr(attrs, "aria-label") or " ".join(classes),
-                    "op": _attr(attrs, "data-op"),
-                    "after": text[close + len(tag) + 3:close + len(tag) + 3 + 200].lstrip(),
-                    "classes": classes, "at": m.start()})
+                    "op": _attr(attrs, "data-op"), "after": raw.lstrip(),
+                    "classes": classes, "at": m.start(),
+                    "after_at": tail + len(raw) - len(raw.lstrip())})
     return out
 
 
@@ -62,8 +65,8 @@ _HOW_LIST = re.compile(r"\{\{\s*how\(\s*\[([^\]]*)\]")
 def how_pages(text: str) -> list:
     """Every literal page a ``how(...)`` call names: one page, or each of a card's list
     (C4738, "One per card": ``how(['deploy', 'persist'])``)."""
-    listed = [p for m in _HOW_LIST.finditer(text) for p in re.findall(r"'([a-z0-9-]+)'",
-                                                                       m.group(1))]
+    listed = [p for m in _HOW_LIST.finditer(text)
+              for p in re.findall(r"'([a-z0-9-]+)(?:#[a-z0-9-]+)?'", m.group(1))]
     return how_calls(text) + listed
 
 
@@ -72,8 +75,11 @@ def how_pages(text: str) -> list:
 LIST_HEAD = {"_attention.html"}
 
 
-#: Where a card opens: an op card's section or a card's element.
-_CARD_OPEN = re.compile(r"<(?:section|div|article|details)\b[^>]*class=\"[^\"]*\b(?:card|op-card)\b")
+#: Where a card opens: an op card's section or a card's element (never its `card-head`), or a
+#: modal's body (`{% call modal(…) %}`: the page behind a modal is inert, so a modal is a card
+#: of its own and keeps its link, C3547).
+_CARD_OPEN = re.compile(r"<(?:section|div|article|details)\b[^>]*class=\"[^\"]*\b(?:card|op-card)"
+                        r"(?![\w-])|\{%-?\s*call\s+modal\(")
 _MACRO = re.compile(r"\{%-?\s*macro\b.*?\{%-?\s*endmacro\s*-?%\}", re.S)
 
 
@@ -105,21 +111,41 @@ _CLOSES = {"endif", "endfor", "endmacro", "endcall", "endfilter", "endwith", "en
 
 
 def block_stack(text: str, at: int) -> tuple:
-    """The Jinja blocks open at position *at*, outermost first, each by where it (or its
-    branch: an ``elif`` or ``else`` is a new one) began: a link is drawn whenever a control is
-    when the link's stack is a prefix of the control's."""
+    """The Jinja blocks open at position *at*, outermost first, each as (where its block
+    began, where its branch began: an ``elif`` or ``else`` is a new branch of the same block):
+    a link is drawn whenever a control is when the link's stack is a prefix of the control's."""
     stack = []
     for m in _BLOCK_TAG.finditer(text, 0, at):
         word, rest = m.group(1), m.group(2)
         if word in _OPENS or (word == "set" and "=" not in rest):
-            stack.append(m.start())
+            stack.append((m.start(), m.start()))
         elif word in _CLOSES:
             if stack:
                 stack.pop()
         elif word in ("elif", "else"):
             if stack:
-                stack[-1] = m.start()
+                stack[-1] = (stack[-1][0], m.start())
     return tuple(stack)
+
+
+def exclusive(one: tuple, other: tuple) -> bool:
+    """Whether two block stacks are never drawn together: they part in two branches of one
+    block (an ``{% if %}``'s and its ``{% else %}``'s), not in two blocks side by side."""
+    for a, b in zip(one, other):
+        if a != b:
+            return a[0] == b[0]
+    return False
+
+
+def drawn_with_another(text: str, at: int) -> bool:
+    """Whether the how() call at *at* shares its card with another call that can be drawn with
+    it (C4738, one per card: a card whose states are branches draws one link in each)."""
+    opens = [m.start() for m in _CARD_OPEN.finditer(text)]
+    start = max((o for o in opens if o <= at), default=0)
+    end = min((o for o in opens if o > at), default=len(text))
+    mine = block_stack(text, at)
+    return any(m.start() != at and not exclusive(mine, block_stack(text, m.start()))
+               for m in _ANY_HOW.finditer(text, start, end))
 
 
 def named_when_drawn(text: str, at: int, op: str) -> bool:
@@ -130,6 +156,7 @@ def named_when_drawn(text: str, at: int, op: str) -> bool:
     start = max((o for o in opens if o <= at), default=0)
     end = min((o for o in opens if o > at), default=len(text))
     mine = block_stack(text, at)
+    stacks = set()
     for m in _ANY_HOW.finditer(text, start, end):
         call = text[m.start():text.find("}}", m.start()) + 2]
         if op not in how_pages(call):
@@ -137,7 +164,35 @@ def named_when_drawn(text: str, at: int, op: str) -> bool:
         theirs = block_stack(text, m.start())
         if mine[:len(theirs)] == theirs:
             return True
+        stacks.add(theirs)
+    # A link in every branch of one block that has an ``{% else %}`` (a card's header drawn
+    # one way folded and another way open) is drawn whenever anything beside the block is.
+    for theirs in stacks:
+        outer, (root, _branch) = theirs[:-1], theirs[-1]
+        if mine[:len(outer)] != outer:
+            continue
+        starts, has_else = _branches(text, root)
+        if has_else and all(outer + ((root, b),) in stacks for b in starts):
+            return True
     return False
+
+
+def _branches(text: str, root: int) -> tuple:
+    """The branch starts of the block opened at *root* (its opening, each ``elif`` and
+    ``else`` at its own depth), and whether it has an ``else``."""
+    starts, depth, has_else = [root], 0, False
+    for m in _BLOCK_TAG.finditer(text, root):
+        word, rest = m.group(1), m.group(2)
+        if word in _OPENS or (word == "set" and "=" not in rest):
+            depth += 1
+        elif word in _CLOSES:
+            depth -= 1
+            if depth == 0:
+                break
+        elif word in ("elif", "else") and depth == 1:
+            starts.append(m.start())
+            has_else = has_else or word == "else"
+    return starts, has_else
 
 
 def in_macro(text: str, at: int) -> bool:
@@ -149,6 +204,37 @@ def in_macro(text: str, at: int) -> bool:
 #: no "How does this work?" beside a control; the card's one link, in its header, names every
 #: operation its controls start. The rest still link each control, until each is converted.
 PER_CARD = {
+    "_ai_spend.html", "_oob_onboard.html",
+    "_adopt.html", "_console_offer.html", "_drift_detail.html", "_history_remote.html",
+    "_install_platforms_preview.html", "_intent_layers.html", "_interface_form.html",
+    "_local_account.html", "_network_create.html", "_network_delete.html", "_network_source.html",
+    "_onboard_add.html", "_records_stores.html", "_remote_setup.html", "_sdn_analyse.html",
+    "_sdn_app_deploy.html", "_sdn_app_draft.html", "_sdn_policies.html", "_sdn_policy_answer.html",
+    "_sdn_switches.html", "_sdn_view.html",
+    "_apply_job.html", "_reapply_preview.html", "_approval_rights.html", "_netbox.html",
+    "_save.html", "_fix_how.html", "_settings_ai_bg.html", "_coverage.html", "ip_sla.html",
+    "_credential_profiles.html", "_onboard_pending.html", "_dhcp_view.html", "_netbox_job.html",
+    "_sdn_responses.html", "_settings_card.html",
+    # One link a card as they stood (checked by the same rule, 2027-01-01):
+    "_ack_withdraw.html", "_ai_feedback_review.html", "_alert_backfill.html",
+    "_alert_history.html", "_apply_preview.html", "_ask_check.html", "_assistant_panel.html",
+    "_assistant_place.html", "_attention_ack.html", "_attention_recheck.html",
+    "_change_record.html", "_console_kick.html", "_console_server_op.html",
+    "_coverage_deploy_preview.html", "_device_accounts.html", "_diag_inflight.html",
+    "_diag_log.html", "_diag_redaction.html", "_explain_ask.html", "_fix_form.html",
+    "_fix_run.html", "_heal_halt.html", "_heal_preview.html", "_heal_resume.html",
+    "_heal_run.html", "_history_ask_logs.html", "_history_ask_words.html",
+    "_history_export.html", "_in_progress.html", "_in_progress_panel.html",
+    "_install_access.html", "_install_card_replace.html", "_installation.html",
+    "_intent_check.html", "_line_shapes.html", "_lp_card.html", "_monitored_by.html",
+    "_onboard_discovered.html", "_onboard_run.html", "_prerequisite_offer.html",
+    "_read_account_fleet.html", "_records_db_replace.html", "_sc_pick.html", "_sc_result.html",
+    "_sc_run.html", "_sdn_hosts.html", "_sdn_of_config.html", "_sdn_of_template.html",
+    "_settings_ai_audit.html", "_settings_ai_caps.html", "_settings_ai_on.html",
+    "_settings_mode.html", "_settings_switch.html", "_template_check.html",
+    "_template_coverage.html", "_template_edit.html", "_time_zone.html", "_timeline.html",
+    "_update_return.html", "device.html", "fix.html", "fixes.html", "heartbeat.html",
+    "oob_run.html", "retired.html", "templates.html", "update.html",
     "_deploy.html", "_capture.html", "_actions_menu.html", "_reload.html", "_restore.html",
     "_template_op.html", "_restore_intent.html", "_ai_classes.html", "_breakglass_check.html",
     "_breakglass_done.html", "_breakglass_drill.html", "_breakglass_export.html",
@@ -701,7 +787,7 @@ def problems(templates: dict) -> list:
                 # holds no other (C503's pattern: beside its heading or its one button).
                 if (_HOW.match(c["after"]) or _HOW_LIST.match(c["after"])) \
                         and not in_header(text, c["at"]) \
-                        and len(_ANY_HOW.findall(card_of(text, c["at"]))) > 1:
+                        and drawn_with_another(text, c["after_at"]):
                     bad.append(f"{name}: {c['label']!r} carries its own how() link beside "
                                "another in its card: one per card (C4738)")
                 # A loop's variable page is held by its loop's own test (the menu's); a

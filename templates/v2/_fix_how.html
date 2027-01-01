@@ -6,7 +6,7 @@
     drawn in place (`routes/fixes_v2.delete`, `restore`).
     Drawn by fix.html and again, alone, by those two posts. -#}
 <section class="card inc-fold" id="fix-how" aria-labelledby="h-fx-how"{% if said and said.words %} data-holds-live="review"{% endif %}>
-  <details class="inc-fold-d" data-keep="fx-how-{{ p.key }}"{% if open_fold %} open{% endif %}><summary class="card-head"><h2 id="h-fx-how">How it runs · {{ p.words }}</h2></summary>
+  <details class="inc-fold-d" data-keep="fx-how-{{ p.key }}"{% if open_fold %} open{% endif %}><summary class="card-head"><h2 id="h-fx-how">How it runs · {{ p.words }}</h2><span class="card-head-how">{{ how('plans') }}</span></summary>
   {%- if said and said.words %}
     <div class="notice notice-{{ 'danger' if said.level == 'danger' else 'ok' }} set-result" role="{{ 'alert' if said.level == 'danger' else 'status' }}">{{ icon('warn' if said.level == 'danger' else 'tick', 16) }}<p>{{ said.words }}</p></div>
   {%- endif %}
@@ -24,7 +24,7 @@
     {#- C4385 (the operator, 2026-11-29, the walk's step 8): every mode it is not in now is
         offered; Dry run and Manual only are one press each, no confirm, recorded with who and
         when (`saved_plans.lower`); Automatic is Set Automatic…'s below, its risk stated. -#}
-    <div class="att-action" data-modes>{% for m in modes.offer %}<span class="op-act"><button type="button" class="btn btn-small" data-op="plans" data-mode-to="{{ m.to }}" hx-post="{{ url_for('fixes_v2.mode', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ m.to }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if modes.right %} disabled{% endif %} title="{{ modes.right if modes.right else ('Records what it would do on a matching incident and changes nothing; recorded with your name' if m.to == 'dry_run' else 'Never runs by itself, only when a person runs it; recorded with your name') }}"{{ gate('approve') }}><span class="op-idle">Set {{ m.words }}</span><span class="op-busy">Setting…</span></button>{{ how('plans', compact=True, op="changing a fix's mode") }}</span>{% endfor %}</div>
+    <div class="att-action" data-modes>{% for m in modes.offer %}<span class="op-act"><button type="button" class="btn btn-small" data-op="plans" data-mode-to="{{ m.to }}" hx-post="{{ url_for('fixes_v2.mode', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ m.to }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if modes.right %} disabled{% endif %} title="{{ modes.right if modes.right else ('Records what it would do on a matching incident and changes nothing; recorded with your name' if m.to == 'dry_run' else 'Never runs by itself, only when a person runs it; recorded with your name') }}"{{ gate('approve') }}><span class="op-idle">Set {{ m.words }}</span><span class="op-busy">Setting…</span></button></span>{% endfor %}</div>
     {%- if modes.right %}<p class="small bluf-refused" data-refused="mode">{{ modes.right }}</p>{% endif %}
     {%- endif %}
     {%- if share is defined and share %}
@@ -32,7 +32,7 @@
         default"): one press each way, on the fix's own network alone; what it changes is said
         beside it, and it is kept on the fix with who and when (`saved_plans.share`). -#}
     <p class="small" data-share="{{ 'every' if share.shared else 'own' }}">{% if share.shared %}<strong>Shared with every network:</strong> a person there may run it, and a plan they approve may hold it. It runs by itself on {{ p.network }} alone.{% else %}<strong>{{ p.network }} only.</strong> Shared, a person on any network may run it; it would still run by itself on {{ p.network }} alone.{% endif %}</p>
-    <div class="att-action"><span class="op-act"><button type="button" class="btn btn-small" data-op="plans" hx-post="{{ url_for('fixes_v2.share', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ 'own' if share.shared else 'every' }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if share.right %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">{% if share.shared %}Stop sharing{% else %}Share with every network{% endif %}</span><span class="op-busy">Saving…</span></button>{{ how('plans', compact=True, op='sharing a fix') }}</span></div>
+    <div class="att-action"><span class="op-act"><button type="button" class="btn btn-small" data-op="plans" hx-post="{{ url_for('fixes_v2.share', key=p.key, list=p.network) }}" hx-vals='{"to": "{{ 'own' if share.shared else 'every' }}"}' hx-target="#fix-how" hx-swap="outerHTML" hx-disabled-elt="this"{% if share.right %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">{% if share.shared %}Stop sharing{% else %}Share with every network{% endif %}</span><span class="op-busy">Saving…</span></button></span></div>
     {%- if share.right %}<p class="small bluf-refused" data-refused="share">{{ share.right }}</p>{% endif %}
     {%- endif %}
   {%- else %}
@@ -73,7 +73,7 @@
         <p>Not yet: {{ auto.why }}.</p>
         {%- endif %}
         {%- if auto.right %}<p class="small bluf-refused" data-refused="automatic">{{ auto.right }}</p>{% endif %}
-        <span class="op-act"><button type="submit" class="btn btn-small" data-op="plans" hx-disabled-elt="this"{% if auto.right or not auto.ran %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">Set Automatic</span><span class="op-busy">Setting…</span></button>{{ how('plans', compact=True, op='setting a fix Automatic') }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-small" data-op="plans" hx-disabled-elt="this"{% if auto.right or not auto.ran %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">Set Automatic</span><span class="op-busy">Setting…</span></button></span>
       </form>
     </details>
   {%- endif %}
@@ -92,7 +92,7 @@
         {%- endif %}
         <label class="heal-field" for="fx-reason-{{ p.key }}">Why ({{ form.rule }}; kept in History)<textarea id="fx-reason-{{ p.key }}" name="reason" rows="2" maxlength="500" minlength="8" required autocomplete="off"></textarea></label>
         {%- if form.right %}<p class="small bluf-refused" data-refused="{{ form.action }}">{{ form.right }}</p>{% endif %}
-        <span class="op-act"><button type="submit" class="btn btn-small{{ '' if restoring else ' btn-danger' }}" data-op="plans" hx-disabled-elt="this"{% if form.right %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">{{ 'Restore this fix' if restoring else 'Delete this fix' }}</span><span class="op-busy">{{ 'Restoring…' if restoring else 'Deleting…' }}</span></button>{{ how('plans', compact=True, op=('restoring a fix' if restoring else 'deleting a fix')) }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-small{{ '' if restoring else ' btn-danger' }}" data-op="plans" hx-disabled-elt="this"{% if form.right %} disabled{% endif %}{{ gate('approve') }}><span class="op-idle">{{ 'Restore this fix' if restoring else 'Delete this fix' }}</span><span class="op-busy">{{ 'Restoring…' if restoring else 'Deleting…' }}</span></button></span>
       </form>
     </details>
   {%- endif %}

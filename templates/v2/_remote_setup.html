@@ -69,12 +69,12 @@
     </form>
     <form method="post" action="{{ url_for('remote_v2.publication') }}" hx-post="{{ url_for('remote_v2.publication') }}" hx-target="#remote-setup" hx-swap="outerHTML">
       <input type="hidden" name="list" value="{{ s.list }}">
-      <span class="op-act"><button type="submit" class="btn btn-small" data-op="publish-remote" hx-disabled-elt="this" title="Reads the whole history: counts, kinds and fingerprints, never a value"><span class="op-idle">What a first push publishes</span><span class="op-busy">Reading the history…</span></button>{{ how('publish-remote', 'gate', compact=True, op='what a push publishes') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="publish-remote" hx-disabled-elt="this" title="Reads the whole history: counts, kinds and fingerprints, never a value"><span class="op-idle">What a first push publishes</span><span class="op-busy">Reading the history…</span></button></span>
     </form>
     {%- if r.last_push and not r.auto_push %}
     <form method="post" action="{{ url_for('remote_v2.auto_push') }}" hx-post="{{ url_for('remote_v2.auto_push') }}" hx-target="#remote-setup" hx-swap="outerHTML">
       <input type="hidden" name="list" value="{{ s.list }}">
-      <span class="op-act"><button type="submit" class="btn btn-small" data-op="publish-remote" hx-disabled-elt="this"{{ gate('publish_remote') }}><span class="op-idle">Turn on automatic pushing</span><span class="op-busy">Turning on…</span></button>{{ how('publish-remote', 'auto-push', compact=True, op='automatic pushing') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-small" data-op="publish-remote" hx-disabled-elt="this"{{ gate('publish_remote') }}><span class="op-idle">Turn on automatic pushing</span><span class="op-busy">Turning on…</span></button></span>
     </form>
     {%- endif %}
   </div>
@@ -109,7 +109,7 @@
       <label for="f-rs-typed">To publish them, type</label>
       <div><input id="f-rs-typed" name="typed" class="mono" type="text" autocomplete="off" placeholder="{{ pub.expected }}" required><span class="set-origin">exactly: {{ pub.expected }}</span></div>
       <div class="set-foot set-form-note">
-        <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="publish-remote" hx-disabled-elt="this"{{ gate('publish_remote') }}><span class="op-idle">Acknowledge</span><span class="op-busy">Acknowledging…</span></button>{{ how('publish-remote', 'gate', op='acknowledging publication') }}</span>
+        <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="publish-remote" hx-disabled-elt="this"{{ gate('publish_remote') }}><span class="op-idle">Acknowledge</span><span class="op-busy">Acknowledging…</span></button></span>
         <span class="muted small">Recorded with who, when, the commit and each fingerprint above; a value committed after this card was drawn is refused, never covered.</span>
       </div>
     </form>

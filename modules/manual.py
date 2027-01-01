@@ -490,13 +490,34 @@ def source(slug: str) -> str:
     return text.replace(PRODUCT, brand.PRODUCT_SHORT)
 
 
-def gist(slug: str) -> str:
-    """The page's first sentence, as plain words: what a card's one "How does this work?"
-    panel says of each operation the card offers (C4738, board how-per-card B), read from the
-    page's own file, never a second copy of its words. The first paragraph after the title,
-    its links, code and emphasis reduced to their words, cut after its first full stop."""
+def _section_at(lines: list, slug: str, anchor: str) -> tuple:
+    """(line index, heading words) of the ``##`` or ``###`` heading *anchor* names, by the
+    rule `render` draws anchors with (an explicit ``{#id}``, else the words'); raises."""
+    for i, line in enumerate(lines):
+        m = _HEAD.match(line)
+        if m and len(m.group(1)) in (2, 3) and (m.group(3) or anchor_of(m.group(2))) == anchor:
+            return i, m.group(2)
+    raise ManualError(f"the manual page {slug!r} has no section {anchor!r}")
+
+
+def section_title(slug: str, anchor: str) -> str:
+    """The words of the heading *anchor* names on the page *slug*; an unknown one raises."""
+    _i, words = _section_at(source(slug).splitlines(), slug, anchor)
+    return _INLINE.sub(lambda m: next(g for g in m.groups()[:4] if g is not None), words)
+
+
+def gist(slug: str, anchor: str = "") -> str:
+    """The page's first sentence, or its section *anchor*'s, as plain words: what a card's one
+    "How does this work?" panel says of each operation the card offers (C4738, board
+    how-per-card B), read from the page's own file, never a second copy of its words. The
+    first paragraph after the title (or the section's heading), its links, code and emphasis
+    reduced to their words, cut after its first full stop. An unknown section raises."""
+    lines = source(slug).splitlines()
+    start = 1
+    if anchor:
+        start = _section_at(lines, slug, anchor)[0] + 1
     para = []
-    for line in source(slug).splitlines()[1:]:
+    for line in lines[start:]:
         s = line.strip()
         if not s:
             if para:

@@ -865,8 +865,11 @@ def test_the_tab_offers_add_and_each_row_edit_and_remove(web):
     # C1042: the Reservations header is a `space-between` row, and its button and How… were
     # two items of it, so the button sat in the middle. They are one item (`op-act`), so the
     # header holds two: the heading at the left, the actions at the right, as every page's.
+    # C4738: that one item is also the card's list head (`how-head`, no style of its own), so
+    # its one link stands alone when no button is drawn.
     head = re.search(r'<div class="dh-sec-hd">(.*?)</div>', html, re.S).group(1).strip()
-    two = re.fullmatch(r'<h2 id="dh-res-h">Reservations</h2>\s*<span class="op-act">(.*)</span>',
+    two = re.fullmatch(r'<h2 id="dh-res-h">Reservations</h2>\s*'
+                       r'<span class="op-act(?: how-head)?">(.*)</span>',
                        head, re.S)
     assert two, head
     assert "</span>" not in two.group(1), ("one item: nothing closes before the How… link", head)

@@ -452,7 +452,7 @@ class TestEveryActionHasItsLink:
                 calls.append((m.group(1), m.group(2) or ""))
             # A card's list of pages (C4738, "One per card"): each page in it.
             for m in A._HOW_LIST.finditer(text):
-                calls += [(p, "") for p in re.findall(r"'([a-z0-9-]+)'", m.group(1))]
+                calls += re.findall(r"'([a-z0-9-]+)(?:#([a-z0-9-]+))?'", m.group(1))
         assert len(calls) >= 20
         assert unresolved(calls) == []
 
@@ -489,6 +489,53 @@ class TestEveryActionHasItsLink:
         assert 'hx-get="/v2/help/panel?pages=deploy,persist"' in many
         assert 'data-manual="deploy,persist"' in many and "How does this work?" in many
         assert one == same and 'hx-get="/v2/help/deploy/panel"' in one
+
+    def test_c4738_a_list_entry_keeps_its_section(self):
+        """A card's list may name a page's section (`slug#section`), as a one-page link does:
+        the panel lists it by the page and the section's heading, the section's first
+        sentence, and Open onto that section; a section the page lacks is said."""
+        from flask import render_template_string
+        from app import app
+        from modules import manual
+        r = _client().get("/v2/help/panel?pages=getting-started%23ai-spend,ai-background")
+        body = r.get_data(as_text=True)
+        assert r.status_code == 200, body
+        assert 'data-manual="getting-started#ai-spend"' in body
+        assert f"{manual.page('getting-started')['title']} › " in body
+        assert manual.gist("getting-started", "ai-spend") != manual.gist("getting-started")
+        assert str(markupsafe.escape(manual.gist("getting-started", "ai-spend"))) in body
+        assert 'hx-get="/v2/help/getting-started/panel?section=ai-spend"' in body
+        assert 'href="/v2/help/getting-started#ai-spend"' in body
+        assert _client().get("/v2/help/panel?pages=getting-started%23no-such-part").status_code \
+            == 404
+        with app.test_request_context():
+            link = render_template_string("{% from 'v2/_macros.html' import how %}"
+                                          "{{ how(['getting-started#ai-spend', 'ai-background']) }}")
+        assert 'href="/v2/help/getting-started#ai-spend"' in link
+        assert 'data-manual="getting-started#ai-spend,ai-background"' in link
+
+    def test_c4738_a_card_s_states_each_keep_one_link_and_two_drawn_together_are_refused(
+            self, monkeypatch):
+        """One per card counts the links drawn at once: a card whose states are branches of one
+        `{% if %}` (a plan, then its result) keeps one link in each, as only one state is ever
+        drawn; two links in blocks side by side are drawn together, and refused."""
+        monkeypatch.setattr(A, "PER_CARD", A.PER_CARD | {"_probe.html"})
+        states = ('<section class="card">{% if s == "plan" %}<button class="btn" data-op="save">'
+                  "Save</button>{{ how('save') }}{% else %}<a class=\"btn\" data-op=\"save\" "
+                  "href=\"/x\">Retry</a>{{ how('save') }}{% endif %}</section>")
+        side = states.replace("{% else %}", "{% endif %}{% if retry %}")
+        assert A.problems({"_probe.html": states}) == []
+        refused = A.problems({"_probe.html": side})
+        assert any("one per card" in p for p in refused), refused
+        # A header drawn two ways (folded, or open) names the card's controls when each way
+        # carries the link; without its else, the control below is unnamed when folded is off.
+        heads = ('<section class="card">{% if h %}<summary class="card-head"><h2>S</h2>'
+                 "{{ how('save') }}</summary>{% else %}<div class=\"card-head\"><h2>S</h2>"
+                 "{{ how('save') }}</div>{% endif %}<button class=\"btn\" data-op=\"save\">"
+                 "Save</button></section>")
+        assert A.problems({"_probe.html": heads}) == []
+        one_way = heads.replace("{% else %}", "{% endif %}{% if not h %}")
+        assert any("named by no" in p for p in A.problems({"_probe.html": one_way}))
 
     def test_c4738_needs_attention_s_one_link_names_what_its_rows_offer(self):
         """Board how-per-card's C: Needs attention's rows carry no link of their own; the

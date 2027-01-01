@@ -83,7 +83,8 @@
 {%- set pages = [slug] if slug is string else (slug | unique | list) -%}
 {%- if pages | length > 1 -%}
 {%- set words = 'How do these work?' if these else 'How does this work?' -%}
-<a class="how-link{{ ' compact' if compact }}" href="{{ url_for('v2.help_page', slug=pages[0]) }}" hx-get="{{ url_for('v2.help_panel_list', pages=pages | join(',')) }}" hx-target="#help-panel-body" hx-swap="innerHTML" hx-select="unset" x-on:click="openHelp" data-manual="{{ pages | join(',') }}"{% if compact %} title="{{ words }}" aria-label="{{ words }}"{% endif %}>{{ icon('info', 15) }}{% if not compact %}<span>{{ words }}</span>{% endif %}</a>
+{%- set first = pages[0].split('#') -%}
+<a class="how-link{{ ' compact' if compact }}" href="{{ url_for('v2.help_page', slug=first[0]) }}{{ '#' ~ first[1] if first | length > 1 }}" hx-get="{{ url_for('v2.help_panel_list', pages=pages | join(',')) }}" hx-target="#help-panel-body" hx-swap="innerHTML" hx-select="unset" x-on:click="openHelp" data-manual="{{ pages | join(',') }}"{% if compact %} title="{{ words }}" aria-label="{{ words }}"{% endif %}>{{ icon('info', 15) }}{% if not compact %}<span>{{ words }}</span>{% endif %}</a>
 {%- else -%}
 {%- set slug = pages[0] -%}
 {%- set words = 'How does ' ~ op ~ ' work?' if op else ('How do these work?' if these else 'How does this work?') -%}

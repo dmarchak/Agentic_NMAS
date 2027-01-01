@@ -2315,12 +2315,17 @@ def help_panel_list():
 
     from modules import manual
     items, missing = [], []
-    for slug in [s for s in (request.args.get("pages") or "").split(",") if s][:MOST_HOW_PAGES]:
+    for entry in [s for s in (request.args.get("pages") or "").split(",") if s][:MOST_HOW_PAGES]:
+        # An entry names a page, or one of its sections (`slug#section`), as one link's does.
+        slug, _h, anchor = entry.partition("#")
         try:
-            items.append({"slug": slug, "title": manual.page(slug)["title"],
-                          "gist": manual.gist(slug)})
+            title = manual.page(slug)["title"]
+            if anchor:
+                title = f"{title} › {manual.section_title(slug, anchor)}"
+            items.append({"entry": entry, "slug": slug, "anchor": anchor, "title": title,
+                          "gist": manual.gist(slug, anchor)})
         except manual.ManualError:
-            missing.append(slug)
+            missing.append(entry)
     status = 200 if items and not missing else 404
     return _strict(render_template("v2/_help_panel_list.html", items=items,
                                    missing=missing)), status

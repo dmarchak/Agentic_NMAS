@@ -21,7 +21,7 @@
     waiting; the detail and every action open on expand, each acting on its own incident
     only (never a confirm-all across incidents). -#}
 <section class="card sdn-incs" aria-labelledby="sdn-incs-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-incs-h">Incidents awaiting a person</h2><span class="faint small">by severity, then the longest waiting · one response each, at the switch the source enters by</span></div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-incs-h">Incidents awaiting a person</h2><span class="how-head">{{ how(['sdn#responses', 'sdn-flows#classify', 'sdn-flows']) }}</span><span class="faint small">by severity, then the longest waiting · one response each, at the switch the source enters by</span></div>
   {%- if ic.total or g.watching_total %}
   <form class="sdn-find sdn-inc-find" method="get" action="{{ url_for('sdn_v2.responses') }}" hx-get="{{ url_for('sdn_v2.region') }}" hx-target="#sdn" hx-swap="outerHTML">
     <input type="hidden" name="tab" value="responses"><input type="hidden" name="list" value="{{ g.network }}">
@@ -69,7 +69,7 @@
     {%- if w.propose.offered %}
     <form class="op-act sdn-propose" hx-post="{{ url_for('sdn_v2.watch_propose', wid=w.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if w.propose.refusal %} disabled aria-disabled="true" data-refused="Not available: {{ w.propose.refusal }}"{% else %}{{ gate('approve') }}{% endif %} title="Makes this a response awaiting a person: the {{ w.propose.rule }} rule's rate limit at the catalogue's defaults, which you preview and confirm by hash. Nothing is sent by this, and no AI is asked"><span class="op-idle">Rate-limit this source…</span><span class="op-busy">Proposing…</span></button>{{ how('sdn', 'responses', compact=True, op='Rate-limit this source') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if w.propose.refusal %} disabled aria-disabled="true" data-refused="Not available: {{ w.propose.refusal }}"{% else %}{{ gate('approve') }}{% endif %} title="Makes this a response awaiting a person: the {{ w.propose.rule }} rule's rate limit at the catalogue's defaults, which you preview and confirm by hash. Nothing is sent by this, and no AI is asked"><span class="op-idle">Rate-limit this source…</span><span class="op-busy">Proposing…</span></button>
     </form>
     {%- endif %}
     {#- Lab 9 A (the operator's go of 2026-11-20): Mercury's tripwire for the row's source, one
@@ -78,14 +78,14 @@
     {%- if w.tripwire.offered %}
     <form class="op-act sdn-tripwire" hx-post="{{ url_for('sdn_v2.watch_tripwire', wid=w.id) }}" hx-target="#sdn-tw-{{ w.id }}" hx-swap="innerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if w.tripwire.refusal %} disabled aria-disabled="true" data-refused="Not available: {{ w.tripwire.refusal }}"{% else %}{{ gate('confirm') }}{% endif %} title="Previews Mercury's tripwire for this source: one flow per TCP port a scan touches, to the subnet NetBox records it in, going on by the switch's own goto, for two minutes. Nothing is sent until you confirm by hash"><span class="op-idle">Watch its ports…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn', 'responses', compact=True, op='Watch its ports') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if w.tripwire.refusal %} disabled aria-disabled="true" data-refused="Not available: {{ w.tripwire.refusal }}"{% else %}{{ gate('confirm') }}{% endif %} title="Previews Mercury's tripwire for this source: one flow per TCP port a scan touches, to the subnet NetBox records it in, going on by the switch's own goto, for two minutes. Nothing is sent until you confirm by hash"><span class="op-idle">Watch its ports…</span><span class="op-busy">Reading the switch…</span></button>
     </form>
     {%- endif %}
     <form class="op-act sdn-dismiss" hx-post="{{ url_for('sdn_v2.response_dismiss', rid=w.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
       <label class="sr-only" for="sdn-why-{{ w.id }}">Reason</label>
       <input id="sdn-why-{{ w.id }}" type="text" name="reason" placeholder="Why dismiss it" required>
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Dismiss with this reason</span><span class="op-busy">Dismissing…</span></button>{{ how('sdn', 'responses', compact=True, op='Dismiss') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Dismiss with this reason</span><span class="op-busy">Dismissing…</span></button>
     </form>
   </div>
   {%- if w.tripwire.offered %}
@@ -150,7 +150,7 @@
   <div class="sdn-acts">
     <form class="op-act" hx-post="{{ url_for('sdn_v2.response_classify', rid=r.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
-      {{ ai.mark(aic) }} <button class="btn" type="submit" id="sdn-classify-{{ r.id }}" data-op="sdn-flows" hx-disabled-elt="this"{{ ai.attrs(aic, 'configure') }} title="One recorded AI call ({{ aic.model_words }}), capped; it reads this detection's evidence pack, proposes a catalogue action and sends nothing to a switch">{% if r.ai %}<span class="op-idle">Classify again</span><span class="op-busy">Classifying again…</span>{% else %}<span class="op-idle">Classify</span><span class="op-busy">Classifying…</span>{% endif %}</button>{{ how('sdn-flows', 'classify', compact=True, op='Classify') }}
+      {{ ai.mark(aic) }} <button class="btn" type="submit" id="sdn-classify-{{ r.id }}" data-op="sdn-flows" hx-disabled-elt="this"{{ ai.attrs(aic, 'configure') }} title="One recorded AI call ({{ aic.model_words }}), capped; it reads this detection's evidence pack, proposes a catalogue action and sends nothing to a switch">{% if r.ai %}<span class="op-idle">Classify again</span><span class="op-busy">Classifying again…</span>{% else %}<span class="op-idle">Classify</span><span class="op-busy">Classifying…</span>{% endif %}</button>
       {{ ai.reason(aic) }}
     </form>
     {%- if pk.state not in ('none', 'no_address', 'link') %}
@@ -169,7 +169,7 @@
       <label class="small"><select name="unit"><option value="kbps"{% if (r.params.unit or r.rate_default.unit) == 'kbps' %} selected{% endif %}>kbit/s</option><option value="pktps"{% if (r.params.unit or r.rate_default.unit) == 'pktps' %} selected{% endif %}>packets/s</option></select></label>
       <label class="small">burst <input type="number" name="burst" min="0" value="{{ r.params.burst if r.params.rate else r.rate_default.burst }}"></label>
       {%- endif %}
-      <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ r.label | lower }}…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn-flows', compact=True, op='Preview a response') }}
+      <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ r.label | lower }}…</span><span class="op-busy">Reading the switch…</span></button>
     </form>
     {%- endif %}
     {#- The policy's other actions for the rule (the operator, 2026-11-20: a scan's card offered
@@ -188,7 +188,7 @@
       <label class="small"><select name="unit"><option value="kbps"{% if r.rate_default.unit == 'kbps' %} selected{% endif %}>kbit/s</option><option value="pktps"{% if r.rate_default.unit == 'pktps' %} selected{% endif %}>packets/s</option></select></label>
       <label class="small">burst <input type="number" name="burst" min="0" value="{{ r.rate_default.burst }}"></label>
       {%- endif %}
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ c.label | lower }} instead…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn-flows', compact=True, op='Preview a response') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn-flows"{{ gate('confirm') }}><span class="op-idle">Preview the {{ c.label | lower }} instead…</span><span class="op-busy">Reading the switch…</span></button>
     </form>
     {%- endfor %}
     {%- endif %}
@@ -198,14 +198,14 @@
     {%- if r.tripwire.offered %}
     <form class="op-act sdn-tripwire" hx-post="{{ url_for('sdn_v2.watch_tripwire', wid=r.id) }}" hx-target="#sdn-rp-{{ r.id }}" hx-swap="innerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if r.tripwire.refusal %} disabled aria-disabled="true" data-refused="Not available: {{ r.tripwire.refusal }}"{% else %}{{ gate('confirm') }}{% endif %} title="A flood of small packets from one source may be a port scan: previews Mercury's tripwire for this source, one flow per TCP port a scan touches, to the subnet NetBox records it in, going on by the switch's own goto, for two minutes. Six or more touched makes it a scan, which this incident then joins. Nothing is sent until you confirm by hash"><span class="op-idle">Watch its ports…</span><span class="op-busy">Reading the switch…</span></button>{{ how('sdn', 'responses', compact=True, op='Watch its ports') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if r.tripwire.refusal %} disabled aria-disabled="true" data-refused="Not available: {{ r.tripwire.refusal }}"{% else %}{{ gate('confirm') }}{% endif %} title="A flood of small packets from one source may be a port scan: previews Mercury's tripwire for this source, one flow per TCP port a scan touches, to the subnet NetBox records it in, going on by the switch's own goto, for two minutes. Six or more touched makes it a scan, which this incident then joins. Nothing is sent until you confirm by hash"><span class="op-idle">Watch its ports…</span><span class="op-busy">Reading the switch…</span></button>
     </form>
     {%- endif %}
     <form class="op-act sdn-dismiss" hx-post="{{ url_for('sdn_v2.response_dismiss', rid=r.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
       <label class="sr-only" for="sdn-why-{{ r.id }}">Reason</label>
       <input id="sdn-why-{{ r.id }}" type="text" name="reason" placeholder="Why dismiss it" required>
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">{% if r.switches > 1 %}Dismiss the incident ({{ r.switches }} switches) with this reason{% else %}Dismiss with this reason{% endif %}</span><span class="op-busy">Dismissing…</span></button>{{ how('sdn', 'responses', compact=True, op='Dismiss') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">{% if r.switches > 1 %}Dismiss the incident ({{ r.switches }} switches) with this reason{% else %}Dismiss with this reason{% endif %}</span><span class="op-busy">Dismissing…</span></button>
     </form>
   </div>
   {%- if g.classify and g.classify.rid == r.id and not g.classify.ok %}
@@ -230,7 +230,7 @@
 {%- set lk = g.links %}
 {%- if lk.total or lk.state == 'unreadable' %}
 <section class="card sdn-links" aria-labelledby="sdn-links-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-links-h">Link failures</h2><span class="faint small">{{ lk.total }} open · a link the topology held, down · its reroute verified from the controller's flow tables</span></div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-links-h">Link failures</h2><span class="how-head">{{ how('sdn', 'link-failure') }}</span><span class="faint small">{{ lk.total }} open · a link the topology held, down · its reroute verified from the controller's flow tables</span></div>
   {%- if lk.state == 'unreadable' %}
   <div class="notice notice-danger" role="alert"><p>The link-failure cards cannot be read: {{ lk.error }}.</p></div>
   {%- endif %}
@@ -251,13 +251,13 @@
     <div class="sdn-acts">
       <form class="op-act" hx-post="{{ url_for('sdn_v2.link_verify', lid=c.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
         <input type="hidden" name="list" value="{{ g.network }}">
-        <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }} title="Traces each pair of hosts that was delivered before the failure over the controller's flow tables, read again now when the stored read is from before the failure; a host whose own port is down is left out, said why; sends nothing"><span class="op-idle">Verify the reroute</span><span class="op-busy">Tracing…</span></button>{{ how('sdn', 'link-failure', compact=True, op='Verify the reroute') }}
+        <button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }} title="Traces each pair of hosts that was delivered before the failure over the controller's flow tables, read again now when the stored read is from before the failure; a host whose own port is down is left out, said why; sends nothing"><span class="op-idle">Verify the reroute</span><span class="op-busy">Tracing…</span></button>
       </form>
       <form class="op-act sdn-dismiss" hx-post="{{ url_for('sdn_v2.link_dismiss', lid=c.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
         <input type="hidden" name="list" value="{{ g.network }}">
         <label class="sr-only" for="sdn-lwhy-{{ c.id }}">Reason</label>
         <input id="sdn-lwhy-{{ c.id }}" type="text" name="reason" placeholder="Why dismiss it" required>
-        <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Dismiss with this reason</span><span class="op-busy">Dismissing…</span></button>{{ how('sdn', 'link-failure', compact=True, op='Dismiss a link failure') }}
+        <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Dismiss with this reason</span><span class="op-busy">Dismissing…</span></button>
       </form>
     </div>
     <p class="faint small">Nothing is sent by either: the reroute is the forwarding app's, and the card closes by itself when the controller lists the link again and both its ports report up.</p>
@@ -270,7 +270,7 @@
 {%- endif %}
 
 <section class="card sdn-mode" aria-labelledby="sdn-mode-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-mode-h">Mode {{ badge(m.badge,'warn' if m.mode == 'auto' else 'muted') }}</h2></div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-mode-h">Mode {{ badge(m.badge,'warn' if m.mode == 'auto' else 'muted') }}</h2><span class="how-head">{{ how(['sdn#responses', 'sdn#auto-rules']) }}</span></div>
   <p class="small">{{ m.words | people }}.</p>
   {#- C2009 (PHASE8_PLAN 17.7's guard): AUTO is turned on, and runs, only on a network marked lab
       until the AUTO production-readiness gate is complete. -#}
@@ -290,12 +290,12 @@
   {%- if m.mode == 'auto' %}
   <form class="op-act" hx-post="{{ url_for('sdn_v2.mode_set') }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
     <input type="hidden" name="list" value="{{ g.network }}"><input type="hidden" name="mode" value="hitl">
-    <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Turn AUTO off</span><span class="op-busy">Turning off…</span></button>{{ how('sdn', 'responses', compact=True, op='Turn AUTO off') }}
+    <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Turn AUTO off</span><span class="op-busy">Turning off…</span></button>
   </form>
   {%- elif m.mode == 'dry_run' %}
   <form class="op-act" hx-post="{{ url_for('sdn_v2.mode_set') }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
     <input type="hidden" name="list" value="{{ g.network }}"><input type="hidden" name="mode" value="hitl">
-    <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">End the dry run</span><span class="op-busy">Ending…</span></button>{{ how('sdn', 'auto-rules', compact=True, op='End the dry run') }}
+    <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">End the dry run</span><span class="op-busy">Ending…</span></button>
   </form>
   {%- else %}
   <p class="small faint">AUTO is off. A verified person turns it on for this network, once a rule below is approved for it, with a reason and an expiry (at most {{ g.max_hours }} hours); at the expiry a person confirms each response again, and History says so. While it is on, only the rules approved, and catalogue actions within the allowed risk, run unattended, each recorded as autonomous with this reason. Mercury turns it off by itself after {{ g.auto_limits.actions }} answers in an hour, when a source it answered fires again, when an answer of its own is not verified, or after {{ g.auto_limits.refused }} refused classifications in an hour.</p>
@@ -304,14 +304,14 @@
     <label>Reason <input type="text" name="reason" required></label>
     <label>For (hours) <input type="number" name="hours" min="0.1" max="{{ g.max_hours }}" step="0.1" value="1" required></label>
     <label>Allowed risk <select name="risk">{% for r in g.risks %}<option value="{{ r }}">{{ r }}{{ {'low': ': rate-limit, drop', 'medium': ': also remove a flow'}.get(r, '') }}</option>{% endfor %}</select></label>
-    <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if st.stage == 'lab' and not g.auto_stopped and g.auto_rules.approved %}{{ gate('configure') }}{% else %} disabled aria-disabled="true" data-refused="Not available: {{ 'this network is not marked lab' if st.stage != 'lab' else 'self-healing is stopped everywhere' if g.auto_stopped else 'no rule is approved for AUTO' }}"{% endif %}><span class="op-idle">Turn AUTO on</span><span class="op-busy">Turning on…</span></button>{{ how('sdn', 'responses', compact=True, op='Turn AUTO on') }}
+    <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{% if st.stage == 'lab' and not g.auto_stopped and g.auto_rules.approved %}{{ gate('configure') }}{% else %} disabled aria-disabled="true" data-refused="Not available: {{ 'this network is not marked lab' if st.stage != 'lab' else 'self-healing is stopped everywhere' if g.auto_stopped else 'no rule is approved for AUTO' }}"{% endif %}><span class="op-idle">Turn AUTO on</span><span class="op-busy">Turning on…</span></button>
   </form>
   <details class="sdn-declare" data-keep="sdn-dry-run"><summary class="small">Start a dry run…</summary>
     <form class="sdn-mode-form" hx-post="{{ url_for('sdn_v2.mode_set') }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}"><input type="hidden" name="mode" value="dry_run">
       <label>Why <input type="text" name="reason" maxlength="300" placeholder="a week of the lab's own traffic" required></label>
       <label>Judged at risk <select name="risk">{% for r in g.risks %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></label>
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Start the dry run</span><span class="op-busy">Starting the dry run…</span></button>{{ how('sdn', 'auto-rules', compact=True, op='Start the dry run') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Start the dry run</span><span class="op-busy">Starting the dry run…</span></button>
     </form>
     <p class="small faint">You still confirm each response. Beside it, Mercury records what AUTO would have done, and nothing is sent.</p>
   </details>
@@ -333,7 +333,7 @@
         <td class="small">{% if r.judged %}the same in {{ r.judged.same }} of {{ r.judged.of }}{% if r.judged.other %}, another action in {{ r.judged.other }}{% endif %}{% if r.judged.dismissed %}, dismissed in {{ r.judged.dismissed }}{% endif %}{% else %}<span class="faint">none judged yet</span>{% endif %}{% if r.waiting %}; {{ r.waiting }} awaiting you{% endif %}</td>
         <td>{% if a %}<form class="op-act" hx-post="{{ url_for('sdn_v2.declared_end', did=a.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
           <input type="hidden" name="list" value="{{ g.network }}">
-          <button class="btn btn-small" type="submit" hx-disabled-elt="this" data-op="sdn" aria-label="End AUTO's approval for {{ r.label }}"{{ gate('configure') }}><span class="op-idle">End approval</span><span class="op-busy">Ending…</span></button>{{ how('sdn', 'auto-rules', compact=True, op='End approval') }}
+          <button class="btn btn-small" type="submit" hx-disabled-elt="this" data-op="sdn" aria-label="End AUTO's approval for {{ r.label }}"{{ gate('configure') }}><span class="op-idle">End approval</span><span class="op-busy">Ending…</span></button>
         </form>{% endif %}</td></tr>
       {%- endfor %}
     </tbody>
@@ -350,7 +350,7 @@
       <label>Owner <input type="text" name="owner" maxlength="100" placeholder="the network team" required></label>
       <label>Why <input type="text" name="reason" maxlength="300" placeholder="the same in 12 of 12 in the dry run" required></label>
       <label>For (days) <input type="number" name="days" min="0.1" max="{{ ar.max_days }}" step="0.1" value="7" required></label>
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Approve the rule</span><span class="op-busy">Approving…</span></button>{{ how('sdn', 'auto-rules', compact=True, op='Approve the rule') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Approve the rule</span><span class="op-busy">Approving…</span></button>
     </form>
     <p class="small faint">Approving sends nothing. AUTO answers this rule only while AUTO is on, at the lower of the two risks. The approval keeps what the rule did in the last 90 days, as above, and ends by itself, so the rule is looked at again.</p>
   </details>
@@ -362,7 +362,7 @@
     since it can hide an attack. -#}
 {%- set dc = g.declared %}
 <section class="card sdn-declared" aria-labelledby="sdn-declared-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-declared-h">Declared hosts</h2><span class="faint small">{{ dc.never }} never targeted · {{ dc.expected }} expected</span>{{ how('sdn', 'declared-hosts', compact=True, op='Declared hosts') }}</div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-declared-h">Declared hosts</h2><span class="faint small">{{ dc.never }} never targeted · {{ dc.expected }} expected</span><span class="how-head">{{ how('sdn', 'declared-hosts') }}</span></div>
   {%- if dc.state == 'unreadable' %}
   <div class="notice notice-danger" role="alert"><p>The declared hosts cannot be read: {{ dc.error }}. Until they can, AUTO answers nothing, a response you send asks for your reason, and nothing is expected.</p></div>
   {%- endif %}
@@ -378,7 +378,7 @@
         <td class="small">{% if r.kind == 'never' %}<span class="faint">AUTO answers nothing from it</span>{% elif r.held %}{{ r.held }} detection{{ 's' if r.held != 1 }}, the last {{ stamp(r.last) }}{% else %}none yet{% endif %}</td>
         <td><form class="op-act" hx-post="{{ url_for('sdn_v2.declared_end', did=r.id) }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
           <input type="hidden" name="list" value="{{ g.network }}">
-          <button class="btn btn-small" type="submit" hx-disabled-elt="this" data-op="sdn" aria-label="End {{ r.address }}'s declaration"{{ gate('configure') }}><span class="op-idle">End</span><span class="op-busy">Ending…</span></button>{{ how('sdn', 'declared-hosts', compact=True, op='End') }}
+          <button class="btn btn-small" type="submit" hx-disabled-elt="this" data-op="sdn" aria-label="End {{ r.address }}'s declaration"{{ gate('configure') }}><span class="op-idle">End</span><span class="op-busy">Ending…</span></button>
         </form></td></tr>
       {%- endfor %}
     </tbody>
@@ -395,7 +395,7 @@
       <input type="hidden" name="list" value="{{ g.network }}"><input type="hidden" name="kind" value="never">
       <label>Address or prefix <input type="text" name="address" placeholder="192.0.2.10" required></label>
       <label>Why <input type="text" name="reason" maxlength="300" placeholder="the course's DNS server" required></label>
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Never target it</span><span class="op-busy">Declaring…</span></button>{{ how('sdn', 'declared-hosts', compact=True, op='Never target it') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Never target it</span><span class="op-busy">Declaring…</span></button>
     </form>
     <p class="small faint">AUTO answers nothing from it. You still may, with a reason kept with the response.</p>
   </details>
@@ -409,18 +409,18 @@
       <label>Owner <input type="text" name="owner" maxlength="100" placeholder="the security team" required></label>
       <label>Why <input type="text" name="reason" maxlength="300" placeholder="the weekly vulnerability scan" required></label>
       <label>For (days) <input type="number" name="days" min="0.1" max="{{ dc.max_days }}" step="0.1" value="1" required></label>
-      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Expect it</span><span class="op-busy">Declaring…</span></button>{{ how('sdn', 'declared-hosts', compact=True, op='Expect it') }}
+      <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Expect it</span><span class="op-busy">Declaring…</span></button>
     </form>
     <p class="small faint">Until it ends, a detection naming only this source is recorded and not proposed, with no AI call. It can hide a real attack from that host: keep it short and narrow.</p>
   </details>
 </section>
 
 <section class="card sdn-loop" aria-labelledby="sdn-loop-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-loop-h">The loop {{ badge('running' if g.loop.running else 'stopped', 'ok' if g.loop.running else 'muted') }}</h2>
+  <div class="sdn-ctl-hd"><h2 id="sdn-loop-h">The loop {{ badge('running' if g.loop.running else 'stopped', 'ok' if g.loop.running else 'muted') }}</h2><span class="how-head">{{ how('sdn', 'responses') }}</span>
     <form class="op-act" hx-post="{{ url_for('sdn_v2.loop_set') }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
-      {%- if g.loop.running %}<input type="hidden" name="run" value="stop"><button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Stop</span><span class="op-busy">Stopping…</span></button>{{ how('sdn', 'responses', compact=True, op='Stop') }}
-      {%- else %}<input type="hidden" name="run" value="start"><label class="small">every <input type="number" name="interval" min="5" max="600" value="10"> s</label> <label class="small">run for <select name="run_for">{% for m in g.run_for.choices %}<option value="{{ m }}"{% if m == g.run_for.default %} selected{% endif %}>{{ m }} minute{{ 's' if m != 1 }}</option>{% endfor %}</select></label> <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Start</span><span class="op-busy">Starting the loop…</span></button>{{ how('sdn', 'responses', compact=True, op='Start') }}{% endif %}
+      {%- if g.loop.running %}<input type="hidden" name="run" value="stop"><button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Stop</span><span class="op-busy">Stopping…</span></button>
+      {%- else %}<input type="hidden" name="run" value="start"><label class="small">every <input type="number" name="interval" min="5" max="600" value="10"> s</label> <label class="small">run for <select name="run_for">{% for m in g.run_for.choices %}<option value="{{ m }}"{% if m == g.run_for.default %} selected{% endif %}>{{ m }} minute{{ 's' if m != 1 }}</option>{% endfor %}</select></label> <button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Start</span><span class="op-busy">Starting the loop…</span></button>{% endif %}
     </form></div>
   <p class="small faint">{% if g.loop.running %}Started by {{ g.loop.by | people }} {{ stamp(g.loop.since) }}: detect, classify (an AI call only where an admin turned its background feature on for this network, in Settings › AI; otherwise the catalogue's default), respond in the mode.{% elif g.loop.stopped %}{{ g.loop.stopped.words | people | capital }}, {{ stamp(g.loop.stopped.at) }}.{% else %}Not started on this network.{% endif %}</p>
   {%- if g.loop.running and g.loop.until %}
@@ -461,7 +461,7 @@
 </section>
 
 <section class="card sdn-rules" aria-labelledby="sdn-rules-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-rules-h">Detection rules</h2><span class="faint small">thresholds for this network · in code, never AI</span></div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-rules-h">Detection rules</h2><span class="how-head">{{ how('sdn', 'response-policy') }}</span><span class="faint small">thresholds for this network · in code, never AI</span></div>
   {%- set p = g.policy %}
   {%- macro allowed(row, ok) -%}
   {%- if ok %}{% for a in row.allowed %}<span class="mono">{{ a }}</span>{% if loop.first %} <span class="faint">(default)</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="faint">none: the policy cannot be read</span>{% endif %}
@@ -496,7 +496,7 @@
       {%- endfor %}
     </fieldset>
     {%- endfor %}
-    <span class="op-act"><button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Save the response policy</span><span class="op-busy">Saving…</span></button>{{ how('sdn', 'response-policy', compact=True, op='Save the response policy') }}</span>
+    <span class="op-act"><button class="btn" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }}><span class="op-idle">Save the response policy</span><span class="op-busy">Saving…</span></button></span>
     <span class="sdn-answer" id="sdn-policy-ans" role="status"></span>
   </form>
   <p class="small faint">{% if g.limits.ok %}Every response flow expires at its hard timeout: {{ g.limits['values'].sdn_response_hard_timeout_seconds }} s on this network, at most {{ g.limits['values'].sdn_response_max_seconds }} s; a response's meter is removed once its flows have expired.{% else %}The response timeouts cannot be read: {{ g.limits.error }}.{% endif %}</p>
@@ -510,10 +510,10 @@
 {%- if col.state == 'yes' %}{{ badge(col.words, 'ok') }}{% elif col.state == 'none' %}{{ badge(col.words, 'danger') }}{% else %}{{ badge('not read', 'warn', title=col.words) }}{% endif %}
 {%- endmacro %}
 <section class="card sdn-caps" aria-labelledby="sdn-caps-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-caps-h">What each switch can do</h2><span class="faint small">{% if cap.read_at %}read from the controller {{ stamp(cap.read_at) }} (description, meter features, table features){% else %}not read yet: the loop reads it at its start, or press Read again{% endif %}</span>
+  <div class="sdn-ctl-hd"><h2 id="sdn-caps-h">What each switch can do</h2><span class="how-head">{{ how('sdn', 'capabilities') }}</span><span class="faint small">{% if cap.read_at %}read from the controller {{ stamp(cap.read_at) }} (description, meter features, table features){% else %}not read yet: the loop reads it at its start, or press Read again{% endif %}</span>
     <form class="op-act" hx-post="{{ url_for('sdn_v2.capabilities_read') }}" hx-target="#sdn" hx-swap="outerHTML" hx-disabled-elt="find button">
       <input type="hidden" name="list" value="{{ g.network }}">
-      <button class="btn btn-small" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }} title="Reads each switch's description, meter features and table features through its controller; changes nothing on a switch"><span class="op-idle">Read again</span><span class="op-busy">Reading…</span></button>{{ how('sdn', 'capabilities', compact=True, op='Read again') }}
+      <button class="btn btn-small" type="submit" hx-disabled-elt="this" data-op="sdn"{{ gate('configure') }} title="Reads each switch's description, meter features and table features through its controller; changes nothing on a switch"><span class="op-idle">Read again</span><span class="op-busy">Reading…</span></button>
     </form></div>
   {%- if cap.state == 'unreadable' or cap.error %}
   <div class="notice notice-warn" role="status"><p>{% if cap.state == 'unreadable' %}The matrix cannot be read: {% else %}Not every controller answered: {% endif %}{{ cap.error }}.</p></div>

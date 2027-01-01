@@ -202,8 +202,9 @@ class TestEveryHelpLinkRenders:
                 slug, _h, section = want.partition("#")
                 href = f"/v2/help/{slug}" + (f"#{section}" if section else "")
                 # C4738 ("One per card"): a card's one link names every page its operations
-                # have, and its panel lists them, each with its first sentence and its page.
-                pages = slug.split(",")
+                # have, and its panel lists them, each with its first sentence and its page
+                # (an entry `page#section` opens onto that section).
+                pages = want.split(",")
                 if len(pages) > 1:
                     check = ("var p=document.querySelector('#help-panel-body');"
                              f"var want={pages!r};"
@@ -245,7 +246,10 @@ class TestEveryHelpLinkRenders:
                      f"{LINKS.replace(', ', ', .topbar details[open] ')!r});"
                      "l.forEach(function(a,i){a.setAttribute('data-top', i)});"
                      "return Array.from(l).map(function(a){return a.getAttribute('data-manual')})")
-        assert "getting-started#ai-spend" in links, links
+        # C4738 ("One per card"): the spend panel's one link is a list naming What AI is
+        # spending (its section) among the panel's operations; a list opens the panel listing
+        # each, each with Open onto its page or section.
+        assert any("getting-started#ai-spend" in (w or "").split(",") for w in links), links
         for i, want in enumerate(links):
             b.js("document.querySelector('#help-panel-body').innerHTML=''; return 1")
             # C2160, measured in CI #1385 (2026-11-03): the marked link was gone and the popover
@@ -263,11 +267,20 @@ class TestEveryHelpLinkRenders:
             b.click(f'[data-top="{i}"]')
             slug, _h, section = want.partition("#")
             href = f"/v2/help/{slug}" + (f"#{section}" if section else "")
+            pages = want.split(",")
+            check = ("var p=document.querySelector('#help-panel-body');"
+                     "var o=p && p.querySelector('.help-panel-page a');"
+                     f"return o && o.getAttribute('href') === {href!r}"
+                     " && p.innerText.trim().length > 60")
+            if len(pages) > 1:
+                check = ("var p=document.querySelector('#help-panel-body');"
+                         f"var want={pages!r};"
+                         "return !!p && p.innerText.trim().length > 60 && want.every("
+                         "function(s){var li=p.querySelector('li[data-manual=\"'+s+'\"]');"
+                         "var o=li && li.querySelector('a');"
+                         "return o && o.getAttribute('href') === '/v2/help/'+s})")
             try:
-                b.wait_for("var p=document.querySelector('#help-panel-body');"
-                           "var o=p && p.querySelector('.help-panel-page a');"
-                           f"return o && o.getAttribute('href') === {href!r}"
-                           " && p.innerText.trim().length > 60", 6)
+                b.wait_for(check, 6)
             except AssertionError as exc:
                 # C2160 (flaked twice in CI, never on the laptop): what the panel then held, so
                 # the next failure says whether the fetch never went, was slow, or drew another.
@@ -1427,7 +1440,8 @@ function name(e){ return e.tagName.toLowerCase() + (e.id ? '#'+e.id : '')
 document.querySelectorAll('a.how-link').forEach(function(a){
   if (!shown(a)) return;
   n++;
-  var slug=(a.getAttribute('data-manual')||'').split('#')[0], p=a.previousElementSibling;
+  var slug=(a.getAttribute('data-manual')||'').split(',').map(function(s){ return s.split('#')[0]; })
+    .join(','), p=a.previousElementSibling;
   while (p && !shown(p)) p=p.previousElementSibling;
   var words=a.getAttribute('aria-label') || (a.textContent||'').trim();
   // Beside a HEADING (an op card's, a card's or the intent editor's head row): it documents the
@@ -1502,14 +1516,18 @@ C503_GAPS_CEILING = 0
 HELP_NAMES_JS = """
 var out=[], n=0;
 function shown(e){ return e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; }
-function pages(a){ return (a.getAttribute('data-manual')||'').split('#')[0].split(','); }
+// Each entry's page: `deploy`, or a list's `getting-started#ai-spend,ai-background`.
+function pages(a){ return (a.getAttribute('data-manual')||'').split(',')
+  .map(function(p){ return p.split('#')[0]; }); }
 document.querySelectorAll('button[data-op], a[data-op], input[data-op]').forEach(function(c){
   var op=c.getAttribute('data-op');
   if (!op || !shown(c)) return;
   n++;
-  // Its card, menu or an enclosing card; the page itself only for a control in none.
+  // Its card, menu or an enclosing card; the page itself only for a control in none. Only a
+  // DRAWN link names it: one hidden with another control (Update's, while a wait is in force)
+  // names nothing.
   function names(scope){ return Array.from(scope.querySelectorAll('a.how-link, a.info-link'))
-    .some(function(a){ return pages(a).indexOf(op) >= 0; }); }
+    .some(function(a){ return shown(a) && pages(a).indexOf(op) >= 0; }); }
   var box=c.closest('[role=menu], .op-card, .card'), named=box ? false : names(document.body);
   while (!named && box) {
     named=names(box);

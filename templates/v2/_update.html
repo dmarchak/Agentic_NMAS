@@ -37,6 +37,9 @@
     {%- else %}Not compared yet{% endif -%}
   </h2>{% if f.value_at %}<span class="muted">asked {{ stamp(f.value_at, note=check.hover if check else '') }}</span>{% endif %}
     {{ check_again(check) }}
+    {#- The card's one link (C4738, "One per card"), in its head so it is drawn whether Update or
+        Stop waiting is: beside Update it was hidden with it while a wait was in force. -#}
+    <span class="card-head-how">{{ how(['update', 'update#update-when-ci-passes']) }}</span>
   </div>
   {%- if f.state == 'at_tip' %}
   <p>The running commit, <span class="mono">{{ f.running[:10] }}</span>, was the tip of origin/main when last asked{% if f.value_at %}, {{ stamp(f.value_at) }}{% endif %}. Nothing was waiting then; <em>Check again</em> asks now.</p>
@@ -100,14 +103,13 @@
     <span class="op-act" x-show="showButton"{% if p.following %} x-cloak{% endif %}><button type="button" class="btn btn-primary" id="update-confirm" data-op="update"
             hx-post="{{ url_for('update.apply') }}" hx-target="#update-panel" hx-swap="outerHTML"
             hx-include="#update-host-steps" hx-vals='{{ {"hash": p.hash, "when": "ci" if p.waitable else ""} | tojson }}'
-            hx-disabled-elt="this"{% if confirm.may and not (p.selectable or p.waitable) %} disabled{% endif %}{{ gate('confirm') }}><span class="op-idle">Update to {{ f.target[:10] or '?' }}{{ ' when CI passes' if p.waitable else '' }}</span><span class="op-busy">Sending the request…</span></button>{{ how('update') }}</span>
+            hx-disabled-elt="this"{% if confirm.may and not (p.selectable or p.waitable) %} disabled{% endif %}{{ gate('confirm') }}><span class="op-idle">Update to {{ f.target[:10] or '?' }}{{ ' when CI passes' if p.waitable else '' }}</span><span class="op-busy">Sending the request…</span></button></span>
     <p class="wait" id="update-waiting" x-show="waiting" x-cloak x-text="words" role="status" aria-live="polite"></p>
-    {#- Stop waiting and its link are drawn together or not at all (C505: the (i) stayed when the
-        button was hidden, a second link beside Update). It posts the same route as Update and
-        carries the preview's hash as every confirm of that route does; it ends the wait in
-        force, whatever its target (update_op.stop_waiting reads no hash). Its link is in words
-        (C522): while waiting, Update and its words are hidden, so Stop waiting is the card's one
-        action, and the two are never drawn together. -#}
+    {#- Stop waiting is drawn only while a wait is in force (C505). It posts the same route as
+        Update and carries the preview's hash as every confirm of that route does; it ends the
+        wait in force, whatever its target (update_op.stop_waiting reads no hash). While waiting,
+        Update and its words are hidden, so Stop waiting is the card's one action; the card's
+        one link, in its head, names both (C4738). -#}
     <span class="op-act" x-show="waiting" x-cloak><button type="button" class="btn" id="update-stop-waiting" x-show="waiting" x-cloak data-op="update"
             hx-post="{{ url_for('update.apply') }}" hx-target="#update-panel" hx-swap="outerHTML"
             hx-vals='{{ {"hash": p.hash, "when": "stop"} | tojson }}' hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Stop waiting</span><span class="op-busy">Stopping…</span></button></span>

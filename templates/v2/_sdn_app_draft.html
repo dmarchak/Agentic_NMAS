@@ -36,7 +36,7 @@
   <form class="apps-act" hx-post="{{ url_for('sdn_v2.apps_draft_preview') }}" hx-encoding="multipart/form-data" hx-target="closest .apps-draft" hx-swap="outerHTML" data-draft-folder>
     <input type="hidden" name="list" value="{{ net }}">
     <label class="set-field"><span class="set-label">The app's folder</span><input type="file" name="file" webkitdirectory multiple required></label>
-    <span class="op-act"><button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="draft-write" title="Reads the repository now and shows the commit; nothing is written until you confirm"><span class="op-idle">Preview adding it</span><span class="op-busy">Reading the repository…</span></button>{{ how('draft-write', 'preview', compact=True, op='adding a Draft') }}</span>
+    <span class="op-act"><button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="draft-write" title="Reads the repository now and shows the commit; nothing is written until you confirm"><span class="op-idle">Preview adding it</span><span class="op-busy">Reading the repository…</span></button></span>
     {{ cancel() }}
   </form>
   <p class="faint small">At most {{ d.caps.files }} files, {{ (d.caps.file_bytes / 1024) | int }} KiB a file and {{ (d.caps.total_bytes / 1024) | int }} KiB in all, each UTF-8 text.</p>
@@ -70,7 +70,7 @@
   <form class="apps-act" hx-post="{{ url_for('sdn_v2.apps_draft_confirm') }}" hx-target="closest .apps-draft" hx-swap="outerHTML">
     <input type="hidden" name="list" value="{{ net }}"><input type="hidden" name="name" value="{{ d.name }}"><input type="hidden" name="hash" value="{{ d.hash }}"><input type="hidden" name="base" value="{{ d.base }}"><input type="hidden" name="files_sha" value="{{ d.files_sha }}">
     {%- for f in d.carried %}<input type="hidden" name="path" value="{{ f.rel }}"><input type="hidden" name="content" value="{{ f.b64 }}">{% endfor %}
-    <span class="op-act"><button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="draft-write"{{ gate('approve') }}><span class="op-idle">Add {{ d.name }} as a Draft</span><span class="op-busy">Committing and pushing…</span></button>{{ how('draft-write', 'confirm', compact=True, op='adding a Draft') }}</span>
+    <span class="op-act"><button class="btn btn-primary" type="submit" hx-disabled-elt="this" data-op="draft-write"{{ gate('approve') }}><span class="op-idle">Add {{ d.name }} as a Draft</span><span class="op-busy">Committing and pushing…</span></button></span>
     {{ cancel() }}
     <span class="faint small">Bound to <span class="mono">{{ d.hash[:4] }}…{{ d.hash[-4:] }}</span>: the base commit, the files{% if as_version %}, the version it supersedes{% endif %}, the message and you</span>
   </form>

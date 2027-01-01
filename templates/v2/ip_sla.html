@@ -59,7 +59,7 @@
     the policy and vanish from this page; it stays here, with its Retry, until its golden
     carries its intent. -#}
 <section class="card ipsla" id="ipsla-unsent">
-  <h2 class="apply-h">Committed, not yet on the device</h2>
+  <div class="card-head"><h2 class="apply-h">Committed, not yet on the device</h2><span class="card-head-how">{{ how('monitoring-templates') }}</span></div>
   {%- if unsent_error %}
   <p class="apply-refused">Couldn't load: {{ unsent_error }}</p>
   {%- else %}
@@ -68,7 +68,7 @@
     {%- for d in unsent %}
     <li><strong>{{ d.on }}</strong>: {% for r in d.ops %}ip sla {{ r.id }} probes <code>{{ r.target }}</code> every {{ r.want }} s in intent; {% if not r.has %}the device runs no such operation{% elif r.elsewhere %}the device's probes <code>{{ r.has.target }}</code> every {{ r.has.frequency }} s{% else %}the device's runs every {{ r.has.frequency }} s{% endif %}{{ '. ' if loop.last else '; ' }}{% endfor %}
       {%- if d.last %}Its last send {{ d.last.words }} at {{ clock(d.last.at, 'date-seconds') }}{% if d.last.reason %}: {{ d.last.reason }}{% endif %}. {% endif %}
-      <a class="btn btn-small" id="ipsla-retry-{{ d.on }}" data-op="monitoring-templates" href="{{ url_for('v2.profile_apply', list=list_name, scope='ip_sla', device=d.on) }}">Retry {{ d.on }}</a>{{ how('monitoring-templates', compact=True) }}</li>
+      <a class="btn btn-small" id="ipsla-retry-{{ d.on }}" data-op="monitoring-templates" href="{{ url_for('v2.profile_apply', list=list_name, scope='ip_sla', device=d.on) }}">Retry {{ d.on }}</a></li>
     {%- endfor %}
   </ul>
   {%- endif %}
@@ -96,7 +96,7 @@
 {%- endif %}
 
 <section class="card ipsla" id="ipsla-suggestions">
-  <h2 class="apply-h">Suggested probes</h2>
+  <div class="card-head"><h2 class="apply-h">Suggested probes</h2><span class="card-head-how">{{ how(['monitoring-templates', 'decline-section']) }}</span></div>
   {%- if error %}
   <div class="notice notice-warn">{{ icon('warn') }}<p>{{ error }}</p></div>
   {%- elif not chosen %}
@@ -110,7 +110,7 @@
        data-label="Commit the ticked probes to intent, then preview sending them" data-busy="Committing to intent…">
     {%- for g in plan.by_on %}
     <fieldset class="apply-superseded" id="ipsla-{{ g.on }}">
-      <legend>On {{ g.on }}: expected cost {{ g.cost }} <button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=list_name, device=g.on, section='ip_sla') }}" hx-target="#decline-card" hx-swap="outerHTML">Decline…</button>{{ how('decline-section', compact=True, op='a decline') }}</legend>
+      <legend>On {{ g.on }}: expected cost {{ g.cost }} <button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=list_name, device=g.on, section='ip_sla') }}" hx-target="#decline-card" hx-swap="outerHTML">Decline…</button></legend>
       {%- for s in g.rows %}
       <div class="apply-line">
         <input type="checkbox" name="pick" value="{{ s.key }}" id="pick-{{ s.key }}" checked>
@@ -124,7 +124,7 @@ ip sla schedule {{ s.schedule }}</pre>
     </fieldset>
     {%- endfor %}
     <p class="muted">Nothing is sent from here: the commit records the probes in each device's intent as you, and the next page previews the exact program for each device before anything reaches it.</p>
-    <button type="button" class="btn btn-primary" id="ipsla-commit" data-op="monitoring-templates" x-on:click="post" x-bind:disabled="busy" x-text="label">Commit the ticked probes to intent, then preview sending them</button>{{ how('monitoring-templates') }}
+    <button type="button" class="btn btn-primary" id="ipsla-commit" data-op="monitoring-templates" x-on:click="post" x-bind:disabled="busy" x-text="label">Commit the ticked probes to intent, then preview sending them</button>
     <p class="apply-refused" x-show="hasError" x-text="error" x-cloak></p>
   </div>
   {%- else %}
@@ -133,7 +133,7 @@ ip sla schedule {{ s.schedule }}</pre>
   {%- if plan.skipped %}
   <h2 class="apply-h">Not suggested</h2>
   <ul class="apply-not" id="ipsla-skipped">
-    {%- for k in plan.skipped %}<li><strong>{{ k.device }}</strong>: {% if k.declined %}{{ badge('Declined', 'muted') }} {% endif %}{{ k.why | times | people }}{% if k.declined %} · <button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=list_name, device=k.device, section='ip_sla', undo=1) }}" hx-target="#decline-card" hx-swap="outerHTML">Undo decline…</button>{{ how('decline-section', compact=True, op='a decline') }}{% endif %}</li>{% endfor %}
+    {%- for k in plan.skipped %}<li><strong>{{ k.device }}</strong>: {% if k.declined %}{{ badge('Declined', 'muted') }} {% endif %}{{ k.why | times | people }}{% if k.declined %} · <button type="button" class="btn btn-small" data-op="decline-section" hx-get="{{ url_for('v2.decline_card', list=list_name, device=k.device, section='ip_sla', undo=1) }}" hx-target="#decline-card" hx-swap="outerHTML">Undo decline…</button>{% endif %}</li>{% endfor %}
   </ul>
   {%- endif %}
   {%- endif %}

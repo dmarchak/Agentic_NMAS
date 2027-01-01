@@ -99,9 +99,9 @@
     {%- endfor %}
     <p class="muted small set-form-note">An empty field keeps what is stored. {% if is_default %}Every network that inherits {{ c.label }} reads what is saved here.{% else %}Saved in {{ list_name }}'s own settings (owner-only, a secret encrypted); Default's are not touched.{% endif %} Recorded with your name, the fields' names and never their values.</p>
     <div class="set-foot set-form-note">
-      <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="settings-switch" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('settings-switch', 'save', compact=True, op='saving a group') }}</span>
+      <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="settings-switch" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
       {%- if c.testable %}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="settings-switch" hx-post="{{ url_for('settings_v2.group_test', list_name=list_name, group=g) }}" hx-target="#card-{{ g }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Tests the saved values, not what is typed: Save first"{{ gate('configure') }}><span class="op-idle">Test</span><span class="op-busy">Testing…</span></button>{{ how('settings-switch', 'test', compact=True, op='testing a connection') }}</span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="settings-switch" hx-post="{{ url_for('settings_v2.group_test', list_name=list_name, group=g) }}" hx-target="#card-{{ g }}" hx-swap="outerHTML" hx-disabled-elt="this" title="Tests the saved values, not what is typed: Save first"{{ gate('configure') }}><span class="op-idle">Test</span><span class="op-busy">Testing…</span></button></span>
       {%- endif %}
     </div>
   </form>
@@ -138,13 +138,13 @@
   </details>
   {%- endif %}
   {%- elif c.state == 'not_configured' %}
-  <div class="set-foot"><span class="op-act"><a class="btn btn-small{{ ' btn-primary' if c.state == 'not_configured' }}" data-op="settings-switch" href="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to='own') }}" hx-get="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to='own') }}" hx-target="#card-{{ g }}" hx-swap="outerHTML">Configure {{ c.label }}…</a>{{ how('settings-switch', compact=True, op='configuring a group') }}</span></div>
+  <div class="set-foot"><span class="op-act"><a class="btn btn-small{{ ' btn-primary' if c.state == 'not_configured' }}" data-op="settings-switch" href="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to='own') }}" hx-get="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to='own') }}" hx-target="#card-{{ g }}" hx-swap="outerHTML">Configure {{ c.label }}…</a></span></div>
   {%- endif %}
   {%- if c.state != 'not_applicable' %}{% with ch = c.changed, id = g %}{% include "v2/_settings_changed.html" %}{% endwith %}{% endif %}
   {%- if not is_default %}
   <div class="set-other" role="group" aria-label="Where {{ c.label }}'s values could come from instead">
     {%- for to, words in [('inherit', 'Inherit from Default…'), ('own', 'Set its own…'), ('not_applicable', 'Not applicable…')] if to != c.choice and not (over and to == 'own') %}
-    <span class="op-act"><a class="btn btn-small" data-op="settings-switch" data-to="{{ to }}" href="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to=to) }}" hx-get="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to=to) }}" hx-target="#card-{{ g }}" hx-swap="outerHTML" title="Opens the preview: nothing is saved until you confirm">{{ words }}</a>{{ how('settings-switch', compact=True, op='the switch') }}</span>
+    <span class="op-act"><a class="btn btn-small" data-op="settings-switch" data-to="{{ to }}" href="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to=to) }}" hx-get="{{ url_for('settings_v2.group_preview', list_name=list_name, group=g, to=to) }}" hx-target="#card-{{ g }}" hx-swap="outerHTML" title="Opens the preview: nothing is saved until you confirm">{{ words }}</a></span>
     {%- endfor %}
   </div>
   {%- endif %}

@@ -6,7 +6,7 @@
 <p class="help-panel-page"><span>This card's operations</span></p>
 <ul class="help-ops">
   {%- for it in items %}
-  <li data-manual="{{ it.slug }}"><strong>{{ it.title }}</strong> <span class="muted">{{ it.gist }}</span> <a href="{{ url_for('v2.help_page', slug=it.slug) }}" hx-get="{{ url_for('v2.help_panel', slug=it.slug) }}" hx-target="#help-panel-body" hx-swap="innerHTML" hx-select="unset">Open</a></li>
+  <li data-manual="{{ it.entry }}"><strong>{{ it.title }}</strong> <span class="muted">{{ it.gist }}</span> <a href="{{ url_for('v2.help_page', slug=it.slug) }}{{ '#' ~ it.anchor if it.anchor }}" hx-get="{{ url_for('v2.help_panel', slug=it.slug, section=it.anchor) if it.anchor else url_for('v2.help_panel', slug=it.slug) }}" hx-target="#help-panel-body" hx-swap="innerHTML" hx-select="unset">Open</a></li>
   {%- endfor %}
 </ul>
 {%- endif %}
