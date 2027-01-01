@@ -25,14 +25,14 @@
     setting's two values exchanged: nothing is committed or sent until that plan is approved. -#}
 {%- macro after_it(r) %}
     {%- if r.missed %}
-    <p class="op-act" data-fc-missed><a class="btn btn-primary btn-small" data-op="deploy" href="{{ url_for('v2.devices_deploy', list=r.list, device=r.missed) }}">Plan a deploy for the ones not reached…</a>{{ how('deploy', compact=True, op='a deploy') }}</p>
+    <p class="op-act" data-fc-missed><a class="btn btn-primary btn-small" data-op="deploy" href="{{ url_for('v2.devices_deploy', list=r.list, device=r.missed) }}">Plan a deploy for the ones not reached…</a></p>
     <p class="small muted">{{ r.missed | join(', ') }} {{ 'hold' if r.missed | length != 1 else 'holds' }} the approved settings in intent and {{ 'were' if r.missed | length != 1 else 'was' }} sent nothing. Fix what stopped the run first.</p>
     {%- endif %}
     {%- if r.undo.rows %}
     <form method="post" action="{{ url_for('intent_layers_v2.change_plan') }}" hx-post="{{ url_for('intent_layers_v2.change_plan') }}" hx-target="#fc-plan" hx-swap="outerHTML" data-fc-undo>
       <input type="hidden" name="list" value="{{ r.list }}">{% if r.undo.devices %}<input type="hidden" name="target" value="devices">{% for d in r.undo.devices %}<input type="hidden" name="device" value="{{ d }}">{% endfor %}{% else %}<input type="hidden" name="layer" value="{{ r.layer }}">{% endif %}
       {% for x in r.undo.rows %}<input type="hidden" name="path" value="{{ x.path }}"><input type="hidden" name="before" value="{{ x.before }}"><input type="hidden" name="after" value="{{ x.after }}">{% endfor %}
-      <p class="op-act"><button type="submit" class="btn btn-small" data-op="fleet-change" hx-disabled-elt="this"><span class="op-idle">Plan the undo…</span><span class="op-busy">Planning…</span></button>{{ how('fleet-change', compact=True, op='undoing a shared settings change') }}</p>
+      <p class="op-act"><button type="submit" class="btn btn-small" data-op="fleet-change" hx-disabled-elt="this"><span class="op-idle">Plan the undo…</span><span class="op-busy">Planning…</span></button></p>
       <p class="small muted">Plans the same settings back to the values they had. Nothing is committed or sent until you approve that plan.</p>
     </form>
     {%- endif %}
@@ -50,7 +50,7 @@
   {%- if r.state in ('paused', 'stopped', 'done') %}
   {%- set landed = r.rows | selectattr('outcome', 'equalto', 'deployed') | list %}
   <div class="op-hd"><h2 id="fc-run-title">{{ r.title }} · {% if r.state == 'paused' %}paused after the canary{% elif r.state == 'stopped' %}stopped{% else %}done{% endif %}</h2>
-    <div class="op-hd-actions">{{ how('fleet-change', compact=True, op='running a shared settings change') }}</div></div>
+    <div class="op-hd-actions">{{ how(['fleet-change', 'deploy']) }}</div></div>
   <div class="op-part"><h3>What</h3><div>
     {%- if r.state == 'stopped' %}
     <div class="notice notice-danger" data-fc-stopped>{{ icon('warn') }}<p><strong>Stopped:</strong> {{ r.stopped }}.{% if r.became %} {{ r.became }}.{% endif %} The devices after it were not attempted.</p></div>
@@ -73,7 +73,7 @@
   <form method="post" action="{{ url_for('intent_layers_v2.change_go_on') }}" hx-post="{{ url_for('intent_layers_v2.change_go_on') }}" hx-target="#fc-plan" hx-swap="outerHTML">
   <input type="hidden" name="job" value="{{ r.job }}"><input type="hidden" name="list" value="{{ r.list }}"><input type="hidden" name="layer" value="{{ r.layer }}">
   <div class="op-part"><h3>Next</h3><div>
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="fleet-change" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Go on: the {{ r.left | length }} left</span><span class="op-busy">Starting the rest…</span></button>{{ how('fleet-change', compact=True, op='running a shared settings change') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="fleet-change" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">Go on: the {{ r.left | length }} left</span><span class="op-busy">Starting the rest…</span></button>
       <a class="btn btn-small" href="{{ url_for('intent_layers_v2.page', list=r.list, layer=r.layer) }}">Leave it paused</a></p>
     <p class="small muted">Each device's program is checked again before it is sent. Leaving it paused sends nothing more; the shared settings stay committed, so the devices not yet run show intent unmet until they are.</p>
   </div></div>

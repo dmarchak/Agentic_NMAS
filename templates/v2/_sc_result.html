@@ -20,7 +20,7 @@
   <div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Not run:</strong> {{ r.record.refused }} No device was asked.</p></div>
   {%- else %}
   <div class="sc-hd"><h2 id="sc-result-h">{{ r.record.commands | length }} command{{ 's' if r.record.commands | length != 1 }} on {{ r.record.total }} device{{ 's' if r.record.total != 1 }}
-    {% if r.state == 'running' %}{{ badge('running', 'warn') }}{% elif r.failed %}{{ badge('failed', 'danger') }}{% else %}{{ badge('done', 'ok') }}{% endif %}</h2></div>
+    {% if r.state == 'running' %}{{ badge('running', 'warn') }}{% elif r.failed %}{{ badge('failed', 'danger') }}{% else %}{{ badge('done', 'ok') }}{% endif %}</h2><span class="how-head">{{ how('show-commands', 'grouping') }}</span></div>
   <p class="muted">By {{ r.record.who | people }}, {{ stamp(r.record.at) }}{% if r.record.took_s is not none %}, {{ r.record.took_s }} s{% endif %}.{% if r.record.reason %}{% if r.record.urgent %} Level {{ r.record.urgent }}, allowed by the reason.{% endif %} Why: {{ r.record.reason }}.{% endif %} Recorded in History.</p>
   {%- if r.error %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>Not recorded:</strong> {{ r.error }}</p></div>{% endif %}
   {%- if r.failed %}<div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p><strong>The run failed before it finished:</strong> {{ r.failed }} {{ r.record.done }} of {{ r.record.total }} devices had been read and are kept below; the others were not read. Run it again from <a href="{{ url_for('reads_v2.show_commands', list=r.list) }}">Show commands</a>.</p></div>{% endif %}
@@ -99,7 +99,7 @@
     <input type="hidden" name="command" value="{{ c.command }}">
     <fieldset><legend>Ignore when grouping (from the answers' header line)</legend>
       {%- for name in c.columns %}<label class="mono" data-key="col-{{ name }}"><input type="checkbox" name="column" value="{{ name }}"{% if name in c.ignore %} checked{% endif %}> {{ name }}</label>{% endfor %}
-      <button type="submit" class="btn btn-small" data-op="show-commands" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Group again</span><span class="op-busy">Grouping again…</span></button>{{ how('show-commands', 'grouping', compact=True, op='grouping') }}
+      <button type="submit" class="btn btn-small" data-op="show-commands" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Group again</span><span class="op-busy">Grouping again…</span></button>
       <span class="muted small">Recorded with the run, as you. The answers are kept whole; only the grouping changes. Nothing is asked of any device.</span></fieldset>
   </form>
   {%- endif %}

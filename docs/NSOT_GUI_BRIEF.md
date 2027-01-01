@@ -1005,6 +1005,17 @@ Built as drawn (the mockups artifact, page "The manual"):
   when it was written were named there as known gaps and given their words (register C522,
   2026-10-16): `C503_KNOWN_GAPS` is empty, its ceiling 0. A card with no heading row of its own
   gained one to carry the words (History's baselines, the Templates library).
+- **One per card (C4738, the operator, 2027-01-01: "One per card"), replacing the two lines
+  above where they differ:** a card or panel draws one "How does this work?", in its header,
+  naming every operation its controls start; a list of several pages opens a panel listing
+  each with its gist and Open (a `page#section` entry opens that section). No link sits beside
+  a control when its card draws another, and none is drawn once per row. Where a card has no
+  header, its one link is on the line every state draws or heads its list (`how-head`); a card
+  drawn in states keeps one link in each; a modal keeps its own (the page behind it is inert);
+  Needs attention's and the incident card's one link is read from the controls drawn
+  (`data_ops`). Each placement is a line in STANDING_APPROVAL_LOG.md. Enforced over every
+  template: tests/manual_actions.py (`problems`), and in a real browser `HELP_BESIDE_JS` and
+  `HELP_NAMES_JS` (tests/test_v2_layout_in_a_browser.py).
 - **Today's pages carry links too**: the onboarding wizard and the pending banner open the
   page in a new tab, since today's pages have no panel.
 - **Help's index lists every operation and screen**, those still on today's app marked, and

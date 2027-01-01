@@ -186,7 +186,8 @@ class TestTheCard:
         assert button and button.group(1) == "Re-subscribe r2's telemetry (101, 102)"
         assert 'hx-disabled-elt="this"' in button.group(0)
         assert 'hx-include="#resub-r2-form"' in button.group(0)
-        assert 'data-manual="telemetry-resubscribe"' in html
+        # C4738: the card's one link lists the re-subscribe page first, with its sections.
+        assert re.search(r'data-manual="telemetry-resubscribe[,"]', html)
         assert "nothing is saved to startup" in html
         assert "their receivers removed together and then added back" in html
         assert "removed first, in the order listed (101, then 102)" in html
@@ -473,7 +474,8 @@ class TestTheCollectorStep:
                         r"the collector's stale session first…</span><span class=\"op-busy\">"
                         r"Reading…</span>", html)
         assert got, "the step is offered, busy on itself"
-        assert 'href="/v2/help/telemetry-resubscribe#the-collector-step"' in html
+        # C4738 ("One per card"): the card's one link lists the step's section among its pages.
+        assert re.search(r'data-manual="[^"]*telemetry-resubscribe#the-collector-step', html)
         r = client.get(H.unescape(got.group(1)) + "&sub=101&sub=102&subs=101,102&picked=1",
                        headers=HX)
         out = r.get_data(as_text=True)

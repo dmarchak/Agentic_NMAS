@@ -22,13 +22,14 @@
 {%- if n.error %}
   <p class="small warn-text">{{ icon('warn', 14) }} Known noise: {{ n.error }}.</p>
 {%- endif %}
+  <p class="how-head small">{{ how('heal', 'known-noise', compact=True, op='classifying a message as known noise') }}</p>
 {%- for o in n.offers or [] %}
   {%- set mid = 'inc-noise-' ~ o.id -%}
   {%- set again = refused and tried == (o.platform ~ ':' ~ o.mnemonic) -%}
   <div class="small inc-noise-line" data-noise="{{ o.mnemonic }}" data-key="{{ o.id }}"><strong>The lines that fired its alert{{ 's' if o.lines != 1 }}:</strong> <span class="mono">%{{ o.mnemonic }}</span> on {{ o.platform }}, {{ o.lines }} line{{ 's' if o.lines != 1 }}{% if o.interfaces | select | list %} on {{ o.interfaces | select | join(', ') }}{% endif %}.
   {%- if o.held and not o.new %} <span class="inc-noise-held">Classified as known noise by {{ (o.held.by or 'an unrecorded person') | people }} at {{ clock(o.held.at) }}, “{{ o.held.why }}”.</span>
   {%- else %}{% if o.held %} <span class="inc-noise-held">Classified as known noise on {{ o.held.event.split(',') | map('default', 'no interface', true) | join(', ') }}; not on {{ o.new | map('default', 'no interface', true) | join(', ') }}.</span>{% endif %}
-  <span class="op-act"><button type="button" class="btn btn-small btn-outline inc-noise-open" data-op="heal" data-modal-open="{{ mid }}" aria-haspopup="dialog" aria-controls="{{ mid }}" title="Opens the classification with its reason: nothing is recorded until you press Record"{{ gate('configure') }}>{% if o.held %}Extend the classification…{% else %}Known noise…{% endif %}</button>{{ how('heal', 'known-noise', compact=True, op='classifying a message as known noise') }}</span>
+  <span class="op-act"><button type="button" class="btn btn-small btn-outline inc-noise-open" data-op="heal" data-modal-open="{{ mid }}" aria-haspopup="dialog" aria-controls="{{ mid }}" title="Opens the classification with its reason: nothing is recorded until you press Record"{{ gate('configure') }}>{% if o.held %}Extend the classification…{% else %}Known noise…{% endif %}</button></span>
     {%- call modal(mid, ('Extend the classification of %' ~ o.mnemonic) if o.held else ('%' ~ o.mnemonic ~ ' is known noise'), reopen=again) %}
       {%- if again %}
       <p class="small set-result" role="alert">{{ icon('warn', 14) }} <strong>Not recorded:</strong> {{ refused }}.</p>

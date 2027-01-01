@@ -160,7 +160,7 @@
         second one here. -#}
     <p class="small muted">Start AI troubleshooting, above, is this incident's next action.</p>
     {%- elif it.first == 'heal_proposal' %}
-    <button type="button" class="btn btn-small btn-primary" data-op="heal-proposal" data-modal-open="{{ opener }}" aria-haspopup="dialog" aria-controls="{{ opener }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing is sent until you approve">Review the fix…</button>{{ how('heal-proposal', 'card', compact=True, op='reviewing a proposal') }}
+    <button type="button" class="btn btn-small btn-primary" data-op="heal-proposal" data-modal-open="{{ opener }}" aria-haspopup="dialog" aria-controls="{{ opener }}" title="Opens the fix Mercury proposes, with Approve and Decline: nothing is sent until you approve">Review the fix…</button>
     {%- call modal(opener, 'The fix Mercury proposes', wide=True) %}
       <div class="heal-prop" id="heal-prop-{{ r.action.decision }}" hx-get="{{ url_for('heal_proposal_v2.proposal', list_name=r.action.list, decision_id=r.action.decision) }}" hx-trigger="nmas:modal-open once from:closest dialog" hx-swap="outerHTML"><p class="small muted">Reading the proposal as Mercury recorded it, with Approve and Decline…</p></div>
       <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
@@ -169,7 +169,7 @@
     {%- set rd = r.action.device %}
     {#- C3078: a proposal naming the collector step opens the card with it, and says so. -#}
     {%- set stepped = ((p.fixit or {}).proposal or {}).operation == 'telemetry-collector-resubscribe' %}
-    <button type="button" class="btn btn-small btn-primary" data-op="telemetry-resubscribe" data-modal-open="{{ opener }}" aria-haspopup="dialog" aria-controls="{{ opener }}" title="Opens what Re-subscribe will send, read from {{ rd }}'s committed intent: nothing is sent until you confirm">{% if stepped %}Close the collector's stale session for {{ rd }}, then re-subscribe ({{ (r.action.subs or [])|join(', ') }})…{% else %}Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…{% endif %}</button>{{ how('telemetry-resubscribe', 'the-collector-step' if stepped else '', compact=True, op='the collector step' if stepped else 'a re-subscribe') }}
+    <button type="button" class="btn btn-small btn-primary" data-op="telemetry-resubscribe" data-modal-open="{{ opener }}" aria-haspopup="dialog" aria-controls="{{ opener }}" title="Opens what Re-subscribe will send, read from {{ rd }}'s committed intent: nothing is sent until you confirm">{% if stepped %}Close the collector's stale session for {{ rd }}, then re-subscribe ({{ (r.action.subs or [])|join(', ') }})…{% else %}Re-subscribe {{ rd }}'s telemetry ({{ (r.action.subs or [])|join(', ') }})…{% endif %}</button>
     {%- call modal(opener, ('Close the collector\'s stale session for ' ~ rd ~ ', then re-subscribe') if stepped else ('Re-subscribe ' ~ rd ~ '\'s telemetry'), wide=True) %}
       <div class="heal-prop" id="resub-{{ rd | replace('.', '-') }}" hx-get="{{ url_for('resubscribe_v2.preview', name=rd, list=nets[rd][0], subs=(r.action.subs or [])|join(','), fixit=(p.id if p.fixit.state != 'none' else none), collector=('1' if stepped else none)) }}" hx-trigger="nmas:modal-open once from:closest dialog" hx-swap="outerHTML"><p class="small muted">Reading what Re-subscribe will send to {{ rd }}, from its committed intent…</p></div>
       <span class="modal-actions"><button type="button" class="btn btn-small" data-modal-close>Close</button></span>
@@ -196,8 +196,8 @@
         the device page's operation card, logged). Restore intent… is the page's one primary;
         Keep device… beside it. -#}
     {%- set dd = p.departure %}
-    <span class="drift-row" data-departure="{{ dd.device }}"><a class="btn btn-small btn-primary" data-op="restore-intent" href="{{ url_for('device_v2.device', name=dd.device, list=dd.list, tab='overview', op='restore_intent') }}">Restore intent…</a>{{ how('restore-intent', compact=True, op='Restore intent') }}</span>
-    <span class="drift-row"><a class="btn btn-small" data-op="keep-device" href="{{ url_for('device_v2.device', name=dd.device, list=dd.list, tab='overview', op='keep_device') }}">Keep device…</a>{{ how('keep-device', compact=True, op='Keep device') }}</span>
+    <span class="drift-row" data-departure="{{ dd.device }}"><a class="btn btn-small btn-primary" data-op="restore-intent" href="{{ url_for('device_v2.device', name=dd.device, list=dd.list, tab='overview', op='restore_intent') }}">Restore intent…</a></span>
+    <span class="drift-row"><a class="btn btn-small" data-op="keep-device" href="{{ url_for('device_v2.device', name=dd.device, list=dd.list, tab='overview', op='keep_device') }}">Keep device…</a></span>
     {%- else %}
     <a class="btn btn-small btn-primary" href="{{ url_for('device_v2.device', name=d, list=(nets[d][0] if (nets.get(d) or [])|length == 1 else p.network)) }}">Open {{ d }}</a>
     {%- endif %}
@@ -212,7 +212,7 @@
   {%- if p.todo.more %}<p class="inc-more">{{ p.todo.more | times }}</p>{% endif %}
   {%- if it.first %}
   {%- if r.diagnose and r.diagnose.device %}
-  <p class="small inc-diagnose"><span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=r.diagnose.device, list=r.diagnose.list) if r.diagnose.unreachable else url_for('device_v2.device', name=r.diagnose.device, list=r.diagnose.list, op='diagnose', **r.diagnose.args) }}" title="{{ r.diagnose.title }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</span> <span class="muted small">{{ r.diagnose.words }}</span></p>
+  <p class="small inc-diagnose"><span class="op-act"><a class="btn btn-small btn-outline" data-op="diagnose" href="{{ url_for('device_v2.diagnose_unreachable', name=r.diagnose.device, list=r.diagnose.list) if r.diagnose.unreachable else url_for('device_v2.device', name=r.diagnose.device, list=r.diagnose.list, op='diagnose', **r.diagnose.args) }}" title="{{ r.diagnose.title }}">Diagnose…</a></span> <span class="muted small">{{ r.diagnose.words }}</span></p>
   {%- endif %}
   {%- if it.first == 'resubscribe' and (nets.get(r.action.device) or [])|length != 1 %}
   <p class="small muted">Re-subscribe is not offered: {{ (nets.get(r.action.device) or [])|length }} of the networks Mercury holds name a device {{ r.action.device }}, and it is sent only to a device found in exactly one, so which device is not decided.</p>

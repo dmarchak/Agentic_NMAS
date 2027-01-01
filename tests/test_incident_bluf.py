@@ -405,9 +405,13 @@ class TestTheProposal:
             assert (" required" in area.group(0)) == (kind == "modify"), "Deny's reason is optional"
             assert 'name="hash" value="' + "a" * 64 in body
             assert '<span class="op-busy">' in body and 'hx-disabled-elt="this"' in body
-        # Each action carries How does this work?, to its own section.
-        for section in ("approve", "modify", "deny", "hand-over"):
-            assert f'data-manual="fixit-troubleshoot#{section}"' in html, section
+        # C4738 ("One per card", the operator, 2027-01-01): the plan card's one How do these
+        # work? names each action's own section; Hand over's modal keeps its own link.
+        listed = re.search(r'data-manual="(fixit-troubleshoot#approve,[^"]*)"', html)
+        assert listed, "the plan card's one link"
+        for section in ("approve", "modify", "deny"):
+            assert f"fixit-troubleshoot#{section}" in listed.group(1).split(","), section
+        assert 'data-manual="fixit-troubleshoot#hand-over"' in html
         # The plan's steps, each with its preflight; its hash is the record's, not the card's.
         c = plan_card(html)
         steps = re.findall(r'<li class="fixit-plan-item fixit-plan-item-(\w+)" data-step="(\d)"', c)

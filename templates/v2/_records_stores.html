@@ -10,7 +10,7 @@
 <section class="card set-card set-card-wide cq-host" id="records-stores" aria-labelledby="h-records-stores"
   {%- if live %} hx-get="{{ url_for('settings_v2.records_stores') }}" hx-trigger="nmas:records from:body, nmas:settings from:body" hx-swap="outerHTML"{% endif %}>
   {%- set on_db = st | selectattr('backend', 'equalto', 'postgres') | list %}
-  <div class="card-head"><h2 id="h-records-stores">Record stores</h2>{{ badge(on_db | length ~ ' of ' ~ st | length ~ ' on the database', 'neutral') }}</div>
+  <div class="card-head"><h2 id="h-records-stores">Record stores</h2>{{ badge(on_db | length ~ ' of ' ~ st | length ~ ' on the database', 'neutral') }}<span class="card-head-how">{{ how(['records-database#move', 'records-database#back']) }}</span></div>
   {%- if refused %}
   <div class="notice notice-danger set-result" role="alert">{{ icon('warn', 16) }}<div><strong>Not moved:</strong> {{ refused }}. Nothing was changed.</div></div>
   {%- endif %}
@@ -61,7 +61,7 @@
     <input type="hidden" name="fingerprint" value="{{ pv.fingerprint }}">
     <input type="hidden" name="store" value="{{ pv.store }}">
     {%- if pv.db.ok and not wrong and not unparsable %}
-    <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="records-database" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{% if back %}Move back{% elif total %}Move {{ total }} {{ pv.unit or 'line' }}{{ '' if total == 1 else 's' }}{% else %}Switch to the database (no {{ pv.unit or 'line' }}s to copy){% endif %}</span><span class="op-busy">{{ 'Moving back…' if back else 'Moving…' }}</span></button>{{ how('records-database', 'back' if back else 'move', op='moving back' if back else 'moving a store') }}</span>
+    <span class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="records-database" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">{% if back %}Move back{% elif total %}Move {{ total }} {{ pv.unit or 'line' }}{{ '' if total == 1 else 's' }}{% else %}Switch to the database (no {{ pv.unit or 'line' }}s to copy){% endif %}</span><span class="op-busy">{{ 'Moving back…' if back else 'Moving…' }}</span></button></span>
     {%- endif %}
     <button type="button" class="btn btn-small" hx-get="{{ url_for('settings_v2.records_stores') }}" hx-target="#records-stores" hx-swap="outerHTML">Cancel</button>
     <span class="muted small">Bound to these counts: if a line is written before you confirm, it is refused and you preview again. The files are kept{{ '' if back else ', read-only, for a release' }}.</span>
@@ -83,9 +83,9 @@
         {%- else %}<span class="muted small">not checked yet: the check runs every 5 minutes</span>{% endif %}</td>
       <td>
         {%- if s.backend == 'postgres' %}
-        <span class="op-act"><button type="button" class="btn btn-small" data-op="records-database" hx-post="{{ url_for('settings_v2.records_store_preview', direction='back') }}" hx-vals='{"store": "{{ s.store }}"}' hx-target="#records-stores" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Move back to files…</span><span class="op-busy">Previewing the move…</span></button>{{ how('records-database', 'back', compact=not loop.first, op='moving a store back') }}</span>
+        <span class="op-act"><button type="button" class="btn btn-small" data-op="records-database" hx-post="{{ url_for('settings_v2.records_store_preview', direction='back') }}" hx-vals='{"store": "{{ s.store }}"}' hx-target="#records-stores" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Move back to files…</span><span class="op-busy">Previewing the move…</span></button></span>
         {%- else %}
-        <span class="op-act"><button type="button" class="btn btn-small" data-op="records-database" hx-post="{{ url_for('settings_v2.records_store_preview', direction='move') }}" hx-vals='{"store": "{{ s.store }}"}' hx-target="#records-stores" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Move to the database…</span><span class="op-busy">Previewing the move…</span></button>{{ how('records-database', 'move', compact=not loop.first, op='moving a store') }}</span>
+        <span class="op-act"><button type="button" class="btn btn-small" data-op="records-database" hx-post="{{ url_for('settings_v2.records_store_preview', direction='move') }}" hx-vals='{"store": "{{ s.store }}"}' hx-target="#records-stores" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Move to the database…</span><span class="op-busy">Previewing the move…</span></button></span>
         {%- endif %}</td>
     </tr>
     {%- endfor %}

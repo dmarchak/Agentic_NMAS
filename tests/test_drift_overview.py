@@ -447,12 +447,17 @@ class TestTheChoices:
                         "/v2/device/r3/deploy?back=overview&amp;focus=removal&amp;list=Lab",
                         "/v2/device/r3?tab=overview&amp;op=deploy&amp;focus=removal&amp;list=Lab"),
         }
+        # C4738 ("One per card", the operator, 2027-01-01): the card draws one link, after its
+        # first choice, naming the page of every choice it offers; no link beside the others.
+        (one,) = re.findall(r'<a class="how-link[^"]*"[^>]*>', html)
+        manual = re.search(r'data-manual="([^"]*)"', one).group(1).split(",")
         for op, (label, get, href) in want.items():
-            a = re.search(rf'<a class="btn btn-small" data-op="{op}"[^>]*>.*?</a>(<a class="how-link[^>]*>)', html, re.S)
+            a = re.search(rf'<a class="btn btn-small" data-op="{op}"[^>]*>.*?</a>', html, re.S)
             assert a, op
             assert f'hx-get="{get}"' in a.group(0) and f'href="{href}"' in a.group(0), a.group(0)
             assert label in a.group(0)
-            assert f'data-manual="{op}"' in a.group(1)
+            assert op in manual, (op, manual)
+            assert not html[a.end():].startswith('<a class="how-link'), op
             # Pressed (C2364): each choice opens its own card in place; Remove lines, with
             # nothing r3 holds that intent lacks, says so in place of itself instead.
             r = lab["client"].get(get.replace("&amp;", "&"))
@@ -465,10 +470,10 @@ class TestTheChoices:
                 assert 'role="menuitem"' not in body, body
             else:
                 assert 'id="device-op"' in body, op
-        # C503: "How does this work?" in words once in the card, the others the (i) alone.
-        assert html.count("How does capture work?</span>") == 1
-        # Three: C2336 added "Read it again" (Check drift now…) beside deploy and removal.
-        assert html.count('class="how-link compact"') == 3
+        # C503 and C4738: "How does this work?" in words once in the card, and no other link.
+        assert html.count("How does this work?</span>") == 1
+        assert 'class="how-link compact"' not in html
+        assert manual[0] == "drift-check#one-device", manual
         assert "capture first, or the apply refuses with nothing sent" in html
 
     def test_a_detail_that_cannot_be_read_says_couldnt_load_in_place(self, lab, monkeypatch):  # noqa: F811

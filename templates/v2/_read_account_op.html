@@ -80,7 +80,7 @@
   </div></div>
   <div class="op-part"><h3>Reason</h3><div>
     <label class="sr-only" for="ra-reason">Reason</label><textarea id="ra-reason" name="reason" class="set-reason" rows="2" required placeholder="Why these devices get the read-only account (recorded with the commit)"></textarea>
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Preview the intent change</span><span class="op-busy">Checking each device…</span></button>{{ how('credentials', 'add-read-account', compact=True, op='Add the read-only account') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Preview the intent change</span><span class="op-busy">Checking each device…</span></button>
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
   </div></div>
   </form>
@@ -104,7 +104,7 @@
 {%- elif op.state == 'add_preview' %}
 {%- set p = op.p %}
 <section class="op-card" aria-labelledby="ra-prev-h">
-  <div class="op-hd"><h2 id="ra-prev-h">Add the read-only account to {{ p.taking | length }} device{{ '' if p.taking | length == 1 else 's' }}' intent</h2><div class="op-hd-actions">{{ how('credentials', 'add-read-account', compact=True, op='Add the read-only account') }}</div></div>
+  <div class="op-hd"><h2 id="ra-prev-h">Add the read-only account to {{ p.taking | length }} device{{ '' if p.taking | length == 1 else 's' }}' intent</h2><div class="op-hd-actions">{{ how(['credentials#add-read-account', 'credentials#update-read-account'], compact=True) }}</div></div>
   {%- if op.refused %}<div class="op-part"><h3>Not written</h3><div><div class="notice notice-danger" role="alert" data-ra-add-refused>{{ icon('warn', 16) }}<p><strong>Nothing was written:</strong> {{ op.refused }}.</p></div></div></div>{% endif %}
   {%- if p.error %}<div class="op-part"><h3>Refused</h3><div><div class="notice notice-danger" role="alert">{{ icon('warn', 16) }}<p>{{ p.error }}.</p></div></div></div>{% endif %}
   <div class="op-part"><h3>What</h3><div>
@@ -130,7 +130,7 @@
     <p class="small">{{ p.updating | map(attribute='device') | join(', ') }}: {{ 'its' if p.updating | length == 1 else 'their' }} intent holds the read-only account's lines in another form. Add never changes a held line in passing; <strong>Update the read-only account's lines</strong> is that edit, previewed line by line, nothing written yet.</p>
     <form method="post" action="{{ url_for('credential_profiles_v2.read_account_add_preview') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_add_preview') }}" hx-target="#ra-op" hx-swap="outerHTML" autocomplete="off" data-ra-update-offer>
     <input type="hidden" name="mode" value="update"><input type="hidden" name="reason" value="{{ op.reason }}">{% for u in p.updating %}<input type="hidden" name="device" value="{{ u.network }}/{{ u.device }}">{% endfor %}
-    <p class="op-act"><button type="submit" class="btn btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Update the read-only account's lines…</span><span class="op-busy">Checking each device…</span></button>{{ how('credentials', 'update-read-account', compact=True, op="Update the read-only account's lines") }}</p>
+    <p class="op-act"><button type="submit" class="btn btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Update the read-only account's lines…</span><span class="op-busy">Checking each device…</span></button></p>
     </form>
   </div></div>
   {%- endif %}
@@ -143,7 +143,7 @@
     <label class="sr-only" for="ra-reason2">Reason</label><textarea id="ra-reason2" name="reason" class="set-reason" rows="2" required>{{ op.reason }}</textarea>
     <p class="small muted">Preview <span class="mono" title="sha256:{{ p.hash }}">{{ p.hash[:12] }}</span>: if a device's intent moved since, nothing is written and it says which.</p>
     {%- if may.may %}
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('approve') }}{% if not p.taking %} disabled aria-disabled="true" data-refused="Not available: no ticked device takes the change"{% endif %}><span class="op-idle">Add to {{ p.taking | length }} device{{ '' if p.taking | length == 1 else 's' }}' intent</span><span class="op-busy">Committing…</span></button>{{ how('credentials', 'add-read-account', compact=True, op='Add the read-only account') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('approve') }}{% if not p.taking %} disabled aria-disabled="true" data-refused="Not available: no ticked device takes the change"{% endif %}><span class="op-idle">Add to {{ p.taking | length }} device{{ '' if p.taking | length == 1 else 's' }}' intent</span><span class="op-busy">Committing…</span></button>
     {%- else %}<p class="muted small">{{ may.statement }} Nothing can be committed from here.</p><p>{% endif %}
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Back</a>
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
@@ -183,7 +183,7 @@
     <label class="sr-only" for="ra-reason3">Reason</label><textarea id="ra-reason3" name="reason" class="set-reason" rows="2" required>{{ op.reason }}</textarea>
     <p class="small muted">Preview <span class="mono" title="sha256:{{ p.hash }}">{{ p.hash[:12] }}</span>: if a device's intent moved since, nothing is written and it says which.</p>
     {%- if may.may %}
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('approve') }}{% if not p.taking %} disabled aria-disabled="true" data-refused="Not available: no ticked device's lines change"{% endif %}><span class="op-idle">Update {{ p.taking | length }} device{{ '' if p.taking | length == 1 else 's' }}' intent</span><span class="op-busy">Committing…</span></button>{{ how('credentials', 'update-read-account', compact=True, op="Update the read-only account's lines") }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('approve') }}{% if not p.taking %} disabled aria-disabled="true" data-refused="Not available: no ticked device's lines change"{% endif %}><span class="op-idle">Update {{ p.taking | length }} device{{ '' if p.taking | length == 1 else 's' }}' intent</span><span class="op-busy">Committing…</span></button>
     {%- else %}<p class="muted small">{{ may.statement }} Nothing can be committed from here.</p><p>{% endif %}
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_add_form') }}" hx-target="#ra-op" hx-swap="outerHTML">Back</a>
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
@@ -192,7 +192,7 @@
 </section>
 {%- elif op.state == 'added' %}
 <section class="op-card op-{{ 'danger' if op.error else 'ok' }}" aria-labelledby="ra-added-h">
-  <div class="op-hd"><h2 id="ra-added-h">{% if op.updated %}{{ 'Partly updated' if op.error else 'Updated' }} in intent{% else %}{{ 'Partly added' if op.error else 'Added' }} to intent{% endif %}</h2><div class="op-hd-actions">{{ how('credentials', 'add-read-account', compact=True, op='Add the read-only account') }}</div></div>
+  <div class="op-hd"><h2 id="ra-added-h">{% if op.updated %}{{ 'Partly updated' if op.error else 'Updated' }} in intent{% else %}{{ 'Partly added' if op.error else 'Added' }} to intent{% endif %}</h2><div class="op-hd-actions">{{ how(['credentials#add-read-account', 'read-account-rollout'], compact=True) }}</div></div>
   <div class="op-part"><h3>What</h3><div>
     {%- for c in op.commits %}
     {%- if c.commit %}<p data-ra-committed>{{ icon('tick', 16) }} <strong>{{ c.network }}</strong>: {{ c.devices | join(', ') }}, committed as {{ op.actor | people }}, <code title="{{ c.commit }}">{{ c.commit[:10] }}</code>.</p>
@@ -203,7 +203,7 @@
   {%- if op.roll %}{{ roll_form(op.roll) }}{% endif %}
   {#- C3531: each further network committed opens its own rollout, its devices named. -#}
   {%- for m in op.more or [] %}
-  <p class="small" data-ra-roll-more="{{ m.network }}">{{ m.network }} was committed too: <span class="op-act"><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=m.network, device=m.devices) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=m.network, device=m.devices) }}" hx-target="#ra-op" hx-swap="outerHTML">Roll out {{ m.network }}…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }}</span></p>
+  <p class="small" data-ra-roll-more="{{ m.network }}">{{ m.network }} was committed too: <span class="op-act"><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=m.network, device=m.devices) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=m.network, device=m.devices) }}" hx-target="#ra-op" hx-swap="outerHTML">Roll out {{ m.network }}…</a></span></p>
   {%- endfor %}
 </section>
 {%- elif op.state == 'roll_form' %}
@@ -219,7 +219,7 @@
 {%- elif op.state == 'roll_plan' %}
 {%- set p = op.plan %}
 <section class="op-card" aria-labelledby="ra-planned-h">
-  <div class="op-hd"><h2 id="ra-planned-h">{{ p.network }}'s rollout</h2><div class="op-hd-actions">{{ how('read-account-rollout', 'preview', compact=True, op='the rollout') }}</div></div>
+  <div class="op-hd"><h2 id="ra-planned-h">{{ p.network }}'s rollout</h2><div class="op-hd-actions">{{ how(['read-account-rollout#preview', 'read-account-rollout#run'], compact=True) }}</div></div>
   <div class="op-part"><h3>What</h3><div>
     <p data-ra-plan-summary><strong>{{ p.devices | length }} device{{ '' if p.devices | length == 1 else 's' }}, {{ p.batches | length }} wave{{ '' if p.batches | length == 1 else 's' }}</strong> · {{ badge(p.devices | length ~ ' to send', 'ok') }}{% if p.carries %} {{ badge(p.carries | length ~ " carr" ~ ('ies' if p.carries | length == 1 else 'y') ~ " Mercury's management path", 'warn') }}{% endif %} {{ badge(p.unchanged | length ~ ' send nothing', 'muted') }} {{ badge(p.refused | length ~ ' refused', 'danger' if p.refused else 'muted') }}</p>
     <p class="small muted">Planned in {{ op.elapsed_s }} s · sha256 <span class="mono" title="{{ p.hash }}">{{ p.hash[:12] }}</span> · at <code title="{{ p.base }}">{{ p.base[:10] }}</code></p>
@@ -253,9 +253,9 @@
   {{ roll_hidden(op.roll) }}<input type="hidden" name="hash" value="{{ p.hash }}">
   <div class="op-part"><h3>Confirm</h3><div>
     {%- if p.blocked %}
-    <p data-ra-no-confirm><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=p.network) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=p.network) }}" hx-target="#ra-op" hx-swap="outerHTML">Preview the rollout again…</a>{{ how('read-account-rollout', 'preview', compact=True, op='the rollout') }}
+    <p data-ra-no-confirm><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=p.network) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=p.network) }}" hx-target="#ra-op" hx-swap="outerHTML">Preview the rollout again…</a>
     {%- elif may_send.may %}
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="read-account-rollout" hx-disabled-elt="this"{{ gate('confirm') }}{% if not p.batches %} disabled aria-disabled="true" data-refused="Not available: no device's program changes"{% endif %}><span class="op-idle">Deploy the canary</span><span class="op-busy">Deploying…</span></button>{{ how('read-account-rollout', 'run', compact=True, op='the rollout') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="read-account-rollout" hx-disabled-elt="this"{{ gate('confirm') }}{% if not p.batches %} disabled aria-disabled="true" data-refused="Not available: no device's program changes"{% endif %}><span class="op-idle">Deploy the canary</span><span class="op-busy">Deploying…</span></button>
     {%- else %}<p class="muted small">{{ may_send.statement }} Nothing can be sent from here.</p><p>{% endif %}
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
     <p class="small muted">Confirms sha256 {{ p.hash[:12] }}: if a program, the order or the repository moved, nothing is sent and it says so.</p>
@@ -270,7 +270,7 @@
 {%- elif op.state == 'roll_run' %}
 {%- set r = op.r %}
 <section class="op-card op-{{ 'danger' if r.state == 'stopped' else 'ok' if r.state == 'done' and not r.departs else 'warn' }}" aria-labelledby="ra-ran-h">
-  <div class="op-hd"><h2 id="ra-ran-h">Rolling out to {{ r.network }} · {% if r.state == 'paused' %}paused after the canary{% elif r.state == 'stopped' %}stopped{% else %}done{% if r.departs %}, {{ r.departs | length }} not at {{ 'its' if r.departs | length == 1 else 'their' }} intent{% endif %}{% endif %}</h2><div class="op-hd-actions">{{ how('read-account-rollout', 'run', compact=True, op='the rollout') }}</div></div>
+  <div class="op-hd"><h2 id="ra-ran-h">Rolling out to {{ r.network }} · {% if r.state == 'paused' %}paused after the canary{% elif r.state == 'stopped' %}stopped{% else %}done{% if r.departs %}, {{ r.departs | length }} not at {{ 'its' if r.departs | length == 1 else 'their' }} intent{% endif %}{% endif %}</h2><div class="op-hd-actions">{{ how(['read-account-rollout#run', 'read-account-rollout#preview'], compact=True) }}</div></div>
   {%- if r.state == 'stopped' %}<div class="op-part"><h3>Stopped</h3><div><div class="notice notice-danger" role="alert" data-ra-stopped>{{ icon('warn', 16) }}<p><strong>Stopped:</strong> {{ r.stopped }}.{% if r.became %} {{ r.became }}.{% endif %} {{ r.not_started | length }} not started{% if r.not_started %} ({{ r.not_started[:12] | join(', ') }}{% if r.not_started | length > 12 %} and {{ r.not_started | length - 12 }} more{% endif %}){% endif %}. {% if r.told.error %}The team was NOT told: {{ r.told.error }}.{% else %}The team was told ({{ r.told.sent or 0 }} sent{% if r.told.failed %}, {{ r.told.failed }} failed{% endif %}).{% endif %}</p></div></div></div>{% endif %}
   <div class="op-part"><h3>Waves</h3><div>
     {%- for w in r.waves %}
@@ -288,13 +288,13 @@
   <input type="hidden" name="job" value="{{ op.job }}">
   <div class="op-part"><h3>Next</h3><div>
     {%- if may_send.may %}
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="read-account-rollout" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Continue the rollout</span><span class="op-busy">Deploying…</span></button>{{ how('read-account-rollout', 'run', compact=True, op='the rollout') }}</p>
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="read-account-rollout" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Continue the rollout</span><span class="op-busy">Deploying…</span></button></p>
     {%- else %}<p class="muted small">{{ may_send.statement }} Nothing can be sent from here.</p>{% endif %}
     <p class="small muted">The canary deployed, verified and saved. Continue runs every wave left by itself, each device's program checked against the confirmed one before it is sent. Not pressed, nothing more is sent: the run stays paused, and the coverage says "not deployed yet".</p>
   </div></div>
   </form>
   {%- elif r.state == 'stopped' %}
-  <div class="op-part"><h3>Next</h3><div><p><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=r.network) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=r.network) }}" hx-target="#ra-op" hx-swap="outerHTML">Preview the rollout again…</a>{{ how('read-account-rollout', 'preview', compact=True, op='the rollout') }}</p></div></div>
+  <div class="op-part"><h3>Next</h3><div><p><a class="btn btn-small" data-op="read-account-rollout" href="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=r.network) }}" hx-get="{{ url_for('credential_profiles_v2.read_account_rollout_form', network=r.network) }}" hx-target="#ra-op" hx-swap="outerHTML">Preview the rollout again…</a></p></div></div>
   {%- endif %}
 </section>
 {%- elif op.state == 'roll_refused' %}
@@ -306,7 +306,7 @@
 {%- elif op.state == 'probe_preview' %}
 {%- set p = op.p %}
 <section class="op-card" aria-labelledby="ra-pp-h">
-  <div class="op-hd"><h2 id="ra-pp-h">Probe {{ p.device }}'s read-only account</h2><div class="op-hd-actions">{{ how('read-account-probe', compact=True, op='the probe') }}</div></div>
+  <div class="op-hd"><h2 id="ra-pp-h">Probe {{ p.device }}'s read-only account</h2><div class="op-hd-actions">{{ how(['read-account-probe', 'read-account-probe#run'], compact=True) }}</div></div>
   {%- if not p.ok %}
   <div class="op-part"><h3>Refused</h3><div><div class="notice notice-danger" role="alert" data-ra-probe-refused>{{ icon('warn', 16) }}<p><strong>Nothing to probe:</strong> {{ p.refused }}.</p></div></div></div>
   {%- else %}
@@ -319,7 +319,7 @@
   <input type="hidden" name="network" value="{{ p.network }}"><input type="hidden" name="device" value="{{ p.device }}"><input type="hidden" name="hash" value="{{ p.hash }}">
   <div class="op-part"><h3>Confirm</h3><div>
     {%- if may_send.may %}
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="read-account-probe" hx-disabled-elt="this"{{ gate('confirm') }}{% if p.now %} disabled aria-disabled="true" data-refused="Not now: {{ p.now }}"{% endif %}><span class="op-idle">Probe {{ p.device }}</span><span class="op-busy">Probing…</span></button>{{ how('read-account-probe', 'run', compact=True, op='the probe') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="read-account-probe" hx-disabled-elt="this"{{ gate('confirm') }}{% if p.now %} disabled aria-disabled="true" data-refused="Not now: {{ p.now }}"{% endif %}><span class="op-idle">Probe {{ p.device }}</span><span class="op-busy">Probing…</span></button>
     {%- else %}<p class="muted small">{{ may_send.statement }} Nothing can be run from here.</p><p>{% endif %}
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
     <p class="small muted">Program sha256 <span class="mono" title="{{ p.hash }}">{{ p.hash[:12] }}</span>: if the account, a read's argument or what Mercury holds for {{ p.device }} moved, nothing connects and it says so.</p>
@@ -389,9 +389,9 @@
   <input type="hidden" name="name" value="{{ p.profile }}"><input type="hidden" name="hash" value="{{ p.fingerprint }}">
   <div class="op-part"><h3>Confirm</h3><div>
     {%- if p.error %}
-    <p><button type="submit" class="btn btn-small" data-op="credentials" formaction="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-target="#ra-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview it again</span><span class="op-busy">Starting the preview…</span></button>{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}
+    <p><button type="submit" class="btn btn-small" data-op="credentials" formaction="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-target="#ra-op" hx-swap="outerHTML" hx-disabled-elt="this"><span class="op-idle">Preview it again</span><span class="op-busy">Starting the preview…</span></button>
     {%- elif may_send.may %}
-    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{% if p.devices %}Carry it to {{ p.devices | length }} device{{ '' if p.devices | length == 1 else 's' }}{% else %}Make it current{% endif %}</span><span class="op-busy">Carrying…</span></button>{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}
+    <p class="op-act"><button type="submit" class="btn btn-primary btn-small" data-op="credentials" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">{% if p.devices %}Carry it to {{ p.devices | length }} device{{ '' if p.devices | length == 1 else 's' }}{% else %}Make it current{% endif %}</span><span class="op-busy">Carrying…</span></button>
     {%- else %}<p class="muted small">{{ may_send.statement }} Nothing can be sent from here.</p><p>{% endif %}
       <a class="btn btn-small" href="{{ url_for('credential_profiles_v2.page') }}" hx-get="{{ url_for('credential_profiles_v2.read_account_close') }}" hx-target="#ra-op" hx-swap="outerHTML">Cancel</a></p>
     {%- if not p.error %}<p class="small muted">Confirms fingerprint <span class="mono">{{ p.fingerprint }}</span>: if a device's line, the devices holding the account or the new password moved, nothing is sent and it says so.</p>{% endif %}
@@ -417,7 +417,7 @@
   </div></div>
   {%- if not r.promoted %}
   <form method="post" action="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-post="{{ url_for('credential_profiles_v2.read_account_carry_preview') }}" hx-target="#ra-op" hx-swap="outerHTML"><input type="hidden" name="name" value="{{ r.profile }}">
-  <div class="op-part"><h3>Next</h3><div><p class="op-act"><button type="submit" class="btn btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Carry it to the rest…</span><span class="op-busy">Starting the preview…</span></button>{{ how('credentials', 'carry-read-password', compact=True, op='Carry it to the devices') }}</p>
+  <div class="op-part"><h3>Next</h3><div><p class="op-act"><button type="submit" class="btn btn-small" data-op="credentials" hx-disabled-elt="this"><span class="op-idle">Carry it to the rest…</span><span class="op-busy">Starting the preview…</span></button></p>
     <p class="small muted">The new password stays waiting. The AI's reads of a device that holds it already sign in with it; the rest with the current one.</p></div></div>
   </form>
   {%- endif %}

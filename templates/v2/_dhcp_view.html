@@ -114,7 +114,7 @@
 
 {%- elif g.s.tab == 'lea' %}
 <section class="card dh-sec" aria-labelledby="dh-lea-h">
-  <h2 id="dh-lea-h">Leases</h2>
+  <div class="dh-head2"><h2 id="dh-lea-h">Leases</h2><span class="how-head">{{ how('dhcp-lease-release') }}</span></div>
   {%- if lop is defined and lop %}{% include "v2/_dhcp_lease.html" %}{% endif %}
   <form class="dh-find" method="get" action="{{ url_for('dhcp_v2.page') }}" hx-get="{{ url_for('dhcp_v2.region') }}" hx-target="#dhcp" hx-swap="outerHTML" hx-trigger="change, submit">
     <input type="hidden" name="list" value="{{ g.list }}"><input type="hidden" name="tab" value="lea">
@@ -148,7 +148,7 @@
         {%- endif %}
         {%- if g.writable %}
         {%- set fam = 'IPv6' if x.svc == 'dhcp6' else 'IPv4' %}
-        <td class="dh-acts"><a class="btn btn-small" href="{{ url_for('dhcp_v2.lease_preview', list=g.list, family=fam, address=l.address) }}" hx-get="{{ url_for('dhcp_v2.lease_preview', list=g.list, family=fam, address=l.address) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-lease-release" aria-label="Release the lease on {{ at }}">Release lease…</a>{{ how('dhcp-lease-release', compact=True, op='a lease release') }}</td>
+        <td class="dh-acts"><a class="btn btn-small" href="{{ url_for('dhcp_v2.lease_preview', list=g.list, family=fam, address=l.address) }}" hx-get="{{ url_for('dhcp_v2.lease_preview', list=g.list, family=fam, address=l.address) }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-lease-release" aria-label="Release the lease on {{ at }}">Release lease…</a></td>
         {%- endif %}
       </tr>
       {%- endfor %}
@@ -199,14 +199,14 @@
 {%- else %}
 {%- if xop is defined and xop %}<section class="card dh-sec">{% include "v2/_dhcp_exclusion.html" %}</section>{% endif %}
 <section class="card dh-sec" aria-labelledby="dh-con-h">
-  <h2 id="dh-con-h">Conflicts{% if g.conflicts %} ({{ g.conflicts | length }}){% endif %} <span class="faint small">a static address inside a pool, not excluded</span></h2>
+  <div class="dh-head2"><h2 id="dh-con-h">Conflicts{% if g.conflicts %} ({{ g.conflicts | length }}){% endif %} <span class="faint small">a static address inside a pool, not excluded</span></h2><span class="how-head">{{ how('dhcp-exclusion') }}</span></div>
   {%- if g.conflicts %}
   <div class="dh-scroll"><table class="table">
     <thead><tr><th scope="col">Address</th><th scope="col">Pool</th><th scope="col">Assigned by</th><th scope="col">Leased now</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead>
     <tbody>{% for c in g.conflicts %}<tr>
       <td class="mono">{{ c.address }}</td><td class="mono">{{ c.pool }}</td>
       <td>intent: {{ c.place }}</td><td>{{ c.leased }}</td>
-      <td>{% if g.writable %}<a class="btn btn-small btn-primary" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add', family=c.family, id=c.id, range=c.address, source='intent', detail=c.place ~ ' in intent', reason=c.place ~ ' in intent, a static address') }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add', family=c.family, id=c.id, range=c.address, source='intent', detail=c.place ~ ' in intent', reason=c.place ~ ' in intent, a static address') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion">Exclude {{ c.address }}…</a>{{ how('dhcp-exclusion', compact=True, op='an exclusion') }}{% endif %}</td>
+      <td>{% if g.writable %}<a class="btn btn-small btn-primary" href="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add', family=c.family, id=c.id, range=c.address, source='intent', detail=c.place ~ ' in intent', reason=c.place ~ ' in intent, a static address') }}" hx-get="{{ url_for('dhcp_v2.exclusion_preview', list=g.list, op='add', family=c.family, id=c.id, range=c.address, source='intent', detail=c.place ~ ' in intent', reason=c.place ~ ' in intent, a static address') }}" hx-target="#dhcp" hx-swap="outerHTML" data-op="dhcp-exclusion">Exclude {{ c.address }}…</a>{% endif %}</td>
     </tr>{% endfor %}</tbody>
   </table></div>
   {%- else %}

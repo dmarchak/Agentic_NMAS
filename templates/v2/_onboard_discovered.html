@@ -63,6 +63,7 @@
   {%- if not grp.rows %}
   <p class="small faint">{% if grp.total %}None matches the filter.{% elif grp.key == 'asking' %}No device the tool doesn't know is asking now.{% else %}None.{% endif %}</p>
   {%- elif grp.key == 'asking' %}
+  <p class="how-head small">{{ how('onboard', op='a Pick') }}</p>
   <div class="dh-scroll"><table class="table">
     <thead><tr><th scope="col">MAC</th><th scope="col">Vendor class (opt. 60)</th><th scope="col">Client-id (opt. 61)</th><th scope="col">Hostname sent</th><th scope="col">Its lease</th><th scope="col">Asking since</th><th scope="col">Last asked</th><th scope="col">Next request</th><th scope="col"><span class="sr-only">Pick</span></th></tr></thead>
     <tbody>
@@ -76,7 +77,7 @@
       <td>{{ at(d.first_seen) }}</td>
       <td>{{ at(d.last_asked) }}</td>
       <td>{% if d.cadence.next %}{{ d.cadence.next }} <span class="faint small">({{ d.cadence.words }})</span>{% else %}<span class="faint small">{{ d.cadence.words }}</span>{% endif %}</td>
-      <td class="dv-pick"><a class="btn btn-small" data-op="onboard" href="{{ url_for('onboard_v2.new', list=g.list, mac=d.mac) }}" hx-get="{{ url_for('onboard_v2.new', list=g.list, mac=d.mac) }}" hx-target="#onboard-add" hx-swap="outerHTML">Pick…</a>{{ how('onboard', compact=True, op='a Pick') }}</td>
+      <td class="dv-pick"><a class="btn btn-small" data-op="onboard" href="{{ url_for('onboard_v2.new', list=g.list, mac=d.mac) }}" hx-get="{{ url_for('onboard_v2.new', list=g.list, mac=d.mac) }}" hx-target="#onboard-add" hx-swap="outerHTML">Pick…</a></td>
     </tr>
     {%- endfor %}
     </tbody>

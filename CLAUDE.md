@@ -313,7 +313,10 @@ Each rule ends with where it is enforced; `[not mechanised]` means only this fil
   and search: not mechanised]
 - **The manual covers every screen and operation:** a page per sidebar item and device tab, a How
   it works page per operation naming each step its code declares, a diagram on each in the flow
-  of the text, "How does this work?" beside every action, all clicked in a real browser. A v2
+  of the text, "How does this work?" once per card or panel, in its header, opening the page
+  for every operation the card offers (the operator, 2027-01-01: "One per card"; cost: an
+  action's explanation is one scroll further, on its card's page; prevents: a screen crowded
+  by a link beside every button, C4738), all clicked in a real browser. A v2
   screen is not done without them. [tests/test_manual.py; tests/test_manual_references.py;
   tests/test_v2_layout_in_a_browser.py]
 - **A v2 control is busy on itself until the answer arrives (never a timer) and the result

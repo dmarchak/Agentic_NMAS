@@ -45,7 +45,7 @@
 <div class="heal-cols">
 <div class="heal-col">
   <section class="card set-card heal-card" id="heal-mode" aria-labelledby="h-heal-mode">
-    <div class="card-head"><h2 id="h-heal-mode">Self-healing on {{ net }}</h2>{{ badge(h.chip[0], h.chip[1]) }}</div>
+    <div class="card-head"><h2 id="h-heal-mode">Self-healing on {{ net }}</h2>{{ badge(h.chip[0], h.chip[1]) }}<span class="card-head-how">{{ how('settings', 'self-healing') }}</span></div>
     {%- if saved %}
     <div class="notice notice-{{ 'muted' if saved.recorded else 'warn' }} set-result" role="status">{{ icon('tick', 16) }}<p><strong>Confirmed:</strong> {{ net }}'s self-healing is {{ {'off': 'off', 'dry_run': 'dry run', 'auto': 'Auto'}[saved.mode] }}{% if saved.until %} until {{ saved.until }}, then dry run{% endif %}, policy <span class="mono">{{ saved.policy_fingerprint }}</span>, {{ (saved.changes | length) | counted('value') }} changed, recorded with your reason {{ stamp(saved.at) }}. Nothing was sent to a device.{% if not saved.recorded %} <strong>Saved, and its record could not be written.</strong>{% endif %}</p></div>
     {%- endif %}
@@ -80,14 +80,13 @@
           <option value="{{ m }}"{% if m == cur.mode %} selected{% elif not refused_auto %} data-modal-choice="heal-mode-{{ m }}"{% endif %}{% if refused_auto %} disabled title="{{ M.auto_refused }}"{% endif %}>{{ words }}{% if refused_auto %} (not offered){% endif %}</option>
           {%- endif %}
           {%- endfor %}
-        </select>{% if mode_refused %}<span class="small muted" data-refused-words>({{ mode_refused }})</span>{% endif %}{{ how('settings', 'self-healing', compact=True, op='changing the mode') }}</span>
+        </select>{% if mode_refused %}<span class="small muted" data-refused-words>({{ mode_refused }})</span>{% endif %}</span>
       {%- if cur.mode == 'auto' %}
-      <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-mode-auto" aria-haspopup="dialog" aria-controls="heal-mode-auto" title="Opens Auto's change with its expiry: nothing changes until you confirm it"{{ gate('configure') }}>Change Auto's expiry…</button>{{ how('settings', 'self-healing', compact=True, op="changing Auto's expiry") }}</span>
+      <span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-mode-auto" aria-haspopup="dialog" aria-controls="heal-mode-auto" title="Opens Auto's change with its expiry: nothing changes until you confirm it"{{ gate('configure') }}>Change Auto's expiry…</button></span>
       {%- endif %}
       {%- if cur.set and cur.set != 'off' %}
-      <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('heal_v2.turn_off', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML" hx-disabled-elt="this" title="One press, no confirm: nothing new starts, and a heal already applying finishes its own verify and rollback"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button>{{ how('settings', 'self-healing', compact=True, op='Turn off') }}</span>
+      <span class="op-act"><button type="button" class="btn" data-op="settings" hx-post="{{ url_for('heal_v2.turn_off', list_name=net) }}" hx-target="#heal-tab" hx-swap="outerHTML" hx-disabled-elt="this" title="One press, no confirm: nothing new starts, and a heal already applying finishes its own verify and rollback"{{ gate('configure') }}><span class="op-idle">Turn off</span><span class="op-busy">Turning off…</span></button></span>
       {%- endif %}
-      {{ how('settings', 'self-healing') }}
     </div>
     {#- C4571 (SH5): the fingerprint one level down with the history it keys. -#}
     <details class="set-details" id="heal-history" data-keep="heal-history"><summary>History of this policy</summary>
@@ -132,7 +131,7 @@
         {%- endfor %}
       </tbody>
     </table></div>
-    <div class="set-foot"><span class="op-act"><button type="button" class="btn" data-op="settings" data-modal-open="heal-kinds" aria-haspopup="dialog" aria-controls="heal-kinds" title="Opens the change over the page: nothing changes until you confirm it"{{ gate('configure') }}>Change fix kinds…</button>{{ how('settings', 'self-healing', compact=True, op='changing the fix kinds') }}</span></div>
+    <div class="set-foot"><span class="op-act"><button type="button" class="btn" data-op="settings" data-modal-open="heal-kinds" aria-haspopup="dialog" aria-controls="heal-kinds" title="Opens the change over the page: nothing changes until you confirm it"{{ gate('configure') }}>Change fix kinds…</button></span></div>
   </section>
 </div>
 
@@ -144,7 +143,7 @@
       <tbody>
         {%- for g in h.guards %}
         <tr><td>{{ g.label }}{% for key in g['keys'] %}{{ setting_desc(key) }}{% endfor %}</td><td>{{ g.value }} <span class="set-origin">{{ g.source }}</span></td><td>{{ g.default }}</td>
-          <td class="set-row-acts"><span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-guard-{{ g.part }}" aria-haspopup="dialog" aria-controls="heal-guard-{{ g.part }}" title="Opens the change over the page: nothing changes until you confirm it"{{ gate('configure') }}>Edit…</button>{{ how('settings', 'self-healing', compact=True, op='changing a hard stop') }}</span></td></tr>
+          <td class="set-row-acts"><span class="op-act"><button type="button" class="btn btn-small" data-op="settings" data-modal-open="heal-guard-{{ g.part }}" aria-haspopup="dialog" aria-controls="heal-guard-{{ g.part }}" title="Opens the change over the page: nothing changes until you confirm it"{{ gate('configure') }}>Edit…</button></span></td></tr>
         {%- endfor %}
         {%- for label, words in h.always %}
         <tr><td>{{ label }}</td><td colspan="2"><span class="muted">{{ words }}</span></td><td></td></tr>
@@ -154,7 +153,7 @@
   </section>
 
   <section class="card set-card heal-card" id="heal-told" aria-labelledby="h-heal-told">
-    <div class="card-head"><h2 id="h-heal-told">Who is told</h2></div>
+    <div class="card-head"><h2 id="h-heal-told">Who is told</h2><span class="card-head-how">{{ how(['settings#self-healing', 'ai-background']) }}</span></div>
     {#- C3480: Save's answer (saved or refused) is drawn after the form, never above it, so
         Save and its fields stay where they were pressed. -#}
     {%- set told_answer %}
@@ -188,9 +187,9 @@
         <dd class="heal-events">{%- for key, words, _covers in h.choices %}<label class="set-switch" data-key="ev-{{ key }}"><input type="checkbox" name="events" value="{{ key }}"{% if key in h.told.choices %} checked{% endif %}> {{ words }}</label>{% endfor %}{{ setting_desc('heal_notify_events') }}</dd>
         <dt>AI analysis of a can't-fix</dt>
         {#- C2647: from the background feature's own state on this network, never fixed text. -#}
-        <dd>{{ badge(h.analysis.badge, h.analysis.level) }} <span class="muted">{{ h.analysis.words }}</span> <a href="{{ url_for('settings_v2.installation', tab='ai') }}">Settings › Installation › AI</a> {{ how('ai-background', compact=True, op='a background AI feature') }}</dd>
+        <dd>{{ badge(h.analysis.badge, h.analysis.level) }} <span class="muted">{{ h.analysis.words }}</span> <a href="{{ url_for('settings_v2.installation', tab='ai') }}">Settings › Installation › AI</a></dd>
       </dl>
-      <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button>{{ how('settings', 'self-healing', compact=True, op='saving who is told') }}</span></div>
+      <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span></div>
     </form>
     {{- told_answer }}
   </section>

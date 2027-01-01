@@ -17,11 +17,12 @@
 </details>
 {%- endfor %}
 {%- for n in t.not_validated %}
-<p class="small"><a href="{{ url_for('device_v2.device', name=n.device) }}">{{ n.device }}</a>: {{ n.reason }}, so it is not checked. <a data-op="capture" href="{{ url_for('device_v2.device', name=n.device, op='capture') }}">Save {{ n.device }}'s running config…</a>{{ how('capture', compact=True, op='capture') }}</p>
+<p class="small"><a href="{{ url_for('device_v2.device', name=n.device) }}">{{ n.device }}</a>: {{ n.reason }}, so it is not checked. <a data-op="capture" href="{{ url_for('device_v2.device', name=n.device, op='capture') }}">Save {{ n.device }}'s running config…</a></p>
 {%- endfor %}
 {%- if not t.results and not t.not_validated %}<p class="muted small">No device is bound to it.</p>{% endif %}
 {%- else %}
 <p class="muted small">It renders no device: no template that a device is bound to uses it.</p>
 {%- endfor %}
 <p class="faint small">Approval is not part of the commit: a committed edit revokes the approvals over it, and Approve… checks the committed template again.</p>
+<p class="how-head small">{{ how('capture', compact=True, op='capture') }}</p>
 {%- endif %}

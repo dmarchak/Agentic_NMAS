@@ -74,6 +74,44 @@ def how_pages(text: str) -> list:
 #: themselves (`data_ops` over the drawn list; board how-per-card's C): no row carries its own.
 LIST_HEAD = {"_attention.html"}
 
+#: A card's one link computed from what a captured part of it draws (`how(drawn | data_ops)`,
+#: C4738: the incident card's names every operation its top draws, as Needs attention's strip
+#: names its rows'), and the blocks it reads: `{% set name %}…{% endset %}` and
+#: `{% set name = a ~ b %}`.
+_OPS_HOW = re.compile(r"\{\{\s*how\(\s*(\w+)\s*\|\s*data_ops")
+_SET_BLOCK = re.compile(r"\{%-?\s*set\s+(\w+)\s*-?%\}(.*?)\{%-?\s*endset\s*-?%\}", re.S)
+_SET_EXPR = re.compile(r"\{%-?\s*set\s+(\w+)\s*=([^%]*)%\}")
+_INCLUDE = re.compile(r"\{%-?\s*include\s+\"v2/([\w.]+)\"")
+
+
+def captured(templates: dict) -> dict:
+    """Each template's spans whose controls a `data_ops` link names: the set blocks the link
+    reads, in its own template or in one that includes it, and, inside those, every set block
+    they draw (`{{ item_action }}` drawn in the captured top), to a fixed point."""
+    spans = {name: [] for name in templates}
+    for name, text in templates.items():
+        words = set()
+        for m in _OPS_HOW.finditer(text):
+            words.add(m.group(1))
+            for e in _SET_EXPR.finditer(text):
+                if e.group(1) == m.group(1):
+                    words |= set(re.findall(r"\b[a-z_]\w*\b", e.group(2)))
+        if not words:
+            continue
+        homes = [name] + [n for n, t in templates.items()
+                          if any(i.group(1) == name for i in _INCLUDE.finditer(t))]
+        while True:
+            found = [(h, b) for h in homes for b in _SET_BLOCK.finditer(templates[h])
+                     if b.group(1) in words]
+            drawn = {w for _h, b in found for w in re.findall(r"\{\{-?\s*(\w+)\s*-?\}\}",
+                                                               b.group(2))}
+            if drawn <= words:
+                break
+            words |= drawn
+        for h, b in found:
+            spans[h].append((b.start(2), b.end(2)))
+    return spans
+
 
 #: Where a card opens: an op card's section or a card's element (never its `card-head`), or a
 #: modal's body (`{% call modal(…) %}`: the page behind a modal is inert, so a modal is a card
@@ -143,9 +181,29 @@ def drawn_with_another(text: str, at: int) -> bool:
     opens = [m.start() for m in _CARD_OPEN.finditer(text)]
     start = max((o for o in opens if o <= at), default=0)
     end = min((o for o in opens if o > at), default=len(text))
-    mine = block_stack(text, at)
+    mine, home = block_stack(text, at), macro_of(text, at)
+    # Two macros are each drawn where they are called, never by their definitions standing
+    # side by side: a link in one is not drawn with a link in another.
     return any(m.start() != at and not exclusive(mine, block_stack(text, m.start()))
+               and not (home is not None and macro_of(text, m.start()) not in (None, home))
                for m in _ANY_HOW.finditer(text, start, end))
+
+
+_FOR = re.compile(r"\{%-?\s*for\b")
+
+
+def in_a_row(text: str, at: int) -> bool:
+    """Whether position *at* is inside a ``{% for %}`` opened within its card (from its card's
+    opening, or the template's start where the template is a card's part)."""
+    opens = [m.start() for m in _CARD_OPEN.finditer(text)]
+    start = max((o for o in opens if o <= at), default=0)
+    return any(block >= start and _FOR.match(text, block)
+               for block, _branch in block_stack(text, at))
+
+
+def macro_of(text: str, at: int):
+    """The start of the ``{% macro %}`` definition holding position *at*, or None."""
+    return next((m.start() for m in _MACRO.finditer(text) if m.start() <= at < m.end()), None)
 
 
 def named_when_drawn(text: str, at: int, op: str) -> bool:
@@ -200,62 +258,9 @@ def in_macro(text: str, at: int) -> bool:
     return any(m.start() <= at < m.end() for m in _MACRO.finditer(text))
 
 
-#: The templates drawn "One per card" (the operator, 2027-01-01; C4738; board how-per-card):
-#: no "How does this work?" beside a control; the card's one link, in its header, names every
-#: operation its controls start. The rest still link each control, until each is converted.
-PER_CARD = {
-    "_ai_spend.html", "_oob_onboard.html",
-    "_adopt.html", "_console_offer.html", "_drift_detail.html", "_history_remote.html",
-    "_install_platforms_preview.html", "_intent_layers.html", "_interface_form.html",
-    "_local_account.html", "_network_create.html", "_network_delete.html", "_network_source.html",
-    "_onboard_add.html", "_records_stores.html", "_remote_setup.html", "_sdn_analyse.html",
-    "_sdn_app_deploy.html", "_sdn_app_draft.html", "_sdn_policies.html", "_sdn_policy_answer.html",
-    "_sdn_switches.html", "_sdn_view.html",
-    "_apply_job.html", "_reapply_preview.html", "_approval_rights.html", "_netbox.html",
-    "_save.html", "_fix_how.html", "_settings_ai_bg.html", "_coverage.html", "ip_sla.html",
-    "_credential_profiles.html", "_onboard_pending.html", "_dhcp_view.html", "_netbox_job.html",
-    "_sdn_responses.html", "_settings_card.html",
-    # One link a card as they stood (checked by the same rule, 2027-01-01):
-    "_ack_withdraw.html", "_ai_feedback_review.html", "_alert_backfill.html",
-    "_alert_history.html", "_apply_preview.html", "_ask_check.html", "_assistant_panel.html",
-    "_assistant_place.html", "_attention_ack.html", "_attention_recheck.html",
-    "_change_record.html", "_console_kick.html", "_console_server_op.html",
-    "_coverage_deploy_preview.html", "_device_accounts.html", "_diag_inflight.html",
-    "_diag_log.html", "_diag_redaction.html", "_explain_ask.html", "_fix_form.html",
-    "_fix_run.html", "_heal_halt.html", "_heal_preview.html", "_heal_resume.html",
-    "_heal_run.html", "_history_ask_logs.html", "_history_ask_words.html",
-    "_history_export.html", "_in_progress.html", "_in_progress_panel.html",
-    "_install_access.html", "_install_card_replace.html", "_installation.html",
-    "_intent_check.html", "_line_shapes.html", "_lp_card.html", "_monitored_by.html",
-    "_onboard_discovered.html", "_onboard_run.html", "_prerequisite_offer.html",
-    "_read_account_fleet.html", "_records_db_replace.html", "_sc_pick.html", "_sc_result.html",
-    "_sc_run.html", "_sdn_hosts.html", "_sdn_of_config.html", "_sdn_of_template.html",
-    "_settings_ai_audit.html", "_settings_ai_caps.html", "_settings_ai_on.html",
-    "_settings_mode.html", "_settings_switch.html", "_template_check.html",
-    "_template_coverage.html", "_template_edit.html", "_time_zone.html", "_timeline.html",
-    "_update_return.html", "device.html", "fix.html", "fixes.html", "heartbeat.html",
-    "oob_run.html", "retired.html", "templates.html", "update.html",
-    "_deploy.html", "_capture.html", "_actions_menu.html", "_reload.html", "_restore.html",
-    "_template_op.html", "_restore_intent.html", "_ai_classes.html", "_breakglass_check.html",
-    "_breakglass_done.html", "_breakglass_drill.html", "_breakglass_export.html",
-    "_breakglass_record.html", "_code_repo.html", "_console_ztp.html",
-    "_credential_read_account.html", "_declare_drill.html", "_decline.html",
-    "_dhcp_exclusion.html", "_dhcp_lease.html", "_dhcp_reserve.html", "_dhcp_subnet.html",
-    "_diagnose.html", "_drift_check.html", "_fleet_plan.html", "_history_body.html",
-    "_intent_edit.html", "_interfaces.html", "_persist.html", "_planned_restart.html",
-    "_privileged.html", "_profile_op.html", "_rekey.html", "_retire.html", "_retry.html",
-    "_revert.html", "_rotate.html", "_saved_actions_device.html", "_sdn_settings.html",
-    "_seed.html", "_template_bindings.html", "_ai_feedback_detail.html", "_ai_feedback.html",
-    "_assistant_act.html", "_console_servers.html", "_control_strip.html", "_devices.html",
-    "devices.html", "_diag_drift.html", "_display_names.html", "_evidence_pack.html",
-    "_heal_mark.html", "_heal_proposal.html", "_inc_noise.html", "_install_card.html",
-    "_install_platforms.html", "_intent_secrets.html", "_intent_words.html", "netbox.html",
-    "_notify.html", "_notify_relay.html", "_overview.html", "_plan_card.html",
-    "_profile_table.html", "_read_account_coverage.html", "_records_db_card.html",
-    "_sdn_analyse_tools.html", "_sdn_app_publish.html", "_sdn_apps.html", "_sdn_flow_form.html",
-    "_sdn_op.html", "_sdn_snapshots.html", "_settings_ai_troubleshoot.html",
-    "_templates_table.html", "_update.html",
-}
+#: Every template is drawn "One per card" (the operator, 2027-01-01; C4738; board
+#: how-per-card): no "How does this work?" beside a control where its card draws another;
+#: the card's one link names every operation its controls start, drawn whenever they are.
 
 
 #: (template, the control's label) -> why it starts no operation.
@@ -774,15 +779,26 @@ def problems(templates: dict) -> list:
     operation whose link is missing or names another page, and every exemption naming a
     control that does not exist."""
     bad, seen = [], set()
+    spans = captured(templates)
     for name, text in templates.items():
-        named = set(how_pages(text)) if name in PER_CARD else set()
+        named = set(how_pages(text))
         for c in controls(text):
             key = (name, c["label"])
             if c["op"] and name in LIST_HEAD:
                 if _HOW.match(c["after"]) or _HOW_LIST.match(c["after"]):
                     bad.append(f"{name}: {c['label']!r} carries its own how() link: its list's "
                                "head names it (C4738)")
-            elif c["op"] and name in PER_CARD:
+            elif c["op"]:
+                # A link drawn right after a control documents it: it names the control's
+                # page, one page or among a list's.
+                one, listed = _HOW.match(c["after"]), _HOW_LIST.match(c["after"])
+                if one and one.group(1) and one.group(1) != c["op"]:
+                    bad.append(f"{name}: {c['label']!r} is marked {c['op']} and links "
+                               f"{one.group(1)}")
+                elif listed and "{{" not in c["op"] \
+                        and c["op"] not in how_pages(listed.group(0)):
+                    bad.append(f"{name}: {c['label']!r} is marked {c['op']} and links "
+                               f"{listed.group(1)}")
                 # A card's one link sits in its header, or beside its control where the card
                 # holds no other (C503's pattern: beside its heading or its one button).
                 if (_HOW.match(c["after"]) or _HOW_LIST.match(c["after"])) \
@@ -790,10 +806,18 @@ def problems(templates: dict) -> list:
                         and drawn_with_another(text, c["after_at"]):
                     bad.append(f"{name}: {c['label']!r} carries its own how() link beside "
                                "another in its card: one per card (C4738)")
+                # A link inside a loop opened in its card is drawn once a row (C4738: one per
+                # card means one link for the card, never one beside each row's control).
+                if (_HOW.match(c["after"]) or _HOW_LIST.match(c["after"])) \
+                        and in_a_row(text, c["after_at"]):
+                    bad.append(f"{name}: {c['label']!r} carries a how() link drawn once a row: "
+                               "the card's one link names it (C4738)")
                 # A loop's variable page is held by its loop's own test (the menu's); a
                 # macro's button, drawn in the cards that call it, by the template's links.
                 if "{{" in c["op"]:
                     continue
+                if any(lo <= c["at"] < hi for lo, hi in spans[name]):
+                    continue            # named by the link its captured part draws
                 if in_macro(text, c["at"]):
                     if c["op"] not in named:
                         bad.append(f"{name}: {c['label']!r} (data-op={c['op']}) is named by "
@@ -801,13 +825,6 @@ def problems(templates: dict) -> list:
                 elif not named_when_drawn(text, c["at"], c["op"]):
                     bad.append(f"{name}: {c['label']!r} (data-op={c['op']}) is named by no "
                                "how() link of its card drawn whenever it is")
-            elif c["op"]:
-                after = _HOW.match(c["after"])
-                page = (after.group(1) or after.group(2)) if after else ""
-                if not after:
-                    bad.append(f"{name}: {c['label']!r} (data-op={c['op']}) has no how() link right after it")
-                elif after.group(1) and page != c["op"]:
-                    bad.append(f"{name}: {c['label']!r} is marked {c['op']} and links {page}")
             elif key in NOT_AN_OPERATION:
                 seen.add(key)
             else:

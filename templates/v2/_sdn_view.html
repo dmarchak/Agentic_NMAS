@@ -131,6 +131,7 @@
 </form>
 
 <section class="card sdn-sws" aria-label="Switches">
+<p class="how-head small">{{ how('sdn-flows') }}</p>
 {%- for sw in g.switches %}
 <details class="sdn-sw" data-keep="sw-{{ sw.dpid_hex }}"{% if sw.open %} open{% endif %}>
   <summary><strong class="mono">{{ sw.dpid_hex }}</strong> <span class="muted">{% if sw.name %}{{ sw.name }} · {% endif %}{{ sw.controller }}</span>
@@ -140,7 +141,7 @@
     {%- if sw.controller_state == 'not_answering' %} {{ badge('as last read', 'warn') }}{% elif sw.state != 'ok' %} {{ badge('partly read', 'warn') }}{% endif %}
     {%- if not sw.wrong %} {{ badge('as expected', 'ok') }}{% endif %}
     <span class="faint">{{ sw.total }} flow{{ 's' if sw.total != 1 }}{% if sw.n.mercury + sw.n.mercury_differs %}, {{ sw.n.mercury + sw.n.mercury_differs }} Mercury's{% endif %}{% if sw.n.controller_own %}, {{ sw.n.controller_own }} the controller's own{% if sw.hidden_own %} (hidden){% endif %}{% endif %}{% if sw.n.external %}, {{ sw.n.external }} external{% endif %}</span></summary>
-  <p class="sdn-sw-acts"><button class="btn btn-small" type="button" data-op="sdn-flows" hx-get="{{ url_for('sdn_v2.flow_form', do='add', connection=sw.controller, dpid=sw.dpid_hex) }}" hx-target="#sdn-add-{{ sw.dpid_hex }}" hx-swap="innerHTML" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Add flow…</span><span class="op-busy">Opening…</span></button>{{ how('sdn-flows', compact=True, op='Add flow') }}</p>
+  <p class="sdn-sw-acts"><button class="btn btn-small" type="button" data-op="sdn-flows" hx-get="{{ url_for('sdn_v2.flow_form', do='add', connection=sw.controller, dpid=sw.dpid_hex) }}" hx-target="#sdn-add-{{ sw.dpid_hex }}" hx-swap="innerHTML" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Add flow…</span><span class="op-busy">Opening…</span></button></p>
   <div class="sdn-op-slot" id="sdn-add-{{ sw.dpid_hex }}" role="region" aria-live="polite"></div>
   {%- for x in sw.lost %}
   {%- if x.answered %}
@@ -204,13 +205,13 @@
 </section>
 
 <section class="card sdn-meters" aria-labelledby="sdn-m-h">
-  <div class="sdn-ctl-hd"><h2 id="sdn-m-h">Meters</h2><span class="faint small">{% if g.meter_support.known %}meters supported on {{ g.meter_support.supported }} of {{ g.meter_support.switches }} switch{{ 'es' if g.meter_support.switches != 1 }} (each switch's meter features){% else %}this driver reads no meters{% endif %}</span></div>
+  <div class="sdn-ctl-hd"><h2 id="sdn-m-h">Meters</h2><span class="faint small">{% if g.meter_support.known %}meters supported on {{ g.meter_support.supported }} of {{ g.meter_support.switches }} switch{{ 'es' if g.meter_support.switches != 1 }} (each switch's meter features){% else %}this driver reads no meters{% endif %}</span><span class="how-head">{{ how('sdn-flows') }}</span></div>
   {%- if g.meters %}
   <div class="table-wrap"><table class="table">
     <thead><tr><th scope="col">Switch</th><th scope="col">Meter</th><th scope="col">Rate</th><th scope="col">Packets in band</th><th scope="col">Owner</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     {%- for mt in g.meters %}
-    <tr><td><span{% if not mt.name %} class="mono"{% endif %} title="{{ mt.dpid_hex }}">{{ mt.name or mt.dpid_hex }}</span></td><td>{{ mt.meter_id }}</td><td>{{ mt.rate }}</td><td>{{ '{:,}'.format(mt.packets) if mt.packets is not none else '–' }}</td><td>{{ badge(mt.owner_words, mt.owner_kind) }}</td><td class="sdn-acts">{%- if mt.removable %}<button class="btn btn-small" type="button" data-op="sdn-flows" hx-get="{{ url_for('sdn_v2.flow_form', do='remove_meter', connection=mt.connection, dpid=mt.dpid_hex, meter_id=mt.meter_id) }}" hx-target="#{{ mt.slot }}" hx-swap="innerHTML" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Remove…</span><span class="op-busy">Opening…</span></button>{{ how('sdn-flows', compact=True, op="Remove a meter") }}{% endif %}</td></tr>
+    <tr><td><span{% if not mt.name %} class="mono"{% endif %} title="{{ mt.dpid_hex }}">{{ mt.name or mt.dpid_hex }}</span></td><td>{{ mt.meter_id }}</td><td>{{ mt.rate }}</td><td>{{ '{:,}'.format(mt.packets) if mt.packets is not none else '–' }}</td><td>{{ badge(mt.owner_words, mt.owner_kind) }}</td><td class="sdn-acts">{%- if mt.removable %}<button class="btn btn-small" type="button" data-op="sdn-flows" hx-get="{{ url_for('sdn_v2.flow_form', do='remove_meter', connection=mt.connection, dpid=mt.dpid_hex, meter_id=mt.meter_id) }}" hx-target="#{{ mt.slot }}" hx-swap="innerHTML" hx-disabled-elt="this"{{ gate('confirm') }}><span class="op-idle">Remove…</span><span class="op-busy">Opening…</span></button>{% endif %}</td></tr>
     {%- if mt.removable %}<tr class="sdn-op-row"><td colspan="6"><div class="sdn-op-slot" id="{{ mt.slot }}" role="region" aria-live="polite"></div></td></tr>{% endif %}
     {%- endfor %}
     </tbody>

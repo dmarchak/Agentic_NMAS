@@ -12,7 +12,7 @@
 <button type="button" class="btn" hx-get="{{ back_url }}" hx-target="#tab-body" hx-swap="innerHTML">{{ words }}</button>
 {%- endmacro -%}
 {%- macro read_again() -%}
-<p><button type="button" class="btn" data-op="keep-device" hx-get="{{ url_for('device_v2.keep_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML"><span class="op-idle">Read it again</span><span class="op-busy">Reading…</span></button>{{ how('keep-device', compact=True, op='Keep device') }}</p>
+<p><button type="button" class="btn" data-op="keep-device" hx-get="{{ url_for('device_v2.keep_card', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML"><span class="op-idle">Read it again</span><span class="op-busy">Reading…</span></button></p>
 {%- endmacro -%}
 {#- C2871: a saved config the device has left is saved first, on its own card; its result offers
     Keep device… again. The editor stays beside a refusal, for what Keep cannot take. -#}
@@ -65,7 +65,7 @@
     <label class="op-reason">Why, in one line (the commit's subject)
       <input type="text" name="summary" maxlength="200" required value="kept as it runs (its saved config {{ p.golden }})"></label>
     <p class="op-note">Bound to keep {{ p.hash[:16] }}: if {{ c.host }}'s saved config, its parse, its intent or what a deploy would send moves before you confirm, nothing is committed.</p>
-    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="keep-device" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">{% if p.at_device %}Keep {{ c.host }} as it runs{% else %}Keep {{ c.host }} as it runs; a deploy would still send {{ p.deploy_sends }} line{{ '' if p.deploy_sends == 1 else 's' }}{% endif %}</span><span class="op-busy">Merging again and committing…</span></button>{{ how('keep-device', compact=True, op='Keep device') }}</span>
+    <span class="op-act"><button type="submit" class="btn btn-primary op-confirm" data-op="keep-device" hx-disabled-elt="this"{{ gate('approve') }}><span class="op-idle">{% if p.at_device %}Keep {{ c.host }} as it runs{% else %}Keep {{ c.host }} as it runs; a deploy would still send {{ p.deploy_sends }} line{{ '' if p.deploy_sends == 1 else 's' }}{% endif %}</span><span class="op-busy">Merging again and committing…</span></button></span>
   </form>
 </section>
 {%- elif c.state == 'preview' %}

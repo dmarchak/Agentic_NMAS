@@ -8,34 +8,6 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
-### c4738-how-links
-
-- **Asked (2027-01-01 ~06:3x UTC):** your walk found the screens crowded: a "How does this
-  work?" link by nearly every button, and long recent-change lines (C4738). The link beside
-  every action is CLAUDE.md's manual rule, so trimming it changes that rule.
-- **Options:** (a) one "How does this work?" per card or panel header, not per button, with
-  CLAUDE.md's line amended to say so (the exact lines shown to you first), and change lines cut
-  to one line with the rest on hover; (b) keep the links, and shorten only the change lines; (c) leave both.
-- **Recommendation:** (a). Nothing else waits on it.
-- **Done meanwhile (2027-01-01):** the change lines, which (a) and (b) both include: Recent
-  changes draws each change on one line, with a long reason read whole on hover. Only the how
-  links wait on your answer.
-- **Answered (2027-01-01 07:36 UTC, relayed): "One per card".** Waiting on your approval of
-  CLAUDE.md's exact lines (lines 314 to 316), which would read:
-
-  > - **The manual covers every screen and operation:** a page per sidebar item and device tab, a How
-  >   it works page per operation naming each step its code declares, a diagram on each in the flow
-  >   of the text, "How does this work?" once per card or panel, in its header, opening the page
-  >   for every operation the card offers (the operator, 2027-01-01: "One per card"; cost: an
-  >   action's explanation is one scroll further, on its card's page; prevents: a screen crowded
-  >   by a link beside every button, C4738), all clicked in a real browser. A v2
-
-  **APPROVED 2027-01-01 10:00 UTC (relayed): "Yes, approve it".** Built at the resume.
-  On approval: the edit with the Edit tool, quoting your words in the commit; then
-  tests/test_manual.py's per-action check becomes per card, and each card's header gets its one
-  link. Checked first against tests/test_claude_md.py's `unenforced()` at the resume (the test
-  lock was held at the stop).
-
 ### c980-legacy-goldens-count
 
 - **Asked (2026-12-31 ~11:2x UTC):** C980 removes the legacy golden folder's read-only fallbacks
@@ -616,6 +588,40 @@ and the next session unblocks the item and moves the entry to Answered.
   may send, Device state, **Turn on…** with a reason. Nothing else waits on it.
 
 ## Answered
+
+### c4738-how-links
+
+- **Asked (2027-01-01 ~06:3x UTC):** your walk found the screens crowded: a "How does this
+  work?" link by nearly every button, and long recent-change lines (C4738). The link beside
+  every action is CLAUDE.md's manual rule, so trimming it changes that rule.
+- **Options:** (a) one "How does this work?" per card or panel header, not per button, with
+  CLAUDE.md's line amended to say so (the exact lines shown to you first), and change lines cut
+  to one line with the rest on hover; (b) keep the links, and shorten only the change lines; (c) leave both.
+- **Recommendation:** (a). Nothing else waits on it.
+- **Done meanwhile (2027-01-01):** the change lines, which (a) and (b) both include: Recent
+  changes draws each change on one line, with a long reason read whole on hover. Only the how
+  links wait on your answer.
+- **Answered (2027-01-01 07:36 UTC, relayed): "One per card".** Waiting on your approval of
+  CLAUDE.md's exact lines (lines 314 to 316), which would read:
+
+  > - **The manual covers every screen and operation:** a page per sidebar item and device tab, a How
+  >   it works page per operation naming each step its code declares, a diagram on each in the flow
+  >   of the text, "How does this work?" once per card or panel, in its header, opening the page
+  >   for every operation the card offers (the operator, 2027-01-01: "One per card"; cost: an
+  >   action's explanation is one scroll further, on its card's page; prevents: a screen crowded
+  >   by a link beside every button, C4738), all clicked in a real browser. A v2
+
+  **APPROVED 2027-01-01 10:00 UTC (relayed): "Yes, approve it".** Built at the resume.
+  On approval: the edit with the Edit tool, quoting your words in the commit; then
+  tests/test_manual.py's per-action check becomes per card, and each card's header gets its one
+  link. Checked first against tests/test_claude_md.py's `unenforced()` at the resume (the test
+  lock was held at the stop).
+- **Built (2027-01-01):** CLAUDE.md carries your approved lines as written, and every template
+  draws one link per card, over all 362 (tests/manual_actions.py). Most sit in the card's
+  header. Where a card has none, the link is on the line its states share or heads its list; a
+  modal keeps its own; the incident card's is read from the controls it draws. Each such
+  placement is a line in STANDING_APPROVAL_LOG.md. If you want CLAUDE.md to name those
+  placements beside "in its header", that wording would be shown to you first.
 
 ### c1920-ryu-image
 

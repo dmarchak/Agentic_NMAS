@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, clock, run_href -%}
+{%- from "v2/_macros.html" import icon, badge, how, info, clock, run_href -%}
 {%- import "v2/_ai.html" as ai -%}
 {%- from "v2/_modal.html" import modal -%}
 {#- The incident page's top (MERCURY_CHARTER, "Two standing rules", R2: the operator's design
@@ -52,7 +52,7 @@
     `op-busy`), the hidden fields beside it and *know*'s optional box included. -#}
 {%- macro press(href, words, busy, section, op, title, primary=False, aiv=none, name='', value='', know=False, pid='', kind='configure', include='', off='') -%}
 {#- *off*: a right the viewer lacks, the button drawn disabled with it as its title. -#}
-<span class="bluf-form">{% if name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% if pid %}<input type="hidden" name="proposal" value="{{ pid }}">{% endif %}<input type="hidden" name="drawn_spent" value="{{ R.drawn_spent }}"><input type="hidden" name="drawn_cap" value="{{ R.drawn_cap }}"><span class="op-act">{% if aiv %}{{ ai.mark(aiv) }} {% endif %}<button type="button" class="btn btn-small{{ ' btn-primary' if primary }}" data-op="fixit-troubleshoot" hx-post="{{ href }}" hx-include="closest .bluf-form{{ ', ' ~ include if include }}" hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="{{ (off | people) if off else title }}"{% if off %} disabled{% endif %}{% if aiv %}{{ ai.attrs(aiv, 'configure') }}{% else %}{{ gate(kind) }}{% endif %}><span class="op-idle">{{ words }}</span><span class="op-busy">{{ busy }}</span></button>{{ how('fixit-troubleshoot', section, compact=True, op=op) }}</span>
+<span class="bluf-form">{% if name %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% if pid %}<input type="hidden" name="proposal" value="{{ pid }}">{% endif %}<input type="hidden" name="drawn_spent" value="{{ R.drawn_spent }}"><input type="hidden" name="drawn_cap" value="{{ R.drawn_cap }}"><span class="op-act">{% if aiv %}{{ ai.mark(aiv) }} {% endif %}<button type="button" class="btn btn-small{{ ' btn-primary' if primary }}" data-op="fixit-troubleshoot" hx-post="{{ href }}" hx-include="closest .bluf-form{{ ', ' ~ include if include }}" hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="{{ (off | people) if off else title }}"{% if off %} disabled{% endif %}{% if aiv %}{{ ai.attrs(aiv, 'configure') }}{% else %}{{ gate(kind) }}{% endif %}><span class="op-idle">{{ words }}</span><span class="op-busy">{{ busy }}</span></button></span>
 {%- if know %}{{ know_box(aiv) }}{% endif %}</span>
 {%- endmacro -%}
 {#- What a person knows that Mercury doesn't, sent with Start (R5: a form field is never in the
@@ -62,7 +62,7 @@
 {%- endmacro -%}
 {#- A choice that opens its modal, anchored to it, gated as the press its modal holds. -#}
 {%- macro opener(mid, words, section, op, title, cls='btn btn-small') -%}
-<span class="op-act"><button type="button" class="{{ cls }} fixit-choice" data-op="fixit-troubleshoot" data-modal-open="{{ mid }}" aria-haspopup="dialog" aria-controls="{{ mid }}" title="{{ title }}"{{ gate('configure') }}>{{ words }}</button>{{ how('fixit-troubleshoot', section, compact=True, op=op) }}</span>
+<span class="op-act"><button type="button" class="{{ cls }} fixit-choice" data-op="fixit-troubleshoot" data-modal-open="{{ mid }}" aria-haspopup="dialog" aria-controls="{{ mid }}" title="{{ title }}"{{ gate('configure') }}>{{ words }}</button></span>
 {%- endmacro -%}
 {#- What the AI did, or why it is not offered, for an incident with no troubleshooting to do
     (nothing to act on, or resolved): drawn in the card under its status line. -#}
@@ -224,6 +224,9 @@
           plan to approve is its own card, below, Approve on it. -#}
       {%- set again = (ACT.ask_again or {}) %}
       {%- set is_again = F.kind == 'button' and again.offered and (F.href == u_again or F.label == 'Ask the AI again') %}
+      {#- C4738 ("One per card"): what the card draws at its top, captured, so its one link names
+          every operation the drawn controls start (`data_ops`, as Needs attention's strip). -#}
+      {%- set top %}
       {%- if F.kind == 'button' and F.script and FX.rows and not busy %}{{ fix_list() }}{% endif %}
       <div class="bluf-acts simple-acts" data-bluf="fix" role="group" aria-label="The next action">
       {%- if F.kind == 'approve' and NP %}
@@ -241,7 +244,7 @@
       {%- elif F.kind == 'button' and F.read and F.href %}
         {#- C3797: the read the AI said would settle it, which its read set lacks: a person's
             read in Show commands, its row filled in; nothing runs until Run is pressed there. -#}
-        <span class="op-act"><a class="btn btn-small btn-primary" data-op="show-commands" data-fix-read="{{ F.read }}" href="{{ F.href }}" title="Opens Show commands on {{ x.device }} with {{ F.read }} in its first row: you check it and press Run there; nothing is read until you do">Run <span class="mono">{{ F.read }}</span> in Show commands</a>{{ how('show-commands', compact=True, op='Show commands') }}</span>
+        <span class="op-act"><a class="btn btn-small btn-primary" data-op="show-commands" data-fix-read="{{ F.read }}" href="{{ F.href }}" title="Opens Show commands on {{ x.device }} with {{ F.read }} in its first row: you check it and press Run there; nothing is read until you do">Run <span class="mono">{{ F.read }}</span> in Show commands</a></span>
       {%- elif F.kind in ('item', 'button') and item_action is defined and item_action | trim %}{{ item_action }}
       {%- elif F.kind == 'button' %}<p class="bluf-fix-words">{{ F.label | times }}</p>
       {%- endif %}
@@ -268,7 +271,7 @@
       {%- elif answer and answer.done %}
       <div class="notice notice-{{ answer.level or 'muted' }} set-result" role="status"{% if (answer.level or 'muted') != 'muted' %} data-holds-live="review"{% endif %}>{{ icon('tick' if (answer.level or 'muted') == 'muted' else 'warn', 16) }}<div>{{ answer.done }}
         {%- if answer.resend %}
-        <span class="op-act" id="fixit-resend-{{ x.id }}">{% for t in answer.resend_teams %}<input type="hidden" name="team" value="{{ t }}">{% endfor %}<button type="button" class="btn btn-small" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.handover_send', incident_id=x.id, version=answer.resend, list=x.network) }}" hx-include="#fixit-resend-{{ x.id }}" hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="Sends the kept write-up {{ answer.resend }} again to the same teams; nothing new is kept"{{ gate('configure') }}><span class="op-idle">Send again</span><span class="op-busy">Sending…</span></button>{{ how('fixit-troubleshoot', 'hand-over', compact=True, op='a hand-over') }}</span>
+        <span class="op-act" id="fixit-resend-{{ x.id }}">{% for t in answer.resend_teams %}<input type="hidden" name="team" value="{{ t }}">{% endfor %}<button type="button" class="btn btn-small" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.handover_send', incident_id=x.id, version=answer.resend, list=x.network) }}" hx-include="#fixit-resend-{{ x.id }}" hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="Sends the kept write-up {{ answer.resend }} again to the same teams; nothing new is kept"{{ gate('configure') }}><span class="op-idle">Send again</span><span class="op-busy">Sending…</span></button></span>
         {%- endif %}</div></div>
       {{ ai.typed_masked(answer.typed_masked) }}
       {%- endif %}
@@ -315,6 +318,10 @@
   {%- set ST = x.standing %}
   <div class="notice" data-fix-standing>{{ icon('info', 16) }}<div><strong>{{ ST.name }} verified, and the incident stays open:</strong> {{ ST.words }}{% if ST.at %} <span class="muted">{{ clock(ST.at) }}</span>{% endif %}{% if ST.run %} · <a href="{{ run_href(ST.device or x.device, x.network, ST.run) }}">Open the run</a>{% endif %}</div></div>
   {%- endif %}
+  {%- endset %}
+  {{- top }}
+  {%- set drawn = top ~ (item_more if F.kind == 'item' and item_more is defined else '') %}
+  {%- if drawn | data_ops %}<p class="how-head small inc-how">{{ how(drawn | data_ops, these=drawn | data_ops | length > 1) }}</p>{% endif %}
   {#- The incident's id and span (the page's `page_meta`), under its lines (C). -#}
   {%- if page_meta is defined %}{{ page_meta }}{% endif %}
   {#- The card's ONE Details (R5): everything else, nothing removed (board R5's screen 6). -#}
@@ -374,7 +381,7 @@
       {%- set pf = st.preflight or {} %}
       <li class="fixit-plan-item fixit-plan-item-{{ 'ok' if pf.ok else 'refused' }}" data-step="{{ st.n }}" value="{{ st.n }}"{% if pf.code %} data-refused-by="{{ pf.code }}"{% endif %}><span title="{{ st.params }}">{{ st.words | times }}</span>
         {#- A built-in command plan's step (C3757): its How it works page beside it. -#}
-        {%- if st.operation == 'errdisable-recover' %}{{ how('errdisable-recover', 'the-run-step-by-step', compact=True, op='the recovery') }}{% endif %}
+        {%- if st.operation == 'errdisable-recover' %}{{ info('errdisable-recover', 'the-run-step-by-step', label='How the recovery works') }}{% endif %}
         {%- if pf.ok %} <span class="fixit-pre" data-preflight="ok">· preflight passed</span>{% if pf.risk %} <span class="fixit-pre fixit-pre-risk" data-risk="repeat">· its risk: {{ pf.risk }}</span>{% endif %}
         {%- else %} <span class="fixit-pre fixit-pre-refused" data-preflight="refused">· refused at its preflight: {{ pf.refused or 'no reason was recorded' }}</span>{% endif %}</li>
       {%- endfor %}
@@ -642,7 +649,7 @@
   {%- endfor %}
   <div class="simple-acts">
     {%- if approve_ok %}
-    <span class="bluf-form"><input type="hidden" name="proposal" value="{{ NP.id }}"><input type="hidden" name="hash" value="{{ NP.hash }}"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.approve', incident_id=x.id, list=x.network) }}" hx-include="closest .bluf-form" hx-vals='{"hash": "{{ NP.hash }}"}' hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="{% if long %}Open each step first: Approve waits until every step has been opened. {% endif %}Runs this plan exactly as drawn, held to its hash {{ NP.hash[:12] }}: a step that moved since is refused, naming what moved"{% if long %} disabled data-needs-steps{% endif %}{{ gate('confirm') }}><span class="op-idle">Approve</span><span class="op-busy">Approving…</span></button>{{ how('fixit-troubleshoot', 'approve', compact=True, op='Approve') }}</span></span>
+    <span class="bluf-form"><input type="hidden" name="proposal" value="{{ NP.id }}"><input type="hidden" name="hash" value="{{ NP.hash }}"><span class="op-act"><button type="button" class="btn btn-small btn-primary" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.approve', incident_id=x.id, list=x.network) }}" hx-include="closest .bluf-form" hx-vals='{"hash": "{{ NP.hash }}"}' hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="{% if long %}Open each step first: Approve waits until every step has been opened. {% endif %}Runs this plan exactly as drawn, held to its hash {{ NP.hash[:12] }}: a step that moved since is refused, naming what moved"{% if long %} disabled data-needs-steps{% endif %}{{ gate('confirm') }}><span class="op-idle">Approve</span><span class="op-busy">Approving…</span></button></span></span>
     {%- elif (ACT.ask_again or {}).offered %}
     {#- A plan that can't be approved (refused at its preflight, or its hash moved): asking
         again is the primary action, Modify or deny the link (the operator, 2026-11-16). -#}
@@ -653,12 +660,13 @@
     {%- if m_ok or d_ok %}
     <details class="simple-menu menu-wrap" data-keep="fixit-plan-menu-{{ x.id }}"><summary role="button">{{ 'Modify or deny…' if m_ok and d_ok else ('Modify…' if m_ok else 'Deny…') }}</summary>
       <div class="menu" role="menu">
-        {%- if m_ok %}<button type="button" class="menu-item fixit-choice" role="menuitem" data-op="fixit-troubleshoot" data-modal-open="fixit-modify-{{ x.id }}" aria-haspopup="dialog" aria-controls="fixit-modify-{{ x.id }}" title="Opens a box for what to change: the AI returns a revised plan with a new hash, and nothing runs"{{ gate('configure') }}>Modify…</button>{{ how('fixit-troubleshoot', 'modify', compact=True, op='Modify') }}{% endif %}
-        {%- if d_ok %}<button type="button" class="menu-item fixit-choice" role="menuitem" data-op="fixit-troubleshoot" data-modal-open="fixit-deny-{{ x.id }}" aria-haspopup="dialog" aria-controls="fixit-deny-{{ x.id }}" title="Opens Deny: an optional reason, recorded; nothing runs and the incident stays open"{{ gate('configure') }}>Deny…</button>{{ how('fixit-troubleshoot', 'deny', compact=True, op='Deny') }}{% endif %}
+        {%- if m_ok %}<button type="button" class="menu-item fixit-choice" role="menuitem" data-op="fixit-troubleshoot" data-modal-open="fixit-modify-{{ x.id }}" aria-haspopup="dialog" aria-controls="fixit-modify-{{ x.id }}" title="Opens a box for what to change: the AI returns a revised plan with a new hash, and nothing runs"{{ gate('configure') }}>Modify…</button>{% endif %}
+        {%- if d_ok %}<button type="button" class="menu-item fixit-choice" role="menuitem" data-op="fixit-troubleshoot" data-modal-open="fixit-deny-{{ x.id }}" aria-haspopup="dialog" aria-controls="fixit-deny-{{ x.id }}" title="Opens Deny: an optional reason, recorded; nothing runs and the incident stays open"{{ gate('configure') }}>Deny…</button>{% endif %}
       </div>
     </details>
     {%- endif %}
     {{ ai_saw(NP.calls or [], NP.note, x.id ~ '-plan') }}
+    <span class="how-head">{{ how(['fixit-troubleshoot#approve', 'fixit-troubleshoot#modify', 'fixit-troubleshoot#deny', 'fixit-troubleshoot#ask-again'], these=True) }}</span>
   </div>
   {%- if not approve_ok %}
   {#- Why, once: a refused step says its own why in the plan's Details, and the incident's
@@ -676,7 +684,7 @@
     <p class="simple-step" data-route-step="{{ st.n }}" title="{{ st.params }}">Step {{ loop.index }}: {{ st.words | times }}{% if not (st.preflight or {}).ok %} (refused: {{ (st.preflight or {}).refused }}){% endif %}</p>
     {%- endfor %}
     {%- if (ACT.approve or {}).offered and SR.approvable %}
-    <span class="bluf-form"><input type="hidden" name="proposal" value="{{ SR.id }}"><input type="hidden" name="hash" value="{{ SR.hash }}"><span class="op-act"><button type="button" class="btn btn-small" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.approve', incident_id=x.id, list=x.network) }}" hx-include="closest .bluf-form" hx-vals='{"hash": "{{ SR.hash }}"}' hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="Runs the shorter route in place of the plan, held to its hash {{ SR.hash[:12] }}: approving either decides both"{{ gate('confirm') }}><span class="op-idle">Approve the shorter route</span><span class="op-busy">Approving…</span></button>{{ how('fixit-troubleshoot', 'approve', compact=True, op='Approve') }}</span></span>
+    <span class="bluf-form"><input type="hidden" name="proposal" value="{{ SR.id }}"><input type="hidden" name="hash" value="{{ SR.hash }}"><span class="op-act"><button type="button" class="btn btn-small" data-op="fixit-troubleshoot" hx-post="{{ url_for('fixit_v2.approve', incident_id=x.id, list=x.network) }}" hx-include="closest .bluf-form" hx-vals='{"hash": "{{ SR.hash }}"}' hx-target="#inc-fixit" hx-swap="outerHTML" hx-disabled-elt="this" title="Runs the shorter route in place of the plan, held to its hash {{ SR.hash[:12] }}: approving either decides both"{{ gate('confirm') }}><span class="op-idle">Approve the shorter route</span><span class="op-busy">Approving…</span></button></span></span>
     {%- else %}
     <p class="small bluf-refused" data-refused="shorter">Approve isn't offered for it: {{ SR.why_refused or (ACT.approve or {}).refused or 'it cannot be held to its hash' }}.</p>
     {%- endif %}

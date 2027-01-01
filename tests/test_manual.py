@@ -515,11 +515,10 @@ class TestEveryActionHasItsLink:
         assert 'data-manual="getting-started#ai-spend,ai-background"' in link
 
     def test_c4738_a_card_s_states_each_keep_one_link_and_two_drawn_together_are_refused(
-            self, monkeypatch):
+            self):
         """One per card counts the links drawn at once: a card whose states are branches of one
         `{% if %}` (a plan, then its result) keeps one link in each, as only one state is ever
         drawn; two links in blocks side by side are drawn together, and refused."""
-        monkeypatch.setattr(A, "PER_CARD", A.PER_CARD | {"_probe.html"})
         states = ('<section class="card">{% if s == "plan" %}<button class="btn" data-op="save">'
                   "Save</button>{{ how('save') }}{% else %}<a class=\"btn\" data-op=\"save\" "
                   "href=\"/x\">Retry</a>{{ how('save') }}{% endif %}</section>")
@@ -536,6 +535,53 @@ class TestEveryActionHasItsLink:
         assert A.problems({"_probe.html": heads}) == []
         one_way = heads.replace("{% else %}", "{% endif %}{% if not h %}")
         assert any("named by no" in p for p in A.problems({"_probe.html": one_way}))
+
+    def test_c4738_a_link_drawn_once_a_row_is_refused(self):
+        """One per card means one link for the card, never one beside each row's control: a
+        link inside a `{% for %}` opened within its card is refused; the same link after the
+        loop, naming what every row offers, is the card's one."""
+        rows = ('<section class="card">{% for r in rows %}<button class="btn" data-op="save">'
+                "Save</button>{{ how('save') }}{% endfor %}</section>")
+        refused = A.problems({"_probe.html": rows})
+        assert any("drawn once a row" in p for p in refused), refused
+        once = rows.replace("{{ how('save') }}{% endfor %}", "{% endfor %}{{ how('save') }}")
+        assert A.problems({"_probe.html": once}) == []
+        # A card drawn once per item of a loop outside it keeps its one link.
+        cards = ("{% for g in groups %}" + rows.replace("{% for r in rows %}", "")
+                 .replace("{% endfor %}", "") + "{% endfor %}")
+        assert A.problems({"_probe.html": cards}) == []
+
+    def test_c4738_a_link_read_from_what_its_card_draws_names_what_was_captured(self):
+        """The incident card's one link is `how(drawn | data_ops)`, read from what its top
+        draws, as Needs attention's strip is: a control inside the captured block, or inside a
+        block the includer captured and the block draws (`{{ item_action }}`), is named by it;
+        a control outside it is not; and a link beside a control names that control's page."""
+        top = ("<section class=\"card\">{% set top %}<button class=\"btn\" data-op=\"save\">Save"
+               "</button>{{ item_action }}{% endset %}{{ top }}<button class=\"btn\" "
+               "data-op=\"persist\">Keep</button><p class=\"how-head\">{{ how(top | data_ops) }}"
+               "</p></section>")
+        page = ("{% set item_action %}<a class=\"btn\" data-op=\"restore\" href=\"/r\">Restore"
+                "</a>{% endset %}{% include \"v2/_probe.html\" %}")
+        got = A.problems({"_probe.html": top, "_page.html": page})
+        assert got == ["_probe.html: 'Keep' (data-op=persist) is named by no how() link of its "
+                       "card drawn whenever it is"], got
+        alone = A.problems({"_page.html": page})
+        assert any("'Restore'" in p for p in alone), alone
+        beside = "<button class=\"btn\" data-op=\"deploy\">Go</button>{{ how(['restore', 'save']) }}"
+        assert "is marked deploy and links" in A.problems({"x.html": beside})[0]
+
+    def test_c4738_two_macros_links_are_drawn_where_each_is_called(self):
+        """A macro is drawn where it is called, so two macros' definitions side by side are
+        not two links drawn together; a macro's link beside a link of the same macro is."""
+        two = ("{%- macro a() -%}<button class=\"btn\" data-op=\"save\">Save</button>"
+               "{{ how('save') }}{%- endmacro -%}{%- macro b() -%}<button class=\"btn\" "
+               "data-op=\"save\">Busy</button>{{ how('save') }}{%- endmacro -%}"
+               "<section class=\"card\">{% if s %}{{ a() }}{% else %}{{ b() }}{% endif %}"
+               "</section>")
+        assert A.problems({"_probe.html": two}) == []
+        one = two.replace("{{ how('save') }}{%- endmacro -%}{%- macro b() -%}", "")
+        one = one.replace("Save</button>", "Save</button>{{ how('save') }}", 1)
+        assert any("one per card" in p for p in A.problems({"_probe.html": one})), one
 
     def test_c4738_needs_attention_s_one_link_names_what_its_rows_offer(self):
         """Board how-per-card's C: Needs attention's rows carry no link of their own; the

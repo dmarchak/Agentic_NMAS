@@ -707,9 +707,10 @@ named; "not mechanised" says so.
   Coverage is the grid of device against integration, every cell saying why. The Heartbeat
   and IP SLA pages are replaced by the monitoring templates once their design is signed off
   and built (C322; docs/CUTOVER.md). The Coverage redraw's mockup is owed first.
-- **"How does this work?" beside every action** (the operator, 2026-09-30 and 10-02;
-  NSOT_GUI_BRIEF 10a). Every operation has a How it works page in the manual with a diagram
-  in the flow of its text; the link beside the action opens that section in the side panel.
+- **"How does this work?" once per card** (the operator, 2026-09-30 and 10-02, NSOT_GUI_BRIEF
+  10a; one per card, not beside every action, 2027-01-01, C4738). Every operation has a How
+  it works page in the manual with a diagram in the flow of its text; the card's one link, in
+  its header, opens the page of every operation the card offers in the side panel.
   Enforced: `tests/test_manual.py` (every operation's page, every declared step named, every
   info link's page and section exist) and `tests/test_v2_layout_in_a_browser.py` (every
   info and how link CLICKED in a real browser, the panel filling with its own section).
