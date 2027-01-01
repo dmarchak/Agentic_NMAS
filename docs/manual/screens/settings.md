@@ -380,12 +380,17 @@ Self-healing tab chooses which team it tells.
   verifies the address; **Test send to…** then checks the relay again whenever it changes.
 - **Webhooks**: each with its team, its URL drawn as its scheme and host only (the rest may be the
   receiver's token), its format and its last delivery. **Add a webhook…** takes the team, a
-  name, the URL (https, or http only to this host's loopback; IPv4 or IPv6), the format
-  (Generic, signed: JSON with an HMAC-SHA256 signature over its timestamp and body; Slack's,
-  Teams' and PagerDuty's come later) and the signing secret, typed once and never shown; **Add
-  and send a code** adds it unverified and off and sends it a verification code, which you read
-  where it posts and type in its team. **Test send** sends it one message now; **Edit…** changes
-  its name, URL or secret (a new URL is a new receiver, off until its code is typed back);
+  name, the URL (https, or http only to this host's loopback; IPv4 or IPv6), the format and its
+  secret, typed once and never shown. The formats are **Generic, signed** (JSON with an
+  HMAC-SHA256 signature over its timestamp and body, with its signing secret), **Slack-compatible**
+  (a message with a button to the incident) and **Teams-compatible** (a card with a button),
+  which take no secret because their URL is their secret, and **PagerDuty Events v2** (one alert
+  per incident, resolved when it heals or clears), whose secret is the service's routing key and
+  whose URL may be left empty for PagerDuty's own. The buttons need Mercury's address for links
+  (Email relay); without it the message says the path instead. **Add and send a code** adds it
+  unverified and off and sends it a verification code, which you read where it posts and type in
+  its team. **Test send** sends it one message now; **Edit…** changes its name, URL or secret (a
+  new URL is a new receiver, off until its code is typed back; an empty URL keeps the one held);
   **Remove…** says what removing does first.
 - **Teams**: **Add a team…** and **Add the team**, then each team's addresses and webhooks.
   **Send a code** sends one to a destination that has none waiting. **Add and send a code**

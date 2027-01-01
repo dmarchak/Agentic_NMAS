@@ -23,6 +23,7 @@ import secrets
 import time
 
 from modules import filestore
+from modules.notify import webhook
 
 log = logging.getLogger(__name__)
 
@@ -34,9 +35,8 @@ CODE_TRIES = 5
 #: A code's digits: six, typed from the message.
 CODE_DIGITS = 6
 CHANNELS = ("email", "webhook")
-#: Webhook formats built. Slack's, Teams' and PagerDuty's are deferred to after Lab 10, not cut
-#: (C2387, the operator, 2026-11-03): built early if H8 or H9 finish early.
-FORMATS = ("generic",)
+#: Webhook formats: the webhook module's (section 10's four), one list.
+FORMATS = webhook.FORMATS
 _NAME = re.compile(r"[^\x00-\x1f\x7f]{1,60}")
 
 
@@ -152,61 +152,80 @@ def _webhook_name(name: str, url: str) -> str:
     return name
 
 
-def _check_secret(secret: str) -> None:
+def _check_secret(secret: str, fmt: str = "generic") -> None:
+    """A typed secret for a format that takes one (`webhook.NEEDS_SECRET`), at least
+    `SECRET_MIN` long; none for Slack's and Teams', whose URL is their secret."""
+    if fmt not in webhook.NEEDS_SECRET:
+        if secret:
+            raise Refused(f"a {fmt.capitalize()}-compatible webhook takes no secret: its URL is "
+                          "its secret, so leave the secret empty")
+        return
+    words = webhook.SECRET_WORDS[fmt]
     if not secret or len(secret) < SECRET_MIN:
-        raise Refused(f"a webhook's signing secret is at least {SECRET_MIN} characters, typed "
+        raise Refused(f"a webhook's {words} is at least {SECRET_MIN} characters, typed "
                       "by a person")
+
+
+def _format_url(url: str, fmt: str) -> str:
+    """The URL a webhook of *fmt* posts to, checked: PagerDuty's own when none is typed."""
+    from modules.notify import addresses
+    if fmt == "pagerduty" and not (url or "").strip():
+        url = webhook.PAGERDUTY_URL
+    try:
+        return addresses.check_webhook_url(url)
+    except ValueError as exc:
+        raise Refused(str(exc)) from exc
 
 
 def add_webhook(team_id: str, url: str, secret: str, *, by: str, fmt: str = "generic",
                 name: str = "", now=None) -> dict:
-    """A webhook for *team_id*, added unverified and off; its signing *secret*, typed by a
-    person, goes to the credential store and only its reference is kept here. A store write
-    that fails takes the secret back out. *name* is what the Webhooks card calls it (its URL's
-    host when none is typed). ``{"ok", "destination"}``."""
+    """A webhook for *team_id* in *fmt* (`FORMATS`), added unverified and off; its typed
+    *secret* (a generic webhook's signing secret, a PagerDuty routing key) goes to the
+    credential store and only its reference is kept here; a Slack- or Teams-compatible one
+    takes none, its URL being its secret. A store write that fails takes the secret back out.
+    *name* is what the Webhooks card calls it (its URL's host when none is typed).
+    ``{"ok", "destination"}``."""
     from modules import credentials
-    from modules.notify import addresses
     # Before its secret reaches the credential store.
     _not_the_ai(by, f"team {team_id}'s webhooks")
     if fmt not in FORMATS:
-        raise Refused(f"the webhook format {fmt!r} is not one built: {', '.join(FORMATS)} "
-                      "(Slack's, Teams' and PagerDuty's are not built yet)")
-    try:
-        url = addresses.check_webhook_url(url)
-    except ValueError as exc:
-        raise Refused(str(exc)) from exc
+        raise Refused(f"the webhook format {fmt!r} is not one of {', '.join(FORMATS)}")
+    url = _format_url(url, fmt)
     name = _webhook_name(name, url)
-    _check_secret(secret)
+    _check_secret(secret, fmt)
     dest_id = secrets.token_hex(6)
-    ref = f"webhook/{dest_id}"
-    credentials.set_notify_secret(ref, secret)
+    fields = {"channel": "webhook", "url": url, "format": fmt, "name": name}
+    ref = f"webhook/{dest_id}" if secret else ""
+    if ref:
+        credentials.set_notify_secret(ref, secret)
+        fields["secret_ref"] = ref
     try:
-        return _add(team_id, {"channel": "webhook", "url": url, "format": fmt, "name": name,
-                              "secret_ref": ref}, by=by, now=now, dest_id=dest_id,
-                    same=lambda d: d.get("url") == url)
+        # A PagerDuty webhook's URL is PagerDuty's own for every service: its routing key is
+        # what tells two apart.
+        return _add(team_id, fields, by=by, now=now, dest_id=dest_id,
+                    same=lambda d: d.get("url") == url and fmt != "pagerduty")
     except BaseException:
-        credentials.clear_notify_secret(ref)
+        if ref:
+            credentials.clear_notify_secret(ref)
         raise
 
 
 def edit_webhook(team_id: str, dest_id: str, *, by: str, name: str = None, url: str = None,
                  secret: str = None, now=None) -> dict:
-    """Change a webhook's name, URL or signing secret (Edit… on the Webhooks card). A new URL
+    """Change a webhook's name, URL or secret (its signing secret, or a PagerDuty webhook's
+    routing key; Edit… on the Webhooks card). A new URL
     is a new receiver, so it is unverified and off again until a code sent to it is typed
     back; a new secret replaces the stored one (blank: kept). ``{"ok", "changed",
     "unverified"}``: what changed, and whether it must be verified again."""
     from modules import credentials
-    from modules.notify import addresses
     _not_the_ai(by, f"team {team_id}'s webhook {dest_id}")
     if not by:
         raise Refused("an edit names the person who made it")
-    if url is not None:
-        try:
-            url = addresses.check_webhook_url(url)
-        except ValueError as exc:
-            raise Refused(str(exc)) from exc
+    fmt = (_dest(_team(read()["teams"], team_id), dest_id).get("format") or "generic")
+    # The form's URL field is empty unless a new one is typed: empty keeps the one held.
+    url = _format_url(url, fmt) if (url or "").strip() else None
     if secret:
-        _check_secret(secret)
+        _check_secret(secret, fmt)
 
     def change(teams):
         team = _team(teams, team_id)
@@ -216,8 +235,9 @@ def edit_webhook(team_id: str, dest_id: str, *, by: str, name: str = None, url: 
         changed, unverified = [], False
         new_url = dest.get("url") if url is None else url
         if new_url != dest.get("url"):
-            if any(d.get("url") == new_url for k, d in team["destinations"].items()
-                   if k != dest_id):
+            if fmt != "pagerduty" and any(d.get("url") == new_url
+                                          for k, d in team["destinations"].items()
+                                          if k != dest_id):
                 raise Refused(f"team {team.get('name')!r} already has that webhook")
             dest["url"] = new_url
             dest.update(verified_at=None, verified_by="", enabled=False)

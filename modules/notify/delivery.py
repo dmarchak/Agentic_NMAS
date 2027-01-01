@@ -97,8 +97,8 @@ def _send_once(dest: dict, facts: dict, *, first: bool, token: str) -> None:
         relay.send(relay.build(facts, dest.get("address", ""), cfg, first=first, token=token),
                    cfg, timeout=SEND_TIMEOUT_S)
     elif dest.get("channel") == "webhook":
-        webhook.send(dest, message.payload(facts), event=facts["event"],
-                     timeout=WEBHOOK_TIMEOUT_S)
+        # The facts, shaped by the webhook's own format (`webhook.body_of`).
+        webhook.send(dest, facts, event=facts["event"], timeout=WEBHOOK_TIMEOUT_S)
     else:
         raise ValueError(f"channel {dest.get('channel')!r} is not one of {teams.CHANNELS}")
 

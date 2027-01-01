@@ -7295,3 +7295,34 @@ passed in the batch's aimed run).
 | a part that is not text sent without escaping its frame tag | killed (1) | a part that is not text is sent as JSON, its frame tag escaped |
 
 **The result: 4 mutants with the canary, all killed.**
+
+## 2027-01-01: the Slack-, Teams-compatible and PagerDuty webhook formats (C2387), by hand
+
+**What changed in the tier:** egress. `modules/notify/webhook.py` shapes each event in the
+webhook's format (`body_of`: the generic JSON, or Slack's, Teams' or PagerDuty's), every body
+masked by `message.mask` and checked by the backstop (`message.carries_secret`) with Slack's
+and Teams' URL held as their secret; PagerDuty's routing key is joined to the body after the
+check; only the generic format is signed. `modules/notify/teams.py` requires a secret for the
+generic and PagerDuty formats and refuses one for Slack and Teams.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (1afe66e65 and the change), run 2027-01-01 ~16:55
+UTC, against tests/test_notify.py and tests/test_notify_v2.py (132 tests and a skip; all passed
+in the aimed run).
+
+| Mutant | Result | By |
+|---|---|---|
+| the body sent unmasked (the canary) | killed (4) | nothing a webhook carries holds a secret; nothing a receiver format carries holds one (Slack, Teams, PagerDuty) |
+| Slack's and Teams' URL not held by the backstop | killed (1) | a Slack body that would carry its URL is refused |
+| the backstop off | killed (2) | with the redaction table unreadable a send carrying its secret is refused; the Slack body carrying its URL |
+| the routing key joined before the check | killed (5) | every PagerDuty case (the trigger, both resolves, the test send, the masking) |
+| every format signed | killed (3) | the Slack, Teams and PagerDuty posts are unsigned |
+| the generic format unsigned | killed (1) | the post is signed over the timestamp and the exact body |
+| the routing key in a header too | killed (2) | the PagerDuty trigger's key never in a header; the masking of its headers |
+| a typed secret not required | killed (1) | a webhook whose secret is gone is refused and not posted |
+| Slack's control characters not escaped | killed (1) | a fact cannot read as a Slack link or mention |
+| a button carrying a path | killed (1) | a link without Mercury's address draws no button |
+| a secret typed for Slack or Teams kept | killed (3) | such a secret is refused (both), and the page's Slack add refuses it |
+| PagerDuty resolving nothing | killed (2) | a heal or a clear resolves the incident's alert (both) |
+
+**The result: 11 mutants with the canary, all killed.**

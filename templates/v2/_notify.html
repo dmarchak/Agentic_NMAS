@@ -30,9 +30,9 @@
       {%- if n.teams %}
       <label class="heal-field">Team<select name="team">{% for t in n.teams %}<option value="{{ t.id }}"{% if t.id == o.team %} selected{% endif %}>{{ t.name }}</option>{% endfor %}</select></label>
       <label class="heal-field">Name<input type="text" name="name" value="{{ o.name or '' }}" autocomplete="off" placeholder="on-call chat"></label>
-      <label class="heal-field">URL<input type="text" name="url" class="mono" value="{{ o.url or '' }}" autocomplete="off" placeholder="https://hooks.example.com/…"><span class="set-origin">https, or http only to this host's loopback; IPv4 or IPv6 (bracketed). Drawn afterwards as its scheme and host only.</span></label>
-      <label class="heal-field">Format<select name="format">{% for key, words in n.formats %}<option value="{{ key }}"{% if key not in n.built_formats %} disabled{% endif %}>{{ words }}{% if key not in n.built_formats %} (later){% endif %}</option>{% endfor %}</select></label>
-      <label class="heal-field">Signing secret<input type="password" name="secret" autocomplete="new-password" minlength="{{ n.secret_min }}"><span class="set-origin">At least {{ n.secret_min }} characters, typed once: stored encrypted and never shown. The receiver checks an HMAC-SHA256 signature over the timestamp and body with it.</span></label>
+      <label class="heal-field">URL<input type="text" name="url" class="mono" value="{{ o.url or '' }}" autocomplete="off" placeholder="https://hooks.example.com/…"><span class="set-origin">https, or http only to this host's loopback; IPv4 or IPv6 (bracketed). Drawn afterwards as its scheme and host only. PagerDuty: leave it empty for PagerDuty's Events v2 address.</span></label>
+      <label class="heal-field">Format<select name="format">{% for key, words in n.formats %}<option value="{{ key }}">{{ words }}</option>{% endfor %}</select></label>
+      <label class="heal-field">Signing secret or routing key<input type="password" name="secret" autocomplete="new-password" minlength="{{ n.secret_min }}"><span class="set-origin">Generic: its signing secret, which the receiver checks an HMAC-SHA256 signature over the timestamp and body with. PagerDuty: the service's integration (routing) key. At least {{ n.secret_min }} characters, typed once: stored encrypted and never shown. Slack- and Teams-compatible take none: their URL is their secret, so leave this empty.</span></label>
       <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Add and send a code</span><span class="op-busy">Adding…</span></button></span>
         <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Cancel</a></div>
       {%- else %}
@@ -58,7 +58,11 @@
           <form class="ntf-add" data-holds-live="1" method="post" action="{{ url_for('notify_v2.webhook_edit', team=d.team, dest=d.id) }}" hx-post="{{ url_for('notify_v2.webhook_edit', team=d.team, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML">
             <label class="heal-field">Name<input type="text" name="name" value="{{ d.name or '' }}" autocomplete="off"></label>
             <label class="heal-field">URL<input type="text" name="url" class="mono" value="" autocomplete="off" placeholder="leave empty to keep it"><span class="set-origin">Kept unless you type a new one; a new URL is a new receiver, off until its code is typed back.</span></label>
-            <label class="heal-field">Signing secret<input type="password" name="secret" autocomplete="new-password" placeholder="{{ 'set: type to replace' if d.secret_set else 'not set: type to set' }}"></label>
+            {%- if d.takes_secret %}
+            <label class="heal-field">{{ d.secret_words | capitalize }}<input type="password" name="secret" autocomplete="new-password" placeholder="{{ 'set: type to replace' if d.secret_set else 'not set: type to set' }}"></label>
+            {%- else %}
+            <p class="small muted">A {{ d.format_words }} webhook takes no secret: its URL is its secret.</p>
+            {%- endif %}
             <div class="set-foot"><span class="op-act"><button type="submit" class="btn btn-small btn-primary" data-op="settings" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Save</span><span class="op-busy">Saving…</span></button></span>
               <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Cancel</a></div>
           </form></td></tr>
@@ -69,7 +73,7 @@
     {%- else %}
     <p class="small muted">No webhook yet.</p>
     {%- endif %}
-    <p class="muted small">Formats: Generic, signed (JSON with an HMAC-SHA256 signature over its timestamp and body). Slack-compatible, Teams-compatible and PagerDuty Events v2 come later. A URL or signing secret is typed once and drawn masked.</p>
+    <p class="muted small">Formats: Generic, signed (JSON with an HMAC-SHA256 signature over its timestamp and body); Slack-compatible (a message with a button to the incident); Teams-compatible (a card with a button to it); PagerDuty Events v2 (one alert per incident, resolved when it heals or clears). A URL, signing secret or routing key is typed once and drawn masked.</p>
     <p class="muted small">A failed delivery is tried three times and then raised under Needs attention, with its error. Each attempt is a row in History, kind notification.</p>
   </section>
 
@@ -98,7 +102,7 @@
           <td>{{ badge(d.chip[0] | times, d.chip[1]) }}</td>
           <td class="set-row-acts"{% if o.what == 'remove' and o.dest == d.id %} data-holds-live="1"{% endif %}>
             {%- if o.what == 'remove' and o.dest == d.id %}
-            <span class="small">Remove <span data-address="destination">{{ d.label }}</span>? It receives nothing{% if d.channel == 'webhook' %} and its signing secret is erased{% endif %}; its delivery log rows stay in History.</span>
+            <span class="small">Remove <span data-address="destination">{{ d.label }}</span>? It receives nothing{% if d.channel == 'webhook' and d.secret_set %} and its {{ d.secret_words or 'secret' }} is erased{% endif %}; its delivery log rows stay in History.</span>
             <span class="op-act"><button type="button" class="btn btn-small btn-danger" data-op="settings" hx-post="{{ url_for('notify_v2.dest_remove', team=t.id, dest=d.id) }}" hx-target="#notify-tab" hx-swap="outerHTML" hx-disabled-elt="this"{{ gate('configure') }}><span class="op-idle">Remove</span><span class="op-busy">Removing…</span></button></span>
             <a class="btn btn-small" href="{{ url_for('settings_v2.installation', tab='notifications') }}">Keep it</a>
             {%- else %}

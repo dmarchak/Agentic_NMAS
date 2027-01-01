@@ -12,8 +12,7 @@ from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
 
-#: Every webhook format the board names, in its order, and whether it is built (the rest are
-#: deferred to after Lab 10, not cut: C2387).
+#: Every webhook format the board names, in its order, as the card says it.
 FORMAT_WORDS = (("generic", "Generic, signed"), ("slack", "Slack-compatible"),
                 ("teams", "Teams-compatible"), ("pagerduty", "PagerDuty Events v2"))
 #: The relay's Security choices, as the card says them.
@@ -76,7 +75,7 @@ def _last(dest: dict) -> dict:
 def _dest(team_id: str, dest_id: str, dest: dict, team_name: str) -> dict:
     """One destination as the tab draws it, and nothing more: never its code's hash or its
     secret's reference (`teams.public`), never a webhook's path."""
-    from modules.notify import addresses, teams
+    from modules.notify import addresses, teams, webhook
 
     pub = teams.public(dest)
     pub["code_at"] = ((dest.get("code") or {}).get("at") or "")
@@ -87,7 +86,10 @@ def _dest(team_id: str, dest_id: str, dest: dict, team_name: str) -> dict:
     if out["channel"] == "email":
         out["label"] = pub.get("address", "")
     else:
+        fmt = pub.get("format") or "generic"
         out.update(name=pub.get("name", ""), secret_set=bool(pub.get("secret_set")),
+                   takes_secret=fmt in webhook.NEEDS_SECRET,
+                   secret_words=webhook.SECRET_WORDS.get(fmt, ""),
                    label=pub.get("name") or addresses.url_host(pub.get("url", "")) or "webhook",
                    url_shown=url_shown(pub.get("url", "")),
                    format_words=dict(FORMAT_WORDS).get(pub.get("format", ""),
@@ -182,5 +184,5 @@ def view() -> dict:
             "state": store["state"], "error": store["error"],
             "log_state": deliveries["state"], "log_error": deliveries.get("error", ""),
             "rl": relay_view([d for d in every if d["channel"] == "email"]),
-            "formats": FORMAT_WORDS, "built_formats": teams.FORMATS,
+            "formats": FORMAT_WORDS,
             "code_minutes": teams.CODE_TTL_S // 60, "secret_min": teams.SECRET_MIN}

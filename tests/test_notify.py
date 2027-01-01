@@ -562,16 +562,163 @@ class TestTheSignedWebhook:
         assert delivery.read_log()["rows"][0]["recipient"] == "[2001:db8::10]"
         assert "T0KEN" not in (env.tmp / "notify_deliveries.jsonl").read_text()
 
-    def test_only_the_generic_format_is_built(self, env):
+    def test_a_format_that_is_not_one_of_the_four_is_refused(self, env):
         team = teams.add_team("x", by="alex")["team"]
-        with pytest.raises(teams.Refused, match=r"PagerDuty's are not built yet\)$"):
+        with pytest.raises(teams.Refused,
+                           match=r"'discord' is not one of generic, slack, teams, pagerduty$"):
             teams.add_webhook(team, "https://hooks.example.com/", HOOK_SECRET, by="alex",
-                              fmt="slack")
+                              fmt="discord")
+        assert teams.read()["teams"][team]["destinations"] == {}
 
     def test_a_short_signing_secret_is_refused(self, env):
         team = teams.add_team("x", by="alex")["team"]
         with pytest.raises(teams.Refused, match="at least 16"):
             teams.add_webhook(team, "https://hooks.example.com/", "short", by="alex")
+
+
+# ── Section 10's receiver formats: Slack-, Teams-compatible and PagerDuty Events v2 ──────
+
+
+SLACK_URL = "https://hooks.slack.example/services/T000/B000/SlackUrlToken0123"
+TEAMS_URL = "https://outlook.office.example/webhook/TeamsUrlToken0123"
+
+
+def _team_with_format(fmt, url, secret=""):
+    team = teams.add_team(f"{fmt} on call", by="alex")["team"]
+    dest = teams.add_webhook(team, url, secret, by="alex", fmt=fmt)["destination"]
+    _verified(team, dest)
+    return team, dest
+
+
+class TestTheReceiverFormats:
+    def test_a_slack_webhook_posts_its_message_and_a_button_unsigned(self, env):
+        env.settings["notify_link_base"] = "https://mercury.example"
+        team, dest = _team_with_format("slack", SLACK_URL)
+        assert "secret_ref" not in teams.read()["teams"][team]["destinations"][dest]
+        assert delivery.deliver_event(_event(), [team])["sent"] == 1
+        post = env.posts[-1]
+        body = json.loads(post["data"])
+        assert post["url"] == SLACK_URL and body["text"].startswith("[Mercury]")
+        section, actions = body["blocks"]
+        assert section["text"]["type"] == "mrkdwn" and "could not fix" in section["text"]["text"]
+        button = actions["elements"][0]
+        assert button["url"] == "https://mercury.example/v2/history?kind=notifications"
+        # Its URL is its secret: never in the body, and no signature is made with nothing.
+        assert b"SlackUrlToken0123" not in post["data"]
+        assert "X-Mercury-Signature" not in post["headers"]
+        assert "X-Mercury-Timestamp" not in post["headers"]
+
+    def test_a_link_without_mercury_s_address_draws_no_button(self, env):
+        """Slack refuses a whole message whose button carries a path: with no address set the
+        message goes without one, its text saying the path."""
+        team, _ = _team_with_format("slack", SLACK_URL)
+        delivery.deliver_event(_event(), [team])
+        body = json.loads(env.posts[-1]["data"])
+        assert [b["type"] for b in body["blocks"]] == ["section"]
+        assert "/v2/history?kind=notifications" in body["blocks"][0]["text"]["text"]
+
+    def test_a_fact_cannot_read_as_a_slack_link_or_mention(self, env):
+        team, _ = _team_with_format("slack", SLACK_URL)
+        delivery.deliver_event(_event(todo="ask <!channel> or <https://evil.example|here>"),
+                               [team])
+        text = json.loads(env.posts[-1]["data"])["blocks"][0]["text"]["text"]
+        assert "<!channel>" not in text and "&lt;!channel&gt;" in text
+        assert "<https://evil.example" not in text
+
+    def test_a_teams_webhook_posts_a_card_with_a_button(self, env):
+        env.settings["notify_link_base"] = "https://mercury.example"
+        team, _ = _team_with_format("teams", TEAMS_URL)
+        delivery.deliver_event(_event(), [team])
+        post = env.posts[-1]
+        card = json.loads(post["data"])
+        assert post["url"] == TEAMS_URL and card["@type"] == "MessageCard"
+        assert card["title"] == card["summary"] and card["title"].startswith("[Mercury]")
+        assert "\n\n" in card["text"] and "could not fix" in card["text"]
+        action = card["potentialAction"][0]
+        assert action["@type"] == "OpenUri"
+        assert action["targets"][0]["uri"].endswith("/v2/history?kind=notifications")
+        assert b"TeamsUrlToken0123" not in post["data"]
+        assert "X-Mercury-Signature" not in post["headers"]
+
+    def test_a_pagerduty_webhook_triggers_one_alert_per_incident_keyed_in_its_body(self, env):
+        team, dest = _team_with_format("pagerduty", "", HOOK_SECRET)
+        held = teams.read()["teams"][team]["destinations"][dest]
+        assert held["url"] == webhook.PAGERDUTY_URL
+        delivery.deliver_event(_event(), [team])
+        post = env.posts[-1]
+        body = json.loads(post["data"])
+        assert post["url"] == "https://events.pagerduty.com/v2/enqueue"
+        assert body["event_action"] == "trigger" and body["dedup_key"] == "mercury-inc-0001"
+        assert body["routing_key"] == HOOK_SECRET
+        p = body["payload"]
+        assert p["severity"] == "critical" and p["source"] == "r2"
+        assert (p["component"], p["group"], p["class"]) == ("r2", "Default", "ospf.interface")
+        assert p["custom_details"]["steps"] == [{"what": "re-read r2", "result": "drift: 1 unit"}]
+        # The key is in the routing field only: once in the body, never in a header.
+        assert post["data"].count(HOOK_SECRET.encode()) == 1
+        assert HOOK_SECRET not in json.dumps(post["headers"])
+        assert "X-Mercury-Signature" not in post["headers"]
+
+    @pytest.mark.parametrize("event", ["healed", "cleared"])
+    def test_a_heal_or_a_clear_resolves_the_incident_s_alert(self, env, event):
+        team, _ = _team_with_format("pagerduty", "", HOOK_SECRET)
+        delivery.deliver_event(_event(event=event), [team])
+        body = json.loads(env.posts[-1]["data"])
+        assert body == {"event_action": "resolve", "dedup_key": "mercury-inc-0001",
+                        "routing_key": HOOK_SECRET}
+
+    def test_a_test_send_is_an_info_alert(self, env):
+        team, dest = _team_with_format("pagerduty", "", HOOK_SECRET)
+        delivery.send_test(team, dest, by="alex")
+        body = json.loads(env.posts[-1]["data"])
+        assert body["event_action"] == "trigger" and body["payload"]["severity"] == "info"
+
+    @pytest.mark.parametrize("fmt,url,secret", [
+        ("slack", SLACK_URL, ""), ("teams", TEAMS_URL, ""), ("pagerduty", "", HOOK_SECRET)])
+    def test_nothing_a_receiver_format_carries_holds_a_secret(self, env, fmt, url, secret):
+        credentials.set_controller_credential("default/ctl", username="u", password=DEVICE_PW)
+        team, _ = _team_with_format(fmt, url, secret)
+        assert delivery.deliver_event(_risky_event(), [team])["sent"] == 1
+        post = env.posts[-1]
+        sent = (post["data"].replace(f'"routing_key":"{HOOK_SECRET}"'.encode(), b"")
+                + json.dumps(post["headers"]).encode())
+        for value in PLANTED:
+            assert value.encode() not in sent, value
+        assert b"<redacted:" in post["data"]
+
+    def test_a_slack_body_that_would_carry_its_url_is_refused(self, env, monkeypatch):
+        """The backstop with the mask read as nothing: a step quoting the URL, the Slack
+        webhook's secret, and nothing leaves."""
+        monkeypatch.setattr(redact, "known_secret_values", lambda: {})
+        team, _ = _team_with_format("slack", SLACK_URL)
+        got = delivery.deliver_event(_event(steps=[{"what": SLACK_URL, "result": "x"}]), [team])
+        assert got["deliveries"][0]["outcome"] == "refused" and env.posts == []
+
+    @pytest.mark.parametrize("fmt,url", [("slack", SLACK_URL), ("teams", TEAMS_URL)])
+    def test_a_secret_typed_for_a_slack_or_teams_webhook_is_refused(self, env, fmt, url):
+        team = teams.add_team("x", by="alex")["team"]
+        with pytest.raises(teams.Refused, match="takes no secret: its URL is its secret"):
+            teams.add_webhook(team, url, HOOK_SECRET, by="alex", fmt=fmt)
+        assert teams.read()["teams"][team]["destinations"] == {}
+
+    def test_a_pagerduty_webhook_needs_its_routing_key(self, env):
+        team = teams.add_team("x", by="alex")["team"]
+        with pytest.raises(teams.Refused, match="routing key is at least 16"):
+            teams.add_webhook(team, "", "", by="alex", fmt="pagerduty")
+
+    def test_two_pagerduty_services_share_pagerduty_s_address(self, env):
+        team = teams.add_team("x", by="alex")["team"]
+        first = teams.add_webhook(team, "", HOOK_SECRET, by="alex", fmt="pagerduty")
+        second = teams.add_webhook(team, "", HOOK_SECRET[::-1], by="alex", fmt="pagerduty")
+        assert first["destination"] != second["destination"]
+        with pytest.raises(teams.Refused, match="already has"):
+            teams.add_webhook(team, SLACK_URL, "", by="alex", fmt="slack")
+            teams.add_webhook(team, SLACK_URL, "", by="alex", fmt="slack")
+
+    def test_removing_a_slack_webhook_erases_no_secret_it_never_had(self, env):
+        team, dest = _team_with_format("slack", SLACK_URL)
+        teams.remove_destination(team, dest, by="alex")
+        assert dest not in teams.read()["teams"][team]["destinations"]
 
 
 class TestAddresses:

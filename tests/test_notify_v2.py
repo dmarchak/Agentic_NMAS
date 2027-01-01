@@ -312,16 +312,42 @@ def test_a_webhook_keeps_its_secret_and_path_out_of_the_page(n):
     assert r.status_code == 200 and not credentials.notify_secret_set(f"webhook/{dest}")
 
 
-def test_a_format_not_built_is_refused_and_drawn_later(n):
+def test_every_format_is_offered_and_a_slack_webhook_is_added_without_a_secret(n):
     team = _team()
     _r, tab = _get(n, BASE + "/webhooks/new")
-    assert '<option value="slack" disabled>Slack-compatible (later)</option>' in tab
+    for key, words in (("generic", "Generic, signed"), ("slack", "Slack-compatible"),
+                       ("teams", "Teams-compatible"), ("pagerduty", "PagerDuty Events v2")):
+        assert f'<option value="{key}">{words}</option>' in tab
+    assert "(later)" not in tab and " disabled>" not in tab
+    # A secret typed for it is refused in words, and nothing is added or posted.
     r, tab = _post(n, BASE + "/webhooks", {"team": team, "url": "https://hooks.example.com/x",
                                            "format": "slack", "secret": HOOK_SECRET})
-    # The refusal names what is built and what is not, in words (no register code, C4234).
-    assert r.status_code == 409 and "PagerDuty&#39;s are not built yet" in tab, tab
-    # Nothing was added, and nothing was posted to it.
+    assert r.status_code == 409 and "its URL is its secret" in tab and HOOK_SECRET not in tab
     assert teams.read()["teams"][team]["destinations"] == {} and not n.posts
+    r, tab = _post(n, BASE + "/webhooks", {"team": team, "url": "https://hooks.example.com/x",
+                                           "format": "slack", "secret": "", "name": "chat"})
+    assert r.status_code == 200 and "Webhook added" in tab
+    (dest, held), = teams.read()["teams"][team]["destinations"].items()
+    assert held["format"] == "slack" and "secret_ref" not in held
+    # Its code went in Slack's shape, and its Edit… offers no secret to type.
+    import json as _json
+    assert "blocks" in _json.loads(n.posts[-1]["data"])
+    _r, form = _get(n, f"{BASE}/teams/{team}/{dest}/edit")
+    assert "takes no secret: its URL is its secret" in form
+    assert 'name="secret"' not in form.split(f'ntf-edit-{dest}')[1].split("</form>")[0]
+
+
+def test_an_edit_that_leaves_the_url_empty_keeps_it(n):
+    """C4740: the Edit… form's URL field is empty unless a new one is typed, and the browser
+    sends it empty; a name changed alone is saved and the URL kept, still verified."""
+    team = _team()
+    dest = _webhook(n, team)
+    before = teams.read()["teams"][team]["destinations"][dest]["url"]
+    r, tab = _post(n, f"{BASE}/teams/{team}/{dest}/edit/save",
+                   {"name": "renamed", "url": "", "secret": ""})
+    assert r.status_code == 200 and "Saved: name" in tab, tab
+    held = teams.read()["teams"][team]["destinations"][dest]
+    assert held["url"] == before and held["name"] == "renamed"
 
 
 def test_told_about_names_the_networks_that_chose_the_team(n):

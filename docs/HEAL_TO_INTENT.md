@@ -16,8 +16,8 @@ docs/manual/concepts/testing.md. AI troubleshooting's section on the incident's 
 AI call (its attempts, the STOP, Retry with more information through Mercury's own diagnosis,
 Cancel and Hand over, `modules/fixit/`, section 12's rule in force over them), and its mode and
 per-incident cap on Settings › Installation › AI: docs/manual/how-it-works/fixit-troubleshoot.md.
-**Not built yet:** the AI call itself, and the Slack, Teams and PagerDuty webhook formats
-(section 10; C2387).
+The Slack-, Teams-compatible and PagerDuty Events v2 webhook formats (section 10,
+`modules/notify/webhook.py`, `body_of`). **Not built yet:** the AI call itself.
 The sections below are the design as reviewed, kept for its reasons.
 
 **The operator's direction, 2026-11-03, for Lab 10 (automating network troubleshooting).** A
@@ -653,6 +653,15 @@ phone come later, through those services** (Lab 10's decision 2).
   on clear, deduplicated by the incident's id.
 - The URL of a Slack, Teams or PagerDuty webhook, or its routing key, is its secret, typed by
   the operator and drawn masked.
+- **As built (2027-01-01):** Slack's and Teams' URL is their only secret, so no secret is typed
+  for them and the body is checked never to carry the URL; their button to the incident is drawn
+  only when Mercury's address for links is set (Slack refuses a whole message whose button
+  carries a path). PagerDuty's URL defaults to its Events v2 address and its routing key is
+  typed as the webhook's secret, joined to the body only after the body is checked. A
+  PagerDuty alert is a `trigger` on every event (critical for can't-fix, halted, blind and
+  stopped events; info for a test or a code; warning otherwise) and a `resolve` on healed or
+  cleared. No `acknowledge` is sent: no approval event exists yet (`message.EVENTS`). Only the
+  generic format is signed.
 
 **What a message carries.** It is masked by `redact.egress_payload` on every byte.
 - **Mercury's facts first:** detected what and when; each step tried and its result; the
