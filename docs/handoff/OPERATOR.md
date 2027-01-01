@@ -17,6 +17,9 @@ and the next session unblocks the item and moves the entry to Answered.
   CLAUDE.md's line amended to say so (the exact lines shown to you first), and change lines cut
   to one line with the rest on hover; (b) keep the links, and shorten only the change lines; (c) leave both.
 - **Recommendation:** (a). Nothing else waits on it.
+- **Done meanwhile (2027-01-01):** the change lines, which (a) and (b) both include: Recent
+  changes draws each change on one line, with a long reason read whole on hover. Only the how
+  links wait on your answer.
 
 ### c980-legacy-goldens-count
 

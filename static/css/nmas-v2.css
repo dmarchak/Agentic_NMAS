@@ -1334,6 +1334,9 @@ a.pack-cite { color: var(--accent); margin-right: 2px; }
 .recent { list-style: none; margin: 0; padding: 0; }
 .recent li { display: flex; gap: 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--line-2); font-size: 13px; }
 .recent li:last-child { border-bottom: none; }
+/* C4738: one line a change, its outcome, action and device first; a long reason is clipped and
+   read whole on hover (the line's title), where it wrapped and buried what happened. */
+.recent li > .grow { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---- Help ---- */
 .help-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }

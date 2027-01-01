@@ -276,6 +276,8 @@ failed on the incident is not offered again: the row names the incident's next a
   and was not verified, or while its commit is pending; red when it failed, when its rollback
   did not restore the device ("rollback incomplete", "rollback failed"), or when what landed
   was not what was confirmed; grey when nothing was sent (refused, skipped).
+  Each change is one line: a long reason is cut off at its end, and pointing at the line shows
+  the whole reason.
   A heal reads "deployed Heal edge1 · 3 lines re-applied", by {{product}}'s self-healing, with the
   person whose policy allowed it after: the lines are the configuration lines it re-applied,
   never the `exit` that closes a sub-mode.

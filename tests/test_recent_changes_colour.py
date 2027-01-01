@@ -143,3 +143,32 @@ class TestOnHome:
         assert "3 lines" in line["edge6"], line
         assert f"{len(kept['edge6']['removals'])} removed" in line["edge6"], (line, kept["edge6"])
         assert "removed" not in line["edge7"] and not kept["edge7"]["removals"], line
+
+    def test_c4738_a_long_reason_is_one_line_and_read_whole_on_hover(self, lab):  # noqa: F811
+        """C4738 (the operator's walk, 2027-01-01): change lines long enough to bury what
+        happened. A line stays one line, outcome, action and device first; its reason is
+        clipped at the end and read whole in the line's title, masked as the line is."""
+        import html as H
+        import os
+        import re
+
+        from tests.test_device_v2 import _get
+        why = ("Staged for the operator from the ordered list: the edge3 and edge4 peering /31 "
+               "into OSPF and its /64 into OSPFv3, Gi2 passive, previewed on the host, every "
+               "step ok")
+        rows = [dict(id=f"w{i}", device=dev, action="deploy", batch_id=f"wb{i}",
+                     at=f"2026-12-03T1{i}:30:00Z", actor="a", outcome="deployed",
+                     checks=VERIFIED, matches_confirmed=True, program_lines=1,
+                     program_hash="x", program=["interface Loopback9"], reason=reason)
+                for i, (dev, reason) in enumerate((("edge8", why), ("edge9", "")))]
+        assert R.write("Lab", rows)["ok"]
+        _r, part = _get(lab, "/v2/recent?list=Lab")
+        spans = {m.group(2): m.group(1) for m in re.finditer(
+            r'<span class="grow"([^>]*)>.*?<strong>Deploy (\w+)</strong>', part)}
+        assert H.unescape(spans["edge8"]) == f' title="{why}"', spans
+        assert spans["edge9"] == "", spans
+        css = open(os.path.join(os.path.dirname(__file__), "..", "static", "css",
+                                "nmas-v2.css"), encoding="utf-8").read()
+        rule = re.search(r"^\.recent li > \.grow \{([^}]*)\}", css, re.M)
+        assert rule and all(p in rule.group(1) for p in (
+            "white-space: nowrap", "overflow: hidden", "text-overflow: ellipsis")), rule
