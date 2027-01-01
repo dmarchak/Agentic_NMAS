@@ -297,6 +297,11 @@ def read_committed(repo: str, hostname: str):
     raw, _state = committed_at_head(repo, hostname)
     if raw is None:
         return None
+    if (_PROPOSED.get() or {}).get((os.path.realpath(repo), hostname)) is not None:
+        # A plan's proposed intent stands in for the commit (`proposed`, C3646): the disk is
+        # never compared with it, so a preview neither logs a difference nobody made nor marks
+        # the path warned, which would have silenced a real hand edit later (C4739).
+        return from_yaml(raw)
     path = committed_path(repo, hostname)
     try:
         with open(path, encoding="utf-8", newline="") as fh:

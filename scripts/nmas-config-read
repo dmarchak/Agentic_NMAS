@@ -31,6 +31,12 @@ heal-incidents|heal-decisions|heal-steps|fixit [--incident <id>] --list <network
 network's records through the product's own path functions, every line masked the same way, so
 a fixture can be captured from a real record without a raw read of the data store.
 
+**The working tree, masked** (C4739, 2027-01-01): `--working` names each file of the
+repository whose working copy differs from the revision (git's status code and path, never a
+line), and with paths, prints each one's difference from the revision as a unified diff of the
+two sides' MASKED lines, so a changed secret shows as no difference rather than as either
+value. Readers take what is committed; this says what else is on disk beside it, and what.
+
 **Reads only.** It writes nothing; `sys.dont_write_bytecode` keeps a host checkout clean.
 
 Exit: 0 every path read; 1 a path is not in the revision (named on stderr); 2 the
@@ -139,6 +145,43 @@ def read_records(kind: str, network: str, incident: str = "", grep=None) -> tupl
     return out, missing
 
 
+def working(repo: str, rev: str, paths: list, git) -> int:
+    """`--working` (C4739): each differing file by git's status code and path, then for each
+    path asked, the unified diff of its committed and working sides' masked lines. 0 when read;
+    1 when git's status could not be read or a path is in neither side. *git* runs git in
+    *repo* (`main`'s one git call)."""
+    import difflib
+
+    st = git("status", "--porcelain", "--untracked-files=all")
+    if st.returncode:
+        print(f"nmas-config-read: git's status of {repo} could not be read: "
+              f"{(st.stderr or '').strip()}", file=sys.stderr)
+        return 1
+    changed = [line for line in st.stdout.splitlines() if line.strip()]
+    for line in changed:
+        print(f"working: {line}")
+    print(f"working: {len(changed)} file(s) not as committed (git's status against HEAD)")
+    missing = 0
+    for path in paths:
+        got = git("show", f"{rev}:{path}")
+        try:
+            with open(os.path.join(repo, path), encoding="utf-8", newline="") as fh:
+                disk = fh.read()
+        except OSError:
+            disk = None
+        if got.returncode and disk is None:
+            print(f"nmas-config-read: {path} is in neither {rev} nor the working tree",
+                  file=sys.stderr)
+            missing += 1
+            continue
+        before = masked_lines("" if got.returncode else got.stdout)
+        after = masked_lines(disk or "")
+        for line in difflib.unified_diff(before, after, f"{rev}:{path}", f"working:{path}",
+                                         lineterm="", n=1):
+            print(f"{path}: {line}")
+    return 1 if missing else 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("paths", nargs="*", help="paths in the list's config_repo")
@@ -158,6 +201,9 @@ def main(argv=None) -> int:
     ap.add_argument("--stanza", default=None,
                     help="print only the blocks whose first line matches this regex")
     ap.add_argument("--checkout", default="", help="the NMAS checkout (default: this one)")
+    ap.add_argument("--working", action="store_true",
+                    help="name the working files that differ from the revision, and with "
+                         "paths, each one's difference from it, every line masked (C4739)")
     args = ap.parse_args(argv)
 
     checkout = _checkout(args.checkout)
@@ -186,7 +232,7 @@ def main(argv=None) -> int:
         for why in missing:
             print(f"nmas-config-read: could not read {why}", file=sys.stderr)
         return 1 if missing else 0
-    if not args.paths:
+    if not args.paths and not args.working:
         ap.error("name the config_repo paths to read, or --settings")
     repo = _repo(args.list, args.repo)
     if not os.path.isdir(repo):
@@ -197,11 +243,14 @@ def main(argv=None) -> int:
         from modules.nsot.repo import run_git
     except ImportError:                    # a host checkout from before run_git existed
         run_git = None
+    git = ((lambda *a: run_git(repo, *a)) if run_git else
+           (lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True,
+                                      check=False)))
+    if args.working:
+        return working(repo, args.rev, args.paths, git)
     missing = 0
     for path in args.paths:
-        got = (run_git(repo, "show", f"{args.rev}:{path}") if run_git else
-               subprocess.run(["git", "-C", repo, "show", f"{args.rev}:{path}"],
-                              capture_output=True, text=True, check=False))
+        got = git("show", f"{args.rev}:{path}")
         if got.returncode:
             print(f"nmas-config-read: {path} is not in {args.rev}", file=sys.stderr)
             missing += 1

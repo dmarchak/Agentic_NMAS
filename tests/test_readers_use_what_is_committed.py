@@ -195,6 +195,34 @@ class TestCommittedIntentIsWhatIsCommitted:
         assert doc["logging"]["settings"] == ["trap notifications"]
         assert "host_vars/r1.yml differs from its commit" in caplog.text
 
+    def test_a_proposed_document_is_never_compared_with_the_disk(self, lab, caplog):
+        """C4739 (2027-01-01): every plan preview that edited a device's intent logged
+        "host_vars/<device>.yml differs from its commit on disk" on the host while git held no
+        difference, because the proposed document standing in for the commit was compared with
+        the working file; and the path was then marked warned, so a real hand edit later in
+        the process would never be named. Inside `proposed`, nothing is compared or marked."""
+        from modules.nsot import hostvars
+
+        hostvars.write_committed(lab["repo"], dict(self.DOC))
+        commit_intent(lab["repo"])
+        hostvars._INTENT_WORKTREE_WARNED.clear()
+        path = hostvars.committed_path(lab["repo"], "r1")
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        assert "trap notifications" in text
+        with caplog.at_level(logging.WARNING):
+            with hostvars.proposed(lab["repo"],
+                                   {"r1": text.replace("trap notifications", "trap warnings")}):
+                doc = hostvars.read_committed(lab["repo"], "r1")
+        assert "differs from its commit" not in caplog.text, caplog.text
+        assert path not in hostvars._INTENT_WORKTREE_WARNED
+        assert doc["logging"]["settings"] == ["trap warnings"]
+        # Outside it, a real hand edit is still named.
+        _hand_edit(path, "  - HANDEDIT-intent\n")
+        with caplog.at_level(logging.WARNING):
+            hostvars.read_committed(lab["repo"], "r1")
+        assert "host_vars/r1.yml differs from its commit" in caplog.text
+
     def test_a_device_with_no_committed_intent_reads_none(self, lab):
         """File exists, the lab's example, on intent (Lab 7): no committed host_vars file means
         None, which the deploy plan and onboarding read as "nobody has said what this device is
