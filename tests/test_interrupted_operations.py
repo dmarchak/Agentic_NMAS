@@ -211,12 +211,14 @@ class TestNmasDeployWaitsForOperations:
     def test_a_service_not_answering_is_unknown(self, monkeypatch):
         from tests.test_nmas_deploy import _script
 
-        sock = __import__("socket").socket()
-        sock.bind(("127.0.0.1", 0))
-        port = sock.getsockname()[1]
-        sock.close()                                    # nothing listens there
-        monkeypatch.setenv("NMAS_OPERATIONS_URL", f"http://127.0.0.1:{port}/health/operations")
-        state, detail = _script()._operations()
+        # Bound, never listening, until the read is done: a connect is refused, and no other
+        # worker's server can take the port meanwhile (C4728).
+        with __import__("socket").socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+            monkeypatch.setenv("NMAS_OPERATIONS_URL",
+                               f"http://127.0.0.1:{port}/health/operations")
+            state, detail = _script()._operations()
         assert state == "unknown" and "not answering" in detail
 
 

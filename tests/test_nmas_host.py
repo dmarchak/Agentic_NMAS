@@ -37,12 +37,17 @@ EXPIRED = ("websocket: bad handshake\n"
            "Connection closed by UNKNOWN port 65535\n")
 
 
+#: Sockets holding a port nothing listens on, kept for the process's life (C4728).
+_HELD: list = []
+
+
 def _free_port():
+    """A port nothing listens on: bound and never listening, held for the process's life, so
+    a connect is refused and no other worker's server can take it (C4728)."""
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+    _HELD.append(s)
+    return s.getsockname()[1]
 
 
 class Runner:

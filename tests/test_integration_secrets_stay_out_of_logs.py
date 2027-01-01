@@ -58,12 +58,17 @@ def _serve(status):
     return srv
 
 
+#: Sockets holding a port nothing listens on, kept for the process's life (C4728).
+_HELD: list = []
+
+
 def _closed_port():
+    """Bound and never listening, held for the process's life: a connect is refused, and no
+    other worker's server can take the port (C4728)."""
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+    _HELD.append(s)
+    return s.getsockname()[1]
 
 
 def _sent(requests_seen, planted):

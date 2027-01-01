@@ -139,15 +139,18 @@ class TestUnavailable:
     def test_a_server_that_refuses_is_named_at_once(self, pool):
         import socket
 
+        # Bound, never listening, until the connect is refused: no other worker's server can
+        # take the port meanwhile (C4728).
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        pool["values"]["records_db_port"] = port
-        t0 = time.monotonic()
-        with pytest.raises(records_db.Unavailable, match=f"mercury@127.0.0.1:{port}/mercury did "
-                                                         "not accept the connection: "):
-            records_db.pooled().__enter__()
-        assert time.monotonic() - t0 < records_db.POOL_WAIT_S
+            pool["values"]["records_db_port"] = port
+            t0 = time.monotonic()
+            with pytest.raises(records_db.Unavailable,
+                               match=f"mercury@127.0.0.1:{port}/mercury did "
+                                     "not accept the connection: "):
+                records_db.pooled().__enter__()
+            assert time.monotonic() - t0 < records_db.POOL_WAIT_S
 
     def test_a_server_that_stops_accepting_under_a_pool_is_named_in_its_words(
             self, pool, pg):  # noqa: F811

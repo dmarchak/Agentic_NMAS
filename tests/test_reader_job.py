@@ -417,14 +417,19 @@ def refused():
     raise ConnectionRefusedError(111, "Connection refused")
 
 
+#: Sockets holding a port nothing listens on, kept for the process's life (C4728).
+_HELD: list = []
+
+
 def _closed_port():
-    """A loopback port nothing listens on: bound, then closed."""
+    """A loopback port nothing listens on: bound and never listening, held for the process's
+    life, so a connect is refused and no other worker's server can take the port (C4728: a
+    port bound then closed was answered by another test's server on CI)."""
     import socket
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    return port
+    _HELD.append(s)
+    return s.getsockname()[1]
 
 
 def _requests_refused():

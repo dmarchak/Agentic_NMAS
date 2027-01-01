@@ -145,12 +145,14 @@ class TestNoSecretInTheOutput:
 
 class TestTheOldKeyIsRefusedOnlyWhenMinioSaysSo:
     def test_an_unreachable_minio_is_unreadable_never_refused(self, tmp_path):
+        # Bound, never listening, until the run ends: a connect is refused, and no other
+        # worker's server can take the port meanwhile (C4728).
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
-        copy = _copy(tmp_path)
-        copy.write_text(copy.read_text().replace("192.0.2.11:9000", f"127.0.0.1:{port}"))
-        got = _run(_keys(tmp_path), "old-refused", copy)
+            copy = _copy(tmp_path)
+            copy.write_text(copy.read_text().replace("192.0.2.11:9000", f"127.0.0.1:{port}"))
+            got = _run(_keys(tmp_path), "old-refused", copy)
         assert got.startswith("UNREADABLE (") and not got.startswith("refused")
 
     def test_refused_names_only_minios_own_refusals(self):

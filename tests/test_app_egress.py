@@ -300,10 +300,14 @@ def test_a_call_out_of_shape_is_refused_and_nothing_is_sent(staged, kw, words):
     assert Recorder.seen == []
 
 
-def test_a_destination_that_does_not_answer_is_not_ok_and_raises_nothing(tmp_path, monkeypatch):
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
+def test_a_destination_that_does_not_answer_is_not_ok_and_raises_nothing(tmp_path, monkeypatch,
+                                                                         request):
+    # Bound, never listening, for the test's life: a connect is refused, and no other worker's
+    # server can take the port meanwhile (C4728).
+    s = socket.socket()
+    request.addfinalizer(s.close)
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
     root = tmp_path / "ryu-apps"
     (root / NAME / VERSION).mkdir(parents=True)
     app_file = root / NAME / VERSION / f"{NAME}.py"

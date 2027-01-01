@@ -1254,17 +1254,18 @@ class TestTheUnicastProbeOverLoopback:
         assert got["state"] == "answered", got
 
     def test_nothing_listening_is_silent(self):
-        free = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        free.bind(("127.0.0.1", 0))
-        port = free.getsockname()[1]
-        free.close()
+        # Bound and never read until the test ends: nothing answers, and no other worker's
+        # server can take the port meanwhile (C4728).
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
 
-        class Sock(socket.socket):
-            def sendto(self, data, addr):
-                return super().sendto(data, (addr[0], port))
-        got = ztp_relayed.unicast_answers("127.0.0.1", "127.0.0.1", timeout=0.6,
-                                          sock_factory=lambda: Sock(socket.AF_INET,
-                                                                    socket.SOCK_DGRAM))
+            class Sock(socket.socket):
+                def sendto(self, data, addr):
+                    return super().sendto(data, (addr[0], port))
+            got = ztp_relayed.unicast_answers("127.0.0.1", "127.0.0.1", timeout=0.6,
+                                              sock_factory=lambda: Sock(socket.AF_INET,
+                                                                        socket.SOCK_DGRAM))
         assert got["state"] == "silent", got
 
     def test_a_source_this_host_does_not_have_is_unknown(self):
