@@ -422,6 +422,10 @@ WAITS = {
     "modules/apps/post_check.py::wait": _w(
         "the switches, the links and every enabled app's /health after a restart",
         "the caller's poll and bound, which the bound's words name", "caller", True),
+    "modules/apps/sdk/mercury_app/__init__.py::egress": _w(
+        "a destination's whole answer, read against the call's deadline (C2922)",
+        "the app's timeout, at most MAX_TIMEOUT_S (the dns_blacklist contract's 10 s)",
+        "caller", True),
     "modules/sdn/closed_loop.py::collect_threat_data": _w(
         "the interval between two port reads, so a rate is a difference",
         "the caller's interval", "caller", False),

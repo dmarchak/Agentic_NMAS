@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import threading
+import time
 import types
 
 import pytest
@@ -81,6 +82,8 @@ def test_a_network_config_setting_the_reserved_key_is_refused():
 class Recorder(http.server.BaseHTTPRequestHandler):
     seen = []
     accepts = []
+    #: Whether the trickled answer was written to its end (C2922).
+    trickled = False
 
     def log_message(self, *args):
         pass
@@ -93,6 +96,53 @@ class Recorder(http.server.BaseHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", "/v1/elsewhere")
             self.end_headers()
+            return
+        if self.path.startswith("/v1/trickle"):
+            # Forty bytes, one each 0.1 s: every read answers well inside any timeout, so only
+            # a bound on the whole call stops it.
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "40")
+            self.end_headers()
+            try:
+                for _ in range(40):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(0.1)
+                Recorder.trickled = True
+            except OSError:
+                pass
+            return
+        if self.path.startswith("/v1/failtrickle"):
+            # An error answer trickled the same way: read through the error's own response,
+            # whose socket the SDK cannot reach, so only the deadline between reads stops it.
+            self.send_response(503)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "40")
+            self.end_headers()
+            try:
+                for _ in range(40):
+                    self.wfile.write(b" ")
+                    self.wfile.flush()
+                    time.sleep(0.1)
+                Recorder.trickled = True
+            except OSError:
+                pass
+            return
+        if self.path.startswith("/v1/late"):
+            # Its headers at 0.3 s and its whole answer at once at 0.7 s: one read, past a
+            # 0.5 s call's deadline, that only the socket's bound on the time left can stop.
+            time.sleep(0.3)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "19")
+            self.end_headers()
+            self.wfile.flush()
+            time.sleep(0.4)
+            try:
+                self.wfile.write(b'{"verdict": "late"}')
+            except OSError:
+                pass
             return
         if self.path.startswith("/v1/big"):
             body = b"x" * (mercury_app.MAX_BYTES + 10)
@@ -186,6 +236,34 @@ def test_a_caller_that_is_not_a_staged_app_is_refused(staged):
     with pytest.raises(mercury_app.EgressRefused, match="called from no app staged at"):
         mercury_app.egress("verdict_service", "GET", "/verdict")
     assert Recorder.seen == []
+
+
+def test_a_destination_trickling_its_answer_is_cut_at_the_call_s_timeout(staged):
+    """C2922: the timeout bounds the whole call. The answer would take 4 s, each byte inside
+    the 0.5 s timeout; the call answers not ok, naming the bound, before the last byte."""
+    Recorder.trickled = False
+    got = staged.call("verdict_service", "GET", "/trickle", timeout=0.5)
+    assert got["ok"] is False and got["status"] == 0 and got["body"] is None, got
+    assert got["error"] == ("verdict_service did not answer (its answer took longer than the "
+                            "call's timeout)")
+    assert Recorder.trickled is False
+
+
+def test_an_error_answer_trickling_is_cut_at_the_call_s_timeout_too(staged):
+    """C2922: an error's answer is read against the same deadline; its status is kept and its
+    unread body drawn empty."""
+    Recorder.trickled = False
+    got = staged.call("verdict_service", "GET", "/failtrickle", timeout=0.5)
+    assert got["ok"] is False and got["status"] == 503 and got["body"] == "", got
+    assert Recorder.trickled is False
+
+
+def test_an_answer_arriving_whole_after_the_deadline_is_cut(staged):
+    """C2922: the read after the headers waits only the time the call has left, so an answer
+    sent in one piece past the deadline is not taken."""
+    got = staged.call("verdict_service", "GET", "/late", timeout=0.5)
+    assert got["ok"] is False and got["status"] == 0 and got["body"] is None, got
+    assert "did not answer" in got["error"]
 
 
 def test_a_redirect_is_never_followed(staged):

@@ -7348,3 +7348,22 @@ tests/test_read_account_intent.py (46 tests, then 47).
 
 **The result: 4 mutants with the canary, all killed; one survived the first run and is killed
 by the test added for it.**
+
+## 2027-01-01: an app's egress is bounded as a whole call (C2922), by hand
+
+**What changed:** `mercury_app.egress` (the SDK an app reaches the network through) reads its
+answer against one deadline (`_read_by`), each read's socket bounded by the time left, where
+`urlopen`'s timeout bounded each operation alone.
+
+**The method:** as above, 2027-01-01 ~17:00 UTC, against tests/test_app_egress.py (50 tests,
+then 52).
+
+| Mutant | Result | By |
+|---|---|---|
+| one read bounded per operation (the canary: the code before) | killed (4) | a trickled answer is cut at the timeout; an answer sent whole past the deadline is not taken (IPv4 and IPv6) |
+| the deadline never checked between reads | **survived**, then killed (2) | where the socket is reached its bound stops the read anyway; an error's answer, whose socket the SDK cannot reach, was not tested: the case added after this run, a trickled error answer cut at the timeout (both) |
+| each read's socket not bounded by the time left | killed (2) | an answer sent whole past the deadline (both) |
+| the deadline taken after the headers | killed (6) | an answer sent whole past the deadline; the redirect and error cases crash on the missing deadline, the first a clean kill |
+
+**The result: 3 mutants with the canary, all killed; one survived the first run and is killed
+by the test added for it.**

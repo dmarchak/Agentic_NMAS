@@ -33,7 +33,9 @@ followed, so a destination cannot send the app elsewhere). `EgressRefused` is ra
 why, for a destination the app's config does not carry, a caller that is not a staged app, a
 method outside `METHODS`, a path out of shape, a timeout outside (0, `MAX_TIMEOUT_S`], an
 accept that is not one JSON media type (`ACCEPT`) or a body that is not JSON. No proxy from the environment is used, and an answer larger than
-`MAX_BYTES` is not ok. `NotDeployed` is kept for apps written against the stub; nothing raises
+`MAX_BYTES` is not ok. The timeout bounds the whole call, not each socket operation: the answer
+is read against one deadline, so a destination trickling its answer a byte at a time cannot
+hold the app's thread past it (C2922). `NotDeployed` is kept for apps written against the stub; nothing raises
 it now.
 """
 
@@ -122,6 +124,42 @@ def _no_redirects():
     return urllib.request.build_opener(urllib.request.ProxyHandler({}), _Refuse)
 
 
+#: How much of an answer one read asks for; each read is bounded by the time the call has left.
+READ_CHUNK = 8192
+
+
+def _read_by(resp, deadline, limit):
+    """Up to *limit* bytes of *resp*'s answer, read against *deadline* (`time.monotonic`): each
+    read's socket bounded by the time left, and `socket.timeout` raised, naming the bound,
+    once it is spent. The whole call's bound, where `urlopen`'s timeout bounds each operation."""
+    import socket
+    import time
+
+    read = getattr(resp, "read1", None) or resp.read
+    sock = getattr(getattr(getattr(resp, "fp", None), "raw", None), "_sock", None)
+    spent = "its answer took longer than the call's timeout"
+    chunks, got = [], 0
+    while got < limit:
+        # A response read to its end closes its socket: nothing is left to bound or read.
+        if getattr(resp, "isclosed", lambda: False)():
+            break
+        left = deadline - time.monotonic()
+        if left <= 0:
+            raise socket.timeout(spent)
+        if sock is not None:
+            sock.settimeout(left)
+        try:
+            chunk = read(min(READ_CHUNK, limit - got))
+        except socket.timeout:
+            # The socket's bound was the time the call had left.
+            raise socket.timeout(spent)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        got += len(chunk)
+    return b"".join(chunks)
+
+
 def _answer_body(raw, content_type):
     text = raw.decode("utf-8", "replace")
     if "json" in (content_type or ""):
@@ -139,6 +177,7 @@ def egress(destination, method="GET", path="", body=None, timeout=None,
     JSON API answers only ``application/dns-json`` (Cloudflare's resolver answered 405 to
     ``application/json`` and 200 to ``application/dns-json``, measured 2026-11-10)."""
     import socket
+    import time
     import urllib.error
     import urllib.request
 
@@ -179,13 +218,17 @@ def egress(destination, method="GET", path="", body=None, timeout=None,
         headers["Content-Type"] = "application/json"
     url = urls[destination].rstrip("/") + path
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    deadline = time.monotonic() + timeout
     try:
         with _no_redirects().open(req, timeout=timeout) as resp:
-            raw = resp.read(MAX_BYTES + 1)
+            raw = _read_by(resp, deadline, MAX_BYTES + 1)
             status = resp.status
             ctype = resp.headers.get("Content-Type", "")
     except urllib.error.HTTPError as exc:
-        raw = exc.read(MAX_BYTES + 1) if exc.fp is not None else b""
+        try:
+            raw = _read_by(exc, deadline, MAX_BYTES + 1) if exc.fp is not None else b""
+        except (socket.timeout, OSError):
+            raw = b""
         return {"ok": False, "status": exc.code, "body": _answer_body(raw[:MAX_BYTES],
                 exc.headers.get("Content-Type", "") if exc.headers else ""),
                 "error": "%s answered %s %s" % (destination, exc.code, exc.reason)}
