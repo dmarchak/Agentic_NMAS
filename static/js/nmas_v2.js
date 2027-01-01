@@ -441,6 +441,35 @@
     d.headers['X-NMAS-Press'] = pressKey(root.crypto);
   }
 
+  /* C3292: one time zone named per screen, when its times arrive in fragments too. Each
+     fragment this page asks for says which zone a region outside its target has named
+     (`data-zone-named`: the shell's marker at the end of <body>, or a region a fragment that
+     named one was swapped into), or 'none', so the server names the zone beside the
+     fragment's first time only when nothing else on the page does (routes/v2._names_zone).
+     A region inside the target is left out: the answer replaces it. */
+  function zoneNamed(e) {
+    var d = e && e.detail;
+    if (!d || !d.headers) return;
+    var marks = root.document.querySelectorAll('[data-zone-named]'), said = 'none';
+    for (var i = 0; i < marks.length; i++) {
+      var t = d.target;
+      if (t && (t === marks[i] || (t.contains && t.contains(marks[i])))) continue;
+      said = marks[i].getAttribute('data-zone-named') || 'none';
+      break;
+    }
+    d.headers['X-NMAS-Zone-Named'] = said;
+  }
+
+  /* A fragment that named a zone answers with it (`X-NMAS-Zone-Named`): the region it was
+     swapped into is marked with it, and a region whose new answer named none loses its mark. */
+  function zoneMarked(e) {
+    var d = e && e.detail, t = d && d.target, x = d && d.xhr;
+    if (!t || !t.setAttribute || !x || !x.getResponseHeader) return;
+    var z = x.getResponseHeader('X-NMAS-Zone-Named');
+    if (z) t.setAttribute('data-zone-named', z);
+    else t.removeAttribute('data-zone-named');
+  }
+
   /* Was this swap caused by a LIVE update (a reader's or a job's announcement, `nmas:<key>`)?
      Only those are held: a person's own submission swaps the region it was sent from,
      typed reason and all, because that answer is what they asked for. */
@@ -1848,6 +1877,40 @@
     try { return root.Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; }
   }
 
+  /* A picker's choice (`_macros.clock_option`) names its time in its label, its zone always
+     named, the instant's UTC on its hover ("2026-11-08 19:41:07 UTC"). */
+  var CHOICE_UTC = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) UTC$/;
+  var CHOICE_WORDS = /(?:([A-Z][a-z]{2}) \d{1,2} (\d{4} )?)?\d\d:\d\d(:\d\d)? \S+/;
+
+  /* This page's times drawn again in the browser's zone, the zone named beside the first as
+     the server draws a page, every zone mark moved to it, and each picker's choice with its
+     zone (C3292): the first visit's redraw (`firstVisitZone`). */
+  function redrawTimes() {
+    var list = root.document.querySelectorAll('time[data-clock]'), named = null;
+    for (var i = 0; i < list.length; i++) {
+      var t = Date.parse(list[i].getAttribute('datetime')), mode = list[i].getAttribute('data-clock') || '';
+      var words = t === t ? clockWords(t, mode) : null;
+      if (!words) continue;
+      var z = mode === 'day' ? '' : clockZone(t);
+      if (z && (named === null || z !== named)) { words += ' ' + z; if (named === null) named = z; }
+      list[i].textContent = words;
+    }
+    if (named !== null) {
+      var marks = root.document.querySelectorAll('[data-zone-named]');
+      for (var m = 0; m < marks.length; m++) marks[m].setAttribute('data-zone-named', named);
+    }
+    var opts = root.document.querySelectorAll('option[title]');
+    for (var j = 0; j < opts.length; j++) {
+      var utc = CHOICE_UTC.exec(opts[j].getAttribute('title') || ''), was = CHOICE_WORDS.exec(opts[j].textContent);
+      if (!utc || !was) continue;
+      var at = Date.parse(utc[1] + 'T' + utc[2] + 'Z');
+      var form = was[1] ? (was[2] ? 'date-year' : (was[3] ? 'date-seconds' : 'date')) : (was[3] ? 'seconds' : '');
+      var now = at === at ? clockWords(at, form) : null, oz = at === at ? clockZone(at) : '';
+      if (!now) continue;
+      opts[j].textContent = opts[j].textContent.replace(was[0], oz ? now + ' ' + oz : now);
+    }
+  }
+
   /* A viewer's first visit (no zone kept for them: the page's <body data-tz-first>): the
      browser's zone is sent once, as their own setting (routes/settings_v2.time_zone,
      source=browser, kept only while none is), and on its answer this page's times are drawn
@@ -1865,15 +1928,7 @@
       if (!r.ok) { if (root.console) root.console.warn('NMAS: the time zone was not kept: ' + r.status); return; }
       // C4539: the charts draw in the zone the page carries, now the one just kept.
       body.setAttribute('data-tz-kept', zone);
-      var list = root.document.querySelectorAll('time[data-clock]'), named = null;
-      for (var i = 0; i < list.length; i++) {
-        var t = Date.parse(list[i].getAttribute('datetime')), mode = list[i].getAttribute('data-clock') || '';
-        var words = t === t ? clockWords(t, mode) : null;
-        if (!words) continue;
-        var z = mode === 'day' ? '' : clockZone(t);
-        if (z && (named === null || z !== named)) { words += ' ' + z; if (named === null) named = z; }
-        list[i].textContent = words;
-      }
+      redrawTimes();
     }, function (e) {
       if (root.console) root.console.warn('NMAS: the time zone was not kept: ' + e);
     });
@@ -3758,6 +3813,8 @@
     root.document.addEventListener('htmx:beforeRequest', noteSending);
     root.document.addEventListener('htmx:afterRequest', noteSent);
     root.document.addEventListener('htmx:configRequest', keyThePress);
+    root.document.addEventListener('htmx:configRequest', zoneNamed);
+    root.document.addEventListener('htmx:afterSwap', zoneMarked);
     root.document.addEventListener('click', resumeHeld);
     // `toggle` does not bubble: a long plan's steps are heard in the capture phase.
     root.document.addEventListener('toggle', planStepOpened, true);
@@ -4025,5 +4082,7 @@
                   // C901: the intent editor's line numbers.
                   gutterNumbers: gutterNumbers,
                   // C1428: the intent editor's Jump to and Find.
-                  intentPlaces: intentPlaces, findIn: findIn};
+                  intentPlaces: intentPlaces, findIn: findIn,
+                  // C3292: the zone a fragment is told its page named, its mark, the first visit's redraw.
+                  zoneNamed: zoneNamed, zoneMarked: zoneMarked, redrawTimes: redrawTimes};
 })(typeof window !== 'undefined' ? window : this);

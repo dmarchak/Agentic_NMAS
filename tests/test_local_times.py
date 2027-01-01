@@ -527,6 +527,29 @@ def _words(html):
     return re.findall(r"<time [^>]*>([^<]*)</time>", html)
 
 
+def _fragment(src, said):
+    """*src* drawn as a fragment whose page said it named *said* (C3292), and the zone its
+    answer says it named (routes/v2._zone_named_answer), None when it named none."""
+    from flask import Response, render_template_string
+    import app as A
+    from routes.v2 import _zone_named_answer
+    with A.app.test_request_context("/v2/", headers={"HX-Request": "true",
+                                                     "X-NMAS-Zone-Named": said}):
+        html = render_template_string('{% from "v2/_macros.html" import clock %}' + src)
+        return html, _zone_named_answer(Response()).headers.get("X-NMAS-Zone-Named")
+
+
+def _shell(src):
+    """*src* drawn as a page's main, in the v2 shell (templates/v2/base.html)."""
+    from flask import render_template_string
+    import app as A
+    from routes.v2 import _who
+    with A.app.test_request_context("/v2/"):
+        return render_template_string('{% extends "v2/base.html" %}'
+                                      '{% from "v2/_macros.html" import clock %}'
+                                      '{% block main %}' + src + '{% endblock %}', who=_who())
+
+
 class TestTheViewersZone:
     """Every time a page draws is in the viewer's kept zone, the zone named once per response."""
 
@@ -556,6 +579,91 @@ class TestTheViewersZone:
                     '{{ clock("' + NOV + '") }}')
         assert ">run-1 · started Nov 8 19:41:07 UTC</option>" in got, got
         assert _words(got) == ["19:41 UTC"], got
+
+    def test_c3292_a_fragment_whose_page_named_no_zone_names_it_and_answers_which(self, kept):
+        """C3292: a page whose times all arrive in fragments named the zone nowhere. Its
+        script says so (`X-NMAS-Zone-Named: none`): the fragment names the zone beside its
+        first time and answers with it, for the script to mark the region it swaps."""
+        _keep("UTC")
+        html, said = _fragment('{{ clock("%s") }} {{ clock("%s") }}' % (NOV, NOV), "none")
+        assert _words(html) == ["19:41 UTC", "19:41"], html
+        assert said == "UTC", said
+
+    def test_c3292_a_fragment_names_only_a_zone_unlike_the_one_its_page_named(self, kept):
+        _keep("UTC")
+        same, same_said = _fragment('{{ clock("%s") }}' % NOV, "UTC")
+        other, other_said = _fragment('{{ clock("%s") }}' % NOV, "MST")
+        assert _words(same) == ["19:41"] and same_said is None, (same, same_said)
+        assert _words(other) == ["19:41 UTC"] and other_said == "UTC", (other, other_said)
+
+    def test_c3292_a_page_that_named_its_zone_says_so_after_its_last_time(self, kept):
+        """The shell's marker (templates/v2/base.html), drawn after every time the page
+        draws; a page that named none draws none. No `<time>` changes for it."""
+        _keep("UTC")
+        named = _shell('<p>{{ clock("%s") }}</p>' % NOV)
+        plain = _shell("<p>no time here</p>")
+        assert re.search(r'<time class="clock" datetime="' + NOV + r'" data-clock title='
+                         r'"2026-11-08 19:41:07 UTC">19:41 UTC</time>', named), named
+        assert named.index("19:41 UTC</time>") < named.index('<span hidden data-zone-named="UTC">')
+        assert "data-zone-named" not in plain
+
+    def test_c3292_the_script_says_the_zone_named_marks_a_region_and_redraws_a_choice(
+            self, kept, monkeypatch):
+        """In a real browser (America/Denver), each press an htmx event dispatched, its
+        effect read by the next script: a fragment answering `X-NMAS-Zone-Named` marks the
+        region it swapped; a request says that zone, 'none' when the only mark is inside its
+        target (the answer replaces it) or gone (a later answer named none); and the first
+        visit's redraw (`redrawTimes`) draws a time and a picker's choice in the browser's
+        zone, moving the mark to it."""
+        from tests import browser
+        if not browser.available()[0]:
+            pytest.skip(browser.available()[1])
+        import app as A
+
+        monkeypatch.setenv("TZ", "America/Denver")
+        setup = ("document.querySelectorAll('[data-zone-named]').forEach(function (m) {"
+                 " m.removeAttribute('data-zone-named'); });"
+                 "var box = document.createElement('div'); box.id = 'c3292';"
+                 "box.innerHTML = '<div id=\"c3292-in\"><time datetime=\"" + NOV + "\""
+                 " data-clock>19:41 UTC</time></div><select><option value=\"run-1\""
+                 " title=\"2026-11-08 19:41:07 UTC\">run-1 · started Nov 8 19:41:07 UTC"
+                 "</option></select>';"
+                 "document.body.appendChild(box); window.__c3292 = {}; return 1;")
+        swap = ("var swapped = function (z) { document.body.dispatchEvent(new CustomEvent("
+                "'htmx:afterSwap', {bubbles: true, detail: {target: document.getElementById("
+                "'c3292-in'), xhr: {getResponseHeader: function (n) {"
+                " return n === 'X-NMAS-Zone-Named' ? z : null; }}}})); };")
+        ask = ("var asked = function (name, target) {"
+               " var d = {headers: {}, target: target, elt: target || document.body,"
+               " verb: 'get', path: '/v2/c3292', parameters: {}};"
+               " document.body.dispatchEvent(new CustomEvent('htmx:configRequest',"
+               " {bubbles: true, detail: d})); window.__c3292[name] = d; };")
+        read = ("var out = {}; for (var k in window.__c3292)"
+                " out[k] = window.__c3292[k].headers['X-NMAS-Zone-Named'];"
+                "out.mark = document.getElementById('c3292-in').getAttribute('data-zone-named');"
+                "out.time = document.querySelector('#c3292 time').textContent;"
+                "out.option = document.querySelector('#c3292 option').textContent; return out;")
+        with browser.Served(A.app) as srv, browser.Browser() as b:
+            try:
+                b.go(srv.url("/v2/settings/installation"))
+                b.wait_for("return !!(window.NMAS_V2 && window.NMAS_V2.zoneMarked)", 10)
+                b.js(setup)
+                b.js(swap + "swapped('UTC'); return 1;")
+                b.js(ask + "asked('page', document.querySelector('header'));"
+                     "asked('inside', document.getElementById('c3292-in')); return 1;")
+                marked = b.js(read)
+                b.js("window.NMAS_V2.redrawTimes(); return 1;")
+                drawn = b.js(read)
+                b.js(swap + ask + "swapped(null); asked('gone', document.querySelector('header'));"
+                     " return 1;")
+                gone = b.js(read)
+            finally:
+                b.go("about:blank")
+        assert marked["mark"] == "UTC", marked
+        assert marked["page"] == "UTC" and marked["inside"] == "none", marked
+        assert drawn["time"] == "12:41 MST" and drawn["mark"] == "MST", drawn
+        assert drawn["option"] == "run-1 · started Nov 8 12:41:07 MST", drawn
+        assert gone["mark"] is None and gone["gone"] == "none", gone
 
     @pytest.mark.real_identity
     def test_a_viewer_with_no_identity_reads_the_host_s_zone_named(self, kept):

@@ -202,5 +202,10 @@
   </div>
 </aside>
 {%- endif %}
+{#- C3292: the zone this page named beside a time, drawn last (after every time it draws), for
+    the fragments it asks for (nmas_v2.js `zoneNamed`); none when it named none. -#}
+{%- if named_zone() %}
+<span hidden data-zone-named="{{ named_zone() }}"></span>
+{%- endif %}
 </body>
 </html>

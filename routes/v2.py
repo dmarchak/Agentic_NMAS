@@ -706,22 +706,62 @@ def _time_zone_first():
         return {"tz_first": ""}
 
 
+#: C3292: the header a page's script sends with each fragment it asks for (the zone a region
+#: outside the fragment's target named, or `ZONE_NAMED_NONE`), and the header a fragment
+#: answers with when it named one, which the script marks on the region it swapped
+#: (static/js/nmas_v2.js `zoneNamed`, `zoneMarked`). A page's shell says it in a hidden
+#: `data-zone-named` marker at the end of its body (templates/v2/base.html).
+ZONE_NAMED_HEADER = "X-NMAS-Zone-Named"
+ZONE_NAMED_NONE = "none"
+
+
 def _names_zone(zone: str, current: str) -> bool:
     """Whether this time names *zone*: the response's first, or one whose zone differs from
-    the one it named (`clock_words`). A fragment's page named the zone already (*current*, the
-    viewer's zone now), so a fragment names only a zone that differs from it."""
+    the one it named (`clock_words`). A fragment's page says which zone it named in the
+    `ZONE_NAMED_HEADER` (C3292): the fragment names a zone unlike it, and the first when the
+    page named none. A fragment asked without the header (no page script asked it) takes its
+    page to have named the viewer's zone now (*current*). The first zone a response names is
+    kept (`named_zone`) for its marker or its answer's header."""
     from flask import g, has_request_context, request
 
     if not has_request_context():
         return True
     named = getattr(g, "nmas_zone_named", None)
     if named is None:
+        said = ""
         if request.headers.get("HX-Request"):
-            g.nmas_zone_named = current
-            return zone != current
-        g.nmas_zone_named = zone
-        return True
-    return zone != named
+            said = (request.headers.get(ZONE_NAMED_HEADER) or "").strip() or current
+        if said and said != ZONE_NAMED_NONE:
+            g.nmas_zone_named = said
+            out = zone != said
+        else:
+            g.nmas_zone_named = zone
+            out = True
+    else:
+        out = zone != named
+    if out and not getattr(g, "nmas_zone_said", ""):
+        g.nmas_zone_said = zone
+    return out
+
+
+@bp.app_template_global("named_zone")
+def named_zone() -> str:
+    """The first zone this response named beside a time (`_names_zone`), or ""."""
+    from flask import g, has_request_context
+
+    return getattr(g, "nmas_zone_said", "") if has_request_context() else ""
+
+
+@bp.after_app_request
+def _zone_named_answer(response):
+    """C3292: a fragment that named a zone says which in `ZONE_NAMED_HEADER`, for the script
+    to mark the region it swapped."""
+    try:
+        if request.headers.get("HX-Request") and named_zone():
+            response.headers[ZONE_NAMED_HEADER] = named_zone()
+    except Exception:                                   # noqa: BLE001 (never breaks a response)
+        pass
+    return response
 
 
 @bp.app_template_filter("history_runs")
