@@ -1557,6 +1557,19 @@ def netbox_cables_left(session, base: str, device_id, ids) -> list:
             if str(o.get("id")) in wanted]
 
 
+def delete_netbox_cables(session, base: str, cables: list) -> None:
+    """THE cable deletes of Retire's NetBox step (C1529): each of *cables* (Mercury's, tagged
+    and recorded as created, `_netbox_cable_facts`'s ``delete``) deleted through the write gate's
+    chokepoint, so the caller holds the list's writer and `for_list`. Raises on a delete that did
+    not land, naming it; read back with `netbox_cables_left`."""
+    from modules.netbox_client import _nb_delete, last_delete_failure
+
+    for c in cables or []:
+        if not _nb_delete(session, base, "dcim/cables/", c["id"]):
+            raise RuntimeError(f"{c['cable']} (NetBox {c['id']}) was not deleted: "
+                               f"{last_delete_failure()}")
+
+
 def free_netbox_addresses(session, base: str, device_id, addresses: dict,
                           record_patch: dict = None, done: dict = None) -> None:
     """THE address-freeing of a NetBox device record (C1494's, shared with C1504's Free on the
@@ -2799,11 +2812,7 @@ def _retire_netbox_record(list_name: str, hostname: str, w: dict, *, actor: str,
                               record_patch={"status": "decommissioning", "name": patch["name"]})
         # ITS CABLES LEAVE IT (C1529): each cable Mercury made on it, so the far port takes
         # the new device's cable. A cable Mercury did not make was named at the preview, kept.
-        from modules.netbox_client import _nb_delete, last_delete_failure
-        for c in (patch.get("cables") or {}).get("delete") or []:
-            if not _nb_delete(session, base, "dcim/cables/", c["id"]):
-                raise RuntimeError(f"{c['cable']} (NetBox {c['id']}) was not deleted: "
-                                   f"{last_delete_failure()}")
+        delete_netbox_cables(session, base, (patch.get("cables") or {}).get("delete") or [])
     got = _nb_get_by_id(session, base, "dcim/devices", patch["id"]) or {}
     status = _status_value(got)
     if got.get("name") != patch["name"] or status != "decommissioning":
@@ -2820,6 +2829,6 @@ def _retire_netbox_record(list_name: str, hostname: str, w: dict, *, actor: str,
     if gone:
         left = netbox_cables_left(session, base, patch["id"], gone)
         if left:
-            raise RuntimeError(f"NetBox device {patch['id']} still holds cable(s) "
+            raise RuntimeError(f"NetBox device {patch['id']} still holds "
                                + ", ".join(_cable_words(o) for o in left)
-                               + " after they were deleted: the write did not land")
+                               + " after the cable deletes: the write did not land")
