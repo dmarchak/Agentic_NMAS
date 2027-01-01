@@ -3367,10 +3367,11 @@ def roll_back_after(ctx: PipelineContext, reason: str, stage: str = "pair") -> P
 
 
 def _capture_typed_secrets(ctx: PipelineContext, repo: str, hostname: str,
-                           running: str) -> None:
-    """C2031: a typed account secret this deploy sent is replaced in the store by the form the
-    device made of it (`credential_rotation.capture_typed_secrets`), from the configuration
-    captured after verify passed; only for a device that deployed and verified. A failure is
+                           running: str, sent) -> None:
+    """C2031: a typed account secret this deploy sent (*sent*, the lines sent to the device) is
+    replaced in the store by the form the device made of it
+    (`credential_rotation.capture_typed_secrets`), from the configuration captured after verify
+    passed; only for a device that deployed and verified. A failure is
     logged and said in ``ctx.secrets_captured``, never raised: the change itself passed."""
     from modules.nsot import credential_rotation, hostvars
 
@@ -3378,7 +3379,7 @@ def _capture_typed_secrets(ctx: PipelineContext, repo: str, hostname: str,
         raw, _state = hostvars.committed_at_head(repo, hostname)
         intent = hostvars.from_yaml(raw) if raw is not None else {}
         ctx.secrets_captured[hostname] = credential_rotation.capture_typed_secrets(
-            _list_of(ctx), hostname, intent, running)
+            _list_of(ctx), hostname, intent, running, sent)
     except Exception as exc:                          # noqa: BLE001 (said, never raised)
         log.error("pipeline[8.5/save_golden]: %s's typed secrets not captured: %s",
                   hostname, type(exc).__name__)
@@ -3464,7 +3465,7 @@ def _stage_save_golden(ctx: PipelineContext) -> None:
         items.append(GoldenItem(hostname, config, ip,
                                 netbox_id=netbox_id,
                                 device_uid=device_uid))
-        _capture_typed_secrets(ctx, repo, hostname, config)
+        _capture_typed_secrets(ctx, repo, hostname, config, ctx.rendered_commands.get(ip) or [])
 
     ctx.golden_skipped = skipped
     if not items:

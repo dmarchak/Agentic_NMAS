@@ -23,6 +23,8 @@ INTENT = {"users": [{"name": "lab", "privilege": 15, "secret_kind": "secret",
                      "secret_ref": "user_lab_secret"},
                     {"name": "admin", "privilege": 15, "secret_kind": "secret",
                      "secret_ref": "user_admin_secret"}]}
+#: What the deploy sent to the device: the lab account's line, its typed value in it.
+SENT = ["interface Loopback0", f"username lab privilege 15 secret 0 {TYPED}"]
 
 
 @pytest.fixture(autouse=True)
@@ -44,7 +46,8 @@ def _running(lab_line):
 def test_a_typed_secret_is_replaced_by_the_device_s_own_form():
     credentials.set_template_secret(_key("user_lab_secret"), TYPED, "plaintext", list_name=LIST)
     got = CR.capture_typed_secrets(LIST, HOST, INTENT,
-                                   _running(f"username lab privilege 15 secret {DEVICE_FORM}"))
+                                   _running(f"username lab privilege 15 secret {DEVICE_FORM}"),
+                                   SENT)
     assert got == [{"account": "lab", "ref": "user_lab_secret", "captured": True, "why": ""}]
     assert credentials.get_template_secret(_key("user_lab_secret")) == DEVICE_FORM
     assert credentials.template_secret_kind(_key("user_lab_secret")) == "hash"
@@ -53,7 +56,7 @@ def test_a_typed_secret_is_replaced_by_the_device_s_own_form():
 def test_a_rotation_s_hash_is_left_as_it_is():
     credentials.set_template_secret(_key("user_admin_secret"), "9 $9$Kept$KeptNotReal", "hash",
                                     list_name=LIST)
-    assert CR.capture_typed_secrets(LIST, HOST, INTENT, _running("")) == []
+    assert CR.capture_typed_secrets(LIST, HOST, INTENT, _running(""), SENT) == []
     assert credentials.get_template_secret(_key("user_admin_secret")) == "9 $9$Kept$KeptNotReal"
 
 
@@ -63,7 +66,7 @@ def test_a_rotation_s_hash_is_left_as_it_is():
 ], ids=["absent", "type-0"])
 def test_nothing_is_captured_unless_the_device_made_the_value(line, why):
     credentials.set_template_secret(_key("user_lab_secret"), TYPED, "plaintext", list_name=LIST)
-    (got,) = CR.capture_typed_secrets(LIST, HOST, INTENT, _running(line))
+    (got,) = CR.capture_typed_secrets(LIST, HOST, INTENT, _running(line), SENT)
     assert got["captured"] is False and why in got["why"]
     assert credentials.get_template_secret(_key("user_lab_secret")) == TYPED
     assert credentials.template_secret_kind(_key("user_lab_secret")) == "plaintext"
@@ -73,9 +76,25 @@ def test_no_value_is_returned_or_logged(caplog):
     caplog.set_level("DEBUG")
     credentials.set_template_secret(_key("user_lab_secret"), TYPED, "plaintext", list_name=LIST)
     got = CR.capture_typed_secrets(LIST, HOST, INTENT,
-                                   _running(f"username lab privilege 15 secret {DEVICE_FORM}"))
+                                   _running(f"username lab privilege 15 secret {DEVICE_FORM}"),
+                                   SENT)
     said = json.dumps(got) + caplog.text
     assert TYPED not in said and "NotRealHash" not in said
+
+
+@pytest.mark.parametrize("sent", [[], ["interface Loopback0"], ["username labx secret 0 x"],
+                                  ["username admin privilege 15 secret 0 x"]],
+                         ids=["nothing", "other-lines", "another-name", "another-account"])
+def test_a_line_this_deploy_did_not_send_is_never_captured(sent):
+    """C3428: a device that already holds a line for the account, made by hand, and a deploy that
+    verifies without sending it: the line is not the device's form of the stored value, so the
+    store keeps the typed one and the capture says why."""
+    credentials.set_template_secret(_key("user_lab_secret"), TYPED, "plaintext", list_name=LIST)
+    (got,) = CR.capture_typed_secrets(
+        LIST, HOST, INTENT, _running(f"username lab privilege 15 secret {DEVICE_FORM}"), sent)
+    assert got["captured"] is False and "sent no line for it" in got["why"]
+    assert credentials.get_template_secret(_key("user_lab_secret")) == TYPED
+    assert credentials.template_secret_kind(_key("user_lab_secret")) == "plaintext"
 
 
 class TestThePipelineCapturesOnlyWhatDeployedAndVerified:
@@ -93,13 +112,15 @@ class TestThePipelineCapturesOnlyWhatDeployedAndVerified:
         from modules.nsot import repo
         seen = []
         monkeypatch.setattr(P, "_capture_typed_secrets",
-                            lambda ctx, repo, host, running: seen.append((host, running)))
+                            lambda ctx, repo, host, running, sent:
+                            seen.append((host, running, sent)))
         # The stage parks each capture on disk for a crashed batch; not this test's subject.
         monkeypatch.setattr(repo, "stage_post_deploy", lambda *a, **k: None)
-        ctx = self._ctx()
+        ctx = self._ctx(confirmed_commands={IP: SENT})
         ctx.defer_golden = True
         P._stage_save_golden(ctx)
-        assert seen == [("R1", "hostname R1\n")]
+        # The capture is given exactly the lines this deploy sent to the device (C3428).
+        assert seen == [("R1", "hostname R1\n", SENT)]
 
     @pytest.mark.parametrize("field", ["rolled_back_ips", "deploy_failures"])
     def test_a_rolled_back_or_failed_device_is_not(self, monkeypatch, field):
@@ -110,12 +131,23 @@ class TestThePipelineCapturesOnlyWhatDeployedAndVerified:
         setattr(ctx, field, [IP] if field == "rolled_back_ips" else [{"ip": IP, "reason": "x"}])
         P._stage_save_golden(ctx)
 
+    def test_the_capture_is_given_the_lines_the_deploy_sent(self, monkeypatch):
+        """C3428: the stage's helper hands the capture exactly what it was given as sent."""
+        from modules import pipeline as P
+        from modules.nsot import hostvars
+        seen = []
+        monkeypatch.setattr(hostvars, "committed_at_head", lambda *a, **k: ("users: []\n", "ok"))
+        monkeypatch.setattr(CR, "capture_typed_secrets",
+                            lambda lst, host, intent, running, sent: seen.append(sent) or [])
+        P._capture_typed_secrets(self._ctx(), "/nonexistent", "R1", "hostname R1\n", SENT)
+        assert seen == [SENT]
+
     def test_a_failure_is_said_never_raised(self, monkeypatch):
         from modules import pipeline as P
         from modules.nsot import hostvars
         monkeypatch.setattr(hostvars, "committed_at_head",
                             lambda *a, **k: (_ for _ in ()).throw(OSError("planted")))
         ctx = self._ctx()
-        P._capture_typed_secrets(ctx, "/nonexistent", "R1", "hostname R1\n")
+        P._capture_typed_secrets(ctx, "/nonexistent", "R1", "hostname R1\n", SENT)
         assert ctx.secrets_captured["R1"] == [{"captured": False,
                                                "why": "not captured (OSError)"}]

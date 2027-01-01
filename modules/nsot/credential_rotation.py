@@ -573,14 +573,27 @@ def captured_hash(config_text: str, username: str) -> str:
 DEVICE_FORM = r"^[5789] \S+$"
 
 
+def sent_account(sent, name: str) -> bool:
+    """Whether *sent*, the lines a deploy sent to the device, holds *name*'s ``username`` line:
+    matched by its first two words alone, never by its secret."""
+    for line in sent or ():
+        words = str(line).split()
+        if len(words) >= 2 and words[0] == "username" and words[1] == name:
+            return True
+    return False
+
+
 def capture_typed_secrets(list_name: str, hostname: str, host_vars: dict,
-                          running: str) -> list:
+                          running: str, sent) -> list:
     """C2031: each ``users[]`` account of *host_vars* whose stored secret is a value a person
-    typed (kind ``plaintext``) and whose line in *running*, the device's configuration after a
-    verified deploy, holds the device's own form of it: that form stored in its place (kind
-    ``hash``), as a rotation stores the managed account's (`_commit`). Intent then renders the
-    line the device holds, so the Intent check matches, and a later deploy changes nothing.
-    ``[{"account", "ref", "captured", "why"}]``; a value is never returned or logged."""
+    typed (kind ``plaintext``), whose line this deploy sent (*sent*, the lines it sent to the
+    device), and whose line in *running*, the device's configuration after a verified deploy,
+    holds the device's own form of it: that form stored in its place (kind ``hash``), as a
+    rotation stores the managed account's (`_commit`). Intent then renders the line the device
+    holds, so the Intent check matches, and a later deploy changes nothing. A line the deploy
+    did not send is not the device's form of the store's value, whatever it holds (C3428: a
+    hand-made line for the account would be taken as its own). ``[{"account", "ref",
+    "captured", "why"}]``; a value is never returned or logged."""
     import re
 
     from modules import credentials
@@ -596,6 +609,11 @@ def capture_typed_secrets(list_name: str, hostname: str, host_vars: dict,
         key = credentials.template_secret_key(list_name, hostname, ref)
         kind = credentials.template_secret_kind(key)
         if kind != "plaintext" and not (read_account_profile(ref) and not kind):
+            continue
+        if not sent_account(sent, name):
+            out.append({"account": name, "ref": ref, "captured": False,
+                        "why": ("this deploy sent no line for it, so the device's line was "
+                                "not made from the stored value")})
             continue
         held = captured_hash(running, name)
         if not re.match(DEVICE_FORM, held or ""):

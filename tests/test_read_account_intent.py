@@ -292,7 +292,9 @@ class TestAnAccountIsAddedNeverChanged:
         capture, doc = _committed("cisco_iosxe")
         after = capture.replace("\nend", f"\nusername {RO_NAME} secret "
                                 f"{DEVICE_FORM}\nend", 1)
-        (got,) = [c for c in CR.capture_typed_secrets(LIST, HOST, doc, after)
+        # The deploy sent the account's line (its typed value), and the device printed its form.
+        sent = [f"username {RO_NAME} privilege 3 secret 0 sent-as-typed"]
+        (got,) = [c for c in CR.capture_typed_secrets(LIST, HOST, doc, after, sent)
                   if c["ref"] == REF]
         assert got == {"account": RO_NAME, "ref": REF, "captured": True, "why": ""}
         key = C.template_secret_key(LIST, HOST, REF)
@@ -452,7 +454,9 @@ class TestACustomPrivilegeLevel:
         capture, doc = self._doc("cisco_iosxe")
         printed = "\n".join(self.SENT + [f"username {RO_NAME} privilege 3 secret {DEVICE_FORM}"])
         after = capture.replace("\nend", f"\n{printed}\nend", 1)
-        (got,) = [c for c in CR.capture_typed_secrets(LIST, HOST, doc, after)
+        # The deploy sent the account's line (its typed value), and the device printed its form.
+        sent = [f"username {RO_NAME} privilege 3 secret 0 sent-as-typed"]
+        (got,) = [c for c in CR.capture_typed_secrets(LIST, HOST, doc, after, sent)
                   if c["ref"] == REF]
         assert got["captured"] is True, got
         config = prepare_device(_artifact(after, doc))["config"]

@@ -7326,3 +7326,25 @@ in the aimed run).
 | PagerDuty resolving nothing | killed (2) | a heal or a clear resolves the incident's alert (both) |
 
 **The result: 11 mutants with the canary, all killed.**
+
+## 2027-01-01: a typed secret is captured only from a line the deploy sent (C3428), by hand
+
+**What changed in the tier:** the code that stores secret values. After a verified deploy,
+`credential_rotation.capture_typed_secrets` stored the device's printed form of each typed
+account secret, whether or not the deploy sent that account's line; it now captures only an
+account whose `username <name>` line is among the lines the deploy sent
+(`sent_account`, the first two words), which the pipeline passes from its confirmed list.
+
+**The method:** as above, 2027-01-01 ~17:00 UTC, against tests/test_secret_capture_back.py and
+tests/test_read_account_intent.py (46 tests, then 47).
+
+| Mutant | Result | By |
+|---|---|---|
+| no sent check (the canary: the code before) | killed (4) | a line this deploy did not send is never captured (all four cases) |
+| a line whose name only starts with the account's counts | killed (1) | the case of another name (`labx`) |
+| any account's line counts | killed (2) | the cases of another name and another account |
+| the pipeline gives the capture nothing it sent | killed (1) | a verified device is captured, given exactly what was sent |
+| the stage's helper passes nothing on | **survived**, then killed (1) | the helper's own case, added after this run: the capture is given the lines the deploy sent |
+
+**The result: 4 mutants with the canary, all killed; one survived the first run and is killed
+by the test added for it.**
