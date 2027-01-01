@@ -605,7 +605,7 @@ class TestThePage:
         r, html = page("/v2/device/r3/neighbours")
         assert r.status_code == 200 and r.headers.get("Content-Security-Policy") == csp.STRICT_POLICY
         assert not re.search(r"\sstyle=|\son[a-z]+=", html)
-        assert "Every adjacency intent implies for r3 that is measured is up." in html
+        assert re.search(r"Every adjacency intent implies for r3 that is measured is up: [1-9][0-9]* adjacenc(y|ies)\.", html)
         for proto in ("OSPF", "OSPFv3", "BGP"):
             assert f'<h3 class="nb-proto">{proto}</h3>' in html
         assert '<a href="/v2/device/r4?list=Lab">r4</a>' in html
@@ -743,7 +743,7 @@ class TestTheTabDrawsTheReadersValue:
     def test_the_page_asks_prometheus_nothing_and_draws_the_readers_view(self, page):
         _r, html = page("/v2/device/r3/neighbours")
         assert page.page_asked == [] and len(page.asked) == 4
-        assert "Every adjacency intent implies for r3 that is measured is up." in html
+        assert re.search(r"Every adjacency intent implies for r3 that is measured is up: [1-9][0-9]* adjacenc(y|ies)\.", html)
         assert 'data-age="' in html[html.index("nb-limits"):]
 
     def test_before_the_readers_first_value_it_says_reading_and_asks_nothing(self, page):
@@ -769,7 +769,7 @@ class TestTheTabDrawsTheReadersValue:
         monkeypatch.setattr(PrometheusIntegration, "_get",
                             lambda self, path, **p: {"ok": False, "error": "Could not connect"})
         _r, html = page("/v2/device/r3/neighbours")
-        assert "Every adjacency intent implies for r3 that is measured is up." in html
+        assert re.search(r"Every adjacency intent implies for r3 that is measured is up: [1-9][0-9]* adjacenc(y|ies)\.", html)
         assert "The last refresh failed (" in html and "Could not connect" in html
         assert "this is what the adjacencies reader held when it last read Prometheus" in html
 

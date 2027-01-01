@@ -1255,8 +1255,8 @@ BREAKGLASS_BEHIND_HOURS = 24
 def breakglass_export_href(list_name: str) -> str:
     """Where an emergency access backup row's action opens: Credentials with *list_name*'s
     export opened in place (`routes.v2.credentials`, ``open=export``), so the row's button
-    opens the export, never the first device it names (the browser walk of 2027-01-01: "Open
-    r1")."""
+    opens the export, never the first device it names (the browser walk of 2027-01-01: "Open"
+    and a router's name)."""
     from urllib.parse import urlencode
 
     return "/v2/credentials?" + urlencode({"list": list_name, "open": "export"})

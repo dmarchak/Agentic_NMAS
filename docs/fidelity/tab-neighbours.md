@@ -16,7 +16,8 @@ The device page's shell is compared in docs/fidelity/device.md.
 Compared 2026-12-29.
 Templates compared: templates/v2/_neighbours.html
 Compared again 2026-12-31 (C901, the operator's walk W1: "device(s)/group(s)"): each count this record's templates draw says its noun agreeing with it ("1 line", "3 lines") through the `counted` and `plural` filters, a button's label ("Deploy 3 lines to r2") by its own ending, never "line(s)"; a word's ending only, no region moves and every verdict stands. Compared by the templates' diff. Templates sha256 before: `cfad8f2d34f5589d421e66148a2eaa7cebfd8a68611b88ecbfd6d51593bb1d8e`.
-Templates sha256: `858297da5da3d71b30ff442dd4803a65a3ecccb4d0c44b583bd299d0f5ac95d7`
+Compared again 2027-01-01 (C4735, the operator's walk: r2's header read "0 neighbours up" beside "every check passes"): the adjacencies reader's view now carries the count up beside down and not seen, and the summary line above the tables draws it ("…not up on r3; 12 up.", or "…is up: 12 adjacencies."); words added to one line, no region moves and every verdict stands. Compared by the templates' diff. Templates sha256 before: `858297da5da3d71b30ff442dd4803a65a3ecccb4d0c44b583bd299d0f5ac95d7`.
+Templates sha256: `dfef497b8435d88f3dca381c950c1974520aef4d7448672a95ea99a47e1fa9a4`
 
 The shot showed one defect, fixed in the change that wrote this record: the last-good line drew
 "As of 04:12 MDT : r3's …", the flex row's gap between the time and its words (C4704); the words
