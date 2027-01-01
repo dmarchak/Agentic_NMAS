@@ -1874,8 +1874,8 @@ class TestTheHeartbeatTableScrollsInItsCard:
         inside them ("measur ed"). In tests/test_heartbeat_remeasure.py's world, the plan held,
         in a 390 px frame: the table is drawn (the case is reached), the page is no wider than
         the frame, the table scrolls sideways inside its card, the lit Heartbeat tab lies whole
-        inside its strip, and no word is broken
-        across lines in any cell ("measur ed")."""
+        inside its strip, and no word is broken across lines in any cell ("measur ed"); and
+        the table scrolled to its end, a Write box lies inside the card and a press ticks it."""
         from modules import csp
         from tests.test_heartbeat_remeasure import _held, heartbeat_world
 
@@ -1917,6 +1917,25 @@ class TestTheHeartbeatTableScrollsInItsCard:
                 " page: d.documentElement.scrollWidth, frame: w.innerWidth,"
                 " wrap: wrap ? [wrap.scrollWidth, wrap.clientWidth] : null,"
                 " wide: wide.slice(0, 8), broken: broken};")
+            # The phone's person scrolls the table to its last column and ticks a Write box:
+            # the box is inside the card once scrolled to, and the press ticks it (each read
+            # after its press, in a script of its own).
+            box = ("var d=document.getElementById('phone').contentWindow.document,"
+                   " wrap=d.querySelector('.hb-table').closest('.table-wrap'),"
+                   " box=d.querySelector('.hb-table tbody input[type=checkbox]');")
+            read = (box + "if (!box) return null;"
+                    "var r=box.getBoundingClientRect(), c=wrap.getBoundingClientRect();"
+                    "return {inside: r.left >= c.left - 1 && r.right <= c.right + 1,"
+                    " box: [Math.round(r.left), Math.round(r.right)],"
+                    " card: [Math.round(c.left), Math.round(c.right)], checked: box.checked};")
+            b.js(box + "wrap.scrollLeft = wrap.scrollWidth; wrap.dispatchEvent(new Event('scroll'));"
+                 " return 1;")
+            before = b.js(read)
+            b.js(box + "box.click(); return 1;")
+            after = b.js(read)
+        assert before and before["inside"], f"the Write box is not reachable in its card: {before}"
+        assert after["checked"] != before["checked"], (
+            f"the press did not tick the Write box: {before} then {after}")
         assert got["rows"] >= 1, got
         assert got["page"] <= got["frame"] + 1, f"the page is wider than the phone: {got}"
         assert got["wrap"] and got["wrap"][0] > got["wrap"][1], f"the table does not scroll: {got}"
