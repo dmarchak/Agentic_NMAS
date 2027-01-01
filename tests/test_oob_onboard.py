@@ -351,8 +351,8 @@ class TestC1615TheKickStartReadsTheOneUplink:
     def test_c1615_no_cable_is_said_as_add_device_says_it(self, world, monkeypatch):
         world.uncable()
         assert self.kick(world, monkeypatch) == ("", (
-            "NetBox shows no cable from the device to relay1, and Mercury keeps no LLDP table "
-            "to read it from: name the port it reaches the relay on"))
+            "NetBox shows no cable from the device to relay1, and LLDP is not read for a "
+            "device not yet configured: name the port it reaches the relay on"))
 
 
 # ── derive ────────────────────────────────────────────────────────────────────────────────
@@ -415,19 +415,83 @@ class TestDerive:
         d = self.derive(world)
         assert d["address"] == "192.0.2.22" and "its primary IPv4 address" in d["from"]["address"]
 
-    def test_no_cable_to_the_relay_asks_for_the_uplink(self, world):
+    def test_no_cable_to_the_relay_asks_for_the_uplink(self, world, monkeypatch):
         world.uncable()
+        self.lldp(monkeypatch, [])
         d = self.derive(world)
         assert d["asked"] == ["uplink"]
-        assert d["why"]["uplink"] == ("NetBox shows no cable from edge1 to relay1, and Mercury "
-                                      "keeps no LLDP table to read it from: name the port it "
-                                      "reaches the relay on")
+        assert d["why"]["uplink"] == ("NetBox shows no cable from edge1 to relay1, and the "
+                                      "Topology reader's stored LLDP (read at "
+                                      f"{self.AT}) shows no link between them: name the port "
+                                      "it reaches the relay on")
         assert "uplink" in d["refused_by"]
         typed = self.derive(world, asked={"uplink": "GigabitEthernet0/2"})
         assert typed["uplink"] == "GigabitEthernet0/2" and typed["refused_by"] == {}
         assert typed["from"]["uplink"] == "asked: typed in the review"
         bad = self.derive(world, asked={"uplink": "Gi0/2; reload"})
         assert "is not a valid interface" in bad["refused_by"]["uplink"]
+
+    AT = "2027-01-01T08:00:00Z"
+
+    def lldp(self, monkeypatch, links, error=""):
+        """The Topology reader's stored LLDP as `stored_lldp_links` answers it (C1612)."""
+        from modules import netbox_client
+        asked = []
+
+        def stored(list_name, *a, **k):
+            asked.append(list_name)
+            return {"links": links, "managed": {}, "value_at": self.AT, "error": error}
+        monkeypatch.setattr(netbox_client, "stored_lldp_links", stored)
+        return asked
+
+    def test_c1612_no_cable_takes_the_one_port_stored_lldp_links_to_the_relay(self, world,
+                                                                             monkeypatch):
+        """LLDP names the port by its short form; the review offers NetBox's name for it and
+        says which read it came from, asking nothing (the relay's end reported it)."""
+        world.uncable()
+        asked = self.lldp(monkeypatch, [{"a": "relay1", "port_a": "Gi3", "b": "edge1",
+                                         "port_b": "Gi0/1", "kind": "", "reported_by": []}])
+        d = self.derive(world)
+        assert asked == [LIST]
+        assert d["uplink"] == "GigabitEthernet0/1" and d["asked"] == []
+        assert "uplink" not in d["refused_by"]
+        assert d["from"]["uplink"] == (f"LLDP: edge1 Gi0/1 to relay1, the Topology reader's "
+                                       f"stored read at {self.AT}")
+
+    def test_c1612_the_device_on_either_end_of_the_stored_link(self, world, monkeypatch):
+        world.uncable()
+        self.lldp(monkeypatch, [{"a": "edge1", "port_a": "GigabitEthernet0/1", "b": "relay1",
+                                 "port_b": "Gi3"}])
+        assert self.derive(world)["uplink"] == "GigabitEthernet0/1"
+
+    def test_c1612_a_cable_wins_and_lldp_is_not_read(self, world, monkeypatch):
+        asked = self.lldp(monkeypatch, [{"a": "edge1", "port_a": "Gi0/2", "b": "relay1",
+                                         "port_b": "Gi3"}])
+        d = self.derive(world)
+        assert d["uplink"] == "GigabitEthernet0/1" and asked == []
+
+    def test_c1612_two_stored_links_or_a_stored_error_still_ask(self, world, monkeypatch):
+        world.uncable()
+        self.lldp(monkeypatch, [{"a": "edge1", "port_a": "Gi0/1", "b": "relay1", "port_b": "Gi3"},
+                                {"a": "edge1", "port_a": "Gi0/2", "b": "relay1", "port_b": "Gi4"}])
+        d = self.derive(world)
+        assert d["asked"] == ["uplink"] and d["uplink"] == ""
+        assert "shows 2 links between them (Gi0/1, Gi0/2)" in d["why"]["uplink"]
+        self.lldp(monkeypatch, [], error="the Topology reader has stored no LLDP read yet")
+        d = self.derive(world)
+        assert d["asked"] == ["uplink"]
+        assert ("and the Topology reader's stored LLDP cannot say (the Topology reader has "
+                "stored no LLDP read yet): name the port") in d["why"]["uplink"]
+
+    def test_c1612_a_stored_port_netbox_does_not_hold_is_asked_never_guessed(self, world,
+                                                                            monkeypatch):
+        world.uncable()
+        self.lldp(monkeypatch, [{"a": "relay1", "port_a": "Gi3", "b": "edge1",
+                                 "port_b": "Gi0/9"}])
+        d = self.derive(world)
+        assert d["asked"] == ["uplink"] and d["uplink"] == ""
+        assert "links edge1 Gi0/9 to relay1, and NetBox holds no interface of edge1 by that " \
+               "name" in d["why"]["uplink"]
 
     def test_no_relay_in_intent_is_refused_with_the_link_s_reason(self, world):
         world.facts = {"IPv4": {}, "errors": []}

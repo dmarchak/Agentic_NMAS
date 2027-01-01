@@ -13,8 +13,8 @@ AND Mercury holds a port record for that path's console-server port
 address for the Planned record), the VLAN (the interface that address is on, ``Vlan<N>``; else
 1), the management interface (``Vlan<vlan>`` for a switch), the relay and the default gateway
 (the relay's own address on the link, from committed intent: `ztp_relayed.link_for_address`),
-the uplink (the device's interface NetBox cables to the relay; asked when NetBox shows none:
-Mercury keeps no LLDP table to read it from), and where the bootstrap is copied from (the
+the uplink (the device's interface NetBox cables to the relay, else the one port the Topology
+reader's stored LLDP links to it, C1612; asked when neither names one), and where the bootstrap is copied from (the
 relay's IPv4 helper target, which Create's own plan must agree with, and the device's boot
 file).
 
@@ -406,23 +406,71 @@ def _cabled(session, base, dev: dict) -> list:
     return hits
 
 
-def _uplink(session, base, dev: dict, relay_device: str) -> tuple:
-    """``(interface, from, why)``: the device's interface NetBox cables to *relay_device*."""
+def _uplink(session, base, dev: dict, relay_device: str, list_name: str = "",
+            links=None) -> tuple:
+    """``(interface, from, why)``: the device's interface NetBox cables to *relay_device*; with
+    no such cable and a *list_name*, the one port the Topology reader's stored LLDP shows
+    linking the device and the relay (C1612; `netbox_client.stored_lldp_links`, never a
+    device), named as NetBox names the device's interface. *links*: that stored answer, for a
+    test. Without *list_name* LLDP is not read (the kick-start's device is blank)."""
+    name = dev.get("name")
     try:
-        hits = [(name, cable_id, far) for name, cable_id, peer, far
+        hits = [(mine, cable_id, far) for mine, cable_id, peer, far
                 in _cabled(session, base, dev) if peer == relay_device]
     except Exception as exc:                          # noqa: BLE001 - said, never raised
-        return "", "", f"NetBox's interfaces for {dev.get('name')} could not be read: {exc}"
+        return "", "", f"NetBox's interfaces for {name} could not be read: {exc}"
     if len(hits) == 1:
-        name, cable_id, far = hits[0]
-        return name, f"NetBox: cable {cable_id} to {relay_device} {far}", ""
+        mine, cable_id, far = hits[0]
+        return mine, f"NetBox: cable {cable_id} to {relay_device} {far}", ""
     if hits:
-        return "", "", (f"NetBox cables {len(hits)} of {dev.get('name')}'s interfaces to "
+        return "", "", (f"NetBox cables {len(hits)} of {name}'s interfaces to "
                         f"{relay_device} ({', '.join(h[0] for h in hits)}): name the one it "
                         "reaches the relay on")
-    return "", "", (f"NetBox shows no cable from {dev.get('name')} to {relay_device}, and "
-                    "Mercury keeps no LLDP table to read it from: name the port it reaches the "
-                    "relay on")
+    ask = "name the port it reaches the relay on"
+    no_cable = f"NetBox shows no cable from {name} to {relay_device}"
+    if not list_name:
+        return "", "", (f"{no_cable}, and LLDP is not read for a device not yet configured: "
+                        f"{ask}")
+    port, said, why = _lldp_uplink(session, base, dev, relay_device, list_name, links)
+    return (port, said, "") if port else ("", "", f"{no_cable}, and {why}: {ask}")
+
+
+def _lldp_uplink(session, base, dev: dict, relay_device: str, list_name: str, links) -> tuple:
+    """``(interface, from, why not)``: the device's one port the stored LLDP links to
+    *relay_device* (either end reporting it), as NetBox names that interface (LLDP names a port
+    by its short form, Gi0/1; `netbox_client._shorten_iface_name`). A read; never raises."""
+    from modules.netbox_client import _nb_get, _shorten_iface_name, stored_lldp_links
+
+    name = dev.get("name")
+    try:
+        stored = stored_lldp_links(list_name) if links is None else links
+    except Exception as exc:                          # noqa: BLE001 - said, never raised
+        return "", "", f"the Topology reader's stored LLDP could not be read ({exc})"
+    if stored.get("error"):
+        return "", "", f"the Topology reader's stored LLDP cannot say ({stored['error']})"
+    ports = sorted({link.get(mine) for link in stored.get("links") or []
+                    for this, mine, other in (("a", "port_a", "b"), ("b", "port_b", "a"))
+                    if link.get(this) == name and link.get(other) == relay_device
+                    and link.get(mine)})
+    at = stored.get("value_at") or "an unknown time"
+    if not ports:
+        return "", "", (f"the Topology reader's stored LLDP (read at {at}) shows no link "
+                        f"between them")
+    if len(ports) > 1:
+        return "", "", (f"the Topology reader's stored LLDP (read at {at}) shows {len(ports)} "
+                        f"links between them ({', '.join(ports)})")
+    try:
+        full = sorted({i.get("name") for i in _nb_get(session, base, "dcim/interfaces",
+                                                      device_id=dev.get("id"))
+                       if ports[0] in (i.get("name"), _shorten_iface_name(i.get("name") or ""))})
+    except Exception as exc:                          # noqa: BLE001 - said, never raised
+        return "", "", f"NetBox's interfaces for {name} could not be read: {exc}"
+    if len(full) != 1:
+        return "", "", (f"the Topology reader's stored LLDP (read at {at}) links {name} "
+                        f"{ports[0]} to {relay_device}, and NetBox holds "
+                        f"{'no' if not full else len(full)} interface of {name} by that name")
+    return full[0], (f"LLDP: {name} {ports[0]} to {relay_device}, the Topology reader's stored "
+                     f"read at {at}"), ""
 
 
 #: A link prefix with more hosts than this free in intent is never asked about address by
@@ -541,7 +589,7 @@ def derive(list_name: str, hostname: str, role: str, asked: dict = None, *, sess
     out["gateway"] = relay["address"]
     out["from"]["gateway"] = (f"committed intent: {relay['device']} {relay['iface']}'s own "
                               f"address on {link['prefix']}")
-    uplink, said, why = _uplink(session, base, dev, relay["device"])
+    uplink, said, why = _uplink(session, base, dev, relay["device"], list_name)
     if uplink:
         out["uplink"], out["from"]["uplink"] = uplink, said
     else:
