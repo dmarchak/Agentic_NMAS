@@ -617,7 +617,10 @@ class TestTheCommittedRecord:
             # C2870, the IOS switch (and the IOS-XE router), 2026-12-12, the agent's run under
             # the Phase 7 mode: an ACL's application on an interface, IPv4 and IPv6, and a
             # named ACL whole.
-            "interface.ip-access-group", "interface.ipv6-traffic-filter", "global.named-acl"}
+            "interface.ip-access-group", "interface.ipv6-traffic-filter", "global.named-acl",
+            # C1521, the IOS switch, 2027-01-01, the agent's run under the Phase 7 mode:
+            # an interface's hold-queue (IOS only; IOS-XE stays unmeasured).
+            "interface.hold-queue"}
         for dialect in ("cisco_ios", "cisco_iosxe"):
             for key in ("interface.ospf-authentication", "interface.ospf-message-digest-key",
                         "ospf.network", "interface.dampening", "interface.ip-access-group",
@@ -779,11 +782,23 @@ class TestTheHoldQueue:
 
     @pytest.mark.real_measurements
     def test_refused_until_the_probe_measures_it_naming_the_probe(self):
+        # Premise corrected (2027-01-01): the probe measured the shape exact on IOS (the
+        # Default network's sandbox switch, 06:54:04 UTC); IOS-XE, never probed for it,
+        # still refuses.
+        _intent, running = self._configs()
+        out = program(running, [_unit([self.PORT], self.LINE)], dialect="cisco_iosxe")
+        assert out["commands"] == []
+        assert "removing an interface's `hold-queue` line has not been measured on IOS-XE" in \
+            out["refused"][0]["reason"]
+
+    @pytest.mark.real_measurements
+    def test_the_real_ios_record_removes_it_as_no_plus_the_line(self):
+        """C1521: the probe's record (modules/nsot/removal_measured.json, 2027-01-01) says
+        `no hold-queue <n> out` removes exactly that line on IOS, so Mode B now sends it."""
         _intent, running = self._configs()
         out = program(running, [_unit([self.PORT], self.LINE)], dialect="cisco_ios")
-        assert out["commands"] == []
-        assert "removing an interface's `hold-queue` line has not been measured on IOS" in \
-            out["refused"][0]["reason"]
+        assert not out["refused"], out
+        assert out["commands"][:2] == [self.PORT, " no hold-queue 256 out"], out
 
     def test_once_measured_exact_it_is_no_plus_the_line(self, monkeypatch):
         _measure(monkeypatch, dialect="cisco_ios")

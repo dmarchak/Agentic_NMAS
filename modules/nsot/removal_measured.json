@@ -92,6 +92,12 @@
         "device": "s4",
         "result": "exact"
       },
+      "interface.hold-queue": {
+        "at": "2027-01-01T06:54:04Z",
+        "detail": "",
+        "device": "the Default network's IOS sandbox switch",
+        "result": "exact"
+      },
       "interface.ip-access-group": {
         "at": "2026-12-12T06:43:21Z",
         "detail": "",
