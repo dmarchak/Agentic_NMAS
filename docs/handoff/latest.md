@@ -1,4 +1,71 @@
-# Handoff: the register's findings worked through (2026-12-31)
+# Handoff: the register's findings worked through (2027-01-01)
+
+## The session from 2027-01-01 05:22 UTC to 09:30 UTC: read this first
+
+- **The host runs 662c7b4af** (deployed 06:56 UTC, smoke OK; GitHub's CI green on it, #3116
+  and #3117). It carries the clean stop's 21 commits below (retire's cable deletes, C1515,
+  C1518, C1037, C150 among them).
+- **Seven commits after it are not on main yet, 662c7b4af..(this handoff):** C4104 (a declined
+  incident's "nothing to heal" drawn neutral), C4735 and C4736 (a device header counts its
+  neighbours up; the emergency-access row opens its export; the operator's walk), its
+  forward fix (the Neighbours tab draws the up count, comments name no device), C1521
+  (hold-queue's removal measured exact on IOS), C4737 (every "Intent tab" a person reads says
+  the Configuration tab), C4739 (a plan preview's proposed intent is never compared with the
+  working file; `nmas-config-read --working`), and the end commit. The first pre-gate of
+  this range (y59) failed two scans on C4735, fixed forward. **Next:** pre-gate the whole
+  range, push a ci/ branch, fast-forward main on green, and deploy after 10:30 UTC, first
+  checking the host's plan runs and holding if any ran in the last 30 minutes (the operator
+  may be pressing the staged confirms).
+- **The operator's confirms, staged:** ~/Documents/nmas-reports/staged-confirms-20270101T0629Z.md
+  holds batches 1 to 5 (C673, C2748, C695, C1544 in two plans, C2812, C671's bounce, C3734,
+  C254's bounce), each previewed on the host with every step ok, and why each other item of
+  the ordered list is not staged. After the deploy, C1521 step E (s1's hold-queue line
+  removed through Mode B) can be staged too.
+- **The operator's walk (2027-01-01):** point 1 (Intent tab and Actions) is C4737, done;
+  point 2 (the emergency-access row's button) C4736, done; point 3 (r2's "0 neighbours up")
+  C4735, done; point 4 (the deploy screen) kept as the pattern; point 5 (crowded screens)
+  C4738, whose "How does this work?" trim changes a CLAUDE.md rule, so it waits on the
+  operator's answer (docs/handoff/OPERATOR.md, c4738-how-links).
+- **Register:** 799 open (A 5, B 158, UNKNOWN 81, C 555).
+
+## Stopped early, 2027-01-01 ~00:10 UTC (the operator asked for a clean stop by 17:00 Denver)
+
+All of this section's work was committed, pre-gated and deployed as 662c7b4af (above).
+
+- **Nothing was pushed or deployed this evening.** The host still runs the release named in
+  the section below (or the last one deployed after it); origin/main is 2f2b15d56.
+- **Local main holds 18 unpushed commits, 2f2b15d56..d1223fdf5** (C1178, C603, C3539, C897,
+  C2791, C4732, the y55 scan fix 971925456, C3707, C1529, C879, C3767). Their pre-gate (y56)
+  FAILED two scans in its confined part (2 failed, 26973 passed), both from C1529
+  (77fc79268); the browser part was stopped:
+  - `tests/test_free_held_address.py::TestOneHome::test_retire_and_free_call_the_same_freeing_code`:
+    Retire's NetBox step called `_nb_delete(` for cables;
+  - `tests/test_counts_agree.py::test_c901_no_count_the_two_modules_compose_says_s_in_brackets`:
+    "still holds cable(s)" in `modules/nsot/retire.py`.
+  - **Both are fixed in the working tree, uncommitted** (`retire.delete_netbox_cables`, the
+    message reworded). Not yet run through the aimed tests: they were stopped for the clean
+    stop.
+- **Uncommitted in the working tree, coherent, not yet tested as a set:**
+  - C1515 narrowed (a prefix takes its device's site), C1518 closed (a prefix carries its
+    SVI's or subinterface's VLAN), C1037 narrowed (a device's interfaces and addresses read
+    once; the fake renders `tagged_vlans` as NetBox does), with
+    tests/test_netbox_prefix_scope.py, test_netbox_prefix_vlan.py, test_netbox_import_reads.py
+    and test_netbox_subinterface.py's three `_tagged` assertions;
+  - C150 closed (a removal reads NetBox back; the per-device removal too), with
+    tests/test_netbox_removal_reads_back.py;
+  - register-only, for the session's end commit: C1353 narrowed (measured on the host), C1208,
+    C1201 (logged in STANDING_APPROVAL_LOG) and C1525 closed, C1449 narrowed, C3888's re-read
+    noted. The working register counts 798 open.
+- **Resume in this order:**
+  1. Run the aimed tests on the working tree (the NetBox, retire, hosts, manual and register
+     test files).
+  2. Commit the retire fix first, on d1223fdf5 (no docs).
+  3. Commit the import (C1515, C1518, C1037, C1353's narrowing), then the removal (C150),
+     each with its own register rows and count lead, then the end commit. Red-green will
+     want Guards-Existing lines for the new tests that pass on their parent (the prefix-VLAN
+     controls, the re-import test, the old-row drawing test).
+  4. Pre-gate the whole range from 2f2b15d56, push a ci/ branch, then on green fast-forward
+     main and deploy outside 08:30 to 10:30 UTC.
 
 ## The session from 2026-12-30 10:32 UTC to 2026-12-31 09:30 UTC: read this first
 
