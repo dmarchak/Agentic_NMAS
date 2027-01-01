@@ -1537,8 +1537,9 @@ DESCRIPTIONS: dict = {
     "grafana_fleet_dashboard_uid": "Grafana dashboard drawn on the fleet's Monitoring page.",
     "grafana_history_datasource_uid": "Grafana data source holding long-term metrics, for "
                                       "ranges the live store no longer keeps.",
-    "metrics_live_retention_days": "Days the live metrics store keeps data; longer ranges use "
-                                   "the long-term data source.",
+    "metrics_live_retention_days": "Days the live metrics store keeps data, until Prometheus's "
+                                   "own retention has been read; longer ranges use the "
+                                   "long-term data source.",
     "grafana_device_variable": "Name of the device variable in the device dashboard.",
     "grafana_device_variable_value": "What fills that variable: the device's hostname or its "
                                      "address.",

@@ -82,10 +82,50 @@ class TestTheRangeIsServedNeverTrimmed:
         with pytest.raises(panels.RangeRefused, match="the live store keeps 30 days"):
             panels.check_range(31 * DAY, "prometheus", panels.stores(DATASOURCES, "Default"))
 
+    def test_c829_prometheus_s_own_retention_once_read_is_the_live_retention(self, settings):
+        """C829: one owner of the live store's retention. Once Prometheus's flags are read
+        (`history_promq.limits`, the metrics builder's read), the live store keeps what its
+        `storage.tsdb.retention.time` says, for the range check and History's coverage line
+        alike; the setting answers only while nothing has read them. Nothing is asked to
+        answer it (`kept_seconds` reads what is held)."""
+        import copy
+
+        from modules import history_promq as P
+        from modules import history_query as HQ
+        from tests.test_history_ask_metrics import FLAGS
+
+        flags = copy.deepcopy(FLAGS)
+        flags["data"]["storage.tsdb.retention.time"] = "15d"
+        settings["metrics_live_retention_days"] = 30
+        assert P.kept_seconds("Default") is None and panels.live_seconds("Default") == 30 * DAY
+        P.limits("Default", _Prometheus(flags), 1.0)
+        assert panels.live_seconds("Default") == 15 * DAY
+        assert HQ.coverage("Default")["metrics_live_days"] == 15
+        with pytest.raises(panels.RangeRefused, match="the live store keeps 15 days"):
+            panels.check_range(16 * DAY, "prometheus", panels.stores(DATASOURCES, "Default"))
+
     def test_loki_keeps_its_own_limit(self, settings):
         settings["grafana_history_datasource_uid"] = "thanos-lake"
         with pytest.raises(panels.RangeRefused, match="Loki serves at most 30 days"):
             panels.check_range(31 * DAY, "loki", panels.stores(DATASOURCES, "Default"))
+
+
+class _Prometheus:
+    """Prometheus's flags (*flags*, tests/test_history_ask_metrics.py's capture) through the
+    integration client's one GET, and an empty configuration."""
+
+    def __init__(self, flags):
+        self.flags = flags
+
+    def _get(self, path, **params):
+        body = self.flags if path == "api/v1/status/flags" else {"status": "success",
+                                                                 "data": {"yaml": ""}}
+
+        class _R:
+            @staticmethod
+            def json():
+                return body
+        return {"ok": True, "response": _R()}
 
 
 def _traffic(stored):  # noqa: F811

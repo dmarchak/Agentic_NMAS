@@ -799,6 +799,18 @@ def _host_step_loki_answers_start_empty():
 
 
 @pytest.fixture(autouse=True)
+def _prometheus_bounds_start_unread():
+    """`history_promq` remembers Prometheus's bounds for the process, and a live store's
+    retention is read from them (C829, `kept_seconds`); each test starts with none read, so
+    one test's Prometheus never sets another's retention."""
+    from modules import history_promq
+
+    history_promq.forget()
+    yield
+    history_promq.forget()
+
+
+@pytest.fixture(autouse=True)
 def _deploy_receipts_go_to_a_temp_file(request, monkeypatch, tmp_path):
     """Every deploy and restore apply appends a receipt per device (C60), into
     the list's directory. In the suite that is the shared test store, so each

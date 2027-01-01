@@ -61,7 +61,14 @@ def step_for(seconds: int) -> int:
 
 
 def live_seconds(list_name: str) -> int:
-    """How long the network's LIVE PromQL store keeps metrics (`metrics_live_retention_days`)."""
+    """How long the network's LIVE PromQL store keeps metrics: Prometheus's own retention flag
+    where it has been read (`history_promq.kept_seconds`, C829: one owner), else the setting
+    `metrics_live_retention_days`."""
+    from modules import history_promq
+
+    kept = history_promq.kept_seconds(list_name)
+    if kept:
+        return kept
     try:
         from modules.list_settings import value
         days = int(value(list_name, "metrics_live_retention_days",

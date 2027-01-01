@@ -598,7 +598,12 @@ def coverage(list_name: str) -> dict:
     """What the history holds, each part from where it is known."""
     from modules import logs_page
 
-    live = int(_setting(list_name, "metrics_live_retention_days", 90) or 90)
+    # Prometheus's own retention where the history job has read it, else the setting (C829:
+    # one owner, `history_promq.kept_seconds`, which `panels.live_seconds` reads first too).
+    from modules import history_promq
+    kept = history_promq.kept_seconds(list_name)
+    live = (max(kept // 86400, 1) if kept
+            else int(_setting(list_name, "metrics_live_retention_days", 90) or 90))
     long_term = bool((_setting(list_name, "grafana_history_datasource_uid", "") or "").strip())
     logs_days = int(_setting(list_name, "logs_retention_days", 90) or 90)
     st = logs_page.stored(list_name)

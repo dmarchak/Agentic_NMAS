@@ -563,6 +563,16 @@ def _json(client, path: str, **params) -> tuple:
     return body.get("data"), ""
 
 
+def kept_seconds(list_name: str):
+    """How long the network's live Prometheus keeps metrics by its own flag
+    (`storage.tsdb.retention.time`), as `limits` last read it in this process, or None when
+    nothing holds it: read from what is held, never asked, so no page waits on Prometheus.
+    The one owner of live retention (C829): `metrics_live_retention_days` is its fallback."""
+    got = _CACHE.get(("limits", list_name))
+    secs = ((got[1].get("storage.tsdb.retention.time") or {}).get("seconds")) if got else None
+    return int(secs) if secs else None
+
+
 def limits(list_name: str, client, now: float) -> dict:
     """Prometheus's own bounds, read from its flags and its configuration (remembered an
     hour): how long it keeps (`storage.tsdb.retention.time`, `.size`), how long one ask may
