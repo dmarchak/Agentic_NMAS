@@ -110,7 +110,17 @@ def view(network: str = "", now=None) -> dict:
     from modules.nsot import listref
 
     name = chosen(network)
-    slug = listref.network_id(name)
+    try:
+        slug = listref.network_id(name)
+    except listref.UnknownList:
+        # C4270: the installation's network is one no network answers to (deleted, or a
+        # network list edited by hand): the section says so in Settings' words for the same
+        # case (`network_admin.deletion`, the Map's C4457) and offers the networks there are,
+        # where it answered "Couldn't load … UnknownList" with no frame.
+        from modules import network_admin
+
+        return {"network": name, "networks": networks(), "no_network": True,
+                "gone": network_admin.deletion(name)}
     zone = calls.boundary()
     today = calls.today(now, zone)
     got = calls.rows_since(spend.month_start(today, zone))

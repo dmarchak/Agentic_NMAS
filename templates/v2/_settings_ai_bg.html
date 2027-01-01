@@ -1,4 +1,4 @@
-{%- from "v2/_macros.html" import icon, badge, how, info, stamp, clock, setting_desc -%}
+{%- from "v2/_macros.html" import icon, badge, how, info, stamp, clock, setting_desc, network_gone -%}
 {#- Board AI3 (`SettingsAi`, the mockups canvas's page "C1843: AI cost safety", signed off under
     the Phase 7 mode 2026-10-27): Settings › AI's background features, one network at a time.
     Each feature Mercury knows with its state (off, on until its approval ends, stopped by a
@@ -11,11 +11,16 @@
     <form class="ai-net" method="get" action="{{ url_for('settings_v2.installation') }}" hx-get="{{ url_for('settings_v2.ai_background') }}" hx-target="#ai-bg" hx-swap="outerHTML" hx-trigger="change">
       <input type="hidden" name="tab" value="ai">
       <label for="ai-net">Network</label>
-      <select id="ai-net" name="network">{% for n in ai.networks %}<option value="{{ n }}"{% if n == ai.network %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+      <select id="ai-net" name="network">{% if ai.no_network %}<option value="" selected disabled>{{ ai.network }}: not a network</option>{% endif %}{% for n in ai.networks %}<option value="{{ n }}"{% if n == ai.network %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     </form>
     <span class="card-head-how">{{ how(['settings-ai#background-features', 'ai-background#turn-on', 'ai-background#caps', 'ai-background#turn-off']) }}</span>
   </div>
   {{ setting_desc('ai_background') }}
+  {%- if ai.no_network %}
+  {#- C4270: the network chosen is not one (deleted, or never one): said in Settings' words,
+      with the networks there are in the chooser above, and nothing to turn on. -#}
+  <div class="notice notice-warn set-result" role="status" data-no-network>{{ icon('warn', 16) }}<div>{{ network_gone(ai.network, ai.gone) }} It has no background features to set: choose a network above.</div></div>
+  {%- else %}
   <p class="muted small ai-lead">A background feature calls the model with no person pressing, only when Mercury's own checks have found something. Each is off on every network until an admin turns it on here, after its estimate, with its own day and month caps inside the installation's. An approval lasts {{ ai.approval_days }} days. Reaching a cap stops that feature and raises a Needs attention row; Mercury never raises a cap. A network never inherits another's switch.</p>
   {#- Board AI3's who sees amounts (decision 6; C1953 part 3): the network's own switch, set on
       its Settings card (one home), said here for the network chosen above. -#}
@@ -99,4 +104,5 @@
   {%- for s in ai.elsewhere %}
   <div class="notice notice-warn set-result">{{ icon('warn', 16) }}<div>On network {{ s.network_name }}, {{ s.words }} is on and was stopped by its {{ 'month' if s.stopped.month else 'day' }} cap {{ stamp(s.stopped_at.month if s.stopped.month else s.stopped_at.day) }}. Choose {{ s.network_name }} above to change its caps or turn it off.</div></div>
   {%- endfor %}
+  {%- endif %}
 </section>

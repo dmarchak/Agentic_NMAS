@@ -449,3 +449,39 @@ def test_turn_on_again_is_on_the_row_only_within_three_days_and_renews(ai, monke
     assert [x["kind"] for x in _record(ai)] == ["ai_background_on", "ai_background_on"]
     _r, html = _get(ai, f"/v2/settings/installation?tab=ai&network={NET}")
     assert "Turn on again…" not in _row(html, "fake_loop")[1]
+
+
+GONE = {"name": "Gone", "folder": "lists_removed/gone-20270101T120000Z", "by": "",
+        "recorded": False, "at": "2027-01-01T12:00:00Z"}
+
+
+@pytest.mark.parametrize("deleted,words", [
+    ({}, "<strong>Gone is not a network.</strong> No network has this name"),
+    (GONE, "<strong>Gone was deleted</strong>"),
+])
+def test_c4270_a_network_that_is_not_one_is_said_in_settings_words_in_the_frame(
+        ai, monkeypatch, deleted, words):
+    """C4270: the installation's network is one no network answers to (deleted, or a network
+    list edited by hand). The section alone (its chooser's answer) answered "Couldn't load …
+    UnknownList" with no frame; it now says the network's state in Settings' words for the same case (the Map's, C4457),
+    offers the networks there are in its chooser, and draws no feature to turn on."""
+    monkeypatch.setattr("modules.config.get_current_list_name", lambda: "Gone")
+    asked = []
+
+    def deletion(name):
+        asked.append(name)
+        return dict(deleted) if name == "Gone" else {}
+
+    monkeypatch.setattr("modules.network_admin.deletion", deletion)
+    r, html = _get(ai, BASE)
+    assert r.status_code == 200, html[:400]
+    assert "UnknownList" not in html and "Couldn't load" not in html
+    assert asked == ["Gone"], asked
+    assert words in html and "It has no background features to set: choose a network above." \
+        in html
+    if deleted:
+        assert "Its data is at <code>lists_removed/gone-20270101T120000Z</code>" in html
+    # The chooser names the network shown as not one and offers each that is.
+    assert '<option value="" selected disabled>Gone: not a network</option>' in html
+    assert f'<option value="{NET}">{NET}</option>' in html
+    assert 'role="listitem" id="bg-' not in html and "Turn on…" not in html
