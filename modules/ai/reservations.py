@@ -19,8 +19,9 @@ every other call's start and live check counts what it is really spending.
 
 **Settled** (`settle`: removed) when the call's row, with its actual cost, is in the record,
 whatever the outcome (the gateway's ``finally``). The row is written first and the reservation
-removed after, so a judge in between counts the call twice (its cost and its reservation),
-never not at all.
+removed after, so a judge in between finds both: it leaves out a reservation whose call's row
+the spend it read already counts (`uncounted`, C2054), so the call counts once, never twice
+and never not at all.
 
 **A reservation left by a process that died** is not held for ever: each carries when it
 expires (``expires_at``, from the gateway's `gateway.reservation_ttl_s`, derived from the
@@ -155,6 +156,15 @@ def _record_late(entry: dict):
     if len(left) == len(entry.get("rows") or []):
         return entry
     return dict(entry, rows=left, usd=sum(float(r.get("cost_usd") or 0.0) for r in left))
+
+
+def uncounted(held: dict, recorded_ids) -> dict:
+    """*held* without the reservations whose call's row is among *recorded_ids*, the rows the
+    judge's spend read counted (`calls.spent_usd`'s ``ids``): a row is written before its
+    reservation is settled, and a judge in between would count that call twice (C2054). An
+    unrecorded call's reservation (C2047) has no row there, so it stays."""
+    ids = set(recorded_ids or ())
+    return {k: v for k, v in held.items() if k not in ids}
 
 
 def in_flight(held: dict, *, feature: str = None, network: str = None,

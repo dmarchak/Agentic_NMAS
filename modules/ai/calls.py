@@ -547,15 +547,18 @@ def day_rows(day: str, zone: str = None) -> dict:
 
 
 def spent_usd(day: str, zone: str = None) -> dict:
-    """``{"state", "usd", "calls", "error"}``: what the calls recorded on the cap's *day*
+    """``{"state", "usd", "calls", "ids", "error"}``: what the calls recorded on the cap's *day*
     (``YYYY-MM-DD``, its midnight the boundary's) cost, read within the day's window
-    (`day_rows`), never the whole record. An unreadable record is said, never read as nothing
-    spent."""
+    (`day_rows`), never the whole record, and the ids of the rows it counted (so a judge leaves
+    out their reservations, `reservations.uncounted`, C2054). An unreadable record is said,
+    never read as nothing spent."""
     got = day_rows(day, zone)
     if got["state"] == "unreadable":
-        return {"state": "unreadable", "usd": None, "calls": 0, "error": got["error"]}
+        return {"state": "unreadable", "usd": None, "calls": 0, "ids": [],
+                "error": got["error"]}
     rows = got["rows"]
     # A press that joined another's call (verdict "joined", C1854) cost nothing and made no
     # call: it is summed (its 0) but never counted as a call.
     return {"state": got["state"], "usd": sum(float(r.get("cost_usd") or 0) for r in rows),
-            "calls": sum(1 for r in rows if r.get("verdict") != JOINED), "error": ""}
+            "calls": sum(1 for r in rows if r.get("verdict") != JOINED),
+            "ids": [r["id"] for r in rows if r.get("id")], "error": ""}

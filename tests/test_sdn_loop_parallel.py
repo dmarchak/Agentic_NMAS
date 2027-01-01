@@ -14,8 +14,8 @@ provider that answers only once every call has started (`threading.Barrier`), bo
   made to finish last.
 - **Isolated**: one call that raises, or that the provider fails, is that detection's
   fail-safe alone; a cap that fits two of three refuses one, recorded for that detection only.
-- **Never past the cap**: at once sends no more than the serial pass under the same cap, and
-  never a cost past it (it may refuse more: C2054).
+- **Never past the cap**: at once sends what the serial pass sends under the same cap, and
+  never a cost past it (a call recorded and not yet settled counts once: C2054).
 - **Bounded**: a pass of more detections than the bound runs at most `CLASSIFY_WORKERS` at
   once, and all of them; the bound is derived from the busiest pass measured.
 """
@@ -295,11 +295,11 @@ def test_no_call_is_made_past_the_cap_at_once_or_one_after_the_other(three, monk
     """The same cap (two and a half calls' worst case, each call billed exactly its worst
     case) on the serial pass (`CLASSIFY_WORKERS` 1) and on the pass at once, with no barrier,
     so the calls reach the reservation as they come. One after the other: two calls sent, the
-    third, the last detection's, refused. At once: never more requests than the serial pass's
-    two and never a cost past the cap; it may refuse more, as a call whose row is recorded and
-    whose reservation is not yet settled is counted twice by a judge in between
-    (modules/ai/reservations.py, "Settled"; C2054). Every refusal is a recorded cap refusal
-    with nothing sent, and every request that reached the provider is a recorded call."""
+    third, the last detection's, refused. At once: the same two requests and never a cost past
+    the cap, whichever detection is refused: a call whose row is recorded and whose reservation
+    is not yet settled counts once, by its row (modules/ai/reservations.py, "Settled"; C2054).
+    Every refusal is a recorded cap refusal with nothing sent, and every request that reached
+    the provider is a recorded call."""
     import time
 
     from modules.settings_schema import write_settings
@@ -327,7 +327,7 @@ def test_no_call_is_made_past_the_cap_at_once_or_one_after_the_other(three, monk
     if workers == 1:
         assert len(sent) == 2 and refused == [THREE[-1]["detection"]["key"]], said
     else:
-        assert 1 <= len(sent) <= 2 and len(refused) == 3 - len(sent), said
+        assert len(sent) == 2 and len(refused) == 1, said
 
 
 # ── bounded ───────────────────────────────────────────────────────────────────────────────────

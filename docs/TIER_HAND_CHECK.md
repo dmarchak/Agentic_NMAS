@@ -7367,3 +7367,26 @@ then 52).
 
 **The result: 3 mutants with the canary, all killed; one survived the first run and is killed
 by the test added for it.**
+
+## 2027-01-01: the AI caps count a recorded, unsettled call once (C2054), by hand
+
+**What changed:** the gateway's cap judge leaves out a reservation whose call's row the record's
+spend already counts (`reservations.uncounted`, over `calls.spent_usd`'s ``ids``), for the caps
+read from the record (the installation's day cap, a background feature's caps, a batch's day
+cap); a caller's own cap keeps every reservation, its spend holding no row until the call
+returns.
+
+**The method:** as above, 2027-01-01 ~18:10 UTC, against tests/test_ai_reservations.py,
+tests/test_ai_batch.py and tests/test_sdn_loop_parallel.py (109 tests).
+
+| Mutant | Result | By |
+|---|---|---|
+| every reservation counted (the canary: the code before) | killed (3) | a recorded, unsettled call counts once against the day cap, a feature's cap and a batch |
+| the caller's own cap leaves recorded calls out too | **survived**, then killed (1) | the own-cap test asked on a fixed past day no row falls in, so the case never arose; corrected to ask on the row's day, it is killed |
+| the spend names no row | killed (3) | the three counts-once tests |
+| `uncounted` leaves everything in | killed (3) | the three counts-once tests |
+| the batch's judge counts every reservation | killed (1) | a batch |
+| the feature cap counts every reservation | killed (1) | a feature's cap |
+
+**The result: 5 mutants with the canary, all killed; one survived the first run and is killed
+by the test corrected for it.**

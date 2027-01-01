@@ -1230,8 +1230,13 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
         if spent["state"] == "unreadable":
             return {"kind": "over_cap", "why": "the record of AI calls cannot be read, so "
                     f"today's spend is unknown ({spent['error']}){uncapped}; nothing was sent"}
+        # A call whose row the record's spend counts is left out of what is in flight for the
+        # caps read from the record, the day's and the feature's (C2054); a caller's own cap
+        # reads its own spend, which has no row yet, so it keeps every reservation. A spend
+        # naming no rows leaves every reservation in, the safe side.
+        counted = reservations.uncounted(held, spent.get("ids", ()))
         if cap["per_day"] is not None:
-            flying = reservations.in_flight(held)
+            flying = reservations.in_flight(counted)
             # Each cap says how it clears and where it is changed (C3873; the correctness
             # review's test audit, half 1 row 11, restored what e4e09698 dropped).
             out.append({"kind": "over_cap", "cap_kind": "installation day",
@@ -1243,7 +1248,7 @@ def _capped_send(feature, row, body, model, max_tokens, schema_model, key, *, se
                         "remaining": float(cap["per_day"]) - spent["usd"] - flying["usd"]})
         if capped_as:
             got = background.remaining(capped_as, day, reservations.in_flight(
-                held, feature=capped_as["feature"], network=capped_as["network"]))
+                counted, feature=capped_as["feature"], network=capped_as["network"]))
             if "kind" in got:
                 return {"kind": got["kind"], "why": got["why"], "cap_kind": got["cap"]}
             for which in ("day", "month"):
@@ -1932,7 +1937,7 @@ def ask_batch(requests: list, *, actor: str, trigger: dict, today: str = None,
         if spent["state"] == "unreadable":
             return {"kind": "over_cap", "why": "the record of AI calls cannot be read, so "
                     f"today's spend is unknown ({spent['error']}){uncapped}; nothing was sent"}
-        flying = reservations.in_flight(held)
+        flying = reservations.in_flight(reservations.uncounted(held, spent.get("ids", ())))
         if cap is not None and spent["usd"] + flying["usd"] + total > cap:
             return {"kind": "over_cap", "why": (
                 f"today's spend {_usd(spent['usd'])} plus {_usd(flying['usd'])} reserved by "

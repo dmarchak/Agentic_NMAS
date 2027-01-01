@@ -134,6 +134,75 @@ def test_without_one_in_flight_the_same_two_calls_are_both_sent(world):
     assert _ask(world, "b", send=lambda b, k: A.Reply(200, PING))["ok"] is True
 
 
+def test_a_call_recorded_and_not_yet_settled_counts_once_against_the_day_cap(world,
+                                                                             monkeypatch):
+    """C2054: a call's row is written before its reservation is settled, so a judge between
+    the two found both. Settling held off (every call stays recorded and unsettled): a cap
+    fitting the first call's actual cost plus the second's hold sends the second, its judge
+    leaving out the first's reservation because the record already counts its row."""
+    worst = _worst(world, "a")
+    world.settings["ai_cap_usd_per_day"] = worst * 1.5
+    monkeypatch.setattr(reservations, "settle", lambda *a, **k: True)
+
+    def ask_today(word):
+        """As `_ask`, on the day its row is recorded (`_ask` names a fixed day the record's
+        rows, written at the clock's time, never fall in)."""
+        with pressed_by(ACTOR):
+            return gateway.ask("connection_check", ("ping", 1), connection.Ping,
+                               {"word": word}, actor=ACTOR, trigger=triggers.person(ACTOR),
+                               send=lambda b, k: A.Reply(200, PING), today=calls.today())
+
+    assert ask_today("a")["ok"] is True
+    first = next(iter(reservations.open_reservations()["held"]))
+    assert calls.spent_usd(calls.today())["ids"] == [first], "recorded, not settled"
+    second = ask_today("b")
+    assert second["ok"] is True, second
+
+
+def test_a_call_recorded_and_not_yet_settled_counts_once_against_its_features_cap(
+        bg, monkeypatch):
+    """C2054 on a background feature's day cap, read from the same record: the first call
+    recorded and its reservation unsettled, a cap fitting its cost plus one more hold sends
+    the second."""
+    from tests import test_ai_background as TB
+    w = bg
+    TB._on(day=1.0, month=10.0)
+    monkeypatch.setattr(reservations, "settle", lambda *a, **k: True)
+    assert TB._call(w)["ok"] is True
+    (hold,) = [float(h["usd"]) for h in reservations.open_reservations()["held"].values()]
+    spent = calls.spent_usd(calls.today())["usd"]
+    TB._on(day=spent + hold * 1.5, month=10.0)
+    got = TB._call(w, finding="scan-2")
+    assert got["ok"] is True and len(w.sent) == 2, got
+
+
+def test_a_callers_own_cap_still_counts_a_recorded_call_it_has_not_yet_added(world,
+                                                                             monkeypatch):
+    """C2054's bound: a caller's own cap reads its own spend (here none), which holds no row,
+    so a recorded and unsettled call of its scope still counts there by its reservation, and
+    the second call, over that cap, is refused."""
+    worst = _worst(world, "a")
+    monkeypatch.setattr(reservations, "settle", lambda *a, **k: True)
+    own = {"name": "the incident's cap", "said": "the incident's cap", "usd": worst * 1.5,
+           "spent": lambda: {"state": "ok", "usd": 0.0}, "scope": "incident:planted",
+           "kind": "incident"}
+
+    def ask(word):
+        world.answer = world.answer or PING
+        with pressed_by(ACTOR):
+            return gateway.ask("connection_check", ("ping", 1), connection.Ping, {"word": word},
+                               actor=ACTOR, trigger=triggers.person(ACTOR),
+                               send=lambda b, k: A.Reply(200, PING), today=calls.today(),
+                               spend_cap=own)
+    assert ask("a")["ok"] is True
+    # The day the first row falls in, so the record's spend names it (a fixed past day's
+    # spend names no row, and the case would not arise).
+    assert len(calls.spent_usd(calls.today())["ids"]) == 1
+    second = ask("b")
+    assert second["ok"] is False and second["error"] == "over_cap", second
+    assert "the incident's cap" in second["detail"], second["detail"]
+
+
 HOLDER = r"""
 import fcntl, json, os, sys, time
 store, usd, go = sys.argv[1], float(sys.argv[2]), sys.argv[3]

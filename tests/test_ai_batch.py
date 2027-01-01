@@ -332,6 +332,20 @@ def test_the_day_cap_counts_todays_spend_and_whats_in_flight(world):
         f"plus this batch's worst case {money.usd(total, exact=True)}")
 
 
+def test_a_call_recorded_and_not_yet_settled_counts_once_against_a_batch(world):
+    """C2054: a call whose row is recorded and whose reservation is not yet settled is in the
+    day's spend, so the batch's judge leaves its reservation out: its cost counted once."""
+    reqs = _requests("a")
+    total = _worst_total(world, reqs)
+    world.settings["ai_cap_usd_per_day"] = total * 3
+    calls.record({"id": "ai-spent", "feature": "explain", "cost_usd": total * 1.5,
+                  "verdict": "ok", "at": f"{TODAY}T01:00:00Z"})
+    assert reservations.reserve("ai-spent", total * 1.0, judge=lambda h: None, ttl_s=600,
+                                day=TODAY)["ok"]
+    got = _batch(reqs, FakeBatches())
+    assert got["ok"] is True, got
+
+
 def test_a_batch_reaching_the_day_cap_exactly_is_sent(world, monkeypatch):
     reqs = _requests("a")
     total = _worst_total(world, reqs)

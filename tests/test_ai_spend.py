@@ -126,7 +126,7 @@ def test_a_days_window_holds_its_first_minutes_across_daylight_saving(day, first
     _write([{"id": "b", "at": before, "cost_usd": 0.01, "actor": "a"},
             {"id": "f", "at": first, "cost_usd": 0.20, "actor": "a"}])
     got = calls.spent_usd(day, zone="America/Havana")
-    assert got == {"state": "ok", "usd": 0.20, "calls": 1, "error": ""}
+    assert got == {"state": "ok", "usd": 0.20, "calls": 1, "ids": ["f"], "error": ""}
 
 
 def test_a_month_of_rows_read_again_parses_each_stamp_once_and_keeps_its_zone(monkeypatch):
@@ -258,7 +258,8 @@ def test_a_days_rows_are_read_in_the_zone_asked(tmp_path):
 def test_a_day_that_is_no_date_holds_no_row(tmp_path, day):
     _write([_row(NOW, 0.01)])
     assert calls.day_rows(day) == {"state": "ok", "rows": [], "error": ""}
-    assert calls.spent_usd(day) == {"state": "ok", "usd": 0, "calls": 0, "error": ""}
+    assert calls.spent_usd(day) == {"state": "ok", "usd": 0, "calls": 0, "ids": [],
+                                    "error": ""}
 
 
 # ── the chip ──────────────────────────────────────────────────────────────────────────────────
