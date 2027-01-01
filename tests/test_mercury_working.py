@@ -156,6 +156,69 @@ class TestASavedScriptsRun:
             assert capture_job.wait(job, 60)
         assert SP.running_on(NET, iid) == {}, "a run that ended is no longer running"
 
+    def test_a_run_in_another_process_is_found_by_what_its_hold_says(self, world,
+                                                                     monkeypatch):  # noqa: F811
+        # C4307: the card read only this process's jobs, so a page drawn in a second worker
+        # during a run still offered Run. Another process's run is found by its hold
+        # (`device_ops.about`), its step not known here.
+        import os
+        import subprocess
+        import sys
+
+        from modules import config
+        from modules.nsot import command_plan_run as CR
+        from modules.nsot import saved_plans as SP
+
+        monkeypatch.setattr(SP, "fixes", lambda network=None, **k: {SCRIPT["key"]: dict(SCRIPT)})
+        iid = planted()["cant_fix"]
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        job = {"job": "j-elsewhere", "list": NET, "kind": SP.JOB_KIND, "state": "running",
+               "page": f"/v2/incident/{iid}?list={NET}&fix={SCRIPT['key']}",
+               "actor_kind": "policy"}
+        code = ("import sys, time\n"
+                f"sys.path.insert(0, {root!r})\n"
+                "from modules import config\n"
+                f"config.DATA_DIR = {config.DATA_DIR!r}\n"
+                "from modules.nsot import device_ops as D\n"
+                f"D.acquire({NET!r}, 'sw-held', {CR.OPERATION!r}, 'self-healing')\n"
+                f"D.about({NET!r}, 'sw-held', job={job!r})\n"
+                "print('held', flush=True)\n"
+                "time.sleep(60)\n")
+        child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                                 text=True, env=dict(os.environ))
+        try:
+            assert child.stdout.readline().strip() == "held"
+            assert SP.running_on(NET, iid) == {"job": "j-elsewhere", "step": SP.ELSEWHERE_STEP,
+                                               "key": SCRIPT["key"], "by": "policy"}
+            assert SP.running_on(NET, "hi-000000000000") == {}
+            row = row_of(iid)
+            assert row["status"] == ("Self-healing: fixing with saved script BPDU recover · "
+                                     "in progress"), row["status"]
+        finally:
+            child.kill()
+            child.wait(5)
+        assert SP.running_on(NET, iid) == {}, "a hold let go is no run"
+
+    def test_the_runner_says_its_job_on_its_devices_hold(self, world, monkeypatch):  # noqa: F811
+        from modules.nsot import command_plan_run as CR
+        from modules.nsot import device_ops
+        from modules.nsot import saved_plans as SP
+
+        monkeypatch.setattr(capture_job, "start", REAL_START)
+        page = f"/v2/incident/hi-000000000001?list={NET}&fix=bpdu-recover"
+
+        def work(_job):
+            with device_ops.hold(NET, "sw-held", CR.OPERATION, "self-healing"):
+                CR._say_job_on_hold(NET, "sw-held")
+                return {"state": "done", "about": device_ops.holder(NET, "sw-held")}
+        job = capture_job.start(NET, "a run", "op@example.com", work, kind=SP.JOB_KIND,
+                                actor_kind="policy", page=page)
+        assert capture_job.wait(job, 60)
+        got = (capture_job.get(job).get("payload") or {}).get("about") or {}
+        assert got.get("about") == {"job": {"job": job, "list": NET, "kind": SP.JOB_KIND,
+                                            "state": "running", "page": page,
+                                            "actor_kind": "policy"}}, got
+
     def test_a_persons_run_is_named_on_the_list_by_its_own_fix_not_the_automatic_match(
             self, world, monkeypatch):  # noqa: F811
         # C4310: the list named the first Automatic fix that matched (`script_for`) and said

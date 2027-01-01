@@ -2153,24 +2153,46 @@ def running_words(network: str, run: dict, name: str = "") -> str:
             else f"Self-healing: fixing with saved script {name}")
 
 
+#: What `running_on` says a run of another process is doing: its steps are that process's
+#: (`op_progress`), so only that it runs is known here.
+ELSEWHERE_STEP = "in progress"
+
+
 def running_on(network: str, incident_id: str) -> dict:
-    """The saved script's run on *incident_id* still running in this process (its job's page is
-    the incident's), ``{"job", "step"}`` with what it is doing now, or ``{}``; with ``key``
-    (the fix that runs, its job's page naming it: ``fix=``) and ``by`` (``policy`` for
-    self-healing's own run, else ``person``) where its page names the fix. A read."""
+    """The saved script's run on *incident_id* still running (its job's page is the
+    incident's), ``{"job", "step"}`` with what it is doing now, or ``{}``; with ``key`` (the
+    fix that runs, its job's page naming it: ``fix=``) and ``by`` (``policy`` for
+    self-healing's own run, else ``person``) where its page names the fix. This process's jobs
+    (`capture_job.card_jobs`), then the runs other processes said on their devices' holds
+    (`command_plan_run._say_job_on_hold`, C4307), which every process reads: there the step is
+    `ELSEWHERE_STEP`. A read."""
     from urllib.parse import parse_qs, urlsplit
 
     from modules import op_progress
-    from modules.nsot import capture_job
+    from modules.nsot import capture_job, device_ops
 
-    for j in capture_job.card_jobs():
-        if (j["kind"] == JOB_KIND and j["state"] == "running" and j["list"] == network
-                and f"/v2/incident/{incident_id}?" in (j.get("page") or "")):
-            own = op_progress.run_of(j["job"]) or {}
-            done = [s.get("step") for s in own.get("steps") or []]
-            out = {"job": j["job"],
-                   "step": NOW_DOING.get(done[-1], "starting") if done else "starting"}
-            key = (parse_qs(urlsplit(j.get("page") or "").query).get("fix") or [""])[0]
+    def mine(j):
+        own = op_progress.run_of(j["job"]) or {}
+        done = [s.get("step") for s in own.get("steps") or []]
+        return NOW_DOING.get(done[-1], "starting") if done else "starting"
+
+    def elsewhere():
+        try:
+            holds = device_ops.held(network)
+        except device_ops.HoldsUnreadable as exc:
+            log.warning("saved plans: %s's holds could not be read: %s", network, exc)
+            return []
+        return [((h.get("about") or {}).get("job"), None) for h in holds
+                if h.get("pid") != os.getpid()
+                and isinstance((h.get("about") or {}).get("job"), dict)]
+
+    for j, step in ([(j, mine) for j in capture_job.card_jobs()] + elsewhere()):
+        if (j.get("kind") == JOB_KIND and j.get("state") == "running"
+                and j.get("list") == network
+                and f"/v2/incident/{incident_id}?" in str(j.get("page") or "")):
+            out = {"job": str(j.get("job") or ""),
+                   "step": step(j) if step else ELSEWHERE_STEP}
+            key = (parse_qs(urlsplit(str(j.get("page") or "")).query).get("fix") or [""])[0]
             if key:
                 out.update(key=key, by="policy" if j.get("actor_kind") == "policy"
                            else "person")

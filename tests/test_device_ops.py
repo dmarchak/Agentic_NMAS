@@ -196,6 +196,37 @@ def _other_process_tries(host: str) -> str:
     return out.stdout.strip()
 
 
+class TestWhatAHoldIsFor:
+    """C4307: a hold says what it is for beyond its operation (`about`), in the holder every
+    process reads, and only the thread holding the device can say it."""
+
+    def test_another_process_reads_what_its_hold_is_for(self):
+        code =("import sys, time\n"
+                f"sys.path.insert(0, {ROOT!r})\n"
+                "from modules.nsot import device_ops as D\n"
+                "D.acquire('Lab', 'r4', 'reviewed commands', 'self-healing')\n"
+                "D.about('Lab', 'r4', job={'job': 'j-1', 'kind': 'saved script'})\n"
+                "print('held', flush=True)\n"
+                "time.sleep(30)\n")
+        child = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE,
+                                 text=True, env=dict(os.environ))
+        try:
+            assert child.stdout.readline().strip() == "held"
+            got = D.holder("Lab", "r4")
+            assert (got["pid"], got["about"]) == (
+                child.pid, {"job": {"job": "j-1", "kind": "saved script"}}), got
+        finally:
+            child.kill()
+            child.wait(5)
+
+    def test_a_thread_not_holding_the_device_says_nothing_of_it(self):
+        D.about("Lab", "r5", job={"job": "j-2"})
+        assert D.holder("Lab", "r5") is None
+        with Holder("Lab", "r5"):
+            D.about("Lab", "r5", job={"job": "j-3"})
+            assert "about" not in D.holder("Lab", "r5")
+
+
 class TestHandOver:
     """C2030: a batch's worker holds its device to write to it, and hands the hold to the
     batch's thread, which releases it after the batch's commit: never a moment unheld."""

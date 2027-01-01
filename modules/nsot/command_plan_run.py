@@ -1043,6 +1043,22 @@ def _step(rec: dict, name: str, result: str, words: str, **more) -> None:
     op_progress.moved()
 
 
+def _say_job_on_hold(network: str, device: str) -> None:
+    """The job this run is (its id, kind, page and who started it: `capture_job.card_jobs`'s
+    fields) said on its device's hold (`device_ops.about`), which every process reads, so an
+    incident's card drawn in another process sees its saved fix running (`saved_plans.
+    running_on`, C4307). Outside a job, nothing is said."""
+    from modules import op_progress
+    from modules.nsot import capture_job, device_ops
+
+    job = capture_job.get(op_progress.current()) if op_progress.current() else None
+    if job:
+        device_ops.about(network, device, job={
+            "job": op_progress.current(), "list": job.get("list") or "",
+            "kind": job.get("kind") or "", "state": "running", "page": job.get("page") or "",
+            "actor_kind": job.get("actor_kind") or ""})
+
+
 def _recorded(rec: dict, name: str) -> bool:
     return any(s.get("step") == name for s in rec.get("steps") or [])
 
@@ -1362,6 +1378,7 @@ def run(network: str, key: str, values: dict, *, actor: str, actor_verified: str
                              ip=dev.get("ip", "")):
             _step(rec, "hold", "ok", f"{device} held for the whole run")
             lap(rec["laps"], "hold")
+            _say_job_on_hold(network, device)
             with reads.within(OPERATION, rec["id"], "preconditions", RECORD):
                 ctx = context(network, t, p, check_run, rec)
                 # What is sent is the program approved by its hash, byte for byte.

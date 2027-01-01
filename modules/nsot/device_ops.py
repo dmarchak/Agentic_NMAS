@@ -958,6 +958,27 @@ def note(step: str, device: str = None) -> None:
         _announce_progress()
 
 
+def about(list_name: str, hostname: str, **facts) -> None:
+    """Say what THIS thread's hold of *hostname* is for beyond its operation (*facts*, each
+    JSON: a fix's run names its job, the job's page and who started it), in the holder every
+    process reads (`holder`, `held`), so a page drawn in another process can tell what runs
+    from the hold (C4307). A device this thread does not hold is left alone; a lock file that
+    cannot be written is logged and the hold kept, as a step's progress is (`note`)."""
+    key = (_list_key(list_name), hostname)
+    with _mu:
+        mine = _held.get(key)
+        if not mine or mine["thread"] != threading.get_ident():
+            return
+        mine["holder"]["about"] = dict(mine["holder"].get("about") or {}, **facts)
+        if mine["fd"] is not None:
+            try:
+                os.ftruncate(mine["fd"], 0)
+                os.pwrite(mine["fd"], json.dumps(mine["holder"]).encode("utf-8"), 0)
+            except OSError:
+                log.warning("device_ops: what %s's hold is for was not written", hostname,
+                            exc_info=True)
+
+
 def _announce_progress() -> None:
     """`device_progress`: a held device's operation reached its next step (C370). Only the
     app's own process can announce; a host script's steps are read when a page asks."""
