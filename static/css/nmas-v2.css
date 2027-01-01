@@ -862,6 +862,11 @@ time.clock { white-space: nowrap; }
    tests/test_v2_layout_in_a_browser.py CELLS_INSIDE_JS measures it. */
 .card pre, .op-card pre { max-width: 100%; overflow-x: auto; }
 .table-wrap { overflow-x: auto; scrollbar-color: var(--line) transparent; }
+/* C4726: at phone width the heartbeat windows table keeps each word whole and scrolls sideways
+   in its card (board heartbeat-tab's B), where breaking words anywhere squeezed six columns
+   into the card ("measur ed"). tests/test_v2_layout_in_a_browser.py measures it at 390 px. */
+.hb-table { min-width: 720px; }
+.hb-table th, .hb-table td { overflow-wrap: normal; }
 /* A sortable table's header (the Fixes list): the label is the button; the column sorted by
    shows its direction. */
 .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; }

@@ -16,6 +16,7 @@ and at 390 (`heartbeat-tab-page-1280`, `heartbeat-tab-dark-page-1280`, `heartbea
 Compared 2026-12-31.
 Templates compared: templates/v2/heartbeat.html, templates/v2/_monitoring_tabs.html
 Templates sha256: `e9f25c9bde8a0fad1550bb9b95c6e1706402642b6ce0a67414515d36571f6715`
+Compared again 2027-01-01 (C4726): at a phone's width the table holds its columns to their words (`.hb-table` in static/css/nmas-v2.css: a 720 px minimum and `overflow-wrap: normal` in its cells), so it scrolls sideways in its card as board B draws and no word breaks inside a cell; the shot taken again (`heartbeat-tab-phone-page-390`), and tests/test_v2_layout_in_a_browser.py (`TestTheHeartbeatTableScrollsInItsCard`) holds it in a real 390 px frame: the page no wider than the frame, the table scrolling in its card, the lit tab whole in its strip, no word broken in any cell. The phone's two regions are now the same. The templates did not change (the hash stands).
 
 A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md, named) or
 **later** (a later step of the plan).
@@ -30,7 +31,7 @@ A verdict is **same**, **deviation** (its line in docs/STANDING_APPROVAL_LOG.md,
 | The count | "1 of 3 devices needs a new window: the hourly check fails for it. No device restarted in the measured week." | "1 of 2 devices needs a new window: the hourly check fails for it. Restarts excluded (the gap across each is the boot, not the interval): s3 (1)." (first shot: "need … for them" and a lowercase "restarts", corrected under C901 and shot again) | **same** |
 | The table | Device, Installed, Measured, From, The check, Write; a box per device | the same columns, each device a link, the measured window's provenance and a "needs a new window" mark | **same** |
 | The confirm | Write the ticked windows | the confirm's two lines (only the ticked devices written; writes the new window of s9, and no other), Write the ticked windows and How does this work? | **same** |
-| Phone: tabs | the strip scrolls sideways, Heartbeat in view | the strip scrolls sideways; Heartbeat is scrolled to but cut at the right edge, because the page itself is wider than the phone | **deviation** (log: Heartbeat tab at the phone) |
-| Phone: table | the table scrolls sideways in its card | the table squeezes its columns, breaking words inside them ("measur ed"), and scrolls only a little | **deviation** (log: Heartbeat tab at the phone) |
+| Phone: tabs | the strip scrolls sideways, Heartbeat in view | the strip scrolls sideways, Heartbeat whole in view in a 390 px frame (measured: the lit tab at 234 to 297 inside the strip's 16 to 362). The shot still draws it cut, because the shot's walk holds the page to 390 only after it has loaded and the strip has already scrolled to a wider page's place (first compared as the log's "Heartbeat tab at the phone"; measured again under C4726) | **same** |
+| Phone: table | the table scrolls sideways in its card | the table holds its columns to their words (`.hb-table`: a 720 px minimum, words never broken) and scrolls sideways in its card, every word whole (first compared squeezed, words broken inside them, the log's "Heartbeat tab at the phone"; fixed under C4726) | **same** |
 | How it is reached | the tab, and the failing check's row opening the same tab | the tab; job health's row action is unchanged and opens `/v2/monitoring/heartbeat` | **same** |
 | Dark | not drawn | the page's tokens with their dark values | **same** |

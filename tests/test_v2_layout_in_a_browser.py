@@ -1863,3 +1863,63 @@ class TestEveryLabelSitsAboveOrBesideItsField:
         b.js("document.querySelector('label[for=planted-t]').style.display='block'; return 1")
         got, _n = b.js(LABELS_PLACED_JS)
         assert not any("planted" in g for g in got), got
+
+
+class TestTheHeartbeatTableScrollsInItsCard:
+    def test_c4726_at_phone_width_the_table_scrolls_and_the_page_fits(self, tmp_path,
+                                                                        monkeypatch,
+                                                                        reader_stores_in_tmp):
+        """C4726 (seen in C1528's shots, 2026-12-31): at 390 px Monitoring › Heartbeat was
+        wider than the screen, its table squeezing six columns into the card with words broken
+        inside them ("measur ed"). In tests/test_heartbeat_remeasure.py's world, the plan held,
+        in a 390 px frame: the table is drawn (the case is reached), the page is no wider than
+        the frame, the table scrolls sideways inside its card, the lit Heartbeat tab lies whole
+        inside its strip, and no word is broken
+        across lines in any cell ("measur ed")."""
+        from modules import csp
+        from tests.test_heartbeat_remeasure import _held, heartbeat_world
+
+        ok, why = browser.available()
+        if not ok:
+            pytest.skip(f"no real browser here ({why})")
+        heartbeat_world(monkeypatch, tmp_path)
+        _held()
+        # For the 390 px frame the page is measured in, and nothing else (the module docstring).
+        monkeypatch.setattr(csp, "STRICT_POLICY", csp.STRICT_POLICY.replace(
+            "frame-ancestors 'none'", "frame-ancestors 'self'"))
+        import app as A_
+        with browser.Served(A_.app) as srv, browser.Browser() as b:
+            b._call("POST", f"/session/{b.session}/window/rect", {"width": 1200, "height": 900})
+            b.go(srv.url("/v2/monitoring/heartbeat"))
+            b.js("var f=document.createElement('iframe'); f.id='phone'; f.width='390';"
+                 "f.height='700'; f.style.position='fixed'; f.style.left='0'; f.style.top='0';"
+                 "f.style.maxWidth='none'; f.style.border='0'; f.style.zIndex='9999';"
+                 "f.src=location.href; document.documentElement.appendChild(f);")
+            b.wait_for("var d=document.getElementById('phone').contentDocument;"
+                       "return d && d.readyState === 'complete' && !!d.querySelector('.hb-table')"
+                       " && !!window.Alpine", 15)
+            got = b.js(
+                "var w=document.getElementById('phone').contentWindow, d=w.document,"
+                " t=d.querySelector('.hb-table'), wrap=t.closest('.table-wrap'), wide=[], broken=[];"
+                "d.querySelectorAll('body *').forEach(function(e){"
+                " var r=e.getBoundingClientRect(); if (r.width && r.right > 391 && !e.closest('.table-wrap'))"
+                "  wide.push(e.tagName.toLowerCase() + '.' + e.className + ' ' + Math.round(r.right)); });"
+                "t.querySelectorAll('th, td').forEach(function(th){"
+                " th.textContent.trim().split(/\\s+/).forEach(function(word){"
+                "  var walk=d.createTreeWalker(th, NodeFilter.SHOW_TEXT), n;"
+                "  while ((n=walk.nextNode())) { var at=n.textContent.indexOf(word); if (at < 0) continue;"
+                "   var r=d.createRange(); r.setStart(n, at); r.setEnd(n, at + word.length);"
+                "   if (r.getClientRects().length > 1) broken.push(word); } }); });"
+                "var lit=d.querySelector('.tabs .tab.on'), strip=lit.closest('.tabs'),"
+                " lr=lit.getBoundingClientRect(), sr=strip.getBoundingClientRect();"
+                "return {rows: t.querySelectorAll('tbody tr').length,"
+                " lit: [Math.round(lr.left), Math.round(lr.right), Math.round(sr.left), Math.round(sr.right)],"
+                " page: d.documentElement.scrollWidth, frame: w.innerWidth,"
+                " wrap: wrap ? [wrap.scrollWidth, wrap.clientWidth] : null,"
+                " wide: wide.slice(0, 8), broken: broken};")
+        assert got["rows"] >= 1, got
+        assert got["page"] <= got["frame"] + 1, f"the page is wider than the phone: {got}"
+        assert got["wrap"] and got["wrap"][0] > got["wrap"][1], f"the table does not scroll: {got}"
+        assert got["broken"] == [], f"words broken inside them across lines: {got}"
+        lit = got["lit"]
+        assert lit[2] - 1 <= lit[0] and lit[1] <= lit[3] + 1, f"the lit tab is cut by its strip: {got}"
