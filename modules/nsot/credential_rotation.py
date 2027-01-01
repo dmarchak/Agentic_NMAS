@@ -49,8 +49,9 @@ log = logging.getLogger(__name__)
 #: ``" ' \\ ` |`` are quoting, escaping and the CLI filter operator.
 #:
 #: ``[ ] < > ( )`` are excluded because of **our own redactor**:
-#: ``redact._VALUE`` refuses to capture a token beginning with one, so a
-#: password starting with ``[`` would not be positionally masked in a log. A
+#: ``redact._VALUE`` refuses to capture a token beginning with one (for ``<``,
+#: a whole ``<…>`` token, C4724), so a password starting with ``[`` would not
+#: be positionally masked in a log. A
 #: defensive measure added elsewhere constrains the generator here, which is
 #: the kind of interaction that stays invisible until it is in a log file.
 #: ``:`` is EXCLUDED because it was Oxidized's router.db field delimiter

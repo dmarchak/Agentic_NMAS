@@ -163,7 +163,18 @@ def _placeholder(label: str, value: str, keyed) -> str:
 #: clauses were given up and `version` taken. The greedy match now lands on the placeholder,
 #: which `_replace` leaves alone, so masking twice changes nothing; the archive steps' check
 #: (mask again, compare) reported a leak on every typed secret line until then.
-_VALUE = r"((?![\[\]|>(){}])(?!<(?!(?:redacted|missing-secret)[:>]))\S+)"
+#
+#: A MENTION is words closed in angle brackets, ending a token: `<string>`, `<jinja>`, or
+#: adopt's own `<its same password>` (C4724, 2027-01-01), written in place of a value, never a
+#: value. Any other token beginning with `<` is a value and is masked: `secret 0 <abc123` and
+#: `community <abc RO` left their values in clear when every `<` was refused, and masking by
+#: resemblance is the safe side.
+#: A type number or key number followed by a mention is not a value either: without that, a
+#: guard's `secret 9 <value>` gave up its optional type number and masked the `9`, drawing
+#: "secret <redacted:…> <value>". Such a line is left whole.
+_MENTION = r"<(?!(?:redacted|missing-secret)[:>])[^<>\r\n]*>(?!\S)"
+_NOT_A_VALUE = r"(?![\[\]|>(){}])(?!" + _MENTION + r")(?![0-9]+[ \t]+" + _MENTION + r")"
+_VALUE = r"(" + _NOT_A_VALUE + r"\S+)"
 
 #: A value read to its line's end (C2085, 2026-10-28): its first character as `_VALUE`'s (the
 #: same refusals, a placeholder allowed), then every character to the line's end, spaces and
@@ -171,7 +182,7 @@ _VALUE = r"((?![\[\]|>(){}])(?!<(?!(?:redacted|missing-secret)[:>]))\S+)"
 #: ends with it: IOS reads "spaces within and at the end of the key" as part of it (Cisco's
 #: Security Command Reference, `tacacs-server key`, `radius-server key`, `radius-server host`,
 #: `key (config-radius-server)`), so a first word alone left the rest of the key in clear.
-_VALUE_TO_EOL = r"((?![\[\]|>(){}])(?!<(?!(?:redacted|missing-secret)[:>]))\S[^\r\n]*)"
+_VALUE_TO_EOL = r"(" + _NOT_A_VALUE + r"\S[^\r\n]*)"
 
 #: Such a key's encryption type, read two ways (C2085). A hidden (`7`) or AES (`6`) key is one
 #: token, its form has no spaces: `_KEY_HIDDEN` then `_VALUE`. A clear key, `0` or no type, runs

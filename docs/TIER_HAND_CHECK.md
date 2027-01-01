@@ -7390,3 +7390,27 @@ tests/test_ai_batch.py and tests/test_sdn_loop_parallel.py (109 tests).
 
 **The result: 5 mutants with the canary, all killed; one survived the first run and is killed
 by the test corrected for it.**
+
+## 2027-01-01: a value beginning with "<" is masked (C4724), by hand
+
+**What changed:** `redact._VALUE` and `_VALUE_TO_EOL` refuse as a value only a closed `<…>`
+mention ending its token (`_MENTION`) and a type or key number followed by one
+(`_NOT_A_VALUE`), where every token beginning with `<` was refused unless Mercury wrote it.
+
+**The method:** as above, 2027-01-01 ~18:10 UTC, against tests/test_provider_redaction.py,
+test_redact_ios_shapes.py, test_reveal_and_log_redaction.py, test_redact_positional_kept.py,
+test_redact_typed.py, test_credential_rotation.py and test_adopt_apply.py (1,474 tests, then
+1,476).
+
+| Mutant | Result | By |
+|---|---|---|
+| every `<` refused but a placeholder (the canary: the code before) | killed (10) | a value beginning with `<` is masked; a guard's form is left whole |
+| no guard for a number before a mention | killed (4) | a guard's form is left whole, never its number masked |
+| a mention need not end its token | killed (1) | `community <a>b RO` is masked |
+| a placeholder Mercury wrote counts as a mention | killed (23) | masking twice changes nothing; each shape's own label |
+| the value to the line's end keeps the old refusal | **survived**, then killed (1) | masking `<a` alone already removed `<a b c`; the case added after this run, a clear key beginning with `<` masked to its line's end |
+| any token beginning with `<` is a mention | killed (7) | a value beginning with `<` is masked |
+| a mention holds no spaces (the fix's first form) | killed (1) | adopt's `<its same password>` is left whole |
+
+**The result: 6 mutants with the canary, all killed; one survived the first run and is killed
+by the test added for it.**

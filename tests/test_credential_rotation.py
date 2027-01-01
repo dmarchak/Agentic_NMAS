@@ -56,7 +56,8 @@ class TestGeneration:
             assert ch.isprintable(), ch
 
     def test_the_charset_excludes_what_OUR_REDACTOR_cannot_mask(self):
-        """`redact._VALUE` refuses a token starting with these.
+        """`redact._VALUE` refuses a token starting with these (for `<`, a whole `<…>`
+        token, a mention: any other token beginning with `<` is masked since C4724).
 
         A password beginning with `[` would not be positionally masked in a
         log — a defensive measure added elsewhere constraining the generator
@@ -67,7 +68,8 @@ class TestGeneration:
         for ch in "[]<>()":
             assert ch not in cr.CHARSET, ch
             # And prove the coupling rather than restating it.
-            line = f"snmp-server community {ch}notmasked RO"
+            token = "<notmasked>" if ch == "<" else f"{ch}notmasked"
+            line = f"snmp-server community {token} RO"
             assert redact.redact_positional(line) == line
 
     def test_a_generated_password_is_always_maskable(self):

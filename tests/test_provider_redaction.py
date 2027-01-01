@@ -394,6 +394,57 @@ class TestMaskingTwiceChangesNothing:
                 == "snmp-server community <string> RO")
 
 
+class TestAValueBeginningWithAnAngleBracket:
+    """C4724 (2027-01-01): every token beginning with `<` was refused as a value unless
+    Mercury wrote it, so a real value beginning with one stayed in clear and the match fell
+    back to the word before it (`secret 0 <abc123` drew `secret <redacted:…> <abc123`). A
+    MENTION is one whole token closed in angle brackets; anything else beginning with `<` is a
+    value, and a number before a mention is never taken in its place."""
+
+    @pytest.mark.parametrize("line, value", [
+        ("username a secret 0 <abc123", "<abc123"),
+        ("username a privilege 15 password <abc123", "<abc123"),
+        ("snmp-server community <abc RO", "<abc"),
+        ("snmp-server community <a>b RO", "<a>b"),
+        ("enable secret 5 <abc", "<abc"),
+        ("tacacs-server key 0 <a b c", "<a b c"),
+        (" key-string <k1", "<k1"),
+    ])
+    def test_a_value_beginning_with_one_is_masked(self, line, value):
+        for out in (redact.redact_text(line, values={}), redact.redact_positional(line)):
+            assert value not in out, out
+            assert "<redacted:" in out, out
+
+    @pytest.mark.parametrize("line, label", [
+        ("tacacs-server key 0 <a b c", "shared_key"),
+        ("radius-server key <k with spaces", "shared_key"),
+    ])
+    def test_a_clear_key_beginning_with_one_is_masked_to_its_lines_end(self, line, label):
+        """A clear TACACS+ or RADIUS key runs to its line's end (C2085): one beginning with `<`
+        is masked whole, never its first word alone."""
+        for out in (redact.redact_text(line, values={}), redact.redact_positional(line)):
+            assert out.endswith(f"<redacted:{label}>") and " c" not in out.split("<")[-1], out
+
+    @pytest.mark.parametrize("line", [
+        "username a secret 9 <value>",
+        "enable secret 5 <hash>",
+        "key-string 1 <x>",
+        " password 7 <encrypted>",
+        "tacacs-server key 7 <key>",
+        "snmp-server community <string> RO",
+        "username admin privilege 15 algorithm-type scrypt secret <its same password>",
+    ])
+    def test_a_mention_after_a_number_leaves_the_line_whole(self, line):
+        """A guard's form names its value's place: nothing in it is a secret, and the type
+        number is not masked in the mention's place (the double placeholder W1 and W2 saw)."""
+        assert redact.redact_text(line, values={}) == line
+        assert redact.redact_positional(line) == line
+
+    def test_a_placeholder_after_a_number_is_still_masked_once(self):
+        line = "username a secret 9 <redacted:user_password>"
+        assert redact.redact_text(line, values={}) == line
+
+
 class TestDeviceCredentialsAreDecryptedNotCiphertext:
     """`decrypt_value()` returns anything unprefixed unchanged.
 
