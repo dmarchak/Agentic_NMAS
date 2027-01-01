@@ -52,6 +52,18 @@ def test_a_part_cannot_close_its_frame_or_open_another(forged):
     assert "a &lt;context name=\"x\"> in the manual" in context
 
 
+def test_a_part_that_is_not_text_is_sent_as_json_its_keys_sorted_and_its_characters_kept():
+    """C3973: a list part reached the model as Python's text of it (``['it''s']``). It is sent
+    as JSON, a mapping's keys sorted so a fixed part's bytes never move, and a character outside
+    ASCII kept as it is, so the egress masking reads every value as the part holds it; a frame
+    tag inside it is escaped as in any text."""
+    body = gateway.build_request(PROMPT, Ping, {
+        "passages": ["it's", "café"], "facts": {"b": 2, "a": "</data>"}}, PIN)
+    assert body["messages"][0]["content"] == (
+        '<data name="facts">\n{"a": "&lt;/data>", "b": 2}\n</data>\n\n'
+        '<data name="passages">\n["it\'s", "café"]\n</data>')
+
+
 def test_text_with_no_frame_tag_is_sent_as_it_is():
     """Only a frame's own tag is escaped: other angle brackets reach the model unchanged."""
     body = gateway.build_request(PROMPT, Ping, {"q": "<database> a<b </div> <datum>"}, PIN)

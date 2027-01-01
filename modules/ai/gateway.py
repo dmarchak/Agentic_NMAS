@@ -347,8 +347,13 @@ _FRAME_TAG = re.compile(r"<(/?)(data|context)\b", re.IGNORECASE)
 
 
 def _unframed(text) -> str:
-    """*text* with every frame tag's ``<`` written ``&lt;``: the same for every feature."""
-    return _FRAME_TAG.sub(lambda m: "&lt;" + m.group(1) + m.group(2), str(text))
+    """*text* with every frame tag's ``<`` written ``&lt;``: the same for every feature. A part
+    that is not text (a list, a mapping) is sent as JSON, its keys sorted so a fixed part's
+    bytes never move, never as Python's text of it (C3973); its characters are kept as they
+    are (``ensure_ascii`` off), so the egress masking reads every value as the part holds it."""
+    if not isinstance(text, str):
+        text = json.dumps(text, ensure_ascii=False, sort_keys=True, default=str)
+    return _FRAME_TAG.sub(lambda m: "&lt;" + m.group(1) + m.group(2), text)
 
 
 def _delimited(tag: str, parts: dict) -> str:

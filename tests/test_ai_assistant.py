@@ -89,12 +89,16 @@ def test_the_passages_chosen_are_sent_after_the_cached_screens(world):
     text = req["bytes"]
     # The best passages relevance keeps, at most `assistant.MOST_PASSAGES` (the cost diet,
     # 2026-11-29; 7b0bb884 had sent every one), each sent whole as its text appears in the
-    # passages part (the part's list drawn as `gateway._delimited` draws it: a passage with an
-    # apostrophe is quoted as Python quotes it), and none past them.
+    # passages part (the part's list drawn as `gateway._delimited` draws it: as JSON since
+    # C3973, a passage quoted as JSON quotes it), and none past them.
+    import json
     content = req["body"]["messages"][0]["content"]
     sent = chosen[:assistant.MOST_PASSAGES]
-    assert all(repr(p["text"]) in content for p in sent), "every passage chosen"
-    assert not any(repr(p["text"]) in content for p in chosen[assistant.MOST_PASSAGES:]
+
+    def quoted(t):
+        return json.dumps(t, ensure_ascii=False)
+    assert all(quoted(p["text"]) in content for p in sent), "every passage chosen"
+    assert not any(quoted(p["text"]) in content for p in chosen[assistant.MOST_PASSAGES:]
                    if p["text"] not in {q["text"] for q in sent})
     assert text.index('\\"screens\\"') < text.index('\\"passages\\"') or \
         text.index('"screens"') < text.index('"passages"'), "the screens, cached, first"

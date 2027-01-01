@@ -7272,3 +7272,26 @@ aimed run).
 | the header says the amounts are carried when they are withheld | killed (2) | a viewer who may not see them gets none; an unreadable answer withholds |
 
 **The result: 6 mutants with the canary, all killed.**
+
+## 2027-01-01: a part that is not text reaches the model as JSON (C3973), by hand
+
+**What changed in the tier:** data off the host. The AI gateway framed every part of a request
+with `str`, so a list or a mapping reached the provider as Python's text of it. `_unframed`
+now sends a part that is not text as JSON (`json.dumps`, keys sorted, `ensure_ascii` off so
+the egress masking reads each value as the part holds it), and escapes a frame tag inside it
+as in any text. Text parts are sent exactly as before.
+
+**The method:** each mutant one exact replacement, alone, in a `scripts/nmas-control` throwaway
+worktree of a snapshot of the working tree (c139cf779 and the change), run 2027-01-01 ~14:13
+UTC, against tests/test_ai_gateway_parts.py and tests/test_ai_assistant.py (31 tests; all
+passed in the batch's aimed run).
+
+| Mutant | Result | By |
+|---|---|---|
+| every part as Python's text of it (the canary: the code before) | killed (2) | a part that is not text is sent as JSON; the passages part quoted as JSON quotes it |
+| characters outside ASCII escaped (`ensure_ascii` on) | killed (2) | the same two |
+| a mapping's keys in the order it holds them | killed (1) | a part that is not text is sent as JSON, its keys sorted |
+| text sent as JSON too (the guard dropped) | killed (4) | the request body as sent; a part cannot close its frame (both cases); text with no frame tag sent as it is |
+| a part that is not text sent without escaping its frame tag | killed (1) | a part that is not text is sent as JSON, its frame tag escaped |
+
+**The result: 4 mutants with the canary, all killed.**
