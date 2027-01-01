@@ -134,7 +134,7 @@
         they fit. Every group's boxes are the form's, so the bar's box and ALL MATCHING count
         them all. -#}
     {%- for g in grouped %}
-    <details class="dev-group" data-group="{{ g.key }}"{% if g.open %} open{% endif %}>
+    <details class="dev-group" data-group="{{ g.key }}" data-keep="dev-{{ g.key }}"{% if g.open %} open{% endif %}>
       <summary><strong>{{ g.words }}</strong></summary>
       {{ dev_table(g.rows, false, tickable, whole, d.bound) }}
     </details>

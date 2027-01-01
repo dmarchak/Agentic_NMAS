@@ -165,7 +165,7 @@
     <p class="cov-all-bar"><label><input type="checkbox" x-ref="all" x-on:change="pickAll"> Select the {{ offered | length }} device{{ 's' if offered | length != 1 }} with a missing template</label></p>
     {%- endif %}
     {%- for g in grouped %}
-    <details class="dev-group cov-group" data-group="{{ g.key }}"{% if g.open %} open{% endif %}>
+    <details class="dev-group cov-group" data-group="{{ g.key }}" data-keep="cov-grid-{{ g.key }}"{% if g.open %} open{% endif %}>
       <summary><strong>{{ g.words }}</strong></summary>
       {{ cov_grid(c, g.rows, false, offered) }}
     </details>
@@ -202,7 +202,7 @@
   {#- C450 (board devices-at-scale D): past the bound, the table in its two parts, each a fold
       with its count, open while the open rows fit. -#}
   {%- for g in parts %}
-  <details class="dev-group cov-group" data-group="{{ g.key }}"{% if g.open %} open{% endif %}>
+  <details class="dev-group cov-group" data-group="{{ g.key }}" data-keep="cov-decl-{{ g.key }}"{% if g.open %} open{% endif %}>
     <summary><strong>{{ g.words }}</strong></summary>
     {{ decl_table(c, g.rows if g.key == 'not_covered' else [], g.rows if g.key == 'declined' else [], loop.first) }}
   </details>
