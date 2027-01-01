@@ -8,6 +8,16 @@ and the next session unblocks the item and moves the entry to Answered.
 
 ## Open
 
+### c4738-how-links
+
+- **Asked (2027-01-01 ~06:3x UTC):** your walk found the screens crowded: a "How does this
+  work?" link by nearly every button, and long recent-change lines (C4738). The link beside
+  every action is CLAUDE.md's manual rule, so trimming it changes that rule.
+- **Options:** (a) one "How does this work?" per card or panel header, not per button, with
+  CLAUDE.md's line amended to say so (the exact lines shown to you first), and change lines cut
+  to one line with the rest on hover; (b) keep the links, and shorten only the change lines; (c) leave both.
+- **Recommendation:** (a). Nothing else waits on it.
+
 ### c980-legacy-goldens-count
 
 - **Asked (2026-12-31 ~11:2x UTC):** C980 removes the legacy golden folder's read-only fallbacks

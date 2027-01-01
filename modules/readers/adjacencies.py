@@ -105,7 +105,11 @@ def _key(list_name: str, host: str, row: dict) -> str:
 VIEW_PROTOCOL_KEYS = ("proto", "words", "why", "as_of", "measured")
 VIEW_ROW_KEYS = ("managed", "peer", "address", "rid", "via", "state", "words", "as_of",
                  "at_iso", "aging", "age_words")
-VIEW_COUNTS = ("down", "not_seen")
+#: The counts each stored view carries: what the Neighbours tab draws (those not up) and the
+#: device header's Neighbours tile (``up`` beside them, `device_health._neighbours`). Without
+#: ``up`` every device's tile read "0 up" beside "every check passes" (the browser walk of
+#: 2027-01-01, r2; measured on the host: no stored view held ``up``).
+VIEW_COUNTS = ("up", "down", "not_seen")
 
 
 def _drawn_view(protocols: list, no_intent: bool, err: str) -> dict:

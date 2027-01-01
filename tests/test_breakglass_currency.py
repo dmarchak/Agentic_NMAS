@@ -264,6 +264,26 @@ class TestJobHealthTracksIt:
         assert rows["job_health:breakglass"]["what"] == "breakglass could not be checked"
         assert rows["job_health:breakglass"]["level"] == "unknown"
 
+    @pytest.mark.parametrize("case", ["stale", "never"])
+    def test_its_button_opens_the_export_never_the_first_device_it_names(self, case):
+        """The browser walk of 2027-01-01: the out-of-date row's one button read "Open r1",
+        the first device it named, where its action says to export on Credentials. The row
+        opens Credentials with its network's export opened in place."""
+        from urllib.parse import parse_qs, urlsplit
+
+        from modules import attention as A
+
+        jobs = (self._rows(self._export(bg.digests_of(RECORD)), {"default": _now_digests()})
+                if case == "stale" else
+                self._rows({"state": "absent", "by_list": {}}, {"default": _now_digests()}))
+        res = A.job_health_source(health=lambda: {"jobs": jobs})
+        (row,) = [r for r in res["rows"] if r["id"] == "job_health:breakglass:default"]
+        assert (row.get("devices") or []) == (["r2", "s1"] if case == "stale" else [])
+        assert A.first_action(row) == "href", A.first_action(row)
+        got = urlsplit(row["action"]["href"])
+        assert got.path == "/v2/credentials"
+        assert parse_qs(got.query) == {"list": ["default"], "open": ["export"]}
+
     def test_needs_attention_draws_the_stale_state_loud_and_named(self):
         from modules.attention import _JOB_STATES
         words, level = _JOB_STATES["breakglass_stale"]

@@ -1252,6 +1252,16 @@ def startup_rows(read=None, now: float = None) -> list:
 BREAKGLASS_BEHIND_HOURS = 24
 
 
+def breakglass_export_href(list_name: str) -> str:
+    """Where an emergency access backup row's action opens: Credentials with *list_name*'s
+    export opened in place (`routes.v2.credentials`, ``open=export``), so the row's button
+    opens the export, never the first device it names (the browser walk of 2027-01-01: "Open
+    r1")."""
+    from urllib.parse import urlencode
+
+    return "/v2/credentials?" + urlencode({"list": list_name, "open": "export"})
+
+
 def _iso_epoch(text: str):
     """The epoch of an ISO UTC instant (`_iso`'s shape, or with an offset), None when it is
     not one."""
@@ -1353,6 +1363,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                              "fleet snapshot its currency is tracked against: on "
                                              "Credentials, Export the record…",
                                     "open": "breakglass_export", "list": list_name,
+                                    "href": breakglass_export_href(list_name),
                                     "command": export_cmd.replace("<list>", list_name)},
                          "detail": (f"no break-glass export of {list_name} is logged on this "
                                     f"host ({bg.EXPORT_LOG} began 2026-09-28), so no record "
@@ -1385,7 +1396,8 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                          "max_age_minutes": 0,
                          "action": {"label": "Delete the file you saved and export the record "
                                              "again: the download did not arrive intact",
-                                    "open": "breakglass_export", "list": list_name},
+                                    "open": "breakglass_export", "list": list_name,
+                                    "href": breakglass_export_href(list_name)},
                          "detail": (f"the record {made}: the browser's sha256 of what it "
                                     f"received is {str(v.get('browser_sha256', '?'))[:12]}, the "
                                     f"server sent {str(last.get('sha256', '?'))[:12]}")})
@@ -1444,6 +1456,7 @@ def breakglass_rows(exports=None, current=None, intact=None, drills=None,
                                              "machine that keeps it: this host logs the "
                                              "export, never where the file went",
                                     "open": "breakglass_export", "list": list_name,
+                                    "href": breakglass_export_href(list_name),
                                     "command": export_cmd.replace("<list>", list_name)},
                          # Each part only when it names a device (C1205: "an older
                          # credential for none and no entry for <a device>").

@@ -8673,6 +8673,10 @@ def first_action(r: dict) -> str:
         return "acknowledge"
     if r.get("likely"):
         return "likely"
+    if opens == "breakglass_export" and str(act.get("href") or "").startswith("/v2/"):
+        # The emergency access backup's row opens its export (Credentials, in place), never
+        # the first device it names (the browser walk of 2027-01-01 found "Open r1").
+        return "href"
     if r.get("devices"):
         return "device"
     if str(act.get("href") or "").startswith("/v2/"):

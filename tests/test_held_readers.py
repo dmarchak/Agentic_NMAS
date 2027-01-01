@@ -247,8 +247,23 @@ class TestTheAdjacencyViews:
             assert set(g) == ({k for k in w if k in drawn_p} | {"rows"})
             assert g["rows"] == [{k: r[k] for k in r if k in drawn_r} for r in w["rows"]]
             assert all(set(r) <= drawn_r for r in g["rows"]) and g["rows"]
-        assert got["counts"] == {s: want["counts"][s] for s in ("down", "not_seen")}
+        # Premise corrected (2027-01-01): the device header's Neighbours tile draws the count
+        # up beside those not up, from this same stored view, so the view carries all three.
+        assert got["counts"] == {s: want["counts"][s] for s in ("up", "down", "not_seen")}
+        assert got["counts"]["up"] > 0, "r3's capture holds adjacencies up"
         assert got["no_intent"] is False
+
+    def test_the_header_tile_counts_what_the_stored_view_holds_up(self, fleet):
+        """The browser walk of 2027-01-01: r2's header read "0 up" beside "every check
+        passes", on every device, because the stored view carried no ``up``. The tile drawn
+        from the real reader's stored view counts each row up."""
+        from modules import device_health as DH
+        value, _hosts = self._read(fleet, 1, [])
+        got = value["views"]["Lab:r3"]
+        rows_up = sum(1 for p in got["protocols"] for r in p["rows"] if r["state"] == "up")
+        tile = DH._neighbours(dict(got, held={"state": "held", "at": "2027-01-01T00:00:00Z"},
+                                   configured=True))
+        assert rows_up > 0 and tile["up"] == rows_up, (tile, rows_up)
 
     def test_the_tabs_read_compares_nothing_and_asks_nothing(self, fleet, store, monkeypatch):
         from modules import neighbours as N
