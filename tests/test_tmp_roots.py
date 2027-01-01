@@ -115,8 +115,16 @@ def test_each_run_has_its_own_base_folder_removed_at_its_end(tmp_path):
         # Premise corrected (C4231): pytest names that root by `get_user()` (getpass's, which
         # reads LOGNAME and the password file when USER is unset), never by USER alone; read
         # as `'u'` where USER was unset (a session the loop starts), the bound was 5 short.
+        # Premise corrected (C4742): pytest's root is under the temporary folder pytest itself
+        # reads (PYTEST_DEBUG_TEMPROOT, else `tempfile.gettempdir()`, which follows TMPDIR,
+        # resolved), never a fixed /tmp: under TMPDIR=/var/tmp both the run's base and pytest's
+        # root move by the same three characters, and the fixed bound refused a run that fits.
+        import tempfile
+
         from _pytest.tmpdir import get_user
-        assert len(where["base"]) <= len(f"/tmp/pytest-of-{get_user() or 'unknown'}/pytest-0000"), where
+        root = os.path.realpath(os.environ.get("PYTEST_DEBUG_TEMPROOT") or tempfile.gettempdir())
+        own = os.path.join(root, f"pytest-of-{get_user() or 'unknown'}", "pytest-0000")
+        assert len(where["base"]) <= len(own), (where, own)
         assert not os.path.exists(where["inflight"]), f"run {n}'s folder is left: {where}"
         seen.append(where["base"])
     assert len(set(seen)) == 3, seen
