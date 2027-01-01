@@ -59,7 +59,7 @@
             <label class="heal-field">Name<input type="text" name="name" value="{{ d.name or '' }}" autocomplete="off"></label>
             <label class="heal-field">URL<input type="text" name="url" class="mono" value="" autocomplete="off" placeholder="leave empty to keep it"><span class="set-origin">Kept unless you type a new one; a new URL is a new receiver, off until its code is typed back.</span></label>
             {%- if d.takes_secret %}
-            <label class="heal-field">{{ d.secret_words | capitalize }}<input type="password" name="secret" autocomplete="new-password" placeholder="{{ 'set: type to replace' if d.secret_set else 'not set: type to set' }}"></label>
+            <label class="heal-field">{{ d.secret_words | capital }}<input type="password" name="secret" autocomplete="new-password" placeholder="{{ 'set: type to replace' if d.secret_set else 'not set: type to set' }}"></label>
             {%- else %}
             <p class="small muted">A {{ d.format_words }} webhook takes no secret: its URL is its secret.</p>
             {%- endif %}
