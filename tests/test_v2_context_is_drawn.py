@@ -660,7 +660,7 @@ EMPTY_IN_FIXTURE = {
     "v2/_install_platforms_preview.html e.local": _OP + " (a platform map change previewed)",
     "v2/_install_platforms_preview.html e.unread": _OP + " (a platform map change previewed)",
     "v2/_install_platforms_preview.html pv.testable": _OP + " (a platform map change previewed)",
-    "v2/_intent.html iv.profile.excluded.items()": "the Intent tab's profile exclusions: r3 declines no section of the profile",
+    "v2/_intent.html iv.profile.excluded.items()": "the Configuration tab's profile exclusions: r3 declines no section of the profile",
     "v2/_intent_check.html p.unmodelled": _INTENT_CHECK,
     "v2/_intent_edit.html list": "the intent editor's diff rows (what a deploy sends, how the device departs): the walk opens the editor and types nothing, so no row is drawn",
     "v2/_logs.html g.errors": _LOKI,

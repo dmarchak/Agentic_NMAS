@@ -501,7 +501,7 @@ def plan(repo: str, devices: list, steps: list, *, render, eligible=None,
             reasons.append("the file is hand-formatted (it does not round-trip "
                            "through to_yaml): writing it would silently drop "
                            "its comments or layout -- normalise it first: Normalise "
-                           "the formatting… on its Intent tab")
+                           "the formatting… on its Configuration tab")
 
         mismatched = []
         for step in steps:

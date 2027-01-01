@@ -70,7 +70,7 @@
   {%- set h = got.handoff %}
   <div class="asst-handoff" data-handoff="{{ h.flow }}"><p class="small"><strong>To make this change:</strong> {{ h.words }}</p>
     {%- if h.flow == 'intent_words' %}
-    <p class="small"><a class="btn btn-small" data-op="assistant" href="{{ url_for('device_v2.device', name=h.device, tab='intent', words=h.words, list=h.network or none) }}#intent-words" title="Opens {{ h.device }}'s Intent tab with Change it in words filled in; nothing is drafted, committed or sent until you press there">Change it in words…</a>{{ how('assistant', 'handoff', compact=True, op='a hand-off') }}</p>
+    <p class="small"><a class="btn btn-small" data-op="assistant" href="{{ url_for('device_v2.device', name=h.device, tab='intent', words=h.words, list=h.network or none) }}#intent-words" title="Opens {{ h.device }}'s Configuration tab with Change it in words filled in; nothing is drafted, committed or sent until you press there">Change it in words…</a>{{ how('assistant', 'handoff', compact=True, op='a hand-off') }}</p>
     {%- else %}
     <p class="small"><a class="btn btn-small" data-op="assistant" href="{{ url_for('incident_v2.incident', incident_id=h.incident, list=h.network or none) }}#inc-fixit" title="Opens {{ h.incident }}'s AI troubleshooting; nothing starts until you press Start AI troubleshooting there">Open AI troubleshooting</a>{{ how('assistant', 'handoff', compact=True, op='a hand-off') }}</p>
     {%- endif %}

@@ -309,7 +309,7 @@
           {%- endif %}
         </p>
         {%- endfor %}
-        {%- if dep.more %}<p class="small muted">and {{ dep.more }} more line{{ 's' if dep.more != 1 }}, on {{ dep.device }}'s <a href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent') }}">Intent tab</a>.</p>{% endif %}
+        {%- if dep.more %}<p class="small muted">and {{ dep.more }} more line{{ 's' if dep.more != 1 }}, on {{ dep.device }}'s <a href="{{ url_for('device_v2.device', name=dep.device, list=dep.list, tab='intent') }}">Configuration tab</a>.</p>{% endif %}
       </div>
       {%- endif %}
       <div class="att-todo">

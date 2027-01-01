@@ -49,7 +49,7 @@ intent and rendered back through the template, compared line by line. Approval n
 least one device that reproduces exactly. Each device says what was compared and every line
 that failed: lines the render misses, lines it invents, sections it reorders, and lines the
 parser does not model that the device's committed intent has not acknowledged, with a link to
-acknowledge them on that device's Intent tab. A device's own lines (certificates, the licence
+acknowledge them on that device's Configuration tab. A device's own lines (certificates, the licence
 UDI, its self-signed trustpoint, AutoInstall's DHCP client-id) are listed apart and never
 count. The check's **Approve**, named for the template, says **Approving…**, and cannot be pressed again,
 until the approval is drawn. See [Approve a template](approve-template).
@@ -110,4 +110,4 @@ The counts come first: could not be checked, not fully reproduced, reproduced ex
 **What to model next**: the lines the parsers keep as `unmodeled:`, ranked by how many devices
 carry them. Then the devices, grouped by outcome and collapsed, each with how much is
 reproduced and modelled, the template it rendered through, and its differing lines one level
-down; each name opens the device's Intent tab, where its own lines are acknowledged or edited.
+down; each name opens the device's Configuration tab, where its own lines are acknowledged or edited.

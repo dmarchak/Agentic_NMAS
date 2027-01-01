@@ -34,7 +34,7 @@ else is refused, and nothing is drawn.
   written, Kea reloaded, read back from Kea and recorded in the Kea owner's repository. A network
   that uses another network's Kea is refused, naming both.
 - **Describe a link at both ends in intent**: two steps, an interface's description set in each
-  of two devices' committed intent, each as the Intent tab's edit makes it, on the version
+  of two devices' committed intent, each as the Configuration tab's edit makes it, on the version
   previewed, then read back. It deploys nothing: each device changes when its intent is deployed.
 
 - **Add a device by ZTP**: one step, Add device's Create, as Devices › Add device makes it for a
@@ -53,7 +53,7 @@ else is refused, and nothing is drawn.
 
 ## An interface's common changes, with no AI {#interface-actions}
 
-A device's **Intent** tab lists each interface its committed intent holds, under **Interfaces**:
+A device's **Configuration** tab lists each interface its committed intent holds, under **Interfaces**:
 its description, its admin state as intent declares it, its mode and access VLAN, and its IPv4
 and IPv6 addresses. Each row offers the common changes, and no AI is asked for any of them:
 
@@ -150,9 +150,9 @@ another device, or under one of those, is refused, naming it):
 - **Change a device's intent**: any field intent models, given as changes, each a field's
   path (`interfaces.GigabitEthernet2.shutdown`), the value intent holds there now and the
   value it becomes. Each value now must be what is committed, and the changed document must
-  pass the Intent tab's whole check, or the step is refused, naming the field and both values.
+  pass the Configuration tab's whole check, or the step is refused, naming the field and both values.
   The preview draws the change to the intent document and to its render, masked. Approved, it
-  is committed as the Intent tab commits an edit, as you, with your reason, on the version
+  is committed as the Configuration tab commits an edit, as you, with your reason, on the version
   previewed, and read back from its commit. It sends nothing to the device by itself. What it
   takes out of intent stays on the device after a merge-only deploy, and the step names each
   such line.

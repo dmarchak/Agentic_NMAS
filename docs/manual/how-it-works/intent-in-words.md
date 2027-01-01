@@ -1,6 +1,6 @@
 # Change it in words
 
-On a device's **Intent** tab, **Change it in words** takes a change as you would say it
+On a device's **Configuration** tab, **Change it in words** takes a change as you would say it
 ("describe GigabitEthernet3 as core uplink to edge1 and shut GigabitEthernet4") and drafts it as a
 change to that device's committed intent. The draft is shown in the intent editor's own
 preview: what it changes, what a deploy would send, and the editor's checks, exactly as for an

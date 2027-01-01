@@ -31,7 +31,7 @@
     {%- if c.reproduced %}
     <p>Every line of {{ c.host }}'s saved config is modelled by its template ({{ c.coverage }}%), so nothing blocks its deploy.</p>
     {%- else %}
-    <p><strong>The template does not fully model {{ c.host }}</strong> ({{ c.fidelity }}% round-trip, {{ c.coverage }}% modelled). The seed still commits the intent, and a deploy to {{ c.host }} stays blocked until each line below is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Intent tab, in its editor</a>.</p>
+    <p><strong>The template does not fully model {{ c.host }}</strong> ({{ c.fidelity }}% round-trip, {{ c.coverage }}% modelled). The seed still commits the intent, and a deploy to {{ c.host }} stays blocked until each line below is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Configuration tab, in its editor</a>.</p>
     <pre class="op-diff">{% for l in c.unmodeled %}unmodelled: {{ l }}
 {% endfor %}{% for l in c.missing %}not reproduced: {{ l }}
 {% endfor %}{% for l in c.extra %}rendered, not on the device: {{ l }}
@@ -92,7 +92,7 @@
     {%- if c.reproduced %}
     <p>{{ c.host }}'s intent reproduces its saved config; its next deploy plan sends what intent and the device differ by.</p>
     {%- else %}
-    <p><strong>A deploy to {{ c.host }} stays blocked</strong> until each of these is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Intent tab, in its editor</a>:</p>
+    <p><strong>A deploy to {{ c.host }} stays blocked</strong> until each of these is modelled or acknowledged <a href="{{ url_for('device_v2.device', name=c.host, tab='intent', edit=1) }}">on the Configuration tab, in its editor</a>:</p>
     <pre class="op-diff">{{ c.issues | join('\n') }}</pre>
     {%- endif %}
     {%- if c.adds_account %}<p>{{ c.host }} does not have the read-only account <span class="mono">{{ c.adds_account.account }}</span> yet: its next deploy adds it, at level {{ c.adds_account.level }}.</p>{% endif %}
@@ -101,7 +101,7 @@
     {%- if c.adds_account and c.reproduced %}
     <div><a class="btn" data-op="read-account-rollout" data-next-acts="read_account_rollout" href="{{ url_for('credential_profiles_v2.page', list=c.list, ra_roll=c.host) }}#ra-op">Deploy it and check the account…</a>{{ how('read-account-rollout', compact=True, op='the rollout') }} <span class="small muted">the deploy, then a sign-in as the account before it is saved</span></div>
     {%- endif %}
-    <div><a class="btn" data-next-acts="intent_tab" href="{{ url_for('device_v2.device', name=c.host, tab='intent') }}">Open the Intent tab</a></div>
+    <div><a class="btn" data-next-acts="intent_tab" href="{{ url_for('device_v2.device', name=c.host, tab='intent') }}">Open the Configuration tab</a></div>
     {#- C1201: a deploy is offered only when intent reproduces the saved config; blocked, it is greyed with the reason "Still true" gives. #}
     {%- if c.reproduced %}
     <div><button type="button" class="btn" data-op="deploy" data-next-acts="deploy_card" hx-get="{{ url_for('device_v2.deploy', name=c.host, back=c.back) }}" hx-target="#device-op" hx-swap="outerHTML">Plan a deploy…</button>{{ how('deploy', compact=True, op='deploy') }}</div>

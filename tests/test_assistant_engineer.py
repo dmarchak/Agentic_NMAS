@@ -235,7 +235,7 @@ class TestTheNevers:
         # The review of 2026-11-28: Mercury's own words, a read Mercury ran cited in code, a
         # field's name alone, a control's name and a glued '#' or '>' that is no prompt pass.
         for fine in ("Open **Show commands**, choose r2 and the OSPF neighbours read.",
-                     "Use **Change it in words…** on r2's Intent tab, then preview it.",
+                     "Use **Change it in words…** on r2's Configuration tab, then preview it.",
                      "Mercury has no operation that reloads a whole site at once.",
                      "The `description` field of GigabitEthernet2 holds the old text.",
                      "Mercury's read of `show ip ospf neighbor` (read:1) shows r3 in INIT.",

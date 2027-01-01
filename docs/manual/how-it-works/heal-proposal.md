@@ -152,7 +152,7 @@ heal that was rolled back or failed after sending. Self-healing then heals nothi
 network, makes no dry-run records and cannot run an approved proposal. The halt is a Critical
 row on **Needs attention**: "Self-healing halted on <network>: <why>", naming its guard and
 both operands. Read why: **Open <device>'s History** opens the device's History, where the heal's
-steps are, and **Edit <device>'s intent…** opens its Intent tab, for a line that belongs in
+steps are, and **Edit <device>'s intent…** opens its Configuration tab, for a line that belongs in
 intent. Then press **Lift the halt…** on the row's line (or in the opened row): it opens over the page, beside the button. Type a reason of three
 words or more, and press **Lift the halt** (a verified person's). Pressing
 Enter in the reason field sends nothing. Lifting sends nothing to a device. The lift is recorded

@@ -701,7 +701,7 @@ def handoff_of(words, place: dict) -> tuple:
         devices = list(place.get("devices") or [])
         device = place.get("device") or (devices[0] if len(devices) == 1 else "")
         if not device:
-            return None, "it hands a change to a device's Intent tab, and no one device is in view"
+            return None, "it hands a change to a device's Configuration tab, and no one device is in view"
         return {"flow": flow, "words": redact.redact_text(said), "device": device,
                 "incident": "", "network": network}, ""
     if not place.get("incident"):

@@ -32,19 +32,19 @@
     <p class="tpl-k">Not modelled, and not acknowledged in {{ r.device }}'s intent{% if r.intent.commit.commit %} (committed {{ r.intent.commit.commit }}){% elif r.intent.state == 'none' %} ({{ r.device }} has no committed intent){% endif %}:</p>
     <pre class="op-diff tpl-lines">{% for l in r.unacknowledged %}{{ l }}
 {% endfor %}</pre>
-    <p class="muted"><a href="{{ url_for('device_v2.device', name=r.device, tab='intent', edit=1) }}">Acknowledge it on {{ r.device }}'s Intent tab</a> (its editor lists each unmodelled line to tick), or model it in the parser.</p>
+    <p class="muted"><a href="{{ url_for('device_v2.device', name=r.device, tab='intent', edit=1) }}">Acknowledge it on {{ r.device }}'s Configuration tab</a> (its editor lists each unmodelled line to tick), or model it in the parser.</p>
     {%- endif %}
     {%- if r.stale_acknowledgements %}
     <p class="tpl-k">Acknowledged in {{ r.device }}'s intent, and no longer in its capture (the set must match exactly, as at deploy):</p>
     <pre class="op-diff tpl-lines">{% for l in r.stale_acknowledgements %}{{ l }}
 {% endfor %}</pre>
-    <p class="muted"><a href="{{ url_for('device_v2.device', name=r.device, tab='intent', edit=1) }}">Untick it on {{ r.device }}'s Intent tab</a>.</p>
+    <p class="muted"><a href="{{ url_for('device_v2.device', name=r.device, tab='intent', edit=1) }}">Untick it on {{ r.device }}'s Configuration tab</a>.</p>
     {%- endif %}
     {%- if r.modelled_acknowledgements %}
     <p class="tpl-k">Acknowledged in {{ r.device }}'s intent, and now modelled (its capture still holds it, and the parser reads it), so its acknowledgement can go:</p>
     <pre class="op-diff tpl-lines">{{ r.modelled_acknowledgements | join('\n') }}
 </pre>
-    <p class="muted"><a href="{{ url_for('device_v2.device', name=r.device, tab='intent', edit=1) }}">Untick it on {{ r.device }}'s Intent tab</a>.</p>
+    <p class="muted"><a href="{{ url_for('device_v2.device', name=r.device, tab='intent', edit=1) }}">Untick it on {{ r.device }}'s Configuration tab</a>.</p>
     {%- endif %}
     {%- if r.intent.error %}<p class="notice notice-warn">{{ icon('warn', 16) }} {{ r.intent.error }}: its acknowledgements could not be read, so none is counted.</p>{% endif %}
     {%- if r.acknowledged and not r.unacknowledged %}

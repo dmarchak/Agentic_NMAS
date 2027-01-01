@@ -331,7 +331,7 @@ class TestAChangeIsHandedOff:
         # offered as a plan is, with nothing to cite.
         assert not assistant.wants_passages(q, {"device": "r2", "devices": ["r2"]}, "")
         lab["state"]["answer"] = words(
-            "Change it on r2's Intent tab: you preview and commit it there.",
+            "Change it on r2's Configuration tab: you preview and commit it there.",
             handoff={"flow": "intent_words", "words": "shut GigabitEthernet4"})
         r, html = post(lab, q)
         assert r.status_code == 200, html[:400]
@@ -379,7 +379,7 @@ class TestAChangeIsHandedOff:
         _r, html = post(lab, "How do I reload a device safely?", path="/v2/devices")
         assert "Change it in words…" not in html
         assert ("Mercury dropped the hand-off the answer named: it hands a change to a device's "
-                "Intent tab, and no one device is in view") in html
+                "Configuration tab, and no one device is in view") in html
         assert _uses() == ["shown: answered"]
 
 
@@ -671,7 +671,7 @@ class TestWhatLeavesAndWhatIsKeptIsMasked:
         # A change asked for is sent no passage (the cost diet, 2026-11-29): its hand-off is
         # offered as a plan is, with nothing to cite.
         assert not assistant.wants_passages(q, {"device": "r2", "devices": ["r2"]}, "")
-        lab["state"]["answer"] = words("Change it on r2's Intent tab.",
+        lab["state"]["answer"] = words("Change it on r2's Configuration tab.",
                                        handoff={"flow": "intent_words", "words": SECRET_LINE})
         r, html = post(lab, q)
         assert r.status_code == 200 and "Change it in words…" in html, html[-1200:]

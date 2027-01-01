@@ -35,13 +35,13 @@ the commit that last changed it, and a table of its values. **Devices it reaches
 devices whose render takes each value, and names each device that overrides it, by its own
 value ("this device") or later shared settings; it opens to the two lists, **Get it** (the
 devices whose render takes the value) and **Override it** (each with what overrides it). The secret references the shared settings name are listed with what each
-is for; a value is held per device and set on each device's Intent tab, under Secret
+is for; a value is held per device and set on each device's Configuration tab, under Secret
 references, which lists the shared settings' references beside the device's own.
 
 When the inventory cannot be read, the page says so and counts no device under any shared
 settings: no group is taken from an earlier read. The page re-reads when intent is committed.
 
-Each device's own Intent tab shows the other side: which shared settings it takes and where
+Each device's own Configuration tab shows the other side: which shared settings it takes and where
 each of its values comes from (see [the device page](device-page#intent)).
 
 ## Changing shared settings {#change}

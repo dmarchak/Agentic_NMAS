@@ -172,7 +172,7 @@ ROW_KINDS = {
     # C1693: a hand-formatted document cannot be patched (Change it in words, bulk intent).
     ("intent-format", "hand"): ("a device's committed intent does not round-trip through "
                                 "Mercury's serialiser, so a patch cannot change it",
-                                "normalise its formatting on the device's Intent tab"),
+                                "normalise its formatting on the device's Configuration tab"),
     ("netbox-secrets", "held"): ("NetBox holds a credential in a device's context",
                                  "mask it, remove it by hand, or repair the record first"),
     # C1344: onboarding writes NetBox once, from the bootstrap golden; a deploy never does.
@@ -4746,7 +4746,7 @@ def intent_format_source(cached=None, presence=None) -> dict:
                        "serialiser (its comments or layout are not Mercury's own), so Change "
                        "it in words and bulk intent refuse it rather than drop them"),
                 operands={"network": name, "head": net.get("head", "")},
-                action={"label": (f"Normalise the formatting… on {host}'s Intent tab: the "
+                action={"label": (f"Normalise the formatting… on {host}'s Configuration tab: the "
                                   "editor proves it changes formatting only, then commit it"),
                         "href": f"/v2/device/{host}?" + urlencode(
                             {"tab": "intent", "normalise": 1, "list": name})}))
@@ -7455,7 +7455,7 @@ def _duplicate_rows(v: dict, value_at, names: dict) -> list:
                       "claimers": claimers, "neighbours": others, "last": last,
                       "still_logged": AL.still_logged(g, at)},
             action={"label": (f"Compare {W.series(sorted(set(claimers + others)))}'s {proto} "
-                              f"router-id with committed intent (each device's Intent tab), "
+                              f"router-id with committed intent (each device's Configuration tab), "
                               f"and set back the one that differs: its router-id takes "
                               "effect only once its OSPF process resets"),
                     "href": f"/v2/device/{fix}?tab=intent&list={lst}"}))

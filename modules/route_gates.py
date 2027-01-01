@@ -398,7 +398,7 @@ GATES = {
     "assistant_v2.new": _g(K, "the assistant chat's New conversation: the person's current conversation kept in their past conversations, as it is, and the next question starts another; writes only the person's own conversation files"),
     "assistant_v2.reopen": _g(K, "the assistant chat's reopen of a past conversation: it made the person's current conversation again, the current one kept in their past conversations; writes only the person's own conversation files"),
     "v2.history_ask_metrics_words": _g(K, "Ask in words: one recorded, capped AI call as the person who asked, turning a question into the metrics builder's choices (modules/ai/nl_query.py); reads Prometheus, changes nothing else"),
-    "intent_v2.words": _g(K, "Change it in words on a device's Intent tab: one recorded, capped AI call as the person who asked, drafting a patch to that device's intent and previewing it (modules/ai/intent_words.py); writes nothing, reaches no device"),
+    "intent_v2.words": _g(K, "Change it in words on a device's Configuration tab: one recorded, capped AI call as the person who asked, drafting a patch to that device's intent and previewing it (modules/ai/intent_words.py); writes nothing, reaches no device"),
     # PHASE8_PLAN 16.11 item 1 (board FB): the routes refuse anyone but a verified person too,
     # whatever configure's settings allow a service (modules/ai/feedback.person).
     "ai_feedback_v2.say": _g(K, "records a verified person's Was this right? on one AI answer (yes, or no with what was wrong, masked), one per person per call, in the records store ai_feedback; no model call, nothing sent, the answer and its checks unchanged"),

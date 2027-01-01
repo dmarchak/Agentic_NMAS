@@ -61,7 +61,7 @@ class TestNoLayer:
         # says "r2's intent last changed <when>, in <commit>".
         assert "data-intent-layers" not in html and 'data-intent-said' in html
         assert "r2&#39;s intent last changed" in html or "r2's intent last changed" in html
-        assert row["asked"] == 0, "a network with no layer reads no inventory for its Intent tab"
+        assert row["asked"] == 0, "a network with no layer reads no inventory for its Configuration tab"
 
 
 class TestATagLayer:

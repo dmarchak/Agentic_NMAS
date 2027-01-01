@@ -648,7 +648,7 @@ def plan(list_name: str, hostname: str, text: str = None, base: str = None) -> d
         return _refusal(409, "format", (
             f"Not kept: {hostname}'s committed intent is hand-formatted: it does not round-trip "
             "through Mercury's serialiser, so writing the kept intent would silently drop its "
-            "comments or layout. Normalise the formatting… on its Intent tab first. Nothing "
+            "comments or layout. Normalise the formatting… on its Configuration tab first. Nothing "
             "was written."))
     try:
         inherits = _inherited(list_name, hostname, committed, entry["platform"])

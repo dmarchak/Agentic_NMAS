@@ -1467,7 +1467,7 @@ def _intent_edit_preview(network: str, p: dict, *, candidate: dict = None) -> di
         return {"ok": False, "refused": (
             f"{device}'s committed intent is hand-formatted: it does not round-trip through "
             "Mercury's serialiser, so writing the patch would silently drop its comments or "
-            "layout. Normalise the formatting… on its Intent tab first")}
+            "layout. Normalise the formatting… on its Configuration tab first")}
     moved = [c for c in changes if B._norm(B.get_path(doc, c["path"])) != B._norm(c["before"])]
     if moved:
         first = moved[0]

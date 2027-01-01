@@ -4,13 +4,13 @@ Intent never holds a secret. An account's line in intent names a reference
 (`user_lab_secret`), and the value lives in {{product}}'s credential store, encrypted, under that
 device and reference. A reference you add to intent yourself, such as a new account, has no
 value until one is given, and a deploy that needs it is refused before anything is sent. **Set
-value…**, on the device's Intent tab, is how a person gives it one.
+value…**, on the device's Configuration tab, is how a person gives it one.
 
 ![Setting a secret reference's value, write-only. You type the value twice with a reason. It is checked: the two match, one token a device's CLI accepts, the reference named in the device's committed intent and not the account Mercury signs in with; any failure stores nothing. The value is stored encrypted for this device, never shown again, and the set is committed with who, when and the reason, never the value. Nothing is sent to the device now: the next deploy sends it, and once that deploy verifies, the device's own form of the value replaces what you typed.](diagrams/set-secret-value.svg)
 
 ## The card {#the-card}
 
-The Intent tab's **Secret references** card lists every reference the device's committed intent
+The Configuration tab's **Secret references** card lists every reference the device's committed intent
 names, what each is for (the account and its privilege, or "named in intent"), and its state:
 
 - **the device's own form**: the value the device made of it (type 5, 7, 8 or 9), stored by a

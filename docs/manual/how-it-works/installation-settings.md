@@ -303,7 +303,7 @@ hidden, but disabled, its box not fillable, and the reason is written under it:
 
 A person who may change settings also sees a link to this card. The path beside each control
 needs no AI and stays usable whatever the state: the builder (Monitoring › Explore), the evidence
-pack (Monitoring › Alerts), the intent editor (a device's Intent tab), and this card's
+pack (Monitoring › Alerts), the intent editor (a device's Configuration tab), and this card's
 **Save**, **Replace…** and **Allow**. The state is the one when the page was drawn: if hosted
 AI is turned off in another tab, or the day's cap is reached meanwhile, the gateway still
 refuses the call before anything is sent, and the control says why in place.

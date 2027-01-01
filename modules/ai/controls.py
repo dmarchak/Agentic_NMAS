@@ -99,7 +99,7 @@ CONTROLS = {
         "words": "An intent change in words",
         "endpoints": ("intent_v2.words",),
         "template": "v2/_intent_words.html",
-        "screen": "a device's Intent tab, Change it in words (board F7)",
+        "screen": "a device's Configuration tab, Change it in words (board F7)",
         "beside": "the intent editor: Edit",
     },
     "assistant": {

@@ -229,7 +229,7 @@ NOT_AN_OPERATION = {
     ("_sdn_apps.html", "Download the receipt (JSON)"): "saves the receipt as JSON, a read of "
                                                        "the receipt store, masked",
     ("_sdn_apps.html", "Open the controller"): "opens SDN › Apps' controller card, a read",
-    ("_intent_words.html", "Discard draft"): "reopens the Intent tab without the draft, which "
+    ("_intent_words.html", "Discard draft"): "reopens the Configuration tab without the draft, which "
                                              "lived on the page only; nothing was written",
     ("_intent_words.html", "btn btn-small iw-choice"):"answers Mercury's own question (which "
                                                        "interface a reference or a name means) "
@@ -239,7 +239,7 @@ NOT_AN_OPERATION = {
                                         "(an area, a description's text, C1907) and continues "
                                         "the same draft; Draft the change in the row carries "
                                         "the link",
-    ("_intent_words.html", "Cancel"): "reopens the Intent tab without the question: nothing was "
+    ("_intent_words.html", "Cancel"): "reopens the Configuration tab without the question: nothing was "
                                       "drafted or sent",
     ("_intent_secrets.html", "Cancel"): "draws the Secret references card again without Set "
                                         "value…: nothing was stored",
@@ -411,9 +411,9 @@ NOT_AN_OPERATION = {
                                                     "changed since the device's last answer; "
                                                     "reads only the kept runs"),
     ("_capture.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",
-    ("_keep_device.html", "Edit intent…"): ("opens the device's Intent tab editor on v2 "
+    ("_keep_device.html", "Edit intent…"): ("opens the device's Configuration tab editor on v2 "
                                             "(C2871), whose own actions carry their links"),
-    ("_capture.html", "Edit intent…"): ("opens the device's Intent tab editor on v2 (C569); "
+    ("_capture.html", "Edit intent…"): ("opens the device's Configuration tab editor on v2 (C569); "
                                         "editing intent has no How it works page of its own"),
     ("_persist.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",
     ("_rekey.html", "btn"): "Cancel and Close: put back the tab the card replaced, recording nothing",
@@ -431,7 +431,7 @@ NOT_AN_OPERATION = {
         "Use (or Using) the version held by <devices> (C1269): previews the proposal again with "
         "that version of the section chosen, a read; the commit beside it, which carries the "
         "link, records the choice"),
-    ("_seed.html", "Open the Intent tab"): "opens the device's Intent tab to read what was committed, a read",
+    ("_seed.html", "Open the Configuration tab"): "opens the device's Configuration tab to read what was committed, a read",
     ("_seed.html", "Show what was committed"): (
         "opens the intent commit's masked change in place (C1157), by History's own commit "
         "window, a read"),
@@ -526,7 +526,7 @@ NOT_AN_OPERATION = {
     ("_fleet_run.html", "Leave it paused"): "returns to the layer, sending nothing more, a read",
     ("_fleet_run.html", "Back to shared settings"): "returns to Source of Truth › Intent, a read",
     # Board H artboard E's second row (C2471): a halted network's two ways to read why.
-    ("_heal_halt.html", "Edit 's intent…"): ("opens the halted heal's device on its Intent tab, "
+    ("_heal_halt.html", "Edit 's intent…"): ("opens the halted heal's device on its Configuration tab, "
                                              "where its editor is, a read"),
     ("_heal_halt.html", "Open 's History"): ("opens the halted heal's device on its History "
                                              "tab, where the heal's steps are, a read"),

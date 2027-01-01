@@ -76,7 +76,7 @@
     {%- endif %}
     <p class="op-act"><a class="btn btn-small" data-op="fleet-change" href="{{ url_for('intent_layers_v2.change', list=list_name, layer=chosen.key) }}">Add a value…</a>{{ how('fleet-change', compact=True, op='planning a shared settings change') }}</p>
     {%- if chosen.refs %}
-    <p class="il-refs">Secret references these shared settings name: {% for ref, why in chosen.refs %}<code>{{ ref }}</code> <span class="muted">({{ why }})</span>{% if not loop.last %} · {% endif %}{% endfor %}. Shared settings name references only, never a value: a value is held per device, set on each device's Intent tab, under Secret references.</p>
+    <p class="il-refs">Secret references these shared settings name: {% for ref, why in chosen.refs %}<code>{{ ref }}</code> <span class="muted">({{ why }})</span>{% if not loop.last %} · {% endif %}{% endfor %}. Shared settings name references only, never a value: a value is held per device, set on each device's Configuration tab, under Secret references.</p>
     {%- endif %}
     <p class="muted">Precedence: network, site, role, tag, then the device. Two shared settings of one rank setting one value differently are refused, naming both; nothing picks between them.</p>
   </div>

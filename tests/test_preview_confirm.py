@@ -491,7 +491,7 @@ def test_c1520_the_gate_names_each_stale_acknowledgement_masked():
     assert g["detail"].startswith("2 stale acknowledgements, no longer unmodelled: ")
     assert "'ip something now modelled'" in g["detail"] and "s3cr3t-value" not in g["detail"]
     assert "snmp-server community" in g["detail"], "the line named, its value masked"
-    assert g["detail"].endswith("Edit on the device's Intent tab draws each unticked, and "
+    assert g["detail"].endswith("Edit on the device's Configuration tab draws each unticked, and "
                                 "writing the ticked lines drops it")
     many = pc._deploy_gates({"template": "t", "stale_acknowledgements": [f"line {i}"
                                                                          for i in range(5)]}, "")

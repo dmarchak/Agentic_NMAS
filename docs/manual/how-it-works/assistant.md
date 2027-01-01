@@ -259,7 +259,7 @@ does not pass stopping it. Each answer's plan has its own card, so a conversatio
 plans keeps each Approve to its own.
 
 A change no plan expresses is handed to the gated flow that does it, filled in and not started:
-**Change it in words…** opens the device's Intent tab with its sentence box filled (you press
+**Change it in words…** opens the device's Configuration tab with its sentence box filled (you press
 **Draft the change**, preview and commit as ever), and on an incident **Open AI
 troubleshooting** opens the incident's own AI troubleshooting card (you press **Start AI
 troubleshooting** there).

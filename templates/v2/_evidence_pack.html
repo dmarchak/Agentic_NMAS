@@ -132,7 +132,7 @@
             carries none and says where they are. Then who last committed the intent file
             (`evidence_pack.intent_commit`), or no record of who. -#}
         {%- if p.lines %} <span class="pack-line"><span class="muted small">The lines, masked: {{ p.lines|length }} line{{ '' if p.lines|length == 1 else 's' }}</span></span><code class="pack-text pack-diff" data-intent-lines="{{ p.lines|length }}">{% for l in p.lines %}<span class="pack-diff-line" data-side="{{ 'intent' if l[:2] == '+ ' else 'device' if l[:2] == '- ' else 'unknown' }}">{{ l }}</span>{{ '\n' if not loop.last }}{% endfor %}</code>
-        {%- elif p.lines is not defined and p.state == 'differs' %} This pack predates the intent difference's lines: they are on the device's Intent tab.{% endif %}
+        {%- elif p.lines is not defined and p.state == 'differs' %} This pack predates the intent difference's lines: they are on the device's Configuration tab.{% endif %}
         {%- if p.intent_commit %} <span class="muted small intent-commit">Intent last committed{% if p.intent_commit.state == 'ok' %} {{ stamp(p.intent_commit.at) }} by {{ (p.intent_commit.actor or 'no record of who') | people }}{% if p.intent_commit.actor and p.intent_commit.how %} (<span title="Actor-Verified: {{ p.intent_commit.verified or 'not recorded' }}">{{ p.intent_commit.how }}</span>){% endif %} <span class="mono">{{ p.intent_commit.sha }}</span>{% else %}: no record of who ({{ p.intent_commit.why }}){% endif %}.</span>{% endif %}
         {%- elif s.name == 'neighbours' %}
         {%- if p.kind == 'protocol' %}<strong>{{ p.proto }}</strong>: {{ 'measured' if p.measured else 'not measured' }}{% if p.why %} ({{ p.why }}){% endif %}{% if p.as_of %}, as of {{ stamp(p.as_of) }}{% endif %}

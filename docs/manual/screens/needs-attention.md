@@ -504,7 +504,7 @@ and edge2 both claim OSPF router-id …" when both routers logged it (each sees 
 hello carrying its own id), or the one device that logged it, beside the neighbour address it
 saw (by its device where committed intent gives the address). The row names each interface,
 and which router differs from its committed intent where intent gives the id to one of them;
-its action opens that router's Intent tab. A planned restart never explains it. The device
+its action opens that router's Configuration tab. A planned restart never explains it. The device
 repeats the line about every 66 seconds while the duplicate holds, so the row clears once no
 line has come for 165 seconds, at the reader's next read. Self-healing reads the same lines
 again after a router-id fix: "no duplicate router-id logged" is the fix's check.
@@ -614,7 +614,7 @@ that would drop. A reader checks every network's committed intent at HEAD for su
 (every 5 minutes, and at once after an intent commit; a document already judged is not read
 again). Each is one row: "edge1's committed intent is hand-formatted, so a patch cannot change
 it", with the network and the commit read. Its action, **Normalise the formatting…**, opens the
-device's Intent tab on Mercury's own formatting, proved formatting only before you commit it
+device's Configuration tab on Mercury's own formatting, proved formatting only before you commit it
 ([Normalise the formatting](edit-intent#normalise)). The row clears when the device's intent is
 committed in Mercury's own formatting, which every commit since this check is.
 

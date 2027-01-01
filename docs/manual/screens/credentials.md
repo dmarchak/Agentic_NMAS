@@ -357,7 +357,7 @@ An account on some devices and not others is said, never judged: it may belong t
 marked to look at, and come first:
 
 - **On the device and not in its intent**: someone added it by hand, or an old one was left behind.
-  Keep it in intent, or remove it, on the device's Intent tab; its name opens it.
+  Keep it in intent, or remove it, on the device's Configuration tab; its name opens it.
 - **In its intent and not on the device**: deploy the device.
 - **Another level than its intent has**: a deploy never changes an account it finds, so correct
   one of the two.

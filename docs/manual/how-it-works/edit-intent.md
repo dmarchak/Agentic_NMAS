@@ -1,6 +1,6 @@
 # Edit a device's intent
 
-A device's intent is the committed document that says what it should be: `host_vars/<device>.yml` in its network's repository. A change to a device is made by editing that document and committing it, then deploying; never by configuring the device and reading it back. The editor is on the device page's **Intent** tab: **Edit** turns the read-only card into the editor, in place. Nothing is sent to the device by editing; a deploy does that.
+A device's intent is the committed document that says what it should be: `host_vars/<device>.yml` in its network's repository. A change to a device is made by editing that document and committing it, then deploying; never by configuring the device and reading it back. The editor is on the device page's **Configuration** tab: **Edit** turns the read-only card into the editor, in place. Nothing is sent to the device by editing; a deploy does that.
 
 ![Editing a device's intent: the editor opens the document committed at HEAD and the blob it was read from; as you type it is checked and rendered through the device's template beside what is committed and the device's saved config, naming each line the parser does not model and whether it is acknowledged; you commit with a reason, refused naming both versions if the intent moved since you opened it. The device is not contacted.](diagrams/edit-intent.svg)
 
@@ -16,7 +16,7 @@ Whatever you type, the commit writes the document in Mercury's own formatting: t
 
 ## Normalise the formatting {#normalise}
 
-A document laid out by hand (a list indented under its key, a comment, other quoting) does not round-trip through Mercury's serialiser, and a patch rewrites a document through it: **Change it in words** and **Bulk intent** refuse such a document rather than drop its layout. The Intent tab says so above the document ("This document is hand-formatted") and offers **Normalise the formatting…**, only for such a document.
+A document laid out by hand (a list indented under its key, a comment, other quoting) does not round-trip through Mercury's serialiser, and a patch rewrites a document through it: **Change it in words** and **Bulk intent** refuse such a document rather than drop its layout. The Configuration tab says so above the document ("This document is hand-formatted") and offers **Normalise the formatting…**, only for such a document.
 
 Normalise opens the editor on Mercury's own formatting of the committed document, at the version committed, and says how many lines changed formatting. Nothing is written. The check then sees an edit that changes formatting only, and draws its proof in place of the diffs, five lines, each a comparison against what is committed now:
 

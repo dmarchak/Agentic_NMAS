@@ -302,7 +302,7 @@ def _deploy_gates(d: dict, failed: str) -> list:
                  (f"{W.counted(len(stale), 'stale acknowledgement')}, no longer unmodelled: "
                   + ", ".join(repr(redact_text(l)) for l in stale[:3])
                   + ("…" if len(stale) > 3 else "")
-                  + "; Edit on the device's Intent tab draws each unticked, and writing the "
+                  + "; Edit on the device's Configuration tab draws each unticked, and writing the "
                   "ticked lines drops it") if stale else "",
                  f"{W.counted(len(unmodeled), 'unmodelled line')}, all acknowledged"
                  if unmodeled and not unacked else ""]))),
@@ -1393,7 +1393,7 @@ def operation_result(rows: list, report: dict, receipt_status: dict, action: str
     for name, m in sorted(departs.items()):
         did_not.append({"target": name, "kind": "departs_intent", "text": (
             f"Not at its intent: what was sent is on the device, and its saved config "
-            f"{_explain_departure(m)}. Its Intent tab shows the lines and the ways to bring "
+            f"{_explain_departure(m)}. Its Configuration tab shows the lines and the ways to bring "
             "the two together."), "lines": []})
     statement = (f"Saved config commit {commit[:12]} records the captures of "
                  f"{', '.join(recorded_devices) or 'no device'}."

@@ -1034,7 +1034,7 @@ def screen(list_name: str, sentence: str, devices: list = None, picks: dict = No
             named = [named[0], resolved["pair"]["far"]]
     elif answer:
         return {"refusal": dict(_MERCURY, error="not_an_answer", detail=(
-            "an answer to Mercury's question is taken on a device's Intent tab only; nothing "
+            "an answer to Mercury's question is taken on a device's Configuration tab only; nothing "
             "was sent"))}
     return {"named": named, "sentence": resolved["sentence"], "quoted": held["quoted"],
             "resolutions": resolved["resolutions"], "said": resolved["said"],

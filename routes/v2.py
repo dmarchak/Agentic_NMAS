@@ -1220,7 +1220,7 @@ _UNCOMMITTED_MEANS = {
               "saved config. Capture as saved config on the device's page records what it holds through the "
               "save path.",
     "host_vars": "intent not committed; a deploy reads committed intent only. Save it from the "
-                 "device's Intent tab to commit it.",
+                 "device's Configuration tab to commit it.",
     "templates": "a template not committed; its approval is refused while it differs. Save it "
                  "again from Source of truth › Templates (Edit…).",
     ".nsot": "Mercury's own record (identity changes, reloads), committed with the network's "

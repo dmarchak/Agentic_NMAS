@@ -608,7 +608,7 @@ def patched_text(hostname: str, text: str, patch, list_name: str = "",
         return _refusal(409, "format", (
             f"{hostname}'s committed intent is hand-formatted: it does not round-trip through "
             "Mercury's serialiser, so writing the patch would silently drop its comments or "
-            "layout. Normalise the formatting… on its Intent tab first: the editor proves the "
+            "layout. Normalise the formatting… on its Configuration tab first: the editor proves the "
             "change is formatting only before it is committed"))
     got = apply(doc, patch, vlan_database)
     if not got["ok"]:
