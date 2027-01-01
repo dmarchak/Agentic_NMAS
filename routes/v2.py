@@ -2294,6 +2294,32 @@ def help_page(slug):
     return _page("v2/help.html", doc=doc, nav=manual.nav(), active_nav="help")
 
 
+@bp.route("/help/panel", methods=["GET"])
+def help_panel_list():
+    """The side panel a card's one "How does this work?" opens when the card offers several
+    operations (C4738, board how-per-card B): each page's title and first sentence
+    (`manual.gist`, read from the page's own file) and Open, which opens that page in the same
+    panel. ``pages`` names them, comma-separated; a name the manual lacks is said, never
+    dropped."""
+    from flask import request
+
+    from modules import manual
+    items, missing = [], []
+    for slug in [s for s in (request.args.get("pages") or "").split(",") if s][:MOST_HOW_PAGES]:
+        try:
+            items.append({"slug": slug, "title": manual.page(slug)["title"],
+                          "gist": manual.gist(slug)})
+        except manual.ManualError:
+            missing.append(slug)
+    status = 200 if items and not missing else 404
+    return _strict(render_template("v2/_help_panel_list.html", items=items,
+                                   missing=missing)), status
+
+
+#: The most operations one card's panel lists: the More menu's, the largest, offers 19.
+MOST_HOW_PAGES = 30
+
+
 @bp.route("/help/<slug>/panel", methods=["GET"])
 def help_panel(slug):
     """One manual section for the side help panel an info link opens: the

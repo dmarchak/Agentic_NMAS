@@ -201,11 +201,23 @@ class TestEveryHelpLinkRenders:
                     continue
                 slug, _h, section = want.partition("#")
                 href = f"/v2/help/{slug}" + (f"#{section}" if section else "")
+                # C4738 ("One per card"): a card's one link names every page its operations
+                # have, and its panel lists them, each with its first sentence and its page.
+                pages = slug.split(",")
+                if len(pages) > 1:
+                    check = ("var p=document.querySelector('#help-panel-body');"
+                             f"var want={pages!r};"
+                             "return !!p && p.innerText.trim().length > 60 && want.every("
+                             "function(s){var li=p.querySelector('li[data-manual=\"'+s+'\"]');"
+                             "var o=li && li.querySelector('a');"
+                             "return o && o.getAttribute('href') === '/v2/help/'+s})")
+                else:
+                    check = ("var p=document.querySelector('#help-panel-body');"
+                             "var o=p && p.querySelector('.help-panel-page a');"
+                             f"return o && o.getAttribute('href') === {href!r}"
+                             " && p.innerText.trim().length > 60")
                 try:
-                    b.wait_for("var p=document.querySelector('#help-panel-body');"
-                               "var o=p && p.querySelector('.help-panel-page a');"
-                               f"return o && o.getAttribute('href') === {href!r}"
-                               " && p.innerText.trim().length > 60", 6)
+                    b.wait_for(check, 6)
                 except AssertionError:
                     failed.append(f"{page}: {want}")
                 assert b.js("return location.pathname + location.search") == page, page
@@ -1425,7 +1437,9 @@ document.querySelectorAll('a.how-link').forEach(function(a){
   if (!p) out.push(words+' ('+slug+'): no control is drawn before it');
   else if (p.matches('a.how-link, a.info-link')) out.push(words+' ('+slug+'): a second help '
     + 'link beside the same control, after '+((p.getAttribute('aria-label')||p.textContent||'').trim()));
-  else if (p.getAttribute('data-op') !== slug) out.push(words+' ('+slug+'): beside '+name(p)
+  // C4738 ("One per card"): a link naming several pages documents a group of controls, and
+  // the control beside it is one of them.
+  else if (slug.split(',').indexOf(p.getAttribute('data-op')) < 0) out.push(words+' ('+slug+'): beside '+name(p)
     + ', which documents '+(p.getAttribute('data-op') || 'nothing'));
 });
 return [out, n];

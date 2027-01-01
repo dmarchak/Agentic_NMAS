@@ -56,6 +56,25 @@ def how_calls(text: str) -> list:
     return [m.group(1) for m in _HOW.finditer(text) if m.group(1)]
 
 
+_HOW_LIST = re.compile(r"\{\{\s*how\(\s*\[([^\]]*)\]")
+
+
+def how_pages(text: str) -> list:
+    """Every literal page a ``how(...)`` call names: one page, or each of a card's list
+    (C4738, "One per card": ``how(['deploy', 'persist'])``)."""
+    listed = [p for m in _HOW_LIST.finditer(text) for p in re.findall(r"'([a-z0-9-]+)'",
+                                                                       m.group(1))]
+    return how_calls(text) + listed
+
+
+#: The templates drawn "One per card" (the operator, 2027-01-01; C4738; board how-per-card):
+#: no "How does this work?" beside a control; the card's one link, in its header, names every
+#: operation its controls start. The rest still link each control, until each is converted.
+PER_CARD = {
+    "_deploy.html", "_capture.html", "_actions_menu.html",
+}
+
+
 #: (template, the control's label) -> why it starts no operation.
 NOT_AN_OPERATION = {
     ("_intent.html", "Discard"): "sets the changes tray's fields back to what committed intent "
@@ -573,9 +592,18 @@ def problems(templates: dict) -> list:
     control that does not exist."""
     bad, seen = [], set()
     for name, text in templates.items():
+        named = set(how_pages(text)) if name in PER_CARD else set()
         for c in controls(text):
             key = (name, c["label"])
-            if c["op"]:
+            if c["op"] and name in PER_CARD:
+                if _HOW.match(c["after"]) or _HOW_LIST.match(c["after"]):
+                    bad.append(f"{name}: {c['label']!r} carries its own how() link: one per "
+                               "card, in its header (C4738)")
+                # A loop's variable page is held by its loop's own test (the menu's).
+                if c["op"] not in named and "{{" not in c["op"]:
+                    bad.append(f"{name}: {c['label']!r} (data-op={c['op']}) is named by no "
+                               "how() link of its card")
+            elif c["op"]:
                 after = _HOW.match(c["after"])
                 page = (after.group(1) or after.group(2)) if after else ""
                 if not after:

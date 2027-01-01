@@ -46,15 +46,18 @@
       card in place of the tab; its href opens the page with the card without script. -#}
   <div class="page-buttons">
   {%- if changes.offered %}
-    <a class="btn btn-primary" data-op="deploy" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML">Plan a deploy…</a>{{ how('deploy', op='a deploy') }}
+    <a class="btn btn-primary" data-op="deploy" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML">Plan a deploy…</a>
   {%- else %}
     <span class="btn btn-primary" aria-disabled="true" title="Not offered: {{ changes.why }}">Plan a deploy…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span>
   {%- endif %}
   {%- if not held and (changes.offered or not changes.host) %}
-    <a class="btn" data-op="capture" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='capture') }}" hx-get="{{ url_for('device_v2.capture', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" title="{{ when.capture }}">Save running config</a>{{ how('capture', op='saving the running config') }}
+    <a class="btn" data-op="capture" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='capture') }}" hx-get="{{ url_for('device_v2.capture', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" title="{{ when.capture }}">Save running config</a>
   {%- else %}
     <span class="btn" aria-disabled="true" title="Not offered: {{ changes.why }}">Save running config<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span>
   {%- endif %}
+  {#- One per card (C4738; board how-per-card): the two buttons' one link, in words (a control
+      outside any card or menu), naming both their pages. -#}
+  {{ how(['deploy', 'capture']) }}
   </div>
   <div class="menu-wrap" x-data="menu" x-bind:data-editing="isOpen ? 'true' : 'false'" x-on:keydown.escape="close" x-on:click.outside="close" x-on:nmas-close-menu="close">
     <button type="button" class="btn" aria-haspopup="menu" x-bind:aria-expanded="expanded" x-on:click="toggle">More{{ icon('down', 14) }}</button>
@@ -75,7 +78,7 @@
       <div class="menu-group" role="group" aria-labelledby="am-g-change"><div class="menu-head" id="am-g-change" aria-hidden="true">Change what it runs</div>
       {% for label, op, words in [('Start intent from saved config…', 'seed', 'seeding'), ('Restore from…', 'restore', 'restore')] %}
       {%- if not held and (changes.offered or (op != 'restore' and not changes.host)) %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="{{ op }}" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op=op) }}" hx-get="{{ url_for('device_v2.' ~ op, name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when[op] }}">{{ label }}</a>{{ how(op, compact=True, op=words) }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="{{ op }}" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op=op) }}" hx-get="{{ url_for('device_v2.' ~ op, name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when[op] }}">{{ label }}</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">{{ label }}<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
@@ -83,12 +86,12 @@
       {#- Mode B lives in the deploy card (C403): the row opens it at what is left on the device;
           with nothing removable the server answers the row itself, and the menu stays open. -#}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal', menu='1') }}" hx-target="this" hx-swap="outerHTML" title="{{ when.removal }}">Remove lines…</a>{{ how('removal', compact=True, op='removal') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="removal" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='deploy', focus='removal') }}" hx-get="{{ url_for('device_v2.deploy', name=device.hostname, back=tab, focus='removal', menu='1') }}" hx-target="this" hx-swap="outerHTML" title="{{ when.removal }}">Remove lines…</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Remove lines…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="privileged" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='privileged') }}" hx-get="{{ url_for('privileged_v2.privileged', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.privileged }}">Run a privileged command…</a>{{ how('privileged', compact=True, op='privileged command') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="privileged" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='privileged') }}" hx-get="{{ url_for('privileged_v2.privileged', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.privileged }}">Run a privileged command…</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Run a privileged command…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
@@ -98,12 +101,12 @@
           whose save is held is rolled back by it, then Restore intent…. Retry needs a rollback's
           block (board 11); else it says why, on hover and for a screen reader. -#}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="revert-retry" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='revert') }}" hx-get="{{ url_for('device_v2.revert', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.revert }}">Revert intent…</a>{{ how('revert-retry', compact=True, op='revert') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="revert-retry" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='revert') }}" hx-get="{{ url_for('device_v2.revert', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.revert }}">Revert intent…</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">Revert intent…<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
       {%- if block.blocked %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="revert-retry" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='retry') }}" hx-get="{{ url_for('device_v2.retry', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.retry }}">Retry rolled-back change…</a>{{ how('revert-retry', compact=True, op='retry') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="revert-retry" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='retry') }}" hx-get="{{ url_for('device_v2.retry', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.retry }}">Retry rolled-back change…</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ block.why }}">Retry rolled-back change…<span class="sr-only"> (not offered: {{ block.why | times }})</span></span></div>
       {%- endif %}
@@ -111,7 +114,7 @@
       <div class="menu-group" role="group" aria-labelledby="am-g-keep"><div class="menu-head" id="am-g-keep" aria-hidden="true">Startup and sign-in</div>
       {% for label, op, words in [('Rotate credential…', 'rotate', 'rotation'), ('Persist', 'persist', 'persist')] %}
       {%- if changes.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="{{ op }}" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op=op) }}" hx-get="{{ url_for('device_v2.' ~ op, name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when[op] }}">{{ label }}</a>{{ how(op, compact=True, op=words) }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="{{ op }}" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op=op) }}" hx-get="{{ url_for('device_v2.' ~ op, name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when[op] }}">{{ label }}</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ changes.why }}">{{ label }}<span class="sr-only"> (not offered: {{ changes.why | times }})</span></span></div>
       {%- endif %}
@@ -119,7 +122,7 @@
       {#- Re-key (C2239): offered only while Mercury holds a refused SSH host key for the device;
           else it says why, as Revert and Retry do. -#}
       {%- if rekey.held %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="rekey" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='rekey') }}" hx-get="{{ url_for('device_v2.rekey', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.rekey }}">Accept new host key…</a>{{ how('rekey', compact=True, op='re-key') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="rekey" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='rekey') }}" hx-get="{{ url_for('device_v2.rekey', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.rekey }}">Accept new host key…</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ rekey.why }}">Accept new host key…<span class="sr-only"> (not offered: {{ rekey.why | times }})</span></span></div>
       {%- endif %}
@@ -129,16 +132,16 @@
       {%- if held %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ held.short }}">Reload…<span class="sr-only"> (not offered: {{ held.short | times }})</span></span></div>
       {%- else %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="reload" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='reload') }}" hx-get="{{ url_for('device_v2.reload_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.reload }}">Reload…</a>{{ how('reload', compact=True, op='reload') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="reload" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='reload') }}" hx-get="{{ url_for('device_v2.reload_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.reload }}">Reload…</a></div>
       {%- endif %}
       {#- Declare a planned restart… (C1361, board planned-restart A): a window over the device
           before a restart Mercury does not make (a power cycle, a console reload, a
           rebuild); it sends nothing to the device, so it is always offered, held or not. -#}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="planned-restart" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='planned_restart') }}" hx-get="{{ url_for('device_v2.planned_restart_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.planned_restart }}">Declare a planned restart…</a>{{ how('planned-restart', compact=True, op='a planned restart') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="planned-restart" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='planned_restart') }}" hx-get="{{ url_for('device_v2.planned_restart_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.planned_restart }}">Declare a planned restart…</a></div>
       {#- Verify again (C2280): offered only while the device's last reload ended not verified,
           as its Needs attention row offers it; else it says why. -#}
       {%- if verify_again and verify_again.offered %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="reload" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='reload_verify') }}" hx-get="{{ url_for('device_v2.reload_verify_offer', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.verify_again }}">Verify again…</a>{{ how('reload', section='verify-again', compact=True, op='verify again') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="reload" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='reload_verify') }}" hx-get="{{ url_for('device_v2.reload_verify_offer', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.verify_again }}">Verify again…</a></div>
       {%- else %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ verify_again.why if verify_again else 'not read' }}">Verify again…<span class="sr-only"> (not offered: {{ (verify_again.why if verify_again else 'not read') | times }})</span></span></div>
       {%- endif %}
@@ -146,10 +149,10 @@
       <div class="menu-group" role="group" aria-labelledby="am-g-check"><div class="menu-head" id="am-g-check" aria-hidden="true">Check and test it</div>
       {#- Check drift now (C2336): one device's drift read, read-only, its result on its drift
           row; always offered. -#}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="drift-check" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='drift_check') }}" hx-get="{{ url_for('device_v2.drift_check_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.drift_check }}">Check drift now…</a>{{ how('drift-check', compact=True, op='Check drift now') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="drift-check" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='drift_check') }}" hx-get="{{ url_for('device_v2.drift_check_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.drift_check }}">Check drift now…</a></div>
       {#- Diagnose… (board H, artboard I; H16): a runbook's reads, read-only, its diagnosis drawn
           in its card; always offered. -#}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="diagnose" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='diagnose') }}" hx-get="{{ url_for('device_v2.diagnose_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.diagnose }}">Diagnose…</a>{{ how('diagnose', compact=True, op='a diagnosis') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="diagnose" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='diagnose') }}" hx-get="{{ url_for('device_v2.diagnose_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.diagnose }}">Diagnose…</a></div>
       {#- Declare a fault drill… (the operator's decision, 2026-11-11): before a fault is injected,
           so its incident is a drill; it sends nothing, so it is always offered. While a drill
           is open on the device the row ends it instead (overnight item 9, 2026-11-12): one
@@ -160,16 +163,17 @@
       {%- if drill.why %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ drill.why }}">Declare a fault drill…<span class="sr-only"> (not offered: {{ drill.why | times }})</span></span></div>
       {%- elif drill.id %}
-      <div class="menu-row"><button type="button" role="menuitem" class="menu-item" data-op="fault-drill" hx-post="{{ url_for('device_v2.fault_drill_end') }}" hx-vals='{{ {"list": list_name, "device": device.hostname, "back": tab, "drill": drill.id} | tojson }}' hx-target="#tab-body" hx-swap="innerHTML" hx-disabled-elt="this" x-on:htmx:after-request="close" title="Ends {{ drill.id }} now: an incident on {{ device.hostname }} from now is real; sends nothing to {{ device.hostname }}"{{ gate('configure') }}><span class="op-idle">End the fault drill (until {{ clock(drill.until) }})</span><span class="op-busy">Ending the drill…</span></button>{{ how('fault-drill', section='end', compact=True, op='ending a fault drill') }}</div>
+      <div class="menu-row"><button type="button" role="menuitem" class="menu-item" data-op="fault-drill" hx-post="{{ url_for('device_v2.fault_drill_end') }}" hx-vals='{{ {"list": list_name, "device": device.hostname, "back": tab, "drill": drill.id} | tojson }}' hx-target="#tab-body" hx-swap="innerHTML" hx-disabled-elt="this" x-on:htmx:after-request="close" title="Ends {{ drill.id }} now: an incident on {{ device.hostname }} from now is real; sends nothing to {{ device.hostname }}"{{ gate('configure') }}><span class="op-idle">End the fault drill (until {{ clock(drill.until) }})</span><span class="op-busy">Ending the drill…</span></button></div>
       {%- else %}
-      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="fault-drill" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='declare_drill') }}" hx-get="{{ url_for('device_v2.fault_drill_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.fault_drill }}">Declare a fault drill…</a>{{ how('fault-drill', compact=True, op='a fault drill') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item" data-op="fault-drill" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='declare_drill') }}" hx-get="{{ url_for('device_v2.fault_drill_card', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="{{ when.fault_drill }}">Declare a fault drill…</a></div>
       {%- endif %}
       </div>
       <div class="menu-rule"></div>
       {%- if held %}
       <div class="menu-row"><span role="menuitem" class="menu-item" aria-disabled="true" title="Not offered: {{ held.short }}">Retire…<span class="sr-only"> (not offered: {{ held.short | times }})</span></span></div>
       {%- else %}
-      <div class="menu-row"><a role="menuitem" class="menu-item danger" data-op="retire" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='retire') }}" hx-get="{{ url_for('device_v2.retire', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="Sends nothing to {{ device.hostname }}: takes it out of management in {{ brand.short }}'s records and, where NetBox writes are on, in NetBox's record of it. Its preview lists every change, and what survives and where, before anything is done.">Retire…</a>{{ how('retire', compact=True, op='retirement') }}</div>
+      <div class="menu-row"><a role="menuitem" class="menu-item danger" data-op="retire" href="{{ url_for('device_v2.device', name=device.hostname, tab=tab, op='retire') }}" hx-get="{{ url_for('device_v2.retire', name=device.hostname, back=tab) }}" hx-target="#tab-body" hx-swap="innerHTML" x-on:htmx:after-request="close" title="Sends nothing to {{ device.hostname }}: takes it out of management in {{ brand.short }}'s records and, where NetBox writes are on, in NetBox's record of it. Its preview lists every change, and what survives and where, before anything is done.">Retire…</a></div>
       {%- endif %}
+      <div class="menu-foot">{{ how(['seed', 'restore', 'removal', 'privileged', 'revert-retry', 'rotate', 'persist', 'rekey', 'reload', 'planned-restart', 'drift-check', 'diagnose', 'fault-drill', 'retire'], these=True) }}</div>
     </div>
   </div>

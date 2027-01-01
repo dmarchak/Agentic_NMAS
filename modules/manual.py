@@ -490,6 +490,30 @@ def source(slug: str) -> str:
     return text.replace(PRODUCT, brand.PRODUCT_SHORT)
 
 
+def gist(slug: str) -> str:
+    """The page's first sentence, as plain words: what a card's one "How does this work?"
+    panel says of each operation the card offers (C4738, board how-per-card B), read from the
+    page's own file, never a second copy of its words. The first paragraph after the title,
+    its links, code and emphasis reduced to their words, cut after its first full stop."""
+    para = []
+    for line in source(slug).splitlines()[1:]:
+        s = line.strip()
+        if not s:
+            if para:
+                break
+            continue
+        if s.startswith(("#", "!", "|", "<", ">", "-", "```")):
+            if para:
+                break
+            continue
+        para.append(s)
+    text = " ".join(para)
+    text = _INLINE.sub(lambda m: next(g for g in (m.group(1), m.group(2), m.group(3),
+                                                   m.group(4)) if g is not None), text)
+    m = re.search(r"^(.+?[.!?])(\s|$)", text)
+    return m.group(1) if m else text
+
+
 def declared_steps(op: str) -> list:
     """The step keys the code declares for *op*, read from the code itself."""
     ref = OPERATIONS[op]

@@ -136,8 +136,12 @@ class TestTheMenu:
         assert 'hx-post="/v2/device/r2/capture/start?list=Lab"' in start
         assert '"back": "overview"' in start
         assert _left(lab) == kept, "the page and the card's opening start no read"
-        # Its help is in words (the layout rule: a control outside any card or menu).
-        assert "<span>How does saving the running config work?</span>" in row
+        # Its help is in words (the layout rule: a control outside any card or menu). Premise
+        # corrected (C4738, the operator's "One per card"): the two buttons share one link,
+        # after them, naming both their pages.
+        link = bar[bar.index('class="how-link'):]
+        assert 'data-manual="deploy,capture"' in link and "<span>How does this work?</span>" in link
+        assert bar.count('class="how-link') == 1
         menu = html[html.index('role="menu"'):html.index('class="tabs"')]
         # The menu holds items only (the operator, 2026-11-11): its general explanation is
         # the manual's Actions section, opened by the (i) beside the menu.

@@ -76,9 +76,19 @@
     words beside a button, or the (i) alone on a menu row (compact), its accessible name saying
     which operation. It is placed right after the control it explains, which carries
     data-op="<the same page>"; tests/test_manual.py holds every action to that. -#}
-{% macro how(slug, section='', compact=False, op='') -%}
-{%- set words = 'How does ' ~ op ~ ' work?' if op else 'How does this work?' -%}
+{% macro how(slug, section='', compact=False, op='', these=False) -%}
+{#- *slug* one page, or a card's list of them (C4738, "One per card"; board how-per-card): a
+    list of several opens the panel on each page's title and first sentence (`help_panel_list`);
+    *these* words it "How do these work?" for a section of rows. -#}
+{%- set pages = [slug] if slug is string else (slug | unique | list) -%}
+{%- if pages | length > 1 -%}
+{%- set words = 'How do these work?' if these else 'How does this work?' -%}
+<a class="how-link{{ ' compact' if compact }}" href="{{ url_for('v2.help_page', slug=pages[0]) }}" hx-get="{{ url_for('v2.help_panel_list', pages=pages | join(',')) }}" hx-target="#help-panel-body" hx-swap="innerHTML" hx-select="unset" x-on:click="openHelp" data-manual="{{ pages | join(',') }}"{% if compact %} title="{{ words }}" aria-label="{{ words }}"{% endif %}>{{ icon('info', 15) }}{% if not compact %}<span>{{ words }}</span>{% endif %}</a>
+{%- else -%}
+{%- set slug = pages[0] -%}
+{%- set words = 'How does ' ~ op ~ ' work?' if op else ('How do these work?' if these else 'How does this work?') -%}
 <a class="how-link{{ ' compact' if compact }}" href="{{ url_for('v2.help_page', slug=slug) }}{{ '#' ~ section if section }}" hx-get="{{ url_for('v2.help_panel', slug=slug, section=section) if section else url_for('v2.help_panel', slug=slug) }}" hx-target="#help-panel-body" hx-swap="innerHTML" hx-select="unset" x-on:click="openHelp" data-manual="{{ slug }}{{ '#' ~ section if section }}"{% if compact %} title="How does this work?" aria-label="{{ words }}"{% endif %}>{{ icon('info', 15) }}{% if not compact %}<span>{{ words }}</span>{% endif %}</a>
+{%- endif -%}
 {%- endmacro %}
 
 {#- A setting's one-line description (the week plan of 2026-11-23, Stage 5): what the setting

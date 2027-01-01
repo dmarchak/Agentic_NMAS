@@ -193,8 +193,11 @@ class TestTheScreensReachIt:
         row of the Actions menu."""
         menu = open(os.path.join(ROOT, "templates", "v2", "_actions_menu.html"),
                     encoding="utf-8").read()
-        assert re.search(r'<a class="btn" data-op="capture" [^>]*>Save running config</a>'
-                         r"\{\{ how\('capture', op='saving the running config'\) \}\}", menu)
+        assert re.search(r'<a class="btn" data-op="capture" [^>]*>Save running config</a>', menu)
+        # Premise corrected (C4738, the operator's "One per card"): the buttons' one link,
+        # after them, names capture among their pages.
+        buttons = menu[menu.index('class="page-buttons"'):menu.index('class="menu-wrap"')]
+        assert "{{ how(['deploy', 'capture']) }}" in buttons
 
     def test_the_old_one_click_route_is_gone(self):
         """The one-click Save All is gone, and the capture is v2's device page's: its start

@@ -17,6 +17,8 @@ The suite runs in CI, so a new screen or operation without its manual fails it.
 import os
 import re
 
+import markupsafe
+
 import pytest
 
 from modules import manual
@@ -448,8 +450,45 @@ class TestEveryActionHasItsLink:
         for text in _templates().values():
             for m in re.finditer(r"how\(\s*'([a-z0-9-]+)'(?:\s*,\s*'([a-z0-9-]*)')?", text):
                 calls.append((m.group(1), m.group(2) or ""))
+            # A card's list of pages (C4738, "One per card"): each page in it.
+            for m in A._HOW_LIST.finditer(text):
+                calls += [(p, "") for p in re.findall(r"'([a-z0-9-]+)'", m.group(1))]
         assert len(calls) >= 20
         assert unresolved(calls) == []
+
+    def test_c4738_a_card_s_list_opens_each_page_s_first_sentence(self):
+        """One per card (the operator, 2027-01-01; board how-per-card B): the Deploy card's
+        link, pressed, opens the panel on each operation the card offers, by its title and
+        its page's first sentence, each with Open onto its page; a page the manual lacks is
+        said, never dropped."""
+        from modules import manual
+        text = _templates()["_deploy.html"]
+        assert "{{ how(['deploy', 'capture'])" in text
+        r = _client().get("/v2/help/panel?pages=deploy,capture")
+        body = r.get_data(as_text=True)
+        assert r.status_code == 200
+        for slug in ("deploy", "capture"):
+            assert manual.page(slug)["title"] in body
+            assert str(markupsafe.escape(manual.gist(slug))) in body
+            assert f'hx-get="/v2/help/{slug}/panel"' in body
+        assert manual.gist("deploy").startswith("A deploy moves a device toward its committed")
+        missing = _client().get("/v2/help/panel?pages=deploy,no-such-page")
+        assert missing.status_code == 404
+        assert "no-such-page" in missing.get_data(as_text=True)
+
+    def test_c4738_the_macro_draws_a_list_as_the_list_panel_and_one_page_as_before(self):
+        from flask import render_template_string
+        from app import app
+        with app.test_request_context():
+            many = render_template_string(
+                "{% from 'v2/_macros.html' import how %}{{ how(['deploy', 'persist']) }}")
+            one = render_template_string(
+                "{% from 'v2/_macros.html' import how %}{{ how(['deploy']) }}")
+            same = render_template_string(
+                "{% from 'v2/_macros.html' import how %}{{ how('deploy') }}")
+        assert 'hx-get="/v2/help/panel?pages=deploy,persist"' in many
+        assert 'data-manual="deploy,persist"' in many and "How does this work?" in many
+        assert one == same and 'hx-get="/v2/help/deploy/panel"' in one
 
     def test_c901_a_link_names_its_operation_in_words_never_its_slug(self):
         """C901 (item 3): `op=` is drawn as "How does <op> work?"; a hyphenated page slug
@@ -469,6 +508,8 @@ class TestEveryActionHasItsLink:
         assert len(ops) >= 4      # capture, restore, rotate, persist (2026-10-03); removal and
         #                           seed stand alone, each held by the action test above
         assert unresolved([(o, "") for o in ops]) == []
+        # One per card (C4738): the menu's one link names each loop's page too.
+        assert set(ops) <= set(A.how_pages(text)), set(ops) - set(A.how_pages(text))
 
     def test_an_unlinked_action_is_found(self):
         planted = {"x.html": '<button type="button" class="btn btn-primary">Do it</button>'}
