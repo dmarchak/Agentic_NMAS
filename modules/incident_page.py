@@ -2040,8 +2040,12 @@ def _page(network: str, incident_id: str, attention, laps: list) -> dict:
               # A can't-fix is a decision working as designed too (the operator, 2026-11-15:
               # "no red ... "can't fix" chip for a decision working as designed"): neutral,
               # its decision's words on the hover; the header says a person is needed.
+              # Beside Cancelled (a person declined the fix, then its cause ended), the
+              # decision's answer is drawn neutral: nothing was healed, so no green (C4104).
               "level": (("hold" if outcome in HOLD_OUTCOMES else
                          "decision" if outcome in run_card.DECISION_NEEDS else
+                         "neutral" if state == "cancelled"
+                         and outcome in run_card.DECISION_GOOD else
                          card.get("level") if card and card.get("state") == "result" else
                          "ok" if outcome in run_card.HEALED + run_card.DECISION_GOOD
                          else run_card.level_of(outcome)) if entry else ""),

@@ -697,13 +697,13 @@ class TestTheStates:
         # holds its state words, the reason on its hover.
         assert text_of(cell(body, "ttr")).endswith("not repaired")
         assert 'title="Not repaired: the fix was declined."' in cell(body, "ttr")
-        # Premise corrected (ruling 18; measured 2026-11-18): its newest decision is the clean
-        # read's "nothing to heal", drawn green as every nothing-to-heal is
-        # (`run_card.DECISION_GOOD`): the one green, never a fix claimed.
+        # Premise corrected (C4104, 2027-01-01): its newest decision is the clean read's
+        # "nothing to heal", drawn neutral beside Cancelled: nothing was healed, so no green
+        # and no fix claimed.
         live = body.split('id="incident-live"', 1)[1]
-        assert fixed_claims(body) == ["a green outcome"] and "data-attempt=" not in body
-        assert ": nothing to heal" in text_of(live.split(
-            'data-outcome-level="ok"', 1)[1].split("</span>", 2)[0] + "</span>")
+        assert fixed_claims(body) == [] and "data-attempt=" not in body
+        badge = live.split('data-outcome-level="neutral"', 1)[1].split("</span>", 2)[0]
+        assert ": nothing to heal" in text_of(badge + "</span>") and "badge-ok" not in badge
 
     def test_a_declined_fix_whose_cause_stands_needs_a_person(self, client):
         """Ruling 18 (the operator, 2026-11-18): a decline with the departure still on the

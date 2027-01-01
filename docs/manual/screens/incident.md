@@ -90,7 +90,8 @@ attention and on History, and the email that tells the team. Under it:
   not pass was followed by a later self-healing decision on the same device that found nothing
   to heal or healed it (its Needs attention row leaves at the same moment). **Cancelled**: a
   person declined the fix proposed, and what it would have fixed has since gone (until then
-  the declined incident stays open and needs a person). An incident its record closed on a
+  the declined incident stays open and needs a person); the decision that read it gone, "nothing
+  to heal", is drawn neutral there, never green, since nothing was healed. An incident its record closed on a
   heal that did not heal, before only a healed heal closed an incident, with nothing confirming
   the fix since, reads **Needs a person**: an incident closes only on a healed outcome
   ([Confirm first](heal#confirm)); never Fixed.
