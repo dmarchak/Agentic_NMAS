@@ -56,7 +56,7 @@ REMOVED_FIELDS = {"ipam/prefixes": ("site",)}
 RENDERED = {"dcim/sites": (("region",), ()),
             "dcim/devices": (("primary_ip4", "primary_ip6"), ()),
             "dcim/interfaces": (("vrf", "lag", "untagged_vlan"), ("type", "mode", "duplex")),
-            "ipam/prefixes": (("role", "vrf"), ()),
+            "ipam/prefixes": (("role", "vrf", "vlan"), ()),
             "ipam/ip-addresses": (("vrf",), ())}
 
 #: Where each rendered foreign key points, and the fields of NetBox 4.x's brief serializer
@@ -67,7 +67,14 @@ BRIEF = {"region": ("dcim/regions", ("name", "slug")),
          "vrf": ("ipam/vrfs", ("name", "rd")),
          "lag": ("dcim/interfaces", ("name",)),
          "untagged_vlan": ("ipam/vlans", ("name", "vid")),
+         "vlan": ("ipam/vlans", ("name", "vid")),
+         "tagged_vlans": ("ipam/vlans", ("name", "vid")),
          "role": ("ipam/roles", ("name", "slug"))}
+
+#: Per endpoint, the foreign keys holding a LIST that NetBox renders as a list of brief objects
+#: (found measuring C1037: an interface's `tagged_vlans`, sent as ids, reads back as ``[{"id", "name", "vid"}]``;
+#: the client compares them by ``v["id"]``, which a list of bare ids broke on a re-import).
+RENDERED_LISTS = {"dcim/interfaces": ("tagged_vlans",)}
 
 #: Objects that take NetBox 4.2+'s generic scope, stored as `scope_type` ("app.model") and
 #: `scope_id`, both null when unset, and returned with a read-only nested `scope` (the scoped
@@ -311,6 +318,17 @@ class FakeNetBox:
                 where, fields = BRIEF[f]
                 held = next((o for o in self.store.get(where, []) if o.get("id") == obj[f]), {})
                 obj[f] = dict({"id": obj[f]}, **{k: held[k] for k in fields if k in held})
+        for f in RENDERED_LISTS.get(endpoint, ()):
+            if isinstance(obj.get(f), list):
+                where, fields = BRIEF[f]
+                briefs = []
+                for v in obj[f]:
+                    if isinstance(v, int) and not isinstance(v, bool):
+                        held = next((o for o in self.store.get(where, []) if o.get("id") == v),
+                                    {})
+                        v = dict({"id": v}, **{k: held[k] for k in fields if k in held})
+                    briefs.append(v)
+                obj[f] = briefs
         for f in choices:
             if isinstance(obj.get(f), str):
                 obj[f] = {"value": obj[f], "label": obj[f]}

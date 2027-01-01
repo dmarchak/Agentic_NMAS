@@ -135,6 +135,11 @@ def _iface(nb, name):
     return next(o for o in nb.objects("dcim/interfaces") if o["name"] == name)
 
 
+def _tagged(iface) -> list:
+    """An interface's tagged VLANs by id: NetBox renders them as brief objects (found measuring C1037)."""
+    return [v["id"] for v in iface.get("tagged_vlans") or []]
+
+
 def _held(nb, iface):
     return sorted(o["address"] for o in nb.objects("ipam/ip-addresses")
                   if o.get("assigned_object_id") == iface["id"])
@@ -158,7 +163,7 @@ class TestTheSubinterfaceIsWritten:
         nb, site, _core, role, vlans = _box()
         _upsert(nb, site, role)
         sub = _iface(nb, SUB)
-        assert sub["mode"]["value"] == "tagged" and sub["tagged_vlans"] == [vlans["mine"]["id"]]
+        assert sub["mode"]["value"] == "tagged" and _tagged(sub) == [vlans["mine"]["id"]]
         assert not [p for e, p in nb.posts if e == "ipam/vlans"], "no VLAN is created"
 
     def test_its_addresses_go_on_it_ipv4_and_ipv6(self):
@@ -183,7 +188,7 @@ class TestTheVlanIsRefusedByName:
         sub = _iface(nb, SUB)
         assert sub["type"]["value"] == "virtual" and not sub.get("mode") \
             and not sub.get("tagged_vlans")
-        assert vlans["core"]["id"] not in (sub.get("tagged_vlans") or [])
+        assert vlans["core"]["id"] not in _tagged(sub)
         said = " ".join(str(f) for f in failures)
         assert "VLAN 10" in said and SUB in said and "Lab VLANs" in said
         assert _held(nb, sub) == ["192.0.2.1/24", "2001:db8:10::1/64"]
@@ -208,7 +213,7 @@ class TestTheVlanIsRefusedByName:
         held = nb.seed("dcim/devices", {"name": "r2", "site": {"id": core["id"]},
                                         "role": {"id": role["id"]}})
         _upsert(nb, site, role, netbox_id=held["id"])
-        assert _iface(nb, SUB)["tagged_vlans"] == [vlans["core"]["id"]]
+        assert _tagged(_iface(nb, SUB)) == [vlans["core"]["id"]]
 
 
 class TestTheFakeRefusesWhatNetBoxRefused:

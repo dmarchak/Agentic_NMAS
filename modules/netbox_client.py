@@ -1214,12 +1214,69 @@ def _ensure_interface(session, base: str, device_id: int,
                       tagged_vlan_ids: Optional[list] = None,
                       duplex: Optional[str] = None,
                       mgmt_only: bool = False,
-                      parent_id: Optional[int] = None) -> dict:
+                      parent_id: Optional[int] = None,
+                      held: Optional["_DeviceHeld"] = None) -> dict:
     """Get-or-create a DCIM interface, updating physical attributes if changed.
 
-    *parent_id*: a SUBINTERFACE's parent (C1492): the interface is `virtual`, under it."""
+    *parent_id*: a SUBINTERFACE's parent (C1492): the interface is `virtual`, under it.
+    *held*: the device's interfaces read once (C1037), kept up to date with what this writes;
+    without it the interface is looked up by name."""
+    if held is not None:
+        return held.interface(name, _ensure_interface_now(
+            session, base, held.interfaces.get(name), device_id, name, description, mac, mtu,
+            enabled, speed_mbps, vrf_id, lag_id, mode, untagged_vlan_id, tagged_vlan_ids,
+            duplex, mgmt_only, parent_id))
     existing = _nb_first(session, base, "dcim/interfaces/",
                          device_id=device_id, name=name)
+    return _ensure_interface_now(session, base, existing, device_id, name, description, mac,
+                                 mtu, enabled, speed_mbps, vrf_id, lag_id, mode,
+                                 untagged_vlan_id, tagged_vlan_ids, duplex, mgmt_only, parent_id)
+
+
+class _DeviceHeld:
+    """One device's NetBox interfaces and their addresses, read once for its import (C1037:
+    about 600 requests for 9 devices, most of them one lookup per interface and per address),
+    and kept up to date with each create and update the import makes, so a later lookup in the
+    same import answers what a fresh read would. `read` returns None when either read fails:
+    the import then looks each one up, as before."""
+
+    def __init__(self, interfaces: list, addresses: list):
+        self.interfaces = {o.get("name"): o for o in interfaces}
+        self.addresses: dict = {}
+        for a in addresses:
+            if (a.get("assigned_object_type") or "") == "dcim.interface":
+                self.addresses.setdefault(a.get("assigned_object_id"), []).append(a)
+
+    @classmethod
+    def read(cls, session, base: str, device_id) -> Optional["_DeviceHeld"]:
+        try:
+            return cls(_nb_get(session, base, "dcim/interfaces/", device_id=device_id),
+                       _nb_get(session, base, "ipam/ip-addresses/", device_id=device_id))
+        except Exception as exc:                       # noqa: BLE001 - logged, falls back
+            log.warning("netbox: device %s's interfaces and addresses not read in one "
+                        "read (%s); each is looked up", device_id, exc)
+            return None
+
+    def interface(self, name: str, obj: dict) -> dict:
+        if obj and obj.get("id") is not None:
+            self.interfaces[name] = obj
+        return obj
+
+    def on(self, interface_id) -> list:
+        return list(self.addresses.get(interface_id, []))
+
+    def address(self, interface_id, obj: dict) -> dict:
+        if obj and obj.get("id") is not None:
+            mine = self.addresses.setdefault(interface_id, [])
+            mine[:] = [a for a in mine if a.get("id") != obj["id"]] + [obj]
+        return obj
+
+
+def _ensure_interface_now(session, base: str, existing: Optional[dict], device_id: int,
+                          name: str, description, mac, mtu, enabled, speed_mbps, vrf_id,
+                          lag_id, mode, untagged_vlan_id, tagged_vlan_ids, duplex, mgmt_only,
+                          parent_id) -> dict:
+    """`_ensure_interface`'s write, given the interface NetBox holds by that name (or None)."""
     iface_type = "virtual" if parent_id else _netbox_iface_type(name)
     payload: dict = {
         "device":      device_id,
@@ -1385,28 +1442,48 @@ def _site_vlan(session, base: str, site_id, vid: int) -> tuple:
 
 
 def _subinterface_vlan(session, base: str, nb_intf: dict, intf: dict, device: dict,
-                       list_site_id, hostname: str, stats: dict) -> None:
+                       list_site_id, hostname: str, stats: dict) -> Optional[dict]:
     """Give a written subinterface its VLAN as 802.1Q tagged (C1492): its device's site's
     (`_site_vlan`, the record's own site, which an update never moves, else the list's), in a
     write of its own after the interface, so a refusal leaves the interface and its addresses
-    written. Refused by name when the site's groups hold none; already so, nothing written."""
+    written. Refused by name when the site's groups hold none; already so, nothing written.
+    Answers the VLAN resolved (None when refused), which its prefix carries (C1518)."""
     vid = intf.get("dot1q_tag")
     site_id = _object_id((device or {}).get("site")) or list_site_id
     vlan, why = _site_vlan(session, base, site_id, vid)
     if vlan is None:
         _write_failed(f"VLAN {vid} on {intf['name']}", RuntimeError(why), hostname)
-        return
+        return None
     held_mode = nb_intf.get("mode")
     held_mode = held_mode.get("value") if isinstance(held_mode, dict) else held_mode
     held = sorted(_object_id(v) for v in nb_intf.get("tagged_vlans") or [])
     if held_mode == "tagged" and held == [vlan["id"]]:
-        return
+        return vlan
     try:
         _nb_patch(session, base, f"dcim/interfaces/{nb_intf['id']}/",
                   {"mode": "tagged", "tagged_vlans": [vlan["id"]]})
         stats["vlans_synced"] = stats.get("vlans_synced", 0) + 1
     except Exception as exc:                           # noqa: BLE001 - said, never silent
         _write_failed(f"VLAN {vid} on {intf['name']} (802.1Q tagged)", exc, hostname)
+    return vlan
+
+
+#: An SVI's name, its VLAN's number captured (``Vlan10``, ``vlan 10`` as some platforms print it).
+SVI_NAME = re.compile(r"(?i)^vlan\s*(\d{1,4})$")
+
+
+def _svi_vlan(session, base: str, intf: dict, site_id, hostname: str) -> Optional[dict]:
+    """An SVI's own VLAN (C1518), resolved as an access port's is (`_ensure_vlan` at the
+    network's site); None for any other interface, or when it cannot be resolved (said)."""
+    m = SVI_NAME.match(str(intf.get("name") or "").strip())
+    if not m or not 1 <= int(m.group(1)) <= 4094:
+        return None
+    vid = int(m.group(1))
+    try:
+        return _ensure_vlan(session, base, vid, f"VLAN{vid}", site_id)
+    except Exception as exc:                           # noqa: BLE001 - said, never silent
+        _write_failed(f"VLAN {vid} of {intf['name']} (its prefix's)", exc, hostname)
+        return None
 
 
 #: A prefix's site, as NetBox 4.2 and later take it (C1010). NetBox 4.2.0 replaced the `site`
@@ -1462,8 +1539,12 @@ def _ensure_prefix(session, base: str, prefix: str,
                    description: str = "",
                    site_id: Optional[int] = None,
                    vrf_id: Optional[int] = None,
-                   role_id: Optional[int] = None) -> dict:
-    """Get-or-create an IPAM prefix (network/subnet), at the network's site (C1010)."""
+                   role_id: Optional[int] = None,
+                   vlan_id: Optional[int] = None) -> dict:
+    """Get-or-create an IPAM prefix (network/subnet), at *site_id*: its device record's own site,
+    else the network's (C1010, C1515). *vlan_id*: the VLAN of the interface it is seen on, an
+    SVI's or a subinterface's (C1518), set on a create and filled on an existing prefix only
+    where Mercury may edit it and it has none; a person's VLAN, or another, is never moved."""
     params: dict = {"prefix": prefix}
     if vrf_id:
         params["vrf_id"] = vrf_id
@@ -1475,6 +1556,9 @@ def _ensure_prefix(session, base: str, prefix: str,
         if role_id and (existing.get("role") or {}).get("id") != role_id \
                 and _mercury_may_edit(existing, "ipam/prefixes"):
             update["role"] = role_id
+        if vlan_id and not existing.get("vlan") \
+                and _mercury_may_edit(existing, "ipam/prefixes"):
+            update["vlan"] = vlan_id
         scope = _prefix_scope_backfill(existing, site_id)
         update.update(scope)
         if update:
@@ -1497,6 +1581,8 @@ def _ensure_prefix(session, base: str, prefix: str,
         payload["vrf"] = vrf_id
     if role_id is not None:
         payload["role"] = role_id
+    if vlan_id is not None:
+        payload["vlan"] = vlan_id
     obj = _nb_post(session, base, "ipam/prefixes/", payload)
     _check_prefix_scope(obj, prefix, _prefix_scope(site_id))
     return obj
@@ -1572,8 +1658,10 @@ def _ensure_ip_address(session, base: str, address_cidr: str,
                        interface_id: int,
                        description: str = "",
                        vrf_id: Optional[int] = None,
-                       stats: Optional[dict] = None) -> dict:
-    """Get-or-create this address **on this interface**.
+                       stats: Optional[dict] = None,
+                       held: Optional[_DeviceHeld] = None) -> dict:
+    """Get-or-create this address **on this interface**. *held*: the device's addresses read
+    once (C1037, `_DeviceHeld`), kept up to date with what this writes.
 
     **The key is the interface, not the address.** The question is *"does
     this interface already have this address"*, never *"does this address
@@ -1622,9 +1710,21 @@ def _ensure_ip_address(session, base: str, address_cidr: str,
     # Scoped to the interface, then matched by value in Python: the answer
     # is a handful of rows, and it does not depend on NetBox accepting a
     # particular combination of filter names.
-    matches = [obj for obj in _nb_get(session, base, "ipam/ip-addresses/",
-                                      interface_id=interface_id)
-               if _same_address(obj.get("address"), address_cidr)]
+    on_it = (held.on(interface_id) if held is not None else
+             _nb_get(session, base, "ipam/ip-addresses/", interface_id=interface_id))
+    matches = [obj for obj in on_it if _same_address(obj.get("address"), address_cidr)]
+    if held is not None:
+        return held.address(interface_id, _ensure_ip_address_now(
+            session, base, address_cidr, interface_id, description, vrf_id, stats, matches))
+    return _ensure_ip_address_now(session, base, address_cidr, interface_id, description,
+                                  vrf_id, stats, matches)
+
+
+def _ensure_ip_address_now(session, base: str, address_cidr: str, interface_id: int,
+                           description: str, vrf_id: Optional[int], stats: Optional[dict],
+                           matches: list) -> dict:
+    """`_ensure_ip_address`'s write, given the objects of this value already on the
+    interface."""
     existing = _pick_address_object(matches, vrf_id)
     if len(matches) > 1:
         # The sync that never settled (C470, 2026-10-05): s1, s2 and s3 each held ONE
@@ -2582,6 +2682,13 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                 prefix_role_id_cache[name] = None
         return prefix_role_id_cache[name]
 
+    # C1515: a prefix Mercury creates is scoped to the site of the device it is seen on (the
+    # record's own site, which an update never moves; a Planned record a person placed in
+    # another site keeps it), else the network's. A prefix already scoped is never moved, and
+    # one Mercury did not create is never touched (`_prefix_scope_backfill`).
+    prefix_site_id = _object_id((device or {}).get("site")) or site_id
+    # C1037: the device's interfaces and addresses read once, not one lookup each.
+    held = _DeviceHeld.read(session, base, device_id)
     for intf in (interfaces or []):
         try:
             # Management-only interface — same name heuristic already used for
@@ -2608,9 +2715,10 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
             parent_name = _subinterface_parent(intf)
             parent_id: Optional[int] = None
             if parent_name:
-                parent_id = nb_iface_map.get(parent_name) or (_nb_first(
-                    session, base, "dcim/interfaces/", device_id=device_id,
-                    name=parent_name) or {}).get("id")
+                parent_id = nb_iface_map.get(parent_name) or (
+                    (held.interfaces.get(parent_name) if held is not None else _nb_first(
+                        session, base, "dcim/interfaces/", device_id=device_id,
+                        name=parent_name)) or {}).get("id")
                 if not parent_id:
                     _write_failed(f"parent of subinterface {intf['name']}", RuntimeError(
                         f"its parent {parent_name} is not in NetBox, so it is not placed "
@@ -2660,11 +2768,17 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                 duplex=intf.get("duplex"),
                 mgmt_only=iface_is_mgmt,
                 parent_id=parent_id,
+                held=held,
             )
             nb_iface_map[intf["name"]] = nb_intf["id"]
+            # C1518: the VLAN each prefix seen on this interface carries: a subinterface's
+            # (its device's site's VLAN group), or an SVI's (as an access port's is).
+            # An SVI's is resolved below, only once its addresses are modelled.
+            prefix_vlan = None
             if parent_name:
-                _subinterface_vlan(session, base, nb_intf, intf, device, site_id, hostname,
-                                   ipam_stats)
+                prefix_vlan = _subinterface_vlan(session, base, nb_intf, intf, device, site_id,
+                                                 hostname, ipam_stats)
+            prefix_vlan_id = (prefix_vlan or {}).get("id")
             # Alias under the abbreviated form too — LLDP commonly reports
             # local interfaces abbreviated (see _shorten_iface_name) even
             # though the golden config and CDP both use the full name.
@@ -2711,6 +2825,10 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                          "excluded", hostname, intf.get("name"), vrf_name)
                 continue
 
+            if not parent_name and (intf.get("cidr") or intf.get("ipv6_addresses")):
+                prefix_vlan_id = (_svi_vlan(session, base, intf, site_id, hostname)
+                                  or {}).get("id")
+
             # Primary IPv4
             if intf.get("cidr"):
                 if not _is_host_network(intf["prefix"]):
@@ -2720,9 +2838,10 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                         session, base,
                         prefix=intf["prefix"],
                         description=f"Seen on {hostname} {intf['name']}",
-                        site_id=site_id,
+                        site_id=prefix_site_id,
                         vrf_id=vrf_id,
                         role_id=role_id_v4,
+                        vlan_id=prefix_vlan_id,
                     )
                     ipam_stats["prefixes_synced"] = ipam_stats.get("prefixes_synced", 0) + 1
 
@@ -2731,7 +2850,7 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                     address_cidr=intf["cidr"],
                     interface_id=nb_intf["id"],
                     description=f"{hostname} {intf['name']}",
-                    vrf_id=vrf_id, stats=ipam_stats,
+                    vrf_id=vrf_id, stats=ipam_stats, held=held,
                 )
                 ipam_stats["ips_synced"] = ipam_stats.get("ips_synced", 0) + 1
 
@@ -2748,11 +2867,12 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                         _ensure_prefix(session, base, prefix=sec_prefix,
                                        description=f"Seen on {hostname} {intf['name']} "
                                                    "(secondary)",
-                                       site_id=site_id, vrf_id=vrf_id, role_id=role_id_sec)
+                                       site_id=prefix_site_id, vrf_id=vrf_id,
+                                       role_id=role_id_sec, vlan_id=prefix_vlan_id)
                     _ensure_ip_address(session, base, address_cidr=sec_cidr,
                                        interface_id=nb_intf["id"],
                                        description=f"{hostname} {intf['name']} secondary",
-                                       vrf_id=vrf_id, stats=ipam_stats)
+                                       vrf_id=vrf_id, stats=ipam_stats, held=held)
                     ipam_stats["ips_synced"] = ipam_stats.get("ips_synced", 0) + 1
                 except Exception as exc:
                     _write_failed(f"secondary IP {sec_cidr} on {intf['name']}", exc, hostname)
@@ -2768,11 +2888,12 @@ def _upsert_device(session, base: str, hostname: str, ip: str, facts: dict,
                                                                              v6_net))
                         _ensure_prefix(session, base, prefix=v6_net,
                                        description=f"Seen on {hostname} {intf['name']} (IPv6)",
-                                       site_id=site_id, vrf_id=vrf_id, role_id=role_id_v6)
+                                       site_id=prefix_site_id, vrf_id=vrf_id,
+                                       role_id=role_id_v6, vlan_id=prefix_vlan_id)
                     nb_ip6 = _ensure_ip_address(session, base, address_cidr=v6_cidr,
                                        interface_id=nb_intf["id"],
                                        description=f"{hostname} {intf['name']} IPv6",
-                                       vrf_id=vrf_id, stats=ipam_stats)
+                                       vrf_id=vrf_id, stats=ipam_stats, held=held)
                     ipam_stats["ips_synced"] = ipam_stats.get("ips_synced", 0) + 1
                     if first_ipv6_id is None:
                         first_ipv6_id = nb_ip6["id"]

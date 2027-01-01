@@ -263,6 +263,49 @@ class TestTheBackfill:
         assert "scope_id unknown (not in NetBox's record) \u2192 5" in line, line
 
 
+class TestAPrefixTakesItsDevicesSite:
+    """C1515 (the scope rule picked 2026-10-21): a prefix Mercury creates is scoped to the site
+    of the device it is seen on, the record's own site (a Planned record a person placed in
+    another site keeps it, C676), else the network's; one already scoped is never moved."""
+
+    def _upsert_placed(self, nb, site, other, role):
+        placed = nb.seed("dcim/devices", {"name": "r3", "site": {"id": other["id"],
+                                                                 "name": "Elsewhere"},
+                                          "status": {"value": "planned"}})
+        with netbox_guard.for_list(LIST, authority=AUTH), nc._attributed_to("r3"):
+            nc._upsert_device(
+                nb, "http://nb.invalid", hostname="r3", ip="203.0.113.3",
+                facts={"manufacturer": "Cisco", "model": "C8000v", "platform": "IOS-XE",
+                       "serial": "SER0003", "sw_version": "17.6"},
+                interfaces=nc._parse_all_interfaces_from_config(R3),
+                vrfs=nc._parse_vrfs_from_config(R3),
+                static_routes=nc._parse_static_routes_from_config(R3),
+                site_id=site["id"], role_id=role["id"], ipam_stats={"skipped": []},
+                netbox_id=placed["id"])
+        return placed, nc._drain_write_failures()
+
+    def test_a_device_placed_in_another_site_has_its_prefixes_there(self):
+        nb, site, other, role = _box()
+        placed, failures = self._upsert_placed(nb, site, other, role)
+        prefixes = [p["prefix"] for p in nb.objects("ipam/prefixes")]
+        assert len(prefixes) >= 4 and HELD in prefixes, prefixes
+        for prefix in prefixes:
+            held = _read_back(nb, prefix)
+            assert (held["scope_type"], held["scope_id"]) == ("dcim.site", other["id"]), held
+        assert [d["site"]["id"] for d in nb.objects("dcim/devices")
+                if d["id"] == placed["id"]] == [other["id"]], "the record keeps its site"
+        assert failures == [], failures
+
+    def test_a_prefix_already_scoped_to_the_network_s_site_is_not_moved(self):
+        nb, site, other, role = _box()
+        held = _seed_prefix(nb, tagged=True, scope=("dcim.site", site["id"]))
+        self._upsert_placed(nb, site, other, role)
+        back = _read_back(nb, HELD)
+        assert (back["scope_type"], back["scope_id"]) == ("dcim.site", site["id"])
+        assert not [1 for ep, oid, _p in nb.patches
+                    if ep == "ipam/prefixes" and oid == held["id"]], nb.patches
+
+
 class TestAScopeNetBoxDidNotStoreIsAWriteFailure:
     """In production too: NetBox answers a write with the object as saved, and a scope missing
     from it is named, both operands, instead of passing as C1010's `site` did."""

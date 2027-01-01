@@ -33,7 +33,8 @@ A dry run is always allowed, because it writes nothing.
    device. Sent: nothing. Recorded: nothing. A device with no saved config, or one the tool refuses,
    is reported with its reason and not imported.
 3. **Run the real import with every write captured.** Read: NetBox, every lookup the real
-   import makes. Sent: nothing to a device, nothing written to NetBox. Recorded: nothing; a
+   import makes (a device's interfaces and their addresses in one read each, kept up to date
+   with what the import makes). Sent: nothing to a device, nothing written to NetBox. Recorded: nothing; a
    preview does not overwrite the record of the last real import. Each create is planned with
    a placeholder id, and a shared object is planned once, not once per device. Each update
    reads the object as NetBox holds it first, so the plan says each field it changes with its
@@ -357,12 +358,21 @@ same code, and reads back. The master switch must already be on: a plan never tu
    confirmed it and when it started and ended, and History's timeline draws it from there, as
    a **NetBox** row on the network's timeline, never another's.
 
-Each prefix is placed at the list's site, as NetBox 4.2 and later hold a prefix's site (its
-scope). NetBox answers each write with the prefix as stored, and a prefix stored without the
-site sent is a write that did not land, named with both values. A prefix the tool created that
-has no site yet (those created before 2026-10-16 were stored without one) is given the list's
-site by the next import, previewed as an update that changes `scope_id, scope_type`. A prefix a
+Each prefix is placed at the site of the device it is seen on: that device's NetBox record's
+own site (a record planned in another site keeps it, and its prefixes go there), else the
+list's. NetBox 4.2 and later hold a prefix's site as its scope. NetBox answers each write with
+the prefix as stored, and a prefix stored without the site sent is a write that did not land,
+named with both values. A prefix the tool created that has no site yet (those created before
+2026-10-16 were stored without one) is given that site by the next import, previewed as an
+update that changes `scope_id, scope_type`. A prefix a
 person made, or one already placed elsewhere, is never moved.
+
+A prefix seen on an SVI (`Vlan10`) or a subinterface (`encapsulation dot1Q 10`) carries that
+VLAN, IPv4 and IPv6 alike, found as the interface's own VLAN is: an SVI's at the network's
+site, a subinterface's in its device's site's VLAN group. A VLAN the import cannot place is
+named in the preview, as above, and the prefix is made without one. A prefix the tool already
+holds with no VLAN is given it by the next import, recorded with its before; one a person made,
+or one with a VLAN set, is never changed.
 
 ## What each write records {#records}
 
